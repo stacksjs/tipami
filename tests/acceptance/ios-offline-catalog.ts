@@ -19,10 +19,12 @@ export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
     )
     if (locale !== previousLocale) {
       const id = `native-language-${locale}`
+      const selectedLabel = copy.t('native.account.language_selected', { language: option.label })
       steps.push(
         { command: 'scrollto', text: id },
         { command: 'tapid', text: id },
-        { command: 'labelid', id, text: copy.t('native.account.language_selected', { language: option.label }) },
+        { command: 'expectexact', text: selectedLabel, seconds: 20 },
+        { command: 'labelid', id, text: selectedLabel },
       )
     }
     previousLocale = locale
