@@ -84,10 +84,7 @@ async function activateNativeCoopPass() {
       craft.navigation.open('/account')
       return
     }
-    const res = await buyer.send('/api/membership/activate', {
-      method: 'POST',
-      body: { currency: menu()?.business.currency || 'usd' },
-    })
+    const res = await buyer.send('/api/membership/activate', 'POST', { currency: menu()?.business.currency || 'usd' })
     if (!active || shopper !== checkout || !await buyer.current())
       return
     if (res.ok && res.body?.data?.pass?.active === true)
