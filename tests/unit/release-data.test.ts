@@ -238,11 +238,26 @@ test('production startup initializes empty data and preserves marketplace record
     if (!demoOperator)
       throw new Error('Expected the seeded demo operator.')
 
+    const seededKitchen = database.query<{ id: number }, [string]>('SELECT id FROM users WHERE email = ?').get('kitchen@tipami.test')
+    const seededAmma = database.query<{ id: number }, [string]>('SELECT id FROM users WHERE email = ?').get('amma@tipami.test')
+    expect(seededKitchen).not.toBeNull()
+    expect(seededAmma).not.toBeNull()
+
     const assignedRoles = database.query<{ name: string }, [number]>(`
       SELECT roles.name FROM roles JOIN user_roles ON roles.id = user_roles.role_id
       WHERE user_roles.user_id = ? ORDER BY roles.name
     `)
     expect(assignedRoles.all(demoOperator.id)).toEqual([{ name: 'demo-operator' }])
+    expect(assignedRoles.all(seededKitchen!.id)).toEqual([{ name: 'kitchen' }])
+    expect(assignedRoles.all(seededAmma!.id)).toEqual([{ name: 'merchant' }])
+
+    // Simulate an older production database before amma@tipami.test and kitchen@tipami.test existed.
+    for (const removedId of [seededKitchen!.id, seededAmma!.id]) {
+      database.query('DELETE FROM team_members WHERE user_id = ?').run(removedId)
+      database.query('DELETE FROM user_roles WHERE user_id = ?').run(removedId)
+      database.query('DELETE FROM users WHERE id = ?').run(removedId)
+    }
+
     const roleId = database.query<{ id: number }, [string]>('SELECT id FROM roles WHERE name = ?').get('admin')!.id
     database.query('UPDATE user_roles SET role_id = ? WHERE user_id = ?').run(roleId, demoOperator.id)
     database.query('UPDATE users SET email = ?, password = ? WHERE id = ?')
@@ -255,6 +270,24 @@ test('production startup initializes empty data and preserves marketplace record
     await startRelease()
 
     expect(readMarketplace(path)).toEqual(curated)
+    const backfilledKitchen = database.query<{ id: number, password: string }, [string]>('SELECT id, password FROM users WHERE email = ?').get('kitchen@tipami.test')
+    const backfilledAmma = database.query<{ id: number, password: string }, [string]>('SELECT id, password FROM users WHERE email = ?').get('amma@tipami.test')
+    expect(backfilledKitchen).not.toBeNull()
+    expect(backfilledAmma).not.toBeNull()
+    expect(assignedRoles.all(backfilledKitchen!.id)).toEqual([{ name: 'kitchen' }])
+    expect(assignedRoles.all(backfilledAmma!.id)).toEqual([{ name: 'merchant' }])
+    expect(await Bun.password.verify('tipami-demo', backfilledKitchen!.password)).toBe(true)
+    expect(await Bun.password.verify('tipami-demo', backfilledAmma!.password)).toBe(true)
+    expect(database.query<{ slug: string, role: string }, [number]>(`
+      SELECT businesses.slug, team_members.role FROM team_members
+      JOIN businesses ON businesses.team_id = team_members.team_id
+      WHERE team_members.user_id = ? ORDER BY businesses.slug
+    `).all(backfilledKitchen!.id)).toEqual([{ slug: 'nonna-pia', role: 'member' }])
+    expect(database.query<{ slug: string, role: string }, [number]>(`
+      SELECT businesses.slug, team_members.role FROM team_members
+      JOIN businesses ON businesses.team_id = team_members.team_id
+      WHERE team_members.user_id = ? ORDER BY businesses.slug
+    `).all(backfilledAmma!.id)).toEqual([{ slug: 'ammas-table', role: 'owner' }])
     expect(database.query('SELECT is_published FROM place_questions WHERE id = ?').get(communityQuestion.id)).toEqual({ is_published: 0 })
     expect(database.query('SELECT bio, is_public FROM profiles WHERE id = ?').get(tasterProfile.id)).toEqual({ bio: 'Edited profile', is_public: 0 })
     expect(database.query('SELECT count(*) AS count FROM curated_lists').get()).toEqual({ count: 3 })

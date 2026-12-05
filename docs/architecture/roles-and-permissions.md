@@ -32,16 +32,17 @@ Similarly, courier routes resolve `couriers.user_id` and reject any request whos
 
 ## Roles and Permissions Matrix
 
-Tipami defines six roles in `app/Permissions.ts` (for ready-to-use seeded logins for each role, see [Dummy Test Accounts](/getting-started/test-accounts)):
+Tipami defines seven roles in `app/Permissions.ts` (for ready-to-use seeded logins for each non-admin role, see [Dummy Test Accounts](/getting-started/test-accounts)):
 
 | Role | Summary |
 | --- | --- |
 | `admin` | Full platform administration, Stacks Dashboard access, marketplace operations, listing merges, market order pauses, and courier invitations |
 | `demo-operator` | Operates the marketplace storefront screens (guards, listings, claims, delivery issues, farm holds, payment review, balances, payouts) without holding framework-level `admin` privileges |
-| `merchant` | Runs one or more restaurants, cafes, bakeries, bars, or shops: orders board, menu/hours/tabs management, table codes, own earnings |
+| `merchant` | Runs one or more restaurants, cafes, bakeries, bars, home kitchens, or shops: orders board, menu/hours/tabs management, table codes, own earnings |
 | `farmer` | Everything a `merchant` holds plus `shares.manage` for seasonal CSA plans, members, and packing boxes |
+| `kitchen` | Works the orders board (`business.board`) of an assigned kitchen without menu editing or earnings access |
 | `courier` | Courier console (shift, vehicle, offers, stops, GPS pings) and own earnings |
-| `customer` | Places orders, saves favorites, writes partner reviews, and joins farm shares (included in every role) |
+| `customer` | Places orders, saves favorites, writes partner reviews, and joins farm shares (included in every role except `kitchen`) |
 
 ### Complete Permission Reference
 
@@ -62,7 +63,7 @@ Tipami defines six roles in `app/Permissions.ts` (for ready-to-use seeded logins
 | `payments.review` | `admin`, `demo-operator` | Review and recheck cancelled-order and dine-in refunds |
 | `shares.review_holds` | `admin`, `demo-operator` | View grouped farm-box packing holds |
 | `business.manage` | `merchant`, `farmer` | Edit menu, modifiers, availability, hours, fulfilment, and tabs for owned businesses |
-| `business.board` | `merchant`, `farmer` | Work the kitchen orders board for owned businesses |
+| `business.board` | `merchant`, `farmer`, `kitchen` | Work the kitchen orders board for owned or assigned businesses |
 | `business.codes` | `merchant`, `farmer` | View and print table QR codes for owned dine-in businesses |
 | `shares.manage` | `farmer` | View and manage CSA season plans, members, and boxes for owned farms |
 | `earnings.read.own` | `admin`, `demo-operator`, `merchant`, `farmer`, `courier` | Read own party ledger statement |

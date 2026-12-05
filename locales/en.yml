@@ -1471,6 +1471,7 @@ account:
   role_admin: Operations
   role_merchant: Restaurant
   role_farmer: Farm
+  role_kitchen: Kitchen
   role_courier: Courier
   role_customer: Customer
   redirect_orders: Sign in to see your orders across devices.

@@ -1470,6 +1470,7 @@ account:
   role_admin: Beheer
   role_merchant: Zaak
   role_farmer: Boerderij
+  role_kitchen: Keuken
   role_courier: Koerier
   role_customer: Gast
   redirect_orders: Log in om je bestellingen op al je apparaten te bekijken.

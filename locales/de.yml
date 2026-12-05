@@ -1470,6 +1470,7 @@ account:
   role_admin: Betrieb
   role_merchant: Restaurant
   role_farmer: Hof
+  role_kitchen: Küche
   role_courier: Kurier
   role_customer: Gast
   redirect_orders: Melde dich an, um deine Bestellungen auf allen Geräten zu sehen.

@@ -20,6 +20,7 @@ import { placeDemoOrder } from '../Actions/Order/place'
 import { customerForBuyer } from '../Actions/Visitor/identity'
 import type { Role } from '../Permissions'
 import { createBqbRbacStore, createPermission, createRole, findPermission, findRole, givePermissionToRole, register, setRbacStore, syncRoles } from '@stacksjs/auth'
+import { syncTeamMemberCount } from '@stacksjs/defaults/app/Actions/Dashboard/Teams/team-member-count'
 import { GUARD, PERMISSION_DESCRIPTIONS, PERMISSIONS, permissions, ROLE_DESCRIPTIONS, ROLES } from '../Permissions'
 import { DEMO_OPERATOR_EMAIL, DEMO_PASSWORD } from '../Actions/Account/surfaces'
 import { operates, viewerFor } from '../Actions/Account/access'
@@ -63,6 +64,7 @@ export default defineCommand((cli) => {
             await reconcileDemoKitchenAccess()
             await reconcileDemoCourierVehicles()
             await seedNewDemoCourier()
+            await reconcileMissingDemoAccounts()
             await seedSocialBatch()
             await seedTipamiFeaturesBatch()
             log.info('Marketplace already initialized. Keeping existing orders and listings.')
@@ -408,6 +410,8 @@ interface DemoAccount {
   role: Role
   /** The team they own, and the businesses it operates. */
   team?: { name: string, description: string, businesses: string[] }
+  /** Business slugs whose existing team this account joins as a staff member. */
+  memberOf?: string[]
   /** The seeded courier this person is, by name. */
   courier?: string
 }
@@ -513,6 +517,13 @@ const ACCOUNTS: DemoAccount[] = [
     },
   },
   {
+    /* A dedicated kitchen-board staff account, exercising the kitchen role (orders board only). */
+    email: 'kitchen@tipami.test',
+    name: 'Luca Ferretti',
+    role: 'kitchen',
+    memberOf: ['nonna-pia'],
+  },
+  {
     email: 'courier@tipami.test',
     name: 'Rosa Delgado',
     role: 'courier',
@@ -613,7 +624,12 @@ async function seedAccounts(businessIds: Record<string, number>): Promise<{ acco
     if (created)
       accounts++
 
-    for (const slug of account.team?.businesses ?? []) {
+    const memberships: Array<{ slug: string, role: 'owner' | 'member' }> = [
+      ...(account.team?.businesses ?? []).map(slug => ({ slug, role: 'owner' as const })),
+      ...(account.memberOf ?? []).map(slug => ({ slug, role: 'member' as const })),
+    ]
+
+    for (const { slug, role } of memberships) {
       const teamId = teamIdBySlug[slug]
 
       if (!teamId)
@@ -632,14 +648,11 @@ async function seedAccounts(businessIds: Record<string, number>): Promise<{ acco
         uuid: crypto.randomUUID(),
         team_id: teamId,
         user_id: userId,
-        role: 'owner',
+        role,
         status: 'active',
       } as never).executeTakeFirst()
 
-      await db.updateTable('teams')
-        .set({ member_count: 1 } as never)
-        .where('id', '=', teamId)
-        .execute()
+      await syncTeamMemberCount(teamId)
     }
 
     /* And a customer carries the orders this browser has already placed. */
@@ -1351,6 +1364,85 @@ async function seedNewDemoCourier(): Promise<void> {
   await seedCourier(GERMAN_VEHICLE, Number(market.id))
   await seedAccountUser(GERMAN_COURIER)
   await offerReadyDeliveries()
+}
+
+/** Backfill added business-linked demo personas (e.g. home kitchen, kitchen board) on existing deployments without touching existing users. */
+async function reconcileMissingDemoAccounts(): Promise<void> {
+  let rolesSeeded = false
+
+  for (const account of ACCOUNTS) {
+    if (!account.team && !account.memberOf)
+      continue
+
+    const existing = await db.selectFrom('users').where('email', '=', account.email).select('id').executeTakeFirst()
+    if (existing)
+      continue
+
+    const slugs = account.team?.businesses ?? account.memberOf ?? []
+    const partners = await db.selectFrom('businesses')
+      .where('slug', 'in', slugs)
+      .where('is_partner', '=', 1)
+      .where('deleted_at', 'is', null)
+      .select(['id', 'slug', 'team_id'])
+      .execute() as Array<{ id: number, slug: string, team_id: number | null }>
+
+    if (partners.length === 0)
+      continue
+
+    if (!rolesSeeded) {
+      await seedRoles()
+      rolesSeeded = true
+    }
+
+    const { id: userId } = await seedAccountUser(account)
+
+    for (const partner of partners) {
+      let teamId = partner.team_id ? Number(partner.team_id) : 0
+
+      if (!teamId && account.team) {
+        let team = await db.selectFrom('teams').where('name', '=', account.team.name).select(['id']).executeTakeFirst() as { id: number } | undefined
+        if (!team) {
+          await db.insertInto('teams').values({
+            uuid: crypto.randomUUID(),
+            name: account.team.name,
+            description: account.team.description,
+            member_count: 0,
+            status: 'active',
+          } as never).executeTakeFirst()
+          team = await db.selectFrom('teams').where('name', '=', account.team.name).select(['id']).executeTakeFirst() as { id: number } | undefined
+        }
+        if (team) {
+          teamId = Number(team.id)
+          await db.updateTable('businesses')
+            .set({ team_id: teamId } as never)
+            .where('id', '=', Number(partner.id))
+            .execute()
+        }
+      }
+
+      if (!teamId)
+        continue
+
+      const member = await db.selectFrom('team_members')
+        .where('team_id', '=', teamId)
+        .where('user_id', '=', userId)
+        .select(['id'])
+        .executeTakeFirst() as { id: number } | undefined
+
+      if (member)
+        continue
+
+      await db.insertInto('team_members').values({
+        uuid: crypto.randomUUID(),
+        team_id: teamId,
+        user_id: userId,
+        role: account.team ? 'owner' : 'member',
+        status: 'active',
+      } as never).executeTakeFirst()
+
+      await syncTeamMemberCount(teamId)
+    }
+  }
 }
 
 async function reconcileDemoCourierVehicles(): Promise<void> {

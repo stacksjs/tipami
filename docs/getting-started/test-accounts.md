@@ -14,11 +14,26 @@ Sign in on `/account` (or `/de/account` for German-locale accounts) with any ema
 | `nonna@tipami.test` | `tipami-demo` | Pia Marchetti | `merchant` | Los Angeles (`en`) | Single-restaurant merchant: Nonna Pia (`nonna-pia`) - kitchen board, manage, table QR codes, earnings |
 | `tworooms@tipami.test` | `tipami-demo` | Dora Ellis | `merchant` | Los Angeles (`en`) | Multi-business merchant (team `Two Rooms`): Marisol Cocina (`marisol-cocina`) and The Salted Anchor (`the-salted-anchor`) |
 | `laterne@tipami.test` | `tipami-demo` | Sabine Wirtz | `merchant` | Wuppertal, NRW (`de`) | German restaurant merchant: Zur Schwebenden Laterne (`zur-schwebenden-laterne`) |
+| `amma@tipami.test` | `tipami-demo` | Priya Sundaram | `merchant` | Mar Vista, Los Angeles (`en`) | Home kitchen operator: Amma's Table (`ammas-table`) - home kitchen studio, orders board, self-delivery controls, earnings |
 | `cardoon@tipami.test` | `tipami-demo` | Iris Calloway | `farmer` | Los Angeles (`en`) | CSA farm operator: Cardoon Farm (`cardoon-farm`) - orders board, manage + seasonal shares, earnings |
 | `berkelaue@tipami.test` | `tipami-demo` | Jost Wiggering | `farmer` | Gescher, NRW (`de`) | German CSA farm operator: Hofladen Berkelaue (`hofladen-berkelaue`) |
+| `kitchen@tipami.test` | `tipami-demo` | Luca Ferretti | `kitchen` | Los Angeles (`en`) | Kitchen-board staff for Nonna Pia (`nonna-pia`) - orders board only (`/kitchen?business=nonna-pia`) |
 | `courier@tipami.test` | `tipami-demo` | Rosa Delgado | `courier` | Los Angeles (`en`) | Los Angeles courier (`Vespa Primavera`, `Vespa 2141`, `motor_vehicle`) - courier console and earnings |
 | `courier-de@tipami.test` | `tipami-demo` | Mara Stein | `courier` | Nordrhein-Westfalen (`de`) | NRW German courier (`Riese & Müller Load`, `Bike 4201`, `bicycle`) - courier console and earnings |
 | `ops@tipami.test` | `tipami-demo` | Nadia Osei | `demo-operator` | All markets (`en`/`de`/`nl`) | Marketplace operations: 6 safety guards (`/admin`), claims (`/claims`), full balance sheet and payouts (`/earnings`), Marketplace dashboard |
+
+### Community Taster Accounts (`customer` role)
+
+Six additional community taster accounts are seeded from `database/data/social.ts` with public profiles, curated lists, dish reviews, and Q&A threads (all using `tipami-demo`):
+
+| Username (Email) | Password | Name | Role | Market / Locale | Profile focus |
+| --- | --- | --- | --- | --- | --- |
+| `maya@tipami.test` | `tipami-demo` | Maya Okafor | `customer` | Santa Monica, Los Angeles (`en`) | Public profile, saved places, curated list, and LA dish reviews |
+| `daniel@tipami.test` | `tipami-demo` | Daniel Reyes | `customer` | Venice, Los Angeles (`en`) | Public profile, coffee list, Q&A thread, and cafe reviews |
+| `priya@tipami.test` | `tipami-demo` | Priya Natarajan | `customer` | Los Angeles (`en`) | Public profile, saved places, date-night list, and restaurant reviews |
+| `sam@tipami.test` | `tipami-demo` | Sam Whitlock | `customer` | Santa Monica, Los Angeles (`en`) | Public profile, Q&A thread, and brunch reviews |
+| `lena@tipami.test` | `tipami-demo` | Lena Hoffmann | `customer` | Wuppertal, NRW (`de`) | German public profile and Wuppertal reviews |
+| `jonas@tipami.test` | `tipami-demo` | Jonas Becker | `customer` | Wuppertal, NRW (`de`) | German public profile and Wuppertal reviews |
 
 ## Persona Breakdown and Screens Unlocked
 
@@ -43,12 +58,24 @@ When you sign in, `GET /api/me` (`app/Actions/Account/surfaces.ts`) inspects you
 - **Businesses:** `marisol-cocina` (Marisol Cocina) and `the-salted-anchor` (The Salted Anchor)
 - **Best for testing:** The multi-business account hub grouping and `/manage` business picker when a single operator owns more than one venue.
 
+### Home Kitchen Operator (`amma@tipami.test`)
+
+- **Credentials:** `amma@tipami.test` / `tipami-demo` (Priya Sundaram, Amma's Table)
+- **Screens:** `/kitchen?business=ammas-table`, `/manage?business=ammas-table` (includes the home kitchen studio controls), `/earnings?party=business:<id>`
+- **Best for testing:** Home kitchen cook-day schedules, self-delivery radius, order caps, and operator studio flows on web and native apps.
+
 ### CSA Farm Operators (`cardoon@tipami.test` and `berkelaue@tipami.test`)
 
 - **English (Los Angeles):** `cardoon@tipami.test` / `tipami-demo` (Iris Calloway, Cardoon Farm)
 - **German (Gescher):** `berkelaue@tipami.test` / `tipami-demo` (Jost Wiggering, Hofladen Berkelaue - open `/de/account`)
 - **Screens:** `/kitchen?business=<slug>`, `/manage?business=<slug>` (includes the seasonal CSA shares panel), `/earnings?party=business:<id>`
 - **Note:** Farms do not serve dine-in tables, so `/codes/<slug>` is intentionally omitted from their account hub.
+
+### Kitchen Staff (`kitchen@tipami.test`)
+
+- **Credentials:** `kitchen@tipami.test` / `tipami-demo` (Luca Ferretti, team member of Nonna Pia, role `kitchen`)
+- **Screens:** `/kitchen?business=nonna-pia`
+- **Best for testing:** Scoped kitchen-board-only access (`business.board`): working incoming tickets and busy mode without access to menu/hours editing, table QR codes, or earnings.
 
 ### Couriers (`courier@tipami.test` and `courier-de@tipami.test`)
 
@@ -104,6 +131,6 @@ If you modify demo users locally and want to restore the clean fixture set:
 ./buddy seed:demo --fresh
 ```
 
-`seed:demo --fresh` removes `.test` demo accounts and rebuilds all 9 personas, teams, menus, couriers, and historical orders while leaving any real non-`.test` user accounts untouched.
+`seed:demo --fresh` removes `.test` demo accounts and rebuilds all 17 seeded personas (11 operator/buyer accounts plus 6 community tasters), teams, menus, couriers, and historical orders while leaving any real non-`.test` user accounts untouched.
 
 See [Roles, Teams, and Accounts](/architecture/roles-and-permissions) for the full RBAC permission matrix and [User Stories](/stories/) to watch recorded end-to-end walkthroughs for every single account above.

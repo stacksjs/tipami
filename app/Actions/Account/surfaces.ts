@@ -178,7 +178,7 @@ export async function demoAccounts(): Promise<DemoAccount[]> {
   }
 
   // Operations first, then the people who run something, then everyone else.
-  const order = ['demo-operator', 'merchant', 'farmer', 'courier', 'customer']
+  const order = ['demo-operator', 'merchant', 'farmer', 'kitchen', 'courier', 'customer']
 
   return accounts.sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.name.localeCompare(b.name))
 }

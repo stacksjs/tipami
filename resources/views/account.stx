@@ -73,6 +73,7 @@ const clientStrings = JSON.stringify({
   'account.role_demo-operator': t('account.role_admin'),
   'account.role_merchant': t('account.role_merchant'),
   'account.role_farmer': t('account.role_farmer'),
+  'account.role_kitchen': t('account.role_kitchen'),
   'account.role_courier': t('account.role_courier'),
   'account.role_customer': t('account.role_customer'),
   'account.redirect_orders': t('account.redirect_orders'),
