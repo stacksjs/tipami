@@ -23,6 +23,11 @@ const { normalizeInvitationRole } = await import('../Dashboard/Teams/team-record
 const { default: TransferTeamOwnershipAction } = await import('./TransferTeamOwnershipAction')
 const { default: LeaveTeamAction } = await import('./LeaveTeamAction')
 const { default: TeamInviteAction } = await import('../Dashboard/Teams/TeamInviteAction')
+const { default: InviteTeamMemberAction } = await import('./InviteTeamMemberAction')
+const { default: UpdateTeamMemberAction } = await import('./UpdateTeamMemberAction')
+const { default: RemoveTeamMemberAction } = await import('./RemoveTeamMemberAction')
+const { default: RevokeTeamInvitationAction } = await import('./RevokeTeamInvitationAction')
+const { teamManagerRoles } = await import('@stacksjs/auth/team-roles')
 
 const TEAM = 1
 const OWNER = 1
@@ -75,7 +80,15 @@ beforeAll(async () => {
   await db.unsafe(`INSERT INTO teams (id, name, member_count) VALUES (${TEAM}, 'Maps', 3)`).execute()
   await db.unsafe('CREATE TABLE team_members (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, team_id INTEGER, user_id INTEGER, role TEXT, status TEXT, created_at TEXT, updated_at TEXT)').execute()
   await db.unsafe('CREATE TABLE team_invitations (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, team_id INTEGER, email TEXT, role TEXT, token_hash TEXT, pending_key TEXT, invited_by_user_id INTEGER, status TEXT, delivery_status TEXT, expires_at TEXT, created_at TEXT, updated_at TEXT)').execute()
+  // The Activity model's table, where each change to the team's people is filed.
+  await db.unsafe('CREATE TABLE activities (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, description TEXT, subject_type TEXT, subject_id INTEGER, properties TEXT, causer TEXT, user_id INTEGER, ip_address TEXT, team_id INTEGER, request_id TEXT, changes TEXT, created_at TEXT, updated_at TEXT)').execute()
 })
+
+/** The team's feed rows written since `after`, oldest first. */
+async function feed(after = 0): Promise<Array<{ id: number, type: string, team_id: number, properties: string | null, changes: string | null }>> {
+  return await db.unsafe(`SELECT id, type, team_id, properties, changes FROM activities WHERE team_id = ${TEAM} AND id > ${after} ORDER BY id`).execute() as unknown as Array<{ id: number, type: string, team_id: number, properties: string | null, changes: string | null }>
+}
+const lastFeedId = async () => ((await db.unsafe('SELECT MAX(id) AS id FROM activities').execute() as unknown as Array<{ id: number | null }>)[0]?.id ?? 0)
 
 beforeEach(async () => {
   seats = null
@@ -208,5 +221,103 @@ describe('the seat limit', () => {
 
   test('is not applied when the app sets none', async () => {
     await expect(assertTeamSeatAvailable(TEAM)).resolves.toMatchObject({ limit: null })
+  })
+})
+
+describe('managing the team\'s people', () => {
+  /** A request on `/api/teams/{id}/members/{memberId}` or `/invitations/{invitationId}`. */
+  function on(userId: number | undefined, params: Record<string, number>, body: Record<string, unknown> = {}): any {
+    return { ...request(userId, TEAM, body), getParam: (name: string) => (name in params ? String(params[name]) : undefined) }
+  }
+  async function memberId(userId: number): Promise<number> {
+    const [row] = await db.unsafe(`SELECT id FROM team_members WHERE team_id = ${TEAM} AND user_id = ${userId}`).execute() as unknown as Array<{ id: number }>
+    return row!.id
+  }
+
+  test('a member whose role does not manage the team cannot change roles or remove anyone', async () => {
+    const viewerSelf = await UpdateTeamMemberAction.handle(on(VIEWER, { id: TEAM, memberId: await memberId(VIEWER) }, { role: 'admin' })) as Response
+    expect(viewerSelf.status).toBe(403)
+    const removeOwner = await RemoveTeamMemberAction.handle(on(VIEWER, { id: TEAM, memberId: await memberId(OWNER) })) as Response
+    expect(removeOwner.status).toBe(403)
+    const invite = await InviteTeamMemberAction.handle(on(DEV, { id: TEAM }, { email: 'friend@example.com', role: 'admin' })) as Response
+    expect(invite.status).toBe(403)
+    expect(await roles()).toEqual({ [OWNER]: 'owner', [DEV]: 'developer', [VIEWER]: 'viewer' })
+    const [count] = await db.unsafe('SELECT count(*) AS c FROM team_invitations').execute() as unknown as Array<{ c: number }>
+    expect(count?.c).toBe(0)
+  })
+
+  test('someone outside the team learns nothing about it', async () => {
+    const res = await UpdateTeamMemberAction.handle(on(99, { id: TEAM, memberId: await memberId(VIEWER) }, { role: 'admin' })) as Response
+    expect(res.status).toBe(404)
+    expect((await UpdateTeamMemberAction.handle(on(undefined, { id: TEAM, memberId: 1 }))) as Response).toHaveProperty('status', 401)
+  })
+
+  test('owners and admins change roles and remove members, but never the owner', async () => {
+    // A change answers the member (the router sends it as JSON); a refusal is a Response.
+    expect(await UpdateTeamMemberAction.handle(on(OWNER, { id: TEAM, memberId: await memberId(DEV) }, { role: 'admin' }))).toMatchObject({ member: { role: 'admin' } })
+    // The admin now manages the team's people, below the owner.
+    expect(await UpdateTeamMemberAction.handle(on(DEV, { id: TEAM, memberId: await memberId(VIEWER) }, { role: 'billing' }))).toMatchObject({ member: { role: 'billing' } })
+    const owner = await UpdateTeamMemberAction.handle(on(DEV, { id: TEAM, memberId: await memberId(OWNER) }, { role: 'viewer' })) as Response
+    expect(owner.status).toBe(409)
+    const granted = await UpdateTeamMemberAction.handle(on(DEV, { id: TEAM, memberId: await memberId(VIEWER) }, { role: 'owner' })) as Response
+    expect(granted.status).toBe(422)
+    const removed = await RemoveTeamMemberAction.handle(on(DEV, { id: TEAM, memberId: await memberId(VIEWER) })) as Response
+    expect(removed.status).toBe(204)
+    expect(await roles()).toEqual({ [OWNER]: 'owner', [DEV]: 'admin' })
+  })
+
+  test('a manager revokes an invitation; a member who does not manage the team cannot', async () => {
+    await db.unsafe(`INSERT INTO team_invitations (team_id, email, role, status, token_hash, expires_at) VALUES (${TEAM}, 'a@example.com', 'viewer', 'pending', 'hash', '2999-01-01 00:00:00')`).execute()
+    const [invitation] = await db.unsafe('SELECT id FROM team_invitations').execute() as unknown as Array<{ id: number }>
+    expect(((await RevokeTeamInvitationAction.handle(on(VIEWER, { id: TEAM, invitationId: invitation!.id }))) as Response).status).toBe(403)
+    expect(((await RevokeTeamInvitationAction.handle(on(OWNER, { id: TEAM, invitationId: invitation!.id }))) as Response).status).toBe(204)
+    const [revoked] = await db.unsafe('SELECT status FROM team_invitations').execute() as unknown as Array<{ status: string }>
+    expect(revoked?.status).toBe('revoked')
+  })
+
+  test('the managing roles come from config, always with the owner and only real roles', () => {
+    expect(teamManagerRoles()).toEqual(['owner', 'admin'])
+    auth.teams = { ...auth.teams, managers: ['billing', 'nobody'] }
+    try {
+      expect(teamManagerRoles()).toEqual(['owner', 'billing'])
+    }
+    finally {
+      delete auth.teams.managers
+    }
+  })
+
+  test('the team models publish no writes of their own', async () => {
+    for (const name of ['TeamMember', 'TeamInvitation', 'Team']) {
+      const { default: model } = await import(`../../Models/${name}`) as { default: { traits?: { useApi?: { routes?: string[] } } } }
+      expect(model.traits?.useApi?.routes).toEqual(['index', 'show'])
+    }
+  })
+
+  test('files each change to the team\'s people in the team\'s feed, and nothing for a refusal', async () => {
+    const start = await lastFeedId()
+    await UpdateTeamMemberAction.handle(on(OWNER, { id: TEAM, memberId: await memberId(DEV) }, { role: 'admin' }))
+    await UpdateTeamMemberAction.handle(on(VIEWER, { id: TEAM, memberId: await memberId(DEV) }, { role: 'viewer' }))
+    await RemoveTeamMemberAction.handle(on(OWNER, { id: TEAM, memberId: await memberId(VIEWER) }))
+    await db.unsafe(`INSERT INTO team_invitations (team_id, email, role, status, token_hash, expires_at) VALUES (${TEAM}, 'b@example.com', 'viewer', 'pending', 'hash-b', '2999-01-01 00:00:00')`).execute()
+    const [invitation] = await db.unsafe('SELECT id FROM team_invitations WHERE email = \'b@example.com\'').execute() as unknown as Array<{ id: number }>
+    await RevokeTeamInvitationAction.handle(on(OWNER, { id: TEAM, invitationId: invitation!.id }))
+
+    const rows = await feed(start)
+    expect(rows.map(row => row.type)).toEqual(['team.member_updated', 'team.member_removed', 'team.invitation_revoked'])
+    expect(JSON.parse(rows[0]!.changes!)).toEqual({ role: { from: 'developer', to: 'admin' } })
+    expect(JSON.parse(rows[1]!.properties!)).toEqual({ user_id: VIEWER, role: 'viewer' })
+    expect(JSON.parse(rows[2]!.properties!)).toEqual({ email: 'b@example.com', role: 'viewer' })
+    expect(rows.map(row => `${row.properties} ${row.changes}`).join(' ')).not.toContain('hash')
+  })
+
+  test('files an ownership transfer and a member leaving', async () => {
+    const start = await lastFeedId()
+    const transferred = await TransferTeamOwnershipAction.handle(request(OWNER, TEAM, { user_id: DEV, password: 'correct horse battery' }))
+    expect(transferred).toMatchObject({ transferred: true })
+    await LeaveTeamAction.handle(request(VIEWER, TEAM))
+
+    const rows = await feed(start)
+    expect(rows.map(row => row.type)).toEqual(['team.ownership_transferred', 'team.member_left'])
+    expect(JSON.parse(rows[0]!.changes!)).toEqual({ owner: { from: OWNER, to: DEV } })
   })
 })

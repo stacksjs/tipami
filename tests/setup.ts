@@ -43,8 +43,10 @@ Bun.env.DB_DATABASE_PATH = `storage/framework/testing/test-${process.pid}-${cryp
 // the next test's fixture. Query logging is covered by the framework tests.
 Bun.env.DB_QUERY_LOGGING_ENABLED = 'false'
 
-import { applyRuntimeDirectoryEnv } from '@stacksjs/path'
-import { setupTestEnvironment } from '@stacksjs/testing'
+// Load framework modules only after the test database path is set. A static
+// import can initialize the query builder before this preload assigns it.
+const { applyRuntimeDirectoryEnv } = await import('@stacksjs/path')
+const { setupTestEnvironment } = await import('@stacksjs/testing')
 
 setupTestEnvironment()
 

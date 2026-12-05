@@ -17,6 +17,7 @@ declare global {
   const placePath: typeof autoImports.placePath
   const agoLabel: typeof autoImports.agoLabel
   const monthLabel: typeof autoImports.monthLabel
+  const deliveryBasemapStyle: typeof autoImports.deliveryBasemapStyle
   const basemapStyle: typeof autoImports.basemapStyle
   const DARK: typeof autoImports.DARK
   const LIGHT: typeof autoImports.LIGHT
@@ -34,6 +35,7 @@ declare global {
   const removeStoredCart: typeof autoImports.removeStoredCart
   const writeReorderCart: typeof autoImports.writeReorderCart
   const readActiveCartBadge: typeof autoImports.readActiveCartBadge
+  const readTotalCartItemCount: typeof autoImports.readTotalCartItemCount
   const bindSearchShortcut: typeof autoImports.bindSearchShortcut
   const focusHeaderSearch: typeof autoImports.focusHeaderSearch
   const bindEscapeOrOutsideClose: typeof autoImports.bindEscapeOrOutsideClose
@@ -82,6 +84,8 @@ declare global {
   const isLedgerPayee: typeof autoImports.isLedgerPayee
   const isPayableStatement: typeof autoImports.isPayableStatement
   const basemap: typeof autoImports.basemap
+  const TILES: typeof autoImports.TILES
+  const MAX_ZOOM: typeof autoImports.MAX_ZOOM
   const nativeActivityLine: typeof autoImports.nativeActivityLine
   const nativeActivityWhen: typeof autoImports.nativeActivityWhen
   const nativeActivityItems: typeof autoImports.nativeActivityItems
@@ -105,6 +109,7 @@ declare global {
   const NATIVE_REGIONS: typeof autoImports.NATIVE_REGIONS
   const NATIVE_CATEGORIES: typeof autoImports.NATIVE_CATEGORIES
   const NATIVE_ACTIVE_ORDER_STATES: typeof autoImports.NATIVE_ACTIVE_ORDER_STATES
+  const readNativeCartCount: typeof autoImports.readNativeCartCount
   const syncNativeCartAccessory: typeof autoImports.syncNativeCartAccessory
   const clearNativeCartAccessory: typeof autoImports.clearNativeCartAccessory
   const nativeOrderStatus: typeof autoImports.nativeOrderStatus

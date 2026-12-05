@@ -12,7 +12,7 @@ allowed-tools: Read Edit Write Bash Grep Glob
 - Database package: `storage/framework/core/database/src/`
 - Configuration: `config/database.ts`
 - QB config: `config/query-builder.ts`
-- Migrations: `database/migrations/` (261 migration files, `.sql` format)
+- Migrations: `database/migrations/` (262 migration files, `.sql` format)
 - QB state: `.qb/`
 - ORM: `storage/framework/orm/`
 
@@ -34,6 +34,7 @@ database/src/
 ├── query-parser.ts    # Query parsing utilities
 ├── query-logger.ts    # Query logging/monitoring
 ├── auth-tables.ts     # Auth-related table migrations (OAuth, passkeys)
+├── audit-chain.ts     # Audit tables as hash chains: append, verify, export, prune
 ├── custom/            # Custom migrations (jobs.ts, errors.ts)
 ├── drivers/           # sqlite.ts, mysql.ts, postgres.ts, dynamodb.ts
 │   └── defaults/      # Default migration helpers (traits.ts, passwords.ts)
@@ -316,6 +317,7 @@ Entity-centric API for single-table design:
 - `buddy make:migration <name>` -- create migration file
 - `buddy seed` -- seed database
 - `buddy generate:migrations` -- generate migration diffs from models
+- `buddy db:backup` / `db:backups` / `db:restore` / `db:restore-test` / `db:backup-key` -- dumps; see Backups below
 
 ## Turso / libSQL (`DB_CONNECTION=turso`, alias `libsql`)
 
@@ -476,3 +478,14 @@ columns atomically. It returns null when busy, or a lease with `renew()`,
 Keep network work outside `commit`; commit locks and revalidates the token before
 writing one bounded batch. An expired worker cannot commit or release a successor.
 A lease's unique owner scope must include the resource binding where applicable.
+
+## Audit hash chains
+
+Read [Audit hash chains](AUDIT-CHAINS.md) when writing, migrating, verifying,
+exporting, or pruning model and privileged-access audit records.
+
+## Backups
+
+Read [Database backups](BACKUPS.md) when changing `buddy db:backup`, its
+encryption, manifests, offsite copies, the restore test, or the backup policy a
+compliance profile sets.
