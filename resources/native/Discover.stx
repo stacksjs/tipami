@@ -422,7 +422,7 @@ onMount(() => {
     {{-- Nearby pickup listings for this market. --}}
     <View :if="fulfilment() === 'pickup' && shownPlaces().length > 0" class="gap-3 mt-4" testID="native-pickup-spots-sheet">
       <Text :text="copy.t('pickup_map.spots_near_you')" class="mx-5 font-semibold text-[20px] text-fg tracking-[-0.02em]" />
-      <ScrollView horizontal class="px-4" showsHorizontalScrollIndicator="false">
+      <ScrollView horizontal class="px-4" showsHorizontalScrollIndicator="false" testID="native-discover-pickup-row">
         <View class="flex-row gap-3">
           <Pressable
             :for="spot in shownPlaces().slice(0, 6)"

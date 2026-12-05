@@ -136,7 +136,7 @@ async function verifyNarrowCards() {
   await device.visible('native-account-password', 'down', true)
   await device.enterText('native-account-password', DEMO_PASSWORD, false)
   await device.press(english.t('account.sign_in'), 'down')
-  await device.visible(english.t('nav.sign_out'), 'up')
+  await device.visible(english.t('nav.sign_out'))
   await device.adb('shell', 'wm', 'size', '360dpx800dp')
   assert.match(await device.adb('shell', 'am', 'get-config'), /\bw360dp\b/)
 
@@ -229,9 +229,9 @@ try {
     await device.pressInHorizontalRow(copy.t('order.pickup'), filters, 'end')
     await recover('discover', locale)
     if (locale === 'de') {
-      // The pickup recommendations may put the first list card above the recovered viewport.
-      await device.visible(discoverSearch, 'up', false, undefined, undefined, discoverViewport)
-      await device.visible('Ayşes Küche', 'down', false, undefined, undefined, discoverViewport)
+      // The recovered catalog can leave the pickup carousel above the directory viewport.
+      await device.visible(copy.t('pickup_map.spots_near_you'), 'up', false, undefined, undefined, discoverViewport)
+      await device.visibleInHorizontalRow('Ayşes Küche', 'native-discover-pickup-row', 'end')
       await device.screenshot('discover-german-pickup-card')
     }
     await device.press('native-discover-reset-filters', 'up', discoverViewport)

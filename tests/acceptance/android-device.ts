@@ -123,10 +123,10 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     await tapNode(await findNode(label, scroll, true, undefined, undefined, scrollWithin))
   }
 
-  async function pressInHorizontalRow(label: string, rowId: string, toward: 'start' | 'end') {
+  async function visibleInHorizontalRow(label: string, rowId: string, toward: 'start' | 'end') {
     const matches = matching(label)
     let swipes = 4
-    const target = await waitFor(async () => {
+    return waitFor(async () => {
       const nodes = await uiNodes()
       const row = nodes.find(node => node['resource-id'] === rowId)
       const bounds = row && visibleBounds(row)
@@ -149,7 +149,10 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
         await adb('shell', 'input', 'swipe', String(from), y, String(to), y, '350')
       }
     }, 35_000, { label: `${label} in ${rowId}` })
-    await tapNode(target)
+  }
+
+  async function pressInHorizontalRow(label: string, rowId: string, toward: 'start' | 'end') {
+    await tapNode(await visibleInHorizontalRow(label, rowId, toward))
   }
 
   function imeIsVisible(displays: string) {
@@ -231,5 +234,5 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     await adb('pull', deviceImage, resolve(artifactsDirectory, `${name}.png`))
   }
 
-  return { adb, uiNodes, tapNode, visible: findNode, press, pressInHorizontalRow, enterText, dismissKeyboard, open, screenshot, dispose: emulator.dispose }
+  return { adb, uiNodes, tapNode, visible: findNode, press, visibleInHorizontalRow, pressInHorizontalRow, enterText, dismissKeyboard, open, screenshot, dispose: emulator.dispose }
 }
