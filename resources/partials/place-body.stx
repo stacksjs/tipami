@@ -11,8 +11,6 @@ import { Drawer as StorefrontDrawer } from '@stacksjs/components'
 
 const placeLocale = currentLocale()
 const placeDiscoverHref = (placeLocale === 'en' ? '' : '/' + placeLocale) + '/discover'
-const passBenefitsApplyLabel = t('order_flow.pass_benefits_apply', { min: placeLocale === 'en' ? '$15' : '€15' })
-const passAnnualBannerLabel = t('order_flow.pass_annual_banner', { percent: 40 })
 
 function menuAnchor(name: string): string {
   return 'menu-section-' + String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -384,7 +382,7 @@ function menuAnchor(name: string): string {
                 <div class="place-metrics-strip">
                   <div class="place-metric-cell">
                     <span class="font-semibold text-[13.5px]" style="color: var(--mint-ink)">{{ t('order_flow.pass_benefits_title') }}</span>
-                    <span class="text-[12px]" style="color: var(--ink-soft)">{{ passBenefitsApplyLabel }}</span>
+                    <span :if="menu()?.passConfig" class="text-[12px]" style="color: var(--ink-soft)">{{ t('order_flow.pass_benefits_from') }} {{ coopPassMinimum() }}</span>
                   </div>
                   <div class="place-metric-cell">
                     <span :if="checkout().fulfilment === 'delivery' && quote()" class="font-semibold tabular-nums text-[13.5px]">{{ price(quote().deliveryFeeCents) }}</span>
@@ -420,18 +418,21 @@ function menuAnchor(name: string): string {
                   </button>
                 </div>
 
-                <div class="coop-pass-banner" data-testid="place-coop-pass-banner">
+                <div :if="menu()?.passConfig" class="coop-pass-banner" data-testid="place-coop-pass-banner">
                   <span class="flex items-center justify-center shrink-0 h-9 w-9 rounded-xl" style="background: var(--accent-soft); color: var(--action)">
                     <i class="h-4.5 w-4.5 i-hugeicons-gift" aria-hidden="true"></i>
                   </span>
-                  <p class="flex-1 font-medium leading-snug text-[13.5px]">
-                    {{ passAnnualBannerLabel }}
-                  </p>
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <p class="font-semibold leading-snug text-[13.5px]">{{ t('order_flow.pass_demo_title') }}</p>
+                    <p class="text-xs leading-snug">{{ t('order_flow.pass_demo_terms') }}</p>
+                    <p class="text-xs leading-snug">{{ coopPassBenefits() }}</p>
+                    <p :if="coopPassError()" role="alert" class="text-xs">{{ t('order_flow.pass_activation_failed') }}</p>
+                  </div>
                   <button
                     type="button"
                     class="shrink-0 px-3.5 py-1.5 font-semibold text-[13px] rounded-full"
                     style="background: var(--ink); color: var(--paper)"
-                    :disabled="coopPassBusy()"
+                    :disabled="coopPassBusy() || coopPassActive()"
                     @click="joinCoopPass()"
                     data-testid="place-coop-pass-cta"
                   >

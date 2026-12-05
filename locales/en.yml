@@ -3072,7 +3072,11 @@ order_flow:
   view_cart_count: "View cart · {count}"
   pass_benefits_title: Co-op Pass benefits
   pass_benefits_apply: "Apply on {min}+"
-  pass_annual_banner: "Save {percent}% on an annual Co-op Pass with $0 delivery fees"
+  pass_benefits_from: From
+  pass_demo_title: Demo Co-op Pass
+  pass_demo_terms: Free for 30 days in this demo. The pass ends automatically.
+  pass_demo_benefits: "The pass waives the base delivery fee on eligible orders of {min} or more. Distance fees can still apply."
+  pass_activation_failed: Could not activate the Co-op Pass. Try again.
   pass_switch_cta: Switch
   pass_join_cta: Join
   pass_active_badge: Active

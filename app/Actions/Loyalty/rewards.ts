@@ -274,6 +274,23 @@ export async function previewCheckoutLoyaltyDiscount(
   }
 }
 
+function currentMembershipPass(row: Record<string, unknown> | undefined): MembershipPassView | null {
+  if (!row)
+    return null
+  const currentPeriodEnd = row.current_period_end ? String(row.current_period_end) : null
+  if (currentPeriodEnd && !(Date.parse(currentPeriodEnd) > Date.now()))
+    return null
+  return {
+    active: true,
+    planCode: String(row.plan_code ?? 'local_coop_monthly'),
+    monthlyCents: Number(row.monthly_cents ?? 799),
+    currency: String(row.currency ?? 'usd'),
+    waiveServiceFee: Number(row.waive_service_fee) === 1,
+    waivePriorityFee: Number(row.waive_priority_fee) === 1,
+    currentPeriodEnd,
+  }
+}
+
 export async function activateMembershipPass(
   userId: number,
   currency = 'usd',
@@ -284,16 +301,28 @@ export async function activateMembershipPass(
   const planCode = config.membershipPass.planCode || 'local_coop_monthly'
   const periodEnd = new Date(Date.now() + 30 * 86_400_000).toISOString()
 
-  await db.transaction(async () => {
+  const pass = await db.transaction(async () => {
     const existing = await db.selectFrom('membership_passes')
       .where('user_id', '=', userId)
       .where('status', '=', 'active')
-      .select(['id'])
-      .executeTakeFirst() as { id: number } | undefined
+      .selectAll()
+      .executeTakeFirst() as Record<string, unknown> | undefined
+    const current = currentMembershipPass(existing)
+    if (current)
+      return current
+
+    const details = {
+      plan_code: planCode,
+      monthly_cents: monthlyCents,
+      currency: normalizedCurrency,
+      waive_service_fee: 1,
+      waive_priority_fee: 1,
+      current_period_end: periodEnd,
+    }
 
     if (existing) {
       await db.updateTable('membership_passes').set({
-        current_period_end: periodEnd,
+        ...details,
         updated_at: new Date().toISOString(),
       } as never).where('id', '=', Number(existing.id)).execute()
     }
@@ -301,20 +330,12 @@ export async function activateMembershipPass(
       await db.insertInto('membership_passes').values({
         uuid: crypto.randomUUID(),
         user_id: userId,
-        plan_code: planCode,
         status: 'active',
-        currency: normalizedCurrency,
-        monthly_cents: monthlyCents,
-        waive_service_fee: 1,
-        waive_priority_fee: 1,
-        current_period_end: periodEnd,
+        ...details,
       } as never).executeTakeFirst()
     }
-  }, sqliteWriteOptions())
 
-  return {
-    ok: true,
-    pass: {
+    return {
       active: true,
       planCode,
       monthlyCents,
@@ -322,8 +343,10 @@ export async function activateMembershipPass(
       waiveServiceFee: true,
       waivePriorityFee: true,
       currentPeriodEnd: periodEnd,
-    },
-  }
+    }
+  }, sqliteWriteOptions())
+
+  return { ok: true, pass }
 }
 
 export async function cancelMembershipPass(userId: number): Promise<{ ok: true }> {
@@ -617,17 +640,7 @@ export async function buyerLoyaltyOverview(
       .where('status', '=', 'active')
       .selectAll()
       .executeTakeFirst() as Record<string, unknown> | undefined
-    if (pass) {
-      membership = {
-        active: true,
-        planCode: String(pass.plan_code ?? 'local_coop_monthly'),
-        monthlyCents: Number(pass.monthly_cents ?? 799),
-        currency: String(pass.currency ?? 'usd'),
-        waiveServiceFee: Number(pass.waive_service_fee) === 1,
-        waivePriorityFee: Number(pass.waive_priority_fee) === 1,
-        currentPeriodEnd: pass.current_period_end ? String(pass.current_period_end) : null,
-      }
-    }
+    membership = currentMembershipPass(pass)
   }
 
   const pendingReferral = customerIds.length

@@ -133,6 +133,28 @@ describe('loyalty punch cards, store credits, Co-op Membership Pass, referrals, 
     expect(afterCancel.active).toBe(false)
   })
 
+  test('keeps an active demo pass on retry and allows a new period after expiry', async () => {
+    const [userId] = database.seed('users', [{
+      uuid: crypto.randomUUID(),
+      name: 'Co-op Member',
+      email: 'coop-retry@demo.tipami.invalid',
+      password: 'hash',
+    }])
+    const buyer = { visitorToken: 'coopretryvisitortoken', userId: userId! }
+    const first = await activateMembershipPass(userId!, 'usd')
+    const retry = await activateMembershipPass(userId!, 'eur')
+    expect(retry.pass).toEqual(first.pass)
+    expect((await buyerLoyaltyOverview(buyer, 'eur')).membership).toEqual(first.pass)
+
+    database.connection().query('UPDATE membership_passes SET current_period_end = ? WHERE user_id = ?')
+      .run('2020-01-01T00:00:00.000Z', userId!)
+    expect((await buyerLoyaltyOverview(buyer, 'eur')).membership).toBeNull()
+
+    const restarted = await activateMembershipPass(userId!, 'eur')
+    expect(restarted.pass.currency).toBe('eur')
+    expect((await buyerLoyaltyOverview(buyer, 'eur')).membership).toEqual(restarted.pass)
+  })
+
   test('reads referral balances without writing and issues a separate code per currency', async () => {
     const buyer = { visitorToken: 'marketreferrer12345', userId: null }
     await customerForVisitor(buyer.visitorToken)

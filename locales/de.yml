@@ -3070,7 +3070,11 @@ order_flow:
   view_cart_count: "Warenkorb · {count}"
   pass_benefits_title: Co-op Pass Vorteile
   pass_benefits_apply: "Ab {min}"
-  pass_annual_banner: "Spare {percent}% mit dem Jahres-Co-op-Pass und 0 € Liefergebühr"
+  pass_benefits_from: Ab
+  pass_demo_title: Demo-Co-op-Pass
+  pass_demo_terms: In dieser Demo 30 Tage kostenlos. Der Pass endet automatisch.
+  pass_demo_benefits: "Bei berechtigten Bestellungen ab {min} entfällt die Grundliefergebühr. Entfernungsgebühren können weiterhin anfallen."
+  pass_activation_failed: Der Co-op-Pass konnte nicht aktiviert werden. Bitte versuche es erneut.
   pass_switch_cta: Wechseln
   pass_join_cta: Beitreten
   pass_active_badge: Aktiv

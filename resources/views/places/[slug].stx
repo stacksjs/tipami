@@ -70,6 +70,7 @@ const clientStrings = JSON.stringify({
   'checkout.promo_ends': t('checkout.promo_ends', { date: '{date}' }),
   'checkout.promo_cap': t('checkout.promo_cap', { amount: '{amount}' }),
   'checkout.saving': t('checkout.saving', { amount: '{amount}' }),
+  'order_flow.pass_demo_benefits': t('order_flow.pass_demo_benefits', { min: '{min}' }),
   'tipami_features.checkout_loyalty_save': t('tipami_features.checkout_loyalty_save', { amount: '{amount}' }),
   'tipami_features.checkout_loyalty_applied': t('tipami_features.checkout_loyalty_applied', { amount: '{amount}' }),
   'tipami_features.checkout_loyalty_cta': t('tipami_features.checkout_loyalty_cta'),
@@ -182,7 +183,7 @@ defineClientPayload({ galleryPhotos })
       import { bindLightboxKeyboard, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
       import { say } from '../../functions/i18n'
       import { qrDataUri } from '../../functions/qr'
-      import { ACCOUNT_CHANGED, WALLET_CHANGED, apiGet, authToken, money } from '../../functions/session'
+      import { ACCOUNT_CHANGED, WALLET_CHANGED, apiGet, authToken, money, send } from '../../functions/session'
       import { setupPinMap } from '../../lib/pin-map'
       import { scheduledTimeLabel } from '../../lib/order-time'
       const mapElement = useRef('placeMapElement')
@@ -417,51 +418,66 @@ defineClientPayload({ galleryPhotos })
 
       const coopPassActive = state(false)
       const coopPassBusy = state(false)
+      const coopPassError = state(false)
+      const coopPassMinimum = derived(() => price(menu()?.passConfig?.minOrderCents ?? 0))
+      const coopPassBenefits = derived(() => say('order_flow.pass_demo_benefits', 'The pass waives the base delivery fee on eligible orders of {min} or more. Distance fees can still apply.').replace('{min}', coopPassMinimum()))
       const autonomousInfoOpen = state(false)
 
       async function joinCoopPass() {
-        if (!authToken()) {
-          globalThis.location.assign('/account?tab=pass')
+        const token = authToken()
+        if (!token) {
+          const { pathname, search } = globalThis.location
+          const prefix = /^\/(de|nl)(?:\/|$)/.exec(pathname)?.[0].replace(/\/$/, '') ?? ''
+          globalThis.location.assign(`${prefix}/account?next=${encodeURIComponent(pathname + search)}`)
           return
         }
-        if (coopPassBusy())
+        if (coopPassBusy() || coopPassActive())
           return
         coopPassBusy.set(true)
+        coopPassError.set(false)
         try {
-          const res = await fetch('/api/membership/activate', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${authToken()}`,
-            },
-            body: JSON.stringify({ currency: menu()?.business?.currency || 'usd' }),
-          })
-          if (res.ok) {
+          const res = await send('/api/membership/activate', { currency: menu()?.business?.currency || 'usd' })
+          const body = await res.json()
+          if (authToken() !== token)
+            return
+          if (res.ok && body?.data?.pass?.active === true) {
             coopPassActive.set(true)
             void refreshQuote()
           }
+          else {
+            coopPassError.set(true)
+          }
         }
-        catch {}
+        catch {
+          if (authToken() === token)
+            coopPassError.set(true)
+        }
         finally {
           coopPassBusy.set(false)
         }
       }
 
       async function loadCoopPass() {
-        if (!authToken())
+        const token = authToken()
+        if (!token)
           return
         try {
           const res = await apiGet('/api/loyalty', 'no-store')
           if (!res.ok)
             return
           const body = await res.json()
-          if (body?.data?.membership?.active === true)
+          if (authToken() === token && body?.data?.membership?.active === true)
             coopPassActive.set(true)
         }
         catch {}
       }
 
       onMount(() => { void loadCoopPass() })
+      useEventListener(ACCOUNT_CHANGED, () => {
+        coopPassActive.set(false)
+        coopPassError.set(false)
+        void loadCoopPass()
+      })
 
       function selectPlaceMode(mode: 'delivery' | 'pickup' | 'dineout') {
         placeMode.set(mode)

@@ -3070,7 +3070,11 @@ order_flow:
   view_cart_count: "Bekijk mandje · {count}"
   pass_benefits_title: Co-op Pass voordelen
   pass_benefits_apply: "Vanaf {min}"
-  pass_annual_banner: "Bespaar {percent}% op een jaarlijkse Co-op Pass met € 0 bezorgkosten"
+  pass_benefits_from: Vanaf
+  pass_demo_title: Demo Co-op Pass
+  pass_demo_terms: Deze demopas is 30 dagen gratis en stopt automatisch.
+  pass_demo_benefits: "Bij bestellingen vanaf {min} die in aanmerking komen, vervallen de basisbezorgkosten. Er kunnen nog wel afstandskosten gelden."
+  pass_activation_failed: De Co-op Pass kon niet worden geactiveerd. Probeer het opnieuw.
   pass_switch_cta: Wisselen
   pass_join_cta: Lid worden
   pass_active_badge: Actief
