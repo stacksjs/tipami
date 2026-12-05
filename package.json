@@ -94,12 +94,6 @@
     "ts-maps": "^0.5.17",
     "ts-qr-codes": "^0.1.8"
   },
-  "workspaces": [
-    "storage/framework",
-    "storage/framework/libs/*",
-    "storage/framework/libs/packages/*",
-    "storage/framework/views/*"
-  ],
   "git-hooks": {
     "pre-commit": {
       "staged-lint": {
@@ -116,5 +110,9 @@
     "better-dx": "^0.2.40",
     "csv-parse": "^7.0.3",
     "pmtiles": "^4.5.0"
+  },
+  "patchedDependencies": {
+    "@stacksjs/actions@0.75.795": "patches/@stacksjs%2Factions@0.75.795.patch",
+    "@stacksjs/server@0.75.795": "patches/@stacksjs%2Fserver@0.75.795.patch"
   }
 }

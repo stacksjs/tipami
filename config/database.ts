@@ -167,6 +167,7 @@ export default {
       // Moves rows to the Tipami demo identity domain: data, which no model describes.
       '0000000307-rename-demo-identity-domain.sql',
       '1796188556354-backfill-order-markets.sql',
+      '1796411200001-alter-taggables-order-column.sql',
     ],
     /**
      * Prompt for confirmation before `buddy migrate` applies changes.

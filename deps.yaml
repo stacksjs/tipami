@@ -1,2 +1,3 @@
-dependencies:
-  ziglang.org: ^0.17.0-dev.1963_e00c6c439
+# Tipami uses Bun's built-in SQLite. The standalone app needs no Pantry
+# system packages. JS dependencies are installed from package.json and bun.lock.
+dependencies: {}

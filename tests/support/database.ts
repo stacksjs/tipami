@@ -103,8 +103,15 @@ function schemaTemplate(): string {
   try {
     const database = new Database(build, { create: true })
     try {
-      for (const file of migrations)
+      for (const file of migrations) {
+        // The template creates taggables from the model migration. Buddy
+        // skips this repair when the column already exists.
+        if (file === '1796411200001-alter-taggables-order-column.sql'
+          && database.query("SELECT 1 FROM pragma_table_info('taggables') WHERE name = ?").get('order'))
+          continue
+
         database.exec(readFileSync(join('database/migrations', file), 'utf8'))
+      }
     }
     finally {
       database.close()

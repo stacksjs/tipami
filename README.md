@@ -44,6 +44,23 @@ cp .env.example .env
 
 Requires Bun >= 1.3.0 and SQLite >= 3.47.2.
 
+On Windows, use Git Bash with Pantry >= 0.11.231 and Bun available on PATH.
+Run these commands from a new checkout:
+
+```bash
+PANTRY_ENV_DEPS=0 pantry install --frozen-lockfile --ignore-scripts
+cp .env.example .env
+./buddy key:generate
+./buddy migrate
+./buddy seed:demo
+STACKS_DEV_LOCALHOST=1 ./buddy dev
+```
+
+Pantry delegates JavaScript installation to Bun using `bun.lock`.
+`PANTRY_ENV_DEPS=0` keeps Pantry from downloading a separate SQLite binary
+when `.env` selects SQLite. Tipami uses Bun's built-in SQLite.
+Open the localhost URL printed by Buddy.
+
 Choose an invented account on the Account page to try the kitchen or courier
 flows. Use `./buddy dev --dashboard` for the Stacks dashboard and its Marketplace
 section. An administrator can open the hosted [Marketplace dashboard](https://smakelo-ops.stacksjs.com/marketplace).

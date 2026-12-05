@@ -26,10 +26,10 @@
         "pmtiles": "^4.5.0",
       },
     },
-    "storage/framework": {
-      "name": "stacks-framework",
-      "version": "0.72.103",
-    },
+  },
+  "patchedDependencies": {
+    "@stacksjs/server@0.75.795": "patches/@stacksjs%2Fserver@0.75.795.patch",
+    "@stacksjs/actions@0.75.795": "patches/@stacksjs%2Factions@0.75.795.patch",
   },
   "packages": {
     "@babel/helper-string-parser": ["@babel/helper-string-parser@8.1.5", "", {}, "sha512-Bum324sUteUXxK0d5sAEyeuXxevfBamn+SmZL6PCD9dn7qq7kjItMBIPl4Eh2lrg/Geuzncz/VSb4gAh5EmDVA=="],
@@ -447,8 +447,6 @@
     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
 
     "stacks": ["stacks@0.75.795", "", { "dependencies": { "@stacksjs/actions": "0.75.795", "@stacksjs/ai": "0.75.795", "@stacksjs/alias": "0.75.795", "@stacksjs/analytics": "0.75.795", "@stacksjs/api": "0.75.795", "@stacksjs/arrays": "0.75.795", "@stacksjs/audio": "0.75.795", "@stacksjs/auth": "0.75.795", "@stacksjs/browser": "0.75.795", "@stacksjs/browser-extension": "0.75.795", "@stacksjs/buddy": "0.75.795", "@stacksjs/build": "0.75.795", "@stacksjs/cache": "0.75.795", "@stacksjs/calendar-api": "0.75.795", "@stacksjs/charts": "0.75.795", "@stacksjs/chat": "0.75.795", "@stacksjs/cli": "0.75.795", "@stacksjs/cloud": "0.75.795", "@stacksjs/cms": "0.75.795", "@stacksjs/collections": "0.75.795", "@stacksjs/commerce": "0.75.795", "@stacksjs/compliance": "0.75.795", "@stacksjs/composables": "0.75.795", "@stacksjs/config": "0.75.795", "@stacksjs/cron": "0.75.795", "@stacksjs/database": "0.75.795", "@stacksjs/datetime": "0.75.795", "@stacksjs/debugbar": "0.75.795", "@stacksjs/defaults": "0.75.795", "@stacksjs/desktop": "^0.2.983", "@stacksjs/desktop-build": "0.75.795", "@stacksjs/dns": "0.75.795", "@stacksjs/docs": "0.75.795", "@stacksjs/email": "0.75.795", "@stacksjs/enums": "0.75.795", "@stacksjs/env": "0.75.795", "@stacksjs/error-handling": "0.75.795", "@stacksjs/events": "0.75.795", "@stacksjs/faker": "0.75.795", "@stacksjs/feature-flags": "0.75.795", "@stacksjs/forms": "0.75.795", "@stacksjs/git": "0.75.795", "@stacksjs/github": "0.75.795", "@stacksjs/health": "0.75.795", "@stacksjs/hq": "0.75.795", "@stacksjs/http": "0.75.795", "@stacksjs/i18n": "0.75.795", "@stacksjs/image": "0.75.795", "@stacksjs/lint": "0.75.795", "@stacksjs/logging": "0.75.795", "@stacksjs/malware": "0.75.795", "@stacksjs/maps": "0.75.795", "@stacksjs/mobile": "0.75.795", "@stacksjs/newsletter": "0.75.795", "@stacksjs/notifications": "0.75.795", "@stacksjs/objects": "0.75.795", "@stacksjs/orm": "0.75.795", "@stacksjs/path": "0.75.795", "@stacksjs/payments": "0.75.795", "@stacksjs/push": "0.75.795", "@stacksjs/query-builder": "0.75.795", "@stacksjs/queue": "0.75.795", "@stacksjs/realtime": "0.75.795", "@stacksjs/registry": "0.75.795", "@stacksjs/repl": "0.75.795", "@stacksjs/router": "0.75.795", "@stacksjs/scheduler": "0.75.795", "@stacksjs/search-engine": "0.75.795", "@stacksjs/security": "0.75.795", "@stacksjs/server": "0.75.795", "@stacksjs/shell": "0.75.795", "@stacksjs/sites": "0.75.795", "@stacksjs/skills": "0.75.795", "@stacksjs/slug": "0.75.795", "@stacksjs/sms": "0.75.795", "@stacksjs/socials": "0.75.795", "@stacksjs/storage": "0.75.795", "@stacksjs/strings": "0.75.795", "@stacksjs/support": "0.75.795", "@stacksjs/telephony": "0.75.795", "@stacksjs/testing": "0.75.795", "@stacksjs/tinker": "0.75.795", "@stacksjs/tlsx": "^0.13.19", "@stacksjs/ts-cloud": "^0.16.158", "@stacksjs/tunnel": "0.75.795", "@stacksjs/types": "0.75.795", "@stacksjs/ui": "0.75.795", "@stacksjs/utils": "0.75.795", "@stacksjs/validation": "0.75.795", "@stacksjs/video": "0.75.795", "@stacksjs/waf": "0.75.795", "@stacksjs/whois": "0.75.795", "bun-query-builder": "^0.6.4" } }, "sha512-YuCe2gu1ID1DW5pzHOC3bJ/qYUNL2cw2e+Z+GMIKfaYBm9fxW0fmwap90heLuMQrMlk6cBj9ZhjoNSlpLfgZBg=="],
-
-    "stacks-framework": ["stacks-framework@workspace:storage/framework"],
 
     "stripe": ["stripe@23.2.0", "", { "peerDependencies": { "@types/node": ">=20" }, "optionalPeers": ["@types/node"] }, "sha512-0W0J4yA9qFO2rnF61v8Y62OiO2SmAR+Cv04VJaFUMpCxiq8lG5bxEYbeSMSpMDR9ofFZGd+Z/iUIgSFbOolmUw=="],
 
