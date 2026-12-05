@@ -3,6 +3,7 @@ import type { NativeNode } from '@stacksjs/stx/native/testing'
 import { describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { androidIconTable } from '@stacksjs/actions/build/android-icons'
 import { loadMacosDesktop, validateMacosDesktop } from '@stacksjs/desktop-build'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, status } from '@stacksjs/stx/native/testing'
@@ -66,6 +67,15 @@ test('the app entrypoint leaves registered deep links with the native shell', as
   expect(calls).toEqual([])
 })
 
+test('every Android tab has a distinct packaged vector', () => {
+  expect(mobile.android.nativeIcons?.collection).toBe('hugeicons')
+  const table = androidIconTable(process.cwd(), {}, mobile.android.nativeIcons)
+  const vectors = mobile.android.tabs!.map(tab => table?.icons[tab.symbol!])
+  for (const vector of vectors)
+    expect(vector).toMatch(/<(?:path|circle|rect)\b/)
+  expect(new Set(vectors).size).toBe(vectors.length)
+})
+
 test('all Tipami native STX screens compile into valid Craft bundles', async () => {
   const screensDir = join(process.cwd(), mobile.ios.nativeScreensDir!)
   const screens: Record<string, string> = {}
@@ -109,7 +119,7 @@ describe('prepared native tabs', () => {
     }
   }, 30_000)
 
-  test('Home mounts the Liquid Glass FloatingSearchBar on iOS and Android', async () => {
+  test('Home gives Android tabs the full dock width and keeps the iOS search dock', async () => {
     const compiled = await compileNativeBundle({
       screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },
       initialScreen: 'Home',
@@ -118,15 +128,17 @@ describe('prepared native tabs', () => {
     for (const platform of ['android', 'ios'] as const) {
       const screen = mountNativeScreen(compiled.code, 'Home', { platform, api: () => ({ data: [] }) })
       try {
-        await screen.waitFor(() => screen.bars.some(options => options.tabAccessory?.layout === 'searchBar'), 'Home mounts FloatingSearchBar')
-        expect(screen.bars.find(options => options.tabAccessory?.layout === 'searchBar')?.tabAccessory).toMatchObject({
-          layout: 'searchBar',
-          replacesTabBar: true,
-          path: '/carts',
-          title: 'Carts',
-          leading: { path: '/discover' },
-          search: { placeholder: 'Search' },
-        })
+        await screen.waitFor(() => screen.bars.some(options => options.tabAccessory?.path === '/carts'), 'Home shows its cart action')
+        expect(screen.bars.find(options => options.tabAccessory?.path === '/carts')?.tabAccessory).toMatchObject(platform === 'android'
+          ? { layout: 'horizontal', path: '/carts', title: 'Carts', symbol: 'cart.fill' }
+          : {
+              layout: 'searchBar',
+              replacesTabBar: true,
+              path: '/carts',
+              title: 'Carts',
+              leading: { path: '/discover' },
+              search: { placeholder: 'Search' },
+            })
       }
       finally {
         screen.unmount()

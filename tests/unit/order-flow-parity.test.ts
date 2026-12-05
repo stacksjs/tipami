@@ -219,8 +219,6 @@ describe('End-to-end ordering, cart, checkout, tracking, and home flow parity (S
     expect(desktopChrome).toContain('material="glass"')
 
     const nativeHome = readFileSync(join(ROOT, 'resources/native/Home.stx'), 'utf8')
-    expect(nativeHome).toContain('<FloatingSearchBar')
-    expect(nativeHome).toContain(':replacesTabBar="true"')
     expect(nativeHome).toContain('readNativeCartCount')
     expect(nativeHome).not.toContain('syncNativeCartAccessory')
 

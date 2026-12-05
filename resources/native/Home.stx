@@ -1,5 +1,6 @@
 <script client lang="ts">
 import type { NativeCraft } from '@stacksjs/stx/native'
+import { floatingActions, floatingSearchBar } from '@stacksjs/stx/native/floating-actions'
 import {
   NATIVE_ACTIVE_ORDER_STATES,
   NATIVE_CATEGORIES,
@@ -240,9 +241,17 @@ const homeDockSearch = derived(() => ({
 const homeDockTrailing = derived(() => ({
   path: '/carts',
   label: copy.t('carts_screen.title'),
-  symbol: 'bag',
+  symbol: craft.platform === 'android' ? 'cart.fill' : 'bag',
   badge: cartBadgeCount(),
 }))
+
+effect(() => {
+  const trailing = homeDockTrailing()
+  const tabAccessory = craft.platform === 'android'
+    ? floatingActions([trailing], 'horizontal')
+    : floatingSearchBar({ leading: homeDockLeading(), search: homeDockSearch(), trailing, replacesTabBar: true })
+  craft.navigation.setOptions({ tabAccessory })
+})
 
 async function syncCartBadge() {
   const count = await readNativeCartCount(craft, api)
@@ -628,10 +637,4 @@ onMount(() => {
     />
     </View>
   </ScrollView>
-  <FloatingSearchBar
-    :leading="homeDockLeading()"
-    :search="homeDockSearch()"
-    :trailing="homeDockTrailing()"
-    :replacesTabBar="true"
-  />
 </View>

@@ -124,6 +124,17 @@ const shells = {
   android: {
     ...tipamiShell,
     mapProvider: 'maplibre',
+    nativeIcons: {
+      collection: 'hugeicons',
+      symbols: {
+        'house.fill': 'home-01',
+        'magnifyingglass': 'search-01',
+        'heart.fill': 'favourite',
+        'bag.fill': 'shopping-bag-01',
+        'person.crop.circle.fill': 'user-circle',
+        'cart.fill': 'shopping-cart-01',
+      },
+    },
     packageName: applicationId,
     versionCode: androidVersionCode === undefined ? build : Number(androidVersionCode),
     targetSdk: 36,

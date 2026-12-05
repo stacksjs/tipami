@@ -351,6 +351,10 @@ jobs:
             artifacts: tipami-android-offline-catalog-acceptance
             readiness_path: /api/businesses?partners_only=1
             readiness_status: '200'
+          - journey: navigation
+            artifacts: tipami-android-navigation-acceptance
+            readiness_path: /api/businesses?partners_only=1
+            readiness_status: '200'
           - journey: wallet
             artifacts: tipami-android-wallet-acceptance
             readiness_path: /api/businesses/zur-schwebenden-laterne/menu
