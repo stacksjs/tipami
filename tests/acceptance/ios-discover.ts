@@ -59,7 +59,9 @@ const localization = includesJourney('localization') ? await prepareIosLocalizat
 const community = requestedJourney === 'community' ? await prepareIosCommunity(origin) : null
 const offline = requestedJourney === 'offline' ? prepareIosOfflineCatalog(language ? [language] : acceptanceLocales) : undefined
 let device: string | undefined
-const courier = includesJourney('courier') ? prepareCourierJourney(database, () => device, mobile.ios.bundleId, language) : undefined
+const courier = includesJourney('courier')
+  ? prepareCourierJourney(database, () => device, mobile.ios.bundleId, language, requestedJourney === 'courier')
+  : undefined
 const traffic: { filtered: boolean, total: number, orderable: boolean }[] = []
 const restaurantTrafficRoutes = new Map<string, string>()
 const tracedRestaurant = community ? communityPlace : localization ? localizationPlace : undefined

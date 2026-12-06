@@ -2,6 +2,7 @@ import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { AcceptanceLocale } from './android-checkout'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
 import { acceptanceCopy } from './android-checkout'
+import { openIosAccount } from './ios-account'
 import { createOfflineCatalogProbe } from './offline-catalog'
 
 export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
@@ -10,11 +11,11 @@ export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
   const probe = createOfflineCatalogProbe()
   let previousLocale: AcceptanceLocale = 'en'
 
-  for (const locale of locales) {
+  for (const [index, locale] of locales.entries()) {
     const copy = acceptanceCopy(locale)
     const option = nativeLanguageOptions.find(item => item.code === locale)!
     steps.push(
-      { command: 'tab', text: acceptanceCopy(previousLocale).t('nav.account') },
+      ...openIosAccount(acceptanceCopy(previousLocale).t('nav.account'), index === 0),
       { command: 'expectid', text: 'native-account-scroll', seconds: 25 },
     )
     if (locale !== previousLocale) {

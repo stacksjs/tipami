@@ -8,12 +8,13 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import type { CourierFix } from '../../resources/functions/courier-recording'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
 import { acceptanceCopy } from './android-checkout'
+import { openIosAccount } from './ios-account'
 
 const foreground = [34.0257, -118.4917] as const
 const background = [34.0265, -118.4898] as const
 const stopped = [34.0315, -118.4838] as const
 
-export function prepareCourierJourney(database: Database, simulator: () => string | undefined, bundleId: string, locale: AcceptanceLocale = 'en') {
+export function prepareCourierJourney(database: Database, simulator: () => string | undefined, bundleId: string, locale: AcceptanceLocale = 'en', fromHome = true) {
   const copy = acceptanceCopy(locale)
   const language = nativeLanguageOptions.find(option => option.code === locale)
   assert(language)
@@ -97,7 +98,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
     { command: 'labelid', id: `native-language-${locale}`, text: copy.t('native.account.language_selected', { language: language.label }) },
   ]
   const steps: SimulatorStep[] = [
-    { command: 'tab', text: 'Account' },
+    ...openIosAccount(acceptanceCopy('en').t('nav.account'), fromHome),
     { command: 'expectid', text: 'native-account-scroll' },
     { command: 'expectid', text: `native-language-${locale}` },
     { command: 'shot', name: `courier-account-before-sign-in-${locale}` },
