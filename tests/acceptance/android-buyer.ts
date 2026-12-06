@@ -56,18 +56,20 @@ type Fulfilment = 'pickup' | 'delivery'
 type Placement = { fulfilment: Fulfilment, key: string, visitor: string | null, orderId?: number }
 type Quote = { fulfilment: Fulfilment, deliveryFeeCents: number, totalCents: number }
 type HistoryRead = { visitor: string | null, signedIn: boolean, orders: Array<{ id: number, trackingToken: string }> }
+type DiscoverPhase = 'first' | 'reset' | 'retained'
+type DiscoverRead = { phase: DiscoverPhase, partnersOnly: boolean, status: number | null, total?: number, allPartners?: boolean }
 const submissions: Placement[] = []
 const quotes: Quote[] = []
 const recoveries: Array<{ key: string, orderId: number }> = []
 const historyReads: HistoryRead[] = []
 const trackingReads: string[] = []
 const traffic: Array<{ action: string, status: number }> = []
-const browseReads: Array<{ partnersOnly: boolean, status: number | null }> = []
+const browseReads: DiscoverRead[] = []
 let dropDeliveryReply = false
 let interrupted: Placement | undefined
 let proxyError: string | undefined
 let confirmedDeliveryAddress = false
-let checkingOrdersDiscover = false
+let discoverPhase: DiscoverPhase | null = null
 
 // Route calls go to the real isolated storefront. Interrupt the armed delivery
 // after the server commits and headers reach the device, leaving the body incomplete.
@@ -77,8 +79,8 @@ async function forward(request: IncomingMessage, reply: ServerResponse) {
   target.pathname = incoming.pathname
   target.search = incoming.search
   const method = request.method ?? 'GET'
-  const browse = checkingOrdersDiscover && method === 'GET' && incoming.pathname === '/api/businesses'
-    ? { partnersOnly: incoming.searchParams.get('partners_only') === '1', status: null as number | null }
+  const browse: DiscoverRead | null = discoverPhase && method === 'GET' && incoming.pathname === '/api/businesses'
+    ? { phase: discoverPhase, partnersOnly: incoming.searchParams.get('partners_only') === '1', status: null as number | null }
     : null
   if (browse)
     browseReads.push(browse)
@@ -119,8 +121,14 @@ async function forward(request: IncomingMessage, reply: ServerResponse) {
   const response = await fetch(target, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(25_000) })
   await liveTracking?.observe(incoming.pathname, headers, startedAt, response)
   const result = Buffer.from(await response.arrayBuffer())
-  if (browse)
+  if (browse) {
     browse.status = response.status
+    if (response.ok) {
+      const page = JSON.parse(result.toString('utf8')) as { data: { isPartner: boolean }[], total: number }
+      browse.total = page.total
+      browse.allPartners = page.data.length > 0 && page.data.every(place => place.isPartner)
+    }
+  }
   const action = placing ? 'place' : quoting ? 'quote' : recovering ? 'recover' : tracking ? 'track' : readingHistory ? 'history' : verifyingAddress ? 'confirm address' : readingRestaurant ? 'restaurant' : ''
   if (action)
     traffic.push({ action, status: response.status })
@@ -195,6 +203,19 @@ async function track(order: Order) {
   await device.visible(`1 × ${dish}`, 'down')
   await device.visible(amount(order.total_amount), 'down')
   assert(trackingReads.includes(order.tracking_token), 'Tracking opened the same order that checkout placed')
+}
+
+async function openOrderableDiscover(phase: 'first' | 'retained') {
+  discoverPhase = phase
+  await device.press('Find somewhere to order from')
+  await device.visible('native-discover-scroll')
+  const filtered = await waitFor(() => browseReads.find(read => read.phase === phase && read.partnersOnly && read.status === 200), 15_000, {
+    label: `The empty Orders action opened the ${phase} Discover tab filtered to orderable places`,
+  })
+  assert(filtered.total && filtered.allPartners, 'The filtered catalog contains only partner places')
+  await device.visible(`${filtered.total} ${filtered.total === 1 ? 'place' : 'places'}`, 'down')
+  await device.visible('native-discover-card', 'down')
+  return filtered.total
 }
 
 async function verifyBuyerJourney() {
@@ -314,13 +335,16 @@ async function verifyBuyerJourney() {
   assert.equal(newGuest.orders.length, 0, 'The new guest cannot read the previous buyer’s receipts')
   console.log('Android verified guest order history after relaunch, account linking across tabs, and buyer isolation after sign-out.')
 
-  checkingOrdersDiscover = true
-  await device.press('Find somewhere to order from')
-  await device.visible('native-discover-scroll')
-  await device.visible('native-discover-card', 'down')
-  await waitFor(() => browseReads.some(read => read.partnersOnly && read.status === 200), 15_000, {
-    label: 'The empty Orders action opened Discover filtered to orderable places',
+  const firstTotal = await openOrderableDiscover('first')
+  discoverPhase = 'reset'
+  await device.press('native-discover-reset-filters', 'up')
+  const unfiltered = await waitFor(() => browseReads.find(read => read.phase === 'reset' && !read.partnersOnly && read.status === 200), 15_000, {
+    label: 'Reset filters restored the unfiltered Discover search',
   })
+  assert(unfiltered.total && unfiltered.total > firstTotal, 'The reset results include places outside the partner filter')
+  await device.press('Orders')
+  await device.visible('You have not ordered anything yet.')
+  assert.equal(await openOrderableDiscover('retained'), firstTotal, 'The retained Discover tab restored the same partner count')
   console.log('Android verified the shared Home tracking action and the empty Orders action.')
 }
 
