@@ -98,6 +98,37 @@ export async function recordOrderCancellation(
   await db.updateTable('order_issues').set({ status: 'refund_superseded' })
     .where('order_id', '=', orderId).where('status', '=', 'refund_pending').execute()
 
+  // Claw back already-issued self-serve issue or substitution store credits on full cancellation
+  // so a cancelled order cannot pay out both a 100% refund and 100% wallet credit.
+  const issuedIssueCredits = await db.selectFrom('order_issues')
+    .where('order_id', '=', orderId)
+    .where('status', '=', 'credit_issued')
+    .select(['id', 'customer_id', 'approved_cents'])
+    .execute() as Array<{ id: number, customer_id: number, approved_cents: number }>
+  const priorCreditRows = await db.selectFrom('store_credits')
+    .where('order_id', '=', orderId)
+    .where('amount_cents', '>', 0)
+    .select(['customer_id', 'amount_cents', 'currency', 'reason'])
+    .execute() as Array<{ customer_id: number, amount_cents: number, currency: string, reason: string }>
+  const clawbackRows = priorCreditRows.filter(row =>
+    row.reason.includes('issue credit') || row.reason.includes('item substitution credit'),
+  )
+  for (const creditRow of clawbackRows) {
+    await db.insertInto('store_credits').values({
+      uuid: crypto.randomUUID(),
+      customer_id: Number(creditRow.customer_id),
+      business_id: null,
+      amount_cents: -Math.abs(Number(creditRow.amount_cents)),
+      currency: String(creditRow.currency ?? 'usd'),
+      reason: `Order #${orderId} cancellation credit reversal`,
+      order_id: orderId,
+    } as never).executeTakeFirst()
+  }
+  if (issuedIssueCredits.length > 0) {
+    await db.updateTable('order_issues').set({ status: 'credit_superseded' })
+      .where('order_id', '=', orderId).where('status', '=', 'credit_issued').execute()
+  }
+
   // Confirmed support debits are already included in the full reversal.
   const supportDebits = await db.selectFrom('ledger_entries').where('order_id', '=', orderId)
     .where('kind', '=', 'refund').where('external_reference', 'like', 'support-refund:%')

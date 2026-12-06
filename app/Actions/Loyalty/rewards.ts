@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { distanceInMeters } from '@stacksjs/commerce/shippings/tracking/geo'
 import { evaluateMembershipPass } from '@stacksjs/commerce/loyalty'
 import { evaluateConfigurablePunchCard, getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { t } from '../Locale/translate'
@@ -303,17 +304,76 @@ function currentMembershipPass(row: Record<string, unknown> | undefined): Member
   }
 }
 
+export interface VerifiedMembershipSubscription {
+  id: string
+  status: string
+  userId?: string | null
+  currentPeriodEnd?: string | null
+}
+
+export interface ActivateMembershipPassOptions {
+  stripeSubscriptionId?: string | null
+  verifySubscription?: (subscriptionId: string) => Promise<VerifiedMembershipSubscription | null>
+}
+
+async function verifyStripeSubscription(subscriptionId: string): Promise<VerifiedMembershipSubscription | null> {
+  try {
+    const { stripe } = await import('@stacksjs/payments')
+    const sub = await stripe.subscriptions.retrieve(subscriptionId)
+    const rawEnd = (sub as unknown as { current_period_end?: number }).current_period_end
+    return {
+      id: sub.id,
+      status: sub.status,
+      userId: sub.metadata?.userId ?? null,
+      currentPeriodEnd: typeof rawEnd === 'number' && Number.isFinite(rawEnd) ? new Date(rawEnd * 1000).toISOString() : null,
+    }
+  }
+  catch {
+    return null
+  }
+}
+
 export async function activateMembershipPass(
   userId: number,
   currency = 'usd',
-): Promise<{ ok: true, pass: MembershipPassView }> {
+  options?: ActivateMembershipPassOptions,
+): Promise<{ ok: true, pass: MembershipPassView } | { ok: false, status: 402 | 409 | 422, reason: string }> {
   const config = await getMarketplaceConfig()
   const normalizedCurrency = currency.toLowerCase() === 'eur' ? 'eur' : 'usd'
   const monthlyCents = Number(config.membershipPass.monthlyCents[normalizedCurrency] ?? (normalizedCurrency === 'eur' ? 699 : 799))
   const planCode = config.membershipPass.planCode || 'local_coop_monthly'
-  const periodEnd = new Date(Date.now() + 30 * 86_400_000).toISOString()
+  const rawSubId = options?.stripeSubscriptionId ? String(options.stripeSubscriptionId).trim() : ''
+  const requireStripeVerification = Boolean(
+    options?.verifySubscription
+    || (process.env.NODE_ENV === 'production' && process.env.TIPAMI_ALLOW_DEMO_PASS !== 'true' && process.env.STRIPE_SECRET_KEY),
+  )
 
-  const pass = await db.transaction(async () => {
+  let verifiedPeriodEnd: string | null = null
+  if (requireStripeVerification) {
+    if (!/^sub_[a-zA-Z0-9_]+$/.test(rawSubId))
+      return { ok: false, status: 402, reason: 'Membership Pass activation requires a valid Stripe subscription.' }
+
+    const verified = await (options?.verifySubscription ?? verifyStripeSubscription)(rawSubId)
+    if (!verified || verified.id !== rawSubId || (verified.status !== 'active' && verified.status !== 'trialing'))
+      return { ok: false, status: 402, reason: 'The Stripe subscription is not active.' }
+    if (verified.userId && String(verified.userId) !== String(userId))
+      return { ok: false, status: 402, reason: 'The Stripe subscription does not belong to this account.' }
+    verifiedPeriodEnd = verified.currentPeriodEnd ?? null
+  }
+
+  const periodEnd = verifiedPeriodEnd ?? new Date(Date.now() + 30 * 86_400_000).toISOString()
+
+  const outcome = await db.transaction(async (): Promise<{ ok: true, pass: MembershipPassView } | { ok: false, status: 409, reason: string }> => {
+    if (rawSubId) {
+      const claimedByOther = await db.selectFrom('membership_passes')
+        .where('stripe_subscription_id', '=', rawSubId)
+        .where('user_id', '!=', userId)
+        .select(['id'])
+        .executeTakeFirst()
+      if (claimedByOther)
+        return { ok: false, status: 409, reason: 'That subscription is already linked to another account.' }
+    }
+
     const existing = await db.selectFrom('membership_passes')
       .where('user_id', '=', userId)
       .where('status', '=', 'active')
@@ -321,7 +381,7 @@ export async function activateMembershipPass(
       .executeTakeFirst() as Record<string, unknown> | undefined
     const current = currentMembershipPass(existing)
     if (current)
-      return current
+      return { ok: true, pass: current }
 
     const details = {
       plan_code: planCode,
@@ -330,6 +390,7 @@ export async function activateMembershipPass(
       waive_service_fee: 1,
       waive_priority_fee: 1,
       current_period_end: periodEnd,
+      ...(rawSubId ? { stripe_subscription_id: rawSubId } : {}),
     }
 
     if (existing) {
@@ -348,17 +409,20 @@ export async function activateMembershipPass(
     }
 
     return {
-      active: true,
-      planCode,
-      monthlyCents,
-      currency: normalizedCurrency,
-      waiveServiceFee: true,
-      waivePriorityFee: true,
-      currentPeriodEnd: periodEnd,
+      ok: true,
+      pass: {
+        active: true,
+        planCode,
+        monthlyCents,
+        currency: normalizedCurrency,
+        waiveServiceFee: true,
+        waivePriorityFee: true,
+        currentPeriodEnd: periodEnd,
+      },
     }
   }, sqliteWriteOptions())
 
-  return { ok: true, pass }
+  return outcome
 }
 
 export async function cancelMembershipPass(userId: number): Promise<{ ok: true }> {
@@ -587,8 +651,15 @@ export async function linkBundleAddOnOrder(
 
   return await db.transaction(async () => {
     const [rawParent, rawAddOn] = await Promise.all([
-      db.selectFrom('orders').where('id', '=', parentOrderId).select(['id', 'customer_id', 'status', 'order_type']).executeTakeFirst(),
-      db.selectFrom('orders').where('id', '=', addOnOrderId).select(['id', 'customer_id', 'status', 'order_type', 'delivery_fee', 'total_amount', 'bundle_parent_order_id']).executeTakeFirst(),
+      db.selectFrom('orders').where('id', '=', parentOrderId).select([
+        'id', 'customer_id', 'status', 'order_type', 'market_id', 'currency',
+        'delivery_latitude', 'delivery_longitude', 'created_at',
+      ]).executeTakeFirst(),
+      db.selectFrom('orders').where('id', '=', addOnOrderId).select([
+        'id', 'customer_id', 'status', 'order_type', 'market_id', 'currency',
+        'delivery_latitude', 'delivery_longitude', 'delivery_fee', 'total_amount',
+        'bundle_parent_order_id', 'checkout_wallet_cents', 'merchant_delivery',
+      ]).executeTakeFirst(),
     ])
     const parent = rawParent as unknown as Record<string, unknown> | undefined
     const addOn = rawAddOn as unknown as Record<string, unknown> | undefined
@@ -605,14 +676,34 @@ export async function linkBundleAddOnOrder(
       return { ok: false as const, status: 409 as const, reason: 'Only pending add-on orders can be bundled.' }
     if (addOn.bundle_parent_order_id != null)
       return { ok: false as const, status: 409 as const, reason: 'This add-on order is already bundled.' }
+    if (parent.market_id != null && addOn.market_id != null && Number(parent.market_id) !== Number(addOn.market_id))
+      return { ok: false as const, status: 409 as const, reason: 'Bundled orders must be in the same delivery market.' }
+    if (String(parent.currency ?? 'usd').toLowerCase() !== String(addOn.currency ?? 'usd').toLowerCase())
+      return { ok: false as const, status: 409 as const, reason: 'Bundled orders must share the same currency.' }
 
-    const paidPayment = await db.selectFrom('payments')
+    const pLat = Number(parent.delivery_latitude)
+    const pLng = Number(parent.delivery_longitude)
+    const aLat = Number(addOn.delivery_latitude)
+    const aLng = Number(addOn.delivery_longitude)
+    if (parent.delivery_latitude != null && addOn.delivery_latitude != null && Number.isFinite(pLat) && Number.isFinite(pLng) && Number.isFinite(aLat) && Number.isFinite(aLng)) {
+      if (distanceInMeters({ latitude: pLat, longitude: pLng }, { latitude: aLat, longitude: aLng }) > 150)
+        return { ok: false as const, status: 409 as const, reason: 'Bundled orders must go to the same delivery address.' }
+    }
+
+    const parentCreatedMs = parent.created_at ? Date.parse(String(parent.created_at)) : Number.NaN
+    if (Number.isFinite(parentCreatedMs) && Date.now() - parentCreatedMs > 45 * 60_000)
+      return { ok: false as const, status: 409 as const, reason: 'The bundle window for the parent delivery has closed.' }
+
+    if (Number(addOn.checkout_wallet_cents ?? 0) > 0)
+      return { ok: false as const, status: 409 as const, reason: 'Orders with reserved wallet credit cannot have their delivery fee altered.' }
+
+    const activePayment = await db.selectFrom('payments')
       .where('order_id', '=', addOnOrderId)
-      .where('status', 'in', ['succeeded', 'completed', 'paid'])
+      .where('status', 'in', ['pending', 'processing', 'succeeded', 'completed', 'paid'])
       .select(['id'])
       .executeTakeFirst()
-    if (paidPayment)
-      return { ok: false as const, status: 409 as const, reason: 'Already-paid card orders cannot have their delivery fee altered after capture.' }
+    if (activePayment)
+      return { ok: false as const, status: 409 as const, reason: 'Orders with an active or paid card checkout cannot have their delivery fee altered.' }
 
     const waived = Math.max(0, Number(addOn.delivery_fee ?? 0))
     const nextTotal = Math.max(0, Number(addOn.total_amount ?? 0) - waived)
@@ -622,6 +713,29 @@ export async function linkBundleAddOnOrder(
       delivery_fee: 0,
       total_amount: nextTotal,
     } as never).where('id', '=', addOnOrderId).execute()
+
+    if (waived > 0) {
+      await db.updateTable('ledger_entries')
+        .set({ amount_cents: 0 } as never)
+        .where('order_id', '=', addOnOrderId)
+        .where('kind', '=', 'delivery_fee')
+        .execute()
+
+      const connectPlan = await db.selectFrom('order_connect_payments')
+        .where('order_id', '=', addOnOrderId)
+        .select(['id', 'total_cents', 'cash_cents', 'courier_cents', 'merchant_cents'])
+        .executeTakeFirst() as { id: number, total_cents: number, cash_cents: number | null, courier_cents: number, merchant_cents: number } | undefined
+      if (connectPlan) {
+        const isMerchantDelivery = Number(addOn.merchant_delivery ?? 0) === 1
+        await db.updateTable('order_connect_payments').set({
+          total_cents: nextTotal,
+          cash_cents: Math.max(0, Number(connectPlan.cash_cents ?? connectPlan.total_cents) - waived),
+          ...(isMerchantDelivery
+            ? { merchant_cents: Math.max(0, Number(connectPlan.merchant_cents) - waived) }
+            : { courier_cents: Math.max(0, Number(connectPlan.courier_cents) - waived) }),
+        } as never).where('id', '=', Number(connectPlan.id)).execute()
+      }
+    }
 
     return { ok: true as const, waivedDeliveryFeeCents: waived }
   }, sqliteWriteOptions())

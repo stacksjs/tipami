@@ -171,6 +171,13 @@ export async function respondToSubstitution(
     return { ok: false, status: 403, reason: 'Only the buyer can respond to a substitution.' }
 
   const result = await db.transaction(async () => {
+    const currentOrder = await db.selectFrom('orders')
+      .where('id', '=', order.id)
+      .select(['id', 'status', 'order_type', 'requires_checkout_payment', 'checkout_wallet_cents', 'tab_id', 'subtotal_cents', 'total_amount', 'currency', 'business_id', 'customer_id'])
+      .executeTakeFirst() as Record<string, unknown> | undefined
+    if (!currentOrder || !['PENDING', 'PROCESSING'].includes(String(currentOrder.status)))
+      return { ok: false as const, status: 409 as const, reason: 'Substitutions can no longer be answered for this order.' }
+
     const sub = await db.selectFrom('order_substitutions')
       .where('uuid', '=', substitutionUuid)
       .where('order_id', '=', order.id)
@@ -181,36 +188,92 @@ export async function respondToSubstitution(
     if (sub.status !== 'proposed')
       return { ok: false as const, status: 409 as const, reason: 'This substitution has already been answered.' }
 
-    let creditIssuedCents = 0
+    const item = await db.selectFrom('order_items')
+      .where('id', '=', Number(sub.order_item_id))
+      .select(['id', 'price', 'quantity'])
+      .executeTakeFirst() as { id: number, price: number, quantity: number } | undefined
+
+    let deltaRefundCents = 0
     const nextStatus = accept
       ? (sub.replacement_product_id ? 'accepted' : 'removed')
       : 'declined'
 
     if (accept && sub.replacement_product_id) {
+      const qty = Math.max(1, Number(item?.quantity ?? 1))
+      const nextUnitPrice = item && Number(sub.delta_cents) < 0
+        ? Math.max(0, Number(item.price) - Math.round(Math.abs(Number(sub.delta_cents)) / qty))
+        : item?.price
       await db.updateTable('order_items').set({
         product_id: Number(sub.replacement_product_id),
         product_name: String(sub.replacement_name),
+        ...(nextUnitPrice !== undefined ? { price: nextUnitPrice } : {}),
       } as never).where('id', '=', Number(sub.order_item_id)).execute()
 
-      // If the replacement is cheaper, issue an instant wallet credit for the difference.
       if (Number(sub.delta_cents) < 0)
-        creditIssuedCents = Math.abs(Number(sub.delta_cents))
+        deltaRefundCents = Math.abs(Number(sub.delta_cents))
     }
     else if (accept && !sub.replacement_product_id) {
-      // Single-item 86 removal: issue instant credit for that item's price.
-      creditIssuedCents = Math.abs(Number(sub.delta_cents))
+      deltaRefundCents = Math.abs(Number(sub.delta_cents))
+      if (item) {
+        await db.updateTable('order_items').set({
+          price: 0,
+        } as never).where('id', '=', Number(sub.order_item_id)).execute()
+      }
     }
 
-    if (creditIssuedCents > 0) {
-      await db.insertInto('store_credits').values({
-        uuid: crypto.randomUUID(),
-        customer_id: Number(order.customer_id),
-        business_id: null,
-        amount_cents: creditIssuedCents,
-        currency: String(order.currency ?? 'usd'),
-        reason: `Order #${order.id} item substitution credit`,
-        order_id: order.id,
-      } as never).executeTakeFirst()
+    let isUnpaid = false
+    const orderType = String(currentOrder.order_type ?? '')
+    const requiresCheckout = Number(currentOrder.requires_checkout_payment ?? 0) === 1
+    if (orderType === 'DINE_IN' || requiresCheckout) {
+      const settledPayment = await db.selectFrom('payments')
+        .where('order_id', '=', order.id)
+        .where('status', 'in', ['succeeded', 'completed', 'paid'])
+        .select(['id'])
+        .executeTakeFirst()
+      let tabPaid = false
+      if (!settledPayment && orderType === 'DINE_IN' && currentOrder.tab_id != null) {
+        const tab = await db.selectFrom('dine_tabs')
+          .where('id', '=', Number(currentOrder.tab_id))
+          .select(['status'])
+          .executeTakeFirst() as { status?: string } | undefined
+        tabPaid = String(tab?.status ?? '') === 'paid'
+      }
+      isUnpaid = !settledPayment && !tabPaid && Number(currentOrder.checkout_wallet_cents ?? 0) <= 0
+    }
+
+    let creditIssuedCents = 0
+    if (deltaRefundCents > 0) {
+      if (isUnpaid) {
+        await db.updateTable('orders').set({
+          subtotal_cents: Math.max(0, Number(currentOrder.subtotal_cents ?? 0) - deltaRefundCents),
+          total_amount: Math.max(0, Number(currentOrder.total_amount ?? 0) - deltaRefundCents),
+          updated_at: new Date().toISOString(),
+        } as never).where('id', '=', order.id).execute()
+      }
+      else {
+        creditIssuedCents = deltaRefundCents
+        await db.insertInto('store_credits').values({
+          uuid: crypto.randomUUID(),
+          customer_id: Number(order.customer_id),
+          business_id: null,
+          amount_cents: creditIssuedCents,
+          currency: String(order.currency ?? 'usd'),
+          reason: `Order #${order.id} item substitution credit`,
+          order_id: order.id,
+        } as never).executeTakeFirst()
+
+        await db.insertInto('ledger_entries').values({
+          uuid: crypto.randomUUID(),
+          order_id: order.id,
+          party_type: 'business',
+          party_id: Number(order.business_id),
+          kind: 'adjustment',
+          amount_cents: -creditIssuedCents,
+          currency: String(order.currency ?? 'usd'),
+          description: `Item substitution credit (${nextStatus})`,
+          external_reference: `substitution:${Number(sub.id)}`,
+        } as never).executeTakeFirst()
+      }
     }
 
     await db.updateTable('order_substitutions').set({

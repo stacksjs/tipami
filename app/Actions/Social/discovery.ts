@@ -122,10 +122,10 @@ export async function featuredTasters(options: {
   if (market)
     queryParams.push(market)
   const searchWhere = search
-    ? 'AND (u.name LIKE ? OR p.city LIKE ? OR p.bio LIKE ? OR p.handle LIKE ?)'
+    ? "AND (u.name LIKE ? ESCAPE '\\' OR p.city LIKE ? ESCAPE '\\' OR p.bio LIKE ? ESCAPE '\\' OR p.handle LIKE ? ESCAPE '\\')"
     : ''
   if (search) {
-    const like = `%${search.replace(/[%_]/g, '')}%`
+    const like = `%${search.replace(/[\\%_]/g, '\\$&')}%`
     queryParams.push(like, like, like, like)
   }
   if (regionPlaces)

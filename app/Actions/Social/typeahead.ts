@@ -27,7 +27,8 @@ export async function globalTypeahead(
   if (q.length < 2)
     return { places: [], dishes: [], lists: [], tasters: [] }
 
-  const like = `%${q.replace(/[%_]/g, '')}%`
+  const escaped = q.replace(/[\\%_]/g, '\\$&')
+  const like = `%${escaped}%`
   const limit = Math.min(Math.max(Math.trunc(Number(options.limit) || 5), 1), 10)
   const market = options.market?.trim() || ''
 
@@ -38,7 +39,7 @@ export async function globalTypeahead(
       ${market ? 'JOIN markets m ON m.id = b.market_id' : ''}
       WHERE b.deleted_at IS NULL
         ${market ? 'AND m.slug = ?' : ''}
-        AND (b.name LIKE ? OR b.cuisine LIKE ? OR b.city LIKE ?)
+        AND (b.name LIKE ? ESCAPE '\\' OR b.cuisine LIKE ? ESCAPE '\\' OR b.city LIKE ? ESCAPE '\\')
       ORDER BY b.is_partner DESC, b.rating_count DESC, b.name ASC
       LIMIT ?
     `, market ? [market, like, like, like, limit] : [like, like, like, limit]),
@@ -51,7 +52,7 @@ export async function globalTypeahead(
         AND b.is_partner = 1
         AND COALESCE(p.is_available, 1) = 1
         ${market ? 'AND m.slug = ?' : ''}
-        AND (p.name LIKE ? OR p.description LIKE ?)
+        AND (p.name LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')
       ORDER BY p.name ASC
       LIMIT ?
     `, market ? [market, like, like, limit] : [like, like, limit]),
@@ -60,7 +61,7 @@ export async function globalTypeahead(
         (SELECT COUNT(*) FROM curated_list_items cli WHERE cli.curated_list_id = cl.id) AS item_count
       FROM curated_lists cl
       WHERE cl.is_public = 1
-        AND (cl.title LIKE ? OR cl.description LIKE ? OR cl.city LIKE ?)
+        AND (cl.title LIKE ? ESCAPE '\\' OR cl.description LIKE ? ESCAPE '\\' OR cl.city LIKE ? ESCAPE '\\')
       ORDER BY item_count DESC, cl.id DESC
       LIMIT ?
     `, [like, like, like, Math.min(limit, 4)]),
@@ -69,7 +70,7 @@ export async function globalTypeahead(
       FROM profiles p
       JOIN users u ON u.id = p.user_id
       WHERE p.is_public = 1
-        AND (u.name LIKE ? OR p.city LIKE ? OR p.bio LIKE ?)
+        AND (u.name LIKE ? ESCAPE '\\' OR p.city LIKE ? ESCAPE '\\' OR p.bio LIKE ? ESCAPE '\\')
       ORDER BY p.id ASC
       LIMIT ?
     `, [like, like, like, Math.min(limit, 4)]),

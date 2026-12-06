@@ -71,7 +71,23 @@ export async function requiresDropoffPin(orderTotalCents: number, customerId: nu
   return prior.length > 0
 }
 
-export async function verifyDropoffPin(orderId: number, submittedPin: unknown): Promise<{ ok: boolean, reason?: string }> {
+const MAX_PIN_ATTEMPTS = 5
+const failedPinAttempts = new Map<number, { count: number, updatedAt: number }>()
+
+function prunePinAttempts(now = Date.now()): void {
+  if (failedPinAttempts.size <= 1000)
+    return
+  for (const [id, entry] of failedPinAttempts) {
+    if (now - entry.updatedAt > 6 * 3600_000)
+      failedPinAttempts.delete(id)
+  }
+}
+
+export function resetDropoffPinAttemptsForTests(): void {
+  failedPinAttempts.clear()
+}
+
+export async function verifyDropoffPin(orderId: number, submittedPin: unknown): Promise<{ ok: boolean, reason?: string, locked?: boolean }> {
   const order = await db.selectFrom('orders')
     .where('id', '=', orderId)
     .select(['dropoff_pin_code'])
@@ -84,11 +100,20 @@ export async function verifyDropoffPin(orderId: number, submittedPin: unknown): 
   if (!expected)
     return { ok: true }
 
+  const prior = failedPinAttempts.get(orderId)
+  if (prior && prior.count >= MAX_PIN_ATTEMPTS)
+    return { ok: false, locked: true, reason: 'Too many incorrect dropoff PIN attempts. Contact support to complete handoff.' }
+
   const given = String(submittedPin ?? '').replace(/\D/g, '').trim()
   const a = Buffer.from(given, 'utf8')
   const b = Buffer.from(expected, 'utf8')
-  if (a.length !== b.length || !timingSafeEqual(a, b))
-    return { ok: false, reason: 'Dropoff PIN does not match the buyer confirmation code.' }
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    const nextCount = (prior?.count ?? 0) + 1
+    failedPinAttempts.set(orderId, { count: nextCount, updatedAt: Date.now() })
+    prunePinAttempts()
+    return { ok: false, locked: nextCount >= MAX_PIN_ATTEMPTS, reason: 'Dropoff PIN does not match the buyer confirmation code.' }
+  }
 
+  failedPinAttempts.delete(orderId)
   return { ok: true }
 }

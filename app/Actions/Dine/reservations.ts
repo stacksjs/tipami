@@ -395,19 +395,22 @@ export async function createTableReservation(
 export async function cancelTableReservation(
   reservationId: number,
   buyer: { visitorToken: unknown, userId: number | null },
-): Promise<{ ok: true, id: number } | { ok: false, status: 403 | 404, reason: string }> {
+): Promise<{ ok: true, id: number } | { ok: false, status: 403 | 404 | 409, reason: string }> {
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (!customerIds.length)
     return { ok: false, status: 403, reason: 'Sign in or use the browser that booked this reservation.' }
 
   const existing = await db.selectFrom('table_reservations')
     .where('id', '=', reservationId)
-    .select(['id', 'customer_id'])
-    .executeTakeFirst() as { id: number, customer_id: number | null } | undefined
+    .select(['id', 'customer_id', 'status'])
+    .executeTakeFirst() as { id: number, customer_id: number | null, status?: string } | undefined
   if (!existing)
     return { ok: false, status: 404, reason: 'Reservation not found.' }
   if (!existing.customer_id || !customerIds.includes(Number(existing.customer_id)))
     return { ok: false, status: 403, reason: 'This reservation belongs to another account.' }
+  const currentStatus = String(existing.status ?? 'confirmed')
+  if (!['pending', 'confirmed'].includes(currentStatus))
+    return { ok: false, status: 409, reason: 'This reservation can no longer be cancelled.' }
 
   await db.updateTable('table_reservations')
     .set({ status: 'cancelled', updated_at: new Date().toISOString() } as never)

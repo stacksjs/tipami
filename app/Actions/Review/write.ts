@@ -169,18 +169,20 @@ export async function saveOrderReview(input: OrderReviewInput): Promise<ReviewRe
   const customerIds = input.customerIds.length ? input.customerIds : [input.customerId]
   const forOrder = await db.selectFrom('business_reviews')
     .where('order_id', '=', Number(input.orderId))
-    .select(['id', 'body'])
-    .executeTakeFirst() as { id: number, body: string } | undefined
+    .select(['id', 'body', 'is_published'])
+    .executeTakeFirst() as { id: number, body: string, is_published?: number } | undefined
   const existing = forOrder ?? await db.selectFrom('business_reviews')
     .where('business_id', '=', Number(business.id))
     .where('customer_id', 'in', customerIds)
-    .select(['id', 'body'])
+    .select(['id', 'body', 'is_published'])
     .orderBy('id', 'desc')
-    .executeTakeFirst() as { id: number, body: string } | undefined
+    .executeTakeFirst() as { id: number, body: string, is_published?: number } | undefined
 
   const tags = JSON.stringify(input.tags)
 
   if (existing) {
+    // Do not auto-republish a review that a moderator explicitly hid (`is_published === 0`).
+    const keepPublished = Number(existing.is_published ?? 1) === 0 ? 0 : 1
     await db.updateTable('business_reviews')
       .set({
         order_id: Number(input.orderId),
@@ -188,7 +190,7 @@ export async function saveOrderReview(input: OrderReviewInput): Promise<ReviewRe
         // Words written earlier are kept when this rating brings none of its own.
         body: body || String(existing.body ?? ''),
         tags,
-        is_published: 1,
+        is_published: keepPublished,
       } as never)
       .where('id', '=', Number(existing.id))
       .execute()
@@ -252,37 +254,39 @@ export async function voteOnReview(reviewId: number, visitorToken: unknown, help
   if (customerIds.includes(Number(review.customer_id)))
     return { ok: false, reason: 'You cannot vote on your own review.' }
 
-  const vote = await db.selectFrom('review_votes')
-    .where('business_review_id', '=', Number(reviewId))
-    .where('customer_id', 'in', customerIds)
-    .select(['id'])
-    .executeTakeFirst()
-
-  if (vote) {
-    await db.deleteFrom('review_votes')
+  return await db.transaction(async () => {
+    const vote = await db.selectFrom('review_votes')
       .where('business_review_id', '=', Number(reviewId))
       .where('customer_id', 'in', customerIds)
+      .select(['id'])
+      .executeTakeFirst()
+
+    if (vote) {
+      await db.deleteFrom('review_votes')
+        .where('business_review_id', '=', Number(reviewId))
+        .where('customer_id', 'in', customerIds)
+        .execute()
+    }
+    else {
+      await db.insertInto('review_votes').values({
+        uuid: crypto.randomUUID(),
+        business_review_id: Number(reviewId),
+        customer_id: customerId,
+        helpful: helpful ? 1 : 0,
+      } as never).executeTakeFirst()
+    }
+
+    const helpfulCount = await countVotes(Number(reviewId))
+
+    // The column stays as the denormalized total the listing pages read, but it
+    // is written from the rows rather than incremented, so it cannot drift.
+    await db.updateTable('business_reviews')
+      .set({ helpful_count: helpfulCount } as never)
+      .where('id', '=', Number(reviewId))
       .execute()
-  }
-  else {
-    await db.insertInto('review_votes').values({
-      uuid: crypto.randomUUID(),
-      business_review_id: Number(reviewId),
-      customer_id: customerId,
-      helpful: helpful ? 1 : 0,
-    } as never).executeTakeFirst()
-  }
 
-  const helpfulCount = await countVotes(Number(reviewId))
-
-  // The column stays as the denormalized total the listing pages read, but it
-  // is written from the rows rather than incremented, so it cannot drift.
-  await db.updateTable('business_reviews')
-    .set({ helpful_count: helpfulCount } as never)
-    .where('id', '=', Number(reviewId))
-    .execute()
-
-  return { ok: true, voted: !vote, helpfulCount }
+    return { ok: true, voted: !vote, helpfulCount }
+  })
 }
 
 /**

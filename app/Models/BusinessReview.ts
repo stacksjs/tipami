@@ -37,7 +37,7 @@ export default defineModel({
     useApi: {
       uri: 'business-reviews',
       routes: ['index', 'show', 'store', 'update', 'destroy'],
-      middleware: ['auth'],
+      middleware: ['auth', 'role:admin'],
     },
 
     observe: true,

@@ -24,7 +24,7 @@ export default defineModel({
 
     useApi: {
       uri: 'delivery-routes',
-      middleware: ['auth'],
+      middleware: ['auth', 'role:admin'],
     },
 
     observe: true,

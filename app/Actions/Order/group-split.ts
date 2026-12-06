@@ -1,6 +1,33 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { customerIdsForBuyer } from '../Visitor/identity'
 
+export interface VerifiedGroupPaymentIntent {
+  id: string
+  status: string
+  amount: number
+  amountReceived: number
+  currency: string
+  metadata?: Record<string, string>
+}
+
+async function retrieveStripePaymentIntent(id: string): Promise<VerifiedGroupPaymentIntent | null> {
+  try {
+    const { stripe } = await import('@stacksjs/payments')
+    const intent = await stripe.paymentIntents.retrieve(id)
+    return {
+      id: intent.id,
+      status: intent.status,
+      amount: intent.amount,
+      amountReceived: intent.amount_received,
+      currency: intent.currency,
+      metadata: intent.metadata ?? {},
+    }
+  }
+  catch {
+    return null
+  }
+}
+
 /**
  * Split-pay group delivery (fusing Tipami's group order builder with
  * cent-conserving proportional bill splitting).
@@ -286,6 +313,7 @@ export async function markGroupSharePaid(
   shareUuid: string,
   paymentIntentId?: string,
   actor?: { visitorToken: unknown, userId: number | null },
+  verifyPaymentIntent?: (intentId: string) => Promise<VerifiedGroupPaymentIntent | null>,
 ): Promise<{ ok: true, summary: GroupSplitSummary } | { ok: false, status: 403 | 404 | 409 | 422, reason: string }> {
   const group = await db.selectFrom('group_orders')
     .where('code', '=', code)
@@ -295,26 +323,42 @@ export async function markGroupSharePaid(
     return { ok: false, status: 404, reason: 'Group order not found.' }
 
   const cleanIntent = paymentIntentId ? String(paymentIntentId).trim() : ''
+  const sharePreview = await db.selectFrom('group_order_shares')
+    .where('uuid', '=', shareUuid)
+    .where('group_order_id', '=', Number(group.id))
+    .select(['id', 'member_key', 'amount_cents', 'currency', 'status'])
+    .executeTakeFirst() as { id: number, member_key?: string, amount_cents: number, currency: string, status: string } | undefined
+  if (!sharePreview)
+    return { ok: false, status: 404, reason: 'Group share not found.' }
+
   if (actor) {
     const actorIds = await customerIdsForBuyer(actor.visitorToken, actor.userId)
     if (actorIds.length === 0)
       return { ok: false, status: 403, reason: 'Sign in or use your group session to confirm a split share.' }
 
-    const shareOwner = await db.selectFrom('group_order_shares')
-      .where('uuid', '=', shareUuid)
-      .where('group_order_id', '=', Number(group.id))
-      .select(['member_key'])
-      .executeTakeFirst() as { member_key?: string } | undefined
-    if (!shareOwner)
-      return { ok: false, status: 404, reason: 'Group share not found.' }
-
     const isHost = actorIds.includes(Number(group.customer_id))
-    const isShareMember = actorIds.some(id => `c${id}` === String(shareOwner.member_key ?? ''))
+    const isShareMember = actorIds.some(id => `c${id}` === String(sharePreview.member_key ?? ''))
     if (!isHost && !isShareMember)
       return { ok: false, status: 403, reason: 'Only the host or share participant can settle this share.' }
+  }
 
-    if (process.env.NODE_ENV === 'production' && process.env.STRIPE_SECRET_KEY && !/^pi_[a-zA-Z0-9_]+$/.test(cleanIntent))
+  const requireStripeVerification = Boolean(
+    verifyPaymentIntent
+    || (actor && process.env.NODE_ENV === 'production' && process.env.STRIPE_SECRET_KEY),
+  )
+  if (requireStripeVerification) {
+    if (!/^pi_[a-zA-Z0-9_]+$/.test(cleanIntent))
       return { ok: false, status: 422, reason: 'A verified Stripe PaymentIntent is required to mark this share paid.' }
+
+    const verified = await (verifyPaymentIntent ?? retrieveStripePaymentIntent)(cleanIntent)
+    if (!verified || verified.id !== cleanIntent || verified.status !== 'succeeded')
+      return { ok: false, status: 422, reason: 'The Stripe payment has not succeeded.' }
+    if (verified.amountReceived < Number(sharePreview.amount_cents) || verified.currency.toLowerCase() !== String(sharePreview.currency ?? 'usd').toLowerCase())
+      return { ok: false, status: 422, reason: 'The Stripe payment amount or currency does not match this share.' }
+    if (verified.metadata?.groupShareUuid && verified.metadata.groupShareUuid !== shareUuid)
+      return { ok: false, status: 422, reason: 'The Stripe payment does not belong to this group share.' }
+    if (verified.metadata?.groupOrderId && verified.metadata.groupOrderId !== String(group.id))
+      return { ok: false, status: 422, reason: 'The Stripe payment does not belong to this group order.' }
   }
 
   const paid = await db.transaction(async () => {
@@ -327,6 +371,15 @@ export async function markGroupSharePaid(
       return { ok: false as const, status: 404 as const, reason: 'Group share not found.' }
     if (share.status === 'paid')
       return { ok: false as const, status: 409 as const, reason: 'This share has already been paid.' }
+
+    if (cleanIntent) {
+      const reused = await db.selectFrom('group_order_shares')
+        .where('stripe_payment_intent_id', '=', cleanIntent)
+        .select(['id'])
+        .executeTakeFirst()
+      if (reused)
+        return { ok: false as const, status: 409 as const, reason: 'That payment has already been applied to another group share.' }
+    }
 
     const now = new Date().toISOString()
     await db.updateTable('group_order_shares')

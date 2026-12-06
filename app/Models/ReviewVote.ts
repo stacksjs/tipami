@@ -30,7 +30,7 @@ export default defineModel({
     useSeeder: { count: 0 },
 
     useApi: {
-      middleware: ['auth'],
+      middleware: ['auth', 'role:admin'],
       uri: 'review-votes',
     },
   },

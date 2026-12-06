@@ -165,7 +165,7 @@ export async function advanceWaitlistEntry(
   businessSlug: string,
   entryUuid: string,
   nextStatus: 'notified' | 'seated' | 'cancelled' | 'no_show',
-): Promise<{ ok: true, entry: WaitlistEntryView } | { ok: false, status: 404 | 422, reason: string }> {
+): Promise<{ ok: true, entry: WaitlistEntryView } | { ok: false, status: 404 | 409 | 422, reason: string }> {
   if (!['notified', 'seated', 'cancelled', 'no_show'].includes(nextStatus))
     return { ok: false, status: 422, reason: 'Invalid waitlist status.' }
 
@@ -183,6 +183,10 @@ export async function advanceWaitlistEntry(
     .executeTakeFirst() as Record<string, unknown> | undefined
   if (!existing)
     return { ok: false, status: 404, reason: 'Waitlist party not found.' }
+
+  const currentStatus = String(existing.status ?? 'waiting')
+  if (['seated', 'cancelled', 'no_show'].includes(currentStatus))
+    return { ok: false, status: 409, reason: `Waitlist entry is already ${currentStatus}.` }
 
   const nowIso = new Date().toISOString()
   const patch: Record<string, unknown> = { status: nextStatus, updated_at: nowIso }

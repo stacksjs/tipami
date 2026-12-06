@@ -37,7 +37,7 @@ export default defineModel({
 
     useApi: {
       uri: 'couriers',
-      middleware: ['auth'],
+      middleware: ['auth', 'role:admin'],
     },
 
     observe: true,

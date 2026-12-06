@@ -36,6 +36,33 @@ export default {
     defaultLocale: 'en',
   },
 
+  access: {
+    '/ai': frameworkAdminRoles,
+    '/api/analytics': marketplaceRoles,
+    '/api/commerce': frameworkAdminRoles,
+    '/api/data': frameworkAdminRoles,
+    '/api/marketing': frameworkAdminRoles,
+    '/api/monitoring': marketplaceRoles,
+    '/api/notifications': frameworkAdminRoles,
+    '/api/queries': frameworkAdminRoles,
+    '/api/settings': frameworkAdminRoles,
+    '/cms': frameworkAdminRoles,
+    '/dashboard': marketplaceRoles,
+    '/dashboard/cms': frameworkAdminRoles,
+    '/dashboard/commerce': frameworkAdminRoles,
+    '/deployments': frameworkAdminRoles,
+    '/infrastructure': frameworkAdminRoles,
+    '/jobs': frameworkAdminRoles,
+    '/library': frameworkAdminRoles,
+    '/models': marketplaceRoles,
+    '/payments': frameworkAdminRoles,
+    '/queue': frameworkAdminRoles,
+    '/queues': frameworkAdminRoles,
+    '/realtime': frameworkAdminRoles,
+    '/releases': frameworkAdminRoles,
+    '/voide': frameworkAdminRoles,
+  },
+
   nav: [
     {
       title: 'Marketplace',

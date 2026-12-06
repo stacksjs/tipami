@@ -246,13 +246,34 @@ export async function readMediaPhoto(
   if (!UUID_RE.test(uuid))
     return { ok: false, status: 404 }
 
-  const table = kind === 'businesses' ? 'business_photos' : 'review_photos'
-  const row = await db.selectFrom(table)
-    .where('uuid', '=', uuid)
-    .select(['storage_path'])
-    .executeTakeFirst() as { storage_path?: string | null } | undefined
+  let storagePath: string | null | undefined
+  if (kind === 'reviews') {
+    const [row] = await db.unsafe(`
+      SELECT rp.storage_path
+      FROM review_photos rp
+      INNER JOIN business_reviews br ON br.id = rp.business_review_id
+      INNER JOIN businesses b ON b.id = br.business_id
+      WHERE rp.uuid = ? AND br.is_published = 1 AND br.deleted_at IS NULL AND b.deleted_at IS NULL
+      LIMIT 1
+    `, [uuid]).execute() as unknown as Array<{ storage_path?: string | null }>
+    if (!row)
+      return { ok: false, status: 404 }
+    storagePath = row.storage_path
+  }
+  else {
+    const [row] = await db.unsafe(`
+      SELECT bp.storage_path
+      FROM business_photos bp
+      INNER JOIN businesses b ON b.id = bp.business_id
+      WHERE bp.uuid = ? AND b.deleted_at IS NULL
+      LIMIT 1
+    `, [uuid]).execute() as unknown as Array<{ storage_path?: string | null }>
+    if (!row)
+      return { ok: false, status: 404 }
+    storagePath = row.storage_path
+  }
 
-  const key = row?.storage_path ? String(row.storage_path) : mediaKey(kind, uuid)
+  const key = storagePath ? String(storagePath) : mediaKey(kind, uuid)
   try {
     const content = await Storage.disk().readToUint8Array(key)
     return { ok: true, bytes: content, mime: 'image/jpeg' }

@@ -85,14 +85,29 @@ export function priceOrder(input: PricingInput) {
     }
   }
 
-  const nextTotal = Math.max(0, base.totalCents - pass.membershipSavingsCents)
+  const netSubtotalCents = base.subtotalCents - base.discountCents
+  const safeTaxRatePercent = Number.isFinite(input.taxRatePercent) ? Math.max(0, input.taxRatePercent) : 0
+  const taxableCents = netSubtotalCents + pass.netDeliveryFeeCents + pass.netServiceFeeCents
+  const nextTaxCents = input.taxMode === 'inclusive'
+    ? Math.round(taxableCents - taxableCents / (1 + safeTaxRatePercent / 100))
+    : Math.round(taxableCents * safeTaxRatePercent / 100)
+  const nextTotal = (input.taxMode === 'inclusive' ? taxableCents : taxableCents + nextTaxCents) + base.tipCents + base.storeTipCents
+  const deliveryShare = pass.netDeliveryFeeCents + base.tipCents
+  const nextSplit = {
+    businessCents: netSubtotalCents + base.storeTipCents + (base.merchantDelivery ? deliveryShare : 0),
+    courierCents: base.merchantDelivery ? 0 : deliveryShare,
+    platformCents: pass.netServiceFeeCents,
+  }
+  const actualTotalSavings = Math.max(0, base.totalCents - nextTotal)
   return {
     ...base,
+    taxCents: nextTaxCents,
     deliveryFeeCents: pass.netDeliveryFeeCents,
     serviceFeeCents: pass.netServiceFeeCents,
     priorityFeeCents: pass.netPriorityFeeCents,
     totalCents: nextTotal,
-    undiscountedTotalCents: Math.max(base.undiscountedTotalCents, nextTotal + base.discountCents + pass.membershipSavingsCents),
+    split: nextSplit,
+    undiscountedTotalCents: Math.max(base.undiscountedTotalCents, nextTotal + base.discountCents + actualTotalSavings),
     itemDealsDiscountCents: itemDeals,
     originalDeliveryFeeCents: base.deliveryFeeCents,
     deliveryFeeSavedCents: pass.deliveryFeeSavedCents,

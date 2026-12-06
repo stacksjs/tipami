@@ -7,6 +7,7 @@ import type { Discount, PricedLine, Pricing, PricingInput } from './pricing'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
+import { getMarketplaceConfig } from '../Config/marketplace'
 import { validAddressPoint } from '../Customer/address-registry'
 import { deliveryAddressLine, distanceToDestination, resolveDeliveryAddress } from '../Customer/delivery-destination'
 import { t } from '../Locale/translate'
@@ -396,17 +397,26 @@ async function storedInput(subject: Subject): Promise<PricingInput | null> {
     || Number(order.service_fee_cents ?? 0) < baseline.serviceFeeCents
     || Number(order.priority_fee_cents ?? 0) < baseline.priorityFeeCents
   )) {
-    const pass = await db.selectFrom('membership_passes')
-      .where('customer_id', '=', Number(order.customer_id))
-      .where('status', '=', 'active')
-      .select(['id', 'waive_service_fee', 'waive_priority_fee'])
-      .executeTakeFirst() as { id: number, waive_service_fee?: number, waive_priority_fee?: number } | undefined
+    const customer = await db.selectFrom('customers')
+      .where('id', '=', Number(order.customer_id))
+      .select(['user_id'])
+      .executeTakeFirst() as { user_id?: number | null } | undefined
+    const passUserId = customer?.user_id != null ? Number(customer.user_id) : null
+    const pass = passUserId
+      ? await db.selectFrom('membership_passes')
+        .where('user_id', '=', passUserId)
+        .where('status', '=', 'active')
+        .select(['id', 'waive_service_fee', 'waive_priority_fee'])
+        .executeTakeFirst() as { id: number, waive_service_fee?: number, waive_priority_fee?: number } | undefined
+      : undefined
     if (pass) {
+      const cfg = await getMarketplaceConfig()
       baseInput.passWaiver = {
         active: true,
-        minOrderCents: 1500,
-        waiveServiceFee: Number(pass.waive_service_fee ?? 1) === 1 && Number(order.service_fee_cents ?? 0) === 0,
-        waivePriorityFee: Number(pass.waive_priority_fee ?? 1) === 1 && Number(order.priority_fee_cents ?? 0) === 0,
+        minOrderCents: cfg.membershipPass.minOrderCents,
+        waiveServiceFee: Number(pass.waive_service_fee ?? 1) === 1,
+        serviceFeeDiscountPercent: cfg.membershipPass.serviceFeeDiscountPercent,
+        waivePriorityFee: Number(pass.waive_priority_fee ?? 1) === 1,
       }
     }
   }

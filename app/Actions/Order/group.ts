@@ -49,12 +49,20 @@ function paced(groupId: number, key: string, now: number): boolean {
   }
 
   recent.push(now)
+  recentWrites.delete(id)
   recentWrites.set(id, recent)
-  // Forget the quiet ones, so the map is the size of what is happening now.
+  // Forget the quiet ones first, then enforce a hard cap by oldest entry so
+  // burst traffic with unique keys cannot grow memory unboundedly.
   if (recentWrites.size > 5000) {
     for (const [entry, times] of recentWrites) {
       if (times.every(at => now - at >= 60_000))
         recentWrites.delete(entry)
+    }
+    while (recentWrites.size > 5000) {
+      const oldestKey = recentWrites.keys().next().value
+      if (oldestKey === undefined)
+        break
+      recentWrites.delete(oldestKey)
     }
   }
   return true
@@ -436,6 +444,24 @@ export async function putGroupLines(code: unknown, viewer: GroupViewer, body: an
     return { ok: false, status: 429, reason: t('group_order.slow_down') }
 
   const refused = await db.transaction(async () => {
+    const liveGroup = await db.selectFrom('group_orders')
+      .where('id', '=', Number(group.id))
+      .select(['status'])
+      .executeTakeFirst() as { status: string } | undefined
+    const liveStatus = liveGroup
+      ? statusOf({ ...group, status: liveGroup.status as typeof group.status }, now)
+      : 'expired'
+    if (liveStatus !== 'open' && !(liveStatus === 'locked' && found.host))
+      return t('group_order.closed_locked')
+
+    const paidShare = await db.selectFrom('group_order_shares')
+      .where('group_order_id', '=', Number(group.id))
+      .where('status', '=', 'paid')
+      .select(['id'])
+      .executeTakeFirst()
+    if (paidShare)
+      return t('group_order.closed_locked')
+
     const others = await db.selectFrom('group_order_lines').where('group_order_id', '=', Number(group.id))
       .where('member_key', '!=', key).select(['member_key']).execute() as Array<{ member_key: string }>
 
@@ -523,6 +549,16 @@ export async function setGroupStatus(code: unknown, viewer: GroupViewer, wanted:
   const status = statusOf(group, now)
   if (status !== 'open' && status !== 'locked')
     return { ok: false, status: 409, reason: t(`group_order.closed_${status}`) }
+
+  if (wanted === 'open' || wanted === 'cancelled') {
+    const paidShare = await db.selectFrom('group_order_shares')
+      .where('group_order_id', '=', Number(group.id))
+      .where('status', '=', 'paid')
+      .select(['id'])
+      .executeTakeFirst()
+    if (paidShare)
+      return { ok: false, status: 409, reason: 'Cannot unlock or cancel a group order after split-pay shares have been paid.' }
+  }
 
   await db.updateTable('group_orders').set({ status: wanted } as never).where('id', '=', Number(group.id)).execute()
   return { ok: true, data: (await shape({ ...group, status: wanted }, viewer, now))! }
