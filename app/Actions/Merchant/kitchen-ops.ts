@@ -1,6 +1,7 @@
 import { isKitchenPaused, pauseUntilForMinutes } from '@stacksjs/commerce/kitchen-status'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { notifyKitchenOrder } from '../Notify/dispatch'
+import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 
 /**
  * Kitchen operations toolkit for busy restaurants:
@@ -291,20 +292,25 @@ export async function escalateUnacknowledgedOrders(
   now = new Date(),
   thresholdSeconds = 240,
 ): Promise<{ escalatedOrderIds: number[] }> {
-  const cutoffIso = new Date(now.getTime() - thresholdSeconds * 1000).toISOString().replace('T', ' ').slice(0, 19)
+  const nowIso = now.toISOString()
+  const cutoffIso = new Date(now.getTime() - thresholdSeconds * 1000).toISOString()
 
   const stale = await db.unsafe(`
-    SELECT o.id, o.business_id, o.order_type,
-      (SELECT COALESCE(SUM(quantity), 1) FROM order_items WHERE order_id = o.id) AS item_count
-    FROM orders o
-    WHERE o.status = 'PENDING'
-      AND o.kitchen_acknowledged_at IS NULL
-      AND o.kitchen_escalated_at IS NULL
-      AND o.order_type IN ('DELIVERY', 'PICKUP')
-      AND o.created_at <= ?
-    ORDER BY o.id ASC
+    SELECT orders.id, orders.business_id, orders.order_type,
+      (SELECT COALESCE(SUM(quantity), 1) FROM order_items WHERE order_id = orders.id) AS item_count
+    FROM orders
+    LEFT JOIN order_connect_payments AS destination ON destination.order_id = orders.id
+    WHERE orders.status = 'PENDING'
+      AND orders.kitchen_acknowledged_at IS NULL
+      AND orders.kitchen_escalated_at IS NULL
+      AND orders.order_type IN ('DELIVERY', 'PICKUP')
+      AND julianday(orders.created_at) <= julianday(?)
+      AND (orders.scheduled_for IS NULL OR orders.scheduled_for = '' OR julianday(orders.scheduled_for) <= julianday(?))
+      AND NOT (destination.id IS NOT NULL AND destination.stripe_transfer_id IS NULL)
+      AND COALESCE((${unconfirmedOrderPayment}), 0) = 0
+    ORDER BY orders.id ASC
     LIMIT 25
-  `, [cutoffIso]).execute() as Array<{
+  `, [cutoffIso, nowIso]).execute() as Array<{
     id: number
     business_id: number
     order_type: string
@@ -312,7 +318,6 @@ export async function escalateUnacknowledgedOrders(
   }>
 
   const escalatedOrderIds: number[] = []
-  const nowIso = now.toISOString()
 
   for (const order of stale) {
     await db.transaction(async () => {

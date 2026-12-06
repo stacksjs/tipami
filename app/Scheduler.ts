@@ -32,6 +32,12 @@ export default function (): void {
     .job('PublishRecurringSurplusBags')
     .everyThirtyMinutes()
     .setTimeZone('UTC')
+
+  // Expire stale waitlist notifications, abandoned group orders, and lapsed passes.
+  schedule
+    .job('RunMarketplaceHousekeeping')
+    .everyFiveMinutes()
+    .setTimeZone('UTC')
 }
 
 process.on('SIGINT', () => {

@@ -53,9 +53,10 @@ export async function syncRecurringSurplusBags(now = new Date()): Promise<{ repu
   if (!config.features.rescueBags)
     return { republished: 0, expired: 0 }
 
-  return await db.transaction(async () => {
+  const republishedBags: Array<{ businessId: number, bagId: number }> = []
+  const result = await db.transaction(async () => {
     const rows = await db.unsafe(`
-      SELECT sb.id, sb.pickup_end, sb.is_active, sb.is_recurring, sb.recurring_days,
+      SELECT sb.id, sb.business_id, sb.pickup_end, sb.is_active, sb.is_recurring, sb.recurring_days,
         sb.published_on, sb.created_at, sb.updated_at, b.features_json, m.timezone
       FROM surplus_bags sb
       JOIN businesses b ON b.id = sb.business_id
@@ -77,6 +78,7 @@ export async function syncRecurringSurplusBags(now = new Date()): Promise<{ repu
           [date, updatedAt, Number(row.id)],
         ).execute()
         republished += 1
+        republishedBags.push({ businessId: Number(row.business_id), bagId: Number(row.id) })
       }
       else if (active && (recurring ? !canPublish || publishedOn !== date : config.surplus.autoExpirePastWindow && passedClose)) {
         await db.unsafe(
@@ -92,6 +94,15 @@ export async function syncRecurringSurplusBags(now = new Date()): Promise<{ repu
 
     return { republished, expired }
   }, sqliteWriteOptions())
+
+  for (const bag of republishedBags) {
+    try {
+      await notifySaversOfSurplusDrop(bag.businessId, bag.bagId)
+    }
+    catch {}
+  }
+
+  return result
 }
 
 /**

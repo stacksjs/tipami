@@ -1,9 +1,10 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { log } from '@stacksjs/logging'
 import { mail } from '@stacksjs/email'
-import { fcm } from '@stacksjs/push'
+import { apns, fcm } from '@stacksjs/push'
 import { storeJob } from '@stacksjs/queue/utils'
 import { translateFor } from '../Locale/translate'
+import { storefrontOrigin } from '../Request/context'
 
 /**
  * Unified notification pipeline for Tipami (push devices, transactional email
@@ -90,12 +91,30 @@ export async function registerPushDevice(input: PushDeviceRegistration): Promise
   }, sqliteWriteOptions())
 }
 
+function escapeHtml(text: string): string {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function apnsPushConfigured(): boolean {
+  return Boolean(
+    process.env.APNS_KEY_ID
+    && process.env.APNS_TEAM_ID
+    && (process.env.APNS_KEY || process.env.APNS_KEY_PATH),
+  )
+}
+
 async function deliverPushToDevices(
   devices: Array<{ id: number, platform: string, token: string, locale: string }>,
   payload: PushPayload,
 ): Promise<{ sent: number, deactivated: number }> {
   let sent = 0
   let deactivated = 0
+  const nowSec = Math.floor(Date.now() / 1000)
 
   for (const device of devices) {
     try {
@@ -110,28 +129,69 @@ async function deliverPushToDevices(
         continue
       }
 
-      const expiresAt = Number(payload.data?.expiresAt)
-      const ttl = expiresAt - Math.floor(Date.now() / 1000)
-      if (payload.category !== 'courier_offer' || device.platform !== 'android' || !Number.isSafeInteger(ttl) || ttl < 1)
-        continue
+      let ttl = 300
+      if (payload.category === 'courier_offer') {
+        const expiresAt = Number(payload.data?.expiresAt)
+        ttl = expiresAt - nowSec
+        if (!Number.isSafeInteger(ttl) || ttl < 1)
+          continue
+      }
 
-      const result = await fcm.send({
-        to: device.token,
-        notification: { title: translateFor('courier.offer_title', device.locale), body: translateFor('native.courier.alerts_open', device.locale) },
-        data: { ...payload.data, category: payload.category },
-        priority: 'high',
-        ttl,
-      })
-      if (result.success)
-        sent++
-      else if (/^HTTP 404:.*"errorCode"\s*:\s*"UNREGISTERED"/s.test(result.message)) {
-        await db.updateTable('push_devices').set({ active: 0, updated_at: new Date().toISOString() })
-          .where('id', '=', device.id).where('token', '=', device.token).execute()
-        deactivated++
+      const title = payload.category === 'courier_offer'
+        ? translateFor('courier.offer_title', device.locale)
+        : payload.title
+      const body = payload.category === 'courier_offer'
+        ? translateFor('native.courier.alerts_open', device.locale)
+        : payload.body
+
+      if (device.platform === 'android') {
+        const fcmCfg = await fcm.resolveConfig()
+        if (!fcmCfg.projectId || !fcmCfg.serviceAccount?.clientEmail || !fcmCfg.serviceAccount.privateKey)
+          continue
+
+        const result = await fcm.send({
+          to: device.token,
+          notification: { title, body },
+          data: { ...payload.data, category: payload.category },
+          priority: payload.category === 'courier_offer' || payload.category === 'kitchen_escalation' ? 'high' : 'normal',
+          ttl,
+        })
+        if (result.success)
+          sent++
+        else if (/^HTTP 404:.*"errorCode"\s*:\s*"UNREGISTERED"/s.test(result.message)) {
+          await db.updateTable('push_devices').set({ active: 0, updated_at: new Date().toISOString() })
+            .where('id', '=', device.id).where('token', '=', device.token).execute()
+          deactivated++
+        }
+      }
+      else if (device.platform === 'ios') {
+        if (!apnsPushConfigured())
+          continue
+
+        const result = await apns.send(device.token, {
+          title,
+          body,
+          sound: 'default',
+          data: { ...payload.data, category: payload.category },
+          priority: payload.category === 'courier_offer' || payload.category === 'kitchen_escalation' ? 'high' : 'normal',
+        })
+        if (result.success) {
+          sent++
+        }
+        else {
+          const apnsResults = Array.isArray((result.data as { results?: unknown[] } | undefined)?.results)
+            ? ((result.data as { results: Array<{ status: number, reason?: string }> }).results)
+            : []
+          if (apnsResults.some(r => apns.isUnregistered(r))) {
+            await db.updateTable('push_devices').set({ active: 0, updated_at: new Date().toISOString() })
+              .where('id', '=', device.id).where('token', '=', device.token).execute()
+            deactivated++
+          }
+        }
       }
     }
     catch (err) {
-      log.warn('[tipami:push] delivery failed', { category: payload.category, error: String(err) })
+      log.warn('[tipami:push] delivery failed', { category: payload.category, platform: device.platform, error: String(err) })
     }
   }
 
@@ -150,7 +210,7 @@ export async function notifyCourierOffer(courierId: number, summary: {
     SELECT device.id, device.platform, device.token, device.locale
     FROM push_devices AS device
     JOIN couriers AS courier ON courier.id = device.courier_id AND courier.user_id = device.user_id
-    WHERE courier.id = ? AND device.active = 1 AND device.platform = 'android'
+    WHERE courier.id = ? AND device.active = 1 AND device.platform IN ('android', 'ios')
   `, [courierId]).execute() as Array<{ id: number, platform: string, token: string, locale: string }>
 
   if (devices.length === 0)
@@ -167,6 +227,8 @@ export async function notifyCourierOffer(courierId: number, summary: {
 }
 
 export async function courierOfferPushConfigured(): Promise<boolean> {
+  if (apnsPushConfigured())
+    return true
   const config = await fcm.resolveConfig()
   return Boolean(config.projectId && config.serviceAccount?.clientEmail && config.serviceAccount.privateKey)
 }
@@ -240,11 +302,16 @@ export async function notifyBuyerOrderMilestone(input: {
 
     if (customer?.email && isDeliverableEmail(customer.email)) {
       try {
+        const cleanToken = String(input.trackingToken ?? '').trim()
+        const trackUrl = cleanToken ? `${storefrontOrigin()}/track?code=${encodeURIComponent(cleanToken)}` : ''
+        const safeDetail = escapeHtml(input.detail)
         const result = await mail.send({
           to: customer.email,
           subject: `${input.businessName}: ${input.headline}`,
-          text: `${input.detail}\n\nTrack your order: /track?code=${input.trackingToken}`,
-          html: `<p>${input.detail}</p><p><a href="/track?code=${input.trackingToken}">Track your order</a></p>`,
+          text: trackUrl ? `${input.detail}\n\nTrack your order: ${trackUrl}` : input.detail,
+          html: trackUrl
+            ? `<p>${safeDetail}</p><p><a href="${escapeHtml(trackUrl)}">Track your order</a></p>`
+            : `<p>${safeDetail}</p>`,
           idempotencyKey: `tipami-order-${input.orderId}-${input.stage}`,
         })
         emailSent = Boolean(result.success)

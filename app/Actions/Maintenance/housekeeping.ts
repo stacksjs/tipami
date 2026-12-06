@@ -1,0 +1,96 @@
+import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+
+export interface HousekeepingSummary {
+  waitlistNoShows: number
+  expiredGroupOrders: number
+  expiredSurplusReservations: number
+  expiredMembershipPasses: number
+}
+
+/**
+ * Periodic marketplace housekeeping:
+ * 1. Mark walk-in waitlist parties notified >10 minutes ago without seating as `no_show`.
+ * 2. Cancel abandoned `open` group orders older than 24 hours.
+ * 3. Expire uncollected surplus bag reservations whose bag is no longer active (>24h old).
+ * 4. Mark active membership passes whose `current_period_end` has elapsed as `expired`.
+ */
+export async function runMarketplaceHousekeeping(now = new Date()): Promise<HousekeepingSummary> {
+  const nowIso = now.toISOString()
+  const waitlistCutoff = new Date(now.getTime() - 10 * 60 * 1000).toISOString()
+  const dayCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()
+
+  return await db.transaction(async () => {
+    const waitlistRows = await db.unsafe(`
+      SELECT id FROM waitlist_entries
+      WHERE status = 'notified'
+        AND notified_at IS NOT NULL
+        AND julianday(notified_at) <= julianday(?)
+      LIMIT 100
+    `, [waitlistCutoff]).execute() as Array<{ id: number }>
+
+    if (waitlistRows.length > 0) {
+      const placeholders = waitlistRows.map(() => '?').join(', ')
+      await db.unsafe(
+        `UPDATE waitlist_entries SET status = 'no_show', updated_at = ? WHERE id IN (${placeholders})`,
+        [nowIso, ...waitlistRows.map(r => Number(r.id))],
+      ).execute()
+    }
+
+    const groupRows = await db.unsafe(`
+      SELECT id FROM group_orders
+      WHERE status = 'open'
+        AND julianday(created_at) <= julianday(?)
+      LIMIT 100
+    `, [dayCutoff]).execute() as Array<{ id: number }>
+
+    if (groupRows.length > 0) {
+      const placeholders = groupRows.map(() => '?').join(', ')
+      await db.unsafe(
+        `UPDATE group_orders SET status = 'cancelled', updated_at = ? WHERE id IN (${placeholders})`,
+        [nowIso, ...groupRows.map(r => Number(r.id))],
+      ).execute()
+    }
+
+    const surplusRows = await db.unsafe(`
+      SELECT sr.id
+      FROM surplus_reservations sr
+      JOIN surplus_bags sb ON sb.id = sr.surplus_bag_id
+      WHERE sr.status = 'reserved'
+        AND sb.is_active = 0
+        AND julianday(sr.created_at) <= julianday(?)
+      LIMIT 100
+    `, [dayCutoff]).execute() as Array<{ id: number }>
+
+    if (surplusRows.length > 0) {
+      const placeholders = surplusRows.map(() => '?').join(', ')
+      await db.unsafe(
+        `UPDATE surplus_reservations SET status = 'expired' WHERE id IN (${placeholders})`,
+        surplusRows.map(r => Number(r.id)),
+      ).execute()
+    }
+
+    const passRows = await db.unsafe(`
+      SELECT id FROM membership_passes
+      WHERE status = 'active'
+        AND current_period_end IS NOT NULL
+        AND current_period_end != ''
+        AND julianday(current_period_end) < julianday(?)
+      LIMIT 100
+    `, [nowIso]).execute() as Array<{ id: number }>
+
+    if (passRows.length > 0) {
+      const placeholders = passRows.map(() => '?').join(', ')
+      await db.unsafe(
+        `UPDATE membership_passes SET status = 'expired', updated_at = ? WHERE id IN (${placeholders})`,
+        [nowIso, ...passRows.map(r => Number(r.id))],
+      ).execute()
+    }
+
+    return {
+      waitlistNoShows: waitlistRows.length,
+      expiredGroupOrders: groupRows.length,
+      expiredSurplusReservations: surplusRows.length,
+      expiredMembershipPasses: passRows.length,
+    }
+  }, sqliteWriteOptions())
+}

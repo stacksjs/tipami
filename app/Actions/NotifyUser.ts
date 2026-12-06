@@ -33,7 +33,7 @@ export default new Action({
    */
   validations: {
     id: { rule: schema.number().integer().positive().required() },
-    name: { rule: schema.string().min(5).max(100).required() },
+    name: { rule: schema.string().min(1).max(100).required() },
   },
 
   async handle(user) {
