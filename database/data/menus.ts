@@ -30,6 +30,7 @@ export interface SeedMenuItem {
   priceCents: number
   prepMinutes?: number
   allergens?: string[]
+  dietaryTags?: string[]
   modifierGroups?: SeedModifierGroup[]
 }
 
@@ -1565,6 +1566,102 @@ export const MENUS: Record<string, SeedMenuSection[]> = {
         { name: 'Peaches', description: 'Two pounds. Eat them over the sink.', priceCents: 900 },
         { name: 'Pluots', description: 'Two pounds, dappled ones are the good ones.', priceCents: 950 },
         { name: 'Meyer Lemons', description: 'A dozen, off the old tree.', priceCents: 700 },
+      ],
+    },
+  ],
+
+  'ocean-park-taqueria': [
+    {
+      name: 'Tacos & Bowls',
+      items: [
+        { name: 'Carne Asada Street Tacos (3)', description: 'Charred skirt steak, salsa verde, onion, cilantro on heirloom corn.', priceCents: 1390, prepMinutes: 12, dietaryTags: ['gluten-free'] },
+        { name: 'Roasted Cauliflower Tacos (3)', description: 'Al pastor spiced cauliflower, charred pineapple, avocado crema.', priceCents: 1250, prepMinutes: 12, dietaryTags: ['vegan', 'vegetarian', 'gluten-free'] },
+        { name: 'Baja Fish Burrito Bowl', description: 'Cilantro lime rice, black beans, cabbage slaw, chipotle crema.', priceCents: 1590, prepMinutes: 14, dietaryTags: ['gluten-free'] },
+      ],
+    },
+  ],
+
+  'main-street-poke-greens': [
+    {
+      name: 'Signature Bowls',
+      items: [
+        { name: 'Santa Monica Ahi Poke Bowl', description: 'Line-caught ahi tuna, avocado, cucumber, edamame, crispy shallots.', priceCents: 1750, prepMinutes: 10, dietaryTags: ['gluten-free', 'dairy-free'] },
+        { name: 'Sesame Miso Tofu Bowl', description: 'Organic roasted tofu, brown rice, pickled ginger, seaweed salad.', priceCents: 1490, prepMinutes: 10, dietaryTags: ['vegan', 'vegetarian', 'dairy-free'] },
+        { name: 'Green Goddess Citrus Salad', description: 'Baby kale, charred broccolini, avocado, toasted pumpkin seeds.', priceCents: 1350, prepMinutes: 8, dietaryTags: ['vegan', 'vegetarian', 'gluten-free'] },
+      ],
+    },
+  ],
+
+  'gasthaus-am-stiftsplatz': [
+    {
+      name: 'Münsterländer Klassiker',
+      items: [
+        { name: 'Zwiebelrostbraten vom Weiderind', description: 'Mit geschmorten Zwiebeln, Bratkartoffeln und grünem Bohnensalat.', priceCents: 2390, prepMinutes: 22, dietaryTags: ['gluten-free'] },
+        { name: 'Baumberger Gemüsepfanne', description: 'Ofengeröstetes Wurzelgemüse, Kräuterseitlinge und Kartoffelstampf.', priceCents: 1650, prepMinutes: 18, dietaryTags: ['vegan', 'vegetarian', 'gluten-free'] },
+        { name: 'Westfälisches Zwiebelfleisch', description: 'Zart geschmort mit Salzkartoffeln und hausgemachtem Meerrettich.', priceCents: 1890, prepMinutes: 20 },
+      ],
+    },
+  ],
+
+  'trattoria-stever': [
+    {
+      name: 'Holzofenpizza & Pasta',
+      items: [
+        { name: 'Pizza Margherita Bufala', description: 'San-Marzano-Tomaten, Büffelmozzarella und frisches Basilikum.', priceCents: 1350, prepMinutes: 14, allergens: ['gluten', 'dairy'], dietaryTags: ['vegetarian'] },
+        { name: 'Pizza Marinara Vegana', description: 'San-Marzano-Tomaten, gerösteter Knoblauch, Oregano und Olivenöl.', priceCents: 1150, prepMinutes: 14, allergens: ['gluten'], dietaryTags: ['vegan', 'vegetarian', 'dairy-free'] },
+        { name: 'Tagliatelle al Ragù', description: 'Hausgemachte Bandnudeln mit langsam gekochter Bolognese.', priceCents: 1590, prepMinutes: 16, allergens: ['gluten', 'egg'] },
+      ],
+    },
+  ],
+
+  'baumberger-backhaus': [
+    {
+      name: 'Brot & Gebäck',
+      items: [
+        { name: 'Baumberger Krustenbrot (750g)', description: 'Langzeitgeführter Natursauerteig mit kräftiger Kruste.', priceCents: 540, prepMinutes: 5, allergens: ['gluten'], dietaryTags: ['vegan', 'vegetarian'] },
+        { name: 'Zimt-Franzbrötchen (2 Stück)', description: 'Blättriger Hefeteig mit Zimt und karamellisiertem Zucker.', priceCents: 480, prepMinutes: 5, allergens: ['gluten', 'dairy'], dietaryTags: ['vegetarian'] },
+        { name: 'Hafer-Cappuccino', description: 'Doppelter Espresso aus Münsterländer Röstung mit Hafermilch.', priceCents: 420, prepMinutes: 4, dietaryTags: ['vegan', 'vegetarian', 'dairy-free'] },
+      ],
+    },
+  ],
+
+  'hofkueche-baumberge': [
+    {
+      name: 'Wochenkarte',
+      items: [
+        { name: 'Münsterländer Linseneintopf', description: 'Mit Suppengemüse, Majoran und frischem Bauernbrot.', priceCents: 990, prepMinutes: 15, dietaryTags: ['vegan', 'vegetarian'] },
+        { name: 'Kartoffelpuffer mit Apfelmus (4 Stück)', description: 'Knusprig ausgebacken aus regionalen Kartoffeln.', priceCents: 1050, prepMinutes: 15, dietaryTags: ['vegetarian', 'gluten-free'] },
+      ],
+    },
+  ],
+
+  'glockenstadt-grill-bowls': [
+    {
+      name: 'Bowls & Grill',
+      items: [
+        { name: 'Berkel Falafel & Hummus Bowl', description: 'Knusprige Kichererbsen-Falafel, Tahini, Tabouleh und Ofengemüse.', priceCents: 1390, prepMinutes: 14, dietaryTags: ['vegan', 'vegetarian', 'halal', 'dairy-free'] },
+        { name: 'Mediterraner Hähnchenspieß', description: 'Vom Lavasteingrill mit Kräuterreis, Tzatziki und Salat.', priceCents: 1650, prepMinutes: 16, dietaryTags: ['halal', 'gluten-free'] },
+      ],
+    },
+  ],
+
+  'luisenviertel-ramen-bao': [
+    {
+      name: 'Ramen & Bao',
+      items: [
+        { name: 'Creamy Vegan Miso Ramen', description: 'Geröstete Sesam-Miso-Brühe, Pak Choi, Mais, Shiitake und Nori.', priceCents: 1550, prepMinutes: 15, allergens: ['gluten', 'soy'], dietaryTags: ['vegan', 'vegetarian', 'dairy-free'] },
+        { name: 'Shoyu Chicken Ramen', description: 'Klare Hühnerbrühe, Ajitsuke-Ei, Frühlingslauch und Chashu.', priceCents: 1690, prepMinutes: 15, allergens: ['gluten', 'soy', 'egg'] },
+        { name: 'Crispy Tofu Bao (2 Stück)', description: 'Gedämpfte Hefebrötchen mit Hoisin-Tofu, Gurke und Erdnüssen.', priceCents: 1150, prepMinutes: 12, allergens: ['gluten', 'soy', 'peanuts'], dietaryTags: ['vegan', 'vegetarian'] },
+      ],
+    },
+  ],
+
+  'bergische-sauerteig-stube': [
+    {
+      name: 'Sauerteig & Kaffee',
+      items: [
+        { name: 'Wuppertaler Roggenmischbrot', description: '48 Stunden Teigruhe, saftige Krume und krosse Kruste.', priceCents: 580, prepMinutes: 5, allergens: ['gluten'], dietaryTags: ['vegan', 'vegetarian'] },
+        { name: 'Kardamom-Knoten', description: 'Frisch gemahlener Kardamom und Bio-Butter.', priceCents: 390, prepMinutes: 5, allergens: ['gluten', 'dairy'], dietaryTags: ['vegetarian'] },
       ],
     },
   ],

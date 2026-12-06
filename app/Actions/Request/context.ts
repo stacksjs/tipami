@@ -5,6 +5,16 @@ export function requestQuery(): Record<string, string> {
   return useRequestEvent().query
 }
 
+/** A single cookie from the current request, or null during a static build. */
+export function requestCookie(name: string): string | null {
+  try {
+    return useRequestEvent().cookies?.[name] ?? null
+  }
+  catch {
+    return null
+  }
+}
+
 /** Locale chosen by the views server, with the app default for requestless renders. */
 export function requestLocale(): string {
   return scopedRequestSnapshot()?.locale || config.app?.locale || 'en'

@@ -38,17 +38,30 @@ function deliveryEstimate(business: BusinessResult): string {
 
 export function discoveryListing(business: BusinessResult, currency: string, locale: string, translate: Translate) {
   const eta = deliveryEstimate(business)
+  const feeCents = eta ? deliveryFee(business.distanceMeters ?? 0) : null
+  const tier = Math.max(1, Math.min(4, Number(business.priceTier) || 2))
+  const shortMark = currency.trim().length <= 1 ? currency.trim() : currency.trim()
+  const priceLabel = shortMark.length <= 1
+    ? shortMark.repeat(tier)
+    : `${shortMark} ${'·'.repeat(tier)}`
+  const dishNames = (business.matchingDishes ?? []).map(d => d.name).join(' ')
 
   return {
     slug: business.slug,
     name: business.name,
+    city: business.city,
     type: business.type,
     cuisine: business.cuisine,
-    price: currency.repeat(Math.max(1, Math.min(4, Number(business.priceTier) || 2))),
+    price: priceLabel,
+    priceTier: tier,
     rating: business.ratingAverage,
     ratingCount: business.ratingCount,
     localsRecommended: Boolean(business.localsRecommended),
     activeSurplusCount: Number(business.activeSurplusCount ?? 0),
+    hasActivePromo: Boolean(business.hasActivePromo),
+    isClaimed: Boolean(business.isClaimed),
+    dietaryTags: Array.isArray(business.dietaryTags) ? business.dietaryTags : [],
+    estimatedEtaMinutes: Number(business.estimatedEtaMinutes ?? 30),
     distance: business.distanceMeters === null ? '' : formatDistance(business.distanceMeters, locale),
     distanceMeters: business.distanceMeters,
     openLabel: openingHours(business, translate),
@@ -59,8 +72,10 @@ export function discoveryListing(business: BusinessResult, currency: string, loc
     offersPickup: business.offersPickup,
     offersDineIn: business.offersDineIn,
     eta,
-    deliveryFee: eta ? currency + (deliveryFee(business.distanceMeters ?? 0) / 100).toFixed(2) : '',
-    haystack: `${business.name} ${business.cuisine} ${business.city} ${business.description}`.toLowerCase(),
+    deliveryFeeCents: feeCents ?? 0,
+    hasDeliveryFee: feeCents !== null,
+    deliveryFee: feeCents !== null ? currency + (feeCents / 100).toFixed(2) : '',
+    haystack: `${business.name} ${business.cuisine} ${business.city} ${business.description} ${(business.dietaryTags ?? []).join(' ')} ${dishNames}`.toLowerCase(),
     lat: business.latitude,
     lng: business.longitude,
     photoId: business.photoId,

@@ -1,0 +1,193 @@
+<script server>
+import { currentLocale, t } from '../../app/Actions/Locale/translate'
+
+export const currentCity = String($props.currentCity || 'Los Angeles')
+export const currentCountry = String($props.currentCountry || '')
+export const targetPath = String($props.targetPath || '/discover')
+export const compact = $props.compact === true || $props.compact === 'true'
+const locale = currentLocale()
+export const pickerPrefix = locale === 'en' ? '' : `/${locale}`
+export const pickerTarget = `${pickerPrefix}${targetPath.startsWith('/') ? targetPath : `/${targetPath}`}`
+export const pickerStrings = JSON.stringify({
+  'location.use_my_location': t('location.use_my_location'),
+  'location.locating': t('location.locating'),
+  'location.gps_unavailable': t('location.gps_unavailable'),
+})
+
+defineClientPayload({ currentCity, currentCountry, pickerTarget })
+</script>
+
+<div class="inline-flex relative" data-testid="global-location-picker" x-ref="pickerRoot">
+  <div hidden data-i18n-strings="{{ pickerStrings }}"></div>
+  <button
+    type="button"
+    class="inline-flex gap-1.5 items-center px-3 min-h-11 font-semibold text-[13.5px] rounded-full transition-colors cursor-pointer"
+    style="background: var(--paper-sunken); color: var(--ink); border: 1px solid var(--line)"
+    :aria-expanded="open() ? 'true' : 'false'"
+    aria-haspopup="dialog"
+    @click="toggleOpen()"
+  >
+    <i class="flex-none h-4 w-4 i-hugeicons-location-01" style="color: var(--action)" aria-hidden="true"></i>
+    <span class="max-w-[140px] truncate">{{ selectedLabel() }}</span>
+    <i class="flex-none h-3.5 w-3.5 i-hugeicons-arrow-down-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+  </button>
+
+  <div
+    :if="open()"
+    x-cloak
+    class="absolute right-0 top-full z-50 sm:left-0 sm:right-auto mt-2 p-3 max-w-[90vw] w-[320px] rounded-2xl shadow-xl"
+    style="background: var(--paper-raised); border: 1px solid var(--line)"
+    role="dialog"
+    aria-modal="true"
+    aria-label="{{ t('location.pick_city') }}"
+  >
+    <div class="flex gap-2 items-center px-3 py-2 rounded-xl" style="background: var(--paper-sunken); border: 1px solid var(--line)">
+      <i class="flex-none h-4 w-4 i-hugeicons-search-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+      <input
+        type="search"
+        :value="query()"
+        @input="onSearch($event.target.value)"
+        placeholder="{{ t('location.search_placeholder') }}"
+        aria-label="{{ t('location.search_placeholder') }}"
+        autocomplete="off"
+        class="flex-1 min-w-0 text-[13.5px] bg-transparent outline-none"
+      >
+    </div>
+
+    <button
+      type="button"
+      class="flex gap-2 items-center mt-2 px-3 py-2 min-h-11 w-full font-semibold text-[13px] text-left rounded-xl transition-colors cursor-pointer"
+      style="background: var(--accent-soft); color: var(--accent)"
+      :disabled="locating() || choosing()"
+      @click="useMyLocation()"
+    >
+      <i class="flex-none h-4 w-4 i-hugeicons-target-02" aria-hidden="true"></i>
+      <span>{{ locating() ? locatingLabel : nearMeLabel }}</span>
+    </button>
+
+    <p :if="locationError()" role="alert" class="mt-2 px-1 text-[12px]" style="color: var(--accent)">{{ locationError() }}</p>
+
+    <div class="overflow-y-auto mt-2.5 space-y-1 max-h-64" aria-live="polite">
+      <div :if="loading()" class="px-2 py-3 text-[12.5px]" style="color: var(--ink-soft)">
+        {{ t('location.locating') }}
+      </div>
+      <button
+        :for="item in options()"
+        :key="item.slug + '-' + item.countryCode + '-' + item.latitude"
+        type="button"
+        class="flex gap-2.5 items-center justify-between px-3 py-2 min-h-11 w-full text-left rounded-xl hover:opacity-85 transition-opacity cursor-pointer"
+        style="background: var(--paper)"
+        :disabled="choosing()"
+        @click="choose(item)"
+      >
+        <span class="min-w-0">
+          <span class="block font-semibold text-[13.5px] truncate" style="color: var(--ink)">{{ item.name }}</span>
+          <span class="block text-[11.5px] truncate" style="color: var(--ink-soft)">{{ item.subtitle || item.countryName }}</span>
+        </span>
+        <span
+          :if="item.listingCount > 0"
+          class="shrink-0 px-2 py-0.5 font-semibold tabular-nums text-[11px] rounded-full"
+          style="background: var(--paper-sunken); color: var(--ink-soft)"
+        >
+          {{ item.listingCount }}
+        </span>
+      </button>
+
+      <p :if="!loading() && options().length === 0" class="px-2 py-3 text-[12.5px]" style="color: var(--ink-soft)">
+        {{ t('location.no_city_match') }}
+      </p>
+    </div>
+  </div>
+</div>
+
+<script client lang="ts">
+import type { ClientLocationOption } from '../functions/location-picker'
+import { detectBrowserLocation, fetchLocations, locationHrefFor, selectVisitorLocation } from '../functions/location-picker'
+import { say } from '../functions/i18n'
+
+const cityLabel = state(String({{ currentCity }} || 'Los Angeles'))
+const countryLabel = state(String({{ currentCountry }} || ''))
+const targetUrlBase = String({{ pickerTarget }} || '/discover')
+const open = state(false)
+const query = state('')
+const options = state<ClientLocationOption[]>([])
+const loading = state(false)
+const locating = state(false)
+const choosing = state(false)
+const locationError = state('')
+
+const nearMeLabel = say('location.use_my_location', 'Use my current location')
+const locatingLabel = say('location.locating', 'Finding your city...')
+const selectedLabel = derived(() => countryLabel() ? `${cityLabel()}, ${countryLabel()}` : cityLabel())
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let loadSeq = 0
+
+async function loadOptions(q: string): Promise<void> {
+  const seq = ++loadSeq
+  loading.set(true)
+  const list = await fetchLocations(q, 10)
+  if (seq !== loadSeq)
+    return
+  options.set(list)
+  loading.set(false)
+}
+
+function toggleOpen(): void {
+  const next = !open()
+  open.set(next)
+  locationError.set('')
+  if (next && options().length === 0)
+    void loadOptions('')
+}
+
+function onSearch(value: string): void {
+  query.set(value)
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    void loadOptions(value)
+  }, 180)
+}
+
+async function choose(item: ClientLocationOption): Promise<void> {
+  if (choosing())
+    return
+  choosing.set(true)
+  open.set(false)
+  cityLabel.set(item.name)
+  countryLabel.set(item.countryCode)
+  try {
+    await selectVisitorLocation(item)
+    const nextHref = locationHrefFor(targetUrlBase, item)
+    globalThis.location.assign(nextHref)
+  }
+  finally {
+    choosing.set(false)
+  }
+}
+
+async function useMyLocation(): Promise<void> {
+  locating.set(true)
+  locationError.set('')
+  const detected = await detectBrowserLocation()
+  locating.set(false)
+  if (!detected) {
+    locationError.set(say('location.gps_unavailable', 'Could not detect location. Search any city above.'))
+    return
+  }
+  await choose(detected)
+}
+
+useEventListener('keydown', (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && open())
+    open.set(false)
+})
+useEventListener('pointerdown', (event: PointerEvent) => {
+  if (!open())
+    return
+  const target = event.target as HTMLElement | null
+  if (!target?.closest?.('[data-testid="global-location-picker"]'))
+    open.set(false)
+})
+onDestroy(() => clearTimeout(searchTimer))
+</script>

@@ -5,9 +5,7 @@
  * hand: the curated listings live in `businesses.ts`, which is where a
  * correction belongs.
  *
- * These businesses have agreed to nothing. They are listed and searchable and
- * that is all: no reviews, no orders, and a claim form that leads with taking
- * the listing down. Data from OpenStreetMap contributors, ODbL.
+ * Data from OpenStreetMap contributors, ODbL.
  */
 
 import type { SeedBusiness } from './businesses'
@@ -1115,5 +1113,1417 @@ export const OSM_LISTINGS_GESCHER: SeedBusiness[] = [
         "close": 1080
       }
     ]
+  },
+  {
+    "name": "Pizzaria Pascha",
+    "source": "osm",
+    "sourceId": "node/244499297",
+    "slug": "gescher-pizzaria-pascha",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.893137,
+    "longitude": 6.987185,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Ibo Döner",
+    "source": "osm",
+    "sourceId": "node/244499298",
+    "slug": "gescher-ibo-doner",
+    "type": "restaurant",
+    "cuisine": "Pizza, Kebab",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.893804,
+    "longitude": 6.987425,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Anna van'n Hook",
+    "source": "osm",
+    "sourceId": "node/268999998",
+    "slug": "gescher-anna-van-n-hook",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Lange Straße 1",
+    "city": "Velen",
+    "postalCode": "46342",
+    "phone": "+49 2863 9243801",
+    "latitude": 51.887783,
+    "longitude": 6.920453,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Uli,s Treff",
+    "source": "osm",
+    "sourceId": "node/286447333",
+    "slug": "gescher-uli-s-treff",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Ruthmannstraße 1",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "latitude": 51.892142,
+    "longitude": 7.042485,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Velener Grillstube",
+    "source": "osm",
+    "sourceId": "node/573531105",
+    "slug": "gescher-velener-grillstube",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Coesfelder Straße 29",
+    "city": "Velen",
+    "postalCode": "46342",
+    "latitude": 51.895643,
+    "longitude": 6.987792,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": [
+      {
+        "day": 1,
+        "open": 690,
+        "close": 1290
+      },
+      {
+        "day": 2,
+        "open": 690,
+        "close": 1290
+      },
+      {
+        "day": 3,
+        "open": 690,
+        "close": 1290
+      },
+      {
+        "day": 4,
+        "open": 690,
+        "close": 1290
+      },
+      {
+        "day": 5,
+        "open": 690,
+        "close": 1290
+      },
+      {
+        "day": 6,
+        "open": 690,
+        "close": 1290
+      },
+      {
+        "day": 0,
+        "open": 690,
+        "close": 1290
+      }
+    ]
+  },
+  {
+    "name": "Restaurant Ferres",
+    "source": "osm",
+    "sourceId": "node/634131181",
+    "slug": "gescher-restaurant-ferres",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Hauskampstraße 44",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "website": "https://www.pipos.de/",
+    "latitude": 51.956897,
+    "longitude": 7.009812,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Kellmann",
+    "source": "osm",
+    "sourceId": "node/679041600",
+    "slug": "gescher-kellmann",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Kirchplatz 8",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "website": "https://imbiss-kellmann.de/",
+    "latitude": 51.95666,
+    "longitude": 7.005442,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": [
+      {
+        "day": 1,
+        "open": 720,
+        "close": 1260
+      },
+      {
+        "day": 2,
+        "open": 720,
+        "close": 1260
+      },
+      {
+        "day": 3,
+        "open": 720,
+        "close": 1260
+      },
+      {
+        "day": 4,
+        "open": 720,
+        "close": 1260
+      },
+      {
+        "day": 5,
+        "open": 720,
+        "close": 1260
+      },
+      {
+        "day": 6,
+        "open": 720,
+        "close": 1260
+      },
+      {
+        "day": 0,
+        "open": 960,
+        "close": 1260
+      }
+    ]
+  },
+  {
+    "name": "Berliner Tor",
+    "source": "osm",
+    "sourceId": "node/691946156",
+    "slug": "gescher-berliner-tor",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.951092,
+    "longitude": 7.013283,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": [
+      {
+        "day": 1,
+        "open": 660,
+        "close": 1260
+      },
+      {
+        "day": 2,
+        "open": 660,
+        "close": 1260
+      },
+      {
+        "day": 3,
+        "open": 660,
+        "close": 1260
+      },
+      {
+        "day": 4,
+        "open": 660,
+        "close": 1260
+      },
+      {
+        "day": 5,
+        "open": 660,
+        "close": 1260
+      },
+      {
+        "day": 6,
+        "open": 1020,
+        "close": 1260
+      },
+      {
+        "day": 0,
+        "open": 990,
+        "close": 1260
+      }
+    ]
+  },
+  {
+    "name": "Zur Kanne",
+    "source": "osm",
+    "sourceId": "node/761129158",
+    "slug": "gescher-zur-kanne",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Hauptstraße 33",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "latitude": 51.956349,
+    "longitude": 7.006665,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Geschers Schnellrestaurant",
+    "source": "osm",
+    "sourceId": "node/793916984",
+    "slug": "gescher-geschers-schnellrestaurant",
+    "type": "restaurant",
+    "cuisine": "Fast Food",
+    "description": "",
+    "address": "Stadtlohner Straße 29",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "latitude": 51.958359,
+    "longitude": 6.997451,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Ciao-Ciao",
+    "source": "osm",
+    "sourceId": "node/805001726",
+    "slug": "gescher-ciao-ciao",
+    "type": "restaurant",
+    "cuisine": "Pizza",
+    "description": "",
+    "address": "Hauptstraße 16",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "website": "https://pizzeria-ciaociao.de/",
+    "latitude": 51.956639,
+    "longitude": 7.007798,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Grill am Ring",
+    "source": "osm",
+    "sourceId": "node/816474333",
+    "slug": "gescher-grill-am-ring",
+    "type": "restaurant",
+    "cuisine": "Pizza",
+    "description": "",
+    "address": "Schlesierring 23",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "latitude": 51.947827,
+    "longitude": 7.014227,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Holtwicker Dorfgrill",
+    "source": "osm",
+    "sourceId": "node/861313515",
+    "slug": "gescher-holtwicker-dorfgrill",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 52.005151,
+    "longitude": 7.128976,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Mocca Pub",
+    "source": "osm",
+    "sourceId": "node/873930487",
+    "slug": "gescher-mocca-pub",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.895182,
+    "longitude": 6.986746,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Zum Stadtpark",
+    "source": "osm",
+    "sourceId": "node/928804154",
+    "slug": "gescher-zum-stadtpark",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Prozessionsweg 8",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "latitude": 51.950595,
+    "longitude": 7.00474,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Vona Grill",
+    "source": "osm",
+    "sourceId": "node/1923308076",
+    "slug": "gescher-vona-grill",
+    "type": "restaurant",
+    "cuisine": "Kebab",
+    "description": "",
+    "address": "Hauskampstraße 15",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "latitude": 51.955246,
+    "longitude": 7.010582,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "IBO Grill",
+    "source": "osm",
+    "sourceId": "node/4208824456",
+    "slug": "gescher-ibo-grill",
+    "type": "restaurant",
+    "cuisine": "Kebab",
+    "description": "",
+    "address": "Lange Straße 49",
+    "city": "Velen",
+    "postalCode": "46342",
+    "phone": "+49 2863 383570",
+    "website": "https://www.ibo-grill-ramsdorf.de/",
+    "latitude": 51.885559,
+    "longitude": 6.918835,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "San Remo",
+    "source": "osm",
+    "sourceId": "node/5578843573",
+    "slug": "gescher-san-remo",
+    "type": "cafe",
+    "cuisine": "Ice Cream",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.886764,
+    "longitude": 6.918834,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Pub Boulevard",
+    "source": "osm",
+    "sourceId": "node/6068019955",
+    "slug": "gescher-pub-boulevard",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Hauskampstraße 33",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "latitude": 51.956598,
+    "longitude": 7.010008,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Wirtschaft Fork 1870",
+    "source": "osm",
+    "sourceId": "node/6981571171",
+    "slug": "gescher-wirtschaft-fork-1870",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Coesfelder Straße 13",
+    "city": "Velen",
+    "postalCode": "46342",
+    "website": "https://vivatvelen.de/",
+    "latitude": 51.895622,
+    "longitude": 6.98666,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Dorfgrill Hochmoor",
+    "source": "osm",
+    "sourceId": "node/9162064997",
+    "slug": "gescher-dorfgrill-hochmoor",
+    "type": "restaurant",
+    "cuisine": "Pizza, Kebab",
+    "description": "",
+    "address": "Velener Straße 41",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "phone": "+49 2863 3836399",
+    "website": "https://www.dorfgrillhochmoor-gescher.de/",
+    "latitude": 51.89642,
+    "longitude": 7.030606,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Spieker im Losbergpark",
+    "source": "osm",
+    "sourceId": "way/95586355",
+    "slug": "gescher-spieker-im-losbergpark",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Losberg 5",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.997978,
+    "longitude": 6.921727,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Zum Alten Dyk",
+    "source": "osm",
+    "sourceId": "way/108436089",
+    "slug": "gescher-zum-alten-dyk",
+    "type": "restaurant",
+    "cuisine": "Regional",
+    "description": "",
+    "address": "Alter Dyk 2",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.991545,
+    "longitude": 6.930598,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Classic Motor Café",
+    "source": "osm",
+    "sourceId": "way/108436127",
+    "slug": "gescher-classic-motor-cafe",
+    "type": "cafe",
+    "cuisine": "Coffee",
+    "description": "",
+    "address": "Immingfeldweg 147",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.975227,
+    "longitude": 6.939971,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Canario",
+    "source": "osm",
+    "sourceId": "way/116936991",
+    "slug": "gescher-canario",
+    "type": "restaurant",
+    "cuisine": "Italian",
+    "description": "",
+    "address": "Alte Poststraße 15",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "phone": "+49 2563 2056 444",
+    "website": "https://www.canario-stadtlohn.de",
+    "latitude": 51.99246,
+    "longitude": 6.91528,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Forum",
+    "source": "osm",
+    "sourceId": "way/118706977",
+    "slug": "gescher-forum",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Dufkampstraße 22",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.99324,
+    "longitude": 6.919196,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Rimio - Asia Fusion",
+    "source": "osm",
+    "sourceId": "way/118706978",
+    "slug": "gescher-rimio-asia-fusion",
+    "type": "restaurant",
+    "cuisine": "Asian",
+    "description": "",
+    "address": "Dufkampstraße 24",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.993308,
+    "longitude": 6.919536,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Pizza Doy",
+    "source": "osm",
+    "sourceId": "way/118714061",
+    "slug": "gescher-pizza-doy",
+    "type": "restaurant",
+    "cuisine": "Pizza, Kebab",
+    "description": "",
+    "address": "Dufkampstraße 7",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "website": "https://www.pizza-doy.de/",
+    "latitude": 51.993326,
+    "longitude": 6.917977,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Alte Krone",
+    "source": "osm",
+    "sourceId": "way/118714062",
+    "slug": "gescher-alte-krone",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Markt 12",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.993279,
+    "longitude": 6.917208,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Auszeit",
+    "source": "osm",
+    "sourceId": "way/118714065",
+    "slug": "gescher-auszeit",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Markt 9",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "website": "https://auszeit-stadtlohn.de/",
+    "latitude": 51.99306,
+    "longitude": 6.916624,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Kappelhoff",
+    "source": "osm",
+    "sourceId": "way/118900285",
+    "slug": "gescher-kappelhoff",
+    "type": "bakery",
+    "cuisine": "Bakery",
+    "description": "",
+    "address": "Gutenbergstraße 2",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.989212,
+    "longitude": 6.900861,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Tar'oz Burger & Bowls",
+    "source": "osm",
+    "sourceId": "way/121077011",
+    "slug": "gescher-tar-oz-burger-bowls",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Dufkampstraße 59",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "website": "https://www.tar-oz.de",
+    "latitude": 51.993123,
+    "longitude": 6.924453,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Kettlerhaus",
+    "source": "osm",
+    "sourceId": "way/121672112",
+    "slug": "gescher-kettlerhaus",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Grabenstraße 41",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.99293,
+    "longitude": 6.914662,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Eiscafe Arcobaleno",
+    "source": "osm",
+    "sourceId": "way/121789098",
+    "slug": "gescher-eiscafe-arcobaleno",
+    "type": "cafe",
+    "cuisine": "Ice Cream",
+    "description": "",
+    "address": "Mühlenstraße 9",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.993575,
+    "longitude": 6.916085,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Zur Uhle",
+    "source": "osm",
+    "sourceId": "way/121789104",
+    "slug": "gescher-zur-uhle",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Mühlenstraße 10",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.993714,
+    "longitude": 6.916492,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Eiscafe Pinnochio",
+    "source": "osm",
+    "sourceId": "way/121796346",
+    "slug": "gescher-eiscafe-pinnochio",
+    "type": "cafe",
+    "cuisine": "Ice Cream",
+    "description": "",
+    "address": "Klosterstraße 17",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.991281,
+    "longitude": 6.918364,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Zum Töpferkrug",
+    "source": "osm",
+    "sourceId": "way/122242822",
+    "slug": "gescher-zum-topferkrug",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Hegebrockstraße 13",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.989139,
+    "longitude": 6.915718,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Snack Master",
+    "source": "osm",
+    "sourceId": "way/122304190",
+    "slug": "gescher-snack-master",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Eschstraße 66",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.988253,
+    "longitude": 6.911121,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Gaststätte Gambrinus",
+    "source": "osm",
+    "sourceId": "way/122304199",
+    "slug": "gescher-gaststatte-gambrinus",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Eschstraße 65",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.988027,
+    "longitude": 6.912075,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Eiskönig",
+    "source": "osm",
+    "sourceId": "way/122505408",
+    "slug": "gescher-eiskonig",
+    "type": "cafe",
+    "cuisine": "Ice Cream",
+    "description": "",
+    "address": "Agnesstraße 8",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.990897,
+    "longitude": 6.931507,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Café & Drive",
+    "source": "osm",
+    "sourceId": "way/122947899",
+    "slug": "gescher-cafe-drive",
+    "type": "cafe",
+    "cuisine": "Coffee",
+    "description": "",
+    "address": "Eschstraße 49",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.988877,
+    "longitude": 6.913115,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "28 Bar & Bistro",
+    "source": "osm",
+    "sourceId": "way/124228555",
+    "slug": "gescher-28-bar-bistro",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Eschstraße 28",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.990521,
+    "longitude": 6.915625,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Lobbe",
+    "source": "osm",
+    "sourceId": "way/127102994",
+    "slug": "gescher-lobbe",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Josefstraße 26",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.992338,
+    "longitude": 6.911098,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Delen Grill",
+    "source": "osm",
+    "sourceId": "way/129208545",
+    "slug": "gescher-delen-grill",
+    "type": "restaurant",
+    "cuisine": "Kebab, Pizza",
+    "description": "",
+    "address": "Klosterstraße 4",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "phone": "+49 2563 905030",
+    "website": "https://www.delen-grill.de/",
+    "latitude": 51.990489,
+    "longitude": 6.916338,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Spezialbäckerei & Conditorei Zumbusch",
+    "source": "osm",
+    "sourceId": "way/130006616",
+    "slug": "gescher-spezialbackerei-conditorei-zumbusch",
+    "type": "bakery",
+    "cuisine": "Bakery",
+    "description": "",
+    "address": "Stegerstraße 1",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "phone": "+49 2563 4929",
+    "website": "https://www.baeckerei-zumbusch.de/",
+    "latitude": 51.992241,
+    "longitude": 6.917708,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Back König",
+    "source": "osm",
+    "sourceId": "way/132939839",
+    "slug": "gescher-back-konig",
+    "type": "bakery",
+    "cuisine": "Bakery",
+    "description": "",
+    "address": "Eschstraße 12",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.99176,
+    "longitude": 6.916409,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": [
+      {
+        "day": 1,
+        "open": 390,
+        "close": 1110
+      },
+      {
+        "day": 2,
+        "open": 390,
+        "close": 1110
+      },
+      {
+        "day": 3,
+        "open": 390,
+        "close": 1110
+      },
+      {
+        "day": 4,
+        "open": 390,
+        "close": 1110
+      },
+      {
+        "day": 5,
+        "open": 390,
+        "close": 1110
+      },
+      {
+        "day": 6,
+        "open": 390,
+        "close": 1020
+      },
+      {
+        "day": 0,
+        "open": 480,
+        "close": 1020
+      }
+    ]
+  },
+  {
+    "name": "Truck Stop",
+    "source": "osm",
+    "sourceId": "way/134199341",
+    "slug": "gescher-truck-stop",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.985949,
+    "longitude": 6.901427,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Angelparadies Hochmoor",
+    "source": "osm",
+    "sourceId": "way/177683464",
+    "slug": "gescher-angelparadies-hochmoor",
+    "type": "cafe",
+    "cuisine": "Coffee",
+    "description": "",
+    "address": "Hochmoor 104a",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "latitude": 51.902407,
+    "longitude": 7.019541,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Akropolis Grill",
+    "source": "osm",
+    "sourceId": "way/183440929",
+    "slug": "gescher-akropolis-grill",
+    "type": "restaurant",
+    "cuisine": "Greek",
+    "description": "",
+    "address": "Ramsdorfer Straße 58",
+    "city": "Velen",
+    "postalCode": "46342",
+    "phone": "+49 2863 9243636",
+    "website": "http://imbissvelen.de/",
+    "latitude": 51.894467,
+    "longitude": 6.97615,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": [
+      {
+        "day": 2,
+        "open": 690,
+        "close": 1350
+      },
+      {
+        "day": 3,
+        "open": 690,
+        "close": 1350
+      },
+      {
+        "day": 4,
+        "open": 690,
+        "close": 1350
+      },
+      {
+        "day": 5,
+        "open": 690,
+        "close": 1350
+      },
+      {
+        "day": 6,
+        "open": 690,
+        "close": 1350
+      },
+      {
+        "day": 0,
+        "open": 690,
+        "close": 1350
+      }
+    ]
+  },
+  {
+    "name": "Best Ancona",
+    "source": "osm",
+    "sourceId": "way/248699893",
+    "slug": "gescher-best-ancona",
+    "type": "restaurant",
+    "cuisine": "Pizza",
+    "description": "",
+    "address": "Dufkampstraße 25",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.993547,
+    "longitude": 6.91939,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "UferLos",
+    "source": "osm",
+    "sourceId": "way/260690462",
+    "slug": "gescher-uferlos",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Pfeifenofen 2",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.994437,
+    "longitude": 6.915644,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Haus Wübbeling",
+    "source": "osm",
+    "sourceId": "way/288768240",
+    "slug": "gescher-haus-wubbeling",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Pappelallee 23",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "website": "https://haus-wuebbeling.de/",
+    "latitude": 51.900207,
+    "longitude": 7.037492,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": [
+      {
+        "day": 3,
+        "open": 1020,
+        "close": 1320
+      },
+      {
+        "day": 4,
+        "open": 1020,
+        "close": 1320
+      },
+      {
+        "day": 5,
+        "open": 1020,
+        "close": 1320
+      },
+      {
+        "day": 6,
+        "open": 1020,
+        "close": 1320
+      },
+      {
+        "day": 0,
+        "open": 1020,
+        "close": 1320
+      },
+      {
+        "day": 5,
+        "open": 1020,
+        "close": 1440
+      },
+      {
+        "day": 6,
+        "open": 1020,
+        "close": 1440
+      }
+    ]
+  },
+  {
+    "name": "Queen's Diner",
+    "source": "osm",
+    "sourceId": "way/290265453",
+    "slug": "gescher-queen-s-diner",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "David-Roentgen-Straße 2",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.990676,
+    "longitude": 6.888171,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Bäckerei Schlüter",
+    "source": "osm",
+    "sourceId": "way/643179070",
+    "slug": "gescher-backerei-schluter",
+    "type": "bakery",
+    "cuisine": "Bakery",
+    "description": "",
+    "address": "Bahnhofstraße 55",
+    "city": "Gescher",
+    "postalCode": "48712",
+    "website": "https://cafe-drive-in.de/",
+    "latitude": 51.948621,
+    "longitude": 7.016586,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": [
+      {
+        "day": 1,
+        "open": 390,
+        "close": 1200
+      },
+      {
+        "day": 2,
+        "open": 390,
+        "close": 1200
+      },
+      {
+        "day": 3,
+        "open": 390,
+        "close": 1200
+      },
+      {
+        "day": 4,
+        "open": 390,
+        "close": 1200
+      },
+      {
+        "day": 5,
+        "open": 390,
+        "close": 1200
+      },
+      {
+        "day": 6,
+        "open": 420,
+        "close": 1080
+      },
+      {
+        "day": 0,
+        "open": 420,
+        "close": 660
+      }
+    ]
+  },
+  {
+    "name": "Rumpelkammer",
+    "source": "osm",
+    "sourceId": "way/810866283",
+    "slug": "gescher-rumpelkammer",
+    "type": "bar",
+    "cuisine": "",
+    "description": "",
+    "address": "Mühlenstraße 18",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.994412,
+    "longitude": 6.916248,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Imbiss am Freudenberg",
+    "source": "osm",
+    "sourceId": "way/1030774145",
+    "slug": "gescher-imbiss-am-freudenberg",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "Birkenweg 11-13",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 52.003871,
+    "longitude": 6.914083,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Johannes-Café",
+    "source": "osm",
+    "sourceId": "way/1091295734",
+    "slug": "gescher-johannes-cafe",
+    "type": "cafe",
+    "cuisine": "Coffee",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.997078,
+    "longitude": 6.92196,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Essmanns Backstube",
+    "source": "osm",
+    "sourceId": "way/1305542160",
+    "slug": "gescher-essmanns-backstube",
+    "type": "cafe",
+    "cuisine": "Coffee",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.994085,
+    "longitude": 6.918779,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": [
+      {
+        "day": 1,
+        "open": 420,
+        "close": 1200
+      },
+      {
+        "day": 2,
+        "open": 420,
+        "close": 1200
+      },
+      {
+        "day": 3,
+        "open": 420,
+        "close": 1200
+      },
+      {
+        "day": 4,
+        "open": 420,
+        "close": 1200
+      },
+      {
+        "day": 5,
+        "open": 420,
+        "close": 1200
+      },
+      {
+        "day": 6,
+        "open": 420,
+        "close": 1200
+      },
+      {
+        "day": 0,
+        "open": 420,
+        "close": 1020
+      }
+    ]
+  },
+  {
+    "name": "Bäckerei Terschluse",
+    "source": "osm",
+    "sourceId": "way/1306389111",
+    "slug": "gescher-backerei-terschluse",
+    "type": "bakery",
+    "cuisine": "Bakery",
+    "description": "",
+    "address": "Timpenweide 2",
+    "city": "Stadtlohn",
+    "postalCode": "48703",
+    "latitude": 51.997275,
+    "longitude": 6.915714,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": [
+      {
+        "day": 1,
+        "open": 360,
+        "close": 1080
+      },
+      {
+        "day": 2,
+        "open": 360,
+        "close": 1080
+      },
+      {
+        "day": 3,
+        "open": 360,
+        "close": 1080
+      },
+      {
+        "day": 4,
+        "open": 360,
+        "close": 1080
+      },
+      {
+        "day": 5,
+        "open": 360,
+        "close": 1080
+      },
+      {
+        "day": 6,
+        "open": 360,
+        "close": 750
+      },
+      {
+        "day": 0,
+        "open": 450,
+        "close": 660
+      }
+    ]
+  },
+  {
+    "name": "Violas'",
+    "source": "osm",
+    "sourceId": "way/1327277961",
+    "slug": "gescher-violas",
+    "type": "grocery",
+    "cuisine": "",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.993225,
+    "longitude": 6.91732,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Café Hattken",
+    "source": "osm",
+    "sourceId": "way/1346654370",
+    "slug": "gescher-cafe-hattken",
+    "type": "cafe",
+    "cuisine": "Coffee",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.991084,
+    "longitude": 6.916221,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "FIRAS Pizzashop & Co.",
+    "source": "osm",
+    "sourceId": "way/1358126631",
+    "slug": "gescher-firas-pizzashop-co",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.99392,
+    "longitude": 6.916311,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
+  },
+  {
+    "name": "Kantine Maria-Hilf",
+    "source": "osm",
+    "sourceId": "way/1481623704",
+    "slug": "gescher-kantine-maria-hilf",
+    "type": "restaurant",
+    "cuisine": "",
+    "description": "",
+    "address": "",
+    "city": "Gescher",
+    "postalCode": "",
+    "latitude": 51.991035,
+    "longitude": 6.909198,
+    "priceTier": 2,
+    "region": "gescher",
+    "hours": []
   }
 ]

@@ -334,8 +334,8 @@ async function seedBusinesses(marketIds: Record<string, number>): Promise<Record
       postal_code: seed.postalCode ?? '',
       latitude: seed.latitude,
       longitude: seed.longitude,
-      phone: '',
-      website: '',
+      phone: seed.phone ?? '',
+      website: seed.website ?? '',
       hero_image: '',
       // Only invented partners can transact. A real business listed from open
       // data has agreed to nothing, so it gets discovery and nothing else.
@@ -724,6 +724,7 @@ async function seedMenus(businessIds: Record<string, number>): Promise<number> {
           inventory_count: 0,
           preparation_time: item.prepMinutes ?? 0,
           allergens: JSON.stringify(item.allergens ?? []),
+          dietary_tags: JSON.stringify(item.dietaryTags ?? []),
           nutritional_info: '{}',
         } as never).executeTakeFirst()
 

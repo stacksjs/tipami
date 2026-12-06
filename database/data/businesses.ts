@@ -42,6 +42,8 @@ export interface SeedBusiness {
   postalCode?: string
   latitude: number
   longitude: number
+  phone?: string
+  website?: string
   priceTier: number
   /** Real business copied from open data, or an invented partner. */
   partner?: boolean
@@ -671,6 +673,36 @@ export const PARTNERS: SeedBusiness[] = [
     hours: [{ day: 3, open: 480, close: 780 }, { day: 6, open: 480, close: 840 }],
   },
   {
+    name: 'Ocean Park Taqueria',
+    slug: 'ocean-park-taqueria',
+    type: 'restaurant',
+    cuisine: 'Mexican, Tacos',
+    description: 'Heirloom corn tortillas pressed to order two blocks off the beach, plus roasted cauliflower and carne asada bowls.',
+    address: '2712 Main St',
+    city: 'Santa Monica',
+    postalCode: '90405',
+    latitude: 34.0012,
+    longitude: -118.4834,
+    priceTier: 1,
+    partner: true,
+    hours: DAILY_LUNCH_TO_LATE,
+  },
+  {
+    name: 'Main Street Poke & Greens',
+    slug: 'main-street-poke-greens',
+    type: 'restaurant',
+    cuisine: 'Healthy, Poke, Bowls',
+    description: 'Line-caught ahi, sesame tofu bowls, and cold-pressed citrus greens built for fast lunch pickup or bike delivery.',
+    address: '2408 Main St',
+    city: 'Santa Monica',
+    postalCode: '90405',
+    latitude: 34.0037,
+    longitude: -118.4851,
+    priceTier: 2,
+    partner: true,
+    hours: DAILY_LUNCH_TO_LATE,
+  },
+  {
     name: 'Two Crows Orchard',
     slug: 'two-crows-orchard',
     type: 'farm',
@@ -919,6 +951,7 @@ export const NRW_PARTNERS: SeedBusiness[] = [
 
 import { OSM_LISTINGS } from './osm-listings'
 import { OSM_LISTINGS_GESCHER } from './osm-listings-gescher'
+import { OSM_LISTINGS_NOTTULN } from './osm-listings-nottuln'
 import { OSM_LISTINGS_WUPPERTAL } from './osm-listings-wuppertal'
 import { isRetiredOsmListing } from './retired-osm-listings'
 
@@ -1047,25 +1080,127 @@ export const NRW_HOME_KITCHENS: SeedBusiness[] = [
     region: 'gescher',
     hours: [1, 2, 3, 4, 5].map(day => ({ day, open: 690, close: 810 })),
   },
+  {
+    name: 'Hofküche Baumberge',
+    slug: 'hofkueche-baumberge',
+    type: 'home_kitchen',
+    cuisine: 'Münsterländer, Saisonal',
+    description: 'Hausgemachte Eintöpfe, Kartoffelpuffer und frischer Blechkuchen aus Baumberger Zutaten, donnerstags bis samstags.',
+    address: 'Stiftsstraße',
+    city: 'Nottuln',
+    postalCode: '48301',
+    latitude: 51.9288,
+    longitude: 7.3522,
+    priceTier: 1,
+    partner: true,
+    region: 'nottuln',
+    hours: [4, 5, 6].map(day => ({ day, open: 690, close: 1080 })),
+  },
 ]
 
-/**
- * Everything the seeder loads.
- *
- * Curated first, then the OpenStreetMap imports minus anything already
- * curated. The hand-written entries win on a slug collision because they carry
- * a description somebody wrote and hours somebody checked; the import is
- * breadth, not depth, and overwriting depth with breadth would be a strange
- * trade.
- *
- * One import file per region, concatenated here. The regions themselves are
- * described in `app/Actions/Business/regions.ts`; this file only needs to know
- * that every row carries the slug of the one it belongs to.
- */
-const curated = [...LISTINGS, ...PARTNERS, ...NRW_PARTNERS, ...HOME_KITCHENS, ...NRW_HOME_KITCHENS]
+export const NRW_EXTRA_PARTNERS: SeedBusiness[] = [
+  {
+    name: 'Gasthaus am Stiftsplatz',
+    slug: 'gasthaus-am-stiftsplatz',
+    type: 'restaurant',
+    cuisine: 'Deutsch, Westfälisch',
+    description: 'Münsterländer Küche am historischen Stiftsplatz: Zwiebelrostbraten, geschmortes Wurzelgemüse und frisch gezapftes Pils.',
+    address: 'Stiftsplatz 4',
+    city: 'Nottuln',
+    postalCode: '48301',
+    latitude: 51.9285,
+    longitude: 7.3541,
+    priceTier: 2,
+    partner: true,
+    region: 'nottuln',
+    hours: DE_MITTAG_BIS_SPAET,
+  },
+  {
+    name: 'Trattoria Stever',
+    slug: 'trattoria-stever',
+    type: 'restaurant',
+    cuisine: 'Italienisch, Pizza, Pasta',
+    description: 'Holzofenpizza mit 48-Stunden-Teig, handgerollte Tagliatelle und vegane Antipasti im Herzen von Nottuln.',
+    address: 'Kirchplatz 9',
+    city: 'Nottuln',
+    postalCode: '48301',
+    latitude: 51.9293,
+    longitude: 7.3554,
+    priceTier: 2,
+    partner: true,
+    region: 'nottuln',
+    hours: DE_MITTAG_BIS_SPAET,
+  },
+  {
+    name: 'Baumberger Backhaus & Café',
+    slug: 'baumberger-backhaus',
+    type: 'bakery',
+    cuisine: 'Bäckerei, Kaffee, Frühstück',
+    description: 'Natursauerteigbrot, Franzbrötchen und Filterkaffee aus Münster, ab halb sieben ofenwarm.',
+    address: 'Hanhoff 12',
+    city: 'Nottuln',
+    postalCode: '48301',
+    latitude: 51.9276,
+    longitude: 7.3519,
+    priceTier: 1,
+    partner: true,
+    region: 'nottuln',
+    hours: DAILY_MORNINGS,
+  },
+  {
+    name: 'Glockenstadt Grill & Bowls',
+    slug: 'glockenstadt-grill-bowls',
+    type: 'restaurant',
+    cuisine: 'Mediterran, Bowls, Grill',
+    description: 'Frische Falafel-Bowls, gegrilltes Gemüse und Hähnchenspieße mit Haus-Hummus direkt an der Berkel.',
+    address: 'Hauptstraße 18',
+    city: 'Gescher',
+    postalCode: '48712',
+    latitude: 51.9562,
+    longitude: 7.0061,
+    priceTier: 2,
+    partner: true,
+    region: 'gescher',
+    hours: DE_MITTAG_BIS_SPAET,
+  },
+  {
+    name: 'Luisenviertel Ramen & Bao',
+    slug: 'luisenviertel-ramen-bao',
+    type: 'restaurant',
+    cuisine: 'Japanisch, Ramen, Asiatisch',
+    description: 'Langsam gekochte Shoyu- und vegane Miso-Ramen mit fluffigen Bao Buns im Wuppertaler Luisenviertel.',
+    address: 'Luisenstraße 74',
+    city: 'Wuppertal',
+    postalCode: '42103',
+    latitude: 51.2569,
+    longitude: 7.1394,
+    priceTier: 2,
+    partner: true,
+    region: 'wuppertal',
+    hours: DE_MITTAG_BIS_SPAET,
+  },
+  {
+    name: 'Bergische Sauerteig Stube',
+    slug: 'bergische-sauerteig-stube',
+    type: 'bakery',
+    cuisine: 'Bäckerei, Café, Sauerteig',
+    description: 'Handgeformte Roggenmischbrote, Zimtknoten und Bergische Kaffeetafel zum Mitnehmen oder Liefern.',
+    address: 'Friedrich-Ebert-Straße 42',
+    city: 'Wuppertal',
+    postalCode: '42103',
+    latitude: 51.2551,
+    longitude: 7.1362,
+    priceTier: 1,
+    partner: true,
+    region: 'wuppertal',
+    hours: DAILY_MORNINGS,
+  },
+]
+
+const curated = [...LISTINGS, ...PARTNERS, ...NRW_PARTNERS, ...NRW_EXTRA_PARTNERS, ...HOME_KITCHENS, ...NRW_HOME_KITCHENS]
 const curatedSlugs = new Set(curated.map(business => business.slug))
 const curatedSourceIds = new Set(curated.map(business => business.sourceId).filter(Boolean))
-export const IMPORTED_LISTINGS = [...OSM_LISTINGS, ...OSM_LISTINGS_WUPPERTAL, ...OSM_LISTINGS_GESCHER]
+export const IMPORTED_LISTINGS = [...OSM_LISTINGS, ...OSM_LISTINGS_WUPPERTAL, ...OSM_LISTINGS_GESCHER, ...OSM_LISTINGS_NOTTULN]
   .filter(business => !curatedSlugs.has(business.slug)
     && !curatedSourceIds.has(business.sourceId)
     && !isRetiredOsmListing(business.region ?? 'los-angeles', business))

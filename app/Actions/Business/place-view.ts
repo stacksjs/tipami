@@ -1,6 +1,7 @@
 import type { BusinessDiningProfile } from '../Dine/reservations'
 import { diningProfileFor } from '../Dine/reservations'
 import { popularDishIds, placeFacts as sharedPlaceFacts } from '../../../resources/functions/place-details'
+import { currencySymbol } from './regions'
 import { translateFor } from '../Locale/translate'
 import { businessPhone, businessWebsite } from './contact'
 import { formatMinuteOfDay, MINUTES_PER_DAY, waitLabel } from './hours'
@@ -130,6 +131,7 @@ export interface PlaceViewModel {
     favoriteDish: string
   } | null
   isPartner: boolean
+  isClaimed: boolean
   ordersPaused: boolean
   acceptsWaitlist: boolean
   effectivePrepMinutes: number
@@ -260,6 +262,7 @@ function baseViewModel(found: any, locale: string): Omit<PlaceViewModel, 'popula
         }
       : null,
     isPartner: Number(business.is_partner) === 1,
+    isClaimed: Number(business.is_claimed ?? 0) === 1,
     ordersPaused: Number(business.is_partner) === 1 && found?.ordersPaused === true,
     acceptsWaitlist: found?.acceptsWaitlist === true || Number(business.accepts_waitlist ?? 0) === 1,
     effectivePrepMinutes: Number(found?.effectivePrepMinutes ?? business.prep_time_minutes ?? 20),
@@ -382,7 +385,7 @@ function money(cents: unknown, currency: string): string {
 }
 
 function symbolFor(currency: string): string {
-  return currency.toLowerCase() === 'eur' ? '€' : '$'
+  return currencySymbol({ currency })
 }
 
 /**

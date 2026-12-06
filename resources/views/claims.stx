@@ -43,7 +43,7 @@ const canonicalPath = '/claims'
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
       <div class="pb-24 pt-10 sm:pb-40">
         <div class="console-hero">
           <div class="flex flex-wrap gap-4 items-start justify-between">
@@ -95,19 +95,36 @@ const canonicalPath = '/claims'
           <div class="mt-4 space-y-3">
             <div :for="claim in pending()" x-cloak class="p-1.5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)">
               <div class="p-6 rounded-[calc(1.5rem-0.375rem)]">
-                <div class="flex flex-wrap gap-4 items-baseline justify-between">
-                  <a :href="'/places/' + claim.businessSlug" class="font-semibold text-[16px] hover:opacity-70 duration-500 transition-opacity">{{ claim.businessName }}</a>
-                  <p class="text-[13px]" style="color: var(--ink-soft)">{{ claim.claimantName }} · {{ claim.claimantEmail }}</p>
+                <div class="flex flex-wrap gap-3 items-baseline justify-between">
+                  <div class="flex flex-wrap gap-2 items-center">
+                    <a :href="claimPlaceHref(claim.businessSlug)" class="font-semibold text-[16px] hover:opacity-70 duration-500 transition-opacity">{{ claim.businessName }}</a>
+                    <span :if="claim.businessCity" class="text-[12.5px]" style="color: var(--ink-soft)">{{ claim.businessCity }}</span>
+                    <span :if="claim.referenceCode" class="px-2 py-0.5 font-mono text-[11px] rounded-full" style="background: var(--paper-sunken); color: var(--ink-soft)">{{ claim.referenceCode }}</span>
+                    <span :if="claim.domainVerified" class="inline-flex gap-1 items-center px-2 py-0.5 font-semibold text-[11px] rounded-full" style="background: var(--mint-soft); color: var(--mint-ink)">
+                      <i class="h-3 w-3 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+                      <span>{{ t('claim_funnel.domain_verified_badge') }}</span>
+                    </span>
+                  </div>
+                  <p class="text-[13px]" style="color: var(--ink-soft)">{{ claim.claimantName }} ({{ roleLabel(claim.role) }}) · {{ claim.claimantEmail }}</p>
+                </div>
+
+                <div class="flex flex-wrap gap-3 mt-2 text-[12.5px]" style="color: var(--ink-soft)">
+                  <span
+                    class="px-2.5 py-0.5 font-medium rounded-full"
+                    :style="claim.intent === 'remove_listing' ? 'background: var(--accent-soft); color: var(--accent)' : 'background: var(--paper-sunken)'"
+                  >{{ intentLabel(claim.intent) }}</span>
+                  <span :if="claim.phone">{{ claim.phone }}</span>
+                  <span :if="claim.website">{{ claim.website }}</span>
                 </div>
 
                 <p class="mt-4 leading-relaxed text-[15px]" style="color: var(--ink-soft)">{{ claim.message || say('claims.said_nothing', 'They said nothing else.') }}</p>
 
                 <div class="flex gap-2 mt-6">
-                  <button @click="decide(claim.id, 'approved')" class="storefront-cta storefront-cta-small">{{ t('claims.approve') }}</button>
-                  <button @click="decide(claim.id, 'rejected')" class="px-4 py-2 text-[14px] rounded-full duration-500 transition-all" style="border: 1px solid var(--line); color: var(--ink-soft)">{{ t('claims.reject') }}</button>
+                  <button type="button" :disabled="decidingId() === claim.id" @click="decide(claim.id, 'approved')" class="storefront-cta storefront-cta-small">{{ t('claims.approve') }}</button>
+                  <button type="button" :disabled="decidingId() === claim.id" @click="decide(claim.id, 'rejected')" class="px-4 py-2 text-[14px] rounded-full duration-500 transition-all" style="border: 1px solid var(--line); color: var(--ink-soft)">{{ t('claims.reject') }}</button>
                 </div>
 
-                <p :if="error() && erroredOn() === claim.id" class="mt-3 text-[13px]" style="color: var(--accent)">{{ error() }}</p>
+                <p :if="error() && erroredOn() === claim.id" role="alert" class="mt-3 text-[13px]" style="color: var(--accent)">{{ error() }}</p>
               </div>
             </div>
           </div>
@@ -133,6 +150,33 @@ const canonicalPath = '/claims'
       const loading = state(true)
       const error = state('')
       const erroredOn = state(0)
+      const decidingId = state(0)
+
+      function claimPlaceHref(slug) {
+        const match = globalThis.location?.pathname?.match(/^\/(de|nl)(?:\/|$)/)
+        const prefix = match ? `/${match[1]}` : ''
+        return `${prefix}/places/${encodeURIComponent(String(slug || ''))}`
+      }
+
+      function intentLabel(intent) {
+        const map = {
+          claim_orders: say('claim_funnel.intent_orders', 'Enable direct ordering'),
+          claim_manage: say('claim_funnel.intent_manage', 'Manage listing'),
+          update_info: say('claim_funnel.intent_update', 'Update info only'),
+          remove_listing: say('claim_funnel.intent_remove', 'Remove listing (destructive)'),
+        }
+        return map[intent] || String(intent || '')
+      }
+
+      function roleLabel(role) {
+        const map = {
+          owner: say('claim_funnel.role_owner', 'Owner'),
+          manager: say('claim_funnel.role_manager', 'Manager'),
+          chef: say('claim_funnel.role_chef', 'Chef'),
+          representative: say('claim_funnel.role_representative', 'Representative'),
+        }
+        return map[role] || String(role || '')
+      }
 
       /* Who is signed in; see functions/session.ts. */
       const signedIn = state(false)
@@ -173,16 +217,24 @@ const canonicalPath = '/claims'
       }
 
       async function decide(id, decision) {
-        const response = await send(`/api/claims/${id}/${decision}`)
-
-        if (!response.ok) {
-          erroredOn.set(id)
-          error.set((await response.json()).message)
+        if (decidingId() === id)
           return
-        }
+        decidingId.set(id)
+        try {
+          const response = await send(`/api/claims/${id}/${decision}`)
 
-        error.set('')
-        load()
+          if (!response.ok) {
+            erroredOn.set(id)
+            error.set((await response.json()).message)
+            return
+          }
+
+          error.set('')
+          await load()
+        }
+        finally {
+          decidingId.set(0)
+        }
       }
 
       load()

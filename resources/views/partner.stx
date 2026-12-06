@@ -129,7 +129,7 @@ const clientStrings = JSON.stringify({
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-5xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-5xl" data-stx-content>
       <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
       <section class="mt-8 p-6 sm:p-10 rounded-[1.75rem] partner-intro" style="background: var(--market-surface); border: 1px solid var(--line)">
@@ -143,8 +143,8 @@ const clientStrings = JSON.stringify({
             <p class="mt-3 leading-relaxed text-[15px]" style="color: var(--ink-soft)">{{ t('partner.intro') }}</p>
           </div>
           <div class="flex flex-wrap gap-2.5">
-            <a href="#partner-apply" class="storefront-cta">
-              <span>{{ t('story.partner_inquiry_submit') }}</span>
+            <a href="#claim" class="storefront-cta">
+              <span>{{ t('claim_funnel.claim_your_restaurant') }}</span>
               <span class="cta-arrow"><i class="h-4 w-4 i-hugeicons-arrow-down-01" aria-hidden="true"></i></span>
             </a>
             <a href="{{ partnerPrefix }}/manage" class="storefront-secondary">
@@ -152,6 +152,135 @@ const clientStrings = JSON.stringify({
               {{ t('account.surface_manage') }}
             </a>
           </div>
+        </div>
+      </section>
+
+      {{-- Self-serve Restaurant Claim & Add-Any-City Onboarding Hub --}}
+      <section id="claim" class="mt-8 p-6 sm:p-8 rounded-[1.75rem] scroll-mt-24" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)" data-testid="partner-claim-hub">
+        <div class="flex flex-wrap gap-4 items-start justify-between">
+          <div class="max-w-2xl">
+            <span class="inline-flex gap-1.5 items-center px-2.5 py-1 font-semibold text-[11.5px] rounded-full" style="background: var(--accent-soft); color: var(--accent)">
+              <i class="h-3.5 w-3.5 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+              <span>{{ t('claim_funnel.badge_free') }}</span>
+            </span>
+            <h2 class="mt-2 font-semibold text-[clamp(1.4rem,2.6vw,2rem)] tracking-[-0.03em]">{{ t('claim_funnel.hub_title') }}</h2>
+            <p class="mt-2 leading-relaxed text-[14.5px]" style="color: var(--ink-soft)">{{ t('claim_funnel.hub_subtitle') }}</p>
+          </div>
+          <button
+            type="button"
+            class="pill"
+            @click="addNewOpen.set(!addNewOpen()); selectedClaimPlace.set(null); claimHubDone.set(false); hubClaimError.set('')"
+            data-testid="toggle-add-new-restaurant"
+          >
+            <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
+            <span>{{ t('claim_funnel.add_your_restaurant') }}</span>
+          </button>
+        </div>
+
+        <div class="flex gap-2 items-center mt-5 px-4 py-3 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)">
+          <i class="flex-none h-4 w-4 i-hugeicons-search-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+          <input
+            type="search"
+            :value="claimQuery()"
+            @input="onClaimSearch($event.target.value)"
+            placeholder="{{ t('claim_funnel.search_placeholder') }}"
+            aria-label="{{ t('claim_funnel.search_placeholder') }}"
+            class="flex-1 min-w-0 text-[15px] bg-transparent outline-none"
+            data-testid="partner-claim-search"
+          >
+        </div>
+
+        <div :if="claimQuery().trim().length >= 2 && claimHits().length === 0 && !addNewOpen() && !claimHubDone()" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-3 p-4 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)">
+          <p class="text-[14px]" style="color: var(--ink-soft)">{{ t('claim_funnel.add_new_subtitle') }}</p>
+          <button
+            type="button"
+            class="storefront-cta storefront-cta-small"
+            @click="newBizName.set(claimQuery().trim()); addNewOpen.set(true); selectedClaimPlace.set(null); claimHubDone.set(false)"
+          >{{ t('claim_funnel.add_your_restaurant') }}</button>
+        </div>
+
+        <div :if="claimHits().length > 0" x-cloak class="mt-3 space-y-2">
+          <div
+            :for="hit in claimHits()"
+            :key="hit.slug"
+            class="flex flex-wrap gap-3 items-center justify-between p-3.5 rounded-2xl"
+            style="background: var(--paper); border: 1px solid var(--line)"
+          >
+            <div class="min-w-0">
+              <p class="font-semibold text-[15px] truncate">{{ hit.name }}</p>
+              <p class="text-[13px] truncate" style="color: var(--ink-soft)">{{ [hit.cuisine, hit.address, hit.city].filter(Boolean).join(' · ') }}</p>
+            </div>
+            <div class="flex gap-2 items-center shrink-0">
+              <span :if="hit.isClaimed" class="px-2.5 py-1 font-semibold text-[12px] rounded-full" style="background: var(--mint-soft); color: var(--mint-ink)">{{ t('claim_funnel.already_claimed') }}</span>
+              <span :if="!hit.isClaimed && hit.hasPendingClaim" class="px-2.5 py-1 font-semibold text-[12px] rounded-full" style="background: var(--accent-soft); color: var(--accent)">{{ t('claim_funnel.pending_review') }}</span>
+              <button
+                :if="!hit.isClaimed && !hit.hasPendingClaim"
+                type="button"
+                class="storefront-cta storefront-cta-small"
+                @click="startInlineClaim(hit)"
+              >{{ t('claim_funnel.claim_now') }}</button>
+            </div>
+          </div>
+        </div>
+
+        <div :if="selectedClaimPlace() && !claimHubDone()" x-cloak class="mt-4 p-5 space-y-3 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)">
+          <div class="flex items-center justify-between">
+            <strong class="text-[15.5px]">{{ selectedClaimPlace().name }} · {{ selectedClaimPlace().city }}</strong>
+            <button type="button" class="text-[13px] hover:underline" style="color: var(--ink-soft)" @click="selectedClaimPlace.set(null)">{{ t('common.close') }}</button>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <input type="text" placeholder="{{ t('place.form_name') }}" aria-label="{{ t('place.form_name') }}" :value="hubClaimName()" @input="hubClaimName.set($event.target.value)" class="account-input">
+            <input type="email" placeholder="{{ t('place.form_reply_to') }}" aria-label="{{ t('place.form_reply_to') }}" :value="hubClaimEmail()" @input="hubClaimEmail.set($event.target.value)" class="account-input">
+            <input type="tel" placeholder="{{ t('claim_funnel.phone_placeholder') }}" aria-label="{{ t('claim_funnel.phone_placeholder') }}" :value="hubClaimPhone()" @input="hubClaimPhone.set($event.target.value)" class="account-input">
+            <select :value="hubClaimIntent()" aria-label="{{ t('claim_funnel.intent_orders') }}" @change="hubClaimIntent.set($event.target.value)" class="account-input">
+              <option value="claim_orders">{{ t('claim_funnel.intent_orders') }}</option>
+              <option value="claim_manage">{{ t('claim_funnel.intent_manage') }}</option>
+              <option value="update_info">{{ t('claim_funnel.intent_update') }}</option>
+              <option value="remove_listing">{{ t('claim_funnel.intent_remove') }}</option>
+            </select>
+          </div>
+          <p :if="hubClaimError()" role="alert" class="text-[13px]" style="color: var(--accent)">{{ hubClaimError() }}</p>
+          <button type="button" :disabled="hubClaimBusy()" class="storefront-cta" @click="submitInlineClaim()">{{ t('place.claim_send') }}</button>
+        </div>
+
+        <form :if="addNewOpen() && !claimHubDone()" x-cloak @submit.prevent="submitNewAndClaim()" class="grid gap-3 sm:grid-cols-2 mt-4 p-5 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)" data-testid="add-and-claim-form">
+          <div class="sm:col-span-2">
+            <strong class="text-[15.5px]">{{ t('claim_funnel.add_new_title') }}</strong>
+            <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('claim_funnel.add_new_subtitle') }}</p>
+          </div>
+          <input type="text" required minlength="2" placeholder="{{ t('story.partner_inquiry_business') }}" aria-label="{{ t('story.partner_inquiry_business') }}" :value="newBizName()" @input="newBizName.set($event.target.value)" class="account-input">
+          <select :value="newBizType()" aria-label="{{ t('types.restaurant') }}" @change="newBizType.set($event.target.value)" class="account-input">
+            <option value="restaurant">{{ t('types.restaurant') }}</option>
+            <option value="cafe">{{ t('types.cafe') }}</option>
+            <option value="bakery">{{ t('types.bakery') }}</option>
+            <option value="bar">{{ t('types.bar') }}</option>
+            <option value="home_kitchen">{{ t('types.home_kitchen') }}</option>
+            <option value="farm">{{ t('types.farm') }}</option>
+            <option value="grocery">{{ t('types.grocery') }}</option>
+          </select>
+          <input type="text" placeholder="{{ t('discover.cuisine') }}" aria-label="{{ t('discover.cuisine') }}" :value="newBizCuisine()" @input="newBizCuisine.set($event.target.value)" class="account-input">
+          <input type="text" placeholder="{{ t('checkout.address') }}" aria-label="{{ t('checkout.address') }}" :value="newBizAddress()" @input="newBizAddress.set($event.target.value)" class="account-input">
+          <input type="text" required minlength="2" placeholder="{{ t('story.partner_inquiry_city') }}" aria-label="{{ t('story.partner_inquiry_city') }}" :value="newBizCity()" @input="newBizCity.set($event.target.value)" class="account-input">
+          <input type="text" maxlength="2" placeholder="{{ t('claim_funnel.country_code_placeholder') }}" aria-label="{{ t('claim_funnel.country_code_placeholder') }}" :value="newBizCountry()" @input="newBizCountry.set($event.target.value)" class="account-input">
+          <input type="text" required minlength="2" placeholder="{{ t('place.form_name') }}" aria-label="{{ t('place.form_name') }}" :value="hubClaimName()" @input="hubClaimName.set($event.target.value)" class="account-input">
+          <input type="email" required placeholder="{{ t('place.form_reply_to') }}" aria-label="{{ t('place.form_reply_to') }}" :value="hubClaimEmail()" @input="hubClaimEmail.set($event.target.value)" class="account-input">
+          <input type="tel" placeholder="{{ t('claim_funnel.phone_placeholder') }}" aria-label="{{ t('claim_funnel.phone_placeholder') }}" :value="hubClaimPhone()" @input="hubClaimPhone.set($event.target.value)" class="account-input">
+          <input type="text" inputmode="url" placeholder="{{ t('claim_funnel.website_placeholder') }}" aria-label="{{ t('claim_funnel.website_placeholder') }}" :value="hubClaimWebsite()" @input="hubClaimWebsite.set($event.target.value)" class="account-input">
+          <div class="flex flex-wrap gap-3 items-center sm:col-span-2 pt-1">
+            <button type="submit" :disabled="hubClaimBusy()" class="storefront-cta">{{ t('claim_funnel.add_and_claim_submit') }}</button>
+            <p :if="hubClaimError()" role="alert" class="text-[13px]" style="color: var(--accent)">{{ hubClaimError() }}</p>
+          </div>
+        </form>
+
+        <div :if="claimHubDone()" x-cloak class="mt-4 p-5 space-y-2 rounded-2xl" style="background: var(--mint-soft); color: var(--mint-ink)" data-testid="partner-claim-success">
+          <div class="flex flex-wrap gap-2 items-center justify-between">
+            <strong class="text-[15.5px]">{{ t('claim_funnel.confirmed_title') }}</strong>
+            <span class="px-2.5 py-0.5 font-mono font-semibold text-[12px] rounded-full" style="background: var(--paper-raised); color: var(--ink)">{{ claimHubRef() }}</span>
+          </div>
+          <p class="text-[14px]">{{ t('place.claim_sent') }}</p>
+          <a :if="claimHubSlug()" :href="partnerPlaceHref(claimHubSlug())" class="inline-flex gap-1 items-center font-semibold text-[13.5px] underline">
+            <span>{{ t('claim_funnel.view_listing') }}</span>
+          </a>
         </div>
       </section>
 
@@ -262,8 +391,141 @@ const clientStrings = JSON.stringify({
 
     <script client lang="ts">
       import { say } from '../functions/i18n'
-      import { send } from '../functions/session'
+      import { apiGet, send } from '../functions/session'
       import { showToast } from '../functions/toast'
+
+      const initParams = new URLSearchParams(globalThis.location?.search || '')
+      const claimQuery = state('')
+      const claimHits = state<Array<{ slug: string, name: string, cuisine: string, address: string, city: string, isClaimed: boolean, hasPendingClaim: boolean }>>([])
+      const selectedClaimPlace = state<{ slug: string, name: string, city: string } | null>(null)
+      const addNewOpen = state(Boolean(initParams.get('city')))
+      const newBizName = state('')
+      const newBizType = state('restaurant')
+      const newBizCuisine = state('')
+      const newBizAddress = state('')
+      const newBizCity = state(initParams.get('city') || '')
+      const newBizCountry = state((initParams.get('country') || '').toUpperCase().slice(0, 2))
+      const initLat = Number(initParams.get('lat'))
+      const initLng = Number(initParams.get('lng'))
+      const hubClaimName = state('')
+      const hubClaimEmail = state('')
+      const hubClaimPhone = state('')
+      const hubClaimWebsite = state('')
+      const hubClaimIntent = state('claim_orders')
+      const hubClaimBusy = state(false)
+      const hubClaimError = state('')
+      const claimHubDone = state(false)
+      const claimHubRef = state('')
+      const claimHubSlug = state('')
+      let claimTimer: ReturnType<typeof setTimeout> | undefined
+      let claimSearchSeq = 0
+
+      function partnerPlaceHref(slug: string) {
+        const match = globalThis.location?.pathname?.match(/^\/(de|nl)(?:\/|$)/)
+        const prefix = match ? `/${match[1]}` : ''
+        return `${prefix}/places/${encodeURIComponent(slug)}`
+      }
+
+      function onClaimSearch(value: string) {
+        claimQuery.set(value)
+        clearTimeout(claimTimer)
+        const seq = ++claimSearchSeq
+        if (value.trim().length < 2) {
+          claimHits.set([])
+          return
+        }
+        claimTimer = setTimeout(async () => {
+          try {
+            const res = await apiGet(`/api/claims/search?q=${encodeURIComponent(value.trim())}`, 'no-store')
+            if (seq !== claimSearchSeq)
+              return
+            if (res.ok) {
+              const body = await res.json()
+              claimHits.set(Array.isArray(body?.data) ? body.data : [])
+            }
+          }
+          catch {}
+        }, 180)
+      }
+      onDestroy(() => clearTimeout(claimTimer))
+
+      function startInlineClaim(hit: { slug: string, name: string, city: string }) {
+        selectedClaimPlace.set(hit)
+        addNewOpen.set(false)
+        claimHubDone.set(false)
+        hubClaimError.set('')
+      }
+
+      async function submitInlineClaim() {
+        const target = selectedClaimPlace()
+        if (!target || hubClaimBusy())
+          return
+        hubClaimBusy.set(true)
+        hubClaimError.set('')
+        try {
+          const res = await send(`/api/businesses/${encodeURIComponent(target.slug)}/claim`, {
+            name: hubClaimName().trim(),
+            email: hubClaimEmail().trim(),
+            phone: hubClaimPhone().trim(),
+            intent: hubClaimIntent(),
+          })
+          const body = await res.json().catch(() => ({}))
+          if (!res.ok) {
+            hubClaimError.set(String(body?.message || say('common.error', 'Something went wrong.')))
+            return
+          }
+          claimHubDone.set(true)
+          claimHubRef.set(String(body?.data?.referenceCode || ''))
+          claimHubSlug.set(target.slug)
+          selectedClaimPlace.set(null)
+        }
+        catch {
+          hubClaimError.set(say('common.error', 'Something went wrong.'))
+        }
+        finally {
+          hubClaimBusy.set(false)
+        }
+      }
+
+      async function submitNewAndClaim() {
+        if (hubClaimBusy())
+          return
+        hubClaimBusy.set(true)
+        hubClaimError.set('')
+        try {
+          const res = await send('/api/businesses/claim-new', {
+            businessName: newBizName().trim(),
+            businessType: newBizType(),
+            cuisine: newBizCuisine().trim(),
+            address: newBizAddress().trim(),
+            city: newBizCity().trim(),
+            countryCode: newBizCountry().trim().toUpperCase(),
+            ...(Number.isFinite(initLat) && Number.isFinite(initLng) && (initLat !== 0 || initLng !== 0)
+              ? { latitude: initLat, longitude: initLng }
+              : {}),
+            name: hubClaimName().trim(),
+            email: hubClaimEmail().trim(),
+            phone: hubClaimPhone().trim(),
+            website: hubClaimWebsite().trim(),
+            intent: 'claim_orders',
+          })
+          const body = await res.json().catch(() => ({}))
+          if (!res.ok) {
+            hubClaimError.set(String(body?.message || say('common.error', 'Something went wrong.')))
+            return
+          }
+          claimHubDone.set(true)
+          claimHubRef.set(String(body?.data?.referenceCode || ''))
+          claimHubSlug.set(String(body?.data?.businessSlug || ''))
+          addNewOpen.set(false)
+        }
+        catch {
+          hubClaimError.set(say('common.error', 'Something went wrong.'))
+        }
+        finally {
+          hubClaimBusy.set(false)
+        }
+      }
 
       const businessName = state('')
       const businessType = state('restaurant')

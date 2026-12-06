@@ -123,9 +123,16 @@ export function setupDiscoveryMap<Listing extends MapListing>(
         iconSize: useRatingPill ? [44, 28] : [32, 32],
         iconAnchor: useRatingPill ? [22, 14] : [16, 16],
       }),
-    }).bindPopup(options.popupFor(listing), { minWidth: 208, maxWidth: 208, offset: [0, -6] })
-    if (options.onSelectListing)
-      marker.on('click', () => options.onSelectListing?.(listing.slug))
+    })
+    let popupBound = false
+    marker.on('click', () => {
+      if (!popupBound) {
+        popupBound = true
+        marker.bindPopup(options.popupFor(listing), { minWidth: 208, maxWidth: 208, offset: [0, -6] })
+        marker.openPopup()
+      }
+      options.onSelectListing?.(listing.slug)
+    })
     return marker
   }
 
@@ -196,6 +203,92 @@ export function setupDiscoveryMap<Listing extends MapListing>(
 
   map.on('moveend', renderMarkers)
   return { map, setListings, setHighlightedSlug }
+}
+
+export function buildDiscoveryPopup(
+  card: {
+    slug: string
+    name: string
+    price: string
+    cuisine?: string
+    type: string
+    rating?: number
+    ratingCount?: number
+    acceptsOrders: boolean
+    photo?: string
+    hue?: number
+    hueEnd?: number
+  },
+  placeBase: string,
+  typeLabel: (value: string) => string,
+): HTMLElement {
+  const root = document.createElement('div')
+  root.className = 'map-card'
+
+  if (card.photo) {
+    const figure = document.createElement('div')
+    figure.className = 'cover map-card-photo'
+    figure.style.setProperty('--h', String(card.hue ?? 0))
+    figure.style.setProperty('--h2', String(card.hueEnd ?? 0))
+
+    const image = document.createElement('img')
+    image.className = 'cover-photo'
+    image.src = card.photo
+    image.alt = ''
+    image.loading = 'lazy'
+    image.decoding = 'async'
+    figure.append(image)
+    root.append(figure)
+  }
+
+  const body = document.createElement('div')
+  body.className = 'map-card-body'
+
+  const row = document.createElement('div')
+  row.className = 'map-card-row'
+
+  const name = document.createElement('strong')
+  name.textContent = card.name
+  row.append(name)
+
+  if (Number(card.ratingCount ?? 0) > 0) {
+    const chip = document.createElement('span')
+    chip.className = 'rating-chip'
+    chip.textContent = `★ ${card.rating}`
+    row.append(chip)
+  }
+
+  body.append(row)
+
+  const meta = document.createElement('p')
+  meta.className = 'map-card-meta'
+  meta.textContent = `${card.price} · ${card.cuisine || typeLabel(card.type)}`
+  body.append(meta)
+
+  const link = document.createElement('a')
+  link.className = 'map-card-link'
+  link.href = placeBase + encodeURIComponent(card.slug)
+  link.textContent = card.acceptsOrders
+    ? say('discover.popup_order', 'Order or read reviews')
+    : say('discover.popup_details', 'See details')
+  body.append(link)
+
+  root.append(body)
+  return root
+}
+
+export function toggleMapShellFullscreen(elementId: string): void {
+  const shell = document.getElementById(elementId)
+  if (!shell)
+    return
+  if (document.fullscreenElement)
+    document.exitFullscreen?.()
+  else
+    shell.requestFullscreen?.().catch(() => {})
+}
+
+export function readPageDataElement(id = 'page-data'): DOMStringMap | null {
+  return document.getElementById(id)?.dataset ?? null
 }
 
 export function scrollCardIntoView(slug: string): void {

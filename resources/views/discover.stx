@@ -1,12 +1,13 @@
 <script server>
 import type { BusinessResult } from '../../app/Actions/Business/search'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { requestQuery } from '../../app/Actions/Request/context'
+import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 import { searchBusinesses } from '../../app/Actions/Business/search'
-import { REGIONS, currencySymbol, resolveRegion } from '../../app/Actions/Business/regions'
+import { LOCATION_COOKIE, REGIONS, currencySymbol, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
 
-const region = resolveRegion(requestQuery().region, currentLocale())
+const includeMapStyles = true
+const region = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE))
 const regionHeading = t('discover.title', { region: region.name })
 
 /*
@@ -105,6 +106,25 @@ function translate(key: string, fallback: string) {
 
 const cardsJson = JSON.stringify(everything.map(business => discoveryListing(business, CURRENCY_SYMBOL, pageLocale, translate)))
 const searchRemotely = everything.length >= listingLimit
+const discoverClientStrings = JSON.stringify({
+  'filters_ux.rating': t('filters_ux.rating'),
+  'filters_ux.any_rating': t('filters_ux.any_rating'),
+  'filters_ux.price': t('filters_ux.price'),
+  'filters_ux.delivery_fee': t('filters_ux.delivery_fee'),
+  'filters_ux.any_fee': t('filters_ux.any_fee'),
+  'filters_ux.under_fee': t('filters_ux.under_fee'),
+  'filters_ux.dietary': t('filters_ux.dietary'),
+  'filters_ux.vegetarian': t('filters_ux.vegetarian'),
+  'filters_ux.gluten_free': t('filters_ux.gluten_free'),
+  'filters_ux.halal': t('filters_ux.halal'),
+  'filters_ux.dairy_free': t('filters_ux.dairy_free'),
+  'filters_ux.show_results': t('filters_ux.show_results'),
+  'filters_ux.offers': t('filters_ux.offers'),
+  'storefront_refresh.vegan': t('storefront_refresh.vegan'),
+  'tipami_features.discover_mood_locals': t('tipami_features.discover_mood_locals'),
+  'tipami_features.rescue_tab': t('tipami_features.rescue_tab'),
+  'tipami_features.matches_my_profile': t('tipami_features.matches_my_profile'),
+})
 </script>
 
 <!DOCTYPE html>
@@ -116,7 +136,8 @@ const searchRemotely = everything.length >= listingLimit
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-7xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-7xl" data-stx-content>
+      <div hidden data-i18n-strings="{{ discoverClientStrings }}"></div>
       <section class="discover-intro">
         {{-- Top Mode Tabs matching Screenshots 3 & 5 (Delivery | Pickup | Dine out) --}}
         <div class="mb-4 mode-tabs-bar" role="tablist" aria-label="{{ t('discover.fulfilment_label') }}">
@@ -141,6 +162,7 @@ const searchRemotely = everything.length >= listingLimit
         <div class="discover-heading">
           <h1 class="storefront-heading">{{ regionHeadingLead }}<span>{{ regionHeadingRegion }}</span>{{ regionHeadingTail }}</h1>
           <div class="flex flex-wrap gap-1.5 items-center discover-markets">
+            <LocationPicker currentCity="{{ region.name }}" currentCountry="{{ region.countryCode }}" targetPath="/discover" />
             <span class="sr-only">{{ t('region.label') }}</span>
             @foreach (regionOptions as option)
               <a href="{{ option.href }}" class="market-link" aria-current="{{ option.current }}">{{ option.label }}</a>
@@ -149,7 +171,7 @@ const searchRemotely = everything.length >= listingLimit
         </div>
         <div role="search" class="discover-search">
           <label class="flex gap-3 items-center min-w-0 discover-query">
-            <i class="flex-none h-5 w-5 i-hugeicons-search-01" style="color: var(--ink-soft)"></i>
+            <i class="flex-none h-5 w-5 i-hugeicons-search-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
             <span class="sr-only">{{ t('search.label') }}</span>
             <input
               type="search"
@@ -167,7 +189,7 @@ const searchRemotely = everything.length >= listingLimit
               class="inline-flex flex-none items-center justify-center h-6 w-6 rounded-full hover:opacity-70 duration-300 transition-opacity"
               style="background: var(--ink-faint); color: var(--paper-raised)"
             >
-              <i class="h-3 w-3 i-hugeicons-cancel-01"></i>
+              <i class="h-3 w-3 i-hugeicons-cancel-01" aria-hidden="true"></i>
             </button>
           </label>
 
@@ -194,6 +216,7 @@ const searchRemotely = everything.length >= listingLimit
       <section class="pb-20">
         <div
           id="page-data"
+          x-ref="pageData"
           data-cards="{{ cardsJson }}"
           data-artwork="{{ artworkJson }}"
           data-centre="{{ mapCentre }}"
@@ -239,7 +262,70 @@ const searchRemotely = everything.length >= listingLimit
           </div>
         </div>
 
-        <div :if="!(fulfilment() === 'dinein' && !query().trim() && !mapView())" class="discover-moods" role="group" aria-label="Quick presets">
+        <div :if="!(fulfilment() === 'dinein' && !query().trim() && !mapView())" class="relative discover-popover-anchor">
+          <div class="discover-moods no-scrollbar" role="group" aria-label="{{ t('discover.filters') }}" data-testid="uber-filter-bar">
+            <button type="button" class="discover-mood-chip" :aria-pressed="offersOnly() ? 'true' : 'false'" @click="offersOnly.set(!offersOnly())" data-testid="filter-pill-offers">
+              <i class="h-3.5 w-3.5 i-hugeicons-discount-tag-02" aria-hidden="true"></i>
+              <span>{{ t('filters_ux.offers') }}</span>
+            </button>
+
+            <button type="button" class="discover-mood-chip" :aria-pressed="maxEta() === 30 ? 'true' : 'false'" @click="maxEta.set(maxEta() === 30 ? 0 : 30)" data-testid="filter-pill-eta">
+              <i class="h-3.5 w-3.5 i-hugeicons-flash" aria-hidden="true"></i>
+              <span>{{ t('filters_ux.under_30_min') }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="discover-mood-chip"
+              :aria-pressed="minRating() > 0 ? 'true' : 'false'"
+              :aria-expanded="openPopover() === 'rating' ? 'true' : 'false'"
+              @click="togglePopover('rating')"
+              data-testid="filter-pill-rating"
+            >
+              <i class="h-3.5 w-3.5 i-hugeicons-star" aria-hidden="true"></i>
+              <span>{{ minRating() > 0 ? minRating() + '+ ★' : say('filters_ux.rating', 'Rating') }}</span>
+              <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
+            </button>
+
+            <button
+              type="button"
+              class="discover-mood-chip"
+              :aria-pressed="maxPrice() < 4 ? 'true' : 'false'"
+              :aria-expanded="openPopover() === 'price' ? 'true' : 'false'"
+              @click="togglePopover('price')"
+              data-testid="filter-pill-price"
+            >
+              <i class="h-3.5 w-3.5 i-hugeicons-coins-01" aria-hidden="true"></i>
+              <span>{{ maxPrice() < 4 ? (currency.trim().length <= 1 ? currency.repeat(maxPrice()) : currency.trim() + ' ' + '·'.repeat(maxPrice())) : say('filters_ux.price', 'Price') }}</span>
+              <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
+            </button>
+
+            <button
+              type="button"
+              class="discover-mood-chip"
+              :aria-pressed="maxDeliveryFee() > 0 ? 'true' : 'false'"
+              :aria-expanded="openPopover() === 'fee' ? 'true' : 'false'"
+              @click="togglePopover('fee')"
+              data-testid="filter-pill-fee"
+            >
+              <i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>
+              <span>{{ maxDeliveryFee() > 0 ? say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', currency + (maxDeliveryFee() / 100).toFixed(0)) : say('filters_ux.delivery_fee', 'Delivery fee') }}</span>
+              <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
+            </button>
+
+            <button
+              type="button"
+              class="discover-mood-chip"
+              :aria-pressed="selectedDietary().length > 0 ? 'true' : 'false'"
+              :aria-expanded="openPopover() === 'dietary' ? 'true' : 'false'"
+              @click="togglePopover('dietary')"
+              data-testid="filter-pill-dietary"
+            >
+              <i class="h-3.5 w-3.5 i-hugeicons-vegetarian-food" aria-hidden="true"></i>
+              <span>{{ selectedDietary().length > 0 ? say('filters_ux.dietary', 'Dietary') + ' (' + selectedDietary().length + ')' : say('filters_ux.dietary', 'Dietary') }}</span>
+              <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
+            </button>
+
           <button type="button" class="discover-mood-chip" :aria-pressed="localsOnly() ? 'true' : 'false'" @click="localsOnly.set(!localsOnly())">
             <i class="h-3.5 w-3.5 i-hugeicons-award-01" aria-hidden="true"></i>
             <span>{{ t('tipami_features.discover_mood_locals') }}</span>
@@ -252,22 +338,74 @@ const searchRemotely = everything.length >= listingLimit
             <i class="h-3.5 w-3.5 i-hugeicons-sparkles" aria-hidden="true"></i>
             <span>{{ t('tipami_features.matches_my_profile') }}</span>
           </button>
-          <button type="button" class="discover-mood-chip" :aria-pressed="maxPrice() <= 2 ? 'true' : 'false'" @click="maxPrice.set(maxPrice() <= 2 ? 4 : 2)">
-            <i class="h-3.5 w-3.5 i-hugeicons-coins-01" aria-hidden="true"></i>
-            <span>{{ t('story.discover_mood_budget') }}</span>
-          </button>
-          <button type="button" class="discover-mood-chip" :aria-pressed="minRating() >= 4.5 ? 'true' : 'false'" @click="minRating.set(minRating() >= 4.5 ? 0 : 4.5)">
-            <i class="h-3.5 w-3.5 i-hugeicons-star" aria-hidden="true"></i>
-            <span>{{ t('story.discover_mood_top') }}</span>
-          </button>
-          <button type="button" class="discover-mood-chip" :aria-pressed="type() === 'home_kitchen' ? 'true' : 'false'" @click="type.set(type() === 'home_kitchen' ? '' : 'home_kitchen')">
-            <i class="h-3.5 w-3.5 i-hugeicons-pot-01" aria-hidden="true"></i>
-            <span>{{ t('story.discover_mood_kitchens') }}</span>
-          </button>
-          <button type="button" class="discover-mood-chip" :aria-pressed="type() === 'farm' ? 'true' : 'false'" @click="type.set(type() === 'farm' ? '' : 'farm')">
-            <i class="h-3.5 w-3.5 i-hugeicons-leaf-01" aria-hidden="true"></i>
-            <span>{{ t('story.discover_mood_farms') }}</span>
-          </button>
+          </div>
+
+          <div :if="openPopover() === 'rating'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-2.5 max-w-[92vw] w-56 rounded-2xl shadow-xl" style="background: var(--paper-raised); border: 1px solid var(--line)" role="dialog" aria-label="{{ t('filters_ux.rating') }}">
+            <div class="flex flex-col gap-1">
+              <button
+                :for="opt in quickRatingOptions"
+                :key="'r-' + opt.value"
+                type="button"
+                class="flex items-center justify-between px-3 py-2 min-h-11 font-medium text-[13.5px] text-left rounded-xl"
+                :style="minRating() === opt.value ? 'background: var(--ink); color: var(--paper)' : 'color: var(--ink)'"
+                @click="minRating.set(opt.value); openPopover.set('')"
+              >
+                <span>{{ opt.label }}</span>
+                <i :if="minRating() === opt.value" class="h-3.5 w-3.5 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <div :if="openPopover() === 'price'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-3 max-w-[92vw] w-64 rounded-2xl shadow-xl" style="background: var(--paper-raised); border: 1px solid var(--line)" role="dialog" aria-label="{{ t('filters_ux.max_price') }}">
+            <p class="mb-2 font-semibold text-[12px] tracking-wider uppercase" style="color: var(--ink-soft)">{{ t('filters_ux.max_price') }}</p>
+            <div class="grid gap-1.5 grid-cols-4">
+              <button
+                :for="tier in [1, 2, 3, 4]"
+                :key="'tier-' + tier"
+                type="button"
+                class="py-2 min-h-11 font-semibold text-[13px] rounded-xl"
+                :style="maxPrice() === tier ? 'background: var(--ink); color: var(--paper)' : 'background: var(--paper-sunken); color: var(--ink)'"
+                @click="maxPrice.set(maxPrice() === tier ? 4 : tier); openPopover.set('')"
+              >
+                {{ currency.trim().length <= 1 ? currency.repeat(tier) : currency.trim() + ' ' + '·'.repeat(tier) }}
+              </button>
+            </div>
+          </div>
+
+          <div :if="openPopover() === 'fee'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-2.5 max-w-[92vw] w-56 rounded-2xl shadow-xl" style="background: var(--paper-raised); border: 1px solid var(--line)" role="dialog" aria-label="{{ t('filters_ux.delivery_fee') }}">
+            <div class="flex flex-col gap-1">
+              <button
+                :for="opt in deliveryFeeOptions"
+                :key="'f-' + opt.value"
+                type="button"
+                class="flex items-center justify-between px-3 py-2 min-h-11 font-medium text-[13.5px] text-left rounded-xl"
+                :style="maxDeliveryFee() === opt.value ? 'background: var(--ink); color: var(--paper)' : 'color: var(--ink)'"
+                @click="maxDeliveryFee.set(opt.value); openPopover.set('')"
+              >
+                <span>{{ opt.label }}</span>
+                <i :if="maxDeliveryFee() === opt.value" class="h-3.5 w-3.5 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <div :if="openPopover() === 'dietary'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-3 max-w-[92vw] w-64 rounded-2xl shadow-xl" style="background: var(--paper-raised); border: 1px solid var(--line)" role="dialog" aria-label="{{ t('filters_ux.dietary') }}">
+            <div class="flex flex-col gap-1">
+              <button
+                :for="opt in dietaryOptions"
+                :key="'d-' + opt.value"
+                type="button"
+                class="flex items-center justify-between px-3 py-2 min-h-11 font-medium text-[13.5px] text-left rounded-xl"
+                :style="selectedDietary().includes(opt.value) ? 'background: var(--accent-soft); color: var(--accent)' : 'color: var(--ink)'"
+                @click="toggleDietary(opt.value)"
+              >
+                <span>{{ opt.label }}</span>
+                <span class="check" :aria-pressed="selectedDietary().includes(opt.value) ? 'true' : 'false'" aria-hidden="true">✓</span>
+              </button>
+            </div>
+            <button type="button" class="mt-2 py-2 min-h-11 w-full font-semibold text-[13px] rounded-xl" style="background: var(--ink); color: var(--paper)" @click="openPopover.set('')">
+              {{ say('filters_ux.show_results', 'Show {count} places').replace('{count}', String(shown().length)) }}
+            </button>
+          </div>
         </div>
 
         <div :if="fulfilment() === 'dinein' && !mapView()" x-cloak class="mb-8">
@@ -309,7 +447,7 @@ const searchRemotely = everything.length >= listingLimit
 
               <div class="grid gap-5 sm:grid-cols-2">
                 <div>
-                  <h2 class="rail-head"><i class="i-hugeicons-restaurant-01"></i>{{ t('discover.cuisine') }}</h2>
+                  <h2 class="rail-head"><i class="i-hugeicons-restaurant-01" aria-hidden="true"></i>{{ t('discover.cuisine') }}</h2>
                   <div class="mt-3 max-h-[188px] fade-list">
                     <div class="flex flex-col gap-1 pr-1">
                       <button
@@ -327,7 +465,7 @@ const searchRemotely = everything.length >= listingLimit
                 </div>
 
                 <div>
-                  <h2 class="rail-head"><i class="i-hugeicons-money-03"></i>{{ t('discover.price_lead') }} <span>{{ t('discover.price_rest') }}</span></h2>
+                  <h2 class="rail-head"><i class="i-hugeicons-money-03" aria-hidden="true"></i>{{ t('discover.price_lead') }} <span>{{ t('discover.price_rest') }}</span></h2>
 
                   {{-- The bars are the results, counted per tier, so the
                     control shows you where the places actually are before you
@@ -362,7 +500,7 @@ const searchRemotely = everything.length >= listingLimit
               </div>
 
               <div>
-                <h2 class="rail-head"><i class="i-hugeicons-star"></i>{{ t('discover.rating_lead') }} <span>{{ t('discover.rating_rest') }}</span></h2>
+                <h2 class="rail-head"><i class="i-hugeicons-star" aria-hidden="true"></i>{{ t('discover.rating_lead') }} <span>{{ t('discover.rating_rest') }}</span></h2>
                 <div class="mt-3 seg">
                   <button
                     :for="entry in ratingFilters" x-cloak
@@ -371,6 +509,36 @@ const searchRemotely = everything.length >= listingLimit
                     @click="minRating.set(minRating() === entry.value ? 0 : entry.value)"
                   >{{ entry.label }}</button>
                 </div>
+              </div>
+
+              <div class="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <h2 class="rail-head"><i class="i-hugeicons-vegetarian-food" aria-hidden="true"></i>{{ t('filters_ux.dietary') }}</h2>
+                  <div class="flex flex-wrap gap-1.5 mt-3">
+                    <button
+                      :for="opt in dietaryOptions" x-cloak
+                      type="button"
+                      class="!px-3 !min-h-8 !text-[12.5px] pill"
+                      :aria-pressed="selectedDietary().includes(opt.value) ? 'true' : 'false'"
+                      @click="toggleDietary(opt.value)"
+                    >{{ opt.label }}</button>
+                  </div>
+                </div>
+                <div>
+                  <h2 class="rail-head"><i class="i-hugeicons-flash" aria-hidden="true"></i>{{ t('filters_ux.delivery_time') }}</h2>
+                  <div class="mt-3 seg">
+                    <button type="button" :aria-pressed="maxEta() === 25 ? 'true' : 'false'" @click="maxEta.set(maxEta() === 25 ? 0 : 25)">&le; 25m</button>
+                    <button type="button" :aria-pressed="maxEta() === 30 ? 'true' : 'false'" @click="maxEta.set(maxEta() === 30 ? 0 : 30)">&le; 30m</button>
+                    <button type="button" :aria-pressed="maxEta() === 45 ? 'true' : 'false'" @click="maxEta.set(maxEta() === 45 ? 0 : 45)">&le; 45m</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--line)">
+                <button type="button" class="storefront-link" @click="resetAdvanced()">{{ t('discover.reset') }}</button>
+                <button type="button" class="storefront-cta storefront-cta-small" @click="moreFilters.set(false)">
+                  {{ say('filters_ux.show_results', 'Show {count} places').replace('{count}', String(shown().length)) }}
+                </button>
               </div>
 
             </div>
@@ -387,16 +555,16 @@ const searchRemotely = everything.length >= listingLimit
                 aria-label="{{ t('discover.fullscreen') }}"
                 @click="toggleFullscreen()"
               >
-                <i class="h-4 w-4 i-hugeicons-arrow-expand-01"></i>
+                <i class="h-4 w-4 i-hugeicons-arrow-expand-01" aria-hidden="true"></i>
               </button>
 
               <div class="flex absolute bottom-4 left-4 z-[500] flex-col gap-2">
                 <div class="map-stack">
-                  <button type="button" class="map-btn" aria-label="{{ t('discover.zoom_in') }}" @click="zoomBy(1)"><i class="h-4 w-4 i-hugeicons-plus-sign"></i></button>
-                  <button type="button" class="map-btn" aria-label="{{ t('discover.zoom_out') }}" @click="zoomBy(-1)"><i class="h-4 w-4 i-hugeicons-minus-sign"></i></button>
+                  <button type="button" class="map-btn" aria-label="{{ t('discover.zoom_in') }}" @click="zoomBy(1)"><i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
+                  <button type="button" class="map-btn" aria-label="{{ t('discover.zoom_out') }}" @click="zoomBy(-1)"><i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
                 </div>
 
-                <button type="button" class="map-btn map-solo" aria-label="{{ t('discover.centre_on_me') }}" @click="locate()"><i class="h-4 w-4 i-hugeicons-target-02"></i></button>
+                <button type="button" class="map-btn map-solo" aria-label="{{ t('discover.centre_on_me') }}" @click="locate()"><i class="h-4 w-4 i-hugeicons-target-02" aria-hidden="true"></i></button>
               </div>
 
               {{-- Off by default. Panning the map and having the list rewrite
@@ -439,6 +607,8 @@ const searchRemotely = everything.length >= listingLimit
                 <select :value="sort()" @change="sort.set($event.target.value)" class="appearance-none" style="appearance: none; -webkit-appearance: none; background: transparent; background-image: none">
                   <option value="recommended">{{ t('storefront_refresh.recommended') }}</option>
                   <option value="distance">{{ t('search.sort_distance') }}</option>
+                  <option value="eta">{{ t('filters_ux.sort_fastest') }}</option>
+                  <option value="delivery_fee">{{ t('filters_ux.sort_lowest_fee') }}</option>
                   <option value="rating">{{ t('search.sort_rating') }}</option>
                   <option value="name">{{ t('search.sort_name') }}</option>
                 </select>
@@ -458,7 +628,20 @@ const searchRemotely = everything.length >= listingLimit
               <span>{{ closedNote(closedRightNow()) }}</span>
             </button>
 
-            <div :if="shown().length === 0" class="storefront-empty">
+            <div :if="shown().length === 0 && cards().length === 0" class="storefront-empty" data-testid="discover-empty-city">
+              <i class="h-8 w-8 i-hugeicons-location-01" aria-hidden="true"></i>
+              <h3>{{ t('location.city_empty_title', { city: region.name }) }}</h3>
+              <p>{{ t('location.city_empty_body', { city: region.name }) }}</p>
+              <div class="flex flex-wrap gap-2.5 justify-center mt-2">
+                <a href="{{ discoverPrefix }}/partner?city={{ encodeURIComponent(region.name) }}&country={{ encodeURIComponent(region.countryCode) }}&lat={{ region.latitude }}&lng={{ region.longitude }}#claim" class="storefront-cta">{{ t('claim_funnel.add_your_restaurant') }}</a>
+                <a href="{{ discoverPrefix }}/discover?region=los-angeles" class="pill">Los Angeles</a>
+                <a href="{{ discoverPrefix }}/discover?region=wuppertal" class="pill">Wuppertal</a>
+                <a href="{{ discoverPrefix }}/discover?region=gescher" class="pill">Gescher</a>
+                <a href="{{ discoverPrefix }}/discover?region=nottuln" class="pill">Nottuln</a>
+              </div>
+            </div>
+
+            <div :if="shown().length === 0 && cards().length > 0" class="storefront-empty">
               <i class="h-8 w-8 i-hugeicons-search-01" aria-hidden="true"></i>
               <h3>{{ t('discover.empty_title') }}</h3>
               <p>{{ t('discover.no_matches') }}</p>
@@ -514,7 +697,11 @@ const searchRemotely = everything.length >= listingLimit
                       <span :if="card.offersPickup">{{ t('order.pickup') }}</span>
                       <span :if="card.offersDineIn">{{ t('order.dine_in') }}</span>
                     </div>
-                    <div :if="card.localsRecommended || card.activeSurplusCount > 0 || matchesTaste(card)" class="flex flex-wrap gap-1.5 mt-2">
+                    <div :if="card.hasActivePromo || card.localsRecommended || card.activeSurplusCount > 0 || matchesTaste(card)" class="flex flex-wrap gap-1.5 mt-2">
+                      <span :if="card.hasActivePromo" class="inline-flex gap-1 items-center px-2 py-0.5 font-semibold text-[11.5px] rounded-full" style="background: var(--mint-soft); color: var(--mint-ink)">
+                        <i class="h-3 w-3 i-hugeicons-discount-tag-02" aria-hidden="true"></i>
+                        <span>{{ t('filters_ux.deal_badge') }}</span>
+                      </span>
                       <span :if="card.localsRecommended" class="locals-seal">
                         <i class="h-3.5 w-3.5 i-hugeicons-award-01" aria-hidden="true"></i>
                         <span>{{ t('tipami_features.locals_seal') }}</span>
@@ -532,6 +719,15 @@ const searchRemotely = everything.length >= listingLimit
                       <SocialProofPill :label="proofFor(card.slug)" />
                     </div>
                   </div>
+                </a>
+                <a
+                  :if="!card.acceptsOrders && !card.isClaimed"
+                  :href="placeBase + card.slug + '?claim=1#claim-listing'"
+                  class="inline-flex gap-1 items-center mb-3 mx-4 font-medium text-[11.5px] hover:underline"
+                  style="color: var(--ink-soft)"
+                >
+                  <i class="h-3 w-3 i-hugeicons-store-01" aria-hidden="true"></i>
+                  <span>{{ t('claim_funnel.own_this_place') }}</span>
                 </a>
                 <button
                   type="button"
@@ -562,7 +758,6 @@ const searchRemotely = everything.length >= listingLimit
       import { say } from '../functions/i18n'
       import { showToast } from '../functions/toast'
       import { discoveryListing } from '../lib/discovery-listing'
-      import { scrollCardIntoView, setupDiscoveryMap } from '../lib/discovery-map'
 
       type Artwork = Pick<BusinessResult, 'photo' | 'photoSrcset' | 'photoBlur'>
       type Listing = ReturnType<typeof discoveryListing>
@@ -571,15 +766,16 @@ const searchRemotely = everything.length >= listingLimit
       type PlaceProof = Partial<FollowedPlaceProof> & { people?: { name: string }[], total?: number }
       type FilterChip = { kind: string, value: string, label: string }
 
-      const source = document.getElementById('page-data')
-      const placeBase = source?.dataset.placeBase || '/places/'
-      const pageLocale = source?.dataset.locale || 'en'
-      const searchRemotely = source?.dataset.searchRemotely === 'true'
-      const artwork: Record<string, Artwork> = JSON.parse(source?.dataset.artwork || '{}')
-      const listings: Listing[] = JSON.parse(source?.dataset.cards || '[]')
+      const pageDataRef = useRef('pageData')
+      const source = pageDataRef.current?.dataset
+      const placeBase = source?.placeBase || '/places/'
+      const pageLocale = source?.locale || 'en'
+      const searchRemotely = source?.searchRemotely === 'true'
+      const artwork: Record<string, Artwork> = JSON.parse(source?.artwork || '{}')
+      const listings: Listing[] = JSON.parse(source?.cards || '[]')
       const cards = state<Card[]>(listings.map(card => ({ ...card, ...artwork[card.photoId] })))
       const centre: { latitude: number, longitude: number, radiusMeters?: number } = source
-        ? JSON.parse(source.dataset.centre || '{}')
+        ? JSON.parse(source.centre || '{}')
         : { latitude: 34.0195, longitude: -118.4912 }
 
       /*
@@ -590,7 +786,7 @@ const searchRemotely = everything.length >= listingLimit
        * than a currency code, because the only thing done with it here is
        * printing it in front of a number.
        */
-      const currency = (source && source.dataset.currency) || '$'
+      const currency = (source && source.currency) || '$'
 
       function withinBounds(card: Card, box: MapBounds) {
         return card.lat >= box.south && card.lat <= box.north && card.lng >= box.west && card.lng <= box.east
@@ -615,12 +811,51 @@ const searchRemotely = everything.length >= listingLimit
       const localsOnly = state(initialFilters.get('locals') === '1')
       const rescueOnly = state(initialFilters.get('rescue') === '1')
       const myTasteOnly = state(initialFilters.get('taste') === '1')
+      const offersOnly = state(initialFilters.get('offers') === '1' || initialFilters.get('has_promo') === '1')
+      const maxEta = state(Number(initialFilters.get('maxEta')) > 0 ? Number(initialFilters.get('maxEta')) : 0)
+      const maxDeliveryFee = state(Number(initialFilters.get('maxFee')) > 0 ? Number(initialFilters.get('maxFee')) : 0)
+      const selectedDietary = state<string[]>(
+        (initialFilters.get('dietary') || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
+      )
+      const openPopover = state('')
       const followedProof = state<Record<string, PlaceProof>>({})
       const favoriteCuisines = state<string[]>([])
       const dietaryTags = state<string[]>([])
       const cuisines = state<string[]>([])
       const maxPrice = state(Number(initialFilters.get('maxPrice')) >= 1 && Number(initialFilters.get('maxPrice')) <= 4 ? Number(initialFilters.get('maxPrice')) : 4)
       const minRating = state(Number(initialFilters.get('minRating')) > 0 ? Number(initialFilters.get('minRating')) : 0)
+
+      const quickRatingOptions = [
+        { value: 0, label: say('filters_ux.any_rating', 'Any rating') },
+        { value: 4.5, label: '4.5+ ★' },
+        { value: 4, label: '4.0+ ★' },
+        { value: 3.5, label: '3.5+ ★' },
+      ]
+      const deliveryFeeOptions = [
+        { value: 0, label: say('filters_ux.any_fee', 'Any fee') },
+        { value: 200, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', `${currency}2`) },
+        { value: 400, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', `${currency}4`) },
+        { value: 600, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', `${currency}6`) },
+      ]
+      const dietaryOptions = [
+        { value: 'vegan', label: say('storefront_refresh.vegan', 'Vegan') },
+        { value: 'vegetarian', label: say('filters_ux.vegetarian', 'Vegetarian') },
+        { value: 'gluten-free', label: say('filters_ux.gluten_free', 'Gluten-free') },
+        { value: 'halal', label: say('filters_ux.halal', 'Halal') },
+        { value: 'dairy-free', label: say('filters_ux.dairy_free', 'Dairy-free') },
+      ]
+
+      function togglePopover(name: string) {
+        openPopover.set(openPopover() === name ? '' : name)
+      }
+
+      function toggleDietary(value: string) {
+        selectedDietary.set(
+          selectedDietary().includes(value)
+            ? selectedDietary().filter(item => item !== value)
+            : [...selectedDietary(), value],
+        )
+      }
       const hoveredSlug = state('')
       const selectedPinSlug = state('')
       const followMap = state(false)
@@ -686,6 +921,37 @@ const searchRemotely = everything.length >= listingLimit
       useEventListener(ACCOUNT_CHANGED, () => { void loadFollowedProof() })
       void loadFollowedProof()
 
+      // Hydrate all initial filters from the URL BEFORE installing the URL-sync effect.
+      query.set(initialFilters.get('q') || '')
+      type.set(initialFilters.get('type') || '')
+
+      const requestedSort = initialFilters.get('sort')
+      if (requestedSort && ['recommended', 'distance', 'eta', 'delivery_fee', 'rating', 'name'].includes(requestedSort))
+        sort.set(requestedSort)
+
+      if (initialFilters.get('when') === 'open')
+        when.set('open')
+
+      const requestedFulfilment = initialFilters.get('fulfilment')
+      if (requestedFulfilment && ['delivery', 'pickup', 'dinein'].includes(requestedFulfilment))
+        fulfilment.set(requestedFulfilment)
+
+      const requestedCuisines = (initialFilters.get('cuisines') || '').split(',').map(v => v.trim().toLowerCase()).filter(Boolean)
+      if (requestedCuisines.length)
+        cuisines.set(requestedCuisines)
+
+      useEventListener('keydown', (event: KeyboardEvent) => {
+        if (event.key === 'Escape' && openPopover())
+          openPopover.set('')
+      })
+      useEventListener('pointerdown', (event: PointerEvent) => {
+        if (!openPopover())
+          return
+        const target = event.target as HTMLElement | null
+        if (!target?.closest?.('.discover-popover-anchor'))
+          openPopover.set('')
+      })
+
       // Keep active filters reflected in the URL so Back navigation and shared links restore state cleanly.
       effect(() => {
         const params = new URLSearchParams(location.search)
@@ -705,6 +971,11 @@ const searchRemotely = everything.length >= listingLimit
         setOrDelete('locals', localsOnly() ? '1' : '')
         setOrDelete('rescue', rescueOnly() ? '1' : '')
         setOrDelete('taste', myTasteOnly() ? '1' : '')
+        setOrDelete('offers', offersOnly() ? '1' : '')
+        setOrDelete('maxEta', maxEta() > 0 ? maxEta() : '')
+        setOrDelete('maxFee', maxDeliveryFee() > 0 ? maxDeliveryFee() : '')
+        setOrDelete('dietary', selectedDietary().join(','))
+        setOrDelete('cuisines', cuisines().join(','))
         setOrDelete('sort', sort() !== 'distance' ? sort() : '')
         setOrDelete('maxPrice', maxPrice() < 4 ? maxPrice() : '')
         setOrDelete('minRating', minRating() > 0 ? minRating() : '')
@@ -714,21 +985,15 @@ const searchRemotely = everything.length >= listingLimit
           history.replaceState(history.state, '', target)
       })
 
-      query.set(initialFilters.get('q') || initialFilters.get('dietary') || '')
-      type.set(initialFilters.get('type') || '')
-
-      const requestedSort = initialFilters.get('sort')
-      if (requestedSort && ['recommended', 'distance', 'rating', 'name'].includes(requestedSort))
-        sort.set(requestedSort)
-
-      if (initialFilters.get('when') === 'open')
-        when.set('open')
-
-      const requestedFulfilment = initialFilters.get('fulfilment')
-      if (requestedFulfilment && ['delivery', 'pickup', 'dinein'].includes(requestedFulfilment))
-        fulfilment.set(requestedFulfilment)
-
-      const filterCount = derived(() => cuisines().length + Number(maxPrice() < 4) + Number(minRating() > 0))
+      const filterCount = derived(() =>
+        cuisines().length
+        + selectedDietary().length
+        + Number(maxPrice() < 4)
+        + Number(minRating() > 0)
+        + Number(offersOnly())
+        + Number(maxEta() > 0)
+        + Number(maxDeliveryFee() > 0),
+      )
       const visibleCards = derived(() => shown().slice(0, limit()))
 
       const activeChips = derived(() => {
@@ -758,6 +1023,20 @@ const searchRemotely = everything.length >= listingLimit
         if (myTasteOnly())
           list.push({ kind: 'taste', value: '1', label: say('tipami_features.matches_my_profile', 'Matches my profile') })
 
+        if (offersOnly())
+          list.push({ kind: 'offers', value: '1', label: say('filters_ux.offers', 'Offers') })
+
+        if (maxEta() > 0)
+          list.push({ kind: 'eta', value: String(maxEta()), label: `<= ${maxEta()} min` })
+
+        if (maxDeliveryFee() > 0)
+          list.push({ kind: 'fee', value: String(maxDeliveryFee()), label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', `${currency}${(maxDeliveryFee() / 100).toFixed(0)}`) })
+
+        for (const tag of selectedDietary()) {
+          const match = dietaryOptions.find(opt => opt.value === tag)
+          list.push({ kind: 'dietary', value: tag, label: match ? match.label : tag.charAt(0).toUpperCase() + tag.slice(1) })
+        }
+
         if (maxPrice() < 4)
           list.push({ kind: 'price', value: String(maxPrice()), label: currency + ' - ' + currency.repeat(maxPrice()) })
 
@@ -785,6 +1064,14 @@ const searchRemotely = everything.length >= listingLimit
           rescueOnly.set(false)
         else if (chip.kind === 'taste')
           myTasteOnly.set(false)
+        else if (chip.kind === 'offers')
+          offersOnly.set(false)
+        else if (chip.kind === 'eta')
+          maxEta.set(0)
+        else if (chip.kind === 'fee')
+          maxDeliveryFee.set(0)
+        else if (chip.kind === 'dietary')
+          toggleDietary(chip.value)
         else if (chip.kind === 'price')
           maxPrice.set(4)
         else if (chip.kind === 'rating')
@@ -799,8 +1086,13 @@ const searchRemotely = everything.length >= listingLimit
 
       function resetAdvanced() {
         cuisines.set([])
+        selectedDietary.set([])
         maxPrice.set(4)
         minRating.set(0)
+        maxEta.set(0)
+        maxDeliveryFee.set(0)
+        offersOnly.set(false)
+        openPopover.set('')
       }
 
       function resetSearch() {
@@ -963,7 +1255,7 @@ const searchRemotely = everything.length >= listingLimit
         const tiers = [1, 2, 3, 4].map(tier => ({ tier, count: 0 }))
 
         for (const card of cards())
-          tiers[Math.max(1, Math.min(4, String(card.price || '$').length)) - 1].count += 1
+          tiers[Math.max(1, Math.min(4, Number(card.priceTier) || 2)) - 1].count += 1
 
         const tallest = Math.max(1, ...tiers.map(entry => entry.count))
 
@@ -974,11 +1266,12 @@ const searchRemotely = everything.length >= listingLimit
         const list = cards()
 
         if (!list.length)
-          return currency.repeat(2)
+          return currency.trim().length <= 1 ? currency.repeat(2) : `${currency.trim()} ··`
 
-        const mean = list.reduce((sum, card) => sum + String(card.price || '$').length, 0) / list.length
+        const mean = list.reduce((sum, card) => sum + Math.max(1, Math.min(4, Number(card.priceTier) || 2)), 0) / list.length
+        const rounded = Math.max(1, Math.min(4, Math.round(mean)))
 
-        return currency.repeat(Math.max(1, Math.round(mean)))
+        return currency.trim().length <= 1 ? currency.repeat(rounded) : `${currency.trim()} ${'·'.repeat(rounded)}`
       })
 
       const closedRightNow = derived(() => {
@@ -1021,6 +1314,23 @@ const searchRemotely = everything.length >= listingLimit
           if (myTasteOnly() && !matchesTaste(card))
             return false
 
+          if (offersOnly() && !card.hasActivePromo && !(Number(card.activeSurplusCount || 0) > 0))
+            return false
+
+          if (maxEta() > 0 && (!card.acceptsOrders || Number(card.estimatedEtaMinutes || 99) > maxEta()))
+            return false
+
+          if (maxDeliveryFee() > 0 && (!card.acceptsOrders || !card.offersDelivery || card.hasDeliveryFee === false || Number(card.deliveryFeeCents || 0) > maxDeliveryFee()))
+            return false
+
+          if (selectedDietary().length > 0) {
+            const norm = (s: string) => String(s).toLowerCase().replace(/[-_\s]+/g, '-')
+            const tags = (Array.isArray(card.dietaryTags) ? card.dietaryTags : []).map(norm)
+            const hay = norm(String(card.haystack || ''))
+            if (!selectedDietary().every(tag => tags.includes(norm(tag)) || hay.includes(norm(tag))))
+              return false
+          }
+
           if (!options.ignoreTime && when() !== 'any' && card.openState !== 'open')
             return false
 
@@ -1036,7 +1346,7 @@ const searchRemotely = everything.length >= listingLimit
           if (fulfilment() === 'dinein' && !card.offersDineIn)
             return false
 
-          if (String(card.price || '$').length > maxPrice())
+          if (Math.max(1, Math.min(4, Number(card.priceTier) || 2)) > maxPrice())
             return false
 
           // A place with no rating is not a bad place, but it cannot answer
@@ -1073,6 +1383,12 @@ const searchRemotely = everything.length >= listingLimit
         return matches({}).sort((a, b) => {
           if (sort() === 'recommended')
             return recommendedRank(b) - recommendedRank(a) || a.name.localeCompare(b.name)
+
+          if (sort() === 'eta')
+            return Number(b.acceptsOrders) - Number(a.acceptsOrders) || Number(a.estimatedEtaMinutes || 99) - Number(b.estimatedEtaMinutes || 99)
+
+          if (sort() === 'delivery_fee')
+            return Number(b.acceptsOrders && b.offersDelivery) - Number(a.acceptsOrders && a.offersDelivery) || Number(a.deliveryFeeCents || 0) - Number(b.deliveryFeeCents || 0)
 
           if (sort() === 'rating')
             return Number(b.rating) - Number(a.rating)
@@ -1152,6 +1468,14 @@ const searchRemotely = everything.length >= listingLimit
           lng: String(centre.longitude),
           radius: String(centre.radiusMeters),
         })
+        if (selectedDietary().length)
+          params.set('dietary', selectedDietary().join(','))
+        if (maxEta() > 0)
+          params.set('max_eta', String(maxEta()))
+        if (maxDeliveryFee() > 0)
+          params.set('max_delivery_fee', String(maxDeliveryFee()))
+        if (offersOnly())
+          params.set('has_promo', '1')
 
         try {
           const response = await fetch(`/api/businesses?${params}`, { signal: request.signal })
@@ -1208,75 +1532,18 @@ const searchRemotely = everything.length >= listingLimit
         disposeMap = null
       })
 
-      // Map popups use the same listing data as the grid. Hold names and other
-      // listing text in text nodes, since they come from imported data.
-      function popupFor(card: Card) {
-        const root = document.createElement('div')
-        root.className = 'map-card'
-
-        if (card.photo) {
-          const figure = document.createElement('div')
-          figure.className = 'cover map-card-photo'
-          figure.style.setProperty('--h', String(card.hue))
-          figure.style.setProperty('--h2', String(card.hueEnd))
-
-          const image = document.createElement('img')
-          image.className = 'cover-photo'
-          image.src = card.photo
-          image.alt = ''
-          image.loading = 'lazy'
-          image.decoding = 'async'
-          figure.append(image)
-          root.append(figure)
-        }
-
-        const body = document.createElement('div')
-        body.className = 'map-card-body'
-
-        const row = document.createElement('div')
-        row.className = 'map-card-row'
-
-        const name = document.createElement('strong')
-        name.textContent = card.name
-        row.append(name)
-
-        if (card.ratingCount > 0) {
-          const chip = document.createElement('span')
-          chip.className = 'rating-chip'
-          chip.textContent = `★ ${card.rating}`
-          row.append(chip)
-        }
-
-        body.append(row)
-
-        const meta = document.createElement('p')
-        meta.className = 'map-card-meta'
-        meta.textContent = `${card.price} · ${card.cuisine || label(card.type)}`
-        body.append(meta)
-
-        const link = document.createElement('a')
-        link.className = 'map-card-link'
-        link.href = placeBase + card.slug
-        link.textContent = card.acceptsOrders ? say('discover.popup_order', 'Order or read reviews') : say('discover.popup_details', 'See details')
-        body.append(link)
-
-        root.append(body)
-
-        return root
+      // Lazy-load ts-maps (~1.5 MB) and DOM map helpers only when the map is actually opened.
+      let mapModulePromise: Promise<typeof import('../lib/discovery-map')> | null = null
+      function loadMapModule() {
+        if (!mapModulePromise)
+          mapModulePromise = import('../lib/discovery-map')
+        return mapModulePromise
       }
 
       /* The map is the one pane worth filling the window with, and on a phone
          it is the only way to see it at more than a strip. */
       function toggleFullscreen() {
-        const shell = document.getElementById('discover-map-shell')
-
-        if (!shell)
-          return
-
-        if (document.fullscreenElement)
-          document.exitFullscreen?.()
-        else
-          shell.requestFullscreen?.().catch(() => {})
+        void loadMapModule().then(mod => mod.toggleMapShellFullscreen('discover-map-shell'))
       }
 
       function zoomBy(delta: number) {
@@ -1300,15 +1567,19 @@ const searchRemotely = everything.length >= listingLimit
         )
       }
 
-      function initMap() {
+      async function initMap() {
         const mapEl = mapRef.current
         if (!mapEl || !mapView() || map)
+          return
+
+        const { buildDiscoveryPopup, scrollCardIntoView, setupDiscoveryMap } = await loadMapModule()
+        if (!mapView() || map)
           return
 
         const discoveryMap = setupDiscoveryMap(mapEl, centre, {
           locale: pageLocale,
           placeBase,
-          popupFor,
+          popupFor: card => buildDiscoveryPopup(card, placeBase, label),
           onSelectListing(slug) {
             selectedPinSlug.set(slug)
             scrollCardIntoView(slug)
