@@ -9,7 +9,7 @@ Tipami deploys automatically from `main` after CI passes (`.github/workflows/ci.
 | Site / Process | Public host | Bind / Port | Role |
 | --- | --- | --- | --- |
 | `docs` | `tipami.org/docs` (HTTP Basic auth protected) | Static (`dist/docs/.bunpress`) | BunPress documentation site, built during deploy and gated at `rpx` via `DOCS_AUTH_USER` / `DOCS_AUTH_PASSWORD` |
-| `main` | `tipami.org` (`www.tipami.org` and legacy `smakelo.stacksjs.com` redirect here) | `127.0.0.1:3210` | Per-request STX views server, scheduler (`RollCsaBoxes`), and database queue workers (`delivery-offers`, `delivery-refunds`, `dine-refunds`, `order-activity`, `merchant-transfers`) |
+| `main` | `tipami.org` (`www.tipami.org` and legacy `smakelo.stacksjs.com` redirect here) | `127.0.0.1:3210` | Per-request STX views server, scheduler (`RollCsaBoxes`, `EscalateUnacknowledgedOrders`, `ReconcileCourierTransfers`, `PublishRecurringSurplusBags`, `RunMarketplaceHousekeeping`), and database queue workers (`delivery-offers`, `delivery-refunds`, `dine-refunds`, `order-activity`, `merchant-transfers`) |
 | `api` | Loopback only (proxied via `/api` from `main`) | `127.0.0.1:3218` | Tipami JSON API with `STACKS_DEFAULT_ROUTES=auth,social` |
 | `dashboard` | `smakelo-ops.stacksjs.com` | `127.0.0.1:3220` | Hosted Stacks Admin Dashboard with the Marketplace operations module |
 | `dashboard-api` | Loopback only | `127.0.0.1:3228` | Dashboard API with `STACKS_DEFAULT_ROUTES=auth,dashboard` sharing Tipami's live SQLite database |

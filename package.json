@@ -81,7 +81,6 @@
     "docs:stories:check": "./buddy docs:stories --check",
     "deps:lockfile:check": "bun .github/scripts/check-lockfile-version.ts",
     "bud": "./buddy",
-    "stx": "./buddy",
     "sync:map-css": "bun scripts/sync-map-css.ts"
   },
   "dependencies": {

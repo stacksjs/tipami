@@ -1,6 +1,6 @@
 # CLI Commands and Background Jobs
 
-Tipami extends the Stacks `./buddy` CLI with eight custom application commands (`app/Commands/`), five background jobs (`app/Jobs/`), and one scheduled task (`app/Scheduler.ts`).
+Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/Commands/`), background jobs (`app/Jobs/`), and five scheduled tasks (`app/Scheduler.ts`).
 
 ## Custom Buddy Commands
 
@@ -37,7 +37,10 @@ Tipami runs three dedicated database-backed queues in production (`config/cloud.
 | `ReconcileDeliveryCancellation` | `delivery-refunds` | Cancels or refunds Stripe payments and reconciles ledger entries when an order is cancelled |
 | `ReconcileDineShareRefund` | `dine-refunds` | Processes and verifies Stripe refunds for paid dine-in table check shares |
 | `RollCsaBoxes` | Default (scheduled) | Runs hourly in UTC via `app/Scheduler.ts`; reconciles Stripe CSA billing, resumes paused shares, and schedules boxes at `05:00` local market time |
-| `SendWelcomeEmail` | `emails` | Triggered by the `user:registered` event (`app/Events.ts`) |
+| `EscalateUnacknowledgedOrders` | Default (scheduled) | Runs every 2 minutes in UTC; alerts kitchens when a ready-now paid order waits more than 4 minutes unacknowledged (skips future scheduled and unpaid orders) |
+| `ReconcileCourierTransfers` | Default (scheduled) | Runs every minute in UTC; reconciles pending courier Stripe transfers |
+| `PublishRecurringSurplusBags` | Default (scheduled) | Runs every 30 minutes in UTC; republishes recurring Rescue Bags, notifies savers, and expires past-window bags |
+| `RunMarketplaceHousekeeping` | Default (scheduled) | Runs every 5 minutes in UTC; marks stale waitlist notifications as `no_show`, cancels abandoned 24h+ group orders, expires uncollected surplus holds, and lapses expired passes |
 
 ## Automated User Stories
 
