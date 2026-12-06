@@ -39,7 +39,7 @@ export default {
    */
   proxy: {
     prefixes: [],
-    paths: ['/auth/google', '/auth/google/callback', '/auth/apple', '/auth/apple/callback'],
+    paths: ['/up', '/health', '/auth/google', '/auth/google/callback', '/auth/apple', '/auth/apple/callback'],
   },
 
   /**

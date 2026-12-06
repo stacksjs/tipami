@@ -202,22 +202,28 @@ async function signOut() {
     return
   busy.set(true)
   error.set('')
+  let clearOfferSignOut: (() => Promise<void>) | null = null
   try {
     if (!await buyer.current())
       return
-    await stopNativeCourierLocationBeforeSignOut(craft, api.origin)
-    const clearOfferSignOut = await nativeCourierOffers(craft, api.origin).beforeSignOut(buyer)
+    await stopNativeCourierLocationBeforeSignOut(craft, api.origin).catch(() => {})
+    clearOfferSignOut = await nativeCourierOffers(craft, api.origin).beforeSignOut(buyer).catch(() => null)
     await buyer.send('/logout', 'POST', {}).catch(() => {})
     if (!await buyer.current())
       return
     await api.clearToken()
-    await clearOfferSignOut()
+    if (clearOfferSignOut)
+      await clearOfferSignOut().catch(() => {})
     void craft.haptics?.selection?.()
     account.set(null)
     surfaces.set(null)
     publicHandle.set('')
   }
   catch {
+    await api.clearToken().catch(() => {})
+    account.set(null)
+    surfaces.set(null)
+    publicHandle.set('')
     error.set('account.sign_out_failed')
   }
   finally {

@@ -261,6 +261,7 @@ jobs:
             echo "APP_KEY=$APP_KEY"
             echo "APP_DOMAIN=$APP_DOMAIN"
             echo "APP_URL=https://$APP_DOMAIN"
+            echo "BUGHQ_RELEASE=${{ inputs.revision || github.sha }}"
             echo "DB_CONNECTION=sqlite"
             echo "DB_DATABASE=/var/lib/smakelo/smakelo.sqlite"
             echo "DB_DATABASE_PATH=/var/lib/smakelo/smakelo.sqlite"

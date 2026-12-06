@@ -38,8 +38,17 @@ export default function (): void {
     .job('RunMarketplaceHousekeeping')
     .everyFiveMinutes()
     .setTimeZone('UTC')
+
+  // Run SQLite query planner optimization and passive WAL checkpoint nightly.
+  schedule
+    .job('MaintainSqliteDatabase')
+    .dailyAt('03:30')
+    .setTimeZone('UTC')
 }
 
-process.on('SIGINT', () => {
+function shutdownScheduler(): void {
   schedule.gracefulShutdown().then(() => process.exit(0))
-})
+}
+
+process.on('SIGINT', shutdownScheduler)
+process.on('SIGTERM', shutdownScheduler)

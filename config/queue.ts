@@ -133,7 +133,7 @@ export default {
 
   // Batching configuration
   batching: {
-    driver: 'redis',
+    driver: (queueDriver === 'redis' ? 'redis' : 'database') as 'database' | 'redis',
     prefix: 'stacks:batches',
   },
 

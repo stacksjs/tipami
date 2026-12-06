@@ -97,12 +97,10 @@ const theme: ThemeRoleOverrides = {
 export default {
   ...theme,
   content: [
-    './resources/views/**/*.{stx,html}',
-    './resources/native/**/*.{stx,html}',
     './resources/**/*.{stx,html}',
     './storage/framework/defaults/resources/views/**/*.{stx,html}',
     './storage/framework/defaults/resources/components/**/*.{stx,html}',
     './storage/framework/core/error-handling/src/views/**/*.{stx,html}',
   ],
-  minify: false,
+  minify: process.env.NODE_ENV === 'production',
 } satisfies CssOptions & ThemeRoleOverrides

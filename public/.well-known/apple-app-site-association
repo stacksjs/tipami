@@ -1,0 +1,24 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": ["3JJRNQW6B7.org.tipami.app"],
+        "components": [
+          { "/": "/places/*" },
+          { "/": "/track" },
+          { "/": "/track/*" },
+          { "/": "/t/*" },
+          { "/": "/rate" },
+          { "/": "/rate/*" },
+          { "/": "/lists/*" },
+          { "/": "/discover" },
+          { "/": "/discover/*" }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["3JJRNQW6B7.org.tipami.app"]
+  }
+}

@@ -138,8 +138,8 @@ export const tsCloud: TsCloudConfig = {
       queues: [{ queue: 'delivery-offers' }, { queue: 'delivery-refunds' }, { queue: 'dine-refunds' }, { queue: 'order-activity' }, { queue: 'merchant-transfers' }],
       preStart: [
         'bun install --frozen-lockfile',
-        'mkdir -p /var/lib/smakelo',
-        'mkdir -p /var/lib/smakelo/uploads',
+        'mkdir -p /var/lib/smakelo /var/lib/smakelo/uploads /var/lib/smakelo/backups',
+        'if [ -f /var/lib/smakelo/smakelo.sqlite ] && command -v sqlite3 >/dev/null 2>&1; then sqlite3 /var/lib/smakelo/smakelo.sqlite ".timeout 5000" "VACUUM INTO \'/var/lib/smakelo/backups/pre-release-$(date +%Y%m%d%H%M%S).sqlite\'" && ls -1t /var/lib/smakelo/backups/pre-release-*.sqlite 2>/dev/null | tail -n +8 | xargs -r rm -f; fi',
         'bun node_modules/@stacksjs/buddy/dist/cli.js migrate --no-generate',
         'bun node_modules/@stacksjs/buddy/dist/cli.js seed:demo --if-empty',
         /*
@@ -227,6 +227,7 @@ export const tsCloud: TsCloudConfig = {
         APP_NAME: 'Tipami',
         APP_URL: APP_ORIGIN,
         APP_KEY: env.APP_KEY || '',
+        QUEUE_DRIVER: 'database',
         // Storefront authentication, including configured social providers.
         // Naming a bundle narrows the surface: without it an app also mounts
         // the dashboard storefront, reviews, AI and voice routes it never uses.

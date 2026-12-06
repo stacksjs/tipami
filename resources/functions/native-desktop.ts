@@ -42,6 +42,9 @@ export function isMacosDesktop(craft: Pick<NativeCraft, 'platform'> | undefined 
   return craft?.platform === 'macos'
 }
 
+const ALLOWED_HOSTS = new Set(['tipami.org', 'www.tipami.org', 'smakelo.stacksjs.com', 'localhost', '127.0.0.1'])
+const FORBIDDEN_PARAM_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 /** Normalize a `tipami://...` or `https://tipami.org/...` URL to an in-app route path. */
 export function normalizeTipamiPath(raw: string): string {
   const trimmed = String(raw || '').trim()
@@ -57,9 +60,10 @@ export function normalizeTipamiPath(raw: string): string {
       const rest = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : ''
       return stripLocale(`${host}${rest}${parsed.search}` || '/')
     }
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+    if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())) {
       return stripLocale(`${parsed.pathname || '/'}${parsed.search}`)
     }
+    return ''
   }
   catch {
     // Fall through to bare screen name check
@@ -70,13 +74,19 @@ export function normalizeTipamiPath(raw: string): string {
 /** Resolve any Tipami app path or deep link to a native screen name and params. */
 export function resolveNativeRoute(rawPath: string): ResolvedDesktopRoute | null {
   const normalized = normalizeTipamiPath(rawPath)
+  if (!normalized)
+    return null
   const [rawPathname = '/', rawSearch = ''] = normalized.split('?', 2)
   const pathname = rawPathname.length > 1 && rawPathname.endsWith('/') ? rawPathname.slice(0, -1) : (rawPathname || '/')
-  const params: Record<string, string> = {}
+  const params: Record<string, string> = Object.create(null)
   if (rawSearch) {
     const searchParams = new URLSearchParams(rawSearch)
+    let paramCount = 0
     searchParams.forEach((value, key) => {
-      params[key] = value
+      if (paramCount >= 24 || FORBIDDEN_PARAM_KEYS.has(key) || key.length > 64)
+        return
+      params[key] = value.slice(0, 512)
+      paramCount++
     })
   }
 

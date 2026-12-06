@@ -14,8 +14,18 @@ export default {
   connections: {
     sqlite: {
       // SQLite requires a file path, not a database name
-      database: env.DB_DATABASE_PATH || 'database/tipami.sqlite',
+      database: env.DB_DATABASE_PATH || 'database/smakelo.sqlite',
       prefix: '',
+      pragmas: [
+        'PRAGMA journal_mode = WAL',
+        'PRAGMA foreign_keys = ON',
+        'PRAGMA busy_timeout = 5000',
+        'PRAGMA synchronous = NORMAL',
+        'PRAGMA cache_size = -64000',
+        'PRAGMA temp_store = MEMORY',
+        'PRAGMA mmap_size = 268435456',
+        'PRAGMA wal_autocheckpoint = 1000',
+      ],
     },
 
     dynamodb: {
