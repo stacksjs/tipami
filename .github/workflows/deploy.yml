@@ -140,7 +140,7 @@ jobs:
 
       - name: Checkout
         if: steps.check.outputs.configured == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           # The exact commit CI approved, not whatever main points at now.
           ref: ${{ inputs.revision || github.sha }}
