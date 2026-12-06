@@ -18,14 +18,23 @@ export async function prepareIosLocalization(database: Database, origin: string,
   const steps: SimulatorStep[] = []
   let locale: AcceptanceLocale = 'en'
 
-  for (const language of languages) {
+  for (const [index, language] of languages.entries()) {
     const current = acceptanceCopy(locale)
     const copy = acceptanceCopy(language)
     if (language !== locale) {
       const option: typeof nativeLanguageOptions[number] | undefined = nativeLanguageOptions.find(entry => entry.code === language)
       assert(option)
+      const account = current.t('nav.account')
+      if (index === 0) {
+        steps.push(
+          { command: 'tapid', text: 'craft-search-dock-leading' },
+          { command: 'tapexact', text: account },
+        )
+      }
+      else {
+        steps.push({ command: 'tab', text: account })
+      }
       steps.push(
-        { command: 'tab', text: current.t('nav.account') },
         { command: 'expectid', text: 'native-account-scroll' },
         { command: 'scrollto', text: `native-language-${language}` },
         { command: 'tapexact', text: option.label },
