@@ -105,7 +105,7 @@ jobs:
         run: ./buddy lang:check --strict
 
       - name: Check documentation links
-        run: ./buddy docs:links:check
+        run: bun run docs:links:check
 
   test:
     runs-on: ${{ matrix.os }}

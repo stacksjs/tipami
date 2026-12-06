@@ -101,7 +101,7 @@ jobs:
           ./buddy docs:stories
           ./buddy docs:stories --check
 
-          ./buddy docs:links:check
+          bun run docs:links:check
           bun run buddy build:docs && test -d dist/docs/.bunpress
 
       - name: Commit updated screenshots and stories

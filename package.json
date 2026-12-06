@@ -74,7 +74,7 @@
     "docs:dev": "./buddy dev:docs",
     "docs:build": "./buddy build:docs",
     "docs:links": "./buddy docs:links",
-    "docs:links:check": "./buddy docs:links:check",
+    "docs:links:check": "./buddy docs:links --check",
     "docs:stories": "./buddy docs:stories",
     "docs:stories:check": "./buddy docs:stories --check",
     "deps:lockfile:check": "bun .github/scripts/check-lockfile-version.ts",
