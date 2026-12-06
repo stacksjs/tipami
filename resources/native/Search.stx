@@ -57,10 +57,13 @@ function openCategory(cat: { type: string, query: string }) {
   void craft.navigation.open(`/discover?${parts.join('&')}`)
 }
 
+let searchSeq = 0
+
 function onInput(value: string | { text?: string }) {
   const text = typeof value === 'string' ? value : value.text ?? ''
   query.set(text)
   clearTimeout(searchTimer)
+  const seq = ++searchSeq
   const trimmed = text.trim()
   if (trimmed.length < 2) {
     live.set({ places: [], dishes: [] })
@@ -70,8 +73,9 @@ function onInput(value: string | { text?: string }) {
   searching.set(true)
   searchTimer = setTimeout(async () => {
     try {
-      const res = await api.readPublic(`/api/search/typeahead?q=${encodeURIComponent(trimmed)}&region=${encodeURIComponent(regionSlug())}`)
-      if (active && res.ok) {
+      const market = regionBySlug(regionSlug()).market
+      const res = await api.readPublic(`/api/search/typeahead?q=${encodeURIComponent(trimmed)}&market=${encodeURIComponent(market)}`)
+      if (active && seq === searchSeq && res.ok) {
         live.set({
           places: Array.isArray(res.body?.data?.places) ? res.body.data.places : [],
           dishes: Array.isArray(res.body?.data?.dishes) ? res.body.data.dishes : [],
@@ -79,7 +83,7 @@ function onInput(value: string | { text?: string }) {
       }
     }
     finally {
-      if (active)
+      if (active && seq === searchSeq)
         searching.set(false)
     }
   }, 180)

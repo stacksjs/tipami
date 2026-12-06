@@ -166,7 +166,11 @@ async function saveConfig() {
   }
 }
 
-async function decide(claimId: number, decision: 'approve' | 'reject') {
+function inputText(value: unknown): string {
+  return typeof value === 'string' ? value : String((value as { text?: unknown } | null)?.text ?? '')
+}
+
+async function decide(claimId: number, decision: 'approved' | 'rejected') {
   if (!adminSession || saving())
     return
   saving.set(true)
@@ -181,8 +185,12 @@ async function decide(claimId: number, decision: 'approve' | 'reject') {
       return
     }
     void craft.haptics?.notification?.('success')
-    notice.set(copy.t(decision === 'approve' ? 'desktop_app.ops_claim_approved' : 'desktop_app.ops_claim_rejected'))
+    notice.set(copy.t(decision === 'approved' ? 'desktop_app.ops_claim_approved' : 'desktop_app.ops_claim_rejected'))
     claimsList.set(claimsList().filter(c => c.id !== claimId))
+  }
+  catch {
+    if (active)
+      error.set(copy.t('common.error'))
   }
   finally {
     if (active)
@@ -205,7 +213,7 @@ onMount(() => {
 
 <View :class="ui.screen">
   <NativeDesktopChrome active="account" :showBack="true" @refresh="load()" />
-  <ScrollView class="flex-1 pb-10" :refreshing="refreshing" @refresh="pullRefresh()" testID="native-admin-scroll">
+  <ScrollView class="flex-1 pb-10" keyboardDismissMode="on-drag" :refreshing="refreshing" @refresh="pullRefresh()" testID="native-admin-scroll">
     <View :class="ui.desktopNarrow">
       <View :if="loading()">
         <LoadingScreen variant="cards" testID="native-admin-loading" />
@@ -323,8 +331,8 @@ onMount(() => {
             <Text :text="[claim.claimantName, claim.claimantEmail, claim.role].filter(Boolean).join(' · ')" :class="ui.caption" />
             <Text :show="claim.note" :text="claim.note || ''" :class="ui.subtitle" />
             <View class="flex-row gap-2 mt-1">
-              <Button class="flex-1" :class="ui.action" :disabled="saving()" :title="copy.t('desktop_app.ops_approve')" @click="decide(claim.id, 'approve')" />
-              <Pressable class="flex-1" :class="ui.secondary" :disabled="saving()" @click="decide(claim.id, 'reject')">
+              <Button class="flex-1" :class="ui.action" :disabled="saving()" :title="copy.t('desktop_app.ops_approve')" @click="decide(claim.id, 'approved')" />
+              <Pressable class="flex-1" :class="ui.secondary" :disabled="saving()" @click="decide(claim.id, 'rejected')">
                 <Text :class="ui.secondaryText" :text="copy.t('desktop_app.ops_reject')" />
               </Pressable>
             </View>

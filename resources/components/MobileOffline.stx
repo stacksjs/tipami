@@ -9,7 +9,7 @@
     <style>{!! stylesheet !!}</style>
   </head>
   <body>
-    <main>
+    <main id="main-content" tabindex="-1">
       @foreach (page in pages)
         <section id="{{ page.code }}" lang="{{ page.code }}" class="offline-language" aria-labelledby="heading-{{ page.code }}" @if (page.code === defaultLocale) data-default @endif>
           <p class="brand">{!! mark !!}<span>{{ brand }}</span></p>

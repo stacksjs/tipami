@@ -23,7 +23,7 @@ export default {
     nativeScreens: Object.values(mobile.ios.nativeScreens!),
     initialScreen: 'Home',
     nativeApp: mobile.ios.nativeApp,
-    shareStorage: { auth_token: 'auth.token' },
+    shareStorage: { auth_token: `tipami.session:${String(mobile.ios.url || 'https://tipami.org').replace(/\/$/, '')}` },
     icon: mobile.ios.appIcon,
     urlSchemes: mobile.ios.urlSchemes,
     maps: true,

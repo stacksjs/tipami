@@ -26,7 +26,7 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     expect(desktop.macos.maps).toBe(true)
     expect(desktop.macos.window?.titlebarStyle).toBe('transparent')
     expect(desktop.macos.window?.trafficLights).toEqual([18, 18])
-    expect(desktop.macos.shareStorage).toEqual({ auth_token: 'auth.token' })
+    expect(desktop.macos.shareStorage?.auth_token).toMatch(/^tipami\.session:https?:\/\//)
     expect(desktop.macos.dockMenu?.length).toBeGreaterThanOrEqual(8)
     expect(desktop.macos.nativeScreens).toEqual(Object.values(mobile.ios.nativeScreens!))
     expect(desktop.macos.nativeScreens).toContain('HomeKitchens')

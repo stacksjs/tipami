@@ -47,17 +47,18 @@ export function normalizeTipamiPath(raw: string): string {
   const trimmed = String(raw || '').trim()
   if (!trimmed)
     return '/'
+  const stripLocale = (path: string) => path.replace(/^\/(?:de|nl)(?=\/|$|\?)/i, '') || '/'
   if (trimmed.startsWith('/'))
-    return trimmed
+    return stripLocale(trimmed)
   try {
     const parsed = new URL(trimmed)
     if (parsed.protocol === 'tipami:') {
       const host = parsed.hostname ? `/${parsed.hostname}` : ''
       const rest = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : ''
-      return `${host}${rest}${parsed.search}` || '/'
+      return stripLocale(`${host}${rest}${parsed.search}` || '/')
     }
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return `${parsed.pathname || '/'}${parsed.search}`
+      return stripLocale(`${parsed.pathname || '/'}${parsed.search}`)
     }
   }
   catch {

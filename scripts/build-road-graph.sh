@@ -83,8 +83,17 @@ fi
 
 # The dated source supports byte ranges, and the checksum verifies the complete file after resuming.
 download_road_graph_source "$source_url" "$work/graph.osm.pbf"
-printf '%s  %s\n' "$published_md5" "$work/graph.osm.pbf" | md5sum --check
-source_sha256=$(sha256sum "$work/graph.osm.pbf" | cut -d ' ' -f 1)
+if command -v md5sum >/dev/null 2>&1; then
+  printf '%s  %s\n' "$published_md5" "$work/graph.osm.pbf" | md5sum --check
+else
+  actual_md5=$(md5 -q "$work/graph.osm.pbf")
+  [[ "$actual_md5" == "$published_md5" ]] || { echo "MD5 checksum mismatch: expected $published_md5, got $actual_md5" >&2; exit 1; }
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  source_sha256=$(sha256sum "$work/graph.osm.pbf" | cut -d ' ' -f 1)
+else
+  source_sha256=$(shasum -a 256 "$work/graph.osm.pbf" | awk '{print $1}')
+fi
 
 docker pull "$image"
 build=(docker run --rm --network none --user "$(id -u):$(id -g)" -v "$work:/data" "$image")
@@ -122,7 +131,11 @@ for check in "${checks[@]}"; do
 done
 
 runtime_memory=$(docker stats --no-stream --format '{{.MemUsage}}' "$container")
-graph_bytes=$(du -sb "$work/bundle" | cut -f 1)
+if du -sb "$work/bundle" >/dev/null 2>&1; then
+  graph_bytes=$(du -sb "$work/bundle" | cut -f 1)
+else
+  graph_bytes=$(find "$work/bundle" -type f -exec stat -f '%z' {} + | awk '{sum += $1} END {print sum + 0}')
+fi
 jq -n --arg market "$market" --arg profile "$profile" --arg snapshot "$snapshot" \
   --arg image "$image" --arg source "$source_url" --arg md5 "$published_md5" --arg sha256 "$source_sha256" \
   --argjson graphBytes "$graph_bytes" --arg runtimeMemory "$runtime_memory" \
@@ -132,5 +145,9 @@ jq -n --arg market "$market" --arg profile "$profile" --arg snapshot "$snapshot"
 cp "$project/cloud/road-routing/NOTICE" "$work/bundle/NOTICE"
 
 tar -I 'zstd -3 -T2' -C "$work/bundle" -cf "$work/$bundle_name" .
-(cd "$work" && sha256sum "$bundle_name" > "$bundle_name.sha256")
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "$work" && sha256sum "$bundle_name" > "$bundle_name.sha256")
+else
+  (cd "$work" && shasum -a 256 "$bundle_name" > "$bundle_name.sha256")
+fi
 mv "$work/$bundle_name" "$work/$bundle_name.sha256" "$output/"

@@ -99,7 +99,8 @@ async function activateNativeCoopPass() {
       coopPassError.set(true)
   }
   finally {
-    coopPassBusy.set(false)
+    if (active)
+      coopPassBusy.set(false)
   }
 }
 
@@ -344,10 +345,11 @@ const menuSections = derived(() => {
         if (diet === 'safe')
           return !nativeDishHasWarning(item)
         if (diet !== 'all') {
-          const tags: string[] = Array.isArray(item.dietaryTags) ? item.dietaryTags.map((t: unknown) => String(t).toLowerCase()) : []
-          const text = `${item.name} ${item.description || ''}`.toLowerCase()
-          const target = diet.replace('_', ' ')
-          return tags.includes(diet) || tags.includes(target) || text.includes(target)
+          const norm = (s: unknown) => String(s ?? '').toLowerCase().replace(/[-_\s]+/g, '-')
+          const tags: string[] = Array.isArray(item.dietaryTags) ? item.dietaryTags.map(norm) : []
+          const text = norm(`${item.name} ${item.description || ''}`)
+          const target = norm(diet)
+          return tags.includes(target) || text.includes(target)
         }
         return true
       }),
@@ -1664,10 +1666,53 @@ async function load() {
   }
 }
 
+const claimOpen = state(false)
+const claimIntent = state<'claim_orders' | 'claim_manage' | 'update_info' | 'remove_listing'>('claim_orders')
+const claimName = state('')
+const claimEmail = state('')
+const claimPhone = state('')
+const claimBusy = state(false)
+const claimError = state('')
+const claimSentRef = state('')
+
+async function submitNativeClaim() {
+  if (claimBusy() || !slug)
+    return
+  claimBusy.set(true)
+  claimError.set('')
+  void craft.haptics?.selection?.()
+  try {
+    const res = await api.send(`/api/businesses/${encodeURIComponent(slug)}/claim`, 'POST', {
+      name: claimName().trim(),
+      email: claimEmail().trim(),
+      phone: claimPhone().trim(),
+      intent: claimIntent(),
+      role: 'owner',
+    })
+    if (!res.ok) {
+      claimError.set(String(res.body?.message || copy.t('common.error')))
+      return
+    }
+    void craft.haptics?.notification?.('success')
+    claimSentRef.set(String(res.body?.data?.referenceCode || 'OK'))
+    claimOpen.set(false)
+  }
+  catch {
+    claimError.set(copy.t('common.error'))
+  }
+  finally {
+    if (active)
+      claimBusy.set(false)
+  }
+}
+
 function clearShopper() {
   checkout = nativeCheckout(api, craft, slug)
   coopPassActive.set(false)
   coopPassError.set(false)
+  claimOpen.set(false)
+  claimSentRef.set('')
+  claimError.set('')
   surplusCodes.set({})
   surplusBusyId.set(null)
   surplusNotice.set(null)
@@ -1722,10 +1767,11 @@ onMount(() => {
     communityError.set('')
     clearShopper()
     loading.set(true)
-    if (craft.navigation.isFocused())
+    if (craft.navigation.isFocused()) {
       if (typeof craft.route.params?.dish === 'string' && craft.route.params.dish.trim())
-    menuQuery.set(craft.route.params.dish.trim())
-  void load()
+        menuQuery.set(craft.route.params.dish.trim())
+      void load()
+    }
   })
   // A group link for this place while it is already open joins that group.
   const unsubscribeParams = craft.route.onParams((params: Record<string, unknown>) => {
@@ -2311,6 +2357,48 @@ onMount(() => {
         <View :for="fact in facts()" :key="fact.key" :class="ui.row" class="border-b border-line" :accessibilityLabel="copy.t(fact.key) + ', ' + copy.t(fact.yes ? 'place_info.yes' : 'place_info.no')">
           <Text class="flex-1" :text="copy.t(fact.key)" :class="ui.title" />
           <Text :text="copy.t(fact.yes ? 'place_info.yes' : 'place_info.no')" :class="fact.yes ? ui.value : ui.caption" />
+        </View>
+      </View>
+
+      <View :show="place() && !place()?.isPartner && !place()?.isClaimed" :class="ui.card" class="gap-3 mt-4" testID="native-place-claim-card">
+        <View class="flex-row gap-2 items-center">
+          <View :class="ui.iconTileInfo"><Icon symbol="storefront" :class="ui.iconGlyphInfo" /></View>
+          <View class="flex-1 gap-0.5">
+            <Text :text="copy.t('claim_funnel.place_card_title')" :class="ui.titleStrong" />
+            <Text :text="copy.t('claim_funnel.takes_60_seconds')" :class="ui.caption" />
+          </View>
+        </View>
+
+        <Button
+          :show="!claimOpen() && !claimSentRef()"
+          :class="ui.action"
+          :title="copy.t('place.claim_mine')"
+          testID="native-claim-open"
+          @click="claimOpen.set(true)"
+        />
+
+        <View :show="claimOpen() && !claimSentRef()" class="gap-2.5" testID="native-claim-form">
+          <View class="flex-row flex-wrap gap-1.5">
+            <Pressable :class="claimIntent() === 'claim_orders' ? ui.chipActive : ui.chip" @click="claimIntent.set('claim_orders')">
+              <Text :class="claimIntent() === 'claim_orders' ? ui.chipActiveText : ui.chipText" :text="copy.t('claim_funnel.intent_orders')" />
+            </Pressable>
+            <Pressable :class="claimIntent() === 'claim_manage' ? ui.chipActive : ui.chip" @click="claimIntent.set('claim_manage')">
+              <Text :class="claimIntent() === 'claim_manage' ? ui.chipActiveText : ui.chipText" :text="copy.t('claim_funnel.intent_manage')" />
+            </Pressable>
+            <Pressable :class="claimIntent() === 'remove_listing' ? ui.chipActive : ui.chip" @click="claimIntent.set('remove_listing')">
+              <Text :class="claimIntent() === 'remove_listing' ? ui.chipActiveText : ui.chipText" :text="copy.t('claim_funnel.intent_remove')" />
+            </Pressable>
+          </View>
+          <TextInput :class="ui.input" :placeholder="copy.t('place.form_name')" x-model="claimName" testID="native-claim-name" />
+          <TextInput :class="ui.input" keyboardType="email-address" autoCapitalize="none" :placeholder="copy.t('place.form_reply_to')" x-model="claimEmail" testID="native-claim-email" />
+          <TextInput :class="ui.input" keyboardType="phone-pad" :placeholder="copy.t('claim_funnel.phone_placeholder')" x-model="claimPhone" testID="native-claim-phone" />
+          <Text :show="claimError()" :text="claimError()" :class="ui.danger" />
+          <Button :disabled="claimBusy()" :class="ui.action" :title="copy.t('place.claim_send')" testID="native-claim-submit" @click="submitNativeClaim()" />
+        </View>
+
+        <View :show="Boolean(claimSentRef())" class="gap-1 p-3 bg-surface rounded-xl" testID="native-claim-confirmed">
+          <Text :text="copy.t('claim_funnel.confirmed_title') + ' · ' + claimSentRef()" :class="ui.titleStrong" />
+          <Text :text="copy.t('place.claim_sent')" :class="ui.caption" />
         </View>
       </View>
 

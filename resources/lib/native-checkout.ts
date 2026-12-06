@@ -247,6 +247,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       if (recovered.status !== 404) {
         const receipt = data<NativeReceipt>(recovered, 'Could not check your submitted order.')
         await write({ basket: [], placement: null, receipt })
+        await syncCartIndex([])
         return receipt
       }
     }
@@ -265,6 +266,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       await write({ ...stored, placement: null })
     const receipt = data<NativeReceipt>(result, 'Could not check whether your order was placed. Try again.')
     await write({ basket: [], placement: null, receipt })
+    await syncCartIndex([])
     return receipt
   }
 

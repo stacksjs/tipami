@@ -37,13 +37,13 @@ export const nativeUi = {
   // words are two tokens, set on a Pressable and the Text inside it: a shared
   // Button colours its own label by variant, and an inverted chip needs the
   // label to follow the state.
-  chip: 'items-center justify-center min-h-[40px] px-4 rounded-control bg-panel border border-line',
+  chip: 'items-center justify-center min-h-[44px] px-4 rounded-control bg-panel border border-line',
   chipText: 'text-[14px] font-medium text-fg',
-  chipActive: 'items-center justify-center min-h-[40px] px-4 rounded-control bg-inverse border border-inverse',
+  chipActive: 'items-center justify-center min-h-[44px] px-4 rounded-control bg-inverse border border-inverse',
   chipActiveText: 'text-[14px] font-semibold text-inverse-ink',
-  pill: 'items-center justify-center min-h-[36px] px-3.5 rounded-[12px] bg-panel border border-line',
+  pill: 'items-center justify-center min-h-[44px] px-3.5 rounded-[12px] bg-panel border border-line',
   pillText: 'text-[13px] font-medium text-fg',
-  pillAccent: 'items-center justify-center min-h-[36px] px-3.5 rounded-[12px] bg-accent-soft border border-accent-soft',
+  pillAccent: 'items-center justify-center min-h-[44px] px-3.5 rounded-[12px] bg-accent-soft border border-accent-soft',
   pillAccentText: 'text-[13px] font-semibold text-accent-soft-ink',
 
   // A status on a single Text: not pressable, so box and words are one token.

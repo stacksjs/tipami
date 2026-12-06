@@ -26,6 +26,8 @@ const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft, 'nav.discover')
 
 const regionSlug = state('los-angeles')
+const customRegion = state<{ name: string, latitude: number, longitude: number, radiusMeters: number, currency: string } | null>(null)
+const locating = state(false)
 const query = state('')
 const category = state('')
 const fulfilment = state('')
@@ -34,8 +36,13 @@ const partnersOnly = state(false)
 const followedOnly = state(false)
 const localsOnly = state(false)
 const rescueOnly = state(false)
+const offersOnly = state(false)
+const maxEta = state(0)
+const minRating = state(0)
+const maxPriceTier = state(4)
+const dietary = state('')
 const followedProof = state<Record<string, { count?: number, tasters?: Array<{ name: string }> }>>({})
-const sortBy = state<'distance' | 'rating' | 'name'>('distance')
+const sortBy = state<'distance' | 'rating' | 'eta' | 'name'>('distance')
 const places = state<BusinessResult[]>([])
 const total = state<number | null>(null)
 const nextOffset = state<number | null>(null)
@@ -54,7 +61,21 @@ const pendingFavorites = new Map<string, Promise<unknown>>()
 let routeNeedsSearch = true
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
-const region = derived(() => regionBySlug(regionSlug()))
+const region = derived(() => {
+  const custom = customRegion()
+  if (custom) {
+    return {
+      slug: 'custom',
+      name: custom.name,
+      latitude: custom.latitude,
+      longitude: custom.longitude,
+      radiusMeters: custom.radiusMeters,
+      currency: custom.currency,
+      market: 'custom',
+    }
+  }
+  return regionBySlug(regionSlug())
+})
 const currencyFor = (place: { currency?: string }) => nativeCurrencySymbol(place.currency ?? region().currency)
 const hasFollowedProof = derived(() => Object.keys(followedProof()).length > 0)
 const shownPlaces = derived(() => places().filter((place) => {
@@ -66,7 +87,11 @@ const shownPlaces = derived(() => places().filter((place) => {
     return false
   return true
 }))
-const filtersActive = derived(() => Boolean(query().trim() || category() || fulfilment() || openOnly() || partnersOnly() || followedOnly() || localsOnly() || rescueOnly()))
+const filtersActive = derived(() => Boolean(
+  query().trim() || category() || fulfilment() || openOnly() || partnersOnly()
+  || followedOnly() || localsOnly() || rescueOnly() || offersOnly()
+  || maxEta() > 0 || minRating() > 0 || maxPriceTier() < 4 || dietary(),
+))
 
 function proofFor(slug: string): string {
   const entry = followedProof()[slug]
@@ -117,18 +142,47 @@ function deliveryLine(place: BusinessResult): string {
 
 function cycleSort() {
   void craft.haptics?.selection?.()
-  const order: Array<'distance' | 'rating' | 'name'> = ['distance', 'rating', 'name']
+  const order: Array<'distance' | 'eta' | 'rating' | 'name'> = ['distance', 'eta', 'rating', 'name']
   const next = order[(order.indexOf(sortBy()) + 1) % order.length]!
   sortBy.set(next)
   search()
 }
 
 function sortLabel(): string {
+  if (sortBy() === 'eta')
+    return copy.t('filters_ux.sort_fastest')
   if (sortBy() === 'rating')
     return copy.t('search.sort_rating')
   if (sortBy() === 'name')
     return copy.t('search.sort_name')
   return copy.t('search.sort_distance')
+}
+
+async function detectMyLocation() {
+  if (locating())
+    return
+  locating.set(true)
+  void craft.haptics?.selection?.()
+  try {
+    const loc = await (craft as unknown as { location?: { getCurrentPosition?: () => Promise<{ latitude: number, longitude: number }> } }).location?.getCurrentPosition?.()
+    if (loc && Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude)) {
+      const detected = await api.readPublic(`/api/locations/detect?lat=${loc.latitude}&lng=${loc.longitude}`)
+      const data = detected?.ok ? detected.body?.data : null
+      customRegion.set({
+        name: String(data?.name || copy.t('location.nearby')),
+        latitude: Number(data?.latitude ?? loc.latitude),
+        longitude: Number(data?.longitude ?? loc.longitude),
+        radiusMeters: Number(data?.radiusMeters ?? 20_000),
+        currency: nativeCurrencySymbol(data?.currency || '$'),
+      })
+      regionSlug.set('custom')
+      search()
+    }
+  }
+  catch {}
+  finally {
+    locating.set(false)
+  }
 }
 
 function resetFilters() {
@@ -140,6 +194,11 @@ function resetFilters() {
   followedOnly.set(false)
   localsOnly.set(false)
   rescueOnly.set(false)
+  offersOnly.set(false)
+  maxEta.set(0)
+  minRating.set(0)
+  maxPriceTier.set(4)
+  dietary.set('')
   search()
 }
 
@@ -213,6 +272,13 @@ async function loadPage(version: number, offset: number) {
     fulfilment: fulfilment(),
     open_now: openOnly() ? 'confirmed' : '',
     partners_only: partnersOnly() ? '1' : '',
+    has_promo: offersOnly() ? '1' : '',
+    locals_only: localsOnly() ? '1' : '',
+    rescue_only: rescueOnly() ? '1' : '',
+    max_eta: maxEta() > 0 ? String(maxEta()) : '',
+    min_rating: minRating() > 0 ? String(minRating()) : '',
+    max_price_tier: maxPriceTier() < 4 ? String(maxPriceTier()) : '',
+    dietary: dietary(),
   }
   const queryString = Object.entries(params).filter(([, value]) => value)
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&')
@@ -290,6 +356,8 @@ function applyRoute(params: Record<string, unknown>) {
   fulfilment.set(String(params.fulfilment || ''))
   openOnly.set(params.when === 'open')
   partnersOnly.set(params.partners === '1')
+  rescueOnly.set(params.rescue === '1')
+  localsOnly.set(params.locals === '1')
   routeNeedsSearch = true
   if (craft.navigation.isFocused())
     searchRoute()
@@ -327,14 +395,22 @@ onMount(() => {
     <ScrollView horizontal class="mt-4 px-4" showsHorizontalScrollIndicator="false">
       <View class="flex-row gap-2">
         <Pressable
+          testID="native-discover-near-me"
+          :class="customRegion() ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: Boolean(customRegion()) }"
+          @click="detectMyLocation()"
+        >
+          <Text :class="customRegion() ? ui.chipActiveText : ui.chipText" :text="customRegion()?.name || copy.t('location.near_me')" />
+        </Pressable>
+        <Pressable
           :for="entry in NATIVE_REGIONS"
           :key="entry.slug"
           :testID="'native-discover-region-' + entry.slug"
-          :class="regionSlug() === entry.slug ? ui.chipActive : ui.chip"
-          :accessibilityState="{ selected: regionSlug() === entry.slug }"
-          @click="regionSlug.set(entry.slug); search()"
+          :class="!customRegion() && regionSlug() === entry.slug ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: !customRegion() && regionSlug() === entry.slug }"
+          @click="customRegion.set(null); regionSlug.set(entry.slug); search()"
         >
-          <Text :class="regionSlug() === entry.slug ? ui.chipActiveText : ui.chipText" :text="entry.name" />
+          <Text :class="!customRegion() && regionSlug() === entry.slug ? ui.chipActiveText : ui.chipText" :text="entry.name" />
         </Pressable>
       </View>
     </ScrollView>
@@ -367,6 +443,46 @@ onMount(() => {
     <ScrollView horizontal class="mt-2.5 px-4" showsHorizontalScrollIndicator="false" testID="native-discover-fulfilment-filters">
       <View class="flex-row gap-2">
         <Pressable
+          testID="native-discover-offers"
+          :class="offersOnly() ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: offersOnly() }"
+          @click="offersOnly.set(!offersOnly()); search()"
+        >
+          <Text :class="offersOnly() ? ui.chipActiveText : ui.chipText" :text="copy.t('filters_ux.offers')" />
+        </Pressable>
+        <Pressable
+          testID="native-discover-under-30"
+          :class="maxEta() === 30 ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: maxEta() === 30 }"
+          @click="maxEta.set(maxEta() === 30 ? 0 : 30); search()"
+        >
+          <Text :class="maxEta() === 30 ? ui.chipActiveText : ui.chipText" :text="copy.t('filters_ux.under_30_min')" />
+        </Pressable>
+        <Pressable
+          testID="native-discover-top-rated"
+          :class="minRating() >= 4.5 ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: minRating() >= 4.5 }"
+          @click="minRating.set(minRating() >= 4.5 ? 0 : 4.5); search()"
+        >
+          <Text :class="minRating() >= 4.5 ? ui.chipActiveText : ui.chipText" :text="'4.5+ ★'" />
+        </Pressable>
+        <Pressable
+          testID="native-discover-budget"
+          :class="maxPriceTier() <= 2 ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: maxPriceTier() <= 2 }"
+          @click="maxPriceTier.set(maxPriceTier() <= 2 ? 4 : 2); search()"
+        >
+          <Text :class="maxPriceTier() <= 2 ? ui.chipActiveText : ui.chipText" :text="region().currency + ' - ' + region().currency.repeat(2)" />
+        </Pressable>
+        <Pressable
+          testID="native-discover-vegan"
+          :class="dietary() === 'vegan' ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: dietary() === 'vegan' }"
+          @click="dietary.set(dietary() === 'vegan' ? '' : 'vegan'); search()"
+        >
+          <Text :class="dietary() === 'vegan' ? ui.chipActiveText : ui.chipText" :text="copy.t('storefront_refresh.vegan')" />
+        </Pressable>
+        <Pressable
           :class="partnersOnly() ? ui.chipActive : ui.chip"
           :accessibilityState="{ selected: partnersOnly() }"
           @click="partnersOnly.set(!partnersOnly()); search()"
@@ -389,7 +505,7 @@ onMount(() => {
           :class="localsOnly() ? ui.chipActive : ui.chip"
           :accessibilityState="{ selected: localsOnly() }"
           testID="native-discover-locals"
-          @click="localsOnly.set(!localsOnly())"
+          @click="localsOnly.set(!localsOnly()); search()"
         >
           <Text :class="localsOnly() ? ui.chipActiveText : ui.chipText" :text="copy.t('tipami_features.discover_mood_locals')" />
         </Pressable>
@@ -397,7 +513,7 @@ onMount(() => {
           :class="rescueOnly() ? ui.chipActive : ui.chip"
           :accessibilityState="{ selected: rescueOnly() }"
           testID="native-discover-rescue"
-          @click="rescueOnly.set(!rescueOnly())"
+          @click="rescueOnly.set(!rescueOnly()); search()"
         >
           <Text :class="rescueOnly() ? ui.chipActiveText : ui.chipText" :text="copy.t('tipami_features.rescue_tab')" />
         </Pressable>
@@ -410,7 +526,7 @@ onMount(() => {
         >
           <Text :class="followedOnly() ? ui.chipActiveText : ui.chipText" :text="copy.t('social.filter_followed')" />
         </Pressable>
-        <Pressable :class="openOnly() ? ui.chipActive : ui.chip" @click="openOnly.set(!openOnly()); search()">
+        <Pressable :class="openOnly() ? ui.chipActive : ui.chip" :accessibilityState="{ selected: openOnly() }" @click="openOnly.set(!openOnly()); search()">
           <Text :class="openOnly() ? ui.chipActiveText : ui.chipText" :text="copy.t('search.open_now')" />
         </Pressable>
         <Pressable :class="ui.pill" @click="cycleSort()">
@@ -433,7 +549,7 @@ onMount(() => {
             <Image :show="photo(spot)" :source="{ uri: photo(spot) }" class="h-[108px] w-[200px]" resizeMode="cover" />
             <View class="gap-0.5 p-2.5">
               <Text :text="spot.name" :class="ui.titleStrong" numberOfLines="1" />
-              <Text :text="(spot.ratingCount ? nativeRating(spot.ratingAverage) + ' ★ · ' : '') + nativeDistance(spot.distanceMeters, copy.locale)" :class="ui.caption" />
+              <Text :text="(spot.ratingCount ? nativeRating(spot.ratingAverage, copy.locale) + ' · ' : '') + nativeDistance(spot.distanceMeters, currencyFor(spot), copy.locale)" :class="ui.caption" />
             </View>
           </Pressable>
         </View>
@@ -462,7 +578,7 @@ onMount(() => {
       <LoadingScreen variant="cards" />
     </View>
 
-    <View :show="total() === 0">
+    <View :show="!loading() && !loadFailed() && (total() === 0 || (total() !== null && shownPlaces().length === 0))">
       <EmptyStateCard
         symbol="magnifyingglass"
         icon="i-hugeicons-search-01"

@@ -3,7 +3,7 @@ import type { NativeCraft } from '@stacksjs/stx/native'
 import type { trackOrder } from '../../app/Actions/Order/api'
 import type { OrderIssueCategory, OrderIssueRecord } from '../../app/Actions/Order/issues'
 import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
-import { createNativeApi, nativeMoney, onNativeSessionChange } from '../functions/native-api'
+import { createNativeApi, nativeImageUrl, nativeMoney, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { nativeLocalizedPath } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
@@ -1064,8 +1064,8 @@ onMount(() => {
           <Text :text="copy.t('order_photos.instruction_title')" :class="ui.body" class="font-semibold" />
           <Text :text="copy.t('order_photos.instruction_hint')" :class="ui.caption" />
           <View :for="(photo, index) in instructionPhotos()" :key="photo.id" :class="ui.row" class="border-b border-line">
-            <Image :show="localPhoto(photo.id)" :source="{ uri: localPhoto(photo.id) }" class="h-12 w-12 rounded-[10px]" resizeMode="cover" />
-            <Icon :show="!localPhoto(photo.id)" symbol="photo" class="text-[22px] text-fg-muted" />
+            <Image :show="localPhoto(photo.id) || photo.url" :source="{ uri: localPhoto(photo.id) || nativeImageUrl(craft, photo.url) }" class="h-12 w-12 rounded-[10px]" resizeMode="cover" />
+            <Icon :show="!localPhoto(photo.id) && !photo.url" symbol="photo" class="text-[22px] text-fg-muted" />
             <Text class="flex-1" :class="ui.body" :text="copy.t('order_photos.instruction_title') + ' · ' + (index + 1)" />
             <Pressable :show="delivery()?.editable" :disabled="photoSending()" :accessibilityLabel="copy.t('order_photos.remove')" :testID="'native-track-photo-remove-' + photo.id" @click="removePhoto(photo.id)">
               <Icon symbol="trash" class="text-[17px] text-fg" />

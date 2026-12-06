@@ -190,7 +190,7 @@ async function load() {
     const [listRes, buyerOrders, surplusRes] = await Promise.all([
       api.browseBusinesses(`lat=${current.latitude}&lng=${current.longitude}&radius=${current.radiusMeters}&sort=distance&limit=80`),
       loadBuyerOrders().catch(() => null),
-      api.send(`/api/surplus?region=${encodeURIComponent(current.slug)}&limit=8`).catch(() => null),
+      api.readPublic(`/api/surplus?region=${encodeURIComponent(current.slug)}&limit=8`).catch(() => null),
     ])
     const buyer = buyerOrders?.buyer ?? null
     const ordersRes = buyerOrders?.response
@@ -297,8 +297,8 @@ onMount(() => {
       >
         <View class="flex-row gap-1.5">
           <View class="flex-1 h-1.5 bg-accent-solid rounded-full" />
-          <View class="flex-1 h-1.5 rounded-full" :class="['PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(String(activeOrder()?.status || '').toUpperCase()) ? 'bg-accent-solid' : 'bg-surface-sunken'" />
-          <View class="flex-1 h-1.5 rounded-full" :class="['READY', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(String(activeOrder()?.status || '').toUpperCase()) ? 'bg-accent-solid' : 'bg-surface-sunken'" />
+          <View class="flex-1 h-1.5 rounded-full" :class="['PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(String(activeOrder()?.status || '').toUpperCase()) ? 'bg-accent-solid' : 'bg-surface-sunken'" />
+          <View class="flex-1 h-1.5 rounded-full" :class="['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(String(activeOrder()?.status || '').toUpperCase()) ? 'bg-accent-solid' : 'bg-surface-sunken'" />
           <View class="flex-1 h-1.5 rounded-full" :class="['OUT_FOR_DELIVERY', 'DELIVERED'].includes(String(activeOrder()?.status || '').toUpperCase()) ? 'bg-accent-solid' : 'bg-surface-sunken'" />
           <View class="flex-1 h-1.5 rounded-full" :class="String(activeOrder()?.status || '').toUpperCase() === 'DELIVERED' ? 'bg-accent-solid' : 'bg-surface-sunken'" />
         </View>
@@ -446,7 +446,7 @@ onMount(() => {
         <Pressable class="flex-1" @click="craft.navigation.open('/account')">
           <Text :text="copy.t('dine_out.pass_promo_banner')" :class="ui.titleStrong" />
         </Pressable>
-        <Pressable class="items-center justify-center h-8 w-8 bg-surface-raised rounded-full" @click="passDismissed.set(true)">
+        <Pressable class="items-center justify-center h-11 w-11 bg-surface-raised rounded-full" :accessibilityLabel="copy.t('common.close')" @click="passDismissed.set(true)">
           <Icon symbol="xmark" class="h-3.5 w-3.5 text-fg-muted" />
         </Pressable>
       </View>

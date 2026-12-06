@@ -60,7 +60,7 @@ const webRoleIcon = derived(() => {
         data-native="View"
         :class="isFarm() ? 'items-center justify-center h-11 w-11 rounded-[12px] bg-success-solid' : 'items-center justify-center h-11 w-11 rounded-[12px] bg-accent-solid'"
       >
-        <span data-native="Icon" :show="isFarm()" symbol="leaf.fill" class="h-5 w-5 text-white"></span>
+        <span data-native="Icon" :show="isFarm()" symbol="leaf.fill" class="h-5 w-5 text-success-ink"></span>
         <span data-native="Icon" :show="isHomeKitchen()" symbol="flame.fill" class="h-5 w-5 text-accent-ink"></span>
         <span data-native="Icon" :show="!isFarm() && !isHomeKitchen()" symbol="storefront.fill" class="h-5 w-5 text-accent-ink"></span>
       </div>

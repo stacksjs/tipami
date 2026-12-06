@@ -71,7 +71,7 @@ async function load() {
   loading.set(true)
   error.set('')
   try {
-    const res = await api.send('/api/businesses?type=home_kitchen&limit=40')
+    const res = await api.readPublic('/api/businesses?type=home_kitchen&limit=40')
     if (!active || version !== loadVersion)
       return
     if (!res.ok)

@@ -29,6 +29,7 @@ export const NATIVE_REGIONS: NativeRegion[] = [
   { slug: 'los-angeles', name: 'Los Angeles', latitude: 34.0195, longitude: -118.4912, radiusMeters: 120_000, currency: '$', market: 'los-angeles' },
   { slug: 'wuppertal', name: 'Wuppertal', latitude: 51.2562, longitude: 7.1508, radiusMeters: 35_000, currency: '€', market: 'nordrhein-westfalen' },
   { slug: 'gescher', name: 'Gescher', latitude: 51.9557, longitude: 7.0074, radiusMeters: 25_000, currency: '€', market: 'nordrhein-westfalen' },
+  { slug: 'nottuln', name: 'Nottuln', latitude: 51.9286, longitude: 7.3536, radiusMeters: 22_000, currency: '€', market: 'nordrhein-westfalen' },
 ]
 
 export const NATIVE_CATEGORIES = [
@@ -73,18 +74,45 @@ export function nativeImageUrl(host: Pick<NativeApiHost, 'app'> | undefined, url
 }
 
 export function nativeMoney(cents: number, currency = '$', language = 'en'): string {
-  const code = currency === '€' ? 'EUR' : 'USD'
+  const map: Record<string, string> = {
+    '€': 'EUR', '£': 'GBP', '¥': 'JPY', 'CHF ': 'CHF', 'CA$': 'CAD', 'A$': 'AUD',
+    'NZ$': 'NZD', 'MX$': 'MXN', 'R$': 'BRL', 'kr ': 'SEK', 'zł ': 'PLN', 'Kč ': 'CZK',
+    '₹': 'INR', '₩': 'KRW', 'S$': 'SGD', 'HK$': 'HKD', '$': 'USD',
+  }
+  const code = map[currency] ?? (currency.trim().length === 3 ? currency.trim().toUpperCase() : 'USD')
   return new Intl.NumberFormat(language, { style: 'currency', currency: code }).format(Number(cents || 0) / 100)
 }
 
-export function nativeCurrencySymbol(currency: unknown): '€' | '$' {
-  const code = String(currency ?? '').toLowerCase()
-  return code === 'eur' || code === '€' ? '€' : '$'
+export function nativeCurrencySymbol(currency: unknown): string {
+  const code = String(currency ?? '').toLowerCase().trim()
+  const symbols: Record<string, string> = {
+    eur: '€', '€': '€',
+    gbp: '£', '£': '£',
+    jpy: '¥', '¥': '¥',
+    chf: 'CHF ',
+    cad: 'CA$',
+    aud: 'A$',
+    nzd: 'NZ$',
+    mxn: 'MX$',
+    brl: 'R$',
+    sek: 'kr ',
+    nok: 'kr ',
+    dkk: 'kr ',
+    pln: 'zł ',
+    czk: 'Kč ',
+    inr: '₹', '₹': '₹',
+    krw: '₩', '₩': '₩',
+    sgd: 'S$',
+    hkd: 'HK$',
+    usd: '$', '$': '$',
+  }
+  return symbols[code] ?? '$'
 }
 
 export function nativePriceTier(tier: unknown, currency = '$'): string {
   const count = Math.max(1, Math.min(4, Number(tier) || 2))
-  return nativeCurrencySymbol(currency).repeat(count)
+  const sym = nativeCurrencySymbol(currency)
+  return sym.trim().length <= 1 ? sym.trim().repeat(count) : `${sym.trim()} ${'·'.repeat(count)}`
 }
 
 export function nativeRating(average: number, language: string, count?: number): string {
@@ -111,7 +139,8 @@ export function nativeDistance(meters: unknown, currency: string, language: stri
   const value = Number(meters)
   if (!Number.isFinite(value) || value <= 0)
     return ''
-  const unit = value < 1000 ? 'meter' : currency === '€' ? 'kilometer' : 'mile'
+  const imperial = currency === '$' || currency === '£'
+  const unit = value < 1000 ? 'meter' : imperial ? 'mile' : 'kilometer'
   const distance = unit === 'meter' ? value : value / (unit === 'kilometer' ? 1000 : 1609.34)
   return new Intl.NumberFormat(language, { style: 'unit', unit, maximumFractionDigits: unit === 'meter' || distance >= 10 ? 0 : 1 }).format(distance)
 }
@@ -227,7 +256,10 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
   }
 
   const request = async (path: string, options: RequestInit): Promise<NativeResponse> => {
-    const res = await fetch(`${origin}${path}`, options)
+    const withTimeout: RequestInit = options.signal || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function'
+      ? options
+      : { ...options, signal: AbortSignal.timeout(20_000) }
+    const res = await fetch(`${origin}${path}`, withTimeout)
     const payload = await res.json().catch(() => null)
     return { ok: res.ok, status: res.status, body: payload }
   }

@@ -3,7 +3,7 @@ import type { NativeCraft } from '@stacksjs/stx/native'
 import type { CourierConsole, CourierRun } from '../../app/Actions/Courier/console'
 import type { CourierConnectStatus } from '../../app/Actions/Courier/connect'
 import type { courierStripeTransferTotals } from '../../app/Actions/Courier/transfer'
-import { createNativeApi, nativeMoney, onNativeSessionChange } from '../functions/native-api'
+import { createNativeApi, nativeCurrencySymbol, nativeMoney, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { nativeCourierLocation } from '../functions/native-courier-location'
 import { nativeCourierOffers } from '../functions/native-courier-offers'
@@ -334,7 +334,10 @@ async function openDirections() {
   const stop = current()
   if (!stop || stop.latitude === null || stop.longitude === null)
     return
-  const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${stop.latitude},${stop.longitude}`)}`
+  const coords = `${stop.latitude},${stop.longitude}`
+  const url = craft.platform === 'ios'
+    ? `https://maps.apple.com/?daddr=${encodeURIComponent(coords)}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coords)}`
   try {
     if (!await craft.linking?.openURL(url))
       error.set('native.courier.directions_failed')
@@ -345,11 +348,11 @@ async function openDirections() {
 }
 
 function total(amount: CourierConsole['earnings']['amounts'][number]) {
-  return nativeMoney(amount.feeCents + amount.tipCents, amount.currency === 'eur' ? '€' : '$', copy.locale)
+  return nativeMoney(amount.feeCents + amount.tipCents, nativeCurrencySymbol(amount.currency), copy.locale)
 }
 
 function transferAmount(cents: number, currency: string) {
-  return nativeMoney(cents, currency === 'eur' ? '€' : '$', copy.locale)
+  return nativeMoney(cents, nativeCurrencySymbol(currency), copy.locale)
 }
 
 onMount(() => {

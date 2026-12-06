@@ -100,10 +100,23 @@ async function signInWithProvider(provider: { name: string, configured?: boolean
   try {
     if (!craft.browser)
       throw new Error('Browser unavailable')
-    const authUrl = `${api.origin}/auth/${encodeURIComponent(provider.name)}?redirect_to=${encodeURIComponent('/account')}`
-    const result = await craft.browser.open(authUrl, { mode: 'safari' })
-    if (result.error)
+    const authUrl = `${api.origin}/auth/${encodeURIComponent(provider.name)}?redirect_to=${encodeURIComponent('tipami://auth-callback')}`
+    const result = await craft.browser.open(authUrl, { mode: 'auth', callbackScheme: 'tipami' } as never)
+    if (result?.error)
       throw new Error(result.error)
+    const callbackUrl = typeof (result as { url?: unknown } | undefined)?.url === 'string'
+      ? String((result as { url?: string }).url)
+      : ''
+    if (callbackUrl) {
+      const hashMatch = callbackUrl.match(/[#&?]social_code=([^&]+)/)
+      const code = hashMatch?.[1] ? decodeURIComponent(hashMatch[1]) : ''
+      if (code) {
+        const handoff = await api.send('/auth/handoff', 'POST', { code })
+        const token = String(handoff.body?.token ?? handoff.body?.data?.token ?? '')
+        if (handoff.ok && token)
+          await api.saveToken(token, handoff.body?.user ?? handoff.body?.data?.user)
+      }
+    }
     await load()
   }
   catch {
