@@ -192,7 +192,7 @@ export default {
     /**
      * Enable query logging to database
      */
-    enabled: env.DB_QUERY_LOGGING_ENABLED ?? true,
+    enabled: env.DB_QUERY_LOGGING_ENABLED ?? false,
 
     /**
      * The threshold in milliseconds to mark a query as slow
@@ -224,7 +224,7 @@ export default {
       /**
        * Enable detailed query analysis
        */
-      enabled: env.DB_QUERY_LOGGING_ANALYSIS_ENABLED ?? true,
+      enabled: env.DB_QUERY_LOGGING_ANALYSIS_ENABLED ?? false,
 
       /**
        * Analyze all queries, not just slow ones
@@ -234,12 +234,12 @@ export default {
       /**
        * Collect EXPLAIN plans for SELECT queries
        */
-      explainPlan: env.DB_QUERY_LOGGING_EXPLAIN_PLAN ?? true,
+      explainPlan: env.DB_QUERY_LOGGING_EXPLAIN_PLAN ?? false,
 
       /**
        * Generate optimization suggestions
        */
-      suggestions: env.DB_QUERY_LOGGING_SUGGESTIONS ?? true,
+      suggestions: env.DB_QUERY_LOGGING_SUGGESTIONS ?? false,
     },
   },
 } satisfies DatabaseConfig

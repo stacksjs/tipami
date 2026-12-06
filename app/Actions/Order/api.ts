@@ -201,11 +201,14 @@ export async function trackRoadRoute(token: string) {
     return { route: null }
 
   const route = await requestRoadRoute(tracked.leg)
+  if (!route)
+    return { route: null }
+
   // The token, stop, or assignment can change while the engine is working.
   const current = await readTrackedOrder(token)
   if (!current)
     return null
-  if (!route || !current.leg || !sameRoadLeg(route.source, current.leg))
+  if (!current.leg || !sameRoadLeg(route.source, current.leg))
     return { route: null }
 
   return { route: { leg: current.leg.id, coordinates: route.coordinates } }
@@ -451,67 +454,91 @@ export async function updateTrackedDelivery(token: string, buyer: { visitorToken
 }
 
 /** Orders placed as a guest on this browser or linked to the signed-in buyer. */
-export async function ordersForBuyer(visitorToken: unknown, userId: number | null) {
+export async function ordersForBuyer(visitorToken: unknown, userId: number | null, limit = 100) {
   const customerIds = await customerIdsForBuyer(visitorToken, userId)
 
   if (customerIds.length === 0)
     return []
 
+  const safeLimit = Math.max(1, Math.min(200, Math.round(limit)))
   const rows = await db.selectFrom('orders')
     .where('customer_id', 'in', customerIds)
     .orderBy('id', 'desc')
+    .limit(safeLimit)
     .selectAll()
     .execute() as Array<Record<string, unknown>>
 
-  const out = []
-  const boxes = rows.length
-    ? await db.selectFrom('csa_boxes').where('order_id', 'in', rows.map(row => Number(row.id)))
-        .select(['order_id', 'plan_name', 'packing_date']).execute()
-    : []
-  const boxByOrder = new Map(boxes.map(box => [Number(box.order_id), box]))
-  const resumablePayments = await resumableOrderPayments(rows.filter(row => !boxByOrder.has(Number(row.id))))
+  if (rows.length === 0)
+    return []
 
-  for (const row of rows) {
-    const csaBox = boxByOrder.get(Number(row.id))
-    const [business] = await db.unsafe(`
-      SELECT businesses.name, businesses.slug, businesses.type, businesses.cuisine, businesses.is_partner, markets.timezone
+  const orderIds = rows.map(row => Number(row.id))
+  const ratedOrderIds = rows.filter(row => Boolean(row.rated_at)).map(row => Number(row.id))
+  const placeholders = orderIds.map(() => '?').join(',')
+
+  const [boxes, rawOrderBusinesses, rawOrderItems, rawReviews] = await Promise.all([
+    db.selectFrom('csa_boxes').where('order_id', 'in', orderIds)
+      .select(['order_id', 'plan_name', 'packing_date']).execute(),
+    db.unsafe(`
+      SELECT orders.id AS order_id, businesses.name, businesses.slug, businesses.type, businesses.cuisine, businesses.is_partner, markets.timezone
       FROM orders
       JOIN businesses ON businesses.id = orders.business_id
       LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
-      WHERE orders.id = ?
-    `, [Number(row.id)]).execute() as Array<Record<string, unknown>>
-
-    const items = await db.selectFrom('order_items')
+      WHERE orders.id IN (${placeholders})
+    `, orderIds).execute() as unknown as Promise<Array<Record<string, unknown>>>,
+    db.selectFrom('order_items')
       .leftJoin('products', 'products.id', '=', 'order_items.product_id')
-      .where('order_items.order_id', '=', Number(row.id))
+      .where('order_items.order_id', 'in', orderIds)
       .orderBy('order_items.id')
-      .select(['order_items.quantity', 'order_items.product_name', 'products.name as catalog_name'])
-      .execute() as Array<Record<string, unknown>>
+      .select(['order_items.order_id', 'order_items.quantity', 'order_items.product_name', 'products.name as catalog_name'])
+      .execute() as unknown as Promise<Array<Record<string, unknown>>>,
+    ratedOrderIds.length > 0
+      ? db.selectFrom('business_reviews')
+          .where('order_id', 'in', ratedOrderIds)
+          .select(['order_id', 'rating'])
+          .execute() as unknown as Promise<Array<{ order_id: number, rating?: number }>>
+      : Promise.resolve([] as Array<{ order_id: number, rating?: number }>),
+  ])
+
+  const boxByOrder = new Map(boxes.map(box => [Number(box.order_id), box]))
+  const businessByOrder = new Map(rawOrderBusinesses.map(b => [Number(b.order_id), b]))
+  const itemsByOrder = new Map<number, Array<Record<string, unknown>>>()
+  for (const item of rawOrderItems) {
+    const oid = Number(item.order_id)
+    const list = itemsByOrder.get(oid) ?? []
+    list.push(item)
+    itemsByOrder.set(oid, list)
+  }
+  const ratingByOrder = new Map<number, number>()
+  for (const review of rawReviews) {
+    if (Number.isFinite(Number(review.rating)))
+      ratingByOrder.set(Number(review.order_id), Number(review.rating))
+  }
+
+  const resumablePayments = await resumableOrderPayments(rows.filter(row => !boxByOrder.has(Number(row.id))))
+  const out = []
+
+  for (const row of rows) {
+    const orderId = Number(row.id)
+    const csaBox = boxByOrder.get(orderId)
+    const business = businessByOrder.get(orderId)
+    const items = itemsByOrder.get(orderId) ?? []
 
     const names = items.map(item => `${Number(item.quantity)} × ${String(item.product_name ?? item.catalog_name ?? 'Item')}`)
     const itemCount = csaBox
       ? 1
       : items.reduce((sum, item) => sum + Math.max(1, Number(item.quantity ?? 1)), 0)
     const canRate = Boolean(row.tracking_token && orderIsRateable(row, business, csaBox) && !row.rated_at)
-    let ratedStars: number | null = null
-    if (row.rated_at) {
-      const reviewRow = await db.selectFrom('business_reviews')
-        .where('order_id', '=', Number(row.id))
-        .select(['rating'])
-        .executeTakeFirst() as { rating?: number } | undefined
-      if (reviewRow && Number.isFinite(Number(reviewRow.rating)))
-        ratedStars = Number(reviewRow.rating)
-    }
+    const ratedStars = row.rated_at ? (ratingByOrder.get(orderId) ?? null) : null
 
     out.push({
-      id: Number(row.id),
+      id: orderId,
       businessName: String(business?.name ?? ''),
       businessSlug: String(business?.slug ?? ''),
       status: String(row.status),
       orderType: String(row.order_type ?? ''),
       totalCents: Number(row.total_amount ?? 0),
       currency: String(row.currency ?? 'usd'),
-      canPay: resumablePayments.has(Number(row.id)),
+      canPay: resumablePayments.has(orderId),
       trackingToken: String(row.tracking_token ?? ''),
       // Where to rate it, while that is still to do. This list is the buyer's own.
       ratePath: canRate ? ratePathFor(String(row.tracking_token)) : null,

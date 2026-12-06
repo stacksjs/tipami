@@ -184,17 +184,22 @@ export async function menuFor(slug: string, at = new Date()): Promise<Menu | nul
   // library recognises - "Margherita" is a pizza only if you already know.
   const businessCuisine = String(business.cuisine ?? '')
 
-  const [market, rows, rawCategories, popular] = await Promise.all([
+  const [market, rows, popular] = await Promise.all([
     db.selectFrom('markets')
       .where('id', '=', Number(business.market_id))
       .select(['currency', 'slug', 'orders_paused', 'timezone'])
       .executeTakeFirst(),
     menuProducts(businessId),
-    db.selectFrom('categories')
-      .select(['id', 'name', 'display_order'])
-      .execute(),
     popularProducts(businessId),
   ])
+
+  const catIds = [...new Set(rows.map(r => Number(r.category_id ?? 0)).filter(id => id > 0))]
+  const rawCategories = catIds.length > 0
+    ? await db.selectFrom('categories')
+        .where('id', 'in', catIds)
+        .select(['id', 'name', 'display_order'])
+        .execute()
+    : []
 
   const categories = rawCategories as Array<Record<string, unknown>>
   const categoryById = new Map(categories.map(category => [Number(category.id), category]))

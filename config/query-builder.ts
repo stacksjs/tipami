@@ -1,3 +1,4 @@
+import process from 'node:process'
 import type { QueryBuilderConfig, SupportedDialect } from 'bun-query-builder'
 import { env } from '@stacksjs/env'
 
@@ -5,7 +6,18 @@ const dialect = (env.DB_CONNECTION as SupportedDialect) || 'sqlite'
 
 // For SQLite, use file path; for other databases, use connection params
 const databaseConfig = dialect === 'sqlite'
-  ? { database: env.DB_DATABASE_PATH || 'database/stacks.sqlite' }
+  ? {
+      database: env.DB_DATABASE_PATH || 'database/smakelo.sqlite',
+      pragmas: [
+        'PRAGMA journal_mode = WAL',
+        'PRAGMA foreign_keys = ON',
+        'PRAGMA busy_timeout = 5000',
+        'PRAGMA synchronous = NORMAL',
+        'PRAGMA cache_size = -64000',
+        'PRAGMA temp_store = MEMORY',
+        'PRAGMA mmap_size = 268435456',
+      ],
+    }
   : {
       database: env.DB_DATABASE || 'stacks',
       username: env.DB_USERNAME || '',
@@ -15,7 +27,7 @@ const databaseConfig = dialect === 'sqlite'
     }
 
 export default {
-  verbose: true,
+  verbose: process.env.DB_VERBOSE === 'true',
   dialect,
   database: databaseConfig,
   snapshotDir: 'storage/framework/database',
@@ -57,7 +69,7 @@ export default {
     distinctOn: true,
   },
   debug: {
-    captureText: true,
+    captureText: process.env.DB_DEBUG_CAPTURE === 'true',
   },
   hooks: {},
   softDeletes: {

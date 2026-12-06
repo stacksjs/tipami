@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import type { DatabaseSchema } from '@stacksjs/database'
-import { IMPORTED_LISTINGS } from '../../../database/data/businesses'
 import { isRetiredOsmListing } from '../../../database/data/retired-osm-listings'
 import { distanceInMeters } from '../Business/geo'
 import { regionBySlug } from '../Business/regions'
@@ -72,7 +71,15 @@ export function readDirectorySnapshot(input: unknown): Snapshot {
 const fields = ['id', 'slug', 'name', 'address', 'city', 'postal_code', 'latitude', 'longitude', 'type', 'market_id',
   'source', 'source_id', 'source_name', 'is_partner', 'is_claimed', 'team_id', 'deleted_at', 'updated_at'] as const
 type DirectoryRow = Pick<DatabaseSchema['businesses'], typeof fields[number]>
-const legacySlugs = new Set(IMPORTED_LISTINGS.map(listing => listing.slug))
+let legacySlugsCache: Set<string> | null = null
+
+async function getLegacySlugs(): Promise<Set<string>> {
+  if (!legacySlugsCache) {
+    const { IMPORTED_LISTINGS } = await import('../../../database/data/businesses')
+    legacySlugsCache = new Set(IMPORTED_LISTINGS.map(listing => listing.slug))
+  }
+  return legacySlugsCache
+}
 
 function near(row: DirectoryRow, listing: Listing, meters: number) {
   return row.latitude != null && row.longitude != null && distanceInMeters(row, listing) <= meters
@@ -82,7 +89,7 @@ function nameKey(name: string) {
   return name.normalize('NFKD').toLowerCase().replace(/[^\p{Letter}\p{Number}]+/gu, '')
 }
 
-function reviewMatch(listing: Listing, candidates: DirectoryRow[], marketId: number, locked: Set<number>) {
+function reviewMatch(listing: Listing, candidates: DirectoryRow[], marketId: number, locked: Set<number>, legacySlugs: Set<string>) {
   const sourceMatches = candidates.filter(row => row.source === 'osm' && row.source_id === listing.sourceId)
   const named = candidates.find(row => row.slug === listing.slug)
   if (sourceMatches.length > 1 || (sourceMatches.length && named && sourceMatches[0]?.id !== named.id))
@@ -133,10 +140,11 @@ async function directoryPlan(snapshot: Snapshot, only: string[]) {
     .select(['business_id', 'day_of_week', 'opens_at', 'closes_at', 'is_closed'])
     .orderBy('day_of_week').orderBy('opens_at').orderBy('closes_at').execute()
 
+  const legacySlugs = await getLegacySlugs()
   const rows = listings.map((listing) => {
     if (isRetiredOsmListing(region.slug, listing))
       return { status: 'skipped', reason: 'retired listing', listing, row: undefined } as const
-    const { row, reason } = reviewMatch(listing, candidates, market.id, locked)
+    const { row, reason } = reviewMatch(listing, candidates, market.id, locked, legacySlugs)
     if (reason)
       return { status: 'skipped', reason, listing, row } as const
     if (!row) {

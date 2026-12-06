@@ -190,32 +190,67 @@ async function findBatchOrChainCourier(
   const candidatePickup = { latitude: Number(business.latitude), longitude: Number(business.longitude) }
   const candidateDropoff = { latitude: Number(dropoffLat), longitude: Number(dropoffLng) }
 
+  if (busyCouriers.length === 0)
+    return null
+
+  const courierIds = busyCouriers.map(c => c.id)
+  const allRoutes = await db.selectFrom('delivery_routes')
+    .where('courier_id', 'in', courierIds)
+    .where('status', 'in', ['planned', 'active'])
+    .select(['id', 'courier_id', 'stops'])
+    .execute() as Array<{ id: number, courier_id: number, stops: number | null }>
+
+  const routesByCourier = new Map<number, Array<{ id: number, stops: number | null }>>()
+  for (const r of allRoutes) {
+    const list = routesByCourier.get(Number(r.courier_id)) ?? []
+    list.push({ id: Number(r.id), stops: r.stops })
+    routesByCourier.set(Number(r.courier_id), list)
+  }
+
+  const eligibleRouteIds: number[] = []
   for (const courier of busyCouriers) {
-    const routes = await db.selectFrom('delivery_routes')
-      .where('courier_id', '=', courier.id)
-      .where('status', 'in', ['planned', 'active'])
-      .select(['id', 'stops']).limit(2).execute()
+    const routes = routesByCourier.get(courier.id) ?? []
+    if (routes.length === 1)
+      eligibleRouteIds.push(routes[0]!.id)
+  }
+  if (eligibleRouteIds.length === 0)
+    return null
+
+  const routePlaceholders = eligibleRouteIds.map(() => '?').join(', ')
+  const allActiveStops = await db.unsafe(`
+    SELECT stop.delivery_route_id, stop.order_id, stop.type, stop.latitude, stop.longitude, orders.delivery_speed,
+      COALESCE(orders.market_id, businesses.market_id) AS market_id
+    FROM delivery_stops AS stop
+    JOIN orders ON orders.id = stop.order_id
+    LEFT JOIN businesses ON businesses.id = orders.business_id
+    WHERE stop.delivery_route_id IN (${routePlaceholders})
+      AND stop.status IN ('pending', 'en_route', 'arrived')
+    ORDER BY stop.delivery_route_id ASC, stop.sequence ASC
+  `, eligibleRouteIds).execute() as Array<{
+    delivery_route_id: number
+    order_id: number
+    type: string
+    latitude: number | null
+    longitude: number | null
+    delivery_speed: string | null
+    market_id: number | null
+  }>
+
+  const stopsByRoute = new Map<number, typeof allActiveStops>()
+  for (const s of allActiveStops) {
+    const rid = Number(s.delivery_route_id)
+    const list = stopsByRoute.get(rid) ?? []
+    list.push(s)
+    stopsByRoute.set(rid, list)
+  }
+
+  for (const courier of busyCouriers) {
+    const routes = routesByCourier.get(courier.id) ?? []
     const [route] = routes
     if (!route || routes.length > 1)
       continue
 
-    const activeStops = await db.unsafe(`
-      SELECT stop.order_id, stop.type, stop.latitude, stop.longitude, orders.delivery_speed,
-        COALESCE(orders.market_id, businesses.market_id) AS market_id
-      FROM delivery_stops AS stop
-      JOIN orders ON orders.id = stop.order_id
-      LEFT JOIN businesses ON businesses.id = orders.business_id
-      WHERE stop.delivery_route_id = ?
-        AND stop.status IN ('pending', 'en_route', 'arrived')
-      ORDER BY stop.sequence ASC
-    `, [route.id]).execute() as Array<{
-      order_id: number
-      type: string
-      latitude: number | null
-      longitude: number | null
-      delivery_speed: string | null
-      market_id: number | null
-    }>
+    const activeStops = stopsByRoute.get(route.id) ?? []
 
     if (activeStops.length === 0 || activeStops.some(stop => stop.market_id !== marketId))
       continue

@@ -9,6 +9,7 @@ import { diningProfileFor } from '../Dine/reservations'
 import { listBusinessPhotos } from '../Media/photos'
 import type { BusinessStory } from '../Merchant/story'
 import { storyFromRow } from '../Merchant/story'
+import { deliveryFee } from '../Order/pricing'
 import { menuProducts } from '../Order/menu'
 import { menuAvailability } from '../Order/menu-availability'
 import { loadHours, marketTimezone } from './business-hours'
@@ -53,13 +54,15 @@ export interface BusinessSearchQuery {
   minRating?: number
   /** Maximum estimated delivery/pickup ETA in minutes. */
   maxEtaMinutes?: number
+  /** Maximum estimated delivery fee in cents (0 = free / waived delivery). */
+  maxDeliveryFeeCents?: number
   /** Only show places with an active coupon/promo. */
   hasPromo?: boolean
   /** Only show places that earned the "Recommended by locals" trust seal. */
   localsOnly?: boolean
   /** Only show places currently offering active Rescue Bags. */
   rescueOnly?: boolean
-  sort?: 'distance' | 'rating' | 'name' | 'recommended'
+  sort?: 'distance' | 'rating' | 'name' | 'recommended' | 'eta' | 'delivery_fee'
   limit?: number
   offset?: number
 }
@@ -89,13 +92,16 @@ interface BusinessSearchMatch {
   localsRecommended: boolean
   activeSurplusCount: number
   isPartner: boolean
+  isClaimed: boolean
   ordersPaused: boolean
   offersDelivery: boolean
   offersPickup: boolean
   offersDineIn: boolean
   prepTimeMinutes: number
   estimatedEtaMinutes: number
+  deliveryFeeCents: number
   hasActivePromo: boolean
+  dietaryTags: string[]
   inStorePriceGuarantee: boolean
   acceptsWaitlist: boolean
   matchingDishes: MatchingDishSnippet[]
@@ -168,10 +174,45 @@ export async function searchBusinesses(query: BusinessSearchQuery = {}): Promise
   return (await searchBusinessPage(query)).data
 }
 
+function chunkIds(ids: number[], size = 450): number[][] {
+  const chunks: number[][] = []
+  for (let i = 0; i < ids.length; i += size)
+    chunks.push(ids.slice(i, i + size))
+  return chunks
+}
+
+function foldSearchText(value: unknown): string {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+}
+
+const SEARCH_SYNONYMS: Record<string, string[]> = {
+  coffee: ['coffee', 'kaffee', 'cafe', 'espresso'],
+  kaffee: ['kaffee', 'coffee', 'cafe', 'espresso'],
+  bakery: ['bakery', 'backerei', 'baeckerei', 'brot', 'pastry'],
+  backerei: ['backerei', 'baeckerei', 'bakery', 'brot'],
+  baeckerei: ['baeckerei', 'backerei', 'bakery', 'brot'],
+  doner: ['doner', 'doener', 'kebab', 'kebap'],
+  kebab: ['kebab', 'kebap', 'doner', 'doener'],
+}
+
+function wordMatchesHaystack(word: string, haystack: string): boolean {
+  const variants = SEARCH_SYNONYMS[word]
+  if (!variants)
+    return haystack.includes(word)
+  return variants.some(v => haystack.includes(v))
+}
+
 export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promise<BusinessSearchPage> {
   const marketplaceCfg = await getMarketplaceConfig()
-  const hasCentre = typeof query.latitude === 'number' && typeof query.longitude === 'number'
-  const radius = query.radiusMeters ?? DEFAULT_RADIUS_METERS
+  const rawLat = query.latitude
+  const rawLng = query.longitude
+  const hasCentre = typeof rawLat === 'number' && typeof rawLng === 'number'
+    && Number.isFinite(rawLat) && Number.isFinite(rawLng)
+    && rawLat >= -90 && rawLat <= 90 && rawLng >= -180 && rawLng <= 180
+  const radius = Math.max(500, Math.min(250_000, Number(query.radiusMeters ?? DEFAULT_RADIUS_METERS) || DEFAULT_RADIUS_METERS))
   const limit = Math.max(1, Math.min(Math.trunc(query.limit ?? 60), MAX_LIMIT))
   const offset = Math.max(0, Math.trunc(query.offset ?? 0))
   const orderableOnly = query.partnersOnly || Boolean(query.fulfilment)
@@ -179,7 +220,7 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
   let builder = db.selectFrom('businesses').where('deleted_at', 'is', null).selectAll()
 
   if (hasCentre) {
-    const box = boundingBox({ latitude: query.latitude as number, longitude: query.longitude as number }, radius)
+    const box = boundingBox({ latitude: rawLat as number, longitude: rawLng as number }, radius)
     builder = builder
       .where('latitude', '>=', box.minLatitude)
       .where('latitude', '<=', box.maxLatitude)
@@ -204,10 +245,10 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
 
   const rows = await builder.execute() as Array<Record<string, unknown>>
 
-  const words = (query.q ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const wantedDietary = (query.dietary ?? []).map(d => d.trim().toLowerCase()).filter(Boolean)
+  const words = foldSearchText(query.q ?? '').trim().split(/\s+/).filter(Boolean)
+  const wantedDietary = (query.dietary ?? []).map(d => d.trim().toLowerCase().replace(/[-_\s]+/g, '-')).filter(Boolean)
   const excludedAllergens = (query.excludeAllergens ?? []).map(a => a.trim().toLowerCase()).filter(Boolean)
-  const needsProductScan = words.length > 0 || wantedDietary.length > 0 || excludedAllergens.length > 0
+  const needsFullProductScan = words.length > 0 || wantedDietary.length > 0 || excludedAllergens.length > 0
 
   // Narrow by haversine radius first so any product scan stays scoped to local candidates.
   const inRadius: Array<{ row: Record<string, unknown>, distanceMeters: number | null }> = []
@@ -215,7 +256,7 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
     let distanceMeters: number | null = null
     if (hasCentre) {
       distanceMeters = Math.round(distanceInMeters(
-        { latitude: query.latitude as number, longitude: query.longitude as number },
+        { latitude: rawLat as number, longitude: rawLng as number },
         { latitude: Number(row.latitude), longitude: Number(row.longitude) },
       ))
       if (distanceMeters > radius)
@@ -226,82 +267,132 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
 
   const candidateIds = inRadius.map(({ row }) => Number(row.id))
 
-  // Load dishes (only when text, dietary, or allergen filtering needs them), active promos, and 5-star local review counts.
+  // Load dishes (full scan only when text, dietary, or allergen filtering needs them; lightweight dietary tags otherwise).
   const matchingDishesByBiz = new Map<number, MatchingDishSnippet[]>()
+  const dietaryTagsByBiz = new Map<number, Set<string>>()
   const dietaryQualifiedBizIds = new Set<number>()
   const promoBizIds = new Set<number>()
   const fiveStarCountByBiz = new Map<number, number>()
   const surplusCountByBiz = new Map<number, number>()
 
-  if (candidateIds.length > 0 && needsProductScan) {
-    const productRows = await db.selectFrom('products')
-      .where('business_id', 'in', candidateIds)
-      .where('is_available', '=', 1)
-      .where('archived_at', 'is', null)
-      .select(['id', 'business_id', 'name', 'description', 'price', 'allergens', 'dietary_tags'] as never)
-      .execute() as unknown as Array<Record<string, unknown>>
+  if (candidateIds.length > 0) {
+    const idChunks = chunkIds(candidateIds)
+    if (needsFullProductScan) {
+      const productRows = (await Promise.all(idChunks.map(chunk =>
+        db.selectFrom('products')
+          .where('business_id', 'in', chunk)
+          .where('is_available', '=', 1)
+          .where('archived_at', 'is', null)
+          .select(['id', 'business_id', 'name', 'description', 'price', 'allergens', 'dietary_tags'] as never)
+          .execute() as unknown as Promise<Array<Record<string, unknown>>>,
+      ))).flat()
 
-    for (const p of productRows) {
-      const bizId = Number(p.business_id)
-      const pName = String(p.name ?? '')
-      const pDesc = String(p.description ?? '')
-      const tags = parseJsonStringArray(p.dietary_tags)
-      const allergens = parseJsonStringArray(p.allergens)
+      for (const p of productRows) {
+        const bizId = Number(p.business_id)
+        const pName = String(p.name ?? '')
+        const pDesc = String(p.description ?? '')
+        const tags = parseJsonStringArray(p.dietary_tags)
+        const normTags = tags.map(t => t.replace(/[-_\s]+/g, '-'))
+        const allergens = parseJsonStringArray(p.allergens)
 
-      const passesDietary = wantedDietary.every(req => tags.includes(req))
-      const passesAllergens = excludedAllergens.every(excl => !allergens.includes(excl))
-      if (passesDietary && passesAllergens)
-        dietaryQualifiedBizIds.add(bizId)
+        if (tags.length > 0) {
+          let tagSet = dietaryTagsByBiz.get(bizId)
+          if (!tagSet) {
+            tagSet = new Set<string>()
+            dietaryTagsByBiz.set(bizId, tagSet)
+          }
+          for (const tag of tags)
+            tagSet.add(tag)
+        }
 
-      if (words.length > 0 && passesDietary && passesAllergens) {
-        const dishHaystack = `${pName} ${pDesc} ${tags.join(' ')}`.toLowerCase()
-        if (words.every(word => dishHaystack.includes(word))) {
-          const list = matchingDishesByBiz.get(bizId) ?? []
-          if (list.length < 4)
-            list.push({ id: Number(p.id), name: pName, priceCents: Number(p.price ?? 0) })
-          matchingDishesByBiz.set(bizId, list)
+        const passesDietary = wantedDietary.every(req => normTags.includes(req))
+        const passesAllergens = excludedAllergens.every(excl => !allergens.includes(excl))
+        if (passesDietary && passesAllergens)
+          dietaryQualifiedBizIds.add(bizId)
+
+        if (words.length > 0 && passesDietary && passesAllergens) {
+          const dishHaystack = foldSearchText(`${pName} ${pDesc} ${tags.join(' ')}`)
+          if (words.every(word => wordMatchesHaystack(word, dishHaystack))) {
+            const list = matchingDishesByBiz.get(bizId) ?? []
+            if (list.length < 4)
+              list.push({ id: Number(p.id), name: pName, priceCents: Number(p.price ?? 0) })
+            matchingDishesByBiz.set(bizId, list)
+          }
         }
       }
     }
-  }
+    else {
+      // Lightweight dietary-tag-only scan skipping descriptions/allergens for browse views.
+      const tagRows = (await Promise.all(idChunks.map((chunk) => {
+        const ph = chunk.map(() => '?').join(',')
+        return db.unsafe(`
+          SELECT business_id, dietary_tags
+          FROM products
+          WHERE business_id IN (${ph})
+            AND is_available = 1
+            AND archived_at IS NULL
+            AND dietary_tags IS NOT NULL
+            AND dietary_tags != '[]'
+            AND dietary_tags != ''
+        `, chunk).execute() as unknown as Promise<Array<{ business_id: number, dietary_tags: string }>>
+      }))).flat()
 
-  if (candidateIds.length > 0) {
+      for (const row of tagRows) {
+        const bizId = Number(row.business_id)
+        const tags = parseJsonStringArray(row.dietary_tags)
+        if (tags.length > 0) {
+          let tagSet = dietaryTagsByBiz.get(bizId)
+          if (!tagSet) {
+            tagSet = new Set<string>()
+            dietaryTagsByBiz.set(bizId, tagSet)
+          }
+          for (const tag of tags)
+            tagSet.add(tag)
+        }
+      }
+    }
+
     const nowIso = new Date().toISOString()
-    const placeholders = candidateIds.map(() => '?').join(',')
     const [rawCoupons, rawFiveStars, rawSurplus] = await Promise.all([
-      db.unsafe(`
-        SELECT DISTINCT business_id
-        FROM coupons
-        WHERE business_id IN (${placeholders})
-          AND is_active = 1
-          AND (end_date IS NULL OR end_date = '' OR end_date >= ?)
-      `, [...candidateIds, nowIso]).execute(),
-      db.unsafe(`
-        SELECT business_id, COUNT(*) AS n
-        FROM business_reviews
-        WHERE business_id IN (${placeholders})
-          AND is_published = 1
-          AND deleted_at IS NULL
-          AND rating >= 5
-        GROUP BY business_id
-      `, candidateIds).execute(),
-      Promise.resolve().then(() => db.unsafe(`
-        SELECT business_id, COUNT(*) AS n
-        FROM surplus_bags
-        WHERE business_id IN (${placeholders})
-          AND is_active = 1
-          AND quantity_remaining > 0
-        GROUP BY business_id
-      `, candidateIds).execute()).catch(() => []),
+      Promise.all(idChunks.map((chunk) => {
+        const ph = chunk.map(() => '?').join(',')
+        return db.unsafe(`
+          SELECT DISTINCT business_id
+          FROM coupons
+          WHERE business_id IN (${ph})
+            AND is_active = 1
+            AND (end_date IS NULL OR end_date = '' OR end_date >= ?)
+        `, [...chunk, nowIso]).execute() as unknown as Promise<Array<{ business_id: number }>>
+      })).then(parts => parts.flat()),
+      Promise.all(idChunks.map((chunk) => {
+        const ph = chunk.map(() => '?').join(',')
+        return db.unsafe(`
+          SELECT business_id, COUNT(*) AS n
+          FROM business_reviews
+          WHERE business_id IN (${ph})
+            AND is_published = 1
+            AND deleted_at IS NULL
+            AND rating >= 5
+          GROUP BY business_id
+        `, chunk).execute() as unknown as Promise<Array<{ business_id: number, n: number }>>
+      })).then(parts => parts.flat()),
+      Promise.all(idChunks.map((chunk) => {
+        const ph = chunk.map(() => '?').join(',')
+        return Promise.resolve().then(() => db.unsafe(`
+          SELECT business_id, COUNT(*) AS n
+          FROM surplus_bags
+          WHERE business_id IN (${ph})
+            AND is_active = 1
+            AND quantity_remaining > 0
+          GROUP BY business_id
+        `, chunk).execute() as unknown as Promise<Array<{ business_id: number, n: number }>>).catch(() => [])
+      })).then(parts => parts.flat()),
     ])
-    const couponRows = rawCoupons as unknown as Array<{ business_id: number }>
-    const fiveStarRows = rawFiveStars as unknown as Array<{ business_id: number, n: number }>
-    const surplusRows = rawSurplus as unknown as Array<{ business_id: number, n: number }>
-    for (const c of couponRows)
+    for (const c of rawCoupons)
       promoBizIds.add(Number(c.business_id))
-    for (const fs of fiveStarRows)
+    for (const fs of rawFiveStars)
       fiveStarCountByBiz.set(Number(fs.business_id), Number(fs.n ?? 0))
-    for (const sb of surplusRows)
+    for (const sb of rawSurplus)
       surplusCountByBiz.set(Number(sb.business_id), Number(sb.n ?? 0))
   }
 
@@ -323,10 +414,8 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
     }
 
     if (words.length > 0) {
-      const haystack = [row.name, row.cuisine, row.description, row.city]
-        .map(value => String(value ?? '').toLowerCase())
-        .join(' ')
-      const textMatch = words.every(word => haystack.includes(word))
+      const haystack = foldSearchText([row.name, row.cuisine, row.description, row.city].map(value => String(value ?? '')).join(' '))
+      const textMatch = words.every(word => wordMatchesHaystack(word, haystack))
       const dishMatch = (matchingDishesByBiz.get(bizId)?.length ?? 0) > 0
       if (!textMatch && !dishMatch)
         return false
@@ -371,6 +460,16 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
 
     const point = publicCoordinates(row.latitude, row.longitude, row.type)
     const isPartner = Number(row.is_partner) === 1
+    const isClaimed = isPartner || Number(row.is_claimed ?? 0) === 1
+    const offersDelivery = Number(row.offers_delivery) === 1
+    const computedDeliveryFeeCents = isPartner && offersDelivery && distanceMeters !== null
+      ? deliveryFee(distanceMeters)
+      : 0
+
+    if (typeof query.maxDeliveryFeeCents === 'number' && Number.isFinite(query.maxDeliveryFeeCents)) {
+      if (!isPartner || !offersDelivery || computedDeliveryFeeCents > query.maxDeliveryFeeCents)
+        continue
+    }
 
     results.push({
       id: bizId,
@@ -397,13 +496,16 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
       ),
       activeSurplusCount: surplusCountByBiz.get(bizId) ?? 0,
       isPartner,
+      isClaimed,
       ordersPaused,
-      offersDelivery: Number(row.offers_delivery) === 1,
+      offersDelivery,
       offersPickup: Number(row.offers_pickup) === 1,
       offersDineIn: Number(row.offers_dine_in) === 1,
       prepTimeMinutes: effectivePrep,
       estimatedEtaMinutes,
+      deliveryFeeCents: computedDeliveryFeeCents,
       hasActivePromo: promoBizIds.has(bizId),
+      dietaryTags: [...(dietaryTagsByBiz.get(bizId) ?? [])],
       inStorePriceGuarantee: isPartner,
       acceptsWaitlist: Number(row.accepts_waitlist ?? 0) === 1,
       matchingDishes: matchingDishesByBiz.get(bizId) ?? [],
@@ -446,14 +548,33 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
   return { data, total: results.length, nextOffset: data.length > 0 && next < results.length ? next : null }
 }
 
-function sortResults(results: BusinessSearchMatch[], sort: 'distance' | 'rating' | 'name' | 'recommended'): void {
+function sortResults(results: BusinessSearchMatch[], sort: 'distance' | 'rating' | 'name' | 'recommended' | 'eta' | 'delivery_fee'): void {
   if (sort === 'name') {
     results.sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
     return
   }
 
+  if (sort === 'eta') {
+    results.sort((a, b) =>
+      Number(b.isPartner && !b.ordersPaused) - Number(a.isPartner && !a.ordersPaused)
+      || a.estimatedEtaMinutes - b.estimatedEtaMinutes
+      || (a.distanceMeters ?? Infinity) - (b.distanceMeters ?? Infinity)
+      || a.id - b.id)
+    return
+  }
+
+  if (sort === 'delivery_fee') {
+    results.sort((a, b) =>
+      Number(b.isPartner && b.offersDelivery && !b.ordersPaused) - Number(a.isPartner && a.offersDelivery && !a.ordersPaused)
+      || a.deliveryFeeCents - b.deliveryFeeCents
+      || (a.distanceMeters ?? Infinity) - (b.distanceMeters ?? Infinity)
+      || a.id - b.id)
+    return
+  }
+
   if (sort === 'recommended') {
-    results.sort((a, b) => recommendedScore(b) - recommendedScore(a) || a.name.localeCompare(b.name) || a.id - b.id)
+    const scores = new Map(results.map(item => [item.id, recommendedScore(item)]))
+    results.sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) || a.name.localeCompare(b.name) || a.id - b.id)
     return
   }
 
@@ -472,16 +593,34 @@ function sortResults(results: BusinessSearchMatch[], sort: 'distance' | 'rating'
 
 type MarketContext = { timezone: string, currency: string, ordersPaused: boolean }
 
+const MARKET_CACHE_TTL_MS = 15_000
+let marketsCache: { dbKey: string, expiresAt: number, value: Map<number, MarketContext> } | null = null
+
+export function invalidateMarketsCache(): void {
+  marketsCache = null
+}
+
 async function markets(): Promise<Map<number, MarketContext>> {
+  const isTest = process.env.NODE_ENV === 'test' || process.env.APP_ENV === 'testing'
+  const dbKey = String(process.env.DB_DATABASE_PATH ?? '')
+  const now = Date.now()
+  if (!isTest && marketsCache && marketsCache.dbKey === dbKey && marketsCache.expiresAt > now)
+    return marketsCache.value
+
   const rows = await db.selectFrom('markets')
     .select(['id', 'timezone', 'currency', 'orders_paused'])
     .execute()
 
-  return new Map(rows.map(row => [Number(row.id), {
+  const map = new Map(rows.map(row => [Number(row.id), {
     timezone: marketTimezone(row.timezone),
     currency: row.currency || FALLBACK_CURRENCY,
     ordersPaused: Number(row.orders_paused) === 1,
   }]))
+
+  if (!isTest)
+    marketsCache = { dbKey, expiresAt: now + MARKET_CACHE_TTL_MS, value: map }
+
+  return map
 }
 
 const FALLBACK_CURRENCY = 'usd'
@@ -491,19 +630,8 @@ async function marketFor(marketId: unknown): Promise<MarketContext> {
   if (!Number.isFinite(id) || id <= 0)
     return { timezone: marketTimezone(), currency: FALLBACK_CURRENCY, ordersPaused: false }
 
-  const row = await db.selectFrom('markets')
-    .where('id', '=', id)
-    .select(['id', 'timezone', 'currency', 'orders_paused'])
-    .executeTakeFirst()
-
-  if (!row)
-    return { timezone: marketTimezone(), currency: FALLBACK_CURRENCY, ordersPaused: false }
-
-  return {
-    timezone: marketTimezone(row.timezone),
-    currency: row.currency || FALLBACK_CURRENCY,
-    ordersPaused: Number(row.orders_paused) === 1,
-  }
+  const all = await markets()
+  return all.get(id) ?? { timezone: marketTimezone(), currency: FALLBACK_CURRENCY, ordersPaused: false }
 }
 
 export interface DishSentimentBadge {
@@ -547,11 +675,10 @@ export async function businessBySlug(slug: string, now = new Date()): Promise<{
     return null
 
   const businessId = Number(business.id)
-  const [hoursMap, market, products, rawCategories, rawReviews, photos, rawDishStats, marketplaceCfg] = await Promise.all([
+  const [hoursMap, market, products, rawReviews, photos, rawDishStats, marketplaceCfg] = await Promise.all([
     loadHours([businessId]),
     marketFor(business.market_id),
     menuProducts(businessId),
-    db.selectFrom('categories').selectAll().execute(),
     db.selectFrom('business_reviews')
       .where('business_id', '=', businessId)
       .where('is_published', '=', 1)
@@ -574,6 +701,10 @@ export async function businessBySlug(slug: string, now = new Date()): Promise<{
     `, [businessId]).execute(),
     getMarketplaceConfig(),
   ])
+  const productCatIds = [...new Set(products.map(p => Number(p.category_id ?? 0)).filter(id => id > 0))]
+  const rawCategories = productCatIds.length > 0
+    ? await db.selectFrom('categories').where('id', 'in', productCatIds).selectAll().execute()
+    : []
   const dishStatsRows = rawDishStats as unknown as Array<{ product_id: number, order_count: number, thumbs_up: number, thumbs_down: number }>
 
   const categories = rawCategories as Array<Record<string, unknown>>
@@ -722,10 +853,6 @@ export async function businessBySlug(slug: string, now = new Date()): Promise<{
 }
 
 export async function countBusinesses(): Promise<number> {
-  const rows = await db.selectFrom('businesses')
-    .where('deleted_at', 'is', null)
-    .select(['id'])
-    .execute() as Array<{ id: number }>
-
-  return rows.length
+  const rows = await db.unsafe('SELECT COUNT(*) AS total FROM businesses WHERE deleted_at IS NULL').execute() as unknown as Array<{ total?: number }>
+  return Number(rows[0]?.total ?? 0)
 }
