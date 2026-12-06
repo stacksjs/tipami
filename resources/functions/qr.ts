@@ -1,4 +1,4 @@
-import { toSvg } from 'ts-qr-codes'
+import { toSvgDataUri } from 'ts-qr-codes'
 
 /**
  * Generates an inline SVG data URI for any pickup code or share URL so web
@@ -9,11 +9,10 @@ export function qrDataUri(value: string): string {
   if (!clean)
     return ''
   try {
-    const svg = toSvg(clean, {
+    return toSvgDataUri(clean, {
       margin: 1,
       size: 168,
     })
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
   }
   catch {
     return ''

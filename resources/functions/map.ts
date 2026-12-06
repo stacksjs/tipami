@@ -1,5 +1,5 @@
 import type { TsMap, vectorTileLayer } from 'ts-maps'
-import { basemapStyle, DARK, deliveryBasemapStyle, LIGHT } from './basemap-style'
+import { DARK, deliveryBasemapStyle, LIGHT } from './basemap-style'
 
 /**
  * The basemap, powered by `ts-maps`'s delivery style and Tipami's self-hosted
@@ -13,73 +13,33 @@ import { basemapStyle, DARK, deliveryBasemapStyle, LIGHT } from './basemap-style
 export const TILES = '/api/tiles/{z}/{x}/{y}.pbf'
 export const MAX_ZOOM = 14
 
-function resolveTheme(systemDark: boolean): 'light' | 'dark' {
-  const explicit = typeof document !== 'undefined' ? document.documentElement?.dataset?.theme : undefined
-  if (explicit === 'dark')
-    return 'dark'
-  if (explicit === 'light')
-    return 'light'
-  return systemDark ? 'dark' : 'light'
-}
-
 /**
  * Add the delivery basemap and keep it synchronized with both Tipami's manual
- * theme switcher (`data-theme`) and the OS color scheme (`prefers-color-scheme`).
+ * theme switcher (`data-theme`) and the OS color scheme (`prefers-color-scheme`)
+ * via `ts-maps`'s built-in `map.bindTheme()`.
  */
 export function basemap(vectorTileLayerFactory: typeof vectorTileLayer, map: TsMap, element: HTMLElement): void {
-  const systemTheme = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null
-  let currentTheme = resolveTheme(systemTheme?.matches ?? false)
+  const light = deliveryBasemapStyle('light', TILES, MAX_ZOOM)
+  const dark = deliveryBasemapStyle('dark', TILES, MAX_ZOOM)
 
-  const syncChrome = (theme: 'light' | 'dark') => {
-    const palette = theme === 'dark' ? DARK : LIGHT
-    element.style.background = palette.background
-    element.classList.toggle('tsmap-dark', theme === 'dark')
-  }
-
-  const useStyleApi = typeof (map as any).setStyle === 'function'
-  let fallbackLayer: ReturnType<typeof vectorTileLayer> | null = null
-
-  const applyTheme = (theme: 'light' | 'dark') => {
-    syncChrome(theme)
-    if (useStyleApi) {
-      map.setStyle(deliveryBasemapStyle(theme, TILES, MAX_ZOOM))
-    }
-    else if (fallbackLayer) {
-      fallbackLayer.setStyleLayers(basemapStyle(theme === 'dark' ? DARK : LIGHT))
-    }
-  }
-
-  syncChrome(currentTheme)
-  if (useStyleApi) {
-    map.setStyle(deliveryBasemapStyle(currentTheme, TILES, MAX_ZOOM))
-  }
-  else {
-    fallbackLayer = vectorTileLayerFactory({
-      url: TILES,
-      sourceMaxZoom: MAX_ZOOM,
-      maxZoom: 19,
-      renderer: 'canvas2d',
-      layers: basemapStyle(currentTheme === 'dark' ? DARK : LIGHT),
+  if (typeof map.bindTheme === 'function') {
+    map.bindTheme({
+      theme: 'auto',
+      attribute: 'data-theme',
+      styles: { light, dark },
+      onThemeChange: (isDark) => {
+        element.style.background = (isDark ? DARK : LIGHT).background
+      },
     })
-    fallbackLayer.addTo(map)
+    return
   }
 
-  function refreshTheme(): void {
-    const next = resolveTheme(systemTheme?.matches ?? false)
-    if (next === currentTheme)
-      return
-    currentTheme = next
-    applyTheme(next)
-  }
-
-  systemTheme?.addEventListener('change', refreshTheme)
-  const observer = typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.documentElement
-    ? new MutationObserver(refreshTheme)
-    : null
-  observer?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-
-  map.once('unload', () => {
-    systemTheme?.removeEventListener('change', refreshTheme)
-    observer?.disconnect()
-  })
+  element.style.background = LIGHT.background
+  vectorTileLayerFactory({
+    url: TILES,
+    sourceMaxZoom: MAX_ZOOM,
+    maxZoom: 19,
+    renderer: 'canvas2d',
+    layers: light,
+  }).addTo(map)
 }

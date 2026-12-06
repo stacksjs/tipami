@@ -1,6 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { Storage } from '@stacksjs/storage'
-import { decode, encode, resize } from 'ts-images'
+import { sanitizeImage, sniffImageFormat } from 'ts-images'
 import type { Viewer } from '../Account/access'
 import { canActOnBusiness } from '../Account/access'
 import { openCourierStops } from '../Courier/console'
@@ -60,27 +60,11 @@ export const AFTER_DELIVERY_MS = 2 * 60 * 60 * 1000
 type ImageType = 'jpeg' | 'png' | 'webp' | 'heic'
 
 /**
- * What a file is, read off its first bytes.
- *
- * The name and the type a browser sends are whatever the sender typed. A PNG
- * starts with eight fixed bytes, a JPEG with three, WebP is a RIFF container
- * that names itself, and HEIC is an ISO media file whose brand says so.
+ * What a file is, read off its first bytes via `ts-images`'s `sniffImageFormat`.
  */
 export function sniffImage(bytes: Uint8Array): ImageType | null {
-  const at = (offset: number, text: string) => text.split('').every((char, index) => bytes[offset + index] === char.charCodeAt(0))
-
-  if (bytes.length < 12)
-    return null
-  if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF)
-    return 'jpeg'
-  if (bytes[0] === 0x89 && at(1, 'PNG') && bytes[4] === 0x0D && bytes[5] === 0x0A && bytes[6] === 0x1A && bytes[7] === 0x0A)
-    return 'png'
-  if (at(0, 'RIFF') && at(8, 'WEBP'))
-    return 'webp'
-  if (at(4, 'ftyp') && ['heic', 'heix', 'hevc', 'heim', 'heis', 'mif1', 'msf1'].some(brand => at(8, brand)))
-    return 'heic'
-
-  return null
+  const format = sniffImageFormat(bytes)
+  return format === 'jpeg' || format === 'png' || format === 'webp' || format === 'heic' ? format : null
 }
 
 export interface PreparedPhoto {
@@ -97,11 +81,8 @@ export class PhotoRefused extends Error {
 }
 
 /**
- * Turn an upload into the photograph that is kept.
- *
- * Decoded to pixels, turned upright the way the camera meant, scaled down to
- * `PHOTO_MAX_EDGE` and written out as a JPEG. Only pixels survive the trip, so
- * the stored file carries no EXIF: no location, no device, no time.
+ * Turn an upload into the photograph that is kept, delegating decode, EXIF
+ * orientation, downscaling, and metadata-stripping JPEG re-encode to `ts-images`.
  */
 export async function preparePhoto(input: Uint8Array): Promise<PreparedPhoto> {
   if (input.length === 0)
@@ -113,25 +94,19 @@ export async function preparePhoto(input: Uint8Array): Promise<PreparedPhoto> {
   if (!type)
     throw new PhotoRefused(415, t('order_photos.not_an_image'))
 
-  let pixels
   try {
-    pixels = await decode(input, { applyOrientation: true })
+    const cleaned = await sanitizeImage(input, {
+      maxBytes: PHOTO_MAX_BYTES,
+      maxEdge: PHOTO_MAX_EDGE,
+      format: 'jpeg',
+      quality: 82,
+      allowedFormats: ['jpeg', 'png', 'webp', 'heic'],
+    })
+    return { bytes: cleaned.bytes, width: cleaned.width, height: cleaned.height, mime: 'image/jpeg' }
   }
   catch {
-    // HEIC comes in more flavours than one decoder reads. An image that cannot
-    // be decoded cannot be cleaned either, so it is refused, not kept as it came.
     throw new PhotoRefused(415, type === 'heic' ? t('order_photos.heic_unreadable') : t('order_photos.unreadable'))
   }
-
-  if (!(pixels.width > 0 && pixels.height > 0))
-    throw new PhotoRefused(415, t('order_photos.unreadable'))
-
-  const scaled = Math.max(pixels.width, pixels.height) > PHOTO_MAX_EDGE
-    ? resize(pixels, { width: PHOTO_MAX_EDGE, height: PHOTO_MAX_EDGE, fit: 'inside', kernel: 'bilinear' })
-    : pixels
-  const bytes = await encode(scaled, 'jpeg', { quality: 82 })
-
-  return { bytes, width: scaled.width, height: scaled.height, mime: 'image/jpeg' }
 }
 
 function photoUrl(uuid: string): string {

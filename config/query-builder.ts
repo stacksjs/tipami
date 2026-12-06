@@ -1,5 +1,5 @@
 import process from 'node:process'
-import type { QueryBuilderConfig, SupportedDialect } from 'bun-query-builder'
+import type { QueryBuilderUserConfig, SupportedDialect } from 'bun-query-builder'
 import { env } from '@stacksjs/env'
 
 const dialect = (env.DB_CONNECTION as SupportedDialect) || 'sqlite'
@@ -51,8 +51,9 @@ export default {
   },
   transactionDefaults: {
     retries: 2,
-    isolation: 'read committed',
-    sqlStates: ['40001', '40P01'],
+    ...(dialect === 'postgres'
+      ? { isolation: 'read committed' as const, sqlStates: ['40001', '40P01'] }
+      : { sqlStates: ['SQLITE_BUSY', 'SQLITE_LOCKED'] }),
     backoff: {
       baseMs: 50,
       factor: 2,
@@ -62,11 +63,10 @@ export default {
   },
   sql: {
     randomFunction: 'RANDOM()',
-    sharedLockSyntax: 'FOR SHARE',
-    jsonContainsMode: 'operator',
+    ...(dialect === 'postgres' ? { sharedLockSyntax: 'FOR SHARE' as const, jsonContainsMode: 'operator' as const } : {}),
   },
   features: {
-    distinctOn: true,
+    distinctOn: dialect === 'postgres',
   },
   debug: {
     captureText: process.env.DB_DEBUG_CAPTURE === 'true',
@@ -81,13 +81,4 @@ export default {
     column: 'deleted_at',
     defaultFilter: true,
   },
-  // `Partial`, not the bare config type. `QueryBuilderConfig` is the RESOLVED
-  // shape the library reads after merging its own defaults, so every field on
-  // it is required — and declaring an app config against it means any field
-  // upstream adds becomes a compile error here until someone restates a value
-  // the library already defaults. That is how `migrationDir` and `snapshotDir`
-  // ended up hard-coded in this file: not because the app wanted to override
-  // them, but to satisfy a type. `setConfig()` has always taken
-  // `Partial<QueryBuilderConfig>`, so this matches what the library actually
-  // accepts.
-} satisfies Partial<QueryBuilderConfig>
+} satisfies QueryBuilderUserConfig
