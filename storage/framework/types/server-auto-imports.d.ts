@@ -266,6 +266,7 @@ declare global {
   const EscalateUnacknowledgedOrders: typeof import('../../../app/Jobs/EscalateUnacknowledgedOrders')['default']
   const ExpireDeliveryOffer: typeof import('../../../app/Jobs/ExpireDeliveryOffer')['default']
   const ExpireWalletCheckout: typeof import('../../../app/Jobs/ExpireWalletCheckout')['default']
+  const MaintainSqliteDatabase: typeof import('../../../app/Jobs/MaintainSqliteDatabase')['default']
   const PublishRecurringSurplusBags: typeof import('../../../app/Jobs/PublishRecurringSurplusBags')['default']
   const PushOrderActivity: typeof import('../../../app/Jobs/PushOrderActivity')['default']
   const ReconcileCourierTransfers: typeof import('../../../app/Jobs/ReconcileCourierTransfers')['default']

@@ -6007,6 +6007,13 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * POST /api/push/unregister
+   */
+  postPushUnregister(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/push/unregister", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * GET /api/queries/dashboard
    */
   getQueriesDashboard(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {

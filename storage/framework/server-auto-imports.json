@@ -114,6 +114,7 @@
     "LoyaltyReward": true,
     "MagicLinkToken": true,
     "MailPreference": true,
+    "MaintainSqliteDatabase": true,
     "Manufacturer": true,
     "Market": true,
     "MarketplaceSetting": true,

@@ -153,6 +153,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -177,6 +178,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -201,6 +203,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1242,6 +1245,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1266,6 +1270,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1290,6 +1295,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1314,6 +1320,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1338,6 +1345,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1362,6 +1370,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1386,6 +1395,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1410,6 +1420,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1434,6 +1445,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1458,6 +1470,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1482,6 +1495,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1673,6 +1687,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null }> } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -1697,6 +1712,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "rating": number; "title"?: string; "body": string; "tags"?: string; "dishes"?: string; "owner_response"?: string; "owner_responded_at"?: string; "helpful_count": number; "is_published": boolean; "visited_at"?: string; "business_id"?: number; "customer_id"?: number; "order_id"?: number; "created_at"?: string; "updated_at"?: string; "deleted_at"?: string | null } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2223,6 +2239,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2239,6 +2256,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2261,6 +2279,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2278,6 +2297,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2295,6 +2315,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2313,6 +2334,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2329,6 +2351,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2351,6 +2374,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2368,6 +2392,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2385,6 +2410,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2403,6 +2429,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2419,6 +2446,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2441,6 +2469,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2458,6 +2487,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2475,6 +2505,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2493,6 +2524,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2517,6 +2549,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2533,6 +2566,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2555,6 +2589,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2572,6 +2607,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2589,6 +2625,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2607,6 +2644,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2623,6 +2661,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2645,6 +2684,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2662,6 +2702,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2679,6 +2720,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2697,6 +2739,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2713,6 +2756,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2735,6 +2779,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2759,6 +2804,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2776,6 +2822,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2793,6 +2840,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2817,6 +2865,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2835,6 +2884,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2851,6 +2901,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2873,6 +2924,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2890,6 +2942,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2907,6 +2960,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2925,6 +2979,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2941,6 +2996,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2963,6 +3019,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -2987,6 +3044,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3004,6 +3062,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3021,6 +3080,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3039,6 +3099,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3063,6 +3124,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3087,6 +3149,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3103,6 +3166,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3125,6 +3189,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3142,6 +3207,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3159,6 +3225,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3177,6 +3244,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3201,6 +3269,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3217,6 +3286,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3239,6 +3309,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3256,6 +3327,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3273,6 +3345,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3291,6 +3364,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3307,6 +3381,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3329,6 +3404,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3345,6 +3421,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3367,6 +3444,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3384,6 +3462,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3401,6 +3480,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3419,6 +3499,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3435,6 +3516,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3457,6 +3539,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3473,6 +3556,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3495,6 +3579,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3512,6 +3597,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3529,6 +3615,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3547,6 +3634,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3563,6 +3651,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3585,6 +3674,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3602,6 +3692,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3619,6 +3710,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3637,6 +3729,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3653,6 +3746,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3675,6 +3769,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3692,6 +3787,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3709,6 +3805,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3727,6 +3824,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3744,6 +3842,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3761,6 +3860,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3779,6 +3879,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3803,6 +3904,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3819,6 +3921,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3841,6 +3944,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3858,6 +3962,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3875,6 +3980,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3893,6 +3999,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3909,6 +4016,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3931,6 +4039,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3948,6 +4057,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3965,6 +4075,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3983,6 +4094,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -3999,6 +4111,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4021,6 +4134,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4038,6 +4152,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4055,6 +4170,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4073,6 +4189,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4089,6 +4206,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4111,6 +4229,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4128,6 +4247,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4145,6 +4265,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4163,6 +4284,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4179,6 +4301,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4201,6 +4324,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4218,6 +4342,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4235,6 +4360,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4253,6 +4379,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4269,6 +4396,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4291,6 +4419,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4315,6 +4444,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4339,6 +4469,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4363,6 +4494,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4387,6 +4519,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4404,6 +4537,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4421,6 +4555,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4439,6 +4574,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4455,6 +4591,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4477,6 +4614,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4501,6 +4639,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4518,6 +4657,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -4535,6 +4675,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5065,6 +5206,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name"?: string; "vehicle_model"?: string; "phone"?: string; "vehicle_number"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "license"?: string; "status"?: "active" | "on_delivery" | "on_break" | "offline"; "latitude"?: number; "longitude"?: number; "heading"?: number; "speed"?: number; "last_ping_at"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5081,6 +5223,7 @@ export interface paths {
     responses: {
       "201": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "vehicle_model"?: string; "phone"?: string; "vehicle_number"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "license"?: string; "status"?: "active" | "on_delivery" | "on_break" | "offline"; "latitude"?: number; "longitude"?: number; "heading"?: number; "speed"?: number; "last_ping_at"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5128,6 +5271,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5150,6 +5294,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "vehicle_model"?: string; "phone"?: string; "vehicle_number"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "license"?: string; "status"?: "active" | "on_delivery" | "on_break" | "offline"; "latitude"?: number; "longitude"?: number; "heading"?: number; "speed"?: number; "last_ping_at"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5165,6 +5310,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "vehicle_model"?: string; "phone"?: string; "vehicle_number"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "license"?: string; "status"?: "active" | "on_delivery" | "on_break" | "offline"; "latitude"?: number; "longitude"?: number; "heading"?: number; "speed"?: number; "last_ping_at"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5181,6 +5327,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "vehicle_model"?: string; "phone"?: string; "vehicle_number"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "license"?: string; "status"?: "active" | "on_delivery" | "on_break" | "offline"; "latitude"?: number; "longitude"?: number; "heading"?: number; "speed"?: number; "last_ping_at"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5198,6 +5345,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name"?: string; "vehicle_model"?: string; "phone"?: string; "vehicle_number"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "license"?: string; "status"?: "active" | "on_delivery" | "on_break" | "offline"; "latitude"?: number; "longitude"?: number; "heading"?: number; "speed"?: number; "last_ping_at"?: string; "user_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5216,6 +5364,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "name": string; "description"?: string; "price_cents": number; "cadence": "weekly" | "biweekly" | "monthly"; "feeds"?: string; "day_of_week": number; "offers_delivery"?: boolean; "is_active"?: boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -5240,6 +5389,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "name": string; "description"?: string; "price_cents": number; "cadence": "weekly" | "biweekly" | "monthly"; "feeds"?: string; "day_of_week": number; "offers_delivery"?: boolean; "is_active"?: boolean; "business_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12917,6 +13067,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12941,6 +13092,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12965,6 +13117,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -12989,6 +13142,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13036,6 +13190,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "courier"?: string; "vehicle"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "stops"?: number; "delivery_time"?: number; "total_distance"?: number; "last_active"?: number; "status"?: "planned" | "active" | "completed" | "cancelled"; "started_at"?: string; "completed_at"?: string; "courier_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -13060,6 +13215,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "courier"?: string; "vehicle"?: string; "vehicle_type"?: "bicycle" | "motor_vehicle"; "stops"?: number; "delivery_time"?: number; "total_distance"?: number; "last_active"?: number; "status"?: "planned" | "active" | "completed" | "cancelled"; "started_at"?: string; "completed_at"?: string; "courier_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14471,6 +14627,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14495,6 +14652,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -14519,6 +14677,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15449,6 +15608,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15466,6 +15626,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15487,6 +15648,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15517,6 +15679,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15541,6 +15704,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15559,6 +15723,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15583,6 +15748,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15613,6 +15779,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15631,6 +15798,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15655,6 +15823,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15679,6 +15848,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15703,6 +15873,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -15727,6 +15898,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17155,6 +17327,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/push/unregister": {
+    get?: never
+    put?: never
+    post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      "200": { content: { "application/json": Record<string, unknown> } }
+      "422": { content: never }
+      "500": { content: never }
+    }
+  }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/queries/dashboard": {
     get: {
     parameters: {
@@ -17167,6 +17362,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17191,6 +17387,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17217,6 +17414,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17239,6 +17437,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17263,6 +17462,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17287,6 +17487,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17311,6 +17512,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17335,6 +17537,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17546,6 +17749,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": Array<{ "id": number; "uuid": string; "helpful": boolean; "business_review_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string }> } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17570,6 +17774,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": { "data": { "id": number; "uuid": string; "helpful": boolean; "business_review_id"?: number; "customer_id"?: number; "created_at"?: string; "updated_at"?: string } } } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17732,6 +17937,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17756,6 +17962,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -17771,6 +17978,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19013,6 +19221,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19029,6 +19238,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19051,6 +19261,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19068,6 +19279,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19085,6 +19297,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19103,6 +19316,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19119,6 +19333,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19141,6 +19356,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19158,6 +19374,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19175,6 +19392,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19193,6 +19411,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19209,6 +19428,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19231,6 +19451,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19248,6 +19469,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19265,6 +19487,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19283,6 +19506,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19307,6 +19531,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19331,6 +19556,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19347,6 +19573,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19372,6 +19599,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19389,6 +19617,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19407,6 +19636,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19423,6 +19653,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19445,6 +19676,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19462,6 +19694,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19479,6 +19712,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19503,6 +19737,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19521,6 +19756,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19537,6 +19773,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19559,6 +19796,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19576,6 +19814,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19593,6 +19832,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19611,6 +19851,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19635,6 +19876,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19659,6 +19901,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19683,6 +19926,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19707,6 +19951,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19731,6 +19976,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19755,6 +20001,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19779,6 +20026,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19803,6 +20051,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19827,6 +20076,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19851,6 +20101,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19875,6 +20126,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19899,6 +20151,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19923,6 +20176,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19947,6 +20201,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19971,6 +20226,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -19995,6 +20251,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20019,6 +20276,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20043,6 +20301,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20067,6 +20326,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20091,6 +20351,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20115,6 +20376,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20139,6 +20401,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20163,6 +20426,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20187,6 +20451,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20203,6 +20468,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20225,6 +20491,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20249,6 +20516,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20275,6 +20543,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20297,6 +20566,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20321,6 +20591,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20336,6 +20607,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20359,6 +20631,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20526,6 +20799,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20550,6 +20824,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20574,6 +20849,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20598,6 +20874,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20622,6 +20899,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20646,6 +20924,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20670,6 +20949,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20694,6 +20974,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20741,6 +21022,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20765,6 +21047,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20791,6 +21074,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20813,6 +21097,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20829,6 +21114,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20851,6 +21137,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20875,6 +21162,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20899,6 +21187,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20923,6 +21212,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20939,6 +21229,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20961,6 +21252,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -20985,6 +21277,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21009,6 +21302,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21033,6 +21327,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21057,6 +21352,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21223,6 +21519,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21247,6 +21544,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21271,6 +21569,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21472,6 +21771,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21496,6 +21796,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21520,6 +21821,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21544,6 +21846,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21566,6 +21869,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21592,6 +21896,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21614,6 +21919,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21641,6 +21947,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21662,6 +21969,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21686,6 +21994,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21710,6 +22019,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21734,6 +22044,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21758,6 +22069,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21784,6 +22096,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21806,6 +22119,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21832,6 +22146,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21856,6 +22171,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21884,6 +22200,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21903,6 +22220,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21928,6 +22246,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21952,6 +22271,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21976,6 +22296,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -21998,6 +22319,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22022,6 +22344,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22046,6 +22369,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22070,6 +22394,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22094,6 +22419,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22189,6 +22515,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22213,6 +22540,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22449,6 +22777,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22473,6 +22802,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22497,6 +22827,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22521,6 +22852,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22545,6 +22877,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22569,6 +22902,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22593,6 +22927,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22617,6 +22952,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22641,6 +22977,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22665,6 +23002,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22687,6 +23025,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22703,6 +23042,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22725,6 +23065,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }
@@ -22751,6 +23092,7 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
+      "403": { content: never }
       "422": { content: never }
       "500": { content: never }
     }

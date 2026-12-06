@@ -576,6 +576,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -638,6 +641,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -676,6 +682,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -2300,6 +2309,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -2338,6 +2350,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -2378,6 +2393,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -2416,6 +2434,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -2456,6 +2477,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -2494,6 +2518,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -2534,6 +2561,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -2572,6 +2602,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -2612,6 +2645,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -2651,6 +2687,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -2689,6 +2728,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -3482,6 +3524,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -3661,6 +3706,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -4847,6 +4895,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -4883,6 +4934,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -4932,6 +4986,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -4977,6 +5034,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -5024,6 +5084,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5063,6 +5126,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5099,6 +5165,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -5148,6 +5217,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5193,6 +5265,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -5240,6 +5315,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5279,6 +5357,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5315,6 +5396,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -5364,6 +5448,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5409,6 +5496,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -5456,6 +5546,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5494,6 +5587,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -5534,6 +5630,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5570,6 +5669,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -5619,6 +5721,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5664,6 +5769,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -5711,6 +5819,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5750,6 +5861,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5786,6 +5900,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -5835,6 +5952,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5880,6 +6000,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -5927,6 +6050,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -5966,6 +6092,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6002,6 +6131,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6041,6 +6173,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6090,6 +6225,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6136,6 +6274,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6181,6 +6322,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6230,6 +6374,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6269,6 +6416,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6305,6 +6455,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6354,6 +6507,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6399,6 +6555,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6446,6 +6605,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6485,6 +6647,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6521,6 +6686,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6560,6 +6728,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6609,6 +6780,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6654,6 +6828,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6701,6 +6878,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6739,6 +6919,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6779,6 +6962,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6818,6 +7004,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6854,6 +7043,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6903,6 +7095,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -6948,6 +7143,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -6995,6 +7193,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7033,6 +7234,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -7073,6 +7277,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7109,6 +7316,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -7158,6 +7368,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7203,6 +7416,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -7250,6 +7466,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7289,6 +7508,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7325,6 +7547,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -7365,6 +7590,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7401,6 +7629,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -7450,6 +7681,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7495,6 +7729,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -7542,6 +7779,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7581,6 +7821,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7617,6 +7860,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -7657,6 +7903,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7693,6 +7942,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -7742,6 +7994,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7787,6 +8042,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -7834,6 +8092,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7873,6 +8134,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -7909,6 +8173,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -7958,6 +8225,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8003,6 +8273,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -8050,6 +8323,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8089,6 +8365,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8125,6 +8404,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -8174,6 +8456,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8220,6 +8505,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8265,6 +8553,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -8314,6 +8605,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8360,6 +8654,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8405,6 +8702,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -8454,6 +8754,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8493,6 +8796,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8529,6 +8835,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -8578,6 +8887,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8623,6 +8935,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -8670,6 +8985,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8709,6 +9027,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8745,6 +9066,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -8794,6 +9118,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8839,6 +9166,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -8886,6 +9216,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8925,6 +9258,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -8961,6 +9297,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -9010,6 +9349,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9055,6 +9397,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -9102,6 +9447,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9141,6 +9489,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9177,6 +9528,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -9226,6 +9580,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9271,6 +9628,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -9318,6 +9678,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9357,6 +9720,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9393,6 +9759,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -9442,6 +9811,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9487,6 +9859,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -9534,6 +9909,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9573,6 +9951,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9609,6 +9990,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -9649,6 +10033,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9687,6 +10074,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -9727,6 +10117,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9765,6 +10158,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -9814,6 +10210,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9859,6 +10258,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -9906,6 +10308,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9945,6 +10350,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -9981,6 +10389,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -10020,6 +10431,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -10069,6 +10483,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -10115,6 +10532,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -10160,6 +10580,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -12156,6 +12579,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -12324,6 +12750,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -12391,6 +12820,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -12571,6 +13003,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -12747,6 +13182,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -12925,6 +13363,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -13102,6 +13543,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -13248,6 +13692,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -13399,6 +13846,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -25855,6 +26305,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -25893,6 +26346,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -25933,6 +26389,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -25971,6 +26430,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -26169,6 +26631,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -26331,6 +26796,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -29335,6 +29803,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -29374,6 +29845,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -29412,6 +29886,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -31707,6 +32184,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -31743,6 +32223,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -31783,6 +32266,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -31821,6 +32307,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -31861,6 +32350,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -31899,6 +32391,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -31939,6 +32434,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -31977,6 +32475,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -32026,6 +32527,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -32064,6 +32568,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -32104,6 +32611,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -32143,6 +32653,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -32181,6 +32694,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -36393,6 +36909,35 @@
         "security": []
       }
     },
+    "/api/push/unregister": {
+      "post": {
+        "summary": "/api/push/unregister",
+        "operationId": "post__api_push_unregister",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Push"
+        ],
+        "security": []
+      }
+    },
     "/api/queries/dashboard": {
       "get": {
         "summary": "/api/queries/dashboard",
@@ -36411,6 +36956,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -36451,6 +36999,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -36489,6 +37040,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -36529,6 +37083,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -36567,6 +37124,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -36607,6 +37167,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -36645,6 +37208,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -36693,6 +37259,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -37090,6 +37659,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -37196,6 +37768,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -37446,6 +38021,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -37485,6 +38063,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -37521,6 +38102,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -39749,6 +40333,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -39785,6 +40372,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -39834,6 +40424,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -39879,6 +40472,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -39926,6 +40522,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -39965,6 +40564,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40001,6 +40603,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -40050,6 +40655,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40095,6 +40703,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -40142,6 +40753,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40181,6 +40795,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40217,6 +40834,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -40266,6 +40886,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40311,6 +40934,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -40358,6 +40984,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40396,6 +41025,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -40436,6 +41068,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40475,6 +41110,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40511,6 +41149,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -40560,6 +41201,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40606,6 +41250,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40645,6 +41292,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40681,6 +41331,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -40730,6 +41383,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40776,6 +41432,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40821,6 +41480,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -40870,6 +41532,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40909,6 +41574,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -40945,6 +41613,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -40994,6 +41665,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41039,6 +41713,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41086,6 +41763,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41124,6 +41804,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41164,6 +41847,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41202,6 +41888,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41242,6 +41931,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41280,6 +41972,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41320,6 +42015,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41358,6 +42056,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41398,6 +42099,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41436,6 +42140,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41476,6 +42183,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41514,6 +42224,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41554,6 +42267,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41592,6 +42308,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41632,6 +42351,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41670,6 +42392,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41710,6 +42435,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41748,6 +42476,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41788,6 +42519,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41826,6 +42560,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41866,6 +42603,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41904,6 +42644,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -41944,6 +42687,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -41982,6 +42728,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -42022,6 +42771,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -42061,6 +42813,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -42097,6 +42852,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -42137,6 +42895,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -42175,6 +42936,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -42215,6 +42979,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -42253,6 +43020,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -42293,6 +43063,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -42329,6 +43102,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -42368,6 +43144,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -42677,6 +43456,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -42715,6 +43497,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -42755,6 +43540,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -42793,6 +43581,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -42833,6 +43624,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -42871,6 +43665,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -42911,6 +43708,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -42949,6 +43749,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -43018,6 +43821,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43056,6 +43862,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -43105,6 +43914,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43144,6 +43956,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43180,6 +43995,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -43220,6 +44038,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43258,6 +44079,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -43298,6 +44122,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43337,6 +44164,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43373,6 +44203,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -43413,6 +44246,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43451,6 +44287,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -43491,6 +44330,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43530,6 +44372,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43568,6 +44413,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -43860,6 +44708,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43899,6 +44750,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -43937,6 +44791,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -44283,6 +45140,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -44330,6 +45190,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -44379,6 +45242,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -44426,6 +45292,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -44475,6 +45344,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -44522,6 +45394,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -44571,6 +45446,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -44618,6 +45496,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -44667,6 +45548,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -44714,6 +45598,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -44763,6 +45650,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -44810,6 +45700,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -44859,6 +45752,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -44906,6 +45802,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -44955,6 +45854,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -45002,6 +45904,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -45051,6 +45956,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -45098,6 +46006,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -45147,6 +46058,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -45194,6 +46108,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -45243,6 +46160,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -45281,6 +46201,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -45321,6 +46244,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -45359,6 +46285,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -45399,6 +46328,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -45438,6 +46370,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -45476,6 +46411,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -45659,6 +46597,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -45697,6 +46638,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -46097,6 +47041,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -46135,6 +47082,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -46175,6 +47125,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -46213,6 +47166,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -46253,6 +47209,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -46291,6 +47250,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -46353,6 +47315,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -46391,6 +47356,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -46431,6 +47399,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -46469,6 +47440,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -46509,6 +47483,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -46545,6 +47522,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"
@@ -46585,6 +47565,9 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
+          },
           "422": {
             "description": "Validation failed"
           },
@@ -46623,6 +47606,9 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
+          },
+          "403": {
+            "description": "Forbidden: the credentials are valid but do not allow this."
           },
           "422": {
             "description": "Validation failed"

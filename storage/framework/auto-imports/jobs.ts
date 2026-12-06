@@ -3,6 +3,7 @@ export { default as DispatchPredictiveDelivery } from '../../../app/Jobs/Dispatc
 export { default as EscalateUnacknowledgedOrders } from '../../../app/Jobs/EscalateUnacknowledgedOrders'
 export { default as ExpireDeliveryOffer } from '../../../app/Jobs/ExpireDeliveryOffer'
 export { default as ExpireWalletCheckout } from '../../../app/Jobs/ExpireWalletCheckout'
+export { default as MaintainSqliteDatabase } from '../../../app/Jobs/MaintainSqliteDatabase'
 export { default as PublishRecurringSurplusBags } from '../../../app/Jobs/PublishRecurringSurplusBags'
 export { default as PushOrderActivity } from '../../../app/Jobs/PushOrderActivity'
 export { default as ReconcileCourierTransfers } from '../../../app/Jobs/ReconcileCourierTransfers'
