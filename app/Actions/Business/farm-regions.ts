@@ -19,8 +19,10 @@ import { searchBusinessPage } from './search'
 /** How long a count is believed before it is taken again. */
 const BELIEVED_FOR_MS = 10 * 60_000
 
+const MAX_TRACKED_SLUGS = 500
 const withFarms = new Set<string>()
 const checkedAt = new Map<string, number>()
+let lastGlobalRefreshAt = 0
 let refreshing: Promise<void> | null = null
 
 /** A page that has just queried a region tells the header what it found. */
@@ -29,11 +31,20 @@ export function noteFarmRegion(slug: string, hasFarms: boolean, now = Date.now()
     withFarms.add(slug)
   else
     withFarms.delete(slug)
+  checkedAt.delete(slug)
   checkedAt.set(slug, now)
+  if (checkedAt.size > MAX_TRACKED_SLUGS) {
+    const oldest = checkedAt.keys().next().value
+    if (oldest !== undefined) {
+      checkedAt.delete(oldest)
+      withFarms.delete(oldest)
+    }
+  }
 }
 
 /** Count every region again. Exported for the test and for a warm start. */
 export async function refreshFarmRegions(now = Date.now()): Promise<void> {
+  lastGlobalRefreshAt = now
   for (const region of REGIONS) {
     const page = await searchBusinessPage({
       latitude: region.latitude,
@@ -54,7 +65,11 @@ export async function refreshFarmRegions(now = Date.now()): Promise<void> {
  */
 export function regionHasFarms(slug: string, now = Date.now()): boolean {
   const checked = checkedAt.get(slug)
-  if ((checked === undefined || now - checked > BELIEVED_FOR_MS) && !refreshing) {
+  const isFeatured = REGIONS.some(region => region.slug === slug)
+  const needsFeaturedRefresh = isFeatured
+    ? (checked === undefined || now - checked > BELIEVED_FOR_MS)
+    : (lastGlobalRefreshAt === 0 || now - lastGlobalRefreshAt > BELIEVED_FOR_MS)
+  if (needsFeaturedRefresh && !refreshing) {
     refreshing = refreshFarmRegions(now)
       // The database being away must not take the header with it.
       .catch(() => {})
@@ -67,5 +82,6 @@ export function regionHasFarms(slug: string, now = Date.now()): boolean {
 export function forgetFarmRegions(): void {
   withFarms.clear()
   checkedAt.clear()
+  lastGlobalRefreshAt = 0
   refreshing = null
 }

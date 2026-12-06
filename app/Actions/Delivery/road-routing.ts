@@ -167,10 +167,12 @@ export function requestRoadRoute(leg: RoadLeg): Promise<RoadRoute | null> {
   const key = `${leg.origin}/${leg.profile}/${leg.id}/${leg.to.latitude},${leg.to.longitude}`
   const now = Date.now()
   const recent = recentRoutes.get(key)
-  if (recent && (recent.pending || now - recent.requestedAt < retryInterval))
+  if (recent && recent.pending)
     return recent.work
 
   if (recent && sameRoadLeg(recent.leg, leg)) {
+    if (now - recent.requestedAt < retryInterval)
+      return recent.work
     return recent.work.then(route => route ?? startRoadRequest(key, leg))
   }
   return startRoadRequest(key, leg)

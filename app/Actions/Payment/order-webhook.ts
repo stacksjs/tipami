@@ -1,4 +1,5 @@
 import type { Stripe } from '@stacksjs/payments'
+import { log } from '@stacksjs/logging'
 import { settleAdjustmentEvent } from '../Order/adjustments'
 import { recordSupportRefundFailure } from '../Order/issue-refund'
 import { recordCancellationRefundFailure } from '../Order/refund'
@@ -61,7 +62,8 @@ export async function receiveOrderPaymentWebhook(
     }
     return Response.json({ ok: reconciled }, { status: reconciled ? 200 : 503 })
   }
-  catch {
+  catch (error) {
+    log.error('Order payment webhook settlement failed', { eventId: event.id, eventType: event.type, error })
     return Response.json({ ok: false }, { status: 503 })
   }
 }

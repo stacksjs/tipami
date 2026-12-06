@@ -1,8 +1,12 @@
 import { shippings } from '@stacksjs/commerce'
+import { distanceInMeters } from '@stacksjs/commerce/shippings/tracking/geo'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { publishTrackingChangeForStop } from '../Order/tracking-stream'
 
 export const courierPingBatchLimit = 500
+const MAX_REPORTED_SPEED_MPS = 45
+const MAX_IMPLIED_SPEED_MPS = 55
+const TELEPORT_MIN_DISTANCE_METERS = 150
 
 // Only a recent fix can move the courier on the live map or change a stop.
 export const livePositionMaxAge = 120_000
@@ -46,7 +50,12 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
 
   const stopId = await db.transaction(async () => {
     const courier = await db.selectFrom('couriers').where('id', '=', courierId)
-      .select('last_ping_at').executeTakeFirstOrThrow()
+      .select(['last_ping_at', 'latitude', 'longitude', 'vehicle_type']).executeTakeFirstOrThrow() as {
+        last_ping_at?: string | null
+        latitude?: number | null
+        longitude?: number | null
+        vehicle_type?: string | null
+      }
     const routes = await db.unsafe(`
       SELECT id, started_at, completed_at, status FROM delivery_routes
       WHERE courier_id = ? AND (status = 'active' OR (started_at <= ? AND completed_at >= ?))
@@ -61,12 +70,36 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
       .where('recorded_at', 'in', [...distinct.keys()]).select('recorded_at').execute()
     const storedTimes = new Set(known.map(row => String(row.recorded_at)))
     let changedStop: number | null = null
+    let prevLat = courier.latitude != null && Number.isFinite(Number(courier.latitude)) ? Number(courier.latitude) : null
+    let prevLng = courier.longitude != null && Number.isFinite(Number(courier.longitude)) ? Number(courier.longitude) : null
+    let prevTime = Number.isFinite(lastPing) ? lastPing : null
+    const defaultSpeed = courier.vehicle_type === 'bicycle' || courier.vehicle_type === 'ebike' ? 3.9 : 6.7
 
     for (const position of ordered) {
       if (storedTimes.has(position.recordedAt))
         continue
 
       const time = Date.parse(position.recordedAt)
+      // Reject physically impossible GPS jumps / spoofing spikes.
+      if (prevLat !== null && prevLng !== null && prevTime !== null && time > prevTime) {
+        const dist = distanceInMeters({ latitude: prevLat, longitude: prevLng }, { latitude: position.latitude, longitude: position.longitude })
+        const dtMs = time - prevTime
+        const dtSec = dtMs / 1000
+        const impliedSpeed = dtSec > 0 ? dist / dtSec : Number.POSITIVE_INFINITY
+        if (dist > 10_000 && dtMs < 1_000)
+          continue
+        if (dtMs >= 1_000 && dist > TELEPORT_MIN_DISTANCE_METERS && impliedSpeed > MAX_IMPLIED_SPEED_MPS)
+          continue
+        if ((position.speed ?? 0) <= 0.5 && dtMs >= 1_000 && dist >= 5 && impliedSpeed <= MAX_REPORTED_SPEED_MPS)
+          position.speed = Math.max(impliedSpeed, defaultSpeed * 0.5)
+      }
+      if ((position.speed ?? 0) <= 0.5)
+        position.speed = defaultSpeed
+
+      prevLat = position.latitude
+      prevLng = position.longitude
+      prevTime = time
+
       const live = position === latest && time >= now - livePositionMaxAge
         && (!Number.isFinite(lastPing) || time > lastPing)
         && (!activeRoute || (Number.isFinite(routeStart) && time >= routeStart))
@@ -122,7 +155,7 @@ function parsePosition(input: PingInput | null, now: number, timestampRequired: 
     latitude,
     longitude,
     accuracy,
-    speed: Number.isFinite(speed) && speed >= 0 ? speed : 0,
+    speed: Number.isFinite(speed) && speed >= 0 ? Math.min(MAX_REPORTED_SPEED_MPS, speed) : 0,
     heading: heading !== undefined && Number.isFinite(heading) && heading >= 0 && heading < 360 ? heading : undefined,
     recordedAt: new Date(time).toISOString(),
   }

@@ -1,6 +1,7 @@
 import type { ActivityOrder } from '../../../resources/lib/order-activity-state'
 import { db } from '@stacksjs/database'
 import site from '../../../config/site'
+import { customerIdsForBuyer } from '../Visitor/identity'
 import { orderActivity, orderActivityEnd } from '../../../resources/lib/order-activity-state'
 import { LIVE_STATUSES, orderProgress } from '../../../resources/lib/order-progress'
 import { translateFor } from '../Locale/translate'
@@ -97,12 +98,22 @@ function sayIn(locale: string): (key: string, english: string) => string {
  * token already known is kept and brought up to date, since the app sends it
  * again on every visit, and an order that has ended keeps none.
  */
-export async function registerActivityToken(trackingToken: string, body: any): Promise<{ ok: true } | { ok: false, status: number, reason: string }> {
+export async function registerActivityToken(
+  trackingToken: string,
+  body: any,
+  buyer?: { visitorToken: unknown, userId: number | null },
+): Promise<{ ok: true } | { ok: false, status: number, reason: string }> {
   const order = /^[a-f0-9]{24}$/.test(trackingToken)
-    ? await db.selectFrom('orders').where('tracking_token', '=', trackingToken).select(['id', 'status']).executeTakeFirst() as { id: number, status: string } | undefined
+    ? await db.selectFrom('orders').where('tracking_token', '=', trackingToken).select(['id', 'status', 'customer_id']).executeTakeFirst() as { id: number, status: string, customer_id?: number | null } | undefined
     : undefined
   if (!order)
     return { ok: false, status: 404, reason: 'No order with that tracking code.' }
+
+  if (buyer && order.customer_id != null) {
+    const buyerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
+    if (!buyerIds.includes(Number(order.customer_id)))
+      return { ok: false, status: 403, reason: 'Only the buyer who placed this order can attach a Live Activity.' }
+  }
 
   const orderId = Number(order.id)
   if (!LIVE_STATUSES.includes(String(order.status))) {

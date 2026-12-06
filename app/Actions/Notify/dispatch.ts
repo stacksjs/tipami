@@ -48,10 +48,14 @@ function isDeliverableEmail(address: string): boolean {
   return true
 }
 
+const MAX_PUSH_DEVICES_PER_OWNER = 10
+
 export async function registerPushDevice(input: PushDeviceRegistration): Promise<{ ok: boolean, reason?: string }> {
   const token = String(input.token ?? '').trim()
   if (token.length < 16 || token.length > 512)
     return { ok: false, reason: 'Invalid device push token.' }
+  if (input.userId == null && input.customerId == null && input.businessId == null)
+    return { ok: false, reason: 'A signed-in account, customer session, or business is required to register push notifications.' }
   const platform = input.platform === 'android' || input.platform === 'web' ? input.platform : 'ios'
   const locale = String(input.locale ?? 'en').trim().toLowerCase().slice(0, 8) || 'en'
 
@@ -59,17 +63,21 @@ export async function registerPushDevice(input: PushDeviceRegistration): Promise
     const existing = await db.selectFrom('push_devices')
       .where('platform', '=', platform)
       .where('token', '=', token)
-      .select(['id', 'courier_id'])
-      .executeTakeFirst()
+      .select(['id', 'courier_id', 'business_id', 'user_id'])
+      .executeTakeFirst() as { id: number, courier_id: number | null, business_id: number | null, user_id: number | null } | undefined
 
     if (existing?.courier_id != null)
       return { ok: false, reason: 'This device is already registered for courier offers.' }
+    if (existing?.business_id != null && Number(existing.business_id) !== Number(input.businessId ?? -1))
+      return { ok: false, reason: 'This device is already registered to a merchant kitchen.' }
+    if (existing?.user_id != null && Number(existing.user_id) !== Number(input.userId ?? -1))
+      return { ok: false, reason: 'This device is already registered to another account.' }
 
     if (existing) {
       await db.updateTable('push_devices').set({
-        user_id: input.userId ?? null,
+        user_id: input.userId ?? existing.user_id ?? null,
         customer_id: input.customerId ?? null,
-        business_id: input.businessId ?? null,
+        business_id: input.businessId ?? existing.business_id ?? null,
         locale,
         active: 1,
         updated_at: new Date().toISOString(),
@@ -86,9 +94,54 @@ export async function registerPushDevice(input: PushDeviceRegistration): Promise
         locale,
         active: 1,
       } as never).executeTakeFirst()
+
+      const ownerColumn = input.businessId != null
+        ? 'business_id'
+        : input.userId != null
+          ? 'user_id'
+          : 'customer_id'
+      const ownerId = input.businessId ?? input.userId ?? input.customerId!
+      const ownerRows = await db.selectFrom('push_devices')
+        .where(ownerColumn as never, '=', ownerId)
+        .where('active', '=', 1)
+        .orderBy('id', 'desc')
+        .select(['id'])
+        .execute() as Array<{ id: number }>
+      if (ownerRows.length > MAX_PUSH_DEVICES_PER_OWNER) {
+        const staleIds = ownerRows.slice(MAX_PUSH_DEVICES_PER_OWNER).map(r => Number(r.id))
+        await db.updateTable('push_devices')
+          .set({ active: 0, updated_at: new Date().toISOString() } as never)
+          .where('id', 'in', staleIds)
+          .execute()
+      }
     }
     return { ok: true }
   }, sqliteWriteOptions())
+}
+
+export async function unregisterPushDevice(input: {
+  token: string
+  platform?: 'ios' | 'android' | 'web'
+  userId?: number | null
+  customerId?: number | null
+}): Promise<{ ok: boolean, reason?: string }> {
+  const token = String(input.token ?? '').trim()
+  if (token.length < 16 || token.length > 512)
+    return { ok: false, reason: 'Invalid device push token.' }
+  if (input.userId == null && input.customerId == null)
+    return { ok: false, reason: 'Sign in or provide a session to unregister push notifications.' }
+  const platform = input.platform === 'android' || input.platform === 'web' ? input.platform : 'ios'
+
+  let query = db.updateTable('push_devices')
+    .set({ active: 0, updated_at: new Date().toISOString() } as never)
+    .where('platform', '=', platform)
+    .where('token', '=', token)
+  if (input.userId != null)
+    query = query.where('user_id', '=', input.userId)
+  else if (input.customerId != null)
+    query = query.where('customer_id', '=', input.customerId)
+  await query.execute()
+  return { ok: true }
 }
 
 function escapeHtml(text: string): string {
@@ -104,7 +157,7 @@ function apnsPushConfigured(): boolean {
   return Boolean(
     process.env.APNS_KEY_ID
     && process.env.APNS_TEAM_ID
-    && (process.env.APNS_KEY || process.env.APNS_KEY_PATH),
+    && (process.env.APNS_PRIVATE_KEY || process.env.APNS_KEY || process.env.APNS_KEY_PATH),
   )
 }
 

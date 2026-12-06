@@ -2,6 +2,7 @@ import type { Stripe } from '@stacksjs/payments'
 import process from 'node:process'
 import { config } from '@stacksjs/config'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { log } from '@stacksjs/logging'
 import { deliveryAddressLine } from '../Customer/delivery-destination'
 import { t } from '../Locale/translate'
 import { sandboxKeys } from '../Payment/checkout'
@@ -292,7 +293,8 @@ export async function receiveShareBillingWebhook(request: Request): Promise<Resp
       await collectShareInvoice(invoice)
     }
   }
-  catch {
+  catch (error) {
+    log.error('CSA billing webhook settlement failed', { eventId: event.id, eventType: event.type, error })
     return Response.json({ ok: false }, { status: 503 })
   }
   return Response.json({ ok: true })

@@ -21,7 +21,7 @@ import { kitchenStatusFor, kitchenTicketForOrder, merchantAnalytics, saveKitchen
 import { applyMenuImport, previewMenuImport } from '../app/Actions/Merchant/menu-import'
 import { inviteReferredRestaurant, merchantReferralSummary } from '../app/Actions/Merchant/referrals'
 import { saveBusinessStory } from '../app/Actions/Merchant/story'
-import { courierOfferPushConfigured, registerPushDevice } from '../app/Actions/Notify/dispatch'
+import { courierOfferPushConfigured, registerPushDevice, unregisterPushDevice } from '../app/Actions/Notify/dispatch'
 import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid } from '../app/Actions/Order/group-split'
 import { recheckOrderIssueRefund } from '../app/Actions/Order/issue-refund'
 import { decideAdminOrderIssue, listOrderIssues, openAdminOrderIssues, reportOrderIssue } from '../app/Actions/Order/issues'
@@ -111,7 +111,24 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!res.ok)
       return response.json({ message: res.reason }, 422)
     return response.json({ data: { ok: true } })
-  })
+  }).rateLimit(20, 'minute')
+
+  route.post('/push/unregister', async (request: any) => {
+    const body = await readJsonBody(request)
+    const viewer = await viewerOf(request)
+    const userId = viewer?.id ?? null
+    const visitor = visitorOf(request)
+    const customerId = await customerForBuyer(visitor, userId)
+    const res = await unregisterPushDevice({
+      userId,
+      customerId,
+      platform: body.platform === 'android' || body.platform === 'web' ? body.platform : 'ios',
+      token: String(body.token ?? ''),
+    })
+    if (!res.ok)
+      return response.json({ message: res.reason }, 422)
+    return response.json({ data: { ok: true } })
+  }).rateLimit(20, 'minute')
 
   route.get('/courier/{id}/offer-notifications', async (request: any) => {
     const courierId = Number(request.getParam('id'))
@@ -656,7 +673,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!bytes)
       return response.json({ message: 'Not found.' }, 404)
     return new Response(Buffer.from(bytes), { status: 200, headers: ogHeaders })
-  })
+  }).rateLimit(30, 'minute')
 
   route.get('/og/list/{slug}', async (request: any) => {
     const raw = String(request?.getParam?.('slug') ?? '').replace(/\.jpg$/i, '')
@@ -664,7 +681,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!bytes)
       return response.json({ message: 'Not found.' }, 404)
     return new Response(Buffer.from(bytes), { status: 200, headers: ogHeaders })
-  })
+  }).rateLimit(30, 'minute')
 
   route.get('/og/person/{handle}', async (request: any) => {
     const raw = String(request?.getParam?.('handle') ?? '').replace(/\.jpg$/i, '')
@@ -672,7 +689,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!bytes)
       return response.json({ message: 'Not found.' }, 404)
     return new Response(Buffer.from(bytes), { status: 200, headers: ogHeaders })
-  })
+  }).rateLimit(30, 'minute')
 
   /** `GET /api/search/typeahead?q=&market=&region=`: instant header search across places, dishes, lists, and tasters. */
   route.get('/search/typeahead', async (request: any) => {
@@ -1054,9 +1071,12 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!cfg.features.membershipPass)
       return response.json({ message: 'Co-op Membership Pass is currently disabled.' }, 403)
     const body = await readJsonBody(request)
-    if (process.env.NODE_ENV === 'production' && process.env.TIPAMI_ALLOW_DEMO_PASS !== 'true' && process.env.STRIPE_SECRET_KEY && !body.stripeSubscriptionId)
-      return response.json({ message: 'Membership Pass activation requires a verified Stripe subscription.' }, 402)
-    return response.json({ data: await activateMembershipPass(userId, String(body.currency ?? 'usd')) })
+    const res = await activateMembershipPass(userId, String(body.currency ?? 'usd'), {
+      stripeSubscriptionId: body.stripeSubscriptionId ? String(body.stripeSubscriptionId) : undefined,
+    })
+    if (!res.ok)
+      return response.json({ message: res.reason }, res.status)
+    return response.json({ data: res })
   }).rateLimit(10, 'minute')
 
   route.post('/membership/cancel', async (request: any) => {
@@ -1129,7 +1149,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!res.ok)
       return response.json({ message: res.reason }, res.status)
     return response.json({ data: res.inquiry }, 201)
-  })
+  }).rateLimit(5, 'minute')
 
   // ── Surplus Rescue Bags (Too Good To Go / Retter-Tüten) ──
   route.get('/surplus', async (request: any) => {
@@ -1419,7 +1439,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       return new Response(null, { status: 400 })
     const tile = await readVectorTile(coords)
     return tileResponse(tile, request?.headers)
-  })
+  }).rateLimit(300, 'minute')
 
   // ── Global City & Country Location Discovery, Detection, and Persistence ──
   route.get('/locations/search', async (request: any) => {
@@ -1437,8 +1457,9 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const lngRaw = url.searchParams.get('lng')
     const lat = latRaw !== null && latRaw !== '' ? Number(latRaw) : undefined
     const lng = lngRaw !== null && lngRaw !== '' ? Number(lngRaw) : undefined
-    const validLat = lat !== undefined && Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : undefined
-    const validLng = lng !== undefined && Number.isFinite(lng) && lng >= -180 && lng <= 180 ? lng : undefined
+    const notNullIsland = !(lat === 0 && lng === 0)
+    const validLat = notNullIsland && lat !== undefined && Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : undefined
+    const validLng = notNullIsland && lng !== undefined && Number.isFinite(lng) && lng >= -180 && lng <= 180 ? lng : undefined
     const cookieHeader = request?.headers?.get?.('cookie') ?? ''
     const cookieMatch = cookieHeader.match(new RegExp(`(?:^|;\\s*)${LOCATION_COOKIE}=([^;]+)`))
     const detected = await detectVisitorLocation({
@@ -1456,9 +1477,13 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
 
   route.post('/locations/select', async (request: any) => {
     const body = await readJsonBody(request)
-    const lat = Number(body.latitude)
-    const lng = Number(body.longitude)
-    const hasValidCoords = Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+    const hasLatInput = typeof body.latitude === 'number' || (typeof body.latitude === 'string' && body.latitude.trim() !== '')
+    const hasLngInput = typeof body.longitude === 'number' || (typeof body.longitude === 'string' && body.longitude.trim() !== '')
+    const lat = hasLatInput ? Number(body.latitude) : Number.NaN
+    const lng = hasLngInput ? Number(body.longitude) : Number.NaN
+    const hasValidCoords = Number.isFinite(lat) && Number.isFinite(lng)
+      && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+      && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001)
     const requestedCountry = typeof body.countryCode === 'string' && body.countryCode.trim()
       ? body.countryCode.trim().toUpperCase()
       : undefined

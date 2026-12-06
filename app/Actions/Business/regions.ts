@@ -336,12 +336,29 @@ export function nearestFeaturedRegion(latitude: number, longitude: number): { re
 }
 
 function isValidCoords(lat: number, lng: number): boolean {
-  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+  return Number.isFinite(lat) && Number.isFinite(lng)
+    && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+    && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001)
 }
 
 export function inferCountryCodeFromCoords(lat: number, lng: number): string {
-  if (lat >= 50.7 && lat <= 53.6 && lng >= 3.3 && lng <= 7.22)
-    return 'NL'
+  // Check exact nearby global/featured city presets first so border hubs (e.g. NRW Germany) are never misclassified.
+  const allCities = [...REGIONS, ...GLOBAL_CITY_PRESETS]
+  let closestPreset: { countryCode: string, dist: number } | null = null
+  for (const city of allCities) {
+    const dist = distanceInMeters({ latitude: lat, longitude: lng }, { latitude: city.latitude, longitude: city.longitude })
+    if (dist <= 35_000 && (!closestPreset || dist < closestPreset.dist))
+      closestPreset = { countryCode: city.countryCode, dist }
+  }
+  if (closestPreset)
+    return closestPreset.countryCode
+
+  // Piecewise Netherlands eastern border so NRW Germany (Cologne, Dusseldorf, Wuppertal, Gescher) stays DE.
+  if (lat >= 50.75 && lat <= 53.6 && lng >= 3.3 && lng <= 7.22) {
+    const maxNlLng = lat < 51.45 ? 6.18 : lat < 51.85 ? 6.12 : lat < 52.35 ? 6.75 : 7.15
+    if (lng <= maxNlLng)
+      return 'NL'
+  }
   if (lat >= 49.5 && lat <= 51.5 && lng >= 2.5 && lng <= 6.4)
     return 'BE'
   if (lat >= 45.8 && lat <= 47.8 && lng >= 5.9 && lng <= 10.5)

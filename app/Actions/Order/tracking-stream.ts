@@ -12,15 +12,44 @@ function trackingChannel(orderId: number): string {
   return `private-order.${orderId}.tracking`
 }
 
+const MAX_SSE_PER_TOKEN = 10
+const MAX_SSE_TOTAL = 500
+let activeSseTotal = 0
+const activeSseByToken = new Map<string, number>()
+
 export async function trackOrderChanges(token: string, signal: AbortSignal): Promise<Response | null> {
   if (!/^[a-f0-9]{24}$/.test(token))
     return null
+
+  const tokenCount = activeSseByToken.get(token) ?? 0
+  if (tokenCount >= MAX_SSE_PER_TOKEN || activeSseTotal >= MAX_SSE_TOTAL)
+    return new Response(JSON.stringify({ message: 'Too many active tracking streams.' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '10' } })
 
   const order = await db.selectFrom('orders').where('tracking_token', '=', token).select('id').executeTakeFirst()
   if (!order)
     return null
 
   const orderId = Number(order.id)
+  activeSseTotal++
+  activeSseByToken.set(token, tokenCount + 1)
+  let released = false
+  const release = () => {
+    if (released)
+      return
+    released = true
+    activeSseTotal = Math.max(0, activeSseTotal - 1)
+    const next = (activeSseByToken.get(token) ?? 1) - 1
+    if (next <= 0)
+      activeSseByToken.delete(token)
+    else
+      activeSseByToken.set(token, next)
+  }
+  if (signal.aborted) {
+    release()
+    return null
+  }
+  signal.addEventListener('abort', release, { once: true })
+
   createBroadcastHub()
   const stream = await createBroadcastResponse({
     channels: [trackingChannel(orderId)],
@@ -28,6 +57,9 @@ export async function trackOrderChanges(token: string, signal: AbortSignal): Pro
       .where('id', '=', orderId).where('tracking_token', '=', token).select('id').executeTakeFirst()),
     heartbeatMs: 8000,
     signal,
+  }).catch((error) => {
+    release()
+    throw error
   })
 
   stream.headers.set('Cache-Control', 'private, no-store, no-transform')
@@ -98,7 +130,7 @@ export async function queueActivityPush(orderId: number, now = Date.now()): Prom
 }
 
 export async function publishTrackingChangeForStop(stopId: number | null | undefined): Promise<void> {
-  if (!stopId || !getServer())
+  if (!stopId)
     return
 
   const stop = await db.selectFrom('delivery_stops').where('id', '=', stopId).select('order_id').executeTakeFirst()

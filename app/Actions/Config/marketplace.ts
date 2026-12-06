@@ -1,4 +1,5 @@
 import { db } from '@stacksjs/database/runtime'
+import { log } from '@stacksjs/logging'
 import { evaluatePunchCard as coreEvaluatePunchCard } from '@stacksjs/commerce/loyalty'
 import type { MarketplaceConfig, MarketplaceFeatureKey } from '../../../config/marketplace'
 import { marketplaceConfigDefaults } from '../../../config/marketplace'
@@ -80,7 +81,8 @@ export async function getMarketplaceConfig(): Promise<MarketplaceConfig> {
     cachedOverride = { at: now, patch }
     return deepMergeConfig(marketplaceConfigDefaults, patch)
   }
-  catch {
+  catch (error) {
+    log.warn('Failed to load marketplace_settings override, falling back to defaults', { error })
     return marketplaceConfigDefaults
   }
 }

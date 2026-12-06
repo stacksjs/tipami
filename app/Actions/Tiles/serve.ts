@@ -127,7 +127,9 @@ export async function readVectorTile(
   },
 ): Promise<TileResponseData | null> {
   const staticRoot = options?.staticRoot ?? join(process.cwd(), 'public/tiles')
-  const cacheRoot = options?.cacheRoot ?? join(process.cwd(), 'storage/tiles')
+  const cacheRoot = options?.cacheRoot
+    ?? process.env.TILE_CACHE_ROOT
+    ?? (process.env.STORAGE_ROOT ? join(process.env.STORAGE_ROOT, 'tiles') : join(process.cwd(), 'storage/tiles'))
   const rel = `${coords.z}/${coords.x}/${coords.y}.pbf`
 
   const staticPath = join(staticRoot, rel)
@@ -210,7 +212,13 @@ export function tileResponse(tile: TileResponseData | null, requestHeaders?: { g
   if (tile.gzipped)
     headers['Content-Encoding'] = 'gzip'
 
-  if (ifNoneMatch && ifNoneMatch === etag)
+  const etagMatches = Boolean(
+    ifNoneMatch && ifNoneMatch.split(',').some((candidate) => {
+      const cleaned = candidate.trim().replace(/^W\//i, '')
+      return cleaned === '*' || cleaned === etag
+    }),
+  )
+  if (etagMatches)
     return new Response(null, { status: 304, headers })
 
   headers['Content-Length'] = String(tile.bytes.byteLength)

@@ -2,6 +2,7 @@ import type { Stripe } from '@stacksjs/payments'
 import process from 'node:process'
 import { config } from '@stacksjs/config'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { log } from '@stacksjs/logging'
 import { ledgerDescription } from '../Money/entry-description'
 import { sandboxKeys } from '../Payment/checkout'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
@@ -266,7 +267,8 @@ export async function receiveDinePaymentWebhook(request: Request): Promise<Respo
       await recordDineRefundEvent(event.data.object)
     }
   }
-  catch {
+  catch (error) {
+    log.error('Dine payment webhook settlement failed', { eventId: event.id, eventType: event.type, error })
     return Response.json({ ok: false }, { status: 503 })
   }
   return Response.json({ ok: true })

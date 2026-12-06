@@ -288,17 +288,32 @@ export async function respondToDeliveryOffer(offerId: number, courierId: number,
         .execute()
     }
     if (Number(offer.peak_incentive_cents ?? 0) > 0) {
-      await db.insertInto('ledger_entries').values({
-        uuid: crypto.randomUUID(),
-        order_id: offer.order_id,
-        party_type: 'courier',
-        party_id: courierId,
-        kind: 'delivery_fee',
-        amount_cents: Number(offer.peak_incentive_cents),
-        currency: String(order.currency ?? 'usd'),
-        description: 'Peak demand courier bonus',
-        external_reference: `peak-incentive:offer:${offer.id}`,
-      } as never).executeTakeFirst()
+      const incentiveCents = Number(offer.peak_incentive_cents)
+      const incentiveCurrency = String(order.currency ?? 'usd')
+      await db.insertInto('ledger_entries').values([
+        {
+          uuid: crypto.randomUUID(),
+          order_id: offer.order_id,
+          party_type: 'courier',
+          party_id: courierId,
+          kind: 'adjustment',
+          amount_cents: incentiveCents,
+          currency: incentiveCurrency,
+          description: 'Peak demand courier bonus',
+          external_reference: `peak-incentive:offer:${offer.id}`,
+        },
+        {
+          uuid: crypto.randomUUID(),
+          order_id: offer.order_id,
+          party_type: 'platform',
+          party_id: 0,
+          kind: 'adjustment',
+          amount_cents: -incentiveCents,
+          currency: incentiveCurrency,
+          description: 'Peak demand courier bonus subsidy',
+          external_reference: `peak-incentive-offset:offer:${offer.id}`,
+        },
+      ] as never).execute()
     }
     await closeOffer(offer, 'accepted')
     await offerReadyDeliveries()

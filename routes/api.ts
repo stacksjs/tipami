@@ -1,5 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { createCsrfCookie, csrfCookieToken } from '@stacksjs/defaults/app/Middleware/Csrf.ts'
+import { log } from '@stacksjs/logging'
 import { response, route } from '@stacksjs/router'
 import { toSvg } from 'ts-qr-codes'
 import { businessBySlug, searchBusinessPage } from '../app/Actions/Business/search'
@@ -235,12 +236,12 @@ route.post('/orders', async (request: any) => {
 
   if (!result.ok)
     return Response.json({ message: result.reason, code: 'code' in result ? result.code : undefined }, {
-      status: 'code' in result && result.code === 'order_attempt_conflict' ? 409 : 422,
+      status: 'code' in result && (result.code === 'order_attempt_conflict' || result.code === 'kitchen_paused') ? 409 : 422,
       headers: privateOrderHeaders,
     })
 
   return orderReceipt(result)
-})
+}).rateLimit(30, 'minute')
 
 const privateOrderHeaders = { 'Cache-Control': 'private, no-store' }
 
@@ -329,7 +330,7 @@ route.post('/orders/quote', async (request: any) => {
     return Response.json({ message: quote.reason, code: 'code' in quote ? quote.code : undefined }, { status: 422, headers: privateOrderHeaders })
 
   return Response.json({ data: quote.pricing }, { headers: privateOrderHeaders })
-})
+}).rateLimit(60, 'minute')
 
 /**
  * An order's public status, by tracking token.
@@ -375,13 +376,14 @@ route.post('/orders/track/{token}/activity', async (request: any) => {
   const result = await registerActivityToken(
     String(request.getParam('token') ?? ''),
     typeof request?.all === 'function' ? await request.all() : request?.body ?? {},
+    { visitorToken: visitorOf(request), userId: await signedInUserId(request) },
   )
   const headers = { 'Cache-Control': 'private, no-store' }
 
   return result.ok
     ? Response.json({ data: { ok: true } }, { headers })
     : Response.json({ message: result.reason }, { status: result.status, headers })
-})
+}).rateLimit(15, 'minute')
 
 /**
  * Rating an order that has arrived.
@@ -599,7 +601,7 @@ route.get('/orders/tracking/events', async (request) => {
   return stream ?? Response.json({ message: 'No order with that tracking code.' }, {
     status: 404, headers: { 'Cache-Control': 'private, no-store' },
   })
-})
+}).rateLimit(30, 'minute')
 
 /** A receipt QR opens the public review form without carrying the order token. */
 route.get('/orders/track/{token}/review-code', async (request: any) => {
@@ -1077,7 +1079,9 @@ route.post('/courier/stops/{id}/{action}', async (request: any) => {
             })
           }
         }
-        catch {}
+        catch (error) {
+          log.error('Failed to run post-delivery loyalty/referral handler', { orderId: current.order_id, error })
+        }
       }
 
       return { reply: response.json({ data: stop }), orderId: current.order_id, dispatch: current.type === 'dropoff' }
@@ -1108,7 +1112,7 @@ route.post('/courier/stops/{id}/{action}', async (request: any) => {
 
   await publishTrackingChange(result.orderId == null ? null : Number(result.orderId))
   return result.reply
-})
+}).rateLimit(30, 'minute')
 
 /**
  * Statements.
@@ -2706,7 +2710,8 @@ route.post('/account/link', async (request: any) => {
  * quietly stayed broken.
  */
 async function userIdFromBearer(header: string): Promise<number | null> {
-  const plain = header.replace(/^Bearer\s+/i, '').trim()
+  const match = /^Bearer\s+(\S+)$/i.exec(header.trim())
+  const plain = match?.[1] ?? ''
 
   if (!plain)
     return null
@@ -2720,8 +2725,15 @@ async function userIdFromBearer(header: string): Promise<number | null> {
   if (token.expiresAt && new Date(token.expiresAt).getTime() < Date.now())
     return null
 
+  // Enforce PAT ability scopes: narrow scoped tokens must not inherit full API privileges.
+  const rawAbilities = (token as unknown as { abilities?: unknown }).abilities
+  if (Array.isArray(rawAbilities) && rawAbilities.length > 0 && !rawAbilities.includes('*') && !rawAbilities.includes('api'))
+    return null
+
   return Number(token.userId)
 }
+
+route.health()
 
 registerPlatformExtensionRoutes({
   visitorOf,

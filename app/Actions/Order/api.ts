@@ -49,10 +49,13 @@ function readInput(body: any): PlaceOrderInput | { reason: string, code?: 'order
   if (rawLines.length === 0 && !groupCode)
     return { reason: 'An order needs at least one item.' }
 
+  if (rawLines.length > 50)
+    return { reason: 'An order can include at most 50 line items.' }
+
   const lines = (rawLines as any[]).map((line: any) => ({
     productId: Number(line?.productId),
-    quantity: Number(line?.quantity ?? 1),
-    modifierIds: Array.isArray(line?.modifierIds) ? line.modifierIds.map(Number).filter(Number.isFinite) : [],
+    quantity: Math.max(1, Math.min(99, Math.round(Number(line?.quantity ?? 1)) || 1)),
+    modifierIds: Array.isArray(line?.modifierIds) ? line.modifierIds.slice(0, 25).map(Number).filter(Number.isFinite) : [],
     notes: typeof line?.notes === 'string' ? line.notes.slice(0, 300) : '',
   }))
 
@@ -359,8 +362,8 @@ async function readTrackedOrder(token: string) {
     scheduledFor,
     timeZone: marketTimezone(business?.timezone),
     deliveryAddress: String(order.delivery_address ?? ''),
-    destination: order.delivery_latitude != null && order.delivery_longitude != null
-      ? { latitude: Number(order.delivery_latitude), longitude: Number(order.delivery_longitude) }
+    destination: (order.dropoff_pin_latitude ?? order.delivery_latitude) != null && (order.dropoff_pin_longitude ?? order.delivery_longitude) != null
+      ? { latitude: Number(order.dropoff_pin_latitude ?? order.delivery_latitude), longitude: Number(order.dropoff_pin_longitude ?? order.delivery_longitude) }
       : null,
     business: business
       ? {

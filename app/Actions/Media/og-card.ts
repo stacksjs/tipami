@@ -28,6 +28,7 @@ interface CachedCard {
 const CACHE_TTL_MS = 10 * 60 * 1000
 const MAX_CACHE = 80
 const cardCache = new Map<string, CachedCard>()
+const inflightCards = new Map<string, Promise<Uint8Array>>()
 
 let fontsPromise: Promise<{ titleFont: Font, bodyFont: Font }> | null = null
 
@@ -39,6 +40,9 @@ async function getFonts(): Promise<{ titleFont: Font, bodyFont: Font }> {
       const titleFont = loadFont(new Uint8Array(readFileSync(titlePath)))
       const bodyFont = loadFont(new Uint8Array(readFileSync(bodyPath)))
       return { titleFont, bodyFont }
+    }).catch((error) => {
+      fontsPromise = null
+      throw error
     })
   }
   return fontsPromise
@@ -87,50 +91,61 @@ export async function renderTipamiOgCard(input: {
   if (cached)
     return cached
 
-  const { titleFont, bodyFont } = await getFonts()
-  const foregroundImage = localPublicFile(input.foregroundPath)
+  const pending = inflightCards.get(input.cacheKey)
+  if (pending)
+    return pending
 
-  const bytes = await renderSocialCard({
-    width: 1200,
-    height: 630,
-    format: 'jpeg',
-    quality: 88,
-    surface: {
-      color: parseColor('#ffffff'),
-      glows: [
-        { x: 0.94, y: 0.04, radius: 0.62, color: parseColor('#fa5f2c26') },
-        { x: 0.04, y: 0.98, radius: 0.56, color: parseColor('#2ec4b62e') },
-      ],
-    },
-    color: parseColor('#1c1c1e'),
-    mutedColor: parseColor('#6b6b73'),
-    accent: parseColor('#fa5f2c'),
-    brand: 'Tipami',
-    eyebrow: input.eyebrow.slice(0, 80),
-    title: input.title.slice(0, 72),
-    subtitle: input.subtitle.slice(0, 140),
-    titleFont,
-    bodyFont,
-    titleSize: foregroundImage ? 68 : 88,
-    subtitleSize: 32,
-    eyebrowSize: 26,
-    titleLines: 2,
-    subtitleLines: 2,
-    ...(foregroundImage
-      ? {
-          foreground: {
-            image: foregroundImage,
-            radius: 28,
-            scale: 0.84,
-            borderColor: parseColor('#1c1c1e14'),
-            shadow: { blur: 28, offsetY: 14, color: parseColor('#1c1c1e22') },
-          },
-        }
-      : {}),
+  const work = (async () => {
+    const { titleFont, bodyFont } = await getFonts()
+    const foregroundImage = localPublicFile(input.foregroundPath)
+
+    const bytes = await renderSocialCard({
+      width: 1200,
+      height: 630,
+      format: 'jpeg',
+      quality: 88,
+      surface: {
+        color: parseColor('#ffffff'),
+        glows: [
+          { x: 0.94, y: 0.04, radius: 0.62, color: parseColor('#fa5f2c26') },
+          { x: 0.04, y: 0.98, radius: 0.56, color: parseColor('#2ec4b62e') },
+        ],
+      },
+      color: parseColor('#1c1c1e'),
+      mutedColor: parseColor('#6b6b73'),
+      accent: parseColor('#fa5f2c'),
+      brand: 'Tipami',
+      eyebrow: input.eyebrow.slice(0, 80),
+      title: input.title.slice(0, 72),
+      subtitle: input.subtitle.slice(0, 140),
+      titleFont,
+      bodyFont,
+      titleSize: foregroundImage ? 68 : 88,
+      subtitleSize: 32,
+      eyebrowSize: 26,
+      titleLines: 2,
+      subtitleLines: 2,
+      ...(foregroundImage
+        ? {
+            foreground: {
+              image: foregroundImage,
+              radius: 28,
+              scale: 0.84,
+              borderColor: parseColor('#1c1c1e14'),
+              shadow: { blur: 28, offsetY: 14, color: parseColor('#1c1c1e22') },
+            },
+          }
+        : {}),
+    })
+
+    cacheSet(input.cacheKey, bytes)
+    return bytes
+  })().finally(() => {
+    inflightCards.delete(input.cacheKey)
   })
 
-  cacheSet(input.cacheKey, bytes)
-  return bytes
+  inflightCards.set(input.cacheKey, work)
+  return work
 }
 
 export async function renderPlaceOgCard(slug: string): Promise<Uint8Array | null> {

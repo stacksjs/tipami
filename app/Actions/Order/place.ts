@@ -1,7 +1,10 @@
 import type { DeliveryAddress } from '../Customer/address-registry'
 import type { PricedLine } from './pricing'
+import { isKitchenPaused } from '@stacksjs/commerce/kitchen-status'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { log } from '@stacksjs/logging'
 import { deliveryAddressLine, distanceToDestination, resolveDeliveryAddress } from '../Customer/delivery-destination'
+import { generateDropoffPin, requiresDropoffPin } from '../Delivery/phone-mask'
 import { tableTabForCode } from '../Dine/tables'
 import { t } from '../Locale/translate'
 import { marketTimezone } from '../Business/business-hours'
@@ -118,7 +121,7 @@ export interface PlacedOrder {
 export interface RejectedOrder {
   ok: false
   reason: string
-  code?: 'address_unconfirmed' | 'address_outside_delivery' | 'market_orders_paused' | 'order_closed' | 'order_time_unavailable' | 'order_attempt_conflict' | 'order_total_changed' | 'menu_item_time_unavailable' | 'promo_invalid' | 'loyalty_reward_unavailable' | 'group_unavailable' | 'destination_payment_unavailable' | 'wallet_credit_amount' | 'wallet_checkout_unavailable' | 'wallet_card_minimum'
+  code?: 'address_unconfirmed' | 'address_outside_delivery' | 'market_orders_paused' | 'kitchen_paused' | 'order_closed' | 'order_time_unavailable' | 'order_attempt_conflict' | 'order_total_changed' | 'menu_item_time_unavailable' | 'promo_invalid' | 'loyalty_reward_unavailable' | 'group_unavailable' | 'destination_payment_unavailable' | 'wallet_credit_amount' | 'wallet_checkout_unavailable' | 'wallet_card_minimum'
 }
 
 interface PreparedOrder {
@@ -344,6 +347,13 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
     const order = await db.selectFrom('orders').where('uuid', '=', uuid).select(['id']).executeTakeFirst() as { id: number }
     const orderId = Number(order.id)
 
+    if (delivered && await requiresDropoffPin(pricing.totalCents, customerId)) {
+      await db.updateTable('orders')
+        .set({ dropoff_pin_code: generateDropoffPin(orderId) } as never)
+        .where('id', '=', orderId)
+        .execute()
+    }
+
     if (redemption && !await spendOrderLoyaltyReward(orderId, redemption))
       throw new LoyaltyRewardLost()
 
@@ -466,9 +476,19 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
 
   const at = now ?? new Date()
   const marketClock = marketTimezone(market?.timezone)
+  const pausedUntil = business.orders_paused_until ? String(business.orders_paused_until) : null
+  if (input.fulfilment !== 'dine_in' && pausedUntil && isKitchenPaused(pausedUntil, at)) {
+    const checkMs = scheduledFor ? Date.parse(scheduledFor) : at.getTime()
+    const untilMs = Date.parse(pausedUntil)
+    if (!Number.isFinite(checkMs) || checkMs <= untilMs)
+      return { ok: false, reason: `${business.name} has temporarily paused new orders.`, code: 'kitchen_paused' }
+  }
+
+  const busyBump = Math.max(0, Number(business.busy_prep_bump_minutes ?? 0) || 0)
+  const effectivePrep = preparationMinutes(business.prep_time_minutes) + busyBump
   let timeZone: string | null = null
   if (input.fulfilment !== 'dine_in') {
-    const schedule = await orderSchedule(Number(business.id), marketClock, business.prep_time_minutes)
+    const schedule = await orderSchedule(Number(business.id), marketClock, effectivePrep)
     timeZone = schedule.timeZone
 
     if (scheduledFor !== null) {
@@ -532,19 +552,6 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
 
   const marketplaceConfig = await getMarketplaceConfig()
   const currency = String(market?.currency ?? 'usd')
-  const itemOffers = parseMerchantItemOffers(business.features_json, currency === 'eur' ? '€' : '$')
-  let itemDealsDiscountCents = 0
-  for (let i = 0; i < priced.lines.length; i++) {
-    const line = priced.lines[i]
-    const req = requested[i]
-    if (!line || !req)
-      continue
-    const offer = itemOffers.get(Number(req.productId))
-    if (!offer)
-      continue
-    const unitCents = Math.round(lineTotalCents(line) / Math.max(1, line.quantity))
-    itemDealsDiscountCents += evaluateLineOffer(unitCents, line.quantity, offer).savingsCents
-  }
 
   let activePass: { waiveServiceFee: boolean, waivePriorityFee: boolean } | null = null
   if (input.userId && marketplaceConfig.features.membershipPass !== false) {
@@ -562,7 +569,26 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
         }
       }
     }
-    catch {}
+    catch (error) {
+      log.error('Failed to look up membership pass during order pricing', { userId: input.userId, error })
+      throw error
+    }
+  }
+
+  const itemOffers = parseMerchantItemOffers(business.features_json, currency === 'eur' ? '€' : '$')
+  let itemDealsDiscountCents = 0
+  for (let i = 0; i < priced.lines.length; i++) {
+    const line = priced.lines[i]
+    const req = requested[i]
+    if (!line || !req)
+      continue
+    const offer = itemOffers.get(Number(req.productId))
+    if (!offer)
+      continue
+    if (offer.memberExclusive && !activePass)
+      continue
+    const unitCents = Math.round(lineTotalCents(line) / Math.max(1, line.quantity))
+    itemDealsDiscountCents += evaluateLineOffer(unitCents, line.quantity, offer).savingsCents
   }
 
   const autonomousRequested = Boolean(input.autonomousDelivery && input.fulfilment === 'delivery' && marketplaceConfig.autonomousDelivery.enabled)
@@ -797,7 +823,8 @@ async function writeLedger(
 
 /** Prep time plus a rough ride, so the first estimate is not a lie by omission. */
 function readyInMinutes(business: Record<string, unknown>, pricing: ReturnType<typeof priceOrder>): number {
-  const prep = preparationMinutes(business.prep_time_minutes)
+  const busyBump = Math.max(0, Number(business.busy_prep_bump_minutes ?? 0) || 0)
+  const prep = preparationMinutes(business.prep_time_minutes) + busyBump
 
   return firstEstimateMinutes(prep, pricing.deliveryFeeCents > 0 ? 'delivery' : 'pickup', pricing.priorityFeeCents > 0 ? 'priority' : 'standard')
 }
