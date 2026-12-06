@@ -1,10 +1,17 @@
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 
 const ARCHIVE_BUCKET = 'https://btrfs.openfreemap.com'
 export const TILE_MAX_ZOOM = 14
+const UPSTREAM_COOLDOWN_MS = 60_000
+const UPSTREAM_FAIL_LIMIT = 3
+const MAX_DISK_CACHE_WRITES = 10_000
+
+let upstreamFailures = 0
+let upstreamOpenUntil = 0
+let diskCacheWrites = 0
 
 export interface TileCoords {
   z: number
@@ -125,17 +132,21 @@ export async function readVectorTile(
 
   const staticPath = join(staticRoot, rel)
   if (existsSync(staticPath)) {
-    const bytes = new Uint8Array(readFileSync(staticPath))
+    const bytes = new Uint8Array(await Bun.file(staticPath).arrayBuffer())
     return { bytes, gzipped: isGzipped(bytes), source: 'static' }
   }
 
   const cachePath = join(cacheRoot, rel)
   if (existsSync(cachePath)) {
-    const bytes = new Uint8Array(readFileSync(cachePath))
+    const bytes = new Uint8Array(await Bun.file(cachePath).arrayBuffer())
     return { bytes, gzipped: isGzipped(bytes), source: 'cache' }
   }
 
   if (options?.allowUpstream === false)
+    return null
+
+  // Per-upstream circuit breaker: avoid stalling requests for 15-30s when OpenFreeMap is unreachable.
+  if (options?.archive === undefined && upstreamOpenUntil > Date.now())
     return null
 
   const dedupeKey = `${cacheRoot}:${rel}`
@@ -146,23 +157,32 @@ export async function readVectorTile(
   const task = (async (): Promise<TileResponseData | null> => {
     try {
       const archive = options?.archive !== undefined ? options.archive : await openArchive()
-      if (!archive)
+      if (!archive) {
+        if (options?.archive === undefined && ++upstreamFailures >= UPSTREAM_FAIL_LIMIT)
+          upstreamOpenUntil = Date.now() + UPSTREAM_COOLDOWN_MS
         return null
+      }
       const tile = await archive.getZxy(coords.z, coords.x, coords.y, AbortSignal.timeout(15_000))
+      upstreamFailures = 0
       if (!tile?.data)
         return null
       const bytes = new Uint8Array(tile.data)
       if (bytes.byteLength === 0)
         return null
-      try {
-        writeAtomically(cachePath, bytes)
-      }
-      catch {
-        // Non-fatal: still serve the fetched tile bytes even on a read-only disk.
+      if (diskCacheWrites < MAX_DISK_CACHE_WRITES) {
+        try {
+          writeAtomically(cachePath, bytes)
+          diskCacheWrites++
+        }
+        catch {
+          // Non-fatal: still serve the fetched tile bytes even on a read-only disk.
+        }
       }
       return { bytes, gzipped: isGzipped(bytes), source: 'archive' }
     }
     catch {
+      if (options?.archive === undefined && ++upstreamFailures >= UPSTREAM_FAIL_LIMIT)
+        upstreamOpenUntil = Date.now() + UPSTREAM_COOLDOWN_MS
       return null
     }
     finally {
@@ -174,17 +194,25 @@ export async function readVectorTile(
   return task
 }
 
-export function tileResponse(tile: TileResponseData | null): Response {
+export function tileResponse(tile: TileResponseData | null, requestHeaders?: { get?: (name: string) => string | null }): Response {
   if (!tile)
     return new Response(null, { status: 404, headers: { 'Cache-Control': 'public, max-age=60' } })
 
+  const etag = `"${createHash('sha1').update(tile.bytes).digest('hex').slice(0, 16)}"`
+  const ifNoneMatch = requestHeaders?.get?.('if-none-match')
   const headers: Record<string, string> = {
     'Content-Type': 'application/x-protobuf',
     'Cache-Control': 'public, max-age=604800, immutable',
+    'ETag': etag,
+    'Vary': 'Accept-Encoding',
     'X-Tipami-Tile-Source': tile.source,
   }
   if (tile.gzipped)
     headers['Content-Encoding'] = 'gzip'
 
-  return new Response(Buffer.from(tile.bytes), { status: 200, headers })
+  if (ifNoneMatch && ifNoneMatch === etag)
+    return new Response(null, { status: 304, headers })
+
+  headers['Content-Length'] = String(tile.bytes.byteLength)
+  return new Response(tile.bytes as BodyInit, { status: 200, headers })
 }

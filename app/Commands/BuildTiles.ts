@@ -6,7 +6,7 @@ import type { RegionBox } from '../Actions/Business/regions'
 import { defineCommand, log } from '@stacksjs/cli'
 import { ALL_BUSINESSES } from '../../database/data/businesses'
 import { REGIONS } from '../Actions/Business/regions'
-import { latestPlanetArchiveUrl } from '../Actions/Tiles/serve'
+import { isGzipped, latestPlanetArchiveUrl } from '../Actions/Tiles/serve'
 
 /** Bundled vector tiles committed in `public/tiles/`; z14 detail tiles are cached in `storage/tiles/` on demand or via `--max-zoom=14`. */
 const MAX_ZOOM = 13
@@ -93,7 +93,9 @@ export default defineCommand({
         if (!tile)
           throw new Error(`The OpenFreeMap planet archive is missing tile ${key}`)
 
-        writeAtomically(destFor(key), new Uint8Array(tile.data))
+        const raw = new Uint8Array(tile.data)
+        const payload = isGzipped(raw) ? raw : Bun.gzipSync(raw)
+        writeAtomically(destFor(key), payload)
         if ((index + 1) % 50 === 0)
           log.info(`Read ${index + 1} of ${missing.length} tiles`)
       }

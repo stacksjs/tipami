@@ -20,6 +20,16 @@ const retryInterval = 5000
 const routeLifetime = 30_000
 const maxEntries = 128
 const maxResponseBytes = 128 * 1024
+const ENGINE_FAIL_LIMIT = 3
+const ENGINE_COOLDOWN_MS = 30_000
+const engineCircuit = new Map<string, { failures: number, openUntil: number }>()
+
+export function resetRoadRoutingState(): void {
+  engineCircuit.clear()
+  for (const entry of recentRoutes.values())
+    clearTimeout(entry.expiry)
+  recentRoutes.clear()
+}
 
 export function roadEngine(market: string, vehicleType: unknown): { origin: string, profile: Profile } | null {
   if ((market !== 'los-angeles' && market !== 'nordrhein-westfalen') || !isCourierVehicleType(vehicleType))
@@ -114,6 +124,11 @@ async function readGeometry(response: Response): Promise<RoadPoint[] | null> {
 }
 
 async function requestRoad(leg: RoadLeg): Promise<RoadRoute | null> {
+  const engineKey = `${leg.origin}/${leg.profile}`
+  const circuit = engineCircuit.get(engineKey)
+  if (circuit && circuit.openUntil > Date.now())
+    return null
+
   const pair = [leg.from, leg.to].map(point => `${point.longitude.toFixed(6)},${point.latitude.toFixed(6)}`).join(';')
   const url = new URL(`/route/v1/${leg.profile}/${pair}`, leg.origin)
   url.search = 'overview=simplified&geometries=geojson&steps=false&generate_hints=false&skip_waypoints=true&radiuses=150;150'
@@ -121,15 +136,31 @@ async function requestRoad(leg: RoadLeg): Promise<RoadRoute | null> {
     const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(requestTimeout) })
     if (!response.ok) {
       void response.body?.cancel().catch(() => {})
+      recordEngineFailure(engineKey)
       return null
     }
     const line = await readGeometry(response)
-    return line ? { coordinates: line, source: leg } : null
+    if (line) {
+      engineCircuit.delete(engineKey)
+      return { coordinates: line, source: leg }
+    }
+    return null
   }
   catch {
+    recordEngineFailure(engineKey)
     // An engine failure must not interrupt the buyer's tracking snapshot.
     return null
   }
+}
+
+function recordEngineFailure(engineKey: string): void {
+  const current = engineCircuit.get(engineKey) ?? { failures: 0, openUntil: 0 }
+  current.failures += 1
+  if (current.failures >= ENGINE_FAIL_LIMIT) {
+    current.openUntil = Date.now() + ENGINE_COOLDOWN_MS
+    current.failures = 0
+  }
+  engineCircuit.set(engineKey, current)
 }
 
 export function requestRoadRoute(leg: RoadLeg): Promise<RoadRoute | null> {
@@ -155,8 +186,20 @@ function startRoadRequest(key: string, leg: RoadLeg): Promise<RoadRoute | null> 
     clearTimeout(latest.expiry)
     recentRoutes.delete(key)
   }
-  if (recentRoutes.size >= maxEntries)
-    return Promise.resolve(null)
+  if (recentRoutes.size >= maxEntries) {
+    // LRU eviction: evict the oldest settled entry instead of dropping new deliveries.
+    let evicted = false
+    for (const [oldKey, oldEntry] of recentRoutes) {
+      if (!oldEntry.pending) {
+        clearTimeout(oldEntry.expiry)
+        recentRoutes.delete(oldKey)
+        evicted = true
+        break
+      }
+    }
+    if (!evicted)
+      return Promise.resolve(null)
+  }
 
   const entry: PendingRoute = {
     leg,
