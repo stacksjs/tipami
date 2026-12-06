@@ -92,9 +92,9 @@
     "@stacksjs/stx": "^0.2.1012",
     "bun-plugin-stx": "^0.2.1012",
     "stacks": "^0.75.797",
-    "ts-images": "^0.2.22",
+    "ts-images": "^0.2.36",
     "ts-maps": "^0.5.17",
-    "ts-qr-codes": "^0.1.8"
+    "ts-qr-codes": "^0.1.9"
   },
   "git-hooks": {
     "pre-commit": {
@@ -108,8 +108,8 @@
     "@expo-google-fonts/geist": "0.4.2",
     "@iconify-json/hugeicons": "^1.2.36",
     "@stacksjs/ts-css": "0.3.30",
-    "@stacksjs/ts-svg": "0.1.3",
-    "better-dx": "^0.2.40",
+    "@stacksjs/ts-svg": "0.1.8",
+    "better-dx": "^0.2.44",
     "craft-native": "0.0.585",
     "csv-parse": "^7.0.3",
     "pmtiles": "^4.5.0"
