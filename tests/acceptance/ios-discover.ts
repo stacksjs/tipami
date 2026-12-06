@@ -141,10 +141,11 @@ const script = serializeSimulatorSteps([
   ...journeys.flatMap(journey => [...journey.steps, { command: 'exec' as const, name: journey.name }]),
 ])
 
+const upstreamTimeoutMs = 20_000
 const transport = Bun.serve({
   hostname: '127.0.0.1',
   port: 47229,
-  async fetch(request) {
+  async fetch(request, server) {
     const incoming = new URL(request.url)
     if (courier?.refuse(incoming.pathname))
       return new Response(null, { status: 503 })
@@ -153,6 +154,10 @@ const transport = Bun.serve({
       catalogAttempt.record(503)
       return new Response(null, { status: 503 })
     }
+    const trackingStream = incoming.pathname === '/api/orders/tracking/events'
+    // Bun's default idle timeout would close the test relay before the upstream deadline.
+    if (!trackingStream)
+      server.timeout(request, Math.ceil(upstreamTimeoutMs / 1000) + 1)
     const upstream = new URL(origin)
     upstream.pathname = incoming.pathname
     upstream.search = incoming.search
@@ -170,7 +175,7 @@ const transport = Bun.serve({
       headers,
       body: request.body,
       redirect: 'manual',
-      signal: incoming.pathname === '/api/orders/tracking/events' ? request.signal : AbortSignal.timeout(20_000),
+      signal: trackingStream ? request.signal : AbortSignal.timeout(upstreamTimeoutMs),
     }).catch((error: unknown) => {
       if (trace) {
         trace.upstreamStatus = null
