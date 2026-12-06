@@ -780,8 +780,11 @@ defineClientPayload({ operationLabels, showListingConnect })
             <div class="flex flex-wrap gap-3 items-start justify-between">
               <div class="min-w-0">
                 <h4 class="font-semibold text-gray-900 dark:text-white">{{ supportCategory(issue.category) }}</h4>
-                <p class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">
-                  {{ supportOrder(issue) }}<time :if="issue.createdAt" :datetime="issue.createdAt"> · {{ issueTime(issue.createdAt) }}</time>
+                <a :if="supportOrderFilter() === null" :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }} -ml-2 break-words">{{ supportOrder(issue) }}</a>
+                <p :if="supportOrderFilter() !== null || issue.createdAt" class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">
+                  <span :if="supportOrderFilter() !== null">{{ supportOrder(issue) }}</span>
+                  <span :if="supportOrderFilter() !== null && issue.createdAt" aria-hidden="true"> · </span>
+                  <time :if="issue.createdAt" :datetime="issue.createdAt">{{ issueTime(issue.createdAt) }}</time>
                 </p>
                 <p class="mt-1 font-medium text-gray-700 text-sm dark:text-gray-200">{{ supportStatus(issue) }}</p>
                 <p :if="issue.settlementReviewRefundId" class="mt-1 break-all text-gray-600 text-sm dark:text-gray-400"><span>{{ t('support_queue.refund_reference') }}</span> <code>{{ issue.settlementReviewRefundId }}</code></p>
@@ -847,7 +850,8 @@ defineClientPayload({ operationLabels, showListingConnect })
       <ul class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
         <li :for="issue in recentSupportResolutions()" :key="issue.id" x-cloak class="flex flex-wrap gap-2 items-start justify-between py-3 text-sm">
           <div class="min-w-0 break-words">
-            <p class="font-medium text-gray-900 dark:text-white">{{ supportOrder(issue) }}</p>
+            <a :if="supportOrderFilter() === null" :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }} -ml-2">{{ supportOrder(issue) }}</a>
+            <p :else class="font-medium text-gray-900 dark:text-white">{{ supportOrder(issue) }}</p>
             <p class="text-gray-600 dark:text-gray-300">{{ supportCategory(issue.category) }}<time :if="issue.resolvedAt" :datetime="issue.resolvedAt"> · {{ issueTime(issue.resolvedAt) }}</time></p>
             <p :if="issue.status === 'refund_superseded' && issue.description" class="mt-1 text-gray-600 dark:text-gray-300">{{ issue.description }}</p>
           </div>
@@ -866,7 +870,8 @@ defineClientPayload({ operationLabels, showListingConnect })
       <ul class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
         <li :for="issue in historicalSupportIssues()" x-cloak class="flex flex-wrap gap-2 items-start justify-between py-3 text-sm">
           <div class="min-w-0 break-words">
-            <p class="font-medium text-gray-900 dark:text-white">{{ supportOrder(issue) }}</p>
+            <a :if="supportOrderFilter() === null" :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }} -ml-2">{{ supportOrder(issue) }}</a>
+            <p :else class="font-medium text-gray-900 dark:text-white">{{ supportOrder(issue) }}</p>
             <p class="text-gray-600 dark:text-gray-300">{{ supportCategory(issue.category) }}<time :if="issue.createdAt" :datetime="issue.createdAt"> · {{ issueTime(issue.createdAt) }}</time></p>
           </div>
           <p class="font-medium tabular-nums">{{ amount(issue.approvedCents, issue.currency) }}</p>
