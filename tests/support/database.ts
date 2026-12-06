@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite'
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { afterEach, beforeAll } from 'bun:test'
+import { resetRateLimiters } from '@stacksjs/router'
 
 /**
  * A database a test may write to: Laravel's RefreshDatabase, in TypeScript.
@@ -279,6 +280,7 @@ export function refreshDatabase(options: { auth?: boolean } = {}): TestDatabase 
 
   afterEach(() => {
     truncate()
+    resetRateLimiters()
   })
 
   function open(): Database {
