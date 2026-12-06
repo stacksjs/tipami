@@ -12,10 +12,16 @@ on:
       - resources/components/**
       - resources/partials/**
       - resources/native/**
-      - public/assets/styles/**
-      - public/images/logos/**
+      - resources/functions/**
+      - resources/lib/**
+      - public/assets/**
+      - public/images/**
+      - locales/**
+      - database/data/**
+      - app/Commands/Seed.ts
       - config/screenshots.ts
       - config/stories.ts
+      - config/docs.ts
 
 permissions:
   contents: write
@@ -65,6 +71,8 @@ jobs:
           SCREENSHOT_BASE_URL: http://localhost:47310
           STORY_BASE_URL: http://localhost:47310
           DB_CONNECTION: sqlite
+          QUEUE_DRIVER: database
+          DB_QUERY_LOGGING_ENABLED: 'false'
           DB_DATABASE: ${{ runner.temp }}/tipami-docs-media.sqlite
           DB_DATABASE_PATH: ${{ runner.temp }}/tipami-docs-media.sqlite
         run: |
@@ -94,14 +102,13 @@ jobs:
           fi
 
           ./buddy docs:screenshots
-          bunx --bun pickier --fix docs/public/screens/gallery.md
           ./buddy docs:screenshots --check
 
           rm -rf docs/stories/runs docs/public/stories/runs
           ./buddy docs:stories
           ./buddy docs:stories --check
 
-          bun run docs:links:check
+          ./buddy docs:links --check
           bun run buddy build:docs && test -d dist/docs/.bunpress
 
       - name: Commit updated screenshots and stories
@@ -124,8 +131,8 @@ jobs:
             exit 0
           fi
 
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "Chris"
+          git config user.email "chrisbreuer93@gmail.com"
           git add -A docs/screens.md docs/public/screens docs/stories docs/public/stories
           if git diff --cached --quiet; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"

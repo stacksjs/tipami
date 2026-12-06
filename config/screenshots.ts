@@ -1,5 +1,5 @@
 import type { ScreenshotContext } from '@stacksjs/docs/screenshots'
-import { defineScreenshotConfig, screensFromViews } from '@stacksjs/docs/screenshots'
+import { allDeviceViewports, defineScreenshotConfig, screensFromViews } from '@stacksjs/docs/screenshots'
 import { DEMO_PASSWORD } from '../app/Actions/Account/surfaces'
 
 /**
@@ -43,9 +43,11 @@ async function accessToken(role: string): Promise<string> {
       },
       body: JSON.stringify({ email: ACCOUNTS[role], password: DEMO_PASSWORD }),
     })
-    if (loginRes.status === 429 && attempt < 5) {
+    if ((loginRes.status === 429 || loginRes.status >= 500) && attempt < 5) {
       const retryAfterSec = Number.parseInt(loginRes.headers.get('retry-after') ?? '', 10)
-      const delayMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0 ? Math.min(retryAfterSec * 1000 + 500, 35_000) : 12_000
+      const delayMs = loginRes.status === 429
+        ? (Number.isFinite(retryAfterSec) && retryAfterSec > 0 ? Math.min(retryAfterSec * 1000 + 500, 35_000) : 12_000)
+        : 1500 * (attempt + 1)
       await Bun.sleep(delayMs)
       continue
     }
@@ -130,6 +132,28 @@ async function seededTableCode(): Promise<string> {
   return `/t/${encodeURIComponent(String(table.qr_token))}`
 }
 
+async function seededListPath(): Promise<string> {
+  const { db } = await import('@stacksjs/database')
+  const rows = await db.unsafe('SELECT slug FROM curated_lists WHERE is_public = 1 ORDER BY id ASC LIMIT 1').execute() as unknown as Array<{ slug: string }>
+  const list = rows[0]
+
+  if (!list?.slug)
+    throw new Error('No seeded public curated list found. Run `./buddy seed:demo` first.')
+
+  return `/lists/${encodeURIComponent(String(list.slug))}`
+}
+
+async function seededPersonPath(): Promise<string> {
+  const { db } = await import('@stacksjs/database')
+  const rows = await db.unsafe('SELECT handle FROM profiles WHERE is_public = 1 ORDER BY user_id ASC LIMIT 1').execute() as unknown as Array<{ handle: string }>
+  const profile = rows[0]
+
+  if (!profile?.handle)
+    throw new Error('No seeded public person profile found. Run `./buddy seed:demo` first.')
+
+  return `/people/${encodeURIComponent(String(profile.handle))}`
+}
+
 async function readyNoSkeletons({ view }: ScreenshotContext): Promise<boolean> {
   const ok = await view.evaluate(`(() => {
     const main = document.querySelector('main');
@@ -147,10 +171,7 @@ export default defineScreenshotConfig({
   models: false,
   timeoutMs: 90_000,
   retries: 1,
-  viewports: [
-    { name: 'desktop', width: 1280, height: 800 },
-    { name: 'mobile', width: 390, height: 844 },
-  ],
+  viewports: allDeviceViewports({ includeDark: true }),
   profiles: {
     guest: makeProfile(null),
     customer: makeProfile('customer'),
@@ -171,6 +192,7 @@ export default defineScreenshotConfig({
   },
   inputs: [
     'resources/partials/chrome.stx',
+    'resources/partials/footer.stx',
     'resources/partials/head.stx',
     'resources/partials/place-body.stx',
     'resources/partials/table-manager.stx',
@@ -197,13 +219,13 @@ export default defineScreenshotConfig({
   film: {
     secondsPerScreen: 2,
     fps: 10,
-    viewports: ['desktop', 'mobile'],
+    viewports: ['desktop', 'tablet', 'mobile'],
   },
   docs: {
     page: 'docs/screens.md',
     base: '/screens',
     title: 'Every Screen',
-    description: 'Every Tipami view captured automatically across guest, buyer, merchant, courier, and operations roles.',
+    description: 'Every Tipami view captured automatically across desktop, tablet, mobile, and dark mode for guest, buyer, merchant, courier, and operations roles.',
   },
   pages: screensFromViews({
     defaults: {
@@ -214,7 +236,7 @@ export default defineScreenshotConfig({
     routes: {
       '/': {
         title: 'Home',
-        description: 'Editorial storefront homepage with Yelp/DoorDash-style sticky search, quick category pills, featured kitchens, and 5-column footer.',
+        description: 'Editorial storefront homepage with sticky search, quick category pills, featured kitchens, and 5-column footer.',
         profiles: ['guest'],
       },
       '/discover': {
@@ -225,6 +247,18 @@ export default defineScreenshotConfig({
       '/community': {
         title: 'Community',
         description: 'Local tasters to follow, curated neighborhood food lists, and the live Everyone / Following activity stream.',
+        profiles: ['guest'],
+      },
+      '/lists/[slug]': {
+        title: 'Curated food list',
+        description: 'Shareable neighborhood food list with numbered crawl map, curator notes, and dish recommendations.',
+        path: seededListPath,
+        profiles: ['guest'],
+      },
+      '/people/[handle]': {
+        title: 'Taster profile',
+        description: 'Public diner profile showing verified reviews, curated neighborhood lists, and follow controls.',
+        path: seededPersonPath,
         profiles: ['guest'],
       },
       '/places/[slug]': {
@@ -247,13 +281,11 @@ export default defineScreenshotConfig({
         title: 'Terms of service',
         description: 'Marketplace terms of service.',
         profiles: ['guest'],
-        viewports: ['desktop'],
       },
       '/privacy': {
         title: 'Privacy policy',
         description: 'Data storage and privacy policy.',
         profiles: ['guest'],
-        viewports: ['desktop'],
       },
       '/account': {
         title: 'Account hub',
@@ -315,28 +347,24 @@ export default defineScreenshotConfig({
         description: 'Modifier group editor for dish portions, add-ons, and kitchen choices.',
         path: async () => `/menu-options?business=nonna-pia&item=${await seededMenuItemId()}`,
         profiles: ['merchant'],
-        viewports: ['desktop'],
       },
       '/menu-item': {
         title: 'Menu item editor',
         description: 'Detailed dish editor for pricing, descriptions, dietary flags, and availability.',
         path: async () => `/menu-item?business=nonna-pia&item=${await seededMenuItemId()}`,
         profiles: ['merchant'],
-        viewports: ['desktop'],
       },
       '/menu-availability': {
         title: 'Menu availability windows',
         description: 'Daypart and recurring time-window schedule editor for menus.',
         path: '/menu-availability?business=nonna-pia',
         profiles: ['merchant'],
-        viewports: ['desktop'],
       },
       '/review-code': {
         title: 'Printable review QR poster',
         description: 'Printable counter poster linking diners directly to verified reviews.',
         path: '/review-code?business=nonna-pia',
         profiles: ['merchant'],
-        viewports: ['desktop'],
       },
       '/courier': {
         title: 'Courier dispatch console',
@@ -347,13 +375,11 @@ export default defineScreenshotConfig({
         title: 'Marketplace operations and guards',
         description: 'Live database invariant guards, review moderation, and listing controls for operations.',
         profiles: ['ops'],
-        viewports: ['desktop'],
       },
       '/claims': {
         title: 'Business claims queue',
         description: 'Incoming merchant ownership claims and listing removal requests.',
         profiles: ['ops'],
-        viewports: ['desktop'],
       },
       '/dashboard/marketplace': 'Hosted separately on the Stacks Admin Dashboard (https://smakelo-ops.stacksjs.com/marketplace), not the storefront origin.',
       '/errors/404': 'HTTP 404 fallback view rendered for unmatched routes.',

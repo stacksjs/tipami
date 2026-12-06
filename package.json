@@ -75,6 +75,8 @@
     "docs:build": "./buddy build:docs",
     "docs:links": "./buddy docs:links",
     "docs:links:check": "./buddy docs:links --check",
+    "docs:screenshots": "./buddy docs:screenshots",
+    "docs:screenshots:check": "./buddy docs:screenshots --check",
     "docs:stories": "./buddy docs:stories",
     "docs:stories:check": "./buddy docs:stories --check",
     "deps:lockfile:check": "bun .github/scripts/check-lockfile-version.ts",
@@ -85,11 +87,11 @@
   "dependencies": {
     "@noble/hashes": "^2.4.0",
     "@stacksjs/components": "^0.2.1012",
-    "@stacksjs/composables": "^0.75.795",
-    "@stacksjs/mobile": "0.75.795",
+    "@stacksjs/composables": "^0.75.797",
+    "@stacksjs/mobile": "0.75.797",
     "@stacksjs/stx": "^0.2.1012",
     "bun-plugin-stx": "^0.2.1012",
-    "stacks": "^0.75.795",
+    "stacks": "^0.75.797",
     "ts-images": "^0.2.22",
     "ts-maps": "^0.5.17",
     "ts-qr-codes": "^0.1.8"
@@ -111,9 +113,5 @@
     "craft-native": "0.0.585",
     "csv-parse": "^7.0.3",
     "pmtiles": "^4.5.0"
-  },
-  "patchedDependencies": {
-    "@stacksjs/actions@0.75.795": "patches/@stacksjs%2Factions@0.75.795.patch",
-    "@stacksjs/server@0.75.795": "patches/@stacksjs%2Fserver@0.75.795.patch"
   }
 }
