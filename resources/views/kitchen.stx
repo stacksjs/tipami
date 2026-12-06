@@ -65,7 +65,7 @@ const canonicalPath = '/kitchen'
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-7xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-7xl" data-stx-content>
       <div class="pb-24 pt-10">
         {{-- What this page's own script writes, already translated. The order
           types and statuses are looked up by name off the same sections the

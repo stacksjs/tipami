@@ -70,7 +70,7 @@ const canonicalPath = '/earnings'
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
       <div class="pb-24 pt-10 sm:pb-40">
         {{-- What this page's own script writes, already translated. --}}
         <div hidden data-i18n-strings="{{ clientStrings }}"></div>
@@ -252,8 +252,13 @@ const canonicalPath = '/earnings'
         return ledgerAmount(cents, currency, say('earnings.number_locale', 'en'))
       }
 
+      function earningsLocalePrefix() {
+        const match = /^\/(de|nl)(?:\/|$)/.exec(location.pathname)
+        return match ? `/${match[1]}` : ''
+      }
+
       function statementLink(current, currency) {
-        return '/earnings?party=' + encodeURIComponent(current.partyType + ':' + current.partyId) + '&currency=' + currency
+        return earningsLocalePrefix() + '/earnings?party=' + encodeURIComponent(current.partyType + ':' + current.partyId) + '&currency=' + currency
       }
 
       /* Who is signed in, and whether they read everybody's ledger or one. */
@@ -271,7 +276,7 @@ const canonicalPath = '/earnings'
       const mine = state([])
 
       function operatorLink() {
-        return '/earnings'
+        return earningsLocalePrefix() + '/earnings'
       }
 
       /* What operator-empty checks for "you asked for nothing in particular". */

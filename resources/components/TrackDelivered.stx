@@ -20,7 +20,7 @@ import { t } from '../../app/Actions/Locale/translate'
     <div class="delivered-proof-frame">
       <a :href="proof()" target="_blank" rel="noopener" aria-label="{{ t('delivered.open_photo') }}">
         <img :src="proof()" alt="{{ t('delivered.photo_alt') }}" decoding="async">
-        <span class="delivered-proof-expand" aria-hidden="true"><i class="h-4 w-4 i-hugeicons-arrow-expand-01"></i></span>
+        <span class="delivered-proof-expand" aria-hidden="true"><i class="h-4 w-4 i-hugeicons-arrow-expand-01" aria-hidden="true"></i></span>
       </a>
       <div ref="doorMap" class="delivered-proof-map" aria-hidden="true"></div>
     </div>

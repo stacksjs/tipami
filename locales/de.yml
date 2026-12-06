@@ -190,6 +190,7 @@ region:
   los-angeles: Los Angeles
   wuppertal: Wuppertal
   gescher: Gescher
+  nottuln: Nottuln
 
 business:
   menu: Speisekarte
@@ -495,7 +496,7 @@ review:
 review_flag:
   report: Bewertung melden
   reason: Grund
-  details: Details (optional)
+  details: Angaben (optional)
   submit: Meldung senden
   sent: Deine Meldung wurde an die Marktplatzverwaltung gesendet.
   already_reported: Du hast diese Bewertung bereits gemeldet.
@@ -849,6 +850,9 @@ data_sources:
 common:
   cancel: Stornieren
   save: Speichern
+  saving: Speichert...
+  on: An
+  off: Aus
   loading: Lädt
   retry: Erneut versuchen
   error: Etwas ist schiefgelaufen.
@@ -1325,6 +1329,7 @@ shares:
   pause_until: Pausieren bis
 
 earnings:
+  number_locale: de-DE
   kitchen_tip: "Trinkgeld für die Küche"
   tip: Trinkgeld
   dine_staff_tip: Trinkgeld für das Servicepersonal
@@ -1545,6 +1550,7 @@ home_kitchen:
   safety_detail: Jede Küche nennt lokale Genehmigungen (z. B. MEHKO in Kalifornien oder gemeldete Kleinküchen in Europa), Allergene und ehrliche Portionslimits.
 
 checkout:
+  address: "Straße und Hausnummer"
   fee_from: "ab {amount}"
   earliest_arrival: "Früheste Ankunft"
   earliest_pickup: "Früheste Abholung"
@@ -2197,7 +2203,7 @@ order_support:
   prefer_credit: Ich bevorzuge Tipami-Guthaben
   affected_items: Betroffene Artikel
   quantity_hint: Wähle die betroffene Menge pro Artikel. Lass die anderen bei 0.
-  details: Details (optional)
+  details: Angaben (optional)
   cancel: Abbrechen
   submit: Meldung senden
   submit_error: Deine Meldung konnte nicht gesendet werden. Versuch es bitte erneut.
@@ -2796,6 +2802,8 @@ tipami_features:
   rescue_create_title: "Neue Retter-Tüte einstellen"
   rescue_create_btn: "Retter-Tüte veröffentlichen"
   stamps_title: "Stempelkarte"
+  admin_loyalty_target: "Standard-Stempelziel"
+  admin_loyalty_percent: "Standard-Rabatt (%)"
   stamps_progress: "{stamps} von {target} Stempeln gesammelt"
   stamps_reward_pct: "Nach {target} Bestellungen: {percent}% Rabatt auf deine nächste Bestellung"
   stamps_reward_cents: "Nach {target} Bestellungen: {reward} Rabatt auf deine nächste Bestellung"
@@ -3030,6 +3038,7 @@ dine_out:
 pickup_map:
   spots_near_you: Abholorte in deiner Nähe
   hide_map: Karte ausblenden
+  off_minimum: "Rabatt ab Mindestbestellwert"
 
 orders_screen:
   all_orders: Alle Bestellungen
@@ -3128,3 +3137,154 @@ order_flow:
   home_pass_apply: Co-op Pass Vorteile aktiv
   home_pass_toast: "Spare {percent}% beim Jahres-Co-op-Pass"
   home_notifications: Benachrichtigungen
+
+location:
+  pick_city: Stadt oder Land wählen
+  search_placeholder: Beliebige Stadt oder Land suchen...
+  use_my_location: Meinen aktuellen Standort nutzen
+  locating: Standort wird ermittelt...
+  near_me: In meiner Nähe
+  nearby: In der Nähe
+  gps_unavailable: Standort konnte nicht ermittelt werden. Suche oben nach einer Stadt.
+  no_city_match: Keine passende Stadt gefunden. Bitte prüfe die Schreibweise.
+  city_empty_title: "Noch keine Einträge in {city}"
+  city_empty_body: "Tipami funktioniert weltweit in jeder Stadt. Füge dein Restaurant in {city} hinzu oder beanspruche es, oder stöbere in einem aktiven Gebiet."
+
+filters_ux:
+  offers: Angebote
+  under_30_min: Unter 30 Min.
+  rating: Bewertung
+  any_rating: Alle Bewertungen
+  price: Preis
+  max_price: Maximale Preisklasse
+  delivery_fee: Liefergebühr
+  any_fee: Jede Liefergebühr
+  under_fee: "Unter {fee}"
+  dietary: Ernährung
+  vegetarian: Vegetarisch
+  gluten_free: Glutenfrei
+  halal: Halal
+  dairy_free: Laktosefrei
+  delivery_time: Lieferzeit
+  sort_fastest: Schnellste Lieferung
+  sort_lowest_fee: Niedrigste Liefergebühr
+  show_results: "{count} Orte anzeigen"
+  deal_badge: Angebot
+
+claim_funnel:
+  own_a_restaurant: Eigenes Restaurant? Kostenlos übernehmen
+  own_this_place: Dein Betrieb? Eintrag übernehmen
+  badge_free: Kostenlos für Gastronomen
+  claim_your_restaurant: Restaurant übernehmen
+  place_card_title: Gehört dir dieser Betrieb?
+  takes_60_seconds: Dauert 60 Sekunden. 0% Provision.
+  goal_label: Was möchtest du tun?
+  intent_orders: Übernehmen & Bestellungen mit 0% Provision starten
+  intent_manage: Übernehmen & Öffnungszeiten und Profil pflegen
+  intent_update: Kurze Info-Änderung vorschlagen
+  intent_remove: Entfernung des Eintrags anfragen
+  role_label: Deine Rolle
+  role_owner: Inhaber / Inhaberin
+  role_manager: Betriebsleitung
+  role_chef: Küchenleitung
+  role_rep: Bevollmächtigte Person
+  role_representative: Bevollmächtigte Person
+  phone_placeholder: Telefonnummer (optional)
+  website_placeholder: Restaurant-Website (optional, beschleunigt die Prüfung)
+  domain_fast_track_hint: Eine E-Mail-Adresse deiner Restaurant-Domain beschleunigt die Freischaltung.
+  confirmed_title: Anfrage eingegangen
+  domain_verified_note: Deine geschäftliche E-Mail-Domain stimmt mit der Website überein und wird bevorzugt geprüft.
+  domain_verified_badge: Domain bestätigt
+  hub_title: Übernimm dein Restaurant in 60 Sekunden
+  hub_subtitle: Suche weltweit nach deinem Betrieb, um deinen kostenlosen Eintrag zu beanspruchen, Öffnungszeiten und Speisekarte zu pflegen oder Direktbestellungen ohne Provision zu aktivieren.
+  search_placeholder: Restaurantname, Straße oder Stadt suchen...
+  add_your_restaurant: Restaurant hinzufügen
+  already_claimed: Übernommen
+  pending_review: Prüfung läuft
+  claim_now: Jetzt übernehmen
+  add_new_title: Noch nicht gelistet? Betrieb hinzufügen & übernehmen
+  add_new_subtitle: Funktioniert in jeder Stadt und jedem Land. Wir legen den Eintrag sofort an und starten die Inhaberprüfung.
+  country_code_placeholder: Ländercode (z. B. DE, US, NL, AT)
+  add_and_claim_submit: Hinzufügen & übernehmen
+  view_listing: Zum Eintrag wechseln
+
+kitchen_bar:
+  orders_paused: Bestellungen pausiert
+  kitchen_live: "Küche aktiv - {minutes} Min. Zubereitung"
+  paused_hint: Startet automatisch nach der Pause oder sobald du auf Fortsetzen tippst.
+  prep_breakdown: "Basis {base} Min. + {bump} Min. Stoßzeit-Puffer"
+  normal: Normal
+  rush_10: +10 Min. Stoßzeit
+  rush_20: +20 Min. Stoßzeit
+  pause_30: 30 Min. pausieren
+  pause_today: Heute pausieren
+  resume: Bestellungen fortsetzen
+  paused_notice: Neue Bestellungen pausiert.
+  updated_notice: Küchenzeiten aktualisiert.
+  update_error: Küchenstatus konnte nicht aktualisiert werden.
+
+track_support:
+  handover_pin: Übergabe-PIN
+  handover_pin_hint: Teile diese 4-stellige PIN an der Tür mit deinem Kurier.
+  message_kitchen: Nachricht an die Küche
+  message_kitchen_hint: Allergiehinweis oder kurze Frage zur Zubereitung? Schreib direkt an die Küche.
+  message_placeholder: Frage an die Küche zu Zutaten oder Zubereitung...
+  send: Senden
+
+buyer_loyalty:
+  order_again_title: Mit einem Tipp erneut bestellen
+  reorder: Nochmal bestellen
+  wallet_title: Tipami-Guthaben & Prämien
+  credit_available: Guthaben verfügbar
+  orders_progress: "{stamps} / {target} Bestellungen · {reward} Bonus"
+  redeem: Einlösen
+  redeemed_notice: Bonus wurde deinem Tipami-Guthaben gutgeschrieben!
+  redeem_error: Stempelkarte konnte nicht eingelöst werden.
+  reorder_error: Warenkorb konnte nicht neu geladen werden.
+
+courier_offer_extra:
+  online: Online
+  offline: Offline
+  priority: Priorität
+  stacked_route: Gebündelte Tour
+  guaranteed_pay: Garantierter Verdienst (100% deiner)
+  fee_label: Gebühr
+  tip_label: Trinkgeld
+  peak_label: Stoßzeitbonus
+  dropoff_label: Übergabe
+
+merchant_growth:
+  analytics_title: Leistung der letzten 30 Tage
+  orders: Bestellungen
+  gross_sales: Brutto-Speisekartenumsatz
+  repeat_diners: Stammgäste
+  saved_vs_apps: Gespart vs. 25%-Apps
+  top_dishes: Beliebteste Gerichte nach Bestellungen & Bewertungen
+  sold: verkauft
+  liked: positiv
+  import_title: Schneller Speisekarten-Import
+  import_hint: Füge deinen Speisekartentext unten ein. Tipami erkennt Kategorien, Preise, Ernährungsformen und Allergene automatisch.
+  import_label: Speisekartentext zum Importieren
+  preview_dishes: Vorschau anzeigen
+  import_items: "{count} Gerichte importieren"
+  photos_title: Echte Restaurant- & Gerichtfotos
+  photos_hint: Ersetze Platzhalterbilder durch echte Fotos aus deiner Küche. EXIF-Metadaten werden automatisch entfernt.
+  caption_label: Bildunterschrift
+  caption_placeholder: Bildunterschrift (z. B. Holzofen)
+  set_hero: Als Titelbild festlegen
+  uploading: Lädt hoch...
+  upload_photo: Foto hochladen
+  loyalty_title: Stempelkarte
+  loyalty_hint: Belohne treue Stammgäste aus der Nachbarschaft direkt ohne Plattformaufschläge.
+  orders_needed: Benötigte Bestellungen
+  reward_label: Bonus
+  min_order_label: Mindestbestellung
+  save_program: Stempelkarte speichern
+  printer_title: Küchen-Bondrucker
+  printer_hint: Sende eingehende Bestellbons direkt an deinen ESC/POS-Thermodrucker.
+  save_printer: Drucker speichern
+  waitlist_title: Live-Warteliste vor Ort
+  waitlist_hint: Lass Gäste sich direkt über deine Tipami-Seite auf die Warteliste setzen.
+  waitlist_enabled: Live-Warteliste aktiviert.
+  waitlist_paused: Warteliste pausiert.
+  action_error: Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen.

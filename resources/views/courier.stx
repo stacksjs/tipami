@@ -15,7 +15,7 @@ const canonicalPath = '/courier'
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-2xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-2xl" data-stx-content>
       <CourierConsole />
     </main>
 

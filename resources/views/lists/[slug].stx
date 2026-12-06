@@ -9,6 +9,7 @@ import { visualFor } from '../../../app/Actions/Business/identity'
 import { publicCuratedList } from '../../../app/Actions/Social/lists'
 import { ensureProfile } from '../../../app/Actions/Social/profile'
 
+const includeMapStyles = true
 const listSlug = String(params.slug ?? '')
 const list = listSlug ? await publicCuratedList(listSlug, null) : null
 if (!list)
@@ -141,7 +142,7 @@ const initialPayload = JSON.stringify({
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
       <div hidden data-i18n-strings="{{ clientStrings }}"></div>
       <div id="list-page-meta" hidden data-payload="{{ initialPayload }}"></div>
 

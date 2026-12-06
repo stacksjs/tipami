@@ -4,9 +4,11 @@
 import { currentLocale, t } from '../../../app/Actions/Locale/translate'
 import { placeViewModel } from '../../../app/Actions/Business/place-view'
 import { businessBySlug } from '../../../app/Actions/Business/search'
+import { storefrontOrigin } from '../../../app/Actions/Request/context'
 
 definePageMeta({ middleware: ['listing-redirect'] })
 
+const includeMapStyles = true
 const placeSlug = params.slug ?? ''
 const found = placeSlug ? await businessBySlug(placeSlug) : null
 if (!found)
@@ -129,16 +131,42 @@ const canonicalPath = vm.canonicalPath
 const ogImage = found ? `/api/og/place/${encodeURIComponent(placeSlug)}.jpg` : '/social/og.jpg'
 const ogImageAlt = found ? `${vm.name} on Tipami` : t('meta.social_alt')
 const placeUrlPrefix = currentLocale() === 'en' ? '' : `/${currentLocale()}`
+const placeOrigin = storefrontOrigin()
+const placeSchemaType = vm.type === 'cafe'
+  ? 'CafeOrCoffeeShop'
+  : vm.type === 'bakery'
+    ? 'Bakery'
+    : vm.type === 'bar'
+      ? 'BarOrPub'
+      : vm.type === 'grocery'
+        ? 'GroceryStore'
+        : vm.type === 'farm'
+          ? 'LocalBusiness'
+          : vm.type === 'home_kitchen'
+            ? 'FoodEstablishment'
+            : 'Restaurant'
+const placeCanonicalUrl = `${placeOrigin}${placeUrlPrefix}/places/${encodeURIComponent(placeSlug)}`
 const structuredDataJson = found
   ? JSON.stringify({
       '@context': 'https://schema.org',
       '@graph': [
         {
-          '@type': vm.type === 'cafe' ? 'CafeOrCoffeeShop' : vm.type === 'bakery' ? 'Bakery' : vm.type === 'bar' ? 'BarOrPub' : 'Restaurant',
+          '@type': placeSchemaType,
           name: vm.name,
+          url: placeCanonicalUrl,
           description: pageDescription,
+          image: `${placeOrigin}${ogImage}`,
+          telephone: found.business.phone ? String(found.business.phone) : undefined,
           servesCuisine: vm.cuisine || undefined,
-          address: vm.city ? { '@type': 'PostalAddress', streetAddress: vm.address || undefined, addressLocality: vm.city } : undefined,
+          hasMenu: vm.menu.length > 0 ? `${placeCanonicalUrl}#menu` : undefined,
+          address: vm.city
+            ? {
+                '@type': 'PostalAddress',
+                streetAddress: vm.address || undefined,
+                addressLocality: vm.city,
+                addressCountry: found.business.country_code ? String(found.business.country_code) : undefined,
+              }
+            : undefined,
           geo: placePoint && typeof placePoint.lat === 'number' && typeof placePoint.lng === 'number'
             ? { '@type': 'GeoCoordinates', latitude: placePoint.lat, longitude: placePoint.lng }
             : undefined,
@@ -149,9 +177,9 @@ const structuredDataJson = found
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: t('nav.discover'), item: `https://tipami.org${placeUrlPrefix}/discover` },
-            ...(vm.city ? [{ '@type': 'ListItem', position: 2, name: vm.city, item: `https://tipami.org${placeUrlPrefix}/discover?q=${encodeURIComponent(vm.city)}` }] : []),
-            { '@type': 'ListItem', position: vm.city ? 3 : 2, name: vm.name, item: `https://tipami.org${placeUrlPrefix}/places/${encodeURIComponent(placeSlug)}` },
+            { '@type': 'ListItem', position: 1, name: t('nav.discover'), item: `${placeOrigin}${placeUrlPrefix}/discover` },
+            ...(vm.city ? [{ '@type': 'ListItem', position: 2, name: vm.city, item: `${placeOrigin}${placeUrlPrefix}/discover?q=${encodeURIComponent(vm.city)}` }] : []),
+            { '@type': 'ListItem', position: vm.city ? 3 : 2, name: vm.name, item: placeCanonicalUrl },
           ],
         },
       ],
@@ -300,24 +328,41 @@ defineClientPayload({ galleryPhotos })
         const allergens = Array.isArray(item.allergens) ? item.allergens.map((a: unknown) => String(a).toLowerCase()) : []
         const hay = String(menuSearchIndex[id] || '')
 
+        const normDiet = (value: string) => String(value || '').toLowerCase().replace(/[-_\s]+/g, '-')
+        const normTags = tags.map(normDiet)
         if (diet === 'my_diet') {
           const wanted = viewerDietary().dietaryTags
           if (wanted.length === 0)
             return true
-          return wanted.some((w) => tags.includes(w.toLowerCase()) || hay.includes(w.replace(/_/g, ' ').toLowerCase()))
+          return wanted.some((w) => normTags.includes(normDiet(w)) || normDiet(hay).includes(normDiet(w)))
         }
         if (diet === 'hide_allergens') {
           const avoid = viewerDietary().allergenExclusions
           if (avoid.length === 0)
             return true
-          return !avoid.some((a) => allergens.includes(a.toLowerCase()))
+          return !avoid.some((a) => allergens.map(normDiet).includes(normDiet(a)))
         }
-        return tags.includes(diet) || hay.includes(diet.replace(/_/g, ' '))
+        return normTags.includes(normDiet(diet)) || normDiet(hay).includes(normDiet(diet))
       }
       const composer = state({ rating: 0, authorName: '', title: '', body: '', dishes: '', error: '' })
       const plans = state([])
       const share = state({ plan: null, name: '', fulfilment: 'pickup', address: '', error: '', joined: null })
-      const claim = state({ open: false, name: '', email: '', message: '', error: '', sent: false })
+      const autoOpenClaim = new URLSearchParams(globalThis.location?.search || '').get('claim') === '1'
+      const claim = state({
+        open: autoOpenClaim,
+        intent: 'claim_orders',
+        role: 'owner',
+        name: '',
+        email: '',
+        phone: '',
+        website: '',
+        message: '',
+        error: '',
+        busy: false,
+        sent: false,
+        referenceCode: '',
+        domainVerified: false,
+      })
 
       const wroteOne = derived(() => reviews().some(review => review.mine))
 

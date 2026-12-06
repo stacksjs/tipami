@@ -190,6 +190,7 @@ region:
   los-angeles: Los Angeles
   wuppertal: Wuppertal
   gescher: Gescher
+  nottuln: Nottuln
 
 business:
   menu: Menu
@@ -199,7 +200,7 @@ business:
   closed: Gesloten
   save: Bewaren
   saved: Bewaard
-  rating_count: "{count} reviews"
+  rating_count: "{count} beoordelingen"
   no_reviews: Nog geen reviews.
   hours_unknown: Openingstijden niet bekend
   save_name: "{name} bewaren"
@@ -849,6 +850,9 @@ data_sources:
 common:
   cancel: Annuleren
   save: Opslaan
+  saving: Opslaan...
+  on: Aan
+  off: Uit
   loading: Laden
   retry: Opnieuw proberen
   error: Er ging iets mis.
@@ -1325,6 +1329,7 @@ shares:
   pause_until: Pauzeren tot
 
 earnings:
+  number_locale: nl-NL
   kitchen_tip: "Fooi voor de keuken"
   tip: Fooi
   dine_staff_tip: Fooi voor het bedienend personeel
@@ -1441,8 +1446,8 @@ account:
   carry_saved: "{count} bewaard"
   carry_orders_one: "{count} bestelling"
   carry_orders_many: "{count} bestellingen"
-  carry_reviews_one: "{count} review"
-  carry_reviews_many: "{count} reviews"
+  carry_reviews_one: "{count} beoordeling"
+  carry_reviews_many: "{count} beoordelingen"
   carry_shares_one: "{count} aandeel"
   carry_shares_many: "{count} aandelen"
   tile_saved_one: bewaarde plek
@@ -1545,6 +1550,7 @@ home_kitchen:
   safety_detail: Elke keuken vermeldt lokale vergunningen (zoals MEHKO in Californië of geregistreerde kleinkeukens in Europa), allergenen en eerlijke portielimieten.
 
 checkout:
+  address: "Straat en huisnummer"
   fee_from: "vanaf {amount}"
   earliest_arrival: "Vroegste aankomst"
   earliest_pickup: "Vroegst afhalen"
@@ -2583,7 +2589,7 @@ social:
   community_heading_lead: "Mensen"
   community_heading_rest: "aan tafel rond {region}"
   community_lede: "Volg lokale fijnproevers die je vertrouwt, blader door buurtlijsten en lees eerlijke beoordelingen van echte bestellingen."
-  explore_community: "Open community"
+  explore_community: "Community openen"
   tasters_lead: "Lokale"
   tasters_rest: "fijnproevers om te volgen"
   tasters_lede: "Buurtgenoten met eerlijke beoordelingen, foto's en eigen lijsten."
@@ -2598,7 +2604,7 @@ social:
   following_signin_body: "Volg vrienden en fijnproevers zodat hun nieuwste beoordelingen en lijsten hier verschijnen."
   helpful: "Nuttig"
   helpful_count: "Nuttig ({count})"
-  reviews_stat: "{count} reviews"
+  reviews_stat: "{count} beoordelingen"
   lists_stat: "{count} lijsten"
   followers_stat: "{count} volgers"
   your_lists_title: "Jouw lijsten"
@@ -2750,7 +2756,7 @@ story:
   discover_mood_delivery: "Bezorgen"
   discover_mood_kitchens: "Thuiskeukens"
   discover_mood_farms: "Boerderijen"
-  list_route_summary: "{stops} stops · {distance} route"
+  list_route_summary: "{stops} haltes · {distance} route"
   list_open_maps: "Open route in Kaarten"
   profile_taste_dna: "Smaakprofiel"
   profile_stat_checkins: "Check-ins"
@@ -2796,6 +2802,8 @@ tipami_features:
   rescue_create_title: "Plaats een reddingspakket"
   rescue_create_btn: "Reddingspakket publiceren"
   stamps_title: "Stempelkaart"
+  admin_loyalty_target: "Standaard aantal stempels"
+  admin_loyalty_percent: "Standaard beloning (%)"
   stamps_progress: "{stamps} van {target} stempels verzameld"
   stamps_reward_pct: "Na {target} bestellingen: {percent}% korting op je volgende bestelling"
   stamps_reward_cents: "Na {target} bestellingen: {reward} korting op je volgende bestelling"
@@ -3030,6 +3038,7 @@ dine_out:
 pickup_map:
   spots_near_you: Afhaalplekken in de buurt
   hide_map: Kaart verbergen
+  off_minimum: "korting vanaf min. bestelling"
 
 orders_screen:
   all_orders: Alle bestellingen
@@ -3128,3 +3137,154 @@ order_flow:
   home_pass_apply: Co-op Pass voordelen actief
   home_pass_toast: "Bespaar {percent}% op een jaar Co-op Pass"
   home_notifications: Meldingen
+
+location:
+  pick_city: Kies stad of land
+  search_placeholder: Zoek een stad of land wereldwijd...
+  use_my_location: Gebruik mijn huidige locatie
+  locating: Je stad zoeken...
+  near_me: In de buurt
+  nearby: In de buurt
+  gps_unavailable: Locatie niet gevonden. Zoek hierboven op stad.
+  no_city_match: Geen passende stad gevonden. Probeer een andere spelling.
+  city_empty_title: "Nog geen plekken in {city}"
+  city_empty_body: "Tipami werkt in elke stad wereldwijd. Voeg je restaurant in {city} toe of claim het, of bekijk een actieve regio hieronder."
+
+filters_ux:
+  offers: Acties
+  under_30_min: Onder 30 min
+  rating: Beoordeling
+  any_rating: Alle beoordelingen
+  price: Prijs
+  max_price: Maximale prijsklasse
+  delivery_fee: Bezorgkosten
+  any_fee: Alle bezorgkosten
+  under_fee: "Onder {fee}"
+  dietary: Dieet
+  vegetarian: Vegetarisch
+  gluten_free: Glutenvrij
+  halal: Halal
+  dairy_free: Zuivelvrij
+  delivery_time: Bezorgtijd
+  sort_fastest: Snelste bezorging
+  sort_lowest_fee: Laagste bezorgkosten
+  show_results: "Toon {count} plekken"
+  deal_badge: Actie
+
+claim_funnel:
+  own_a_restaurant: Eigen restaurant? Gratis claimen
+  own_this_place: Jouw zaak? Claim nu
+  badge_free: Gratis voor restauranteigenaren
+  claim_your_restaurant: Claim je restaurant
+  place_card_title: Is dit jouw restaurant?
+  takes_60_seconds: Duurt 60 seconden. 0% commissie.
+  goal_label: Wat wil je doen?
+  intent_orders: Claimen & bestellingen met 0% commissie starten
+  intent_manage: Claimen & openingstijden en profiel beheren
+  intent_update: Snelle wijziging doorgeven
+  intent_remove: Verwijdering van vermelding aanvragen
+  role_label: Jouw rol
+  role_owner: Eigenaar
+  role_manager: Bedrijfsleider
+  role_chef: Chef-kok
+  role_rep: Gemachtigde
+  role_representative: Gemachtigde
+  phone_placeholder: Telefoonnummer (optioneel)
+  website_placeholder: Website van het restaurant (optioneel, versnelt verificatie)
+  domain_fast_track_hint: Een e-mailadres van je eigen domein versnelt de goedkeuring.
+  confirmed_title: Claim ontvangen
+  domain_verified_note: Je zakelijke e-maildomein komt overeen met de website voor snelle goedkeuring.
+  domain_verified_badge: Domein geverifieerd
+  hub_title: Claim je restaurant in 60 seconden
+  hub_subtitle: Zoek wereldwijd naar je restaurant om je gratis pagina te claimen, tijden en menu bij te werken of direct bestellen zonder commissie te activeren.
+  search_placeholder: Zoek restaurantnaam, straat of stad...
+  add_your_restaurant: Voeg je restaurant toe
+  already_claimed: Geclaimd
+  pending_review: In behandeling
+  claim_now: Nu claimen
+  add_new_title: Nog niet vermeld? Voeg toe en claim direct
+  add_new_subtitle: Werkt in elke stad en elk land. We maken je pagina direct aan en starten de eigenaarsverificatie.
+  country_code_placeholder: Landcode (bijv. NL, DE, US, BE)
+  add_and_claim_submit: Toevoegen & claimen
+  view_listing: Open je vermelding
+
+kitchen_bar:
+  orders_paused: Bestellingen gepauzeerd
+  kitchen_live: "Keuken open - {minutes} min bereiding"
+  paused_hint: Hervat automatisch na de pauze of zodra je op Hervatten tikt.
+  prep_breakdown: "Basis {base}m + {bump}m druktebuffer"
+  normal: Normaal
+  rush_10: +10m drukte
+  rush_20: +20m drukte
+  pause_30: 30m pauzeren
+  pause_today: Vandaag pauzeren
+  resume: Bestellingen hervatten
+  paused_notice: Nieuwe bestellingen gepauzeerd.
+  updated_notice: Keukentijden bijgewerkt.
+  update_error: Kon keukenstatus niet bijwerken.
+
+track_support:
+  handover_pin: Overdracht-PIN
+  handover_pin_hint: Deel deze 4-cijferige pincode aan de deur met je koerier.
+  message_kitchen: Bericht aan de keuken
+  message_kitchen_hint: Allergie-opmerking of snelle vraag over de bereiding? Bereik de keuken direct.
+  message_placeholder: Vraag de keuken naar ingrediënten of bereiding...
+  send: Versturen
+
+buyer_loyalty:
+  order_again_title: Opnieuw bestellen met één tik
+  reorder: Opnieuw bestellen
+  wallet_title: Tipami-tegoed & beloningen
+  credit_available: winkeltegoed beschikbaar
+  orders_progress: "{stamps} / {target} bestellingen · {reward} beloning"
+  redeem: Inwisselen
+  redeemed_notice: Beloning toegevoegd aan je Tipami-tegoed!
+  redeem_error: Kon stempelkaart niet inwisselen.
+  reorder_error: Kon dat winkelmandje niet opnieuw opbouwen.
+
+courier_offer_extra:
+  online: Online
+  offline: Offline
+  priority: Prioriteit
+  stacked_route: Gecombineerde rit
+  guaranteed_pay: Gegarandeerde vergoeding (100% voor jou)
+  fee_label: Vergoeding
+  tip_label: Fooi
+  peak_label: piekbonus
+  dropoff_label: Bezorging
+
+merchant_growth:
+  analytics_title: Prestaties van de laatste 30 dagen
+  orders: Bestellingen
+  gross_sales: Bruto menu-omzet
+  repeat_diners: Terugkerende gasten
+  saved_vs_apps: Bespaard vs. 25%-apps
+  top_dishes: Topgerechten op bestellingen & waardering
+  sold: verkocht
+  liked: positief
+  import_title: Snelle menu-import
+  import_hint: Plak je menutekst hieronder. Tipami herkent secties, prijzen, dieetlabels en allergenen automatisch.
+  import_label: Menutekst om te importeren
+  preview_dishes: Gerechten bekijken
+  import_items: "{count} gerechten importeren"
+  photos_title: Echte restaurant- & gerechtfoto's
+  photos_hint: Vervang voorbeeldfoto's door echte foto's uit je keuken. EXIF-gegevens worden automatisch verwijderd.
+  caption_label: Fotobijschrift
+  caption_placeholder: Bijschrift (bijv. Houtoven)
+  set_hero: Instellen als hoofdfoto
+  uploading: Uploaden...
+  upload_photo: Foto uploaden
+  loyalty_title: Stempelkaart
+  loyalty_hint: Beloon vaste buurtgasten direct zonder platformopslag.
+  orders_needed: Aantal bestellingen
+  reward_label: Beloning
+  min_order_label: Min. bestelling
+  save_program: Stempelkaart opslaan
+  printer_title: Keukenbonprinter
+  printer_hint: Stuur nieuwe bestelbonnen direct naar je ESC/POS-bonprinter.
+  save_printer: Printer opslaan
+  waitlist_title: Live wachtlijst voor gasten
+  waitlist_hint: Laat gasten via je Tipami-pagina aansluiten op je wachtlijst.
+  waitlist_enabled: Live wachtlijst ingeschakeld.
+  waitlist_paused: Wachtlijst gepauzeerd.
+  action_error: Kon wijzigingen niet opslaan. Probeer het opnieuw.

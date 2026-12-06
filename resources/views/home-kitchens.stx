@@ -3,14 +3,14 @@
  * Home kitchens, explained cleanly alongside live permitted neighborhood cooks
  * visitors can filter by city and open directly.
  */
-import { REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
+import { LOCATION_COOKIE, REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
 import { searchBusinesses } from '../../app/Actions/Business/search'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { requestQuery } from '../../app/Actions/Request/context'
+import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 
 const locale = currentLocale()
 const hkPrefix = locale === 'en' ? '' : `/${locale}`
-const region = resolveRegion(requestQuery().region, locale)
+const region = resolveRegion(requestQuery(), locale, requestCookie(LOCATION_COOKIE))
 
 const pageTitle = t('meta.home_kitchens_title')
 const pageDescription = t('meta.home_kitchens_description')
@@ -110,7 +110,7 @@ const eaterSteps = [
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-5xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-5xl" data-stx-content>
       <section class="mt-8 story-hero story-hero-kitchen">
         <span class="storefront-eyebrow">
           <i class="h-3.5 w-3.5 i-hugeicons-pot-01" aria-hidden="true"></i>

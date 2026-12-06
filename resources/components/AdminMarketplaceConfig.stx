@@ -173,6 +173,12 @@ void loadConfig()
   <p :if="status()" role="status" class="mt-4 font-medium text-[13px]" style="color: var(--mint-ink)">{{ status() }}</p>
   <p :if="error()" role="alert" class="mt-4 text-[13px]" style="color: var(--action)">{{ error() }}</p>
 
+  <div :if="loading()" role="status" class="grid gap-3 sm:grid-cols-2 mt-6">
+    <div class="h-14 rounded-2xl skeleton"></div>
+    <div class="h-14 rounded-2xl skeleton"></div>
+    <span class="sr-only">{{ say('common.loading', 'Loading') }}</span>
+  </div>
+
   <div :if="!loading()" class="mt-6 space-y-6">
     <div class="grid gap-3 sm:grid-cols-2">
       <button

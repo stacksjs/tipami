@@ -16,10 +16,10 @@
 import { orderProgressStrings } from '../../app/Actions/Locale/order-strings'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { exampleDeliveryReceipt } from '../../app/Actions/Order/example-receipt'
-import { requestQuery } from '../../app/Actions/Request/context'
+import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 import { noteFarmRegion } from '../../app/Actions/Business/farm-regions'
 import { searchBusinesses } from '../../app/Actions/Business/search'
-import { REGIONS, currencySymbol, resolveRegion } from '../../app/Actions/Business/regions'
+import { LOCATION_COOKIE, REGIONS, currencySymbol, regionQueryParams, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
 
 /*
@@ -45,11 +45,11 @@ function typeLabel(type: string): string {
  * language being served - German pages open on Wuppertal, English on Los
  * Angeles. See app/Actions/Business/regions.ts.
  */
-const region = resolveRegion(requestQuery().region, currentLocale())
+const region = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE))
 const regions = REGIONS
 const searchLocale = currentLocale()
 const discoverPath = searchLocale === 'en' ? '/discover' : '/' + searchLocale + '/discover'
-const discoverHref = discoverPath + '?region=' + region.slug
+const discoverHref = discoverPath + '?' + regionQueryParams(region)
 const homePathPrefix = searchLocale === 'en' ? '' : '/' + searchLocale
 const openHref = discoverHref + '&when=open'
 const farmHref = discoverHref + '&type=farm'
@@ -255,7 +255,7 @@ function typeIcon(type: string) {
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-7xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-7xl" data-stx-content>
       {{-- An order on its way comes before anything else on the page: it is
         the reason this person opened the app. Nothing is rendered, and no
         space is held, for everybody without one. --}}
@@ -284,8 +284,15 @@ function typeIcon(type: string) {
         </ActiveOrderBanner>
       </div>
 
-      {{-- Screenshot 9: Mode Tabs, Colorful Quick Category Tiles, and Horizontal Filter Pills --}}
+      {{-- Screenshot 9: Global Location Switcher, Mode Tabs, Quick Category Tiles, and Horizontal Filter Pills --}}
       <div class="mt-3 space-y-3" data-testid="home-quick-hub">
+        <div class="flex flex-wrap gap-2 items-center justify-between">
+          <LocationPicker currentCity="{{ region.name }}" currentCountry="{{ region.countryCode }}" targetPath="/" />
+          <a href="{{ homePathPrefix }}/partner#claim" class="inline-flex gap-1.5 items-center px-3 py-1.5 font-semibold text-[12.5px] rounded-full hover:opacity-80 transition-opacity" style="background: var(--paper-sunken); color: var(--ink-soft); border: 1px solid var(--line)">
+            <i class="h-3.5 w-3.5 i-hugeicons-store-01" aria-hidden="true"></i>
+            <span>{{ t('claim_funnel.own_a_restaurant') }}</span>
+          </a>
+        </div>
         <nav class="home-mode-tabs no-scrollbar" aria-label="{{ t('discover.fulfilment_label') }}">
           <a href="{{ discoverHref }}&amp;fulfilment=delivery" class="home-mode-tab" data-active="true">
             <i class="h-4 w-4 i-hugeicons-bicycle-01" aria-hidden="true"></i>
@@ -445,6 +452,7 @@ function typeIcon(type: string) {
           </a>
 
           @if (heroPlace)
+            <h2 class="sr-only">{{ t('home.browse_lead') }}</h2>
             <a href="{{ homePathPrefix }}/places/{{ heroPlace.slug }}" class="group hero-card hero-card-place">
               <div class="flex items-center justify-center cover" data-blur="{{ heroPlace.photoBlur }}" style="--h: {{ heroPlace.hue }}; --h2: {{ heroPlace.hueEnd }}">
                 <i class="cover-mark w-8 h-8 i-hugeicons-{{ heroPlace.icon }}" aria-hidden="true"></i>
@@ -799,7 +807,7 @@ function typeIcon(type: string) {
                   @foreach (farmCards as place)
                     <a href="{{ homePathPrefix }}/places/{{ place.slug }}" class="group home-farm-card">
                       <div class="flex items-center justify-center cover" data-blur="{{ place.photoBlur }}" style="--h: {{ place.hue }}; --h2: {{ place.hueEnd }}">
-                        <i class="cover-mark w-7 h-7 i-hugeicons-{{ place.icon }}"></i>
+                        <i class="cover-mark w-7 h-7 i-hugeicons-{{ place.icon }}" aria-hidden="true"></i>
                         <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 25vw, (min-width: 640px) 45vw, 92vw" alt="" loading="lazy" decoding="async" width="800" height="560">
                         <span class="cover-scrim"></span>
                       </div>
@@ -960,7 +968,7 @@ function typeIcon(type: string) {
       import { LIVE_STATUSES, orderProgress } from '../lib/order-progress'
 
       const signedInUser = state(false)
-      const tonightTab = state<'orders' | 'trending' | 'rescue' | 'open' | 'kitchens'>('orders')
+      const tonightTab = state<'orders' | 'trending' | 'rescue' | 'open' | 'kitchens'>(String({{ partnerCards.length > 0 ? 'orders' : 'trending' }}) as 'orders' | 'trending')
       const passToastDismissed = state(false)
       const passToastLabel = state(say('order_flow.home_pass_toast', 'Save 40% on a year of Co-op Pass'))
       void me().then(account => signedInUser.set(Boolean(account?.user)))

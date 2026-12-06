@@ -229,7 +229,7 @@ defineClientPayload({ operationLabels, showListingConnect })
 
   <div :if="failure()" class="flex flex-wrap gap-3 items-center mt-5 p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 rounded-2xl dark:border-red-900/60" role="alert">
     <p class="text-red-800 text-sm dark:text-red-200">{{ failure()?.message }}</p>
-    <a :if="failure()?.status === 401" href="/login" class="font-semibold text-red-900 text-sm underline dark:text-red-100">{{ t('nav.sign_in') }}</a>
+    <a :if="failure()?.status === 401" href="/account" class="font-semibold text-red-900 text-sm underline dark:text-red-100">{{ t('nav.sign_in') }}</a>
     <Button :if="failure()?.status !== 401 && failure()?.status !== 403" variant="secondary" @click="load">{{ t('common.retry') }}</Button>
   </div>
   <div :if="loading() && active() !== 'orderSupport' && active() !== 'paymentReview'" class="flex flex-col items-center mt-6 p-8 text-center bg-white dark:bg-gray-900/80 border border-gray-200/90 rounded-2xl dark:border-gray-800 shadow-xs" role="status">

@@ -158,14 +158,14 @@ void load()
     {{-- Interactive Map Preview Banner matching Screenshot 3 --}}
     <div class="map-preview-banner">
       <span class="map-preview-pin" style="left: 19%; top: 14%;" aria-hidden="true">
-        <i class="h-4 w-4 i-hugeicons-restaurant-01"></i>
+        <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
       </span>
       <span class="map-preview-user-dot" aria-hidden="true"></span>
       <span class="map-preview-pin" style="right: 14%; top: 18%;" aria-hidden="true">
-        <i class="h-4 w-4 i-hugeicons-restaurant-01"></i>
+        <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
       </span>
       <span class="map-preview-pin" style="right: 22%; bottom: 12%;" aria-hidden="true">
-        <i class="h-4 w-4 i-hugeicons-favourite"></i>
+        <i class="h-4 w-4 i-hugeicons-favourite" aria-hidden="true"></i>
       </span>
       <a
         :href="dineOutPrefix + '/discover?region=' + encodeURIComponent(activeRegion()) + '&fulfilment=dinein&map=1'"

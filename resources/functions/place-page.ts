@@ -174,19 +174,39 @@ export function placeHandlers(page: PlaceSignals) {
 
   async function sendClaim(): Promise<void> {
     const draft = page.claim()
-
-    const response = await send(`/api/businesses/${slug}/claim`, {
-      name: draft.name,
-      email: draft.email,
-      message: draft.message,
-    })
-
-    if (!response.ok) {
-      setClaim('error', (await response.json()).message)
+    if (draft.busy)
       return
-    }
 
-    page.claim.set({ ...draft, error: '', sent: true })
+    page.claim.set({ ...draft, busy: true, error: '' })
+    try {
+      const response = await send(`/api/businesses/${slug}/claim`, {
+        name: draft.name,
+        email: draft.email,
+        phone: draft.phone || '',
+        website: draft.website || '',
+        role: draft.role || 'owner',
+        intent: draft.intent || 'claim_orders',
+        message: draft.message || '',
+      })
+
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        page.claim.set({ ...page.claim(), busy: false, error: body?.message || say('common.error', 'Something went wrong.') })
+        return
+      }
+
+      page.claim.set({
+        ...page.claim(),
+        busy: false,
+        error: '',
+        sent: true,
+        referenceCode: String(body?.data?.referenceCode || ''),
+        domainVerified: Boolean(body?.data?.domainVerified),
+      })
+    }
+    catch {
+      page.claim.set({ ...page.claim(), busy: false, error: say('common.error', 'Something went wrong.') })
+    }
   }
 
   function stars(value: number): string {

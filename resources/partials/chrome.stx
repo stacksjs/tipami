@@ -1,13 +1,14 @@
 <script server>
-import { REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
+import { LOCATION_COOKIE, REGIONS, regionQueryParams, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { requestQuery } from '../../app/Actions/Request/context'
+import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 
-const navRegion = resolveRegion(requestQuery().region, currentLocale())
+const navRegion = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE))
 const navRegions = REGIONS
 const navLocale = currentLocale()
 const navPrefix = navLocale === 'en' ? '' : '/' + navLocale
 const navDiscoverAction = navPrefix + '/discover'
+const navRegionQuery = regionQueryParams(navRegion)
 const showHeaderSearch = typeof canonicalPath !== 'undefined' && canonicalPath !== '/discover'
 const chromeStrings = JSON.stringify({
   'header_tools.typeahead_places': t('header_tools.typeahead_places'),
@@ -59,6 +60,10 @@ const chromeStrings = JSON.stringify({
               ref="headerSearchInput"
               type="search"
               name="q"
+              role="combobox"
+              aria-autocomplete="list"
+              :aria-expanded="searchOpen() ? 'true' : 'false'"
+              aria-controls="header-search-typeahead"
               autocomplete="off"
               placeholder="{{ t('home.search_hint') }}"
               :value="searchQuery()"
@@ -74,8 +79,11 @@ const chromeStrings = JSON.stringify({
             <i class="flex-none h-3.5 w-3.5 i-hugeicons-location-01" style="color: var(--action)" aria-hidden="true"></i>
             <span class="sr-only">{{ t('region.label') }}</span>
             <select name="region" class="appearance-none storefront-header-select" style="appearance: none; -webkit-appearance: none; background: transparent; background-image: none">
+              @if (navRegion.isCustom)
+                <option value="{{ navRegion.slug }}" selected>{{ navRegion.name }}</option>
+              @endif
               @foreach (navRegions as market)
-                @if (market.slug === navRegion.slug)
+                @if (!navRegion.isCustom && market.slug === navRegion.slug)
                   <option value="{{ market.slug }}" selected>{{ market.name }}</option>
                 @else
                   <option value="{{ market.slug }}">{{ market.name }}</option>
@@ -90,10 +98,11 @@ const chromeStrings = JSON.stringify({
         </form>
 
         <div
+          id="header-search-typeahead"
           :if="searchOpen() && (hasTypeahead() || searchQuery().trim().length < 2)"
           x-cloak
           class="header-typeahead"
-          role="region"
+          role="listbox"
           aria-label="{{ t('search.label') }}"
         >
           <div :if="searchQuery().trim().length < 2">
@@ -118,7 +127,7 @@ const chromeStrings = JSON.stringify({
             <div class="header-typeahead-group">
               <p class="header-typeahead-label">{{ t('header_tools.quick_shortcuts') }}</p>
               <a
-                href="{{ navDiscoverAction }}?region={{ navRegion.slug }}&amp;when=open"
+                href="{{ navDiscoverAction }}?{{ navRegionQuery }}&amp;when=open"
                 class="header-typeahead-row"
                 :data-active="isRowActive('shortcut:open') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
@@ -127,7 +136,7 @@ const chromeStrings = JSON.stringify({
                 <span class="flex-1 font-medium truncate">{{ t('search.open_now') }}</span>
               </a>
               <a
-                href="{{ navDiscoverAction }}?region={{ navRegion.slug }}&amp;rescue=1"
+                href="{{ navDiscoverAction }}?{{ navRegionQuery }}&amp;rescue=1"
                 class="header-typeahead-row"
                 :data-active="isRowActive('shortcut:rescue') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
@@ -136,7 +145,7 @@ const chromeStrings = JSON.stringify({
                 <span class="flex-1 font-medium truncate">{{ t('tipami_features.rescue_tab') }}</span>
               </a>
               <a
-                href="{{ navDiscoverAction }}?region={{ navRegion.slug }}&amp;locals=1"
+                href="{{ navDiscoverAction }}?{{ navRegionQuery }}&amp;locals=1"
                 class="header-typeahead-row"
                 :data-active="isRowActive('shortcut:locals') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
@@ -145,7 +154,7 @@ const chromeStrings = JSON.stringify({
                 <span class="flex-1 font-medium truncate">{{ t('tipami_features.discover_mood_locals') }}</span>
               </a>
               <a
-                href="{{ navDiscoverAction }}?region={{ navRegion.slug }}&amp;fulfilment=delivery"
+                href="{{ navDiscoverAction }}?{{ navRegionQuery }}&amp;fulfilment=delivery"
                 class="header-typeahead-row"
                 :data-active="isRowActive('shortcut:delivery') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
@@ -287,6 +296,7 @@ const chromeStrings = JSON.stringify({
           <input
             type="search"
             name="q"
+            aria-label="{{ t('search.label') }}"
             autocomplete="off"
             placeholder="{{ t('home.search_hint') }}"
             :value="searchQuery()"
@@ -334,8 +344,6 @@ const chromeStrings = JSON.stringify({
       </div>
     </div>
   @endif
-
-  <span id="main-content" tabindex="-1"></span>
 </header>
 
 <ToastStack />

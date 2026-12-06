@@ -95,7 +95,7 @@ const canonicalPath = '/account'
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
       {{-- What this page's own script writes, already translated. --}}
       <div hidden data-i18n-strings="{{ clientStrings }}"></div>
       <div class="pb-24 pt-8 sm:pb-40 sm:pt-14">

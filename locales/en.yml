@@ -191,6 +191,7 @@ region:
   los-angeles: Los Angeles
   wuppertal: Wuppertal
   gescher: Gescher
+  nottuln: Nottuln
 
 business:
   menu: Menu
@@ -850,6 +851,9 @@ data_sources:
 common:
   cancel: Cancel
   save: Save
+  saving: Saving...
+  on: On
+  off: Off
   loading: Loading
   retry: Try again
   error: Something went wrong.
@@ -1326,6 +1330,7 @@ shares:
   pause_until: Pause until
 
 earnings:
+  number_locale: en-US
   kitchen_tip: "Tip for the kitchen"
   order_cancellation: "Order cancellation"
   tip: Tip
@@ -1546,6 +1551,7 @@ home_kitchen:
   safety_detail: Every cook lists local permit details (such as MEHKO in California or registered small-batch kitchens in Europe), clear allergens, and honest portion limits.
 
 checkout:
+  address: "Street address"
   fee_from: "from {amount}"
   earliest_arrival: "Earliest arrival"
   earliest_pickup: "Earliest pickup"
@@ -2798,6 +2804,8 @@ tipami_features:
   rescue_create_title: "List an evening rescue bag"
   rescue_create_btn: "Publish rescue bag"
   stamps_title: "Loyalty stamp card"
+  admin_loyalty_target: "Default stamps target"
+  admin_loyalty_percent: "Default reward (%)"
   stamps_progress: "{stamps} of {target} stamps collected"
   stamps_reward_pct: "After {target} orders: {percent}% off your next order"
   stamps_reward_cents: "After {target} orders: {reward} off your next order"
@@ -3032,6 +3040,7 @@ dine_out:
 pickup_map:
   spots_near_you: Pickup spots near you
   hide_map: Hide map
+  off_minimum: "off min. order"
 
 orders_screen:
   all_orders: All orders
@@ -3130,3 +3139,154 @@ order_flow:
   home_pass_apply: Co-op Pass benefits apply
   home_pass_toast: "Save {percent}% on a year of Co-op Pass"
   home_notifications: Notifications
+
+location:
+  pick_city: Choose city or country
+  search_placeholder: Search any city or country...
+  use_my_location: Use my current location
+  locating: Finding your city...
+  near_me: Near me
+  nearby: Nearby
+  gps_unavailable: Could not detect your location. Search any city above.
+  no_city_match: No matching city found. Try another spelling.
+  city_empty_title: "No places listed in {city} yet"
+  city_empty_body: "Tipami works in any city worldwide. Add or claim your restaurant in {city}, or browse an active hub below."
+
+filters_ux:
+  offers: Offers
+  under_30_min: Under 30 min
+  rating: Rating
+  any_rating: Any rating
+  price: Price
+  max_price: Max price tier
+  delivery_fee: Delivery fee
+  any_fee: Any delivery fee
+  under_fee: "Under {fee}"
+  dietary: Dietary
+  vegetarian: Vegetarian
+  gluten_free: Gluten-free
+  halal: Halal
+  dairy_free: Dairy-free
+  delivery_time: Delivery time
+  sort_fastest: Fastest delivery
+  sort_lowest_fee: Lowest delivery fee
+  show_results: "Show {count} places"
+  deal_badge: Deal
+
+claim_funnel:
+  own_a_restaurant: Own a restaurant? Claim free
+  own_this_place: Own this place? Claim it
+  badge_free: Free for restaurant owners
+  claim_your_restaurant: Claim your restaurant
+  place_card_title: Own or manage this place?
+  takes_60_seconds: Takes 60 seconds. Zero commission.
+  goal_label: What would you like to do?
+  intent_orders: Claim & take 0%-commission orders
+  intent_manage: Claim & manage hours and profile
+  intent_update: Suggest a quick info update
+  intent_remove: Request listing removal
+  role_label: Your role
+  role_owner: Owner
+  role_manager: General manager
+  role_chef: Chef / Kitchen lead
+  role_rep: Authorized representative
+  role_representative: Authorized representative
+  phone_placeholder: Phone number (optional)
+  website_placeholder: Restaurant website (optional, speeds up verification)
+  domain_fast_track_hint: Using an email on your restaurant domain fast-tracks verification.
+  confirmed_title: Claim received
+  domain_verified_note: Your business email domain matched this listing for fast-track review.
+  domain_verified_badge: Domain verified
+  hub_title: Claim your restaurant in 60 seconds
+  hub_subtitle: Search for your restaurant anywhere in the world to claim your free page, update hours and menu, or turn on 0%-commission direct ordering.
+  search_placeholder: Search your restaurant name, street, or city...
+  add_your_restaurant: Add your restaurant
+  already_claimed: Claimed
+  pending_review: Claim pending
+  claim_now: Claim now
+  add_new_title: Not listed yet? Add and claim your place
+  add_new_subtitle: Works in any city and country. We create your listing and start your owner verification right away.
+  country_code_placeholder: Country code (e.g. US, DE, NL, GB)
+  add_and_claim_submit: Add & claim restaurant
+  view_listing: Open your listing page
+
+kitchen_bar:
+  orders_paused: Orders paused
+  kitchen_live: "Kitchen live - {minutes} min prep"
+  paused_hint: Resumes automatically after pause window or whenever you tap Resume.
+  prep_breakdown: "Base {base}m + {bump}m busy buffer"
+  normal: Normal
+  rush_10: +10m rush
+  rush_20: +20m rush
+  pause_30: Pause 30m
+  pause_today: Pause today
+  resume: Resume orders
+  paused_notice: Incoming orders paused.
+  updated_notice: Kitchen timing updated.
+  update_error: Could not update kitchen status.
+
+track_support:
+  handover_pin: Handover PIN
+  handover_pin_hint: Share this 4-digit PIN with your courier at the door.
+  message_kitchen: Message the kitchen
+  message_kitchen_hint: Allergy note or quick prep question? Reach the kitchen directly.
+  message_placeholder: Ask the kitchen about ingredients or prep...
+  send: Send
+
+buyer_loyalty:
+  order_again_title: Order again in one tap
+  reorder: Reorder
+  wallet_title: Tipami wallet & rewards
+  credit_available: store credit available
+  orders_progress: "{stamps} / {target} orders · {reward} reward"
+  redeem: Redeem
+  redeemed_notice: Reward added to your Tipami credit wallet!
+  redeem_error: Could not redeem punch card.
+  reorder_error: Could not rebuild that basket.
+
+courier_offer_extra:
+  online: Online
+  offline: Offline
+  priority: Priority
+  stacked_route: Stacked route
+  guaranteed_pay: Guaranteed pay (100% yours)
+  fee_label: Fee
+  tip_label: Tip
+  peak_label: peak
+  dropoff_label: Dropoff
+
+merchant_growth:
+  analytics_title: Last 30 days performance
+  orders: Orders
+  gross_sales: Gross menu sales
+  repeat_diners: Repeat diners
+  saved_vs_apps: Saved vs 25% apps
+  top_dishes: Top dishes by orders & diner thumbs-up
+  sold: sold
+  liked: liked
+  import_title: Quick menu import
+  import_hint: Paste your menu text below. Tipami extracts sections, prices, dietary tags, and allergens automatically.
+  import_label: Menu text to import
+  preview_dishes: Preview dishes
+  import_items: "Import {count} items"
+  photos_title: Real restaurant & dish photos
+  photos_hint: Replace placeholder imagery with real photos from your kitchen. EXIF metadata is stripped automatically.
+  caption_label: Photo caption
+  caption_placeholder: Caption (e.g. Wood-fired oven)
+  set_hero: Set as hero photo
+  uploading: Uploading...
+  upload_photo: Upload photo
+  loyalty_title: Loyalty punch card
+  loyalty_hint: Reward repeat neighborhood regulars directly without platform markups.
+  orders_needed: Orders needed
+  reward_label: Reward
+  min_order_label: Min order
+  save_program: Save punch card
+  printer_title: Kitchen ticket printer
+  printer_hint: Send incoming order tickets directly to your ESC/POS thermal receipt printer.
+  save_printer: Save printer
+  waitlist_title: Live walk-in waitlist
+  waitlist_hint: Let diners join your table queue from your Tipami page.
+  waitlist_enabled: Live waitlist enabled.
+  waitlist_paused: Waitlist paused.
+  action_error: Could not save changes. Please try again.

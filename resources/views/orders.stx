@@ -76,7 +76,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
 
         <div :if="failed()" class="mt-10 storefront-empty" role="alert">
           <i class="h-8 w-8 i-hugeicons-alert-circle" aria-hidden="true"></i>
-          <h3>{{ t('common.error') }}</h3>
+          <h2>{{ t('common.error') }}</h2>
           <button type="button" @click="load()" class="storefront-secondary">
             <i class="h-4 w-4 i-hugeicons-refresh" aria-hidden="true"></i>
             {{ t('common.retry') }}

@@ -39,7 +39,7 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
       <div class="pb-24 pt-12 sm:pb-40">
         <h1 class="storefront-heading">{{ t('saved.title') }}</h1>
 

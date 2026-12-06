@@ -19,22 +19,23 @@
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 
+const pageLocale = currentLocale()
+const orderPrefix = pageLocale === 'en' ? '' : `/${pageLocale}`
 const pageTitle = t('meta.checkout_title')
 const pageDescription = t('meta.checkout_description')
 const canonicalPath = '/discover'
 </script>
 
 <!DOCTYPE html>
-<html lang="{{ currentLocale() }}">
+<html lang="{{ pageLocale }}">
   <head>
-    <meta name="robots" content="noindex, follow">
     @include('head')
   </head>
 
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-3xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-3xl" data-stx-content>
       <div class="py-24 text-center">
         <h1 class="font-semibold text-[26px] tracking-[-0.02em]">{{ t('order.moved_title') }}</h1>
         <p class="mt-3 mx-auto max-w-md leading-relaxed text-[15px]" style="color: var(--ink-soft)">{{ t('order.moved_body') }}</p>
@@ -44,12 +45,13 @@ const canonicalPath = '/discover'
           runs and for anyone who has none. --}}
         <a
           id="order-moved-link"
-          href="/discover"
+          :href="destination()"
+          href="{{ orderPrefix }}/discover"
           class="mt-8 group storefront-cta"
         >
           <span>{{ t('order.moved_link') }}</span>
           <span class="flex items-center justify-center h-7 w-7 rounded-full duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-transform group-hover:translate-x-0.5" style="background: rgba(255,255,255,0.2)">
-            <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01"></i>
+            <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
           </span>
         </a>
       </div>
@@ -67,16 +69,14 @@ const canonicalPath = '/discover'
        * path, because it arrives from the query string - which is to say, from
        * anyone who can get someone to click a link.
        */
+      const localeMatch = /^\/(de|nl)(?:\/|$)/.exec(location.pathname)
+      const localePrefix = localeMatch ? `/${localeMatch[1]}` : ''
       const asked = new URLSearchParams(location.search).get('business') || ''
       const slug = /^[a-z0-9-]{1,120}$/.test(asked) ? asked : ''
-      const destination = slug ? `/places/${slug}` : '/discover'
+      const target = slug ? `${localePrefix}/places/${slug}` : `${localePrefix}/discover`
+      const destination = state(target)
 
-      const link = document.getElementById('order-moved-link')
-
-      if (link)
-        link.href = destination
-
-      location.replace(destination)
+      location.replace(target)
     </script>
 
     @include('footer')

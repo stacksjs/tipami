@@ -1,4 +1,17 @@
+<script server>
+import { currentLocale, t } from '../../app/Actions/Locale/translate'
+
+const loyaltyStripPrefix = currentLocale() === 'en' ? '' : `/${currentLocale()}`
+const loyaltyStripStrings = JSON.stringify({
+  'buyer_loyalty.redeemed_notice': t('buyer_loyalty.redeemed_notice'),
+  'buyer_loyalty.redeem_error': t('buyer_loyalty.redeem_error'),
+  'buyer_loyalty.reorder_error': t('buyer_loyalty.reorder_error'),
+  'buyer_loyalty.orders_progress': t('buyer_loyalty.orders_progress', { stamps: '{stamps}', target: '{target}', reward: '{reward}' }),
+})
+</script>
+
 <script client lang="ts">
+import { say } from '../functions/i18n'
 import { WALLET_CHANGED, apiGet, money, send } from '../functions/session'
 
 const overview = state<{
@@ -10,6 +23,19 @@ const overview = state<{
 const shortcuts = state<Array<{ orderId: number, businessSlug: string, businessName: string, totalCents: number, currency: string, itemSummary: string }>>([])
 const notice = state('')
 const busySlug = state('')
+
+function localePrefix(): string {
+  const path = globalThis.location?.pathname ?? '/'
+  const match = /^\/(de|nl)(?:\/|$)/.exec(path)
+  return match ? `/${match[1]}` : ''
+}
+
+function cardProgressLabel(card: { stamps: number, targetStamps: number, rewardCents: number }): string {
+  return say('buyer_loyalty.orders_progress', '{stamps} / {target} orders · {reward} reward')
+    .replace('{stamps}', String(card.stamps))
+    .replace('{target}', String(card.targetStamps))
+    .replace('{reward}', money(card.rewardCents, overview()?.currency || 'usd'))
+}
 
 async function loadLoyaltyAndShortcuts() {
   try {
@@ -36,11 +62,14 @@ async function redeemCard(slug: string) {
     const res = await send(`/api/loyalty/${encodeURIComponent(slug)}/redeem`, {})
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
-      notice.set(json.message ?? 'Could not redeem punch card.')
+      notice.set(json.message ?? say('buyer_loyalty.redeem_error', 'Could not redeem punch card.'))
       return
     }
-    notice.set('Reward added to your Tipami credit wallet!')
+    notice.set(say('buyer_loyalty.redeemed_notice', 'Reward added to your Tipami credit wallet!'))
     await loadLoyaltyAndShortcuts()
+  }
+  catch {
+    notice.set(say('buyer_loyalty.redeem_error', 'Could not redeem punch card.'))
   }
   finally {
     busySlug.set('')
@@ -49,18 +78,23 @@ async function redeemCard(slug: string) {
 
 async function reorderShortcut(orderId: number) {
   notice.set('')
-  const res = await send(`/api/orders/${orderId}/reorder`, {})
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    notice.set(json.message ?? 'Could not rebuild that basket.')
-    return
-  }
-  if (json.data?.businessSlug) {
-    try {
-      localStorage.setItem(`tipami.reorder.${json.data.businessSlug}`, JSON.stringify(json.data.lines ?? []))
+  try {
+    const res = await send(`/api/orders/${orderId}/reorder`, {})
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      notice.set(json.message ?? say('buyer_loyalty.reorder_error', 'Could not rebuild that basket.'))
+      return
     }
-    catch {}
-    globalThis.location.href = `/places/${encodeURIComponent(json.data.businessSlug)}?reorder=1`
+    if (json.data?.businessSlug) {
+      try {
+        localStorage.setItem(`tipami.reorder.${json.data.businessSlug}`, JSON.stringify(json.data.lines ?? []))
+      }
+      catch {}
+      globalThis.location.href = `${localePrefix()}/places/${encodeURIComponent(json.data.businessSlug)}?reorder=1`
+    }
+  }
+  catch {
+    notice.set(say('buyer_loyalty.reorder_error', 'Could not rebuild that basket.'))
   }
 }
 
@@ -69,10 +103,10 @@ loadLoyaltyAndShortcuts()
 </script>
 
 <template>
-  <div :if="overview() || shortcuts().length > 0" class="mt-8 space-y-6">
+  <div :if="overview() || shortcuts().length > 0" data-i18n-strings="{{ loyaltyStripStrings }}" data-prefix="{{ loyaltyStripPrefix }}" class="mt-8 space-y-6">
     {{-- 1-Tap Order Again Strip --}}
     <section :if="shortcuts().length > 0" aria-labelledby="quick-reorder-title">
-      <h2 id="quick-reorder-title" class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">Order again in one tap</h2>
+      <h2 id="quick-reorder-title" class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('buyer_loyalty.order_again_title') }}</h2>
       <div class="grid gap-3 sm:grid-cols-2 mt-3">
         <div :for="item in shortcuts()" x-cloak class="flex gap-3 items-center justify-between p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
           <div class="min-w-0">
@@ -80,7 +114,7 @@ loadLoyaltyAndShortcuts()
             <p class="mt-0.5 text-[12px] truncate" style="color: var(--ink-soft)">{{ item.itemSummary }}</p>
           </div>
           <button type="button" @click="reorderShortcut(item.orderId)" class="shrink-0 storefront-cta storefront-cta-small">
-            <i class="mr-1 h-3.5 w-3.5 i-hugeicons-repeat" aria-hidden="true"></i>Reorder
+            <i class="mr-1 h-3.5 w-3.5 i-hugeicons-repeat" aria-hidden="true"></i>{{ t('buyer_loyalty.reorder') }}
           </button>
         </div>
       </div>
@@ -90,10 +124,10 @@ loadLoyaltyAndShortcuts()
     <section :if="(overview()?.walletBalanceCents ?? 0) > 0 || (overview()?.cards?.length ?? 0) > 0" class="p-5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
       <div class="flex flex-wrap gap-4 items-center justify-between">
         <div>
-          <p class="font-medium text-[12px] tracking-[0.16em] uppercase" style="color: var(--ink-soft)">Tipami wallet & rewards</p>
+          <p class="font-medium text-[12px] tracking-[0.16em] uppercase" style="color: var(--ink-soft)">{{ t('buyer_loyalty.wallet_title') }}</p>
           <p class="mt-1 font-semibold tabular-nums text-[22px]">
             {{ money(overview()?.walletBalanceCents ?? 0, overview()?.currency || 'usd') }}
-            <span class="font-normal text-[13px]" style="color: var(--ink-soft)">store credit available</span>
+            <span class="font-normal text-[13px]" style="color: var(--ink-soft)">{{ t('buyer_loyalty.credit_available') }}</span>
           </p>
         </div>
       </div>
@@ -103,10 +137,10 @@ loadLoyaltyAndShortcuts()
           <div>
             <p class="font-medium text-[14px]">{{ card.businessName }}</p>
             <p class="tabular-nums text-[12px]" style="color: var(--ink-soft)">
-              {{ card.stamps }} / {{ card.targetStamps }} orders · {{ money(card.rewardCents, overview()?.currency || 'usd') }} reward
+              {{ cardProgressLabel(card) }}
             </p>
           </div>
-          <button :if="card.readyToRedeem" type="button" :disabled="busySlug() === card.businessSlug" @click="redeemCard(card.businessSlug)" class="storefront-cta storefront-cta-small">Redeem</button>
+          <button :if="card.readyToRedeem" type="button" :disabled="busySlug() === card.businessSlug" @click="redeemCard(card.businessSlug)" class="storefront-cta storefront-cta-small">{{ t('buyer_loyalty.redeem') }}</button>
         </div>
       </div>
 

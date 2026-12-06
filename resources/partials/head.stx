@@ -15,14 +15,32 @@ const headLocale = currentLocale()
 const headOrigin = storefrontOrigin()
 const headPrefix = headLocale === 'en' ? '' : `/${headLocale}`
 const headPath = typeof canonicalPath !== 'undefined' && canonicalPath ? String(canonicalPath) : '/'
-const headCanonicalUrl = `${headOrigin}${headPrefix}${headPath === '/' ? (headPrefix ? '/' : '/') : headPath}`
+const normalizedHeadPath = headPath.startsWith('/') ? headPath : `/${headPath}`
+const headCanonicalUrl = `${headOrigin}${headPrefix}${normalizedHeadPath}`
+const headHrefEn = `${headOrigin}${normalizedHeadPath}`
+const headHrefDe = `${headOrigin}/de${normalizedHeadPath}`
+const headHrefNl = `${headOrigin}/nl${normalizedHeadPath}`
 const headOgLocale = headLocale === 'de' ? 'de_DE' : headLocale === 'nl' ? 'nl_NL' : 'en_US'
+const headOgAlternates = ['en_US', 'de_DE', 'nl_NL'].filter(code => code !== headOgLocale)
 const headOgType = typeof ogType !== 'undefined' && ogType ? String(ogType) : 'website'
 const headOgImage = typeof ogImage !== 'undefined' && ogImage
   ? (String(ogImage).startsWith('http') ? String(ogImage) : `${headOrigin}${String(ogImage)}`)
   : `${headOrigin}/social/og.jpg`
+const headOgImageType = /\.png(?:\?|$)/i.test(headOgImage)
+  ? 'image/png'
+  : /\.webp(?:\?|$)/i.test(headOgImage)
+    ? 'image/webp'
+    : 'image/jpeg'
 const headOgImageAlt = typeof ogImageAlt !== 'undefined' && ogImageAlt ? String(ogImageAlt) : t('meta.social_alt')
-const headStructuredData = typeof structuredDataJson !== 'undefined' && structuredDataJson ? String(structuredDataJson) : ''
+const headNeedsMapStyles = typeof includeMapStyles !== 'undefined' && Boolean(includeMapStyles)
+const headStructuredData = typeof structuredDataJson !== 'undefined' && structuredDataJson
+  ? String(structuredDataJson)
+      .replace(/</g, '\\u003c')
+      .replace(/>/g, '\\u003e')
+      .replace(/&/g, '\\u0026')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029')
+  : ''
 </script>
 
 {{-- Shared <head> for every Tipami page.
@@ -35,6 +53,10 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 <meta name="description" content="{{ pageDescription }}">
 <title>{{ pageTitle }}</title>
 <link rel="canonical" href="{{ headCanonicalUrl }}">
+<link rel="alternate" hreflang="en" href="{{ headHrefEn }}">
+<link rel="alternate" hreflang="de" href="{{ headHrefDe }}">
+<link rel="alternate" hreflang="nl" href="{{ headHrefNl }}">
+<link rel="alternate" hreflang="x-default" href="{{ headHrefEn }}">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/images/logos/tipami.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -46,14 +68,14 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 <meta property="og:type" content="{{ headOgType }}">
 <meta property="og:url" content="{{ headCanonicalUrl }}">
 <meta property="og:locale" content="{{ headOgLocale }}">
-<meta property="og:locale:alternate" content="en_US">
-<meta property="og:locale:alternate" content="de_DE">
-<meta property="og:locale:alternate" content="nl_NL">
+@foreach (headOgAlternates as altLocale)
+  <meta property="og:locale:alternate" content="{{ altLocale }}">
+@endforeach
 <meta property="og:title" content="{{ pageTitle }}">
 <meta property="og:description" content="{{ pageDescription }}">
 <meta property="og:image" content="{{ headOgImage }}">
 <meta property="og:image:secure_url" content="{{ headOgImage }}">
-<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:type" content="{{ headOgImageType }}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{{ headOgImageAlt }}">
@@ -81,18 +103,15 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-{{-- Cover photography is served from Unsplash's image CDN, one host for every
-  card on the page, so the handshake is worth getting out of the way early. --}}
-<link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-
-{{-- Map tiles, likewise. Only the pages with a map pay for the tiles, but the
-  handshake is cheap and the map is the slowest thing on the page it is on. --}}
-{{-- Self-hosted vector tiles load from this origin (/api/tiles/{z}/{x}/{y}.pbf). --}}
+{{-- Self-hosted cover photography and vector tiles load from this origin. --}}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap">
 
 {{-- The package stylesheet positions map panes and tiles. `sync:map-css`
-  copies it into the standard STX static assets for this release. --}}
-<link rel="stylesheet" href="/assets/styles/ts-maps.css">
+  copies it into the standard STX static assets for this release. Only load it
+  on pages that mount a map so non-map routes skip 65 KB of render-blocking CSS. --}}
+@if (headNeedsMapStyles)
+  <link rel="stylesheet" href="/assets/styles/ts-maps.css">
+@endif
 <link rel="stylesheet" href="/assets/styles/storefront.css">
 
 <style>
@@ -103,13 +122,15 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
        tangerine and the teal. A card is told from the page by a hairline and
        a soft shadow, not by a second background. */
     --ink: #1c1c1e;
-    --ink-soft: #6b6b73;
-    --ink-faint: #a0a0a8;
+    --ink-soft: #5f5f66;
+    --ink-faint: #73737c;
     --paper: #ffffff;
     --paper-raised: #ffffff;
     --paper-sunken: #f5f5f7;
     --line: rgba(28, 28, 30, 0.08);
     --line-strong: rgba(28, 28, 30, 0.14);
+    --control-highlight: rgba(255, 255, 255, 0.72);
+    --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
     /* Tangerine. It marks the small things that lead the eye - the save heart,
        a switch that is on, the icon in a tile - and is never the ground under
@@ -121,7 +142,7 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
     /* Teal is for information and for the links that lead to more of it: a
        rating, a time, a distance, "Details". --info is the hue deep enough to
        read as text; --info-fill is the brighter one a star or a dot is. */
-    --info: #0b8478;
+    --info: #08695f;
     --info-fill: #2ec4b6;
     --info-soft: #e2f6f3;
 
@@ -132,7 +153,7 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 
     /* The rating chip: a teal star on a pale teal tile. */
     --mint: #e2f6f3;
-    --mint-ink: #0b8478;
+    --mint-ink: #08695f;
     /* The same tile under a status word ("holding", "active"). Templates have
        asked for this name for a while; it was never declared, so those
        statuses were drawn with no ground at all. */
@@ -170,12 +191,13 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
   :root[data-theme='dark'] {
     --ink: #f5f5f6;
     --ink-soft: #a3a3ab;
-    --ink-faint: #6e6e76;
+    --ink-faint: #92929c;
     --paper: #19191b;
     --paper-raised: #222225;
     --paper-sunken: #2b2b2f;
     --line: rgba(255, 255, 255, 0.09);
     --line-strong: rgba(255, 255, 255, 0.16);
+    --control-highlight: rgba(255, 255, 255, 0.14);
     --accent: #ff7447;
     --accent-soft: rgba(255, 116, 71, 0.16);
     --info: #5fd6ca;
@@ -206,9 +228,10 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
     :root:not([data-theme='light']) {
       --ink: #f5f5f6;
       --ink-soft: #a3a3ab;
-      --ink-faint: #6e6e76;
+      --ink-faint: #92929c;
       --paper: #19191b;
       --paper-raised: #222225;
+      --control-highlight: rgba(255, 255, 255, 0.14);
       --paper-sunken: #2b2b2f;
       --line: rgba(255, 255, 255, 0.09);
       --line-strong: rgba(255, 255, 255, 0.16);
@@ -1230,40 +1253,40 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 
   Kept in the head partial so one list covers every page that renders a card. --}}
 <div hidden aria-hidden="true">
-  <i class="i-hugeicons-restaurant-01"></i><i class="i-hugeicons-coffee-01"></i>
-  <i class="i-hugeicons-plant-01"></i><i class="i-hugeicons-bread-01"></i>
-  <i class="i-hugeicons-shopping-basket-01"></i><i class="i-hugeicons-drink"></i>
-  <i class="i-hugeicons-sushi-01"></i><i class="i-hugeicons-noodles"></i>
-  <i class="i-hugeicons-rice-bowl-01"></i><i class="i-hugeicons-pizza-01"></i>
-  <i class="i-hugeicons-hamburger-01"></i><i class="i-hugeicons-egg-fried"></i>
-  <i class="i-hugeicons-taco-01"></i><i class="i-hugeicons-fish-food"></i>
-  <i class="i-hugeicons-shellfish"></i><i class="i-hugeicons-steak"></i>
-  <i class="i-hugeicons-salad"></i><i class="i-hugeicons-organic-food"></i>
-  <i class="i-hugeicons-vegetarian-food"></i><i class="i-hugeicons-ice-cream-01"></i>
-  <i class="i-hugeicons-tea"></i><i class="i-hugeicons-croissant"></i>
-  <i class="i-hugeicons-carrot"></i><i class="i-hugeicons-apple-01"></i>
-  <i class="i-hugeicons-french-fries-01"></i><i class="i-hugeicons-cheese"></i>
-  <i class="i-hugeicons-user-circle"></i><i class="i-hugeicons-google"></i>
-  <i class="i-hugeicons-apple"></i><i class="i-hugeicons-github"></i>
-  <i class="i-hugeicons-facebook-01"></i><i class="i-hugeicons-bookmark-02"></i>
-  <i class="i-hugeicons-delivery-truck-01"></i><i class="i-hugeicons-star"></i>
-  <i class="i-hugeicons-money-bag-02"></i><i class="i-hugeicons-checkmark-circle-02"></i>
-  <i class="i-hugeicons-favourite"></i><i class="i-hugeicons-plus-sign"></i>
-  <i class="i-hugeicons-minus-sign"></i><i class="i-hugeicons-target-02"></i>
-  <i class="i-hugeicons-arrow-expand-01"></i><i class="i-hugeicons-cancel-01"></i>
-  <i class="i-hugeicons-maps-location-01"></i><i class="i-hugeicons-dish-01"></i>
-  <i class="i-hugeicons-money-03"></i><i class="i-hugeicons-time-04"></i>
-  <i class="i-hugeicons-sort-by-down-01"></i><i class="i-hugeicons-leaf-01"></i>
-  <i class="i-hugeicons-store-01"></i><i class="i-hugeicons-flash"></i>
-  <i class="i-hugeicons-mail-01"></i><i class="i-hugeicons-navigation-03"></i>
-  <i class="i-hugeicons-help-circle"></i><i class="i-hugeicons-clock-01"></i>
-  <i class="i-hugeicons-search-01"></i><i class="i-hugeicons-location-01"></i>
-  <i class="i-hugeicons-bicycle-01"></i><i class="i-hugeicons-home-01"></i>
-  <i class="i-hugeicons-dashboard-square-01"></i><i class="i-hugeicons-menu-01"></i>
-  <i class="i-hugeicons-shopping-bag-02"></i><i class="i-hugeicons-shopping-cart-01"></i>
-  <i class="i-hugeicons-user-add-01"></i><i class="i-hugeicons-compass-01"></i>
-  <i class="i-hugeicons-fire"></i><i class="i-hugeicons-package"></i>
-  <i class="i-hugeicons-discount-tag-01"></i>
+  <i class="i-hugeicons-restaurant-01" aria-hidden="true"></i><i class="i-hugeicons-coffee-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-plant-01" aria-hidden="true"></i><i class="i-hugeicons-bread-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-shopping-basket-01" aria-hidden="true"></i><i class="i-hugeicons-drink" aria-hidden="true"></i>
+  <i class="i-hugeicons-sushi-01" aria-hidden="true"></i><i class="i-hugeicons-noodles" aria-hidden="true"></i>
+  <i class="i-hugeicons-rice-bowl-01" aria-hidden="true"></i><i class="i-hugeicons-pizza-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-hamburger-01" aria-hidden="true"></i><i class="i-hugeicons-egg-fried" aria-hidden="true"></i>
+  <i class="i-hugeicons-taco-01" aria-hidden="true"></i><i class="i-hugeicons-fish-food" aria-hidden="true"></i>
+  <i class="i-hugeicons-shellfish" aria-hidden="true"></i><i class="i-hugeicons-steak" aria-hidden="true"></i>
+  <i class="i-hugeicons-salad" aria-hidden="true"></i><i class="i-hugeicons-organic-food" aria-hidden="true"></i>
+  <i class="i-hugeicons-vegetarian-food" aria-hidden="true"></i><i class="i-hugeicons-ice-cream-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-tea" aria-hidden="true"></i><i class="i-hugeicons-croissant" aria-hidden="true"></i>
+  <i class="i-hugeicons-carrot" aria-hidden="true"></i><i class="i-hugeicons-apple-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-french-fries-01" aria-hidden="true"></i><i class="i-hugeicons-cheese" aria-hidden="true"></i>
+  <i class="i-hugeicons-user-circle" aria-hidden="true"></i><i class="i-hugeicons-google" aria-hidden="true"></i>
+  <i class="i-hugeicons-apple" aria-hidden="true"></i><i class="i-hugeicons-github" aria-hidden="true"></i>
+  <i class="i-hugeicons-facebook-01" aria-hidden="true"></i><i class="i-hugeicons-bookmark-02" aria-hidden="true"></i>
+  <i class="i-hugeicons-delivery-truck-01" aria-hidden="true"></i><i class="i-hugeicons-star" aria-hidden="true"></i>
+  <i class="i-hugeicons-money-bag-02" aria-hidden="true"></i><i class="i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+  <i class="i-hugeicons-favourite" aria-hidden="true"></i><i class="i-hugeicons-plus-sign" aria-hidden="true"></i>
+  <i class="i-hugeicons-minus-sign" aria-hidden="true"></i><i class="i-hugeicons-target-02" aria-hidden="true"></i>
+  <i class="i-hugeicons-arrow-expand-01" aria-hidden="true"></i><i class="i-hugeicons-cancel-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-maps-location-01" aria-hidden="true"></i><i class="i-hugeicons-dish-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-money-03" aria-hidden="true"></i><i class="i-hugeicons-time-04" aria-hidden="true"></i>
+  <i class="i-hugeicons-sort-by-down-01" aria-hidden="true"></i><i class="i-hugeicons-leaf-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-store-01" aria-hidden="true"></i><i class="i-hugeicons-flash" aria-hidden="true"></i>
+  <i class="i-hugeicons-mail-01" aria-hidden="true"></i><i class="i-hugeicons-navigation-03" aria-hidden="true"></i>
+  <i class="i-hugeicons-help-circle" aria-hidden="true"></i><i class="i-hugeicons-clock-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-search-01" aria-hidden="true"></i><i class="i-hugeicons-location-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-bicycle-01" aria-hidden="true"></i><i class="i-hugeicons-home-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-dashboard-square-01" aria-hidden="true"></i><i class="i-hugeicons-menu-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-shopping-bag-02" aria-hidden="true"></i><i class="i-hugeicons-shopping-cart-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-user-add-01" aria-hidden="true"></i><i class="i-hugeicons-compass-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-fire" aria-hidden="true"></i><i class="i-hugeicons-package" aria-hidden="true"></i>
+  <i class="i-hugeicons-discount-tag-01" aria-hidden="true"></i>
 </div>
 
 <script>

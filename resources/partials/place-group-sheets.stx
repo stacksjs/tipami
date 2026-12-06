@@ -32,7 +32,7 @@ import { Drawer as StorefrontDrawer } from '@stacksjs/components'
         <input id="group-member-name" autocomplete="given-name" maxlength="40" :value="groupFlow().name" @input="setGroupName($event.target.value)" class="mt-1 checkout-input">
       </label>
       <p :if="groupFlow().error" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ groupFlow().error }}</p>
-      <button type="submit" class="mt-4 w-full storefront-cta">{{ t('group_order.join_cta') }}</button>
+      <button type="submit" :disabled="groupFlow().busy" class="mt-4 w-full storefront-cta">{{ t('group_order.join_cta') }}</button>
     </form>
 
     <div :if="groupFlow().sheet === 'share'">

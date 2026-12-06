@@ -6,7 +6,9 @@
  * makes every page responsible for importing something only the partial needs
  * - a page that forgets renders key names. Its own import cannot be forgotten.
  */
-import { t } from '../../app/Actions/Locale/translate'
+import { currentLocale, t } from '../../app/Actions/Locale/translate'
+
+const codeSheetPrefix = currentLocale() === 'en' ? '' : `/${currentLocale()}`
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */
 const operatorNothing = t('operator.nothing_to_manage')
@@ -16,9 +18,9 @@ const operatorNothing = t('operator.nothing_to_manage')
 
   Each QR code is fetched from the merchant-only codes API. The server creates
   an SVG so a printout remains sharp at any size. --}}
-    <main class="mx-auto px-4 sm:px-8 max-w-5xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-5xl" data-stx-content>
       <section class="pb-8 pt-8 no-print">
-        <a :if="slug()" :href="'/manage?business=' + encodeURIComponent(slug())" class="inline-flex gap-1.5 items-center mb-3 font-medium text-[13px] hover:opacity-75 transition-opacity" style="color: var(--action)">
+        <a :if="slug()" :href="'{{ codeSheetPrefix }}/manage?business=' + encodeURIComponent(slug())" class="inline-flex gap-1.5 items-center mb-3 font-medium text-[13px] hover:opacity-75 transition-opacity" style="color: var(--action)">
           <i class="h-4 w-4 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
           {{ t('manage.title') }}
         </a>

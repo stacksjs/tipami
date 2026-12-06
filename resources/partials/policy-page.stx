@@ -6,7 +6,7 @@
   <body>
     @include('chrome')
 
-    <main class="mx-auto pb-20 pt-10 px-4 sm:pt-14 sm:px-8 max-w-3xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto pb-20 pt-10 px-4 sm:pt-14 sm:px-8 max-w-3xl" data-stx-content>
       <article class="max-w-2xl">
         <a href="/account" class="inline-flex gap-2 items-center text-[14px] underline underline-offset-4">
           <i aria-hidden="true" class="h-4 w-4 i-hugeicons-arrow-left-02"></i>

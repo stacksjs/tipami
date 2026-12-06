@@ -1,10 +1,10 @@
 <script server>
-import { resolveRegion } from '../../app/Actions/Business/regions'
+import { LOCATION_COOKIE, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { requestQuery } from '../../app/Actions/Request/context'
+import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 
 const pageLocale = currentLocale()
-const searchRegion = resolveRegion(requestQuery().region, pageLocale)
+const searchRegion = resolveRegion(requestQuery(), pageLocale, requestCookie(LOCATION_COOKIE))
 const searchPrefix = pageLocale === 'en' ? '' : `/${pageLocale}`
 const pageTitle = `${t('search_hub.title')} - Tipami`
 const pageDescription = t('meta.discover_description').replace('{region}', searchRegion.name)
@@ -25,7 +25,8 @@ defineClientPayload({
   <body>
     @include('chrome')
 
-    <main id="main-content" class="mx-auto pb-28 pt-5 px-4 sm:px-6 max-w-3xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto pb-28 pt-5 px-4 sm:px-6 max-w-3xl" data-stx-content>
+      <h1 class="sr-only">{{ t('search_hub.title') }}</h1>
       <form
         action="{{ searchPrefix }}/discover"
         method="get"
@@ -35,12 +36,13 @@ defineClientPayload({
         @submit="onSubmit()"
       >
         <input type="hidden" name="region" value="{{ searchRegion.slug }}">
-        <a href="{{ searchPrefix }}/" class="inline-flex items-center justify-center h-8 w-8 rounded-full hover:opacity-75" aria-label="{{ t('common.back') }}">
+        <a href="{{ searchPrefix }}/" class="inline-flex items-center justify-center h-11 w-11 rounded-full hover:opacity-75" aria-label="{{ t('common.back') }}">
           <i class="h-5 w-5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
         </a>
         <input
           type="search"
           name="q"
+          aria-label="{{ t('search_hub.placeholder') }}"
           autofocus
           autocomplete="off"
           placeholder="{{ t('search_hub.placeholder') }}"
@@ -52,12 +54,12 @@ defineClientPayload({
         <button
           :if="query()"
           type="button"
-          class="inline-flex items-center justify-center h-7 w-7 rounded-full"
+          class="inline-flex items-center justify-center h-11 w-11 rounded-full"
           style="background: var(--line); color: var(--ink)"
           aria-label="{{ t('discover.clear_search') }}"
           @click="onInput('')"
         >
-          <i class="h-3.5 w-3.5 i-hugeicons-cancel-01" aria-hidden="true"></i>
+          <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
         </button>
       </form>
 

@@ -1,4 +1,17 @@
+<script server>
+import { t } from '../../app/Actions/Locale/translate'
+
+const kitchenBarStrings = JSON.stringify({
+  'kitchen_bar.paused_notice': t('kitchen_bar.paused_notice'),
+  'kitchen_bar.updated_notice': t('kitchen_bar.updated_notice'),
+  'kitchen_bar.update_error': t('kitchen_bar.update_error'),
+  'kitchen_bar.kitchen_live': t('kitchen_bar.kitchen_live', { minutes: '{minutes}' }),
+  'kitchen_bar.prep_breakdown': t('kitchen_bar.prep_breakdown', { base: '{base}', bump: '{bump}' }),
+})
+</script>
+
 <script client lang="ts">
+import { say } from '../functions/i18n'
 import { apiGet, send } from '../functions/session'
 
 const slug = useReactiveProp<string>('slug', '')
@@ -28,7 +41,9 @@ async function loadStatus() {
       status.set(json.data ?? null)
     }
   }
-  catch {}
+  catch {
+    notice.set(say('kitchen_bar.update_error', 'Could not update kitchen status.'))
+  }
 }
 
 async function applyBusy(payload: { pauseMinutes?: number, pauseRestOfDay?: boolean, busyPrepBumpMinutes?: number }) {
@@ -41,15 +56,31 @@ async function applyBusy(payload: { pauseMinutes?: number, pauseRestOfDay?: bool
     const res = await send(`/api/merchant/${encodeURIComponent(currentSlug)}/busy-mode`, payload)
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
-      notice.set(json.message ?? 'Could not update kitchen status.')
+      notice.set(json.message ?? say('kitchen_bar.update_error', 'Could not update kitchen status.'))
       return
     }
     status.set(json.data ?? null)
-    notice.set(json.data?.ordersPaused ? 'Incoming orders paused.' : 'Kitchen timing updated.')
+    notice.set(json.data?.ordersPaused
+      ? say('kitchen_bar.paused_notice', 'Incoming orders paused.')
+      : say('kitchen_bar.updated_notice', 'Kitchen timing updated.'))
+  }
+  catch {
+    notice.set(say('kitchen_bar.update_error', 'Could not update kitchen status.'))
   }
   finally {
     saving.set(false)
   }
+}
+
+function liveLabel(): string {
+  return say('kitchen_bar.kitchen_live', 'Kitchen live - {minutes} min prep')
+    .replace('{minutes}', String(status()?.effectivePrepMinutes ?? 0))
+}
+
+function breakdownLabel(): string {
+  return say('kitchen_bar.prep_breakdown', 'Base {base}m + {bump}m busy buffer')
+    .replace('{base}', String(status()?.basePrepMinutes ?? 0))
+    .replace('{bump}', String(status()?.busyPrepBumpMinutes ?? 0))
 }
 
 effect(() => {
@@ -59,18 +90,18 @@ effect(() => {
 </script>
 
 <template>
-  <section :if="status()" class="mt-6 p-4 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+  <section :if="status()" data-i18n-strings="{{ kitchenBarStrings }}" class="mt-6 p-4 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
     <div class="flex flex-wrap gap-3 items-center justify-between">
       <div class="flex gap-2.5 items-center">
         <i class="h-5 w-5 i-hugeicons-clock-01" style="color: var(--accent)" aria-hidden="true"></i>
         <div>
           <p class="font-semibold text-[14px]">
-            <span :if="status()?.ordersPaused" style="color: var(--accent)">Orders paused</span>
-            <span :if="!status()?.ordersPaused">Kitchen live - {{ status()?.effectivePrepMinutes ?? 0 }} min prep</span>
+            <span :if="status()?.ordersPaused" style="color: var(--accent)">{{ t('kitchen_bar.orders_paused') }}</span>
+            <span :if="!status()?.ordersPaused">{{ liveLabel() }}</span>
           </p>
           <p class="text-[12px]" style="color: var(--ink-soft)">
-            <span :if="status()?.ordersPaused">Resumes automatically after pause window or whenever you tap Resume.</span>
-            <span :if="!status()?.ordersPaused">Base {{ status()?.basePrepMinutes ?? 0 }}m + {{ status()?.busyPrepBumpMinutes ?? 0 }}m busy buffer</span>
+            <span :if="status()?.ordersPaused">{{ t('kitchen_bar.paused_hint') }}</span>
+            <span :if="!status()?.ordersPaused">{{ breakdownLabel() }}</span>
           </p>
         </div>
       </div>
@@ -80,45 +111,45 @@ effect(() => {
           type="button"
           :disabled="saving()"
           @click="applyBusy({ busyPrepBumpMinutes: 0 })"
-          class="!px-3 !py-1 !min-h-8 text-[12px] !rounded-full pill"
+          class="!px-3.5 !py-2 !min-h-11 text-[12px] !rounded-full pill"
           :aria-pressed="status()?.busyPrepBumpMinutes === 0 ? 'true' : 'false'"
-        >Normal</button>
+        >{{ t('kitchen_bar.normal') }}</button>
         <button
           type="button"
           :disabled="saving()"
           @click="applyBusy({ busyPrepBumpMinutes: 10 })"
-          class="!px-3 !py-1 !min-h-8 text-[12px] !rounded-full pill"
+          class="!px-3.5 !py-2 !min-h-11 text-[12px] !rounded-full pill"
           :aria-pressed="status()?.busyPrepBumpMinutes === 10 ? 'true' : 'false'"
-        >+10m rush</button>
+        >{{ t('kitchen_bar.rush_10') }}</button>
         <button
           type="button"
           :disabled="saving()"
           @click="applyBusy({ busyPrepBumpMinutes: 20 })"
-          class="!px-3 !py-1 !min-h-8 text-[12px] !rounded-full pill"
+          class="!px-3.5 !py-2 !min-h-11 text-[12px] !rounded-full pill"
           :aria-pressed="status()?.busyPrepBumpMinutes === 20 ? 'true' : 'false'"
-        >+20m rush</button>
+        >{{ t('kitchen_bar.rush_20') }}</button>
 
         <button
           :if="!status()?.ordersPaused"
           type="button"
           :disabled="saving()"
           @click="applyBusy({ pauseMinutes: 30 })"
-          class="!px-3 !py-1 !min-h-8 text-[12px] !rounded-full pill"
-        >Pause 30m</button>
+          class="!px-3.5 !py-2 !min-h-11 text-[12px] !rounded-full pill"
+        >{{ t('kitchen_bar.pause_30') }}</button>
         <button
           :if="!status()?.ordersPaused"
           type="button"
           :disabled="saving()"
           @click="applyBusy({ pauseRestOfDay: true })"
-          class="!px-3 !py-1 !min-h-8 text-[12px] !rounded-full pill"
-        >Pause today</button>
+          class="!px-3.5 !py-2 !min-h-11 text-[12px] !rounded-full pill"
+        >{{ t('kitchen_bar.pause_today') }}</button>
         <button
           :if="status()?.ordersPaused"
           type="button"
           :disabled="saving()"
           @click="applyBusy({ pauseMinutes: 0 })"
           class="storefront-cta storefront-cta-small"
-        >Resume orders</button>
+        >{{ t('kitchen_bar.resume') }}</button>
       </div>
     </div>
 

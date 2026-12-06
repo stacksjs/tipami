@@ -110,7 +110,7 @@ const structuredDataJson = JSON.stringify({
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-5xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-5xl" data-stx-content>
       <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
       <section class="mt-8 story-hero story-hero-farm">

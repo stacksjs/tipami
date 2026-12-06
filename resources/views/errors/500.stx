@@ -19,7 +19,7 @@ const canonicalPath = '/500'
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-3xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-3xl" data-stx-content>
       <div class="py-16 sm:py-24">
         <section class="text-center console-hero">
           <div class="inline-flex items-center justify-center mx-auto h-14 w-14 rounded-2xl" style="background: var(--accent-soft); color: var(--action)">

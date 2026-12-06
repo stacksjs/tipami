@@ -31,6 +31,7 @@ const clientStrings = JSON.stringify({
   'checkout.dropoff_hand': t('checkout.dropoff_hand'),
 })
 
+const includeMapStyles = true
 const trackLocale = currentLocale()
 const trackPrefix = trackLocale === 'en' ? '' : `/${trackLocale}`
 const pageTitle = t('meta.track_title')
@@ -47,7 +48,7 @@ const canonicalPath = '/track'
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
       <div class="pb-24 pt-12 sm:pb-40">
         {{-- What this page's own script writes, already translated. --}}
         <div hidden ref="trackingCopy" data-i18n-strings="{{ clientStrings }}"></div>

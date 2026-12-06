@@ -15,7 +15,7 @@ defineClientPayload({ editorLocale })
   </head>
   <body>
     @include('chrome')
-    <main class="mx-auto pb-20 pt-8 px-4 sm:pt-12 sm:px-8 max-w-3xl w-full" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto pb-20 pt-8 px-4 sm:pt-12 sm:px-8 max-w-3xl w-full" data-stx-content>
       <div class="console-hero">
         <a :href="backPath" class="inline-flex gap-1.5 items-center font-medium text-[13px] hover:opacity-75 transition-opacity" style="color: var(--action)">
           <i class="h-4 w-4 i-hugeicons-arrow-left-01" aria-hidden="true"></i>

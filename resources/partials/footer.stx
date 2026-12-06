@@ -1,11 +1,11 @@
 <script server>
-import { REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
+import { LOCATION_COOKIE, REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { requestQuery } from '../../app/Actions/Request/context'
+import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 
 const footerLocale = currentLocale()
 const footerPrefix = footerLocale === 'en' ? '' : '/' + footerLocale
-const footerRegion = resolveRegion(requestQuery().region, footerLocale)
+const footerRegion = resolveRegion(requestQuery(), footerLocale, requestCookie(LOCATION_COOKIE))
 const footerOrdersHref = `${footerPrefix}/orders`
 const footerSavedHref = `${footerPrefix}/saved`
 const footerLoginOrdersHref = `${footerPrefix}/account?next=${encodeURIComponent(footerOrdersHref)}`
@@ -104,7 +104,7 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
           <button
             type="button"
             class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-300 transition-all lang-option"
-            :aria-current="themeMode() === 'system' ? 'true' : 'false'"
+            :aria-pressed="themeMode() === 'system' ? 'true' : 'false'"
             @click="setTheme('system')"
           >
             <i class="h-3.5 w-3.5 i-hugeicons-computer" aria-hidden="true"></i>
@@ -113,7 +113,7 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
           <button
             type="button"
             class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-300 transition-all lang-option"
-            :aria-current="themeMode() === 'light' ? 'true' : 'false'"
+            :aria-pressed="themeMode() === 'light' ? 'true' : 'false'"
             @click="setTheme('light')"
           >
             <i class="h-3.5 w-3.5 i-hugeicons-sun-01" aria-hidden="true"></i>
@@ -122,7 +122,7 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
           <button
             type="button"
             class="inline-flex gap-1.5 items-center px-2.5 py-1.5 rounded-full duration-300 transition-all lang-option"
-            :aria-current="themeMode() === 'dark' ? 'true' : 'false'"
+            :aria-pressed="themeMode() === 'dark' ? 'true' : 'false'"
             @click="setTheme('dark')"
           >
             <i class="h-3.5 w-3.5 i-hugeicons-moon-02" aria-hidden="true"></i>
@@ -192,7 +192,7 @@ function setTheme(mode) {
     transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out), transform 140ms var(--ease-out);
   }
 
-  .lang-option:hover:not([aria-current='true']) {
+  .lang-option:hover:not([aria-current='true']):not([aria-pressed='true']) {
     background: color-mix(in srgb, var(--ink) 6%, transparent);
     color: var(--ink);
   }
@@ -201,7 +201,8 @@ function setTheme(mode) {
     transform: scale(.97);
   }
 
-  .lang-option[aria-current='true'] {
+  .lang-option[aria-current='true'],
+  .lang-option[aria-pressed='true'] {
     background: var(--sel);
     color: var(--sel-ink);
     font-weight: 600;

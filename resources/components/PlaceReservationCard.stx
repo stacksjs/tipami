@@ -183,7 +183,7 @@ void loadSlots()
     <div class="reservation-ticket-card">
       <div class="flex gap-3.5 items-center">
         <span class="reservation-ticket-seal" aria-hidden="true">
-          <i class="h-6 w-6 i-hugeicons-calendar-03"></i>
+          <i class="h-6 w-6 i-hugeicons-calendar-03" aria-hidden="true"></i>
         </span>
         <div class="flex-1 min-w-0">
           <p class="font-medium text-[12.5px] opacity-75">{{ t('dine_out.reservation_kicker') }}</p>
@@ -193,7 +193,7 @@ void loadSlots()
           <p class="flex flex-wrap gap-1.5 items-center mt-0.5 text-[13.5px] opacity-80">
             <span>{{ everydayLabel }}</span>
             <button type="button" class="inline-flex items-center opacity-70 hover:opacity-100" aria-label="{{ t('common.info') }}" @click="infoOpen.set(!infoOpen())">
-              <i class="h-4 w-4 i-hugeicons-information-circle"></i>
+              <i class="h-4 w-4 i-hugeicons-information-circle" aria-hidden="true"></i>
             </button>
           </p>
         </div>

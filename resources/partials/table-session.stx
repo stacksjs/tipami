@@ -56,7 +56,7 @@ const canonicalPath = '/t'
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-3xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-3xl" data-stx-content>
       <div class="pb-24 pt-10 sm:pb-40">
         {{-- What this page's own script writes, already translated. --}}
         <div hidden data-i18n-strings="{{ clientStrings }}"></div>
@@ -132,7 +132,7 @@ const canonicalPath = '/t'
               >
                 <span>{{ session().rounds.length > 0 ? say('table.add_round', 'Order more') : say('table.see_menu', 'See the menu') }}</span>
                 <span class="flex items-center justify-center h-7 w-7 rounded-full duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-transform group-hover:translate-x-0.5" style="background: rgba(255,255,255,0.2)">
-                  <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01"></i>
+                  <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
                 </span>
               </a>
               <a :href="'tipami://t/' + encodeURIComponent(token())" class="md:hidden storefront-cta-small storefront-secondary">

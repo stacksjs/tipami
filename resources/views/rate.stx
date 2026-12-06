@@ -56,7 +56,7 @@ const canonicalPath = '/rate'
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-2xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-2xl" data-stx-content>
       <div class="pb-10 pt-10 sm:pb-24">
         {{-- What this page's own script writes, already translated. --}}
         <div hidden data-i18n-strings="{{ clientStrings }}"></div>

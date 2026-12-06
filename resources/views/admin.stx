@@ -80,7 +80,7 @@ const canonicalPath = '/admin'
   <body>
     @include('chrome')
 
-    <main class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto px-4 sm:px-8 max-w-4xl" data-stx-content>
       <div class="pb-24 pt-10 sm:pb-40">
         <div class="console-hero">
           <div class="flex flex-wrap gap-4 items-start justify-between">

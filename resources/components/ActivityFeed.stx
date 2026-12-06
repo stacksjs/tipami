@@ -391,7 +391,7 @@ void load()
     </div>
 
     <button :if="nextOffset() !== null && !loading()" x-cloak type="button" class="activity-more" :disabled="loadingMore()" @click="showMore()">
-      <span class="activity-more-mark" aria-hidden="true"><i class="h-4 w-4 i-hugeicons-refresh"></i></span>
+      <span class="activity-more-mark" aria-hidden="true"><i class="h-4 w-4 i-hugeicons-refresh" aria-hidden="true"></i></span>
       {{ strShowMore }}
     </button>
   </div>

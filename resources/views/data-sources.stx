@@ -16,7 +16,7 @@ const canonicalPath = '/data-sources'
   <body>
     @include('chrome')
 
-    <main class="mx-auto pb-20 pt-10 px-4 sm:pt-14 sm:px-8 max-w-3xl" data-stx-content>
+    <main id="main-content" tabindex="-1" class="mx-auto pb-20 pt-10 px-4 sm:pt-14 sm:px-8 max-w-3xl" data-stx-content>
       <article class="max-w-2xl">
         <h1 class="break-words font-semibold text-[clamp(1.7rem,5vw,3.25rem)] tracking-[-0.035em]">{{ heading }}</h1>
         <p class="mt-4 leading-relaxed text-[17px]">{{ pageDescription }}</p>

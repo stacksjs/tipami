@@ -247,8 +247,8 @@ effect(() => {
     <section :if="order()?.dropoffPinCode" class="p-5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
       <div class="flex gap-3 items-center justify-between">
         <div>
-          <p class="font-medium text-[12px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">Handover PIN</p>
-          <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">Share this 4-digit PIN with your courier at the door.</p>
+          <p class="font-medium text-[12px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">{{ t('track_support.handover_pin') }}</p>
+          <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('track_support.handover_pin_hint') }}</p>
         </div>
         <p class="font-semibold tabular-nums text-[28px] tracking-[0.2em]" style="color: var(--accent)">{{ order()?.dropoffPinCode }}</p>
       </div>
@@ -258,9 +258,9 @@ effect(() => {
     <section :if="mine() && kitchenOpen()" class="p-5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
       <div class="flex gap-2 items-center">
         <i class="h-4 w-4 i-hugeicons-message-01" style="color: var(--accent)" aria-hidden="true"></i>
-        <h2 class="font-semibold text-[15px]">Message the kitchen</h2>
+        <h2 class="font-semibold text-[15px]">{{ t('track_support.message_kitchen') }}</h2>
       </div>
-      <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">Allergy note or quick prep question? Reach the kitchen directly.</p>
+      <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('track_support.message_kitchen_hint') }}</p>
 
       <div :if="kitchenMessages().length > 0" class="overflow-y-auto mt-3 space-y-2 max-h-48">
         <div
@@ -274,13 +274,14 @@ effect(() => {
       <form class="flex gap-2 mt-3" @submit.prevent="sendKitchenMessage()">
         <input
           type="text"
+          aria-label="{{ t('track_support.message_kitchen') }}"
           :value="draftMessage()"
           @input="draftMessage.set($event.target.value)"
-          placeholder="Ask the kitchen about ingredients or prep..."
+          placeholder="{{ t('track_support.message_placeholder') }}"
           class="flex-1 px-4 py-2.5 text-[14px] rounded-full"
           style="background: var(--paper); border: 1px solid var(--line)"
         >
-        <button type="submit" :disabled="sendingMsg()" class="storefront-cta storefront-cta-small">Send</button>
+        <button type="submit" :disabled="sendingMsg() || !draftMessage().trim()" class="storefront-cta storefront-cta-small">{{ t('track_support.send') }}</button>
       </form>
     </section>
 

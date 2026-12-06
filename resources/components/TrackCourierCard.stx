@@ -20,7 +20,7 @@ import { t } from '../../app/Actions/Locale/translate'
     <div class="courier-card">
       <div class="courier-card-face" aria-hidden="true">
         <span class="courier-card-initials">{{ initials() }}</span>
-        <span :if="courier().likedPercent !== null" class="tabular-nums courier-card-liked">{{ courier().likedPercent }}% <i class="h-3.5 w-3.5 i-hugeicons-thumbs-up"></i></span>
+        <span :if="courier().likedPercent !== null" class="tabular-nums courier-card-liked">{{ courier().likedPercent }}% <i class="h-3.5 w-3.5 i-hugeicons-thumbs-up" aria-hidden="true"></i></span>
       </div>
 
       <div class="min-w-0">
