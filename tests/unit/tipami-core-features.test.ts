@@ -413,9 +413,10 @@ describe('Tipami 10 core product features', () => {
 
   test('recent search history deduplicates case-insensitively, caps at eight, and clears cleanly', () => {
     const store = new Map<string, string>()
-    const original = globalThis.localStorage
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
     Object.defineProperty(globalThis, 'localStorage', {
       configurable: true,
+      writable: true,
       value: {
         getItem: (key: string) => store.get(key) ?? null,
         setItem: (key: string, value: string) => { store.set(key, value) },
@@ -440,7 +441,10 @@ describe('Tipami 10 core product features', () => {
       expect(readRecentSearches()).toEqual([])
     }
     finally {
-      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: original })
+      if (original)
+        Object.defineProperty(globalThis, 'localStorage', original)
+      else
+        delete (globalThis as any).localStorage
     }
   })
 

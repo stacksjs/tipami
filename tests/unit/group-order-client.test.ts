@@ -137,12 +137,18 @@ function build() {
 }
 
 const held = new Map<string, string>()
-const original = { fetch: globalThis.fetch, location: Object.getOwnPropertyDescriptor(globalThis, 'location'), history: Object.getOwnPropertyDescriptor(globalThis, 'history') }
+const original = {
+  fetch: globalThis.fetch,
+  document: Object.getOwnPropertyDescriptor(globalThis, 'document'),
+  localStorage: Object.getOwnPropertyDescriptor(globalThis, 'localStorage'),
+  location: Object.getOwnPropertyDescriptor(globalThis, 'location'),
+  history: Object.getOwnPropertyDescriptor(globalThis, 'history'),
+}
 
 function visit(search: string): void {
   const location = { search, origin: 'https://tipami.example.invalid', href: `https://tipami.example.invalid/places/nonna-pia${search}`, pathname: '/places/nonna-pia' }
-  Object.defineProperty(globalThis, 'location', { configurable: true, value: location })
-  Object.defineProperty(globalThis, 'history', { configurable: true, value: {
+  Object.defineProperty(globalThis, 'location', { configurable: true, writable: true, value: location })
+  Object.defineProperty(globalThis, 'history', { configurable: true, writable: true, value: {
     state: null,
     replaceState: (_state: unknown, _title: string, href: string) => {
       const url = new URL(href)
@@ -160,8 +166,8 @@ async function settle(): Promise<void> {
 beforeEach(() => {
   held.clear()
   // `send` reads the CSRF cookie, and the poll asks whether anybody is looking.
-  ;(globalThis as any).document = { cookie: '', visibilityState: 'visible' }
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+  Object.defineProperty(globalThis, 'document', { configurable: true, writable: true, value: { cookie: '', visibilityState: 'visible' } })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: {
     getItem: (key: string) => held.get(key) ?? null,
     setItem: (key: string, value: string) => { held.set(key, String(value)) },
     removeItem: (key: string) => { held.delete(key) },
@@ -171,10 +177,22 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.fetch = original.fetch
+  if (original.document)
+    Object.defineProperty(globalThis, 'document', original.document)
+  else
+    delete (globalThis as any).document
+  if (original.localStorage)
+    Object.defineProperty(globalThis, 'localStorage', original.localStorage)
+  else
+    delete (globalThis as any).localStorage
   if (original.location)
     Object.defineProperty(globalThis, 'location', original.location)
+  else
+    delete (globalThis as any).location
   if (original.history)
     Object.defineProperty(globalThis, 'history', original.history)
+  else
+    delete (globalThis as any).history
 })
 
 describe('othersInGroup', () => {

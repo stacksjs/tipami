@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
 import { cartHandlers, newFlow, REVIEW_SECONDS } from '../../resources/functions/cart'
 
 /**
@@ -145,11 +145,26 @@ function storedCart(key = CART_KEY): any {
  * Adding a line asks the server to re-price the basket. The quote is covered
  * by its own tests; here it only has to not be a network call.
  */
+const originalGlobals = {
+  document: Object.getOwnPropertyDescriptor(globalThis, 'document'),
+  localStorage: Object.getOwnPropertyDescriptor(globalThis, 'localStorage'),
+  fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch'),
+}
+
 beforeEach(() => {
   storage = fakeStorage()
   ;(globalThis as any).document = { cookie: '' }
   ;(globalThis as any).localStorage = storage
   ;(globalThis as any).fetch = async () => new Response(JSON.stringify({ data: null }), { status: 200 })
+})
+
+afterAll(() => {
+  for (const [key, desc] of Object.entries(originalGlobals)) {
+    if (desc)
+      Object.defineProperty(globalThis, key, desc)
+    else
+      Reflect.deleteProperty(globalThis, key)
+  }
 })
 
 describe('adding from a menu row', () => {

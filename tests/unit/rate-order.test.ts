@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
 import { MAX_DISH_PHOTOS, newRatingForm, rateHandlers } from '../../resources/functions/rate-order'
 import { rateLink, ratePath, tipPath } from '../../resources/lib/order-links'
 
@@ -53,6 +53,12 @@ function build(code = 'abc123') {
 let sent: Sent[]
 let answer: (request: Sent) => Response
 
+const originalRateGlobals = {
+  document: Object.getOwnPropertyDescriptor(globalThis, 'document'),
+  localStorage: Object.getOwnPropertyDescriptor(globalThis, 'localStorage'),
+  fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch'),
+}
+
 beforeEach(() => {
   sent = []
   answer = () => Response.json({ data: ORDER })
@@ -63,6 +69,15 @@ beforeEach(() => {
     const request = { url, method: init.method ?? 'GET', body, headers: (init.headers ?? {}) as Record<string, string> }
     sent.push(request)
     return answer(request)
+  }
+})
+
+afterAll(() => {
+  for (const [key, desc] of Object.entries(originalRateGlobals)) {
+    if (desc)
+      Object.defineProperty(globalThis, key, desc)
+    else
+      Reflect.deleteProperty(globalThis, key)
   }
 })
 

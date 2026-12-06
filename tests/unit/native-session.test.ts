@@ -123,6 +123,7 @@ test('authenticates the native shell from its secure store and removes the old W
 
   try {
     const session = await import('../../resources/functions/session')
+    session.resetNativeSessionForTests()
     const key = `tipami.session:${origin}`
     expect(await session.loadAuthToken()).toBe('')
     expect(browser.get('tipami.auth')).toBe('legacy-demo-token')

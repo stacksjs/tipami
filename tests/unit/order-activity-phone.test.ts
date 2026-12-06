@@ -1,5 +1,5 @@
 import type { OrderActivityFarewell, OrderActivityOptions } from '../../resources/lib/order-activity-state'
-import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
 
 /*
  * An order's Live Activity, from the phone's side.
@@ -36,16 +36,25 @@ const bridge = {
   pushToken: async () => null,
 }
 
-// A module mock is the whole process's, so everything else the package
-// exports stays as it is for whichever test file runs next.
+// Capture the real function values BEFORE mock.module replaces the live ESM
+// namespace bindings, then restore delegation once this file finishes so later
+// tests (e.g. native-session.test.ts) read window.craft normally.
 const mobile = await import('@stacksjs/mobile')
+const realCraftRoot = mobile.craftRoot
+const realHasNativeMobileHost = mobile.hasNativeMobileHost
+const realWhenBridgeReady = mobile.whenBridgeReady
+let mockActive = true
 
 mock.module('@stacksjs/mobile', () => ({
   ...mobile,
-  craftRoot: () => ({ platform: 'ios', liveActivity: bridge }),
-  hasNativeMobileHost: () => true,
-  whenBridgeReady: async () => true,
+  craftRoot: () => mockActive ? ({ platform: 'ios', liveActivity: bridge }) : realCraftRoot(),
+  hasNativeMobileHost: () => mockActive ? true : realHasNativeMobileHost(),
+  whenBridgeReady: (timeoutMs?: number) => mockActive ? Promise.resolve(true) : realWhenBridgeReady(timeoutMs),
 }))
+
+afterAll(() => {
+  mockActive = false
+})
 
 const { finishOrderActivity, orderActivityId, settleOrderActivities, syncOrderActivity } = await import('../../resources/lib/order-activity')
 
@@ -74,6 +83,7 @@ function delivered(minutesAgo: number, now: number): OrderActivityFarewell {
 }
 
 beforeEach(async () => {
+  mockActive = true
   // Whatever an earlier test left held or running.
   await syncOrderActivity(null)
   calls.length = 0

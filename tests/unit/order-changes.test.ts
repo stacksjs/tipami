@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
 import { newChangeSheet, orderChangeHandlers } from '../../resources/functions/order-changes'
 
 /**
@@ -66,6 +66,12 @@ function quoteFor(body: any, extra: Record<string, unknown> = {}) {
 
 const BASE = '/api/orders/track/code123/adjustments'
 
+const originalChangeGlobals = {
+  document: Object.getOwnPropertyDescriptor(globalThis, 'document'),
+  localStorage: Object.getOwnPropertyDescriptor(globalThis, 'localStorage'),
+  fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch'),
+}
+
 beforeEach(() => {
   calls = []
   answers = {
@@ -84,6 +90,15 @@ beforeEach(() => {
     const answer = answers[`${method} ${url}`]
     const { status = 200, ...payload } = (typeof answer === 'function' ? await answer(body) : answer) ?? { status: 404, message: 'No such route.' }
     return new Response(JSON.stringify(payload), { status })
+  }
+})
+
+afterAll(() => {
+  for (const [key, desc] of Object.entries(originalChangeGlobals)) {
+    if (desc)
+      Object.defineProperty(globalThis, key, desc)
+    else
+      Reflect.deleteProperty(globalThis, key)
   }
 })
 

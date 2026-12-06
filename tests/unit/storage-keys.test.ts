@@ -1,5 +1,8 @@
-import { beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { adoptLegacyStorage, resetLegacyStorageAdoption, storageKey } from '../../resources/lib/storage-keys'
+
+const originalLocal = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+const originalSession = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
 
 function memoryStorage(entries: Record<string, string>): Storage {
   const map = new Map(Object.entries(entries))
@@ -14,11 +17,23 @@ function memoryStorage(entries: Record<string, string>): Storage {
 }
 
 function install(local: Storage, session: Storage): void {
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: local })
-  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: session })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: local })
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, writable: true, value: session })
 }
 
 beforeEach(() => resetLegacyStorageAdoption())
+
+afterEach(() => {
+  if (originalLocal)
+    Object.defineProperty(globalThis, 'localStorage', originalLocal)
+  else
+    delete (globalThis as any).localStorage
+
+  if (originalSession)
+    Object.defineProperty(globalThis, 'sessionStorage', originalSession)
+  else
+    delete (globalThis as any).sessionStorage
+})
 
 test('what a Smakelo-era build stored is found again under tipami', () => {
   const local = memoryStorage({

@@ -63,6 +63,11 @@ const browserAuthKey = 'tipami.auth'
 let nativeToken = ''
 let nativeSession: Promise<void> | undefined
 
+export function resetNativeSessionForTests(): void {
+  nativeToken = ''
+  nativeSession = undefined
+}
+
 function browserToken(): string {
   try {
     return localStorage.getItem(browserAuthKey) ?? ''
@@ -278,11 +283,19 @@ export function takeSocialSignInReturn(): { code: string | null } | null {
   return { code }
 }
 
-/** Cents to something a person reads, in the market's currency. */
+/** Cents to something a person reads, in the market's currency and active locale. */
 export function money(cents: number, currency = 'usd'): string {
-  const symbol = currency === 'eur' ? '€' : '$'
-
-  return `${symbol}${(Math.abs(Number(cents) || 0) / 100).toFixed(2)}`
+  const code = String(currency || 'usd').trim().toUpperCase()
+  const amount = Math.abs(Number(cents) || 0) / 100
+  const docLang = typeof document !== 'undefined' ? document.documentElement?.lang : ''
+  const locale = docLang === 'de' ? 'de-DE' : docLang === 'nl' ? 'nl-NL' : 'en-US'
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency: code }).format(amount)
+  }
+  catch {
+    const symbol = code === 'EUR' ? '€' : code === 'GBP' ? '£' : code === 'JPY' ? '¥' : '$'
+    return `${symbol}${amount.toFixed(2)}`
+  }
 }
 
 /** GET, carrying the same tokens `send` does. */
