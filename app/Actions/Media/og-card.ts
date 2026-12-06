@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import type { Font } from 'ts-images'
 import { loadFont, parseColor, renderSocialCard } from 'ts-images'
 import { projectPath } from '@stacksjs/path'
@@ -67,7 +67,10 @@ function cacheSet(key: string, bytes: Uint8Array): void {
 function localPublicFile(webPath: string | null | undefined): string | undefined {
   if (!webPath || !webPath.startsWith('/'))
     return undefined
-  const candidate = join(projectPath('public'), webPath.replace(/^\/+/, ''))
+  const publicDir = resolve(projectPath('public'))
+  const candidate = resolve(publicDir, webPath.replace(/^\/+/, ''))
+  if (candidate !== publicDir && !candidate.startsWith(`${publicDir}${sep}`))
+    return undefined
   if (existsSync(candidate) && /\.(?:jpe?g|png|webp)$/i.test(candidate))
     return candidate
   return undefined

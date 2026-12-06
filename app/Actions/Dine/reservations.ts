@@ -330,6 +330,12 @@ export async function createTableReservation(
   if (!availability.profile.reservationOffer.enabled)
     return { ok: false, status: 409, reason: `${availability.businessName} is not taking dine-out reservations right now.` }
 
+  const chosenSlot = availability.slots.find(s => s.time === valid.time)
+  if (!chosenSlot)
+    return { ok: false, status: 422, reason: 'Choose one of the available reservation times.' }
+  if (chosenSlot.seatsAvailable < valid.partySize)
+    return { ok: false, status: 409, reason: 'That reservation time is full. Please pick another slot.' }
+
   const business = await db.selectFrom('businesses')
     .where('slug', '=', slug)
     .where('deleted_at', 'is', null)
@@ -342,8 +348,18 @@ export async function createTableReservation(
   const uuid = crypto.randomUUID()
   const code = confirmationCode()
   const offer = availability.profile.reservationOffer
+  const maxSeatsPerSlot = 24
 
-  const inserted = await db.transaction(async () => {
+  const result = await db.transaction(async () => {
+    const bookedRows = await db.unsafe(`
+      SELECT COALESCE(SUM(party_size), 0) AS seats
+      FROM table_reservations
+      WHERE business_id = ? AND reserved_date = ? AND time_slot = ? AND status IN ('confirmed', 'seated')
+    `, [Number(business.id), valid.date, valid.time]).execute() as unknown as Array<{ seats?: number }>
+    const currentlyBooked = Number(bookedRows[0]?.seats ?? 0)
+    if (maxSeatsPerSlot > 0 && currentlyBooked + valid.partySize > maxSeatsPerSlot)
+      return { ok: false as const, status: 409 as const, reason: 'That reservation time just filled up. Please pick another slot.' }
+
     await db.insertInto('table_reservations').values({
       uuid,
       business_id: Number(business.id),
@@ -360,15 +376,19 @@ export async function createTableReservation(
       notes: valid.notes,
     } as never).executeTakeFirst()
 
-    return await db.selectFrom('table_reservations')
+    const row = await db.selectFrom('table_reservations')
       .where('uuid', '=', uuid)
       .selectAll()
       .executeTakeFirst() as Record<string, unknown>
+    return { ok: true as const, row }
   }, sqliteWriteOptions())
+
+  if (!result.ok)
+    return result
 
   return {
     ok: true,
-    reservation: shapeReservation(inserted, business.slug, business.name),
+    reservation: shapeReservation(result.row, business.slug, business.name),
   }
 }
 

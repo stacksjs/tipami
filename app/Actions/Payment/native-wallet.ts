@@ -56,6 +56,8 @@ export async function prepareNativePaymentSheet(
   ]
   if (Number(order.delivery_fee ?? 0) > 0)
     lineItems.push({ label: 'Delivery (100% to courier)', amountCents: Number(order.delivery_fee) })
+  if (Number(order.priority_fee_cents ?? 0) > 0)
+    lineItems.push({ label: 'Priority delivery', amountCents: Number(order.priority_fee_cents) })
   if (Number(order.service_fee_cents ?? 0) > 0)
     lineItems.push({ label: 'Tipami service fee', amountCents: Number(order.service_fee_cents) })
   if (Number(order.tax_amount ?? 0) > 0)
@@ -64,6 +66,8 @@ export async function prepareNativePaymentSheet(
     lineItems.push({ label: 'Courier tip', amountCents: Number(order.tip_amount) })
   if (Number(order.store_tip_cents ?? 0) > 0)
     lineItems.push({ label: 'Kitchen tip', amountCents: Number(order.store_tip_cents) })
+  if (Number(order.checkout_wallet_cents ?? 0) > 0)
+    lineItems.push({ label: 'Wallet credit', amountCents: -Number(order.checkout_wallet_cents) })
 
   return {
     ok: true,
@@ -75,7 +79,7 @@ export async function prepareNativePaymentSheet(
       appleMerchantId: process.env.APPLE_PAY_MERCHANT_ID || 'merchant.org.tipami.app',
       countryCode: business?.market_slug === 'nordrhein-westfalen' ? 'DE' : 'US',
       currencyCode: String(order.currency ?? 'usd').toUpperCase(),
-      totalCents: Number(order.total_amount ?? 0),
+      totalCents: Number(setup.amountCents ?? order.total_amount ?? 0),
       lineItems,
     },
   }

@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { db } from '@stacksjs/database/runtime'
 
 /**
@@ -11,7 +11,11 @@ import { db } from '@stacksjs/database/runtime'
  */
 
 function relaySecret(): string {
-  return process.env.APP_KEY || 'tipami-delivery-relay-default'
+  if (process.env.APP_KEY)
+    return process.env.APP_KEY
+  if (process.env.NODE_ENV === 'production')
+    throw new Error('APP_KEY is required in production for delivery relay and dropoff PIN HMACs.')
+  return 'tipami-delivery-relay-dev-only'
 }
 
 export function maskPhoneNumber(rawPhone: string): string {
@@ -81,7 +85,9 @@ export async function verifyDropoffPin(orderId: number, submittedPin: unknown): 
     return { ok: true }
 
   const given = String(submittedPin ?? '').replace(/\D/g, '').trim()
-  if (given !== expected)
+  const a = Buffer.from(given, 'utf8')
+  const b = Buffer.from(expected, 'utf8')
+  if (a.length !== b.length || !timingSafeEqual(a, b))
     return { ok: false, reason: 'Dropoff PIN does not match the buyer confirmation code.' }
 
   return { ok: true }

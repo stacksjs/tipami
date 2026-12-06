@@ -144,13 +144,20 @@ export async function redeemLoyaltyCard(
   if (customerIds.length === 0)
     return { ok: false, status: 403, reason: 'Sign in to redeem your punch card.' }
 
+  const config = await getMarketplaceConfig()
+  if (!config.features.loyalty)
+    return { ok: false, status: 409, reason: 'Loyalty punch cards are currently disabled.' }
+
   const biz = await db.selectFrom('businesses')
     .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
     .where('businesses.slug', '=', businessSlug)
-    .select(['businesses.id', 'businesses.name', 'businesses.loyalty_target_stamps', 'businesses.loyalty_reward_cents', 'businesses.loyalty_reward_percent', 'markets.currency'] as never)
+    .where('businesses.deleted_at', 'is', null)
+    .select(['businesses.id', 'businesses.name', 'businesses.loyalty_target_stamps', 'businesses.loyalty_reward_cents', 'businesses.loyalty_reward_percent', 'businesses.features_json', 'markets.currency'] as never)
     .executeTakeFirst() as Record<string, unknown> | undefined
   if (!biz)
     return { ok: false, status: 404, reason: 'Business not found.' }
+  if (!parseBusinessFeatures(biz.features_json).loyaltyEnabled)
+    return { ok: false, status: 409, reason: 'This business has paused its punch card.' }
 
   const target = Number(biz.loyalty_target_stamps ?? 0)
   const rewardCents = Number(biz.loyalty_reward_cents ?? 0)
@@ -158,15 +165,7 @@ export async function redeemLoyaltyCard(
   if (target <= 0 || (rewardCents <= 0 && rewardPercent <= 0))
     return { ok: false, status: 409, reason: 'This business does not have an active punch card.' }
 
-  const config = await getMarketplaceConfig()
   const basisCents = Math.max(500, config.loyalty.percentageCreditBasisCents)
-  const creditEval = evaluateConfigurablePunchCard({
-    currentStamps: target,
-    targetStamps: target,
-    rewardCents,
-    rewardPercent,
-  }, basisCents, config)
-  const creditAmount = rewardCents > 0 ? rewardCents : Math.max(500, creditEval.discountCents)
 
   return await db.transaction(async () => {
     const card = await db.selectFrom('loyalty_cards')
@@ -177,6 +176,19 @@ export async function redeemLoyaltyCard(
 
     if (!card || Number(card.stamps ?? 0) < target)
       return { ok: false as const, status: 409 as const, reason: `Collect ${target} stamps before redeeming.` }
+
+    const creditEval = evaluateConfigurablePunchCard({
+      currentStamps: Number(card.stamps ?? 0),
+      targetStamps: target,
+      rewardCents,
+      rewardPercent,
+      lastStampAt: card.updated_at ? String(card.updated_at) : null,
+    }, basisCents, config)
+    if (creditEval.expired)
+      return { ok: false as const, status: 409 as const, reason: 'Your punch card stamps have expired.' }
+    if (!creditEval.canRedeem || creditEval.discountCents <= 0)
+      return { ok: false as const, status: 409 as const, reason: `Collect ${target} stamps before redeeming.` }
+    const creditAmount = rewardCents > 0 ? rewardCents : creditEval.discountCents
 
     const remaining = Number(card.stamps) - target
     await db.updateTable('loyalty_cards').set({
@@ -431,6 +443,8 @@ function priorReferralReward(customerIds: number[]) {
 }
 
 export async function referralOverview(buyer: { visitorToken: unknown, userId: number | null }) {
+  const config = await getMarketplaceConfig()
+  const minSubtotal = Math.max(0, Number(config.referrals.consumerMinOrderCents ?? minimumReferralSubtotal))
   const ids = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   const [codes, order, rewarded] = ids.length
     ? await Promise.all([openReferralCodes(ids).execute(), firstReferralOrder(ids), priorReferralReward(ids)])
@@ -438,14 +452,15 @@ export async function referralOverview(buyer: { visitorToken: unknown, userId: n
   const currency = String(order?.currency ?? '').toLowerCase()
   return {
     rewarded: Boolean(rewarded),
-    minimumSubtotalCents: minimumReferralSubtotal,
-    offers: await Promise.all(referralCurrencies.map(async currency => {
-      const pending = codes.find(row => row.currency.toLowerCase() === currency)
+    minimumSubtotalCents: minSubtotal,
+    offers: await Promise.all(referralCurrencies.map(async curr => {
+      const pending = codes.find(row => row.currency.toLowerCase() === curr)
+      const configuredReward = Number(config.referrals.consumerRewardCents[curr] ?? referralRewardCents)
       return {
-        currency,
+        currency: curr,
         code: pending?.code ?? null,
-        rewardCents: pending?.reward_cents ?? referralRewardCents,
-        walletBalanceCents: await walletCreditBalance(ids, currency),
+        rewardCents: pending?.reward_cents ?? configuredReward,
+        walletBalanceCents: await walletCreditBalance(ids, curr),
       }
     })),
     eligibleOrder: order && currency && referralCurrency(currency) && !rewarded
@@ -465,6 +480,9 @@ export async function getOrCreateReferralCode(
   if (!customerId)
     return { ok: false, status: 403, reason: t('referrals.session_required') }
 
+  const config = await getMarketplaceConfig()
+  const configuredReward = Number(config.referrals.consumerRewardCents[chosen] ?? referralRewardCents)
+
   return await db.transaction(async () => {
     const ids = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
     if (!ids.includes(customerId))
@@ -480,10 +498,10 @@ export async function getOrCreateReferralCode(
       referee_customer_id: null,
       code,
       status: 'pending',
-      reward_cents: referralRewardCents,
+      reward_cents: configuredReward,
       currency: chosen,
     }).execute()
-    return { ok: true, code, rewardCents: referralRewardCents, currency: chosen }
+    return { ok: true, code, rewardCents: configuredReward, currency: chosen }
   }, sqliteWriteOptions())
 }
 
@@ -562,30 +580,51 @@ export async function linkBundleAddOnOrder(
   if (customerIds.length === 0)
     return { ok: false, status: 403, reason: 'Not authorized.' }
 
-  const [rawParent, rawAddOn] = await Promise.all([
-    db.selectFrom('orders').where('id', '=', parentOrderId).select(['id', 'customer_id', 'status', 'order_type']).executeTakeFirst(),
-    db.selectFrom('orders').where('id', '=', addOnOrderId).select(['id', 'customer_id', 'status', 'delivery_fee', 'total_amount']).executeTakeFirst(),
-  ])
-  const parent = rawParent as unknown as Record<string, unknown> | undefined
-  const addOn = rawAddOn as unknown as Record<string, unknown> | undefined
-
-  if (!parent || !addOn)
+  if (!Number.isSafeInteger(parentOrderId) || !Number.isSafeInteger(addOnOrderId) || parentOrderId < 1 || addOnOrderId < 1)
     return { ok: false, status: 404, reason: 'Order not found.' }
-  if (!customerIds.includes(Number(parent.customer_id)) || !customerIds.includes(Number(addOn.customer_id)))
-    return { ok: false, status: 403, reason: 'Both orders must belong to the same buyer.' }
-  if (!['PENDING', 'PROCESSING'].includes(String(parent.status)))
-    return { ok: false, status: 409, reason: 'The parent delivery has already left the neighborhood.' }
+  if (parentOrderId === addOnOrderId)
+    return { ok: false, status: 409, reason: 'An order cannot be bundled with itself.' }
 
-  const waived = Math.max(0, Number(addOn.delivery_fee ?? 0))
-  const nextTotal = Math.max(0, Number(addOn.total_amount ?? 0) - waived)
+  return await db.transaction(async () => {
+    const [rawParent, rawAddOn] = await Promise.all([
+      db.selectFrom('orders').where('id', '=', parentOrderId).select(['id', 'customer_id', 'status', 'order_type']).executeTakeFirst(),
+      db.selectFrom('orders').where('id', '=', addOnOrderId).select(['id', 'customer_id', 'status', 'order_type', 'delivery_fee', 'total_amount', 'bundle_parent_order_id']).executeTakeFirst(),
+    ])
+    const parent = rawParent as unknown as Record<string, unknown> | undefined
+    const addOn = rawAddOn as unknown as Record<string, unknown> | undefined
 
-  await db.updateTable('orders').set({
-    bundle_parent_order_id: parentOrderId,
-    delivery_fee: 0,
-    total_amount: nextTotal,
-  } as never).where('id', '=', addOnOrderId).execute()
+    if (!parent || !addOn)
+      return { ok: false as const, status: 404 as const, reason: 'Order not found.' }
+    if (!customerIds.includes(Number(parent.customer_id)) || !customerIds.includes(Number(addOn.customer_id)))
+      return { ok: false as const, status: 403 as const, reason: 'Both orders must belong to the same buyer.' }
+    if (String(parent.order_type) !== 'DELIVERY' || String(addOn.order_type) !== 'DELIVERY')
+      return { ok: false as const, status: 409 as const, reason: 'Only delivery orders can be bundled together.' }
+    if (!['PENDING', 'PROCESSING'].includes(String(parent.status)))
+      return { ok: false as const, status: 409 as const, reason: 'The parent delivery has already left the neighborhood.' }
+    if (String(addOn.status) !== 'PENDING')
+      return { ok: false as const, status: 409 as const, reason: 'Only pending add-on orders can be bundled.' }
+    if (addOn.bundle_parent_order_id != null)
+      return { ok: false as const, status: 409 as const, reason: 'This add-on order is already bundled.' }
 
-  return { ok: true, waivedDeliveryFeeCents: waived }
+    const paidPayment = await db.selectFrom('payments')
+      .where('order_id', '=', addOnOrderId)
+      .where('status', 'in', ['succeeded', 'completed', 'paid'])
+      .select(['id'])
+      .executeTakeFirst()
+    if (paidPayment)
+      return { ok: false as const, status: 409 as const, reason: 'Already-paid card orders cannot have their delivery fee altered after capture.' }
+
+    const waived = Math.max(0, Number(addOn.delivery_fee ?? 0))
+    const nextTotal = Math.max(0, Number(addOn.total_amount ?? 0) - waived)
+
+    await db.updateTable('orders').set({
+      bundle_parent_order_id: parentOrderId,
+      delivery_fee: 0,
+      total_amount: nextTotal,
+    } as never).where('id', '=', addOnOrderId).execute()
+
+    return { ok: true as const, waivedDeliveryFeeCents: waived }
+  }, sqliteWriteOptions())
 }
 
 export async function buyerLoyaltyOverview(

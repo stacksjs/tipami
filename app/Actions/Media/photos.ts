@@ -152,6 +152,31 @@ export async function uploadReviewPhoto(
     return { ok: false, status: 422, reason: 'Could not process the uploaded image.' }
   }
 
+  const existingCount = await db.selectFrom('review_photos')
+    .where('business_review_id', '=', reviewId)
+    .select(['id'])
+    .execute()
+  if (existingCount.length >= 5)
+    return { ok: false, status: 422, reason: 'You can attach up to 5 photos per review.' }
+
+  let verifiedProductId: number | null = null
+  if (meta.productId && Number(meta.productId) > 0) {
+    const reviewRow = await db.selectFrom('business_reviews')
+      .where('id', '=', reviewId)
+      .select(['business_id'])
+      .executeTakeFirst() as { business_id?: number } | undefined
+    const product = reviewRow
+      ? await db.selectFrom('products')
+          .where('id', '=', Number(meta.productId))
+          .where('business_id', '=', Number(reviewRow.business_id))
+          .select(['id'])
+          .executeTakeFirst()
+      : undefined
+    if (!product)
+      return { ok: false, status: 422, reason: 'That dish does not belong to this restaurant.' }
+    verifiedProductId = Number(meta.productId)
+  }
+
   const uuid = crypto.randomUUID()
   const key = mediaKey('reviews', uuid)
   const url = `/api/media/reviews/${uuid}`
@@ -171,7 +196,7 @@ export async function uploadReviewPhoto(
       url,
       alt: String(meta.alt ?? 'Diner photo').trim().slice(0, 200),
       position,
-      product_id: meta.productId ? Number(meta.productId) : null,
+      product_id: verifiedProductId,
       storage_path: key,
       width: prepared.width,
       height: prepared.height,
@@ -184,7 +209,7 @@ export async function uploadReviewPhoto(
       caption: '',
       alt: String(meta.alt ?? 'Diner photo').trim().slice(0, 200),
       position,
-      productId: meta.productId ? Number(meta.productId) : null,
+      productId: verifiedProductId,
       width: prepared.width,
       height: prepared.height,
     }

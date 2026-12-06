@@ -367,8 +367,10 @@ async function storedInput(subject: Subject): Promise<PricingInput | null> {
   }
 
   const loyaltyDiscountCents = await orderLoyaltyDiscount(Number(order.id))
-  return {
-    lines: await storedLines(Number(order.id)),
+  const lines = await storedLines(Number(order.id))
+  const discount = await storedDiscount(order, loyaltyDiscountCents)
+  const baseInput: PricingInput = {
+    lines,
     fulfilment: fulfilmentOf(order),
     distanceMeters,
     taxRatePercent: Number(market?.default_tax_rate ?? 0),
@@ -378,9 +380,38 @@ async function storedInput(subject: Subject): Promise<PricingInput | null> {
     merchantDelivery: Number(order.merchant_delivery) === 1,
     deliverySpeed: order.delivery_speed === 'priority' ? 'priority' : 'standard',
     storeTipCents: Number(order.store_tip_cents ?? 0),
-    discount: await storedDiscount(order, loyaltyDiscountCents),
+    discount,
     loyaltyDiscountCents,
   }
+
+  // Account for item-level deals or membership pass fee waivers that applied when
+  // the order was originally placed so `reproduces()` does not spuriously 409.
+  const baseline = priceOrder(baseInput)
+  const storedDiscountCents = Number(order.discount_amount ?? 0)
+  if (storedDiscountCents > baseline.discountCents)
+    baseInput.itemDealsDiscountCents = storedDiscountCents - baseline.discountCents
+
+  if (order.customer_id != null && (
+    Number(order.delivery_fee ?? 0) < baseline.deliveryFeeCents
+    || Number(order.service_fee_cents ?? 0) < baseline.serviceFeeCents
+    || Number(order.priority_fee_cents ?? 0) < baseline.priorityFeeCents
+  )) {
+    const pass = await db.selectFrom('membership_passes')
+      .where('customer_id', '=', Number(order.customer_id))
+      .where('status', '=', 'active')
+      .select(['id', 'waive_service_fee', 'waive_priority_fee'])
+      .executeTakeFirst() as { id: number, waive_service_fee?: number, waive_priority_fee?: number } | undefined
+    if (pass) {
+      baseInput.passWaiver = {
+        active: true,
+        minOrderCents: 1500,
+        waiveServiceFee: Number(pass.waive_service_fee ?? 1) === 1 && Number(order.service_fee_cents ?? 0) === 0,
+        waivePriorityFee: Number(pass.waive_priority_fee ?? 1) === 1 && Number(order.priority_fee_cents ?? 0) === 0,
+      }
+    }
+  }
+
+  return baseInput
 }
 
 /**

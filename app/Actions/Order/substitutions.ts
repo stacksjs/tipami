@@ -101,9 +101,21 @@ export async function proposeSubstitution(input: {
   }
 
   const deltaCents = replacementTotal - originalTotal
+  if (replacementId !== null && deltaCents > 0)
+    return { ok: false, status: 422, reason: 'Replacement dish must be the same price or less than the original item.' }
+
   const uuid = crypto.randomUUID()
 
-  const row = await db.transaction(async () => {
+  const created = await db.transaction(async () => {
+    const existing = await db.selectFrom('order_substitutions')
+      .where('order_id', '=', order.id)
+      .where('order_item_id', '=', item.id)
+      .where('status', 'in', ['proposed', 'accepted', 'removed'])
+      .select(['id'])
+      .executeTakeFirst()
+    if (existing)
+      return { ok: false as const, status: 409 as const, reason: 'A substitution is already active or resolved for this item.' }
+
     await db.insertInto('order_substitutions').values({
       uuid,
       order_id: order.id,
@@ -115,8 +127,13 @@ export async function proposeSubstitution(input: {
       note: String(input.note ?? '').trim().slice(0, 300),
     } as never).executeTakeFirst()
 
-    return await db.selectFrom('order_substitutions').where('uuid', '=', uuid).selectAll().executeTakeFirst() as Record<string, unknown>
+    const inserted = await db.selectFrom('order_substitutions').where('uuid', '=', uuid).selectAll().executeTakeFirst() as Record<string, unknown>
+    return { ok: true as const, row: inserted }
   }, sqliteWriteOptions())
+
+  if (!created.ok)
+    return created
+  const row = created.row
 
   await publishTrackingChange(order.id)
   await notifyBuyerOrderMilestone({
@@ -142,10 +159,12 @@ export async function respondToSubstitution(
 ): Promise<{ ok: true, substitution: OrderSubstitutionRecord, creditIssuedCents: number } | { ok: false, status: 403 | 404 | 409, reason: string }> {
   const order = await db.selectFrom('orders')
     .where('tracking_token', '=', trackingToken)
-    .select(['id', 'customer_id', 'currency', 'business_id'])
-    .executeTakeFirst() as { id: number, customer_id: number | null, currency: string, business_id: number } | undefined
+    .select(['id', 'customer_id', 'currency', 'business_id', 'status'])
+    .executeTakeFirst() as { id: number, customer_id: number | null, currency: string, business_id: number, status: string } | undefined
   if (!order)
     return { ok: false, status: 404, reason: 'Order not found.' }
+  if (!['PENDING', 'PROCESSING'].includes(String(order.status)))
+    return { ok: false, status: 409, reason: 'Substitutions can no longer be answered for this order.' }
 
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (!order.customer_id || !customerIds.includes(Number(order.customer_id)))

@@ -1,51 +1,36 @@
 import type { GateUser } from '@stacksjs/auth'
 import { defineGates } from '@stacksjs/auth'
+import { can, viewerFor } from './Actions/Account/access'
 
 /**
  * Authorization Gates Configuration
  *
- * Define your application's authorization gates and policy mappings here.
- * Gates provide a simple way to authorize actions, while policies
- * organize authorization logic around particular models.
- *
- * Registered at boot by `initializeAuthorization()`, which every entry point
- * comes through - HTTP, `buddy seed`, a scheduled job, a console command.
- *
- * @see https://stacksjs.org/docs/security/authorization
+ * Delegates gate checks to Tipami's canonical RBAC + team ownership model
+ * (`app/Actions/Account/access.ts`) instead of starter email-domain checks.
  */
 export default defineGates({
-  /**
-   * Gate definitions
-   *
-   * Simple ability checks that don't require a model. The names below are what
-   * `Gate.allows('...')` offers as completions.
-   *
-   * @example
-   * import { Gate } from '@stacksjs/auth'
-   *
-   * if (await Gate.allows('edit-settings', user)) {
-   *   // User can edit settings
-   * }
-   */
   gates: {
-    /** Check if user can access admin area */
-    'access-admin': (user: GateUser | null) => {
-      return user?.email?.endsWith('@stacksjs.org') ?? false
+    /** Check if user can access admin marketplace controls */
+    'access-admin': async (user: GateUser | null) => {
+      const viewer = await viewerFor(user?.id != null ? Number(user.id) : null)
+      return can(viewer, 'markets.manage')
     },
 
-    /** Check if user can edit application settings */
-    'edit-settings': (user: GateUser | null) => {
-      // Add your logic here
-      return user !== null
+    /** Check if user can edit marketplace-wide settings */
+    'edit-settings': async (user: GateUser | null) => {
+      const viewer = await viewerFor(user?.id != null ? Number(user.id) : null)
+      return can(viewer, 'markets.manage')
     },
 
-    /** Check if user can view dashboard */
-    'view-dashboard': (user: GateUser | null) => {
-      return user !== null
+    /** Check if user can view the operator dashboard */
+    'view-dashboard': async (user: GateUser | null) => {
+      const viewer = await viewerFor(user?.id != null ? Number(user.id) : null)
+      return viewer !== null && (
+        can(viewer, 'markets.manage')
+        || can(viewer, 'business.manage')
+        || can(viewer, 'business.board')
+      )
     },
-
-    // Add more gates here...
-    // 'ability-name': (user, ...args) => boolean,
   },
 
   /**

@@ -490,8 +490,10 @@ export async function reserveSurplusBag(
         sb.*,
         b.slug AS business_slug,
         b.name AS business_name,
+        b.is_partner,
         b.features_json,
         m.timezone,
+        COALESCE(m.orders_paused, 0) AS orders_paused,
         COALESCE(m.currency, 'usd') AS currency
       FROM surplus_bags sb
       JOIN businesses b ON b.id = sb.business_id
@@ -503,6 +505,10 @@ export async function reserveSurplusBag(
     const bag = rows[0]
     if (!bag)
       return { ok: false as const, status: 404 as const, reason: 'Rescue bag not found.' }
+    if (Number(bag.is_partner ?? 0) !== 1)
+      return { ok: false as const, status: 403 as const, reason: 'Only partner kitchens can take rescue bag reservations.' }
+    if (Number(bag.orders_paused ?? 0) === 1)
+      return { ok: false as const, status: 409 as const, reason: 'Ordering is paused in this market right now.' }
     if (!parseBusinessFeatures(bag.features_json).rescueBagsEnabled)
       return { ok: false as const, status: 403 as const, reason: 'This kitchen has paused rescue bags.' }
 

@@ -112,10 +112,10 @@ export async function buildReorderCart(
         .where('id', 'in', allModIds)
         .where('deleted_at', 'is', null)
         .where('is_available', '=', 1)
-        .select(['id', 'price_delta'])
-        .execute() as Array<{ id: number, price_delta: number }>
+        .select(['id', 'price_delta_cents'])
+        .execute() as Array<{ id: number, price_delta_cents: number }>
     : []
-  const liveModMap = new Map(liveMods.map(m => [Number(m.id), Number(m.price_delta ?? 0)]))
+  const liveModMap = new Map(liveMods.map(m => [Number(m.id), Number(m.price_delta_cents ?? 0)]))
 
   const lines: ReorderLine[] = []
   const unavailableItems: Array<{ name: string, reason: string }> = []

@@ -269,26 +269,31 @@ export async function receiveShareBillingWebhook(request: Request): Promise<Resp
     return Response.json({ ok: false }, { status: 400 })
   }
 
-  if (event.livemode)
+  if (event.livemode || event.account)
     return Response.json({ ok: true })
 
-  if (event.type === 'customer.subscription.deleted') {
-    const { id, metadata, status } = event.data.object
-    if (status === 'canceled' && metadata.tipamiCsaEnrollment) {
-      await db.transaction(async () => {
-        const enrollment = await db.selectFrom('csa_enrollments').selectAll()
-          .where('uuid', '=', metadata.tipamiCsaEnrollment!).where('stripe_subscription_id', '=', id).executeTakeFirst()
-        if (enrollment?.csa_subscription_id) {
-          await db.updateTable('csa_subscriptions').set({ status: 'cancelled', paused_until: '' })
-            .where('id', '=', enrollment.csa_subscription_id).execute()
-        }
-      }, sqliteWriteOptions())
+  try {
+    if (event.type === 'customer.subscription.deleted') {
+      const { id, metadata, status } = event.data.object
+      if (status === 'canceled' && metadata.tipamiCsaEnrollment) {
+        await db.transaction(async () => {
+          const enrollment = await db.selectFrom('csa_enrollments').selectAll()
+            .where('uuid', '=', metadata.tipamiCsaEnrollment!).where('stripe_subscription_id', '=', id).executeTakeFirst()
+          if (enrollment?.csa_subscription_id) {
+            await db.updateTable('csa_subscriptions').set({ status: 'cancelled', paused_until: '' })
+              .where('id', '=', enrollment.csa_subscription_id).execute()
+          }
+        }, sqliteWriteOptions())
+      }
+    }
+    else if (event.type === 'invoice.paid' && event.data.object.parent?.subscription_details?.metadata?.tipamiCsaEnrollment) {
+      // The event snapshot does not expand the invoice's payments.
+      const invoice = await stripe.invoices.retrieve(event.data.object.id, { expand: ['payments'] })
+      await collectShareInvoice(invoice)
     }
   }
-  else if (event.type === 'invoice.paid' && event.data.object.parent?.subscription_details?.metadata?.tipamiCsaEnrollment) {
-    // The event snapshot does not expand the invoice's payments.
-    const invoice = await stripe.invoices.retrieve(event.data.object.id, { expand: ['payments'] })
-    await collectShareInvoice(invoice)
+  catch {
+    return Response.json({ ok: false }, { status: 503 })
   }
   return Response.json({ ok: true })
 }

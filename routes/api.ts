@@ -41,6 +41,8 @@ import { openDeliveryIssues } from '../app/Actions/Delivery/issues'
 import { releaseAssignment } from '../app/Actions/Delivery/release'
 import { retryDelivery } from '../app/Actions/Delivery/retry'
 import { cancelFailedDelivery, retryDeliveryCancellationPayment } from '../app/Actions/Delivery/cancel'
+import { verifyDropoffPin } from '../app/Actions/Delivery/phone-mask'
+import { handleOrderDelivered } from '../app/Listeners/HandleOrderDelivered'
 import { cancellationPaymentForOrder, cancellationPayments, retryCancellationPayment } from '../app/Actions/Order/cancel'
 import { readCancellationRefundEvidence } from '../app/Actions/Order/refund'
 import { accountState } from '../app/Actions/Account/session'
@@ -55,7 +57,7 @@ import { currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
 import { dashboardLanguages } from '../config/dashboard'
 import { runGuards } from '../app/Actions/Admin/guards'
 import { storefrontOrigin } from '../app/Actions/Request/context'
-import { claims, decideClaim, submitClaim } from '../app/Actions/Claim/claims'
+import { claims, decideClaim, searchClaimableBusinesses, submitClaim, submitNewBusinessAndClaim } from '../app/Actions/Claim/claims'
 import { confirmDeliveryAddress } from '../app/Actions/Customer/address-confirmation'
 import { addressesFor, removeAddress, saveAddress } from '../app/Actions/Customer/addresses'
 import { confirmPayment, nativeOrderPayment, paymentNotice, preparePayment } from '../app/Actions/Payment/checkout'
@@ -132,15 +134,22 @@ route.get('/businesses', async (request: any) => {
     maxPriceTier: number(request?.query?.max_price_tier),
     minRating: number(request?.query?.min_rating),
     maxEtaMinutes: number(request?.query?.max_eta),
+    maxDeliveryFeeCents: number(request?.query?.max_delivery_fee),
     hasPromo: flag(request?.query?.has_promo) || undefined,
     localsOnly: flag(request?.query?.locals_only) || undefined,
     rescueOnly: flag(request?.query?.rescue_only) || flag(request?.query?.rescue) || undefined,
-    sort: request?.query?.sort as 'distance' | 'rating' | 'name' | 'recommended' | undefined,
+    sort: request?.query?.sort as 'distance' | 'rating' | 'name' | 'recommended' | 'eta' | 'delivery_fee' | undefined,
     limit: number(request?.query?.limit),
     offset: number(request?.query?.offset),
   })
 
-  return response.json({ ...page, count: page.data.length })
+  return new Response(JSON.stringify({ ...page, count: page.data.length }), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
+    },
+  })
 })
 
 /** `GET /api/businesses/{slug}` - one business with hours, menu and reviews. */
@@ -160,7 +169,13 @@ route.get('/businesses/{slug}', async (request: any) => {
     return response.json({ message: `No business with slug "${slug}".` }, 404)
   }
 
-  return response.json({ data: found })
+  return new Response(JSON.stringify({ data: found }), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
+    },
+  })
 })
 
 /**
@@ -1036,12 +1051,33 @@ route.post('/courier/stops/{id}/{action}', async (request: any) => {
       if (current.status === 'pending')
         return { reply: response.json({ message: 'Start the stop before completing it.' }, 422), dispatch: false }
 
+      if (current.type === 'dropoff' && current.order_id != null) {
+        const pinCheck = await verifyDropoffPin(Number(current.order_id), body?.pin ?? body?.dropoffPin)
+        if (!pinCheck.ok)
+          return { reply: response.json({ message: pinCheck.reason ?? 'Invalid dropoff PIN.' }, 422), dispatch: false }
+      }
+
       const stop = await tracking.completeStop(stopId, String(body?.notes ?? '') || undefined)
       if (!stop)
         return { reply: response.json({ message: 'No such stop.' }, 404), dispatch: false }
       if (current.type === 'dropoff' && current.order_id != null) {
         await recordCsaBoxHandoff(Number(current.order_id))
         await stampDelivered(Number(current.order_id))
+        try {
+          const delivered = await db.selectFrom('orders')
+            .where('id', '=', Number(current.order_id))
+            .select(['business_id', 'customer_id', 'subtotal_cents'])
+            .executeTakeFirst() as { business_id?: number, customer_id?: number | null, subtotal_cents?: number } | undefined
+          if (delivered?.business_id) {
+            await handleOrderDelivered({
+              orderId: Number(current.order_id),
+              businessId: Number(delivered.business_id),
+              customerId: delivered.customer_id == null ? undefined : Number(delivered.customer_id),
+              subtotalCents: Number(delivered.subtotal_cents ?? 0),
+            })
+          }
+        }
+        catch {}
       }
 
       return { reply: response.json({ data: stop }), orderId: current.order_id, dispatch: current.type === 'dropoff' }
@@ -1228,12 +1264,18 @@ route.post('/reviews/{id}/helpful', async (request: any) => {
 
 /** `POST /api/reviews/{id}/respond` */
 route.post('/reviews/{id}/respond', async (request: any) => {
+  const viewer = await viewerOf(request)
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
+  const slug = String(body?.businessSlug ?? '')
+
+  if (!viewer || !await canActOnBusiness(viewer, slug, 'business.board'))
+    return refuse(viewer)
 
   const result = await respondToReview(
     Number(request?.getParam?.('id') ?? 0),
-    String(body?.businessSlug ?? ''),
+    slug,
     String(body?.text ?? ''),
+    viewer,
   )
 
   if (!result.ok)
@@ -1278,7 +1320,39 @@ route.post('/subscribe', async (request: any) => {
   return response.json({ data: { ok: true } })
 })
 
-/** `POST /api/businesses/{slug}/claim`, `GET /api/claims`, `POST /api/claims/{id}/{decision}` */
+/** `POST /api/businesses/{slug}/claim`, `GET /api/claims/search`, `POST /api/businesses/claim-new`, `GET /api/claims`, `POST /api/claims/{id}/{decision}` */
+route.get('/claims/search', async (request: any) => {
+  const q = String(request?.query?.q ?? '')
+  const limit = request?.query?.limit ? Number(request.query.limit) : 10
+  const data = await searchClaimableBusinesses(q, limit)
+  return response.json({ data })
+}).rateLimit(60, 'minute')
+
+route.post('/businesses/claim-new', async (request: any) => {
+  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
+  const result = await submitNewBusinessAndClaim({
+    businessName: String(body?.businessName ?? body?.business_name ?? ''),
+    businessType: body?.businessType ? String(body.businessType) : undefined,
+    cuisine: body?.cuisine ? String(body.cuisine) : undefined,
+    address: String(body?.address ?? ''),
+    city: String(body?.city ?? ''),
+    postalCode: body?.postalCode ? String(body.postalCode) : undefined,
+    countryCode: body?.countryCode ? String(body.countryCode) : undefined,
+    latitude: body?.latitude !== undefined && body?.latitude !== '' ? Number(body.latitude) : undefined,
+    longitude: body?.longitude !== undefined && body?.longitude !== '' ? Number(body.longitude) : undefined,
+    claimantName: String(body?.name ?? body?.claimantName ?? ''),
+    claimantEmail: String(body?.email ?? body?.claimantEmail ?? ''),
+    role: body?.role ? String(body.role) : undefined,
+    phone: body?.phone ? String(body.phone) : undefined,
+    website: body?.website ? String(body.website) : undefined,
+    intent: body?.intent ? String(body.intent) : undefined,
+    message: body?.message ? String(body.message) : undefined,
+  })
+  if (!result.ok)
+    return response.json({ message: result.reason }, 422)
+  return response.json({ data: result }, 201)
+}).rateLimit(15, 'minute')
+
 route.post('/businesses/{slug}/claim', async (request: any) => {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
 
@@ -1287,13 +1361,26 @@ route.post('/businesses/{slug}/claim', async (request: any) => {
     claimantName: String(body?.name ?? ''),
     claimantEmail: String(body?.email ?? ''),
     message: String(body?.message ?? ''),
+    role: body?.role ? String(body.role) : undefined,
+    phone: body?.phone ? String(body.phone) : undefined,
+    website: body?.website ? String(body.website) : undefined,
+    intent: body?.intent ? String(body.intent) : undefined,
   })
 
   if (!result.ok)
     return response.json({ message: result.reason }, 422)
 
-  return response.json({ data: { claimId: result.claimId } })
-})
+  return response.json({
+    data: {
+      claimId: result.claimId,
+      referenceCode: result.referenceCode,
+      domainVerified: result.domainVerified,
+      intent: result.intent,
+      businessName: result.businessName,
+      businessSlug: result.businessSlug,
+    },
+  })
+}).rateLimit(20, 'minute')
 
 route.get('/claims', async (request: any) => {
   const viewer = await viewerOf(request)

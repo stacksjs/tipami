@@ -133,7 +133,7 @@ export async function merchantReferralSummary(businessSlug: string): Promise<Mer
 export async function inviteReferredRestaurant(
   businessSlug: string,
   input: { referredBusinessName?: unknown, referredBusinessId?: unknown },
-): Promise<{ ok: true, referral: MerchantReferralItem } | { ok: false, status: 404 | 422, reason: string }> {
+): Promise<{ ok: true, referral: MerchantReferralItem } | { ok: false, status: 404 | 409 | 422, reason: string }> {
   const biz = await resolveBusiness(businessSlug)
   if (!biz)
     return { ok: false, status: 404, reason: 'Business not found.' }
@@ -145,6 +145,25 @@ export async function inviteReferredRestaurant(
   const referredBusinessId = input.referredBusinessId && Number(input.referredBusinessId) > 0
     ? Number(input.referredBusinessId)
     : null
+
+  if (referredBusinessId !== null) {
+    if (referredBusinessId === biz.id)
+      return { ok: false, status: 422, reason: 'A restaurant cannot refer itself.' }
+
+    const existingRef = await db.unsafe(
+      'SELECT id FROM merchant_referrals WHERE referred_business_id = ? LIMIT 1',
+      [referredBusinessId],
+    ).execute() as unknown as Array<{ id: number }>
+    if (existingRef.length > 0)
+      return { ok: false, status: 409, reason: 'This restaurant has already been referred.' }
+
+    const priorDelivered = await db.unsafe(
+      `SELECT id FROM orders WHERE business_id = ? AND status = 'DELIVERED' LIMIT 1`,
+      [referredBusinessId],
+    ).execute() as unknown as Array<{ id: number }>
+    if (priorDelivered.length > 0)
+      return { ok: false, status: 409, reason: 'Only newly joining restaurants without prior delivered orders can be referred.' }
+  }
 
   const code = makeCode(biz.slug)
   const bonusCents = await configuredBonusCents(biz.currency)
@@ -234,6 +253,22 @@ export async function qualifyMerchantReferral(
     return { qualified: false, bonusCents: 0, ledgerCredited: false }
 
   return await db.transaction(async () => {
+    const alreadyQualified = await db.unsafe(`
+      SELECT id FROM merchant_referrals
+      WHERE referred_business_id = ? AND status = 'qualified'
+      LIMIT 1
+    `, [referredBusinessId]).execute() as unknown as Array<{ id: number }>
+    if (alreadyQualified.length > 0)
+      return { qualified: false, bonusCents: 0, ledgerCredited: false }
+
+    const earlierDelivered = await db.unsafe(`
+      SELECT id FROM orders
+      WHERE business_id = ? AND status = 'DELIVERED' AND id != ?
+      LIMIT 1
+    `, [referredBusinessId, firstOrderId]).execute() as unknown as Array<{ id: number }>
+    if (earlierDelivered.length > 0)
+      return { qualified: false, bonusCents: 0, ledgerCredited: false }
+
     const rows = await db.unsafe(`
       SELECT id, referrer_business_id, referred_business_id, code, bonus_cents, currency
       FROM merchant_referrals

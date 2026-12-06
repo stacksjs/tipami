@@ -62,25 +62,49 @@ export async function submitMenuPhotoReward(
   if (!customerId && customerIds.length === 0)
     return { ok: false, status: 403, reason: 'Sign in or place an order first to earn menu photo credit.' }
 
-  const existing = await db.selectFrom('menu_photo_submissions')
-    .where('product_id', '=', productId)
-    .where('customer_id', 'in', customerIds.length ? customerIds : [customerId!])
-    .select(['id'])
-    .executeTakeFirst()
-  if (existing)
-    return { ok: false, status: 409, reason: 'You already submitted a menu photo for this dish.' }
-
   const uuid = crypto.randomUUID()
   const photoUrl = String(input.photoUrl ?? '').trim().slice(0, 500)
-  const caption = String(input.caption ?? '').trim().slice(0, 240)
-  const orderId = Number.isSafeInteger(Number(input.orderId)) && Number(input.orderId) > 0 ? Number(input.orderId) : null
+  if (!photoUrl || (!photoUrl.startsWith('/api/media/') && !/^https:\/\/[^\s]+$/i.test(photoUrl)))
+    return { ok: false, status: 422, reason: 'Provide a valid HTTPS or uploaded Tipami photo URL.' }
 
-  const inserted = await db.transaction(async () => {
+  const caption = String(input.caption ?? '').trim().slice(0, 240)
+  const rawOrderId = Number.isSafeInteger(Number(input.orderId)) && Number(input.orderId) > 0 ? Number(input.orderId) : null
+  let verifiedOrderId: number | null = null
+  const ownedIds = customerIds.length ? customerIds : [customerId!]
+  if (rawOrderId !== null) {
+    const ownedOrder = await db.selectFrom('orders')
+      .where('id', '=', rawOrderId)
+      .where('customer_id', 'in', ownedIds)
+      .where('business_id', '=', Number(biz.id))
+      .where('status', '=', 'DELIVERED')
+      .select(['id'])
+      .executeTakeFirst()
+    if (!ownedOrder)
+      return { ok: false, status: 403, reason: 'That order does not match a completed order for this restaurant.' }
+    const orderedDish = await db.selectFrom('order_items')
+      .where('order_id', '=', rawOrderId)
+      .where('product_id', '=', productId)
+      .select(['id'])
+      .executeTakeFirst()
+    if (!orderedDish)
+      return { ok: false, status: 422, reason: 'That dish was not part of the selected order.' }
+    verifiedOrderId = rawOrderId
+  }
+
+  const txResult = await db.transaction(async () => {
+    const existing = await db.selectFrom('menu_photo_submissions')
+      .where('product_id', '=', productId)
+      .where('customer_id', 'in', ownedIds)
+      .select(['id'])
+      .executeTakeFirst()
+    if (existing)
+      return { ok: false as const, status: 409 as const, reason: 'You already submitted a menu photo for this dish.' }
+
     await db.insertInto('menu_photo_submissions').values({
       uuid,
       business_id: Number(biz.id),
       product_id: productId,
-      order_id: orderId,
+      order_id: verifiedOrderId,
       customer_id: customerId,
       photo_url: photoUrl,
       caption,
@@ -88,11 +112,16 @@ export async function submitMenuPhotoReward(
       reward_cents: profile.photoRewardCents,
     } as never).executeTakeFirst()
 
-    return await db.selectFrom('menu_photo_submissions')
+    const row = await db.selectFrom('menu_photo_submissions')
       .where('uuid', '=', uuid)
       .selectAll()
       .executeTakeFirst() as Record<string, unknown>
+    return { ok: true as const, row }
   }, sqliteWriteOptions())
+
+  if (!txResult.ok)
+    return txResult
+  const inserted = txResult.row
 
   return {
     ok: true,

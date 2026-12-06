@@ -250,17 +250,24 @@ export async function receiveDinePaymentWebhook(request: Request): Promise<Respo
     return Response.json({ ok: false }, { status: 400 })
   }
 
-  if (event.livemode)
+  if (event.livemode || event.account)
     return Response.json({ ok: true })
 
-  if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded')
-    && event.data.object.metadata?.tipamiDineAttempt) {
-    const session = await provider.retrieve(event.data.object.id)
-    await recordDinePayment(session)
+  try {
+    if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded')
+      && event.data.object.metadata?.tipamiDineAttempt) {
+      const session = await provider.retrieve(event.data.object.id)
+      const recorded = await recordDinePayment(session)
+      if (!recorded && session.payment_status === 'paid')
+        return Response.json({ ok: false }, { status: 503 })
+    }
+    if (event.type === 'refund.created' || event.type === 'refund.updated' || event.type === 'refund.failed') {
+      const { recordDineRefundEvent } = await import('./refunds')
+      await recordDineRefundEvent(event.data.object)
+    }
   }
-  if (event.type === 'refund.created' || event.type === 'refund.updated' || event.type === 'refund.failed') {
-    const { recordDineRefundEvent } = await import('./refunds')
-    await recordDineRefundEvent(event.data.object)
+  catch {
+    return Response.json({ ok: false }, { status: 503 })
   }
   return Response.json({ ok: true })
 }

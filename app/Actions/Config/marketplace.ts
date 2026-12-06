@@ -85,11 +85,111 @@ export async function getMarketplaceConfig(): Promise<MarketplaceConfig> {
   }
 }
 
+function clampInt(value: unknown, fallback: number, min: number, max: number): number {
+  const n = Number(value)
+  if (!Number.isFinite(n))
+    return fallback
+  return Math.max(min, Math.min(max, Math.round(n)))
+}
+
+function clampFloat(value: unknown, fallback: number, min: number, max: number): number {
+  const n = Number(value)
+  if (!Number.isFinite(n))
+    return fallback
+  return Math.max(min, Math.min(max, n))
+}
+
+function boolOr(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback
+}
+
+function sanitizeConfig(merged: MarketplaceConfig, base: MarketplaceConfig): MarketplaceConfig {
+  const features = Object.fromEntries(
+    (Object.keys(base.features) as MarketplaceFeatureKey[]).map(key => [
+      key,
+      boolOr(merged.features?.[key], base.features[key]),
+    ]),
+  ) as MarketplaceConfig['features']
+
+  const loyaltyPresets = Array.isArray(merged.loyalty?.presets)
+    ? merged.loyalty.presets
+        .filter((p): p is MarketplaceConfig['loyalty']['presets'][number] => Boolean(p && typeof p === 'object'))
+        .slice(0, 10)
+        .map((p, idx) => ({
+          id: String(p.id || `preset_${idx + 1}`).slice(0, 48),
+          label: String(p.label || 'Reward').slice(0, 120),
+          targetStamps: clampInt(p.targetStamps, 5, 1, 50),
+          rewardPercent: clampInt(p.rewardPercent, 0, 0, 100),
+          rewardCents: clampInt(p.rewardCents, 0, 0, 100_000),
+          minOrderCents: clampInt(p.minOrderCents, 0, 0, 100_000),
+        }))
+    : base.loyalty.presets
+
+  return {
+    features,
+    loyalty: {
+      defaultTargetStamps: clampInt(merged.loyalty?.defaultTargetStamps, base.loyalty.defaultTargetStamps, 1, 50),
+      defaultRewardPercent: clampInt(merged.loyalty?.defaultRewardPercent, base.loyalty.defaultRewardPercent, 0, 100),
+      defaultRewardCents: clampInt(merged.loyalty?.defaultRewardCents, base.loyalty.defaultRewardCents, 0, 100_000),
+      percentageCreditBasisCents: clampInt(merged.loyalty?.percentageCreditBasisCents, base.loyalty.percentageCreditBasisCents, 500, 100_000),
+      maxTargetStamps: clampInt(merged.loyalty?.maxTargetStamps, base.loyalty.maxTargetStamps, 1, 100),
+      maxDiscountCapCents: clampInt(merged.loyalty?.maxDiscountCapCents, base.loyalty.maxDiscountCapCents, 100, 200_000),
+      stampExpiryDays: clampInt(merged.loyalty?.stampExpiryDays, base.loyalty.stampExpiryDays, 0, 3650),
+      allowStackingWithPromos: boolOr(merged.loyalty?.allowStackingWithPromos, base.loyalty.allowStackingWithPromos),
+      presets: loyaltyPresets.length > 0 ? loyaltyPresets : base.loyalty.presets,
+    },
+    surplus: {
+      minDiscountPercent: clampInt(merged.surplus?.minDiscountPercent, base.surplus.minDiscountPercent, 5, 95),
+      minOriginalPriceCents: clampInt(merged.surplus?.minOriginalPriceCents, base.surplus.minOriginalPriceCents, 100, 100_000),
+      minRescuePriceCents: clampInt(merged.surplus?.minRescuePriceCents, base.surplus.minRescuePriceCents, 50, 50_000),
+      maxQuantityPerReservation: clampInt(merged.surplus?.maxQuantityPerReservation, base.surplus.maxQuantityPerReservation, 1, 20),
+      defaultPickupStart: /^\d{2}:\d{2}$/.test(String(merged.surplus?.defaultPickupStart ?? '')) ? String(merged.surplus.defaultPickupStart) : base.surplus.defaultPickupStart,
+      defaultPickupEnd: /^\d{2}:\d{2}$/.test(String(merged.surplus?.defaultPickupEnd ?? '')) ? String(merged.surplus.defaultPickupEnd) : base.surplus.defaultPickupEnd,
+      autoExpirePastWindow: boolOr(merged.surplus?.autoExpirePastWindow, base.surplus.autoExpirePastWindow),
+    },
+    localsSeal: {
+      minFiveStarReviews: clampInt(merged.localsSeal?.minFiveStarReviews, base.localsSeal.minFiveStarReviews, 1, 1000),
+      minRatingAverage: clampFloat(merged.localsSeal?.minRatingAverage, base.localsSeal.minRatingAverage, 1, 5),
+      minRatingCount: clampInt(merged.localsSeal?.minRatingCount, base.localsSeal.minRatingCount, 1, 10_000),
+      requireVerifiedOrLocal: boolOr(merged.localsSeal?.requireVerifiedOrLocal, base.localsSeal.requireVerifiedOrLocal),
+    },
+    referrals: {
+      consumerRewardCents: {
+        usd: clampInt(merged.referrals?.consumerRewardCents?.usd, base.referrals.consumerRewardCents.usd ?? 500, 0, 50_000),
+        eur: clampInt(merged.referrals?.consumerRewardCents?.eur, base.referrals.consumerRewardCents.eur ?? 500, 0, 50_000),
+      },
+      consumerMinOrderCents: clampInt(merged.referrals?.consumerMinOrderCents, base.referrals.consumerMinOrderCents, 0, 100_000),
+      merchantBonusCents: {
+        usd: clampInt(merged.referrals?.merchantBonusCents?.usd, base.referrals.merchantBonusCents.usd ?? 5000, 0, 100_000),
+        eur: clampInt(merged.referrals?.merchantBonusCents?.eur, base.referrals.merchantBonusCents.eur ?? 5000, 0, 100_000),
+      },
+      merchantMinFirstOrderCents: clampInt(merged.referrals?.merchantMinFirstOrderCents, base.referrals.merchantMinFirstOrderCents, 0, 100_000),
+      autoCreditLedger: boolOr(merged.referrals?.autoCreditLedger, base.referrals.autoCreditLedger),
+    },
+    membershipPass: {
+      planCode: String(merged.membershipPass?.planCode || base.membershipPass.planCode).trim().slice(0, 64) || base.membershipPass.planCode,
+      monthlyCents: {
+        usd: clampInt(merged.membershipPass?.monthlyCents?.usd, base.membershipPass.monthlyCents.usd ?? 799, 0, 50_000),
+        eur: clampInt(merged.membershipPass?.monthlyCents?.eur, base.membershipPass.monthlyCents.eur ?? 699, 0, 50_000),
+      },
+      minOrderCents: clampInt(merged.membershipPass?.minOrderCents, base.membershipPass.minOrderCents, 0, 100_000),
+      serviceFeeDiscountPercent: clampInt(merged.membershipPass?.serviceFeeDiscountPercent, base.membershipPass.serviceFeeDiscountPercent, 0, 100),
+      annualDiscountPercent: clampInt(merged.membershipPass?.annualDiscountPercent, base.membershipPass.annualDiscountPercent, 0, 90),
+    },
+    autonomousDelivery: {
+      enabled: boolOr(merged.autonomousDelivery?.enabled, base.autonomousDelivery.enabled),
+      zeroTipWhenMatched: boolOr(merged.autonomousDelivery?.zeroTipWhenMatched, base.autonomousDelivery.zeroTipWhenMatched),
+    },
+    taxonomies: base.taxonomies,
+  }
+}
+
 export async function saveMarketplaceConfigOverride(
   patch: Partial<MarketplaceConfig>,
 ): Promise<MarketplaceConfig> {
   const current = await getMarketplaceConfig()
-  const merged = deepMergeConfig(current, patch)
+  const safePatch = patch && typeof patch === 'object' ? patch : {}
+  const merged = sanitizeConfig(deepMergeConfig(current, safePatch), marketplaceConfigDefaults)
   const serialized = JSON.stringify({
     features: merged.features,
     loyalty: merged.loyalty,

@@ -547,14 +547,15 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   }
 
   let activePass: { waiveServiceFee: boolean, waivePriorityFee: boolean } | null = null
-  if (input.userId) {
+  if (input.userId && marketplaceConfig.features.membershipPass !== false) {
     try {
       const passRow = await db.selectFrom('membership_passes')
         .where('user_id', '=', input.userId)
         .where('status', '=', 'active')
-        .select(['waive_service_fee', 'waive_priority_fee'])
-        .executeTakeFirst() as { waive_service_fee?: number, waive_priority_fee?: number } | undefined
-      if (passRow) {
+        .select(['waive_service_fee', 'waive_priority_fee', 'current_period_end'])
+        .executeTakeFirst() as { waive_service_fee?: number, waive_priority_fee?: number, current_period_end?: string | null } | undefined
+      const unexpired = !passRow?.current_period_end || Date.parse(passRow.current_period_end) > Date.now()
+      if (passRow && unexpired) {
         activePass = {
           waiveServiceFee: Number(passRow.waive_service_fee) === 1,
           waivePriorityFee: Number(passRow.waive_priority_fee) === 1,

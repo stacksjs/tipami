@@ -1,7 +1,8 @@
 import { response, route } from '@stacksjs/router'
 import type { Viewer } from '../app/Actions/Account/access'
 import { businessesFor, can, canActOnBusiness } from '../app/Actions/Account/access'
-import { regionBySlug, resolveRegion } from '../app/Actions/Business/regions'
+import { detectVisitorLocation, locationCookieHeader, searchLocations } from '../app/Actions/Business/locations'
+import { buildCustomRegion, LOCATION_COOKIE, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
 import { buyerReservations, cancelTableReservation, createTableReservation, hydrateCartStores, mostBookedDineOut, reservationSlotsFor } from '../app/Actions/Dine/reservations'
 import { submitMenuPhotoReward } from '../app/Actions/Media/dish-photo-rewards'
 import { quickRateOrder } from '../app/Actions/Review/order-rating'
@@ -482,6 +483,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       headers: {
         'Content-Type': photo.mime,
         'Cache-Control': 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
       },
     })
   })
@@ -672,11 +674,16 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     return new Response(Buffer.from(bytes), { status: 200, headers: ogHeaders })
   })
 
-  /** `GET /api/search/typeahead?q=&market=`: instant header search across places, dishes, lists, and tasters. */
+  /** `GET /api/search/typeahead?q=&market=&region=`: instant header search across places, dishes, lists, and tasters. */
   route.get('/search/typeahead', async (request: any) => {
     const q = request?.query?.q ? String(request.query.q) : ''
-    const market = request?.query?.market ? String(request.query.market) : undefined
-    return response.json({ data: await globalTypeahead(q, { market }) })
+    const explicitMarket = request?.query?.market ? String(request.query.market) : ''
+    const regionParam = request?.query?.region ? String(request.query.region) : ''
+    const market = explicitMarket || (regionParam ? regionBySlug(regionParam)?.market : undefined)
+    return Response.json(
+      { data: await globalTypeahead(q, { market }) },
+      { headers: { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' } },
+    )
   })
 
   /** `GET /api/social/proof?slugs=a,b,c`: followed tasters who loved each place. */
@@ -690,12 +697,12 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
 
   /** `GET /api/social/trending-dishes?market=&limit=`: top trending dishes across local partner menus. */
   route.get('/social/trending-dishes', async (request: any) => {
-    return response.json({
+    return Response.json({
       data: await trendingDishes({
         market: request?.query?.market ? String(request.query.market) : undefined,
         limit: Number(request?.query?.limit ?? 6),
       }),
-    })
+    }, { headers: { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' } })
   })
 
   /** `GET /api/social/notifications` & `POST /api/social/notifications/read`: derived social inbox. */
@@ -737,8 +744,6 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
   /** `GET /api/activity?region=&market=&type=&scope=&offset=&limit=`: what people have been doing, newest first. */
   route.get('/activity', async (request: any) => {
     const region = regionBySlug(request?.query?.region)
-    if (request?.query?.region && !region)
-      return response.json({ message: 'Unknown region.' }, 422)
     const viewerUserId = await signedInUserId(request)
     const scope = request?.query?.scope ? String(request.query.scope) : ''
     if (scope === 'following' && !viewerUserId) {
@@ -763,8 +768,6 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
   /** `GET /api/social/people?region=&market=&q=&limit=`: active public local tasters to discover and follow. */
   route.get('/social/people', async (request: any) => {
     const region = regionBySlug(request?.query?.region)
-    if (request?.query?.region && !region)
-      return response.json({ message: 'Unknown region.' }, 422)
     const viewerUserId = await signedInUserId(request)
     return response.json({
       data: await featuredTasters({
@@ -780,8 +783,6 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
   /** `GET /api/social/lists?region=&market=&limit=`: featured public neighborhood food lists. */
   route.get('/social/lists', async (request: any) => {
     const region = regionBySlug(request?.query?.region)
-    if (request?.query?.region && !region)
-      return response.json({ message: 'Unknown region.' }, 422)
     return response.json({
       data: await featuredCuratedLists({
         region,
@@ -1005,11 +1006,12 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const code = String(request?.getParam?.('code') ?? '')
     const uuid = String(request?.getParam?.('uuid') ?? '')
     const body = await readJsonBody(request)
-    const res = await markGroupSharePaid(code, uuid, body.paymentIntentId ? String(body.paymentIntentId) : undefined)
+    const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+    const res = await markGroupSharePaid(code, uuid, body.paymentIntentId ? String(body.paymentIntentId) : undefined, actor)
     if (!res.ok)
       return response.json({ message: res.reason }, res.status)
     return response.json({ data: res.summary })
-  })
+  }).rateLimit(20, 'minute')
 
   // ── Loyalty Punch Cards, Store Credit Wallet, Co-op Pass, Referrals, Bundles ──
   route.post('/merchant/{slug}/loyalty', async (request: any) => {
@@ -1048,9 +1050,14 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const userId = await signedInUserId(request)
     if (!userId)
       return response.json({ message: 'Sign in first.' }, 401)
+    const cfg = await getMarketplaceConfig()
+    if (!cfg.features.membershipPass)
+      return response.json({ message: 'Co-op Membership Pass is currently disabled.' }, 403)
     const body = await readJsonBody(request)
+    if (process.env.NODE_ENV === 'production' && process.env.TIPAMI_ALLOW_DEMO_PASS !== 'true' && process.env.STRIPE_SECRET_KEY && !body.stripeSubscriptionId)
+      return response.json({ message: 'Membership Pass activation requires a verified Stripe subscription.' }, 402)
     return response.json({ data: await activateMembershipPass(userId, String(body.currency ?? 'usd')) })
-  })
+  }).rateLimit(10, 'minute')
 
   route.post('/membership/cancel', async (request: any) => {
     const userId = await signedInUserId(request)
@@ -1087,7 +1094,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     return res.ok
       ? Response.json({ data: res }, { headers: referralHeaders })
       : Response.json({ message: res.reason }, { status: res.status, headers: referralHeaders })
-  })
+  }).rateLimit(15, 'minute')
 
   route.post('/orders/{id}/bundle', async (request: any) => {
     const parentOrderId = Number(request?.getParam?.('id') ?? 0)
@@ -1154,7 +1161,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       return response.json({ message: res.reason }, res.status)
     const { replayed, ...data } = res
     return Response.json({ data }, { status: replayed ? 200 : 201, headers: { 'Cache-Control': 'private, no-store' } })
-  })
+  }).rateLimit(20, 'minute')
 
   route.post('/merchant/{slug}/surplus', async (request: any) => {
     const slug = String(request?.getParam?.('slug') ?? '')
@@ -1217,11 +1224,13 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!await canActOnBusiness(viewer, slug, 'business.manage'))
       return refuse(viewer)
     const body = await readJsonBody(request)
-    const res = await inviteReferredRestaurant(slug, body)
+    const res = await inviteReferredRestaurant(slug, {
+      referredBusinessName: body.referredBusinessName,
+    })
     if (!res.ok)
       return response.json({ message: res.reason }, res.status)
     return response.json({ data: res.referral }, 201)
-  })
+  }).rateLimit(15, 'minute')
 
   // ── Rescue Bag Merchant QR / Pickup Code Redemption ──
   route.get('/merchant/{slug}/surplus/reservations', async (request: any) => {
@@ -1251,7 +1260,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
 
   route.post('/admin/marketplace-config', async (request: any) => {
     const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'payments.review'))
+    if (!viewer || !can(viewer, 'markets.manage'))
       return refuse(viewer)
     const body = await readJsonBody(request)
     const updated = await saveMarketplaceConfigOverride(body)
@@ -1327,10 +1336,27 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     return Response.json({ data: { ok: true, id: res.id } }, { headers: { 'Cache-Control': 'private, no-store' } })
   })
 
+  function resolveRequestRegion(request: any, query: URLSearchParams) {
+    const cookieHeader = request?.headers?.get?.('cookie') ?? ''
+    const cookieMatch = cookieHeader.match(new RegExp(`(?:^|;\\s*)${LOCATION_COOKIE}=([^;]+)`))
+    return resolveVisitorRegion({
+      query: {
+        region: query.get('region') ?? undefined,
+        lat: query.get('lat') ?? undefined,
+        lng: query.get('lng') ?? undefined,
+        city: query.get('city') ?? undefined,
+        country: query.get('country') ?? undefined,
+        radius: query.get('radius') ?? undefined,
+      },
+      cookie: cookieMatch?.[1] ?? null,
+      headers: request?.headers,
+    })
+  }
+
   // ── Dine-out Most Booked Discovery ──
   route.get('/discover/dine-out', async (request: any) => {
     const query = new URL(request.url).searchParams
-    const region = resolveRegion(query.get('region') ?? undefined, 'en')
+    const region = resolveRequestRegion(request, query)
     const cuisine = query.get('cuisine') ?? undefined
     const sortParam = query.get('sort')
     const sort = sortParam === 'rating' || sortParam === 'distance' ? sortParam : 'booked'
@@ -1342,7 +1368,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
   // ── Rich Search Hub (Order Again, Dishes You'll Love, Top Categories) ──
   route.get('/discover/search-hub', async (request: any) => {
     const query = new URL(request.url).searchParams
-    const region = resolveRegion(query.get('region') ?? undefined, 'en')
+    const region = resolveRequestRegion(request, query)
     const data = await searchHubData({
       region,
       visitorToken: visitorOf(request),
@@ -1392,6 +1418,83 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!coords)
       return new Response(null, { status: 400 })
     const tile = await readVectorTile(coords)
-    return tileResponse(tile)
+    return tileResponse(tile, request?.headers)
   })
+
+  // ── Global City & Country Location Discovery, Detection, and Persistence ──
+  route.get('/locations/search', async (request: any) => {
+    const query = new URL(request.url).searchParams
+    const q = query.get('q') ?? ''
+    const limit = query.get('limit') ? Number(query.get('limit')) : 10
+    const allowRemote = query.get('offline') !== '1'
+    const items = await searchLocations(q, { limit, allowRemote })
+    return Response.json({ data: items }, { headers: { 'Cache-Control': 'public, max-age=60' } })
+  }).rateLimit(60, 'minute')
+
+  route.get('/locations/detect', async (request: any) => {
+    const url = new URL(request.url)
+    const latRaw = url.searchParams.get('lat')
+    const lngRaw = url.searchParams.get('lng')
+    const lat = latRaw !== null && latRaw !== '' ? Number(latRaw) : undefined
+    const lng = lngRaw !== null && lngRaw !== '' ? Number(lngRaw) : undefined
+    const validLat = lat !== undefined && Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : undefined
+    const validLng = lng !== undefined && Number.isFinite(lng) && lng >= -180 && lng <= 180 ? lng : undefined
+    const cookieHeader = request?.headers?.get?.('cookie') ?? ''
+    const cookieMatch = cookieHeader.match(new RegExp(`(?:^|;\\s*)${LOCATION_COOKIE}=([^;]+)`))
+    const detected = await detectVisitorLocation({
+      latitude: validLat,
+      longitude: validLng,
+      cookie: cookieMatch?.[1] ?? null,
+      headers: request?.headers,
+      allowRemote: url.searchParams.get('offline') !== '1',
+    })
+    return Response.json(
+      { data: detected.region, source: detected.source },
+      { headers: { 'Cache-Control': 'private, no-store' } },
+    )
+  }).rateLimit(30, 'minute')
+
+  route.post('/locations/select', async (request: any) => {
+    const body = await readJsonBody(request)
+    const lat = Number(body.latitude)
+    const lng = Number(body.longitude)
+    const hasValidCoords = Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+    const requestedCountry = typeof body.countryCode === 'string' && body.countryCode.trim()
+      ? body.countryCode.trim().toUpperCase()
+      : undefined
+    const slugMatch = body.slug ? regionBySlug(String(body.slug)) : undefined
+    // Avoid colliding same-name global cities (e.g. Venice, IT vs Venice, CA) when countryCode/coords disagree.
+    let chosen = slugMatch && (!requestedCountry || slugMatch.countryCode.toUpperCase() === requestedCountry) && (!hasValidCoords || (Math.abs(slugMatch.latitude - lat) < 1 && Math.abs(slugMatch.longitude - lng) < 1))
+      ? slugMatch
+      : undefined
+    if (!chosen) {
+      if (!hasValidCoords) {
+        chosen = resolveVisitorRegion({
+          query: { region: typeof body.slug === 'string' ? body.slug : undefined },
+          headers: request?.headers,
+        })
+      }
+      else {
+        chosen = buildCustomRegion({
+          slug: typeof body.slug === 'string' ? body.slug : undefined,
+          name: String(body.name ?? 'Nearby'),
+          countryCode: requestedCountry,
+          countryName: typeof body.countryName === 'string' ? body.countryName : undefined,
+          latitude: lat,
+          longitude: lng,
+          radiusMeters: Math.min(200_000, Math.max(1_000, Number(body.radiusMeters) || 20_000)),
+          currency: typeof body.currency === 'string' ? body.currency : undefined,
+        })
+      }
+    }
+    return Response.json(
+      { data: chosen },
+      {
+        headers: {
+          'Cache-Control': 'private, no-store',
+          'Set-Cookie': locationCookieHeader(chosen),
+        },
+      },
+    )
+  }).rateLimit(30, 'minute')
 }

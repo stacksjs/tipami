@@ -68,6 +68,13 @@ export async function followTaster(
   if (!target)
     return { ok: false, reason: 'Taster account not found.' }
 
+  const profile = await db.unsafe(
+    'SELECT is_public FROM profiles WHERE user_id = ? LIMIT 1',
+    [followedUserId],
+  ).execute() as unknown as Array<{ is_public?: number }>
+  if (profile[0] && Number(profile[0].is_public) === 0)
+    return { ok: false, reason: 'Taster account not found.' }
+
   await db.unsafe(
     'INSERT OR IGNORE INTO taster_follows (follower_user_id, followed_user_id) VALUES (?, ?)',
     [followerUserId, followedUserId],
@@ -427,8 +434,10 @@ export async function followedTasterRecommendations(userId: number, limit = 12):
       FROM business_reviews br
       JOIN customers c ON c.id = br.customer_id
       JOIN users u ON u.id = c.user_id
+      LEFT JOIN profiles p ON p.user_id = u.id
       JOIN businesses b ON b.id = br.business_id
       WHERE c.user_id IN (${placeholders})
+        AND COALESCE(p.is_public, 1) = 1
         AND br.is_published = 1
         AND br.rating >= 4
         AND b.deleted_at IS NULL

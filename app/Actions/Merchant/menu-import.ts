@@ -72,14 +72,19 @@ export function previewMenuImport(rawText: string): {
   totalItems: number
 } {
   const lines = String(rawText ?? '')
+    .slice(0, 100_000)
     .split(/\r?\n/)
+    .slice(0, 2_000)
     .map(l => l.trim())
     .filter(Boolean)
 
   const sections: ParsedMenuSection[] = []
   let currentSection: ParsedMenuSection = { name: 'Menu', items: [] }
+  let totalParsedItems = 0
 
   for (const line of lines) {
+    if (totalParsedItems >= 500)
+      break
     // Skip divider lines
     if (/^[-=*_]{3,}$/.test(line))
       continue
@@ -100,6 +105,7 @@ export function previewMenuImport(rawText: string): {
         dietaryTags,
         allergens,
       })
+      totalParsedItems += 1
       continue
     }
 
@@ -139,11 +145,27 @@ export async function applyMenuImport(
   businessSlug: string,
   sections: ParsedMenuSection[],
 ): Promise<{ ok: true, categoriesCreated: number, itemsCreated: number } | { ok: false, status: 404 | 422, reason: string }> {
+  if (!Array.isArray(sections))
+    return { ok: false, status: 422, reason: 'Provide an array of menu sections to import.' }
+
+  let remainingItems = 300
   const validSections = sections
-    .map(s => ({
-      name: String(s.name ?? '').trim().slice(0, 80) || 'Menu',
-      items: (s.items ?? []).filter(i => String(i.name ?? '').trim().length > 0 && Number(i.priceCents) > 0),
-    }))
+    .slice(0, 40)
+    .filter((s): s is ParsedMenuSection => Boolean(s && typeof s === 'object'))
+    .map((s) => {
+      const rawItems = Array.isArray(s.items) ? s.items : []
+      const filtered = rawItems.filter((i) => {
+        if (!i || typeof i !== 'object')
+          return false
+        const price = Number(i.priceCents)
+        return String(i.name ?? '').trim().length > 0 && Number.isFinite(price) && price >= 1 && price <= 500_000
+      }).slice(0, Math.max(0, remainingItems))
+      remainingItems -= filtered.length
+      return {
+        name: String(s.name ?? '').trim().slice(0, 80) || 'Menu',
+        items: filtered,
+      }
+    })
     .filter(s => s.items.length > 0)
 
   if (validSections.length === 0)

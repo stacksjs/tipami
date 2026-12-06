@@ -14,7 +14,6 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 export interface GroupShareView {
   id: number
   uuid: string
-  memberKey: string
   memberName: string
   subtotalCents: number
   feeShareCents: number
@@ -69,7 +68,6 @@ function shapeShare(row: Record<string, unknown>): GroupShareView {
   return {
     id: Number(row.id),
     uuid: String(row.uuid),
-    memberKey: String(row.member_key),
     memberName: String(row.member_name),
     subtotalCents: Number(row.subtotal_cents ?? 0),
     feeShareCents: Number(row.fee_share_cents ?? 0),
@@ -80,6 +78,15 @@ function shapeShare(row: Record<string, unknown>): GroupShareView {
     status: row.status === 'paid' ? 'paid' : 'pending',
     paidAt: row.paid_at ? String(row.paid_at) : null,
   }
+}
+
+function safeNonNegativeCents(value: unknown, max = 500_000): number | null {
+  if (value === undefined || value === null || value === '')
+    return 0
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < 0 || n > max)
+    return null
+  return Math.round(n)
 }
 
 export async function enableGroupSplitPay(
@@ -149,10 +156,10 @@ export async function enableGroupSplitPay(
   if (allModIds.size > 0) {
     const mods = await db.selectFrom('modifiers')
       .where('id', 'in', [...allModIds])
-      .select(['id', 'price_delta'])
-      .execute() as unknown as Array<{ id: number, price_delta: number }>
+      .select(['id', 'price_delta_cents'])
+      .execute() as unknown as Array<{ id: number, price_delta_cents: number }>
     for (const m of mods)
-      modPrices.set(Number(m.id), Number(m.price_delta ?? 0))
+      modPrices.set(Number(m.id), Number(m.price_delta_cents ?? 0))
   }
 
   const byMember = new Map<string, { memberKey: string, memberName: string, subtotalCents: number }>()
@@ -179,17 +186,30 @@ export async function enableGroupSplitPay(
     }
   }
 
+  const deliveryFeeCents = safeNonNegativeCents(totals.deliveryFeeCents)
+  const serviceFeeCents = safeNonNegativeCents(totals.serviceFeeCents)
+  const taxPool = safeNonNegativeCents(totals.taxCents)
+  const tipPool = safeNonNegativeCents(totals.tipCents)
+  if (deliveryFeeCents === null || serviceFeeCents === null || taxPool === null || tipPool === null)
+    return { ok: false, status: 422, reason: 'Fees, tax, and tip must be valid non-negative amounts.' }
+
   const members = [...byMember.values()]
   const weights = members.map(m => m.subtotalCents)
-  const feePool = Math.max(0, Math.round(Number(totals.deliveryFeeCents ?? 0)) + Math.round(Number(totals.serviceFeeCents ?? 0)))
-  const taxPool = Math.max(0, Math.round(Number(totals.taxCents ?? 0)))
-  const tipPool = Math.max(0, Math.round(Number(totals.tipCents ?? 0)))
+  const feePool = deliveryFeeCents + serviceFeeCents
 
   const feeShares = allocateProportionally(weights, feePool)
   const taxShares = allocateProportionally(weights, taxPool)
   const tipShares = allocateProportionally(weights, tipPool)
 
-  await db.transaction(async () => {
+  const splitResult = await db.transaction(async () => {
+    const anyPaid = await db.selectFrom('group_order_shares')
+      .where('group_order_id', '=', Number(group.id))
+      .where('status', '=', 'paid')
+      .select(['id'])
+      .executeTakeFirst()
+    if (anyPaid)
+      return { ok: false as const, status: 409 as const, reason: 'Cannot re-split once a group share has been paid.' }
+
     await db.updateTable('group_orders')
       .set({ status: 'locked', payment_mode: 'split', updated_at: new Date().toISOString() } as never)
       .where('id', '=', Number(group.id))
@@ -197,7 +217,6 @@ export async function enableGroupSplitPay(
 
     await db.deleteFrom('group_order_shares')
       .where('group_order_id', '=', Number(group.id))
-      .where('status', '!=', 'paid')
       .execute()
 
     for (let i = 0; i < members.length; i++) {
@@ -206,14 +225,6 @@ export async function enableGroupSplitPay(
       const tax = taxShares[i] ?? 0
       const tip = tipShares[i] ?? 0
       const amount = m.subtotalCents + fee + tax + tip
-
-      const alreadyPaid = await db.selectFrom('group_order_shares')
-        .where('group_order_id', '=', Number(group.id))
-        .where('member_key', '=', m.memberKey)
-        .select(['id'])
-        .executeTakeFirst()
-      if (alreadyPaid)
-        continue
 
       await db.insertInto('group_order_shares').values({
         uuid: crypto.randomUUID(),
@@ -229,7 +240,11 @@ export async function enableGroupSplitPay(
         status: 'pending',
       } as never).executeTakeFirst()
     }
+    return { ok: true as const }
   }, sqliteWriteOptions())
+
+  if (!splitResult.ok)
+    return splitResult
 
   const summary = await groupSplitSummary(code)
   return { ok: true, summary: summary! }
@@ -270,33 +285,66 @@ export async function markGroupSharePaid(
   code: string,
   shareUuid: string,
   paymentIntentId?: string,
-): Promise<{ ok: true, summary: GroupSplitSummary } | { ok: false, status: 404 | 409, reason: string }> {
+  actor?: { visitorToken: unknown, userId: number | null },
+): Promise<{ ok: true, summary: GroupSplitSummary } | { ok: false, status: 403 | 404 | 409 | 422, reason: string }> {
   const group = await db.selectFrom('group_orders')
     .where('code', '=', code)
-    .select(['id'])
-    .executeTakeFirst() as { id: number } | undefined
+    .select(['id', 'customer_id'])
+    .executeTakeFirst() as { id: number, customer_id: number } | undefined
   if (!group)
     return { ok: false, status: 404, reason: 'Group order not found.' }
 
-  const share = await db.selectFrom('group_order_shares')
-    .where('uuid', '=', shareUuid)
-    .where('group_order_id', '=', Number(group.id))
-    .select(['id', 'status'])
-    .executeTakeFirst() as { id: number, status: string } | undefined
-  if (!share)
-    return { ok: false, status: 404, reason: 'Group share not found.' }
-  if (share.status === 'paid')
-    return { ok: false, status: 409, reason: 'This share has already been paid.' }
+  const cleanIntent = paymentIntentId ? String(paymentIntentId).trim() : ''
+  if (actor) {
+    const actorIds = await customerIdsForBuyer(actor.visitorToken, actor.userId)
+    if (actorIds.length === 0)
+      return { ok: false, status: 403, reason: 'Sign in or use your group session to confirm a split share.' }
 
-  await db.updateTable('group_order_shares')
-    .set({
-      status: 'paid',
-      stripe_payment_intent_id: paymentIntentId ?? null,
-      paid_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    } as never)
-    .where('id', '=', Number(share.id))
-    .execute()
+    const shareOwner = await db.selectFrom('group_order_shares')
+      .where('uuid', '=', shareUuid)
+      .where('group_order_id', '=', Number(group.id))
+      .select(['member_key'])
+      .executeTakeFirst() as { member_key?: string } | undefined
+    if (!shareOwner)
+      return { ok: false, status: 404, reason: 'Group share not found.' }
+
+    const isHost = actorIds.includes(Number(group.customer_id))
+    const isShareMember = actorIds.some(id => `c${id}` === String(shareOwner.member_key ?? ''))
+    if (!isHost && !isShareMember)
+      return { ok: false, status: 403, reason: 'Only the host or share participant can settle this share.' }
+
+    if (process.env.NODE_ENV === 'production' && process.env.STRIPE_SECRET_KEY && !/^pi_[a-zA-Z0-9_]+$/.test(cleanIntent))
+      return { ok: false, status: 422, reason: 'A verified Stripe PaymentIntent is required to mark this share paid.' }
+  }
+
+  const paid = await db.transaction(async () => {
+    const share = await db.selectFrom('group_order_shares')
+      .where('uuid', '=', shareUuid)
+      .where('group_order_id', '=', Number(group.id))
+      .select(['id', 'status'])
+      .executeTakeFirst() as { id: number, status: string } | undefined
+    if (!share)
+      return { ok: false as const, status: 404 as const, reason: 'Group share not found.' }
+    if (share.status === 'paid')
+      return { ok: false as const, status: 409 as const, reason: 'This share has already been paid.' }
+
+    const now = new Date().toISOString()
+    await db.updateTable('group_order_shares')
+      .set({
+        status: 'paid',
+        stripe_payment_intent_id: cleanIntent || null,
+        paid_at: now,
+        updated_at: now,
+      } as never)
+      .where('id', '=', Number(share.id))
+      .where('status', '=', 'pending')
+      .execute()
+
+    return { ok: true as const }
+  }, sqliteWriteOptions())
+
+  if (!paid.ok)
+    return paid
 
   const summary = await groupSplitSummary(code)
   return { ok: true, summary: summary! }

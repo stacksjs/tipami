@@ -22,6 +22,7 @@ export type MarketplaceFeatureKey =
   | 'restaurantStory'
   | 'readAloud'
   | 'tastePreferences'
+  | 'membershipPass'
 
 export interface LoyaltyPreset {
   id: string
@@ -118,6 +119,7 @@ export const marketplaceConfigDefaults: MarketplaceConfig = {
     restaurantStory: boolEnv('TIPAMI_FEATURE_RESTAURANT_STORY', true),
     readAloud: boolEnv('TIPAMI_FEATURE_READ_ALOUD', true),
     tastePreferences: boolEnv('TIPAMI_FEATURE_TASTE_PREFERENCES', true),
+    membershipPass: boolEnv('TIPAMI_FEATURE_MEMBERSHIP_PASS', true),
   },
 
   loyalty: {
@@ -179,7 +181,7 @@ export const marketplaceConfigDefaults: MarketplaceConfig = {
   },
 
   autonomousDelivery: {
-    enabled: boolEnv('TIPAMI_AUTONOMOUS_DELIVERY_ENABLED', true),
+    enabled: boolEnv('TIPAMI_AUTONOMOUS_DELIVERY_ENABLED', false),
     zeroTipWhenMatched: boolEnv('TIPAMI_AUTONOMOUS_ZERO_TIP', true),
   },
 
