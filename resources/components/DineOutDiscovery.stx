@@ -35,19 +35,13 @@ const placeReservationQuery = derived(() => buildReservationQuery({
 const sortBy = state<'booked' | 'rating' | 'distance'>('booked')
 const cuisineFilter = state('')
 const places = state<MostBookedPlaceView[]>([])
+const regionCuisines = state<string[]>([])
 const loading = state(true)
 const passDismissed = state(false)
 const partyOpen = state(false)
+let dineOutController: AbortController | null = null
 
-const cuisines = derived(() => {
-  const seen = new Set<string>()
-  for (const p of places()) {
-    const first = String(p.cuisine || '').split(',')[0]?.trim()
-    if (first)
-      seen.add(first)
-  }
-  return [...seen].slice(0, 8)
-})
+const cuisines = derived(() => regionCuisines())
 
 function priceMarks(tier: number, currency: string): string {
   const sym = currency === 'eur' ? '€' : '$'
@@ -61,6 +55,9 @@ function ratingCountShort(count: number): string {
 }
 
 async function load(): Promise<void> {
+  dineOutController?.abort()
+  const controller = new AbortController()
+  dineOutController = controller
   loading.set(true)
   try {
     const params = [
@@ -70,16 +67,39 @@ async function load(): Promise<void> {
     ]
     if (cuisineFilter())
       params.push(`cuisine=${encodeURIComponent(cuisineFilter())}`)
-    const res = await apiGet(`/api/discover/dine-out?${params.join('&')}`)
+    if (timeChoice() !== 'anytime')
+      params.push(`meal=${encodeURIComponent(timeChoice())}`)
+    const res = await apiGet(`/api/discover/dine-out?${params.join('&')}`, 'no-store', controller.signal)
+    if (controller.signal.aborted)
+      return
     if (res.ok) {
-      const body = await res.json()
-      places.set(Array.isArray(body?.data) ? body.data : [])
+      const body = await res.json().catch(() => ({}))
+      if (controller.signal.aborted)
+        return
+      const list = Array.isArray(body?.data) ? body.data : []
+      places.set(list)
+      if (!cuisineFilter() && list.length > 0) {
+        const seen = new Set<string>()
+        for (const p of list) {
+          const first = String(p.cuisine || '').split(',')[0]?.trim()
+          if (first)
+            seen.add(first)
+        }
+        regionCuisines.set([...seen].slice(0, 8))
+      }
     }
   }
+  catch {}
   finally {
-    loading.set(false)
+    if (dineOutController === controller)
+      loading.set(false)
   }
 }
+
+onDestroy(() => {
+  dineOutController?.abort()
+  dineOutController = null
+})
 
 function setSort(next: 'booked' | 'rating' | 'distance'): void {
   sortBy.set(next)

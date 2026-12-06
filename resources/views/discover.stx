@@ -672,7 +672,7 @@ const discoverClientStrings = JSON.stringify({
                 <a :href="placeBase + card.slug" class="listing-link">
                   <div class="flex aspect-[16/10] items-center justify-center cover" :data-blur="card.photoBlur" :style="'--h: ' + card.hue + '; --h2: ' + card.hueEnd">
                     <i class="h-9 w-9 cover-mark" :class="'i-hugeicons-' + card.icon" aria-hidden="true"></i>
-                    <img class="cover-photo" :src="card.photo" :srcset="card.photoSrcset" sizes="(min-width: 1280px) 392px, (min-width: 640px) 45vw, 92vw" alt="" decoding="async" width="800" height="560">
+                    <img class="cover-photo" :src="card.photo" :srcset="card.photoSrcset" sizes="(min-width: 1280px) 392px, (min-width: 640px) 45vw, 92vw" alt="" loading="lazy" decoding="async" width="800" height="560">
                     <span class="cover-scrim"></span>
                     <span :if="card.eta" class="tabular-nums cover-eta"><i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>{{ card.eta }}</span>
                   </div>
@@ -1528,6 +1528,8 @@ const discoverClientStrings = JSON.stringify({
       })
 
       onDestroy(() => {
+        clearTimeout(searchTimer)
+        searchRequest?.abort()
         disposeMap?.()
         disposeMap = null
       })

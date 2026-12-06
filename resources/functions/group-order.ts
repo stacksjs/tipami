@@ -302,16 +302,21 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
     }
   }
 
+  let stopped = false
+
   function poll(): void {
     clearTimeout(pollTimer)
-    if (!live(page.group()))
+    if (stopped || !live(page.group()))
       return
 
     pollTimer = setTimeout(async () => {
+      if (stopped)
+        return
       // Nobody is looking: the next look asks again.
       if (globalThis.document?.visibilityState !== 'hidden')
         await refresh()
-      poll()
+      if (!stopped)
+        poll()
     }, GROUP_POLL_MS)
   }
 
@@ -600,6 +605,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
   }
 
   function stop(): void {
+    stopped = true
     clearTimeout(pollTimer)
   }
 

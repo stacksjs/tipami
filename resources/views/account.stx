@@ -701,11 +701,16 @@ const canonicalPath = '/account'
         void persistDietary(dietaryTags(), allergenExclusions(), next)
       }
 
+      const accountPrefix = (() => {
+        const match = /^\/(de|nl)(?:\/|$)/.exec(globalThis.location?.pathname ?? '')
+        return match ? `/${match[1]}` : ''
+      })()
+
       const tiles = derived(() => [
-        { label: tileLabel('saved', carries().saved, 'saved place', 'saved places'), count: carries().saved, href: '/saved', icon: 'i-hugeicons-bookmark-02' },
-        { label: tileLabel('orders', carries().orders, 'order', 'orders'), count: carries().orders, href: '/orders', icon: 'i-hugeicons-delivery-truck-01' },
-        { label: tileLabel('reviews', carries().reviews, 'review', 'reviews'), count: carries().reviews, href: publicHandle() ? personPath(publicHandle()) : '/', icon: 'i-hugeicons-star' },
-        { label: tileLabel('shares', carries().shares, 'share', 'shares'), count: carries().shares, href: '/shares', icon: 'i-hugeicons-plant-01' },
+        { label: tileLabel('saved', carries().saved, 'saved place', 'saved places'), count: carries().saved, href: `${accountPrefix}/saved`, icon: 'i-hugeicons-bookmark-02' },
+        { label: tileLabel('orders', carries().orders, 'order', 'orders'), count: carries().orders, href: `${accountPrefix}/orders`, icon: 'i-hugeicons-delivery-truck-01' },
+        { label: tileLabel('reviews', carries().reviews, 'review', 'reviews'), count: carries().reviews, href: publicHandle() ? personPath(publicHandle()) : `${accountPrefix || '/'}`, icon: 'i-hugeicons-star' },
+        { label: tileLabel('shares', carries().shares, 'share', 'shares'), count: carries().shares, href: `${accountPrefix}/shares`, icon: 'i-hugeicons-plant-01' },
       ])
 
       /*

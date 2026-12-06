@@ -28,7 +28,7 @@ defineClientPayload({
 <script client lang="ts">
 import type { ReservationSlot } from '../lib/commerce-extensions'
 import { parseReservationQuery } from '../lib/commerce-extensions'
-import { apiGet, authToken, me, send } from '../functions/session'
+import { apiGet, authToken, discard, me, send } from '../functions/session'
 import { showToast } from '../functions/toast'
 
 const initialResQuery = new URLSearchParams(globalThis.location?.search ?? '')
@@ -50,7 +50,7 @@ const infoOpen = state(false)
 
 function isoDateForOffset(offset: number): string {
   const d = new Date(Date.now() + offset * 86400 * 1000)
-  return d.toISOString().slice(0, 10)
+  return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 }
 
 function labelForOffset(offset: number): string {
@@ -59,7 +59,8 @@ function labelForOffset(offset: number): string {
   if (offset === 1)
     return resTomorrowLabel || 'Tomorrow'
   const d = new Date(Date.now() + offset * 86400 * 1000)
-  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+  const locale = (typeof document !== 'undefined' && document.documentElement?.lang) || 'en'
+  return d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
 const dateLabel = derived(() => labelForOffset(dateOffset()))
@@ -69,31 +70,48 @@ async function prefillGuestProfile(): Promise<void> {
     return
   try {
     const profile = await me()
-    if (profile?.name && !guestName().trim())
-      guestName.set(String(profile.name))
+    const fullName = profile?.user?.name
+    if (fullName && !guestName().trim())
+      guestName.set(String(fullName))
   }
   catch {}
 }
 
+let slotsRequest: AbortController | null = null
+
 async function loadSlots(): Promise<void> {
   if (!resSlug)
     return
+  slotsRequest?.abort()
+  const controller = new AbortController()
+  slotsRequest = controller
   loadingSlots.set(true)
   try {
     const date = isoDateForOffset(dateOffset())
-    const res = await apiGet(`/api/businesses/${encodeURIComponent(resSlug)}/reservations?date=${encodeURIComponent(date)}&partySize=${partySize()}`, 'no-store')
+    const res = await apiGet(`/api/businesses/${encodeURIComponent(resSlug)}/reservations?date=${encodeURIComponent(date)}&partySize=${partySize()}`, 'no-store', controller.signal)
+    if (controller.signal.aborted)
+      return
     if (res.ok) {
-      const body = await res.json()
+      const body = await res.json().catch(() => ({}))
+      if (controller.signal.aborted)
+        return
       const list = Array.isArray(body?.data?.slots) ? body.data.slots : []
       slots.set(list)
       if (!selectedSlot() && list[0])
         selectedSlot.set(list[0].time)
     }
   }
+  catch {}
   finally {
-    loadingSlots.set(false)
+    if (slotsRequest === controller)
+      loadingSlots.set(false)
   }
 }
+
+onDestroy(() => {
+  slotsRequest?.abort()
+  slotsRequest = null
+})
 
 function openBooking(slotTime?: string): void {
   if (slotTime)
@@ -161,12 +179,19 @@ async function cancelConfirmed(): Promise<void> {
     return
   cancelling.set(true)
   try {
-    const res = await send(`/api/reservations/${current.id}`, {}, 'DELETE')
+    const res = await discard(`/api/reservations/${current.id}`)
     if (res.ok) {
       confirmed.set(null)
       showToast('Reservation cancelled', 'info')
       void loadSlots()
     }
+    else {
+      const body = await res.json().catch(() => ({}))
+      showToast(String(body?.message || 'Could not cancel reservation.'), 'error')
+    }
+  }
+  catch {
+    showToast('Could not cancel reservation.', 'error')
   }
   finally {
     cancelling.set(false)

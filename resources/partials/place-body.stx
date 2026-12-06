@@ -422,10 +422,10 @@ function menuAnchor(name: string): string {
                   <span class="flex items-center justify-center shrink-0 h-9 w-9 rounded-xl" style="background: var(--accent-soft); color: var(--action)">
                     <i class="h-4.5 w-4.5 i-hugeicons-gift" aria-hidden="true"></i>
                   </span>
-                  <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex-1 space-y-1 min-w-0">
                     <p class="font-semibold leading-snug text-[13.5px]">{{ t('order_flow.pass_demo_title') }}</p>
-                    <p class="text-xs leading-snug">{{ t('order_flow.pass_demo_terms') }}</p>
-                    <p class="text-xs leading-snug">{{ coopPassBenefits() }}</p>
+                    <p class="leading-snug text-xs">{{ t('order_flow.pass_demo_terms') }}</p>
+                    <p class="leading-snug text-xs">{{ coopPassBenefits() }}</p>
                     <p :if="coopPassError()" role="alert" class="text-xs">{{ t('order_flow.pass_activation_failed') }}</p>
                   </div>
                   <button

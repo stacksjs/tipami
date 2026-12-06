@@ -1433,7 +1433,7 @@ export function cartHandlers(page: CartSignals) {
       }
 
       const response = await send('/api/orders', attemptRequest)
-      const payload = await response.json()
+      const payload = await response.json().catch(() => ({}))
       if (response.ok) {
         await finishPlacement(payload.data)
         return
@@ -1442,7 +1442,7 @@ export function cartHandlers(page: CartSignals) {
       if (response.status === 409 && payload.code === 'order_attempt_conflict' && await readReceipt())
         return
 
-      if (response.status === 422 || (response.status === 409 && payload.code === 'order_attempt_conflict')) {
+      if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 422 || response.status === 409) {
         const attemptCredit = attemptRequest.walletCreditCents
         clearAttempt()
         // Back to where the reason can be read and the order put right.
@@ -1460,12 +1460,15 @@ export function cartHandlers(page: CartSignals) {
             return
         }
         reportCheckoutError(payload, say('checkout.could_not_place', 'That order could not be placed.'))
+        return
       }
+
+      // Transient 429/5xx: keep attemptPending for idempotent retry, but surface the error clearly.
+      reportCheckoutError(payload, say('checkout.could_not_place', 'That order could not be placed.'))
     }
     catch {
-      // A lost reply leaves the attempt pending, with the same key on retry.
-      if (!page.checkout().attemptPending)
-        page.cartError.set(say('checkout.could_not_place', 'That order could not be placed.'))
+      // A lost reply leaves the attempt pending, with the same key on retry, while informing the buyer.
+      page.cartError.set(say('checkout.could_not_place', 'That order could not be placed.'))
     }
     finally {
       patch(page.checkout, 'placing', false)
@@ -1480,11 +1483,32 @@ export function cartHandlers(page: CartSignals) {
   }
 
   let countdownTimer: ReturnType<typeof setInterval> | null = null
+  let disposed = false
 
   function stopCountdown(): void {
     if (countdownTimer !== null)
       clearInterval(countdownTimer)
     countdownTimer = null
+  }
+
+  function dispose(): void {
+    disposed = true
+    stopCountdown()
+    for (const photo of page.doorPhotos()) {
+      try {
+        if (photo.previewUrl)
+          URL.revokeObjectURL(photo.previewUrl)
+      }
+      catch {}
+    }
+  }
+
+  function syncFromStorage(): void {
+    if (disposed || page.checkout().placing || page.checkout().attemptPending)
+      return
+    restoreCart()
+    if (page.cartOpen())
+      void refreshQuote()
   }
 
   function goToStep(step: CheckoutStep): void {
@@ -1597,7 +1621,7 @@ export function cartHandlers(page: CartSignals) {
   }
 
   function confirmReview(): void {
-    if (page.flow().step !== 'review')
+    if (disposed || page.flow().step !== 'review')
       return
     stopCountdown()
     setFlow({ countdown: 0 })
@@ -2357,5 +2381,7 @@ export function cartHandlers(page: CartSignals) {
     configCrossSell,
     quickAddCrossSell,
     quickRemoveCrossSell,
+    dispose,
+    syncFromStorage,
   }
 }

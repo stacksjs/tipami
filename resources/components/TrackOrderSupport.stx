@@ -182,8 +182,14 @@ async function triggerReorder() {
         localStorage.setItem(`tipami.reorder.${cart.businessSlug}`, JSON.stringify(cart.lines ?? []))
       }
       catch {}
-      globalThis.location.href = `/places/${encodeURIComponent(cart.businessSlug)}?reorder=1`
+      const prefixMatch = /^\/(de|nl)(?:\/|$)/.exec(globalThis.location?.pathname ?? '')
+      const localePrefix = prefixMatch ? `/${prefixMatch[1]}` : ''
+      globalThis.location.href = `${localePrefix}/places/${encodeURIComponent(cart.businessSlug)}?reorder=1`
     }
+  }
+  catch {
+    if (version === supportVersion)
+      reorderNotice.set('Could not prepare reorder. Please try again.')
   }
   finally {
     if (version === supportVersion)

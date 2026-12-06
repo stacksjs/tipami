@@ -249,9 +249,13 @@ defineClientPayload({
           recent.set(saveRecentSearch(query().trim()))
       }
 
+      let searchController: AbortController | null = null
+
       function onInput(value: string): void {
         query.set(value)
         clearTimeout(timer)
+        searchController?.abort()
+        searchController = null
         const trimmed = value.trim()
         if (trimmed.length < 2) {
           live.set({ places: [], dishes: [] })
@@ -260,21 +264,35 @@ defineClientPayload({
         }
         searching.set(true)
         timer = setTimeout(async () => {
+          const controller = new AbortController()
+          searchController = controller
           try {
-            const res = await apiGet(`/api/search/typeahead?q=${encodeURIComponent(trimmed)}&region=${encodeURIComponent(searchRegionSlug)}`)
+            const res = await apiGet(`/api/search/typeahead?q=${encodeURIComponent(trimmed)}&region=${encodeURIComponent(searchRegionSlug)}`, 'no-store', controller.signal)
+            if (controller.signal.aborted)
+              return
             if (res.ok) {
-              const body = await res.json()
+              const body = await res.json().catch(() => ({}))
+              if (controller.signal.aborted)
+                return
               live.set({
                 places: Array.isArray(body?.data?.places) ? body.data.places : [],
                 dishes: Array.isArray(body?.data?.dishes) ? body.data.dishes : [],
               })
             }
           }
+          catch {}
           finally {
-            searching.set(false)
+            if (searchController === controller)
+              searching.set(false)
           }
         }, 180)
       }
+
+      onDestroy(() => {
+        clearTimeout(timer)
+        searchController?.abort()
+        searchController = null
+      })
 
       async function loadHub(): Promise<void> {
         try {

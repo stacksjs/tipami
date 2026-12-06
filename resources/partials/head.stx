@@ -1402,17 +1402,32 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
     }
   }
 
-  document.addEventListener('DOMContentLoaded', sweep)
+  let sweepScheduled = false
+  function scheduleSweep() {
+    if (sweepScheduled)
+      return
+    sweepScheduled = true
+    const run = () => {
+      sweepScheduled = false
+      sweep()
+    }
+    if (typeof requestAnimationFrame === 'function')
+      requestAnimationFrame(run)
+    else
+      setTimeout(run, 16)
+  }
+
+  document.addEventListener('DOMContentLoaded', scheduleSweep)
   window.addEventListener('stx:navigate', function () {
-    sweep()
-    setTimeout(sweep, 80)
+    scheduleSweep()
+    setTimeout(scheduleSweep, 80)
   })
-  window.addEventListener('popstate', sweep)
+  window.addEventListener('popstate', scheduleSweep)
 
   // Signal-rendered grids arrive after DOMContentLoaded, and `:src` bindings
   // mutate attributes on already-inserted nodes, so watch both childList and
-  // `src`/`srcset` attributes so dynamically hydrated cards always fade in.
-  new MutationObserver(sweep).observe(document.documentElement, {
+  // `src`/`srcset` attributes coalesced into one animation frame.
+  new MutationObserver(scheduleSweep).observe(document.documentElement, {
     childList: true,
     subtree: true,
     attributes: true,
@@ -1618,12 +1633,18 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
       return table[key] || english || key
     }
 
-    // A client-side hop swaps the body, and with it the page's own holder.
+    // A client-side hop swaps the body, and with it the page's own holder and locale.
     function forget() {
       strings = null
+      window.Tipami.locale = (document.getElementById('tipami-i18n') || {}).dataset?.locale || document.documentElement.lang || 'en'
     }
 
     window.addEventListener('stx:navigate', forget)
     window.addEventListener('popstate', forget)
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !window.craft && location.protocol === 'https:') {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js').catch(function () {})
+      }, { once: true })
+    }
   })()
 </script>

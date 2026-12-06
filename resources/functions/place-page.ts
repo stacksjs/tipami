@@ -52,84 +52,128 @@ export function placeHandlers(page: PlaceSignals) {
   }
   const setClaim = (field: string, value: unknown) => patch(page.claim, field, value)
 
+  let savingBookmark = false
+  let postingReview = false
+  const votingReviewIds = new Set<number>()
+
   async function loadSaved(): Promise<void> {
-    const response = await apiGet('/api/saved')
+    try {
+      const response = await apiGet('/api/saved')
 
-    if (!response.ok)
-      return
+      if (!response.ok)
+        return
 
-    const { data } = await response.json()
+      const { data } = await response.json().catch(() => ({ data: [] }))
 
-    page.saved.set(data.some((place: any) => place.slug === slug))
+      page.saved.set(Array.isArray(data) && data.some((place: any) => place.slug === slug))
+    }
+    catch {}
   }
 
   async function toggleSave(): Promise<void> {
-    const response = await send(`/api/businesses/${slug}/save`, { saved: !page.saved() }).catch(() => null)
+    if (savingBookmark)
+      return
+    savingBookmark = true
+    try {
+      const response = await send(`/api/businesses/${encodeURIComponent(slug)}/save`, { saved: !page.saved() }).catch(() => null)
 
-    if (response?.ok) {
-      const nextSaved = Boolean((await response.json()).data.saved)
-      page.saved.set(nextSaved)
-      showToast(
-        nextSaved
-          ? say('story.toast_saved', 'Saved to your places')
-          : say('story.toast_removed', 'Removed from saved places'),
-        nextSaved ? 'success' : 'default',
-      )
+      if (response?.ok) {
+        const nextSaved = Boolean((await response.json().catch(() => ({}))).data?.saved)
+        page.saved.set(nextSaved)
+        showToast(
+          nextSaved
+            ? say('story.toast_saved', 'Saved to your places')
+            : say('story.toast_removed', 'Removed from saved places'),
+          nextSaved ? 'success' : 'default',
+        )
+      }
+    }
+    finally {
+      savingBookmark = false
     }
   }
 
   async function loadReviews(): Promise<void> {
-    const response = await apiGet(`/api/businesses/${slug}/reviews`)
+    try {
+      const response = await apiGet(`/api/businesses/${encodeURIComponent(slug)}/reviews`)
 
-    if (!response.ok) {
-      page.loadingReviews.set(false)
-      return
+      if (!response.ok)
+        return
+
+      const { data } = await response.json().catch(() => ({ data: null }))
+      if (!data)
+        return
+
+      page.reviews.set(data.reviews)
+      page.stats.set(data.stats)
+      page.canReview.set(data.canReview)
+      // An order from here that is waiting to be rated: the composer steps aside
+      // for it, since rating the order writes the same review with more in it.
+      if (data.ratePath)
+        setComposer('ratePath', data.ratePath)
     }
-
-    const { data } = await response.json()
-
-    page.reviews.set(data.reviews)
-    page.stats.set(data.stats)
-    page.canReview.set(data.canReview)
-    // An order from here that is waiting to be rated: the composer steps aside
-    // for it, since rating the order writes the same review with more in it.
-    if (data.ratePath)
-      setComposer('ratePath', data.ratePath)
-    page.loadingReviews.set(false)
+    catch {}
+    finally {
+      page.loadingReviews.set(false)
+    }
   }
 
   async function postReview(): Promise<void> {
+    if (postingReview)
+      return
+    postingReview = true
     const draft = page.composer()
 
-    const response = await send(`/api/businesses/${slug}/reviews`, {
-      rating: draft.rating,
-      authorName: draft.authorName || 'Guest',
-      title: draft.title,
-      body: draft.body,
-      dishes: draft.dishes,
-    })
+    try {
+      const response = await send(`/api/businesses/${encodeURIComponent(slug)}/reviews`, {
+        rating: draft.rating,
+        authorName: draft.authorName || 'Guest',
+        title: draft.title,
+        body: draft.body,
+        dishes: draft.dishes,
+      })
 
-    if (!response.ok) {
-      setComposer('error', (await response.json()).message)
-      return
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}))
+        setComposer('error', payload.message || say('review.submit_failed', 'Could not post your review.'))
+        return
+      }
+
+      setComposer('error', '')
+      void loadReviews()
     }
-
-    setComposer('error', '')
-    loadReviews()
+    catch {
+      setComposer('error', say('review.submit_failed', 'Could not post your review.'))
+    }
+    finally {
+      postingReview = false
+    }
   }
 
   async function vote(reviewId: number): Promise<void> {
-    const response = await send(`/api/reviews/${reviewId}/helpful`)
+    if (votingReviewIds.has(reviewId))
+      return
+    votingReviewIds.add(reviewId)
+    try {
+      const response = await send(`/api/reviews/${reviewId}/helpful`)
 
-    if (response.ok)
-      loadReviews()
+      if (response.ok)
+        void loadReviews()
+    }
+    catch {}
+    finally {
+      votingReviewIds.delete(reviewId)
+    }
   }
 
   async function loadPlans(): Promise<void> {
-    const response = await fetch(`/api/csa/${slug}/plans`)
+    try {
+      const response = await fetch(`/api/csa/${encodeURIComponent(slug)}/plans`)
 
-    if (response.ok)
-      page.plans.set((await response.json()).data)
+      if (response.ok)
+        page.plans.set((await response.json().catch(() => ({ data: [] }))).data ?? [])
+    }
+    catch {}
   }
 
   async function joinShare(): Promise<void> {
@@ -336,11 +380,13 @@ export function placeHandlers(page: PlaceSignals) {
  *
  * The map library owns its DOM. The route supplies the public coordinates.
  */
-export async function placeMap(element: HTMLElement | null, point: any): Promise<void> {
-  if (!element || !Number.isFinite(point?.lat))
-    return
+export async function placeMap(element: HTMLElement | null, point: any): Promise<(() => void) | null> {
+  if (!element || !Number.isFinite(point?.lat) || !Number.isFinite(point?.lng))
+    return null
 
   const { divIcon, Marker, pinIcon, TsMap, vectorTileLayer } = await import('ts-maps')
+  if (!element.isConnected)
+    return null
 
   /*
    * Set up like the discover map, because it is the same map.
@@ -395,4 +441,11 @@ export async function placeMap(element: HTMLElement | null, point: any): Promise
         })
       : pinIcon({ variant: 'pin' }),
   }).addTo(map)
+
+  return () => {
+    try {
+      map.remove()
+    }
+    catch {}
+  }
 }

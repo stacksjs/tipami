@@ -453,7 +453,7 @@ defineClientPayload({ galleryPhotos })
         useBasketStore, basketFrom, keepBasket, forgetBasket, refreshQuote,
         addDoorPhotos, removeDoorPhoto, doorPhotosLabel,
         applyPreset, isPresetActive, groupProgress, firstMissingGroup, configCrossSell, quickAddCrossSell, quickRemoveCrossSell,
-        load: loadCart,
+        load: loadCart, dispose: disposeCart, syncFromStorage,
       } = cartHandlers({ slug: placePoint.slug, menu, cart, cartOpen, config, checkout, addresses, quote, placed, cartError, flow, doorPhotos })
 
       effect(() => {
@@ -549,6 +549,10 @@ defineClientPayload({ galleryPhotos })
         if (cartOpen())
           void refreshQuote()
       })
+      useEventListener('storage', (event: StorageEvent) => {
+        if (!event.key || event.key === `tipami.cart.${placePoint.slug}`)
+          syncFromStorage()
+      })
 
       onDestroy(stopGroup)
 
@@ -613,15 +617,26 @@ defineClientPayload({ galleryPhotos })
       }
 
       let stopSectionObserver: (() => void) | null = null
+      let disposePlaceMap: (() => void) | null = null
+      let pageDestroyed = false
 
       onDestroy(() => {
+        pageDestroyed = true
+        disposeCart()
+        disposePlaceMap?.()
+        disposePlaceMap = null
         previewMap?.dispose()
         editorMap?.dispose()
         stopSectionObserver?.()
       })
 
       onMount(() => {
-        void placeMap(mapElement.current ?? null, placePoint)
+        void placeMap(mapElement.current ?? null, placePoint).then((dispose) => {
+          if (pageDestroyed)
+            dispose?.()
+          else
+            disposePlaceMap = dispose
+        })
         stopSectionObserver = observeMenuSections(id => activeSection.set(id))
       })
 

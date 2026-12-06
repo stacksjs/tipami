@@ -542,11 +542,18 @@ const canonicalPath = '/track'
         }
 
         if (!stream && data) {
+          let initialConnect = true
           stream = useBroadcastStream({
             endpoint: '/api/orders/tracking/events',
             request: (path, init) => fetch(path, { ...init, headers: { ...init?.headers, 'x-tracking-code': code() } }),
             onStatus: value => { connected = value },
-            onConnected: refreshTracking,
+            onConnected: () => {
+              if (initialConnect) {
+                initialConnect = false
+                return
+              }
+              refreshTracking()
+            },
             onMessage: frame => {
               if (frame.event === 'order:changed')
                 refreshTracking()

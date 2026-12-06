@@ -253,33 +253,55 @@ const canonicalPath = '/admin'
       }
 
       let pending = null
+      let listingsController: AbortController | null = null
+      const togglingSlugs = new Set<string>()
+
+      onDestroy(() => {
+        clearTimeout(pending)
+        listingsController?.abort()
+        listingsController = null
+      })
 
       async function loadGuards() {
-        const response = await apiGet('/api/admin/guards')
+        try {
+          const response = await apiGet('/api/admin/guards')
 
-        if (!response.ok) {
-          denied.set(true)
-          return
+          if (!response.ok) {
+            denied.set(true)
+            loading.set(false)
+            return
+          }
+
+          const { data } = await response.json().catch(() => ({ data: { results: [], allPassed: false } }))
+
+          guards.set(data.results)
+          allPassed.set(data.allPassed)
+          loading.set(false)
         }
-
-        const { data } = await response.json()
-
-        guards.set(data.results)
-        allPassed.set(data.allPassed)
-        loading.set(false)
+        catch {
+          loading.set(false)
+        }
       }
 
       async function loadListings() {
-        const response = await apiGet(`/api/admin/listings?q=${encodeURIComponent(query())}`)
+        listingsController?.abort()
+        const controller = new AbortController()
+        listingsController = controller
+        try {
+          const response = await apiGet(`/api/admin/listings?q=${encodeURIComponent(query())}`, 'no-store', controller.signal)
+          if (controller.signal.aborted)
+            return
 
-        if (!response.ok) {
-          denied.set(true)
-          return
+          if (!response.ok) {
+            denied.set(true)
+            return
+          }
+
+          const { data } = await response.json().catch(() => ({ data: [] }))
+          if (!controller.signal.aborted)
+            rows.set(data)
         }
-
-        const { data } = await response.json()
-
-        rows.set(data)
+        catch {}
       }
 
       function onQuery(value) {
@@ -290,15 +312,27 @@ const canonicalPath = '/admin'
       }
 
       async function setHidden(slug, hidden) {
-        const response = await send(`/api/admin/listings/${slug}/${hidden ? 'hide' : 'restore'}`)
-
-        if (!response.ok) {
-          error.set((await response.json()).message)
+        if (togglingSlugs.has(slug))
           return
-        }
+        togglingSlugs.add(slug)
+        try {
+          const response = await send(`/api/admin/listings/${encodeURIComponent(slug)}/${hidden ? 'hide' : 'restore'}`)
 
-        error.set('')
-        loadListings()
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({}))
+            error.set(body.message || 'Could not update listing status.')
+            return
+          }
+
+          error.set('')
+          void loadListings()
+        }
+        catch {
+          error.set('Could not update listing status.')
+        }
+        finally {
+          togglingSlugs.delete(slug)
+        }
       }
 
       /*

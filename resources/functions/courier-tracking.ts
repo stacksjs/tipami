@@ -22,6 +22,33 @@ export function restoreTracking(courierId: number, minIntervalMs = 5000): Promis
   return openTracking(courierId, minIntervalMs, true)
 }
 
+const memoryStorage = new Map<string, string>()
+
+function safeGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  }
+  catch {
+    return memoryStorage.get(key) ?? null
+  }
+}
+
+function safeSet(key: string, value: string): void {
+  memoryStorage.set(key, value)
+  try {
+    localStorage.setItem(key, value)
+  }
+  catch {}
+}
+
+function safeRemove(key: string): void {
+  memoryStorage.delete(key)
+  try {
+    localStorage.removeItem(key)
+  }
+  catch {}
+}
+
 function openTracking(courierId: number, minIntervalMs: number, restoreOnly: false): Promise<TrackingHandle>
 function openTracking(courierId: number, minIntervalMs: number, restoreOnly: true): Promise<TrackingHandle | null>
 async function openTracking(courierId: number, minIntervalMs: number, restoreOnly: boolean): Promise<TrackingHandle | null> {
@@ -32,25 +59,27 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
   const url = `/api/courier/${courierId}`
   const cursorKey = `tipami.track.cursor.${courierId}`
   const recordingKey = `tipami.track.recording.${courierId}`
+  const pendingWebPings: Array<ReturnType<typeof courierPing>> = []
   let lastSentAt = -Infinity
   let stopped = false
   let recordingStopped = false
   let drainInFlight: Promise<boolean> | null = null
+  let flushingWeb = false
 
   function drainRecording(expectedId: string): Promise<boolean> {
     if (drainInFlight)
       return drainInFlight
 
     drainInFlight = (async () => {
-      const since = Number(localStorage.getItem(cursorKey) || 0)
+      const since = Number(safeGet(cursorKey) || 0)
       const recorded = await location.readRecording({ expectedId, since })
       return await uploadCourierRecording(recorded, since, async (positions) => {
         const response = await send(`${url}/pings`, { positions })
         if (!response.ok)
           return false
-        const { data } = await response.json()
+        const { data } = await response.json().catch(() => ({ data: null }))
         return data?.accepted + data?.rejected === positions.length
-      }, timestamp => localStorage.setItem(cursorKey, String(timestamp)))
+      }, timestamp => safeSet(cursorKey, String(timestamp)))
     })().catch(() => false).finally(() => { drainInFlight = null })
 
     return drainInFlight
@@ -60,7 +89,7 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
     if (!await drainRecording(expectedId) || !await location.acknowledgeRecording({ expectedId }))
       return false
 
-    localStorage.removeItem(recordingKey)
+    safeRemove(recordingKey)
     return true
   }
 
@@ -68,7 +97,7 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
     if (!location.supportsRecordingIntentIdentity())
       return null
 
-    const savedId = localStorage.getItem(recordingKey)
+    const savedId = safeGet(recordingKey)
     if (savedId) {
       const state = await location.getRecordingState({ expectedId: savedId })
       if (state.id === savedId) {
@@ -86,10 +115,26 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
 
     // Persist the identity before asking Craft to start so a resumed page can
     // recover its own recording without claiming another courier's data.
-    const requestedId = savedId && localStorage.getItem(recordingKey) ? savedId : crypto.randomUUID()
-    localStorage.setItem(recordingKey, requestedId)
+    const requestedId = savedId && safeGet(recordingKey) ? savedId : crypto.randomUUID()
+    safeSet(recordingKey, requestedId)
     const state = await location.startRecording({ ...positionOptions, recordingId: requestedId })
     return state.active && state.id === requestedId ? requestedId : null
+  }
+
+  async function flushPendingWebPings(): Promise<void> {
+    if (flushingWeb || pendingWebPings.length === 0)
+      return
+    flushingWeb = true
+    try {
+      const batch = pendingWebPings.slice(0, 100)
+      const res = await send(`${url}/pings`, { positions: batch })
+      if (res.ok)
+        pendingWebPings.splice(0, batch.length)
+    }
+    catch {}
+    finally {
+      flushingWeb = false
+    }
   }
 
   function report(position: CourierFix): void {
@@ -98,7 +143,19 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
       return
 
     lastSentAt = now
-    void send(`${url}/ping`, courierPing(position)).catch(() => undefined)
+    const ping = courierPing(position)
+    void send(`${url}/ping`, ping).then((res) => {
+      if (!res.ok) {
+        if (pendingWebPings.length < 200)
+          pendingWebPings.push(ping)
+      }
+      else if (pendingWebPings.length > 0) {
+        void flushPendingWebPings()
+      }
+    }).catch(() => {
+      if (pendingWebPings.length < 200)
+        pendingWebPings.push(ping)
+    })
   }
 
   const currentRecording = restoreOnly ? await startRecording() : await startRecording().catch(() => null)

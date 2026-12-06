@@ -364,7 +364,8 @@ async function toggleFeature(key: keyof BusinessFeatureSettings) {
   const s = String(activeSlug() || '')
   if (!s || featuresSaving())
     return
-  const next = { ...features(), [key]: !features()[key] }
+  const previous = features()
+  const next = { ...previous, [key]: !previous[key] }
   features.set(next)
   featuresSaving.set(true)
   try {
@@ -374,6 +375,14 @@ async function toggleFeature(key: keyof BusinessFeatureSettings) {
       features.set(body.data)
       showToast('Kitchen feature settings saved!', 'success')
     }
+    else {
+      features.set(previous)
+      showToast(String(body?.message || 'Could not update feature setting.'), 'error')
+    }
+  }
+  catch {
+    features.set(previous)
+    showToast('Could not update feature setting.', 'error')
   }
   finally {
     featuresSaving.set(false)

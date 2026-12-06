@@ -463,52 +463,76 @@ const canonicalPath = '/kitchen'
         return '★'.repeat(Number(rating) || 0)
       }
 
+      let disposed = false
+      const advancingOrders = new Set<number>()
+      const replyingReviews = new Set<number>()
+
+      onDestroy(() => {
+        disposed = true
+        clearTimeout(refreshTimer)
+      })
+
       async function load() {
         clearTimeout(refreshTimer)
-        const account = await me()
-
-        signedIn.set(Boolean(account))
-        mine.set(account ? account.businesses : [])
-
-        if (!authToken()) {
-          loading.set(false)
+        if (disposed)
           return
-        }
+        try {
+          const account = await me()
+          if (disposed)
+            return
 
-        // The URL wins when it names one; otherwise a merchant who runs one
-        // place lands on it and one who runs several is offered the list.
-        const asked = new URLSearchParams(location.search).get('business')
-          || (mine().length === 1 ? mine()[0].slug : '')
+          signedIn.set(Boolean(account))
+          mine.set(account ? account.businesses : [])
 
-        slug.set(asked)
+          if (!authToken()) {
+            loading.set(false)
+            return
+          }
 
-        if (!asked) {
+          // The URL wins when it names one; otherwise a merchant who runs one
+          // place lands on it and one who runs several is offered the list.
+          const asked = new URLSearchParams(location.search).get('business')
+            || (mine().length === 1 ? mine()[0].slug : '')
+
+          slug.set(asked)
+
+          if (!asked) {
+            loading.set(false)
+            return
+          }
+
+          const response = await apiGet(`/api/merchant/${encodeURIComponent(asked)}/board`)
+          if (disposed)
+            return
+
+          denied.set(response.status === 401 || response.status === 403)
+          board.set(response.ok ? (await response.json().catch(() => ({}))).data ?? null : null)
           loading.set(false)
-          return
+
+          if (response.ok)
+            void loadReviews(asked)
+
+          // A board left open all service should stay current on its own. Not
+          // when it has nothing to show: re-polling a 403 every eight seconds
+          // for the rest of the day is a busy loop with a login page in front
+          // of it.
+          if (response.ok && !disposed)
+            refreshTimer = setTimeout(load, 8000)
         }
-
-        const response = await apiGet(`/api/merchant/${encodeURIComponent(asked)}/board`)
-
-        denied.set(response.status === 401 || response.status === 403)
-        board.set(response.ok ? (await response.json()).data : null)
-        loading.set(false)
-
-        if (response.ok)
-          loadReviews(asked)
-
-        // A board left open all service should stay current on its own. Not
-        // when it has nothing to show: re-polling a 403 every eight seconds
-        // for the rest of the day is a busy loop with a login page in front
-        // of it.
-        if (response.ok)
-          refreshTimer = setTimeout(load, 8000)
+        catch {
+          loading.set(false)
+          if (!disposed)
+            refreshTimer = setTimeout(load, 8000)
+        }
       }
 
       async function loadReviews(businessSlug) {
-        const response = await fetch(`/api/businesses/${encodeURIComponent(businessSlug)}/reviews`)
-
-        if (response.ok)
-          reviews.set((await response.json()).data.reviews)
+        try {
+          const response = await fetch(`/api/businesses/${encodeURIComponent(businessSlug)}/reviews`)
+          if (!disposed && response.ok)
+            reviews.set((await response.json().catch(() => ({}))).data?.reviews ?? [])
+        }
+        catch {}
       }
 
       function askCancellation(order) {
@@ -543,13 +567,16 @@ const canonicalPath = '/kitchen'
       }
 
       async function advance(orderId, status, errorSignal = boardError) {
+        if (advancingOrders.has(orderId))
+          return false
+        advancingOrders.add(orderId)
         errorSignal.set('')
 
         try {
           const response = await send(`/api/merchant/orders/${orderId}/status`, { status })
 
           if (!response.ok) {
-            const data = await response.json()
+            const data = await response.json().catch(() => ({}))
             errorSignal.set(data.message || say('kitchen.update_failed', 'Could not update the order. Try again.'))
             return false
           }
@@ -561,22 +588,38 @@ const canonicalPath = '/kitchen'
           errorSignal.set(say('kitchen.update_failed', 'Could not update the order. Try again.'))
           return false
         }
+        finally {
+          advancingOrders.delete(orderId)
+        }
       }
 
       async function reply(reviewId) {
-        const response = await send(`/api/reviews/${reviewId}/respond`, {
-          businessSlug: slug(),
-          text: replies()[reviewId] || '',
-        })
-
-        if (!response.ok) {
-          erroredReview.set(reviewId)
-          replyError.set((await response.json()).message)
+        if (replyingReviews.has(reviewId))
           return
-        }
+        replyingReviews.add(reviewId)
+        try {
+          const response = await send(`/api/reviews/${reviewId}/respond`, {
+            businessSlug: slug(),
+            text: replies()[reviewId] || '',
+          })
 
-        replyError.set('')
-        loadReviews(slug())
+          if (!response.ok) {
+            erroredReview.set(reviewId)
+            const data = await response.json().catch(() => ({}))
+            replyError.set(data.message || say('kitchen.update_failed', 'Could not post reply. Try again.'))
+            return
+          }
+
+          replyError.set('')
+          void loadReviews(slug())
+        }
+        catch {
+          erroredReview.set(reviewId)
+          replyError.set(say('kitchen.update_failed', 'Could not post reply. Try again.'))
+        }
+        finally {
+          replyingReviews.delete(reviewId)
+        }
       }
 
       load()

@@ -197,23 +197,30 @@ const canonicalPath = '/claims'
       const decided = derived(() => claims().filter(claim => claim.status !== 'pending'))
 
       async function load() {
-        const account = await me()
+        try {
+          const account = await me()
 
-        signedIn.set(Boolean(account))
+          signedIn.set(Boolean(account))
 
-        if (!authToken()) {
-          loading.set(false)
-          return
+          if (!authToken()) {
+            loading.set(false)
+            return
+          }
+
+          const response = await apiGet('/api/claims')
+
+          // A refusal here is "your account does not open this screen", not
+          // "that claim is somebody else's": there is no claim in the URL.
+          denied.set(response.status === 401 || response.status === 403)
+          allowed.set(response.ok)
+          claims.set(response.ok ? ((await response.json().catch(() => ({}))).data ?? []) : [])
         }
-
-        const response = await apiGet('/api/claims')
-
-        // A refusal here is "your account does not open this screen", not
-        // "that claim is somebody else's": there is no claim in the URL.
-        denied.set(response.status === 401 || response.status === 403)
-        allowed.set(response.ok)
-        claims.set(response.ok ? (await response.json()).data : [])
-        loading.set(false)
+        catch {
+          error.set('Could not load claims.')
+        }
+        finally {
+          loading.set(false)
+        }
       }
 
       async function decide(id, decision) {
@@ -225,12 +232,17 @@ const canonicalPath = '/claims'
 
           if (!response.ok) {
             erroredOn.set(id)
-            error.set((await response.json()).message)
+            const body = await response.json().catch(() => ({}))
+            error.set(body.message || 'Could not update this claim.')
             return
           }
 
           error.set('')
           await load()
+        }
+        catch {
+          erroredOn.set(id)
+          error.set('Could not update this claim.')
         }
         finally {
           decidingId.set(0)

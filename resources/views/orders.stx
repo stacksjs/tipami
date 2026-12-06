@@ -286,7 +286,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       import { takePaymentReturn } from '../lib/order-payment'
       import { LIVE_STATUSES, orderHistorySchedule, orderHistoryStatus } from '../lib/order-progress'
       import { pickupDayLabel, placedOrderDate, scheduledTimeLabel } from '../lib/order-time'
-      import { ACCOUNT_CHANGED, apiGet, authToken, money, send } from '../functions/session'
+      import { ACCOUNT_CHANGED, apiGet, authToken, discard, money, send } from '../functions/session'
       import { showToast } from '../functions/toast'
 
       const signedIn = state(Boolean(authToken()))
@@ -343,11 +343,18 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           return
         cancellingBookingId.set(id)
         try {
-          const res = await send(`/api/reservations/${id}`, {}, 'DELETE')
+          const res = await discard(`/api/reservations/${id}`)
           if (res.ok) {
             tableBookings.set(tableBookings().filter(b => b.id !== id))
             showToast('Reservation cancelled', 'info')
           }
+          else {
+            const body = await res.json().catch(() => ({}))
+            showToast(String(body?.message || 'Could not cancel reservation.'), 'error')
+          }
+        }
+        catch {
+          showToast('Could not cancel reservation.', 'error')
         }
         finally {
           cancellingBookingId.set(null)

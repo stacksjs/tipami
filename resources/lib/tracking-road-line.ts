@@ -57,10 +57,14 @@ export function trackingRoadLine(map: TsMap, endpoint: string) {
 
       origin = from
       const coords = Array.isArray(data.coordinates) ? (data.coordinates as LiveRoutePosition[]) : []
+      const dark = typeof document !== 'undefined' && (
+        document.documentElement.getAttribute('data-theme') === 'dark'
+        || (!document.documentElement.getAttribute('data-theme') && globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches)
+      )
       if (!routeLayer) {
         routeLayer = liveRouteLayer({
-          color: '#111215',
-          casingColor: '#ffffff',
+          color: dark ? '#f5f5f6' : '#111215',
+          casingColor: dark ? '#19191b' : '#ffffff',
           weight: 4.5,
         }).addTo(map)
       }

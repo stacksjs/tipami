@@ -6,7 +6,8 @@ const pageDescription = t('carts_screen.lede')
 const canonicalPath = '/carts'
 const pageLocale = currentLocale()
 const cartsPrefix = pageLocale === 'en' ? '' : `/${pageLocale}`
-defineClientPayload({ pageLocale, cartsPrefix })
+const removedNoticeTemplate = t('carts_screen.removed_notice', { name: '{name}' })
+defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate })
 </script>
 
 <!DOCTYPE html>
@@ -38,7 +39,7 @@ defineClientPayload({ pageLocale, cartsPrefix })
       </div>
 
       <div :if="removedCart()" x-cloak class="flex gap-3 items-center justify-between mt-4 px-4 py-3 rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)" data-testid="cart-undo-bar">
-        <p class="font-medium text-[14px] truncate">{{ t('carts_screen.removed_notice', { name: removedCart().businessName }) }}</p>
+        <p class="font-medium text-[14px] truncate">{{ removedNoticeText() }}</p>
         <button type="button" class="!px-3.5 !min-h-8 font-semibold text-[13px] pill" @click="undoRemoveCart()">{{ t('carts_screen.undo') }}</button>
       </div>
 
@@ -82,7 +83,7 @@ defineClientPayload({ pageLocale, cartsPrefix })
               </p>
             </div>
 
-            <div class="relative shrink-0">
+            <div class="relative shrink-0" data-cart-menu>
               <button
                 type="button"
                 class="inline-flex items-center justify-center h-9 w-9 rounded-full"
@@ -147,6 +148,10 @@ defineClientPayload({ pageLocale, cartsPrefix })
       const menuSlug = state('')
       const removedCart = state<{ slug: string, businessName: string, rawJson: string } | null>(null)
       const totalCartItems = derived(() => carts().reduce((sum, c) => sum + c.itemCount, 0))
+      const removedNoticeText = derived(() => {
+        const current = removedCart()
+        return current ? removedNoticeTemplate.replace('{name}', current.businessName) : ''
+      })
 
       function viewCartHref(slug: string): string {
         return `${cartsPrefix}/places/${encodeURIComponent(slug)}?openCart=1#menu`
@@ -179,7 +184,7 @@ defineClientPayload({ pageLocale, cartsPrefix })
         void load()
       }
 
-      onDestroy(bindEscapeOrOutsideClose(() => Boolean(menuSlug()), () => menuSlug.set('')))
+      onDestroy(bindEscapeOrOutsideClose(['[data-cart-menu]'], () => menuSlug.set('')))
 
       async function loadDeliveryAddress(): Promise<void> {
         if (!authToken())
@@ -206,8 +211,9 @@ defineClientPayload({ pageLocale, cartsPrefix })
             return
           }
           const slugs = raw.map(c => c.slug).join(',')
-          const res = await apiGet(`/api/carts/hydrate?slugs=${encodeURIComponent(slugs)}`, 'no-store')
-          const hydratedMap = res.ok ? ((await res.json())?.data ?? {}) : {}
+          const hydratedMap = await apiGet(`/api/carts/hydrate?slugs=${encodeURIComponent(slugs)}`, 'no-store')
+            .then(async res => (res.ok ? ((await res.json().catch(() => ({})))?.data ?? {}) : {}))
+            .catch(() => ({}))
 
           carts.set(raw.map((c) => {
             const info = hydratedMap[c.slug]
@@ -233,6 +239,10 @@ defineClientPayload({ pageLocale, cartsPrefix })
       }
 
       useEventListener(CART_CHANGED, () => { void load() })
+      useEventListener('storage', (event: StorageEvent) => {
+        if (!event.key || event.key.startsWith('tipami.cart.'))
+          void load()
+      })
       void loadDeliveryAddress()
       void load()
     </script>
