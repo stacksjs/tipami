@@ -83,6 +83,10 @@ declare global {
   const payoutFor: typeof autoImports.payoutFor
   const isLedgerPayee: typeof autoImports.isLedgerPayee
   const isPayableStatement: typeof autoImports.isPayableStatement
+  const fetchLocations: typeof autoImports.fetchLocations
+  const selectVisitorLocation: typeof autoImports.selectVisitorLocation
+  const detectBrowserLocation: typeof autoImports.detectBrowserLocation
+  const locationHrefFor: typeof autoImports.locationHrefFor
   const basemap: typeof autoImports.basemap
   const TILES: typeof autoImports.TILES
   const MAX_ZOOM: typeof autoImports.MAX_ZOOM
@@ -171,6 +175,7 @@ declare global {
   const apiGet: typeof autoImports.apiGet
   const csrfToken: typeof autoImports.csrfToken
   const visitorToken: typeof autoImports.visitorToken
+  const resetNativeSessionForTests: typeof autoImports.resetNativeSessionForTests
   const authToken: typeof autoImports.authToken
   const courierInvitationChallenge: typeof autoImports.courierInvitationChallenge
   const safeNextPath: typeof autoImports.safeNextPath
