@@ -34,7 +34,7 @@ export function surplusScheduleFor(row: Record<string, unknown>, now: Date) {
   const local = localTime(now, timezone)
   const days = parseRecurringDays(row.recurring_days)
   const endMinute = parsePickupMinutes(String(row.pickup_end ?? ''))
-  const latestLegacyChange = orderInstant(row.updated_at ?? row.created_at)
+  const latestLegacyChange = Number(row.is_active) === 1 ? orderInstant(row.updated_at ?? row.created_at) : null
   const publishedOn = typeof row.published_on === 'string' ? row.published_on
     : latestLegacyChange === null ? null : localTime(new Date(latestLegacyChange), timezone).date
 
