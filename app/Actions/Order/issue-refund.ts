@@ -184,33 +184,55 @@ async function walletTenderRefund(issue: Issue, cash: number, credit: number, ap
     return null
 
   const previous = await db.unsafe(`
-    SELECT issue.approved_cents, issue.stripe_refund_id, COALESCE(SUM(restoration.amount_cents), 0) AS restored
+    SELECT issue.uuid, issue.status, issue.approved_cents, issue.stripe_refund_id,
+      reimbursement.amount_cents AS reimbursed_cents, reimbursement.original_stripe_refund_id,
+      COALESCE(SUM(restoration.amount_cents), 0) AS restored
     FROM order_issues AS issue
     LEFT JOIN order_wallet_restorations AS restoration ON restoration.order_issue_id = issue.id
+    LEFT JOIN order_issue_reimbursements AS reimbursement ON reimbursement.order_issue_id = issue.id
     WHERE issue.order_id = ? AND issue.id <> ? AND issue.resolution_type = 'refund'
-      AND issue.status IN ('refunded', 'auto_approved')
+      AND issue.status IN ('refunded', 'auto_approved', 'refund_reimbursed')
     GROUP BY issue.id
-  `, [issue.order_id, issue.id]).execute() as Array<{ approved_cents: number, stripe_refund_id: string | null, restored: number }>
+  `, [issue.order_id, issue.id]).execute() as Array<{
+    uuid: string
+    status: string
+    approved_cents: number
+    stripe_refund_id: string | null
+    reimbursed_cents: number | null
+    original_stripe_refund_id: string | null
+    restored: number
+  }>
   const receipts = new Map<string, number>()
+  const reimbursedReceipts = new Map<string, { amount: number, issueUuid: string }>()
   let restored = 0
   for (const row of previous) {
     const card = row.approved_cents - row.restored
-    if (!Number.isSafeInteger(card) || !Number.isSafeInteger(row.restored) || card < 0 || row.restored < 0
-      || (card > 0 && (!row.stripe_refund_id || receipts.has(row.stripe_refund_id)))
-      || (card === 0 && (!row.restored || row.stripe_refund_id)))
+    if (!Number.isSafeInteger(card) || !Number.isSafeInteger(row.restored) || card < 0 || row.restored < 0)
       return null
-    if (row.stripe_refund_id)
-      receipts.set(row.stripe_refund_id, card)
+    if (row.status === 'refund_reimbursed') {
+      if (card < 1 || !row.stripe_refund_id || row.original_stripe_refund_id !== row.stripe_refund_id
+        || row.reimbursed_cents !== card || reimbursedReceipts.has(row.stripe_refund_id) || receipts.has(row.stripe_refund_id))
+        return null
+      reimbursedReceipts.set(row.stripe_refund_id, { amount: card, issueUuid: row.uuid })
+    }
+    else {
+      if ((card > 0 && (!row.stripe_refund_id || receipts.has(row.stripe_refund_id) || reimbursedReceipts.has(row.stripe_refund_id)))
+        || (card === 0 && (!row.restored || row.stripe_refund_id)))
+        return null
+      if (row.stripe_refund_id)
+        receipts.set(row.stripe_refund_id, card)
+    }
     restored += row.restored
   }
-  const cashAvailable = cash - [...receipts.values()].reduce((sum, amount) => sum + amount, 0)
-  // Existing cash refunds count first. Return only the remainder to the
-  // original wallet grants once the order's original card tender is exhausted.
+  const reimbursedTotal = [...reimbursedReceipts.values()].reduce((sum, entry) => sum + entry.amount, 0)
+  const cashAvailable = cash - [...receipts.values()].reduce((sum, amount) => sum + amount, 0) - reimbursedTotal
+  // Existing cash refunds and verified reimbursements count first. Return only
+  // the remainder to the original wallet grants once original card tender is exhausted.
   const cashRefund = Math.min(approved, cashAvailable)
   const walletRefund = approved - cashRefund
   if (cashAvailable < 0 || walletRefund > credit - restored)
     return null
-  return { cashRefund, walletRefund, receipts }
+  return { cashRefund, walletRefund, receipts, reimbursedReceipts }
 }
 
 async function completeWalletRefund(
@@ -318,6 +340,12 @@ async function providerOutcome(
       return { status: 'refund_review' }
     if (other.length !== tender.receipts.size)
       return { status: 'pending' }
+    for (const [failedId, expected] of tender.reimbursedReceipts) {
+      const failed = refunds.find(row => row.id === failedId)
+      if (!failed || failed.status !== 'failed' || failed.amount !== expected.amount
+        || failed.currency !== intent.currency || failed.metadata?.tipamiOrderIssue !== expected.issueUuid)
+        return { status: 'refund_review' }
+    }
     if (amount === 0)
       return matches.length || issue.stripe_refund_id ? { status: 'refund_uncertain' } : await completeTender(tender.walletRefund)
   }
@@ -330,8 +358,11 @@ async function providerOutcome(
       return { status: 'pending' }
     if (refunds.some(row => row.currency !== intent.currency || !Number.isSafeInteger(row.amount) || row.amount < 1))
       return { status: 'refund_review' }
+    const reimbursed = await db.selectFrom('order_issue_reimbursements')
+      .where('order_id', '=', issue.order_id).select(['amount_cents']).execute()
+    const reimbursedTotal = reimbursed.reduce((total, row) => total + Number(row.amount_cents), 0)
     const refunded = refunds.reduce((total, row) => total + (row.status === 'succeeded' ? row.amount : 0), 0)
-    if (payment.status === 'refunded' || refunded + amount > intent.amount_received)
+    if (payment.status === 'refunded' || refunded + reimbursedTotal + amount > intent.amount_received)
       return { status: 'refund_review' }
     if (plan && !walletPlan) {
       const prior = await connectSettlement(plan, intent, refunds, undefined, provider.connect)

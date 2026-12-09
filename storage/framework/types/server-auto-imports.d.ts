@@ -137,6 +137,7 @@ declare global {
   const OrderCancellation: typeof import('../../../app/Models/OrderCancellation')['default']
   const OrderConnectPayment: typeof import('../../../app/Models/OrderConnectPayment')['default']
   const OrderIdempotency: typeof import('../../../app/Models/OrderIdempotency')['default']
+  const OrderIssueReimbursement: typeof import('../../../app/Models/OrderIssueReimbursement')['default']
   const OrderItem: typeof import('../../../app/Models/OrderItem')['default']
   const OrderItemModifier: typeof import('../../../app/Models/OrderItemModifier')['default']
   const OrderLoyaltyRedemption: typeof import('../../../app/Models/OrderLoyaltyRedemption')['default']

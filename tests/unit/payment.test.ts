@@ -5,17 +5,17 @@ import type { OrderRefundProvider } from '../../app/Actions/Order/refund'
 import type { CheckoutProvider } from '../../app/Actions/Payment/checkout'
 import type { ReadConnectFunds } from '../../app/Actions/Payment/order-connect'
 import { retryDeliveryCancellationPayment } from '../../app/Actions/Delivery/cancel'
-import { captureOrderWalletCredit, reserveOrderWalletCredit } from '../../app/Actions/Loyalty/wallet-credit'
+import { captureOrderWalletCredit, reserveOrderWalletCredit, walletCreditBalance } from '../../app/Actions/Loyalty/wallet-credit'
 import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
 import { recordPayout, statementFor } from '../../app/Actions/Money/statements'
 import { ordersForBuyer } from '../../app/Actions/Order/api'
 import { recordOrderCancellation, retryCancellationPayment } from '../../app/Actions/Order/cancel'
-import { openAdminOrderIssues } from '../../app/Actions/Order/issues'
+import { listOrderIssues, openAdminOrderIssues } from '../../app/Actions/Order/issues'
 import { reconcileOrderIssueRefund, recordSupportRefundFailure } from '../../app/Actions/Order/issue-refund'
 import type { IssueRefundProvider } from '../../app/Actions/Order/issue-refund'
 import { placeDemoOrder, placeOrder, previewOrder } from '../../app/Actions/Order/place'
 import { readCancellationRefundEvidence, reconcileOrderCancellation } from '../../app/Actions/Order/refund'
-import { readSupportRefundSettlement } from '../../app/Actions/Order/support-refund-settlement'
+import { readSupportRefundSettlement, resolveSupportRefundSettlement } from '../../app/Actions/Order/support-refund-settlement'
 import { expireWalletCheckout } from '../../app/Actions/Order/wallet-checkout'
 import { assessKeys, confirmPayment, connectCheckoutMethods, nativeOrderPayment, preparePayment, settleOrderPaymentEvent } from '../../app/Actions/Payment/checkout'
 import { connectTransferBalance } from '../../app/Actions/Payment/connect-transfer-balance'
@@ -1685,6 +1685,506 @@ describe('Stripe destination checkout', () => {
       create.mockRestore()
       list.mockRestore()
       retrieve.mockRestore()
+    }
+  })
+
+  test.each([
+    { currency: 'usd', method: 'wallet_credit' as const, rate: 1, totalCents: 1200, refundCents: 450, taxCents: 45 },
+    { currency: 'eur', method: 'external_transfer' as const, rate: 1.08, totalCents: 1200, refundCents: 450, taxCents: 30 },
+  ])('resolves direct $currency failed card refunds via $method only after full verification and handles subsequent cancellation', async ({ currency, method, rate, totalCents, refundCents, taxCents }) => {
+    const [marketId] = database.seed('markets', [factory.market({ slug: `direct-reimburse-${currency}`, currency })])
+    const [businessId] = database.seed('businesses', [factory.business({ slug: `direct-kitchen-${currency}`, market_id: marketId, is_partner: 1 })])
+    const [customerId] = database.seed('customers', [{ name: 'Direct Buyer', email: `direct-${currency}@example.invalid`, avatar: '' }])
+    const [operatorId] = database.seed('users', [{ name: 'Operator', email: `op-direct-${currency}@example.invalid`, password: 'x' }])
+    const orderUuid = crypto.randomUUID()
+    const issueUuid = crypto.randomUUID()
+    const trackingToken = `direct-reimb-${currency}`
+    const intentId = `pi_direct_reimb_${currency}`
+    const chargeId = `ch_direct_reimb_${currency}`
+    const refundId = `re_direct_reimb_${currency}`
+
+    const [orderId] = database.seed('orders', [{
+      uuid: orderUuid, tracking_token: trackingToken, business_id: businessId, customer_id: customerId,
+      status: 'DELIVERED', order_type: 'PICKUP', total_amount: totalCents, currency: currency.toUpperCase(),
+    }])
+    database.seed('payments', [{
+      uuid: crypto.randomUUID(), order_id: orderId, amount: totalCents, refund_amount: 0, status: 'succeeded',
+      payment_provider: 'stripe', method: 'creditCard', transaction_id: intentId, currency: currency.toUpperCase(),
+    }])
+    const [issueId] = database.seed('order_issues', [{
+      uuid: issueUuid, order_id: orderId, customer_id: customerId, category: 'missing_item',
+      status: 'refund_settlement_review', resolution_type: 'refund', requested_cents: refundCents, approved_cents: refundCents,
+      tax_refund_cents: taxCents, fault_party: 'merchant', stripe_refund_id: refundId,
+    }])
+    database.seed('ledger_entries', [
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'order_revenue', amount_cents: totalCents - taxCents, currency },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'tax', party_id: 0, kind: 'tax_collected', amount_cents: taxCents, currency },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'refund', amount_cents: -(refundCents - taxCents), currency, external_reference: `support-refund:${issueUuid}:business` },
+      ...(taxCents > 0 ? [{ uuid: crypto.randomUUID(), order_id: orderId, party_type: 'tax', party_id: 0, kind: 'refund', amount_cents: -taxCents, currency, external_reference: `support-refund:${issueUuid}:tax` }] : []),
+    ])
+
+    const settledCents = Math.round(refundCents * rate)
+    const balance = {
+      id: `txn_ret_${currency}`, type: 'refund_failure' as const, amount: settledCents, fee: 0, net: settledCents,
+      currency: 'usd', exchange_rate: rate === 1 ? null : rate, status: 'available' as const, source: refundId,
+    }
+    const evidence = {
+      id: refundId, status: 'failed' as const, amount: refundCents, currency, payment_intent: intentId,
+      metadata: { tipamiOrderIssue: issueUuid },
+      charge: {
+        id: chargeId, amount_captured: totalCents, currency, paid: true, disputed: false, livemode: false,
+        payment_intent: intentId, metadata: { orderId: String(orderId), orderUuid },
+      },
+      balance_transaction: { ...balance, id: `txn_orig_${currency}`, type: 'refund' as const, amount: -settledCents, net: -settledCents },
+      failure_balance_transaction: balance,
+    }
+    const ref = method === 'external_transfer' ? `SEPA-REF-${currency.toUpperCase()}-1001` : undefined
+
+    // Validation & unverified state guards
+    expect(await resolveSupportRefundSettlement(issueId!, operatorId!, { method: 'cash' }, async () => evidence))
+      .toMatchObject({ ok: false, status: 422, code: 'invalid_method' })
+    if (method === 'external_transfer') {
+      expect(await resolveSupportRefundSettlement(issueId!, operatorId!, { method, expectedAmountCents: refundCents, reference: ' ' }, async () => evidence))
+        .toMatchObject({ ok: false, status: 422, code: 'missing_reference' })
+    }
+    expect(await resolveSupportRefundSettlement(issueId!, operatorId!, { method, expectedAmountCents: refundCents + 1, reference: ref }, async () => evidence))
+      .toMatchObject({ ok: false, status: 422, code: 'amount_mismatch' })
+    expect(await resolveSupportRefundSettlement(issueId!, operatorId!, { method, expectedAmountCents: refundCents, reference: ref },
+      async () => ({ ...evidence, failure_balance_transaction: { ...balance, status: 'pending' } })))
+      .toMatchObject({ ok: false, status: 409, code: 'settlement_not_available' })
+    expect(await resolveSupportRefundSettlement(issueId!, operatorId!, { method, expectedAmountCents: refundCents, reference: ref },
+      async () => ({ ...evidence, charge: { ...evidence.charge, disputed: true } })))
+      .toMatchObject({ ok: false, status: 409, code: 'disputed' })
+
+    // Verified resolution
+    const resolved = await resolveSupportRefundSettlement(issueId!, operatorId!, {
+      method, expectedAmountCents: refundCents, reference: ref, note: 'Verified return and reimbursed buyer',
+    }, async () => evidence)
+    expect(resolved.ok).toBe(true)
+    if (!resolved.ok)
+      return
+    expect(resolved.reimbursement).toMatchObject({
+      method, amountCents: refundCents, currency, originalStripeRefundId: refundId,
+    })
+    assertDatabaseHas('order_issues', { id: issueId, status: 'refund_reimbursed', stripe_refund_id: refundId, approved_cents: refundCents })
+    assertDatabaseCount('order_issue_reimbursements', 1)
+
+    // Cannot reimburse twice
+    expect(await resolveSupportRefundSettlement(issueId!, operatorId!, { method, expectedAmountCents: refundCents, reference: ref }, async () => evidence))
+      .toMatchObject({ ok: false, status: 404, code: 'not_found' })
+
+    if (method === 'wallet_credit') {
+      expect(await walletCreditBalance([customerId!], currency)).toBe(refundCents)
+      assertDatabaseHas('ledger_entries', {
+        order_id: orderId, party_type: 'platform', kind: 'refund', amount_cents: refundCents, currency,
+        external_reference: `support-reimbursement:${resolved.reimbursement.uuid}:wallet`,
+      })
+    }
+    else {
+      expect(await walletCreditBalance([customerId!], currency)).toBe(0)
+    }
+
+    // Both Marketplace operators and buyers see the verified reimbursement outcome
+    const adminQueue = await openAdminOrderIssues(true, orderId)
+    expect(adminQueue).toMatchObject([{
+      id: issueId, status: 'refund_reimbursed', recentResolution: true, refundConfirmed: false,
+      reimbursement: { method, amountCents: refundCents, currency, originalStripeRefundId: refundId, reference: resolved.reimbursement.reference },
+    }])
+
+    // Cancel after resolution: only the un-reimbursed remainder (totalCents - refundCents) is requested from Stripe
+    const cancellation = await db.transaction(() => recordOrderCancellation(orderId!, operatorId!, null, 'kitchen'), sqliteWriteOptions())
+    if (method === 'wallet_credit')
+      expect(await walletCreditBalance([customerId!], currency)).toBe(refundCents)
+
+    const refundRequests: number[] = []
+    const failedSupportRefund = {
+      id: refundId, payment_intent: intentId, amount: refundCents, currency, status: 'failed' as const,
+      metadata: { tipamiOrderIssue: issueUuid },
+    }
+    const cancelProvider: OrderRefundProvider = {
+      intent: async () => ({
+        id: intentId, amount: totalCents, amount_received: totalCents, currency, livemode: false,
+        status: 'succeeded', metadata: { orderId: String(orderId), orderUuid },
+        transfer_data: null, latest_charge: chargeId, application_fee_amount: null,
+      }),
+      cancel: async () => { throw new Error('Should not cancel succeeded intent') },
+      refunds: async () => [failedSupportRefund],
+      refund: async (_intent, amount, cancellationUuid) => {
+        refundRequests.push(amount)
+        return {
+          id: `re_cancel_${currency}`, payment_intent: intentId, amount, currency, status: 'succeeded',
+          metadata: { tipamiCancellationId: cancellationUuid },
+        }
+      },
+    }
+    await reconcileOrderCancellation(cancellation.id, 0, async () => cancelProvider)
+    expect(refundRequests).toEqual([totalCents - refundCents])
+    assertDatabaseHas('delivery_cancellations', { id: cancellation.id, payment_state: 'refunded' })
+    assertDatabaseHas('payments', { order_id: orderId, status: 'refunded', refund_amount: totalCents })
+
+    // Verify ledger balance after full cancellation
+    const sumParty = (party: string) => {
+      const row = database.connection().query<{ total: number }, [number, string]>(
+        'SELECT COALESCE(SUM(amount_cents), 0) AS total FROM ledger_entries WHERE order_id = ? AND party_type = ?',
+      ).get(orderId!, party)
+      return Number(row?.total ?? 0)
+    }
+    expect(sumParty('business')).toBe(0)
+    expect(sumParty('tax')).toBe(0)
+    expect(sumParty('platform')).toBe(method === 'wallet_credit' ? refundCents : 0)
+  })
+
+  test.each([
+    { currency: 'usd', country: 'US', rate: 1 },
+    { currency: 'eur', country: 'DE', rate: 1.05 },
+  ])('resolves $currency Connect destination failed card refunds only after Connect reversal verification, then cancels cleanly', async ({ currency, country, rate }) => {
+    const [marketId] = database.seed('markets', [factory.market({ slug: `connect-reimb-${currency}`, currency })])
+    const [businessId] = database.seed('businesses', [factory.business({ slug: `connect-biz-${currency}`, market_id: marketId, is_partner: 1 })])
+    const [accountId] = database.seed('business_connect_accounts', [{
+      uuid: crypto.randomUUID(), business_id: businessId, stripe_account_id: destination, country,
+    }])
+    const [customerId] = database.seed('customers', [{ name: 'Connect Buyer', email: `conn-${currency}@example.invalid`, avatar: '' }])
+    const [operatorId] = database.seed('users', [{ name: 'Operator', email: `op-conn-${currency}@example.invalid`, password: 'x' }])
+    const orderUuid = crypto.randomUUID()
+    const connectUuid = crypto.randomUUID()
+    const issueUuid = crypto.randomUUID()
+    const intentId = `pi_conn_reimb_${currency}`
+    const chargeId = `ch_conn_reimb_${currency}`
+    const transferId = `tr_conn_reimb_${currency}`
+    const feeId = `fee_conn_reimb_${currency}`
+    const refundId = `re_conn_reimb_${currency}`
+    const reversalId = `trr_conn_reimb_${currency}`
+
+    const totalCents = 1000
+    const merchantCents = 800
+    const platformCents = 120
+    const taxCents = 80
+    const feeCents = platformCents + taxCents
+    const refundCents = 400
+    const settledTotal = Math.round(totalCents * rate)
+    const settledRefund = Math.round(refundCents * rate)
+
+    const [orderId] = database.seed('orders', [{
+      uuid: orderUuid, tracking_token: `conn-reimb-${currency}`, business_id: businessId, customer_id: customerId,
+      status: 'DELIVERED', order_type: 'PICKUP', total_amount: totalCents, currency: currency.toUpperCase(),
+    }])
+    database.seed('payments', [{
+      uuid: crypto.randomUUID(), order_id: orderId, amount: totalCents, refund_amount: 0, status: 'succeeded',
+      payment_provider: 'stripe', method: 'creditCard', transaction_id: intentId, currency: currency.toUpperCase(),
+    }])
+    database.seed('order_connect_payments', [{
+      uuid: connectUuid, order_id: orderId, business_connect_account_id: accountId, stripe_account_id: destination,
+      currency, total_cents: totalCents, cash_cents: totalCents, wallet_credit_cents: 0,
+      merchant_cents: merchantCents, platform_cents: platformCents, courier_cents: 0, tax_cents: taxCents,
+      stripe_charge_id: chargeId, stripe_transfer_id: transferId, stripe_fee_id: feeId,
+    }])
+    const [issueId] = database.seed('order_issues', [{
+      uuid: issueUuid, order_id: orderId, customer_id: customerId, category: 'wrong_item',
+      status: 'refund_settlement_review', resolution_type: 'refund', requested_cents: refundCents, approved_cents: refundCents,
+      tax_refund_cents: 0, fault_party: 'merchant', stripe_refund_id: refundId,
+    }])
+    database.seed('ledger_entries', [
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'order_revenue', amount_cents: merchantCents, currency },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'platform', party_id: 0, kind: 'service_fee', amount_cents: platformCents, currency },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'tax', party_id: 0, kind: 'tax_collected', amount_cents: taxCents, currency },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'payout', amount_cents: -merchantCents, currency, external_reference: transferId },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'payout', amount_cents: 320, currency, external_reference: `support-connect-refund:${issueUuid}:${reversalId}` },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'refund', amount_cents: -refundCents, currency, external_reference: `support-refund:${issueUuid}:business` },
+    ])
+
+    const balance = {
+      id: `txn_conn_ret_${currency}`, type: 'refund_failure' as const, amount: settledRefund, fee: 0, net: settledRefund,
+      currency: 'usd', exchange_rate: rate === 1 ? null : rate, status: 'available' as const, source: refundId,
+    }
+    const evidence = {
+      id: refundId, status: 'failed' as const, amount: refundCents, currency, payment_intent: intentId,
+      metadata: { tipamiOrderIssue: issueUuid }, transfer_reversal: reversalId,
+      charge: {
+        id: chargeId, amount_captured: totalCents, currency, paid: true, disputed: false, livemode: false,
+        payment_intent: intentId, metadata: { orderId: String(orderId), orderUuid },
+      },
+      balance_transaction: { ...balance, id: `txn_conn_orig_${currency}`, type: 'refund' as const, amount: -settledRefund, net: -settledRefund },
+      failure_balance_transaction: balance,
+    }
+    let chargeRefunded = 0
+    let transferReversed = settledRefund
+    let feeRefunded = 80
+    const connectFunds = async () => ({
+      charge: {
+        id: chargeId, livemode: false, payment_intent: intentId, currency, amount: totalCents, amount_captured: totalCents,
+        amount_refunded: chargeRefunded, paid: true, captured: true, transfer_data: { destination, amount: totalCents },
+        transfer: transferId, application_fee: feeId, application_fee_amount: feeCents,
+        ...(currency !== 'usd' ? { balance_transaction: { amount: settledTotal, currency: 'usd', exchange_rate: rate, source: chargeId } } : {}),
+      },
+      transfer: {
+        id: transferId, livemode: false, destination, source_transaction: chargeId, currency: 'usd',
+        amount: settledTotal, reversed: transferReversed === settledTotal, amount_reversed: transferReversed,
+      },
+      fee: {
+        id: feeId, livemode: false, account: destination, currency, amount: feeCents, amount_refunded: feeRefunded,
+        originating_transaction: chargeId, charge: chargeId, refunded: feeRefunded === feeCents,
+      },
+    })
+    const connectProvider = {
+      funds: connectFunds,
+      reversal: async () => ({ id: reversalId, amount: settledRefund, currency: 'usd', transfer: transferId, source_refund: refundId }),
+    }
+
+    // Refuse clearing if Connect reversal cannot be verified
+    expect(await resolveSupportRefundSettlement(issueId!, operatorId!, {
+      method: 'wallet_credit', expectedAmountCents: refundCents,
+    }, async () => ({ ...evidence, transfer_reversal: null }), connectProvider))
+      .toMatchObject({ ok: false, status: 409, code: 'connect_unverified' })
+
+    // Succeeds once Stripe returned balance, ledger, and Connect reversals all verify
+    const resolved = await resolveSupportRefundSettlement(issueId!, operatorId!, {
+      method: 'wallet_credit', expectedAmountCents: refundCents,
+    }, async () => evidence, connectProvider)
+    expect(resolved.ok).toBe(true)
+    assertDatabaseHas('order_issues', { id: issueId, status: 'refund_reimbursed', stripe_refund_id: refundId })
+
+    // Now cancel the Connect order and verify the remaining 600 card refund + remaining transfer/fee reversals settle
+    const cancellation = await db.transaction(() => recordOrderCancellation(orderId!, operatorId!, null, 'kitchen'), sqliteWriteOptions())
+    const refundCalls: number[] = []
+    const failedRefund = {
+      id: refundId, payment_intent: intentId, amount: refundCents, currency, status: 'failed' as const,
+      failure_reason: 'expired_or_canceled_card' as const, metadata: { tipamiOrderIssue: issueUuid },
+    }
+    const intent = {
+      id: intentId, amount: totalCents, amount_received: totalCents, currency, livemode: false, status: 'succeeded' as const,
+      metadata: { orderId: String(orderId), orderUuid, tipamiConnectOrder: connectUuid },
+      transfer_data: { destination, amount: totalCents }, latest_charge: chargeId, application_fee_amount: feeCents,
+    }
+    // With expired_or_canceled_card and 600 remaining, cancellation moves to review and evidence accounts for the 400 reimbursement
+    const blockedProvider: OrderRefundProvider = {
+      intent: async () => intent,
+      cancel: async () => intent,
+      refunds: async () => [failedRefund],
+      connectFunds,
+      refund: async () => { throw new Error('Should not retry expired card') },
+    }
+    await reconcileOrderCancellation(cancellation.id, 0, async () => blockedProvider)
+    assertDatabaseHas('delivery_cancellations', { id: cancellation.id, payment_state: 'review' })
+    expect(await readCancellationRefundEvidence(cancellation.id, async () => blockedProvider)).toEqual({
+      state: 'verified', currency, capturedCents: totalCents, refundedCents: 0, reimbursedCents: refundCents,
+      pendingCents: 0, retryableCents: 0, cardUnavailable: true, disputed: false,
+    })
+
+    // When the remaining 600 is recoverable (non-expired failure reason), cancellation refunds ONLY 600 and records remaining Connect reversal
+    await db.updateTable('delivery_cancellations').set({ payment_state: 'pending' }).where('id', '=', cancellation.id).execute()
+    const recoverableFailed = { ...failedRefund, failure_reason: undefined }
+    const cancelProvider: OrderRefundProvider = {
+      intent: async () => intent,
+      cancel: async () => intent,
+      refunds: async () => [recoverableFailed],
+      connectFunds,
+      refund: async (_intent, amount, cancellationUuid) => {
+        refundCalls.push(amount)
+        chargeRefunded = amount
+        transferReversed = settledTotal
+        feeRefunded = feeCents
+        return {
+          id: `re_conn_cancel_${currency}`, payment_intent: intentId, amount, currency, status: 'succeeded',
+          metadata: { tipamiCancellationId: cancellationUuid },
+        }
+      },
+    }
+    await reconcileOrderCancellation(cancellation.id, 0, async () => cancelProvider)
+    expect(refundCalls).toEqual([totalCents - refundCents])
+    assertDatabaseHas('delivery_cancellations', { id: cancellation.id, payment_state: 'refunded' })
+    const connectAfter = await orderConnectPayment(orderId!)
+    expect(connectAfter?.reversed_at).toBeTruthy()
+    // Original 320 reversal + remaining 480 reversal = full 800 merchant payout reversed (no double reversal)
+    const payoutBalance = database.connection().query<{ total: number }, [number]>(
+      'SELECT COALESCE(SUM(amount_cents), 0) AS total FROM ledger_entries WHERE order_id = ? AND party_type = \'business\' AND kind = \'payout\'',
+    ).get(orderId!)
+    expect(payoutBalance?.total).toBe(0)
+  })
+
+  test.each([
+    { currency: 'usd', country: 'US', rate: 1 },
+    { currency: 'eur', country: 'DE', rate: 1.08 },
+  ])('resolves mixed-wallet $currency Connect failed card refund, preserves restored wallet grant, and balances cancellation', async ({ currency, country, rate }) => {
+    const [marketId] = database.seed('markets', [factory.market({ slug: `mixed-reimb-${currency}`, currency })])
+    const [businessId] = database.seed('businesses', [factory.business({ slug: `mixed-biz-${currency}`, market_id: marketId, is_partner: 1 })])
+    const [accountId] = database.seed('business_connect_accounts', [{
+      uuid: crypto.randomUUID(), business_id: businessId, stripe_account_id: destination, country,
+    }])
+    const [customerId] = database.seed('customers', [{ name: 'Mixed Buyer', email: `mixed-${currency}@example.invalid`, avatar: '' }])
+    const [operatorId] = database.seed('users', [{ name: 'Operator', email: `op-mixed-${currency}@example.invalid`, password: 'x' }])
+    const orderUuid = crypto.randomUUID()
+    const connectUuid = crypto.randomUUID()
+    const issueUuid = crypto.randomUUID()
+    const intentId = `pi_mixedreimb${currency}`
+    const chargeId = `ch_mixedreimb${currency}`
+    const transferId = `tr_mixedreimb${currency}`
+    const refundId = `re_mixedreimb${currency}`
+    const reversalId = `trr_mixedreimb${currency}`
+    const paymentId = `py_mixedreimb${currency}`
+
+    // Total 1000 = 600 card + 400 wallet credit; support refund = 700 (600 card + 100 wallet restored)
+    const totalCents = 1000
+    const cashCents = 600
+    const walletUsedCents = 400
+    const merchantCents = 800
+    const platformCents = 200
+    const approvedCents = 700
+    const walletRestoredCents = 100
+    const failedCardCents = 600
+    const transferSourceCents = Math.round(merchantCents * rate)
+    const reversalSourceCents = Math.round(approvedCents * rate)
+    const settledCard = Math.round(failedCardCents * rate)
+
+    const [orderId] = database.seed('orders', [{
+      uuid: orderUuid, tracking_token: `mixed-reimb-${currency}`, business_id: businessId, customer_id: customerId,
+      status: 'DELIVERED', order_type: 'PICKUP', total_amount: totalCents, checkout_wallet_cents: walletUsedCents, currency: currency.toUpperCase(),
+    }])
+    const [originalCreditId] = database.seed('store_credits', [{
+      uuid: crypto.randomUUID(), customer_id: customerId, business_id: null, amount_cents: walletUsedCents, currency, reason: 'Original grant',
+    }])
+    const [allocationId] = database.seed('order_wallet_allocations', [{
+      order_id: orderId, store_credit_id: originalCreditId, amount_cents: walletUsedCents, captured_at: Math.floor(Date.now() / 1000),
+    }])
+    database.seed('payments', [{
+      uuid: crypto.randomUUID(), order_id: orderId, amount: cashCents, refund_amount: 0, status: 'succeeded',
+      payment_provider: 'stripe', method: 'creditCard', transaction_id: intentId, currency: currency.toUpperCase(),
+    }])
+    const [planId] = database.seed('order_connect_payments', [{
+      uuid: connectUuid, order_id: orderId, business_connect_account_id: accountId, stripe_account_id: destination,
+      currency, total_cents: totalCents, cash_cents: cashCents, wallet_credit_cents: walletUsedCents,
+      merchant_cents: merchantCents, platform_cents: platformCents, courier_cents: 0, tax_cents: 0,
+      stripe_transfer_id: transferId, transfer_funding_cents: transferSourceCents, transfer_funding_currency: 'usd',
+      transfer_fx_quote_id: currency === 'eur' ? 'fxq_mixedreimbeur' : null,
+      transfer_fx_expires_at: currency === 'eur' ? Math.floor(Date.now() / 1000) + 3600 : null,
+      transfer_started_at: Math.floor(Date.now() / 1000), transfer_state: 'settled',
+    }])
+    const [issueId] = database.seed('order_issues', [{
+      uuid: issueUuid, order_id: orderId, customer_id: customerId, category: 'missing_item',
+      status: 'refund_settlement_review', resolution_type: 'refund', requested_cents: approvedCents, approved_cents: approvedCents,
+      tax_refund_cents: 0, fault_party: 'merchant', stripe_refund_id: refundId,
+    }])
+    const [restorationId] = database.seed('order_wallet_restorations', [{
+      order_wallet_allocation_id: allocationId, order_issue_id: issueId, amount_cents: walletRestoredCents,
+    }])
+    database.seed('order_wallet_transfer_reversals', [{
+      order_connect_payment_id: planId, order_issue_id: issueId, source_cents: reversalSourceCents,
+      merchant_cents: approvedCents, wallet_cents: walletRestoredCents, stripe_refund_id: refundId,
+      started_at: Math.floor(Date.now() / 1000),
+    }])
+    database.seed('ledger_entries', [
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'order_revenue', amount_cents: merchantCents, currency },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'platform', party_id: 0, kind: 'service_fee', amount_cents: platformCents, currency },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'platform', party_id: 0, kind: 'adjustment', amount_cents: -walletUsedCents, currency, description_key: 'checkout_wallet_funding', external_reference: `checkout-wallet:${orderId}` },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'payout', amount_cents: -merchantCents, currency, external_reference: transferId },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'payout', amount_cents: approvedCents, currency, external_reference: `support-connect-refund:${issueUuid}:${reversalId}` },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'refund', amount_cents: -approvedCents, currency, external_reference: `support-refund:${issueUuid}:business` },
+      { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'platform', party_id: 0, kind: 'refund', amount_cents: walletRestoredCents, currency, external_reference: `support-refund:${issueUuid}:wallet` },
+    ])
+
+    const balance = {
+      id: `txn_mix_ret_${currency}`, type: 'refund_failure' as const, amount: settledCard, fee: 0, net: settledCard,
+      currency: 'usd', exchange_rate: rate === 1 ? null : rate, status: 'available' as const, source: refundId,
+    }
+    const evidence = {
+      id: refundId, status: 'failed' as const, amount: failedCardCents, currency, payment_intent: intentId,
+      metadata: { tipamiOrderIssue: issueUuid },
+      charge: {
+        id: chargeId, amount_captured: cashCents, currency, paid: true, disputed: false, livemode: false,
+        payment_intent: intentId, metadata: { orderId: String(orderId), orderUuid },
+      },
+      balance_transaction: { ...balance, id: `txn_mix_orig_${currency}`, type: 'refund' as const, amount: -settledCard, net: -settledCard },
+      failure_balance_transaction: balance,
+    }
+    const group = walletTransferGroup(connectUuid)
+    const reversals: WalletReversal[] = [{
+      id: reversalId, transfer: transferId, amount: reversalSourceCents, currency: 'usd',
+      source_refund: null, destination_payment_refund: `pyr_dest${currency}`,
+      metadata: { tipamiOrderIssue: issueUuid },
+      balance_transaction: { source: transferId, currency: 'usd', amount: reversalSourceCents, net: reversalSourceCents },
+    }]
+    const transfer: WalletTransfer = {
+      id: transferId, livemode: false, destination, currency: 'usd', amount: transferSourceCents,
+      amount_reversed: reversalSourceCents, reversed: false, transfer_group: group, destination_payment: paymentId,
+      source_transaction: null, source_type: 'card',
+      metadata: { tipamiConnectOrder: connectUuid },
+    }
+    const walletProvider: WalletReversalProvider = {
+      list: async () => ({ data: [transfer], has_more: false }),
+      recipientPayment: async (_account, id) => ({
+        id, livemode: false, paid: true, amount: transferSourceCents, currency: 'usd',
+        source_transfer: transferId,
+        balance_transaction: { source: id, currency, net: merchantCents, exchange_rate: rate === 1 ? null : 1 / rate },
+      }),
+      reversals: async () => ({ data: reversals, has_more: false }),
+      recipientRefund: async (_account, id) => {
+        const isCancel = id === `pyr_destcancel${currency}`
+        return {
+          id, amount: isCancel ? transferSourceCents - reversalSourceCents : reversalSourceCents, currency: 'usd',
+          charge: paymentId, status: 'succeeded',
+          balance_transaction: { source: id, currency, net: -(isCancel ? merchantCents - approvedCents : approvedCents) },
+        }
+      },
+      reverse: async (_tr, amount, key) => {
+        const cancelRev: WalletReversal = {
+          id: `trr_mixcancel${currency}`, transfer: transferId, amount, currency: 'usd',
+          source_refund: null, destination_payment_refund: `pyr_destcancel${currency}`,
+          metadata: { tipamiCancellationId: key },
+          balance_transaction: { source: transferId, currency: 'usd', amount, net: amount },
+        }
+        reversals.push(cancelRev)
+        transfer.amount_reversed += amount
+        transfer.reversed = transfer.amount_reversed === transfer.amount
+      },
+    }
+
+    // Before resolution, buyer has 100 restored wallet balance
+    expect(await walletCreditBalance([customerId!], currency)).toBe(walletRestoredCents)
+
+    const resolved = await resolveSupportRefundSettlement(issueId!, operatorId!, {
+      method: 'wallet_credit', expectedAmountCents: failedCardCents,
+    }, async () => evidence, undefined, async () => walletProvider)
+    expect(resolved.ok).toBe(true)
+
+    // Original wallet restoration is untouched; separate 600 wallet credit was added (total 700 available)
+    assertDatabaseHas('order_wallet_restorations', { id: restorationId, amount_cents: walletRestoredCents })
+    expect(await walletCreditBalance([customerId!], currency)).toBe(walletRestoredCents + failedCardCents)
+
+    // Cancel the mixed-wallet order after resolution:
+    // Entire 600 card charge was already reimbursed -> Stripe refund is NOT called again!
+    // Original 400 wallet allocation is released (total wallet = 400 original + 600 reimbursement = 1000).
+    const cancellation = await db.transaction(() => recordOrderCancellation(orderId!, operatorId!, null, 'kitchen'), sqliteWriteOptions())
+    expect(await walletCreditBalance([customerId!], currency)).toBe(walletUsedCents + failedCardCents)
+
+    let stripeRefundCalled = false
+    const cancelProvider: OrderRefundProvider = {
+      intent: async () => ({
+        id: intentId, amount: cashCents, amount_received: cashCents, currency, livemode: false, status: 'succeeded',
+        metadata: { orderId: String(orderId), orderUuid, tipamiConnectOrder: connectUuid },
+        transfer_data: null, latest_charge: chargeId, application_fee_amount: null, transfer_group: group,
+      }),
+      cancel: async () => { throw new Error('Should not cancel') },
+      refunds: async () => [{
+        id: refundId, payment_intent: intentId, amount: failedCardCents, currency, status: 'failed',
+        failure_reason: 'expired_or_canceled_card', metadata: { tipamiOrderIssue: issueUuid },
+      }],
+      refund: async () => { stripeRefundCalled = true; throw new Error('Must not double-refund card') },
+    }
+    await reconcileOrderCancellation(cancellation.id, 0, async () => cancelProvider, async () => walletProvider)
+    await reconcileOrderCancellation(cancellation.id, 1, async () => cancelProvider, async () => walletProvider)
+    expect(stripeRefundCalled).toBe(false)
+    assertDatabaseHas('delivery_cancellations', { id: cancellation.id, payment_state: 'refunded' })
+    expect(transfer.reversed).toBe(true)
+
+    // Buyer issues API returns verified reimbursement alongside preserved wallet restoration
+    const [buyerUserId] = database.seed('users', [{ name: 'Mixed Buyer User', email: `mixed-buyer-${currency}@example.invalid`, password: 'x' }])
+    database.connection().query('UPDATE customers SET user_id = ? WHERE id = ?').run(buyerUserId!, customerId!)
+    const buyerIssues = await listOrderIssues(`mixed-reimb-${currency}`, { visitorToken: null, userId: buyerUserId! })
+    expect(buyerIssues.ok).toBe(true)
+    if (buyerIssues.ok) {
+      expect(buyerIssues.issues).toMatchObject([{
+        id: issueId, status: 'refund_reimbursed', walletRestoredCents,
+        reimbursement: { method: 'wallet_credit', amountCents: failedCardCents, currency },
+      }])
     }
   })
 

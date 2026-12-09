@@ -49,6 +49,13 @@ export const operationLabels = {
     failed: t('order_support.refund_failed'),
     superseded: t('support_queue.refund_superseded'),
     refunded: t('order_support.refund_issued'),
+    reimbursedWallet: t('support_queue.reimbursed_wallet'),
+    reimbursedExternal: t('support_queue.reimbursed_external'),
+    reimburseWallet: t('support_queue.reimburse_wallet'),
+    reimburseWalletConfirm: t('support_queue.reimburse_wallet_confirm', { amount: '{amount}' }),
+    reimburseExternal: t('support_queue.reimburse_external'),
+    reimburseExternalConfirm: t('support_queue.reimburse_external_confirm', { amount: '{amount}', reference: '{reference}' }),
+    reimbursementReferenceRequired: t('support_queue.reimbursement_reference_required'),
     credited: t('order_support.credit_issued'),
     rejected: t('order_support.rejected'),
     destinationReview: t('support_queue.destination_review'),
@@ -836,6 +843,25 @@ defineClientPayload({ operationLabels, showListingConnect })
                   <dt :if="settlementChecks()[issue.id]?.data?.connect?.chargeFeeRefunded">{{ t('support_queue.charge_fee_refunded') }}</dt>
                   <dd :if="settlementChecks()[issue.id]?.data?.connect?.chargeFeeRefunded">{{ amount(settlementChecks()[issue.id]?.data?.connect?.chargeFeeRefunded?.cents, settlementChecks()[issue.id]?.data?.connect?.chargeFeeRefunded?.currency) }}</dd>
                 </dl>
+                <div :if="canResolveSettlement(issue.id)" class="pt-2 space-y-2 border-gray-200 border-t dark:border-gray-700">
+                  <div class="flex flex-wrap gap-2">
+                    <Button type="button" variant="secondary" :disabled="working()" @click="askReimburse(issue, 'wallet_credit')">{{ t('support_queue.reimburse_wallet') }}</Button>
+                  </div>
+                  <div class="flex flex-wrap gap-2 items-end">
+                    <label class="flex flex-col gap-1 min-w-0 text-gray-700 text-xs dark:text-gray-300">
+                      <span>{{ t('support_queue.reimbursement_reference') }}</span>
+                      <input
+                        type="text"
+                        maxlength="120"
+                        :value="reimbursementReferences()[issue.id] ?? ''"
+                        @input="setReimbursementReference(issue.id, $event.target.value)"
+                        placeholder="{{ t('support_queue.reimbursement_reference_placeholder') }}"
+                        class="px-3 py-2 text-gray-900 text-sm dark:text-white bg-white dark:bg-gray-900 border border-gray-300 rounded-md dark:border-gray-600"
+                      >
+                    </label>
+                    <Button type="button" variant="secondary" :disabled="working()" @click="askReimburse(issue, 'external_transfer')">{{ t('support_queue.reimburse_external') }}</Button>
+                  </div>
+                </div>
               </div>
             </div>
           </li>
@@ -858,6 +884,9 @@ defineClientPayload({ operationLabels, showListingConnect })
           <div>
             <p class="font-medium text-gray-900 dark:text-white">{{ supportStatus(issue) }}<span :if="issue.status !== 'refund_superseded' && issue.approvedCents > 0" class="tabular-nums"> · {{ amount(issue.approvedCents, issue.currency) }}</span></p>
             <p :if="issue.status === 'refund_superseded' && issue.requestedCents > 0" class="text-gray-600 dark:text-gray-300">{{ t('support_queue.requested_refund') }} <span class="tabular-nums">{{ amount(issue.requestedCents, issue.currency) }}</span></p>
+            <p :if="issue.reimbursement" class="text-gray-600 dark:text-gray-300">{{ t('support_queue.reimbursed_card_portion') }} <span class="tabular-nums">{{ amount(issue.reimbursement.amountCents, issue.reimbursement.currency) }}</span></p>
+            <p :if="issue.reimbursement?.reference" class="break-all text-gray-600 dark:text-gray-300">{{ t('support_queue.reimbursement_reference') }} <code>{{ issue.reimbursement.reference }}</code></p>
+            <p :if="issue.reimbursement?.originalStripeRefundId" class="break-all text-gray-600 dark:text-gray-300">{{ t('support_queue.original_failed_refund') }} <code>{{ issue.reimbursement.originalStripeRefundId }}</code></p>
             <p :if="issue.walletRestoredCents > 0" class="text-gray-600 dark:text-gray-300">{{ t('support_queue.wallet_restored') }} <span class="tabular-nums">{{ amount(issue.walletRestoredCents, issue.currency) }}</span></p>
             <a :if="issue.orderClosed" :href="orderQueueUrl('paymentReview', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }}">{{ t('marketplace.view_order_payment') }}</a>
           </div>
@@ -1205,6 +1234,7 @@ const supportOrderEdit = state<string | null>(null)
 const supportOrderDraft = derived(() => supportOrderEdit() ?? supportOrderFilter()?.toString() ?? supportOrderParam() ?? '')
 const supportOrderError = state('')
 const settlementChecks = state<Partial<Record<number, { checking: boolean, data: SupportRefundSettlement | null }>>>({})
+const reimbursementReferences = state<Partial<Record<number, string>>>({})
 const openSupportIssues = derived(() => supportIssues().filter(issue => !issue.historicalRefund && !issue.recentResolution))
 const processingSupport = (issue: SupportIssue) => issue.status === 'refund_pending' || issue.status === 'refund_processing'
 const supportWorkGroups = derived(() => [
@@ -1370,6 +1400,7 @@ async function load() {
   const controller = new AbortController()
   queueRequest = controller
   settlementChecks.set({})
+  reimbursementReferences.set({})
   loading.set(true)
   loadingOlder.set(false)
   olderFailed.set(false)
@@ -1698,9 +1729,48 @@ async function checkSettlement(issueId: number) {
     settlementChecks.update(checks => ({ ...checks, [issueId]: { checking: false, data: result?.data ?? null } }))
 }
 
+function canResolveSettlement(issueId: number): boolean {
+  const data = settlementChecks()[issueId]?.data
+  return Boolean(data && data.state === 'available' && data.ledger === 'verified'
+    && (!data.connect || data.connect.state === 'verified'))
+}
+
+function setReimbursementReference(issueId: number, value: string) {
+  reimbursementReferences.update(refs => ({ ...refs, [issueId]: value }))
+}
+
+function askReimburse(issue: SupportIssue, method: 'wallet_credit' | 'external_transfer') {
+  const cardCents = issue.failedCardRefundCents ?? 0
+  if (cardCents < 1)
+    return
+  const copy = labels.orderSupport
+  const formattedAmount = amount(cardCents, issue.currency)
+  const reference = String(reimbursementReferences()[issue.id] ?? '').trim()
+  if (method === 'external_transfer' && reference.length < 3) {
+    mutationError.set(copy.reimbursementReferenceRequired)
+    return
+  }
+  mutationError.set('')
+  task.set({
+    path: `/api/admin/issues/${issue.id}/settlement/resolve`,
+    body: {
+      method,
+      expectedAmountCents: cardCents,
+      ...(method === 'external_transfer' ? { reference } : {}),
+    },
+    title: method === 'wallet_credit' ? copy.reimburseWallet : copy.reimburseExternal,
+    label: method === 'wallet_credit' ? copy.reimburseWallet : copy.reimburseExternal,
+    description: `${supportOrder(issue)}. ${method === 'wallet_credit'
+      ? copy.reimburseWalletConfirm.replace('{amount}', formattedAmount)
+      : copy.reimburseExternalConfirm.replace('{amount}', formattedAmount).replace('{reference}', reference)}`,
+  })
+}
+
 function supportStatus(issue: SupportIssue): string {
   if (issue.refundConfirmed)
     return labels.orderSupport.refunded
+  if (issue.status === 'refund_reimbursed')
+    return issue.reimbursement?.method === 'external_transfer' ? labels.orderSupport.reimbursedExternal : labels.orderSupport.reimbursedWallet
   if (issue.status === 'credit_issued')
     return labels.orderSupport.credited
   if (issue.status === 'rejected')

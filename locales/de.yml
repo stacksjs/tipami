@@ -2219,6 +2219,9 @@ order_support:
   refund_cancellation: Siehe Erstattung zur Stornierung
   refund_card_review: Deine Kartenerstattung ist fehlgeschlagen und wird geprüft
   refund_card_amount: Betrag der Kartenerstattung
+  reimbursed_wallet: Als Tipami-Guthaben erstattet
+  reimbursed_external: Separat erstattet
+  reimbursed_amount: Erstatteter Betrag
   rejected: Meldung abgelehnt
 
 support_queue:
@@ -2273,6 +2276,17 @@ support_queue:
   transfer_reversal: Rückgebuchte Händlerüberweisung
   merchant_balance_debit: Vom Händlerguthaben abgebucht
   charge_fee_refunded: Erstattete Anwendungsgebühr für diese Zahlung
+  reimbursed_wallet: Als Guthaben erstattet
+  reimbursed_external: Extern erstattet
+  reimburse_wallet: Als Guthaben erstatten
+  reimburse_wallet_confirm: "{amount} als separates Tipami-Guthaben gutschreiben und diese Abrechnungsprüfung abschließen. Die ursprüngliche fehlgeschlagene Erstattung und wiederhergestelltes Guthaben bleiben erhalten."
+  reimburse_external: Externe Erstattung erfassen
+  reimburse_external_confirm: "Eine geprüfte externe Erstattung über {amount} (Referenz: {reference}) erfassen und diese Abrechnungsprüfung abschließen. Die ursprüngliche fehlgeschlagene Erstattung und wiederhergestelltes Guthaben bleiben erhalten."
+  reimbursement_reference: Referenz der Erstattung
+  reimbursement_reference_placeholder: Überweisungs- oder Auszahlungsreferenz
+  reimbursement_reference_required: Gib vor dem Bestätigen die Referenz der externen Erstattung ein.
+  original_failed_refund: Ursprüngliche fehlgeschlagene Kartenerstattung
+  reimbursed_card_portion: Erstatteter Kartenanteil
 
 storefront_refresh:
   local_count: "{count} Orte in {region}"

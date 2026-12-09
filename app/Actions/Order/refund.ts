@@ -10,6 +10,7 @@ import { reconcileWalletCancellation, recordWalletCancellation } from '../Paymen
 import type { WalletReversalProvider } from '../Payment/wallet-transfer-provider'
 import { originalOrderCashCents } from './adjustment-charges'
 import { enqueueCancellationPayment } from './cancel'
+import { reimbursementsForOrder } from './support-refund-settlement'
 import { publishTrackingChange } from './tracking-stream'
 
 export type RefundIntent = Pick<Stripe.PaymentIntent, 'id' | 'amount' | 'amount_received' | 'currency' | 'livemode'
@@ -101,6 +102,25 @@ function refundMatchesCharge(refund: Refund, intent: RefundIntent): boolean {
 function refundsMatchCharge(refunds: Refund[], intent: RefundIntent): boolean {
   return new Set(refunds.map(refund => refund.id)).size === refunds.length
     && refunds.every(refund => refundMatchesCharge(refund, intent))
+}
+
+async function verifiedOrderReimbursements(orderId: number, intent: RefundIntent, refunds: Refund[]): Promise<{ totalCents: number } | null> {
+  const rows = await reimbursementsForOrder(orderId)
+  if (!rows.length)
+    return { totalCents: 0 }
+  const seen = new Set<string>()
+  let totalCents = 0
+  for (const row of rows) {
+    if (!Number.isSafeInteger(row.amountCents) || row.amountCents < 1 || row.currency !== intent.currency || seen.has(row.originalStripeRefundId))
+      return null
+    const failed = refunds.find(refund => refund.id === row.originalStripeRefundId)
+    if (!failed || failed.status !== 'failed' || failed.amount !== row.amountCents
+      || failed.currency !== intent.currency || failed.metadata?.tipamiOrderIssue !== row.issueUuid)
+      return null
+    seen.add(row.originalStripeRefundId)
+    totalCents += row.amountCents
+  }
+  return { totalCents }
 }
 
 /** Move a cancelled order back to review if a verified card refund fails later. */
@@ -251,7 +271,7 @@ async function reconcilePayment(
       return { state: funds.state === 'review' ? 'review' : 'pending' }
   }
 
-  async function fullRefund(refunds: Refund[]): Promise<PaymentOutcome> {
+  async function fullRefund(refunds: Refund[], reimbursedCents = 0): Promise<PaymentOutcome> {
     const plan = destination
     if (!plan || !connect)
       return { state: 'resolved', refundedCents: payment.amount }
@@ -262,9 +282,16 @@ async function reconcilePayment(
     if (funds.state !== 'matched')
       return { state: 'pending' }
 
+    const connectFullyReversed = (current: MatchedFunds) => current.reversed || (
+      reimbursedCents > 0
+      && current.chargeRefunded + reimbursedCents === plan.total_cents
+      && current.transferReversed === current.transferAmount
+      && current.feeRefunded === connectFee(plan)
+    )
+
     const rounding = provider.connectRounding
     const remainingTransfer = funds.transferAmount - funds.transferReversed
-    if (!funds.reversed && rounding && funds.transferCurrency !== plan.currency && remainingTransfer > 0
+    if (!connectFullyReversed(funds) && reimbursedCents === 0 && rounding && funds.transferCurrency !== plan.currency && remainingTransfer > 0
       && funds.chargeRefunded === plan.total_cents && funds.feeRefunded === connectFee(plan)) {
       if (funds.chargeId !== plan.stripe_charge_id || funds.transferId !== plan.stripe_transfer_id || funds.feeId !== plan.stripe_fee_id)
         return { state: 'review' }
@@ -295,9 +322,9 @@ async function reconcilePayment(
       funds = await verifyConnectFunds(plan, intent, connect)
     }
 
-    if (funds.state !== 'matched' || !funds.reversed)
+    if (funds.state !== 'matched' || !connectFullyReversed(funds))
       return { state: funds.state === 'review' ? 'review' : 'pending' }
-    return { state: 'resolved', refundedCents: payment.amount, funds }
+    return { state: 'resolved', refundedCents: payment.amount, funds: { ...funds, reversed: true } }
   }
 
   const refunds = [...await provider.refunds(intent.id)]
@@ -308,12 +335,15 @@ async function reconcilePayment(
   if (refunds.some(refund => refund.status === 'pending' || !refund.status))
     return { state: 'pending' }
 
+  const reimbursed = adjustment ? { totalCents: 0 } : await verifiedOrderReimbursements(order.order_id, intent, refunds)
+  if (!reimbursed)
+    return { state: 'review' }
   const refunded = refunds.filter(refund => refund.status === 'succeeded').reduce((sum, refund) => sum + refund.amount, 0)
-  const remaining = intent.amount_received - refunded
+  const remaining = intent.amount_received - refunded - reimbursed.totalCents
   if (remaining < 0)
     return { state: 'review' }
   if (remaining === 0)
-    return await fullRefund(refunds)
+    return await fullRefund(refunds, reimbursed.totalCents)
   if (refundRetryBlock(refunds))
     return { state: 'review' }
 
@@ -330,7 +360,7 @@ async function reconcilePayment(
   if (refund.amount !== remaining || !refundsMatchCharge([...refunds, refund], intent))
     return { state: 'review' }
   if (refund.status === 'succeeded')
-    return await fullRefund([...refunds, refund])
+    return await fullRefund([...refunds, refund], reimbursed.totalCents)
   return refund.status === 'pending' ? { state: 'pending' } : { state: 'review' }
 }
 
@@ -375,6 +405,7 @@ export type CancellationRefundEvidence = { state: 'unavailable' | 'mismatch' } |
   currency: string
   capturedCents: number
   refundedCents: number
+  reimbursedCents?: number
   pendingCents: number
   retryableCents: number
   cardUnavailable: boolean
@@ -403,6 +434,7 @@ export async function readCancellationRefundEvidence(
     state: 'verified' as const, currency: order.currency.toLowerCase(), capturedCents: 0, refundedCents: 0, pendingCents: 0, retryableCents: 0,
     cardUnavailable: false, disputed: false,
   }
+  let totalReimbursedCents = 0
   if (!charges.length)
     return result
   const provider = await loadProvider().catch(() => null)
@@ -426,21 +458,26 @@ export async function readCancellationRefundEvidence(
       const refunds = await provider.refunds(intent.id)
       if (!refundsMatchCharge(refunds, intent))
         return { state: 'mismatch' }
+      const reimbursed = change ? { totalCents: 0 } : await verifiedOrderReimbursements(order.order_id, intent, refunds)
+      if (!reimbursed)
+        return { state: 'mismatch' }
       const refunded = refunds.filter(refund => refund.status === 'succeeded').reduce((sum, refund) => sum + refund.amount, 0)
       const pending = refunds.filter(refund => !refund.status || refund.status === 'pending' || refund.status === 'requires_action')
         .reduce((sum, refund) => sum + refund.amount, 0)
-      if (refunded + pending > total)
+      if (refunded + pending + reimbursed.totalCents > total)
         return { state: 'mismatch' }
-      const blocked = refunded < total ? refundRetryBlock(refunds) : null
+      const blocked = refunded + reimbursed.totalCents < total ? refundRetryBlock(refunds) : null
       result.cardUnavailable ||= blocked === 'card_unavailable'
       result.disputed ||= blocked === 'dispute'
       result.capturedCents += total
       result.refundedCents += refunded
       result.pendingCents += pending
+      totalReimbursedCents += reimbursed.totalCents
       if (!blocked)
-        result.retryableCents += total - refunded - pending
+        result.retryableCents += total - refunded - pending - reimbursed.totalCents
     }
-    return await readCancellationOrder(id, 'review') ? result : null
+    const verified = totalReimbursedCents > 0 ? { ...result, reimbursedCents: totalReimbursedCents } : result
+    return await readCancellationOrder(id, 'review') ? verified : null
   }
   catch {
     return { state: 'unavailable' }

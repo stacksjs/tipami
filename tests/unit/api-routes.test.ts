@@ -3096,6 +3096,45 @@ describe('what a signed-in stranger still may not do', () => {
     assertDatabaseCount('jobs', 0)
     expect((await post(`${queue}/${other}/decide`, { decision: 'approve_refund' }, operator)).status).toBe(200)
     expect((await post(`${queue}/${pending}/decide`, { decision: 'reject' }, operator)).status).toBe(200)
+
+    // Settlement resolution endpoint requires payments.review permission and validates inputs
+    expect((await post(`${queue}/${settlement}/settlement/resolve`, { method: 'wallet_credit' })).status).toBe(401)
+    const shopper = { authorization: `Bearer ${await signIn([])}` }
+    expect((await post(`${queue}/${settlement}/settlement/resolve`, { method: 'wallet_credit' }, shopper)).status).toBe(403)
+    expect((await post(`${queue}/${settlement}/settlement/resolve`, { method: 'invalid' }, operator)).status).toBe(422)
+    expect((await post(`${queue}/${settlement}/settlement/resolve`, { method: 'external_transfer', reference: '' }, operator)).status).toBe(422)
+    expect((await post(`${queue}/999999/settlement/resolve`, { method: 'wallet_credit' }, operator)).status).toBe(404)
+
+    // Once resolved, both Marketplace operators and buyers see the reimbursement while operator-only Stripe IDs stay private to operators
+    const reimbursedAt = new Date().toISOString()
+    database.seed('order_issue_reimbursements', [{
+      uuid: crypto.randomUUID(), order_issue_id: settlement, order_id: orderId, customer_id: customerId,
+      original_stripe_refund_id: 're_firstRefund', method: 'external_transfer', amount_cents: 350, currency: 'eur',
+      reference: 'BANK-REF-8841', store_credit_id: null, operator_user_id: 1, note: 'Sent via SEPA', reimbursed_at: reimbursedAt,
+    }])
+    database.connection().query('UPDATE order_issues SET status = ?, resolved_at = ? WHERE id = ?').run('refund_reimbursed', reimbursedAt, settlement!)
+    const resolvedQueue = await get(`${queue}?includeResolved=1&orderId=${orderId}`, operator)
+    expect(resolvedQueue.status).toBe(200)
+    expect(resolvedQueue.body.data.find((row: any) => row.id === settlement)).toMatchObject({
+      status: 'refund_reimbursed', recentResolution: true, walletRestoredCents: 200,
+      reimbursement: {
+        method: 'external_transfer', amountCents: 350, currency: 'eur', reference: 'BANK-REF-8841',
+        originalStripeRefundId: 're_firstRefund',
+      },
+    })
+    const buyerEmail = 'settlement-buyer@example.invalid'
+    const buyerToken = await signIn([], buyerEmail)
+    const buyerUser = database.connection().query<{ id: number }, [string]>('SELECT id FROM users WHERE email = ?').get(buyerEmail)!
+    database.connection().query('UPDATE customers SET user_id = ? WHERE id = ?').run(buyerUser.id, customerId!)
+    const buyerIssues = await get('/orders/settlement/issues', { authorization: `Bearer ${buyerToken}` })
+    expect(buyerIssues.status).toBe(200)
+    const buyerRow = buyerIssues.body.data.find((row: any) => row.id === settlement)
+    expect(buyerRow).toMatchObject({
+      status: 'refund_reimbursed', walletRestoredCents: 200,
+      reimbursement: { method: 'external_transfer', amountCents: 350, currency: 'eur', reimbursedAt },
+    })
+    expect(buyerRow.reimbursement.originalStripeRefundId).toBeUndefined()
+    expect(buyerRow.reimbursement.note).toBeUndefined()
   })
 
   test('operations can grant and remove market coverage for a linked courier', async () => {

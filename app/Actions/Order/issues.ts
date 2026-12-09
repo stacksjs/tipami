@@ -4,6 +4,7 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
 import { allocateOrderIssue, parseAffectedItems } from './issue-allocation'
 import { enqueueIssueRefund, supportRefundSettlementReview } from './issue-refund'
+import type { OrderIssueReimbursementRecord, ReimbursementMethod } from './support-refund-settlement'
 
 export type OrderIssueCategory
   = | 'missing_item'
@@ -22,6 +23,13 @@ export interface ReportIssueInput {
   preferCredit?: boolean
 }
 
+export interface BuyerIssueReimbursement {
+  method: ReimbursementMethod
+  amountCents: number
+  currency: string
+  reimbursedAt: string
+}
+
 export interface OrderIssueRecord {
   id: number
   uuid: string
@@ -38,6 +46,7 @@ export interface OrderIssueRecord {
   status: string
   refundConfirmed: boolean
   walletRestoredCents: number
+  reimbursement: BuyerIssueReimbursement | null
   riskScore: number
   createdAt: string | null
 }
@@ -78,8 +87,32 @@ function evaluateRisk(input: {
   return { decision: assessment.decision, score: assessment.riskScore }
 }
 
+function shapeReimbursement(row: Record<string, unknown>): OrderIssueReimbursementRecord | null {
+  if (!row.reimbursement_uuid)
+    return null
+  return {
+    uuid: String(row.reimbursement_uuid),
+    method: row.reimbursement_method === 'external_transfer' ? 'external_transfer' : 'wallet_credit',
+    amountCents: Number(row.reimbursement_amount_cents ?? 0),
+    currency: String(row.reimbursement_currency ?? 'usd').toLowerCase(),
+    reference: String(row.reimbursement_reference ?? ''),
+    originalStripeRefundId: String(row.reimbursement_original_refund_id ?? ''),
+    note: String(row.reimbursement_note ?? ''),
+    reimbursedAt: String(row.reimbursement_at ?? ''),
+  }
+}
+
 function shapeIssue(row: Record<string, unknown>): OrderIssueRecord {
   const walletRestoredCents = Number(row.wallet_restored_cents ?? 0)
+  const fullReimbursement = shapeReimbursement(row)
+  const reimbursement: BuyerIssueReimbursement | null = fullReimbursement && row.status === 'refund_reimbursed'
+    ? {
+        method: fullReimbursement.method,
+        amountCents: fullReimbursement.amountCents,
+        currency: fullReimbursement.currency,
+        reimbursedAt: fullReimbursement.reimbursedAt,
+      }
+    : null
   return {
     id: Number(row.id),
     uuid: String(row.uuid),
@@ -96,6 +129,7 @@ function shapeIssue(row: Record<string, unknown>): OrderIssueRecord {
     status: String(row.status ?? 'open'),
     refundConfirmed: row.status === 'refunded' && (Boolean(row.stripe_refund_id) || walletRestoredCents > 0),
     walletRestoredCents,
+    reimbursement,
     riskScore: Number(row.risk_score ?? 0),
     createdAt: row.created_at ? String(row.created_at) : null,
   }
@@ -284,8 +318,18 @@ export async function listOrderIssues(
 
   const rows = await db.unsafe(`
     SELECT issue.*, COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
-      WHERE restoration.order_issue_id = issue.id), 0) AS wallet_restored_cents
-    FROM order_issues AS issue WHERE issue.order_id = ? ORDER BY issue.id DESC
+      WHERE restoration.order_issue_id = issue.id), 0) AS wallet_restored_cents,
+      reimbursement.uuid AS reimbursement_uuid,
+      reimbursement.method AS reimbursement_method,
+      reimbursement.amount_cents AS reimbursement_amount_cents,
+      reimbursement.currency AS reimbursement_currency,
+      reimbursement.reference AS reimbursement_reference,
+      reimbursement.original_stripe_refund_id AS reimbursement_original_refund_id,
+      reimbursement.note AS reimbursement_note,
+      reimbursement.reimbursed_at AS reimbursement_at
+    FROM order_issues AS issue
+    LEFT JOIN order_issue_reimbursements AS reimbursement ON reimbursement.order_issue_id = issue.id
+    WHERE issue.order_id = ? ORDER BY issue.id DESC
   `, [order.id]).execute() as Array<Record<string, unknown>>
 
   const canReport = REPORTABLE_ORDER_STATUSES.includes(String(order.status))
@@ -321,6 +365,14 @@ export async function openAdminOrderIssues(includeResolved = false, orderId?: nu
           WHERE review.order_id = issues.order_id AND review.status = 'refund_settlement_review') AS settlement_review_id,
         COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
           WHERE restoration.order_issue_id = issues.id), 0) AS wallet_restored_cents,
+        reimbursement.uuid AS reimbursement_uuid,
+        reimbursement.method AS reimbursement_method,
+        reimbursement.amount_cents AS reimbursement_amount_cents,
+        reimbursement.currency AS reimbursement_currency,
+        reimbursement.reference AS reimbursement_reference,
+        reimbursement.original_stripe_refund_id AS reimbursement_original_refund_id,
+        reimbursement.note AS reimbursement_note,
+        reimbursement.reimbursed_at AS reimbursement_at,
         EXISTS (
           SELECT 1 FROM ledger_entries
           WHERE ledger_entries.order_id = issues.order_id
@@ -330,6 +382,7 @@ export async function openAdminOrderIssues(includeResolved = false, orderId?: nu
       FROM order_issues AS issues
       JOIN orders ON orders.id = issues.order_id
       LEFT JOIN businesses ON businesses.id = orders.business_id
+      LEFT JOIN order_issue_reimbursements AS reimbursement ON reimbursement.order_issue_id = issues.id
       ${orderId === undefined ? '' : 'WHERE issues.order_id = ?'}
     ), recent_resolutions AS (
       SELECT id FROM support_issues
@@ -337,6 +390,7 @@ export async function openAdminOrderIssues(includeResolved = false, orderId?: nu
         (resolved_at IS NOT NULL AND (
           status IN ('credit_issued', 'rejected')
           OR (status = 'refunded' AND (stripe_refund_id IS NOT NULL OR wallet_restored_cents > 0))
+          OR (status = 'refund_reimbursed' AND reimbursement_uuid IS NOT NULL)
         ))
         ${orderId === undefined ? '' : "OR status = 'refund_superseded'"}
       )
@@ -363,6 +417,7 @@ export async function openAdminOrderIssues(includeResolved = false, orderId?: nu
   const names = new Map(lines.map(line => [Number(line.id), line]))
   return rows.map(row => ({
     ...shapeIssue(row),
+    reimbursement: row.status === 'refund_reimbursed' ? shapeReimbursement(row) : null,
     currency: String(row.currency).toLowerCase(),
     businessName: row.business_name ? String(row.business_name) : null,
     orderClosed: ['CANCELLED', 'REFUNDED'].includes(String(row.order_status)),

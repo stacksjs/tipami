@@ -2219,6 +2219,9 @@ order_support:
   refund_cancellation: Zie de terugbetaling bij de annulering
   refund_card_review: Je kaartterugbetaling is mislukt en wordt beoordeeld
   refund_card_amount: Bedrag van de kaartterugbetaling
+  reimbursed_wallet: Vergoed als Tipami-wallet-tegoed
+  reimbursed_external: Afzonderlijk vergoed
+  reimbursed_amount: Vergoed bedrag
   rejected: Melding afgewezen
 
 support_queue:
@@ -2273,6 +2276,17 @@ support_queue:
   transfer_reversal: Teruggeboekte overschrijving aan de verkoper
   merchant_balance_debit: Afgeschreven van het verkoperssaldo
   charge_fee_refunded: Terugbetaalde applicatiekosten voor deze betaling
+  reimbursed_wallet: Vergoed als wallet-tegoed
+  reimbursed_external: Extern vergoed
+  reimburse_wallet: Vergoeden als wallet-tegoed
+  reimburse_wallet_confirm: "{amount} als afzonderlijk Tipami-wallet-tegoed toevoegen en deze afrekeningscontrole afronden. De oorspronkelijke mislukte terugbetaling en hersteld tegoed blijven bewaard."
+  reimburse_external: Externe vergoeding registreren
+  reimburse_external_confirm: "Een geverifieerde externe vergoeding van {amount} (referentie: {reference}) registreren en deze afrekeningscontrole afronden. De oorspronkelijke mislukte terugbetaling en hersteld tegoed blijven bewaard."
+  reimbursement_reference: Referentie van de vergoeding
+  reimbursement_reference_placeholder: Overboekings- of uitbetalingsreferentie
+  reimbursement_reference_required: Voer de referentie van de externe vergoeding in voordat je bevestigt.
+  original_failed_refund: Oorspronkelijke mislukte kaartterugbetaling
+  reimbursed_card_portion: Vergoed kaartdeel
 
 storefront_refresh:
   local_count: "{count} plekken in {region}"
