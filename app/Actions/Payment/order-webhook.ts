@@ -44,10 +44,13 @@ export async function receiveOrderPaymentWebhook(
 
   try {
     let reconciled = true
-    if (event.type === 'payment_intent.succeeded' || event.type === 'payment_intent.canceled') {
+    if (event.type === 'payment_intent.succeeded'
+      || event.type === 'payment_intent.canceled'
+      || event.type === 'payment_intent.processing'
+      || event.type === 'payment_intent.payment_failed') {
       const intent = event.data.object
-      // A cancelled charge for a change was never paid, so there is nothing to apply.
-      reconciled = event.type === 'payment_intent.canceled' && intent.metadata.orderAdjustment
+      // Adjustments only settle on payment_intent.succeeded; canceled/processing/failed adjustment events do not apply changes.
+      reconciled = event.type !== 'payment_intent.succeeded' && intent.metadata.orderAdjustment
         ? true
         : await settleEvent(intent.id, intent.metadata)
     }

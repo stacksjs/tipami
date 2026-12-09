@@ -146,3 +146,37 @@ test.each([
     }
   }
 })
+
+test('treats a processing SEPA Direct Debit confirmation as pending settlement rather than paid or failed', async () => {
+  const origin = 'https://native-payment.example.invalid'
+  const confirmPayment = mock(async () => ({ paymentIntent: { id: 'pi_sepaprocessing' } }))
+  const request = mock(async () => Response.json({ data: { ok: true, processing: true } }, { status: 200 }))
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const element = { on() {}, mount() {}, destroy() {} }
+  const globals = {
+    document: { cookie: 'X-CSRF-Token=fixture' },
+    location: { origin, pathname: '/de/orders' },
+    matchMedia: () => ({ matches: false }),
+    Stripe: () => ({ elements: () => ({ create: () => element }), confirmPayment }),
+    fetch: request,
+  }
+  for (const [name, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, name, { configurable: true, value })
+
+  try {
+    const form = await mountOrderPayment(42, {
+      configured: true, publishableKey: 'pk_test_fixture', clientSecret: 'pi_sepaprocessing_secret_fixture',
+      sepaDebit: true, amountCents: 1490, currency: 'eur',
+    }, { isConnected: true } as HTMLElement, () => true, () => {}, () => {})
+
+    expect(await form?.confirm()).toEqual({ paid: false, processing: true, refresh: false })
+  }
+  finally {
+    for (const name of Object.keys(globals)) {
+      if (previous[name])
+        Object.defineProperty(globalThis, name, previous[name]!)
+      else
+        Reflect.deleteProperty(globalThis, name)
+    }
+  }
+})

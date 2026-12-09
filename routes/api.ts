@@ -1476,7 +1476,7 @@ route.post('/payment/native/confirm', async (request) => {
     ? await confirmAdjustment(grant.trackingToken, grant, grant.changeId)
     : await confirmPayment(typeof body?.transactionId === 'string' ? body.transactionId : '', grant)
   return result.ok
-    ? Response.json({ data: { ok: true } }, { headers: privatePaymentHeaders })
+    ? Response.json({ data: { ok: true, ...('processing' in result && result.processing ? { processing: true } : {}) } }, { headers: privatePaymentHeaders })
     : Response.json({ message: result.reason }, { status: result.status, headers: privatePaymentHeaders })
 })
 
@@ -1499,7 +1499,7 @@ route.post('/payment/confirm', async (request: any) => {
   })
 
   return result.ok
-    ? Response.json({ data: { ok: true } }, { headers: privatePaymentHeaders })
+    ? Response.json({ data: { ok: true, ...('processing' in result && result.processing ? { processing: true } : {}) } }, { headers: privatePaymentHeaders })
     : Response.json({ message: result.reason }, { status: result.status, headers: privatePaymentHeaders })
 })
 

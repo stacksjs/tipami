@@ -23,7 +23,7 @@ import { MIN_STRIPE_CHARGE_CENTS, sandboxKeys } from '../Payment/sandbox'
 import { customerForBuyer, customerIdsForBuyer, isVisitorToken } from '../Visitor/identity'
 import { orderLedgerShares } from './ledger-shares'
 import { menuAvailability } from './menu-availability'
-import { isOrderTimeAvailable, orderSchedule, preparationMinutes } from './order-times'
+import { ADVANCE_BOOKING_DAYS, isOrderTimeAvailable, orderSchedule, preparationMinutes, sepaAdvanceBookingEnabled } from './order-times'
 import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlacementAttempt } from './placement-attempt'
 import type { Promo } from './promo'
 import { firstEstimateMinutes } from './arrival-window'
@@ -488,7 +488,8 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   const effectivePrep = preparationMinutes(business.prep_time_minutes) + busyBump
   let timeZone: string | null = null
   if (input.fulfilment !== 'dine_in') {
-    const schedule = await orderSchedule(Number(business.id), marketClock, effectivePrep)
+    const maxBookingDays = sepaAdvanceBookingEnabled(market?.currency) ? ADVANCE_BOOKING_DAYS : undefined
+    const schedule = await orderSchedule(Number(business.id), marketClock, effectivePrep, maxBookingDays)
     timeZone = schedule.timeZone
 
     if (scheduledFor !== null) {

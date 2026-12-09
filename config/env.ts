@@ -40,6 +40,11 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION: {
+    validation: schema.string(),
+    default: '',
+  },
+
   TIPAMI_DEMO_KITCHEN_ROSTER_BASE64: {
     validation: schema.string(),
     default: '',

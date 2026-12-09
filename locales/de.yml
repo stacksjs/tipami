@@ -1726,6 +1726,9 @@ checkout:
   stripe_card: Karte 4242 4242 4242 4242, ein beliebiges künftiges Ablaufdatum, eine beliebige Prüfziffer. Es fließt kein Geld.
   stripe_bank_redirect: Wähle iDEAL | Wero, um zur Stripe-Testbank zu wechseln und nach der Bestätigung hierher zurückzukehren.
   stripe_bank_declined: Deine Bank hat die Zahlung nicht bestätigt. Versuche es erneut oder wähle eine andere Zahlungsmethode.
+  stripe_sepa_mandate: SEPA-Lastschrift ist für diese Vorbestellung verfügbar. Mit der Bestätigung erteilst du das unten angezeigte Mandat. Die Bestätigung dauert bis zu 6 Werktage, und die Küche beginnt erst nach Zahlungseingang mit der Zubereitung.
+  sepa_processing: Dein SEPA-Lastschriftmandat ist eingegangen und wartet auf die Bestätigung der Bank. Die Zubereitung bleibt pausiert, bis die Zahlung abgeschlossen ist.
+  stripe_sepa_failed: Deine SEPA-Lastschrift konnte nicht eingezogen werden. Deine Bestellung wurde noch nicht zubereitet. Versuche es erneut oder wähle eine andere Zahlungsmethode.
   pay_test_mode: Im Testmodus bezahlen
   placed_body: "Deine Bestellung ist bei {name} eingegangen. Den Status siehst du hier."
 
