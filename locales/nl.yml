@@ -837,13 +837,35 @@ footer:
   home_kitchens: Koken vanuit huis
 
 data_sources:
-  title: Gegevensbronnen
-  summary: Waar Tipami zijn gids- en kaartgegevens vandaan haalt.
+  title: Gegevensbronnen en bronvermelding
+  summary: Waar Tipami zijn gidsvermeldingen, kaarten, routes en foto's vandaan haalt, inclusief actuele aantallen per bron en open-datalicenties.
   directory_title: Bedrijvengids
-  directory_body: De gids combineert handmatig samengestelde vermeldingen met gegevens van OpenStreetMap voor Los Angeles, Wuppertal en Gescher. Via het formulier bij een vermelding kun je een correctie of verwijdering aanvragen.
-  maps_title: OpenStreetMap en kaarttegels
-  maps_body: De kaarttegels en de uit OpenStreetMap geïmporteerde vermeldingen gebruiken gegevens onder de Open Database License (ODbL).
+  directory_body: De gids combineert handmatig samengestelde vermeldingen, gegevens van partners, OpenStreetMap-imports en Foursquare OS Places-gegevens voor Los Angeles, Wuppertal en Gescher. Via het formulier bij een vermelding kun je een correctie of verwijdering aanvragen.
+  claim_link: Correctie aanvragen of vermelding claimen
+  listings_breakdown_title: Actieve vermeldingen per bron
+  listings_total: "{count} actieve vermeldingen momenteel in de gids"
+  source_osm: OpenStreetMap-imports
+  source_fsq: Foursquare OS Places
+  source_curated: Samengestelde vermeldingen
+  source_partner: Door partners aangeleverd
+  listing_count_one: "{count} vermelding"
+  listing_count_many: "{count} vermeldingen"
+  foursquare_title: Foursquare OS Places
+  foursquare_body: Locatiegegevens en sluitingscontroles uit Foursquare OS Places worden gebruikt onder de Apache-licentie, versie 2.0.
+  foursquare_link: Foursquare OS Places
+  foursquare_license: Apache-licentie 2.0
+  maps_title: OpenStreetMap, kaarttegels en routeberekening
+  maps_body: De kaarttegels, de uit OpenStreetMap geïmporteerde vermeldingen en OSRM-bezorgroutes gebruiken gegevens van OpenStreetMap-bijdragers onder de Open Database License (ODbL), weergegeven met OpenMapTiles-schema's.
   openstreetmap_credit: © OpenStreetMap-bijdragers
+  openmaptiles_credit: © OpenMapTiles
+  osrm_credit: Project OSRM
+  photos_title: Fotografie en beeldvermelding
+  photos_body: Geüploade of gelicentieerde galerijfoto's van individuele zaken worden hieronder vermeld op basis van hun foto-attributies. Vermeldingen zonder eigen galerij gebruiken geselecteerde foodfoto's via Unsplash.
+  photos_unsplash_credit: Fotografie via Unsplash
+  photos_credits_heading: Vermelde galerijbronnen
+  photos_none: Er zijn momenteel nog geen aparte beeldvermeldingen van derden gekoppeld aan actieve vermeldingen.
+  photo_count_one: "{count} foto"
+  photo_count_many: "{count} foto's"
   demo_title: Demomarktplaats
   demo_body: De partners, recensies en bestellingen in de demo zijn fictief. Bij de demopartners kun je bestellen in de testomgeving.
 

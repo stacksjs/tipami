@@ -837,13 +837,35 @@ footer:
   home_kitchens: Von zu Hause kochen
 
 data_sources:
-  title: Datenquellen
-  summary: Woher die Verzeichnis- und Kartendaten von Tipami kommen.
+  title: Datenquellen und Nachweise
+  summary: Woher Tipami Verzeichniseinträge, Karten, Routen und Fotos bezieht, inklusive aktueller Quellenübersicht und Open-Data-Lizenzen.
   directory_title: Branchenverzeichnis
-  directory_body: Das Verzeichnis enthält redaktionell gepflegte Einträge und Daten aus OpenStreetMap für Los Angeles, Wuppertal und Gescher. Über das Formular im Eintrag kannst du eine Korrektur oder Entfernung beantragen.
-  maps_title: OpenStreetMap und Kartenkacheln
-  maps_body: Die Kartenkacheln und die aus OpenStreetMap importierten Einträge verwenden Daten unter der Open Database License (ODbL).
+  directory_body: Das Verzeichnis kombiniert redaktionell gepflegte Einträge, Angaben von Partnerbetrieben, OpenStreetMap-Importe und Foursquare-OS-Places-Daten für Los Angeles, Wuppertal und Gescher. Über das Formular im Eintrag kannst du eine Korrektur oder Entfernung beantragen.
+  claim_link: Korrektur anfragen oder Eintrag beanspruchen
+  listings_breakdown_title: Aktive Verzeichniseinträge nach Quelle
+  listings_total: "{count} aktive Einträge aktuell im Verzeichnis"
+  source_osm: OpenStreetMap-Importe
+  source_fsq: Foursquare OS Places
+  source_curated: Redaktionell gepflegte Einträge
+  source_partner: Einträge von Partnerbetrieben
+  listing_count_one: "{count} Eintrag"
+  listing_count_many: "{count} Einträge"
+  foursquare_title: Foursquare OS Places
+  foursquare_body: Ortsdaten und Abgleiche auf geschlossene Betriebe aus Foursquare OS Places werden unter der Apache-Lizenz, Version 2.0, verwendet.
+  foursquare_link: Foursquare OS Places
+  foursquare_license: Apache-Lizenz 2.0
+  maps_title: OpenStreetMap, Kartenkacheln und Routenführung
+  maps_body: Die Kartenkacheln, die aus OpenStreetMap importierten Einträge und die OSRM-Lieferrouten verwenden Daten von OpenStreetMap-Mitwirkenden unter der Open Database License (ODbL) sowie OpenMapTiles-Kartenstrukturen.
   openstreetmap_credit: © OpenStreetMap-Mitwirkende
+  openmaptiles_credit: © OpenMapTiles
+  osrm_credit: Project OSRM
+  photos_title: Fotografie und Bildnachweise
+  photos_body: Hochgeladene oder lizenzierte Galeriefotos einzelner Betriebe werden unten anhand der hinterlegten Bildnachweise aufgeführt. Einträge ohne eigene Galerie nutzen ausgewählte Food-Fotos über Unsplash.
+  photos_unsplash_credit: Fotos über Unsplash
+  photos_credits_heading: Nachgewiesene Galeriequellen
+  photos_none: Aktuell sind bei aktiven Einträgen noch keine separaten Drittanbieter-Bildnachweise hinterlegt.
+  photo_count_one: "{count} Foto"
+  photo_count_many: "{count} Fotos"
   demo_title: Demo-Marktplatz
   demo_body: Die Partnerbetriebe, Bewertungen und Bestellungen der Demo sind erfunden. Bei den Demo-Partnern kannst du den Bestellvorgang im Testmodus ausprobieren.
 
