@@ -1,10 +1,13 @@
 import type { Stripe } from '@stacksjs/payments'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
+import { marketTimezone } from '../Business/business-hours'
 import { t } from '../Locale/translate'
 import { captureOrderWalletCredit, orderWalletCents } from '../Loyalty/wallet-credit'
 import { separatelyChargedCents, unpaidRevision } from '../Order/adjustment-charges'
 import { reconcileLateCancellationPayment } from '../Order/cancel'
+import { isSepaAdvanceEligible } from '../Order/order-times'
+import { publishTrackingChange } from '../Order/tracking-stream'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { destinationIsReady } from './merchant-connect'
 import type { OrderConnectPayment, ReadConnectFunds } from './order-connect'
@@ -36,6 +39,9 @@ export interface PaymentSetup {
   paymentPreference?: 'card' | 'wallet'
   bankRedirect?: boolean
   bankDeclined?: boolean
+  sepaDebit?: boolean
+  bankFailed?: boolean
+  processing?: boolean
   paid?: boolean
   /** Cents, for the sandbox badge to state what would be charged. */
   amountCents?: number
@@ -56,7 +62,7 @@ export interface NativePaymentGrant {
 type CheckoutBuyer = Buyer | NativePaymentGrant
 type CheckoutOrder = {
   id: number, uuid: string, customer_id: number, business_id: number | null, total_amount: number, currency: string, status: string, tab_id: number | null, payment_preference: string | null
-  order_type: string, requires_checkout_payment: number | null, checkout_wallet_cents: number, checkout_wallet_expires_at: number | null
+  order_type: string, requires_checkout_payment: number | null, checkout_wallet_cents: number, checkout_wallet_expires_at: number | null, scheduled_for: string | null
   /** How many times the total was changed before anybody paid. See `unpaidRevision`. */
   revision?: number
 }
@@ -65,19 +71,45 @@ type CheckoutIntent = Pick<Stripe.PaymentIntent, 'id' | 'livemode' | 'amount' | 
   & { last_payment_error?: { code?: string, payment_method?: { type: string } | null } | null }
 type CheckedFunds = Awaited<ReturnType<typeof verifyConnectFunds>>
 type CheckoutPayment = { transaction_id: string | null, status: string, amount: number, currency: string }
-type Confirmation = { ok: true } | { ok: false, status: 404 | 409 | 422 | 502, reason: string, walletPending?: true }
+type Confirmation = { ok: true, processing?: true } | { ok: false, status: 404 | 409 | 422 | 502, reason: string, walletPending?: true }
 
 export interface CheckoutProvider {
   publishableKey: string
-  create: (order: CheckoutOrder, plan?: OrderConnectPayment) => Promise<CheckoutIntent>
+  create: (order: CheckoutOrder, plan?: OrderConnectPayment, options?: { sepaEligible?: boolean }) => Promise<CheckoutIntent>
   retrieve: (id: string) => Promise<CheckoutIntent>
   excludeMethods?: (id: string, methods: string[]) => Promise<CheckoutIntent>
   destinationReady?: typeof destinationIsReady
   connectFunds?: ReadConnectFunds
 }
 
-export function connectCheckoutMethods(currency: string, destinationCharge: boolean, euroConfiguration?: string):
-  Pick<Stripe.PaymentIntentCreateParams, 'allowed_payment_method_types' | 'payment_method_configuration'> {
+export function isOrderSepaEligible(
+  order: Pick<CheckoutOrder, 'currency' | 'checkout_wallet_cents' | 'order_type' | 'scheduled_for'>,
+  plan: OrderConnectPayment | undefined,
+  timeZone: string,
+  now = new Date(),
+  sepaConfiguration = env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION,
+): boolean {
+  if (!sepaConfiguration || order.currency.toLowerCase() !== 'eur' || order.checkout_wallet_cents > 0)
+    return false
+  if (order.order_type !== 'PICKUP' && order.order_type !== 'DELIVERY')
+    return false
+  if (plan && !isDestinationChargePlan(plan))
+    return false
+  return isSepaAdvanceEligible(order.scheduled_for, timeZone, now)
+}
+
+export function connectCheckoutMethods(
+  currency: string,
+  destinationCharge: boolean,
+  euroConfiguration?: string,
+  sepaConfiguration?: string,
+  sepaEligible = false,
+): Pick<Stripe.PaymentIntentCreateParams, 'allowed_payment_method_types' | 'payment_method_configuration'> {
+  // SEPA Direct Debit requires an advance fulfilment slot (>= 6 business days)
+  // and its own payment method configuration so short-lead checkouts never expose it.
+  if (destinationCharge && currency.toLowerCase() === 'eur' && sepaEligible && sepaConfiguration)
+    return { payment_method_configuration: sepaConfiguration }
+
   // Only the one-time EUR destination flow supports the bank redirect. The
   // mixed wallet flow has a separate capture, transfer and expiry policy.
   if (destinationCharge && currency.toLowerCase() === 'eur' && euroConfiguration)
@@ -86,11 +118,24 @@ export function connectCheckoutMethods(currency: string, destinationCharge: bool
   return { allowed_payment_method_types: ['card'] }
 }
 
-function unsupportedCheckoutMethods(intent: CheckoutIntent): string[] {
+function unsupportedCheckoutMethods(intent: CheckoutIntent, allowSepa = false): string[] {
   if (intent.status !== 'requires_payment_method' && intent.status !== 'requires_confirmation')
     return []
-  const supported = intent.currency === 'eur' ? ['card', 'link', 'ideal'] : ['card', 'link']
+  const supported = intent.currency === 'eur'
+    ? (allowSepa ? ['card', 'link', 'ideal', 'sepa_debit'] : ['card', 'link', 'ideal'])
+    : ['card', 'link']
   return intent.payment_method_types?.filter(method => !supported.includes(method)) ?? []
+}
+
+async function orderMarketTimezone(businessId: number | null): Promise<string> {
+  if (!businessId)
+    return marketTimezone(null)
+  const row = await db.selectFrom('businesses')
+    .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
+    .where('businesses.id', '=', businessId)
+    .select('markets.timezone')
+    .executeTakeFirst()
+  return marketTimezone(row?.timezone)
 }
 
 async function stripeSandbox(): Promise<CheckoutProvider | { reason: string }> {
@@ -101,7 +146,7 @@ async function stripeSandbox(): Promise<CheckoutProvider | { reason: string }> {
   const { stripe, stacksIdempotencyKey, destinationPaymentIntentParams } = await import('@stacksjs/payments')
   return {
     publishableKey: keys.publishable,
-    create: (order, plan) => stripe.paymentIntents.create({
+    create: (order, plan, options) => stripe.paymentIntents.create({
       amount: order.total_amount,
       currency: order.currency.toLowerCase(),
       metadata: {
@@ -110,7 +155,13 @@ async function stripeSandbox(): Promise<CheckoutProvider | { reason: string }> {
       },
       ...(plan
         ? {
-            ...connectCheckoutMethods(order.currency, isDestinationChargePlan(plan), env.TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION),
+            ...connectCheckoutMethods(
+              order.currency,
+              isDestinationChargePlan(plan),
+              env.TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION,
+              env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION,
+              options?.sepaEligible === true,
+            ),
             ...(isDestinationChargePlan(plan)
               ? destinationPaymentIntentParams(plan.total_cents, { destination: plan.stripe_account_id, feeCents: connectFee(plan) })
               : { transfer_group: walletTransferGroup(plan.uuid!) }),
@@ -168,7 +219,7 @@ async function ownCharge(order: CheckoutOrder): Promise<CheckoutOrder> {
   }
 }
 
-const checkoutOrderFields = ['id', 'uuid', 'customer_id', 'business_id', 'total_amount', 'currency', 'status', 'tab_id', 'payment_preference', 'order_type', 'requires_checkout_payment', 'checkout_wallet_cents', 'checkout_wallet_expires_at'] as const
+const checkoutOrderFields = ['id', 'uuid', 'customer_id', 'business_id', 'total_amount', 'currency', 'status', 'tab_id', 'payment_preference', 'order_type', 'requires_checkout_payment', 'checkout_wallet_cents', 'checkout_wallet_expires_at', 'scheduled_for'] as const
 
 function intentMatches(intent: CheckoutIntent, order: CheckoutOrder, plan: OrderConnectPayment | undefined): boolean {
   return intent.livemode === false && intent.metadata.orderId === String(order.id) && intent.metadata.orderUuid === order.uuid
@@ -247,9 +298,9 @@ export async function nativeOrderPayment(
     if (payment.provider_captured_at && !order.checkout_wallet_cents)
       return { state: 'complete' }
     const confirmed = await confirmPayment(payment.transaction_id, buyer, loadProvider)
-    if (confirmed.ok)
+    if (confirmed.ok && !confirmed.processing)
       return { state: 'complete' }
-    if (confirmed.status === 409 && !confirmed.walletPending)
+    if (!confirmed.ok && confirmed.status === 409 && !confirmed.walletPending)
       return { state: 'closed' }
   }
   if (order.requires_checkout_payment == null && 'reason' in sandboxKeys())
@@ -333,6 +384,9 @@ export async function preparePayment(
   if ('reason' in provider)
     return unavailable(provider.reason, order)
 
+  const timeZone = await orderMarketTimezone(order.business_id)
+  const allowSepa = isOrderSepaEligible(order, plan, timeZone)
+
   let intent: CheckoutIntent
   try {
     if (payment?.transaction_id) {
@@ -345,7 +399,7 @@ export async function preparePayment(
         if (!await claimConnectIntent(plan))
           return unavailable('The Stripe checkout attempt needs review before it can be retried.', order)
       }
-      intent = await provider.create(order, plan)
+      intent = await provider.create(order, plan, { sepaEligible: allowSepa })
     }
   }
   catch {
@@ -360,7 +414,7 @@ export async function preparePayment(
   // Narrow the same unstarted intent before handing its secret to the buyer.
   // Keep creation parameters stable so Stripe can replay older requests.
   if (provider.excludeMethods) {
-    const unsupported = unsupportedCheckoutMethods(intent)
+    const unsupported = unsupportedCheckoutMethods(intent, allowSepa)
     if (unsupported.length) {
       const revised = await provider.excludeMethods(intent.id, unsupported).catch(() => null)
       if (revised?.id === intent.id && intentMatches(revised, order, plan))
@@ -398,22 +452,40 @@ export async function preparePayment(
   if (paymentStatus === 'succeeded' || paymentStatus === 'completed')
     return unavailable('This payment was already recorded.', current)
 
-  if (!intent.client_secret || !['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status))
-    return unavailable(intent.status === 'processing' ? 'The payment is still processing.' : 'This payment is closed.', order)
+  if (intent.status === 'processing') {
+    const sepaDebit = Boolean(intent.payment_method_types?.includes('sepa_debit'))
+    return {
+      configured: false,
+      publishableKey: '',
+      processing: true,
+      ...(sepaDebit ? { sepaDebit: true } : {}),
+      amountCents: order.total_amount,
+      currency: order.currency,
+      reason: sepaDebit ? t('checkout.sepa_processing') : 'The payment is still processing.',
+    }
+  }
 
-  if (unsupportedCheckoutMethods(intent).length)
+  if (!intent.client_secret || !['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status))
+    return unavailable('This payment is closed.', order)
+
+  if (unsupportedCheckoutMethods(intent, allowSepa).length)
     return unavailable('The payment provider could not prepare checkout. Please try again.', current)
 
   const bankDeclined = intent.status === 'requires_payment_method'
     && intent.last_payment_error?.code === 'payment_method_customer_decline'
     && intent.last_payment_error.payment_method?.type === 'ideal'
+  const bankFailed = intent.status === 'requires_payment_method'
+    && Boolean(intent.last_payment_error)
+    && intent.last_payment_error?.payment_method?.type === 'sepa_debit'
   return {
     configured: true,
     publishableKey: provider.publishableKey,
     clientSecret: intent.client_secret,
     paymentPreference: current.payment_preference === 'wallet' ? 'wallet' : 'card',
     ...(intent.payment_method_types?.includes('ideal') ? { bankRedirect: true } : {}),
+    ...(intent.payment_method_types?.includes('sepa_debit') ? { sepaDebit: true } : {}),
     ...(bankDeclined ? { bankDeclined: true } : {}),
+    ...(bankFailed ? { bankFailed: true } : {}),
     amountCents: order.total_amount,
     currency: order.currency,
   }
@@ -473,9 +545,12 @@ async function savePayment(
 
   if (existing) {
     // An older provider response can arrive after the payment settled.
+    // An uncaptured processing bank debit (SEPA) can also fail back to requires_payment_method.
+    const failedProcessing = existing.status === 'processing' && !existing.provider_captured_at
+      && intent.status === 'requires_payment_method' && Boolean(intent.last_payment_error)
     if (!['pending', 'processing', 'failed'].includes(existing.status)
       || (existing.provider_captured_at && intent.status !== 'succeeded')
-      || (status === 'pending' && existing.status !== 'pending'))
+      || (status === 'pending' && existing.status !== 'pending' && !failedProcessing))
       return existing.status
 
     await db.updateTable('payments').set({ status, provider_captured_at: capturedAt }).where('id', '=', existing.id).execute()
@@ -544,7 +619,7 @@ export async function confirmPayment(
     || payment.currency.toLowerCase() !== order.currency.toLowerCase() || !intentMatches(intent, order, plan))
     return { ok: false, status: 422, reason: 'The payment does not match this order.' }
 
-  if (intent.status !== 'succeeded')
+  if (intent.status !== 'succeeded' && !(intent.status === 'processing' && !order.checkout_wallet_cents))
     return { ok: false, status: 422, reason: 'The payment has not succeeded yet.' }
 
   const funds = await checkedFunds(plan, intent, provider)
@@ -564,6 +639,8 @@ export async function confirmPayment(
     const status = await savePayment(current, intent, plan, funds)
     if (current.checkout_wallet_cents && status === 'processing')
       return { ok: false, status: 409, reason: 'The wallet credit on this order is still being verified.', walletPending: true }
+    if (intent.status === 'processing')
+      return status === 'processing' ? { ok: true, processing: true } : status === 'succeeded' || status === 'completed' ? { ok: true } : closed
     // The buyer has paid even if Stripe has yet to expose the merchant's transfer and fee.
     return status === 'succeeded' || status === 'completed' || status === 'processing' ? { ok: true } : closed
   }, sqliteWriteOptions())
@@ -595,7 +672,7 @@ export async function settleOrderPaymentEvent(
     return false
 
   const funds = await checkedFunds(plan, intent, provider)
-  return await db.transaction(async () => {
+  const reconciled = await db.transaction(async () => {
     const current = await db.selectFrom('orders').where('id', '=', order.id).select(checkoutOrderFields)
       .executeTakeFirst() as CheckoutOrder | undefined
     if (!current || current.uuid !== order.uuid)
@@ -618,6 +695,9 @@ export async function settleOrderPaymentEvent(
     const closed = current.status === 'CANCELLED' || current.status === 'REFUNDED'
     return closed || (status !== undefined && (intent.status !== 'succeeded' || status === 'succeeded' || status === 'completed'))
   }, sqliteWriteOptions())
+  if (reconciled)
+    await publishTrackingChange(order.id)
+  return reconciled
 }
 
 /** What a customer's order shows about its payment. */

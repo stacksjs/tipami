@@ -1726,6 +1726,9 @@ checkout:
   stripe_card: Kaart 4242 4242 4242 4242, elke toekomstige vervaldatum, elke CVC. Er gaat geen geld heen.
   stripe_bank_redirect: Kies iDEAL | Wero om naar de testbank van Stripe te gaan en na goedkeuring hier terug te keren.
   stripe_bank_declined: Je bank heeft de betaling niet goedgekeurd. Probeer het opnieuw of kies een andere betaalmethode.
+  stripe_sepa_mandate: SEPA-incasso is beschikbaar voor deze vooruitbestelling. Door te bevestigen geef je toestemming voor het onderstaande mandaat. Bevestiging duurt tot 6 werkdagen en de keuken begint pas na ontvangst van de betaling.
+  sepa_processing: Je SEPA-incassomandaat is ontvangen en wacht op bevestiging van de bank. De bereiding blijft in de wacht staan totdat de betaling is afgerond.
+  stripe_sepa_failed: Je SEPA-incasso kon niet worden geïncasseerd. Je bestelling is nog niet bereid. Probeer het opnieuw of kies een andere betaalmethode.
   pay_test_mode: Betalen in testmodus
   placed_body: "Je bestelling is bij {name} binnen. Je kunt de status hier volgen."
 

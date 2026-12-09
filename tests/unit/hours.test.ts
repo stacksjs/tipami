@@ -1,7 +1,7 @@
 import type { OpeningInterval } from '../../app/Actions/Business/hours'
 import { describe, expect, test } from 'bun:test'
 import { formatMinuteOfDay, localTime, openStatus } from '../../app/Actions/Business/hours'
-import { availableOrderTimes, isOrderTimeAvailable } from '../../app/Actions/Order/order-times'
+import { ADVANCE_BOOKING_DAYS, availableOrderTimes, businessDaysBetween, earliestSepaEligibleDate, isOrderTimeAvailable, isSepaAdvanceEligible } from '../../app/Actions/Order/order-times'
 
 const LA = 'America/Los_Angeles'
 
@@ -159,5 +159,27 @@ describe('available order times', () => {
     expect(availableOrderTimes(schedule, spring).days[0]).toEqual({
       date: '2026-03-29', slots: ['2026-03-29T01:00:00.000Z'],
     })
+  })
+
+  test('computes the six-business-day SEPA advance window and exposes advance slots when enabled', () => {
+    const berlin = 'Europe/Berlin'
+    expect(businessDaysBetween('2026-12-07', '2026-12-07')).toBe(0)
+    expect(businessDaysBetween('2026-12-07', '2026-12-14')).toBe(5)
+    expect(businessDaysBetween('2026-12-07', '2026-12-15')).toBe(6)
+    expect(businessDaysBetween('2026-12-04', '2026-12-11')).toBe(5)
+    expect(businessDaysBetween('2026-12-04', '2026-12-14')).toBe(6)
+
+    const monday = utc('2026-12-07T10:00:00Z')
+    expect(earliestSepaEligibleDate(monday, berlin)).toBe('2026-12-15')
+    expect(isSepaAdvanceEligible('2026-12-14T11:00:00.000Z', berlin, monday)).toBe(false)
+    expect(isSepaAdvanceEligible('2026-12-15T11:00:00.000Z', berlin, monday)).toBe(true)
+    expect(isSepaAdvanceEligible('2026-12-06T11:00:00.000Z', berlin, monday)).toBe(false)
+
+    const schedule = { hours: [hours(2, 660, 690)], timeZone: berlin, prepMinutes: 20, maxBookingDays: ADVANCE_BOOKING_DAYS }
+    const times = availableOrderTimes(schedule, monday)
+    expect(times.sepaEligibleFromDate).toBe('2026-12-15')
+    expect(times.days.map(day => day.date)).toEqual(['2026-12-08', '2026-12-15'])
+    expect(isOrderTimeAvailable(schedule, '2026-12-15T10:00:00.000Z', monday)).toBe(true)
+    expect(isOrderTimeAvailable(schedule, '2026-12-22T10:00:00.000Z', monday)).toBe(false)
   })
 })

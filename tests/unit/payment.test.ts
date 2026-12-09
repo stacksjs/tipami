@@ -17,7 +17,7 @@ import { placeDemoOrder, placeOrder, previewOrder } from '../../app/Actions/Orde
 import { readCancellationRefundEvidence, reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { readSupportRefundSettlement, resolveSupportRefundSettlement } from '../../app/Actions/Order/support-refund-settlement'
 import { expireWalletCheckout } from '../../app/Actions/Order/wallet-checkout'
-import { assessKeys, confirmPayment, connectCheckoutMethods, nativeOrderPayment, preparePayment, settleOrderPaymentEvent } from '../../app/Actions/Payment/checkout'
+import { assessKeys, confirmPayment, connectCheckoutMethods, isOrderSepaEligible, nativeOrderPayment, preparePayment, resumableOrderPayments, settleOrderPaymentEvent } from '../../app/Actions/Payment/checkout'
 import { connectTransferBalance } from '../../app/Actions/Payment/connect-transfer-balance'
 import { pendingDestinationSettlements, recheckDestinationSettlement } from '../../app/Actions/Payment/destination-settlement'
 import { orderConnectPayment, walletTransferGroup } from '../../app/Actions/Payment/order-connect'
@@ -75,12 +75,16 @@ describe('Stripe Connect transfer balance', () => {
 describe('sandbox Connect payment methods', () => {
   test('selects the configured bank redirect only for EUR destination payments', () => {
     const configuration = 'pmc_sandboxFixture'
+    const sepaConfiguration = 'pmc_sepaSandboxFixture'
     const card = { allowed_payment_method_types: ['card'] }
 
     expect(connectCheckoutMethods('EUR', true, configuration)).toEqual({ payment_method_configuration: configuration })
+    expect(connectCheckoutMethods('EUR', true, configuration, sepaConfiguration, false)).toEqual({ payment_method_configuration: configuration })
+    expect(connectCheckoutMethods('EUR', true, configuration, sepaConfiguration, true)).toEqual({ payment_method_configuration: sepaConfiguration })
+    expect(connectCheckoutMethods('EUR', true, undefined, sepaConfiguration, true)).toEqual({ payment_method_configuration: sepaConfiguration })
     expect(connectCheckoutMethods('eur', true)).toEqual(card)
-    expect(connectCheckoutMethods('usd', true, configuration)).toEqual(card)
-    expect(connectCheckoutMethods('eur', false, configuration)).toEqual(card)
+    expect(connectCheckoutMethods('usd', true, configuration, sepaConfiguration, true)).toEqual(card)
+    expect(connectCheckoutMethods('eur', false, configuration, sepaConfiguration, true)).toEqual(card)
   })
 })
 
@@ -2185,6 +2189,177 @@ describe('Stripe destination checkout', () => {
         id: issueId, status: 'refund_reimbursed', walletRestoredCents,
         reimbursement: { method: 'wallet_credit', amountCents: failedCardCents, currency },
       }])
+    }
+  })
+
+  test.each([
+    { mode: 'direct' as const },
+    { mode: 'connect' as const },
+  ])('gates SEPA Direct Debit to advance EUR orders and holds $mode fulfilment across mandate, processing, failure, and success', async ({ mode }) => {
+    const { env } = await import('@stacksjs/env')
+    const previousSepaConfig = env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION
+    env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION = 'pmc_tipami_sepa_sandbox'
+
+    try {
+      const [marketId] = database.seed('markets', [factory.market({ slug: `sepa-${mode}`, currency: 'eur', timezone: 'Europe/Berlin' })])
+      const [businessId] = database.seed('businesses', [factory.business({
+        slug: `sepa-kitchen-${mode}`, market_id: marketId, is_partner: 1, prep_time_minutes: 20,
+      })])
+      const [customerId] = database.seed('customers', [{ name: 'SEPA Buyer', email: `sepa-${mode}@example.invalid`, avatar: '' }])
+      const [userId] = database.seed('users', [{ name: 'SEPA Buyer', email: `sepa-user-${mode}@example.invalid`, password: 'x' }])
+      database.connection().query('UPDATE customers SET user_id = ? WHERE id = ?').run(userId!, customerId!)
+      const buyer = { visitorToken: '', userId: userId! }
+
+      // Advance slot 11 calendar days ahead (>= 6 business days in Europe/Berlin)
+      const advanceSlot = new Date(Date.now() + 11 * 86_400_000)
+      advanceSlot.setUTCMinutes(0, 0, 0)
+      const shortSlot = new Date(Date.now() + 2 * 86_400_000)
+      shortSlot.setUTCMinutes(0, 0, 0)
+      const orderUuid = crypto.randomUUID()
+      const connectUuid = crypto.randomUUID()
+      const totalCents = 1490
+      const merchantCents = 1200
+      const feeCents = totalCents - merchantCents
+
+      const [orderId] = database.seed('orders', [{
+        uuid: orderUuid, tracking_token: `sepa-track-${mode}`, business_id: businessId, customer_id: customerId,
+        status: 'PENDING', order_type: 'PICKUP', total_amount: totalCents, currency: 'EUR',
+        requires_checkout_payment: 1, checkout_wallet_cents: 0, scheduled_for: advanceSlot.toISOString(),
+      }])
+      if (mode === 'connect') {
+        const [accountId] = database.seed('business_connect_accounts', [{
+          uuid: crypto.randomUUID(), business_id: businessId, stripe_account_id: destination, country: 'DE',
+        }])
+        database.seed('order_connect_payments', [{
+          uuid: connectUuid, order_id: orderId, business_connect_account_id: accountId, stripe_account_id: destination,
+          currency: 'eur', total_cents: totalCents, cash_cents: totalCents, wallet_credit_cents: 0,
+          merchant_cents: merchantCents, platform_cents: 190, courier_cents: 0, tax_cents: 100,
+        }])
+      }
+
+      // Eligibility guard: advance EUR passes, short-lead EUR fails, mixed-wallet fails, USD fails
+      expect(isOrderSepaEligible({ currency: 'EUR', checkout_wallet_cents: 0, order_type: 'PICKUP', scheduled_for: advanceSlot.toISOString() }, undefined, 'Europe/Berlin')).toBe(true)
+      expect(isOrderSepaEligible({ currency: 'EUR', checkout_wallet_cents: 0, order_type: 'PICKUP', scheduled_for: shortSlot.toISOString() }, undefined, 'Europe/Berlin')).toBe(false)
+      expect(isOrderSepaEligible({ currency: 'EUR', checkout_wallet_cents: 200, order_type: 'PICKUP', scheduled_for: advanceSlot.toISOString() }, undefined, 'Europe/Berlin')).toBe(false)
+      expect(isOrderSepaEligible({ currency: 'USD', checkout_wallet_cents: 0, order_type: 'PICKUP', scheduled_for: advanceSlot.toISOString() }, undefined, 'Europe/Berlin')).toBe(false)
+
+      const intentId = `pi_sepa${mode}123`
+      const chargeId = `ch_sepa${mode}123`
+      const transferId = `tr_sepa${mode}123`
+      const feeId = `fee_sepa${mode}123`
+      const intent: any = {
+        id: intentId, livemode: false, amount: totalCents, amount_received: 0, currency: 'eur',
+        status: 'requires_payment_method', client_secret: `${intentId}_secret_test`,
+        payment_method_types: ['card', 'link', 'ideal', 'sepa_debit'],
+        metadata: { orderId: String(orderId), orderUuid, ...(mode === 'connect' ? { tipamiConnectOrder: connectUuid } : {}) },
+        ...(mode === 'connect' ? {
+          transfer_data: { destination, amount: totalCents },
+          application_fee_amount: feeCents,
+          latest_charge: chargeId,
+        } : {}),
+      }
+      const excludedCalls: string[][] = []
+      const createOpts: Array<{ sepaEligible?: boolean } | undefined> = []
+      const provider: CheckoutProvider = {
+        publishableKey: 'pk_test_sepa',
+        create: async (_order, _plan, options) => {
+          createOpts.push(options)
+          return intent
+        },
+        retrieve: async () => intent,
+        excludeMethods: async (_id, methods) => {
+          excludedCalls.push(methods)
+          intent.payment_method_types = intent.payment_method_types.filter((m: string) => !methods.includes(m))
+          return intent
+        },
+        destinationReady: async () => true,
+        connectFunds: async () => ({
+          charge: {
+            id: chargeId, livemode: false, payment_intent: intentId, currency: 'eur', amount: totalCents, amount_captured: totalCents,
+            amount_refunded: 0, paid: true, captured: true, transfer_data: { destination, amount: totalCents },
+            transfer: transferId, application_fee: feeId, application_fee_amount: feeCents,
+          },
+          transfer: {
+            id: transferId, livemode: false, destination, source_transaction: chargeId, currency: 'eur',
+            amount: totalCents, reversed: false, amount_reversed: 0,
+          },
+          fee: {
+            id: feeId, livemode: false, account: destination, currency: 'eur', amount: feeCents, amount_refunded: 0,
+            originating_transaction: chargeId, charge: chargeId, refunded: false,
+          },
+        }),
+      }
+      const load = async () => provider
+
+      // 1. Mandate phase: advance EUR order keeps sepa_debit and advertises sepaDebit: true
+      const setup = await preparePayment(orderId!, buyer, load)
+      expect(setup).toMatchObject({ configured: true, sepaDebit: true, clientSecret: intent.client_secret })
+      expect(createOpts).toEqual([{ sepaEligible: true }])
+      expect(excludedCalls).toEqual([])
+
+      // 2. Processing phase: buyer submits SEPA mandate -> intent moves to processing
+      intent.status = 'processing'
+      expect(await confirmPayment(intentId, buyer, load)).toEqual({ ok: true, processing: true })
+      assertDatabaseHas('payments', { order_id: orderId, status: 'processing', transaction_id: intentId, provider_captured_at: null })
+
+      // Reopening checkout while SEPA is processing shows processing state and blocks double-pay
+      expect(await preparePayment(orderId!, buyer, load)).toMatchObject({ configured: false, processing: true, sepaDebit: true })
+      const orderRow = await db.selectFrom('orders').where('id', '=', orderId!).selectAll().executeTakeFirstOrThrow()
+      expect((await resumableOrderPayments([orderRow as Record<string, unknown>])).has(orderId!)).toBe(true)
+
+      // Fulfilment hold: even once the prep window arrives, kitchen CANNOT start preparing while SEPA is processing
+      const prepMoment = new Date(advanceSlot.valueOf() - 10 * 60_000)
+      const boardWhileProcessing = await boardFor(`sepa-kitchen-${mode}`, prepMoment)
+      expect(boardWhileProcessing?.active.find(o => o.id === orderId)?.awaitingPayment).toBe(true)
+      expect(await advanceOrder(orderId!, 'PROCESSING', null, prepMoment)).toMatchObject({ ok: false })
+      assertDatabaseHas('orders', { id: orderId, status: 'PENDING' })
+
+      // 3. Asynchronous failure phase: payment_intent.payment_failed moves intent back to requires_payment_method
+      const { stripe } = await import('@stacksjs/payments')
+      const sendWebhook = async (type: string) => {
+        const payload = JSON.stringify({ id: `evt_${type}_${mode}`, type, livemode: false, data: { object: intent } })
+        const signature = await stripe.webhooks.generateTestHeaderStringAsync({ payload, secret: webhookSecret })
+        return await receiveOrderPaymentWebhook(new Request('https://tipami.example.invalid/api/payment/order-webhook', {
+          method: 'POST', body: payload, headers: { 'stripe-signature': signature },
+        }), (id, meta) => settleOrderPaymentEvent(id, meta, load))
+      }
+
+      intent.status = 'requires_payment_method'
+      intent.last_payment_error = { code: 'sepa_debit_failed', payment_method: { type: 'sepa_debit' } }
+      expect((await sendWebhook('payment_intent.payment_failed')).status).toBe(200)
+      assertDatabaseHas('payments', { order_id: orderId, status: 'pending', transaction_id: intentId, provider_captured_at: null })
+      expect(await advanceOrder(orderId!, 'PROCESSING', null, prepMoment)).toMatchObject({ ok: false })
+      expect((await resumableOrderPayments([orderRow as Record<string, unknown>])).has(orderId!)).toBe(true)
+
+      // Buyer sees bankFailed alert and can retry; if lead time has now shrunk below 6 business days, sepa_debit is excluded automatically
+      const retrySetup = await preparePayment(orderId!, buyer, load)
+      expect(retrySetup).toMatchObject({ configured: true, bankFailed: true, sepaDebit: true })
+
+      await db.updateTable('orders').set({ scheduled_for: shortSlot.toISOString() }).where('id', '=', orderId!).execute()
+      const narrowedRetry = await preparePayment(orderId!, buyer, load)
+      expect(narrowedRetry).toMatchObject({ configured: true, bankFailed: true })
+      expect(narrowedRetry?.sepaDebit).toBeUndefined()
+      expect(excludedCalls).toEqual([['sepa_debit']])
+      await db.updateTable('orders').set({ scheduled_for: advanceSlot.toISOString() }).where('id', '=', orderId!).execute()
+
+      // 4. Success phase: payment_intent.processing -> payment_intent.succeeded releases kitchen fulfilment hold
+      intent.last_payment_error = null
+      intent.status = 'processing'
+      expect((await sendWebhook('payment_intent.processing')).status).toBe(200)
+      assertDatabaseHas('payments', { order_id: orderId, status: 'processing', provider_captured_at: null })
+
+      intent.status = 'succeeded'
+      intent.amount_received = totalCents
+      expect((await sendWebhook('payment_intent.succeeded')).status).toBe(200)
+      assertDatabaseHas('payments', { order_id: orderId, status: 'succeeded', transaction_id: intentId })
+
+      const boardAfterSuccess = await boardFor(`sepa-kitchen-${mode}`, prepMoment)
+      expect(boardAfterSuccess?.active.find(o => o.id === orderId)?.awaitingPayment).toBe(false)
+      expect(await advanceOrder(orderId!, 'PROCESSING', null, prepMoment)).toMatchObject({ ok: true, status: 'PROCESSING' })
+      assertDatabaseHas('orders', { id: orderId, status: 'PROCESSING' })
+    }
+    finally {
+      env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION = previousSepaConfig
     }
   })
 

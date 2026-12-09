@@ -59,6 +59,7 @@ export interface NativeOrderPayment {
 
 interface OrderPaymentConfirmation {
   paid: boolean
+  processing?: boolean
   refresh: boolean
   providerError?: string
 }
@@ -79,12 +80,13 @@ export async function loadOrderPayment(subject: PaymentSubject): Promise<Payment
   return data
 }
 
-async function recheckNativePayment(subject: NativeOrderPayment) {
+async function recheckNativePayment(subject: NativeOrderPayment): Promise<OrderPaymentConfirmation> {
   // The scoped setup route verifies the original intent and can reconcile a
   // payment accepted before either confirmation response reached the browser.
   const setup = await loadOrderPayment(subject).catch(() => null)
   const paid = setup?.paid === true
-  return { paid, refresh: !paid }
+  const processing = setup?.processing === true
+  return { paid, ...(processing ? { processing: true } : {}), refresh: !paid && !processing }
 }
 
 function returnUrl(subject: PaymentSubject): string {
@@ -250,12 +252,27 @@ export async function mountOrderPayment(
         const confirmation = await send('/api/payment/native/confirm', { token: subject.nativeToken, transactionId }).catch(() => null)
         if (!confirmation || confirmation.status >= 500)
           return recheckNativePayment(subject)
-        return { paid: confirmation.ok, refresh: !confirmation.ok }
+        const body = confirmation.ok ? await confirmation.json().catch(() => null) : null
+        const processing = body?.data?.processing === true
+        return {
+          paid: confirmation.ok && !processing,
+          ...(processing ? { processing: true } : {}),
+          refresh: !confirmation.ok,
+        }
       }
 
-      const paid = typeof subject === 'number'
-        ? (await send('/api/payment/confirm', { transactionId })).ok
-        : await confirmOrderChange(subject)
+      if (typeof subject === 'number') {
+        const confirmation = await send('/api/payment/confirm', { transactionId })
+        const body = confirmation.ok ? await confirmation.json().catch(() => null) : null
+        const processing = body?.data?.processing === true
+        return {
+          paid: confirmation.ok && !processing,
+          ...(processing ? { processing: true } : {}),
+          refresh: !confirmation.ok,
+        }
+      }
+
+      const paid = await confirmOrderChange(subject)
       return { paid, refresh: !paid }
     },
   }
