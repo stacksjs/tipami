@@ -381,10 +381,11 @@ export async function createSurplusBag(
   }, now)
   const active = !isRecurring || (runsToday && beforeClose)
   const uuid = crypto.randomUUID()
+  const timestamp = now.toISOString()
   await db.unsafe(`
     INSERT INTO surplus_bags
-      (uuid, business_id, title, description, original_price_cents, rescue_price_cents, quantity_total, quantity_remaining, pickup_start, pickup_end, dietary_tags, is_active, is_recurring, recurring_days, photo_url, published_on)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (uuid, business_id, title, description, original_price_cents, rescue_price_cents, quantity_total, quantity_remaining, pickup_start, pickup_end, dietary_tags, is_active, is_recurring, recurring_days, photo_url, published_on, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [
     uuid,
     Number(business.id),
@@ -402,6 +403,8 @@ export async function createSurplusBag(
     JSON.stringify(recurringDays),
     photoUrl,
     active ? date : null,
+    timestamp,
+    timestamp,
   ]).execute()
 
   const inserted = await db.unsafe(`
