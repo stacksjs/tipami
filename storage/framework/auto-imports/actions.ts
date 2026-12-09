@@ -12,6 +12,7 @@ export const actions = {
   'Actions/Admin/courier-coverage': '../../../app/Actions/Admin/courier-coverage.ts',
   'Actions/Admin/curation': '../../../app/Actions/Admin/curation.ts',
   'Actions/Admin/directory-import': '../../../app/Actions/Admin/directory-import.ts',
+  'Actions/Admin/foursquare-crosscheck': '../../../app/Actions/Admin/foursquare-crosscheck.ts',
   'Actions/Admin/guards': '../../../app/Actions/Admin/guards.ts',
   'Actions/Admin/listing-merge': '../../../app/Actions/Admin/listing-merge.ts',
   'Actions/Auth/SocialCallbackAction': '../../../app/Actions/Auth/SocialCallbackAction.ts',
