@@ -2424,7 +2424,16 @@ describe('live native order tracking', () => {
       },
       api(path) {
         if (path.endsWith('/issues')) {
-          return { data: [{ id: 7, category: 'missing_item', status, approvedCents: 450, walletRestoredCents: 125, refundConfirmed: status === 'refunded' }], canReport: false }
+          return {
+            data: [{
+              id: 7, category: 'missing_item', status, approvedCents: 450, walletRestoredCents: 125,
+              refundConfirmed: status === 'refunded',
+              reimbursement: status === 'refund_reimbursed'
+                ? { method: 'wallet_credit', amountCents: 325, currency: 'eur', reimbursedAt: '2026-12-09T12:00:00.000Z' }
+                : null,
+            }],
+            canReport: false,
+          }
         }
         return { data: { status: 'CANCELLED', orderType: 'DELIVERY', currency: 'eur', handoff: { mine: true } } }
       },
@@ -2437,6 +2446,14 @@ describe('live native order tracking', () => {
       expect(screen.texts()).toContain('Card refund amount · €3.25')
       expect(screen.texts()).toContain('Returned to your wallet · €1.25')
       expect(screen.texts()).not.toContain('Missing item · Refund issued · €4.50')
+
+      status = 'refund_reimbursed'
+      checkSupport!()
+      await screen.waitFor(() => screen.texts().includes('Missing item · Reimbursed as Tipami wallet credit · €4.50'), 'the receipt shows the verified reimbursement outcome')
+      expect(screen.texts()).toContain('Reimbursed amount · €3.25')
+      expect(screen.texts()).toContain('Returned to your wallet · €1.25')
+      expect(screen.texts()).not.toContain('Card refund amount · €3.25')
+      await screen.waitFor(() => !checkSupport, 'the receipt stops polling once reimbursement is confirmed')
 
       screen.background()
       await screen.waitFor(() => !checkSupport, 'the background receipt stops polling support')

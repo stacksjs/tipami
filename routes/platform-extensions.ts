@@ -28,7 +28,7 @@ import { decideAdminOrderIssue, listOrderIssues, openAdminOrderIssues, reportOrd
 import { buyerKitchenThread, merchantKitchenThread, sendBuyerKitchenMessage, sendMerchantKitchenMessage } from '../app/Actions/Order/merchant-messages'
 import { buildReorderCart, recentReorderShortcuts } from '../app/Actions/Order/reorder'
 import { proposeSubstitution, respondToSubstitution } from '../app/Actions/Order/substitutions'
-import { readSupportRefundSettlement } from '../app/Actions/Order/support-refund-settlement'
+import { readSupportRefundSettlement, resolveSupportRefundSettlement } from '../app/Actions/Order/support-refund-settlement'
 import { prepareNativePaymentSheet } from '../app/Actions/Payment/native-wallet'
 import { decideReviewFlag, flagReview, pendingReviewFlags } from '../app/Actions/Review/moderation'
 import { addBusinessToList, cloneCuratedList, createCuratedList, deleteCuratedList, followedTasterRecommendations, followTaster, publicCuratedList, publicListsFeaturingBusiness, removeBusinessFromList, unfollowTaster, updateCuratedList, userCuratedLists } from '../app/Actions/Social/lists'
@@ -268,6 +268,24 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       status: data ? 200 : 404,
       headers: { 'Cache-Control': 'private, no-store' },
     })
+  })
+
+  route.post('/admin/issues/{id}/settlement/resolve', async (request: any) => {
+    const viewer = await viewerOf(request)
+    if (!viewer || !can(viewer, 'payments.review'))
+      return refuse(viewer)
+    const id = Number(request?.getParam?.('id') ?? 0)
+    const body = await readJsonBody(request)
+    const res = await resolveSupportRefundSettlement(id, viewer.id, {
+      method: body.method,
+      expectedAmountCents: body.expectedAmountCents,
+      reference: body.reference,
+      note: body.note,
+    })
+    const headers = { 'Cache-Control': 'private, no-store' }
+    if (!res.ok)
+      return Response.json({ message: res.reason, code: res.code }, { status: res.status, headers })
+    return Response.json({ data: res.reimbursement }, { status: 200, headers })
   })
 
   route.post('/admin/issues/{id}/decide', async (request: any) => {

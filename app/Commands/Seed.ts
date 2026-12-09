@@ -147,6 +147,7 @@ async function clearDemoRows(): Promise<void> {
     'order_idempotency',
     'order_loyalty_redemptions',
     'order_item_modifiers',
+    'order_issue_reimbursements',
     'order_wallet_transfer_reversals',
     'order_connect_payments',
     'order_wallet_restorations',

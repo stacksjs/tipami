@@ -136,6 +136,7 @@
     "OrderCancellation": true,
     "OrderConnectPayment": true,
     "OrderIdempotency": true,
+    "OrderIssueReimbursement": true,
     "OrderItem": true,
     "OrderItemModifier": true,
     "OrderLoyaltyRedemption": true,

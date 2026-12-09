@@ -14,7 +14,7 @@ import { MAX_ADDED_LINES, MAX_TIP_CENTS, MIN_TIP_CENTS } from '../../app/Actions
 import { parseMoneyTextToCents } from '@stacksjs/commerce/modifiers'
 import { defaultChoices, TIP_PERCENTS, unansweredGroup } from '../functions/cart'
 import { nativeCheckout } from '../lib/native-checkout'
-import { supportCardRefundUnderReview, supportRefreshDelay } from '../lib/order-support'
+import { supportCardRefundUnderReview, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
 import { scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -419,6 +419,7 @@ async function sendLine(text: string) {
 }
 
 type IssueLine = Pick<OrderIssueRecord, 'id' | 'category' | 'status' | 'approvedCents' | 'refundConfirmed' | 'walletRestoredCents'>
+  & Partial<Pick<OrderIssueRecord, 'reimbursement'>>
 interface ReportableLine { id: number, name: string, quantity: number }
 const REPORTABLE = ['DELIVERED', 'OUT_FOR_DELIVERY', 'SHIPPED']
 const ISSUE_CATEGORIES: OrderIssueCategory[] = ['missing_item', 'wrong_item', 'damaged_in_transit', 'cold_or_late', 'never_delivered']
@@ -493,11 +494,13 @@ function issueStatusKey(issue: IssueLine): string {
     return 'order_support.refund_cancellation'
   if (issue.status === 'refund_settlement_review')
     return 'order_support.refund_card_review'
+  if (issue.status === 'refund_reimbursed')
+    return issue.reimbursement?.method === 'external_transfer' ? 'order_support.reimbursed_external' : 'order_support.reimbursed_wallet'
   return 'order_support.report_received'
 }
 
 function issueLabel(issue: IssueLine): string {
-  const amount = issue.approvedCents > 0 && (issue.refundConfirmed || issue.status === 'credit_issued')
+  const amount = issue.approvedCents > 0 && (issue.refundConfirmed || issue.status === 'credit_issued' || issue.status === 'refund_reimbursed')
     ? ' · ' + nativeMoney(issue.approvedCents, order()?.currency === 'eur' ? '€' : '$', copy.locale)
     : ''
   return copy.t('order_support.' + issue.category) + ' · ' + copy.t(issueStatusKey(issue)) + amount
@@ -1259,8 +1262,9 @@ onMount(() => {
         <Text class="font-semibold text-[16px] text-fg" :text="copy.t('order_support.title')" />
         <View :for="issue in issues()" :key="issue.id" class="px-3 py-2 bg-surface-sunken rounded-[12px]">
           <Text :text="issueLabel(issue)" :class="ui.body" :testID="'native-track-issue-' + issue.id" />
+          <Text :show="supportReimbursedCents(issue) > 0" :text="copy.t('order_support.reimbursed_amount') + ' · ' + changeMoney(supportReimbursedCents(issue))" :class="ui.caption" />
           <Text :show="supportCardRefundUnderReview(issue) > 0" :text="copy.t('order_support.refund_card_amount') + ' · ' + changeMoney(supportCardRefundUnderReview(issue))" :class="ui.caption" />
-          <Text :show="(issue.refundConfirmed || issue.status === 'refund_settlement_review') && issue.walletRestoredCents > 0" :text="copy.t('order_support.wallet_restored') + ' · ' + changeMoney(issue.walletRestoredCents || 0)" :class="ui.caption" />
+          <Text :show="(issue.refundConfirmed || issue.status === 'refund_settlement_review' || issue.status === 'refund_reimbursed') && issue.walletRestoredCents > 0" :text="copy.t('order_support.wallet_restored') + ' · ' + changeMoney(issue.walletRestoredCents || 0)" :class="ui.caption" />
         </View>
         <Text :show="supportNotice()" :text="supportNotice()" :class="ui.caption" testID="native-track-support-notice" />
         <Pressable :show="canReport() && !reportOpen()" :class="ui.secondary" testID="native-track-report" @click="toggleReport()">

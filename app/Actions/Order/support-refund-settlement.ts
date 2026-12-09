@@ -1,13 +1,14 @@
 import type { Stripe } from '@stacksjs/payments'
 import type { FailedDestinationRefundSettlement, SupportConnectProvider } from '../Payment/connect-support-refund'
 import type { WalletReversalProvider } from '../Payment/wallet-transfer-provider'
-import { db } from '@stacksjs/database/runtime'
+import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { paymentNotice } from '../Payment/checkout'
 import { verifyFailedDestinationRefundSettlement } from '../Payment/connect-support-refund'
 import { isDestinationChargePlan, isWalletTransferPlan, orderConnectPayment, readStripeConnectFunds } from '../Payment/order-connect'
 import { readWalletSupportSettlement } from '../Payment/wallet-support-refund'
 import { stripeWalletTransfers } from '../Payment/wallet-transfer-provider'
 import { supportRefundLedgerMatches } from './support-refund-ledger'
+import { publishTrackingChange } from './tracking-stream'
 
 type ProviderReference = string | { id: string } | null
 type RefundBalance = Pick<Stripe.BalanceTransaction, 'amount' | 'currency' | 'exchange_rate' | 'fee' | 'id' | 'net' | 'source' | 'status' | 'type'>
@@ -30,6 +31,51 @@ const stripeConnectProvider: SupportConnectProvider = {
     return await stripe.transfers.retrieveReversal(transferId, reversalId, {}, stripeReadOptions)
   },
 }
+
+export type ReimbursementMethod = 'wallet_credit' | 'external_transfer'
+
+export interface OrderIssueReimbursementRecord {
+  uuid: string
+  method: ReimbursementMethod
+  amountCents: number
+  currency: string
+  reference: string
+  originalStripeRefundId: string
+  note: string
+  reimbursedAt: string
+}
+
+export interface OrderReimbursementRow {
+  orderIssueId: number
+  issueUuid: string
+  originalStripeRefundId: string
+  method: ReimbursementMethod
+  amountCents: number
+  currency: string
+}
+
+export interface ResolveSupportRefundInput {
+  method?: unknown
+  expectedAmountCents?: unknown
+  reference?: unknown
+  note?: unknown
+}
+
+export type ResolveSupportRefundFailureCode
+  = | 'invalid_method'
+    | 'invalid_amount'
+    | 'missing_reference'
+    | 'not_found'
+    | 'amount_mismatch'
+    | 'disputed'
+    | 'settlement_not_available'
+    | 'ledger_mismatch'
+    | 'connect_unverified'
+    | 'already_reimbursed'
+
+export type ResolveSupportRefundResult
+  = | { ok: true, reimbursement: OrderIssueReimbursementRecord }
+    | { ok: false, status: 404 | 409 | 422, code: ResolveSupportRefundFailureCode, reason: string }
 
 export interface SupportRefundSettlement {
   state: 'awaiting_return' | 'available' | 'disputed' | 'mismatch' | 'pending' | 'unavailable'
@@ -143,4 +189,193 @@ export async function readSupportRefundSettlement(
   const balanceState = returned.status === 'available' ? 'available' : 'pending'
   return { ...summary, state: disputed ? 'disputed' : balanceState, ...(connect && { connect }),
     balance: { amountCents: returned.amount, feeCents: returned.fee, netCents: returned.net, currency: returned.currency } }
+}
+
+export async function reimbursementsForOrder(orderId: number): Promise<OrderReimbursementRow[]> {
+  const rows = await db.unsafe(`
+    SELECT reimbursement.order_issue_id, issue.uuid AS issue_uuid, reimbursement.original_stripe_refund_id,
+      reimbursement.method, reimbursement.amount_cents, reimbursement.currency
+    FROM order_issue_reimbursements AS reimbursement
+    JOIN order_issues AS issue ON issue.id = reimbursement.order_issue_id
+    WHERE reimbursement.order_id = ? AND issue.order_id = ? AND issue.status = 'refund_reimbursed'
+    ORDER BY reimbursement.id ASC
+  `, [orderId, orderId]).execute() as Array<{
+    order_issue_id: number
+    issue_uuid: string
+    original_stripe_refund_id: string
+    method: string
+    amount_cents: number
+    currency: string
+  }>
+  return rows.map(row => ({
+    orderIssueId: Number(row.order_issue_id),
+    issueUuid: String(row.issue_uuid),
+    originalStripeRefundId: String(row.original_stripe_refund_id),
+    method: row.method === 'external_transfer' ? 'external_transfer' : 'wallet_credit',
+    amountCents: Number(row.amount_cents),
+    currency: String(row.currency).toLowerCase(),
+  }))
+}
+
+/**
+ * Record a verified buyer reimbursement for a failed support card refund and clear
+ * settlement review only after Stripe's returned balance, original support ledger,
+ * and any Stripe Connect reversals all verify cleanly.
+ */
+export async function resolveSupportRefundSettlement(
+  id: number,
+  operatorUserId: number,
+  input: ResolveSupportRefundInput,
+  readRefund: ReadRefund = readStripeRefund,
+  connectProvider = stripeConnectProvider,
+  loadWalletProvider: () => Promise<Omit<WalletReversalProvider, 'reverse'> | null> = stripeWalletTransfers,
+): Promise<ResolveSupportRefundResult> {
+  if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(operatorUserId) || operatorUserId < 1)
+    return { ok: false, status: 404, code: 'not_found', reason: 'Support refund settlement review not found.' }
+
+  const method = input.method
+  if (method !== 'wallet_credit' && method !== 'external_transfer')
+    return { ok: false, status: 422, code: 'invalid_method', reason: 'Choose a valid reimbursement method.' }
+
+  const reference = typeof input.reference === 'string' ? input.reference.trim().slice(0, 120) : ''
+  if (method === 'external_transfer' && reference.length < 3)
+    return { ok: false, status: 422, code: 'missing_reference', reason: 'Enter the external reimbursement reference.' }
+
+  const note = typeof input.note === 'string' ? input.note.trim().slice(0, 500) : ''
+  const hasExpectedAmount = input.expectedAmountCents !== undefined && input.expectedAmountCents !== null
+  const expectedAmount = hasExpectedAmount ? Number(input.expectedAmountCents) : null
+  if (hasExpectedAmount && (!Number.isSafeInteger(expectedAmount) || Number(expectedAmount) < 1))
+    return { ok: false, status: 422, code: 'invalid_amount', reason: 'Confirm the exact reimbursement amount.' }
+
+  const settlement = await readSupportRefundSettlement(id, readRefund, connectProvider, loadWalletProvider)
+  if (!settlement)
+    return { ok: false, status: 404, code: 'not_found', reason: 'This support refund is no longer under settlement review.' }
+
+  if (expectedAmount !== null && expectedAmount !== settlement.cardCents)
+    return { ok: false, status: 422, code: 'amount_mismatch', reason: 'The reimbursement amount must match the failed card refund.' }
+  if (settlement.state === 'disputed')
+    return { ok: false, status: 409, code: 'disputed', reason: 'This charge is disputed and cannot be cleared for reimbursement.' }
+  if (settlement.state !== 'available')
+    return { ok: false, status: 409, code: 'settlement_not_available', reason: 'Wait until Stripe confirms the returned funds are available before clearing review.' }
+  if (settlement.ledger !== 'verified')
+    return { ok: false, status: 409, code: 'ledger_mismatch', reason: 'The original support refund ledger must match before clearing review.' }
+  if (settlement.connect && settlement.connect.state !== 'verified')
+    return { ok: false, status: 409, code: 'connect_unverified', reason: 'Verify the Stripe Connect transfer and fee reversals before clearing review.' }
+
+  const saved = await db.transaction(async (): Promise<ResolveSupportRefundResult & { orderId?: number }> => {
+    const [issue] = await db.unsafe(`
+      SELECT issue.id, issue.uuid, issue.order_id, issue.customer_id, issue.stripe_refund_id,
+        issue.approved_cents, issue.tax_refund_cents, issue.fault_party,
+        orders.business_id, orders.currency,
+        COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
+          WHERE restoration.order_issue_id = issue.id), 0) AS wallet_cents
+      FROM order_issues AS issue
+      JOIN orders ON orders.id = issue.order_id
+      WHERE issue.id = ? AND issue.status = 'refund_settlement_review' AND issue.resolution_type = 'refund'
+      LIMIT 1
+    `, [id]).execute() as Array<{
+      id: number
+      uuid: string
+      order_id: number
+      customer_id: number
+      stripe_refund_id: string | null
+      approved_cents: number
+      tax_refund_cents: number
+      fault_party: string
+      business_id: number
+      currency: string
+      wallet_cents: number
+    }>
+    if (!issue?.stripe_refund_id)
+      return { ok: false, status: 404, code: 'not_found', reason: 'This support refund is no longer under settlement review.' }
+
+    const currency = issue.currency.toLowerCase()
+    const walletCents = Number(issue.wallet_cents)
+    const cardCents = Number(issue.approved_cents) - walletCents
+    if (cardCents !== settlement.cardCents || walletCents !== settlement.walletCents || currency !== settlement.currency
+      || !await supportRefundLedgerMatches(issue, { business_id: issue.business_id, currency }, walletCents))
+      return { ok: false, status: 409, code: 'ledger_mismatch', reason: 'The support refund details changed before settlement could be cleared.' }
+
+    const existing = await db.selectFrom('order_issue_reimbursements')
+      .where('order_issue_id', '=', id).select('id').executeTakeFirst()
+    if (existing)
+      return { ok: false, status: 409, code: 'already_reimbursed', reason: 'A reimbursement has already been recorded for this failed refund.' }
+
+    const reimbursementUuid = crypto.randomUUID()
+    const reimbursedAt = new Date().toISOString()
+    let storeCreditId: number | null = null
+    let finalReference = reference
+
+    if (method === 'wallet_credit') {
+      const creditUuid = crypto.randomUUID()
+      const credit = await db.insertInto('store_credits').values({
+        uuid: creditUuid,
+        customer_id: issue.customer_id,
+        business_id: null,
+        amount_cents: cardCents,
+        currency,
+        reason: `Order #${issue.order_id} failed card refund reimbursement`,
+        order_id: issue.order_id,
+      } as never).returning('id').executeTakeFirstOrThrow()
+      storeCreditId = Number(credit.id)
+      finalReference = creditUuid
+
+      await db.insertInto('ledger_entries').values({
+        uuid: crypto.randomUUID(),
+        order_id: issue.order_id,
+        party_type: 'platform',
+        party_id: 0,
+        kind: 'refund',
+        amount_cents: cardCents,
+        currency,
+        description: 'Failed card refund reimbursed as wallet credit',
+        external_reference: `support-reimbursement:${reimbursementUuid}:wallet`,
+      }).execute()
+    }
+
+    await db.insertInto('order_issue_reimbursements').values({
+      uuid: reimbursementUuid,
+      order_issue_id: issue.id,
+      order_id: issue.order_id,
+      customer_id: issue.customer_id,
+      original_stripe_refund_id: issue.stripe_refund_id,
+      method,
+      amount_cents: cardCents,
+      currency,
+      reference: finalReference,
+      store_credit_id: storeCreditId,
+      operator_user_id: operatorUserId,
+      note,
+      reimbursed_at: reimbursedAt,
+      created_at: reimbursedAt,
+      updated_at: reimbursedAt,
+    } as never).execute()
+
+    await db.updateTable('order_issues').set({
+      status: 'refund_reimbursed',
+      resolved_at: reimbursedAt,
+      updated_at: reimbursedAt,
+    }).where('id', '=', issue.id).where('status', '=', 'refund_settlement_review').execute()
+
+    return {
+      ok: true,
+      orderId: issue.order_id,
+      reimbursement: {
+        uuid: reimbursementUuid,
+        method,
+        amountCents: cardCents,
+        currency,
+        reference: finalReference,
+        originalStripeRefundId: issue.stripe_refund_id,
+        note,
+        reimbursedAt,
+      },
+    }
+  }, sqliteWriteOptions())
+
+  if (!saved.ok)
+    return saved
+  if (saved.orderId)
+    await publishTrackingChange(saved.orderId)
+  return { ok: true, reimbursement: saved.reimbursement }
 }

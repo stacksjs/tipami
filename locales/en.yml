@@ -2221,6 +2221,9 @@ order_support:
   refund_cancellation: See the cancellation refund below
   refund_card_review: Your card refund failed and is under review
   refund_card_amount: Card refund amount
+  reimbursed_wallet: Reimbursed as Tipami wallet credit
+  reimbursed_external: Reimbursed separately
+  reimbursed_amount: Reimbursed amount
   rejected: Report declined
 
 support_queue:
@@ -2275,6 +2278,17 @@ support_queue:
   transfer_reversal: Reversed merchant transfer
   merchant_balance_debit: Debited from the merchant balance
   charge_fee_refunded: Application fee refunded on this charge
+  reimbursed_wallet: Reimbursed as wallet credit
+  reimbursed_external: Reimbursed externally
+  reimburse_wallet: Reimburse as wallet credit
+  reimburse_wallet_confirm: "Add {amount} as a separate Tipami wallet credit and clear this settlement review. The original failed refund and any restored wallet credit remain recorded."
+  reimburse_external: Record external reimbursement
+  reimburse_external_confirm: "Record a verified external reimbursement of {amount} (reference: {reference}) and clear this settlement review. The original failed refund and any restored wallet credit remain recorded."
+  reimbursement_reference: Reimbursement reference
+  reimbursement_reference_placeholder: Bank transfer or payout reference
+  reimbursement_reference_required: Enter the external reimbursement reference before confirming.
+  original_failed_refund: Original failed card refund
+  reimbursed_card_portion: Reimbursed card portion
 
 storefront_refresh:
   local_count: "{count} places in {region}"
