@@ -17,7 +17,7 @@ try {
     } | null>(`(() => {
       const root = document.documentElement;
       const filters = document.querySelector('#dine-out-showcase .overflow-x-auto:has(select)');
-      if (root.lang !== ${JSON.stringify(locale)} || !filters || document.readyState !== 'complete' || document.fonts.status !== 'loaded')
+      if (root?.lang !== ${JSON.stringify(locale)} || !filters || document.readyState !== 'complete' || document.fonts.status !== 'loaded')
         return null;
       return {
         viewport: root.clientWidth,
