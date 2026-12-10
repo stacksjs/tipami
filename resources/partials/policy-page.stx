@@ -36,6 +36,7 @@
 
         <nav class="flex flex-wrap gap-x-6 gap-y-3 mt-10 pt-5 text-[14px] border-t" aria-label="{{ t('legal.related') }}" style="border-color: var(--line)">
           <a href="{{ otherPolicyPath }}" class="underline underline-offset-4">{{ otherPolicyTitle }}</a>
+          <a href="/data-sources" class="underline underline-offset-4">{{ t('data_sources.title') }}</a>
           @if (canonicalPath === '/privacy')
             <a href="https://stripe.com/privacy" class="underline underline-offset-4">{{ t('legal.stripe_privacy') }}</a>
           @endif

@@ -838,13 +838,35 @@ footer:
   home_kitchens: Cook from home
 
 data_sources:
-  title: Data sources
-  summary: Where Tipami gets its directory and map data.
+  title: Data sources and attribution
+  summary: Where Tipami gets its directory listings, maps, routing, and photography, along with live source counts and open-data licenses.
   directory_title: Business directory
-  directory_body: The directory combines curated listings and OpenStreetMap imports for Los Angeles, Wuppertal, and Gescher. Use a listing’s claim form to request a correction or removal.
-  maps_title: OpenStreetMap and map tiles
-  maps_body: Tipami’s map tiles and OpenStreetMap directory imports use data available under the Open Database License (ODbL).
+  directory_body: The directory combines curated listings, partner-supplied profiles, OpenStreetMap imports, and Foursquare OS Places records for Los Angeles, Wuppertal, and Gescher. Use a listing's claim form to request a correction or removal.
+  claim_link: Request a correction or claim a listing
+  listings_breakdown_title: Active directory breakdown
+  listings_total: "{count} active listings currently indexed"
+  source_osm: OpenStreetMap imports
+  source_fsq: Foursquare OS Places
+  source_curated: Curated listings
+  source_partner: Partner-supplied listings
+  listing_count_one: "{count} listing"
+  listing_count_many: "{count} listings"
+  foursquare_title: Foursquare OS Places
+  foursquare_body: Place metadata and closure cross-checks from Foursquare OS Places are used under the Apache License, Version 2.0.
+  foursquare_link: Foursquare OS Places
+  foursquare_license: Apache License 2.0
+  maps_title: OpenStreetMap, map tiles, and routing
+  maps_body: Tipami's map tiles, OpenStreetMap directory imports, and OSRM delivery routing use data from OpenStreetMap contributors under the Open Database License (ODbL), rendered with OpenMapTiles schemas.
   openstreetmap_credit: © OpenStreetMap contributors
+  openmaptiles_credit: © OpenMapTiles
+  osrm_credit: Project OSRM
+  photos_title: Photography and media credits
+  photos_body: Gallery photographs uploaded or licensed for individual places are credited below from each business's photo records. Listings without custom gallery photos use curated food photography served from Unsplash.
+  photos_unsplash_credit: Photography via Unsplash
+  photos_credits_heading: Credited gallery sources
+  photos_none: No custom third-party gallery credits are attached to active listings yet.
+  photo_count_one: "{count} photo"
+  photo_count_many: "{count} photos"
   demo_title: Demo marketplace
   demo_body: Demo partners, reviews, and orders are fictional. Ordering is available through the demo partners in the checkout sandbox.
 

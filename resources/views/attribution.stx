@@ -1,0 +1,14 @@
+<script server>
+import { loadAttributionSummary } from '../../app/Actions/Business/attribution'
+import { currentLocale, t } from '../../app/Actions/Locale/translate'
+
+const locale = currentLocale()
+const localePrefix = locale === 'en' ? '' : `/${locale}`
+const heading = t('data_sources.title')
+const pageTitle = `${heading} - Tipami`
+const pageDescription = t('data_sources.summary')
+const canonicalPath = '/data-sources'
+const attribution = await loadAttributionSummary(locale)
+</script>
+
+@include('data-sources-page')
