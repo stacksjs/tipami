@@ -58,6 +58,7 @@ const imageArch = process.arch === 'arm64' ? 'arm64-v8a' : 'x86_64'
 const device = await startAndroidDevice(sdk, artifacts, `system-images;android-35;google_apis_playstore;${imageArch}`)
 let browserOpenedAt: number | undefined
 let returnTappedAt: number | undefined
+let chromeDebuggerPort: number | undefined
 let inspectChromeTargets: (() => Promise<Target[]>) | undefined
 const chrome = {
   method,
@@ -67,11 +68,40 @@ const chrome = {
   preflightDocuments: [] as string[],
   preflightFailures: [] as Array<{ path: string, reason: string }>,
   targets: [] as Array<{ at: number, pages: string[] | null, debugger: 'available' | 'timeout' | 'unreachable' | 'invalid-response' | number }>,
+  debuggerTransport: [] as Array<{
+    stage: 'before-pay' | 'failure'
+    at: number
+    chromePids?: number[]
+    adbForwardPresent?: boolean
+    deviceSocketListening?: boolean
+  }>,
   stripeNavigations: [] as Array<{ at: number, destination: 'stripe-payment-redirect' | 'stripe-page', redirectStatus?: number }>,
   changePages: [] as Array<Omit<ChangePaymentPage, 'attempt' | 'changeId'> & { stage: string }>,
   failureScreen: undefined as {
     tipamiVisible: boolean, chromeVisible: boolean, androidErrorDialog: boolean,
   } & ReturnType<typeof chromeCheckoutSurface> | undefined,
+}
+
+async function recordChromeTransport(stage: 'before-pay' | 'failure') {
+  if (chromeDebuggerPort === undefined)
+    return
+  const at = Date.now()
+  const [processes, forwards, sockets] = await Promise.allSettled([
+    device.adb('shell', `pidof ${chromePackage} || test "$?" -eq 1`),
+    device.adb('forward', '--list'),
+    device.adb('shell', `grep -F ' @chrome_devtools_remote' /proc/net/unix || test "$?" -eq 1`),
+  ])
+  chrome.debuggerTransport.push({
+    stage,
+    at,
+    chromePids: processes.status === 'fulfilled' ? (processes.value.match(/\b\d+\b/g) ?? []).map(Number) : undefined,
+    adbForwardPresent: forwards.status === 'fulfilled'
+      ? forwards.value.split('\n').some(line => line.trim().endsWith(` tcp:${chromeDebuggerPort} localabstract:chrome_devtools_remote`))
+      : undefined,
+    deviceSocketListening: sockets.status === 'fulfilled'
+      ? sockets.value.split('\n').some(line => /\b00010000\s+0001\s+01\s+\d+\s+@chrome_devtools_remote\s*$/.test(line))
+      : undefined,
+  })
 }
 
 async function recordChromeDiagnostics() {
@@ -182,6 +212,7 @@ try {
     '-d', `${origin}/api/payment/notice`, '-p', chromePackage)
   const port = Number(await device.adb('forward', 'tcp:0', 'localabstract:chrome_devtools_remote'))
   assert(Number.isInteger(port) && port > 0, 'Android forwarded its Chrome debugger')
+  chromeDebuggerPort = port
   const targets = async (): Promise<Target[]> => {
     let tabs: Target[] | null = null
     let debuggerState: typeof chrome.targets[number]['debugger'] = 'invalid-response'
@@ -395,6 +426,8 @@ try {
   console.log(`Android placed one scheduled delivery, order ${orderId}, for ${amount}. The kitchen is waiting for payment.`)
 
   chrome.stage = 'browser-handoff'
+  await targets()
+  await recordChromeTransport('before-pay')
   browserOpenedAt = Date.now()
   await device.press('native-pay-order')
   const target = await waitFor(async () => (await targets()).find((tab) => {
@@ -787,6 +820,7 @@ try {
 }
 catch (error) {
   await inspectChromeTargets?.().catch(() => {})
+  await recordChromeTransport('failure')
   try {
     const nodes = await device.uiNodes()
     const chromeNodes = nodes.filter(node => node.package === chromePackage)
