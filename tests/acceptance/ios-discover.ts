@@ -12,6 +12,7 @@ import { communityPlace } from './community-fixture'
 import { prepareBuyerSessionJourney } from './ios-buyer-session'
 import { prepareIosCommunity } from './ios-community'
 import { prepareCourierJourney } from './ios-courier'
+import { openIosDestination } from './ios-navigation'
 import { prepareIosLocalization } from './ios-localization'
 import { prepareIosOfflineCatalog } from './ios-offline-catalog'
 import { prepareTrackingJourney } from './native-tracking'
@@ -96,7 +97,6 @@ if (tracking && buyer) {
   assert(orderable(filtered), 'Every filtered result belongs to an orderable partner')
   catalogCounts = { all: all.total, filtered: filtered.total }
   const fromOrders: SimulatorStep[] = [
-    { command: 'tab', text: 'Orders' },
     { command: 'expectid', text: 'native-orders-scroll', seconds: 40 },
     { command: 'expectexact', text: 'You have not ordered anything yet.', seconds: 40 },
     { command: 'tapexact', text: 'Find somewhere to order from' },
@@ -108,10 +108,12 @@ if (tracking && buyer) {
   journeys.push({
     name: 'verify-discover',
     steps: [
+      ...openIosDestination('Orders', true),
       ...fromOrders,
       { command: 'shot', name: 'cold-discover-filtered' },
       { command: 'tapexact', text: 'Reset filters' },
       { command: 'expectexact', text: count(all.total), seconds: 40 },
+      ...openIosDestination('Orders', false),
       ...fromOrders,
       { command: 'shot', name: 'warm-discover-filtered' },
     ],

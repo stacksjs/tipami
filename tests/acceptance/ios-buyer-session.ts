@@ -5,6 +5,7 @@ import { waitFor } from '@stacksjs/testing/browser'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { createNativeApi } from '../../resources/functions/native-api'
 import { buyerSchedule, dish, restaurant, slug } from './android-checkout'
+import { openIosDestination } from './ios-navigation'
 
 const email = 'customer@tipami.test'
 const empty = 'You have not ordered anything yet.'
@@ -96,19 +97,19 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     }
   }
 
-  const guestOrders: SimulatorStep[] = [
-    { command: 'tab', text: 'Orders' },
+  const guestOrders = (fromHome: boolean): SimulatorStep[] => [
+    ...openIosDestination('Orders', fromHome),
     { command: 'expectid', text: 'native-orders-scroll', seconds: 40 },
     { command: 'expectexact', text: restaurant, seconds: 35 },
   ]
   const steps: SimulatorStep[] = [
     { command: 'back' },
-    ...guestOrders,
+    ...guestOrders(false),
     { command: 'shot', name: 'guest-receipt' },
     { command: 'terminate' },
     { command: 'launch' },
     { command: 'expectid', text: 'native-home-scroll', seconds: 60 },
-    ...guestOrders,
+    ...guestOrders(true),
     { command: 'shot', name: 'guest-relaunched' },
     { command: 'exec', name: 'buyer-prepare-referral' },
     { command: 'scrollto', text: 'native-referrals-toggle' },
@@ -130,7 +131,7 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     { command: 'scrollto', text: 'Sign in' },
     { command: 'tapexact', text: 'Sign in' },
     { command: 'expectexact', text: 'Sign out', seconds: 45 },
-    ...guestOrders,
+    ...guestOrders(false),
     { command: 'shot', name: 'account-linked-receipt' },
     { command: 'tab', text: 'Account' },
     { command: 'tab', text: 'Orders' },

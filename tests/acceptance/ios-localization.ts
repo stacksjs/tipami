@@ -6,7 +6,7 @@ import { nativeLanguageOptions } from '../../resources/functions/native-language
 import { nativeMoney } from '../../resources/functions/native-api'
 import { orderDayLabel, orderSlotLabel } from '../../resources/lib/order-time'
 import { acceptanceCopy, acceptanceLocales, buyerSchedule, dish, restaurant, slug } from './android-checkout'
-import { openIosAccount } from './ios-account'
+import { openIosDestination } from './ios-navigation'
 
 export async function prepareIosLocalization(database: Database, origin: string, languages: readonly AcceptanceLocale[] = acceptanceLocales) {
   const schedule = await buyerSchedule(origin)
@@ -26,7 +26,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
       const option: typeof nativeLanguageOptions[number] | undefined = nativeLanguageOptions.find(entry => entry.code === language)
       assert(option)
       steps.push(
-        ...openIosAccount(current.t('nav.account'), index === 0),
+        ...openIosDestination(current.t('nav.account'), index === 0),
         { command: 'expectid', text: 'native-account-scroll' },
         { command: 'scrollto', text: `native-language-${language}` },
         { command: 'tapexact', text: option.label },
