@@ -483,6 +483,7 @@ onMount(() => {
           <Text :class="dietary() === 'vegan' ? ui.chipActiveText : ui.chipText" :text="copy.t('storefront_refresh.vegan')" />
         </Pressable>
         <Pressable
+          testID="native-discover-order-online"
           :class="partnersOnly() ? ui.chipActive : ui.chip"
           :accessibilityState="{ selected: partnersOnly() }"
           @click="partnersOnly.set(!partnersOnly()); search()"

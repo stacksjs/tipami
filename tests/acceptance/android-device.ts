@@ -104,9 +104,13 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
       }
       // Craft identifies the scroll viewport on the refresh wrapper. Android
       // reports scrollability on the native scrolling child inside it.
-      const scrollBounds = nodes.filter(node => scrollWithin
-        ? node['resource-id'] === scrollWithin
-        : node.scrollable === 'true').map(visibleBounds).find(Boolean)
+      const scrollBounds = scrollWithin
+        ? nodes.filter(node => node['resource-id'] === scrollWithin).map(visibleBounds).find(Boolean)
+        : nodes
+            .filter(node => node.scrollable === 'true' && !/HorizontalScrollView/i.test(node.class ?? ''))
+            .map(visibleBounds)
+            .filter((frame): frame is [number, number, number, number] => Boolean(frame))
+            .sort((a, b) => (b[3] - b[1]) - (a[3] - a[1]))[0]
       if (scrollBounds && remaining > 0) {
         remaining--
         const [left, top, right, bottom] = scrollBounds
@@ -125,7 +129,10 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
 
   async function visibleInHorizontalRow(label: string, rowId: string, toward: 'start' | 'end') {
     const matches = matching(label)
-    let swipes = 4
+    let direction: 'start' | 'end' = toward
+    let remaining = 5
+    let reversed = false
+    let lastSignature = ''
     return waitFor(async () => {
       const nodes = await uiNodes()
       const row = nodes.find(node => node['resource-id'] === rowId)
@@ -133,18 +140,37 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
       if (!bounds)
         return undefined
       const [left, top, right, bottom] = bounds
-      const button = nodes.find((node) => {
+      const inRow = nodes.filter((node) => {
         const frame = visibleBounds(node)
-        return frame && frame[0] >= left && frame[2] <= right && frame[1] >= top && frame[3] <= bottom
-          && node.enabled === 'true' && matches(node)
+        return Boolean(frame && frame[0] >= left && frame[2] <= right && frame[1] >= top && frame[3] <= bottom && node.enabled === 'true')
       })
+      const button = inRow.find(matches)
       if (button)
         return button
-      if (swipes > 0) {
-        swipes--
+      const signature = inRow.map(node => `${node['resource-id'] ?? ''}|${node.text ?? ''}|${node['content-desc'] ?? ''}|${node.bounds ?? ''}`).join(';')
+      if (lastSignature && signature === lastSignature) {
+        if (!reversed) {
+          direction = direction === 'end' ? 'start' : 'end'
+          reversed = true
+          remaining = 8
+          lastSignature = ''
+        }
+        else {
+          remaining = 0
+        }
+      }
+      else if (remaining === 0 && !reversed) {
+        direction = direction === 'end' ? 'start' : 'end'
+        reversed = true
+        remaining = 8
+        lastSignature = ''
+      }
+      if (remaining > 0) {
+        remaining--
+        lastSignature = signature
         const leading = Math.round(left + (right - left) * 0.2)
         const trailing = Math.round(right - (right - left) * 0.2)
-        const [from, to] = toward === 'end' ? [trailing, leading] : [leading, trailing]
+        const [from, to] = direction === 'end' ? [trailing, leading] : [leading, trailing]
         const y = String(Math.round((top + bottom) / 2))
         await adb('shell', 'input', 'swipe', String(from), y, String(to), y, '350')
       }

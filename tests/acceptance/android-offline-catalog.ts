@@ -87,17 +87,18 @@ const transport = Bun.serve({
 
 async function recover(screen: CatalogScreen, locale: AcceptanceLocale) {
   const retryId = `native-${screen}-retry`
+  const viewport = screen === 'home' ? 'native-home-scroll' : discoverViewport
   const retryLabel = acceptanceCopy(locale).t('common.retry')
   // The native tabs keep their scroll position between visits.
-  await device.visible(`native-${screen}-search`, 'up')
+  await device.visible(`native-${screen}-search`, 'up', false, undefined, undefined, viewport)
   for (const status of [503, 200] as const) {
-    await device.visible(retryId, 'down', true)
+    await device.visible(retryId, 'down', true, undefined, undefined, viewport)
     await device.visible(retryLabel)
     probe.next(status)
     await device.press(retryId)
   }
   await probe.finish()
-  await device.visible(screen === 'home' ? 'native-home-partner-card' : 'native-discover-card', 'down')
+  await device.visible(screen === 'home' ? 'native-home-partner-card' : 'native-discover-card', 'down', false, undefined, undefined, viewport)
   const nodes = await device.uiNodes()
   assert(!nodes.some(node => node['resource-id'] === retryId), 'Retry disappears after the catalog recovers')
   console.log(`${locale} ${screen} recovered the same catalog query after two failures.`)

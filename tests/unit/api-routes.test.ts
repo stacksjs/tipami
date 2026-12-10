@@ -4283,3 +4283,24 @@ describe('routes that do not exist', () => {
     expect(status).toBe(404)
   })
 })
+
+describe('public business catalog cache headers', () => {
+  test('revalidates on private caches and varies by Accept-Language', async () => {
+    const [marketId] = database.seed('markets', [factory.market({ slug: 'cache-la', currency: 'usd' })])
+    database.seed('businesses', [factory.business({ slug: 'cache-bistro', name: 'Cache Bistro', market_id: marketId })])
+
+    const listRes = await route.handleRequest(new Request('http://localhost/businesses?lat=34.0195&lng=-118.4912&radius=120000&limit=20', {
+      headers: { 'Accept-Language': 'de' },
+    }))
+    expect(listRes?.status).toBe(200)
+    expect(listRes?.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=30, stale-while-revalidate=60')
+    expect(listRes?.headers.get('vary')).toContain('Accept-Language')
+
+    const detailRes = await route.handleRequest(new Request('http://localhost/businesses/cache-bistro', {
+      headers: { 'Accept-Language': 'nl' },
+    }))
+    expect(detailRes?.status).toBe(200)
+    expect(detailRes?.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=30, stale-while-revalidate=60')
+    expect(detailRes?.headers.get('vary')).toContain('Accept-Language')
+  })
+})

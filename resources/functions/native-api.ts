@@ -256,9 +256,10 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
   }
 
   const request = async (path: string, options: RequestInit): Promise<NativeResponse> => {
-    const withTimeout: RequestInit = options.signal || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function'
-      ? options
-      : { ...options, signal: AbortSignal.timeout(20_000) }
+    const base: RequestInit = options.cache ? options : { ...options, cache: 'no-store' }
+    const withTimeout: RequestInit = base.signal || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function'
+      ? base
+      : { ...base, signal: AbortSignal.timeout(20_000) }
     const res = await fetch(`${origin}${path}`, withTimeout)
     const payload = await res.json().catch(() => null)
     return { ok: res.ok, status: res.status, body: payload }
