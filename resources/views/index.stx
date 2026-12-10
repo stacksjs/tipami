@@ -80,7 +80,7 @@ const structuredDataJson = JSON.stringify({
 /*
  * One query, sliced two ways.
  *
- * A second top-level `await` in this file stops `<script server>` reaching the
+ * A second top-level `await` in this file prevents the server script values from reaching the
  * template at all: every variable comes through undefined and the page renders
  * its full layout around empty values, in the dev server and in the build
  * alike. So the count and the cards come from one call rather than two.
@@ -123,7 +123,7 @@ const subscribeBody = t('home.subscribe_body', { count: partners.length })
  * The rows.
  *
  * Sliced from the one query above rather than queried again: a second
- * top-level await in this file stops `<script server>` reaching the template
+ * top-level await in this file prevents the server script values from reaching the template
  * at all, and the page then renders its whole layout around undefined values.
  *
  * Plain loops and plain slices for the same reason the type counts use them -

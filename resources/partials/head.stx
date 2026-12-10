@@ -47,7 +47,7 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 
   Partials inherit the including page's scope, so a page sets pageTitle,
   pageDescription and canonicalPath (plus optional ogImage, ogImageAlt, ogType,
-  structuredDataJson) in its own <script server> and this reads them. --}}
+  structuredDataJson) in its server script. This partial reads those values. --}}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="{{ pageDescription }}">
@@ -1487,7 +1487,7 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
   under a form. Those cannot call `t()`, so the server hands them down here,
   already translated, as one small object.
 
-  Carried on a data attribute rather than written into a `<script>`: stx does
+  Carried on a data attribute rather than written into an inline script: stx does
   not interpolate inside script tags, so a `{{ currentLocale() }}` in one reaches the
   browser as the four literal characters. Every other server-to-client handoff
   in this app goes through a data attribute for the same reason.

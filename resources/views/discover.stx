@@ -71,7 +71,7 @@ const pickupPromoBadge = `${CURRENCY_SYMBOL}5 ${t('pickup_map.off_minimum', { mi
 /*
  * One query, sliced two ways.
  *
- * A second top-level `await` in this file stops `<script server>` reaching the
+ * A second top-level `await` in this file prevents the server script values from reaching the
  * template at all: every variable comes through undefined and the page renders
  * its full layout around empty values, in the dev server and in the build
  * alike. So the count and the cards come from one call rather than two.
