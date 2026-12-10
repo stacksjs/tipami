@@ -7,17 +7,23 @@ const origin = new URL(Bun.argv[2] ?? dashboardOrigin).origin
 const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 1280, height: 900 } })
 const { cdp } = browser
 const review = 'section[aria-labelledby=marketplace-payment-review]'
+const orderSupport = 'section[aria-labelledby=marketplace-order-support]'
+const orderSupportPath = '/marketplace?section=orderSupport&locale=de&orderId=123'
 const paymentReviewUrl = `${origin}/marketplace?section=paymentReview&orderId=123&locale=en`
 
-try {
-  await cdp.send('Page.navigate', { url: `${origin}/login` })
+async function signIn() {
   await waitFor(() => cdp.evaluate('Boolean(document.querySelector("form input[type=email]"))'), 15_000, { label: 'Operations sign-in form' })
   for (const [type, value] of [['email', DEMO_OPERATOR_EMAIL], ['password', DEMO_PASSWORD]] as const) {
     await click(cdp, { selector: `form input[type=${type}]` })
     await cdp.send('Input.insertText', { text: value })
   }
-  await click(cdp, { selector: 'form button[type=submit]:not([disabled])', text: 'Sign in' })
+  await click(cdp, { selector: 'form button[type=submit]:not([disabled])' })
   await waitFor(() => cdp.evaluate('location.pathname !== "/login"'), 15_000, { label: 'Demo operator signed in' })
+}
+
+try {
+  await cdp.send('Page.navigate', { url: `${origin}/login` })
+  await signIn()
 
   const support = await cdp.evaluate<{ status: number, hasQueue: boolean }>(`(async () => {
     const response = await fetch('/api/admin/issues?includeResolved=1', { cache: 'no-store' });
@@ -33,6 +39,11 @@ try {
       const lookup = window.paymentReviewFixture = { calls: 0, aborted: 0 };
       window.fetch = (resource, options) => {
         const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
+        if (window.expiredMarketplaceSession && url.pathname === '/api/admin/issues') {
+          const headers = new Headers(options?.headers);
+          headers.delete('Authorization');
+          return request(resource, { ...options, headers, credentials: 'omit' });
+        }
         if (url.pathname !== '/api/admin/cancellation-payments/by-order/123')
           return request(resource, options);
         lookup.calls += 1;
@@ -79,11 +90,34 @@ try {
       !document.querySelector('#marketplace-cancellation-result')?.getClientRects().length
   `), 10_000, { label: 'Clear search cancels and clears the pending lookup' })
   console.log('Marketplace Payment Review retried and canceled a failed order lookup.')
+
+  await cdp.send('Page.navigate', { url: `${origin}${orderSupportPath}` })
+  await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${orderSupport}')?.getClientRects().length)`), 20_000, { label: 'Order Support opened for the selected order' })
+  await cdp.evaluate('window.expiredMarketplaceSession = true')
+  await click(cdp, { selector: `${orderSupport} button`, text: 'Aktualisieren' })
+  const signInLink = 'div[role=alert] a'
+  const href = await waitFor(() => cdp.evaluate<string | null>(`document.querySelector('${signInLink}')?.getAttribute('href') ?? null`), 15_000, { label: 'Order Support offers sign-in after a real unauthenticated API response' })
+  const signInUrl = new URL(href, origin)
+  assert.equal(signInUrl.pathname, '/login')
+  assert.equal(signInUrl.searchParams.get('next'), orderSupportPath)
+  await cdp.send('Network.clearBrowserCookies', {})
+  await click(cdp, { selector: signInLink })
+  await signIn()
+  await waitFor(() => cdp.evaluate(`(() => {
+    const query = new URLSearchParams(location.search);
+    const queue = document.querySelector('${orderSupport}');
+    return location.pathname === '/marketplace' && query.get('section') === 'orderSupport'
+      && query.get('orderId') === '123' && queue?.getClientRects().length > 0
+      && queue.closest('[lang]')?.lang === 'de';
+  })()`), 20_000, { label: 'Signing in returns to the selected order, queue, and language' })
+  console.log('Marketplace Order Support restored the selected order after signing back in.')
 }
 catch (error) {
   const state = await cdp.evaluate(`({
       lookup: window.paymentReviewFixture ?? null,
       path: location.pathname,
+      section: new URLSearchParams(location.search).get('section'),
+      supportVisible: Boolean(document.querySelector('${orderSupport}')?.getClientRects().length),
       reviewVisible: Boolean(document.querySelector('${review}')?.getClientRects().length),
       orderInUrl: new URLSearchParams(location.search).has('orderId'),
       inputEmpty: document.querySelector('#marketplace-cancellation-order')?.value === '',
