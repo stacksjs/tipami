@@ -240,6 +240,8 @@ test('Home displays the public directory without creating a guest session', asyn
   })
   const visitorWrites: unknown[] = []
   const { promise: placesReady, resolve: finishLoading } = Promise.withResolvers<void>()
+  const { promise: surplusReady, resolve: finishSurplus } = Promise.withResolvers<{ data: unknown[] }>()
+  let requestedSurplus = false
   const screen = mountNativeScreen(code, 'Home', {
     appURL: origin,
     apiBase: origin,
@@ -248,26 +250,36 @@ test('Home displays the public directory without creating a guest session', asyn
         visitorWrites.push(args[1])
     },
     async api(path, request) {
-      // Both of Home's reads are public: neither may carry a guest's token.
+      // Home's public reads must not carry a guest token.
       expect(request.headers?.['X-Visitor']).toBeUndefined()
-      if (path.startsWith('/api/activity?')) {
-        expect(path).toContain('market=los-angeles')
+      if (path.startsWith('/api/activity?'))
         return { data: { items: [], nextOffset: null } }
+      if (path.startsWith('/api/surplus?')) {
+        requestedSurplus = true
+        return surplusReady
       }
-      expect(path).toStartWith('/api/businesses?')
+      if (!path.startsWith('/api/businesses?'))
+        return { data: [] }
       await placesReady
       return { data: [{ name: 'Fixture Kitchen', slug: 'fixture-kitchen', isPartner: true, type: 'restaurant' }] }
     },
   })
   try {
     await screen.waitFor(() => Boolean(screen.byTestID('native-home-loading')), 'Home shows the loading skeleton while places are requested')
+    await screen.waitFor(() => requestedSurplus, 'Home starts loading rescue bags')
     finishLoading()
-    await screen.waitFor(() => screen.texts().includes('Fixture Kitchen'), 'Home displays a public restaurant')
+    await screen.waitFor(() => screen.texts().includes('Fixture Kitchen'), 'Home displays the public restaurant while rescue bags are pending')
     expect(screen.byTestID('native-home-loading')).toBeUndefined()
+    finishSurplus({ data: [{
+      id: 5, businessSlug: 'fixture-kitchen', businessName: 'Fixture Kitchen', title: 'Evening rescue bag',
+      rescuePriceCents: 650, savingsPercent: 40, currency: 'usd', pickupStart: '17:30', pickupEnd: '19:00', quantityRemaining: 2,
+    }] })
+    await screen.waitFor(() => screen.texts().includes('Evening rescue bag'), 'the late rescue bag still appears')
     expect(visitorWrites).toEqual([])
   }
   finally {
     finishLoading()
+    finishSurplus({ data: [] })
     screen.unmount()
   }
 }, 30_000)

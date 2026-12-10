@@ -181,33 +181,41 @@ function openPlaceOf(item: ActivityItem) {
     void craft.navigation.open(`/places/${encodeURIComponent(item.place.slug)}`)
 }
 
+async function loadActiveOrder(version: number) {
+  const buyerOrders = await loadBuyerOrders().catch(() => null)
+  const buyer = buyerOrders?.buyer ?? null
+  const ordersRes = buyerOrders?.response
+  const ownsOrder = buyer && await buyer.current().catch(() => false)
+  if (!active || version !== loadVersion)
+    return
+  const orders = ownsOrder && ordersRes?.ok && Array.isArray(ordersRes.body?.data) ? ordersRes.body.data : []
+  const live = orders.find((o: any) => NATIVE_ACTIVE_ORDER_STATES.has(String(o.status || '')) && o.trackingToken)
+  showOrder(live ?? null, live ? buyer : null)
+}
+
+async function loadRescueBags(slug: string, version: number) {
+  const response = await api.readPublic(`/api/surplus?region=${encodeURIComponent(slug)}&limit=8`).catch(() => null)
+  if (!active || version !== loadVersion)
+    return
+  const bags = response?.ok && Array.isArray(response.body?.data) ? response.body.data : []
+  rescueBags.set(bags.filter((bag: any) => Number(bag.quantityRemaining || 0) > 0))
+}
+
 async function load() {
   const version = ++loadVersion
   loading.set(true)
   error.set('')
   const current = region()
+  const catalog = api.browseBusinesses(`lat=${current.latitude}&lng=${current.longitude}&radius=${current.radiusMeters}&sort=distance&limit=80`)
+  const otherSections = Promise.all([loadActiveOrder(version), loadRescueBags(current.slug, version)])
   void loadFeed(version)
   try {
-    const [listRes, buyerOrders, surplusRes] = await Promise.all([
-      api.browseBusinesses(`lat=${current.latitude}&lng=${current.longitude}&radius=${current.radiusMeters}&sort=distance&limit=80`),
-      loadBuyerOrders().catch(() => null),
-      api.readPublic(`/api/surplus?region=${encodeURIComponent(current.slug)}&limit=8`).catch(() => null),
-    ])
-    const buyer = buyerOrders?.buyer ?? null
-    const ordersRes = buyerOrders?.response
-    const ownsOrder = buyer && await buyer.current().catch(() => false)
+    const response = await catalog
     if (!active || version !== loadVersion)
       return
-    const orders = ownsOrder && ordersRes?.ok && Array.isArray(ordersRes.body?.data) ? ordersRes.body.data : []
-    const live = orders.find((o: any) => NATIVE_ACTIVE_ORDER_STATES.has(String(o.status || '')) && o.trackingToken)
-    showOrder(live ?? null, live ? buyer : null)
-    if (surplusRes?.ok && Array.isArray(surplusRes.body?.data))
-      rescueBags.set(surplusRes.body.data.filter((b: any) => Number(b.quantityRemaining || 0) > 0))
-    else
-      rescueBags.set([])
-    if (!listRes.ok)
+    if (!response.ok)
       throw new Error('Nearby places are unavailable')
-    places.set(Array.isArray(listRes.body?.data) ? listRes.body.data : [])
+    places.set(Array.isArray(response.body?.data) ? response.body.data : [])
     catalogFailed.set(false)
   }
   catch {
@@ -217,6 +225,7 @@ async function load() {
   finally {
     if (active && version === loadVersion)
       loading.set(false)
+    await otherSections
   }
 }
 
