@@ -25,7 +25,7 @@ export async function prepareNativePaymentSheet(
   orderId: number,
   buyer: { visitorToken: string, userId: number | null },
   loadProvider?: () => Promise<CheckoutProvider | { reason: string }>,
-): Promise<{ ok: true, sheet: NativeSheetPayload } | { ok: false, status: 403 | 404 | 422, reason: string }> {
+): Promise<{ ok: true, sheet: NativeSheetPayload } | { ok: false, status: 403 | 404 | 409 | 422, reason: string }> {
   const order = await db.selectFrom('orders')
     .where('id', '=', orderId)
     .selectAll()
@@ -48,6 +48,10 @@ export async function prepareNativePaymentSheet(
     : await preparePayment(orderId, buyer)
   if (!setup)
     return { ok: false, status: 404, reason: 'Order not found.' }
+  if (setup.paid)
+    return { ok: false, status: 409, reason: setup.reason ?? 'This order is already paid.' }
+  if (setup.processing)
+    return { ok: false, status: 409, reason: setup.reason ?? 'This payment is already processing.' }
   if (!setup.configured || !setup.clientSecret || !setup.publishableKey)
     return { ok: false, status: 422, reason: setup.reason ?? 'Native card payment is not configured.' }
 
@@ -66,9 +70,12 @@ export async function prepareNativePaymentSheet(
     lineItems.push({ label: 'Courier tip', amountCents: Number(order.tip_amount) })
   if (Number(order.store_tip_cents ?? 0) > 0)
     lineItems.push({ label: 'Kitchen tip', amountCents: Number(order.store_tip_cents) })
+  if (Number(order.loyalty_discount_cents ?? 0) > 0)
+    lineItems.push({ label: 'Loyalty reward', amountCents: -Number(order.loyalty_discount_cents) })
   if (Number(order.checkout_wallet_cents ?? 0) > 0)
     lineItems.push({ label: 'Wallet credit', amountCents: -Number(order.checkout_wallet_cents) })
 
+  const currencyCode = String(setup.currency ?? order.currency ?? 'usd').toUpperCase()
   return {
     ok: true,
     sheet: {
@@ -77,8 +84,8 @@ export async function prepareNativePaymentSheet(
       publishableKey: setup.publishableKey,
       merchantDisplayName: String(business?.name ?? 'Tipami'),
       appleMerchantId: process.env.APPLE_PAY_MERCHANT_ID || 'merchant.org.tipami.app',
-      countryCode: business?.market_slug === 'nordrhein-westfalen' ? 'DE' : 'US',
-      currencyCode: String(order.currency ?? 'usd').toUpperCase(),
+      countryCode: business?.market_slug === 'nordrhein-westfalen' || currencyCode === 'EUR' ? 'DE' : 'US',
+      currencyCode,
       totalCents: Number(setup.amountCents ?? order.total_amount ?? 0),
       lineItems,
     },

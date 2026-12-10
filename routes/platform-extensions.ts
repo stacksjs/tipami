@@ -208,9 +208,10 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const orderId = Number(request?.getParam?.('id') ?? 0)
     const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
     const res = await prepareNativePaymentSheet(orderId, buyer)
+    const headers = { 'Cache-Control': 'private, no-store' }
     if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return response.json({ data: res.sheet })
+      return Response.json({ message: res.reason }, { status: res.status, headers })
+    return Response.json({ data: res.sheet }, { headers })
   })
 
   // ── Self-Serve Partial Refunds & Issue Resolution ──

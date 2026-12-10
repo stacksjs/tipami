@@ -4302,5 +4302,12 @@ describe('public business catalog cache headers', () => {
     expect(detailRes?.status).toBe(200)
     expect(detailRes?.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=30, stale-while-revalidate=60')
     expect(detailRes?.headers.get('vary')).toContain('Accept-Language')
+
+    const sheetRes = await route.handleRequest(new Request('http://localhost/orders/999999/native-sheet', {
+      method: 'POST',
+      headers: { 'x-csrf-token': 'sheetcsrf', 'cookie': 'X-CSRF-Token=sheetcsrf' },
+    }))
+    expect(sheetRes?.status).toBe(404)
+    expect(sheetRes?.headers.get('cache-control')).toBe('private, no-store')
   })
 })
