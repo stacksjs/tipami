@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { launch, waitFor } from '@stacksjs/testing/browser'
+import { click, launch, waitFor } from '@stacksjs/testing/browser'
 
 const origin = new URL(Bun.argv[2] ?? 'https://tipami.org').origin
 const width = 320
@@ -31,6 +31,40 @@ try {
     assert.ok(layout.filterContents > layout.filters, `${locale} filters can still scroll within their own row`)
     console.log(`${locale} storefront fits ${width}px with independently scrollable Dine out filters.`)
   }
+
+  const picker = '[data-testid="global-location-picker"]'
+  const results = `${picker} [role=dialog] button:has(span.truncate)`
+  await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      const request = window.fetch.bind(window);
+      window.fetch = async (resource, options) => {
+        const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
+        if (url.pathname === '/api/locations/search' && url.searchParams.get('q') === 'Wuppertal')
+          await new Promise(resolve => { window.releaseCitySearch = resolve; });
+        return request(resource, options);
+      };
+    })()`,
+  })
+  await cdp.send('Page.navigate', { url: `${origin}/` })
+  await click(cdp, { selector: `${picker} > button` })
+  await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${results}')?.getClientRects().length)`), 15_000, { label: 'the location picker shows its initial cities' })
+  await click(cdp, { selector: `${picker} input[type=search]` })
+  await cdp.send('Input.insertText', { text: 'Wuppertal' })
+  await waitFor(() => cdp.evaluate('typeof window.releaseCitySearch === "function"'), 10_000, { label: 'the new city request has started' })
+  assert.equal(await cdp.evaluate(`document.querySelectorAll('${results}').length`), 0, 'Cities from the previous query cannot be selected')
+  await cdp.evaluate('window.releaseCitySearch()')
+  const result = await waitFor(() => cdp.evaluate<{ label: string, left: number, right: number } | null>(`(() => {
+    const city = Array.from(document.querySelectorAll('${results}')).find(button =>
+      button.querySelector('span.truncate')?.textContent.trim() === 'Wuppertal' && button.getClientRects().length);
+    if (!city) return null;
+    const { left, right } = city.closest('[role=dialog]').getBoundingClientRect();
+    return { label: city.textContent.trim(), left, right };
+  })()`), 15_000, { label: 'the real city search returns Wuppertal' })
+  assert.ok(result.left >= 0 && result.right <= width, `The city picker fits ${width}px (${result.left} to ${result.right})`)
+  await click(cdp, { selector: results, text: result.label })
+  await waitFor(() => cdp.evaluate(`new URLSearchParams(location.search).get('region') === 'wuppertal'
+    && document.readyState === 'complete' && document.querySelector('${picker} > button')?.innerText.includes('Wuppertal')`), 20_000, { label: 'the storefront reloads in the selected city' })
+  console.log('The location picker waits for current results and reloads the storefront in the selected city.')
 }
 finally {
   await browser.close()

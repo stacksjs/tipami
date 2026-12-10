@@ -35,7 +35,7 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
   <div
     :if="open()"
     x-cloak
-    class="absolute right-0 top-full z-50 sm:left-0 sm:right-auto mt-2 p-3 max-w-[90vw] w-[320px] rounded-2xl shadow-xl"
+    class="absolute left-0 top-full z-50 mt-2 p-3 max-w-[90vw] w-[320px] rounded-2xl shadow-xl"
     style="background: var(--paper-raised); border: 1px solid var(--line)"
     role="dialog"
     aria-modal="true"
@@ -120,46 +120,56 @@ const nearMeLabel = say('location.use_my_location', 'Use my current location')
 const locatingLabel = say('location.locating', 'Finding your city...')
 const selectedLabel = derived(() => countryLabel() ? `${cityLabel()}, ${countryLabel()}` : cityLabel())
 
-let searchTimer: ReturnType<typeof setTimeout> | undefined
 let loadSeq = 0
+const search = useTimeout(() => { void loadOptions() }, 180)
 
-async function loadOptions(q: string): Promise<void> {
+async function loadOptions(): Promise<void> {
   const seq = ++loadSeq
   loading.set(true)
-  const list = await fetchLocations(q, 10)
+  const list = await fetchLocations(query(), 10)
   if (seq !== loadSeq)
     return
   options.set(list)
   loading.set(false)
 }
 
+function closePicker(): void {
+  search.stop()
+  loadSeq++
+  loading.set(false)
+  open.set(false)
+}
+
 function toggleOpen(): void {
-  const next = !open()
-  open.set(next)
+  if (open()) {
+    closePicker()
+    return
+  }
+  open.set(true)
   locationError.set('')
-  if (next && options().length === 0)
-    void loadOptions('')
+  if (options().length === 0)
+    void loadOptions()
 }
 
 function onSearch(value: string): void {
   query.set(value)
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    void loadOptions(value)
-  }, 180)
+  loadSeq++
+  options.set([])
+  loading.set(true)
+  search.start()
 }
 
 async function choose(item: ClientLocationOption): Promise<void> {
   if (choosing())
     return
   choosing.set(true)
-  open.set(false)
+  closePicker()
   cityLabel.set(item.name)
   countryLabel.set(item.countryCode)
   try {
     await selectVisitorLocation(item)
     const nextHref = locationHrefFor(targetUrlBase, item)
-    globalThis.location.assign(nextHref)
+    navigate(nextHref, { reload: true })
   }
   finally {
     choosing.set(false)
@@ -180,14 +190,14 @@ async function useMyLocation(): Promise<void> {
 
 useEventListener('keydown', (event: KeyboardEvent) => {
   if (event.key === 'Escape' && open())
-    open.set(false)
+    closePicker()
 })
 useEventListener('pointerdown', (event: PointerEvent) => {
   if (!open())
     return
   const target = event.target as HTMLElement | null
   if (!target?.closest?.('[data-testid="global-location-picker"]'))
-    open.set(false)
+    closePicker()
 })
-onDestroy(() => clearTimeout(searchTimer))
+onDestroy(() => { loadSeq++ })
 </script>
