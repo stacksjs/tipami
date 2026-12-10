@@ -32,11 +32,13 @@ test('uploads on foregrounding and retries only the unacknowledged recording chu
   const previous = Object.getOwnPropertyDescriptors(global)
   const cursors = new Map<string, string>()
   let drain: () => Promise<void> = async () => { throw new Error('Recording drain was not scheduled.') }
+  let drainInterval = 0
   let changeState: (state: 'active' | 'background') => void = () => {}
   const stopWatchingState = mock(() => {})
   const readRecording = mock(async (_options: { expectedId: string, since?: number }) => recording)
   const stopRecording = mock(async (_options: { expectedId: string }) => ({}))
   const acknowledgeRecording = mock(async (_options: { expectedId: string }) => true)
+  const watchPosition = mock(() => 1)
   const clearWatch = mock(() => {})
   const resumeRecording = mock(async ({ expectedId }: { expectedId: string }) => ({ id: expectedId, active: true, paused: false }))
   const getRecordingState = mock(async ({ expectedId }: { expectedId: string }) => ({ id: expectedId, active: true, paused: true }))
@@ -60,7 +62,7 @@ test('uploads on foregrounding and retries only the unacknowledged recording chu
       },
       location: {
         getCurrentPosition,
-        watchPosition: () => 1,
+        watchPosition,
         clearWatch,
         startRecording,
         stopRecording,
@@ -78,7 +80,11 @@ test('uploads on foregrounding and retries only the unacknowledged recording chu
       setItem: (key: string, value: string) => cursors.set(key, value),
       removeItem: (key: string) => cursors.delete(key),
     } },
-    setInterval: { configurable: true, value: (callback: () => Promise<void>) => { drain = callback; return 1 } },
+    setInterval: { configurable: true, value: (callback: () => Promise<void>, milliseconds: number) => {
+      drain = callback
+      drainInterval = milliseconds
+      return 1
+    } },
     clearInterval: { configurable: true, value: () => {} },
   })
 
@@ -97,6 +103,8 @@ test('uploads on foregrounding and retries only the unacknowledged recording chu
     permissionResult.resolve('granted')
     const handle = await sharing
     expect(handle.native).toBe(true)
+    expect(drainInterval).toBe(5000)
+    expect(watchPosition).not.toHaveBeenCalled()
     const expectedId = cursors.get('tipami.track.recording.19')!
     expect(startRecording.mock.calls[0]?.[0].recordingId).toBe(expectedId)
 
@@ -137,13 +145,22 @@ test('uploads on foregrounding and retries only the unacknowledged recording chu
     expect(stopRecording).toHaveBeenCalledWith({ expectedId })
     expect(acknowledgeRecording).toHaveBeenCalledWith({ expectedId })
     expect(cursors.has('tipami.track.recording.19')).toBe(false)
-    expect(clearWatch).toHaveBeenCalledTimes(1)
+    expect(clearWatch).not.toHaveBeenCalled()
     expect(stopWatchingState).toHaveBeenCalledTimes(1)
     expect(await restoreTracking(19)).toBeNull()
     expect(startRecording).toHaveBeenCalledTimes(1)
     requestPermission.mockResolvedValueOnce('denied')
     await expect(startTracking(19)).rejects.toThrow('Location permission was denied')
     expect(getCurrentPosition).toHaveBeenCalledTimes(1)
+
+    startRecording.mockResolvedValueOnce({ id: '', active: false })
+    const watchOnly = await startTracking(19)
+    expect(watchOnly.native).toBe(false)
+    expect(watchPosition).toHaveBeenCalledTimes(1)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(fetchRecording.mock.calls.some(([path]) => path.endsWith('/courier/19/ping'))).toBe(true)
+    await watchOnly.stop()
+    expect(clearWatch).toHaveBeenCalledWith(1)
   }
   finally {
     for (const name of ['window', 'fetch', 'document', 'localStorage', 'setInterval', 'clearInterval'] as const) {

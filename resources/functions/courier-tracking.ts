@@ -162,12 +162,14 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
   if (restoreOnly && !currentRecording)
     return null
 
-  const watchId = location.watchPosition(report, positionOptions)
-  if (firstPosition)
+  // Native tracking publishes directly from the durable recording. A separate
+  // watch can drop a new fix during its throttle window or send it twice.
+  const watchId = currentRecording ? null : location.watchPosition(report, positionOptions)
+  if (watchId !== null && firstPosition)
     report(firstPosition)
   if (restoreOnly && currentRecording)
     void drainRecording(currentRecording)
-  const timer = currentRecording ? setInterval(() => drainRecording(currentRecording), 30_000) : null
+  const timer = currentRecording ? setInterval(() => drainRecording(currentRecording), minIntervalMs) : null
 
   async function syncOnForeground() {
     // An earlier upload may have read the recording before the latest fix.
@@ -191,7 +193,8 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
           clearInterval(timer)
         stopListeningForResume?.()
         stopListeningForState?.()
-        location.clearWatch(watchId)
+        if (watchId !== null)
+          location.clearWatch(watchId)
       }
 
       if (currentRecording && !recordingStopped) {
