@@ -118,7 +118,7 @@ void load()
   <section class="mt-6 space-y-5" aria-labelledby="dine-out-most-booked-heading" data-testid="dine-out-discovery">
     {{-- Filter bar: single clean row (2 · Today · Anytime, Sort, Cuisine) --}}
     <div class="relative">
-      <div class="flex overflow-x-auto flex-nowrap gap-2 items-center pb-1 no-scrollbar">
+      <div class="flex overflow-x-auto relative flex-nowrap gap-2 items-center pb-1 no-scrollbar">
         <button
           type="button"
           class="shrink-0 !px-3.5 !min-h-10 font-semibold text-[13px] pill"

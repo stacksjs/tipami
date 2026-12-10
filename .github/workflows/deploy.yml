@@ -679,6 +679,12 @@ jobs:
         if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
         run: bun tests/acceptance/marketplace-payment-review.ts
 
+      - name: Verify the narrow storefront in Chromium
+        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: bun tests/acceptance/storefront-narrow-layout.ts "$SITE_URL"
+
       - name: Verify password-protected documentation
         if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production'
         env:
