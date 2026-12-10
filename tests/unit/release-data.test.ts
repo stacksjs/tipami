@@ -144,6 +144,15 @@ test('production startup initializes empty data and preserves marketplace record
     expect(before.tables.length).toBeGreaterThan(0)
 
     using database = new Database(path)
+    expect(database.query(`
+      SELECT [from] AS child_column, [table] AS parent_table, on_delete
+      FROM pragma_foreign_key_list('order_issue_reimbursements')
+      ORDER BY child_column
+    `).all()).toEqual([
+      { child_column: 'customer_id', parent_table: 'customers', on_delete: 'NO ACTION' },
+      { child_column: 'order_id', parent_table: 'orders', on_delete: 'RESTRICT' },
+      { child_column: 'store_credit_id', parent_table: 'store_credits', on_delete: 'RESTRICT' },
+    ])
     expect(database.query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'table_name'").get()).toBeNull()
     expect(database.query("SELECT id FROM businesses WHERE slug IN ('surfside', 'wuppertal-richrather-muhle')").all()).toEqual([])
     expect(database.query("SELECT id FROM businesses WHERE slug = 'plan-check'").get()).toBeNull()

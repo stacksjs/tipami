@@ -397,7 +397,7 @@
 
     "bun-plugin-stx": ["bun-plugin-stx@0.2.1025", "", { "dependencies": { "@stacksjs/stx": "0.2.1025", "stx-router": "0.2.1025" }, "bin": { "serve": "./dist/serve.js", "stx-serve": "./dist/serve.js" } }, "sha512-oV6YrNLxb91QxuvcgBjsm9wxEaphmFHy0X9EF60/6sDol6uoXRJbJi6VMwKx6z28QjFwBcBNmYeR2qzP/y57kw=="],
 
-    "bun-query-builder": ["bun-query-builder@0.6.8", "", { "dependencies": { "@stacksjs/clapp": "^0.2.16", "@stacksjs/ts-faker": "^0.1.8", "@stacksjs/ts-validation": "^0.5.6", "bunfig": "^0.15.21", "dynamodb-tooling": "^0.3.6" }, "bin": { "qb": "./dist/bin/cli.js", "qbx": "./dist/bin/cli.js", "query-builder": "./dist/bin/cli.js" } }, "sha512-vCO008hWLTg0x5jVfEl7dUI5z3hkxheXaS1XMmq/BqUpmYS17kGPGduJrbMikw4DvQyH92R7c2nnML/L1ZpfDQ=="],
+    "bun-query-builder": ["bun-query-builder@0.6.12", "", { "dependencies": { "@stacksjs/clapp": "^0.2.16", "@stacksjs/ts-faker": "^0.1.8", "@stacksjs/ts-validation": "^0.5.6", "bunfig": "^0.15.21", "dynamodb-tooling": "^0.3.6" }, "bin": { "qb": "./dist/bin/cli.js", "qbx": "./dist/bin/cli.js", "query-builder": "./dist/bin/cli.js" } }, "sha512-15KoJiqdSrHj1On/Qy0VoRZENh8znCczBKntD1XhQuafLCqVFCiAKh3bzDoaGLxfjsGp1220N33ou/Aewo1yTQ=="],
 
     "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
