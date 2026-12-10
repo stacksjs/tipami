@@ -547,7 +547,9 @@ try {
       finally {
         bankFrame.disconnect()
       }
-      const keyboardDismissed = await device.dismissKeyboard()
+      // Chrome may still have its visual viewport reduced by the keyboard
+      // after Android reports the IME window hidden for the Stripe iframe.
+      const keyboardDismissed = await device.dismissKeyboard(async () => await viewportHeight(page) < heightBeforeEditing * 0.8)
       console.log('Android keyboard after iDEAL billing entry', { keyboardDismissed })
       chrome.stage = 'stripe-bank-submission'
       const previousAlerts = await read<string[]>(page, visibleAlerts)

@@ -185,8 +185,9 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     return /\btype=ime\b[^\r\n]*\bvisible=true\b/.test(displays)
   }
 
-  async function dismissKeyboard() {
+  async function dismissKeyboard(viewportIsObscured?: () => Promise<boolean>) {
     const keyboardIsVisible = async () => imeIsVisible(await adb('shell', 'dumpsys', 'window', 'displays'))
+      || Boolean(await viewportIsObscured?.())
     if (!await keyboardIsVisible())
       return false
 
