@@ -807,7 +807,8 @@ async function finishChangePayment(view: TrackingView, buyer: TrackingBuyer, id:
   finally {
     if (tracking === view) {
       changeSubmitting.set(false)
-      refreshTracking()
+      // Recheck the payment in place so tracking retains the buyer’s scroll position.
+      void refresh(view, true)
     }
   }
 }

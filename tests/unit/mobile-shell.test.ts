@@ -2596,6 +2596,8 @@ describe('live native order tracking', () => {
     const requests: string[] = []
     let paid = false
     let browserOpens = 0
+    let rechecking = false
+    const recheck = Promise.withResolvers<void>()
     const changeId = 'a6380092-7599-4069-a4f0-4311aeec2a52'
     const sessionKey = `tipami.session:${origin}`
     const secureStorage: Record<string, string> = { [sessionKey]: 'resume-change-buyer-fixture', 'tipami.visitor': 'nativetrackingfixture' }
@@ -2615,13 +2617,17 @@ describe('live native order tracking', () => {
           return { cancelled: !paid, ...(browserError ? { error: 'Native browser failed' } : {}) }
         }
       },
-      api(path, request) {
+      async api(path, request) {
         if (request?.method === 'POST')
           requests.push(path)
         if (path.endsWith('/native'))
           return { data: { state: 'payment', path: '/payment/native#grantfixture.' + 'a'.repeat(43) } }
         if (path.endsWith('/confirm'))
           return paid ? { data: { ok: true } } : status(422, { message: 'The saved adjustment has not been paid.' })
+        if (browserOpens === 1 && path === `/api/orders/track/${firstCode}`) {
+          rechecking = true
+          await recheck.promise
+        }
         return { data: {
           status: 'PROCESSING', orderType: 'DELIVERY', currency: 'usd', business: { name: 'Fixture Kitchen' },
           pendingChanges: paid ? [] : [{ id: changeId, kind: 'tip', amountCents: 300 }],
@@ -2639,8 +2645,11 @@ describe('live native order tracking', () => {
       const notice = browserError ? 'Payment could not open. Select Resume payment to try again.' : 'That payment is not confirmed yet.'
       await first.waitFor(() => first.texts().some(text => text.startsWith(notice)), 'the saved payment reports why it needs attention')
       expect(first.byTestID(testID)).toBeTruthy()
+      await first.waitFor(() => rechecking, 'returning from payment refreshes tracking')
+      expect(first.byTestID('native-track-scroll')?.props.refreshing).toBe(false)
     }
     finally {
+      recheck.resolve()
       first.unmount()
     }
 
