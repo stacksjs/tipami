@@ -17,7 +17,7 @@ import { createNativeApi, nativeMoney, onNativeSessionChange } from '../function
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { nativeLocalizedPath } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
-import { checkoutExtraFields, nativeCheckout, nativePaymentFor, nativeTableCode, NO_CHECKOUT_EXTRAS, openNativePayment, tipForPercent } from '../lib/native-checkout'
+import { checkoutExtraFields, nativeCheckout, nativePaymentFor, nativeTableCode, NO_CHECKOUT_EXTRAS, openNativePayment, openReceiptTracking, tipForPercent } from '../lib/native-checkout'
 import { clockLabel, orderDayLabel, orderSlotLabel, scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -64,6 +64,7 @@ const accepted = state<{ draft: NativeOrderDraft, handoff: string } | null>(null
 const receipt = state<NativeReceipt | null>(null)
 const payment = state<'complete' | 'closed' | 'payment' | null>(null)
 const busy = state(true)
+const openingTracking = state(false)
 const paymentVisible = state(craft.navigation.isFocused() && craft.lifecycle.getState() === 'active')
 const paymentRecheckDelays = [2_000, 5_000, 10_000]
 let paymentRecheckIndex = paymentRecheckDelays.length
@@ -868,25 +869,40 @@ async function openTableBill() {
 
 async function track() {
   const order = receipt()
-  if (!order || (payment() !== 'complete' && payment() !== 'closed'))
+  if (!order || openingTracking() || (payment() !== 'complete' && payment() !== 'closed'))
     return
   const owner = checkout
+  openingTracking.set(true)
+  error.set('')
   try {
-    if (!await owner.current() || !isCurrent(owner) || receipt() !== order)
-      return
-    craft.navigation.open('/track?code=' + encodeURIComponent(order.trackingToken) + '&checkout=1')
+    const result = await openReceiptTracking({
+      order,
+      currentSession: () => owner.current(),
+      isCurrentOrder: () => isCurrent(owner) && receipt() === order,
+      open: path => craft.navigation.open(path),
+    })
+    if (!result.ok && result.reason !== 'stale' && isCurrent(owner))
+      error.set(checkoutError(result.cause, 'native.tracking.load_failed'))
   }
   catch (cause) {
     if (isCurrent(owner))
       error.set(checkoutError(cause, 'native.tracking.load_failed'))
   }
+  finally {
+    if (isCurrent(owner))
+      openingTracking.set(false)
+  }
 }
 
 onMount(() => {
   void load()
-  const stopAppear = craft.navigation.onAppear(() => paymentVisible.set(craft.lifecycle.getState() === 'active'))
+  const stopAppear = craft.navigation.onAppear(() => {
+    paymentVisible.set(craft.lifecycle.getState() === 'active')
+    openingTracking.set(false)
+  })
   const stopDisappear = craft.navigation.onDisappear(() => {
     paymentVisible.set(false)
+    openingTracking.set(false)
     stopCountdown()
   })
   const stopLifecycle = craft.lifecycle.onStateChange((state) => {
@@ -906,6 +922,7 @@ onMount(() => {
     receipt.set(null)
     payment.set(null)
     paymentPending.set(false)
+    openingTracking.set(false)
     savedAddress.set(null)
     verification.set(null)
     addresses.set([])
@@ -976,7 +993,7 @@ onMount(() => {
         <Text :text="copy.t('native.checkout.check_payment')" :class="payment() ? ui.secondaryText : ui.actionText" />
       </Pressable>
       <View :if="payment() === 'complete' || payment() === 'closed'">
-        <Button :class="ui.action" :title="copy.t('tracking.track_order')" @click="track()" testID="native-checkout-track-order" />
+        <Button :class="ui.action" :disabled="busy() || openingTracking()" :title="copy.t('tracking.track_order')" @click="track()" testID="native-checkout-track-order" />
       </View>
       <Pressable :show="receipt()?.fulfilment === 'dine_in' && (table() || tableCode())" :class="ui.secondary" @click="openTableBill()">
         <Text :class="ui.secondaryText" :text="copy.t('native.table.bill')" />

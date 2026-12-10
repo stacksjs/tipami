@@ -146,6 +146,83 @@ export async function openNativePayment(
   return receipt
 }
 
+export const TRACKING_HANDOFF_TIMEOUT_MS = 10_000
+
+export type ReceiptTrackingResult
+  = | { ok: true, path: string }
+    | { ok: false, reason: 'stale' | 'session_changed' | 'missing_token' | 'timeout' | 'navigation_failed', cause?: unknown }
+
+const DEADLINE_SENTINEL = Symbol('tracking-handoff-timeout')
+
+async function settleBeforeDeadline<T>(work: () => T | Promise<T>, timeoutMs: number): Promise<T | typeof DEADLINE_SENTINEL> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      Promise.resolve().then(work),
+      new Promise<typeof DEADLINE_SENTINEL>((resolve) => {
+        timer = setTimeout(() => resolve(DEADLINE_SENTINEL), Math.max(1, timeoutMs))
+      }),
+    ])
+  }
+  finally {
+    if (timer !== undefined)
+      clearTimeout(timer)
+  }
+}
+
+/**
+ * Open the native tracking screen for a placed checkout receipt.
+ *
+ * Bounds both the buyer-session check and the native navigation call so a
+ * stalled bridge never leaves the receipt button spinning indefinitely, and
+ * surfaces an actionable error when the transition fails or the session changed.
+ */
+export async function openReceiptTracking(options: {
+  order: Pick<NativeReceipt, 'orderId' | 'trackingToken'>
+  currentSession: () => Promise<boolean>
+  isCurrentOrder: () => boolean
+  open: (path: string) => unknown | Promise<unknown>
+  timeoutMs?: number
+}): Promise<ReceiptTrackingResult> {
+  const token = String(options.order.trackingToken ?? '').trim()
+  if (!token)
+    return { ok: false, reason: 'missing_token' }
+
+  const timeoutMs = options.timeoutMs ?? TRACKING_HANDOFF_TIMEOUT_MS
+  let sessionValid: boolean | typeof DEADLINE_SENTINEL
+  try {
+    sessionValid = await settleBeforeDeadline(() => options.currentSession(), timeoutMs)
+  }
+  catch (cause) {
+    return options.isCurrentOrder()
+      ? { ok: false, reason: 'navigation_failed', cause }
+      : { ok: false, reason: 'stale' }
+  }
+
+  if (!options.isCurrentOrder())
+    return { ok: false, reason: 'stale' }
+  if (sessionValid === DEADLINE_SENTINEL)
+    return { ok: false, reason: 'timeout' }
+  if (!sessionValid)
+    return { ok: false, reason: 'session_changed' }
+
+  const path = `/track?code=${encodeURIComponent(token)}&checkout=1`
+  let outcome: unknown
+  try {
+    outcome = await settleBeforeDeadline(() => options.open(path), timeoutMs)
+  }
+  catch (cause) {
+    return { ok: false, reason: 'navigation_failed', cause }
+  }
+
+  if (outcome === DEADLINE_SENTINEL)
+    return { ok: false, reason: 'timeout' }
+  if (outcome && typeof outcome === 'object' && 'error' in outcome && typeof (outcome as { error?: unknown }).error === 'string' && (outcome as { error: string }).error.trim())
+    return { ok: false, reason: 'navigation_failed', cause: new Error((outcome as { error: string }).error) }
+
+  return { ok: true, path }
+}
+
 export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, host: NativeApiHost, slug: string) {
   let bound: ReturnType<NativeApi['bindSession']> | undefined
   const session = () => (bound ??= api.bindSession().catch((error) => {
