@@ -308,8 +308,6 @@ onMount(() => {
       />
     </View>
 
-    <BuyerReferrals />
-
     <View :show="orders().length || reservations().length" class="gap-2.5 mt-4 mx-4" testID="native-orders-filters">
       {{-- Screenshot 7: Primary 2-tab bar (All orders | Reorder) --}}
       <View class="flex-row p-1 bg-panel border border-line rounded-control">
@@ -460,6 +458,8 @@ onMount(() => {
         </View>
       </View>
     </View>
+
+    <BuyerReferrals />
     </View>
   </ScrollView>
 </View>

@@ -100,6 +100,7 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
   const guestOrders = (fromHome: boolean): SimulatorStep[] => [
     ...openIosDestination('Orders', fromHome),
     { command: 'expectid', text: 'native-orders-scroll', seconds: 40 },
+    { command: 'scrollto', text: restaurant },
     { command: 'expectexact', text: restaurant, seconds: 35 },
   ]
   const steps: SimulatorStep[] = [

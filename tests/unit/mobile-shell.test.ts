@@ -521,6 +521,8 @@ describe('native buyer changes', () => {
           copied.push(args[0])
       },
       api(path, request) {
+        if (path === '/api/orders/mine')
+          return { data: [{ id: 54, businessName: 'Fixture Kitchen', status: 'PENDING', orderType: 'PICKUP', currency: 'eur', totalCents: 2300 }] }
         if (path === '/api/referrals')
           return { data: { offers: [offer], eligibleOrder, rewarded: !eligibleOrder, minimumSubtotalCents: 2000 } }
         if (path === '/api/referrals/code') {
@@ -538,8 +540,15 @@ describe('native buyer changes', () => {
       },
     })
     try {
+      await screen.waitFor(() => screen.texts().includes('Fixture Kitchen'), 'the current order is visible')
       screen.press(screen.byTestID('native-referrals-toggle')!)
       await screen.waitFor(() => screen.texts().includes('Order #54 at Fixture Kitchen'), 'the eligible receipt is visible')
+      function orderedTexts(node: NativeNode | string): string[] {
+        return typeof node === 'string' ? [node] : node.children.flatMap(orderedTexts)
+      }
+      const texts = orderedTexts(screen.byTestID('native-orders-scroll')!)
+      expect(texts.indexOf('Fixture Kitchen')).toBeGreaterThanOrEqual(0)
+      expect(texts.indexOf('Fixture Kitchen')).toBeLessThan(texts.indexOf('Referral rewards'))
       screen.press(screen.byTestID('native-referrals-create')!)
       await screen.waitFor(() => screen.texts().includes('TIP-FIXTURE'), 'the generated code is visible')
       screen.press(screen.byTestID('native-referrals-copy')!)
