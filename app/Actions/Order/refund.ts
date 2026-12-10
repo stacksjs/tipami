@@ -9,7 +9,7 @@ import type { WalletCancellationOutcome } from '../Payment/wallet-transfer-cance
 import { reconcileWalletCancellation, recordWalletCancellation } from '../Payment/wallet-transfer-cancellation'
 import type { WalletReversalProvider } from '../Payment/wallet-transfer-provider'
 import { originalOrderCashCents } from './adjustment-charges'
-import { enqueueCancellationPayment } from './cancel'
+import { enqueueCancellationPayment, retryCancellationPayment } from './cancel'
 import { reimbursementsForOrder } from './support-refund-settlement'
 import { publishTrackingChange } from './tracking-stream'
 
@@ -214,6 +214,47 @@ export async function recordCancellationRefundFailure(event: Stripe.Refund): Pro
   if (result)
     await publishTrackingChange(charge.order_id)
   return result
+}
+
+/** Re-enqueue a cancelled order in review when Stripe reports a matching refund succeeded. */
+export async function recheckCancellationRefundFromWebhook(event: Stripe.Refund): Promise<boolean> {
+  const cancellationUuid = cancellationOf(event)
+  const intentId = typeof event.payment_intent === 'string' ? event.payment_intent : event.payment_intent?.id
+  if (event.status !== 'succeeded' || !cancellationUuid || !intentId || !/^re_[a-z0-9]+$/i.test(event.id)
+    || !Number.isSafeInteger(event.amount) || event.amount <= 0)
+    return true
+
+  const [charge] = await db.unsafe(`
+    WITH cancelled_order AS (
+      SELECT cancellation.id, cancellation.order_id, orders.currency
+      FROM delivery_cancellations AS cancellation
+      JOIN orders ON orders.id = cancellation.order_id
+      WHERE cancellation.uuid = ? AND cancellation.payment_state = 'review'
+        AND orders.status IN ('CANCELLED', 'REFUNDED')
+    )
+    SELECT cancelled_order.id, cancelled_order.order_id, cancelled_order.currency, payment.amount
+    FROM cancelled_order
+    JOIN payments AS payment ON payment.order_id = cancelled_order.order_id
+      AND payment.transaction_id = ? AND payment.payment_provider = 'stripe'
+    UNION ALL
+    SELECT cancelled_order.id, cancelled_order.order_id, cancelled_order.currency, change.amount_cents AS amount
+    FROM cancelled_order
+    JOIN order_adjustments AS change ON change.order_id = cancelled_order.order_id
+      AND change.payment_reference = ? AND change.status IN ('applied', 'paid')
+    LIMIT 1
+  `, [cancellationUuid, intentId, intentId]).execute() as Array<{
+    id: number, order_id: number, currency: string, amount: number,
+  }>
+  if (!charge || event.currency !== charge.currency.toLowerCase() || event.amount > charge.amount)
+    return true
+
+  const blockingReview = await db.selectFrom('order_issues').where('order_id', '=', charge.order_id)
+    .where('status', '=', 'refund_settlement_review').select('id').executeTakeFirst()
+  if (blockingReview)
+    return true
+
+  await retryCancellationPayment(charge.id)
+  return true
 }
 
 /**

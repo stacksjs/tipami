@@ -2391,4 +2391,115 @@ describe('Stripe destination checkout', () => {
     expect(await deliver({ livemode: false }, true)).toBe(503)
     expect(await deliver({ livemode: false }, true)).toBe(200)
   })
+
+  test.each(['refund.updated', 'charge.refund.updated'] as const)(
+    'reopens a confirmed support refund via %s (failed) and completes verified reimbursement (#105/#114)',
+    async (eventType) => {
+      const [marketId] = database.seed('markets', [factory.market({ slug: `late-${eventType.replaceAll('.', '-')}`, currency: 'usd' })])
+      const [businessId] = database.seed('businesses', [factory.business({ slug: `late-biz-${eventType.replaceAll('.', '-')}`, market_id: marketId, is_partner: 1 })])
+      const [customerId] = database.seed('customers', [{ name: 'Late Buyer', email: `late-${eventType}@example.invalid`, avatar: '' }])
+      const [operatorId] = database.seed('users', [{ name: 'Operator', email: `op-late-${eventType}@example.invalid`, password: 'x' }])
+      const orderUuid = crypto.randomUUID()
+      const issueUuid = crypto.randomUUID()
+      const intentId = `pi_lateupdate${eventType.length}`
+      const chargeId = `ch_lateupdate${eventType.length}`
+      const refundId = `re_lateupdate${eventType.length}`
+      const [orderId] = database.seed('orders', [{
+        uuid: orderUuid, business_id: businessId, customer_id: customerId, status: 'DELIVERED', order_type: 'PICKUP',
+        total_amount: 1500, currency: 'USD', tracking_token: `late-${eventType}`,
+      }])
+      database.seed('payments', [{
+        uuid: crypto.randomUUID(), order_id: orderId, transaction_id: intentId, payment_provider: 'stripe',
+        method: 'creditCard', amount: 1500, currency: 'USD', status: 'succeeded',
+      }])
+      const [issueId] = database.seed('order_issues', [{
+        uuid: issueUuid, order_id: orderId, customer_id: customerId, category: 'missing_item', status: 'refunded',
+        resolution_type: 'refund', approved_cents: 500, requested_cents: 500, tax_refund_cents: 33, fault_party: 'merchant',
+        stripe_refund_id: refundId, resolved_at: new Date().toISOString(),
+      }])
+      database.seed('ledger_entries', [
+        { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, amount_cents: -467, currency: 'usd', kind: 'refund', external_reference: `support-refund:${issueUuid}:business` },
+        { uuid: crypto.randomUUID(), order_id: orderId, party_type: 'tax', party_id: 0, amount_cents: -33, currency: 'usd', kind: 'refund', external_reference: `support-refund:${issueUuid}:tax` },
+      ])
+      const [cancellationId] = database.seed('delivery_cancellations', [{
+        uuid: crypto.randomUUID(), order_id: orderId, source: 'kitchen', payment_state: 'refunded',
+      }])
+
+      const { stripe } = await import('@stacksjs/payments')
+      const payload = JSON.stringify({
+        id: `evt_${eventType.replaceAll('.', '_')}`, type: eventType, livemode: false,
+        data: { object: { id: refundId, payment_intent: intentId, amount: 500, currency: 'usd', status: 'failed', metadata: { tipamiOrderIssue: issueUuid } } },
+      })
+      const signature = await stripe.webhooks.generateTestHeaderStringAsync({ payload, secret: webhookSecret })
+      const webhookRes = await receiveOrderPaymentWebhook(new Request('https://tipami.example.invalid/api/payment/order-webhook', {
+        method: 'POST', body: payload, headers: { 'stripe-signature': signature },
+      }))
+      expect(webhookRes.status).toBe(200)
+      assertDatabaseHas('order_issues', { id: issueId, status: 'refund_settlement_review' })
+      assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'review' })
+
+      const evidence = {
+        id: refundId, status: 'failed' as const, amount: 500, currency: 'usd', payment_intent: intentId,
+        metadata: { tipamiOrderIssue: issueUuid },
+        charge: { id: chargeId, amount_captured: 1500, currency: 'usd', paid: true, disputed: false, livemode: false, payment_intent: intentId, metadata: { orderId: String(orderId), orderUuid } },
+        balance_transaction: { id: `txn_orig_${eventType.length}`, type: 'refund' as const, amount: -500, fee: 0, net: -500, currency: 'usd', exchange_rate: null, status: 'available' as const, source: refundId },
+        failure_balance_transaction: { id: `txn_fail_${eventType.length}`, type: 'refund_failure' as const, amount: 500, fee: 0, net: 500, currency: 'usd', exchange_rate: null, status: 'available' as const, source: refundId },
+      }
+      const resolved = await resolveSupportRefundSettlement(
+        issueId!,
+        operatorId!,
+        { method: 'wallet_credit', expectedAmountCents: 500, note: 'Reimbursed after late refund.updated failure' },
+        async () => evidence,
+      )
+      expect(resolved.ok).toBe(true)
+      assertDatabaseHas('order_issues', { id: issueId, status: 'refund_reimbursed' })
+      assertDatabaseHas('store_credits', { customer_id: customerId, amount_cents: 500, currency: 'usd' })
+    },
+  )
+
+  test('re-enqueues review support and cancellation refunds when refund.updated reports succeeded without mutating ledgers directly', async () => {
+    const [marketId] = database.seed('markets', [factory.market({ slug: 'settled-webhook', currency: 'eur' })])
+    const [businessId] = database.seed('businesses', [factory.business({ slug: 'settled-webhook-biz', market_id: marketId, is_partner: 1 })])
+    const [customerId] = database.seed('customers', [{ name: 'Settled Buyer', email: 'settled-wh@example.invalid', avatar: '' }])
+    const intentId = 'pi_settledwh123'
+    const issueUuid = crypto.randomUUID()
+    const cancelUuid = crypto.randomUUID()
+    const [orderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, status: 'CANCELLED', order_type: 'PICKUP',
+      total_amount: 1200, currency: 'EUR', tracking_token: 'settled-wh',
+    }])
+    database.seed('payments', [{
+      uuid: crypto.randomUUID(), order_id: orderId, transaction_id: intentId, payment_provider: 'stripe',
+      method: 'creditCard', amount: 1200, currency: 'EUR', status: 'succeeded',
+    }])
+    const [issueId] = database.seed('order_issues', [{
+      uuid: issueUuid, order_id: orderId, customer_id: customerId, category: 'missing_item', status: 'refund_review',
+      resolution_type: 'refund', approved_cents: 400, requested_cents: 400, fault_party: 'merchant',
+    }])
+    const [cancellationId] = database.seed('delivery_cancellations', [{
+      uuid: cancelUuid, order_id: orderId, source: 'kitchen', payment_state: 'review',
+    }])
+
+    const { stripe } = await import('@stacksjs/payments')
+    const deliver = async (refund: Record<string, unknown>) => {
+      const payload = JSON.stringify({ id: `evt_${crypto.randomUUID().slice(0, 8)}`, type: 'refund.updated', livemode: false, data: { object: refund } })
+      const signature = await stripe.webhooks.generateTestHeaderStringAsync({ payload, secret: webhookSecret })
+      return await receiveOrderPaymentWebhook(new Request('https://tipami.example.invalid/api/payment/order-webhook', {
+        method: 'POST', body: payload, headers: { 'stripe-signature': signature },
+      }))
+    }
+
+    // Mismatched amount or currency is ignored.
+    expect((await deliver({ id: 're_badamt1', payment_intent: intentId, amount: 401, currency: 'eur', status: 'succeeded', metadata: { tipamiOrderIssue: issueUuid } })).status).toBe(200)
+    expect((await deliver({ id: 're_badcur1', payment_intent: intentId, amount: 400, currency: 'usd', status: 'succeeded', metadata: { tipamiOrderIssue: issueUuid } })).status).toBe(200)
+    assertDatabaseHas('order_issues', { id: issueId, status: 'refund_review' })
+
+    // Matching succeeded webhook re-enqueues reconciliation without directly writing ledger entries.
+    expect((await deliver({ id: 're_okissue1', payment_intent: intentId, amount: 400, currency: 'eur', status: 'succeeded', metadata: { tipamiOrderIssue: issueUuid } })).status).toBe(200)
+    assertDatabaseHas('order_issues', { id: issueId, status: 'refund_processing' })
+    expect(database.connection().query('SELECT COUNT(*) AS n FROM ledger_entries WHERE order_id = ?').get(orderId)).toEqual({ n: 0 })
+
+    expect((await deliver({ id: 're_okcancel1', payment_intent: intentId, amount: 800, currency: 'eur', status: 'succeeded', metadata: { tipamiCancellationId: cancelUuid } })).status).toBe(200)
+    assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'pending' })
+  })
 })
