@@ -64,9 +64,7 @@ const listingLimit = 400
  * From the region rather than a literal dollar sign: the same three marks mean
  * a different thing on a German page than on a Californian one, and a euro
  * restaurant labelled with dollars is the site quoting a currency nobody there
- * takes. Declared up here because `cardsJson` below calls the functions that
- * read it, and a `const` used before its declaration takes the whole script
- * down silently.
+ * takes.
  */
 const CURRENCY_SYMBOL = currencySymbol(region)
 const pickupPromoBadge = `${CURRENCY_SYMBOL}5 ${t('pickup_map.off_minimum', { min: `${CURRENCY_SYMBOL}25+` })}`
@@ -86,7 +84,6 @@ const everything = await searchBusinesses({
   limit: listingLimit,
 })
 
-const mapCentre = JSON.stringify(CENTRE)
 const artwork: Record<string, Pick<BusinessResult, 'photo' | 'photoSrcset' | 'photoBlur'>> = {}
 
 for (const business of everything) {
@@ -97,15 +94,21 @@ for (const business of everything) {
   }
 }
 
-const artworkJson = JSON.stringify(artwork)
-
 function translate(key: string, fallback: string) {
   const value = t(key)
   return value === key ? fallback : value
 }
 
-const cardsJson = JSON.stringify(everything.map(business => discoveryListing(business, CURRENCY_SYMBOL, pageLocale, translate)))
-const searchRemotely = everything.length >= listingLimit
+const discoveryPage = {
+  listings: everything.map(business => discoveryListing(business, CURRENCY_SYMBOL, pageLocale, translate)),
+  artwork,
+  centre: CENTRE,
+  placeBase,
+  pageLocale,
+  searchRemotely: everything.length >= listingLimit,
+  currency: CURRENCY_SYMBOL,
+}
+defineClientPayload({ discoveryPage })
 const discoverClientStrings = JSON.stringify({
   'filters_ux.rating': t('filters_ux.rating'),
   'filters_ux.any_rating': t('filters_ux.any_rating'),
@@ -214,19 +217,6 @@ const discoverClientStrings = JSON.stringify({
       </section>
 
       <section class="pb-20">
-        <div
-          id="page-data"
-          x-ref="pageData"
-          data-cards="{{ cardsJson }}"
-          data-artwork="{{ artworkJson }}"
-          data-centre="{{ mapCentre }}"
-          data-place-base="{{ placeBase }}"
-          data-locale="{{ pageLocale }}"
-          data-search-remotely="{{ searchRemotely }}"
-          data-currency="{{ CURRENCY_SYMBOL }}"
-          hidden
-        ></div>
-
         <div :if="!(fulfilment() === 'dinein' && !query().trim() && !mapView())" class="discover-toolbar">
           <div class="discover-categories" role="group" aria-label="{{ t('discover.category') }}">
             <button
@@ -751,42 +741,23 @@ const discoverClientStrings = JSON.stringify({
 
     <script client>
       import type { TsMap } from 'ts-maps'
-      import type { BusinessResult } from '../../app/Actions/Business/search'
+      import type { BusinessResult as SearchResult } from '../../app/Actions/Business/search'
       import type { SavedPlace } from '../../app/Actions/Favorite/favorites'
       import type { FollowedPlaceProof } from '../../app/Actions/Social/discovery'
       import { ACCOUNT_CHANGED, apiGet, authToken, send } from '../functions/session'
       import { say } from '../functions/i18n'
       import { showToast } from '../functions/toast'
-      import { discoveryListing } from '../lib/discovery-listing'
+      import { discoveryListing as toDiscoveryListing } from '../lib/discovery-listing'
 
-      type Artwork = Pick<BusinessResult, 'photo' | 'photoSrcset' | 'photoBlur'>
-      type Listing = ReturnType<typeof discoveryListing>
+      type Artwork = Pick<SearchResult, 'photo' | 'photoSrcset' | 'photoBlur'>
+      type Listing = ReturnType<typeof toDiscoveryListing>
       type Card = Listing & Partial<Artwork>
       type MapBounds = { south: number, north: number, west: number, east: number }
       type PlaceProof = Partial<FollowedPlaceProof> & { people?: { name: string }[], total?: number }
       type FilterChip = { kind: string, value: string, label: string }
 
-      const pageDataRef = useRef('pageData')
-      const source = pageDataRef.current?.dataset
-      const placeBase = source?.placeBase || '/places/'
-      const pageLocale = source?.locale || 'en'
-      const searchRemotely = source?.searchRemotely === 'true'
-      const artwork: Record<string, Artwork> = JSON.parse(source?.artwork || '{}')
-      const listings: Listing[] = JSON.parse(source?.cards || '[]')
+      const { listings, artwork, centre, placeBase, pageLocale, searchRemotely, currency } = discoveryPage
       const cards = state<Card[]>(listings.map(card => ({ ...card, ...artwork[card.photoId] })))
-      const centre: { latitude: number, longitude: number, radiusMeters?: number } = source
-        ? JSON.parse(source.centre || '{}')
-        : { latitude: 34.0195, longitude: -118.4912 }
-
-      /*
-       * The currency this region prices in, decided by the server.
-       *
-       * Travels on a data attribute like everything else the server tells this
-       * file: stx does not interpolate inside a script tag. A symbol rather
-       * than a currency code, because the only thing done with it here is
-       * printing it in front of a number.
-       */
-      const currency = (source && source.currency) || '$'
 
       function withinBounds(card: Card, box: MapBounds) {
         return card.lat >= box.south && card.lat <= box.north && card.lng >= box.west && card.lng <= box.east
@@ -1482,14 +1453,14 @@ const discoverClientStrings = JSON.stringify({
           if (!response.ok)
             return
 
-          const { data }: { data: BusinessResult[] } = await response.json()
+          const { data }: { data: SearchResult[] } = await response.json()
           if (request.signal.aborted)
             return
 
           const existing = new Set(cards().map(card => card.slug))
           const matches = data.filter(business => !existing.has(business.slug))
           extraCards.set(matches.map(business => ({
-            ...discoveryListing(business, currency, pageLocale, say),
+            ...toDiscoveryListing(business, currency, pageLocale, say),
             photo: business.photo,
             photoSrcset: business.photoSrcset,
             photoBlur: business.photoBlur,
