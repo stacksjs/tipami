@@ -7,6 +7,7 @@ const origin = new URL(Bun.argv[2] ?? dashboardOrigin).origin
 const browser = await launch({ shared: false, headless: true, viewport: { width: 1280, height: 900 } })
 const { cdp } = browser
 const review = 'section[aria-labelledby=marketplace-payment-review]'
+const paymentReviewUrl = `${origin}/marketplace?section=paymentReview&orderId=123&locale=en`
 
 try {
   await cdp.send('Page.navigate', { url: `${origin}/login` })
@@ -39,7 +40,20 @@ try {
       };
     })()`,
   })
-  await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=paymentReview&orderId=123&locale=en` })
+  await cdp.send('Page.navigate', { url: paymentReviewUrl })
+  const dashboardEntry = () => cdp.evaluate<'onboarding' | 'review' | null>(`(() => {
+    if (location.pathname === '/onboarding' && document.querySelector('[data-dashboard-onboarding]'))
+      return 'onboarding';
+    const query = new URLSearchParams(location.search);
+    if (location.pathname !== '/marketplace' || query.get('section') !== 'paymentReview' || query.get('orderId') !== '123')
+      return null;
+    const preference = JSON.parse(localStorage.getItem('stacks-dashboard-onboarding') ?? 'null');
+    return preference?.completedAt || preference?.skippedAt ? 'review' : null;
+  })()`)
+  if (await waitFor(dashboardEntry, 20_000, { label: 'Dashboard onboarding or Payment Review' }) === 'onboarding') {
+    await click(cdp, { selector: '[data-dashboard-onboarding] button', text: 'Skip' })
+    await waitFor(async () => await dashboardEntry() === 'review', 20_000, { label: 'Onboarding returns to the Payment Review deep link' })
+  }
   await waitFor(() => cdp.evaluate(`
     window.paymentReviewFixture?.calls > 0 &&
       Array.from(document.querySelectorAll('#marketplace-cancellation-result p')).some(
@@ -54,9 +68,22 @@ try {
   await waitFor(() => cdp.evaluate(`
     window.paymentReviewFixture.aborted === 1 &&
       !new URLSearchParams(location.search).has('orderId') &&
+      document.querySelector('#marketplace-cancellation-order')?.value === '' &&
       !document.querySelector('#marketplace-cancellation-result')?.getClientRects().length
   `), 10_000, { label: 'Clear search cancels and clears the pending lookup' })
   console.log('Marketplace Payment Review retried and canceled a failed order lookup.')
+}
+catch (error) {
+  const state = await cdp.evaluate(`({
+      lookup: window.paymentReviewFixture ?? null,
+      path: location.pathname,
+      reviewVisible: Boolean(document.querySelector('${review}')?.getClientRects().length),
+      orderInUrl: new URLSearchParams(location.search).has('orderId'),
+      inputEmpty: document.querySelector('#marketplace-cancellation-order')?.value === '',
+      resultVisible: Boolean(document.querySelector('#marketplace-cancellation-result')?.getClientRects().length),
+  })`).catch(() => null)
+  console.error('Payment Review state on failure', JSON.stringify(state))
+  throw error
 }
 finally {
   await browser.close()
