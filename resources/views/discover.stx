@@ -1578,7 +1578,7 @@ const discoverClientStrings = JSON.stringify({
         if (!mapView() || map)
           return
 
-        const discoveryMap = setupDiscoveryMap(mapEl, centre, {
+        const discoveryMap = setupDiscoveryMap<Card>(mapEl, centre, {
           locale: pageLocale,
           placeBase,
           popupFor: card => buildDiscoveryPopup(card, placeBase, label),

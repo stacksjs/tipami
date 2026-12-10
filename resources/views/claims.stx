@@ -143,22 +143,23 @@ const canonicalPath = '/claims'
     </main>
 
     <script client>
+      import type { ClaimIntent, ClaimRole, ClaimRow } from '../../app/Actions/Claim/claims'
       import { say } from '../functions/i18n'
       import { apiGet, authToken, me, send } from '../functions/session'
 
-      const claims = state([])
+      const claims = state<ClaimRow[]>([])
       const loading = state(true)
       const error = state('')
       const erroredOn = state(0)
       const decidingId = state(0)
 
-      function claimPlaceHref(slug) {
+      function claimPlaceHref(slug: string) {
         const match = globalThis.location?.pathname?.match(/^\/(de|nl)(?:\/|$)/)
         const prefix = match ? `/${match[1]}` : ''
         return `${prefix}/places/${encodeURIComponent(String(slug || ''))}`
       }
 
-      function intentLabel(intent) {
+      function intentLabel(intent: ClaimIntent) {
         const map = {
           claim_orders: say('claim_funnel.intent_orders', 'Enable direct ordering'),
           claim_manage: say('claim_funnel.intent_manage', 'Manage listing'),
@@ -168,7 +169,7 @@ const canonicalPath = '/claims'
         return map[intent] || String(intent || '')
       }
 
-      function roleLabel(role) {
+      function roleLabel(role: ClaimRole) {
         const map = {
           owner: say('claim_funnel.role_owner', 'Owner'),
           manager: say('claim_funnel.role_manager', 'Manager'),
@@ -223,7 +224,7 @@ const canonicalPath = '/claims'
         }
       }
 
-      async function decide(id, decision) {
+      async function decide(id: number, decision: 'approved' | 'rejected') {
         if (decidingId() === id)
           return
         decidingId.set(id)

@@ -225,7 +225,7 @@ const clientStrings = JSON.stringify({
 
         <div :if="selectedClaimPlace() && !claimHubDone()" x-cloak class="mt-4 p-5 space-y-3 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)">
           <div class="flex items-center justify-between">
-            <strong class="text-[15.5px]">{{ selectedClaimPlace().name }} · {{ selectedClaimPlace().city }}</strong>
+            <strong class="text-[15.5px]">{{ selectedClaimPlace()?.name }} · {{ selectedClaimPlace()?.city }}</strong>
             <button type="button" class="text-[13px] hover:underline" style="color: var(--ink-soft)" @click="selectedClaimPlace.set(null)">{{ t('common.close') }}</button>
           </div>
           <div class="grid gap-3 sm:grid-cols-2">

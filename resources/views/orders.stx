@@ -346,15 +346,15 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           const res = await discard(`/api/reservations/${id}`)
           if (res.ok) {
             tableBookings.set(tableBookings().filter(b => b.id !== id))
-            showToast('Reservation cancelled', 'info')
+            showToast('Reservation cancelled', 'success')
           }
           else {
             const body = await res.json().catch(() => ({}))
-            showToast(String(body?.message || 'Could not cancel reservation.'), 'error')
+            showToast(String(body?.message || 'Could not cancel reservation.'), 'warning')
           }
         }
         catch {
-          showToast('Could not cancel reservation.', 'error')
+          showToast('Could not cancel reservation.', 'warning')
         }
         finally {
           cancellingBookingId.set(null)

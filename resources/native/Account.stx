@@ -202,7 +202,7 @@ async function signOut() {
     return
   busy.set(true)
   error.set('')
-  let clearOfferSignOut: (() => Promise<void>) | null = null
+  let clearOfferSignOut: (() => Promise<boolean>) | null = null
   try {
     if (!await buyer.current())
       return

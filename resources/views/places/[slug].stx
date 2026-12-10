@@ -201,6 +201,7 @@ defineClientPayload({ galleryPhotos })
 
     <script client>
       import type { ConfiguredLine } from '@stacksjs/commerce/modifiers'
+      import type { Menu } from '../../../app/Actions/Order/menu'
       import type { reviewsFor } from '../../../app/Actions/Review/write'
       import type { PinKind } from '../../functions/cart'
       import type { PinMap } from '../../lib/pin-map'
@@ -369,7 +370,7 @@ defineClientPayload({ galleryPhotos })
       const {
         setComposer, setShare, setClaim,
         toggleSave, postReview, vote, joinShare, sendClaim,
-        stars, cadence, barsFrom, say, helpfulCount, joinedLine, everyDay, boxLine,
+        stars, cadence, barsFrom, helpfulCount, joinedLine, everyDay, boxLine,
         ratingSummary, dishesLine, starLabel, load,
       } = placeHandlers({ slug: placePoint.slug, saved, reviews, stats, canReview, loadingReviews, composer, plans, share, claim })
 
@@ -382,7 +383,7 @@ defineClientPayload({ galleryPhotos })
        * server-rendered - they are what a reader and a search engine get -
        * and these signals are only what happens once somebody starts choosing.
        */
-      const menu = state(null)
+      const menu = state<Menu | null>(null)
       const cart = state<ConfiguredLine[]>([])
       const cartOpen = state(false)
       const config = state(null)

@@ -100,7 +100,7 @@ jobs:
           resources/components/BuyerLoyaltyStrip.stx resources/components/KitchenBusyBar.stx
           resources/components/MerchantGrowthTools.stx resources/components/TrackOrderSupport.stx
           resources/components/LocationPicker.stx resources/components/AdminMarketplaceConfig.stx
-          resources/components/PlaceWaitlistWidget.stx resources/components/PlaceCheckinButton.stx
+          resources/components/PlaceWaitlistWidget.stx resources/components/PlaceCheckinButton.stx resources/components/PlaceReservationCard.stx
           resources/components/ActiveOrderBanner.stx resources/components/EmptyStateCard.stx
           resources/components/LoadingScreen.stx resources/components/SocialAuthButton.stx
           resources/views/account.stx resources/views/index.stx resources/views/orders.stx resources/views/saved.stx resources/views/track.stx

@@ -182,16 +182,16 @@ async function cancelConfirmed(): Promise<void> {
     const res = await discard(`/api/reservations/${current.id}`)
     if (res.ok) {
       confirmed.set(null)
-      showToast('Reservation cancelled', 'info')
+      showToast('Reservation cancelled', 'success')
       void loadSlots()
     }
     else {
       const body = await res.json().catch(() => ({}))
-      showToast(String(body?.message || 'Could not cancel reservation.'), 'error')
+      showToast(String(body?.message || 'Could not cancel reservation.'), 'warning')
     }
   }
   catch {
-    showToast('Could not cancel reservation.', 'error')
+    showToast('Could not cancel reservation.', 'warning')
   }
   finally {
     cancelling.set(false)
@@ -258,13 +258,13 @@ void loadSlots()
 
       <div :if="confirmed()" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-4 p-4 rounded-2xl" style="background: var(--accent-soft); border: 1px solid var(--line)" data-testid="reservation-confirmed">
         <div>
-          <p class="font-semibold text-[15px]">{{ t('dine_out.confirmed_title') }} · <span class="font-mono">{{ confirmed().confirmationCode }}</span></p>
+          <p class="font-semibold text-[15px]">{{ t('dine_out.confirmed_title') }} · <span class="font-mono">{{ confirmed()?.confirmationCode }}</span></p>
           <p class="mt-1 text-[13.5px]" style="color: var(--ink-soft)">
-            {{ confirmed().partySize }} {{ t('dine_out.guests') }} · {{ confirmed().reservedDate }} · {{ confirmed().timeLabel }}
+            {{ confirmed()?.partySize }} {{ t('dine_out.guests') }} · {{ confirmed()?.reservedDate }} · {{ confirmed()?.timeLabel }}
           </p>
         </div>
         <button
-          :if="confirmed().id > 0"
+          :if="(confirmed()?.id ?? 0) > 0"
           type="button"
           class="!px-3.5 !min-h-9 font-semibold text-[12.5px] pill"
           :disabled="cancelling()"
