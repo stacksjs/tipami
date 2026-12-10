@@ -19,6 +19,13 @@ try {
   await click(cdp, { selector: 'form button[type=submit]:not([disabled])', text: 'Sign in' })
   await waitFor(() => cdp.evaluate('location.pathname !== "/login"'), 15_000, { label: 'Demo operator signed in' })
 
+  const support = await cdp.evaluate<{ status: number, hasQueue: boolean }>(`(async () => {
+    const response = await fetch('/api/admin/issues?includeResolved=1', { cache: 'no-store' });
+    const body = await response.json();
+    return { status: response.status, hasQueue: Array.isArray(body.data) };
+  })()`)
+  assert.deepEqual(support, { status: 200, hasQueue: true }, 'The operator browser session opens the real Order Support API')
+
   // Fail once, then hold the retry. All other requests use the live dashboard.
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {

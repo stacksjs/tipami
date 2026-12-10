@@ -738,8 +738,18 @@ async function uploadedPhoto(request: RequestInstance): Promise<{ bytes: Uint8Ar
   return { bytes: file ? new Uint8Array(await file.arrayBuffer()) : null, kind }
 }
 
-async function viewerOf(request: any): Promise<Viewer | null> {
-  return await viewerFor(await signedInUserId(request))
+async function viewerOf(request: Pick<Request, 'headers'>): Promise<Viewer | null> {
+  const authorization = request.headers.get('authorization')
+  if (authorization !== null)
+    return await viewerFor(await userIdFromBearer(authorization))
+
+  const { optionalRequestUser, requestToken } = await import('@stacksjs/auth')
+  const token = requestToken(request)
+  if (token && !await userIdFromAccessToken(token))
+    return null
+
+  const user = await optionalRequestUser(request)
+  return await viewerFor(user?.id)
 }
 
 function signedInUserId(request: Pick<Request, 'headers'>): Promise<number | null> {
@@ -2705,10 +2715,12 @@ route.post('/account/link', async (request: any) => {
  * failing closed, but for the wrong reason and in a way that would have
  * quietly stayed broken.
  */
-async function userIdFromBearer(header: string): Promise<number | null> {
+function userIdFromBearer(header: string): Promise<number | null> {
   const match = /^Bearer\s+(\S+)$/i.exec(header.trim())
-  const plain = match?.[1] ?? ''
+  return userIdFromAccessToken(match?.[1] ?? '')
+}
 
+async function userIdFromAccessToken(plain: string): Promise<number | null> {
   if (!plain)
     return null
 
@@ -2722,8 +2734,8 @@ async function userIdFromBearer(header: string): Promise<number | null> {
     return null
 
   // Enforce PAT ability scopes: narrow scoped tokens must not inherit full API privileges.
-  const rawAbilities = (token as unknown as { abilities?: unknown }).abilities
-  if (Array.isArray(rawAbilities) && rawAbilities.length > 0 && !rawAbilities.includes('*') && !rawAbilities.includes('api'))
+  const scopes = token.scopes
+  if (scopes.length > 0 && !scopes.includes('*') && !scopes.includes('api'))
     return null
 
   return Number(token.userId)

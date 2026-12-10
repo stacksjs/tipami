@@ -3060,6 +3060,33 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await get(cancelledLookup, operator)).body.data.map((row: { id: number }) => row.id)).toEqual([superseded, earlier])
   })
 
+  test('authenticates Marketplace through the Stacks browser session and preserves refund permissions', async () => {
+    const { authCookie, browserSessionCookie, createToken, startBrowserSession } = await import('@stacksjs/auth')
+    const operatorEmail = 'session-operator@example.invalid'
+    const token = await signIn(['demo-operator'], operatorEmail)
+    const session = await startBrowserSession(token)
+    expect(session).not.toBeNull()
+    const cookie = browserSessionCookie(session!).split(';', 1)[0]!
+    const queue = '/admin/issues?includeResolved=1'
+    const resolvePath = '/admin/issues/999999/settlement/resolve'
+
+    expect((await get(queue, { cookie })).status).toBe(200)
+    expect((await get(queue, { cookie, authorization: 'Bearer malformed' })).status).toBe(401)
+    expect((await post(resolvePath, { method: 'wallet_credit' }, { cookie })).status).toBe(403)
+    expect((await post(resolvePath, { method: 'wallet_credit' }, { cookie: `${cookie}; X-CSRF-Token=${CSRF}` })).status).toBe(404)
+
+    const shopperSession = await startBrowserSession(await signIn())
+    expect(shopperSession).not.toBeNull()
+    const shopperCookie = browserSessionCookie(shopperSession!).split(';', 1)[0]!
+    expect((await get(queue, { cookie: shopperCookie })).status).toBe(403)
+
+    const operator = database.connection().query<{ id: number }, [string]>('SELECT id FROM users WHERE email = ?').get(operatorEmail)!
+    const restricted = await createToken(operator.id, 'restricted Marketplace test', ['orders.read'])
+    const restrictedCookie = authCookie(restricted.plainTextToken).split(';', 1)[0]!
+    expect((await get(queue, { cookie: restrictedCookie })).status).toBe(401)
+    expect((await get(queue, { authorization: `Bearer ${restricted.plainTextToken}` })).status).toBe(401)
+  })
+
   test('shows the failed card portion first and keeps a second refund decision open during settlement review', async () => {
     const { businessId } = seedShop()
     const [customerId] = database.seed('customers', [{ name: 'Support buyer', email: 'settlement-review@example.invalid', avatar: '' }])
