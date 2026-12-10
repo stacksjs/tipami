@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test'
-import { mountOrderPayment, nativePaymentReturnLink, takeNativePayment } from '../../resources/lib/order-payment'
+import { loadOrderPayment, mountOrderPayment, nativePaymentReturnLink, takeNativePayment } from '../../resources/lib/order-payment'
 
 test('navigating back to an earlier native payment restores that order grant', () => {
   const origin = 'https://native-payment.example.invalid'
@@ -81,6 +81,7 @@ test.each([
   { name: 'Tipami confirms the payment', provider: 'intent', status: 200, verified: false, paid: true, recheck: false },
   { name: 'Tipami’s response is lost after payment', provider: 'intent', status: null, verified: true, paid: true, recheck: true },
   { name: 'Tipami returns a temporary error while payment is pending', provider: 'intent', status: 503, verified: false, paid: false, recheck: true },
+  { name: 'Tipami returns a conflict after webhook settlement', provider: 'intent', status: 409, verified: true, paid: true, recheck: true },
   { name: 'the grant expired', provider: 'intent', status: 404, verified: false, paid: false, recheck: false },
   { name: 'Stripe.js rejects after payment', provider: 'reject', status: null, verified: true, paid: true, recheck: true },
   { name: 'Stripe.js reports a connection error after payment', provider: 'offline', status: null, verified: true, paid: true, recheck: true },
@@ -174,6 +175,72 @@ test('treats a processing SEPA Direct Debit confirmation as pending settlement r
     }, { isConnected: true } as HTMLElement, () => true, () => {}, () => {})
 
     expect(await form?.confirm()).toEqual({ paid: false, processing: true, refresh: false })
+  }
+  finally {
+    for (const name of Object.keys(globals)) {
+      if (previous[name])
+        Object.defineProperty(globalThis, name, previous[name]!)
+      else
+        Reflect.deleteProperty(globalThis, name)
+    }
+  }
+})
+
+test('refreshes a missing or stale CSRF cookie on native browser payment confirm and retry (#102)', async () => {
+  const origin = 'https://native-payment.example.invalid'
+  const token = 'scoped-csrf-fixture'
+  const nativeAttempt = 'abcdef1234567890abcdef1234567890'
+  const calls: Array<{ path: string, csrf: string }> = []
+  const doc = { cookie: 'X-CSRF-Token=stale' }
+  const confirmPayment = mock(async () => ({ paymentIntent: { id: 'pi_ioscsrf123' } }))
+  const request = mock(async (path: string, init?: RequestInit) => {
+    const headers = (init?.headers ?? {}) as Record<string, string>
+    const csrf = headers['x-csrf-token'] ?? ''
+    calls.push({ path, csrf })
+    if (path === '/api/csrf') {
+      doc.cookie = 'X-CSRF-Token=fresh64token'
+      return new Response(null, { status: 204 })
+    }
+    if (csrf !== 'fresh64token')
+      return new Response(JSON.stringify({ message: 'CSRF token mismatch' }), { status: 403 })
+    if (path === '/api/payment/native/confirm')
+      return Response.json({ data: { ok: true } }, { status: 200 })
+    return Response.json({ data: { configured: false, publishableKey: '', paid: true, amountCents: 1103, currency: 'eur' } })
+  })
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const element = { on() {}, mount() {}, destroy() {} }
+  const globals = {
+    document: doc,
+    location: { origin, pathname: '/de/payment/native' },
+    matchMedia: () => ({ matches: false }),
+    Stripe: () => ({ elements: () => ({ create: () => element }), confirmPayment }),
+    fetch: request,
+  }
+  for (const [name, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, name, { configurable: true, value })
+
+  try {
+    const form = await mountOrderPayment({ nativeToken: token, nativeAttempt }, {
+      configured: true, publishableKey: 'pk_test_fixture', clientSecret: 'pi_ioscsrf123_secret_fixture',
+      amountCents: 1103, currency: 'eur',
+    }, { isConnected: true } as HTMLElement, () => true, () => {}, () => {})
+
+    expect(await form?.confirm()).toEqual({ paid: true, refresh: false })
+    expect(calls).toEqual([
+      { path: '/api/payment/native/confirm', csrf: 'stale' },
+      { path: '/api/csrf', csrf: '' },
+      { path: '/api/payment/native/confirm', csrf: 'fresh64token' },
+    ])
+
+    // Missing CSRF cookie on Try again (loadOrderPayment) bootstraps /api/csrf before posting.
+    calls.length = 0
+    doc.cookie = ''
+    const reloaded = await loadOrderPayment({ nativeToken: token, nativeAttempt })
+    expect(reloaded.paid).toBe(true)
+    expect(calls).toEqual([
+      { path: '/api/csrf', csrf: '' },
+      { path: '/api/payment/native/intent', csrf: 'fresh64token' },
+    ])
   }
   finally {
     for (const name of Object.keys(globals)) {
