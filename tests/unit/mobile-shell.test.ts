@@ -4216,4 +4216,77 @@ describe('native group orders', () => {
     const discoverSource = await Bun.file('resources/native/Discover.stx').text()
     expect(discoverSource).toContain('testID="native-discover-order-online"')
   })
+
+  test('a Dutch pickup receipt surfaces an actionable error when tracking navigation fails and succeeds on retry', async () => {
+    const compiled = await compileNativeBundle({
+      screens: { Checkout: join(process.cwd(), 'resources/native/Checkout.stx') },
+      initialScreen: 'Checkout',
+      root: process.cwd(),
+    })
+    const origin = 'https://tipami.test'
+    const stored: Record<string, string> = { 'tipami.visitor': 'mobilecheckoutfixture1' }
+    const secureStorage = {
+      get: (key: string) => stored[key] ?? null,
+      set: (key: string, value: string) => { stored[key] = value },
+    }
+    const api = createNativeApi({ secureStorage }, origin)
+    await api.saveToken('established-buyer-token')
+    const buyer = await api.bindSession()
+    stored[`tipami.checkout:${origin}:${buyer.scope}:a-shop`] = JSON.stringify({
+      basket: [],
+      placement: null,
+      receipt: {
+        orderId: 77,
+        trackingToken: 'nl-pickup-receipt-token',
+        fulfilment: 'pickup',
+        currency: 'eur',
+        pricing: { totalCents: 759 },
+      },
+    })
+
+    let failNextSessionRead = false
+    const screen = mountNativeScreen(compiled.code, 'Checkout', {
+      appURL: origin,
+      apiBase: origin,
+      params: { slug: 'a-shop' },
+      snapshots: { 'tipami-language': 'nl' },
+      secureStorage: stored,
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get') {
+          if (failNextSessionRead && String(args[0]) === `tipami.session:${origin}`) {
+            failNextSessionRead = false
+            return ''
+          }
+          return secureStorage.get(String(args[0]))
+        }
+      },
+      api(path) {
+        if (path === '/api/payment/77/native')
+          return { data: { state: 'complete' } }
+        return { data: [] }
+      },
+    })
+    try {
+      await screen.waitFor(() => Boolean(screen.byTestID('native-checkout-track-order')) && screen.texts().includes('Bestelling volgen'), 'Dutch pickup receipt shows Track order')
+
+      failNextSessionRead = true
+      screen.press(screen.byTestID('native-checkout-track-order')!)
+      await screen.waitFor(
+        () => screen.texts().includes('De bestelstatus kon niet worden geladen.'),
+        'failed tracking handoff reports a Dutch error',
+      )
+      expect(Boolean(screen.byTestID('native-checkout-track-order')?.props.disabled)).toBe(false)
+      expect(screen.opened).toEqual([])
+
+      screen.press(screen.byTestID('native-checkout-track-order')!)
+      await screen.waitFor(
+        () => screen.opened.includes('/track?code=nl-pickup-receipt-token&checkout=1'),
+        'retrying Track order opens the exact pickup tracking screen',
+      )
+      expect(screen.texts()).not.toContain('De bestelstatus kon niet worden geladen.')
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 45_000)
 })

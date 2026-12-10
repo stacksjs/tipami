@@ -2,7 +2,7 @@ import type { NativeApi } from '../../resources/functions/native-api'
 import type { NativePlacement, NativeReceipt } from '../../resources/lib/native-checkout'
 import { expect, test } from 'bun:test'
 import { createNativeApi } from '../../resources/functions/native-api'
-import { nativeCheckout, openNativePayment } from '../../resources/lib/native-checkout'
+import { nativeCheckout, openNativePayment, openReceiptTracking } from '../../resources/lib/native-checkout'
 
 const draft = {
   businessSlug: 'a-shop',
@@ -312,4 +312,114 @@ test('a browser return cannot refresh an old buyer’s receipt after the active 
   }, 9)
   await expect(result).rejects.toThrow('Your session changed')
   expect(checks).toBe(1)
+})
+
+test('receipt tracking opens each consecutive pickup order and recovers from stalls, errors, and session changes', async () => {
+  const opened: string[] = []
+  const orders = [
+    { orderId: 101, trackingToken: 'pickup-en-token' },
+    { orderId: 102, trackingToken: 'pickup-de-token' },
+    { orderId: 103, trackingToken: 'pickup-nl-token' },
+  ]
+
+  for (const order of orders) {
+    const res = await openReceiptTracking({
+      order,
+      currentSession: async () => true,
+      isCurrentOrder: () => true,
+      open: async path => { opened.push(path) },
+      timeoutMs: 100,
+    })
+    expect(res).toEqual({ ok: true, path: `/track?code=${order.trackingToken}&checkout=1` })
+  }
+  expect(opened).toEqual([
+    '/track?code=pickup-en-token&checkout=1',
+    '/track?code=pickup-de-token&checkout=1',
+    '/track?code=pickup-nl-token&checkout=1',
+  ])
+
+  // Stalled session check times out cleanly instead of hanging forever.
+  const stalledSession = await openReceiptTracking({
+    order: orders[2],
+    currentSession: () => new Promise<boolean>(() => {}),
+    isCurrentOrder: () => true,
+    open: () => { throw new Error('must not open') },
+    timeoutMs: 15,
+  })
+  expect(stalledSession).toEqual({ ok: false, reason: 'timeout' })
+
+  // Stalled navigation call times out cleanly and can be retried.
+  let navAttempts = 0
+  const stalledNav = await openReceiptTracking({
+    order: orders[2],
+    currentSession: async () => true,
+    isCurrentOrder: () => true,
+    open: () => {
+      navAttempts++
+      return new Promise<void>(() => {})
+    },
+    timeoutMs: 15,
+  })
+  expect(stalledNav).toEqual({ ok: false, reason: 'timeout' })
+  expect(navAttempts).toBe(1)
+
+  // Async rejection or error-object return from navigation is captured for retry.
+  const rejectedNav = await openReceiptTracking({
+    order: orders[2],
+    currentSession: async () => true,
+    isCurrentOrder: () => true,
+    open: async () => { throw new Error('Route transition failed') },
+    timeoutMs: 100,
+  })
+  expect(rejectedNav.ok).toBe(false)
+  if (!rejectedNav.ok)
+    expect(rejectedNav.reason).toBe('navigation_failed')
+
+  const errorResultNav = await openReceiptTracking({
+    order: orders[2],
+    currentSession: async () => true,
+    isCurrentOrder: () => true,
+    open: async () => ({ error: 'Navigator busy' }),
+    timeoutMs: 100,
+  })
+  expect(errorResultNav.ok).toBe(false)
+  if (!errorResultNav.ok)
+    expect(errorResultNav.reason).toBe('navigation_failed')
+
+  // Session change and missing token report actionable reasons instead of silently no-oping.
+  expect(await openReceiptTracking({
+    order: orders[2],
+    currentSession: async () => false,
+    isCurrentOrder: () => true,
+    open: () => { throw new Error('must not open') },
+    timeoutMs: 100,
+  })).toEqual({ ok: false, reason: 'session_changed' })
+
+  expect(await openReceiptTracking({
+    order: { orderId: 104, trackingToken: '   ' },
+    currentSession: async () => true,
+    isCurrentOrder: () => true,
+    open: () => { throw new Error('must not open') },
+    timeoutMs: 100,
+  })).toEqual({ ok: false, reason: 'missing_token' })
+
+  // Stale receipt exits quietly without navigating.
+  expect(await openReceiptTracking({
+    order: orders[0],
+    currentSession: async () => true,
+    isCurrentOrder: () => false,
+    open: () => { throw new Error('must not open') },
+    timeoutMs: 100,
+  })).toEqual({ ok: false, reason: 'stale' })
+
+  // Immediate retry succeeds after earlier failures.
+  const retryPaths: string[] = []
+  expect(await openReceiptTracking({
+    order: orders[2],
+    currentSession: async () => true,
+    isCurrentOrder: () => true,
+    open: path => { retryPaths.push(path) },
+    timeoutMs: 100,
+  })).toEqual({ ok: true, path: '/track?code=pickup-nl-token&checkout=1' })
+  expect(retryPaths).toEqual(['/track?code=pickup-nl-token&checkout=1'])
 })
