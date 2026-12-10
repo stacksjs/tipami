@@ -54,6 +54,7 @@ const email = state('')
 const password = state('')
 const busy = state(false)
 const loading = state(true)
+const loadFailed = state(false)
 const { refreshing, pullRefresh } = useNativePullRefresh(load)
 const error = state('')
 const policyError = state(false)
@@ -326,20 +327,25 @@ function toggleFavoriteCuisine(value: string) {
 async function load() {
   const version = ++loadVersion
   loading.set(true)
+  loadFailed.set(false)
   error.set('')
   try {
     const buyer = await api.bindSession()
     if (!active || version !== loadVersion)
       return
     const [accRes, meRes] = await Promise.all([
-      buyer.send('/api/account'),
-      buyer.send('/api/me').catch(() => null),
+      buyer.send('/api/account').catch(() => null),
+      buyer.send('/api/me'),
     ])
     const current = await buyer.current()
     if (!active || version !== loadVersion)
       return
-    account.set(current && accRes.ok ? accRes.body?.data ?? null : null)
-    surfaces.set(current && meRes?.ok ? meRes.body?.data ?? null : null)
+    if (current && !meRes.ok && meRes.status !== 401) {
+      loadFailed.set(true)
+      return
+    }
+    account.set(current && accRes?.ok ? accRes.body?.data ?? null : null)
+    surfaces.set(current && meRes.ok ? meRes.body?.data ?? null : null)
     accountBuyer = surfaces()?.user ? buyer : null
     if (accountBuyer)
       void loadPublicProfile(accountBuyer, version)
@@ -348,7 +354,7 @@ async function load() {
   }
   catch {
     if (active && version === loadVersion)
-      error.set('native.account.load_failed')
+      loadFailed.set(true)
   }
   finally {
     if (active && version === loadVersion)
@@ -409,8 +415,12 @@ onMount(() => {
       <Text :show="languageError" :text="copy.t('native.account.language_failed')" :class="ui.danger" />
     </View>
 
-    <View :if="loading() && !account()">
+    <View :if="loading() && !account() && !surfaces()">
       <LoadingScreen variant="account" />
+    </View>
+    <View :if="loadFailed() && !loading()" :class="ui.card" class="gap-3 mt-4">
+      <Text :class="ui.danger" :text="copy.t('native.account.load_failed')" />
+      <Button :class="ui.secondary" :title="copy.t('common.retry')" testID="native-account-retry" @click="load()" />
     </View>
     <Text :show="error() && surfaces()?.user" :text="error() && copy.t(error())" :class="ui.danger" class="mt-3 mx-4" />
 
@@ -429,7 +439,7 @@ onMount(() => {
       </Pressable>
     </View>
 
-    <View :show="!loading() && !surfaces()?.user" :class="ui.card" class="gap-3 mt-4 border border-line">
+    <View :show="!loading() && !loadFailed() && !surfaces()?.user" :class="ui.card" class="gap-3 mt-4 border border-line" testID="native-account-sign-in">
       <Text class="font-semibold text-[20px] text-fg" :text="copy.t('native.account.sign_in_title')" />
       <Text :class="ui.subtitle" :text="copy.t('native.account.sign_in_intro')" />
 

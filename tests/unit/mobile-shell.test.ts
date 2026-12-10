@@ -472,6 +472,54 @@ describe('native buyer changes', () => {
     ))
   }
 
+  test('native Account retries an unavailable session and only shows sign-in after an unauthorized reply', async () => {
+    let viewerStatus = 503
+    const authorization: Array<string | undefined> = []
+    const screen = mountNativeScreen(await screens(), 'Account', {
+      appURL: origin,
+      apiBase: origin,
+      sessionTokenKey: sessionKey,
+      secureStorage: { [sessionKey]: 'courier-fixture', 'tipami.visitor': 'nativebuyerfixture' },
+      api(path, request) {
+        if (path !== '/api/me')
+          return { data: {} }
+        authorization.push(request.headers?.Authorization)
+        return viewerStatus === 200 ? { data: { user: { name: 'Fixture courier' } } } : status(viewerStatus)
+      },
+    })
+
+    const retry = () => screen.byTestID('native-account-retry')
+    const signInVisible = () => {
+      const panel = screen.byTestID('native-account-sign-in')
+      return Boolean(panel && panel.style.display !== 'none')
+    }
+    try {
+      await screen.waitFor(() => Boolean(retry()), 'Account offers a retry after the viewer endpoint returns 503')
+      expect(screen.texts()).toContain('Could not load your account.')
+      expect(signInVisible()).toBe(false)
+      viewerStatus = 200
+      screen.press(retry()!)
+      await screen.waitFor(() => screen.texts().includes('Fixture courier'), 'retry restores the account with the existing token')
+      expect(retry()).toBeUndefined()
+      expect(signInVisible()).toBe(false)
+
+      viewerStatus = 503
+      screen.press(screen.byTestID('native-account-scroll')!, 'onRefresh')
+      await screen.waitFor(() => Boolean(retry()), 'Account offers a retry when its refresh is unavailable')
+      expect(screen.texts()).toContain('Fixture courier')
+      expect(signInVisible()).toBe(false)
+
+      viewerStatus = 401
+      screen.press(retry()!)
+      await screen.waitFor(() => signInVisible() && !retry(), 'the server confirms the operator must sign in')
+      expect(screen.texts()).toContain('Sign in to Tipami')
+      expect(authorization).toEqual(Array.from({ length: 4 }, () => 'Bearer courier-fixture'))
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 45_000)
+
   test('native Account stays usable while its public profile is loading', async () => {
     const previousProfile = Promise.withResolvers<{ data: { handle: string } }>()
     const screen = mountNativeScreen(await screens(), 'Account', {
