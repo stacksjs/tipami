@@ -37,18 +37,21 @@ export async function recordBatch(courierId: number, positions: PingInput[]): Pr
   const now = Date.now()
   const valid = positions.map(position => parsePosition(position, now, true)).filter(position => typeof position !== 'string')
 
-  if (valid.length)
-    await recordPositions(courierId, valid, now)
+  if (!valid.length)
+    return { ok: true, accepted: 0, rejected: positions.length }
 
-  return { ok: true, accepted: valid.length, rejected: positions.length - valid.length }
+  const storedTimes = await recordPositions(courierId, valid, now)
+  // A retry of an already stored timestamp is acknowledged like the original.
+  const accepted = valid.filter(position => storedTimes.has(position.recordedAt)).length
+  return { ok: true, accepted, rejected: positions.length - accepted }
 }
 
-async function recordPositions(courierId: number, positions: Position[], now: number): Promise<void> {
+async function recordPositions(courierId: number, positions: Position[], now: number): Promise<Set<string>> {
   const distinct = new Map(positions.map(position => [position.recordedAt, position]))
   const ordered = [...distinct.values()].sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
   const latest = ordered.at(-1)!
 
-  const stopId = await db.transaction(async () => {
+  const { stopId, storedTimes } = await db.transaction(async () => {
     const courier = await db.selectFrom('couriers').where('id', '=', courierId)
       .select(['last_ping_at', 'latitude', 'longitude', 'vehicle_type']).executeTakeFirstOrThrow() as {
         last_ping_at?: string | null
@@ -113,12 +116,14 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
           && (route.status === 'active' || (route.completed_at && position.recordedAt <= route.completed_at)))
         await storeHistory(courierId, position, route?.id ?? null)
       }
+      storedTimes.add(position.recordedAt)
     }
 
-    return changedStop
+    return { stopId: changedStop, storedTimes }
   }, sqliteWriteOptions())
 
   await publishTrackingChangeForStop(stopId)
+  return storedTimes
 }
 
 async function storeHistory(courierId: number, position: Position, routeId: number | null): Promise<void> {

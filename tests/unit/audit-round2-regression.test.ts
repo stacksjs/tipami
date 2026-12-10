@@ -10,7 +10,7 @@ import CsaPlanModel from '../../app/Models/CsaPlan'
 import BusinessReviewModel from '../../app/Models/BusinessReview'
 import ReviewVoteModel from '../../app/Models/ReviewVote'
 import { inferCountryCodeFromCoords } from '../../app/Actions/Business/regions'
-import { recordPing } from '../../app/Actions/Courier/pings'
+import { recordBatch, recordPing } from '../../app/Actions/Courier/pings'
 import { resetDropoffPinAttemptsForTests, verifyDropoffPin } from '../../app/Actions/Delivery/phone-mask'
 import { cancelTableReservation } from '../../app/Actions/Dine/reservations'
 import { advanceWaitlistEntry } from '../../app/Actions/Dine/waitlist'
@@ -305,6 +305,44 @@ describe('Round 2 security, financial, maps, and ops regressions', () => {
     await recordPing(Number(courierId), { latitude: 37.7749, longitude: -122.4194, speed: 5 })
     const row = await db.selectFrom('couriers').where('id', '=', Number(courierId)).select(['latitude', 'longitude']).executeTakeFirst() as { latitude: number, longitude: number }
     expect(Math.abs(row.latitude - 34.0195)).toBeLessThan(0.01)
+  })
+
+  test('courier batch receipts count discarded jumps and acknowledge an already stored fix', async () => {
+    const userId = await seedUser('courier-batch-receipts@tipami.test')
+    const start = Date.now() - 10_000
+    const [courierId] = database.seed('couriers', [{
+      uuid: crypto.randomUUID(),
+      user_id: userId,
+      name: 'Courier',
+      phone: '555-0101',
+      vehicle_number: 'GPS123',
+      license: 'GPS123',
+      status: 'active',
+      latitude: 34.0257,
+      longitude: -118.4917,
+      last_ping_at: new Date(start).toISOString(),
+    }])
+    const [routeId] = database.seed('delivery_routes', [{
+      uuid: crypto.randomUUID(),
+      courier_id: courierId,
+      courier: 'Courier',
+      vehicle: 'Bike',
+      stops: 0,
+      delivery_time: 15,
+      total_distance: 2,
+      last_active: start,
+      started_at: new Date(start).toISOString(),
+      status: 'active',
+    }])
+    const jump = { latitude: 34.0265, longitude: -118.4898, recordedAt: start + 1000 }
+    const replay = { latitude: 34.0258, longitude: -118.4916, recordedAt: start + 2000 }
+
+    expect(await recordBatch(Number(courierId), [jump, replay])).toEqual({ ok: true, accepted: 1, rejected: 1 })
+    expect(await recordBatch(Number(courierId), [replay])).toEqual({ ok: true, accepted: 1, rejected: 0 })
+
+    const stored = await db.selectFrom('courier_pings').where('courier_id', '=', Number(courierId))
+      .select(['delivery_route_id', 'recorded_at']).execute()
+    expect(stored).toEqual([{ delivery_route_id: Number(routeId), recorded_at: new Date(replay.recordedAt).toISOString() }])
   })
 
   test('tileResponse matches weak ETags and comma-separated If-None-Match lists', () => {
