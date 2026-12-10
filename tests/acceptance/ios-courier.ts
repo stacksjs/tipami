@@ -129,6 +129,9 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
     { command: 'expectexact', text: stopSharing, seconds: 35 },
     { command: 'labelid', id: locationToggle, text: stopSharing },
     { command: 'exec', name: 'courier-foreground-fix' },
+    // iOS can defer the Always Allow prompt until the first Home press.
+    { command: 'home' },
+    { command: 'systemtap', text: 'Change to Always Allow' },
     { command: 'home' },
     { command: 'exec', name: 'courier-background-fix' },
     { command: 'activate' },
