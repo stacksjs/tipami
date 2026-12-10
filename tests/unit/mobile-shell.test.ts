@@ -4186,4 +4186,34 @@ describe('native group orders', () => {
       screen.unmount()
     }
   }, 45_000)
+
+  test('native catalog requests bypass local HTTP cache and Home places offline Retry above Dine-Out', async () => {
+    const seen: RequestInit[] = []
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(init ?? {})
+      return new Response(JSON.stringify({ data: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }) as typeof fetch
+    try {
+      const api = createNativeApi({ snapshots: { get: () => 'de' } }, 'https://tipami.test')
+      await api.browseBusinesses('lat=34.0195&lng=-118.4912&limit=80')
+      expect(seen).toHaveLength(1)
+      expect(seen[0].cache).toBe('no-store')
+      expect((seen[0].headers as Record<string, string>)['Accept-Language']).toBe('de')
+    }
+    finally {
+      globalThis.fetch = originalFetch
+    }
+
+    const homeSource = await Bun.file('resources/native/Home.stx').text()
+    expect(homeSource.indexOf('testID="native-home-retry"')).toBeGreaterThan(-1)
+    expect(homeSource.indexOf('testID="native-home-dine-out"')).toBeGreaterThan(-1)
+    expect(homeSource.indexOf('testID="native-home-retry"')).toBeLessThan(homeSource.indexOf('testID="native-home-dine-out"'))
+
+    const discoverSource = await Bun.file('resources/native/Discover.stx').text()
+    expect(discoverSource).toContain('testID="native-discover-order-online"')
+  })
 })

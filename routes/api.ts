@@ -149,7 +149,8 @@ route.get('/businesses', async (request: any) => {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
+      'Cache-Control': 'public, max-age=0, s-maxage=30, stale-while-revalidate=60',
+      'Vary': 'Accept-Language',
     },
   })
 })
@@ -175,7 +176,8 @@ route.get('/businesses/{slug}', async (request: any) => {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
+      'Cache-Control': 'public, max-age=0, s-maxage=30, stale-while-revalidate=60',
+      'Vary': 'Accept-Language',
     },
   })
 })
