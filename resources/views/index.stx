@@ -167,6 +167,9 @@ for (const business of partners.slice(0, 6)) {
   })
 }
 
+const initialTonightTab: 'orders' | 'trending' = partnerCards.length > 0 ? 'orders' : 'trending'
+defineClientPayload({ initialTonightTab })
+
 const farmCards = []
 const homeKitchenCards = []
 
@@ -968,7 +971,7 @@ function typeIcon(type: string) {
       import { LIVE_STATUSES, orderProgress } from '../lib/order-progress'
 
       const signedInUser = state(false)
-      const tonightTab = state<'orders' | 'trending' | 'rescue' | 'open' | 'kitchens'>(String({{ partnerCards.length > 0 ? 'orders' : 'trending' }}) as 'orders' | 'trending')
+      const tonightTab = state<'orders' | 'trending' | 'rescue' | 'open' | 'kitchens'>(initialTonightTab)
       const passToastDismissed = state(false)
       const passToastLabel = state(say('order_flow.home_pass_toast', 'Save 40% on a year of Co-op Pass'))
       void me().then(account => signedInUser.set(Boolean(account?.user)))

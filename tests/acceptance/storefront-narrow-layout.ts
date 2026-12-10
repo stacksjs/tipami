@@ -29,6 +29,7 @@ try {
     assert.equal(layout.viewport, width, `${locale} storefront uses the phone viewport`)
     assert.equal(layout.document, width, `${locale} storefront fits the phone viewport`)
     assert.ok(layout.filterContents > layout.filters, `${locale} filters can still scroll within their own row`)
+    await waitFor(() => cdp.evaluate(`document.querySelector('.tonight-tabs [role=tab]')?.getAttribute('aria-selected') === 'true'`), 10_000, { label: `${locale} Home selects its first available Tonight tab` })
     console.log(`${locale} storefront fits ${width}px with independently scrollable Dine out filters.`)
   }
 
