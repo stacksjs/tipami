@@ -1,3 +1,4 @@
+import type { RequestInstance } from '@stacksjs/types'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { createCsrfCookie, csrfCookieToken } from '@stacksjs/defaults/app/Middleware/Csrf.ts'
 import { log } from '@stacksjs/logging'
@@ -725,21 +726,14 @@ function buyerOf(request: any, userId: number | null): { visitorToken: string, u
 /**
  * The one file a photo upload carries, as bytes, with the `kind` beside it.
  *
- * Read from the request's own form data. Nothing here looks at the file's name
- * or declared type: photos.ts decides what it is from the bytes.
+ * Stacks parses the multipart body before routing. The photo's bytes determine
+ * its format in photos.ts.
  */
-async function uploadedPhoto(request: any): Promise<{ bytes: Uint8Array | null, kind: string }> {
-  try {
-    const form = typeof request?.formData === 'function' ? await request.formData() : null
-    const file = form?.get('photo')
-    const kind = String(form?.get('kind') ?? '')
-    if (file && typeof file !== 'string' && typeof file.arrayBuffer === 'function')
-      return { bytes: new Uint8Array(await file.arrayBuffer()), kind }
-    return { bytes: null, kind }
-  }
-  catch {
-    return { bytes: null, kind: '' }
-  }
+async function uploadedPhoto(request: RequestInstance): Promise<{ bytes: Uint8Array | null, kind: string }> {
+  const file = request.file('photo')
+  const field = request.formBody?.kind
+  const kind = String(Array.isArray(field) ? field[0] ?? '' : field ?? '')
+  return { bytes: file ? new Uint8Array(await file.arrayBuffer()) : null, kind }
 }
 
 async function viewerOf(request: any): Promise<Viewer | null> {

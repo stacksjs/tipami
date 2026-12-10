@@ -804,8 +804,9 @@ describe('Stripe destination checkout', () => {
       total_cents: pricing.totalCents,
       cash_cents: pricing.totalCents,
       wallet_credit_cents: 0,
-      merchant_cents: inclusive ? 981 : 1190,
-      platform_cents: pricing.serviceFeeCents,
+      // The tax-inclusive item retains 1000 cents. The service fee carries its own 19 cents of VAT.
+      merchant_cents: inclusive ? 1000 : 1190,
+      platform_cents: inclusive ? 100 : pricing.serviceFeeCents,
       tax_cents: inclusive ? 209 : 161,
       courier_cents: inclusive ? 0 : 499,
       currency,
@@ -1411,7 +1412,7 @@ describe('Stripe destination checkout', () => {
     balance.source = chargeId
     expect(await confirmPayment(intent.id, buyer, load)).toEqual({ ok: true })
     assertDatabaseHas('payments', { order_id: orderId, status: 'succeeded' })
-    assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'payout', amount_cents: -981, currency: 'eur' })
+    assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'payout', amount_cents: -1000, currency: 'eur' })
     const cancellation = await db.transaction(() => recordOrderCancellation(orderId, null), sqliteWriteOptions())
 
     const refundIntent = { ...intent, latest_charge: chargeId, transfer_data: intent.transfer_data!, application_fee_amount: intent.application_fee_amount! }
@@ -1444,7 +1445,7 @@ describe('Stripe destination checkout', () => {
     expect(requests).toBe(1)
     assertDatabaseHas('delivery_cancellations', { id: cancellation.id, payment_state: 'refunded' })
     assertDatabaseHas('payments', { order_id: orderId, status: 'refunded', refund_amount: intent.amount })
-    assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'payout', amount_cents: 981, external_reference: transferId, description_key: 'stripe_transfer_reversal' })
+    assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'payout', amount_cents: 1000, external_reference: transferId, description_key: 'stripe_transfer_reversal' })
     expect(await statementFor('business', businessId)).toMatchObject({ outstandingCents: 0, paidOutCents: 0, pendingCents: 0 })
     expect(database.connection().query("SELECT count(*) AS count FROM ledger_entries WHERE kind = 'payout'").get()).toEqual({ count: 2 })
   })

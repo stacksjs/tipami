@@ -187,7 +187,6 @@ export default defineScreenshotConfig({
       'resources/views/errors/404.stx': 'HTTP 404 fallback view rendered for unmatched routes.',
       'resources/views/layouts/default.stx': 'Shared STX layout wrapper rather than a standalone route.',
       'resources/views/layouts/marketing.stx': 'Shared STX marketing layout wrapper rather than a standalone route.',
-      'resources/views/partials/theme.stx': 'Shared theme partial included by pages rather than a standalone route.',
     },
   },
   inputs: [

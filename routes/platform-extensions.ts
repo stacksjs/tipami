@@ -1,3 +1,4 @@
+import type { RequestInstance } from '@stacksjs/types'
 import { response, route } from '@stacksjs/router'
 import type { Viewer } from '../app/Actions/Account/access'
 import { businessesFor, can, canActOnBusiness } from '../app/Actions/Account/access'
@@ -58,19 +59,19 @@ async function readJsonBody(request: any): Promise<Record<string, any>> {
   return request?.body ?? {}
 }
 
-async function readUploadBytes(request: any): Promise<{ bytes: Uint8Array, fields: Record<string, string> } | null> {
-  const ct = String(request?.headers?.get?.('content-type') ?? '').toLowerCase()
-  if (ct.includes('multipart/form-data') && typeof request?.formData === 'function') {
-    const form = await request.formData()
-    const file = form.get('photo') ?? form.get('file')
-    const fields: Record<string, string> = {}
-    for (const [k, v] of form.entries()) {
-      if (typeof v === 'string')
-        fields[k] = v
+async function readUploadBytes(request: RequestInstance): Promise<{ bytes: Uint8Array, fields: Record<string, string> } | null> {
+  const contentType = request.headers.get('content-type')?.toLowerCase() ?? ''
+  if (contentType.includes('multipart/form-data')) {
+    const file = request.file('photo') ?? request.file('file')
+    if (!file)
+      return null
+    const fields: Record<string, string> = Object.create(null)
+    for (const [key, value] of Object.entries(request.formBody ?? {})) {
+      const field = Array.isArray(value) ? value.at(-1) : value
+      if (typeof field === 'string')
+        fields[key] = field
     }
-    if (file && typeof (file as Blob).arrayBuffer === 'function')
-      return { bytes: new Uint8Array(await (file as Blob).arrayBuffer()), fields }
-    return null
+    return { bytes: new Uint8Array(await file.arrayBuffer()), fields }
   }
   if (typeof request?.arrayBuffer === 'function') {
     const buf = new Uint8Array(await request.arrayBuffer())
