@@ -35,6 +35,7 @@ const regionSlug = state('los-angeles')
 const loading = state(true)
 const { refreshing, pullRefresh } = useNativePullRefresh(load)
 const error = state('')
+const catalogFailed = state(false)
 const places = state<any[]>([])
 const activeOrder = state<any>(null)
 // Who has been eating where around here: activity feed, local tasters, and curated lists.
@@ -207,10 +208,11 @@ async function load() {
     if (!listRes.ok)
       throw new Error('Nearby places are unavailable')
     places.set(Array.isArray(listRes.body?.data) ? listRes.body.data : [])
+    catalogFailed.set(false)
   }
   catch {
     if (active && version === loadVersion)
-      error.set('native.browse.load_failed')
+      catalogFailed.set(true)
   }
   finally {
     if (active && version === loadVersion)
@@ -287,6 +289,12 @@ onMount(() => {
   <NativeDesktopChrome active="home" @refresh="load()" />
   <ScrollView class="flex-1 pb-8" :refreshing="refreshing" @refresh="pullRefresh()" testID="native-home-scroll">
     <View :class="ui.desktopWrap">
+    <View :if="catalogFailed()" class="mx-4 mt-4 gap-2">
+      <Text :text="copy.t('native.browse.load_failed')" :class="ui.danger" />
+      <Pressable :class="ui.secondary" :disabled="loading()" @click="!loading() && load()" testID="native-home-retry">
+        <Text :class="ui.secondaryText" :text="copy.t(loading() ? 'common.loading' : 'common.retry')" />
+      </Pressable>
+    </View>
     <View :show="activeOrder" testID="native-home-active-order-shell">
       <ActiveOrderBanner
         testID="native-home-active-order"
@@ -385,11 +393,6 @@ onMount(() => {
     </ScrollView>
 
     <Text :show="error" :text="error() && copy.t(error())" :class="ui.danger" class="mt-4 mx-4" testID="native-home-error" />
-    <Pressable :if="!loading() && error() === 'native.browse.load_failed'" :class="ui.secondary" class="mt-2 mx-4"
-      @click="load()" testID="native-home-retry"
-    >
-      <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
-    </Pressable>
 
     {{-- Screenshot 3: Dine-Out Map Preview + Most Booked + Membership Pass Ticket --}}
     <View :show="mostBooked().length > 0" class="gap-3 mt-5" testID="native-home-dine-out">

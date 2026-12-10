@@ -101,12 +101,18 @@ async function recover(screen: CatalogScreen, locale: AcceptanceLocale) {
     const tap = await device.tapNode(target)
     retryTrace.push({ at, locale, screen, phase: `Retry before HTTP ${status}`, bounds: target.bounds, tap })
   }
-  await probe.finish()
   const screenIds = ['native-home-scroll', discoverViewport, 'native-place-scroll']
   async function traceScreen(phase: string) {
     const nodes = await device.uiNodes()
     const reportedScreens = screenIds.filter(id => nodes.some(node => node['resource-id'] === id))
     retryTrace.push({ at: Date.now(), locale, screen, phase, reportedScreens })
+  }
+  try {
+    await probe.finish()
+  }
+  catch (error) {
+    await traceScreen('catalog response missing')
+    throw error
   }
   await traceScreen('catalog response received')
   try {

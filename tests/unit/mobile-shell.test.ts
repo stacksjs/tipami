@@ -311,10 +311,19 @@ for (const [name, retryId] of [['Home', 'native-home-retry'], ['Discover', 'nati
         expect(screen.texts()).toContain(label)
         expect(catalogRequests).toHaveLength(1)
         screen.press(screen.byTestID(retryId)!)
-        await screen.waitFor(() => catalogRequests.length === 2 && Boolean(screen.byTestID(retryId)), `${locale} restores Retry after another failure`)
+        await screen.waitFor(() => catalogRequests.length === 2
+          && screen.byTestID(retryId) && !screen.byTestID(retryId)?.props.disabled, `${locale} restores Retry after another failure`)
         expect(screen.texts()).toContain(label)
-        screen.press(screen.byTestID(retryId)!)
-        await screen.waitFor(() => catalogRequests.length === 3 && !screen.byTestID(retryId), `${locale} hides Retry while loading`)
+        const retry = screen.byTestID(retryId)!
+        screen.press(retry)
+        await screen.waitFor(() => catalogRequests.length === 3, `${locale} requests the catalog again`)
+        if (name === 'Home') {
+          expect(screen.byTestID(retryId)?.id).toBe(retry.id)
+          expect(screen.byTestID(retryId)?.props.disabled).toBe(true)
+        }
+        else {
+          expect(screen.byTestID(retryId)).toBeUndefined()
+        }
         recovered.resolve()
         await screen.waitFor(() => screen.texts().includes('Fixture Kitchen'), `${locale} displays the recovered catalog in place`)
         expect(screen.byTestID(retryId)).toBeUndefined()
