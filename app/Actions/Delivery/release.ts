@@ -76,7 +76,7 @@ export async function releaseAssignment(routeId: number, userId: number, input: 
     await db.updateTable('delivery_stops').set({ status: 'skipped', updated_at: now }).where('delivery_route_id', '=', routeId).execute()
     await db.updateTable('delivery_routes').set({ status: 'cancelled', completed_at: now, updated_at: now }).where('id', '=', routeId).execute()
     await db.updateTable('ledger_entries').set({ party_id: 0 }).where('order_id', '=', current.orderId)
-      .where('party_type', '=', 'courier').where('kind', 'in', ['delivery_fee', 'tip']).execute()
+      .where('party_type', '=', 'courier').where('kind', 'in', ['delivery_fee', 'tip', 'tax_withheld']).execute()
 
     // Reverse any peak-demand incentive awarded to the releasing courier so bonuses never compound across reassignments.
     const releasedIncentives = await db.selectFrom('ledger_entries')

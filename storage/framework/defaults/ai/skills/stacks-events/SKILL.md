@@ -27,8 +27,8 @@ Use the native event bus for process-local application and model events. Use
 
 Payloadless events are supported by the emitter. Exact handlers receive the
 payload; wildcard and glob handlers receive `(eventName, payload)`. In a glob,
-`*` is any run of characters and `.` any one character (`*.created` matches
-`user:created`); every other character is literal.
+`*` is a wildcard matching any run of characters and `.` is literal (use
+`*:created` to match `user:created` or `*.created` to match `user.created`).
 
 `emitter.on(name, handler, { priority })` sorts higher priorities first
 within each handler bucket. A priority belongs to that one registration, so
@@ -58,7 +58,11 @@ dispatch('invoice:settled', { id: 1, total: 1200 })
 ~~~
 
 Built-in auth names include `user:registered`, `user:logged-in`,
-`user:logged-out`, `user:password-reset` and `user:password-changed`.
+`user:login-failed`, `user:logged-out`, `user:password-reset` and
+`user:password-changed`, with the role, permission, token, API key and
+account status (`user:disabled`, `user:enabled`) events in `SECURITY_EVENTS` (`core/auth/src/security-events.ts`). `@stacksjs/auth`
+announces those after the change commits, and records them in
+`security_events` under a compliance profile; see `stacks-auth`.
 Read their payload types from `core/events/src/index.ts` rather than guessing.
 
 ## Application listeners

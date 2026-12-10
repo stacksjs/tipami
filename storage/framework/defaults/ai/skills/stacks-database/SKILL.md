@@ -12,7 +12,7 @@ allowed-tools: Read Edit Write Bash Grep Glob
 - Database package: `storage/framework/core/database/src/`
 - Configuration: `config/database.ts`
 - QB config: `config/query-builder.ts`
-- Migrations: `database/migrations/` (262 migration files, `.sql` format)
+- Migrations: `database/migrations/` (263 migration files, `.sql` format)
 - QB state: `.qb/`
 - ORM: `storage/framework/orm/`
 
@@ -23,6 +23,7 @@ database/src/
 ├── driver-config.ts   # Driver types, defaults, validation, env detection
 ├── defaults.ts        # DB_HOST_DEFAULT, DB_PORTS, DB_NAMES, DB_USERS constants
 ├── utils.ts           # Lazy `db` proxy (main query builder entry point)
+├── tls.ts             # resolveDatabaseTls: one TLS rule for every server connection
 ├── types.ts           # sql template tag, Generated/Insertable/Updateable types
 ├── sql-helpers.ts     # Cross-dialect helpers (now/boolTrue/param/etc.)
 ├── migrations.ts      # runDatabaseMigration, resetDatabase, generateMigrations
@@ -126,8 +127,10 @@ const orderId = db.transaction((tx) => {
   contend for one row. A statement that needs nothing held still answers in
   place, and with synchronous callbacks nothing is ever held.
 - Inside a transaction callback `db.` is the transaction: a `db.selectFrom(...)`
-  there runs on the transaction's connection, as `tx.selectFrom(...)` does. A
-  model call does not (see Gotchas).
+  there runs on the transaction's connection, as `tx.selectFrom(...)` does.
+  `Model` calls inside `db.transaction()` also join the active transaction via
+  `AsyncLocalStorage` on SQLite, PostgreSQL, and MySQL (not measured on libSQL;
+  see Gotchas).
 - On SQLite there is one connection. A transaction whose callback is `async`
   holds it until it settles, so a transaction that starts meanwhile queues
   behind it and is a promise whatever its own callback does. With only
@@ -405,7 +408,6 @@ SQLite's SQL on a Turso or `sqld` server. Configure `TURSO_DATABASE_URL`
 - Transaction defaults: 2 retries, `read committed` isolation, with exponential backoff + jitter
 - The ORM lives in TWO locations: `storage/framework/core/orm/` (package) and `storage/framework/orm/` (implementation)
 
-
 ## Driver conformance and topology
 
 Read `storage/framework/core/config/src/capabilities.ts` before selecting a
@@ -421,7 +423,6 @@ measured on libSQL); no embedded replicas or native
 file backup are provided. Scheduler locks remain per host. Read the registry's
 provider versions and retained evidence rather than equating an available adapter
 with an unrestricted supported service.
-
 
 ## SQL fragments and temporal values
 
@@ -483,6 +484,12 @@ A lease's unique owner scope must include the resource binding where applicable.
 
 Read [Audit hash chains](AUDIT-CHAINS.md) when writing, migrating, verifying,
 exporting, or pruning model and privileged-access audit records.
+
+## TLS to the server
+
+Read [TLS to the database server](TLS.md) when changing how a connection to
+MySQL, Postgres, SingleStore or Vitess is opened, `DB_SSL`, or the TLS a
+compliance profile requires where the app is deployed.
 
 ## Backups
 

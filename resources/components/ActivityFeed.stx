@@ -13,7 +13,6 @@ export const filters = $props.filters === true || $props.filters === 'true'
 export const pageSize = Number($props.pageSize || 6)
 
 const strBefore = t('activity.reviewed_before')
-const strAfter = t('activity.reviewed_after')
 const strList = t('activity.list_before')
 const strCheckin = t('social.ate_here')
 const strVerified = t('review.verified')
@@ -272,7 +271,6 @@ void load()
             <a :if="item.person.handle" :href="personPath(item.person.handle)">{{ item.person.name }}</a><strong :if="!item.person.handle">{{ item.person.name }}</strong>
             {{ strBefore }}
             <a :href="placePath(item.place.slug)">{{ item.place.name }}</a>
-            {{ strAfter }}
           </p>
           <p :if="item.kind === 'list'" class="activity-line">
             <a :if="item.person.handle" :href="personPath(item.person.handle)">{{ item.person.name }}</a><strong :if="!item.person.handle">{{ item.person.name }}</strong>

@@ -7,6 +7,8 @@ const descriptions = {
   dine_staff_tip: { kind: 'tip', text: 'Dine-in staff tip' },
   party_tax: { kind: 'tax_collected', text: 'Sales tax held for remittance' },
   tax_inside: { kind: 'tax_withheld', text: 'Tax inside the menu price' },
+  platform_tax_inside: { kind: 'tax_withheld', text: 'Tax included in the service fee' },
+  delivery_tax_inside: { kind: 'tax_withheld', text: 'Tax included in the delivery fee' },
   order_cancellation: { kind: 'refund', text: 'Order cancellation' },
   checkout_wallet_funding: { kind: 'adjustment', text: 'Wallet credit applied' },
   dine_share_refund: { kind: 'refund', text: 'Dine-in share refund' },

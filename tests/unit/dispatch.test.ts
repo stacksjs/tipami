@@ -350,12 +350,13 @@ describe('market coverage', () => {
       { currency: 'usd', kind: 'delivery_fee', amount_cents: 400 },
       { currency: 'eur', kind: 'delivery_fee', amount_cents: 550 },
       { currency: 'eur', kind: 'tip', amount_cents: 250 },
+      { currency: 'eur', kind: 'tax_withheld', amount_cents: -88, description_key: 'delivery_tax_inside' },
     ].map(row => ({ ...row, uuid: crypto.randomUUID(), party_id: courierId, party_type: 'courier' })))
 
     expect((await consoleFor(courierId))?.earnings).toEqual({
       deliveries: 0,
       amounts: [
-        { currency: 'eur', feeCents: 550, tipCents: 250 },
+        { currency: 'eur', feeCents: 462, tipCents: 250 },
         { currency: 'usd', feeCents: 400, tipCents: 0 },
       ],
     })
@@ -501,6 +502,7 @@ describe('the money', () => {
     for (const row of [
       { party_type: 'courier', party_id: 0, kind: 'delivery_fee', amount_cents: 400 },
       { party_type: 'courier', party_id: 0, kind: 'tip', amount_cents: 300 },
+      { party_type: 'courier', party_id: 0, kind: 'tax_withheld', amount_cents: -64 },
       { party_type: 'business', party_id: businessId, kind: 'order_revenue', amount_cents: 1000 },
     ]) {
       database.seed('ledger_entries', [{
@@ -517,6 +519,7 @@ describe('the money', () => {
 
     assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'delivery_fee', party_id: courierId })
     assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'tip', party_id: courierId })
+    assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'tax_withheld', party_id: courierId })
   })
 
   test('and nobody else\'s rows are touched', async () => {

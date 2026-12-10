@@ -752,10 +752,11 @@ describe('the ledger', () => {
 
     const withheld = database
       .connection()
-      .query<{ amount_cents: number }, [number]>("SELECT amount_cents FROM ledger_entries WHERE order_id = ? AND kind = 'tax_withheld'")
+      .query<{ cents: number }, [number]>("SELECT SUM(amount_cents) AS cents FROM ledger_entries WHERE order_id = ? AND kind = 'tax_withheld'")
       .get(result.orderId)
 
-    expect(withheld!.amount_cents).toBeLessThan(0)
+    expect(withheld!.cents).toBe(-result.pricing.taxCents)
+    assertDatabaseHas('ledger_entries', { order_id: result.orderId, party_type: 'platform', kind: 'tax_withheld', description_key: 'platform_tax_inside' })
   })
 
   test('is written in the market\'s own currency', async () => {

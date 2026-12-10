@@ -47,7 +47,7 @@ export const ledgerSettlement = `
       WHERE orders.id = ledger.order_id AND orders.status NOT IN ('CANCELLED', 'REFUNDED')
         AND ((stripe.id IS NOT NULL AND stripe.stripe_transfer_id IS NULL) OR (${unconfirmedOrderPayment}))
     ) THEN 'pending'
-    WHEN ledger.party_type <> 'courier' OR ledger.kind NOT IN ('delivery_fee', 'tip')
+    WHEN ledger.party_type <> 'courier' OR ledger.kind NOT IN ('delivery_fee', 'tip', 'tax_withheld')
       OR ledger.order_id IS NULL THEN 'available'
     WHEN EXISTS (
       SELECT 1 FROM delivery_stops AS dropoff

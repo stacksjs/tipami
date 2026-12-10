@@ -1410,6 +1410,8 @@ earnings:
   tips: Trinkgeld
   sales_tax: Umsatzsteuer
   tax_inside: Im Preis enthaltene Steuer
+  platform_tax_inside: In der Servicegebühr enthaltene Steuer
+  delivery_tax_inside: In der Liefergebühr enthaltene Steuer
   service_fee: Servicegebühr
   paid_out: Ausgezahlt
   owed_to: Betrieben und Kurieren geschuldet
@@ -2486,7 +2488,6 @@ activity:
   filter_label: "Aktivität anzeigen für"
   all: "Alles"
   reviewed_before: "hat eine Bewertung geschrieben für"
-  reviewed_after: ""
   list_before: "hat eine Liste angelegt:"
   list_places: "{count} Orte"
   more_photos: "{count} weitere"

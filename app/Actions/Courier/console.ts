@@ -270,10 +270,10 @@ async function courierEarnings(courierId: number): Promise<CourierConsole['earni
         SELECT lower(ledger.currency) AS currency, ledger.kind, ledger.amount_cents, ${ledgerSettlement} AS settlement
         FROM ledger_entries AS ledger
         WHERE ledger.party_type = 'courier' AND ledger.party_id = ?
-          AND ledger.kind IN ('delivery_fee', 'tip')
+          AND ledger.kind IN ('delivery_fee', 'tip', 'tax_withheld')
       )
       SELECT currency,
-        SUM(CASE WHEN kind = 'delivery_fee' AND settlement = 'available' THEN amount_cents ELSE 0 END) AS feeCents,
+        SUM(CASE WHEN kind IN ('delivery_fee', 'tax_withheld') AND settlement = 'available' THEN amount_cents ELSE 0 END) AS feeCents,
         SUM(CASE WHEN kind = 'tip' AND settlement = 'available' THEN amount_cents ELSE 0 END) AS tipCents
       FROM settled
       GROUP BY currency

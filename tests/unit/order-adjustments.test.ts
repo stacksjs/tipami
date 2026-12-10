@@ -129,7 +129,8 @@ async function whole(orderId: number): Promise<Record<string, any>> {
   if (plan && !plan.stripe_charge_id) {
     expect(plan.total_cents).toBe(order.total_amount)
     expect(plan.merchant_cents + plan.platform_cents + plan.courier_cents + plan.tax_cents).toBe(order.total_amount)
-    expect(plan.courier_cents).toBe(deliveryParty === 'courier' ? order.delivery_fee + order.tip_amount : 0)
+    expect(plan.courier_cents).toBe(rows.filter(row => row.party_type === 'courier').reduce((sum, row) => sum + row.amount_cents, 0))
+    expect(plan.platform_cents).toBe(rows.filter(row => row.party_type === 'platform').reduce((sum, row) => sum + row.amount_cents, 0))
     expect(plan.merchant_cents).toBe(rows.filter(row => row.party_type === 'business').reduce((sum, row) => sum + row.amount_cents, 0))
   }
   return order
@@ -249,6 +250,25 @@ describe('an order nobody has paid for yet is simply changed', () => {
       expect(after.tax_amount).toBeGreaterThan(before.tax_amount)
     })
   }
+
+  test('reprices older unpaid inclusive orders from the tax already on their ledger', async () => {
+    const fixture = shop({ tax: 'inclusive' })
+    const placed = await place(fixture)
+    const before = orderRow(placed.orderId)
+    const connection = database.connection()
+    connection.query("DELETE FROM ledger_entries WHERE order_id = ? AND description_key IN ('platform_tax_inside', 'delivery_tax_inside')").run(placed.orderId)
+    connection.query("UPDATE ledger_entries SET amount_cents = ?, description_key = NULL WHERE order_id = ? AND description_key = 'tax_inside'").run(-before.tax_amount, placed.orderId)
+
+    const result = await requestAdjustment(placed.trackingToken, buyer, { kind: 'priority' }, provider().load)
+    expect(result).toMatchObject({ ok: true })
+    const after = await whole(placed.orderId)
+    const entries = ledger(placed.orderId).filter(row => row.kind === 'tax_withheld')
+    expect(entries.reduce((sum, row) => sum + row.amount_cents, 0)).toBe(-after.tax_amount)
+    expect(entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ party_type: 'platform', description_key: 'platform_tax_inside', amount_cents: expect.any(Number) }),
+      expect.objectContaining({ party_type: 'courier', description_key: 'delivery_tax_inside', amount_cents: expect.any(Number) }),
+    ]))
+  })
 
   test('something added is priced from the menu, joins the order, and moves everything derived from the food', async () => {
     const fixture = shop()

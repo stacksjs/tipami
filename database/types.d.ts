@@ -1724,6 +1724,25 @@ declare module '@stacksjs/database' {
       receipt: string | null
       order_id: number
     }
+    order_issue_reimbursements: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      order_issue_id: number
+      order_id: number
+      customer_id: number
+      original_stripe_refund_id: string
+      method: "wallet_credit" | "external_transfer"
+      amount_cents: number
+      currency: string
+      reference: string
+      store_credit_id: number | null
+      operator_user_id: number
+      note: string
+      reimbursed_at: string
+    }
     order_issues: {
       // columns
       id: number
@@ -2914,6 +2933,7 @@ declare module '@stacksjs/database' {
       email_verified_at: string | null
       password_changed_at: string | null
       last_login_at: string | null
+      disabled_at: string | null
       two_factor_secret: string | null
       two_factor_enabled: number | null
       two_factor_last_used_step: number | null

@@ -558,7 +558,7 @@ async function price(subject: Subject, change: Change, buyer: Buyer | null, now:
 }
 
 function merchantShare(pricing: Pricing): number {
-  return pricing.split.businessCents - (pricing.taxMode === 'inclusive' ? pricing.taxCents : 0)
+  return orderLedgerShares(pricing).reduce((total, row) => total + (row.partyType === 'business' ? row.cents : 0), 0)
 }
 
 /* ------------------------------------------------------------- applying -- */
@@ -609,9 +609,28 @@ async function apply(subject: Subject, priced: Priced, change: Change, uuid: str
     .where('kind', 'in', ['delivery_fee', 'tip']).select(['party_id']).orderBy('id', 'desc').executeTakeFirst() as { party_id: number } | undefined
   const partyIds = { business: Number(business.id), platform: 0, tax: 0, courier: Number(held?.party_id ?? 0) }
 
-  const before = orderLedgerShares(base)
-  for (const [index, share] of orderLedgerShares(next).entries()) {
-    const difference = share.cents - before[index]!.cents
+  const before = new Map(orderLedgerShares(base).map(share => [share.key, share]))
+  const after = new Map(orderLedgerShares(next).map(share => [share.key, share]))
+  // Reprice unpaid orders against their actual withheld amounts. Older orders
+  // assigned all inclusive tax to the merchant. Paid orders keep their
+  // historical allocation and only record the change from the new price.
+  const recordedTax = subject.payment.state !== 'paid' && base.taxMode === 'inclusive'
+    ? await db.selectFrom('ledger_entries').where('order_id', '=', orderId)
+        .where('kind', '=', 'tax_withheld').select(['description_key', 'amount_cents']).execute()
+    : null
+  const taxByKey = new Map<string, number>()
+  for (const row of recordedTax ?? []) {
+    const key = row.description_key ?? 'tax_inside'
+    taxByKey.set(key, (taxByKey.get(key) ?? 0) + Number(row.amount_cents))
+  }
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    const previous = before.get(key)
+    const updated = after.get(key)
+    const share = updated ?? previous!
+    const previousCents = recordedTax && share.kind === 'tax_withheld'
+      ? taxByKey.get(key) ?? 0
+      : previous?.cents ?? 0
+    const difference = (updated?.cents ?? 0) - previousCents
     if (difference === 0)
       continue
 
@@ -846,7 +865,7 @@ async function amendThenApply(
 
   const putBack = async () => {
     try {
-      await provider.amend(intentId, priced.base.totalCents, fee(priced.base) ?? undefined)
+      await provider.amend(intentId, priced.base.totalCents, subject.plan ? connectFee(subject.plan) : undefined)
     }
     catch {
       // The checkout refuses an intent that does not match its order, so a

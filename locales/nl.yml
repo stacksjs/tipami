@@ -1410,6 +1410,8 @@ earnings:
   tips: Fooien
   sales_tax: Omzetbelasting
   tax_inside: Belasting in de menuprijs
+  platform_tax_inside: Belasting inbegrepen in de servicekosten
+  delivery_tax_inside: Belasting inbegrepen in de bezorgkosten
   service_fee: Servicekosten
   paid_out: Uitbetaald
   owed_to: Verschuldigd aan zaken en koeriers
@@ -2486,7 +2488,6 @@ activity:
   filter_label: "Activiteit tonen voor"
   all: "Alles"
   reviewed_before: "schreef een review over"
-  reviewed_after: ""
   list_before: "maakte een lijst:"
   list_places: "{count} plekken"
   more_photos: "nog {count}"

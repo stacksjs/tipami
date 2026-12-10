@@ -15,7 +15,7 @@ export function nativeActivityLine(copy: I18n, item: ActivityItem): string {
     ? [copy.t('activity.list_before'), item.list?.title].filter(Boolean).join(' ')
     : item.kind === 'checkin'
       ? [copy.t('social.ate_here'), item.place?.name, item.dishName ? `(${item.dishName})` : ''].filter(Boolean).join(' ')
-      : [copy.t('activity.reviewed_before'), item.place?.name, copy.t('activity.reviewed_after')].filter(Boolean).join(' ')
+      : [copy.t('activity.reviewed_before'), item.place?.name].filter(Boolean).join(' ')
 
   return [what, when].filter(Boolean).join(' · ')
 }

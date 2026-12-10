@@ -435,7 +435,7 @@ async function createRoute(
     .set({ party_id: Number(courier.id) } as never)
     .where('order_id', '=', orderId)
     .where('party_type', '=', 'courier')
-    .where('kind', 'in', ['delivery_fee', 'tip'])
+    .where('kind', 'in', ['delivery_fee', 'tip', 'tax_withheld'])
     .execute()
 
   return { ok: true, routeId, courierId: Number(courier.id), courierName: String(courier.name) }

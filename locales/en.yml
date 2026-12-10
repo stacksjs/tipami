@@ -1411,6 +1411,8 @@ earnings:
   tips: Tips
   sales_tax: Sales tax
   tax_inside: Tax inside the menu price
+  platform_tax_inside: Tax included in the service fee
+  delivery_tax_inside: Tax included in the delivery fee
   service_fee: Service fee
   paid_out: Paid out
   owed_to: Owed to merchants and couriers
@@ -2488,7 +2490,6 @@ activity:
   filter_label: "Show activity for"
   all: "Everything"
   reviewed_before: "wrote a review for"
-  reviewed_after: ""
   list_before: "made a list:"
   list_places: "{count} places"
   more_photos: "{count} more"

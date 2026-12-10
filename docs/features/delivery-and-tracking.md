@@ -10,7 +10,7 @@ Platform delivery dispatch is orchestrated by `app/Actions/Delivery/dispatch.ts`
 
 1. When a merchant advances a `DELIVERY` order (where `self_delivery = 0`) to `SHIPPED`, `offerReadyDeliveries()` selects the nearest active courier assigned to that market who has no pending offer and has not already declined or timed out on that order (or retry round).
 2. Tipami inserts a pending row in `delivery_offers` expiring in **60 seconds** and schedules an `ExpireDeliveryOffer` job on the `delivery-offers` queue.
-3. The courier sees the pickup business name, pickup address, and countdown in their [Courier Console](/apps/merchant-and-courier-portals#courier-console) and responds via `POST /api/delivery-offers/{id}/respond`:
+3. The courier sees the pickup business name, pickup address, and countdown in their [Courier Console](/apps/merchant-and-courier-portals#courier-portal) and responds via `POST /api/delivery-offers/{id}/respond`:
    - **Accept:** Creates a `delivery_routes` row (recording the courier's `vehicle_type`) with two sequential `delivery_stops` (sequence `1` = `pickup`, sequence `2` = `dropoff`), transitions the courier to `on_delivery`, and attributes provisional `delivery_fee` and `tip` ledger entries to that courier.
    - **Decline or expire:** Marks the offer `declined` or `expired` and immediately offers the delivery to the next nearest eligible courier.
 4. Taking a courier off shift or removing their market coverage inside a transaction automatically withdraws any pending offer and re-dispatches the order.

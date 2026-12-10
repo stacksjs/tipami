@@ -4,6 +4,7 @@ import process from 'node:process'
 import { db } from '@stacksjs/database/runtime'
 import { env } from '@stacksjs/env'
 import { ledgerDescription } from '../Money/entry-description'
+import { orderLedgerShares } from '../Order/ledger-shares'
 import { sandboxKeys } from './sandbox'
 
 export type OrderConnectPayment = NonNullable<Awaited<ReturnType<typeof orderConnectPayment>>>
@@ -61,9 +62,10 @@ type OrderConnectDestination = NonNullable<Awaited<ReturnType<typeof orderConnec
 /** The settlement shares and tenders of one authoritative checkout price. */
 export function connectAllocation(pricing: Pricing, walletCreditCents: number) {
   const taxCents = pricing.taxCents
-  const merchantCents = pricing.split.businessCents - (pricing.taxMode === 'inclusive' ? taxCents : 0)
-  const platformCents = pricing.split.platformCents
-  const courierCents = pricing.split.courierCents
+  const shares = { business: 0, platform: 0, courier: 0, tax: 0 }
+  for (const share of orderLedgerShares(pricing))
+    shares[share.partyType] += share.cents
+  const { business: merchantCents, platform: platformCents, courier: courierCents } = shares
   const totalCents = pricing.totalCents
   const cashCents = totalCents - walletCreditCents
   if (![merchantCents, platformCents, courierCents, taxCents, totalCents, cashCents, walletCreditCents].every(cents => Number.isSafeInteger(cents) && cents >= 0)

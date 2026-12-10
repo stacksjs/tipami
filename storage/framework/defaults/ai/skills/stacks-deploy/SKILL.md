@@ -28,9 +28,9 @@ Read the repo's own `config/cloud.ts` before assuming a target. This repo uses `
 Server mode (the default `mode`) is one box on every provider: Hetzner, `ssh` and AWS share the box
 pipeline, with a release tarball per site, systemd units, the declared `managedServices` and the
 rpx gateway in front. Hetzner and `ssh` are reached over SSH; an EC2 instance is booted without a
-key pair and reached over SSM, so it needs an instance profile granting
-`AmazonSSMManagedInstanceCore` (`infrastructure.compute.server.iamInstanceProfile`). Serverless AWS
-is a different pipeline entirely, and the CloudFormation path refuses a server-mode config.
+key pair and reached over SSM, as the role `<slug>-<environment>-box` the deploy creates for it:
+the agent's policy and read access to the app's own releases. Serverless AWS is a different
+pipeline entirely, and the CloudFormation path refuses a server-mode config.
 
 ## Quick Deploy
 
@@ -73,7 +73,9 @@ keep their existing behavior; dry-run previews remain read-only.
 **AWS server mode** (`provider: 'aws'`, `mode: 'server'`)
 
 1. AWS credentials: `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`, `AWS_PROFILE`, or `~/.aws/credentials`
-2. An instance profile for SSM in `infrastructure.compute.server.iamInstanceProfile`
+2. Credentials that may create IAM roles and instance profiles, because the deploy creates the
+   box's role. `infrastructure.compute.server.iamInstanceProfile` names a profile of your own
+   instead; `docs/compliance/infrastructure.md` lists what it must allow
 3. `cloud.attachTo` is not supported on AWS yet, and the mail tenant is only reconciled on a mail
    server named by `email.server.attachTo` (its script carries passwords, which SSM would keep)
 
@@ -266,6 +268,15 @@ It needs `@stacksjs/ts-cloud` 0.16.126 or newer and says so on an older one.
   shipped as written, and a site with a wildcard alias (`*.example.com`) keeps the two Porkbun
   keys because its certificate renews on the box with them. A box deployed before this keeps
   the old keys in `shared/.env` until its next deploy rewrites the file
+- `buddy deploy:rollback` and `buddy deploy:preview` (deploy and `--remove`) read the same
+  encrypted file the deploy does, through `loadDeploymentEnvironment` in
+  `core/buddy/src/deploy-environment.ts`: `.env.<environment>` for a rollback, `.env.preview` for
+  a preview. The provider credentials and `DEPLOY_SSH_KEY` in it reach ts-cloud decrypted, the
+  key as a temporary identity file, so `DOTENV_PRIVATE_KEY_<ENVIRONMENT>` is the only secret the
+  generated workflow's rollback step needs. The rollback has no `--env-file`; a deploy made
+  with one is rolled back with its credentials exported in the shell. A key path declared in
+  `config/cloud.ts` (`hetzner.sshPrivateKeyPath`, `ssh.hosts[].privateKeyPath`) still wins over
+  `DEPLOY_SSH_KEY` inside ts-cloud's rollback
 - A failover replica bucket (`infrastructure.storage.<name>.failover`) lives outside the stack, so
   `buddy cloud:remove` leaves it, and its data, behind on purpose
 - On Hetzner and SSH, each deploy is a new release directory, and only the database and
