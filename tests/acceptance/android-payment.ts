@@ -665,18 +665,28 @@ try {
 
     chrome.stage = 'payment-return'
     const beforeReturn = await returnState()
-    console.log('Paid checkout before using Return to Tipami', beforeReturn)
+    console.log('Paid checkout at the handoff to Tipami', beforeReturn)
     try {
-      const link = await device.visible(returnLabel, 'down', true)
-      assert.equal(link.package, 'com.android.chrome', 'Return to Tipami is visible in Chrome')
-      returnTappedAt = Date.now()
-      await device.tapNode(link)
+      // The confirmation page opens Tipami automatically when Chrome allows
+      // the navigation. Some browser builds leave the manual link on screen.
+      const destination = await device.visible(/^(?:Return to Tipami|Order received)$/, 'down', true, undefined, (node) => {
+        if (node.package === chromePackage)
+          return node.text === returnLabel || node['content-desc'] === returnLabel
+        return node.package === packageName && node.text === 'Order received'
+      })
+      if (destination.package === chromePackage) {
+        returnTappedAt = Date.now()
+        await device.tapNode(destination)
+        console.log('The system browser confirmed the charge and opened Return to Tipami.')
+      }
+      else {
+        console.log('The system browser confirmed the charge and Tipami reopened to the paid receipt.')
+      }
     }
     catch (error) {
-      console.log('Android payment return control could not be pressed', await returnState())
+      console.log('Android did not reach either payment return control', await returnState())
       throw error
     }
-    console.log('The system browser confirmed the charge and opened Return to Tipami.')
   }
   finally {
     // Keep browser evidence to status codes, UI state, and trusted input counts.
