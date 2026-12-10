@@ -28,6 +28,7 @@ let checkingCardPhotos = false
 let noPhotoResponses = 0
 
 const narrowTrace: (Record<string, string | number>)[] = []
+const retryTrace: { at: number, locale: AcceptanceLocale, screen: CatalogScreen, phase: string, bounds?: string, tap?: { x: number, y: number }, reportedScreens?: string[] }[] = []
 let narrowCase = ''
 
 function traceNarrowStep(step: string) {
@@ -95,10 +96,26 @@ async function recover(screen: CatalogScreen, locale: AcceptanceLocale) {
     await device.visible(retryId, 'down', true, undefined, undefined, viewport)
     await device.visible(retryLabel)
     probe.next(status)
-    await device.press(retryId)
+    const target = await device.visible(retryId, undefined, true)
+    const at = Date.now()
+    const tap = await device.tapNode(target)
+    retryTrace.push({ at, locale, screen, phase: `Retry before HTTP ${status}`, bounds: target.bounds, tap })
   }
   await probe.finish()
-  await device.visible(screen === 'home' ? 'native-home-partner-card' : 'native-discover-card', 'down', false, undefined, undefined, viewport)
+  const screenIds = ['native-home-scroll', discoverViewport, 'native-place-scroll']
+  async function traceScreen(phase: string) {
+    const nodes = await device.uiNodes()
+    const reportedScreens = screenIds.filter(id => nodes.some(node => node['resource-id'] === id))
+    retryTrace.push({ at: Date.now(), locale, screen, phase, reportedScreens })
+  }
+  await traceScreen('catalog response received')
+  try {
+    await device.visible(screen === 'home' ? 'native-home-partner-card' : 'native-discover-card', 'down', false, undefined, undefined, viewport)
+  }
+  catch (error) {
+    await traceScreen('listing assertion failed')
+    throw error
+  }
   const nodes = await device.uiNodes()
   assert(!nodes.some(node => node['resource-id'] === retryId), 'Retry disappears after the catalog recovers')
   console.log(`${locale} ${screen} recovered the same catalog query after two failures.`)
@@ -253,6 +270,7 @@ finally {
   try {
     await Promise.all([
       Bun.write(resolve(artifacts, 'offline-catalog.json'), JSON.stringify(probe.evidence, null, 2)),
+      Bun.write(resolve(artifacts, 'offline-catalog-retry-trace.json'), JSON.stringify(retryTrace, null, 2)),
       Bun.write(resolve(artifacts, 'narrow-card-trace.json'), JSON.stringify(narrowTrace, null, 2)),
     ])
   }
