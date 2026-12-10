@@ -93,6 +93,12 @@ try {
 
   await cdp.send('Page.navigate', { url: `${origin}${orderSupportPath}` })
   await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${orderSupport}')?.getClientRects().length)`), 20_000, { label: 'Order Support opened for the selected order' })
+  const supportStyles = await cdp.evaluate(`(() => {
+    const queue = document.querySelector('${orderSupport}');
+    const field = document.querySelector('#marketplace-support-order');
+    return { radius: getComputedStyle(queue).borderTopLeftRadius, fieldHeight: getComputedStyle(field).minHeight };
+  })()`)
+  assert.deepEqual(supportStyles, { radius: '16px', fieldHeight: '44px' }, 'Marketplace applies its queue and input styles')
   await cdp.evaluate('window.expiredMarketplaceSession = true')
   await click(cdp, { selector: `${orderSupport} button`, text: 'Aktualisieren' })
   const signInLink = 'div[role=alert] a'

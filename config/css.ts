@@ -1,5 +1,6 @@
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 import type { ThemeRoleOverrides } from '@stacksjs/stx/theme-tokens'
+import { readFileSync } from 'node:fs'
 
 /**
  * Tipami's role tokens, read by STX on both web and native iOS/Android screens.
@@ -96,6 +97,7 @@ const theme: ThemeRoleOverrides = {
 
 export default {
   ...theme,
+  preflights: [{ getCSS: () => readFileSync(new URL('../resources/views/dashboard/marketplace.css', import.meta.url), 'utf8') }],
   content: [
     './resources/**/*.{stx,html}',
     './storage/framework/defaults/resources/views/**/*.{stx,html}',
