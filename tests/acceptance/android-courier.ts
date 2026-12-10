@@ -45,9 +45,7 @@ const courierImage = process.arch === 'arm64' ? 'system-images;android-35;google
 const { adb, uiNodes, tapNode, visible, press, enterText, open, screenshot, dispose } = await startAndroidDevice(sdk, artifactsDirectory, courierImage)
 
 async function answerLocationPermission(button: string) {
-  const choice = await waitFor(async () => (await uiNodes()).find(node =>
-    node['resource-id']?.endsWith(`:id/permission_${button}_button`),
-  ), 30_000, { label: `Android location permission ${button} button` })
+  const choice = await visible(new RegExp(`:id/permission_${button}_button$`), undefined, true)
   await tapNode(choice)
 }
 
