@@ -305,7 +305,8 @@ async function captureFailedRun(simulator: string) {
   const predicate = [
     `(process IN {"SpringBoard", "runningboardd", "launchd_sim"} AND eventMessage CONTAINS "${bundleId}")`,
     '(process == "Tipami" AND (eventMessage CONTAINS[c] "animations are idle" OR eventMessage CONTAINS[c] "main run loop idle" OR eventMessage BEGINSWITH "[craft animations]"))',
-    '(subsystem == "craft.native" AND eventMessage BEGINSWITH "[checkout tracking]")',
+    '(process == "Tipami" AND (eventMessage BEGINSWITH "[craft hybrid] app script " OR eventMessage BEGINSWITH "[craft hybrid] nativeApp "))',
+    '(subsystem == "craft.native" AND (eventMessage BEGINSWITH "[checkout tracking]" OR eventMessage BEGINSWITH "Uncaught "))',
   ].join(' OR ')
 
   async function collect(file: string, args: string[]) {
