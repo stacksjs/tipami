@@ -92,7 +92,7 @@
     "@stacksjs/stx": "^0.2.1025",
     "bun-plugin-stx": "^0.2.1025",
     "stacks": "^0.75.819",
-    "ts-images": "^0.2.37",
+    "ts-images": "^0.2.41",
     "ts-maps": "^0.5.18",
     "ts-qr-codes": "^0.1.10"
   },
@@ -106,9 +106,9 @@
   },
   "devDependencies": {
     "@iconify-json/hugeicons": "^1.2.36",
-    "@stacksjs/ts-css": "0.3.30",
+    "@stacksjs/ts-css": "0.3.31",
     "@stacksjs/ts-svg": "^0.1.8",
-    "better-dx": "^0.2.40",
+    "better-dx": "^0.2.47",
     "craft-native": "0.0.589",
     "csv-parse": "^7.0.3",
     "pmtiles": "^4.5.0"
