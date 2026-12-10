@@ -174,21 +174,28 @@ const transport = Bun.serve({
     const trace: typeof restaurantTraffic[number] | undefined = route ? { route, startedAt: Date.now() } : undefined
     if (trace)
       restaurantTraffic.push(trace)
-    const response = await fetch(upstream, {
-      method: request.method,
-      headers,
-      body: request.body,
-      redirect: 'manual',
-      signal: trackingStream ? request.signal : AbortSignal.timeout(upstreamTimeoutMs),
-    }).catch((error: unknown) => {
+    let response: Response
+    try {
+      response = await fetch(upstream, {
+        method: request.method,
+        headers,
+        body: request.body,
+        redirect: 'manual',
+        signal: trackingStream ? request.signal : AbortSignal.timeout(upstreamTimeoutMs),
+      })
+    }
+    catch (error) {
       if (trace) {
         trace.upstreamStatus = null
         trace.upstreamMs = Math.round(performance.now() - startedAt)
       }
       courier?.observeConsoleRequest(incoming.pathname, request.method, headers, null)
       courier?.positionsUnavailable(incoming.pathname, request.method)
-      throw error
-    })
+      const status = error instanceof Error && error.name === 'TimeoutError' ? 504 : 502
+      catalogAttempt?.record(status)
+      console.warn(`iOS relay ${request.method} ${incoming.pathname} failed upstream (${status})`)
+      return new Response(null, { status })
+    }
     if (trace) {
       trace.upstreamStatus = response.status
       trace.upstreamMs = Math.round(performance.now() - startedAt)
