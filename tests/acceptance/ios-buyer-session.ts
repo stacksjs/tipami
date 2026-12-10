@@ -104,7 +104,8 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
   ]
   const steps: SimulatorStep[] = [
     { command: 'back' },
-    ...guestOrders(false),
+    { command: 'expectid', text: 'native-home-scroll', seconds: 40 },
+    ...guestOrders(true),
     { command: 'shot', name: 'guest-receipt' },
     { command: 'terminate' },
     { command: 'launch' },
