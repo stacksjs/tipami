@@ -43,11 +43,16 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
     WHERE courier_id = ? AND delivery_route_id = ? AND recorded_at = ? AND latitude = ? AND longitude = ?
   `)
   const routeCount = database.query<{ count: number }, [number]>('SELECT count(*) AS count FROM courier_pings WHERE delivery_route_id = ?')
+  const matchingFixRoutes = database.query<{ routeId: number | null }, [number, string, number, number]>(`
+    SELECT delivery_route_id AS routeId FROM courier_pings
+    WHERE courier_id = ? AND recorded_at = ? AND latitude = ? AND longitude = ?
+  `)
 
   let acceptedLogin: string | undefined
   let relaunch = false
   let sessionRestored = false
   const consoleRequests: { endpoint: 'viewer' | 'console', authorization: 'fixture' | 'different' | 'missing', status: number | null }[] = []
+  const positionRequests: { status: number | null, accepted?: number, rejected?: number }[] = []
   let outage = false
   let failedUploads = 0
   let foregroundFix: CourierFix | undefined
@@ -148,7 +153,20 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
   return {
     steps,
     consoleDiagnostics() {
-      return { relaunch, loginObserved: Boolean(acceptedLogin), sessionRestored, requests: consoleRequests }
+      const foregroundRecorded = foregroundFix !== undefined
+      const foregroundStoredRoutes = foregroundFix
+        ? matchingFixRoutes.all(courierId, new Date(Math.floor(foregroundFix.timestamp)).toISOString(), foregroundFix.latitude, foregroundFix.longitude)
+          .map(row => row.routeId === null ? 'unassigned' : row.routeId === routeId ? 'assigned' : 'other')
+        : []
+      return {
+        relaunch,
+        loginObserved: Boolean(acceptedLogin),
+        sessionRestored,
+        requests: consoleRequests,
+        positionRequests,
+        foregroundRecorded,
+        foregroundStoredRoutes,
+      }
     },
     observeConsoleRequest(path: string, method: string, headers: Headers, status: number | null) {
       if (!relaunch || method !== 'GET' || (path !== '/api/me' && path !== consolePath))
@@ -164,9 +182,23 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
       if (path !== pingsPath || !outage)
         return false
       failedUploads++
+      positionRequests.push({ status: 503 })
       return true
     },
+    positionsUnavailable(path: string, method: string) {
+      if (path === pingsPath && method === 'POST')
+        positionRequests.push({ status: null })
+    },
     async observe(path: string, method: string, headers: Headers, response: Response) {
+      if (path === pingsPath && method === 'POST') {
+        const entry: typeof positionRequests[number] = { status: response.status }
+        positionRequests.push(entry)
+        if (response.ok) {
+          const receipt = await response.clone().json().catch(() => null)
+          entry.accepted = receipt?.data?.accepted
+          entry.rejected = receipt?.data?.rejected
+        }
+      }
       if (!response.ok)
         return
       if (path === '/login' && method === 'POST' && !relaunch)
@@ -187,8 +219,8 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         case 'courier-foreground-fix': {
           assert(sessionRestored, 'Courier restored the bearer from the installed app’s secure store after relaunch')
           const fix = await record(foreground)
-          await waitFor(() => stored(fix) === 1, 12_000, { label: 'Foreground position reached the active delivery route' })
           foregroundFix = fix
+          await waitFor(() => stored(fix) === 1, 12_000, { label: 'Foreground position reached the active delivery route' })
           break
         }
         case 'courier-background-fix':

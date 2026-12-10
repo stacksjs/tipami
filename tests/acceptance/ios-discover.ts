@@ -186,6 +186,7 @@ const transport = Bun.serve({
         trace.upstreamMs = Math.round(performance.now() - startedAt)
       }
       courier?.observeConsoleRequest(incoming.pathname, request.method, headers, null)
+      courier?.positionsUnavailable(incoming.pathname, request.method)
       throw error
     })
     if (trace) {
