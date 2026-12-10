@@ -115,7 +115,8 @@ on:
 
 concurrency:
   group: mobile-builds-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.head_ref || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  # Keep an active main device matrix running so its installed test evidence is retained.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
