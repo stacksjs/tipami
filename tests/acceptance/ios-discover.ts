@@ -207,6 +207,13 @@ const transport = Bun.serve({
     const result = tracking ? await tracking.observe(incoming.pathname, headers, startedAt, response) : response
     if (trace)
       trace.returnedMs = Math.round(performance.now() - startedAt)
+    if (request.method === 'GET' && incoming.pathname === '/api/businesses') {
+      // These journeys exercise new catalog responses and induced outages.
+      // Keep the seeded catalog fixture out of the simulator's HTTP cache.
+      const headers = new Headers(result.headers)
+      headers.set('Cache-Control', 'no-store')
+      return new Response(result.body, { status: result.status, statusText: result.statusText, headers })
+    }
     return result
   },
 })
