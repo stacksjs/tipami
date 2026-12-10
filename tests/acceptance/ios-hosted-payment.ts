@@ -10,6 +10,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import mobile from '../../config/mobile'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } from './android-checkout'
+import { openIosDestination } from './ios-navigation'
 import { reportPaymentAccessibility, reportPaymentConsent } from './ios-payment-accessibility'
 
 const [appPath, artifactPath] = Bun.argv.slice(2)
@@ -100,12 +101,11 @@ const fillCard: SimulatorStep[] = [
   { command: 'scrollto', text: 'Pay in test mode' },
   { command: 'tapexact', text: 'Pay in test mode' },
   { command: 'expect', text: 'Paid, in test mode', seconds: 75 },
-  { command: 'tapexact', text: 'Return to Tipami' },
 ]
 const steps: SimulatorStep[] = [
   { command: 'launch' },
   { command: 'expectid', text: 'native-home-scroll', seconds: 60 },
-  { command: 'tab', text: 'Account' },
+  ...openIosDestination('Account', true),
   { command: 'expectid', text: 'native-account-scroll', seconds: 20 },
   ...enter('native-account-email', buyerEmail),
   ...enter('native-account-password', DEMO_PASSWORD),
@@ -145,8 +145,9 @@ const steps: SimulatorStep[] = [
   ...openSheet('initial'),
   { command: 'tree', name: 'initial-payment-tree' },
   ...fillCard,
-  { command: 'scrollto', text: 'Track order' },
-  { command: 'tapexact', text: 'Track order' },
+  { command: 'expectexact', text: 'Order received', seconds: 30 },
+  { command: 'expectexact', text: amount, seconds: 20 },
+  ...press('native-checkout-track-order'),
   { command: 'expectid', text: 'native-track-scroll', seconds: 30 },
   { command: 'exec', name: 'verify-paid-order' },
   ...press('native-track-change-tip'),
