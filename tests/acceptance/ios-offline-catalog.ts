@@ -43,7 +43,9 @@ export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
       for (const [step, expectedStatus] of [['retry', 503], ['recover', 200]] as const) {
         const name = `${start}-${step}`
         steps.push(
-          { command: 'scrollto', text: retry },
+          screen === 'home'
+            ? { command: 'expectid', text: retry, seconds: 20 }
+            : { command: 'scrollto', text: retry },
           { command: 'expectexact', text: copy.t('common.retry'), seconds: 20 },
           { command: 'exec', name },
           { command: 'tapid', text: retry },

@@ -168,7 +168,8 @@ const steps: SimulatorStep[] = [
   { command: 'exec', name: 'verify-resumed-tip' },
   ...fillCard,
   { command: 'expectid', text: 'native-track-scroll', seconds: 35 },
-  { command: 'scrollto', text: nativeMoney(total + tip, '€', 'en') },
+  { command: 'expectexact', text: 'Your order was updated.', seconds: 35 },
+  { command: 'expectexact', text: nativeMoney(total + tip, '€', 'en'), seconds: 20 },
   { command: 'exec', name: 'verify-paid-tip' },
 ]
 
