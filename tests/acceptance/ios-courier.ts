@@ -11,7 +11,8 @@ import { acceptanceCopy } from './android-checkout'
 import { openIosDestination } from './ios-navigation'
 
 const foreground = [34.0257, -118.4917] as const
-const background = [34.0265, -118.4898] as const
+// A short move reflects the few seconds between the two simulated fixes.
+const background = [34.0258, -118.4916] as const
 const stopped = [34.0315, -118.4838] as const
 
 export function prepareCourierJourney(database: Database, simulator: () => string | undefined, bundleId: string, locale: AcceptanceLocale = 'en', fromHome = true) {
@@ -169,6 +170,11 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         positionRequests,
         foregroundRecorded,
         foregroundStoredRoutes,
+        backgroundRecorded: Boolean(backgroundFix),
+        backgroundDelayMs: foregroundFix && backgroundFix
+          ? Math.floor(backgroundFix.timestamp) - Math.floor(foregroundFix.timestamp)
+          : null,
+        backgroundStoredOnRoute: backgroundFix ? stored(backgroundFix) : null,
       }
     },
     observeConsoleRequest(path: string, method: string, headers: Headers, status: number | null) {
@@ -232,16 +238,18 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
           backgroundFix = await record(background)
           assert.equal(stored(backgroundFix), 0, 'The background fix has not been uploaded during the outage')
           break
-        case 'courier-reconnect':
-          assert(backgroundFix)
-          await waitFor(() => failedUploads > 0, 12_000, { label: 'The foreground app tried to replay its offline position' })
-          assert.equal(stored(backgroundFix), 0)
-          outage = false
-          break
-        case 'courier-stop-confirmed': {
+        case 'courier-reconnect': {
           assert(backgroundFix)
           const fix = backgroundFix
+          await waitFor(() => failedUploads > 0, 12_000, { label: 'The foreground app tried to replay its offline position' })
+          assert.equal(stored(fix), 0)
+          outage = false
           await waitFor(() => stored(fix) === 1, 12_000, { label: 'The original background fix reached its delivery route exactly once' })
+          break
+        }
+        case 'courier-stop-confirmed': {
+          assert(backgroundFix)
+          assert.equal(stored(backgroundFix), 1)
           const before = routeCount.get(routeId)!.count
           await simctl('location', 'set', stopped.join(','))
           await Bun.sleep(5_000)
