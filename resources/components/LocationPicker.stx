@@ -17,9 +17,10 @@ export const pickerStrings = JSON.stringify({
 defineClientPayload({ currentCity, currentCountry, pickerTarget })
 </script>
 
-<div class="inline-flex relative" data-testid="global-location-picker" x-ref="pickerRoot">
+<div ref="pickerRoot" class="inline-flex relative" data-testid="global-location-picker" @keydown="onPickerKey($event)" @focusout="onPickerBlur($event)">
   <div hidden data-i18n-strings="{{ pickerStrings }}"></div>
   <button
+    ref="pickerButton"
     type="button"
     class="inline-flex gap-1.5 items-center px-3 min-h-11 font-semibold text-[13.5px] rounded-full transition-colors cursor-pointer"
     style="background: var(--paper-sunken); color: var(--ink); border: 1px solid var(--line)"
@@ -38,19 +39,19 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
     class="absolute left-0 top-full z-50 mt-2 p-3 max-w-[90vw] w-[320px] rounded-2xl shadow-xl"
     style="background: var(--paper-raised); border: 1px solid var(--line)"
     role="dialog"
-    aria-modal="true"
     aria-label="{{ t('location.pick_city') }}"
   >
     <div class="flex gap-2 items-center px-3 py-2 rounded-xl" style="background: var(--paper-sunken); border: 1px solid var(--line)">
       <i class="flex-none h-4 w-4 i-hugeicons-search-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
       <input
+        ref="citySearch"
         type="search"
         :value="query()"
         @input="onSearch($event.target.value)"
         placeholder="{{ t('location.search_placeholder') }}"
         aria-label="{{ t('location.search_placeholder') }}"
         autocomplete="off"
-        class="flex-1 min-w-0 text-[13.5px] bg-transparent outline-none"
+        class="flex-1 min-w-0 text-[13.5px] bg-transparent rounded focus-visible:outline-2 focus-visible:outline-offset-2"
       >
     </div>
 
@@ -115,6 +116,9 @@ const loading = state(false)
 const locating = state(false)
 const choosing = state(false)
 const locationError = state('')
+const pickerRoot = useRef<HTMLElement>('pickerRoot')
+const pickerButton = useRef<HTMLButtonElement>('pickerButton')
+const citySearch = useRef<HTMLInputElement>('citySearch')
 
 const nearMeLabel = say('location.use_my_location', 'Use my current location')
 const locatingLabel = say('location.locating', 'Finding your city...')
@@ -146,6 +150,7 @@ function toggleOpen(): void {
     return
   }
   open.set(true)
+  void nextTick(() => citySearch.current?.focus())
   locationError.set('')
   if (options().length === 0)
     void loadOptions()
@@ -188,10 +193,18 @@ async function useMyLocation(): Promise<void> {
   await choose(detected)
 }
 
-useEventListener('keydown', (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && open())
+function onPickerKey(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !open())
+    return
+  event.preventDefault()
+  closePicker()
+  pickerButton.current?.focus()
+}
+
+function onPickerBlur(event: FocusEvent): void {
+  if (open() && event.relatedTarget instanceof Node && !pickerRoot.current?.contains(event.relatedTarget))
     closePicker()
-})
+}
 useEventListener('pointerdown', (event: PointerEvent) => {
   if (!open())
     return
