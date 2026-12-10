@@ -15,6 +15,7 @@ import { originalOrderCashCents } from './adjustment-charges'
 import { matchesOriginalOrderIntent } from './refund'
 import type { RefundIntent } from './refund'
 import { supportRefundLedgerEntries } from './support-refund-ledger'
+import { publishTrackingChange } from './tracking-stream'
 
 type Outcome = {
   status: 'pending' | 'refund_review' | 'refund_failed' | 'refund_uncertain' | 'refund_superseded' | 'refunded'
@@ -83,7 +84,8 @@ export async function recordSupportRefundFailure(
     || !Number.isSafeInteger(refund.amount) || refund.amount < 1)
     return true
 
-  return await db.transaction(async () => {
+  let notifiedOrderId: number | null = null
+  const ok = await db.transaction(async () => {
     const [issue] = await db.unsafe(`
       SELECT issue.id, issue.order_id, issue.status, issue.approved_cents, issue.stripe_refund_id, payments.currency,
         COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
@@ -111,8 +113,41 @@ export async function recordSupportRefundFailure(
       .where('id', '=', issue.id).execute()
     await db.updateTable('delivery_cancellations').set({ payment_state: 'review', updated_at: updatedAt })
       .where('order_id', '=', issue.order_id).where('payment_state', 'in', ['pending', 'refunded']).execute()
+    notifiedOrderId = issue.order_id
     return true
   }, sqliteWriteOptions())
+  if (notifiedOrderId !== null)
+    await publishTrackingChange(notifiedOrderId)
+  return ok
+}
+
+/** Re-enqueue a pending/review support refund when Stripe notifies that it later settled. */
+export async function recheckSupportRefundFromWebhook(
+  refund: Pick<Stripe.Refund, 'id' | 'payment_intent' | 'metadata' | 'status' | 'amount' | 'currency'>,
+): Promise<boolean> {
+  const intentId = typeof refund.payment_intent === 'string' ? refund.payment_intent : refund.payment_intent?.id
+  const issueUuid = refund.metadata?.tipamiOrderIssue
+  if (refund.status !== 'succeeded' || !intentId || !issueUuid || !/^re_[a-z0-9]+$/i.test(refund.id)
+    || !Number.isSafeInteger(refund.amount) || refund.amount < 1)
+    return true
+
+  const [issue] = await db.unsafe(`
+    SELECT issue.id, issue.approved_cents, payments.currency,
+      COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
+        WHERE restoration.order_issue_id = issue.id), 0) AS wallet_restored_cents
+    FROM order_issues AS issue
+    JOIN payments ON payments.order_id = issue.order_id AND payments.payment_provider = 'stripe' AND payments.transaction_id = ?
+    WHERE issue.uuid = ? AND issue.resolution_type = 'refund' AND issue.status IN ('refund_review', 'refund_uncertain')
+    LIMIT 1
+  `, [intentId, issueUuid]).execute() as Array<{
+    id: number, approved_cents: number, currency: string, wallet_restored_cents: number,
+  }>
+  if (!issue || refund.currency !== issue.currency.toLowerCase()
+    || issue.approved_cents - issue.wallet_restored_cents !== refund.amount)
+    return true
+
+  await recheckOrderIssueRefund(issue.id)
+  return true
 }
 
 export function supportRefundSettlementReview(orderId: number) {
