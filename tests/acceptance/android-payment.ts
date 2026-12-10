@@ -231,6 +231,22 @@ try {
   const cardField = `Boolean(document.querySelector('input[name="number"]'))`
   const returnLabel = 'Return to Tipami'
 
+  async function returnFromPayment(destination: 'receipt' | 'tracking'): Promise<number | undefined> {
+    // The confirmation page opens Tipami automatically when Chrome allows
+    // the navigation. Some browser builds leave the manual link on screen.
+    const label = destination === 'receipt' ? /^(?:Return to Tipami|Order received)$/ : /^(?:Return to Tipami|native-track-scroll)$/
+    const target = await device.visible(label, 'down', true, undefined, (node) => {
+      if (node.package === chromePackage)
+        return node.text === returnLabel || node['content-desc'] === returnLabel
+      return node.package === packageName && (destination === 'receipt' ? node.text === 'Order received' : node['resource-id'] === 'native-track-scroll')
+    })
+    if (target.package !== chromePackage)
+      return
+    const tappedAt = Date.now()
+    await device.tapNode(target)
+    return tappedAt
+  }
+
   function visiblePayButton(page: Cdp) {
     return device.visible('Pay in test mode', 'down', true, 0.06, () => read<boolean>(page, `(() => {
       const button = document.querySelector(${JSON.stringify(pay)})
@@ -669,16 +685,8 @@ try {
     const beforeReturn = await returnState()
     console.log('Paid checkout at the handoff to Tipami', beforeReturn)
     try {
-      // The confirmation page opens Tipami automatically when Chrome allows
-      // the navigation. Some browser builds leave the manual link on screen.
-      const destination = await device.visible(/^(?:Return to Tipami|Order received)$/, 'down', true, undefined, (node) => {
-        if (node.package === chromePackage)
-          return node.text === returnLabel || node['content-desc'] === returnLabel
-        return node.package === packageName && node.text === 'Order received'
-      })
-      if (destination.package === chromePackage) {
-        returnTappedAt = Date.now()
-        await device.tapNode(destination)
+      returnTappedAt = await returnFromPayment('receipt')
+      if (returnTappedAt) {
         console.log('The system browser confirmed the charge and opened Return to Tipami.')
       }
       else {
@@ -761,9 +769,7 @@ try {
       finally {
         card.disconnect()
       }
-      const link = await device.visible(returnLabel, 'down', true)
-      assert.equal(link.package, chromePackage)
-      await device.tapNode(link)
+      await returnFromPayment('tracking')
     }
     finally {
       second.tab.disconnect()

@@ -13,7 +13,7 @@ function normalized(text: string) {
 
 function matching(label: string | RegExp) {
   if (label instanceof RegExp)
-    return (node: AndroidNode) => [node.text, node['content-desc']].some(text => text && label.test(normalized(text)))
+    return (node: AndroidNode) => [node.text, node['content-desc'], node['resource-id']].some(text => text && label.test(normalized(text)))
   const expected = normalized(label)
   return (node: AndroidNode) => normalized(node.text ?? '') === expected
     || normalized(node['content-desc'] ?? '') === expected
