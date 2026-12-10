@@ -625,9 +625,6 @@ try {
       assert.equal(action.package, chromePackage, 'Stripe’s test bank is open in Android Chrome')
       await device.tapNode(action)
       chrome.stage = 'stripe-bank-return'
-      await waitFor(() => read(page, `location.origin === ${JSON.stringify(origin)} && location.pathname === '/payment/native'
-        && Boolean(document.querySelector('section[data-payment-order]'))`).catch(() => false),
-      35_000, { label: 'Stripe returned to the private Tipami payment page' })
     }
 
     try {
@@ -664,13 +661,13 @@ try {
       }
       else {
         await submitBank(false)
-        await waitFor(() => read(page, `(() => {
+        await waitFor(() => read(page, `location.origin === ${JSON.stringify(origin)} && location.pathname === '/payment/native' && (() => {
           const message = document.querySelector(${JSON.stringify(alert)})
           const form = document.querySelector('[data-card-element]')
           return message?.textContent?.includes('Your bank did not approve the payment.')
             && message.getClientRects().length > 0 && form
             && Boolean(message.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING)
-        })()`), 35_000, { label: 'The verified bank refusal appears before the payment form' })
+        })()`).catch(() => false), 35_000, { label: 'The verified bank refusal appears before the payment form' })
         await read(page, observeInput)
       }
       const pending = await fixtureOrder()
@@ -682,8 +679,16 @@ try {
         await submitCard(frame, '4242424242424242', 'the replacement card')
       else
         await submitBank(true)
-      await waitFor(() => read<boolean>(page, paidInTestMode),
-        70_000, { label: 'The browser confirms a successful Stripe sandbox payment' })
+      await waitFor(async () => {
+        if (await read<boolean>(page, paidInTestMode).catch(() => false))
+          return true
+        if (!frame) {
+          // The app can reopen before Chrome exposes the bank's return page.
+          const state = await returnState()
+          return state.paidReceiptOnScreen && state.trackOrderExposed
+        }
+        return false
+      }, 70_000, { label: 'The sandbox payment reaches the browser confirmation or the native receipt' })
       confirmedPayment = true
     }
     catch (error) {
