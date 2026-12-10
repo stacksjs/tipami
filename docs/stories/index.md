@@ -3,24 +3,24 @@
 
 Videos and screenshots from automated end-to-end journeys.
 
-- [Finding a place and ordering, without an account](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/guest/index.md) (browser): **passed**
+- [Finding a place and ordering, without an account](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/guest/index.md) (browser): **passed**
 
-- [A customer with an account](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/customer/index.md) (browser): **passed**
+- [A customer with an account](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/customer/index.md) (browser): **passed**
 
-- [Nonna Pia: running a restaurant](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/restaurant/index.md) (browser): **passed**
+- [Nonna Pia: running a restaurant](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/restaurant/index.md) (browser): **passed**
 
-- [Two restaurants under one account](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/two-restaurants/index.md) (browser): **passed**
+- [Two restaurants under one account](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/two-restaurants/index.md) (browser): **passed**
 
-- [Zur Schwebenden Laterne: a restaurant, in German](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/restaurant-de/index.md) (browser): **passed**
+- [Zur Schwebenden Laterne: a restaurant, in German](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/restaurant-de/index.md) (browser): **passed**
 
-- [Cardoon Farm: running a farm](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/farm/index.md) (browser): **passed**
+- [Cardoon Farm: running a farm](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/farm/index.md) (browser): **passed**
 
-- [Hofladen Berkelaue: a farm, in German](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/farm-de/index.md) (browser): **passed**
+- [Hofladen Berkelaue: a farm, in German](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/farm-de/index.md) (browser): **passed**
 
-- [Amma's Table: running a home kitchen](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/home-kitchen/index.md) (browser): **passed**
+- [Amma's Table: running a home kitchen](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/home-kitchen/index.md) (browser): **passed**
 
-- [Rosa Delgado: carrying orders](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/courier/index.md) (browser): **passed**
+- [Rosa Delgado: carrying orders](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/courier/index.md) (browser): **passed**
 
-- [Mara Stein: a courier, in German](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/courier-de/index.md) (browser): **passed**
+- [Mara Stein: a courier, in German](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/courier-de/index.md) (browser): **passed**
 
-- [Operations](runs/2026-12-10T21-58-09-849Z-27f8b859-32fe-45ac-a391-9ac39162765e/operations/index.md) (browser): **passed**
+- [Operations](runs/2026-12-10T22-27-14-473Z-4b24171b-271a-4c7f-9e7c-38f83ecd30cd/operations/index.md) (browser): **passed**
