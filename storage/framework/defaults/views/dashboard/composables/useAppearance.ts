@@ -1,14 +1,14 @@
 /**
  * useAppearance — the dashboard's shell appearance preferences.
  *
- * Two settings, both per-viewer rather than per-project, and all applied to
- * the SAME place: attributes on `<html>`. Everything downstream — the sidebar
+ * Per-viewer settings written as attributes on `<html>`. Everything downstream — the sidebar
  * skin, the floating content card, the color palette — is CSS keyed on those
  * attributes, which is what makes switching instant and total instead of
  * per-page.
  *
  *   sidebarStyle   'macos' | 'arc'   the whole shell's look
  *   colorMode      'light' | 'dark' | 'system'
+ *   animation      'snappy' | 'natural' | 'off'
  *
  * Plus per-viewer visibility for each navigation section. `config/dashboard.ts`
  * decides which sections a PROJECT has; this decides which of those a PERSON
@@ -30,26 +30,20 @@
  * package ships `arc`, `sidebarThemeFor()` starts returning it and the row skin
  * in the layout becomes redundant — the shell rules stay either way.
  *
- * localStorage rather than a cookie because none of this needs to reach the
- * server: the skin is CSS, and the layout's native `@appearanceBootstrap`
- * directive stamps the attributes before first paint.
+ * The browser cache holds the server preferences for the layout's native
+ * `@appearanceBootstrap` directive to apply before first paint.
  *
  * @module
  */
+import type { AppearancePreferences, ColorMode, DashboardAnimation, DashboardPreferences, SidebarStyle } from './dashboard-preferences'
 import { defineStore, state } from '@stacksjs/stx'
+import { applyDashboardAppIcon, DEFAULT_DASHBOARD_APP_ICON, isDashboardAppIcon, type DashboardAppIcon } from './dashboard-app-icon'
+import { APPEARANCE_STORAGE_KEY, DEFAULT_DASHBOARD_ANIMATION, isColorMode, isDashboardAnimation, resolvesToDark } from './dashboard-preferences'
+import { dashboardPreferences, DASHBOARD_PREFERENCES_CHANGED } from './useDashboardPreferences'
 
-export type SidebarStyle = 'macos' | 'arc'
-export type ColorMode = 'light' | 'dark' | 'system'
+export { APPEARANCE_STORAGE_KEY, isColorMode, resolvesToDark } from './dashboard-preferences'
 
-export interface AppearancePreferences {
-  sidebarStyle: SidebarStyle
-  colorMode: ColorMode
-  /** Section ids the viewer has hidden. Absent means visible. */
-  hiddenSections: string[]
-}
-
-/** localStorage key. Also read by `@appearanceBootstrap` in the layout. */
-export const APPEARANCE_STORAGE_KEY = 'stacks-dashboard-appearance'
+export type { AppearancePreferences, ColorMode, SidebarStyle } from './dashboard-preferences'
 
 export const DEFAULT_APPEARANCE: AppearancePreferences = {
   sidebarStyle: 'macos',
@@ -106,22 +100,13 @@ export const SIDEBAR_STYLE_OPTIONS: SidebarStyleOption[] = [
 
 /** Same `id`-not-`value` rule as above — these are iterated too. */
 export const COLOR_MODE_OPTIONS: Array<{ id: ColorMode, label: string, icon: string }> = [
+  { id: 'system', label: 'Auto', icon: 'i-hugeicons-computer' },
   { id: 'light', label: 'Light', icon: 'i-hugeicons-sun-03' },
   { id: 'dark', label: 'Dark', icon: 'i-hugeicons-moon-02' },
-  { id: 'system', label: 'System', icon: 'i-hugeicons-computer' },
 ]
 
 export function isSidebarStyle(value: unknown): value is SidebarStyle {
   return SIDEBAR_STYLE_OPTIONS.some(option => option.id === value)
-}
-
-export function isColorMode(value: unknown): value is ColorMode {
-  return COLOR_MODE_OPTIONS.some(option => option.id === value)
-}
-
-/** Whether a mode shows the dashboard dark, given what the device prefers. */
-export function resolvesToDark(mode: ColorMode, systemDark: boolean): boolean {
-  return mode === 'system' ? systemDark : mode === 'dark'
 }
 
 /**
@@ -160,7 +145,10 @@ export function normalizeAppearance(raw: unknown): AppearancePreferences {
 
   return {
     sidebarStyle,
+    ...(input.themeSidebarOverride === true ? { themeSidebarOverride: true } : {}),
     colorMode,
+    ...(isDashboardAnimation(input.animation) ? { animation: input.animation } : {}),
+    ...(isDashboardAppIcon(input.appIcon) ? { appIcon: input.appIcon } : {}),
     hiddenSections: Array.isArray(input.hiddenSections)
       ? input.hiddenSections.filter((id): id is string => typeof id === 'string')
       : [],
@@ -205,37 +193,45 @@ export function sidebarThemeFor(style: SidebarStyle, knownThemes: Record<string,
  * own rule: state two places share is a store, not module state.
  *
  * Persistence is the store's, keyed and shaped to match what the layout's
- * `@appearanceBootstrap` reads: `{ sidebarStyle, colorMode, hiddenSections }`
- * under `APPEARANCE_STORAGE_KEY`.
+ * `@appearanceBootstrap` and theme asset read under `APPEARANCE_STORAGE_KEY`.
  */
 export const appearanceStore = defineStore('appearance', () => {
   const saved = readStoredAppearance()
   const sidebarStyle = state(saved.sidebarStyle)
+  const themeSidebarOverride = state(saved.themeSidebarOverride === true)
   const colorMode = state(saved.colorMode)
   const hiddenSections = state(saved.hiddenSections)
+  const animation = state(saved.animation ?? DEFAULT_DASHBOARD_ANIMATION)
+  const appIcon = state(saved.appIcon ?? DEFAULT_DASHBOARD_APP_ICON)
   // What is on screen, for controls that show it: `system` resolved against
   // the device. `apply()` keeps it current.
-  const isDark = state(resolvesToDark(saved.colorMode, systemPrefersDark()))
+  const systemDark = state(systemPrefersDark())
+  const isDark = state(resolvesToDark(saved.colorMode, systemDark()))
 
   function snapshot(): AppearancePreferences {
     return {
       sidebarStyle: sidebarStyle(),
+      ...(themeSidebarOverride() ? { themeSidebarOverride: true } : {}),
       colorMode: colorMode(),
       hiddenSections: hiddenSections(),
+      animation: animation(),
+      ...(appIcon() === DEFAULT_DASHBOARD_APP_ICON ? {} : { appIcon: appIcon() }),
     }
   }
 
   function persist(): void {
     if (typeof window === 'undefined')
       return
+    const next = snapshot()
     try {
       // Save during the interaction so an immediate navigation sees the new
       // value in the synchronous appearance bootstrap.
-      window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(snapshot()))
+      window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(next))
     }
     catch {
       // The appearance still works in this document if storage is disabled.
     }
+    dashboardPreferences.save('appearance', next)
   }
 
   /**
@@ -247,7 +243,7 @@ export const appearanceStore = defineStore('appearance', () => {
    */
   function apply(): void {
     const prefs = snapshot()
-    const dark = resolvesToDark(prefs.colorMode, systemPrefersDark())
+    const dark = resolvesToDark(prefs.colorMode, systemDark())
     isDark.set(dark)
     if (typeof document === 'undefined')
       return
@@ -255,6 +251,8 @@ export const appearanceStore = defineStore('appearance', () => {
 
     root.dataset.appearance = prefs.sidebarStyle
     root.dataset.colorMode = prefs.colorMode
+    root.dataset.dashboardMotion = animation()
+    applyDashboardAppIcon(document, appIcon())
     root.classList.toggle('dark', dark)
 
     // Claims ownership of the appearance from the Sidebar component, which
@@ -273,6 +271,13 @@ export const appearanceStore = defineStore('appearance', () => {
     if (!isSidebarStyle(style))
       return
     sidebarStyle.set(style)
+    themeSidebarOverride.set(true)
+    persist()
+    apply()
+  }
+
+  function useThemeSidebar(): void {
+    themeSidebarOverride.set(false)
     persist()
     apply()
   }
@@ -283,6 +288,21 @@ export const appearanceStore = defineStore('appearance', () => {
     colorMode.set(mode)
     persist()
     apply()
+  }
+
+  function setAnimation(value: DashboardAnimation): void {
+    if (!isDashboardAnimation(value))
+      return
+    animation.set(value)
+    apply()
+    persist()
+  }
+
+  function setAppIcon(value: DashboardAppIcon): void {
+    if (!isDashboardAppIcon(value)) return
+    appIcon.set(value)
+    apply()
+    persist()
   }
 
   /** Switch between light and dark: the top bar's one-press control. */
@@ -304,20 +324,30 @@ export const appearanceStore = defineStore('appearance', () => {
 
   function reset(): void {
     sidebarStyle.set(DEFAULT_APPEARANCE.sidebarStyle)
+    themeSidebarOverride.set(false)
     colorMode.set(DEFAULT_APPEARANCE.colorMode)
     hiddenSections.set([])
+    animation.set(DEFAULT_DASHBOARD_ANIMATION)
+    appIcon.set(DEFAULT_DASHBOARD_APP_ICON)
     persist()
     apply()
   }
 
   return {
     sidebarStyle,
+    themeSidebarOverride,
     colorMode,
     hiddenSections,
+    animation,
+    appIcon,
     isDark,
+    systemDark,
     isSectionHidden,
     setSidebarStyle,
+    useThemeSidebar,
     setColorMode,
+    setAnimation,
+    setAppIcon,
     toggleColorMode,
     toggleSection,
     reset,
@@ -347,17 +377,24 @@ function installAppearanceListeners(): void {
   if (g.__stacksAppearanceListenersInstalled)
     return
   g.__stacksAppearanceListenersInstalled = true
-  window.addEventListener('storage', (event) => {
-    if (event.key !== APPEARANCE_STORAGE_KEY && event.key !== null)
-      return
-    const next = readStoredAppearance()
+  function sync(next: AppearancePreferences): void {
     appearanceStore.sidebarStyle.set(next.sidebarStyle)
+    appearanceStore.themeSidebarOverride.set(next.themeSidebarOverride === true)
     appearanceStore.colorMode.set(next.colorMode)
     appearanceStore.hiddenSections.set(next.hiddenSections)
+    appearanceStore.animation.set(next.animation ?? DEFAULT_DASHBOARD_ANIMATION)
+    appearanceStore.appIcon.set(next.appIcon ?? DEFAULT_DASHBOARD_APP_ICON)
     appearanceStore.apply()
+  }
+  window.addEventListener(DASHBOARD_PREFERENCES_CHANGED, (event) => {
+    sync((event as CustomEvent<DashboardPreferences>).detail.appearance ?? DEFAULT_APPEARANCE)
   })
-  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  window.addEventListener('storage', (event) => {
+    if (event.key === APPEARANCE_STORAGE_KEY || event.key === null) sync(readStoredAppearance())
+  })
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
     const store = appearanceStore
+    store.systemDark.set(event.matches)
     if (store.colorMode() === 'system')
       store.apply()
   })

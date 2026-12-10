@@ -1,6 +1,6 @@
 ---
 name: stacks-dashboard
-description: Use for the Stacks admin dashboard - route views, model CRUD, analytics/commerce/CMS/jobs panels, and 468 built-in dashboard components. Covers storage/framework/defaults/.
+description: Use for the Stacks admin dashboard - route views, model CRUD, analytics/commerce/CMS/jobs panels, and 477 built-in dashboard components. Covers storage/framework/defaults/.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -8,7 +8,7 @@ allowed-tools: Read Edit Write Bash Grep Glob
 
 # Stacks Dashboard
 
-The Stacks admin dashboard provides a full-featured admin panel with 140+ route views, 468 components, and a multi-section layout.
+The Stacks admin dashboard provides a full-featured admin panel with 140+ route views, 477 components, and a multi-section layout.
 
 ## Key Paths
 - Dashboard components: `storage/framework/defaults/resources/components/Dashboard/`
@@ -225,6 +225,17 @@ servers build their registry from `app/Middleware.ts`:
 definePageMeta({ middleware: ['auth', 'role:admin'] })
 ```
 
+### First administrator on a deployed dashboard
+
+After `buddy migrate`, run `buddy dashboard:setup --url https://admin.example.com`
+on the server. It writes the one-time link to the terminal, keeps only the
+token hash in the database, and expires the link in one hour. Use
+`buddy dashboard:setup --email operator@example.com` to grant the configured
+administrator role to an existing account. Both operations refuse once an
+administrator exists. The production page gate permits `/setup` while signed
+out. The API validates and consumes the token, issues the browser session,
+and leaves required MFA enrollment in force.
+
 ## Dashboard Development
 
 ```bash
@@ -305,16 +316,33 @@ storage key and defaults aligned with `composables/useAppearance.ts`. Never
 replace it with raw `window`, `document`, or `localStorage` code in the layout.
 
 Color mode has two controls over one preference. Settings → Appearance offers
-Light, Dark and System. `Dashboard/DashboardColorModeSwitch.stx` sits in the
+Auto, Light and Dark preview cards. `Dashboard/DashboardColorModeSwitch.stx` sits in the
 desktop top bar and the phone header on every dashboard, project mode or not,
 and flips between light and dark in one press with `appearance.toggleColorMode()`.
-From System it goes to the opposite of what the device shows. Read what is on
-screen from `appearance.isDark()`, not from `colorMode()`, which can be `system`.
+From Auto it goes to the opposite of what the device shows. Read the rendered
+appearance from `appearance.isDark()`. The stored value for Auto is `system`.
 
-Dashboard themes are selected in Settings → Appearance. The Original
+Settings → Appearance also controls animation. Natural is the default, Snappy
+shortens transitions, and Off applies zero-duration timing. The browser's Reduce
+Motion setting takes precedence. Dashboard views and overlays use the
+`--dashboard-motion-*` duration and easing properties from `styles/dashboard-theme.css`.
+
+The App icon picker saves a choice for the current viewer. It updates the browser
+favicon immediately. A local Craft dashboard reads the same saved choice the
+next time its window opens. Your app’s icon uses
+`resources/assets/images/app-icon.png` when present and the default Stacks icon
+otherwise. The Glacier and Midnight variants ship with the framework.
+
+Light theme and Dark theme are independent. The active side controls the
+dashboard's layout, navigation, overview and corner radius. The Original
 retains both existing sidebar styles. System Cleaner and imported version 1
-JSON themes apply validated light and dark palettes to the shared shell and
-components. Keep theme definitions in `views/dashboard/composables/dashboard-themes.ts`
+JSON themes apply validated palettes to the shared shell and components.
+The picker shows bundled themes before account themes and searches their names
+and descriptions. To add a bundled theme, edit `dashboard-theme-library.ts`
+beside `dashboard-themes.ts`. The contrast test checks both palettes for
+normal text, muted text, accent labels, and overview headings.
+Tint with theme is on by default. Turning it off keeps the sidebar and window
+frame neutral while the content keeps its theme. Keep theme definitions in `views/dashboard/composables/dashboard-themes.ts`
 and reusable styling in `styles/dashboard-theme.css`. Extend shared components
 with semantic styling hooks or dashboard theme CSS variables so every theme
 can use the same STX navigation, controls and page markup. Use fallbacks that

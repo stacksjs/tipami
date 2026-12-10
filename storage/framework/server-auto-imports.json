@@ -54,6 +54,8 @@
     "CsaPlan": true,
     "CsaSubscription": true,
     "Customer": true,
+    "DashboardPreference": true,
+    "DashboardSetupToken": true,
     "DateTime": true,
     "DeliverWebhookJob": true,
     "DeliveryAssignmentRelease": true,
