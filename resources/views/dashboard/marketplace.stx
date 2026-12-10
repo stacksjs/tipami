@@ -831,6 +831,10 @@ defineClientPayload({ operationLabels, showListingConnect })
                 <dl :if="settlementChecks()[issue.id]?.data?.balance" class="grid gap-x-3 gap-y-1 grid-cols-2 max-w-sm tabular-nums">
                   <dt>{{ t('support_queue.returned_balance') }}</dt>
                   <dd>{{ amount(settlementChecks()[issue.id]?.data?.balance?.netCents, settlementChecks()[issue.id]?.data?.balance?.currency) }}</dd>
+                  <dt :if="settlementChecks()[issue.id]?.data?.balance?.expectedAvailableAt">{{ t('support_queue.returned_balance_expected') }}</dt>
+                  <dd :if="settlementChecks()[issue.id]?.data?.balance?.expectedAvailableAt">
+                    <time :datetime="settlementChecks()[issue.id]?.data?.balance?.expectedAvailableAt">{{ issueTime(settlementChecks()[issue.id]?.data?.balance?.expectedAvailableAt) }}</time>
+                  </dd>
                   <dt :if="settlementChecks()[issue.id]?.data?.balance?.feeCents">{{ t('support_queue.balance_fee') }}</dt>
                   <dd :if="settlementChecks()[issue.id]?.data?.balance?.feeCents">{{ amount(settlementChecks()[issue.id]?.data?.balance?.feeCents, settlementChecks()[issue.id]?.data?.balance?.currency) }}</dd>
                 </dl>

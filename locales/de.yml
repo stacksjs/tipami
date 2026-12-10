@@ -2295,6 +2295,7 @@ support_queue:
   settlement_unavailable: Das Stripe-Guthaben konnte nicht geprüft werden. Versuch es erneut.
   card_portion: Fehlgeschlagene Kartenerstattung
   returned_balance: Nettogutschrift
+  returned_balance_expected: Voraussichtlich in Stripe verfügbar (UTC)
   balance_fee: Stripe-Gebühr
   connect_settlement_verified: Die Rückbuchung über Stripe Connect ist bestätigt.
   connect_settlement_pending: Die Rückbuchung über Stripe Connect wird noch geprüft.

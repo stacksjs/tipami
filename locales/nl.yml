@@ -2295,6 +2295,7 @@ support_queue:
   settlement_unavailable: Het Stripe-saldo kon niet worden gecontroleerd. Probeer het opnieuw.
   card_portion: Mislukte kaartterugbetaling
   returned_balance: Netto bijschrijving
+  returned_balance_expected: Naar verwachting beschikbaar in Stripe (UTC)
   balance_fee: Stripe-kosten
   connect_settlement_verified: De terugboeking via Stripe Connect is bevestigd.
   connect_settlement_pending: De terugboeking via Stripe Connect wordt nog gecontroleerd.

@@ -12,6 +12,7 @@ import { publishTrackingChange } from './tracking-stream'
 
 type ProviderReference = string | { id: string } | null
 type RefundBalance = Pick<Stripe.BalanceTransaction, 'amount' | 'currency' | 'exchange_rate' | 'fee' | 'id' | 'net' | 'source' | 'status' | 'type'>
+  & Partial<Pick<Stripe.BalanceTransaction, 'available_on'>>
 type RefundCharge = Pick<Stripe.Charge, 'id' | 'amount_captured' | 'currency' | 'disputed' | 'livemode' | 'metadata' | 'paid' | 'payment_intent'>
 type RefundEvidence = Pick<Stripe.Refund, 'amount' | 'currency' | 'id' | 'metadata' | 'payment_intent' | 'status'> & {
   charge: string | RefundCharge | null
@@ -83,7 +84,13 @@ export interface SupportRefundSettlement {
   walletCents: number
   ledger: 'verified' | 'mismatch'
   currency: string
-  balance?: { amountCents: number, feeCents: number, netCents: number, currency: string }
+  balance?: {
+    amountCents: number
+    feeCents: number
+    netCents: number
+    currency: string
+    expectedAvailableAt?: string
+  }
   connect?: (FailedDestinationRefundSettlement & { merchantDebit?: never }) | {
     state: 'verified'
     transferReversal: { cents: number, currency: string }
@@ -186,9 +193,20 @@ export async function readSupportRefundSettlement(
         .catch(() => ({ state: 'unavailable' as const }))
     }
   }
-  const balanceState = returned.status === 'available' ? 'available' : 'pending'
-  return { ...summary, state: disputed ? 'disputed' : balanceState, ...(connect && { connect }),
-    balance: { amountCents: returned.amount, feeCents: returned.fee, netCents: returned.net, currency: returned.currency } }
+  const state = disputed ? 'disputed' : returned.status === 'available' ? 'available' : 'pending'
+  const availability = new Date((returned.available_on ?? 0) * 1000)
+  return {
+    ...summary,
+    state,
+    ...(connect && { connect }),
+    balance: {
+      amountCents: returned.amount,
+      feeCents: returned.fee,
+      netCents: returned.net,
+      currency: returned.currency,
+      ...(state === 'pending' && availability.getTime() > 0 && { expectedAvailableAt: availability.toISOString() }),
+    },
+  }
 }
 
 export async function reimbursementsForOrder(orderId: number): Promise<OrderReimbursementRow[]> {

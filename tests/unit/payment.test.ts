@@ -1533,6 +1533,20 @@ describe('Stripe destination checkout', () => {
       balance: { amountCents: 440, netCents: 440, feeCents: 0, currency: 'usd' }, connect: { state: 'pending' } })
     expect(await readSupportRefundSettlement(issueId!, async () => ({ ...evidence, failure_balance_transaction: { ...balance, status: 'available' } })))
       .toMatchObject({ state: 'available' })
+    const expectedAvailableAt = '2026-12-14T00:00:00.000Z'
+    const availability = { ...balance, available_on: Date.parse(expectedAvailableAt) / 1000 }
+    const pending = await readSupportRefundSettlement(issueId!, async () => ({
+      ...evidence, failure_balance_transaction: availability,
+    }))
+    expect(pending).toMatchObject({ state: 'pending', balance: { expectedAvailableAt } })
+    const available = await readSupportRefundSettlement(issueId!, async () => ({
+      ...evidence, failure_balance_transaction: { ...availability, status: 'available' },
+    }))
+    expect(available?.balance?.expectedAvailableAt).toBeUndefined()
+    const invalidAvailability = await readSupportRefundSettlement(issueId!, async () => ({
+      ...evidence, failure_balance_transaction: { ...balance, available_on: Number.MAX_SAFE_INTEGER },
+    }))
+    expect(invalidAvailability?.balance?.expectedAvailableAt).toBeUndefined()
     const returnedWithoutRate = { ...balance, amount: 420, net: 420, exchange_rate: null }
     expect(await readSupportRefundSettlement(issueId!, async () => ({ ...evidence, failure_balance_transaction: returnedWithoutRate })))
       .toEqual({ state: 'pending', cardCents: 400, walletCents: 0, currency: 'eur', ledger: 'verified',

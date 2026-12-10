@@ -2297,6 +2297,7 @@ support_queue:
   settlement_unavailable: The Stripe balance could not be checked. Try again.
   card_portion: Failed card refund
   returned_balance: Net balance credit
+  returned_balance_expected: Expected availability in Stripe (UTC)
   balance_fee: Stripe fee
   connect_settlement_verified: The Stripe Connect transfer reversal is verified.
   connect_settlement_pending: The Stripe Connect reversal is still being verified.
