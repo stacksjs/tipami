@@ -3,7 +3,7 @@ import { launch, waitFor } from '@stacksjs/testing/browser'
 
 const origin = new URL(Bun.argv[2] ?? 'https://tipami.org').origin
 const width = 320
-const browser = await launch({ shared: false, headless: true, viewport: { width, height: 568, mobile: true } })
+const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width, height: 568, mobile: true } })
 const { cdp } = browser
 
 try {

@@ -4,7 +4,7 @@ import { DEMO_OPERATOR_EMAIL, DEMO_PASSWORD } from '../../app/Actions/Account/su
 import { dashboardOrigin } from '../../config/dashboard'
 
 const origin = new URL(Bun.argv[2] ?? dashboardOrigin).origin
-const browser = await launch({ shared: false, headless: true, viewport: { width: 1280, height: 900 } })
+const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 1280, height: 900 } })
 const { cdp } = browser
 const review = 'section[aria-labelledby=marketplace-payment-review]'
 const paymentReviewUrl = `${origin}/marketplace?section=paymentReview&orderId=123&locale=en`
