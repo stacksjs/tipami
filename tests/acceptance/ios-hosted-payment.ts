@@ -98,6 +98,9 @@ const fillCard: SimulatorStep[] = [
   { command: 'scrollto', text: 'ZIP code' },
   { command: 'tap', text: 'ZIP code' },
   { command: 'type', text: '10001' },
+  // A tap outside the Stripe frame dismisses the software keyboard before submission.
+  { command: 'scrollto', text: 'Pay for your Tipami order' },
+  { command: 'tapexact', text: 'Pay for your Tipami order' },
   { command: 'scrollto', text: 'Pay in test mode' },
   { command: 'tapexact', text: 'Pay in test mode' },
   { command: 'expect', text: 'Paid, in test mode', seconds: 75 },
