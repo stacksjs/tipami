@@ -2,7 +2,7 @@ import type { NativeApi } from '../../resources/functions/native-api'
 import type { NativePlacement, NativeReceipt } from '../../resources/lib/native-checkout'
 import { expect, test } from 'bun:test'
 import { createNativeApi } from '../../resources/functions/native-api'
-import { nativeCheckout, openNativePayment, openReceiptTracking } from '../../resources/lib/native-checkout'
+import { nativeCheckout, openNativePayment, openReceiptTracking, payNativeOrder } from '../../resources/lib/native-checkout'
 
 const draft = {
   businessSlug: 'a-shop',
@@ -422,4 +422,76 @@ test('receipt tracking opens each consecutive pickup order and recovers from sta
     timeoutMs: 100,
   })).toEqual({ ok: true, path: '/track?code=pickup-nl-token&checkout=1' })
   expect(retryPaths).toEqual(['/track?code=pickup-nl-token&checkout=1'])
+})
+
+test('payNativeOrder falls back to the hosted browser when PaymentSheet throws or fails and checks session on return', async () => {
+  const grantPath = '/payment/native#sheetfallback.' + 'a'.repeat(43)
+  let serverState: { state: 'payment', path: string } | { state: 'complete' } = { state: 'payment', path: grantPath }
+  let browserOpened = 0
+  let current = true
+
+  const api = {
+    origin: 'https://tipami.example',
+    current: async () => current,
+    async send(path: string) {
+      if (path === '/api/orders/42/native-sheet')
+        return { status: 200, ok: true, body: { data: { clientSecret: 'pi_test_secret_1', publishableKey: 'pk_test_1' } } }
+      return { status: 200, ok: true, body: { data: serverState } }
+    },
+  }
+  const browser = {
+    async open(url: string) {
+      browserOpened++
+      expect(url).toBe(`https://tipami.example/de${grantPath}`)
+      serverState = { state: 'complete' }
+      return { cancelled: false }
+    },
+  }
+
+  // Throwing PaymentSheet bridge falls back seamlessly to browser checkout.
+  expect(await payNativeOrder(api, {
+    payments: { presentPaymentSheet: async () => { throw new Error('Apple Pay unavailable in simulator') } },
+    browser,
+  }, 42, 'de')).toEqual({ state: 'complete' })
+  expect(browserOpened).toBe(1)
+
+  // Failed PaymentSheet presentation also falls back to browser checkout.
+  serverState = { state: 'payment', path: grantPath }
+  expect(await payNativeOrder(api, {
+    payments: { presentPaymentSheet: async () => ({ status: 'failed' }) },
+    browser,
+  }, 42, 'de')).toEqual({ state: 'complete' })
+  expect(browserOpened).toBe(2)
+
+  // Cancelled PaymentSheet refreshes verified server state without opening the browser.
+  serverState = { state: 'payment', path: grantPath }
+  expect(await payNativeOrder(api, {
+    payments: { presentPaymentSheet: async () => ({ status: 'cancelled' }) },
+    browser,
+  }, 42, 'de')).toEqual({ state: 'payment', path: grantPath })
+  expect(browserOpened).toBe(2)
+
+  // Completed PaymentSheet refreshes verified server state directly.
+  expect(await payNativeOrder(api, {
+    payments: {
+      presentPaymentSheet: async () => {
+        serverState = { state: 'complete' }
+        return { status: 'completed' }
+      },
+    },
+    browser,
+  }, 42, 'de')).toEqual({ state: 'complete' })
+  expect(browserOpened).toBe(2)
+
+  // Session change during PaymentSheet presentation is rejected before touching receipt state.
+  await expect(payNativeOrder(api, {
+    payments: {
+      presentPaymentSheet: async () => {
+        current = false
+        return { status: 'completed' }
+      },
+    },
+    browser,
+  }, 42, 'de')).rejects.toThrow('Your session changed')
+  expect(browserOpened).toBe(2)
 })

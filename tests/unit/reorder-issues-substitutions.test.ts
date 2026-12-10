@@ -928,5 +928,30 @@ describe('native Apple Pay and Google Pay payment sheet', () => {
     expect(res.sheet.countryCode).toBe('US')
     expect(res.sheet.currencyCode).toBe('USD')
     expect(res.sheet.lineItems.some(l => l.label.includes('100% to courier'))).toBe(true)
+
+    // Loyalty reward discounts are represented in PaymentSheet line items.
+    database.connection().query('UPDATE orders SET subtotal_cents = subtotal_cents + 250, loyalty_discount_cents = 250 WHERE id = ?').run(seeded.orderId)
+    const loyaltyRes = await prepareNativePaymentSheet(seeded.orderId, seeded.buyer, mockProvider)
+    expect(loyaltyRes.ok).toBe(true)
+    if (loyaltyRes.ok) {
+      expect(loyaltyRes.sheet.lineItems).toContainEqual({ label: 'Loyalty reward', amountCents: -250 })
+    }
+
+    // Already-paid orders return 409 instead of creating a duplicate PaymentSheet.
+    const paidProvider = async () => ({
+      ...(await mockProvider()),
+      retrieve: async () => ({
+        id: 'pi_test_native_123',
+        livemode: false,
+        amount: 4070,
+        amount_received: 4070,
+        currency: 'usd',
+        metadata: { orderId: String(seeded.orderId), orderUuid: seeded.orderUuid },
+        status: 'succeeded' as const,
+        client_secret: 'pi_test_native_123_secret_abc',
+      }),
+    })
+    const alreadyPaid = await prepareNativePaymentSheet(seeded.orderId, seeded.buyer, paidProvider)
+    expect(alreadyPaid).toMatchObject({ ok: false, status: 409 })
   })
 })

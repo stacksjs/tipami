@@ -146,6 +146,41 @@ export async function openNativePayment(
   return receipt
 }
 
+export interface NativePaymentSheetBridge {
+  presentPaymentSheet?: (opts: Record<string, unknown>) => Promise<{ status?: string } | null | undefined>
+}
+
+/**
+ * Prefer Craft's native PaymentSheet when available, but always verify the
+ * buyer session and fall back seamlessly to the hosted browser checkout if the
+ * native sheet bridge throws or reports an unavailable/failed presentation.
+ */
+export async function payNativeOrder(
+  api: Pick<NativeApi, 'origin' | 'send'> & { current: () => Promise<boolean> },
+  host: {
+    payments?: NativePaymentSheetBridge
+    browser?: { open: (url: string, options: { mode: 'auth', callbackScheme: string }) => Promise<{ cancelled: boolean, error?: string }> }
+  },
+  orderId: number,
+  language = 'en',
+): Promise<NativePayment> {
+  if (typeof host.payments?.presentPaymentSheet === 'function') {
+    const sheetRes = await api.send(`/api/orders/${orderId}/native-sheet`, 'POST').catch(() => null)
+    const sheetData = sheetRes?.ok ? (sheetRes.body?.data as Record<string, unknown> | undefined) : undefined
+    if (sheetData?.clientSecret) {
+      if (!await api.current())
+        throw new Error('Your session changed. Open checkout again.')
+      const presented = await host.payments.presentPaymentSheet(sheetData).catch(() => null)
+      if (!await api.current())
+        throw new Error('Your session changed. Open checkout again.')
+      if (presented?.status === 'completed' || presented?.status === 'cancelled')
+        return await nativePaymentFor(api, orderId)
+    }
+  }
+
+  return await openNativePayment(api, host.browser, orderId, language)
+}
+
 export const TRACKING_HANDOFF_TIMEOUT_MS = 10_000
 
 export type ReceiptTrackingResult

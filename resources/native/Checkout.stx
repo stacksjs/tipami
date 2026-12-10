@@ -17,7 +17,7 @@ import { createNativeApi, nativeMoney, onNativeSessionChange } from '../function
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { nativeLocalizedPath } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
-import { checkoutExtraFields, nativeCheckout, nativePaymentFor, nativeTableCode, NO_CHECKOUT_EXTRAS, openNativePayment, openReceiptTracking, tipForPercent } from '../lib/native-checkout'
+import { checkoutExtraFields, nativeCheckout, nativePaymentFor, nativeTableCode, NO_CHECKOUT_EXTRAS, openReceiptTracking, payNativeOrder, tipForPercent } from '../lib/native-checkout'
 import { clockLabel, orderDayLabel, orderSlotLabel, scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -753,30 +753,13 @@ async function pay() {
   error.set('')
   busy.set(true)
   try {
-    // Prefer native 1-tap Apple Pay / Google Pay PaymentSheet when Craft provides the bridge
-    const nativePayments = (craft as unknown as { payments?: { presentPaymentSheet?: (opts: Record<string, unknown>) => Promise<{ status: string }> } }).payments
-    if (payment() === 'payment' && typeof nativePayments?.presentPaymentSheet === 'function') {
-      const sheetRes = await owner.send(`/api/orders/${order.orderId}/native-sheet`, 'POST').catch(() => null)
-      const sheetData = sheetRes?.ok ? (sheetRes.body?.data as Record<string, unknown> | undefined) : undefined
-      if (sheetData?.clientSecret) {
-        const presented = await nativePayments.presentPaymentSheet(sheetData)
-        if (presented?.status === 'completed') {
-          const refreshed = await nativePaymentFor(owner, order.orderId)
-          if (isCurrent(owner))
-            payment.set(refreshed.state)
-          return
-        }
-        if (presented?.status === 'cancelled')
-          return
-      }
-    }
-
+    const nativePayments = (craft as unknown as { payments?: { presentPaymentSheet?: (opts: Record<string, unknown>) => Promise<{ status?: string }> } }).payments
     const status = payment() === 'payment'
-      ? await openNativePayment({
+      ? await payNativeOrder({
           origin: owner.origin,
           send: owner.send,
           current: async () => await owner.current() && isCurrent(owner),
-        }, craft.browser, order.orderId, copy.locale)
+        }, { payments: nativePayments, browser: craft.browser }, order.orderId, copy.locale)
       : await nativePaymentFor(owner, order.orderId)
     if (isCurrent(owner))
       payment.set(status.state)
