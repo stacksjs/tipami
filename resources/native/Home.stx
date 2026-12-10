@@ -287,14 +287,14 @@ onMount(() => {
 
 <View :class="ui.screen">
   <NativeDesktopChrome active="home" @refresh="load()" />
+  <View :if="catalogFailed()" class="mx-4 mt-4 gap-2">
+    <Text :text="copy.t('native.browse.load_failed')" :class="ui.danger" />
+    <Pressable :class="ui.secondary" :disabled="loading()" @click="!loading() && load()" testID="native-home-retry">
+      <Text :class="ui.secondaryText" :text="copy.t(loading() ? 'common.loading' : 'common.retry')" />
+    </Pressable>
+  </View>
   <ScrollView class="flex-1 pb-8" :refreshing="refreshing" @refresh="pullRefresh()" testID="native-home-scroll">
     <View :class="ui.desktopWrap">
-    <View :if="catalogFailed()" class="mx-4 mt-4 gap-2">
-      <Text :text="copy.t('native.browse.load_failed')" :class="ui.danger" />
-      <Pressable :class="ui.secondary" :disabled="loading()" @click="!loading() && load()" testID="native-home-retry">
-        <Text :class="ui.secondaryText" :text="copy.t(loading() ? 'common.loading' : 'common.retry')" />
-      </Pressable>
-    </View>
     <View :show="activeOrder" testID="native-home-active-order-shell">
       <ActiveOrderBanner
         testID="native-home-active-order"

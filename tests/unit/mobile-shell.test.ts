@@ -4196,7 +4196,7 @@ describe('native group orders', () => {
     }
   }, 45_000)
 
-  test('native catalog requests bypass local HTTP cache and Home places offline Retry above Dine-Out', async () => {
+  test('native catalog requests bypass local HTTP cache and Home keeps offline Retry outside the scrolling catalog', async () => {
     const seen: RequestInit[] = []
     const originalFetch = globalThis.fetch
     globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -4219,8 +4219,8 @@ describe('native group orders', () => {
 
     const homeSource = await Bun.file('resources/native/Home.stx').text()
     expect(homeSource.indexOf('testID="native-home-retry"')).toBeGreaterThan(-1)
-    expect(homeSource.indexOf('testID="native-home-dine-out"')).toBeGreaterThan(-1)
-    expect(homeSource.indexOf('testID="native-home-retry"')).toBeLessThan(homeSource.indexOf('testID="native-home-dine-out"'))
+    expect(homeSource.indexOf('testID="native-home-scroll"')).toBeGreaterThan(-1)
+    expect(homeSource.indexOf('testID="native-home-retry"')).toBeLessThan(homeSource.indexOf('testID="native-home-scroll"'))
 
     const discoverSource = await Bun.file('resources/native/Discover.stx').text()
     expect(discoverSource).toContain('testID="native-discover-order-online"')

@@ -90,10 +90,12 @@ async function recover(screen: CatalogScreen, locale: AcceptanceLocale) {
   const retryId = `native-${screen}-retry`
   const viewport = screen === 'home' ? 'native-home-scroll' : discoverViewport
   const retryLabel = acceptanceCopy(locale).t('common.retry')
-  // The native tabs keep their scroll position between visits.
-  await device.visible(`native-${screen}-search`, 'up', false, undefined, undefined, viewport)
+  // Home exposes Retry outside its scrolling list. Discover still recovers in its results area.
+  if (screen === 'discover')
+    await device.visible(discoverSearch, 'up', false, undefined, undefined, viewport)
+  const scrollToRetry = screen === 'discover' ? 'down' : undefined
   for (const status of [503, 200] as const) {
-    await device.visible(retryId, 'down', true, undefined, undefined, viewport)
+    await device.visible(retryId, scrollToRetry, true, undefined, undefined, viewport)
     await device.visible(retryLabel)
     probe.next(status)
     const target = await device.visible(retryId, undefined, true)
