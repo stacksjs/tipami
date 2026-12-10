@@ -7,13 +7,13 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
 
 # Every Screen
 
-34 of 40 screens, captured automatically across 5 viewports with @stacksjs/docs 0.75.797. Click any device frame to inspect at full resolution.
+35 of 41 screens, captured automatically across 5 viewports with @stacksjs/docs 0.75.818. Click any device frame to inspect at full resolution.
 
 <div class="bp-screens-gallery" data-bp-screens-gallery data-bp-view-mode="stage">
 
 <div class="bp-screens-summary">
-  <div class="bp-screens-stat"><span class="bp-screens-stat-value">34 / 40</span><span class="bp-screens-stat-label">Screens captured</span></div>
-  <div class="bp-screens-stat"><span class="bp-screens-stat-value">175</span><span class="bp-screens-stat-label">Total screenshots</span></div>
+  <div class="bp-screens-stat"><span class="bp-screens-stat-value">35 / 41</span><span class="bp-screens-stat-label">Screens captured</span></div>
+  <div class="bp-screens-stat"><span class="bp-screens-stat-value">180</span><span class="bp-screens-stat-label">Total screenshots</span></div>
   <div class="bp-screens-stat"><span class="bp-screens-stat-value">5</span><span class="bp-screens-stat-label">Viewports and devices</span></div>
   <div class="bp-screens-stat"><span class="bp-screens-stat-value">7</span><span class="bp-screens-stat-label">Roles</span></div>
 </div>
@@ -22,7 +22,7 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
   <div class="bp-screens-toolbar-top">
     <div class="bp-screens-search-wrap"><input type="search" class="bp-screens-search" data-bp-filter-search placeholder="Filter screens by title or route..." aria-label="Filter screens"></div>
     <div class="bp-screens-toolbar-right">
-      <span class="bp-screens-count" data-bp-screens-count>Showing 34 of 34 screens</span>
+      <span class="bp-screens-count" data-bp-screens-count>Showing 35 of 35 screens</span>
       <div class="bp-screens-view-modes" role="group" aria-label="Gallery layout">
         <button type="button" class="bp-screens-mode-btn is-active" data-bp-mode="stage">Stage</button>
         <button type="button" class="bp-screens-mode-btn" data-bp-mode="grid">Grid</button>
@@ -66,33 +66,33 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
   <div class="bp-film-card" data-device="desktop" data-viewport="desktop" data-scheme="light">
     <div class="bp-film-header">
       <span class="bp-film-title">Desktop</span>
-      <span class="bp-film-meta">1440x900 · 35 screens · 70s</span>
+      <span class="bp-film-meta">1440x900 · 36 screens · 72s</span>
     </div>
     <video controls playsinline preload="none" src="/screens/film-desktop.mp4" poster="/screens/index/guest-desktop.png"></video>
     <div class="bp-film-footer">
-      <span>35 screens in 70 seconds</span>
+      <span>36 screens in 72 seconds</span>
       <a href="/screens/film-desktop.mp4" download>Download MP4</a>
     </div>
   </div>
   <div class="bp-film-card" data-device="tablet" data-viewport="tablet" data-scheme="light">
     <div class="bp-film-header">
       <span class="bp-film-title">Tablet</span>
-      <span class="bp-film-meta">820x1180 · 35 screens · 70s</span>
+      <span class="bp-film-meta">820x1180 · 36 screens · 72s</span>
     </div>
     <video controls playsinline preload="none" src="/screens/film-tablet.mp4" poster="/screens/index/guest-tablet.png"></video>
     <div class="bp-film-footer">
-      <span>35 screens in 70 seconds</span>
+      <span>36 screens in 72 seconds</span>
       <a href="/screens/film-tablet.mp4" download>Download MP4</a>
     </div>
   </div>
   <div class="bp-film-card" data-device="mobile" data-viewport="mobile" data-scheme="light">
     <div class="bp-film-header">
       <span class="bp-film-title">Mobile</span>
-      <span class="bp-film-meta">390x844 · 35 screens · 70s</span>
+      <span class="bp-film-meta">390x844 · 36 screens · 72s</span>
     </div>
     <video controls playsinline preload="none" src="/screens/film-mobile.mp4" poster="/screens/index/guest-mobile.png"></video>
     <div class="bp-film-footer">
-      <span>35 screens in 70 seconds</span>
+      <span>36 screens in 72 seconds</span>
       <a href="/screens/film-mobile.mp4" download>Download MP4</a>
     </div>
   </div>
@@ -295,6 +295,80 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
           <div class="bp-device-homebar" aria-hidden="true"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Mobile (Dark)</span><span class="bp-device-caption-meta">390x844 · signed in as ops</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</div>
+
+</section>
+
+<section class="bp-screen-group" data-bp-screen-group>
+
+## Attribution
+
+### Attribution
+
+<div class="bp-screen-showcase" data-screen-id="attribution" data-screen-title="Attribution" data-screen-route="/attribution">
+  <p>The Attribution screen, served at /attribution.</p>
+  <div class="bp-screen-meta">
+    <span class="bp-screen-route">Route <code>/attribution</code></span>
+    <div class="bp-screen-badges">
+      <span class="bp-screen-badge">guest</span>
+      <span class="bp-screen-badge">5 viewports</span>
+    </div>
+  </div>
+  <div class="bp-screen-profile-group" data-profile="guest">
+    <div class="bp-screen-profile-label"><span class="bp-screen-profile-dot" aria-hidden="true"></span>Signed in as guest</div>
+    <div class="bp-screen-tabs" role="tablist">
+      <button type="button" class="bp-screen-tab is-active" data-tab-viewport="desktop">Desktop</button>
+      <button type="button" class="bp-screen-tab" data-tab-viewport="tablet">Tablet</button>
+      <button type="button" class="bp-screen-tab" data-tab-viewport="mobile">Mobile</button>
+      <button type="button" class="bp-screen-tab" data-tab-viewport="desktop-dark">Desktop (Dark)</button>
+      <button type="button" class="bp-screen-tab" data-tab-viewport="mobile-dark">Mobile (Dark)</button>
+    </div>
+    <div class="bp-device-stage">
+      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop" data-viewport-label="Desktop (1440x900)" data-scheme="light" data-profile="guest" data-screen-title="Attribution" data-screen-route="/attribution" data-file-path="docs/public/screens/attribution/guest-desktop.png">
+        <div class="bp-device-shell">
+          <div class="bp-device-chrome" aria-hidden="true">
+            <span class="bp-device-dots"><span></span><span></span><span></span></span>
+            <span class="bp-device-url">/attribution</span>
+          </div>
+          <div class="bp-device-screen"><img src="/screens/attribution/guest-desktop.png" alt="Attribution, Desktop" width="1440" height="900" loading="lazy"></div>
+        </div>
+        <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Desktop</span><span class="bp-device-caption-meta">1440x900 · signed in as guest</span></figcaption>
+      </figure>
+      <figure class="bp-device-frame" data-device="tablet" data-viewport="tablet" data-viewport-label="Tablet (820x1180)" data-scheme="light" data-profile="guest" data-screen-title="Attribution" data-screen-route="/attribution" data-file-path="docs/public/screens/attribution/guest-tablet.png">
+        <div class="bp-device-shell">
+          <div class="bp-device-screen"><img src="/screens/attribution/guest-tablet.png" alt="Attribution, Tablet" width="820" height="1180" loading="lazy"></div>
+          <div class="bp-device-homebar" aria-hidden="true"></div>
+        </div>
+        <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Tablet</span><span class="bp-device-caption-meta">820x1180 · signed in as guest</span></figcaption>
+      </figure>
+      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile" data-viewport-label="Mobile (390x844)" data-scheme="light" data-profile="guest" data-screen-title="Attribution" data-screen-route="/attribution" data-file-path="docs/public/screens/attribution/guest-mobile.png">
+        <div class="bp-device-shell">
+          <div class="bp-device-notch" aria-hidden="true"></div>
+          <div class="bp-device-screen"><img src="/screens/attribution/guest-mobile.png" alt="Attribution, Mobile" width="390" height="844" loading="lazy"></div>
+          <div class="bp-device-homebar" aria-hidden="true"></div>
+        </div>
+        <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Mobile</span><span class="bp-device-caption-meta">390x844 · signed in as guest</span></figcaption>
+      </figure>
+      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop-dark" data-viewport-label="Desktop (Dark) (1440x900)" data-scheme="dark" data-profile="guest" data-screen-title="Attribution" data-screen-route="/attribution" data-file-path="docs/public/screens/attribution/guest-desktop-dark.png">
+        <div class="bp-device-shell">
+          <div class="bp-device-chrome" aria-hidden="true">
+            <span class="bp-device-dots"><span></span><span></span><span></span></span>
+            <span class="bp-device-url">/attribution</span>
+          </div>
+          <div class="bp-device-screen"><img src="/screens/attribution/guest-desktop-dark.png" alt="Attribution, Desktop (Dark)" width="1440" height="900" loading="lazy"></div>
+        </div>
+        <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Desktop (Dark)</span><span class="bp-device-caption-meta">1440x900 · signed in as guest</span></figcaption>
+      </figure>
+      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile-dark" data-viewport-label="Mobile (Dark) (390x844)" data-scheme="dark" data-profile="guest" data-screen-title="Attribution" data-screen-route="/attribution" data-file-path="docs/public/screens/attribution/guest-mobile-dark.png">
+        <div class="bp-device-shell">
+          <div class="bp-device-notch" aria-hidden="true"></div>
+          <div class="bp-device-screen"><img src="/screens/attribution/guest-mobile-dark.png" alt="Attribution, Mobile (Dark)" width="390" height="844" loading="lazy"></div>
+          <div class="bp-device-homebar" aria-hidden="true"></div>
+        </div>
+        <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Mobile (Dark)</span><span class="bp-device-caption-meta">390x844 · signed in as guest</span></figcaption>
       </figure>
     </div>
   </div>
@@ -1215,24 +1289,24 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
       <button type="button" class="bp-screen-tab" data-tab-viewport="mobile-dark">Mobile (Dark)</button>
     </div>
     <div class="bp-device-stage">
-      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop" data-viewport-label="Desktop (1440x900)" data-scheme="light" data-profile="guest" data-screen-title="Curated food list" data-screen-route="/lists/late-noodles-on-the-westside-665a82" data-file-path="docs/public/screens/lists-slug/guest-desktop.png">
+      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop" data-viewport-label="Desktop (1440x900)" data-scheme="light" data-profile="guest" data-screen-title="Curated food list" data-screen-route="/lists/late-noodles-on-the-westside-b1291e" data-file-path="docs/public/screens/lists-slug/guest-desktop.png">
         <div class="bp-device-shell">
           <div class="bp-device-chrome" aria-hidden="true">
             <span class="bp-device-dots"><span></span><span></span><span></span></span>
-            <span class="bp-device-url">/lists/late-noodles-on-the-westside-665a82</span>
+            <span class="bp-device-url">/lists/late-noodles-on-the-westside-b1291e</span>
           </div>
           <div class="bp-device-screen"><img src="/screens/lists-slug/guest-desktop.png" alt="Curated food list, Desktop" width="1440" height="900" loading="lazy"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Desktop</span><span class="bp-device-caption-meta">1440x900 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="tablet" data-viewport="tablet" data-viewport-label="Tablet (820x1180)" data-scheme="light" data-profile="guest" data-screen-title="Curated food list" data-screen-route="/lists/late-noodles-on-the-westside-665a82" data-file-path="docs/public/screens/lists-slug/guest-tablet.png">
+      <figure class="bp-device-frame" data-device="tablet" data-viewport="tablet" data-viewport-label="Tablet (820x1180)" data-scheme="light" data-profile="guest" data-screen-title="Curated food list" data-screen-route="/lists/late-noodles-on-the-westside-b1291e" data-file-path="docs/public/screens/lists-slug/guest-tablet.png">
         <div class="bp-device-shell">
           <div class="bp-device-screen"><img src="/screens/lists-slug/guest-tablet.png" alt="Curated food list, Tablet" width="820" height="1180" loading="lazy"></div>
           <div class="bp-device-homebar" aria-hidden="true"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Tablet</span><span class="bp-device-caption-meta">820x1180 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile" data-viewport-label="Mobile (390x844)" data-scheme="light" data-profile="guest" data-screen-title="Curated food list" data-screen-route="/lists/late-noodles-on-the-westside-665a82" data-file-path="docs/public/screens/lists-slug/guest-mobile.png">
+      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile" data-viewport-label="Mobile (390x844)" data-scheme="light" data-profile="guest" data-screen-title="Curated food list" data-screen-route="/lists/late-noodles-on-the-westside-b1291e" data-file-path="docs/public/screens/lists-slug/guest-mobile.png">
         <div class="bp-device-shell">
           <div class="bp-device-notch" aria-hidden="true"></div>
           <div class="bp-device-screen"><img src="/screens/lists-slug/guest-mobile.png" alt="Curated food list, Mobile" width="390" height="844" loading="lazy"></div>
@@ -1240,17 +1314,17 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Mobile</span><span class="bp-device-caption-meta">390x844 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop-dark" data-viewport-label="Desktop (Dark) (1440x900)" data-scheme="dark" data-profile="guest" data-screen-title="Curated food list" data-screen-route="/lists/late-noodles-on-the-westside-665a82" data-file-path="docs/public/screens/lists-slug/guest-desktop-dark.png">
+      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop-dark" data-viewport-label="Desktop (Dark) (1440x900)" data-scheme="dark" data-profile="guest" data-screen-title="Curated food list" data-screen-route="/lists/late-noodles-on-the-westside-b1291e" data-file-path="docs/public/screens/lists-slug/guest-desktop-dark.png">
         <div class="bp-device-shell">
           <div class="bp-device-chrome" aria-hidden="true">
             <span class="bp-device-dots"><span></span><span></span><span></span></span>
-            <span class="bp-device-url">/lists/late-noodles-on-the-westside-665a82</span>
+            <span class="bp-device-url">/lists/late-noodles-on-the-westside-b1291e</span>
           </div>
           <div class="bp-device-screen"><img src="/screens/lists-slug/guest-desktop-dark.png" alt="Curated food list, Desktop (Dark)" width="1440" height="900" loading="lazy"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Desktop (Dark)</span><span class="bp-device-caption-meta">1440x900 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile-dark" data-viewport-label="Mobile (Dark) (390x844)" data-scheme="dark" data-profile="guest" data-screen-title="Curated food list" data-screen-route="/lists/late-noodles-on-the-westside-665a82" data-file-path="docs/public/screens/lists-slug/guest-mobile-dark.png">
+      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile-dark" data-viewport-label="Mobile (Dark) (390x844)" data-scheme="dark" data-profile="guest" data-screen-title="Curated food list" data-screen-route="/lists/late-noodles-on-the-westside-b1291e" data-file-path="docs/public/screens/lists-slug/guest-mobile-dark.png">
         <div class="bp-device-shell">
           <div class="bp-device-notch" aria-hidden="true"></div>
           <div class="bp-device-screen"><img src="/screens/lists-slug/guest-mobile-dark.png" alt="Curated food list, Mobile (Dark)" width="390" height="844" loading="lazy"></div>
@@ -1869,24 +1943,24 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
       <button type="button" class="bp-screen-tab" data-tab-viewport="mobile-dark">Mobile (Dark)</button>
     </div>
     <div class="bp-device-stage">
-      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop" data-viewport-label="Desktop (1440x900)" data-scheme="light" data-profile="guest" data-screen-title="Taster profile" data-screen-route="/people/maya-okafor-fbca13" data-file-path="docs/public/screens/people-handle/guest-desktop.png">
+      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop" data-viewport-label="Desktop (1440x900)" data-scheme="light" data-profile="guest" data-screen-title="Taster profile" data-screen-route="/people/alex-rivera-1ba0bd" data-file-path="docs/public/screens/people-handle/guest-desktop.png">
         <div class="bp-device-shell">
           <div class="bp-device-chrome" aria-hidden="true">
             <span class="bp-device-dots"><span></span><span></span><span></span></span>
-            <span class="bp-device-url">/people/maya-okafor-fbca13</span>
+            <span class="bp-device-url">/people/alex-rivera-1ba0bd</span>
           </div>
           <div class="bp-device-screen"><img src="/screens/people-handle/guest-desktop.png" alt="Taster profile, Desktop" width="1440" height="900" loading="lazy"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Desktop</span><span class="bp-device-caption-meta">1440x900 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="tablet" data-viewport="tablet" data-viewport-label="Tablet (820x1180)" data-scheme="light" data-profile="guest" data-screen-title="Taster profile" data-screen-route="/people/pia-marchetti-888160" data-file-path="docs/public/screens/people-handle/guest-tablet.png">
+      <figure class="bp-device-frame" data-device="tablet" data-viewport="tablet" data-viewport-label="Tablet (820x1180)" data-scheme="light" data-profile="guest" data-screen-title="Taster profile" data-screen-route="/people/pia-marchetti-6a29fa" data-file-path="docs/public/screens/people-handle/guest-tablet.png">
         <div class="bp-device-shell">
           <div class="bp-device-screen"><img src="/screens/people-handle/guest-tablet.png" alt="Taster profile, Tablet" width="820" height="1180" loading="lazy"></div>
           <div class="bp-device-homebar" aria-hidden="true"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Tablet</span><span class="bp-device-caption-meta">820x1180 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile" data-viewport-label="Mobile (390x844)" data-scheme="light" data-profile="guest" data-screen-title="Taster profile" data-screen-route="/people/pia-marchetti-888160" data-file-path="docs/public/screens/people-handle/guest-mobile.png">
+      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile" data-viewport-label="Mobile (390x844)" data-scheme="light" data-profile="guest" data-screen-title="Taster profile" data-screen-route="/people/pia-marchetti-6a29fa" data-file-path="docs/public/screens/people-handle/guest-mobile.png">
         <div class="bp-device-shell">
           <div class="bp-device-notch" aria-hidden="true"></div>
           <div class="bp-device-screen"><img src="/screens/people-handle/guest-mobile.png" alt="Taster profile, Mobile" width="390" height="844" loading="lazy"></div>
@@ -1894,17 +1968,17 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Mobile</span><span class="bp-device-caption-meta">390x844 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop-dark" data-viewport-label="Desktop (Dark) (1440x900)" data-scheme="dark" data-profile="guest" data-screen-title="Taster profile" data-screen-route="/people/pia-marchetti-888160" data-file-path="docs/public/screens/people-handle/guest-desktop-dark.png">
+      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop-dark" data-viewport-label="Desktop (Dark) (1440x900)" data-scheme="dark" data-profile="guest" data-screen-title="Taster profile" data-screen-route="/people/pia-marchetti-6a29fa" data-file-path="docs/public/screens/people-handle/guest-desktop-dark.png">
         <div class="bp-device-shell">
           <div class="bp-device-chrome" aria-hidden="true">
             <span class="bp-device-dots"><span></span><span></span><span></span></span>
-            <span class="bp-device-url">/people/pia-marchetti-888160</span>
+            <span class="bp-device-url">/people/pia-marchetti-6a29fa</span>
           </div>
           <div class="bp-device-screen"><img src="/screens/people-handle/guest-desktop-dark.png" alt="Taster profile, Desktop (Dark)" width="1440" height="900" loading="lazy"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Desktop (Dark)</span><span class="bp-device-caption-meta">1440x900 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile-dark" data-viewport-label="Mobile (Dark) (390x844)" data-scheme="dark" data-profile="guest" data-screen-title="Taster profile" data-screen-route="/people/pia-marchetti-888160" data-file-path="docs/public/screens/people-handle/guest-mobile-dark.png">
+      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile-dark" data-viewport-label="Mobile (Dark) (390x844)" data-scheme="dark" data-profile="guest" data-screen-title="Taster profile" data-screen-route="/people/pia-marchetti-6a29fa" data-file-path="docs/public/screens/people-handle/guest-mobile-dark.png">
         <div class="bp-device-shell">
           <div class="bp-device-notch" aria-hidden="true"></div>
           <div class="bp-device-screen"><img src="/screens/people-handle/guest-mobile-dark.png" alt="Taster profile, Mobile (Dark)" width="390" height="844" loading="lazy"></div>
@@ -2455,24 +2529,24 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
       <button type="button" class="bp-screen-tab" data-tab-viewport="mobile-dark">Mobile (Dark)</button>
     </div>
     <div class="bp-device-stage">
-      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop" data-viewport-label="Desktop (1440x900)" data-scheme="light" data-profile="guest" data-screen-title="Dine-in table tab" data-screen-route="/t/0c2a6f7edf1747eeb912483e8ca1d3ec" data-file-path="docs/public/screens/t-code/guest-desktop.png">
+      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop" data-viewport-label="Desktop (1440x900)" data-scheme="light" data-profile="guest" data-screen-title="Dine-in table tab" data-screen-route="/t/b973de7e747041d688d357890446a0b3" data-file-path="docs/public/screens/t-code/guest-desktop.png">
         <div class="bp-device-shell">
           <div class="bp-device-chrome" aria-hidden="true">
             <span class="bp-device-dots"><span></span><span></span><span></span></span>
-            <span class="bp-device-url">/t/0c2a6f7edf1747eeb912483e8ca1d3ec</span>
+            <span class="bp-device-url">/t/b973de7e747041d688d357890446a0b3</span>
           </div>
           <div class="bp-device-screen"><img src="/screens/t-code/guest-desktop.png" alt="Dine-in table tab, Desktop" width="1440" height="900" loading="lazy"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Desktop</span><span class="bp-device-caption-meta">1440x900 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="tablet" data-viewport="tablet" data-viewport-label="Tablet (820x1180)" data-scheme="light" data-profile="guest" data-screen-title="Dine-in table tab" data-screen-route="/t/0c2a6f7edf1747eeb912483e8ca1d3ec" data-file-path="docs/public/screens/t-code/guest-tablet.png">
+      <figure class="bp-device-frame" data-device="tablet" data-viewport="tablet" data-viewport-label="Tablet (820x1180)" data-scheme="light" data-profile="guest" data-screen-title="Dine-in table tab" data-screen-route="/t/b973de7e747041d688d357890446a0b3" data-file-path="docs/public/screens/t-code/guest-tablet.png">
         <div class="bp-device-shell">
           <div class="bp-device-screen"><img src="/screens/t-code/guest-tablet.png" alt="Dine-in table tab, Tablet" width="820" height="1180" loading="lazy"></div>
           <div class="bp-device-homebar" aria-hidden="true"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Tablet</span><span class="bp-device-caption-meta">820x1180 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile" data-viewport-label="Mobile (390x844)" data-scheme="light" data-profile="guest" data-screen-title="Dine-in table tab" data-screen-route="/t/0c2a6f7edf1747eeb912483e8ca1d3ec" data-file-path="docs/public/screens/t-code/guest-mobile.png">
+      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile" data-viewport-label="Mobile (390x844)" data-scheme="light" data-profile="guest" data-screen-title="Dine-in table tab" data-screen-route="/t/b973de7e747041d688d357890446a0b3" data-file-path="docs/public/screens/t-code/guest-mobile.png">
         <div class="bp-device-shell">
           <div class="bp-device-notch" aria-hidden="true"></div>
           <div class="bp-device-screen"><img src="/screens/t-code/guest-mobile.png" alt="Dine-in table tab, Mobile" width="390" height="844" loading="lazy"></div>
@@ -2480,17 +2554,17 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Mobile</span><span class="bp-device-caption-meta">390x844 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop-dark" data-viewport-label="Desktop (Dark) (1440x900)" data-scheme="dark" data-profile="guest" data-screen-title="Dine-in table tab" data-screen-route="/t/0c2a6f7edf1747eeb912483e8ca1d3ec" data-file-path="docs/public/screens/t-code/guest-desktop-dark.png">
+      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop-dark" data-viewport-label="Desktop (Dark) (1440x900)" data-scheme="dark" data-profile="guest" data-screen-title="Dine-in table tab" data-screen-route="/t/b973de7e747041d688d357890446a0b3" data-file-path="docs/public/screens/t-code/guest-desktop-dark.png">
         <div class="bp-device-shell">
           <div class="bp-device-chrome" aria-hidden="true">
             <span class="bp-device-dots"><span></span><span></span><span></span></span>
-            <span class="bp-device-url">/t/0c2a6f7edf1747eeb912483e8ca1d3ec</span>
+            <span class="bp-device-url">/t/b973de7e747041d688d357890446a0b3</span>
           </div>
           <div class="bp-device-screen"><img src="/screens/t-code/guest-desktop-dark.png" alt="Dine-in table tab, Desktop (Dark)" width="1440" height="900" loading="lazy"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Desktop (Dark)</span><span class="bp-device-caption-meta">1440x900 · signed in as guest</span></figcaption>
       </figure>
-      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile-dark" data-viewport-label="Mobile (Dark) (390x844)" data-scheme="dark" data-profile="guest" data-screen-title="Dine-in table tab" data-screen-route="/t/0c2a6f7edf1747eeb912483e8ca1d3ec" data-file-path="docs/public/screens/t-code/guest-mobile-dark.png">
+      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile-dark" data-viewport-label="Mobile (Dark) (390x844)" data-scheme="dark" data-profile="guest" data-screen-title="Dine-in table tab" data-screen-route="/t/b973de7e747041d688d357890446a0b3" data-file-path="docs/public/screens/t-code/guest-mobile-dark.png">
         <div class="bp-device-shell">
           <div class="bp-device-notch" aria-hidden="true"></div>
           <div class="bp-device-screen"><img src="/screens/t-code/guest-mobile-dark.png" alt="Dine-in table tab, Mobile (Dark)" width="390" height="844" loading="lazy"></div>
