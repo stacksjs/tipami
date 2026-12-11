@@ -368,7 +368,8 @@ const canonicalPath = '/kitchen'
       const cancelOrderId = state(null)
       const cancelError = state('')
       const cancelling = state(false)
-      let refreshTimer
+      const refreshTimer = useTimeout(() => { void load() }, 8000)
+      refreshTimer.stop()
       const reviews = state([])
       const loading = state(true)
       const replies = state({})
@@ -464,21 +465,25 @@ const canonicalPath = '/kitchen'
       }
 
       let disposed = false
+      let latestLoad = 0
       const advancingOrders = new Set<number>()
       const replyingReviews = new Set<number>()
 
       onDestroy(() => {
         disposed = true
-        clearTimeout(refreshTimer)
+        refreshTimer.stop()
       })
 
       async function load() {
-        clearTimeout(refreshTimer)
         if (disposed)
           return
+        refreshTimer.stop()
+        // A status update can start a new load while a background poll is pending.
+        const version = ++latestLoad
+        const isCurrent = () => !disposed && version === latestLoad
         try {
           const account = await me()
-          if (disposed)
+          if (!isCurrent())
             return
 
           signedIn.set(Boolean(account))
@@ -502,11 +507,14 @@ const canonicalPath = '/kitchen'
           }
 
           const response = await apiGet(`/api/merchant/${encodeURIComponent(asked)}/board`)
-          if (disposed)
+          if (!isCurrent())
+            return
+          const data = response.ok ? (await response.json().catch(() => ({}))).data ?? null : null
+          if (!isCurrent())
             return
 
           denied.set(response.status === 401 || response.status === 403)
-          board.set(response.ok ? (await response.json().catch(() => ({}))).data ?? null : null)
+          board.set(data)
           loading.set(false)
 
           if (response.ok)
@@ -516,13 +524,14 @@ const canonicalPath = '/kitchen'
           // when it has nothing to show: re-polling a 403 every eight seconds
           // for the rest of the day is a busy loop with a login page in front
           // of it.
-          if (response.ok && !disposed)
-            refreshTimer = setTimeout(load, 8000)
+          if (response.ok)
+            refreshTimer.start()
         }
         catch {
+          if (!isCurrent())
+            return
           loading.set(false)
-          if (!disposed)
-            refreshTimer = setTimeout(load, 8000)
+          refreshTimer.start()
         }
       }
 
