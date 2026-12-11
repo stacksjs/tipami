@@ -1612,6 +1612,54 @@ describe('what a signed-in stranger still may not do', () => {
     expect(edited.body.data).toMatchObject({ ok: true, item: { id: productId, priceCents: 901, isAvailable: true } })
   })
 
+  test('quick menu price edits reject stale expected prices while keeping availability and legacy callers working (#248)', async () => {
+    const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
+    const { productId } = shopWithADish({ team_id: teamId }, { price: 1400 })
+    const merchant = { authorization: `Bearer ${await signIn(['merchant'])}` }
+    const { id: userId } = database.connection().query<{ id: number }, []>('SELECT id FROM users').get()!
+    database.seed('team_members', [{ team_id: teamId, user_id: userId, role: 'owner' }])
+    const quickEdit = `/manage/a-shop/items/${productId}`
+
+    expect((await post(quickEdit, { priceCents: 1500, expectedPriceCents: 0 }, merchant)).status).toBe(422)
+    expect((await post(quickEdit, { priceCents: 1500, expectedPriceCents: 1400.5 }, merchant)).status).toBe(422)
+
+    // Two concurrent quick edits from the same base price: exactly one wins, the other gets 409 with the saved price.
+    const raced = await Promise.all([
+      post(quickEdit, { priceCents: 1550, expectedPriceCents: 1400 }, merchant),
+      post(quickEdit, { priceCents: 1650, expectedPriceCents: 1400 }, merchant),
+    ])
+    expect(raced.map(res => res.status).sort()).toEqual([200, 409])
+    const winner = raced.find(res => res.status === 200)!
+    const loser = raced.find(res => res.status === 409)!
+    const savedPrice = winner.body.data.item.priceCents
+    expect(loser.body).toMatchObject({
+      reason: 'conflict',
+      data: { item: { id: productId, priceCents: savedPrice, isAvailable: true } },
+    })
+
+    // A stale draft cannot overwrite the newer price, and the database keeps the winner's price.
+    const stale = await post(quickEdit, { priceCents: 1200, expectedPriceCents: 1400 }, merchant)
+    expect(stale.status).toBe(409)
+    expect(stale.body.data.item.priceCents).toBe(savedPrice)
+    assertDatabaseHas('products', { id: productId, price: savedPrice })
+
+    // Independent availability toggles still work without sending expectedPriceCents.
+    const toggled = await post(quickEdit, { isAvailable: false }, merchant)
+    expect(toggled.status).toBe(200)
+    expect(toggled.body.data.item).toMatchObject({ id: productId, priceCents: savedPrice, isAvailable: false })
+
+    // Reviewing the saved price and saving explicitly with the updated expectedPriceCents succeeds.
+    const reviewed = await post(quickEdit, { priceCents: 1725, expectedPriceCents: savedPrice }, merchant)
+    expect(reviewed.status).toBe(200)
+    expect(reviewed.body.data.item).toMatchObject({ id: productId, priceCents: 1725, isAvailable: false })
+    assertDatabaseHas('products', { id: productId, price: 1725 })
+
+    // Existing API callers omitting expectedPriceCents still work.
+    const legacy = await post(quickEdit, { priceCents: 1800, isAvailable: true }, merchant)
+    expect(legacy.status).toBe(200)
+    expect(legacy.body.data.item).toMatchObject({ id: productId, priceCents: 1800, isAvailable: true })
+  })
+
   test('only a restaurant manager can request its share refund and operations can see its review', async () => {
     const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
     const { businessId } = seedShop({ team_id: teamId, offers_dine_in: 1 })

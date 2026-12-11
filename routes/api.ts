@@ -2040,13 +2040,17 @@ route.post('/manage/{slug}/items/{id}', async (request: any) => {
     Number(request?.getParam?.('id') ?? 0),
     {
       priceCents: body?.priceCents === undefined ? undefined : Number(body.priceCents),
+      expectedPriceCents: body?.expectedPriceCents === undefined ? undefined : Number(body.expectedPriceCents),
       description: body?.description === undefined ? undefined : String(body.description),
       isAvailable: body?.isAvailable === undefined ? undefined : Boolean(body.isAvailable),
     },
   )
 
-  if (!result.ok)
+  if (!result.ok) {
+    if (result.code === 'conflict')
+      return response.json({ message: result.reason, reason: 'conflict', data: { item: result.item } }, 409)
     return response.json({ message: result.reason }, 422)
+  }
 
   return response.json({ data: result })
 })

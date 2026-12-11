@@ -140,11 +140,15 @@ export async function manageView(businessSlug: string): Promise<ManageView | nul
  * `placeOrder` refuses an unavailable item, so switching this off stops orders
  * rather than only hiding a card.
  */
+export type UpdateItemResult =
+  | { ok: true, item: SavedMenuItem }
+  | { ok: false, reason: string, code?: 'conflict', item?: SavedMenuItem }
+
 export async function updateItem(
   businessSlug: string,
   itemId: number,
-  changes: { priceCents?: number, description?: string, isAvailable?: boolean },
-): Promise<{ ok: true, item: SavedMenuItem } | { ok: false, reason: string }> {
+  changes: { priceCents?: number, expectedPriceCents?: number, description?: string, isAvailable?: boolean },
+): Promise<UpdateItemResult> {
   const business = await db.selectFrom('businesses')
     .where('slug', '=', String(businessSlug))
     .select(['id'])
@@ -163,6 +167,7 @@ export async function updateItem(
 
   const update: Record<string, unknown> = {}
   let nextPrice: number | undefined
+  let expectedPrice: number | undefined
 
   if (changes.priceCents !== undefined) {
     const price = changes.priceCents
@@ -174,6 +179,13 @@ export async function updateItem(
 
     update.price = price
     nextPrice = price
+  }
+
+  if (changes.expectedPriceCents !== undefined) {
+    const expected = changes.expectedPriceCents
+    if (!Number.isSafeInteger(expected) || expected < 1 || expected > 100_000)
+      return { ok: false, reason: t('manage.price_invalid') }
+    expectedPrice = expected
   }
 
   if (changes.description !== undefined)
@@ -189,15 +201,42 @@ export async function updateItem(
     if (nextPrice !== undefined && !await optionPricesFit(Number(itemId), nextPrice))
       return { ok: false, reason: t('menu_options.invalid_price') }
 
-    const updated = await db.updateTable('products')
+    let query = db.updateTable('products')
       .set(update as never)
       .where('id', '=', Number(itemId))
       .where('business_id', '=', Number(business.id))
       .where('archived_at', 'is', null)
+
+    if (expectedPrice !== undefined)
+      query = query.where('price', '=', expectedPrice)
+
+    const updated = await query
       .returning(['id', 'price', 'description', 'is_available']).executeTakeFirst()
 
-    if (!updated)
+    if (!updated) {
+      if (expectedPrice !== undefined) {
+        const current = await db.selectFrom('products')
+          .where('id', '=', Number(itemId))
+          .where('business_id', '=', Number(business.id))
+          .where('archived_at', 'is', null)
+          .select(['id', 'price', 'description', 'is_available'])
+          .executeTakeFirst()
+        if (current) {
+          return {
+            ok: false,
+            code: 'conflict',
+            reason: t('manage.price_conflict'),
+            item: {
+              id: Number(current.id),
+              priceCents: Number(current.price),
+              description: String(current.description ?? ''),
+              isAvailable: Number(current.is_available) === 1,
+            },
+          }
+        }
+      }
       return { ok: false, reason: t('menu_item.restore_first') }
+    }
 
     return {
       ok: true,

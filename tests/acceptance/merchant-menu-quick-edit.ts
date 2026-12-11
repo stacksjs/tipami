@@ -49,6 +49,8 @@ try {
   }
   const field = `${row} input`
   const save = () => click(cdp, { selector: `${row} button`, text: 'Save' })
+  await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${field}')?.value)`), 10_000)
+  const initialPriceCents = Math.round(Number(await cdp.evaluate<string>(`document.querySelector('${field}').value`)) * 100)
   await input(field, '18.279')
   await save()
   assert.deepEqual(await cdp.evaluate('window.menuQuickFixture.writes'), [], 'Over-precision never reaches the update endpoint')
@@ -70,7 +72,10 @@ try {
   await cdp.evaluate("window.menuQuickFixture.mode = 'pass'; window.menuQuickFixture.release()")
   await waitFor(() => cdp.evaluate(`document.querySelector('${row} [role=status]')?.textContent.includes('Saved')`), 10_000)
   const id = await cdp.evaluate<number>('window.menuQuickFixture.writes[1].id')
-  assert.deepEqual(await cdp.evaluate('window.menuQuickFixture.writes.map(write => write.body)'), [{ priceCents: 1827 }, { priceCents: 1827 }])
+  assert.deepEqual(await cdp.evaluate('window.menuQuickFixture.writes.map(write => write.body)'), [
+    { priceCents: 1827, expectedPriceCents: initialPriceCents },
+    { priceCents: 1827, expectedPriceCents: initialPriceCents },
+  ])
   assert.equal(await cdp.evaluate(`document.querySelector('${field}').value`), '18.27')
   assert.equal(await cdp.evaluate(`document.querySelector('${nextRow} input').value`), '21.13', 'Other price drafts survive the save')
   assert.equal(await cdp.evaluate('window.menuQuickFixture.reads'), 1, 'Saving does not reload the merchant console')
@@ -82,11 +87,47 @@ try {
     return data.sections.flatMap(section => section.items).find(item => item.id === id)
   }
   assert.equal((await buyerMenuItem())?.priceCents, 1827, 'The buyer menu serves the exact persisted price')
+
+  // Simulate another manager saving a newer price while this tab has an open draft.
+  await input(field, '19.45')
+  const { auth, csrf } = await cdp.evaluate<{ auth: string, csrf: string }>(`(() => ({
+    auth: localStorage.getItem('tipami.auth') || '',
+    csrf: document.cookie.match(/(?:^|;\\s*)X-CSRF-Token=([^;]+)/)?.[1] || '',
+  }))()`)
+  const externalSave = await fetch(`${site.origin}/api/manage/nonna-pia/items/${id}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'authorization': `Bearer ${auth}`,
+      'cookie': `X-CSRF-Token=${csrf}`,
+      'x-csrf-token': csrf,
+    },
+    body: JSON.stringify({ priceCents: 2250, expectedPriceCents: 1827 }),
+  })
+  assert.equal(externalSave.status, 200, 'Another manager updates the item price concurrently')
+  assert.equal((await buyerMenuItem())?.priceCents, 2250, 'The buyer menu reflects the newer concurrent price')
+
+  await save()
+  await waitFor(() => cdp.evaluate(`${activity}?.includes('$22.50')`), 10_000, { label: 'the conflict notice shows the newer saved price' })
+  assert.equal(await cdp.evaluate(`document.querySelector('${field}').value`), '19.45', 'A price conflict preserves the entered draft')
+  assert.equal((await buyerMenuItem())?.priceCents, 2250, 'A stale draft never overwrites the newer persisted buyer price')
+  assert.equal(await cdp.evaluate('window.menuQuickFixture.reads'), 1, 'Conflict handling does not reload the merchant console')
+
+  // An explicit second Save after reviewing the conflict applies the draft against the newer price.
+  await save()
+  await waitFor(() => cdp.evaluate(`document.querySelector('${row} [role=status]')?.textContent.includes('Saved')`), 10_000)
+  assert.deepEqual(await cdp.evaluate('window.menuQuickFixture.writes.slice(-2).map(write => write.body)'), [
+    { priceCents: 1945, expectedPriceCents: 1827 },
+    { priceCents: 1945, expectedPriceCents: 2250 },
+  ])
+  assert.equal(await cdp.evaluate(`document.querySelector('${field}').value`), '19.45')
+  assert.equal((await buyerMenuItem())?.priceCents, 1945, 'The reviewed draft reaches the buyer menu after explicit confirmation')
+
   await click(cdp, { selector: `${row} button`, text: 'On' })
   await waitFor(() => cdp.evaluate(`Array.from(document.querySelectorAll('${row} button')).some(button => button.textContent.trim() === 'Off')`), 10_000)
   assert.equal(await buyerMenuItem(), undefined, 'A sold-out item is removed from the buyer menu')
   assert.equal(await cdp.evaluate('window.menuQuickFixture.reads'), 1)
-  console.log('Merchant menu price and availability saves reach the buyer menu without clearing other drafts.')
+  console.log('Merchant menu price, conflict recovery, and availability saves reach the buyer menu without clearing other drafts.')
 }
 finally {
   await close()

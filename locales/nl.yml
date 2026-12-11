@@ -1067,6 +1067,8 @@ courier_payout:
 
 manage:
   price_invalid: "Voer een prijs van 0,01 tot 1000 in met maximaal twee decimalen."
+  price_conflict: "Deze prijs is gewijzigd sinds je het menu opende. Controleer de opgeslagen prijs en sla opnieuw op."
+  price_conflict_saved: "De opgeslagen prijs is nu {price}. Controleer je concept en klik opnieuw op Opslaan."
   item_save_failed: "Het gerecht kon niet worden opgeslagen. Probeer het opnieuw."
   orders_and_boxes: Bestellingen en boxen
   who_delivers: Wie bezorgt nieuwe bestellingen?
