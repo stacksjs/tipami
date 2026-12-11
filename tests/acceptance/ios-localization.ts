@@ -107,6 +107,18 @@ export async function prepareIosLocalization(database: Database, origin: string,
     )
   }
 
+  const noMatch = 'NoFixtureDishZ94'
+  const menuLink = (name: string) => `tipami://places/${slug}?dish=${encodeURIComponent(name)}`
+  steps.push(
+    { command: 'openurl', url: menuLink(noMatch) },
+    { command: 'expectid', text: 'native-menu-search', seconds: 35 },
+    { command: 'valueid', id: 'native-menu-search', text: noMatch },
+    { command: 'expectexact', text: acceptanceCopy('en').t('native.basket.search_empty'), seconds: 15 },
+    { command: 'openurl', url: menuLink(dish) },
+    { command: 'valueid', id: 'native-menu-search', text: dish },
+    { command: 'expectexact', text: dish, seconds: 20 },
+  )
+
   return {
     steps,
     async observe(path: string, method: string, headers: Headers, response: Response) {

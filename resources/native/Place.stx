@@ -150,11 +150,17 @@ const extras = state<{ acceptsWaitlist: boolean, hasLoyalty: boolean, topDishIds
   dietaryTags: [],
 })
 const questions = state<CommunityQuestion[]>([])
-const communityJump = state(0)
 const communityTitle = derived(() => `${copy.t('community.title_lead')} ${copy.t('community.title_rest')}`)
-const communityScrollTarget = derived(() => communityJump() > 0
-  ? { id: 'native-place-community', key: communityJump(), animated: false }
-  : null)
+type PlaceSection = 'native-place-community' | 'native-menu-search'
+const placeJump = state<{ id: PlaceSection, key: number, animated: boolean } | null>(null)
+const placeScrollTarget = derived(() => {
+  const target = placeJump()
+  return target?.id === 'native-menu-search' && !menu()?.sections.length ? null : target
+})
+
+function jumpToPlaceSection(id: PlaceSection) {
+  placeJump.update(target => ({ id, key: (target?.key ?? 0) + 1, animated: false }))
+}
 const signedIn = state(false)
 const questionOffset = state<number | null>(null)
 const thread = state<{ id: number, replies: CommunityAnswer[], nextOffset: number | null } | null>(null)
@@ -1823,9 +1829,17 @@ function retryLoad() {
   if (savingBasket())
     return
   clearShopper()
-  if (typeof craft.route.params?.dish === 'string' && craft.route.params.dish.trim())
-    menuQuery.set(craft.route.params.dish.trim())
   void load()
+}
+
+function applyDishLink(params: Record<string, unknown>) {
+  if (typeof params.dish !== 'string')
+    return
+  const name = params.dish.trim()
+  if (!name)
+    return
+  menuQuery.set(name)
+  jumpToPlaceSection('native-menu-search')
 }
 
 onMount(() => {
@@ -1852,20 +1866,18 @@ onMount(() => {
     communityError.set('')
     clearShopper()
     loading.set(true)
-    if (craft.navigation.isFocused()) {
-      if (typeof craft.route.params?.dish === 'string' && craft.route.params.dish.trim())
-        menuQuery.set(craft.route.params.dish.trim())
+    if (craft.navigation.isFocused())
       void load()
-    }
   })
-  // A group link for this place while it is already open joins that group.
   const unsubscribeParams = craft.route.onParams((params: Record<string, unknown>) => {
-    const code = groupCodeFrom(params?.group)
-    if (code && code !== group()?.code && String(params?.slug ?? slug) === slug && checkoutReady())
+    if (String(params.slug ?? slug) !== slug)
+      return
+    applyDishLink(params)
+    const code = groupCodeFrom(params.group)
+    if (code && code !== group()?.code && checkoutReady())
       void openGroup(code)
   })
-  if (typeof craft.route.params?.dish === 'string' && craft.route.params.dish.trim())
-    menuQuery.set(craft.route.params.dish.trim())
+  applyDishLink(craft.route.params ?? {})
   void load()
   return () => {
     active = false
@@ -1881,7 +1893,7 @@ onMount(() => {
 
 <View :class="ui.screen">
   <NativeDesktopChrome active="discover" :showBack="true" @refresh="load()" />
-  <ScrollView :show="!dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="flex-1 pb-10" keyboardDismissMode="on-drag" :refreshing="refreshing" @refresh="pullRefresh()" :scrollTarget="communityScrollTarget()" testID="native-place-scroll">
+  <ScrollView :show="!dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="flex-1 pb-10" keyboardDismissMode="on-drag" :refreshing="refreshing" @refresh="pullRefresh()" :scrollTarget="placeScrollTarget()" testID="native-place-scroll">
     <View :class="ui.desktopWrap">
     <View :if="loading() && !place()">
       <LoadingScreen variant="cards" />
@@ -1905,7 +1917,7 @@ onMount(() => {
         <Text :show="place()?.address || place()?.city" :text="place()?.address && place()?.city && String(place()?.address).trim().toLowerCase() !== String(place()?.city).trim().toLowerCase() ? place()?.address + ', ' + place()?.city : (place()?.address || place()?.city || '')" :class="ui.caption" />
         <Text :show="place()?.description" :text="place()?.description" :class="ui.body" class="mt-1" />
 
-        <Pressable :show="place()?.isPartner" :class="ui.chip" class="flex-row gap-1.5 self-start min-h-[44px]" accessibilityRole="button" :accessibilityLabel="communityTitle()" testID="native-place-community-link" @click="communityJump.set(communityJump() + 1)">
+        <Pressable :show="place()?.isPartner" :class="ui.chip" class="flex-row gap-1.5 self-start min-h-[44px]" accessibilityRole="button" :accessibilityLabel="communityTitle()" testID="native-place-community-link" @click="jumpToPlaceSection('native-place-community')">
           <Icon symbol="questionmark.bubble" :class="ui.iconGlyphInfo" />
           <Text :class="ui.chipText" :text="communityTitle()" />
         </Pressable>

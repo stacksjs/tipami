@@ -943,6 +943,7 @@ describe('native buyer changes', () => {
 
   test('Place searches dish names and names the basket action in the selected language', async () => {
     const slug = 'fixture-kitchen'
+    let placeUnavailable = false
     const screen = mountNativeScreen(await screens(), 'Place', {
       appURL: origin,
       apiBase: origin,
@@ -960,7 +961,7 @@ describe('native buyer changes', () => {
           return { data: { business: { currency: 'eur', offersPickup: true, offersDelivery: true }, sections: [{ name: 'Menü', items }] } }
         }
         if (path === `/api/businesses/${slug}`)
-          return { data: { business: { name: 'Fixture Kitchen', is_partner: true, price_tier: 3, rating_average: 4.7, rating_count: 12 } } }
+          return placeUnavailable ? status(503) : { data: { business: { name: 'Fixture Kitchen', is_partner: true, price_tier: 3, rating_average: 4.7, rating_count: 12 } } }
         return { data: [] }
       },
     })
@@ -987,8 +988,24 @@ describe('native buyer changes', () => {
       await screen.waitFor(() => screen.texts().includes(exact) && screen.texts().includes('Reibekuchen'), 'clearing restores the whole menu')
       expect(screen.texts()).not.toContain('Keine passenden Gerichte gefunden.')
 
+      screen.newParams({ slug, dish: 'Reibekuchen' })
+      await screen.waitFor(() => screen.byTestID('native-menu-search')?.props.value === 'Reibekuchen'
+        && !screen.texts().includes(exact), 'reopening the same restaurant with a dish link applies the new query')
+      expect(screen.byTestID('native-place-scroll')?.props.scrollTarget).toEqual({ id: 'native-menu-search', key: 1, animated: false })
       screen.type(screen.byTestID('native-menu-search')!, exact)
       await screen.waitFor(() => !screen.texts().includes('Reibekuchen'), 'only the selected dish is shown')
+      placeUnavailable = true
+      screen.appear()
+      const retry = () => screen.byTestID('native-retry-place')
+      await screen.waitFor(() => retry()?.style.display !== 'none' && Boolean(retry()), 'the catalog can be retried after a temporary outage')
+      placeUnavailable = false
+      screen.press(retry()!)
+      await screen.waitFor(() => retry()?.style.display === 'none', 'the restaurant recovers')
+      expect(screen.byTestID('native-menu-search')?.props.value).toBe(exact)
+
+      screen.newParams({ slug })
+      await screen.settle()
+      expect(screen.byTestID('native-menu-search')?.props.value).toBe(exact)
       const addDish = screen.byTestID('native-menu-item-action-1')!
       expect(addDish.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'Hinzufügen' })
       screen.press(addDish)
