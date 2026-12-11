@@ -103,6 +103,8 @@ const fillCard: SimulatorStep[] = [
   { command: 'tapexact', text: 'Pay for your Tipami order' },
   { command: 'scrollto', text: 'Pay in test mode' },
   { command: 'tapexact', text: 'Pay in test mode' },
+  // Decline Wallet's optional card-saving prompt before reading the receipt.
+  { command: 'dismiss', text: 'Not Now' },
   { command: 'expect', text: 'Paid, in test mode', seconds: 75 },
 ]
 const steps: SimulatorStep[] = [
