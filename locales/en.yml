@@ -2716,7 +2716,9 @@ social:
   notif_helpful: "found your review helpful at"
   notif_owner_reply: "replied to your review"
   dietary_title: "Dietary and allergen profile"
-  dietary_hint: "Private to you. Used to highlight safe dishes and warn on allergens."
+  dietary_hint: "Private to you. Helps Tipami highlight matching dishes and flag listed allergens."
+  dietary_load_failed: "Could not load your food preferences."
+  dietary_save_failed: "Could not save that change. Tap the preference again to retry."
   dietary_tags_label: "Dietary preferences"
   allergens_label: "Avoid allergens"
 

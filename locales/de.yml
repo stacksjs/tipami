@@ -2714,7 +2714,9 @@ social:
   notif_helpful: "fand deine Bewertung hilfreich bei"
   notif_owner_reply: "hat auf deine Bewertung geantwortet"
   dietary_title: "Ernährung und Allergene"
-  dietary_hint: "Nur für dich sichtbar. Markiert passende Gerichte und Allergene."
+  dietary_hint: "Nur für dich sichtbar. Tipami hebt passende Gerichte hervor und weist auf angegebene Allergene hin."
+  dietary_load_failed: "Deine Essensvorlieben konnten nicht geladen werden."
+  dietary_save_failed: "Die Änderung konnte nicht gespeichert werden. Tippe erneut auf die Auswahl."
   dietary_tags_label: "Ernährungsvorlieben"
   allergens_label: "Allergene meiden"
 

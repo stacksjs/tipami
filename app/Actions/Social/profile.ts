@@ -224,18 +224,21 @@ export async function updateProfile(
   if (city.length > CITY_LIMIT)
     return { ok: false, reason: `Keep the city to ${CITY_LIMIT} characters.` }
 
-  const isPublic = input.isPublic === undefined ? profile.isPublic : Boolean(input.isPublic)
-  const showsSaved = input.showsSaved === undefined ? profile.showsSaved : Boolean(input.showsSaved)
-  const dietaryTags = input.dietaryTags === undefined ? profile.dietaryTags : parseTagList(input.dietaryTags, ALLOWED_DIETARY_TAGS)
-  const allergenExclusions = input.allergenExclusions === undefined ? profile.allergenExclusions : parseTagList(input.allergenExclusions, ALLOWED_ALLERGENS)
-  const favoriteCuisines = input.favoriteCuisines === undefined ? profile.favoriteCuisines : parseTagList(input.favoriteCuisines, ALLOWED_FAVORITE_CUISINES)
-
-  await db.unsafe(
-    'UPDATE profiles SET bio = ?, city = ?, is_public = ?, shows_saved = ?, dietary_tags = ?, allergen_exclusions = ?, favorite_cuisines = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?',
-    [bio, city, isPublic ? 1 : 0, showsSaved ? 1 : 0, JSON.stringify(dietaryTags), JSON.stringify(allergenExclusions), JSON.stringify(favoriteCuisines), userId],
-  ).execute()
-
-  return { ok: true, profile: { ...profile, bio, city, isPublic, showsSaved, dietaryTags, allergenExclusions, favoriteCuisines } }
+  const changes = {
+    ...(input.bio !== undefined && { bio }),
+    ...(input.city !== undefined && { city }),
+    ...(input.isPublic !== undefined && { is_public: input.isPublic ? 1 : 0 }),
+    ...(input.showsSaved !== undefined && { shows_saved: input.showsSaved ? 1 : 0 }),
+    ...(input.dietaryTags !== undefined && { dietary_tags: JSON.stringify(parseTagList(input.dietaryTags, ALLOWED_DIETARY_TAGS)) }),
+    ...(input.allergenExclusions !== undefined && { allergen_exclusions: JSON.stringify(parseTagList(input.allergenExclusions, ALLOWED_ALLERGENS)) }),
+    ...(input.favoriteCuisines !== undefined && { favorite_cuisines: JSON.stringify(parseTagList(input.favoriteCuisines, ALLOWED_FAVORITE_CUISINES)) }),
+  }
+  const assignments = [...Object.keys(changes).map(column => `${column} = ?`), 'updated_at = CURRENT_TIMESTAMP']
+  const [saved] = await rows(
+    `UPDATE profiles SET ${assignments.join(', ')} WHERE user_id = ? RETURNING *`,
+    [...Object.values(changes), userId],
+  )
+  return saved ? { ok: true, profile: toProfile(saved) } : { ok: false, reason: 'Sign in first.' }
 }
 
 /** The account behind a handle, whatever its visibility. For the follow routes, which check that themselves. */

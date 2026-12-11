@@ -2714,7 +2714,9 @@ social:
   notif_helpful: "vond je review nuttig bij"
   notif_owner_reply: "reageerde op je review"
   dietary_title: "Dieet- en allergieprofiel"
-  dietary_hint: "Alleen voor jou zichtbaar. Helpt geschikte gerechten te markeren."
+  dietary_hint: "Alleen voor jou zichtbaar. Tipami markeert passende gerechten en vermelde allergenen."
+  dietary_load_failed: "Je eetvoorkeuren konden niet worden geladen."
+  dietary_save_failed: "De wijziging kon niet worden opgeslagen. Tik opnieuw op je keuze."
   dietary_tags_label: "Dieetvoorkeuren"
   allergens_label: "Allergenen vermijden"
 

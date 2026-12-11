@@ -161,9 +161,16 @@ const canonicalPath = '/account'
           <section aria-labelledby="dietary-profile-heading" class="mt-10 p-5 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
             <div class="flex flex-wrap gap-2 items-center justify-between">
               <h2 id="dietary-profile-heading" class="font-semibold text-[17px]">{{ t('social.dietary_title') }}</h2>
+              <span :if="dietaryBusy()" x-cloak role="status" class="font-semibold text-[12.5px]">{{ t('common.saving') }}</span>
               <span :if="dietarySaved()" x-cloak role="status" class="font-semibold text-[12.5px]" style="color: var(--mint-ink)">{{ t('common.saved') }}</span>
             </div>
             <p class="mt-1 text-[13.5px]" style="color: var(--ink-soft)">{{ t('social.dietary_hint') }}</p>
+            <p :if="dietaryStatus() === 'loading'" role="status" class="mt-2 text-sm">{{ t('common.loading') }}</p>
+            <div :if="dietaryStatus() === 'unavailable'" class="mt-2">
+              <p role="alert" class="text-sm">{{ t('social.dietary_load_failed') }}</p>
+              <button type="button" class="mt-2 storefront-secondary" @click="loadPublicHandle()">{{ t('common.retry') }}</button>
+            </div>
+            <p :if="dietarySaveFailed()" role="alert" class="mt-2 text-sm">{{ t('social.dietary_save_failed') }}</p>
 
             <div class="mt-4">
               <p class="mb-2 font-semibold text-[12px] tracking-[0.12em] uppercase" style="color: var(--ink-soft)">{{ t('social.dietary_tags_label') }}</p>
@@ -174,7 +181,7 @@ const canonicalPath = '/account'
                   type="button"
                   class="dietary-chip"
                   :aria-pressed="dietaryTags().includes(tag.value) ? 'true' : 'false'"
-                  :disabled="dietaryBusy()"
+                  :disabled="dietaryStatus() !== 'ready' || dietaryBusy()"
                   @click="toggleDietary(tag.value)"
                 >
                   <span>{{ tag.label }}</span>
@@ -191,7 +198,7 @@ const canonicalPath = '/account'
                   type="button"
                   class="dietary-chip"
                   :aria-pressed="allergenExclusions().includes(item.value) ? 'true' : 'false'"
-                  :disabled="dietaryBusy()"
+                  :disabled="dietaryStatus() !== 'ready' || dietaryBusy()"
                   @click="toggleAllergen(item.value)"
                 >
                   <span>{{ item.label }}</span>
@@ -209,7 +216,7 @@ const canonicalPath = '/account'
                   type="button"
                   class="dietary-chip"
                   :aria-pressed="favoriteCuisines().includes(cuisine.value) ? 'true' : 'false'"
-                  :disabled="dietaryBusy()"
+                  :disabled="dietaryStatus() !== 'ready' || dietaryBusy()"
                   @click="toggleFavoriteCuisine(cuisine.value)"
                 >
                   <span>{{ cuisine.label }}</span>
@@ -474,11 +481,12 @@ const canonicalPath = '/account'
       import type { AccountState, SocialButton } from '../../app/Actions/Account/session'
       import type { previewCourierInvitation } from '../../app/Actions/Courier/invitations'
       import type { AddressRow } from '../../app/Actions/Customer/addresses'
+      import type { PublicProfile } from '../../app/Actions/Social/profile'
       import type { MeState } from '../functions/session'
       import { personPath } from '../functions/activity'
       import { say } from '../functions/i18n'
       import {
-        apiGet, authToken, clearAuthToken, courierInvitationChallenge, forgetMe, loadAuthToken, me,
+        ACCOUNT_CHANGED, apiGet, authToken, clearAuthToken, courierInvitationChallenge, forgetMe, loadAuthToken, me,
         rememberSocialInvitation, safeNextPath, send, setAuthToken, socialSignInUrl, takeSocialSignInReturn, visitorToken,
       } from '../functions/session'
 
@@ -609,8 +617,13 @@ const canonicalPath = '/account'
       const dietaryTags = state<string[]>([])
       const allergenExclusions = state<string[]>([])
       const favoriteCuisines = state<string[]>([])
+      type DietaryPreferences = Pick<PublicProfile, 'dietaryTags' | 'allergenExclusions' | 'favoriteCuisines'>
+      const dietaryStatus = state<'loading' | 'ready' | 'unavailable'>('loading')
       const dietaryBusy = state(false)
       const dietarySaved = state(false)
+      const dietarySaveFailed = state(false)
+      let dietaryOwner = authToken()
+      let dietaryVersion = 0
 
       const DIETARY_OPTIONS = [
         { value: 'vegetarian', label: 'Vegetarian' },
@@ -647,59 +660,97 @@ const canonicalPath = '/account'
         { value: 'desserts', label: 'Pastry & Desserts' },
       ]
 
-      async function loadPublicHandle(token: string) {
-        const profile = await apiGet('/api/profile', 'no-store')
-          .then(answer => answer.ok ? answer.json() : null)
-          .catch(() => null)
-        if (authToken() === token) {
-          publicHandle.set(String(profile?.data?.handle ?? ''))
-          dietaryTags.set(Array.isArray(profile?.data?.dietaryTags) ? profile.data.dietaryTags : [])
-          allergenExclusions.set(Array.isArray(profile?.data?.allergenExclusions) ? profile.data.allergenExclusions : [])
-          favoriteCuisines.set(Array.isArray(profile?.data?.favoriteCuisines) ? profile.data.favoriteCuisines : [])
+      function resetDietary(token: string) {
+        dietaryOwner = token
+        dietaryVersion++
+        publicHandle.set('')
+        dietaryTags.set([])
+        allergenExclusions.set([])
+        favoriteCuisines.set([])
+        dietaryStatus.set('loading')
+        dietaryBusy.set(false)
+        dietarySaved.set(false)
+        dietarySaveFailed.set(false)
+      }
+
+      function applyDietary(profile: PublicProfile) {
+        if (!Array.isArray(profile?.dietaryTags) || !Array.isArray(profile.allergenExclusions) || !Array.isArray(profile.favoriteCuisines))
+          throw new Error('Food preferences are unavailable')
+        dietaryTags.set(profile.dietaryTags)
+        allergenExclusions.set(profile.allergenExclusions)
+        favoriteCuisines.set(profile.favoriteCuisines)
+      }
+
+      async function loadPublicHandle(token = authToken()) {
+        if (!token || token !== authToken())
+          return
+        if (dietaryOwner !== token)
+          resetDietary(token)
+        const version = ++dietaryVersion
+        const current = () => version === dietaryVersion && token === authToken()
+        dietaryStatus.set('loading')
+        try {
+          const response = await apiGet('/api/profile', 'no-store')
+          if (!response.ok)
+            throw new Error('Food preferences are unavailable')
+          const { data }: { data: PublicProfile } = await response.json()
+          if (current()) {
+            applyDietary(data)
+            publicHandle.set(data.handle)
+            dietaryStatus.set('ready')
+          }
+        }
+        catch {
+          if (current())
+            dietaryStatus.set('unavailable')
         }
       }
 
-      async function persistDietary(nextTags: string[], nextAllergens: string[], nextCuisines: string[]) {
-        if (dietaryBusy())
+      async function persistDietary(change: Partial<DietaryPreferences>) {
+        const token = authToken()
+        if (!token || token !== dietaryOwner || dietaryStatus() !== 'ready' || dietaryBusy())
           return
+        const version = dietaryVersion
+        const current = () => version === dietaryVersion && token === authToken()
         dietaryBusy.set(true)
         dietarySaved.set(false)
+        dietarySaveFailed.set(false)
         try {
-          const res = await send('/api/profile', {
-            dietaryTags: nextTags,
-            allergenExclusions: nextAllergens,
-            favoriteCuisines: nextCuisines,
-          })
-          if (res.ok) {
-            const body = await res.json()
-            dietaryTags.set(Array.isArray(body?.data?.dietaryTags) ? body.data.dietaryTags : nextTags)
-            allergenExclusions.set(Array.isArray(body?.data?.allergenExclusions) ? body.data.allergenExclusions : nextAllergens)
-            favoriteCuisines.set(Array.isArray(body?.data?.favoriteCuisines) ? body.data.favoriteCuisines : nextCuisines)
+          const response = await send('/api/profile', change)
+          if (!response.ok)
+            throw new Error('Food preferences could not be saved')
+          const { data }: { data: PublicProfile } = await response.json()
+          if (current()) {
+            applyDietary(data)
             dietarySaved.set(true)
-            setTimeout(() => dietarySaved.set(false), 1800)
           }
         }
+        catch {
+          if (current())
+            dietarySaveFailed.set(true)
+        }
         finally {
-          dietaryBusy.set(false)
+          if (current())
+            dietaryBusy.set(false)
         }
       }
 
       function toggleDietary(value: string) {
         const current = dietaryTags()
         const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value]
-        void persistDietary(next, allergenExclusions(), favoriteCuisines())
+        void persistDietary({ dietaryTags: next })
       }
 
       function toggleAllergen(value: string) {
         const current = allergenExclusions()
         const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value]
-        void persistDietary(dietaryTags(), next, favoriteCuisines())
+        void persistDietary({ allergenExclusions: next })
       }
 
       function toggleFavoriteCuisine(value: string) {
         const current = favoriteCuisines()
         const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value]
-        void persistDietary(dietaryTags(), allergenExclusions(), next)
+        void persistDietary({ favoriteCuisines: next })
       }
 
       const accountPrefix = (() => {
@@ -758,7 +809,10 @@ const canonicalPath = '/account'
         error.set('')
       }
 
+      let accountLoadVersion = 0
+
       async function load() {
+        const version = ++accountLoadVersion
         try {
           const headers: Record<string, string> = { 'x-visitor': visitorToken() }
           const token = await loadAuthToken()
@@ -774,7 +828,7 @@ const canonicalPath = '/account'
           const { data }: { data: AccountState } = await response.json()
           const loadedAccount = data.user ? await me() : null
 
-          if (authToken() !== token)
+          if (version !== accountLoadVersion || authToken() !== token)
             return
 
           user.set(data.user)
@@ -792,7 +846,8 @@ const canonicalPath = '/account'
             publicHandle.set('')
         }
         finally {
-          accountLoading.set(false)
+          if (version === accountLoadVersion)
+            accountLoading.set(false)
         }
       }
 
@@ -1016,19 +1071,7 @@ const canonicalPath = '/account'
 
           await clearAuthToken()
           forgetMe()
-          user.set(null)
-          account.set(null)
-          publicHandle.set('')
-          invitation.set(null)
-          invitationVehicle.set('')
-          invitationError.set('')
-          invitationProblem.set('')
-          password.set('')
-          addresses.set([])
-          addressLine.set('')
-          addressLabel.set('')
-          addressSaveFailed.set(false)
-          mode.set('login')
+          clearAccountView()
 
           void load()
         }
@@ -1039,6 +1082,43 @@ const canonicalPath = '/account'
           signingOut.set(false)
         }
       }
+
+      function clearAccountView() {
+        user.set(null)
+        account.set(null)
+        publicHandle.set('')
+        invitation.set(null)
+        invitationVehicle.set('')
+        invitationError.set('')
+        invitationProblem.set('')
+        password.set('')
+        addresses.set([])
+        addressLine.set('')
+        addressLabel.set('')
+        addressSaveFailed.set(false)
+        mode.set('login')
+      }
+
+      function clearDietaryOnAccountChange() {
+        const token = authToken()
+        if (token !== dietaryOwner)
+          resetDietary(token)
+      }
+
+      useEventListener(ACCOUNT_CHANGED, clearDietaryOnAccountChange)
+      useEventListener('storage', () => {
+        if (authToken() === dietaryOwner)
+          return
+        accountLoading.set(true)
+        clearAccountView()
+        forgetMe()
+        void load()
+      })
+
+      onDestroy(() => {
+        dietaryVersion++
+        accountLoadVersion++
+      })
 
       initializeAccount()
     </script>

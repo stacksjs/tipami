@@ -242,6 +242,36 @@ jobs:
           done
           bun tests/acceptance/marketplace-payment-review.ts "$dashboard"
 
+      - name: Verify seeded account food preferences
+        env:
+          APP_URL: http://127.0.0.1:47257
+          APP_ENV: development
+          PORT_API: '47258'
+          DB_CONNECTION: sqlite
+          DB_DATABASE_PATH: ${{ runner.temp }}/tipami-dietary-acceptance.sqlite
+        run: |
+          set -euo pipefail
+          logs="$RUNNER_TEMP/tipami-dietary-acceptance"
+          mkdir -p "$logs"
+          ./buddy migrate > "$logs/migrate.log" 2>&1 || { tail -n 40 "$logs/migrate.log"; exit 1; }
+          ./buddy seed:demo > "$logs/seed.log" 2>&1 || { tail -n 40 "$logs/seed.log"; exit 1; }
+          ./buddy dev api --no-schedule > "$logs/api.log" 2>&1 &
+          api_pid=$!
+          ./buddy serve --port 47257 > "$logs/web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS --max-time 3 "$APP_URL/api/businesses?partners_only=1" -o /dev/null; then
+              break
+            fi
+            if [ "$attempt" = 45 ]; then
+              tail -n 30 "$logs/api.log" "$logs/web.log"
+              exit 1
+            fi
+            sleep 2
+          done
+          bun tests/acceptance/storefront-dietary-preferences.ts "$APP_URL"
+
   deploy:
     name: Deploy verified main revision
     needs: [lint, typecheck, test]

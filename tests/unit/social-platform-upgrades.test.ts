@@ -129,6 +129,21 @@ describe('social platform upgrades', () => {
     expect(afterRead.unreadCount).toBe(0)
   })
 
+  test('simultaneous profile edits preserve independently changed food preferences', async () => {
+    const world = await seedWorld()
+    const profile = await ensureProfile(world.mayaId)
+    await Promise.all([
+      updateProfile(world.mayaId, { dietaryTags: ['vegetarian'] }),
+      updateProfile(world.mayaId, { allergenExclusions: ['nuts'] }),
+      updateProfile(world.mayaId, { favoriteCuisines: ['ramen'] }),
+    ])
+    expect(await publicProfile(profile!.handle, world.mayaId)).toMatchObject({
+      dietaryTags: ['vegetarian'],
+      allergenExclusions: ['nuts'],
+      favoriteCuisines: ['ramen'],
+    })
+  })
+
   test('taster search, taste overlap, trending dishes, dietary profile, and unified typeahead work end-to-end', async () => {
     const world = await seedWorld()
     const mayaProfile = await ensureProfile(world.mayaId)
