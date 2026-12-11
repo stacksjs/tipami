@@ -195,6 +195,9 @@ jobs:
           PORT_API: '47248'
           DB_CONNECTION: sqlite
           DB_DATABASE_PATH: ${{ runner.temp }}/tipami-discover-acceptance.sqlite
+          # This seeded storefront uses the demo checkout without a card provider.
+          STRIPE_SECRET_KEY: ''
+          STRIPE_PUBLISHABLE_KEY: ''
           IOS_DOWNLOAD_URL: https://ios.example.invalid/tipami
           ANDROID_DOWNLOAD_URL: https://android.example.invalid/details?id=org.tipami.app&source=acceptance
         run: |
@@ -220,6 +223,7 @@ jobs:
           done
           bun tests/acceptance/storefront-discover-extended-search.ts
           bun tests/acceptance/storefront-cover-recovery.ts "$APP_URL"
+          bun tests/acceptance/storefront-pickup.ts "$APP_URL"
           bun tests/acceptance/storefront-reorder.ts "$APP_URL"
           bun tests/acceptance/storefront-home-active-order.ts "$APP_URL"
           bun tests/acceptance/storefront-app-downloads.ts "$APP_URL"
