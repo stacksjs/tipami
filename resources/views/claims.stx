@@ -34,6 +34,7 @@ const pageDescription = t('meta.claims_description')
 const canonicalPath = '/claims'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

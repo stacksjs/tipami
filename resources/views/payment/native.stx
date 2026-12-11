@@ -6,6 +6,7 @@ const pageDescription = t('checkout.native_payment_body')
 const canonicalPath = '/payment/native'
 </script>
 
+@nolayout
 <!doctype html>
 <html lang="{{ currentLocale() }}">
   <head>

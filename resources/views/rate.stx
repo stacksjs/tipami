@@ -47,6 +47,7 @@ const pageDescription = t('rating.meta_description')
 const canonicalPath = '/rate'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

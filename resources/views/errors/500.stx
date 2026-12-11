@@ -10,6 +10,7 @@ const pageDescription = t('studio.server_error_body')
 const canonicalPath = '/500'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

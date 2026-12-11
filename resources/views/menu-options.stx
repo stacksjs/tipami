@@ -8,6 +8,7 @@ const editorLocale = currentLocale()
 defineClientPayload({ editorLocale })
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

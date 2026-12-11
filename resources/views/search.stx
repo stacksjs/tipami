@@ -16,6 +16,7 @@ defineClientPayload({
 })
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

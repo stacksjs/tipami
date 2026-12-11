@@ -61,6 +61,7 @@ const pageDescription = t('meta.earnings_description')
 const canonicalPath = '/earnings'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

@@ -26,6 +26,7 @@ const pageDescription = t('meta.checkout_description')
 const canonicalPath = '/discover'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ pageLocale }}">
   <head>

@@ -20,6 +20,7 @@ const historyLabels = {
 defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

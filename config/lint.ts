@@ -14,12 +14,22 @@ import type { LintConfig } from '@stacksjs/types'
  */
 const config: LintConfig = {
   stx: {
+    // These fragments supply the complete document for their entry views.
+    // STX inserts includes after resolving layout directives, so the entry
+    // views declare @nolayout and the included fragments keep only HTML.
+    doctypeExempt: [
+      'resources/partials/data-sources-page.stx',
+      'resources/partials/policy-page.stx',
+      'resources/partials/table-session.stx',
+      'resources/views/layouts/marketing.stx',
+    ],
     baselines: {
       // Held at zero - each of these breaks a page or silently drops content.
       'comment-landmine': 0,
       'dist-component-error': 0,
       'dist-layout-published': 0,
       'dist-path-leak': 0,
+      'doctype-no-nolayout': 0,
       'plain-internal-anchor': 0,
       'script-tag-balance': 0,
       'strict-lint': 0,
@@ -28,11 +38,6 @@ const config: LintConfig = {
       // config/ui.ts pins root. Strict validation and pagesDir still need
       // their own dev and build verification.
       'stx-config-keys': 2,
-
-      // The marketing and desktop shells still own their DOCTYPE. Blocked on
-      // stacksjs/stx#1798 (generateDocumentShell htmlAttrs) - without it,
-      // removing the shell drops the class the landing-page tokens are scoped to.
-      'doctype-no-nolayout': 5,
 
       // Two templates still carry a <style> block; the destination is
       // config/css.ts preflights.

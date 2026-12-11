@@ -130,6 +130,7 @@ const discoverClientStrings = JSON.stringify({
 })
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

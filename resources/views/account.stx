@@ -86,6 +86,7 @@ const pageDescription = t('meta.account_description')
 const canonicalPath = '/account'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

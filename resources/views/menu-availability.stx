@@ -16,6 +16,7 @@ const menuHoursCopy = {
 defineClientPayload({ menuHoursLocale, menuHoursCopy })
 </script>
 
+@nolayout
 <!doctype html>
 <html lang="{{ menuHoursLocale }}">
   <head>

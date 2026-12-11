@@ -30,6 +30,7 @@ const canonicalPath = '/saved'
 const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

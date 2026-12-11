@@ -169,6 +169,7 @@ const pageDescription = t('meta.manage_description')
 const canonicalPath = '/manage'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

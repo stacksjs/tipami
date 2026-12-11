@@ -10,6 +10,7 @@ const removedNoticeTemplate = t('carts_screen.removed_notice', { name: '{name}' 
 defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate })
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

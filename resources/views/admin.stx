@@ -71,6 +71,7 @@ const pageDescription = t('meta.admin_description')
 const canonicalPath = '/admin'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

@@ -249,6 +249,7 @@ function typeIcon(type: string) {
 }
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

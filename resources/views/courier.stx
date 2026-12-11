@@ -6,6 +6,7 @@ const pageDescription = t('meta.courier_description')
 const canonicalPath = '/courier'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

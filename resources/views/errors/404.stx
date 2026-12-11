@@ -10,6 +10,7 @@ const pageDescription = t('studio.not_found_body')
 const canonicalPath = '/404'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

@@ -29,6 +29,7 @@ const itemCopy = {
 defineClientPayload({ editorLocale, itemCopy })
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

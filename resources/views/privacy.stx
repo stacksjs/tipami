@@ -12,4 +12,5 @@ const otherPolicyTitle = t('legal.terms.title')
 const sections = localizedPolicySections('privacy')
 </script>
 
+@nolayout
 @include('policy-page')

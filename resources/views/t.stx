@@ -29,4 +29,5 @@ async function prepare() {
 load()
 </script>
 
+@nolayout
 @include('table-session')

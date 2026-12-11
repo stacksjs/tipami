@@ -120,6 +120,7 @@ const clientStrings = JSON.stringify({
 })
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

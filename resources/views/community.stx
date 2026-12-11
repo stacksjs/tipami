@@ -22,6 +22,7 @@ const ogImage = '/social/community.jpg'
 const ogImageAlt = pageTitle
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

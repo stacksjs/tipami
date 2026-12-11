@@ -1,3 +1,4 @@
+@nolayout
 <!doctype html>
 <html lang="{{ defaultLocale }}">
   <head>

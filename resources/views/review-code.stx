@@ -6,6 +6,7 @@ const pageDescription = t('review_code.description')
 const canonicalPath = '/review-code'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

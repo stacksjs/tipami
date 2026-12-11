@@ -101,6 +101,7 @@ const eaterSteps = [
 ]
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

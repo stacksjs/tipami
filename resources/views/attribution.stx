@@ -11,4 +11,5 @@ const canonicalPath = '/data-sources'
 const attribution = await loadAttributionSummary(locale)
 </script>
 
+@nolayout
 @include('data-sources-page')

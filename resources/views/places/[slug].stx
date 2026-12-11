@@ -189,6 +189,7 @@ const galleryPhotos = vm.photos.map(photo => ({ url: photo.url, alt: photo.alt }
 defineClientPayload({ galleryPhotos })
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>

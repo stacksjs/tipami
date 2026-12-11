@@ -39,6 +39,7 @@ const pageDescription = t('meta.track_description')
 const canonicalPath = '/track'
 </script>
 
+@nolayout
 <!DOCTYPE html>
 <html lang="{{ currentLocale() }}">
   <head>
