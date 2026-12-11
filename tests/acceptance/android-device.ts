@@ -54,6 +54,14 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     endTargets: string[]
     screensAfter?: string[]
   }[] = []
+  const horizontalScrollAttempts: {
+    at: number
+    target: string
+    row: string
+    bounds?: string
+    visibleControls: string[]
+    outcome: 'missing row' | 'found' | 'swipe start' | 'swipe end' | 'waiting'
+  }[] = []
 
   async function adb(...args: string[]): Promise<string> {
     const child = Bun.spawn([emulator.adb, '-s', emulator.serial, ...args], {
@@ -170,6 +178,10 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
       const nodes = await uiNodes()
       const row = nodes.find(node => node['resource-id'] === rowId)
       const bounds = row && visibleBounds(row)
+      const attempt: typeof horizontalScrollAttempts[number] = {
+        at: Date.now(), target: label, row: rowId, bounds: row?.bounds, visibleControls: [], outcome: 'missing row',
+      }
+      horizontalScrollAttempts.push(attempt)
       if (!bounds)
         return undefined
       const [left, top, right, bottom] = bounds
@@ -177,9 +189,12 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
         const frame = visibleBounds(node)
         return Boolean(frame && frame[0] >= left && frame[2] <= right && frame[1] >= top && frame[3] <= bottom && node.enabled === 'true')
       })
+      attempt.visibleControls = inRow.flatMap(node => node['resource-id'] ? [node['resource-id']] : [])
       const button = inRow.find(matches)
-      if (button)
+      if (button) {
+        attempt.outcome = 'found'
         return button
+      }
       const signature = inRow.map(node => `${node['resource-id'] ?? ''}|${node.text ?? ''}|${node['content-desc'] ?? ''}|${node.bounds ?? ''}`).join(';')
       if (lastSignature && signature === lastSignature) {
         if (!reversed) {
@@ -198,7 +213,9 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
         remaining = 8
         lastSignature = ''
       }
+      attempt.outcome = 'waiting'
       if (remaining > 0) {
+        attempt.outcome = direction === 'end' ? 'swipe end' : 'swipe start'
         remaining--
         lastSignature = signature
         const leading = Math.round(left + (right - left) * 0.2)
@@ -368,5 +385,5 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     await adb('pull', deviceImage, resolve(artifactsDirectory, `${name}.png`))
   }
 
-  return { adb, uiNodes, tapNode, visible: findNode, press, visibleInHorizontalRow, pressInHorizontalRow, enterText, dismissKeyboard, open, screenshot, scrollGestures, dispose: emulator.dispose }
+  return { adb, uiNodes, tapNode, visible: findNode, press, visibleInHorizontalRow, pressInHorizontalRow, enterText, dismissKeyboard, open, screenshot, scrollGestures, horizontalScrollAttempts, dispose: emulator.dispose }
 }
