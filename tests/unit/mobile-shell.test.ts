@@ -946,6 +946,7 @@ describe('native buyer changes', () => {
     const slug = 'fixture-kitchen'
     let placeUnavailable = false
     let menuUnavailable = true
+    let menuEmpty = false
     const screen = mountNativeScreen(await screens(), 'Place', {
       appURL: origin,
       apiBase: origin,
@@ -962,7 +963,7 @@ describe('native buyer changes', () => {
           const items = ['Bergische Kartoffelsuppe', 'Reibekuchen'].map((name, index) => ({
             id: index + 1, name, description: '', priceCents: 850, groups: [], allergens: [],
           }))
-          return { data: { business: { currency: 'eur', offersPickup: true, offersDelivery: true }, sections: [{ name: 'Menü', items }] } }
+          return { data: { business: { currency: 'eur', offersPickup: true, offersDelivery: true }, sections: menuEmpty ? [] : [{ name: 'Menü', items }] } }
         }
         if (path === `/api/businesses/${slug}`)
           return placeUnavailable ? status(503) : { data: { business: { name: 'Fixture Kitchen', is_partner: true, price_tier: 3, rating_average: 4.7, rating_count: 12 } } }
@@ -971,9 +972,12 @@ describe('native buyer changes', () => {
     })
     try {
       const menuRetry = () => screen.byTestID('native-retry-menu')
+      const contains = (node: NativeNode, target: NativeNode): boolean => node.id === target.id
+        || node.children.some(child => typeof child !== 'string' && contains(child, target))
       await screen.waitFor(() => Boolean(menuRetry()) && screen.texts().includes('Fixture Kitchen'),
         'a failed menu read offers its own retry on the loaded restaurant')
       expect(screen.texts()).toContain('Die Speisekarte konnte nicht geladen werden.')
+      expect(contains(screen.byTestID('native-place-scroll')!, menuRetry()!)).toBe(false)
       expect(screen.texts()).not.toContain('Reibekuchen')
       menuUnavailable = false
       screen.press(menuRetry()!)
@@ -1023,9 +1027,7 @@ describe('native buyer changes', () => {
       screen.press(addDish)
       await screen.waitFor(() => Boolean(visibleButton(screen, 'In den Warenkorb')), 'the dish confirmation is visible')
       const confirmDish = screen.byTestID('native-dish-add-cta')!
-      const containsConfirmation = (node: NativeNode): boolean => node.id === confirmDish.id
-        || node.children.some(child => typeof child !== 'string' && containsConfirmation(child))
-      expect(containsConfirmation(screen.byTestID('native-dish-actions')!)).toBe(true)
+      expect(contains(screen.byTestID('native-dish-actions')!, confirmDish)).toBe(true)
       expect(screen.bars.findLast(options => 'tabBarHidden' in options)).toEqual({ tabBarHidden: true })
       await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes('8,50') === true, 'the fixed footer shows the configured price')
       screen.press(confirmDish)
@@ -1078,6 +1080,12 @@ describe('native buyer changes', () => {
         { productId: 1, quantity: 1, unitCents: 850 },
         { productId: 2, quantity: 1, unitCents: 850 },
       ])
+
+      menuEmpty = true
+      screen.appear()
+      await screen.waitFor(() => screen.byTestID('native-menu-item-action-1') === undefined, 'the confirmed empty menu clears the old dishes')
+      expect(menuRetry()).toBeUndefined()
+      expect(screen.texts()).toContain('Fixture Kitchen')
     }
     finally {
       screen.unmount()

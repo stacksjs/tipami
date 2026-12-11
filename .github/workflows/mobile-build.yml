@@ -287,6 +287,7 @@ jobs:
             ${{ runner.temp }}/tipami-ios-acceptance/group-order.json
             ${{ runner.temp }}/tipami-ios-acceptance/localized-orders.json
             ${{ runner.temp }}/tipami-ios-acceptance/offline-catalog.json
+            ${{ runner.temp }}/tipami-ios-acceptance/restaurant-menu-recovery.json
             ${{ runner.temp }}/tipami-ios-acceptance/courier-journey.json
             ${{ runner.temp }}/tipami-ios-acceptance/courier-console-requests.json
             ${{ runner.temp }}/tipami-ios-acceptance/community.json

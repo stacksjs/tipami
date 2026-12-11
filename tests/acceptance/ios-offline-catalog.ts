@@ -1,7 +1,9 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { AcceptanceLocale } from './android-checkout'
+import { strict as assert } from 'node:assert'
+import { waitFor } from '@stacksjs/testing/browser'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
-import { acceptanceCopy } from './android-checkout'
+import { acceptanceCopy, dish, restaurant, slug } from './android-checkout'
 import { openIosDestination } from './ios-navigation'
 import { createOfflineCatalogProbe } from './offline-catalog'
 
@@ -62,9 +64,76 @@ export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
     }
   }
 
+  const menuAttempts: { name: string, status: 503 | 200, reads: { status: number, language: string }[] }[] = []
+  const menuCopy = acceptanceCopy(previousLocale)
+  const basket = menuCopy.t('native.basket.view', { count: 1 })
+
+  function menuAttempt(name: string, status: 503 | 200): SimulatorStep {
+    checkpoints.set(name, () => {
+      verifyMenuAttempt()
+      menuAttempts.push({ name, status, reads: [] })
+    })
+    return { command: 'exec', name }
+  }
+
+  function verifyMenuAttempt() {
+    const attempt = menuAttempts.at(-1)
+    if (!attempt)
+      return
+
+    assert(attempt.reads.length > 0 && attempt.reads.every(read => read.status === attempt.status && read.language === previousLocale),
+      `The installed app must receive the expected ${attempt.status} menu response in ${previousLocale} during ${attempt.name}`)
+  }
+
+  checkpoints.set('menu-return-request', async () => {
+    await waitFor(() => menuAttempts.at(-1)?.reads.length, 12_000, { label: 'the retained restaurant to request its menu on return' })
+  })
+
+  const retryMenu = (): SimulatorStep[] => [
+    { command: 'expectexact', text: restaurant, seconds: 30 },
+    { command: 'expectexact', text: menuCopy.t('native.basket.menu_load_failed'), seconds: 25 },
+    { command: 'labelid', id: 'native-retry-menu', text: menuCopy.t('common.retry') },
+  ]
+  steps.push(
+    menuAttempt('menu-first-outage', 503),
+    { command: 'openurl', url: `tipami://places/${slug}` },
+    { command: 'expectid', text: 'native-place-scroll', seconds: 40 },
+    ...retryMenu(),
+    menuAttempt('menu-first-recovery', 200),
+    { command: 'tapid', text: 'native-retry-menu' },
+    { command: 'scrollto', text: 'native-menu-search' },
+    { command: 'typeid', id: 'native-menu-search', text: dish },
+    { command: 'valueid', id: 'native-menu-search', text: dish },
+    { command: 'return' },
+    { command: 'expectexact', text: dish, seconds: 25 },
+    { command: 'scrollto', text: menuCopy.t('cart.add') },
+    { command: 'tapexact', text: menuCopy.t('cart.add') },
+    { command: 'tapid', text: 'native-dish-add-cta' },
+    { command: 'expectexact', text: basket, seconds: 20 },
+    { command: 'tapid', text: 'native-review-checkout' },
+    { command: 'expectid', text: 'native-place-addons', seconds: 20 },
+    { command: 'tapexact', text: menuCopy.t('checkout.no_thanks') },
+    { command: 'expectid', text: 'native-checkout-scroll', seconds: 35 },
+    menuAttempt('menu-return-outage', 503),
+    { command: 'back' },
+    { command: 'expectid', text: 'native-place-scroll', seconds: 35 },
+    { command: 'exec', name: 'menu-return-request' },
+    ...retryMenu(),
+    { command: 'labelid', id: 'native-review-checkout', text: basket },
+    menuAttempt('menu-return-recovery', 200),
+    { command: 'tapid', text: 'native-retry-menu' },
+    { command: 'scrollto', text: 'native-menu-search' },
+    { command: 'valueid', id: 'native-menu-search', text: dish },
+    { command: 'expectexact', text: dish, seconds: 25 },
+    { command: 'labelid', id: 'native-review-checkout', text: basket },
+    { command: 'absentid', text: 'native-retry-menu' },
+    { command: 'shot', name: 'recovered-restaurant-menu' },
+  )
+
   return {
     steps,
     evidence: probe.evidence,
+    menuEvidence: menuAttempts,
     async checkpoint(name: string) {
       const checkpoint = checkpoints.get(name)
       if (!checkpoint)
@@ -72,7 +141,24 @@ export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
       await checkpoint()
       return true
     },
-    matchingRequest: probe.matchingRequest,
-    verify: () => probe.verify(locales),
+    matchingRequest(url: URL, request: Request) {
+      const attempt = menuAttempts.at(-1)
+      if (!attempt || request.method !== 'GET' || url.pathname !== `/api/businesses/${slug}/menu`)
+        return probe.matchingRequest(url, request)
+
+      return {
+        unavailable: attempt.status === 503,
+        record(status: number) {
+          const language = request.headers.get('accept-language') ?? ''
+          attempt.reads.push({ status, language })
+          console.log(`Installed menu ${attempt.name} returned ${status} (${language})`)
+        },
+      }
+    },
+    verify() {
+      verifyMenuAttempt()
+      assert.deepEqual(menuAttempts.map(attempt => attempt.status), [503, 200, 503, 200])
+      return probe.verify(locales)
+    },
   }
 }

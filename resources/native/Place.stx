@@ -1897,6 +1897,11 @@ onMount(() => {
 
 <View :class="ui.screen">
   <NativeDesktopChrome active="discover" :showBack="true" @refresh="load()" />
+  <View :if="menuUnavailable() && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="gap-2 mt-2 mx-4 p-4 bg-panel border border-line rounded-panel">
+    <Text :text="copy.t('native.basket.menu_load_failed')" :class="ui.danger" accessibilityLiveRegion="polite" />
+    <Button :class="ui.secondary" :title="copy.t(loading() ? 'common.loading' : 'common.retry')"
+      :disabled="loading()" @click="!loading() && load()" testID="native-retry-menu" />
+  </View>
   <ScrollView :show="!dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="flex-1 pb-10" keyboardDismissMode="on-drag" :refreshing="refreshing" @refresh="pullRefresh()" :scrollTarget="placeScrollTarget()" testID="native-place-scroll">
     <View :class="ui.desktopWrap">
     <View :if="loading() && !place()">
@@ -1916,11 +1921,6 @@ onMount(() => {
         <View class="flex-row gap-2 items-center justify-between">
           <Text :text="place()?.name || ''" class="flex-1 font-semibold text-[26px] text-fg" />
           <Text :show="Number(place()?.ratingCount || 0) > 0" :text="nativeRating(place()?.ratingAverage, copy.locale, place()?.ratingCount)" :class="ui.ratingBadge" />
-        </View>
-        <View :if="menuUnavailable()" class="gap-2 mt-2 p-4 bg-panel border border-line rounded-panel">
-          <Text :text="copy.t('native.basket.menu_load_failed')" :class="ui.danger" accessibilityLiveRegion="polite" />
-          <Button :class="ui.secondary" :title="copy.t(loading() ? 'common.loading' : 'common.retry')"
-            :disabled="loading()" @click="!loading() && load()" testID="native-retry-menu" />
         </View>
         <Text :text="[place()?.cuisine || nativeBusinessType(copy, place()?.type), nativePriceTier(place()?.priceTier, currency()), nativeOpenLabel(place(), copy.t)].filter(Boolean).join(' · ')" :class="ui.subtitle" />
         <Text :show="place()?.address || place()?.city" :text="place()?.address && place()?.city && String(place()?.address).trim().toLowerCase() !== String(place()?.city).trim().toLowerCase() ? place()?.address + ', ' + place()?.city : (place()?.address || place()?.city || '')" :class="ui.caption" />
