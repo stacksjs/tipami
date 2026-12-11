@@ -105,7 +105,7 @@ jobs:
           resources/components/LoadingScreen.stx resources/components/SocialAuthButton.stx resources/components/ShareLinkButton.stx
           resources/views/account.stx resources/views/index.stx resources/views/orders.stx resources/views/saved.stx resources/views/track.stx
           resources/views/discover.stx resources/views/partner.stx resources/views/claims.stx resources/views/search.stx
-          resources/views/dashboard/marketplace.stx
+          resources/views/dashboard/marketplace.stx resources/views/manage.stx
           'resources/views/places/*.stx' 'resources/views/lists/*.stx' 'resources/views/people/*.stx' resources/partials/place-body.stx
 
       - name: Check translation keys

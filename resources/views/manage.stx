@@ -594,18 +594,42 @@ const canonicalPath = '/manage'
     </main>
 
     <script client>
+      import type { Season, SeasonMember, SeasonPlan } from '../../app/Actions/Csa/membership'
+      import type { CsaPlanInput } from '../../app/Actions/Csa/manage-plans'
+      import type { merchantTabs } from '../../app/Actions/Dine/merchant-tabs'
+      import type { restaurantDinePayments } from '../../app/Actions/Dine/refunds'
       import type { ManageItem, ManageView, SavedMenuItem } from '../../app/Actions/Merchant/manage'
+      import type { ManagedPromo } from '../../app/Actions/Merchant/promos'
       import type { merchantConnectStatus } from '../../app/Actions/Payment/merchant-connect'
       import { parseMoneyTextToCents } from '@stacksjs/commerce/modifiers'
       import { say } from '../functions/i18n'
       import { ledgerAmount } from '../functions/ledger'
+      import type { MeState } from '../functions/session'
       import { apiGet, authToken, may, me, money, send } from '../functions/session'
+      import type { ManagedTableSetup } from '../functions/table-manager'
       import { createTableManager } from '../functions/table-manager'
+
+      type SavedHoursDay = ManageView['hours'][number]
+      type HoursShift = { opensAt: number | null, closesAt: number | null }
+      type ShiftDraft = HoursShift & { key: number | string }
+      type HoursDraft = {
+        revision?: string
+        isClosed?: boolean
+        shifts?: ShiftDraft[]
+        dirty?: boolean
+        saving?: boolean
+        saved?: boolean
+        error?: string
+        conflict?: SavedHoursDay | null
+      }
+      type EditableHoursDay = SavedHoursDay & HoursDraft & { shifts: ShiftDraft[] }
+      type PromoDraftField = 'code' | 'type' | 'value' | 'minimum' | 'limit'
+      type FulfilmentMode = 'delivery' | 'pickup' | 'dineIn'
 
       const slug = state('')
 
       /* Who is signed in, and what they run; see functions/session.ts. */
-      const mine = state([])
+      const mine = state<MeState['businesses']>([])
       const signedIn = state(false)
       const denied = state(false)
 
@@ -613,7 +637,7 @@ const canonicalPath = '/manage'
       const allowed = derived(() => Boolean(view()))
 
       /* Where the chooser in partials/operator-empty points. */
-      function operatorLink(slug) {
+      function operatorLink(slug: string) {
         return `/manage?business=${encodeURIComponent(slug)}`
       }
 
@@ -626,7 +650,7 @@ const canonicalPath = '/manage'
        * platform already knows, and a payload that carries the word instead of
        * the number decides the language on the wrong side of the wire.
        */
-      function dayName(dayOfWeek) {
+      function dayName(dayOfWeek: number) {
         // 2024-01-07 was a Sunday, read in UTC so the server's zone cannot
         // shift the answer by a day.
         return new Intl.DateTimeFormat(manageLocale, { weekday: 'long', timeZone: 'UTC' })
@@ -635,20 +659,20 @@ const canonicalPath = '/manage'
 
       /* How many dishes are switched off, with the count where the sentence
          wants it. */
-      function offMenu(count) {
-        return say('manage.off_the_menu', '{count} off the menu').replace('{count}', count)
+      function offMenu(count: number) {
+        return say('manage.off_the_menu', '{count} off the menu').replace('{count}', String(count))
       }
 
-      const view = state(null)
+      const view = state<ManageView | null>(null)
       const activeItems = derived(() => (view()?.items ?? []).filter(item => !item.archived))
       const archivedItems = derived(() => (view()?.items ?? []).filter(item => item.archived))
 
       function menuHoursPath() {
         const prefix = manageLocale === 'en' ? '' : '/' + manageLocale
-        return prefix + '/menu-availability?business=' + encodeURIComponent(view().business.slug)
+        return prefix + '/menu-availability?business=' + encodeURIComponent(view()?.business.slug ?? '')
       }
 
-      function menuItemPath(id) {
+      function menuItemPath(id?: number) {
         const path = '/menu-item?business=' + encodeURIComponent(view()?.business.slug ?? '')
         return id ? path + '&item=' + id : path
       }
@@ -660,7 +684,7 @@ const canonicalPath = '/manage'
       const connectStatus = derived(() => say('merchant_connect.' + connect()?.state, ''))
 
       /* A farm's season, or null for a business that does not sell one. */
-      const season = state(null)
+      const season = state<Season | null>(null)
       const seasonSaving = state(false)
       const seasonError = state('')
       const seasonNotice = state('')
@@ -727,7 +751,7 @@ const canonicalPath = '/manage'
         }
       })
 
-      async function toggleCookingDay(dayOfWeek) {
+      async function toggleCookingDay(dayOfWeek: number) {
         const current = view()
         if (!current || profileSaving())
           return
@@ -764,7 +788,7 @@ const canonicalPath = '/manage'
         }
       }
 
-      async function saveKitchenProfile(changes) {
+      async function saveKitchenProfile(changes: Partial<Pick<ManageView['business'], 'prepTimeMinutes' | 'deliveryRadiusMeters'>>) {
         const current = view()
         if (!current || profileSaving())
           return
@@ -792,7 +816,7 @@ const canonicalPath = '/manage'
         }
       }
 
-      async function createSeasonPlan(draft) {
+      async function createSeasonPlan(draft: CsaPlanInput) {
         if (seasonSaving())
           return
         seasonSaving.set(true)
@@ -814,7 +838,7 @@ const canonicalPath = '/manage'
         }
       }
 
-      async function toggleSeasonPlan(plan) {
+      async function toggleSeasonPlan(plan: SeasonPlan) {
         if (seasonSaving())
           return
         seasonSaving.set(true)
@@ -842,9 +866,9 @@ const canonicalPath = '/manage'
       const priceFormat = new Intl.NumberFormat(manageLocale, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 })
       let menuActive = true
       onDestroy(() => { menuActive = false })
-      const hourDrafts = state({})
+      const hourDrafts = state<Record<number, HoursDraft>>({})
       const hasRecordedHours = derived(() => (view()?.hours ?? []).some(day => day.recorded))
-      const hourDays = derived(() => (view()?.hours ?? []).map(day => ({
+      const hourDays = derived<EditableHoursDay[]>(() => (view()?.hours ?? []).map(day => ({
         ...day,
         shifts: day.intervals.map((shift, key) => ({ ...shift, key })),
         ...hourDrafts()[day.dayOfWeek],
@@ -852,23 +876,23 @@ const canonicalPath = '/manage'
       let nextShiftKey = 0
 
       const modeError = state('')
-      const promos = state([])
+      const promos = state<ManagedPromo[]>([])
       const promoDraft = state({ code: '', type: 'percentage', value: '', minimum: '', limit: '', error: '', saving: false })
-      const diningTabs = state([])
+      const diningTabs = state<NonNullable<Awaited<ReturnType<typeof merchantTabs>>>>([])
       const tabsLoading = state(true)
       const tabsUnavailable = state(false)
       const closingTab = state(0)
       const closingTabBusy = state(false)
       const closingTabFailed = state(false)
       const dineBillNumber = state('')
-      const dinePayments = state([])
+      const dinePayments = state<NonNullable<Awaited<ReturnType<typeof restaurantDinePayments>>>>([])
       const dineLoading = state(false)
       const dineError = state(false)
       const selectedRefund = state(0)
       const refundWorking = state(false)
       const dineTimeFormat = new Intl.DateTimeFormat(manageLocale, { dateStyle: 'medium', timeStyle: 'short' })
 
-      const tableSetup = state(null)
+      const tableSetup = state<ManagedTableSetup | null>(null)
       const tableDraft = state(null)
       const tableConfirmation = state(null)
       const tableBulkOpen = state(false)
@@ -935,7 +959,7 @@ const canonicalPath = '/manage'
         if (!current)
           return []
 
-        const list = [
+        const list: Array<{ key: FulfilmentMode, label: string, on: boolean }> = [
           { key: 'delivery', label: say('order.delivery', 'Delivery'), on: current.business.offersDelivery },
           { key: 'pickup', label: say('order.pickup', 'Pickup'), on: current.business.offersPickup },
         ]
@@ -952,7 +976,7 @@ const canonicalPath = '/manage'
        * language being served, which is the same reason the weekday names
        * above come from there.
        */
-      function day(iso) {
+      function day(iso: string) {
         if (!iso)
           return ''
 
@@ -963,11 +987,11 @@ const canonicalPath = '/manage'
           : new Intl.DateTimeFormat(manageLocale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(parsed)
       }
 
-      function fill(key, english, values) {
+      function fill(key: string, english: string, values: Record<string, string | number>) {
         let text = say(key, english)
 
         for (const [name, value] of Object.entries(values))
-          text = text.replace(`{${name}}`, value)
+          text = text.replace(`{${name}}`, String(value))
 
         return text
       }
@@ -987,13 +1011,13 @@ const canonicalPath = '/manage'
         ]
       })
 
-      function perBox(plan) {
+      function perBox(plan: SeasonPlan) {
         return fill('season.per_box', '{amount} a box', {
-          amount: money(plan.priceCents, view().business.currency),
+          amount: money(plan.priceCents, view()?.business.currency),
         })
       }
 
-      function planLine(plan) {
+      function planLine(plan: SeasonPlan) {
         const parts = [fill('season.active_count', '{count} on this plan', { count: plan.active })]
 
         if (plan.paused > 0)
@@ -1003,11 +1027,11 @@ const canonicalPath = '/manage'
       }
 
       /* A member whose name this site never asked for is still a member. */
-      function memberName(member) {
+      function memberName(member: SeasonMember) {
         return member.name || say('season.member_unnamed', 'A member')
       }
 
-      function memberLine(member) {
+      function memberLine(member: SeasonMember) {
         const parts = [member.planName]
 
         if (member.status === 'paused' && member.pausedUntil)
@@ -1021,19 +1045,19 @@ const canonicalPath = '/manage'
         return parts.filter(Boolean).join(' · ')
       }
 
-      function memberHoldCopy(reason, field) {
+      function memberHoldCopy(reason: string, field: 'title' | 'nextStep') {
         return holdCopy[reason]?.[field] ?? ''
       }
 
-      function hasOrderingOption(reason) {
+      function hasOrderingOption(reason: string) {
         return reason === 'farm_pickup_disabled' || reason === 'farm_delivery_disabled'
       }
 
-      function memberStatus(member) {
+      function memberStatus(member: SeasonMember) {
         return say(`season.status_${member.status}`, member.status)
       }
 
-      function clock(minutes) {
+      function clock(minutes: number | null) {
         if (minutes === null)
           return ''
         const hours = Math.floor(minutes / 60) % 24
@@ -1041,14 +1065,14 @@ const canonicalPath = '/manage'
         return `${String(hours).padStart(2, '0')}:${String(rest).padStart(2, '0')}`
       }
 
-      function toMinutes(value) {
+      function toMinutes(value: string) {
         if (!value)
           return null
         const [hours, minutes] = value.split(':').map(Number)
         return hours * 60 + minutes
       }
 
-      function savedHoursLabel(day) {
+      function savedHoursLabel(day: SavedHoursDay) {
         if (!hasRecordedHours())
           return say('business.hours_unknown', 'Hours not recorded')
         if (!day.intervals.length)
@@ -1063,19 +1087,19 @@ const canonicalPath = '/manage'
         }).join(', ')
       }
 
-      function shiftName(index) {
-        return say('manage.hours_shift', 'Shift {number}').replace('{number}', index + 1)
+      function shiftName(index: number) {
+        return say('manage.hours_shift', 'Shift {number}').replace('{number}', String(index + 1))
       }
 
-      function removeShiftName(index) {
-        return say('manage.hours_remove_shift', 'Remove shift {number}').replace('{number}', index + 1)
+      function removeShiftName(index: number) {
+        return say('manage.hours_remove_shift', 'Remove shift {number}').replace('{number}', String(index + 1))
       }
 
-      function isAllDay(shift) {
+      function isAllDay(shift: HoursShift) {
         return shift.opensAt === 0 && shift.closesAt === 1440
       }
 
-      function isOvernight(shift) {
+      function isOvernight(shift: HoursShift) {
         return !isAllDay(shift) && shift.opensAt !== null && shift.closesAt !== null
           && (shift.closesAt < shift.opensAt || shift.closesAt >= 1440)
       }
@@ -1122,7 +1146,8 @@ const canonicalPath = '/manage'
             loadSeason(asked)
           if (mine().some(place => place.slug === asked && place.role === 'owner'))
             void loadConnect(new URLSearchParams(location.search).get('connect') === 'refresh')
-          if (view().business.offersDineIn || view().counts.tables) {
+          const current = view()
+          if (current && (current.business.offersDineIn || current.counts.tables)) {
             void loadTableSetup()
             void loadDiningTabs()
             void loadDinePayments()
@@ -1209,12 +1234,12 @@ const canonicalPath = '/manage'
         }
       }
 
-      function selectClosingTab(id) {
+      function selectClosingTab(id: number) {
         closingTabFailed.set(false)
         closingTab.set(id)
       }
 
-      async function closeDiningTab(id) {
+      async function closeDiningTab(id: number) {
         if (closingTabBusy() || closingTab() !== id)
           return
 
@@ -1238,7 +1263,7 @@ const canonicalPath = '/manage'
         }
       }
 
-      function showDiningPayments(id) {
+      function showDiningPayments(id: number) {
         dineBillNumber.set(String(id))
         void loadDinePayments()
       }
@@ -1247,11 +1272,11 @@ const canonicalPath = '/manage'
         return `/api/manage/${encodeURIComponent(slug())}/dine-payments`
       }
 
-      function dinePaymentTime(paidAt) {
+      function dinePaymentTime(paidAt: number) {
         return dineTimeFormat.format(paidAt * 1000)
       }
 
-      function dineAmount(cents, currency) {
+      function dineAmount(cents: number, currency: string) {
         return ledgerAmount(cents, currency, manageLocale)
       }
 
@@ -1283,12 +1308,12 @@ const canonicalPath = '/manage'
         loadDinePayments()
       }
 
-      function chooseDineRefund(id) {
+      function chooseDineRefund(id: number) {
         dineError.set(false)
         selectedRefund.set(id)
       }
 
-      async function refundDinePayment(id) {
+      async function refundDinePayment(id: number) {
         if (refundWorking() || selectedRefund() !== id)
           return
 
@@ -1316,7 +1341,7 @@ const canonicalPath = '/manage'
        * Only a farm holds the permission, and only a farm's account asks. A
        * refusal that arrives anyway leaves the section absent.
        */
-      async function loadSeason(asked) {
+      async function loadSeason(asked: string) {
         const response = await apiGet(`/api/manage/${encodeURIComponent(asked)}/shares`)
 
         season.set(response.ok ? (await response.json()).data : null)
@@ -1389,14 +1414,14 @@ const canonicalPath = '/manage'
         }
       }
 
-      function hourState(day, changes) {
+      function hourState(day: Pick<SavedHoursDay, 'dayOfWeek'>, changes: HoursDraft) {
         hourDrafts.set({
           ...hourDrafts(),
           [day.dayOfWeek]: { ...hourDrafts()[day.dayOfWeek], ...changes },
         })
       }
 
-      function editHours(day, changes) {
+      function editHours(day: EditableHoursDay, changes: HoursDraft) {
         hourState(day, { revision: day.revision, dirty: true, saved: false, error: '', ...changes })
       }
 
@@ -1405,26 +1430,26 @@ const canonicalPath = '/manage'
         return { key: `new-${nextShiftKey}`, opensAt: null, closesAt: null }
       }
 
-      function setHoursClosed(day, closed) {
+      function setHoursClosed(day: EditableHoursDay, closed: boolean) {
         editHours(day, { isClosed: closed, shifts: closed || day.shifts.length ? day.shifts : [blankShift()] })
       }
 
-      function addShift(day) {
+      function addShift(day: EditableHoursDay) {
         editHours(day, { shifts: [...day.shifts, blankShift()] })
       }
 
-      function removeShift(day, key) {
+      function removeShift(day: EditableHoursDay, key: ShiftDraft['key']) {
         const shifts = day.shifts.filter(shift => shift.key !== key)
         editHours(day, { shifts, isClosed: shifts.length === 0 })
       }
 
-      function editShift(day, key, field, value) {
+      function editShift(day: EditableHoursDay, key: ShiftDraft['key'], field: keyof HoursShift, value: string) {
         editHours(day, {
           shifts: day.shifts.map(shift => shift.key === key ? { ...shift, [field]: toMinutes(value) } : shift),
         })
       }
 
-      function setShiftAllDay(day, shift, checked) {
+      function setShiftAllDay(day: EditableHoursDay, shift: ShiftDraft, checked: boolean) {
         editHours(day, {
           shifts: day.shifts.map(item => item.key === shift.key
             ? { ...item, opensAt: checked ? 0 : null, closesAt: checked ? 1440 : null }
@@ -1432,16 +1457,20 @@ const canonicalPath = '/manage'
         })
       }
 
-      function applySavedHours(day, saved) {
-        view.set({ ...view(), hours: view().hours.map(hour => hour.dayOfWeek === day.dayOfWeek ? day : hour) })
+      function applySavedHours(day: SavedHoursDay, saved: boolean) {
+        const current = view()
+        if (!current)
+          return
+        view.set({ ...current, hours: current.hours.map(hour => hour.dayOfWeek === day.dayOfWeek ? day : hour) })
         hourDrafts.set({ ...hourDrafts(), [day.dayOfWeek]: { saved } })
       }
 
-      function loadSavedHours(day) {
-        applySavedHours(day.conflict, false)
+      function loadSavedHours(day: EditableHoursDay) {
+        if (day.conflict)
+          applySavedHours(day.conflict, false)
       }
 
-      async function saveHours(day) {
+      async function saveHours(day: EditableHoursDay) {
         if ((day.recorded && !day.dirty) || day.saving || day.conflict)
           return
         hourState(day, { saving: true, error: '' })
@@ -1458,13 +1487,13 @@ const canonicalPath = '/manage'
             return
           }
 
-          const errors = {
+          const errors: Partial<Record<string, string>> = {
             conflict: say('manage.hours_conflict', 'These hours changed since you opened this page. Load the saved hours to edit again.'),
             invalid: say('manage.hours_invalid', 'Enter different opening and closing times, or select All day.'),
             overlap: say('manage.hours_overlap', 'Shifts overlap. Check the times on this day and any shifts that run past midnight.'),
           }
           hourState(day, { saving: false, conflict: response.status === 409 ? body.day : null,
-            error: errors[body.reason] ?? say('manage.hours_failed', 'Hours could not be saved. Try again.') })
+            error: errors[String(body.reason)] ?? say('manage.hours_failed', 'Hours could not be saved. Try again.') })
         }
         catch {
           hourState(day, { saving: false, error: say('manage.hours_failed', 'Hours could not be saved. Try again.') })
@@ -1483,24 +1512,24 @@ const canonicalPath = '/manage'
           promos.set((await response.json()).data)
       }
 
-      function setPromoDraft(field, value) {
+      function setPromoDraft(field: PromoDraftField, value: string) {
         promoDraft.set({ ...promoDraft(), [field]: value, error: '' })
       }
 
-      function centsOf(text) {
+      function centsOf(text: string) {
         const amount = Number(String(text).trim().replace(',', '.'))
         return Number.isFinite(amount) ? Math.round(amount * 100) : Number.NaN
       }
 
-      function promoSummary(promo) {
+      function promoSummary(promo: ManagedPromo) {
         const currency = view()?.business?.currency
         const off = promo.type === 'percentage'
-          ? say('promos.summary_percent', '{value}% off').replace('{value}', promo.value)
+          ? say('promos.summary_percent', '{value}% off').replace('{value}', String(promo.value))
           : say('promos.summary_amount', '{amount} off').replace('{amount}', money(promo.value, currency))
         const minimum = promo.minimumCents ? ' · ' + say('promos.summary_minimum', 'from {amount}').replace('{amount}', money(promo.minimumCents, currency)) : ''
         const used = ' · ' + (promo.usageLimit
-          ? say('promos.summary_used_of', 'used {used} of {limit}').replace('{used}', promo.used).replace('{limit}', promo.usageLimit)
-          : say('promos.summary_used', 'used {used}').replace('{used}', promo.used))
+          ? say('promos.summary_used_of', 'used {used} of {limit}').replace('{used}', String(promo.used)).replace('{limit}', String(promo.usageLimit))
+          : say('promos.summary_used', 'used {used}').replace('{used}', String(promo.used)))
         return off + minimum + used
       }
 
@@ -1529,7 +1558,7 @@ const canonicalPath = '/manage'
         promoDraft.set({ code: '', type: draft.type, value: '', minimum: '', limit: '', error: '', saving: false })
       }
 
-      async function changePromo(promo, changes) {
+      async function changePromo(promo: ManagedPromo, changes: Partial<Pick<ManagedPromo, 'active' | 'showAtCheckout'>>) {
         const response = await send(`/api/manage/${encodeURIComponent(slug())}/promos/${promo.id}`, changes).catch(() => null)
         if (!response?.ok)
           return
@@ -1537,15 +1566,15 @@ const canonicalPath = '/manage'
         promos.set(promos().map(entry => entry.id === data.id ? data : entry))
       }
 
-      function togglePromo(promo) {
+      function togglePromo(promo: ManagedPromo) {
         return changePromo(promo, { active: !promo.active })
       }
 
-      function listPromo(promo) {
+      function listPromo(promo: ManagedPromo) {
         return changePromo(promo, { showAtCheckout: !promo.showAtCheckout })
       }
 
-      async function setMode(key, on) {
+      async function setMode(key: FulfilmentMode, on: boolean) {
         const response = await send(`/api/manage/${slug()}/fulfilment`, { [key]: on })
 
         if (!response.ok) {
