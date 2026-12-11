@@ -139,6 +139,47 @@ test('native Search only shows suggestions for the current query in the selected
   }
 })
 
+test('native Search distinguishes unavailable suggestions from an empty result', async () => {
+  const compiled = await compileNativeBundle({
+    screens: { Search: join(process.cwd(), 'resources/native/Search.stx') },
+    initialScreen: 'Search',
+    root: process.cwd(),
+  })
+  const queries: string[] = []
+  const screen = mountNativeScreen(compiled.code, 'Search', {
+    params: { region: 'wuppertal' },
+    snapshots: { 'tipami-language': 'de' },
+    api(path) {
+      const url = new URL(path, 'https://tipami.test')
+      if (url.pathname !== '/api/search/typeahead')
+        return { data: { orderAgain: [], dishesYoullLove: [], topCategories: [] } }
+      queries.push(url.searchParams.get('q') ?? '')
+      return queries.length === 1 ? status(503, {}) : { data: { places: [], dishes: [] } }
+    },
+  })
+  try {
+    const input = () => screen.byTestID('native-search-hub-input')!
+    screen.type(input(), '   ')
+    screen.press(input(), 'onSubmitEditing')
+    await screen.settle()
+    expect(screen.opened).toEqual([])
+
+    screen.type(input(), '  Pizza  ')
+    await screen.waitFor(() => screen.texts().includes('Suchvorschläge sind derzeit nicht verfügbar.'), 'German Search explains the error')
+    expect(screen.texts()).not.toContain('Keine passenden Vorschläge.')
+    screen.press(screen.byTestID('native-search-retry')!)
+    await screen.waitFor(() => screen.texts().includes('Keine passenden Vorschläge.'), 'Retry distinguishes the empty successful response')
+    expect(queries).toEqual(['Pizza', 'Pizza'])
+    expect(screen.byTestID('native-search-retry')).toBeUndefined()
+
+    screen.press(screen.byTestID('native-search-full-results')!)
+    await screen.waitFor(() => screen.opened.includes('/discover?region=wuppertal&q=Pizza'), 'full results retain the selected region and trimmed query')
+  }
+  finally {
+    screen.unmount()
+  }
+})
+
 describe('prepared native tabs', () => {
   test('Discover puts the cart above Android tabs and beside iOS tabs', async () => {
     const compiled = await compileNativeBundle({

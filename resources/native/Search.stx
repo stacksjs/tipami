@@ -1,6 +1,7 @@
 <script client lang="ts">
 import type { NativeCraft } from '@stacksjs/stx/native'
 import type { SearchHubPayload } from '../../app/Actions/Social/discovery'
+import type { TypeaheadResult } from '../../app/Actions/Social/typeahead'
 import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import { createNativeApi, nativeImageUrl, regionBySlug } from '../functions/native-api'
 import { useNativeCopy } from '../functions/native-copy'
@@ -15,7 +16,16 @@ const query = state('')
 const recent = state<string[]>([])
 const cartSlugs = state<string[]>([])
 const hub = state<SearchHubPayload>({ orderAgain: [], dishesYoullLove: [], topCategories: [] })
-const live = state<{ places: any[], dishes: any[] }>({ places: [], dishes: [] })
+const live = state<Pick<TypeaheadResult, 'places' | 'dishes'>>({ places: [], dishes: [] })
+const suggestionPhase = state<'idle' | 'loading' | 'results' | 'empty' | 'error'>('idle')
+const suggestionNotice = derived(() => {
+  switch (suggestionPhase()) {
+    case 'loading': return copy.t('common.loading')
+    case 'empty': return copy.t('search_hub.no_matches')
+    case 'error': return copy.t('search_hub.unavailable')
+    default: return ''
+  }
+})
 let active = true
 let searchSeq = 0
 
@@ -44,8 +54,11 @@ async function removeRecent(term: string) {
 }
 
 function openSearchQuery(term: string) {
-  void saveRecent(term)
-  void craft.navigation.open(`/discover?region=${encodeURIComponent(regionSlug())}&q=${encodeURIComponent(term)}`)
+  const clean = term.trim()
+  if (!clean)
+    return
+  void saveRecent(clean)
+  void craft.navigation.open(`/discover?region=${encodeURIComponent(regionSlug())}&q=${encodeURIComponent(clean)}`)
 }
 
 function openCategory(cat: { type: string, query: string }) {
@@ -57,16 +70,28 @@ function openCategory(cat: { type: string, query: string }) {
   void craft.navigation.open(`/discover?${parts.join('&')}`)
 }
 
-const searchSuggestions = useDebounce(async (term: string, sequence: number) => {
+async function loadSuggestions(term: string, sequence: number) {
   const market = regionBySlug(regionSlug()).market
   const res = await api.readPublic(`/api/search/typeahead?q=${encodeURIComponent(term)}&market=${encodeURIComponent(market)}`).catch(() => null)
-  if (!active || sequence !== searchSeq || !res?.ok)
+  if (!active || sequence !== searchSeq)
     return
-  live.set({
-    places: Array.isArray(res.body?.data?.places) ? res.body.data.places : [],
-    dishes: Array.isArray(res.body?.data?.dishes) ? res.body.data.dishes : [],
-  })
-}, 180)
+  const data = res?.body?.data
+  if (!res?.ok || !Array.isArray(data?.places) || !Array.isArray(data?.dishes)) {
+    suggestionPhase.set('error')
+    return
+  }
+  live.set({ places: data.places, dishes: data.dishes })
+  suggestionPhase.set(data.places.length || data.dishes.length ? 'results' : 'empty')
+}
+
+const searchSuggestions = useDebounce(loadSuggestions, 180)
+
+function retrySuggestions() {
+  if (suggestionPhase() !== 'error')
+    return
+  suggestionPhase.set('loading')
+  void loadSuggestions(query().trim(), ++searchSeq)
+}
 
 function onInput(value: string | { text?: string }) {
   const text = typeof value === 'string' ? value : value.text ?? ''
@@ -74,6 +99,7 @@ function onInput(value: string | { text?: string }) {
   live.set({ places: [], dishes: [] })
   const sequence = ++searchSeq
   const trimmed = text.trim()
+  suggestionPhase.set(trimmed.length < 2 ? 'idle' : 'loading')
   if (trimmed.length < 2)
     searchSuggestions.cancel()
   else
@@ -126,6 +152,7 @@ onMount(() => {
         <TextInput
           :class="ui.input"
           :placeholder="copy.t('search_hub.placeholder')"
+          :accessibilityLabel="copy.t('search_hub.placeholder')"
           :value="query"
           returnKeyType="search"
           clearButtonMode="always"
@@ -136,7 +163,11 @@ onMount(() => {
       </View>
 
       {{-- Live results when typing --}}
-      <View :show="query().trim().length >= 2" class="gap-3 mt-4 mx-4" testID="native-search-hub-live">
+      <View :show="query().trim() !== ''" class="gap-3 mt-4 mx-4" testID="native-search-hub-live">
+        <Text :if="suggestionNotice()" :text="suggestionNotice()" :class="suggestionPhase() === 'error' ? ui.danger : ui.caption" accessibilityLiveRegion="polite" />
+        <Pressable :if="suggestionPhase() === 'error'" :class="ui.secondary" accessibilityRole="button" testID="native-search-retry" @click="retrySuggestions()">
+          <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
+        </Pressable>
         <View :show="live().places.length > 0" :class="ui.group" class="mx-0">
           <Pressable
             :for="place in live().places"
@@ -167,11 +198,12 @@ onMount(() => {
             <Icon symbol="chevron.right" :class="ui.chevron" />
           </Pressable>
         </View>
-        <Button :class="ui.action" :title="copy.t('search.submit') + ' ' + query()" @click="openSearchQuery(query())" />
+        <Pressable :class="ui.action" accessibilityRole="button" testID="native-search-full-results" @click="openSearchQuery(query())">
+          <Text :class="ui.actionText" :text="copy.t('search_hub.full_results')" />
+        </Pressable>
       </View>
 
-      {{-- Discovery Hub when input is empty (Screenshot 4) --}}
-      <View :show="query().trim().length < 2">
+      <View :show="query().trim() === ''">
         <ScrollView :show="recent().length > 0" horizontal class="mt-4 px-4" showsHorizontalScrollIndicator="false">
           <View class="flex-row gap-2">
             <View :for="term in recent()" :key="term" :class="ui.chip" class="flex-row gap-1.5 items-center">

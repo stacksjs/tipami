@@ -3037,6 +3037,8 @@ search_hub:
   title: Zoeken
   placeholder: Zoek op Tipami
   unavailable: Zoeksuggesties zijn tijdelijk niet beschikbaar.
+  no_matches: Geen passende suggesties.
+  full_results: Alle resultaten bekijken
   order_again: Opnieuw bestellen
   dishes_youll_love: Gerechten voor jou
   top_categories: Topcategorieën
