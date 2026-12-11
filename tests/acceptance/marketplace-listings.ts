@@ -1,0 +1,95 @@
+import { strict as assert } from 'node:assert'
+import { click, launch, waitFor } from '@stacksjs/testing/browser'
+import { DEMO_OPERATOR_EMAIL, DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
+import { dashboardOrigin } from '../../config/dashboard'
+
+const origin = new URL(Bun.argv[2] ?? dashboardOrigin).origin
+const { cdp, close } = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 700, mobile: true } })
+const listings = 'section[aria-labelledby=listing-management]'
+
+try {
+  await cdp.send('Page.navigate', { url: `${origin}/login` })
+  await waitFor(() => cdp.evaluate('Boolean(document.querySelector("form input[type=email]"))'), 15_000)
+  for (const [type, value] of [['email', DEMO_OPERATOR_EMAIL], ['password', DEMO_PASSWORD]] as const) {
+    await click(cdp, { selector: `form input[type=${type}]` })
+    await cdp.send('Input.insertText', { text: value })
+  }
+  await click(cdp, { selector: 'form button[type=submit]:not([disabled])' })
+  await waitFor(() => cdp.evaluate('location.pathname !== "/login"'), 15_000)
+
+  await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      const fetchOriginal = window.fetch.bind(window);
+      const calls = window.listingFixture = { reads: [], details: 0, aborted: 0 };
+      window.fetch = (resource, options) => {
+        const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
+        if (url.pathname === '/api/admin/listings') {
+          const [q, kitchen, after] = ['q', 'kitchen', 'after'].map(name => url.searchParams.get(name));
+          calls.reads.push({ q, kitchen, after });
+          const matched = q === 'Nook' && kitchen === 'missing';
+          const name = matched ? (after ? 'Second Fixture Kitchen' : 'First Fixture Kitchen') : 'Initial Fixture Kitchen';
+          const data = [{ name, slug: 'fixture-kitchen', city: 'Fixture City', type: 'restaurant', kitchenAccess: matched ? 'missing' : null }];
+          return Promise.resolve(Response.json({ data, nextCursor: matched && !after ? 'page-2' : null }));
+        }
+        if (url.pathname !== '/api/admin/listings/fixture-kitchen/details' || (options?.method ?? 'GET') !== 'GET')
+          return fetchOriginal(resource, options);
+        calls.details += 1;
+        if (calls.details === 1) {
+          return new Promise((_, reject) => options?.signal?.addEventListener('abort', () => {
+            calls.aborted += 1;
+            reject(options.signal.reason);
+          }, { once: true }));
+        }
+        if (calls.details === 2)
+          return Promise.resolve(Response.json({ message: 'Listing details are unavailable' }, { status: 503 }));
+        const data = { slug: 'fixture-kitchen', source: 'test', revision: 'fixture-revision',
+          details: { name: 'Second Fixture Kitchen', description: '', cuisine: '', phone: '', website: '' } };
+        return Promise.resolve(Response.json({ data }));
+      };
+    })()`,
+  })
+  await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=listings&locale=en` })
+  const entry = await waitFor(() => cdp.evaluate<string>(`(() => {
+    if (location.pathname === '/onboarding' && document.querySelector('[data-dashboard-onboarding]'))
+      return 'onboarding';
+    const preference = JSON.parse(localStorage.getItem('stacks-dashboard-onboarding') ?? 'null');
+    return (preference?.completedAt || preference?.skippedAt) && document.querySelector('${listings} input[type=search]') ? 'listings' : '';
+  })()`), 20_000, { label: 'Dashboard onboarding or Listings' })
+  if (entry === 'onboarding')
+    await click(cdp, { selector: '[data-dashboard-onboarding] button', text: 'Skip' })
+  const row = (name: string) => cdp.evaluate(`document.querySelector('${listings}')?.textContent.includes(${JSON.stringify(name)})`)
+  await waitFor(() => row('Initial Fixture Kitchen'), 20_000)
+  await click(cdp, `${listings} input[type=search]`)
+  await cdp.send('Input.insertText', { text: 'Nook' })
+  await click(cdp, `${listings} input[type=checkbox]`)
+  await click(cdp, `${listings} button[type=submit]`)
+  await waitFor(() => row('First Fixture Kitchen'), 15_000)
+  await click(cdp, { selector: `${listings} nav button`, text: 'Next page' })
+  await waitFor(() => row('Second Fixture Kitchen'), 15_000)
+  assert.deepEqual(await cdp.evaluate('window.listingFixture.reads'), [
+    { q: '', kitchen: null, after: null },
+    { q: 'Nook', kitchen: 'missing', after: null },
+    { q: 'Nook', kitchen: 'missing', after: 'page-2' },
+  ], 'Pagination preserves the submitted search and kitchen filter')
+  assert.ok(await cdp.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth'), 'Listings fit a 320px viewport')
+
+  const openEditor = () => click(cdp, { selector: `${listings} button`, text: 'Edit listing' })
+  await openEditor()
+  await waitFor(() => cdp.evaluate('window.listingFixture.details === 1 && Boolean(document.querySelector("dialog[open]"))'), 10_000)
+  assert.ok(await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(button =>
+    button.textContent.trim() === 'Cancel' && !button.disabled)`), 'A pending listing read keeps Cancel available')
+  await click(cdp, { selector: 'dialog[open] button', text: 'Cancel' })
+  await waitFor(() => cdp.evaluate('window.listingFixture.aborted === 1 && !document.querySelector("dialog[open]")'), 10_000)
+
+  await openEditor()
+  await waitFor(() => cdp.evaluate(`document.querySelector('dialog[open] [role=alert]')?.textContent.includes('Listing details are unavailable')`), 10_000)
+  await click(cdp, { selector: 'dialog[open] button', text: 'Try again' })
+  await waitFor(() => cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] input')).some(input => input.value === 'Second Fixture Kitchen')`), 10_000)
+  assert.equal(await cdp.evaluate('window.listingFixture.details'), 3, 'Retry reloads the same listing once')
+  assert.ok(await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(button =>
+    button.textContent.trim() === 'Save' && !button.disabled)`), 'The recovered listing is editable')
+  console.log('Marketplace Listings preserves combined filters and recovers from canceled and failed editor reads at 320px.')
+}
+finally {
+  await close()
+}
