@@ -70,6 +70,11 @@ defineClientPayload({
           <div class="h-14 rounded-2xl skeleton"></div>
         </div>
 
+        <div :if="searchFailed()" class="storefront-empty">
+          <p role="status">{{ t('search_hub.unavailable') }}</p>
+          <button type="button" class="storefront-secondary" @click="onInput(query())">{{ t('common.retry') }}</button>
+        </div>
+
         <div :if="!searching() && live().places.length > 0">
           <h2 class="mb-2 font-semibold text-[15px]" style="color: var(--ink-soft)">{{ t('header_tools.typeahead_places') }}</h2>
           <div class="overflow-hidden rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
@@ -209,7 +214,9 @@ defineClientPayload({
       const hub = state<SearchHubPayload>({ orderAgain: [], dishesYoullLove: [], topCategories: [] })
       const live = state<{ places: any[], dishes: any[] }>({ places: [], dishes: [] })
       const searching = state(false)
-      let timer: ReturnType<typeof setTimeout> | undefined
+      const searchFailed = state(false)
+      const timer = useTimeout(() => { void loadSuggestions(query().trim()) }, 180)
+      timer.stop()
 
       function placeHref(slug: string): string {
         return `${searchPrefix}/places/${encodeURIComponent(slug)}`
@@ -253,43 +260,50 @@ defineClientPayload({
 
       function onInput(value: string): void {
         query.set(value)
-        clearTimeout(timer)
+        timer.stop()
         searchController?.abort()
         searchController = null
-        const trimmed = value.trim()
-        if (trimmed.length < 2) {
-          live.set({ places: [], dishes: [] })
-          searching.set(false)
-          return
+        live.set({ places: [], dishes: [] })
+        searchFailed.set(false)
+        const shouldSearch = value.trim().length >= 2
+        searching.set(shouldSearch)
+        if (shouldSearch)
+          timer.start()
+      }
+
+      async function loadSuggestions(term: string) {
+        const controller = new AbortController()
+        searchController = controller
+        try {
+          const response = await apiGet(`/api/search/typeahead?q=${encodeURIComponent(term)}&region=${encodeURIComponent(searchRegionSlug)}`, 'no-store', controller.signal)
+          if (controller.signal.aborted)
+            return
+          if (!response.ok) {
+            searchFailed.set(true)
+            return
+          }
+          const body = await response.json()
+          if (!controller.signal.aborted) {
+            live.set({
+              places: Array.isArray(body?.data?.places) ? body.data.places : [],
+              dishes: Array.isArray(body?.data?.dishes) ? body.data.dishes : [],
+            })
+          }
         }
-        searching.set(true)
-        timer = setTimeout(async () => {
-          const controller = new AbortController()
-          searchController = controller
-          try {
-            const res = await apiGet(`/api/search/typeahead?q=${encodeURIComponent(trimmed)}&region=${encodeURIComponent(searchRegionSlug)}`, 'no-store', controller.signal)
-            if (controller.signal.aborted)
-              return
-            if (res.ok) {
-              const body = await res.json().catch(() => ({}))
-              if (controller.signal.aborted)
-                return
-              live.set({
-                places: Array.isArray(body?.data?.places) ? body.data.places : [],
-                dishes: Array.isArray(body?.data?.dishes) ? body.data.dishes : [],
-              })
-            }
+        catch {
+          if (!controller.signal.aborted)
+            searchFailed.set(true)
+        }
+        finally {
+          if (searchController === controller) {
+            searchController = null
+            searching.set(false)
           }
-          catch {}
-          finally {
-            if (searchController === controller)
-              searching.set(false)
-          }
-        }, 180)
+        }
       }
 
       onDestroy(() => {
-        clearTimeout(timer)
+        timer.stop()
         searchController?.abort()
         searchController = null
       })

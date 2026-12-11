@@ -3036,6 +3036,7 @@ carts_screen:
 search_hub:
   title: Suche
   placeholder: Tipami durchsuchen
+  unavailable: Suchvorschläge sind derzeit nicht verfügbar.
   order_again: Erneut bestellen
   dishes_youll_love: Gerichte für dich
   top_categories: Top-Kategorien

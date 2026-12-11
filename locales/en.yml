@@ -3038,6 +3038,7 @@ carts_screen:
 search_hub:
   title: Search
   placeholder: Search Tipami
+  unavailable: Search suggestions are unavailable.
   order_again: Order again
   dishes_youll_love: Dishes you'll love
   top_categories: Top categories
