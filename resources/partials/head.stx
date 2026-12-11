@@ -285,13 +285,14 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
     if (typeof requestAnimationFrame === 'function')
       requestAnimationFrame(run)
     else
-      setTimeout(run, 16)
+      queueMicrotask(run)
   }
 
   document.addEventListener('DOMContentLoaded', scheduleSweep)
   window.addEventListener('stx:navigate', function () {
     scheduleSweep()
-    setTimeout(scheduleSweep, 80)
+    if (typeof requestAnimationFrame === 'function')
+      requestAnimationFrame(() => requestAnimationFrame(scheduleSweep))
   })
   window.addEventListener('popstate', scheduleSweep)
 
