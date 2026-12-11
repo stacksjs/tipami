@@ -18,7 +18,9 @@ const platforms = ([
   url: appDownloadUrl(process.env[appDownloadVariables[key]]),
 }))
 const locale = currentLocale()
-const qrUrl = new URL(`${locale === 'en' ? '' : `/${locale}`}/#get-the-app`, storefrontOrigin()).href
+const localePrefix = locale === 'en' ? '' : `/${locale}`
+const webOrderUrl = `${localePrefix}/discover`
+const qrUrl = new URL(`${localePrefix}/#get-the-app`, storefrontOrigin()).href
 const qrSvg = toSvg(qrUrl, {
   size: 148,
   margin: 2,
@@ -27,7 +29,7 @@ const qrSvg = toSvg(qrUrl, {
 
 const strTitleLead = t('app_download.title_lead')
 const strTitleRest = t('app_download.title_rest')
-const strBody = t('app_download.body')
+const strWebOrder = t('app_download.web_order')
 const strRecommended = t('app_download.recommended')
 const strUnavailable = t('app_download.unavailable')
 const strQrTitle = t('app_download.qr_title')
@@ -54,19 +56,20 @@ detectedPlatform.set(detectVisitorPlatform())
   <section id="get-the-app" class="scroll-mt-24 home-section" aria-labelledby="app-download-heading">
     <div class="app-download-shell">
       <div class="app-download-head">
-        <div class="max-w-2xl">
-          <h2 id="app-download-heading" class="storefront-heading">
-            {{ strTitleLead }} <span>{{ strTitleRest }}</span>
-          </h2>
-          <p class="mt-3 max-w-[56ch] leading-relaxed text-[15px]" style="color: var(--ink-soft)">
-            {{ strBody }}
-          </p>
-        </div>
+        <h2 id="app-download-heading" class="storefront-heading">
+          {{ strTitleLead }} <span>{{ strTitleRest }}</span>
+        </h2>
 
-        <a href="{{ releasesUrl }}" target="_blank" rel="noopener noreferrer" class="shrink-0 storefront-link">
-          <i class="h-4 w-4 i-hugeicons-arrow-up-right-01" aria-hidden="true"></i>
-          <span>{{ strReleaseNote }}</span>
-        </a>
+        <div class="flex flex-wrap gap-3 items-center">
+          <a href="{{ webOrderUrl }}" class="storefront-cta" data-testid="app-download-web">
+            <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
+            <span>{{ strWebOrder }}</span>
+          </a>
+          <a href="{{ releasesUrl }}" target="_blank" rel="noopener noreferrer" class="storefront-link">
+            <i class="h-4 w-4 i-hugeicons-arrow-up-right-01" aria-hidden="true"></i>
+            <span>{{ strReleaseNote }}</span>
+          </a>
+        </div>
       </div>
 
       <div class="app-download-grid">

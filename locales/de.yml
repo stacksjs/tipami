@@ -2627,7 +2627,7 @@ list:
 app_download:
   title_lead: "Apps"
   title_rest: "von Tipami"
-  body: "Nutze Tipami im Browser oder schau nach einer App für dein Gerät."
+  web_order: "Im Browser bestellen"
   recommended: "Passend für dieses Gerät"
   ios_title: "iPhone & iPad"
   ios_cta: "Für iOS holen"

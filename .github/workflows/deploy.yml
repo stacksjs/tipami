@@ -559,6 +559,16 @@ jobs:
           echo '::error::The hosted map stylesheet is missing or differs from the release.'
           exit 1
 
+      - name: Verify hosted app download links and web ordering
+        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+          APP_DOMAIN: ${{ vars.APP_DOMAIN || 'tipami.org' }}
+          IOS_DOWNLOAD_URL: ${{ vars.IOS_DOWNLOAD_URL }}
+          ANDROID_DOWNLOAD_URL: ${{ vars.ANDROID_DOWNLOAD_URL }}
+          DESKTOP_DOWNLOAD_URL: ${{ vars.DESKTOP_DOWNLOAD_URL }}
+        run: bun tests/acceptance/storefront-app-downloads.ts "$SITE_URL" "https://$APP_DOMAIN"
+
       - name: Verify hosted browser offline assets
         if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
         env:

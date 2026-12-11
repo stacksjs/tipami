@@ -2629,7 +2629,7 @@ list:
 app_download:
   title_lead: "Tipami"
   title_rest: "apps"
-  body: "Use Tipami in your browser or check for an app for your device."
+  web_order: "Order on the web"
   recommended: "Best for this device"
   ios_title: "iPhone & iPad"
   ios_cta: "Get for iOS"

@@ -2627,7 +2627,7 @@ list:
 app_download:
   title_lead: "Apps"
   title_rest: "van Tipami"
-  body: "Gebruik Tipami in je browser of kijk of er een app voor je apparaat is."
+  web_order: "Bestel in je browser"
   recommended: "Aanbevolen voor dit apparaat"
   ios_title: "iPhone & iPad"
   ios_cta: "Download voor iOS"

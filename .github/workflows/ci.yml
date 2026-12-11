@@ -195,6 +195,8 @@ jobs:
           PORT_API: '47248'
           DB_CONNECTION: sqlite
           DB_DATABASE_PATH: ${{ runner.temp }}/tipami-discover-acceptance.sqlite
+          IOS_DOWNLOAD_URL: https://ios.example.invalid/tipami
+          ANDROID_DOWNLOAD_URL: https://android.example.invalid/details?id=org.tipami.app&source=acceptance
         run: |
           set -euo pipefail
           logs="$RUNNER_TEMP/tipami-discover-acceptance"
@@ -219,6 +221,7 @@ jobs:
           bun tests/acceptance/storefront-discover-extended-search.ts
           bun tests/acceptance/storefront-reorder.ts "$APP_URL"
           bun tests/acceptance/storefront-home-active-order.ts "$APP_URL"
+          bun tests/acceptance/storefront-app-downloads.ts "$APP_URL"
           bun tests/acceptance/storefront-tracking-retry.ts "$APP_URL"
           bun tests/acceptance/storefront-share-links.ts "$APP_URL"
           bun tests/acceptance/storefront-private-lists.ts "$APP_URL"

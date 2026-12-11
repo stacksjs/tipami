@@ -4211,9 +4211,12 @@ html::view-transition-group(stx-content) {
 
 @media (max-width: 639px) {
   .app-download-grid { grid-template-columns: minmax(0, 1fr); }
+  .app-download-qr-frame svg { width: 6.25rem; height: 6.25rem; }
+}
+
+@media (min-width: 420px) and (max-width: 639px) {
   .app-download-qr-card { flex-direction: row; text-align: left; }
   .app-download-qr-title { justify-content: flex-start; }
-  .app-download-qr-frame svg { width: 6.25rem; height: 6.25rem; }
 }
 
 /* Social showcase: local tasters, curated lists, following scope, and helpful votes. */
