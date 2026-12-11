@@ -7367,6 +7367,7 @@ body {
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, 0) 66%, rgba(0, 0, 0, 0.22));
 }
 
+.cover[data-blurred] { background-position: center; background-size: cover; }
 .cover-mark { color: hsl(var(--h) 46% 26%); transition: opacity 200ms var(--ease-out); }
 .cover[data-blurred]:not(:has(.cover-photo[data-failed])) .cover-mark,
 .cover:has(.cover-photo[data-loaded]) .cover-mark { opacity: 0; }
@@ -7402,7 +7403,7 @@ input[type='search']::-webkit-search-results-decoration {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .cover {
-    background:
+    background-image:
       radial-gradient(circle at 22% 26%, hsl(var(--h) 42% 30% / 0.9), transparent 58%),
       linear-gradient(140deg, hsl(var(--h) 34% 22%), hsl(var(--h2) 30% 16%));
   }

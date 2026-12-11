@@ -376,6 +376,7 @@ import {
 } from '../functions/cart-badge'
 import { say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, me, send } from '../functions/session'
+import { observeStorefrontCovers } from '../lib/storefront-covers'
 
 const accountName = state('')
 const navigating = state(false)
@@ -682,6 +683,8 @@ useEventListener('stx:navigate', syncPathname)
 useEventListener('popstate', syncPathname)
 useEventListener(CART_CHANGED, syncCartBadge)
 useEventListener('storage', syncCartBadge)
+
+onDestroy(observeStorefrontCovers())
 
 onDestroy(bindSearchShortcut(() => {
   if (focusHeaderSearch())
