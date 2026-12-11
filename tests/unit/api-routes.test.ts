@@ -166,6 +166,68 @@ describe('finding places', () => {
     expect((await get(`${path}&open_now=confirmed`)).body).toMatchObject({ data: [], total: 0, nextOffset: null })
   })
 
+  test('Discover offers includes coupons and in-stock rescue bags before pagination', async () => {
+    const [couponId, rescueId, bothId, soldOutId] = database.seed('businesses', [
+      factory.business({ name: 'Coupon Corner', slug: 'coupon-corner' }),
+      factory.business({ name: 'Rescue Bakery', slug: 'rescue-bakery' }),
+      factory.business({ name: 'Both Bistro', slug: 'both-bistro' }),
+      factory.business({ name: 'Sold Out Bakery', slug: 'sold-out-bakery' }),
+      factory.business({ name: 'No Deal Diner', slug: 'no-deal-diner' }),
+    ])
+    database.seed('coupons', [couponId, bothId].map(businessId => ({
+      uuid: crypto.randomUUID(), business_id: businessId, code: `OFFER${businessId}`,
+      discount_type: 'percentage', discount_value: 10, is_active: 1,
+    })))
+    database.seed('surplus_bags', [rescueId, bothId, soldOutId].map(businessId => ({
+      uuid: crypto.randomUUID(), business_id: businessId, title: 'Evening Bag',
+      original_price_cents: 1200, rescue_price_cents: 400, quantity_total: 1,
+      quantity_remaining: businessId === soldOutId ? 0 : 1, is_active: 1,
+      pickup_start: '17:30', pickup_end: '19:00',
+    })))
+
+    const firstPage = await get('/businesses?offers_only=1&sort=name&limit=2')
+    expect(firstPage.status).toBe(200)
+    expect(firstPage.body).toMatchObject({ data: [{ slug: 'both-bistro' }, { slug: 'coupon-corner' }], total: 3, nextOffset: 2 })
+    expect((await get('/businesses?offers_only=1&sort=name&limit=2&offset=2')).body)
+      .toMatchObject({ data: [{ slug: 'rescue-bakery' }], total: 3, nextOffset: null })
+    expect((await get('/businesses?has_promo=1&sort=name')).body.data.map((entry: { slug: string }) => entry.slug))
+      .toEqual(['both-bistro', 'coupon-corner'])
+    expect((await get('/businesses?rescue_only=1&sort=name')).body.data.map((entry: { slug: string }) => entry.slug))
+      .toEqual(['both-bistro', 'rescue-bakery'])
+
+    const compiled = await compileNativeBundle({
+      screens: { Discover: resolve('resources/native/Discover.stx') },
+      initialScreen: 'Discover',
+      root: process.cwd(),
+      minify: true,
+    })
+    const origin = 'https://tipami.example.invalid'
+    const screen = mountNativeScreen(compiled.code, 'Discover', {
+      appURL: origin,
+      apiBase: origin,
+      params: { offers: '1' },
+      async api(path, init) {
+        const result = await get(path.replace(/^\/api(?=\/)/, ''), init.headers)
+        return nativeStatus(result.status, result.body)
+      },
+    })
+    try {
+      const offers = () => screen.byTestID('native-discover-offers')!
+      await screen.waitFor(() => screen.texts().includes('Rescue Bakery'), 'the native Offers link loads rescue listings')
+      expect(screen.texts()).toContain('Coupon Corner')
+      expect(screen.texts()).not.toContain('Sold Out Bakery')
+      expect(screen.texts()).not.toContain('No Deal Diner')
+      screen.press(offers())
+      await screen.waitFor(() => screen.texts().includes('No Deal Diner'), 'turning off Offers restores other listings')
+      screen.press(offers())
+      await screen.waitFor(() => screen.texts().includes('Rescue Bakery') && !screen.texts().includes('No Deal Diner'), 'the native Offers control restores the filtered catalog')
+      expect(screen.texts()).not.toContain('No Deal Diner')
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
   test('native Discover loads more and can find a listing beyond the first 200 results', async () => {
     database.seed('businesses', [
       ...Array.from({ length: 201 }, (_, index) => factory.business({

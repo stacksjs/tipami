@@ -286,7 +286,7 @@ async function loadPage(version: number, offset: number) {
     fulfilment: fulfilment(),
     open_now: openOnly() ? 'confirmed' : '',
     partners_only: partnersOnly() ? '1' : '',
-    has_promo: offersOnly() ? '1' : '',
+    offers_only: offersOnly() ? '1' : '',
     locals_only: localsOnly() ? '1' : '',
     rescue_only: rescueOnly() ? '1' : '',
     max_eta: maxEta() > 0 ? String(maxEta()) : '',
@@ -370,6 +370,7 @@ function applyRoute(params: Record<string, unknown>) {
   fulfilment.set(String(params.fulfilment || ''))
   openOnly.set(params.when === 'open')
   partnersOnly.set(params.partners === '1')
+  offersOnly.set(params.offers === '1' || params.has_promo === '1')
   rescueOnly.set(params.rescue === '1')
   localsOnly.set(params.locals === '1')
   routeNeedsSearch = true

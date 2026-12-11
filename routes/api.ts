@@ -138,6 +138,7 @@ route.get('/businesses', async (request: any) => {
     maxEtaMinutes: number(request?.query?.max_eta),
     maxDeliveryFeeCents: number(request?.query?.max_delivery_fee),
     hasPromo: flag(request?.query?.has_promo) || undefined,
+    offersOnly: flag(request?.query?.offers_only) || undefined,
     localsOnly: flag(request?.query?.locals_only) || undefined,
     rescueOnly: flag(request?.query?.rescue_only) || flag(request?.query?.rescue) || undefined,
     sort: request?.query?.sort as 'distance' | 'rating' | 'name' | 'recommended' | 'eta' | 'delivery_fee' | undefined,

@@ -1430,11 +1430,13 @@ const discoverClientStrings = JSON.stringify({
         if (maxDeliveryFee() > 0)
           params.set('max_delivery_fee', String(maxDeliveryFee()))
         if (offersOnly())
-          params.set('has_promo', '1')
+          params.set('offers_only', '1')
         return params.toString()
       })
 
       const loadAdditionalMatches = useDebounce(async (params: string) => {
+        if (!params || params !== additionalSearch())
+          return
         const request = new AbortController()
         searchRequest = request
         try {
@@ -1463,10 +1465,7 @@ const discoverClientStrings = JSON.stringify({
       watch(additionalSearch, (params) => {
         searchRequest?.abort()
         extraCards.set([])
-        if (params)
-          loadAdditionalMatches(params)
-        else
-          loadAdditionalMatches.cancel()
+        loadAdditionalMatches(params)
       }, { immediate: true })
 
       effect(() => {

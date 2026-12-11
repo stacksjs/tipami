@@ -58,6 +58,8 @@ export interface BusinessSearchQuery {
   maxDeliveryFeeCents?: number
   /** Only show places with an active coupon/promo. */
   hasPromo?: boolean
+  /** Only show places with an active promo or an in-stock rescue bag. */
+  offersOnly?: boolean
   /** Only show places that earned the "Recommended by locals" trust seal. */
   localsOnly?: boolean
   /** Only show places currently offering active Rescue Bags. */
@@ -404,7 +406,11 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
     if (query.hasPromo && !promoBizIds.has(bizId))
       return false
 
-    if (query.rescueOnly && (surplusCountByBiz.get(bizId) ?? 0) <= 0)
+    const hasRescueBag = (surplusCountByBiz.get(bizId) ?? 0) > 0
+    if (query.rescueOnly && !hasRescueBag)
+      return false
+
+    if (query.offersOnly && !hasRescueBag && !promoBizIds.has(bizId))
       return false
 
     if (query.localsOnly) {
