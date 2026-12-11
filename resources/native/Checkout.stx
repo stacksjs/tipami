@@ -180,6 +180,20 @@ function isCurrent(owner: typeof checkout): boolean {
   return active && owner === checkout
 }
 
+async function loadCheckoutGroup(owner: typeof checkout, code: string): Promise<GroupView> {
+  const response = await owner.send('/api/groups/' + encodeURIComponent(code) + '?business=' + encodeURIComponent(slug)).catch(() => null)
+  if (response?.status === 404)
+    throw new Error('group_order.missing')
+  const shared: GroupView | undefined = response?.ok ? response.body?.data : undefined
+  if (!shared || shared.code !== code || shared.business?.slug !== slug)
+    throw new Error('native.group.checkout_unavailable')
+  if (!shared.isHost)
+    throw new Error('group_order.host_only')
+  if (shared.status !== 'open' && shared.status !== 'locked')
+    throw new Error('group_order.closed_' + shared.status)
+  return shared
+}
+
 async function load() {
   const owner = checkout
   error.set('')
@@ -203,19 +217,17 @@ async function load() {
 
     const path = '/api/businesses/' + encodeURIComponent(slug)
     const groupCode = routedTableCode ? '' : stored.group?.code ?? ''
-    const [menu, schedule, savedAddresses, listed, groupRead] = await Promise.all([
+    const [menu, schedule, savedAddresses, listed, shared] = await Promise.all([
       owner.send(path + '/menu'), owner.send(path + '/order-times'), owner.send('/api/addresses').catch(() => null),
       owner.send(path + '/promos').catch(() => null),
-      groupCode ? owner.send('/api/groups/' + encodeURIComponent(groupCode) + '?business=' + encodeURIComponent(slug)).catch(() => null) : null,
+      groupCode ? loadCheckoutGroup(owner, groupCode) : null,
     ])
     if (!isCurrent(owner))
       return
-    const shared: GroupView | null = groupRead?.ok ? groupRead.body?.data ?? null : null
-    // Only the person who started a group checks it out, and only while it is open or locked.
-    if (shared?.isHost && (shared.status === 'open' || shared.status === 'locked'))
-      useGroup(shared)
     if (!menu.ok || !menu.body?.data?.business)
       throw new Error('checkout.unavailable')
+    if (shared)
+      useGroup(shared)
     const business: Menu['business'] = menu.body.data.business
     shop.set(business)
     fulfilment.set(tableCode() && business.offersDineIn
@@ -585,7 +597,7 @@ async function toggleLoyaltyReward() {
 }
 
 async function review() {
-  if (busy() || scheduling() || editingPins())
+  if (!shop() || busy() || scheduling() || editingPins())
     return
   busy.set(true)
   error.set('')
@@ -953,7 +965,7 @@ onMount(() => {
     </View>
     <ActivityIndicator :if="busy() && (shop() || receipt() || paymentPending())" class="my-4" />
     <Text :show="error()" :text="error() && copy.t(error(), { business: shop()?.name ?? '' })" :class="ui.danger" class="mx-4 my-2" />
-    <Pressable :show="!busy() && !shop() && !receipt() && !paymentPending()" :class="ui.secondary" class="mx-4" @click="load()">
+    <Pressable :show="!busy() && !shop() && !receipt() && !paymentPending()" :class="ui.secondary" class="mx-4" testID="native-checkout-retry" @click="load()">
       <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
     </Pressable>
 

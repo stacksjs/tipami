@@ -4078,7 +4078,7 @@ describe('native group orders', () => {
     const statuses: unknown[] = []
     let started: unknown
     let ada = 0
-    let status = 'open'
+    let groupStatus = 'open'
     const screen = mountNativeScreen(await screens(), 'Place', {
       appURL: origin,
       apiBase: origin,
@@ -4107,16 +4107,16 @@ describe('native group orders', () => {
           const body = JSON.parse(String(request.body))
           sentLines.push(body)
           ada = body.lines.reduce((sum: number, entry: { quantity: number }) => sum + entry.quantity, 0)
-          return { data: view({ viewer: 'Ada', ada, ben: 2, status }) }
+          return { data: view({ viewer: 'Ada', ada, ben: 2, status: groupStatus }) }
         }
         if (path === `/api/groups/${code}/status`) {
           const body = JSON.parse(String(request.body))
           statuses.push(body)
-          status = body.status
-          return { data: view({ viewer: 'Ada', ada, ben: 2, status }) }
+          groupStatus = body.status
+          return { data: view({ viewer: 'Ada', ada, ben: 2, status: groupStatus }) }
         }
         if (path.startsWith(`/api/groups/${code}?`))
-          return { data: view({ viewer: 'Ada', ada, ben: 2, status }) }
+          return { data: view({ viewer: 'Ada', ada, ben: 2, status: groupStatus }) }
         return { data: [] }
       },
     })
@@ -4179,6 +4179,7 @@ describe('native group orders', () => {
     const host = { secureStorage: { get: (key: string) => stored[key] ?? null } }
     expect((await nativeCheckout(createNativeApi(host, origin), host, slug).read()).group).toEqual({ code, name: 'Ada' })
     const quotes: any[] = []
+    let groupResponse: 'unavailable' | 'guest' | 'expired' | 'locked' = 'unavailable'
     const checkout = mountNativeScreen(await screens(), 'Checkout', {
       appURL: origin,
       apiBase: origin,
@@ -4192,8 +4193,11 @@ describe('native group orders', () => {
       api(path, request) {
         if (path.endsWith('/menu'))
           return menu
-        if (path.startsWith(`/api/groups/${code}?`))
-          return { data: view({ viewer: 'Ada', ada: 1, ben: 2, status: 'locked' }) }
+        if (path.startsWith(`/api/groups/${code}?`)) {
+          if (groupResponse === 'unavailable')
+            return status(503)
+          return { data: view({ viewer: groupResponse === 'guest' ? 'Ben' : 'Ada', ada: 1, ben: 2, status: groupResponse === 'expired' ? 'expired' : 'locked' }) }
+        }
         if (path === '/api/orders/quote') {
           quotes.push(JSON.parse(String(request.body)))
           return { data: { subtotalCents: 2700, totalCents: 2700, discountCents: 0 } }
@@ -4202,7 +4206,23 @@ describe('native group orders', () => {
       },
     })
     try {
-      await checkout.waitFor(() => shown(checkout, 'native-checkout-group'), 'checkout says it is for the group')
+      const retry = () => checkout.byTestID('native-checkout-retry')
+      async function expectBlocked(message: string) {
+        await checkout.waitFor(() => checkout.texts().includes(message) && shown(checkout, 'native-checkout-retry'), message)
+        const quoteButton = checkout.byTestID('native-quote-order')
+        expect(!quoteButton || hiddenWithin(checkout, quoteButton)).toBe(true)
+        expect(quotes).toEqual([])
+      }
+      await expectBlocked('Could not load the group order. Try again.')
+      groupResponse = 'guest'
+      checkout.press(retry()!)
+      await expectBlocked('Only the person who started the group order can do that.')
+      groupResponse = 'expired'
+      checkout.press(retry()!)
+      await expectBlocked('This group order is closed. It was open for a day.')
+      groupResponse = 'locked'
+      checkout.press(retry()!)
+      await checkout.waitFor(() => shown(checkout, 'native-checkout-group'), 'retry restores the group checkout')
       expect(checkout.texts()).toContain('Group order · 2 people, 3 items')
       await checkout.settle()
       checkout.press(checkout.byTestID('native-quote-order')!)

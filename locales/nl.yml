@@ -81,6 +81,7 @@ native:
     nothing_yours: "Nog niets van jou. Voeg gerechten toe uit het menu."
     checkout_summary: "{people}, {items}"
     checkout_hint: "Je betaalt voor de artikelen van iedereen. Elk artikel wordt met een naam ingepakt."
+    checkout_unavailable: "De groepsbestelling kon niet worden geladen. Probeer het opnieuw."
   checkout:
     load_failed: "Afrekenen kon niet worden geladen. Probeer het opnieuw."
     address_failed: "Dit adres kon niet worden bevestigd."
