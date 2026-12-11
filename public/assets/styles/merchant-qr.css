@@ -1,0 +1,27 @@
+/* Table and review QR sheets */
+.code-card {
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+
+.review-code-muted { color: var(--ink-soft); }
+.review-code-card { background: var(--paper-raised); border: 1px solid var(--line); }
+.review-code-image { background: white; }
+
+@media print {
+  .table-code-page { background: white; }
+  .table-code-page .no-print,
+  .review-code-controls {
+    display: none !important;
+  }
+
+  .code-card,
+  .review-code-card {
+    break-inside: avoid;
+    border-color: #ddd;
+  }
+
+  .code-card { box-shadow: none; }
+  .review-code-card { background: white; color: black; }
+}

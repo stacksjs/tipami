@@ -11,6 +11,7 @@ const canonicalPath = '/review-code'
 <html lang="{{ currentLocale() }}">
   <head>
     @include('head')
+    <link rel="stylesheet" href="/assets/styles/merchant-qr.css">
   </head>
   <body>
     <div class="review-code-controls">
@@ -111,13 +112,3 @@ async function load() {
 
 load()
 </script>
-
-<style>
-.review-code-muted { color: var(--ink-soft); }
-.review-code-card { background: var(--paper-raised); border: 1px solid var(--line); }
-.review-code-image { background: white; }
-@media print {
-  .review-code-controls { display: none !important; }
-  .review-code-card { background: white; color: black; border-color: #ddd; break-inside: avoid; }
-}
-</style>

@@ -37,18 +37,10 @@ defineClientPayload({ codePageSlug, hasCodeSheet: Boolean(pageBusiness), tableMe
 <html lang="{{ currentLocale() }}">
   <head>
     @include('head')
-    <style>
-      /* The sheet is for printing. Everything that is not a code gets out of
-         the way, and each card is kept whole across a page break. */
-      @media print {
-        .no-print { display: none !important; }
-        body { background: #fff; }
-        .code-card { break-inside: avoid; box-shadow: none !important; border: 1px solid #ddd; }
-      }
-    </style>
+    <link rel="stylesheet" href="/assets/styles/merchant-qr.css">
   </head>
 
-  <body>
+  <body class="table-code-page">
     <div class="no-print">
       @include('chrome')
     </div>
