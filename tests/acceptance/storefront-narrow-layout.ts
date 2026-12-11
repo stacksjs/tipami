@@ -7,7 +7,11 @@ const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60
 const { cdp } = browser
 
 try {
-  for (const [locale, path] of [['en', '/'], ['de', '/de'], ['nl', '/nl']] as const) {
+  for (const [locale, path, theme, close] of [
+    ['en', '/', 'Dark', 'Close'],
+    ['de', '/de', 'Dunkel', 'Schließen'],
+    ['nl', '/nl', 'Donker', 'Sluiten'],
+  ] as const) {
     await cdp.send('Page.navigate', { url: origin + path })
     const layout = await waitFor(() => cdp.evaluate<{
       viewport: number
@@ -30,6 +34,12 @@ try {
     assert.equal(layout.document, width, `${locale} storefront fits the phone viewport`)
     assert.ok(layout.filterContents > layout.filters, `${locale} filters can still scroll within their own row`)
     await waitFor(() => cdp.evaluate(`document.querySelector('.tonight-tabs [role=tab]')?.getAttribute('aria-selected') === 'true'`), 10_000, { label: `${locale} Home selects its first available Tonight tab` })
+    await click(cdp, { selector: 'footer button.lang-option', text: theme })
+    const toastClose = '.tipami-toast-stack .tipami-toast-close'
+    const dismissLabel = await waitFor(() => cdp.evaluate<string>(`document.querySelector('${toastClose}')?.getAttribute('aria-label')`), 8_000, { label: `${locale} theme confirmation` })
+    assert.equal(dismissLabel, close, `${locale} toast has a localized dismiss control`)
+    await click(cdp, toastClose)
+    await waitFor(() => cdp.evaluate(`!document.querySelector('${toastClose}')`), 3_000, { label: `${locale} toast was dismissed` })
     console.log(`${locale} storefront fits ${width}px with independently scrollable Dine out filters.`)
   }
 

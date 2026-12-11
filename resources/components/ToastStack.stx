@@ -1,34 +1,33 @@
+<script server>
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
 <script client lang="ts">
 import type { ToastDetail } from '../functions/toast'
 import { TOAST_EVENT } from '../functions/toast'
 
-const toasts = state<ToastDetail[]>([])
-const timers = new Map<number, ReturnType<typeof setTimeout>>()
+const capacity = 3
+const toasts = state<(ToastDetail & { slot: number })[]>([])
+const timers = Array.from({ length: capacity }, (_, slot) => useTimeout(() => dismiss(slot), 2800))
+for (const timer of timers)
+  timer.stop()
 
-function dismiss(id: number) {
-  const timer = timers.get(id)
-  if (timer) {
-    clearTimeout(timer)
-    timers.delete(id)
-  }
-  toasts.update(list => list.filter(item => item.id !== id))
+function dismiss(slot: number) {
+  timers[slot]?.stop()
+  toasts.update(list => list.filter(item => item.slot !== slot))
 }
 
 function pushToast(event: Event) {
   const detail = (event as CustomEvent<ToastDetail>).detail
   if (!detail?.message)
     return
-  toasts.update(list => [...list.slice(-2), detail])
-  const timer = setTimeout(() => dismiss(detail.id), 2800)
-  timers.set(detail.id, timer)
+  const retained = toasts().slice(1 - capacity)
+  const slot = timers.findIndex((_, index) => !retained.some(item => item.slot === index))
+  toasts.set([...retained, { ...detail, slot }])
+  timers[slot]!.start()
 }
 
 useEventListener(TOAST_EVENT, pushToast)
-onDestroy(() => {
-  for (const timer of timers.values())
-    clearTimeout(timer)
-  timers.clear()
-})
 </script>
 
 <template>
@@ -47,7 +46,7 @@ onDestroy(() => {
         aria-hidden="true"
       ></i>
       <span class="flex-1 min-w-0">{{ item.message }}</span>
-      <button type="button" class="tipami-toast-close" aria-label="Dismiss" @click="dismiss(item.id)">
+      <button type="button" class="tipami-toast-close" aria-label="{{ t('common.close') }}" @click="dismiss(item.slot)">
         <i class="h-3.5 w-3.5 i-hugeicons-cancel-01" aria-hidden="true"></i>
       </button>
     </div>
