@@ -17,6 +17,8 @@ const marketplaceLabels = {
   nl: ['Reddingspakketten', 'Partneraanvragen', 'Aanbevelingen van ondernemers'],
 }
 
+const signIns = new Map<string, { sameOrigin: boolean, status?: number, transportError?: string }>()
+
 async function signIn() {
   await waitFor(() => cdp.evaluate('Boolean(document.querySelector("form input[type=email]"))'), 15_000, { label: 'Operations sign-in form' })
   for (const [type, value] of [['email', DEMO_OPERATOR_EMAIL], ['password', DEMO_PASSWORD]] as const) {
@@ -28,6 +30,22 @@ async function signIn() {
 }
 
 try {
+  await cdp.send('Network.enable')
+  cdp.on('Network.requestWillBeSent', ({ requestId, request }) => {
+    const url = new URL(request.url)
+    if (request.method === 'POST' && url.pathname === '/login')
+      signIns.set(requestId, { sameOrigin: url.origin === origin })
+  })
+  cdp.on('Network.responseReceived', ({ requestId, response }) => {
+    const attempt = signIns.get(requestId)
+    if (attempt)
+      attempt.status = response.status
+  })
+  cdp.on('Network.loadingFailed', ({ requestId, errorText }) => {
+    const attempt = signIns.get(requestId)
+    if (attempt)
+      attempt.transportError = errorText
+  })
   await cdp.send('Page.navigate', { url: `${origin}/login` })
   await signIn()
 
@@ -324,7 +342,11 @@ catch (error) {
       inputEmpty: document.querySelector('#marketplace-cancellation-order')?.value === '',
       resultVisible: Boolean(document.querySelector('#marketplace-cancellation-result')?.getClientRects().length),
   })`).catch(() => null)
-  console.error('Payment Review state on failure', JSON.stringify(state))
+  const signInState = await cdp.evaluate(`({
+    alerts: Array.from(document.querySelectorAll('[data-auth-surface] [role="alert"]')).map(alert => alert.textContent.trim()),
+    submitting: Boolean(document.querySelector('form button[type=submit]:disabled')),
+  })`).catch(() => null)
+  console.error('Payment Review state on failure', JSON.stringify({ ...state, signIns: [...signIns.values()], signInState }))
   throw error
 }
 finally {
