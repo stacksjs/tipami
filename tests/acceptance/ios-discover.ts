@@ -16,6 +16,7 @@ import { prepareIosGroupOrder } from './ios-group-order'
 import { openIosDestination } from './ios-navigation'
 import { prepareIosLocalization } from './ios-localization'
 import { prepareIosOfflineCatalog } from './ios-offline-catalog'
+import { prepareIosOrderSupport } from './ios-order-support'
 import { prepareTrackingJourney } from './native-tracking'
 
 const [appPath, databasePath, artifactPath] = Bun.argv.slice(2)
@@ -26,7 +27,7 @@ const testResult = join(artifacts, 'discover.xcresult')
 
 const origin = new URL(Bun.env.APP_URL || 'http://127.0.0.1:47227').origin
 const requestedJourney = Bun.env.TIPAMI_IOS_TEST_JOURNEY ?? 'all'
-assert(['all', 'buyer', 'community', 'courier', 'group-order', 'localization', 'offline'].includes(requestedJourney), 'Choose all, buyer, community, courier, group-order, localization, or offline for iOS acceptance')
+assert(['all', 'buyer', 'community', 'courier', 'group-order', 'localization', 'offline', 'order-support'].includes(requestedJourney), 'Choose all, buyer, community, courier, group-order, localization, offline, or order-support for iOS acceptance')
 const includesJourney = (journey: string) => requestedJourney === 'all' || requestedJourney === journey
 const requestedLocale = Bun.env.TIPAMI_IOS_TEST_LOCALE
 const language = acceptanceLocales.find(locale => locale === requestedLocale)
@@ -61,6 +62,7 @@ const localization = includesJourney('localization') ? await prepareIosLocalizat
 const community = requestedJourney === 'community' ? await prepareIosCommunity(origin) : null
 const groupOrder = requestedJourney === 'group-order' ? await prepareIosGroupOrder(origin) : undefined
 const offline = requestedJourney === 'offline' ? prepareIosOfflineCatalog(language ? [language] : acceptanceLocales) : undefined
+const orderSupport = requestedJourney === 'order-support' ? await prepareIosOrderSupport(origin) : undefined
 let device: string | undefined
 const courier = includesJourney('courier')
   ? prepareCourierJourney(database, () => device, mobile.ios.bundleId, language, requestedJourney === 'courier')
@@ -150,6 +152,8 @@ if (courier)
   journeys.push({ name: 'verify-courier', steps: courier.steps, verify: courier.verify, file: 'courier-journey.json' })
 if (offline)
   journeys.push({ name: 'verify-offline', steps: offline.steps, verify: offline.verify, file: 'offline-catalog.json' })
+if (orderSupport)
+  journeys.push({ name: 'verify-order-support', steps: orderSupport.steps, verify: orderSupport.verify, file: 'order-support.json' })
 assert(journeys.length > 0, 'The selected iOS acceptance suite must run at least one journey')
 const script = serializeSimulatorSteps([
   { command: 'launch' },
@@ -164,6 +168,8 @@ const transport = Bun.serve({
   async fetch(request, server) {
     const incoming = new URL(request.url)
     if (courier?.refuse(incoming.pathname))
+      return new Response(null, { status: 503 })
+    if (orderSupport?.refuse(incoming.pathname, request.method))
       return new Response(null, { status: 503 })
     const catalogAttempt = offline?.matchingRequest(incoming, request)
     if (catalogAttempt?.unavailable) {
@@ -236,6 +242,7 @@ const transport = Bun.serve({
     await courier?.observe(incoming.pathname, request.method, headers, response)
     await localization?.observe(incoming.pathname, request.method, headers, response)
     await groupOrder?.observe(incoming.pathname, request.method, response, () => server.timeout(request, 90))
+    await orderSupport?.observe(incoming.pathname, request.method, response)
     const result = tracking ? await tracking.observe(incoming.pathname, headers, startedAt, response) : response
     if (trace)
       trace.returnedMs = Math.round(performance.now() - startedAt)
