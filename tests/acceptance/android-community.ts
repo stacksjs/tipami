@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
+import { translateFor } from '../../app/Actions/Locale/translate'
 import { startAndroidDevice } from './android-device'
 import { communityBuyer, communityMerchant, communityPlace, merchantReply, prepareCommunityFixture } from './community-fixture'
 
@@ -120,7 +121,7 @@ try {
   await device.press(`native-community-answer-${fixture.threadId}`, 'down')
   const replyInput = `native-community-reply-input-${fixture.threadId}`
   await device.visible(replyInput, 'down')
-  await device.enterText(replyInput, merchantReply)
+  await device.enterText(replyInput, merchantReply, true, { hint: translateFor('community.answer_placeholder', 'en') })
   await device.press(`native-community-reply-submit-${fixture.threadId}`, 'down')
   await device.visible('From the business', 'up')
   await device.visible(merchantReply, 'down')

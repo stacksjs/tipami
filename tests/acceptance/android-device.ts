@@ -240,11 +240,40 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     } : null
   }
 
-  async function enterText(id: string, value: string, checkValue = true) {
+  async function enterText(id: string, value: string, checkValue = true, trace?: { hint: string }) {
     const isField = (node: AndroidNode) => node.class === 'android.widget.EditText' && node.package === packageName
       && node['resource-id'] === id
     const matchesField = (node: AndroidNode) => isField(node) && node.enabled === 'true'
     const field = await waitFor(async () => (await uiNodes()).find(matchesField), 25_000, { label: id })
+    const expectedCharacters = [...value]
+    const firstCharacter = expectedCharacters[0]
+    const prefixes: {
+      phase: 'beforeTap' | 'focused' | 'afterFirstKey'
+      textLength: number | null
+      hint: boolean
+      matchesFirst: boolean
+      doublesFirst: boolean
+      leadingWhitespace: boolean
+      focused: boolean
+    }[] = []
+    function recordPrefix(phase: typeof prefixes[number]['phase'], node?: AndroidNode) {
+      if (!trace)
+        return
+
+      const text = node?.text
+      const length = text === undefined ? null : [...text].length
+      prefixes.push({
+        phase,
+        textLength: length,
+        hint: text === trace.hint,
+        matchesFirst: length === 1 && text === firstCharacter,
+        doublesFirst: length === 2 && text === firstCharacter?.repeat(2),
+        leadingWhitespace: Boolean(text && /^\s/u.test(text)),
+        focused: node?.focused === 'true',
+      })
+    }
+
+    recordPrefix('beforeTap', field)
     const tappedAt = performance.now()
     const tap = await tapNode(field)
     const observations: {
@@ -253,7 +282,7 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
       focusedControl: ReturnType<typeof describeFocus>
     }[] = []
     try {
-      await waitFor(async () => {
+      const focused = await waitFor(async () => {
         const nodes = await uiNodes()
         observations.push({
           elapsedMs: Math.round(performance.now() - tappedAt),
@@ -262,6 +291,7 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
         })
         return nodes.find(node => matchesField(node) && node.focused === 'true')
       }, 15_000, { label: `${id} has keyboard focus` })
+      recordPrefix('focused', focused)
     }
     catch (error) {
       const displays = await adb('shell', 'dumpsys', 'window', 'displays').catch(() => null)
@@ -273,10 +303,16 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     }
 
     // Issue a fresh key event for each character, as the Android keyboard does.
-    for (const character of value) {
+    for (const [index, character] of expectedCharacters.entries()) {
       const key = character === ' ' ? '%s' : character
       await adb('shell', 'input', 'text', `'${key.replaceAll("'", "'\\''")}'`)
+      if (trace && index === 0)
+        recordPrefix('afterFirstKey', (await uiNodes()).find(isField))
     }
+    if (trace)
+      await Bun.write(resolve(artifactsDirectory, 'android-input-prefix.json'), JSON.stringify({ id, prefixes }, null, 2))
+        .catch(() => console.warn('Could not save Android input prefix evidence.'))
+
     if (checkValue) {
       const valueObservations: {
         elapsedMs: number
@@ -287,7 +323,6 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
         singleInsertion: number | null
       }[] = []
       const typedAt = performance.now()
-      const expectedCharacters = [...value]
       try {
         await waitFor(async () => {
           const nodes = await uiNodes()
