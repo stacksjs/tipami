@@ -42,18 +42,21 @@ const items = (list?.items ?? []).map((item, index) => {
   }
 })
 
-const mapStops = items
-  .filter(item => Number.isFinite(item.latitude) && Number.isFinite(item.longitude))
-  .map(item => ({
+const mapStops = items.flatMap((item) => {
+  const { latitude, longitude } = item
+  if (latitude === null || longitude === null || !Number.isFinite(latitude) || !Number.isFinite(longitude))
+    return []
+  return [{
     number: item.number,
     slug: item.slug,
     name: item.name,
     path: item.path,
     meta: item.meta,
     dish: item.dish,
-    latitude: item.latitude,
-    longitude: item.longitude,
-  }))
+    latitude,
+    longitude,
+  }]
+})
 const mapStopsJson = JSON.stringify(mapStops)
 const hasMapStops = mapStops.length > 0
 
@@ -82,8 +85,6 @@ const mapsDirectionsUrl = mapStops.length >= 2
 const communityHref = `${prefix}/community`
 
 const clientStrings = JSON.stringify({
-  'social.copy_list_link': t('social.copy_list_link'),
-  'social.list_link_copied': t('social.list_link_copied'),
   'social.list_cloned': t('social.list_cloned'),
   'social.list_save': t('social.list_save'),
   'profile.follow': t('profile.follow'),
@@ -180,10 +181,7 @@ const initialPayload = JSON.stringify({
 
             <div class="flex flex-wrap gap-2 items-center">
               <ReadAloudButton selector="main" locale="{{ currentLocale() }}" />
-              <button type="button" class="pill" @click="copyLink()">
-                <i class="h-4 w-4 i-hugeicons-share-01" aria-hidden="true"></i>
-                <span>{{ copied() ? say('social.list_link_copied', 'List link copied') : say('social.copy_list_link', 'Copy list link') }}</span>
-              </button>
+              <template :if="isPublic()"><ShareLinkButton href="{{ prefix + canonicalPath }}" /></template>
 
               @if (authorHandle)
                 <button
@@ -358,8 +356,7 @@ const initialPayload = JSON.stringify({
       import { listPath } from '../../functions/activity'
       import { say } from '../../functions/i18n'
       import { ACCOUNT_CHANGED, apiGet, authToken, discard, patch, send } from '../../functions/session'
-      import { showToast } from '../../functions/toast'
-      import { copyCurrentPageUrl, mountListCrawlMapById, readDomJsonPayload } from '../../lib/list-crawl-map'
+      import { mountListCrawlMapById, readDomJsonPayload } from '../../lib/list-crawl-map'
 
       const initial = readDomJsonPayload<Record<string, unknown>>('list-page-meta', {})
       const slug = String(initial.slug || '')
@@ -370,14 +367,14 @@ const initialPayload = JSON.stringify({
       const description = state(String(initial.description || ''))
       const signedIn = state(Boolean(authToken()))
       const isMine = state(false)
+      const isPublic = state(initial.isPublic !== false)
       const followingAuthor = state(false)
       const editing = state(false)
       const editTitle = state(String(initial.title || ''))
       const editDescription = state(String(initial.description || ''))
       const editCity = state(String(initial.city || ''))
-      const editPublic = state(initial.isPublic !== false)
+      const editPublic = state(isPublic())
       const removedSlugs = state<string[]>([])
-      const copied = state(false)
       const busy = state(false)
       const notice = state('')
       const problem = state('')
@@ -407,14 +404,6 @@ const initialPayload = JSON.stringify({
           }
         }
         catch {}
-      }
-
-      async function copyLink() {
-        if (await copyCurrentPageUrl()) {
-          copied.set(true)
-          showToast(say('story.toast_link_copied', 'Link copied to clipboard'), 'success')
-          setTimeout(() => copied.set(false), 2000)
-        }
       }
 
       async function toggleFollowAuthor() {
@@ -476,6 +465,7 @@ const initialPayload = JSON.stringify({
           const body = await res.json()
           title.set(String(body?.data?.title || editTitle().trim()))
           description.set(String(body?.data?.description || ''))
+          isPublic.set(body?.data?.isPublic ?? editPublic())
           editing.set(false)
           notice.set(say('social.list_save', 'Save list'))
         }

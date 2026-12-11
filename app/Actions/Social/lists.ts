@@ -393,9 +393,9 @@ export async function publicCuratedList(listSlug: string, viewerUserId: number |
   return await loadListView(listSlug, viewerUserId)
 }
 
-export async function userCuratedLists(userId: number): Promise<Array<{ slug: string, title: string, city: string, itemCount: number }>> {
+export async function userCuratedLists(userId: number): Promise<Array<{ slug: string, title: string, city: string, itemCount: number, isPublic: boolean }>> {
   const rows = await db.unsafe(`
-    SELECT cl.slug, cl.title, cl.city,
+    SELECT cl.slug, cl.title, cl.city, cl.is_public,
       (SELECT COUNT(*) FROM curated_list_items WHERE curated_list_id = cl.id) AS item_count
     FROM curated_lists cl
     WHERE cl.user_id = ?
@@ -408,6 +408,7 @@ export async function userCuratedLists(userId: number): Promise<Array<{ slug: st
     title: String(r.title),
     city: String(r.city ?? ''),
     itemCount: Number(r.item_count ?? 0),
+    isPublic: Number(r.is_public) === 1,
   }))
 }
 

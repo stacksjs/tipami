@@ -4,7 +4,7 @@
 export { localePrefix, personPath, listPath, communityPath, placePath, agoLabel, monthLabel } from '../../../resources/functions/activity'
 export { deliveryBasemapStyle, basemapStyle, DARK, LIGHT } from '../../../resources/functions/basemap-style'
 export type { Palette } from '../../../resources/functions/basemap-style'
-export { printCurrentPage, isPageVisible, toggleFullscreenById } from '../../../resources/functions/browser-actions'
+export { copyBrowserLink, printCurrentPage, isPageVisible, toggleFullscreenById } from '../../../resources/functions/browser-actions'
 export { readRecentSearches, saveRecentSearch, removeRecentSearch, clearRecentSearches, navigateClient, readAllActiveCarts, readStoredCartRaw, restoreStoredCartRaw, removeStoredCart, openReorderBasket, readActiveCartBadge, readTotalCartItemCount, bindSearchShortcut, focusHeaderSearch, bindEscapeOrOutsideClose, CART_CHANGED } from '../../../resources/functions/cart-badge'
 export type { ActiveCartBadge } from '../../../resources/functions/cart-badge'
 export { newFlow, unansweredGroup, requestLines, groupRuleLabel, optionPriceLabel, cartHandlers, MAX_DOOR_PHOTOS, REVIEW_SECONDS, TIP_PERCENTS, STORE_TIP_CENTS, basketLine, basketLineCents, centsFrom, configuredCents, defaultChoices, menuItems, toggledChoices } from '../../../resources/functions/cart'

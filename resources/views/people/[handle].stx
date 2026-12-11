@@ -18,8 +18,6 @@ const clientStrings = JSON.stringify({
   'profile.joined': t('profile.joined', { date: '{date}' }),
   'profile.follow': t('profile.follow'),
   'profile.following': t('profile.following'),
-  'profile.copy_link': t('profile.copy_link'),
-  'profile.link_copied': t('profile.link_copied'),
   'profile.timeline_total': t('profile.timeline_total', { count: '{count}' }),
   'profile.stars_row': t('profile.stars_row', { stars: '{stars}', count: '{count}' }),
   'profile.save': t('profile.save'),
@@ -80,64 +78,61 @@ defineClientPayload({ profileHandle })
               <span>{{ t('nav.community') }}</span>
             </a>
             <span aria-hidden="true">/</span>
-            <span aria-current="page" class="font-medium truncate" style="color: var(--ink)">{{ person().name }}</span>
+            <span aria-current="page" class="font-medium truncate" style="color: var(--ink)">{{ person()?.name }}</span>
           </nav>
 
           <header class="profile-head">
-            <span class="person-mark person-mark-large" :style="'--h: ' + person().hue" aria-hidden="true">{{ person().initials }}</span>
+            <span class="person-mark person-mark-large" :style="'--h: ' + person()?.hue" aria-hidden="true">{{ person()?.initials }}</span>
 
             <div class="min-w-0">
-              <p :if="!person().isPublic" class="mb-3 storefront-eyebrow">
+              <p :if="!person()?.isPublic" class="mb-3 storefront-eyebrow">
                 <i class="h-3.5 w-3.5 i-hugeicons-view-off" aria-hidden="true"></i>
                 {{ t('profile.private_badge') }}
               </p>
-              <h1 class="profile-name">{{ person().name }}</h1>
+              <h1 class="profile-name">{{ person()?.name }}</h1>
               <p class="profile-facts">
-                <span :if="person().city"><i class="h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ person().city }}</span>
+                <span :if="person()?.city"><i class="h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ person()?.city }}</span>
                 <span :if="joined()"><i class="h-4 w-4 i-hugeicons-calendar-03" aria-hidden="true"></i>{{ joined() }}</span>
               </p>
             </div>
 
             <div class="profile-actions">
-              <button :if="!person().isMe && signedIn()" type="button" class="storefront-cta" :aria-pressed="person().isFollowing ? 'true' : 'false'" :disabled="busy()" @click="toggleFollow()">
-                <i :if="!person().isFollowing" class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>
-                <i :if="person().isFollowing" class="h-4 w-4 i-hugeicons-user-check-01" aria-hidden="true"></i>
-                {{ person().isFollowing ? say('profile.following', 'Following') : say('profile.follow', 'Follow') }}
+              <button :if="!person()?.isMe && signedIn()" type="button" class="storefront-cta" :aria-pressed="person()?.isFollowing ? 'true' : 'false'" :disabled="busy()" @click="toggleFollow()">
+                <i :if="!person()?.isFollowing" class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>
+                <i :if="person()?.isFollowing" class="h-4 w-4 i-hugeicons-user-check-01" aria-hidden="true"></i>
+                {{ person()?.isFollowing ? say('profile.following', 'Following') : say('profile.follow', 'Follow') }}
               </button>
-              <a :if="!person().isMe && !signedIn()" href="{{ accountPath }}" class="storefront-cta">
+              <a :if="!person()?.isMe && !signedIn()" href="{{ accountPath }}" class="storefront-cta">
                 <i class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>
                 {{ t('profile.sign_in_to_follow') }}
               </a>
-              <button :if="person().isMe" type="button" class="storefront-cta" :aria-expanded="editing() ? 'true' : 'false'" aria-controls="profile-edit" @click="editing.set(!editing())">
+              <button :if="person()?.isMe" type="button" class="storefront-cta" :aria-expanded="editing() ? 'true' : 'false'" aria-controls="profile-edit" @click="editing.set(!editing())">
                 <i class="h-4 w-4 i-hugeicons-pencil-edit-02" aria-hidden="true"></i>
                 {{ t('profile.edit') }}
               </button>
-              <button type="button" class="storefront-secondary" @click="copyLink()">
-                <i class="h-4 w-4 i-hugeicons-link-01" aria-hidden="true"></i>
-                <span role="status">{{ copied() ? say('profile.link_copied', 'Link copied') : say('profile.copy_link', 'Copy link') }}</span>
-              </button>
+              <template :if="person()?.isPublic"><ShareLinkButton kind="profile" :href="personPath(profileHandle)" /></template>
             </div>
 
-            <p :if="person().bio" class="profile-bio">
+            <p :if="person()?.bio" class="profile-bio">
               <i class="h-5 w-5 i-hugeicons-quote-down" aria-hidden="true"></i>
-              <span>{{ person().bio }}</span>
+              <span>{{ person()?.bio }}</span>
             </p>
           </header>
 
           <div class="profile-layout">
             <aside aria-labelledby="profile-ratings">
               <dl class="profile-stats">
-                <div class="profile-stat"><dd>{{ person().counts.reviews }}</dd><dt>{{ t('profile.stat_reviews') }}</dt></div>
-                <div class="profile-stat"><dd>{{ person().counts.checkins || 0 }}</dd><dt>{{ t('story.profile_stat_checkins') }}</dt></div>
-                <div class="profile-stat"><dd>{{ person().counts.followers }}</dd><dt>{{ t('profile.stat_followers') }}</dt></div>
-                <div class="profile-stat"><dd>{{ person().counts.following }}</dd><dt>{{ t('profile.stat_following') }}</dt></div>
+                <div class="profile-stat"><dd>{{ person()?.counts.reviews }}</dd><dt>{{ t('profile.stat_reviews') }}</dt></div>
+                <div class="profile-stat"><dd>{{ person()?.counts.checkins || 0 }}</dd><dt>{{ t('story.profile_stat_checkins') }}</dt></div>
+                <div class="profile-stat"><dd>{{ person()?.counts.followers }}</dd><dt>{{ t('profile.stat_followers') }}</dt></div>
+                <div class="profile-stat"><dd>{{ person()?.counts.following }}</dd><dt>{{ t('profile.stat_following') }}</dt></div>
               </dl>
 
-              <div :if="person().topCuisines && person().topCuisines.length > 0" class="mt-6 p-4 rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
+              <div :if="(person()?.topCuisines?.length ?? 0) > 0" class="mt-6 p-4 rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
                 <h2 class="font-semibold text-[11.5px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">{{ t('story.profile_taste_dna') }}</h2>
                 <div class="flex flex-wrap gap-1.5 mt-3">
                   <span
-                    :for="item in person().topCuisines"
+                    :for="item in person()?.topCuisines ?? []"
                     :key="item.name"
                     class="inline-flex gap-1.5 items-center px-2.5 py-1 font-medium text-[12px] rounded-full"
                     style="background: var(--paper); border: 1px solid var(--line)"
@@ -150,16 +145,16 @@ defineClientPayload({ profileHandle })
 
               <h2 id="profile-ratings" class="mt-8 rail-head">{{ t('profile.ratings_lead') }} <span>{{ t('profile.ratings_rest') }}</span></h2>
               <ol class="profile-ratings">
-                <li :aria-label="rowLabel(0)"><span class="star-tiles star-tiles-small" aria-hidden="true"><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span></span><span class="profile-rating-bar" aria-hidden="true"><span :style="'transform: scaleX(' + share(0) + ')'"></span></span><span aria-hidden="true">{{ person().ratings[0] }}</span></li>
-                <li :aria-label="rowLabel(1)"><span class="star-tiles star-tiles-small" aria-hidden="true"><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span><span>★</span></span><span class="profile-rating-bar" aria-hidden="true"><span :style="'transform: scaleX(' + share(1) + ')'"></span></span><span aria-hidden="true">{{ person().ratings[1] }}</span></li>
-                <li :aria-label="rowLabel(2)"><span class="star-tiles star-tiles-small" aria-hidden="true"><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span><span>★</span><span>★</span></span><span class="profile-rating-bar" aria-hidden="true"><span :style="'transform: scaleX(' + share(2) + ')'"></span></span><span aria-hidden="true">{{ person().ratings[2] }}</span></li>
-                <li :aria-label="rowLabel(3)"><span class="star-tiles star-tiles-small" aria-hidden="true"><span data-on="true">★</span><span data-on="true">★</span><span>★</span><span>★</span><span>★</span></span><span class="profile-rating-bar" aria-hidden="true"><span :style="'transform: scaleX(' + share(3) + ')'"></span></span><span aria-hidden="true">{{ person().ratings[3] }}</span></li>
-                <li :aria-label="rowLabel(4)"><span class="star-tiles star-tiles-small" aria-hidden="true"><span data-on="true">★</span><span>★</span><span>★</span><span>★</span><span>★</span></span><span class="profile-rating-bar" aria-hidden="true"><span :style="'transform: scaleX(' + share(4) + ')'"></span></span><span aria-hidden="true">{{ person().ratings[4] }}</span></li>
+                <li :aria-label="rowLabel(0)"><span class="star-tiles star-tiles-small" aria-hidden="true"><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span></span><span class="profile-rating-bar" aria-hidden="true"><span :style="'transform: scaleX(' + share(0) + ')'"></span></span><span aria-hidden="true">{{ person()?.ratings[0] }}</span></li>
+                <li :aria-label="rowLabel(1)"><span class="star-tiles star-tiles-small" aria-hidden="true"><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span><span>★</span></span><span class="profile-rating-bar" aria-hidden="true"><span :style="'transform: scaleX(' + share(1) + ')'"></span></span><span aria-hidden="true">{{ person()?.ratings[1] }}</span></li>
+                <li :aria-label="rowLabel(2)"><span class="star-tiles star-tiles-small" aria-hidden="true"><span data-on="true">★</span><span data-on="true">★</span><span data-on="true">★</span><span>★</span><span>★</span></span><span class="profile-rating-bar" aria-hidden="true"><span :style="'transform: scaleX(' + share(2) + ')'"></span></span><span aria-hidden="true">{{ person()?.ratings[2] }}</span></li>
+                <li :aria-label="rowLabel(3)"><span class="star-tiles star-tiles-small" aria-hidden="true"><span data-on="true">★</span><span data-on="true">★</span><span>★</span><span>★</span><span>★</span></span><span class="profile-rating-bar" aria-hidden="true"><span :style="'transform: scaleX(' + share(3) + ')'"></span></span><span aria-hidden="true">{{ person()?.ratings[3] }}</span></li>
+                <li :aria-label="rowLabel(4)"><span class="star-tiles star-tiles-small" aria-hidden="true"><span data-on="true">★</span><span>★</span><span>★</span><span>★</span><span>★</span></span><span class="profile-rating-bar" aria-hidden="true"><span :style="'transform: scaleX(' + share(4) + ')'"></span></span><span aria-hidden="true">{{ person()?.ratings[4] }}</span></li>
               </ol>
             </aside>
 
             <section aria-labelledby="profile-timeline">
-              <form :if="person().isMe && editing()" id="profile-edit" class="profile-edit" @submit="$event.preventDefault(); saveProfile()">
+              <form :if="person()?.isMe && editing()" id="profile-edit" class="profile-edit" @submit="$event.preventDefault(); saveProfile()">
                 <label class="block">
                   <span class="font-medium text-[14px]">{{ t('profile.bio_label') }}</span>
                   <textarea rows="2" maxlength="280" placeholder="{{ t('profile.bio_placeholder') }}" class="account-input" :value="bio()" @input="bio.set($event.target.value)"></textarea>
@@ -192,10 +187,10 @@ defineClientPayload({ profileHandle })
             </section>
 
             <aside>
-              <div :if="person().photos.length > 0" class="mb-10">
+              <div :if="(person()?.photos?.length ?? 0) > 0" class="mb-10">
                 <h2 class="profile-aside-title">{{ t('profile.photos_title') }}</h2>
                 <ul class="profile-photos">
-                  <li :for="photo in person().photos" :key="photo.url">
+                  <li :for="photo in person()?.photos ?? []" :key="photo.url">
                     <a :href="placePath(photo.placeSlug)" :aria-label="photo.placeName">
                       <img :src="photo.url" :alt="photo.alt" loading="lazy" decoding="async" width="200" height="200">
                     </a>
@@ -203,28 +198,28 @@ defineClientPayload({ profileHandle })
                 </ul>
               </div>
 
-              <div :if="person().following.length > 0" class="mb-10">
+              <div :if="(person()?.following?.length ?? 0) > 0" class="mb-10">
                 <h2 class="profile-aside-title">{{ t('profile.following_title') }}</h2>
                 <ul class="profile-people">
-                  <li :for="other in person().following" :key="other.handle">
+                  <li :for="other in person()?.following ?? []" :key="other.handle">
                     <a :href="personPath(other.handle)" class="person-mark person-mark-small" :style="'--h: ' + other.hue" :title="other.name" :aria-label="other.name">{{ other.initials }}</a>
                   </li>
                 </ul>
               </div>
 
-              <div :if="person().followers.length > 0" class="mb-10">
+              <div :if="(person()?.followers?.length ?? 0) > 0" class="mb-10">
                 <h2 class="profile-aside-title">{{ t('profile.followers_title') }}</h2>
                 <ul class="profile-people">
-                  <li :for="other in person().followers" :key="other.handle">
+                  <li :for="other in person()?.followers ?? []" :key="other.handle">
                     <a :href="personPath(other.handle)" class="person-mark person-mark-small" :style="'--h: ' + other.hue" :title="other.name" :aria-label="other.name">{{ other.initials }}</a>
                   </li>
                 </ul>
               </div>
 
-              <div :if="person().lists.length > 0" class="mb-10">
+              <div :if="(person()?.lists?.length ?? 0) > 0" class="mb-10">
                 <h2 class="profile-aside-title">{{ t('profile.lists_title') }}</h2>
                 <div class="mt-3 profile-places">
-                  <a :for="list in person().lists" :key="list.slug" :href="listPath(list.slug)" class="profile-place">
+                  <a :for="list in person()?.lists ?? []" :key="list.slug" :href="listPath(list.slug)" class="profile-place">
                     <div class="cover" :style="'--h: ' + (list.coverHue || 24) + '; --h2: ' + (list.coverHueEnd || 52)">
                       <img :if="list.coverPhoto" class="cover-photo" :src="list.coverPhoto" sizes="56px" alt="" loading="lazy" decoding="async" width="112" height="112">
                     </div>
@@ -236,10 +231,10 @@ defineClientPayload({ profileHandle })
                 </div>
               </div>
 
-              <div :if="person().saved.length > 0">
+              <div :if="(person()?.saved?.length ?? 0) > 0">
                 <h2 class="profile-aside-title">{{ t('profile.saved_title') }}</h2>
                 <div class="profile-places">
-                  <a :for="place in person().saved" :key="place.slug" :href="placePath(place.slug)" class="profile-place">
+                  <a :for="place in person()?.saved ?? []" :key="place.slug" :href="placePath(place.slug)" class="profile-place">
                     <div class="cover" :data-blur="place.photoBlur" :style="'--h: ' + place.hue + '; --h2: ' + place.hueEnd">
                       <img class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="56px" alt="" loading="lazy" decoding="async" width="112" height="112">
                     </div>
@@ -268,7 +263,6 @@ defineClientPayload({ profileHandle })
       const missing = state(false)
       const signedIn = state(false)
       const busy = state(false)
-      const copied = state(false)
       const editing = state(false)
       const notice = state('')
       const problem = state('')
@@ -367,17 +361,6 @@ defineClientPayload({ profileHandle })
         }
         show((await answer.json()).data)
         notice.set(say('profile.saved_ok', 'Profile saved.'))
-      }
-
-      async function copyLink() {
-        try {
-          await navigator.clipboard.writeText(globalThis.location.href)
-          copied.set(true)
-          setTimeout(() => copied.set(false), 2400)
-        }
-        catch {
-          // No clipboard access: the address bar still has the link.
-        }
       }
 
       useEventListener(ACCOUNT_CHANGED, () => {

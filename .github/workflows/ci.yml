@@ -102,11 +102,11 @@ jobs:
           resources/components/LocationPicker.stx resources/components/AdminMarketplaceConfig.stx
           resources/components/PlaceWaitlistWidget.stx resources/components/PlaceCheckinButton.stx resources/components/PlaceReservationCard.stx
           resources/components/ActiveOrderBanner.stx resources/components/EmptyStateCard.stx
-          resources/components/LoadingScreen.stx resources/components/SocialAuthButton.stx
+          resources/components/LoadingScreen.stx resources/components/SocialAuthButton.stx resources/components/ShareLinkButton.stx
           resources/views/account.stx resources/views/index.stx resources/views/orders.stx resources/views/saved.stx resources/views/track.stx
           resources/views/discover.stx resources/views/partner.stx resources/views/claims.stx resources/views/search.stx
           resources/views/dashboard/marketplace.stx
-          'resources/views/places/*.stx' resources/partials/place-body.stx
+          'resources/views/places/*.stx' 'resources/views/lists/*.stx' 'resources/views/people/*.stx' resources/partials/place-body.stx
 
       - name: Check translation keys
         run: ./buddy lang:check --strict
@@ -188,7 +188,7 @@ jobs:
       - name: Verify offline browser navigation
         run: bun tests/acceptance/storefront-offline-navigation.ts
 
-      - name: Verify Discover search, reorder, and order tracking
+      - name: Verify seeded storefront journeys
         env:
           APP_URL: http://127.0.0.1:47247
           APP_ENV: development
@@ -220,6 +220,7 @@ jobs:
           bun tests/acceptance/storefront-reorder.ts "$APP_URL"
           bun tests/acceptance/storefront-home-active-order.ts "$APP_URL"
           bun tests/acceptance/storefront-tracking-retry.ts "$APP_URL"
+          bun tests/acceptance/storefront-share-links.ts "$APP_URL"
 
   deploy:
     name: Deploy verified main revision

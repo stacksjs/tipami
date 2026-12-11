@@ -21,6 +21,7 @@ declare global {
   const basemapStyle: typeof autoImports.basemapStyle
   const DARK: typeof autoImports.DARK
   const LIGHT: typeof autoImports.LIGHT
+  const copyBrowserLink: typeof autoImports.copyBrowserLink
   const printCurrentPage: typeof autoImports.printCurrentPage
   const isPageVisible: typeof autoImports.isPageVisible
   const toggleFullscreenById: typeof autoImports.toggleFullscreenById

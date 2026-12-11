@@ -11,6 +11,20 @@ export function isPageVisible(): boolean {
   return globalThis.document?.visibilityState === 'visible'
 }
 
+export async function copyBrowserLink(path: string): Promise<boolean> {
+  try {
+    const clipboard = globalThis.navigator?.clipboard
+    const origin = globalThis.location?.origin
+    if (!clipboard?.writeText || !origin)
+      return false
+    await clipboard.writeText(new URL(path, origin).href)
+    return true
+  }
+  catch {
+    return false
+  }
+}
+
 export function toggleFullscreenById(id: string): void {
   const doc = globalThis.document
   if (!doc)

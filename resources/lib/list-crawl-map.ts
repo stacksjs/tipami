@@ -130,19 +130,6 @@ export function mountListCrawlMapById(containerId: string): () => void {
   }
 }
 
-export async function copyCurrentPageUrl(): Promise<boolean> {
-  const href = globalThis.location?.href
-  if (!href)
-    return false
-  try {
-    await globalThis.navigator?.clipboard?.writeText(href)
-    return true
-  }
-  catch {
-    return false
-  }
-}
-
 export function readDomJsonPayload<T>(elementId: string, fallback: T): T {
   try {
     const el = globalThis.document?.getElementById(elementId)

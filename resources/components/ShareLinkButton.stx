@@ -1,0 +1,48 @@
+<script server>
+import { t } from '../../app/Actions/Locale/translate'
+
+const profile = $props.kind === 'profile'
+const shareUrl = $props.href || ''
+const shareClass = profile ? 'storefront-secondary' : 'pill'
+const shareCopy = t(profile ? 'profile.copy_link' : 'social.copy_list_link')
+const shareCopied = t(profile ? 'profile.link_copied' : 'social.list_link_copied')
+const shareFailure = t('social.copy_link_failed')
+
+defineClientPayload({ shareCopy, shareCopied, shareFailure })
+</script>
+
+<script client>
+import { copyBrowserLink } from '../functions/browser-actions'
+import { showToast } from '../functions/toast'
+
+const href = useReactiveProp('href', {{ shareUrl }})
+const copied = state(false)
+const copying = state(false)
+const feedback = useTimeout(() => copied.set(false), 2200)
+feedback.stop()
+let active = true
+onDestroy(() => { active = false })
+
+async function copyLink() {
+  const path = href()
+  if (copying() || !path)
+    return
+  copying.set(true)
+  const success = await copyBrowserLink(path)
+  if (!active)
+    return
+  copying.set(false)
+  if (href() !== path)
+    return
+  copied.set(success)
+  if (success)
+    feedback.start()
+  else
+    showToast(shareFailure, 'warning')
+}
+</script>
+
+<button type="button" class="{{ shareClass }}" :disabled="copying()" @click="copyLink()">
+  <i class="h-4 w-4 i-hugeicons-link-01" aria-hidden="true"></i>
+  <span role="status" :text="copied() ? shareCopied : shareCopy">{{ shareCopy }}</span>
+</button>

@@ -18,8 +18,6 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
 const clientStrings = JSON.stringify({
   'business.rating_from': t('business.rating_from', { average: '{average}', count: '{count}' }),
   'activity.list_places': t('activity.list_places', { count: '{count}' }),
-  'social.copy_list_link': t('social.copy_list_link'),
-  'social.list_link_copied': t('social.list_link_copied'),
   'social.create_list_failed': t('social.create_list_failed'),
   'social.added_to_list': t('social.added_to_list'),
 })
@@ -170,10 +168,7 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
               <h3 class="mt-1 font-semibold text-[17px]">{{ list.title }}</h3>
               <div class="flex flex-wrap gap-2 items-center mt-4">
                 <a :href="listPath(list.slug)" class="storefront-cta storefront-cta-small">{{ t('social.open_list') }}</a>
-                <button type="button" class="pill" @click="copyListLink(list.slug)">
-                  <i class="h-3.5 w-3.5 i-hugeicons-link-01" aria-hidden="true"></i>
-                  <span>{{ copiedSlug() === list.slug ? say('social.list_link_copied', 'List link copied') : say('social.copy_list_link', 'Copy list link') }}</span>
-                </button>
+                <template :if="list.isPublic"><ShareLinkButton :href="listPath(list.slug)" /></template>
               </div>
             </article>
           </div>
@@ -183,6 +178,7 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
 
     <script client>
       import type { SavedPlace } from '../../app/Actions/Favorite/favorites'
+      import type { userCuratedLists } from '../../app/Actions/Social/lists'
       import { listPath, placePath } from '../functions/activity'
       import { say } from '../functions/i18n'
       import { ACCOUNT_CHANGED, apiGet, authToken, send } from '../functions/session'
@@ -225,7 +221,7 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
         })
       })
 
-      const myLists = state<Array<{ slug: string, title: string, city: string, itemCount: number }>>([])
+      const myLists = state<Awaited<ReturnType<typeof userCuratedLists>>>([])
       const listsLoading = state(false)
       const showListForm = state(false)
       const newListTitle = state('')
@@ -233,7 +229,6 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
       const newListCity = state('')
       const creatingList = state(false)
       const listError = state('')
-      const copiedSlug = state('')
 
       async function loadLists() {
         if (!authToken()) {
@@ -278,19 +273,6 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
         finally {
           creatingList.set(false)
         }
-      }
-
-      async function copyListLink(slug: string) {
-        const href = `${globalThis.location.origin}${listPath(slug)}`
-        try {
-          await globalThis.navigator?.clipboard?.writeText(href)
-          copiedSlug.set(slug)
-          setTimeout(() => {
-            if (copiedSlug() === slug)
-              copiedSlug.set('')
-          }, 2200)
-        }
-        catch {}
       }
 
       async function load() {

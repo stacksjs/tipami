@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { businessBySlug, searchBusinesses } from '../../app/Actions/Business/search'
 import { advanceWaitlistEntry, businessWaitlist, joinWaitlist, setWaitlistEnabled } from '../../app/Actions/Dine/waitlist'
 import { decideReviewFlag, flagReview, pendingReviewFlags } from '../../app/Actions/Review/moderation'
-import { addBusinessToList, createCuratedList, followedTasterRecommendations, followTaster, publicCuratedList, unfollowTaster } from '../../app/Actions/Social/lists'
+import { addBusinessToList, createCuratedList, followedTasterRecommendations, followTaster, publicCuratedList, unfollowTaster, userCuratedLists } from '../../app/Actions/Social/lists'
 import { customerForAccount, customerForVisitor } from '../../app/Actions/Visitor/identity'
 import { factory, refreshDatabase } from '../support/database'
 
@@ -207,6 +207,15 @@ describe('local taster social graph and curated lists', () => {
     const pub = await publicCuratedList(created.list.slug)
     expect(pub?.items).toHaveLength(1)
     expect(pub?.items[0]?.recommendedDish).toBe('Quesabirria')
+    const privateList = await createCuratedList(bobId!, { title: 'Personal notes', isPublic: false })
+    expect(privateList.ok).toBe(true)
+    if (!privateList.ok)
+      return
+    expect(await publicCuratedList(privateList.list.slug)).toBeNull()
+    expect(await userCuratedLists(bobId!)).toMatchObject([
+      { slug: privateList.list.slug, isPublic: false },
+      { slug: created.list.slug, isPublic: true },
+    ])
 
     const recs = await followedTasterRecommendations(aliceId!)
     expect(recs.length).toBeGreaterThanOrEqual(2)
