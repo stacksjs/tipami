@@ -3,6 +3,7 @@ import type { NativeCraft } from '@stacksjs/stx/native'
 import type { trackOrder } from '../../app/Actions/Order/api'
 import type { OrderIssueCategory, OrderIssueRecord } from '../../app/Actions/Order/issues'
 import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
+import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import { createNativeApi, nativeImageUrl, nativeMoney, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { nativeLocalizedPath } from '../functions/native-language'
@@ -15,7 +16,7 @@ import { parseMoneyTextToCents } from '@stacksjs/commerce/modifiers'
 import { defaultChoices, TIP_PERCENTS, unansweredGroup } from '../functions/cart'
 import { nativeCheckout } from '../lib/native-checkout'
 import { nativePaymentBrowserPath, rememberNativePaymentReturn } from '../lib/native-payment-return'
-import { supportCardRefundUnderReview, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
+import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
 import { scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -33,8 +34,6 @@ interface TrackingView {
   deliveryRevision: number
   supportStatus?: string
   supportRequest: number
-  supportTimer?: ReturnType<typeof setTimeout>
-  timer?: ReturnType<typeof setTimeout>
   stream?: ReturnType<typeof useBroadcastStream>
 }
 
@@ -42,6 +41,7 @@ let code = String(craft.route.params?.code || '')
 let wantsDeliveryEdit = craft.route.params?.edit === 'delivery'
 let checkoutReceipt = craft.route.params?.checkout === '1'
 let tracking: TrackingView | null = null
+const refreshOrderLater = useDebounce((view: TrackingView) => { void refresh(view) }, 15_000)
 const order = state<OrderSnapshot | null>(null)
 const loading = state(Boolean(code))
 const pullRefreshing = state(false)
@@ -81,7 +81,7 @@ function stageLabel(status?: string): string {
 }
 
 function closeUpdates(view: TrackingView) {
-  clearTimeout(view.timer)
+  refreshOrderLater.cancel()
   view.stream?.close()
   view.stream = undefined
   view.queued = null
@@ -92,12 +92,11 @@ function stopTracking() {
   tracking = null
   if (view) {
     closeUpdates(view)
-    clearTimeout(view.supportTimer)
+    stopSupport(view)
   }
   closeDelivery()
   closeChange()
   changeNotice.set('')
-  resetSupport()
   savingDelivery.set(false)
   const snapshot = order()
   if (snapshot)
@@ -150,7 +149,7 @@ async function refresh(view: TrackingView, showLoading = false) {
       view.queued = showLoading ? 'manual' : 'automatic'
     return
   }
-  clearTimeout(view.timer)
+  refreshOrderLater.cancel()
   view.refreshing = true
   const deliveryRevision = view.deliveryRevision
   let buyer = view.buyer
@@ -169,10 +168,7 @@ async function refresh(view: TrackingView, showLoading = false) {
       if (res.status === 404) {
         order.set(null)
         view.missing = true
-        view.supportRequest++
-        view.supportStatus = undefined
-        clearTimeout(view.supportTimer)
-        resetSupport()
+        stopSupport(view)
         wantsDeliveryEdit = false
         error.set('tracking.not_found')
       }
@@ -197,10 +193,14 @@ async function refresh(view: TrackingView, showLoading = false) {
     openRequestedDelivery()
     if (previous && previous !== res.body.data.status)
       announceNativeCopy(craft, stageLabel(res.body.data.status))
-    if ((res.body.data.handoff?.mine || REPORTABLE.includes(res.body.data.status))
-      && (showLoading || view.supportStatus !== res.body.data.status)) {
-      view.supportStatus = res.body.data.status
-      void loadSupport(view)
+    if (snapshot.handoff?.mine) {
+      if (showLoading || view.supportStatus !== snapshot.status) {
+        view.supportStatus = snapshot.status
+        void loadSupport(view)
+      }
+    }
+    else if (view.supportStatus !== undefined) {
+      stopSupport(view)
     }
     if (!closed())
       openUpdates(view)
@@ -228,7 +228,7 @@ async function refresh(view: TrackingView, showLoading = false) {
       }
       else {
         // A worker outside the broadcasting process can still change the order.
-        view.timer = setTimeout(() => { void refresh(view) }, 15_000)
+        refreshOrderLater(view)
       }
     }
   }
@@ -422,7 +422,6 @@ async function sendLine(text: string) {
 type IssueLine = Pick<OrderIssueRecord, 'id' | 'category' | 'status' | 'approvedCents' | 'refundConfirmed' | 'walletRestoredCents'>
   & Partial<Pick<OrderIssueRecord, 'reimbursement'>>
 interface ReportableLine { id: number, name: string, quantity: number }
-const REPORTABLE = ['DELIVERED', 'OUT_FOR_DELIVERY', 'SHIPPED']
 const ISSUE_CATEGORIES: OrderIssueCategory[] = ['missing_item', 'wrong_item', 'damaged_in_transit', 'cold_or_late', 'never_delivered']
 const issues = state<IssueLine[]>([])
 const canReport = state(false)
@@ -434,12 +433,17 @@ const issueDetails = state('')
 const preferCredit = state(true)
 const reporting = state(false)
 const supportNotice = state('')
+const supportLoading = state(false)
+const supportUnavailable = state(false)
+const refreshPendingSupport = useDebounce((view: TrackingView) => { void loadSupport(view) }, pendingRefundRefreshMs)
+const refreshConfirmedSupport = useDebounce((view: TrackingView) => { void loadSupport(view) }, confirmedRefundRefreshMs)
+const canOpenReport = derived(() => canReport() && !supportUnavailable())
 const needsItems = derived(() => ['missing_item', 'wrong_item', 'damaged_in_transit'].includes(issueCategory()))
 const affectedItems = derived(() => reportable().flatMap((line) => {
   const quantity = affected()[line.id] ?? 0
   return quantity > 0 && quantity <= line.quantity ? [{ orderItemId: line.id, quantity }] : []
 }))
-const canSubmitIssue = derived(() => canReport() && !reporting() && (!needsItems() || affectedItems().length > 0))
+const canSubmitIssue = derived(() => canOpenReport() && !reporting() && (!needsItems() || affectedItems().length > 0))
 
 function issuesPath(view: TrackingView): string {
   return `/api/orders/${encodeURIComponent(view.code)}/issues`
@@ -454,28 +458,65 @@ function resetSupport() {
   issueDetails.set('')
   supportNotice.set('')
   reporting.set(false)
+  supportLoading.set(false)
+  supportUnavailable.set(false)
+}
+
+function cancelSupportRefresh() {
+  refreshPendingSupport.cancel()
+  refreshConfirmedSupport.cancel()
+}
+
+function stopSupport(view: TrackingView) {
+  view.supportRequest++
+  view.supportStatus = undefined
+  cancelSupportRefresh()
+  resetSupport()
 }
 
 async function loadSupport(view: TrackingView) {
   const buyer = view.buyer
   if (!buyer || tracking !== view || view.missing)
     return
-  clearTimeout(view.supportTimer)
+  cancelSupportRefresh()
   const request = ++view.supportRequest
+  supportLoading.set(true)
   try {
     const res = await buyer.send(issuesPath(view))
-    if (!await currentBuyer(view, buyer) || request !== view.supportRequest || !res.ok || !res.body)
+    if (!await currentBuyer(view, buyer) || request !== view.supportRequest)
       return
-    issues.set(Array.isArray(res.body.data) ? res.body.data : [])
+    if (res.status === 401 || res.status === 403 || res.status === 404) {
+      resetSupport()
+      return
+    }
+    if (!res.ok || !Array.isArray(res.body?.data)) {
+      supportUnavailable.set(true)
+      return
+    }
+    issues.set(res.body.data)
     canReport.set(res.body.canReport === true)
     reportable.set(Array.isArray(res.body.reportableItems) ? res.body.reportableItems : [])
+    supportUnavailable.set(false)
   }
-  catch {}
+  catch {
+    if (await currentBuyer(view, buyer) && request === view.supportRequest)
+      supportUnavailable.set(true)
+  }
   finally {
-    const delay = supportRefreshDelay(issues())
-    if (tracking === view && request === view.supportRequest && delay)
-      view.supportTimer = setTimeout(() => { void loadSupport(view) }, delay)
+    if (tracking === view && request === view.supportRequest) {
+      supportLoading.set(false)
+      const delay = supportRefreshDelay(issues())
+      if (delay === pendingRefundRefreshMs)
+        refreshPendingSupport(view)
+      else if (delay === confirmedRefundRefreshMs)
+        refreshConfirmedSupport(view)
+    }
   }
+}
+
+function retrySupport() {
+  if (tracking && !supportLoading() && !reporting())
+    void loadSupport(tracking)
 }
 
 function issueStatusKey(issue: IssueLine): string {
@@ -531,7 +572,7 @@ async function submitIssue() {
       preferCredit: preferCredit(),
       affectedItems: needsItems() ? affectedItems() : undefined,
     })
-    if (tracking !== view)
+    if (!await currentBuyer(view, buyer) || !reporting())
       return
     if (!res.ok || !res.body?.data) {
       supportNotice.set(String(res.body?.message || copy.t('order_support.submit_error')))
@@ -1264,7 +1305,7 @@ onMount(() => {
         </View>
       </View>
 
-      <View :show="canReport() || issues().length" :class="ui.card" class="gap-2 border border-line" testID="native-track-support">
+      <View :show="canReport() || issues().length || supportUnavailable()" :class="ui.card" class="gap-2 border border-line" testID="native-track-support">
         <Text class="font-semibold text-[16px] text-fg" :text="copy.t('order_support.title')" />
         <View :for="issue in issues()" :key="issue.id" class="px-3 py-2 bg-surface-sunken rounded-[12px]">
           <Text :text="issueLabel(issue)" :class="ui.body" :testID="'native-track-issue-' + issue.id" />
@@ -1273,10 +1314,14 @@ onMount(() => {
           <Text :show="(issue.refundConfirmed || issue.status === 'refund_settlement_review' || issue.status === 'refund_reimbursed') && issue.walletRestoredCents > 0" :text="copy.t('order_support.wallet_restored') + ' · ' + changeMoney(issue.walletRestoredCents || 0)" :class="ui.caption" />
         </View>
         <Text :show="supportNotice()" :text="supportNotice()" :class="ui.caption" testID="native-track-support-notice" />
-        <Pressable :show="canReport() && !reportOpen()" :class="ui.secondary" testID="native-track-report" @click="toggleReport()">
+        <View :if="supportUnavailable()" class="gap-2">
+          <Text :text="copy.t('order_support.load_failed')" :class="ui.danger" />
+          <Button :class="ui.secondary" :title="copy.t('common.retry')" :disabled="supportLoading() || reporting()" @click="retrySupport()" testID="native-track-support-retry" />
+        </View>
+        <Pressable :if="canOpenReport() && !reportOpen()" :class="ui.secondary" testID="native-track-report" @click="toggleReport()">
           <Text :class="ui.secondaryText" :text="copy.t('order_support.report')" />
         </Pressable>
-        <View :show="canReport() && reportOpen()" class="gap-2">
+        <View :show="canOpenReport() && reportOpen()" class="gap-2">
           <Text :text="copy.t('order_support.reason')" :class="ui.caption" />
           <View class="flex-row flex-wrap gap-2">
             <Pressable :for="category in ISSUE_CATEGORIES" :key="category" :class="issueCategory() === category ? ui.chipActive : ui.chip" :accessibilityState="{ selected: issueCategory() === category }" :disabled="reporting()" :testID="'native-track-issue-category-' + category" @click="issueCategory.set(category)">

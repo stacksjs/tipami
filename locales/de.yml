@@ -2247,6 +2247,7 @@ order_support:
   details: Angaben (optional)
   cancel: Abbrechen
   submit: Meldung senden
+  load_failed: Wir konnten die Hilfe zu deiner Bestellung nicht laden. Versuch es bitte erneut.
   submit_error: Deine Meldung konnte nicht gesendet werden. Versuch es bitte erneut.
   received: Wir haben deine Meldung erhalten.
   credited: Wir haben deinem Tipami-Konto Guthaben gutgeschrieben.

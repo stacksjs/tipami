@@ -2830,6 +2830,7 @@ describe('live native order tracking', () => {
   test('a buyer reports a missing item from tracking and sees the outcome', async () => {
     const reports: any[] = []
     let filed: any[] = []
+    let supportReads = 0
     const screen = mountNativeScreen(await trackingScreen(), 'Track', {
       appURL: origin,
       apiBase: origin,
@@ -2848,16 +2849,24 @@ describe('live native order tracking', () => {
             filed = [issue]
             return { data: issue }
           }
+          if (++supportReads === 1)
+            return status(503, {})
           return { data: filed, canReport: true, reportableItems: [{ id: 31, name: 'Tacos', quantity: 2 }, { id: 32, name: 'Agua fresca', quantity: 1 }], reorderOrderId: null }
         }
         return { data: {
-          status: 'DELIVERED', orderType: 'DELIVERY', currency: 'usd', business: { name: 'Fixture Kitchen' },
+          status: 'DELIVERED', orderType: 'DELIVERY', currency: 'usd', business: { name: 'Fixture Kitchen' }, handoff: { mine: true },
           items: [{ name: 'Tacos', quantity: 2 }, { name: 'Agua fresca', quantity: 1 }], totalCents: 1800,
         } }
       },
     })
     try {
+      await screen.waitFor(() => screen.texts().includes('Delivered') && screen.byTestID('native-track-support-retry') !== undefined, 'the completed receipt offers a support retry')
+      expect(screen.texts()).toContain('We couldn’t load order support. Please try again.')
+      expect(screen.byTestID('native-track-report')).toBeUndefined()
+      screen.press(screen.byTestID('native-track-support-retry')!)
       await screen.waitFor(() => screen.byTestID('native-track-report') !== undefined && screen.texts().includes('Report an issue'), 'a delivered order offers a report')
+      expect(supportReads).toBe(2)
+      expect(screen.byTestID('native-track-support-retry')).toBeUndefined()
       screen.press(screen.byTestID('native-track-report')!)
       await screen.settle()
       const submit = () => screen.byTestID('native-track-issue-submit')!
@@ -2882,7 +2891,8 @@ describe('live native order tracking', () => {
   test('a cancelled receipt refreshes a late card refund failure and keeps the restored wallet amount', async () => {
     const supportTimerId = -2
     let checkSupport: (() => void) | undefined
-    let status = 'refunded'
+    let issueStatus = 'refunded'
+    let supportOutage = false
     const screen = mountNativeScreen(await trackingScreen(), 'Track', {
       appURL: origin,
       apiBase: origin,
@@ -2891,7 +2901,10 @@ describe('live native order tracking', () => {
         setTimeout(callback: () => void, delay: number) {
           if (delay !== 60_000)
             return setTimeout(callback, delay)
-          checkSupport = callback
+          checkSupport = () => {
+            checkSupport = undefined
+            callback()
+          }
           return supportTimerId
         },
         clearTimeout(timer: ReturnType<typeof setTimeout> | typeof supportTimerId) {
@@ -2907,11 +2920,13 @@ describe('live native order tracking', () => {
       },
       api(path) {
         if (path.endsWith('/issues')) {
+          if (supportOutage)
+            return status(503, {})
           return {
             data: [{
-              id: 7, category: 'missing_item', status, approvedCents: 450, walletRestoredCents: 125,
-              refundConfirmed: status === 'refunded',
-              reimbursement: status === 'refund_reimbursed'
+              id: 7, category: 'missing_item', status: issueStatus, approvedCents: 450, walletRestoredCents: 125,
+              refundConfirmed: issueStatus === 'refunded',
+              reimbursement: issueStatus === 'refund_reimbursed'
                 ? { method: 'wallet_credit', amountCents: 325, currency: 'eur', reimbursedAt: '2026-12-09T12:00:00.000Z' }
                 : null,
             }],
@@ -2923,14 +2938,21 @@ describe('live native order tracking', () => {
     })
     try {
       await screen.waitFor(() => screen.texts().includes('Missing item · Refund issued · €4.50') && Boolean(checkSupport), 'the cancelled receipt shows its confirmed refund and schedules a support check')
-      status = 'refund_settlement_review'
+      supportOutage = true
       checkSupport!()
+      await screen.waitFor(() => screen.byTestID('native-track-support-retry') !== undefined && Boolean(checkSupport), 'the refund stays scheduled after a temporary outage')
+      expect(screen.texts()).toContain('Missing item · Refund issued · €4.50')
+      expect(screen.texts()).toContain('Returned to your wallet · €1.25')
+
+      supportOutage = false
+      issueStatus = 'refund_settlement_review'
+      screen.press(screen.byTestID('native-track-support-retry')!)
       await screen.waitFor(() => screen.texts().includes('Missing item · Your card refund failed and is under review'), 'the receipt changes to settlement review while open')
       expect(screen.texts()).toContain('Card refund amount · €3.25')
       expect(screen.texts()).toContain('Returned to your wallet · €1.25')
       expect(screen.texts()).not.toContain('Missing item · Refund issued · €4.50')
 
-      status = 'refund_reimbursed'
+      issueStatus = 'refund_reimbursed'
       checkSupport!()
       await screen.waitFor(() => screen.texts().includes('Missing item · Reimbursed as Tipami wallet credit · €4.50'), 'the receipt shows the verified reimbursement outcome')
       expect(screen.texts()).toContain('Reimbursed amount · €3.25')
@@ -3301,6 +3323,7 @@ describe('live native order tracking', () => {
     const timerId = -1
     let poll: (() => void) | undefined
     let orderStatus = 'PENDING'
+    let supportReads = 0
     const screen = mountNativeScreen(await trackingScreen(), 'Track', {
       appURL: origin,
       apiBase: origin,
@@ -3310,7 +3333,10 @@ describe('live native order tracking', () => {
         setTimeout(handler: () => void, delay: number) {
           if (delay !== 15_000)
             return setTimeout(handler, delay)
-          poll = handler
+          poll = () => {
+            poll = undefined
+            handler()
+          }
           return timerId
         },
         clearTimeout(timer: ReturnType<typeof setTimeout> | typeof timerId) {
@@ -3324,7 +3350,13 @@ describe('live native order tracking', () => {
         if (module === 'SecureStorage' && method === 'get' && args[0] === 'tipami.visitor')
           return 'nativetrackingfixture'
       },
-      api: () => ({ data: { status: orderStatus, orderType: 'DELIVERY' } }),
+      api(path) {
+        if (path.endsWith('/issues')) {
+          supportReads++
+          return status(403, {})
+        }
+        return { data: { status: orderStatus, orderType: 'DELIVERY', handoff: { mine: false } } }
+      },
     })
     try {
       await screen.waitFor(() => screen.texts().includes('Order received') && Boolean(poll), 'tracking schedules a snapshot check')
@@ -3340,6 +3372,8 @@ describe('live native order tracking', () => {
       poll!()
       await screen.waitFor(() => screen.texts().includes('Delivered') && !poll, 'a completed order stops the scheduled checks')
       expect(screen.streams).toEqual([])
+      expect(supportReads).toBe(0)
+      expect(screen.byTestID('native-track-support-retry')).toBeUndefined()
     }
     finally {
       screen.unmount()

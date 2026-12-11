@@ -2249,6 +2249,7 @@ order_support:
   details: Details (optional)
   cancel: Cancel
   submit: Submit report
+  load_failed: We couldn’t load order support. Please try again.
   submit_error: We couldn’t submit your report. Please try again.
   received: We received your report.
   credited: We added credit to your Tipami wallet.

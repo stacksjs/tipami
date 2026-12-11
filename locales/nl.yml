@@ -2247,6 +2247,7 @@ order_support:
   details: Details (optioneel)
   cancel: Annuleren
   submit: Melding versturen
+  load_failed: We konden de hulp bij je bestelling niet laden. Probeer het opnieuw.
   submit_error: Je melding kon niet worden verstuurd. Probeer het opnieuw.
   received: We hebben je melding ontvangen.
   credited: We hebben tegoed toegevoegd aan je Tipami-portemonnee.
