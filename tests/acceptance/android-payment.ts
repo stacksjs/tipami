@@ -261,15 +261,17 @@ try {
   const paidInTestMode = `/paid, in test mode/i.test(document.querySelector('section[data-payment-order] [role="status"]')?.textContent || '')`
   const cardField = `Boolean(document.querySelector('input[name="number"]'))`
   const returnLabel = 'Return to Tipami'
+  const receiptAction = 'native-checkout-track-order'
 
   async function returnFromPayment(destination: 'receipt' | 'tracking'): Promise<number | undefined> {
     // The confirmation page opens Tipami automatically when Chrome allows
     // the navigation. Some browser builds leave the manual link on screen.
-    const label = destination === 'receipt' ? /^(?:Return to Tipami|Order received)$/ : /^(?:Return to Tipami|native-track-scroll)$/
+    const nativeTarget = destination === 'receipt' ? receiptAction : 'native-track-scroll'
+    const label = new RegExp(`^(?:${returnLabel}|${nativeTarget})$`)
     const target = await device.visible(label, 'down', true, undefined, (node) => {
       if (node.package === chromePackage)
         return node.text === returnLabel || node['content-desc'] === returnLabel
-      return node.package === packageName && (destination === 'receipt' ? node.text === 'Order received' : node['resource-id'] === 'native-track-scroll')
+      return node.package === packageName && node['resource-id'] === nativeTarget
     })
     if (target.package !== chromePackage)
       return
@@ -487,13 +489,14 @@ try {
       })()`).catch(() => null),
       device.uiNodes(),
     ])
+    const nativeIds = new Set(nodes.filter(node => node.package === packageName).map(node => node['resource-id']))
     return {
       browser,
       chromeOnScreen: nodes.some(node => node.package === 'com.android.chrome'),
       returnLinkExposed: nodes.some(node => node.package === 'com.android.chrome'
         && (node.text === returnLabel || node['content-desc'] === returnLabel)),
-      paidReceiptOnScreen: nodes.some(node => node.package === packageName && node.text === 'Order received'),
-      trackOrderExposed: nodes.some(node => node.package === packageName && node.text === 'Track order'),
+      paidReceiptOnScreen: nativeIds.has('native-checkout-scroll') && nativeIds.has(receiptAction),
+      homeOrderCardOnScreen: nativeIds.has('native-home-active-order'),
     }
   }
 
@@ -685,7 +688,7 @@ try {
         if (!frame) {
           // The app can reopen before Chrome exposes the bank's return page.
           const state = await returnState()
-          return state.paidReceiptOnScreen && state.trackOrderExposed
+          return state.paidReceiptOnScreen
         }
         return false
       }, 70_000, { label: 'The sandbox payment reaches the browser confirmation or the native receipt' })
@@ -749,9 +752,9 @@ try {
     page.disconnect()
   }
 
-  await device.visible('Track order')
+  await device.visible(receiptAction)
   await device.visible(amount)
-  await device.press('Track order', 'down')
+  await device.press(receiptAction, 'down')
   await device.visible('native-track-scroll')
   await device.visible('Order received')
   await device.visible(restaurant)
