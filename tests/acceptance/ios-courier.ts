@@ -52,8 +52,8 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
   let acceptedLogin: string | undefined
   let relaunch = false
   let sessionRestored = false
-  const consoleRequests: {
-    endpoint: 'viewer' | 'console'
+  const accessRequests: {
+    endpoint: 'login' | 'viewer' | 'console'
     authorization: 'fixture' | 'different' | 'missing'
     startedAt: number
     elapsedMs?: number
@@ -183,7 +183,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         relaunch,
         loginObserved: Boolean(acceptedLogin),
         sessionRestored,
-        requests: consoleRequests,
+        requests: accessRequests,
         stopRequests,
         positionRequests,
         foregroundRecorded,
@@ -195,17 +195,19 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         backgroundStoredOnRoute: backgroundFix ? stored(backgroundFix) : null,
       }
     },
-    observeConsoleRequest(path: string, method: string, headers: Headers) {
-      if (!relaunch || method !== 'GET' || (path !== '/api/me' && path !== consolePath))
+    observeAccessRequest(path: string, method: string, headers: Headers) {
+      const login = !relaunch && path === '/login' && method === 'POST'
+      const restoredRead = relaunch && method === 'GET' && (path === '/api/me' || path === consolePath)
+      if (!login && !restoredRead)
         return
       const bearer = headers.get('authorization')
       const started = performance.now()
-      const request: typeof consoleRequests[number] = {
-        endpoint: path === '/api/me' ? 'viewer' : 'console',
+      const request: typeof accessRequests[number] = {
+        endpoint: login ? 'login' : path === '/api/me' ? 'viewer' : 'console',
         authorization: acceptedLogin && bearer === `Bearer ${acceptedLogin}` ? 'fixture' : bearer ? 'different' : 'missing',
         startedAt: Date.now(),
       }
-      consoleRequests.push(request)
+      accessRequests.push(request)
       return (status: number | null, relayStatus?: 502 | 504) => {
         request.status = status
         request.elapsedMs = Math.round(performance.now() - started)

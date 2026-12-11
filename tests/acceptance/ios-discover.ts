@@ -177,7 +177,7 @@ const transport = Bun.serve({
     for (const name of ['host', 'connection', 'content-length', 'transfer-encoding'])
       headers.delete(name)
     headers.set('accept-encoding', 'identity')
-    const finishConsoleRequest = courier?.observeConsoleRequest(incoming.pathname, request.method, headers)
+    const finishAccessRequest = courier?.observeAccessRequest(incoming.pathname, request.method, headers)
     const finishStopRequest = courier?.observeStopRequest(incoming.pathname, request.method, headers)
     const startedAt = performance.now()
     const trackingRead = request.method === 'GET' && /^\/api\/orders\/track\/[^/]+$/.test(incoming.pathname)
@@ -203,8 +203,8 @@ const transport = Bun.serve({
         trace.upstreamMs = Math.round(performance.now() - startedAt)
         trace.relayStatus = status
       }
-      finishConsoleRequest?.(null, status)
-      if (finishConsoleRequest || trace)
+      finishAccessRequest?.(null, status)
+      if (finishAccessRequest || trace)
         sampleApi('failure')
       finishStopRequest?.(null)
       courier?.positionsUnavailable(incoming.pathname, request.method)
@@ -216,10 +216,10 @@ const transport = Bun.serve({
       trace.upstreamStatus = response.status
       trace.upstreamMs = Math.round(performance.now() - startedAt)
     }
-    if ((finishConsoleRequest || trace) && [502, 503, 504].includes(response.status))
+    if ((finishAccessRequest || trace) && [502, 503, 504].includes(response.status))
       sampleApi('failure')
     catalogAttempt?.record(response.status)
-    finishConsoleRequest?.(response.status)
+    finishAccessRequest?.(response.status)
     finishStopRequest?.(response.status)
     const params = incoming.searchParams
     if (response.ok && request.method === 'GET' && incoming.pathname === '/api/businesses'
