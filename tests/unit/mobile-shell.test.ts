@@ -13,7 +13,7 @@ import site from '../../config/site'
 import { SESSION_SNAPSHOT, createNativeApi } from '../../resources/functions/native-api'
 import { nativeCheckout } from '../../resources/lib/native-checkout'
 import launchTipami from '../../resources/mobile-app'
-import { mobileAppIcon, mobileFallbackPage, renderMobileAppIcon, renderMobileFallback, touchIcon } from '../../scripts/build-mobile-assets'
+import { browserFallbackPage, mobileAppIcon, mobileFallbackPage, renderMobileAppIcon, renderMobileFallback, touchIcon } from '../../scripts/build-mobile-assets'
 
 test('both Craft shells render native STX screens with shared tabs and offline assets', () => {
   for (const shell of [mobile.ios, mobile.android]) {
@@ -3285,6 +3285,10 @@ test('the offline fallback contains its stylesheet and each language without ext
   expect(rendered).not.toContain('<link')
   expect(rendered).not.toContain('<script')
   expect(rendered).toBe(await Bun.file(mobileFallbackPage).text())
+  // The browser Retry link reloads the requested URL, including its query.
+  const browser = await renderMobileFallback('browser')
+  expect(browser).toBe(rendered.replaceAll('href="/.craft/retry"', 'href=""'))
+  expect(browser).toBe(await Bun.file(browserFallbackPage).text())
 })
 
 test('the platform icon uses the shared Tipami artwork', async () => {

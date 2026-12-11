@@ -3,6 +3,7 @@ import { svgToPng } from '@stacksjs/ts-svg'
 import { translateFor } from '../app/Actions/Locale/translate'
 import site from '../config/site'
 
+export const browserFallbackPage = new URL('../public/offline/browser.html', import.meta.url)
 export const mobileFallbackPage = new URL('../public/offline/index.html', import.meta.url)
 export const mobileAppIcon = new URL('../public/images/logos/tipami-app.png', import.meta.url)
 /** The icon a phone's home screen shows for the website, when somebody adds it there. */
@@ -17,7 +18,7 @@ const markPath = new URL('../public/images/logos/tipami-mark.svg', import.meta.u
 const templatePath = new URL('../resources/components/MobileOffline.stx', import.meta.url)
 const stylesheetPath = new URL('../resources/assets/styles/mobile-offline.css', import.meta.url)
 
-export async function renderMobileFallback(): Promise<string> {
+export async function renderMobileFallback(target: 'native' | 'browser' = 'native'): Promise<string> {
   const [template, stylesheet, artwork] = await Promise.all([
     Bun.file(templatePath).text(),
     Bun.file(stylesheetPath).text(),
@@ -48,6 +49,7 @@ export async function renderMobileFallback(): Promise<string> {
     languages,
     pages,
     stylesheet,
+    retryHref: target === 'native' ? '/.craft/retry' : '',
   }, { templateOnly: true, options: { seo: { enabled: false } } })
 
   // Craft loads the bundled index by itself on iOS with app-bound domains.
@@ -62,6 +64,16 @@ export async function renderMobileAppIcon(size = 1024) {
 }
 
 if (import.meta.main) {
-  const [fallback, icon, touch] = await Promise.all([renderMobileFallback(), renderMobileAppIcon(), renderMobileAppIcon(180)])
-  await Promise.all([Bun.write(mobileFallbackPage, fallback), Bun.write(mobileAppIcon, icon), Bun.write(touchIcon, touch)])
+  const [native, browser, icon, touch] = await Promise.all([
+    renderMobileFallback(),
+    renderMobileFallback('browser'),
+    renderMobileAppIcon(),
+    renderMobileAppIcon(180),
+  ])
+  await Promise.all([
+    Bun.write(mobileFallbackPage, native),
+    Bun.write(browserFallbackPage, browser),
+    Bun.write(mobileAppIcon, icon),
+    Bun.write(touchIcon, touch),
+  ])
 }

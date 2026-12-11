@@ -559,6 +559,33 @@ jobs:
           echo '::error::The hosted map stylesheet is missing or differs from the release.'
           exit 1
 
+      - name: Verify hosted browser offline assets
+        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: |
+          response=$(mktemp)
+          headers=$(mktemp)
+          trap 'unlink "$response"; unlink "$headers"' EXIT
+
+          matches_release() {
+            local asset="$1"
+            curl -fsS --max-time 10 -D "$headers" -o "$response" "${SITE_URL%/}$asset" \
+              && grep -qiE '^cache-control:.*(^|[ ,])no-store([ ,[:space:]]|$)' "$headers" \
+              && cmp -s "$response" "public$asset"
+          }
+
+          for attempt in $(seq 1 6); do
+            if matches_release /sw.js && matches_release /offline/browser.html; then
+              echo '::notice::The hosted worker and offline page match the release and forbid HTTP caching.'
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo '::error::A hosted browser offline asset is missing, differs from the release, or allows HTTP caching.'
+          exit 1
+
       - name: Verify the hosted Stripe sandbox
         if: steps.runtime.outputs.stripe_sandbox == 'true' && (inputs.environment || 'production') == 'production'
         env:

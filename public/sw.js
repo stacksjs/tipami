@@ -1,12 +1,13 @@
 const SW_VERSION = 'tipami-v1'
 const TILE_CACHE = `${SW_VERSION}-tiles`
 const STATIC_CACHE = `${SW_VERSION}-static`
+const BROWSER_FALLBACK = '/offline/browser.html'
 const MAX_TILE_ENTRIES = 600
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(STATIC_CACHE).then(cache =>
-      cache.addAll(['/offline/index.html']).catch(() => undefined),
+      cache.add(new Request(BROWSER_FALLBACK, { cache: 'reload' })),
     ).then(() => self.skipWaiting()),
   )
 })
@@ -69,7 +70,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(async () => {
-        const fallback = await caches.match('/offline/index.html')
+        const fallback = await caches.match(BROWSER_FALLBACK, { cacheName: STATIC_CACHE })
         return fallback || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } })
       }),
     )

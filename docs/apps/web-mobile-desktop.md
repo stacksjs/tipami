@@ -36,13 +36,15 @@ Account opens the published terms and privacy policy in the system browser. Card
 
 ### Building Mobile Assets and Binaries
 
-Whenever you edit `resources/components/MobileOffline.stx`, `resources/assets/styles/mobile-offline.css`, `locales/*.yml`, or `public/images/logos/tipami.svg`, regenerate the bundled offline page and 1024px app icon:
+Whenever you edit `resources/components/MobileOffline.stx`, `resources/assets/styles/mobile-offline.css`, `locales/*.yml`, or `public/images/logos/tipami.svg`, regenerate the browser and Craft offline pages and the app icons.
 
 ```bash
 bun run build:mobile-assets
 ```
 
-Then build the native Craft projects:
+The browser service worker caches `/offline/browser.html`. Retry reloads the original storefront URL, including its locale and query. Craft bundles `/offline/index.html` and handles its Retry action through the native shell.
+
+Then build the native Craft projects.
 
 ```bash
 # Point at a local or staging server if desired (defaults to https://tipami.org/)

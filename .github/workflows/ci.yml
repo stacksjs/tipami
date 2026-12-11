@@ -185,6 +185,9 @@ jobs:
       - name: Test Suite
         run: bun run test
 
+      - name: Verify offline browser navigation
+        run: bun tests/acceptance/storefront-offline-navigation.ts
+
   deploy:
     name: Deploy verified main revision
     needs: [lint, typecheck, test]

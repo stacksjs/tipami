@@ -514,7 +514,7 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
     window.addEventListener('popstate', forget)
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !window.craft && location.protocol === 'https:') {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('/sw.js').catch(function () {})
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () {})
       }, { once: true })
     }
   })()

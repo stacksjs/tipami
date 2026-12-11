@@ -16,7 +16,7 @@
           <p class="brand">{!! mark !!}<span>{{ brand }}</span></p>
           <h1 id="heading-{{ page.code }}">{{ page.heading }}</h1>
           <p>{{ page.detail }}</p>
-          <a class="retry" data-no-router href="/.craft/retry">{{ page.retryLabel }}</a>
+          <a class="retry" data-no-router href="{{ retryHref }}">{{ page.retryLabel }}</a>
           <nav aria-label="{{ page.languageLabel }}">
             @foreach (language in languages)
               @if (language.code === page.code)

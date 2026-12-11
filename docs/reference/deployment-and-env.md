@@ -132,3 +132,7 @@ Without them no connection is opened and nothing fails: the activity marks itsel
 ### GitHub Production Environment Infrastructure Secrets
 
 Automated deploys require `DEPLOY_SSH_KEY`, `DOTENV_PRIVATE_KEY_PRODUCTION`, `APP_KEY`, `HCLOUD_TOKEN`, `PORKBUN_API_KEY`, `PORKBUN_SECRET_KEY`, `DOCS_AUTH_USER`, and `DOCS_AUTH_PASSWORD` (plus `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` for legacy domain DNS).
+
+### Browser Offline Assets
+
+On `tipami.org`, the Cloudflare Cache Rule **Tipami offline resources bypass edge and browser caching** bypasses the edge cache for exactly `/sw.js` and `/offline/browser.html`. The Response Header Transform Rule **Do not store Tipami browser offline updates in the HTTP cache** sets `Cache-Control: no-store` on the same paths. The service worker installs the fallback in Cache Storage for offline use. The production deploy checks the public headers and matches both files against the release.
