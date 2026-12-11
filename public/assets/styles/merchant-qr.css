@@ -10,7 +10,10 @@
 .review-code-image { background: white; }
 
 @media print {
-  .table-code-page { background: white; }
+  .table-code-page {
+    --ink-soft: #444;
+    background: white;
+  }
   .table-code-page .no-print,
   .review-code-controls {
     display: none !important;
@@ -20,8 +23,9 @@
   .review-code-card {
     break-inside: avoid;
     border-color: #ddd;
+    background: white;
+    color: black;
   }
 
   .code-card { box-shadow: none; }
-  .review-code-card { background: white; color: black; }
 }
