@@ -220,7 +220,7 @@ describe('prepared native tabs', () => {
               replacesTabBar: true,
               path: '/carts',
               title: 'Carts',
-              leading: { path: '/discover' },
+              leading: { path: '/discover?region=los-angeles' },
               search: { placeholder: 'Search' },
             })
       }
@@ -364,6 +364,55 @@ test('Home displays the public directory without creating a guest session', asyn
   finally {
     finishLoading()
     finishSurplus({ data: [] })
+    screen.unmount()
+  }
+}, 30_000)
+
+test('Home switches the catalog and dock shortcuts to the selected market', async () => {
+  const { code } = await compileNativeBundle({
+    screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },
+    initialScreen: 'Home',
+    root: process.cwd(),
+  })
+  let wuppertalReads = 0
+  const screen = mountNativeScreen(code, 'Home', {
+    platform: 'ios',
+    api(path) {
+      const url = new URL(path, 'https://tipami.test')
+      if (url.pathname === '/api/businesses') {
+        if (url.searchParams.get('lat') === '51.2562') {
+          if (++wuppertalReads === 1)
+            return status(503, {})
+          return { data: [{ slug: 'wuppertal-fixture', name: 'Wuppertal Fixture Kitchen', isPartner: true }] }
+        }
+        return { data: [{ slug: 'la-fixture', name: 'Los Angeles Fixture Kitchen', isPartner: true }] }
+      }
+      if (url.pathname === '/api/discover/dine-out' && url.searchParams.get('region') === 'los-angeles')
+        return { data: [{ slug: 'la-dine', name: 'Los Angeles Fixture Dining Room', currency: 'usd' }] }
+      return { data: [] }
+    },
+  })
+  try {
+    await screen.waitFor(() => screen.texts().includes('Los Angeles Fixture Kitchen')
+      && screen.texts().includes('Los Angeles Fixture Dining Room'), 'the starting market is visible')
+    const wuppertal = () => screen.byTestID('native-home-region-wuppertal')!
+    screen.press(wuppertal())
+    await screen.waitFor(() => Boolean(screen.byTestID('native-home-retry')), 'the new market has a retry after failure')
+    expect(wuppertal().props.accessibilityState).toMatchObject({ selected: true })
+    expect(screen.texts()).not.toContain('Los Angeles Fixture Kitchen')
+    expect(screen.texts()).not.toContain('Los Angeles Fixture Dining Room')
+    const accessory = screen.floatingAction()
+    expect(accessory?.leading?.path).toBe('/discover?region=wuppertal')
+    expect(accessory?.leading?.menu?.map(item => item.path).slice(0, 3)).toEqual([
+      '/discover?region=wuppertal',
+      '/discover?region=wuppertal&rescue=1',
+      '/community?region=wuppertal',
+    ])
+    screen.press(screen.byTestID('native-home-retry')!)
+    await screen.waitFor(() => screen.texts().includes('Wuppertal Fixture Kitchen'), 'retry loads the selected market')
+    expect(wuppertalReads).toBe(2)
+  }
+  finally {
     screen.unmount()
   }
 }, 30_000)

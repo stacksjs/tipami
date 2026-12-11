@@ -98,13 +98,21 @@ function openPlace(place: any) {
   void craft.navigation.open(`/places/${encodeURIComponent(place.slug)}`)
 }
 
-function openDiscover(params = '') {
+function discoverPath(params = '') {
   const query = `region=${encodeURIComponent(regionSlug())}${params ? `&${params}` : ''}`
-  void craft.navigation.open(`/discover?${query}`)
+  return `/discover?${query}`
+}
+
+function openDiscover(params = '') {
+  void craft.navigation.open(discoverPath(params))
+}
+
+function communityPath() {
+  return `/community?region=${encodeURIComponent(regionSlug())}`
 }
 
 function openCommunity() {
-  void craft.navigation.open(`/community?region=${encodeURIComponent(regionSlug())}`)
+  void craft.navigation.open(communityPath())
 }
 
 function openList(slug: string) {
@@ -115,6 +123,13 @@ function switchRegion(slug: string) {
   if (regionSlug() === slug)
     return
   void craft.haptics?.selection?.()
+  places.set([])
+  mostBooked.set([])
+  rescueBags.set([])
+  feed.set([])
+  tasters.set([])
+  featuredLists.set([])
+  catalogFailed.set(false)
   regionSlug.set(slug)
   void load()
 }
@@ -230,13 +245,13 @@ async function load() {
 }
 
 const homeDockLeading = derived(() => ({
-  path: '/discover',
+  path: discoverPath(),
   label: copy.t('nav.discover'),
   symbol: 'line.3.horizontal.decrease',
   menu: [
-    { path: '/discover', title: copy.t('nav.discover'), symbol: 'magnifyingglass' },
-    { path: '/discover?rescue=1', title: copy.t('tipami_features.rescue_tab'), symbol: 'bag.badge.plus' },
-    { path: '/community', title: copy.t('social.community_title'), symbol: 'person.2' },
+    { path: discoverPath(), title: copy.t('nav.discover'), symbol: 'magnifyingglass' },
+    { path: discoverPath('rescue=1'), title: copy.t('tipami_features.rescue_tab'), symbol: 'bag.badge.plus' },
+    { path: communityPath(), title: copy.t('social.community_title'), symbol: 'person.2' },
     { path: '/shares', title: copy.t('nav.farms'), symbol: 'leaf' },
     { path: '/home-kitchens', title: copy.t('types.home_kitchen'), symbol: 'flame' },
     { path: '/saved', title: copy.t('nav.favorites'), symbol: 'heart' },
@@ -340,7 +355,9 @@ onMount(() => {
         <Pressable
           :for="entry in NATIVE_REGIONS"
           :key="entry.slug"
+          :testID="'native-home-region-' + entry.slug"
           :class="regionSlug() === entry.slug ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: regionSlug() === entry.slug }"
           @click="switchRegion(entry.slug)"
         >
           <Text :class="regionSlug() === entry.slug ? ui.chipActiveText : ui.chipText" :text="entry.name" />
