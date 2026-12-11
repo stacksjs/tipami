@@ -12,6 +12,7 @@ import { communityPlace } from './community-fixture'
 import { prepareBuyerSessionJourney } from './ios-buyer-session'
 import { prepareIosCommunity } from './ios-community'
 import { prepareCourierJourney } from './ios-courier'
+import { prepareIosGroupOrder } from './ios-group-order'
 import { openIosDestination } from './ios-navigation'
 import { prepareIosLocalization } from './ios-localization'
 import { prepareIosOfflineCatalog } from './ios-offline-catalog'
@@ -25,7 +26,7 @@ const testResult = join(artifacts, 'discover.xcresult')
 
 const origin = new URL(Bun.env.APP_URL || 'http://127.0.0.1:47227').origin
 const requestedJourney = Bun.env.TIPAMI_IOS_TEST_JOURNEY ?? 'all'
-assert(['all', 'buyer', 'community', 'courier', 'localization', 'offline'].includes(requestedJourney), 'Choose all, buyer, community, courier, localization, or offline for iOS acceptance')
+assert(['all', 'buyer', 'community', 'courier', 'group-order', 'localization', 'offline'].includes(requestedJourney), 'Choose all, buyer, community, courier, group-order, localization, or offline for iOS acceptance')
 const includesJourney = (journey: string) => requestedJourney === 'all' || requestedJourney === journey
 const requestedLocale = Bun.env.TIPAMI_IOS_TEST_LOCALE
 const language = acceptanceLocales.find(locale => locale === requestedLocale)
@@ -58,6 +59,7 @@ const tracking = includesJourney('buyer') ? await prepareTrackingJourney(databas
 const buyer = includesJourney('buyer') ? await prepareBuyerSessionJourney(database, origin) : undefined
 const localization = includesJourney('localization') ? await prepareIosLocalization(database, origin, language ? [language] : acceptanceLocales) : undefined
 const community = requestedJourney === 'community' ? await prepareIosCommunity(origin) : null
+const groupOrder = requestedJourney === 'group-order' ? await prepareIosGroupOrder(origin) : undefined
 const offline = requestedJourney === 'offline' ? prepareIosOfflineCatalog(language ? [language] : acceptanceLocales) : undefined
 let device: string | undefined
 const courier = includesJourney('courier')
@@ -140,6 +142,8 @@ if (tracking && buyer) {
 }
 if (community)
   journeys.push({ name: 'verify-community', steps: community.steps, verify: community.verify, file: 'community.json' })
+if (groupOrder)
+  journeys.push({ name: 'verify-group-order', steps: groupOrder.steps, verify: groupOrder.verify, file: 'group-order.json' })
 if (localization)
   journeys.push({ name: 'verify-localization', steps: localization.steps, verify: localization.verify, file: 'localized-orders.json' })
 if (courier)
@@ -231,6 +235,7 @@ const transport = Bun.serve({
     await buyer?.observe(incoming.pathname, headers, response)
     await courier?.observe(incoming.pathname, request.method, headers, response)
     await localization?.observe(incoming.pathname, request.method, headers, response)
+    await groupOrder?.observe(incoming.pathname, request.method, response, () => server.timeout(request, 90))
     const result = tracking ? await tracking.observe(incoming.pathname, headers, startedAt, response) : response
     if (trace)
       trace.returnedMs = Math.round(performance.now() - startedAt)
@@ -334,7 +339,7 @@ const controller = Bun.serve({
           verified.add(name)
           return new Response('ok')
         }
-        if (await buyer?.exec(name) || await courier?.checkpoint(name) || await offline?.checkpoint(name))
+        if (await buyer?.exec(name) || await courier?.checkpoint(name) || await offline?.checkpoint(name) || await groupOrder?.checkpoint(name))
           return new Response('ok')
       }
       catch (error) {
@@ -448,6 +453,7 @@ finally {
     ...(localization ? { localizationTraffic: restaurantTraffic } : {}),
   }, null, 2))
   buyer?.close()
+  groupOrder?.close()
   controller.stop(true)
   transport.stop(true)
   if (device)

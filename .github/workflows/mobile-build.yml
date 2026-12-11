@@ -190,6 +190,9 @@ jobs:
           - suite: Community
             journey: community
             artifacts: tipami-ios-community-acceptance
+          - suite: group order
+            journey: group-order
+            artifacts: tipami-ios-group-order-acceptance
           - suite: checkout localization
             journey: localization
             artifacts: tipami-ios-localization-acceptance
@@ -279,6 +282,7 @@ jobs:
             ${{ runner.temp }}/tipami-ios-acceptance/discover-requests.json
             ${{ runner.temp }}/tipami-ios-acceptance/tracking-stream.json
             ${{ runner.temp }}/tipami-ios-acceptance/buyer-session.json
+            ${{ runner.temp }}/tipami-ios-acceptance/group-order.json
             ${{ runner.temp }}/tipami-ios-acceptance/localized-orders.json
             ${{ runner.temp }}/tipami-ios-acceptance/offline-catalog.json
             ${{ runner.temp }}/tipami-ios-acceptance/courier-journey.json
