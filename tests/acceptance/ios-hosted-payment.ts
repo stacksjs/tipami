@@ -103,9 +103,8 @@ const fillCard: SimulatorStep[] = [
   { command: 'tapexact', text: 'Pay for your Tipami order' },
   { command: 'scrollto', text: 'Pay in test mode' },
   { command: 'tapexact', text: 'Pay in test mode' },
-  // Decline Wallet's optional card-saving prompt before reading the receipt.
+  // Decline Wallet's optional prompt so the payment return can reach Tipami.
   { command: 'dismiss', text: 'Not Now' },
-  { command: 'expect', text: 'Paid, in test mode', seconds: 75 },
 ]
 const steps: SimulatorStep[] = [
   { command: 'launch' },
@@ -150,7 +149,8 @@ const steps: SimulatorStep[] = [
   ...openSheet('initial'),
   { command: 'tree', name: 'initial-payment-tree' },
   ...fillCard,
-  { command: 'expectexact', text: 'Order received', seconds: 30 },
+  // The hosted page automatically closes on payment return.
+  { command: 'expectexact', text: 'Order received', seconds: 75 },
   { command: 'expectexact', text: amount, seconds: 20 },
   ...press('native-checkout-track-order'),
   { command: 'expectid', text: 'native-track-scroll', seconds: 30 },
