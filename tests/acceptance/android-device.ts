@@ -284,6 +284,7 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
         focusedControl: ReturnType<typeof describeFocus>
         textLength: number | null
         firstMismatch: number | null
+        singleInsertion: number | null
       }[] = []
       const typedAt = performance.now()
       const expectedCharacters = [...value]
@@ -293,13 +294,20 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
           const observed = nodes.find(isField)
           const actual = observed?.text
           const characters = actual === undefined ? null : [...actual]
-          const firstMismatch = characters && expectedCharacters.findIndex((character, index) => character !== characters[index])
+          const mismatch = characters && expectedCharacters.findIndex((character, index) => character !== characters[index])
+          const firstMismatch = mismatch === -1 ? (actual === value ? null : expectedCharacters.length) : mismatch
+          // Compare without retaining text from fields that may hold account data.
+          const singleInsertion = characters?.length === expectedCharacters.length + 1 && firstMismatch !== null
+            && characters.toSpliced(firstMismatch, 1).join('') === value
+            ? firstMismatch
+            : null
           valueObservations.push({
             elapsedMs: Math.round(performance.now() - typedAt),
             field: describeFocus(observed),
             focusedControl: describeFocus(nodes.find(node => node.focused === 'true')),
             textLength: characters?.length ?? null,
-            firstMismatch: firstMismatch === -1 ? (actual === value ? null : expectedCharacters.length) : firstMismatch,
+            firstMismatch,
+            singleInsertion,
           })
           return observed && matchesField(observed) && actual === value
         }, 15_000, { label: `${id} contains the fixture text` })
