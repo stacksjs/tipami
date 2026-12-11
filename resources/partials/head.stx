@@ -98,6 +98,15 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#19191b" media="(prefers-color-scheme: dark)">
 
+@appearanceBootstrap({
+  storageKey: 'tipami.theme',
+  colorMode: {
+    key: 'colorMode',
+    attribute: 'theme-preference',
+    default: 'system',
+  },
+})
+
 {{-- Geist for everything. Preconnect so the first paint is not waiting on
   a font handshake. --}}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -261,12 +270,6 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 
 <script>
   ;(function () {
-    try {
-      var savedTheme = localStorage.getItem('tipami.theme')
-      if (savedTheme === 'light' || savedTheme === 'dark')
-        document.documentElement.setAttribute('data-theme', savedTheme)
-    }
-    catch (error) {}
     window.Tipami = window.Tipami || {}
     window.Tipami.locale = (document.getElementById('tipami-i18n') || {}).dataset?.locale || 'en'
 

@@ -86,11 +86,11 @@
   "dependencies": {
     "@expo-google-fonts/geist": "0.4.2",
     "@noble/hashes": "^2.4.0",
-    "@stacksjs/components": "^0.2.1029",
+    "@stacksjs/components": "^0.2.1030",
     "@stacksjs/composables": "^0.75.823",
     "@stacksjs/mobile": "0.75.823",
-    "@stacksjs/stx": "^0.2.1029",
-    "bun-plugin-stx": "^0.2.1029",
+    "@stacksjs/stx": "^0.2.1030",
+    "bun-plugin-stx": "^0.2.1030",
     "stacks": "^0.75.823",
     "ts-images": "^0.2.41",
     "ts-maps": "^0.5.18",
@@ -109,7 +109,7 @@
     "@stacksjs/ts-css": "0.3.31",
     "@stacksjs/ts-svg": "^0.1.8",
     "better-dx": "^0.2.47",
-    "craft-native": "0.0.592",
+    "craft-native": "0.0.593",
     "csv-parse": "^7.0.3",
     "pmtiles": "^4.5.0"
   }

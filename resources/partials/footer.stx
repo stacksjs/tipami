@@ -163,6 +163,7 @@ function footerMemberHref(path) {
 }
 
 useEventListener(ACCOUNT_CHANGED, syncFooterAccount)
+useEventListener('stx:appearance', () => themeMode.set(readThemePreference()))
 void syncFooterAccount()
 
 function setTheme(mode) {

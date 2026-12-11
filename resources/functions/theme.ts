@@ -1,33 +1,19 @@
 export type ThemePreference = 'system' | 'light' | 'dark'
 
-const THEME_KEY = 'tipami.theme'
+interface StorefrontAppearance {
+  resolve: () => { colorMode: ThemePreference }
+  setColorMode: (mode: ThemePreference) => { colorMode: ThemePreference }
+}
+
+// The storefront head installs this runtime before loading the stylesheet.
+const host = globalThis as typeof globalThis & { __stxAppearance?: StorefrontAppearance }
 
 export function readThemePreference(): ThemePreference {
-  try {
-    const saved = globalThis.localStorage?.getItem(THEME_KEY)
-    if (saved === 'light' || saved === 'dark' || saved === 'system')
-      return saved
-  }
-  catch {}
-  return 'system'
+  return host.__stxAppearance?.resolve().colorMode ?? 'system'
 }
 
 export function applyThemePreference(mode: ThemePreference): ThemePreference {
-  const root = globalThis.document?.documentElement
-  if (root) {
-    if (mode === 'system')
-      root.removeAttribute('data-theme')
-    else
-      root.setAttribute('data-theme', mode)
-  }
-  try {
-    if (mode === 'system')
-      globalThis.localStorage?.removeItem(THEME_KEY)
-    else
-      globalThis.localStorage?.setItem(THEME_KEY, mode)
-  }
-  catch {}
-  return mode
+  return host.__stxAppearance?.setColorMode(mode).colorMode ?? 'system'
 }
 
 export function cycleThemePreference(current: ThemePreference): ThemePreference {
