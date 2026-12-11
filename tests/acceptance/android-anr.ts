@@ -1,9 +1,11 @@
 export function readAndroidAnrEvents(log: string) {
   // Android's am_anr event contains user, pid, process, flags, and reason.
-  return Array.from(log.matchAll(/^[ \t]*(\d+\.\d+)[ \t]+[^\r\n]*\bam_anr\s*:\s*\[\s*\d+,\s*(\d+),\s*([\w.$:-]+)\s*,/gm), ([, time, pid, processName]) => ({
+  const entries = log.matchAll(/^[ \t]*(\d+\.\d+)[ \t]+[^\r\n]*\bam_anr\s*:\s*\[\s*\d+,\s*(\d+),\s*([\w.$:-]+)\s*,([^\r\n]*)/gm)
+  return Array.from(entries, ([, time, pid, processName, details]) => ({
     timestamp: Number(time),
     pid: Number(pid),
     processName,
+    reason: details.match(/^[^,]*,([^\r\n]*)\][ \t]*$/)?.[1]?.trim() || null,
   }))
 }
 

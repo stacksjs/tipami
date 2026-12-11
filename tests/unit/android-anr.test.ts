@@ -4,11 +4,11 @@ import { readAndroidAnrEvents, readAndroidAnrStacks } from '../acceptance/androi
 test('captures the main and render stacks belonging to the reported Android ANR owner', () => {
   const events = readAndroidAnrEvents([
     '1796302800.120   587  3135 I am_anr  : [0,982,com.android.launcher3,0,Input dispatching timed out]',
-    '         1796302802.410   587  3135 I am_anr  : [0,1244,com.google.android.permissioncontroller,0,Fixture data]',
+    '         1796302802.410   587  3135 I am_anr  : [0,1244,com.google.android.permissioncontroller,0,Input dispatching timed out (GrantPermissionsActivity, no focused window)]',
   ].join('\n'))
   expect(events).toEqual([
-    { timestamp: 1796302800.120, pid: 982, processName: 'com.android.launcher3' },
-    { timestamp: 1796302802.410, pid: 1244, processName: 'com.google.android.permissioncontroller' },
+    { timestamp: 1796302800.120, pid: 982, processName: 'com.android.launcher3', reason: 'Input dispatching timed out' },
+    { timestamp: 1796302802.410, pid: 1244, processName: 'com.google.android.permissioncontroller', reason: 'Input dispatching timed out (GrantPermissionsActivity, no focused window)' },
   ])
   const traces = `----- pid 1244 at 2026-12-03 13:20:02 -----
 Cmd line: com.google.android.permissioncontroller
@@ -43,4 +43,9 @@ Cmd line: com.android.launcher3
     ],
   })
   expect(readAndroidAnrStacks(traces, { ...events[1]!, processName: 'org.tipami.app' })).toEqual({ mainStack: [], renderStack: [] })
+})
+
+test('retains the Android ANR owner when logcat truncates the reason', () => {
+  expect(readAndroidAnrEvents('1796302802.410  587  3135 I am_anr : [0,1244,com.google.android.permissioncontroller,0,Input dispatching'))
+    .toEqual([{ timestamp: 1796302802.410, pid: 1244, processName: 'com.google.android.permissioncontroller', reason: null }])
 })
