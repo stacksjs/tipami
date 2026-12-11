@@ -4,7 +4,7 @@ import { DEMO_OPERATOR_EMAIL, DEMO_PASSWORD } from '../../app/Actions/Account/su
 import { dashboardOrigin } from '../../config/dashboard'
 
 const origin = new URL(Bun.argv[2] ?? dashboardOrigin).origin
-const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 1280, height: 900 } })
+const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 700, mobile: true } })
 const { cdp } = browser
 const review = 'section[aria-labelledby=marketplace-payment-review]'
 const orderSupport = 'section[aria-labelledby=marketplace-order-support]'
@@ -38,17 +38,34 @@ try {
   })()`)
   assert.deepEqual(support, { status: 200, hasQueue: true }, 'The operator browser session opens the real Order Support API')
 
-  // Fail once, then hold the retry. All other requests use the live dashboard.
+  // Inject isolated payment failures while other requests use the live dashboard.
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const request = window.fetch.bind(window);
-      const lookup = window.paymentReviewFixture = { calls: 0, aborted: 0 };
+      const lookup = window.paymentReviewFixture = { calls: 0, aborted: 0, destinationReads: 0, walletReads: 0, balanceReads: 0 };
       window.fetch = (resource, options) => {
         const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
-        if (window.expiredMarketplaceSession && url.pathname === '/api/admin/issues') {
+        if (window.expiredMarketplaceSession && ['/api/admin/issues', '/api/admin/destination-settlements'].includes(url.pathname)) {
           const headers = new Headers(options?.headers);
           headers.delete('Authorization');
           return request(resource, { ...options, headers, credentials: 'omit' });
+        }
+        if (url.pathname === '/api/admin/wallet-transfers') {
+          lookup.walletReads++;
+          return Promise.resolve(Response.json({ data: [] }));
+        }
+        if (url.pathname === '/api/admin/connect-transfer-balance') {
+          lookup.balanceReads++;
+          const data = lookup.balanceReads === 1
+            ? { state: 'unavailable' }
+            : { state: 'current', rows: [{ currency: 'eur', availableCents: 2500, pendingCents: 150 }] };
+          return Promise.resolve(Response.json({ data }));
+        }
+        if (url.pathname === '/api/admin/destination-settlements') {
+          lookup.destinationReads++;
+          if (lookup.destinationReads === 1 || lookup.failDestination)
+            return Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }));
+          return Promise.resolve(Response.json({ data: [{ orderId: 456, businessName: 'Fixture Cafe', amountCents: 1950, currency: 'usd' }] }));
         }
         if (url.pathname !== '/api/admin/cancellation-payments/by-order/123')
           return request(resource, options);
@@ -86,6 +103,38 @@ try {
   `), 20_000, { label: 'Payment Review displays an unavailable lookup' })
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.calls'), 1, 'The deep link looks up the order once')
 
+  const destination = 'section[aria-labelledby=marketplace-destination-settlements]'
+  const wallet = 'section[aria-labelledby=marketplace-wallet-transfers]'
+  const hasText = (selector: string, text: string) => cdp.evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent.includes(${JSON.stringify(text)})`)
+  await waitFor(() => hasText(`${destination} [role=alert]`, 'Card settlements could not be loaded'), 10_000)
+  await waitFor(() => hasText(wallet, 'All merchant transfers are up to date'), 10_000)
+  const walletReads = await cdp.evaluate<number>('window.paymentReviewFixture.walletReads')
+  const retryFits = await waitFor(() => cdp.evaluate(`(() => {
+    const control = document.querySelector('${destination} button');
+    if (innerWidth !== 320 || !control?.getClientRects().length) return null;
+    const rect = control.getBoundingClientRect();
+    return { height: rect.height, left: rect.left, right: rect.right, minHeight: getComputedStyle(control).minHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      parents: [control.parentElement, control.closest('section'), document.querySelector('${review}'), control.closest('.marketplace-shell')].map(node =>
+        [node?.getBoundingClientRect().left, node?.clientWidth, node?.scrollWidth]) };
+  })()`), 10_000, { label: 'The retry is visible at 320px' })
+  assert.ok(retryFits.left >= 0 && retryFits.right <= 320 && retryFits.height >= 44, `Panel retry fits with a 44px touch target: ${JSON.stringify(retryFits)}`)
+  await click(cdp, { selector: `${destination} button`, text: 'Try again' })
+  await waitFor(() => hasText(destination, 'Fixture Cafe'), 10_000, { label: 'Only the card settlement panel recovers' })
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.destinationReads'), 2)
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.walletReads'), walletReads)
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.calls'), 1, 'Panel recovery preserves the cancellation lookup')
+  assert.equal(await cdp.evaluate('new URLSearchParams(location.search).get("orderId")'), '123')
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  const balance = 'section[aria-labelledby=marketplace-transfer-balance]'
+  await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${balance} [role=alert]'))`), 10_000)
+  await click(cdp, { selector: `${balance} button`, text: 'Try again' })
+  await waitFor(() => hasText(`${balance} table`, 'EUR'), 10_000, { label: 'A provider-unavailable balance recovers' })
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.balanceReads'), 2)
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.destinationReads'), 2)
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.walletReads'), walletReads)
+  console.log('Marketplace retried its failed card settlements at 320px and recovered a provider-unavailable balance.')
+
   await click(cdp, { selector: `${review} button`, text: 'Refresh' })
   await waitFor(() => cdp.evaluate('window.paymentReviewFixture.calls === 2'), 10_000, { label: 'Refresh retries the unavailable lookup' })
   await click(cdp, { selector: `${review} form button`, text: 'Clear search' })
@@ -96,6 +145,16 @@ try {
       !document.querySelector('#marketplace-cancellation-result')?.getClientRects().length
   `), 10_000, { label: 'Clear search cancels and clears the pending lookup' })
   console.log('Marketplace Payment Review retried and canceled a failed order lookup.')
+
+  await cdp.evaluate('window.paymentReviewFixture.failDestination = true')
+  await click(cdp, { selector: `${review} button`, text: 'Refresh' })
+  await waitFor(() => hasText(`${destination} [role=alert]`, 'Card settlements could not be loaded'), 10_000)
+  await cdp.evaluate('window.expiredMarketplaceSession = true')
+  await click(cdp, { selector: `${destination} button`, text: 'Try again' })
+  const retrySignIn = await waitFor(() => cdp.evaluate<string | null>('document.querySelector("div[role=alert] a")?.getAttribute("href") ?? null'), 15_000)
+  const retryTarget = new URL(retrySignIn, origin)
+  assert.equal(retryTarget.pathname, '/login')
+  assert.equal(new URL(retryTarget.searchParams.get('next') ?? '', origin).searchParams.get('section'), 'paymentReview')
 
   await cdp.send('Page.navigate', { url: `${origin}${orderSupportPath}` })
   await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${orderSupport}')?.getClientRects().length)`), 20_000, { label: 'Order Support opened for the selected order' })
