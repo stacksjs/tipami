@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { androidActivityFinishReason, chromeCheckoutSurface, chromeExitReasons, chromePageKind, chromeProcessKills, redactCheckoutAlert } from '../acceptance/android-payment-diagnostics'
+import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePageKind, chromeProcessKills, redactCheckoutAlert } from '../acceptance/android-payment-diagnostics'
 
 test('keeps the sandbox payment alert actionable and redacts fixture and provider values', () => {
   expect(redactCheckoutAlert('  Your bank did not approve the payment.\n Try again. ')).toBe('Your bank did not approve the payment. Try again.')
@@ -45,6 +45,14 @@ test('extracts the Android activity finish reason without preserving unchecked d
   const activity = '[0,48264,19,com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity,'
   expect(androidActivityFinishReason(activity + 'app-request]')).toBe('app-request')
   expect(androidActivityFinishReason(activity + 'https://tipami.org/payment/native?attempt=private]')).toBeUndefined()
+})
+
+test('extracts only the Chrome activity class from Android events', () => {
+  expect(androidChromeActivity('[0,42,19,com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity,android.intent.action.VIEW,NULL,https://tipami.org/payment/native#private,0]'))
+    .toBe('org.chromium.chrome.browser.customtabs.CustomTabActivity')
+  expect(androidChromeActivity('[0,42,com.android.chrome/.Main,performResume,10]')).toBe('.Main')
+  expect(androidChromeActivity('[0,42,19,org.tipami.app/.MainActivity,https://tipami.org/payment/native#private]')).toBeUndefined()
+  expect(androidChromeActivity('[0,42,19,com.android.chrome/https://tipami.org/payment/native#private]')).toBeUndefined()
 })
 
 test('keeps only Chrome process IDs and Android exit codes from the device report', () => {

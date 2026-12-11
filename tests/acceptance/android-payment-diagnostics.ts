@@ -59,6 +59,11 @@ export function androidActivityFinishReason(detail: string): string | undefined 
   return /^\[-?\d+,-?\d+,-?\d+,[\w.$/]+,([a-z][a-z -]{0,63})\]$/i.exec(detail)?.[1]
 }
 
+/** Keep the Chrome activity class and discard the system event's intent fields. */
+export function androidChromeActivity(detail: string): string | undefined {
+  return /(?:^\[|,)com\.android\.chrome\/(\.?[a-zA-Z_$][\w.$]*)(?=[,\]])/.exec(detail)?.[1]
+}
+
 export function chromeProcessKills(log: string, since: number) {
   return log.split('\n').flatMap((line) => {
     const record = /^\s*(\d+\.\d+)\s+.*?\b(am_kill|lmkd|lowmemorykiller)\s*:\s*(.*)$/.exec(line)

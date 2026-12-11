@@ -8,7 +8,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { buyerSchedule, confirmation, dish, restaurant, reviewBuyerCheckout, slug } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
-import { androidActivityFinishReason, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePageKind, chromeProcessKills, redactCheckoutAlert } from './android-payment-diagnostics'
+import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePageKind, chromeProcessKills, redactCheckoutAlert } from './android-payment-diagnostics'
 
 const [apk, artifactsDirectory, method = 'card'] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
@@ -69,7 +69,7 @@ const chrome = {
   preflightFailures: [] as Array<{ path: string, reason: string }>,
   targets: [] as Array<{ at: number, pages: string[] | null, debugger: 'available' | 'timeout' | 'unreachable' | 'invalid-response' | number }>,
   debuggerTransport: [] as Array<{
-    stage: 'before-pay' | 'failure'
+    stage: 'preflight' | 'before-pay' | 'failure'
     at: number
     chromePids?: number[]
     adbForwardPresent?: boolean
@@ -82,7 +82,7 @@ const chrome = {
   } & ReturnType<typeof chromeCheckoutSurface> | undefined,
 }
 
-async function recordChromeTransport(stage: 'before-pay' | 'failure') {
+async function recordChromeTransport(stage: 'preflight' | 'before-pay' | 'failure') {
   if (chromeDebuggerPort === undefined)
     return
   const at = Date.now()
@@ -131,7 +131,8 @@ async function recordPaymentHandoff() {
       // Android's process death event begins with user ID, then process ID.
       const pid = event === 'am_proc_died' ? /^\[\d+,(\d+),/.exec(detail)?.[1] : undefined
       const finishReason = event === 'wm_finish_activity' ? androidActivityFinishReason(detail) : undefined
-      activities.push({ at, event, app, ...(pid ? { pid: Number(pid) } : {}), finishReason, paymentReturn: detail.includes('tipami://payment-return') })
+      const chromeActivity = app === 'chrome' ? androidChromeActivity(detail) : undefined
+      activities.push({ at, event, app, ...(pid ? { pid: Number(pid) } : {}), chromeActivity, finishReason, paymentReturn: detail.includes('tipami://payment-return') })
     }
   }
 
@@ -403,6 +404,7 @@ try {
     }))()`)
     assert.deepEqual(chrome.preflight, { atExpectedOrigin: true, statuses: [200, 200, 200] },
       'Android Chrome can reach the payment notice, restaurant and menu')
+    await recordChromeTransport('preflight')
     console.log('Android Chrome read the hosted payment notice, restaurant and menu.')
   }
   finally {
