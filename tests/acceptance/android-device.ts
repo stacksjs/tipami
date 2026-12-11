@@ -257,8 +257,39 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
       await adb('shell', 'input', 'text', `'${key.replaceAll("'", "'\\''")}'`)
     }
     if (checkValue) {
-      await waitFor(async () => (await uiNodes()).find(node => matchesField(node) && node.text === value),
-        15_000, { label: `${id} contains the fixture text` })
+      const valueObservations: {
+        elapsedMs: number
+        field: ReturnType<typeof describeFocus>
+        focusedControl: ReturnType<typeof describeFocus>
+        textLength: number | null
+        firstMismatch: number | null
+      }[] = []
+      const typedAt = performance.now()
+      const expectedCharacters = [...value]
+      try {
+        await waitFor(async () => {
+          const nodes = await uiNodes()
+          const observed = nodes.find(isField)
+          const actual = observed?.text
+          const characters = actual === undefined ? null : [...actual]
+          const firstMismatch = characters && expectedCharacters.findIndex((character, index) => character !== characters[index])
+          valueObservations.push({
+            elapsedMs: Math.round(performance.now() - typedAt),
+            field: describeFocus(observed),
+            focusedControl: describeFocus(nodes.find(node => node.focused === 'true')),
+            textLength: characters?.length ?? null,
+            firstMismatch: firstMismatch === -1 ? (actual === value ? null : expectedCharacters.length) : firstMismatch,
+          })
+          return observed && matchesField(observed) && actual === value
+        }, 15_000, { label: `${id} contains the fixture text` })
+      }
+      catch (error) {
+        const displays = await adb('shell', 'dumpsys', 'window', 'displays').catch(() => null)
+        const diagnostics = { field: describeFocus(field), tap, observations, expectedLength: expectedCharacters.length, valueObservations, imeVisible: displays === null ? null : imeIsVisible(displays) }
+        await Bun.write(resolve(artifactsDirectory, 'android-input-value.json'), JSON.stringify(diagnostics, null, 2))
+          .catch(() => console.warn('Could not save Android input value evidence.'))
+        throw error
+      }
     }
     await dismissKeyboard()
   }
