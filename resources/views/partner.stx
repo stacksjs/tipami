@@ -191,8 +191,13 @@ const clientStrings = JSON.stringify({
           >
         </div>
 
-        <div :if="claimQuery().trim().length >= 2 && claimHits().length === 0 && !addNewOpen() && !claimHubDone()" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-3 p-4 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)">
-          <p class="text-[14px]" style="color: var(--ink-soft)">{{ t('claim_funnel.add_new_subtitle') }}</p>
+        <p :if="claimSearchStatus() === 'loading'" x-cloak role="status" class="mt-3 text-sm">{{ t('claim_funnel.searching') }}</p>
+        <div :if="claimSearchStatus() === 'failed'" x-cloak class="flex flex-wrap gap-2 items-center mt-3">
+          <p role="alert" class="text-sm">{{ t('claim_funnel.search_failed') }}</p>
+          <button type="button" class="min-h-11 storefront-secondary" @click="searchClaims(false)">{{ t('common.retry') }}</button>
+        </div>
+        <div :if="claimSearchStatus() === 'ready' && claimHits().length === 0 && !addNewOpen() && !claimHubDone()" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-3 p-4 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)">
+          <p role="status" class="text-[14px]">{{ t('marketplace.no_listings') }}</p>
           <button
             type="button"
             class="storefront-cta storefront-cta-small"
@@ -204,6 +209,7 @@ const clientStrings = JSON.stringify({
           <div
             :for="hit in claimHits()"
             :key="hit.slug"
+            :data-claim-listing="hit.slug"
             class="flex flex-wrap gap-3 items-center justify-between p-3.5 rounded-2xl"
             style="background: var(--paper); border: 1px solid var(--line)"
           >
@@ -212,10 +218,12 @@ const clientStrings = JSON.stringify({
               <p class="text-[13px] truncate" style="color: var(--ink-soft)">{{ [hit.cuisine, hit.address, hit.city].filter(Boolean).join(' · ') }}</p>
             </div>
             <div class="flex gap-2 items-center shrink-0">
-              <span :if="hit.isClaimed" class="px-2.5 py-1 font-semibold text-[12px] rounded-full" style="background: var(--mint-soft); color: var(--mint-ink)">{{ t('claim_funnel.already_claimed') }}</span>
-              <span :if="!hit.isClaimed && hit.hasPendingClaim" class="px-2.5 py-1 font-semibold text-[12px] rounded-full" style="background: var(--accent-soft); color: var(--accent)">{{ t('claim_funnel.pending_review') }}</span>
+              <span :if="hit.isPartner" class="font-medium text-sm">{{ t('marketplace.partner') }}</span>
+              <a :if="hit.isPartner" :href="partnerPlaceHref(hit.slug)" class="min-h-11 storefront-secondary storefront-cta-small">{{ t('claim_funnel.view_listing') }}</a>
+              <span :if="!hit.isPartner && hit.isClaimed" class="px-2.5 py-1 font-semibold text-[12px] rounded-full" style="background: var(--mint-soft); color: var(--mint-ink)">{{ t('claim_funnel.already_claimed') }}</span>
+              <span :if="!hit.isPartner && !hit.isClaimed && hit.hasPendingClaim" class="px-2.5 py-1 font-semibold text-[12px] rounded-full" style="background: var(--accent-soft); color: var(--accent)">{{ t('claim_funnel.pending_review') }}</span>
               <button
-                :if="!hit.isClaimed && !hit.hasPendingClaim"
+                :if="!hit.isPartner && !hit.isClaimed && !hit.hasPendingClaim"
                 type="button"
                 class="storefront-cta storefront-cta-small"
                 @click="startInlineClaim(hit)"
@@ -391,13 +399,16 @@ const clientStrings = JSON.stringify({
     </main>
 
     <script client lang="ts">
+      import { useDebounce } from '@stacksjs/stx/composables/use-timer'
+      import type { ClaimableBusinessHit } from '../../app/Actions/Claim/claims'
       import { say } from '../functions/i18n'
       import { apiGet, send } from '../functions/session'
       import { showToast } from '../functions/toast'
 
       const initParams = new URLSearchParams(globalThis.location?.search || '')
       const claimQuery = state('')
-      const claimHits = state<Array<{ slug: string, name: string, cuisine: string, address: string, city: string, isClaimed: boolean, hasPendingClaim: boolean }>>([])
+      const claimHits = state<ClaimableBusinessHit[]>([])
+      const claimSearchStatus = state<'idle' | 'loading' | 'ready' | 'failed'>('idle')
       const selectedClaimPlace = state<{ slug: string, name: string, city: string } | null>(null)
       const addNewOpen = state(Boolean(initParams.get('city')))
       const newBizName = state('')
@@ -418,8 +429,7 @@ const clientStrings = JSON.stringify({
       const claimHubDone = state(false)
       const claimHubRef = state('')
       const claimHubSlug = state('')
-      let claimTimer: ReturnType<typeof setTimeout> | undefined
-      let claimSearchSeq = 0
+      let claimRequest: AbortController | undefined
 
       function partnerPlaceHref(slug: string) {
         const match = globalThis.location?.pathname?.match(/^\/(de|nl)(?:\/|$)/)
@@ -427,28 +437,55 @@ const clientStrings = JSON.stringify({
         return `${prefix}/places/${encodeURIComponent(slug)}`
       }
 
-      function onClaimSearch(value: string) {
-        claimQuery.set(value)
-        clearTimeout(claimTimer)
-        const seq = ++claimSearchSeq
-        if (value.trim().length < 2) {
-          claimHits.set([])
+      async function loadClaims(term: string, signal: AbortSignal) {
+        try {
+          const query = new URLSearchParams({ q: term, include_partners: '1' })
+          const response = await apiGet(`/api/claims/search?${query}`, 'no-store', signal)
+          if (!response.ok)
+            throw new Error('Claim directory unavailable')
+          const { data }: { data: ClaimableBusinessHit[] } = await response.json()
+          if (!Array.isArray(data))
+            throw new Error('Claim directory unavailable')
+          if (!signal.aborted) {
+            claimHits.set(data)
+            claimSearchStatus.set('ready')
+          }
+        }
+        catch {
+          if (!signal.aborted)
+            claimSearchStatus.set('failed')
+        }
+      }
+
+      const scheduleClaimSearch = useDebounce(loadClaims, 180)
+
+      function searchClaims(debounce: boolean) {
+        scheduleClaimSearch.cancel()
+        claimRequest?.abort()
+        claimHits.set([])
+        const term = claimQuery().trim()
+        if (term.length < 2) {
+          claimSearchStatus.set('idle')
           return
         }
-        claimTimer = setTimeout(async () => {
-          try {
-            const res = await apiGet(`/api/claims/search?q=${encodeURIComponent(value.trim())}`, 'no-store')
-            if (seq !== claimSearchSeq)
-              return
-            if (res.ok) {
-              const body = await res.json()
-              claimHits.set(Array.isArray(body?.data) ? body.data : [])
-            }
-          }
-          catch {}
-        }, 180)
+        claimSearchStatus.set('loading')
+        const request = new AbortController()
+        claimRequest = request
+        if (debounce)
+          scheduleClaimSearch(term, request.signal)
+        else
+          void loadClaims(term, request.signal)
       }
-      onDestroy(() => clearTimeout(claimTimer))
+
+      function onClaimSearch(value: string) {
+        claimQuery.set(value)
+        searchClaims(true)
+      }
+
+      onDestroy(() => {
+        scheduleClaimSearch.cancel()
+        claimRequest?.abort()
+      })
 
       function startInlineClaim(hit: { slug: string, name: string, city: string }) {
         selectedClaimPlace.set(hit)

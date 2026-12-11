@@ -3259,6 +3259,8 @@ claim_funnel:
   hub_title: Claim je restaurant in 60 seconden
   hub_subtitle: Zoek wereldwijd naar je restaurant om je gratis pagina te claimen, tijden en menu bij te werken of direct bestellen zonder commissie te activeren.
   search_placeholder: Zoek restaurantnaam, straat of stad...
+  searching: "Vermeldingen zoeken…"
+  search_failed: "Je zaak kon niet worden opgezocht."
   add_your_restaurant: Voeg je restaurant toe
   already_claimed: Geclaimd
   pending_review: In behandeling

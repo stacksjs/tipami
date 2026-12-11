@@ -1335,7 +1335,7 @@ route.post('/subscribe', async (request: any) => {
 route.get('/claims/search', async (request: any) => {
   const q = String(request?.query?.q ?? '')
   const limit = request?.query?.limit ? Number(request.query.limit) : 10
-  const data = await searchClaimableBusinesses(q, limit)
+  const data = await searchClaimableBusinesses(q, limit, { includePartners: request?.query?.include_partners === '1' })
   return response.json({ data })
 }).rateLimit(60, 'minute')
 

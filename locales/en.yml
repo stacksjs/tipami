@@ -3261,6 +3261,8 @@ claim_funnel:
   hub_title: Claim your restaurant in 60 seconds
   hub_subtitle: Search for your restaurant anywhere in the world to claim your free page, update hours and menu, or turn on 0%-commission direct ordering.
   search_placeholder: Search your restaurant name, street, or city...
+  searching: "Searching listings…"
+  search_failed: "Could not search for your business."
   add_your_restaurant: Add your restaurant
   already_claimed: Claimed
   pending_review: Claim pending

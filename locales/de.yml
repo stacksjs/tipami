@@ -3259,6 +3259,8 @@ claim_funnel:
   hub_title: Übernimm dein Restaurant in 60 Sekunden
   hub_subtitle: Suche weltweit nach deinem Betrieb, um deinen kostenlosen Eintrag zu beanspruchen, Öffnungszeiten und Speisekarte zu pflegen oder Direktbestellungen ohne Provision zu aktivieren.
   search_placeholder: Restaurantname, Straße oder Stadt suchen...
+  searching: "Einträge werden gesucht…"
+  search_failed: "Dein Betrieb konnte nicht gesucht werden."
   add_your_restaurant: Restaurant hinzufügen
   already_claimed: Übernommen
   pending_review: Prüfung läuft

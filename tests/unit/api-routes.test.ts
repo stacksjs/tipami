@@ -143,6 +143,17 @@ describe('waitlist visibility', () => {
 })
 
 describe('finding places', () => {
+  test('partner onboarding can find existing partners without making them claimable', async () => {
+    seedShop()
+    expect((await get('/claims/search?q=A%20Shop')).body.data).toEqual([])
+    const onboarding = await get('/claims/search?q=A%20Shop&include_partners=1')
+    expect(onboarding.status).toBe(200)
+    expect(onboarding.body.data).toMatchObject([{ slug: 'a-shop', isPartner: true }])
+    const claim = await post('/businesses/a-shop/claim', { name: 'Demo Owner', email: 'owner@example.invalid' })
+    expect(claim.status).toBe(422)
+    expect(claim.body.message).toContain('already an active Tipami partner')
+  })
+
   test('lists what is there, with a count', async () => {
     seedShop()
 

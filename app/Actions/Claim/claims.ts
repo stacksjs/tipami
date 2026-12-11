@@ -267,12 +267,13 @@ export interface ClaimableBusinessHit {
   address: string
   city: string
   website: string
+  isPartner: boolean
   isClaimed: boolean
   hasPendingClaim: boolean
 }
 
 /** Fast lookup of claimable listings across every city and country in the directory. */
-export async function searchClaimableBusinesses(rawQuery: string, limit = 10): Promise<ClaimableBusinessHit[]> {
+export async function searchClaimableBusinesses(rawQuery: string, limit = 10, options: { includePartners?: boolean } = {}): Promise<ClaimableBusinessHit[]> {
   const q = String(rawQuery ?? '').trim().toLowerCase()
   if (q.length < 2)
     return []
@@ -291,6 +292,7 @@ export async function searchClaimableBusinesses(rawQuery: string, limit = 10): P
       COALESCE(b.address, '') AS address,
       COALESCE(b.city, '') AS city,
       COALESCE(b.website, '') AS website,
+      b.is_partner,
       COALESCE(b.is_claimed, 0) AS is_claimed,
       EXISTS(
         SELECT 1 FROM claims c
@@ -299,7 +301,7 @@ export async function searchClaimableBusinesses(rawQuery: string, limit = 10): P
     FROM businesses b
     LEFT JOIN listing_merges lm ON lm.source_business_id = b.id
     WHERE b.deleted_at IS NULL
-      AND b.is_partner = 0
+      AND (? = 1 OR b.is_partner = 0)
       AND lm.id IS NULL
       AND (
         LOWER(b.name) LIKE ? ESCAPE '\\'
@@ -312,7 +314,7 @@ export async function searchClaimableBusinesses(rawQuery: string, limit = 10): P
       b.is_claimed ASC,
       b.name ASC
     LIMIT ?
-  `, [pattern, pattern, pattern, pattern, prefixPattern, safeLimit]).execute() as unknown as Array<Record<string, unknown>>
+  `, [options.includePartners ? 1 : 0, pattern, pattern, pattern, pattern, prefixPattern, safeLimit]).execute() as unknown as Array<Record<string, unknown>>
 
   return rows.map(row => ({
     slug: String(row.slug ?? ''),
@@ -322,6 +324,7 @@ export async function searchClaimableBusinesses(rawQuery: string, limit = 10): P
     address: String(row.address ?? ''),
     city: String(row.city ?? ''),
     website: String(row.website ?? ''),
+    isPartner: Number(row.is_partner) === 1,
     isClaimed: Number(row.is_claimed ?? 0) === 1,
     hasPendingClaim: Number(row.has_pending_claim ?? 0) === 1,
   }))

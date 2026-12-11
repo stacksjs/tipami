@@ -229,6 +229,7 @@ jobs:
           bun tests/acceptance/storefront-share-links.ts "$APP_URL"
           bun tests/acceptance/storefront-private-lists.ts "$APP_URL"
           bun tests/acceptance/merchant-menu-quick-edit.ts "$APP_URL"
+          bun tests/acceptance/storefront-partner-claim-search.ts "$APP_URL"
           dashboard="http://127.0.0.1:$PORT_DASHBOARD"
           for attempt in $(seq 1 20); do
             if curl -fsS --max-time 5 "$dashboard/login" -o /dev/null; then
