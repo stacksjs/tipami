@@ -379,6 +379,8 @@ import { ACCOUNT_CHANGED, apiGet, me, send } from '../functions/session'
 
 const accountName = state('')
 const navigating = state(false)
+const navigationProgress = useTimeout(() => navigating.set(false), 2600)
+navigationProgress.stop()
 const route = useRoute()
 const navQuery = useSearchParams()
 const pathname = state(route.path)
@@ -492,8 +494,6 @@ const cartBadge = state(readActiveCartBadge())
 const notifications = state([])
 const unreadNotifs = state(0)
 const notifOpen = state(false)
-
-let navTimer
 
 function hasTypeahead() {
   const data = typeahead()
@@ -611,7 +611,7 @@ function notifWhen(at) {
 }
 
 function syncPathname() {
-  clearTimeout(navTimer)
+  navigationProgress.stop()
   navigating.set(false)
   searchOpen.set(false)
   mobileSearchOpen.set(false)
@@ -621,9 +621,8 @@ function syncPathname() {
 }
 
 function startNavigating() {
-  clearTimeout(navTimer)
   navigating.set(true)
-  navTimer = setTimeout(() => navigating.set(false), 2600)
+  navigationProgress.start()
 }
 
 function currentPage(path) {
@@ -696,7 +695,6 @@ onDestroy(bindEscapeOrOutsideClose(
   },
 ))
 onDestroy(() => {
-  clearTimeout(navTimer)
   typeaheadController?.abort()
   typeaheadController = null
 })
