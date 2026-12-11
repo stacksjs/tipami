@@ -74,6 +74,7 @@ if (localization) {
   restaurantTrafficRoutes.set(`GET /api/businesses/${localizationPlace}/order-times`, 'order-times')
   restaurantTrafficRoutes.set(`GET /api/businesses/${localizationPlace}/promos`, 'promos')
   restaurantTrafficRoutes.set('GET /api/addresses', 'addresses')
+  restaurantTrafficRoutes.set('POST /api/orders/quote', 'order-quote')
   restaurantTrafficRoutes.set('POST /api/orders', 'place-order')
 }
 if (community) {
