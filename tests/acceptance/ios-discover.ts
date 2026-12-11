@@ -74,6 +74,7 @@ if (localization) {
   restaurantTrafficRoutes.set(`GET /api/businesses/${localizationPlace}/order-times`, 'order-times')
   restaurantTrafficRoutes.set(`GET /api/businesses/${localizationPlace}/promos`, 'promos')
   restaurantTrafficRoutes.set('GET /api/addresses', 'addresses')
+  restaurantTrafficRoutes.set('POST /api/orders', 'place-order')
 }
 if (community) {
   restaurantTrafficRoutes.set('GET /api/businesses', 'discover')
@@ -178,7 +179,9 @@ const transport = Bun.serve({
     const finishConsoleRequest = courier?.observeConsoleRequest(incoming.pathname, request.method, headers)
     const finishStopRequest = courier?.observeStopRequest(incoming.pathname, request.method, headers)
     const startedAt = performance.now()
+    const trackingRead = request.method === 'GET' && /^\/api\/orders\/track\/[^/]+$/.test(incoming.pathname)
     const route = restaurantTrafficRoutes.get(`${request.method} ${incoming.pathname}`)
+      ?? (localization && trackingRead ? 'order-tracking' : undefined)
     const trace: typeof restaurantTraffic[number] | undefined = route ? { route, startedAt: Date.now() } : undefined
     if (trace)
       restaurantTraffic.push(trace)
@@ -205,7 +208,7 @@ const transport = Bun.serve({
       finishStopRequest?.(null)
       courier?.positionsUnavailable(incoming.pathname, request.method)
       catalogAttempt?.record(status)
-      console.warn(`iOS relay ${request.method} ${incoming.pathname} failed upstream (${status})`)
+      console.warn(`iOS relay ${request.method} ${route ?? (trackingRead ? 'order-tracking' : 'other request')} failed upstream (${status})`)
       return new Response(null, { status })
     }
     if (trace) {
