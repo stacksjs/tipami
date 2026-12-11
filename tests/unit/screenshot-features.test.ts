@@ -9,17 +9,24 @@ import {
   formatStoreNextAvailable,
   generateReservationSlots,
   rankPopularModifierPresets,
-  resolveDiningMetadata,
   selectCrossSellGroups,
   summarizeMerchantCarts,
   totalCartItemCount,
   validateReservationRequest,
 } from '../../resources/lib/commerce-extensions'
+import { resolveDiningMetadata } from '../../app/Actions/Dine/dining-metadata'
 import { diningProfileFor } from '../../app/Actions/Dine/reservations'
 
 const ROOT = process.cwd()
 
 describe('All 11 screenshot features across commerce primitives, web UI, and native Craft screens', () => {
+  test.each(['usd', 'eur'])('dining price bands include both endpoints in %s', (currency) => {
+    const symbol = currency === 'eur' ? '€' : '$'
+    expect([1, 2, 3, 4].map(priceTier => resolveDiningMetadata({ currency, priceTier }).priceRange)).toEqual([
+      symbol + '15 and under', symbol + '16 to ' + symbol + '30', symbol + '31 to ' + symbol + '50', symbol + '51 and over',
+    ])
+  })
+
   test('Screenshots 1 & 2: reservation slots, cashback caps, validation, and dining About metadata', () => {
     const slots = generateReservationSlots({
       date: '2026-12-06',

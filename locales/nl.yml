@@ -3095,6 +3095,18 @@ dine_out:
   tab_support: Support
   tab_more: Meer ontdekken
   phone: Telefoon
+  price_under: "Tot en met {price}"
+  price_between: "{low} tot {high}"
+  price_over: "Vanaf {price}"
+  fine: "Verfijnde keuken"
+  upscale: "Luxe en informeel"
+  casual_dining: "Informeel restaurant"
+  elegant: "Elegant"
+  business_casual: "Business casual"
+  casual: "Informeel"
+  local_kitchen: "Lokale keuken"
+  public_lot: "Openbare parkeerplaats"
+  everyday: "Dagelijks"
   price_range: Prijsklasse
   payment_options: Betaalopties
   dress_code: Dresscode
@@ -3126,6 +3138,7 @@ dish_drawer:
   ordered_label: Besteld
   choose_up_to: Kies maximaal
   allergy_requests: Allergieverzoeken
+  allergy_notes: Geef allergieën door aan de keuken voordat je het gerecht aan je winkelmandje toevoegt.
   allergy_default_notice: Deze zaak kan geen in-app allergieverzoeken verwerken
   add_sides: Bijgerechten toevoegen
   add_desserts: Desserts toevoegen

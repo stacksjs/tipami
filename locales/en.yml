@@ -3097,6 +3097,18 @@ dine_out:
   tab_support: Support
   tab_more: More to explore
   phone: Phone
+  price_under: "{price} and under"
+  price_between: "{low} to {high}"
+  price_over: "{price} and over"
+  fine: "Fine Dining"
+  upscale: "Upscale Casual"
+  casual_dining: "Casual Dining"
+  elegant: "Smart Elegant"
+  business_casual: "Business Casual"
+  casual: "Casual"
+  local_kitchen: "Local Kitchen"
+  public_lot: "Public Lot"
+  everyday: "Everyday"
   price_range: Price range
   payment_options: Payment options
   dress_code: Dress code
@@ -3128,6 +3140,7 @@ dish_drawer:
   ordered_label: Ordered
   choose_up_to: Choose up to
   allergy_requests: Allergy requests
+  allergy_notes: Add allergy notes for the kitchen before adding to cart.
   allergy_default_notice: Store cannot accommodate in-app food allergy requests
   add_sides: Add sides
   add_desserts: Add desserts

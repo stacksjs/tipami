@@ -3095,6 +3095,18 @@ dine_out:
   tab_support: Hilfe
   tab_more: Mehr entdecken
   phone: Telefon
+  price_under: "Bis {price}"
+  price_between: "{low} bis {high}"
+  price_over: "Ab {price}"
+  fine: "Gourmetküche"
+  upscale: "Gehobene Küche in entspannter Atmosphäre"
+  casual_dining: "Ungezwungenes Restaurant"
+  elegant: "Elegant"
+  business_casual: "Business Casual"
+  casual: "Leger"
+  local_kitchen: "Regionale Küche"
+  public_lot: "Öffentlicher Parkplatz"
+  everyday: "Täglich"
   price_range: Preisspanne
   payment_options: Zahlungsarten
   dress_code: Dresscode
@@ -3126,6 +3138,7 @@ dish_drawer:
   ordered_label: Bestellt
   choose_up_to: Wähle bis zu
   allergy_requests: Allergiehinweise
+  allergy_notes: Gib vor dem Hinzufügen zum Warenkorb Hinweise zu Allergien für die Küche ein.
   allergy_default_notice: Dieses Lokal kann keine Allergiehinweise in der App bearbeiten
   add_sides: Beilagen hinzufügen
   add_desserts: Desserts hinzufügen

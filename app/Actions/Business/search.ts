@@ -621,7 +621,7 @@ export interface DishSentimentBadge {
 }
 
 /** One business with everything its page needs. */
-export async function businessBySlug(slug: string, now = new Date()): Promise<{
+export async function businessBySlug(slug: string, now = new Date(), locale?: string): Promise<{
   business: Record<string, unknown>
   currency: string
   ordersPaused: boolean
@@ -824,7 +824,7 @@ export async function businessBySlug(slug: string, now = new Date()): Promise<{
     status,
     menu,
     reviews: enrichedReviews,
-    diningProfile: diningProfileFor(business, market.currency),
+    diningProfile: diningProfileFor(business, market.currency, locale),
   }
 }
 

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { TranslationMessages } from '@stacksjs/i18n'
-import { addTranslations, configure, t as translateKey } from '@stacksjs/i18n'
+import { addTranslations, configure, resolveRequestLocale, t as translateKey } from '@stacksjs/i18n'
 import { config } from '@stacksjs/config'
 import { projectPath } from '@stacksjs/path'
 import { requestLocale } from '../Request/context'
@@ -107,4 +107,12 @@ export function translateFor(key: string, locale: string, values?: Record<string
   loadTranslations()
 
   return translateKey(key, values, locale)
+}
+
+/** Public catalog responses vary by Accept-Language. Never personalize them from cookies. */
+export function catalogLocale(request: Request): string {
+  loadTranslations()
+  return resolveRequestLocale(new Request(request.url, {
+    headers: { 'Accept-Language': request.headers.get('accept-language') ?? '' },
+  }))
 }

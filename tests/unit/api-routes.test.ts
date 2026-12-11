@@ -391,6 +391,27 @@ describe('finding places', () => {
     expect(status).toBe(404)
   })
 
+  test('restaurant details follow the request language and preserve merchant wording', async () => {
+    const { businessId, marketId } = seedShop({ price_tier: 2, dining_details_json: JSON.stringify({ dressCode: 'Come as you are' }) })
+    database.connection().query("UPDATE markets SET currency = 'eur' WHERE id = ?").run(marketId)
+    for (const [language, priceRange, parking, cadence] of [
+      ['de', '16 € bis 30 €', 'Öffentlicher Parkplatz', 'Täglich'],
+      ['nl', '€ 16 tot € 30', 'Openbare parkeerplaats', 'Dagelijks'],
+      ['en', '€16 to €30', 'Public Lot', 'Everyday'],
+    ] as const) {
+      const { body } = await get('/businesses/a-shop', { 'accept-language': language })
+      expect(body.data.diningProfile.dining).toMatchObject({ priceRange, parking, dressCode: 'Come as you are' })
+      expect(body.data.diningProfile.reservationOffer.cadenceLabel).toBe(cadence)
+    }
+    const regional = await get('/businesses/a-shop', { 'accept-language': 'en;q=0.4, de-DE;q=0.9', cookie: 'locale=nl' })
+    expect(regional.body.data.diningProfile.allergyPolicy.notice).toBe('Dieses Lokal kann keine Allergiehinweise in der App bearbeiten')
+    const custom = { priceRange: 'Menu €42', allergyNotice: 'Bitte anrufen' }
+    database.connection().query('UPDATE businesses SET dining_details_json = ? WHERE id = ?').run(JSON.stringify(custom), businessId)
+    const { body } = await get('/businesses/a-shop', { 'accept-language': 'nl' })
+    expect(body.data.diningProfile.dining.priceRange).toBe(custom.priceRange)
+    expect(body.data.diningProfile.allergyPolicy.notice).toBe(custom.allergyNotice)
+  })
+
   test('a menu, by slug', async () => {
     const { businessId } = seedShop()
     const [categoryId] = database.seed('categories', [{ name: 'Mains', slug: 'mains', display_order: 1, is_active: 1 }])

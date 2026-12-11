@@ -3,10 +3,12 @@ import {
   formatReservationTime,
   formatStoreNextAvailable,
   generateReservationSlots,
-  resolveDiningMetadata,
   validateReservationRequest,
 } from '../../../resources/lib/commerce-extensions'
-import type { DiningMetadata, ReservationSlot } from '../../../resources/lib/commerce-extensions'
+import type { ReservationSlot } from '../../../resources/lib/commerce-extensions'
+import { currentLocale, translateFor } from '../Locale/translate'
+import type { DiningMetadata } from './dining-metadata'
+import { resolveDiningMetadata } from './dining-metadata'
 import { loadHours, marketTimezone } from '../Business/business-hours'
 import { distanceInMeters, formatDistance } from '../Business/geo'
 import { localTime, openStatus } from '../Business/hours'
@@ -115,7 +117,7 @@ function parseDiningDetailsJson(raw: unknown): Record<string, unknown> {
 }
 
 /** Build the structured dining details, reservation offer, and allergy policy for any business. */
-export function diningProfileFor(business: Record<string, unknown>, currency = 'usd'): BusinessDiningProfile {
+export function diningProfileFor(business: Record<string, unknown>, currency = 'usd', locale = currentLocale()): BusinessDiningProfile {
   const details = parseDiningDetailsJson(business.dining_details_json)
   const offersDineIn = Number(business.offers_dine_in ?? 0) === 1
   const isPartner = Number(business.is_partner ?? 0) === 1
@@ -138,14 +140,14 @@ export function diningProfileFor(business: Record<string, unknown>, currency = '
     diningStyle: typeof details.diningStyle === 'string' ? details.diningStyle : null,
     parking: typeof details.parking === 'string' ? details.parking : null,
     phone: typeof business.phone === 'string' ? business.phone : null,
-  })
+  }, locale)
 
   const acceptsInAppAllergy = details.acceptsInAppAllergyRequests === true
   const allergyNotice = typeof details.allergyNotice === 'string' && details.allergyNotice.trim()
     ? details.allergyNotice.trim()
     : (acceptsInAppAllergy
-        ? 'Add allergy notes for the kitchen before adding to cart.'
-        : 'Store cannot accommodate in-app food allergy requests')
+        ? translateFor('dish_drawer.allergy_notes', locale)
+        : translateFor('dish_drawer.allergy_default_notice', locale))
 
   const photoRewardCents = details.photoRewardCents !== undefined
     ? Math.max(0, Number(details.photoRewardCents) || 0)
@@ -159,7 +161,7 @@ export function diningProfileFor(business: Record<string, unknown>, currency = '
       cashbackCapCents,
       cadenceLabel: typeof details.cashbackCadence === 'string' && details.cashbackCadence.trim()
         ? details.cashbackCadence.trim()
-        : 'Everyday',
+        : translateFor('dine_out.everyday', locale),
       ridePerkPercent: acceptsReservations ? 40 : 0,
       ridePerkCapCents: acceptsReservations ? 1000 : 0,
     },

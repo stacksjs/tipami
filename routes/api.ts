@@ -55,7 +55,7 @@ import { mergeCandidates, mergeListing } from '../app/Actions/Admin/listing-merg
 import type { Viewer } from '../app/Actions/Account/access'
 import { can, canActOnBusiness, canReadStatement, courierFor, viewerFor } from '../app/Actions/Account/access'
 import { meState } from '../app/Actions/Account/surfaces'
-import { currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
+import { catalogLocale, currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
 import { dashboardLanguages } from '../config/dashboard'
 import { runGuards } from '../app/Actions/Admin/guards'
 import { storefrontOrigin } from '../app/Actions/Request/context'
@@ -159,7 +159,7 @@ route.get('/businesses', async (request: any) => {
 /** `GET /api/businesses/{slug}` - one business with hours, menu and reviews. */
 route.get('/businesses/{slug}', async (request: any) => {
   const slug = String(request?.getParam?.('slug') ?? request?.params?.slug ?? '')
-  const found = await businessBySlug(slug)
+  const found = await businessBySlug(slug, new Date(), catalogLocale(request))
 
   if (!found) {
     const destination = await mergedListingSlug(slug)
@@ -203,7 +203,7 @@ route.get('/businesses/{slug}/menu', async (request: any) => {
       return Response.json({ code: 'order_time_unavailable', message: t('checkout.order_time_unavailable') }, { status: 422, headers })
   }
 
-  const menu = await menuFor(slug, value === null ? now : new Date(value))
+  const menu = await menuFor(slug, value === null ? now : new Date(value), catalogLocale(request))
 
   if (!menu)
     return response.json({ message: `No business with slug "${slug}".` }, 404)

@@ -154,7 +154,7 @@ async function popularProducts(businessId: number): Promise<Set<number>> {
   return new Set(rows.map(row => Number(row.id)))
 }
 
-export async function menuFor(slug: string, at = new Date()): Promise<Menu | null> {
+export async function menuFor(slug: string, at = new Date(), locale?: string): Promise<Menu | null> {
   const business = await db.selectFrom('businesses')
     .where('slug', '=', slug)
     .where('deleted_at', 'is', null)
@@ -292,7 +292,7 @@ export async function menuFor(slug: string, at = new Date()): Promise<Menu | nul
     catch {}
   }
 
-  const diningProfile = diningProfileFor(business, String(market?.currency ?? 'usd'))
+  const diningProfile = diningProfileFor(business, String(market?.currency ?? 'usd'), locale)
   const marketplaceCfg = await getMarketplaceConfig()
   const currency = String(market?.currency ?? 'usd')
   const currencySym = currency === 'eur' ? '€' : '$'

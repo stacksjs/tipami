@@ -61,28 +61,6 @@ export type ReservationValidationResult =
     reason: string
   }
 
-export interface DiningMetadataInput {
-  priceTier?: number | null
-  currency?: string
-  priceRangeLabel?: string | null
-  paymentOptions?: string[] | null
-  cuisine?: string | null
-  dressCode?: string | null
-  diningStyle?: string | null
-  parking?: string | null
-  phone?: string | null
-}
-
-export interface DiningMetadata {
-  priceRange: string
-  paymentOptions: string[]
-  cuisine: string
-  dressCode: string
-  diningStyle: string
-  parking: string
-  phone: string
-}
-
 export function formatReservationTime(minuteOfDay: number, use24Hour = false): { time: string, label: string } {
   const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(minuteOfDay)))
   const hours = Math.floor(clamped / 60)
@@ -160,38 +138,6 @@ export function validateReservationRequest(input: ReservationRequestInput): Rese
   const notes = String(input.notes ?? '').trim().slice(0, 300)
 
   return { ok: true, guestName, partySize, date, time, guestPhone, notes }
-}
-
-export function priceRangeForTier(priceTier: number | null | undefined, currency = 'usd'): string {
-  const tier = Math.max(1, Math.min(4, Math.round(Number(priceTier) || 2)))
-  const sym = currency.toLowerCase() === 'eur' ? '€' : '$'
-  if (tier === 1)
-    return `${sym}15 and under`
-  if (tier === 2)
-    return `${sym}16 to ${sym}30`
-  if (tier === 3)
-    return `${sym}31 to ${sym}50`
-  return `${sym}51 and over`
-}
-
-export function resolveDiningMetadata(input: DiningMetadataInput): DiningMetadata {
-  const currency = String(input.currency ?? 'usd')
-  const tier = Math.max(1, Math.min(4, Math.round(Number(input.priceTier) || 2)))
-  const defaultStyle = tier >= 4 ? 'Fine Dining' : tier === 3 ? 'Upscale Casual' : 'Casual Dining'
-  const defaultDress = tier >= 4 ? 'Smart Elegant' : tier === 3 ? 'Business Casual' : 'Casual'
-  const defaultPayments = ['AMEX', 'Visa', 'Mastercard', 'Apple Pay']
-
-  return {
-    priceRange: String(input.priceRangeLabel ?? '').trim() || priceRangeForTier(tier, currency),
-    paymentOptions: Array.isArray(input.paymentOptions) && input.paymentOptions.length > 0
-      ? input.paymentOptions.map(p => String(p).trim()).filter(Boolean)
-      : defaultPayments,
-    cuisine: String(input.cuisine ?? '').trim() || 'Local Kitchen',
-    dressCode: String(input.dressCode ?? '').trim() || defaultDress,
-    diningStyle: String(input.diningStyle ?? '').trim() || defaultStyle,
-    parking: String(input.parking ?? '').trim() || 'Public Lot',
-    phone: String(input.phone ?? '').trim(),
-  }
 }
 
 export interface MerchantCartLine {

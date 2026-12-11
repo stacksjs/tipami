@@ -61,6 +61,7 @@ export const actions = {
   'Actions/Delivery/road-routing': '../../../app/Actions/Delivery/road-routing.ts',
   'Actions/Dine/bill': '../../../app/Actions/Dine/bill.ts',
   'Actions/Dine/billing': '../../../app/Actions/Dine/billing.ts',
+  'Actions/Dine/dining-metadata': '../../../app/Actions/Dine/dining-metadata.ts',
   'Actions/Dine/manage-tables': '../../../app/Actions/Dine/manage-tables.ts',
   'Actions/Dine/merchant-tabs': '../../../app/Actions/Dine/merchant-tabs.ts',
   'Actions/Dine/refund-allocation': '../../../app/Actions/Dine/refund-allocation.ts',
