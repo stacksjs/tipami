@@ -2048,7 +2048,7 @@ route.post('/manage/{slug}/items/{id}', async (request: any) => {
   if (!result.ok)
     return response.json({ message: result.reason }, 422)
 
-  return response.json({ data: { ok: true } })
+  return response.json({ data: result })
 })
 
 route.post('/manage/{slug}/hours', async (request) => {

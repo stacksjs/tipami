@@ -27,6 +27,8 @@ export interface ManageItem {
   section: string
 }
 
+export type SavedMenuItem = Pick<ManageItem, 'id' | 'priceCents' | 'description' | 'isAvailable'>
+
 export interface ManageView {
   business: {
     id: number
@@ -142,7 +144,7 @@ export async function updateItem(
   businessSlug: string,
   itemId: number,
   changes: { priceCents?: number, description?: string, isAvailable?: boolean },
-): Promise<{ ok: boolean, reason?: string }> {
+): Promise<{ ok: true, item: SavedMenuItem } | { ok: false, reason: string }> {
   const business = await db.selectFrom('businesses')
     .where('slug', '=', String(businessSlug))
     .select(['id'])
@@ -163,12 +165,12 @@ export async function updateItem(
   let nextPrice: number | undefined
 
   if (changes.priceCents !== undefined) {
-    const price = Math.round(Number(changes.priceCents))
+    const price = changes.priceCents
 
     // A free dish is a mistake far more often than an offer, and a negative one
     // always is.
-    if (!Number.isFinite(price) || price < 1 || price > 100_000)
-      return { ok: false, reason: 'A price between 0.01 and 1000 please.' }
+    if (!Number.isSafeInteger(price) || price < 1 || price > 100_000)
+      return { ok: false, reason: t('manage.price_invalid') }
 
     update.price = price
     nextPrice = price
@@ -192,9 +194,20 @@ export async function updateItem(
       .where('id', '=', Number(itemId))
       .where('business_id', '=', Number(business.id))
       .where('archived_at', 'is', null)
-      .returning('id').executeTakeFirst()
+      .returning(['id', 'price', 'description', 'is_available']).executeTakeFirst()
 
-    return updated ? { ok: true } : { ok: false, reason: t('menu_item.restore_first') }
+    if (!updated)
+      return { ok: false, reason: t('menu_item.restore_first') }
+
+    return {
+      ok: true,
+      item: {
+        id: Number(updated.id),
+        priceCents: Number(updated.price),
+        description: String(updated.description ?? ''),
+        isAvailable: Number(updated.is_available) === 1,
+      },
+    }
   }, sqliteWriteOptions())
 }
 

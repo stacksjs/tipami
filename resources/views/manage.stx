@@ -49,6 +49,7 @@ defineClientPayload({ holdCopy, heldBoxesLabel, manageLocale, tableMessages })
 const clientStrings = JSON.stringify({
   'common.save': t('common.save'),
   'common.saved': t('common.saved'),
+  'common.saving': t('common.saving'),
   'business.open': t('business.open'),
   'business.closed': t('business.closed'),
   'order.delivery': t('order.delivery'),
@@ -57,6 +58,8 @@ const clientStrings = JSON.stringify({
   'manage.off_the_menu': t('manage.off_the_menu', { count: '{count}' }),
   'manage.available_on': t('manage.available_on'),
   'manage.available_off': t('manage.available_off'),
+  'manage.price_invalid': t('manage.price_invalid'),
+  'manage.item_save_failed': t('manage.item_save_failed'),
   'manage.hours_save': t('manage.hours_save'),
   'manage.hours_saving': t('manage.hours_saving'),
   'manage.hours_conflict': t('manage.hours_conflict'),
@@ -312,7 +315,7 @@ const canonicalPath = '/manage'
 
             <p :if="!activeItems().length" class="mt-4 text-sm" style="color: var(--ink-soft)">{{ t('menu_item.empty') }}</p>
             <div class="mt-4 space-y-2">
-              <div :for="item in activeItems()" x-cloak class="p-1.5 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)">
+              <div :for="item in activeItems()" :key="item.id" x-cloak class="p-1.5 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)">
                 <div class="flex flex-wrap gap-4 items-center p-4 rounded-[calc(1.25rem-0.375rem)]">
                   <div class="flex-1 min-w-[200px]" :style="item.isAvailable ? '' : 'opacity: 0.5'">
                     <p class="font-medium text-[15px]">{{ item.name }}</p>
@@ -320,20 +323,24 @@ const canonicalPath = '/manage'
                   </div>
 
                   <label class="flex gap-2 items-center text-[13px]" style="color: var(--ink-soft)">
+                    <span class="sr-only">{{ t('menu_item.price') }} {{ item.name }}</span>
                     {{ view().business.currency === 'eur' ? '€' : '$' }}
                     <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      :value="(item.priceCents / 100).toFixed(2)"
-                      @input="prices.set({ ...prices(), [item.id]: $event.target.value })"
+                      type="text"
+                      inputmode="decimal"
+                      maxlength="12"
+                      :value="itemPriceText(item)"
+                      :disabled="menuEdits()[item.id]?.pending"
+                      :aria-invalid="menuEdits()[item.id]?.invalid || undefined"
+                      :aria-describedby="menuEdits()[item.id]?.error ? 'menu-item-error-' + item.id : undefined"
+                      @input="editItemPrice(item.id, $event.target.value)"
                       class="px-3 py-1.5 w-24 tabular-nums text-[14px] rounded-full"
                       style="background: var(--paper); border: 1px solid var(--line)"
                     >
                   </label>
 
-                  <button @click="savePrice(item)" class="px-4 py-2 text-[13px] rounded-full duration-500 transition-all" style="border: 1px solid var(--line); color: var(--ink-soft)">
-                    {{ savedId() === item.id ? say('common.saved', 'Saved') : say('common.save', 'Save') }}
+                  <button type="button" :disabled="menuEdits()[item.id]?.pending || menuEdits()[item.id]?.draft === undefined" @click="savePrice(item)" class="px-4 py-2 text-[13px] rounded-full duration-500 transition-all" style="border: 1px solid var(--line); color: var(--ink-soft)">
+                    {{ t('common.save') }}
                   </button>
 
                   <a :href="menuItemPath(item.id)" class="storefront-cta-small storefront-secondary">{{ t('menu_item.edit') }}</a>
@@ -342,13 +349,18 @@ const canonicalPath = '/manage'
                   </a>
 
                   <button
+                    type="button"
+                    :disabled="menuEdits()[item.id]?.pending"
                     @click="toggle(item)"
                     class="px-4 py-2 font-medium text-[13px] rounded-full duration-500 transition-all"
                     :style="item.isAvailable ? 'background: var(--accent-soft); color: var(--accent)' : 'background: var(--ink); color: var(--paper)'"
                   >{{ item.isAvailable ? say('manage.available_on', 'On') : say('manage.available_off', 'Off') }}</button>
                 </div>
 
-                <p :if="itemError() && erroredItem() === item.id" class="pb-3 px-4 text-[13px]" style="color: var(--accent)">{{ itemError() }}</p>
+                <p :if="menuEdits()[item.id]?.error" :id="'menu-item-error-' + item.id" role="alert" class="pb-3 px-4 text-[13px]" style="color: var(--accent)">{{ menuEdits()[item.id]?.error }}</p>
+                <p :if="menuEdits()[item.id]?.pending || menuEdits()[item.id]?.saved" role="status" class="pb-3 px-4 text-[13px]" style="color: var(--ink-soft)">
+                  {{ menuEdits()[item.id]?.pending ? say('common.saving', 'Saving…') : say('common.saved', 'Saved') }}
+                </p>
               </div>
             </div>
             <details :if="archivedItems().length" class="mt-5">
@@ -582,7 +594,9 @@ const canonicalPath = '/manage'
     </main>
 
     <script client>
+      import type { ManageItem, ManageView, SavedMenuItem } from '../../app/Actions/Merchant/manage'
       import type { merchantConnectStatus } from '../../app/Actions/Payment/merchant-connect'
+      import { parseMoneyTextToCents } from '@stacksjs/commerce/modifiers'
       import { say } from '../functions/i18n'
       import { ledgerAmount } from '../functions/ledger'
       import { apiGet, authToken, may, me, money, send } from '../functions/session'
@@ -823,9 +837,11 @@ const canonicalPath = '/manage'
         }
       }
 
-      // Edits in flight, keyed by id, so a field the merchant has typed into
-      // is not thrown away when the list re-renders.
-      const prices = state({})
+      type MenuEdit = { draft?: string, pending?: boolean, saved?: boolean, invalid?: boolean, error?: string }
+      const menuEdits = state<Record<number, MenuEdit>>({})
+      const priceFormat = new Intl.NumberFormat(manageLocale, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      let menuActive = true
+      onDestroy(() => { menuActive = false })
       const hourDrafts = state({})
       const hasRecordedHours = derived(() => (view()?.hours ?? []).some(day => day.recorded))
       const hourDays = derived(() => (view()?.hours ?? []).map(day => ({
@@ -835,9 +851,6 @@ const canonicalPath = '/manage'
       })))
       let nextShiftKey = 0
 
-      const savedId = state(0)
-      const itemError = state('')
-      const erroredItem = state(0)
       const modeError = state('')
       const promos = state([])
       const promoDraft = state({ code: '', type: 'percentage', value: '', minimum: '', limit: '', error: '', saving: false })
@@ -1309,35 +1322,71 @@ const canonicalPath = '/manage'
         season.set(response.ok ? (await response.json()).data : null)
       }
 
-      async function toggle(item) {
-        const response = await send(`/api/manage/${slug()}/items/${item.id}`, { isAvailable: !item.isAvailable })
-
-        if (!response.ok) {
-          erroredItem.set(item.id)
-          itemError.set((await response.json()).message)
-          return
-        }
-
-        itemError.set('')
-        load()
+      function itemPriceText(item: ManageItem) {
+        return menuEdits()[item.id]?.draft ?? priceFormat.format(item.priceCents / 100)
       }
 
-      async function savePrice(item) {
-        const typed = prices()[item.id]
-        const cents = Math.round(Number(typed === undefined ? item.priceCents / 100 : typed) * 100)
+      function setMenuEdit(id: number, changes: Partial<MenuEdit>) {
+        menuEdits.update(edits => ({ ...edits, [id]: { ...edits[id], ...changes } }))
+      }
 
-        const response = await send(`/api/manage/${slug()}/items/${item.id}`, { priceCents: cents })
+      function editItemPrice(id: number, draft: string) {
+        setMenuEdit(id, { draft, saved: false, error: '', invalid: false })
+      }
 
-        if (!response.ok) {
-          erroredItem.set(item.id)
-          itemError.set((await response.json()).message)
+      function toggle(item: ManageItem) {
+        void saveMenuItem(item.id, { isAvailable: !item.isAvailable })
+      }
+
+      function savePrice(item: ManageItem) {
+        const draft = menuEdits()[item.id]?.draft
+        if (draft === undefined || menuEdits()[item.id]?.pending)
+          return
+        const priceCents = parseMoneyTextToCents(draft)
+        if (priceCents === null || priceCents < 1 || priceCents > 100_000) {
+          setMenuEdit(item.id, { invalid: true, error: say('manage.price_invalid', 'Enter a price from 0.01 to 1000 with at most two decimal places.') })
           return
         }
+        void saveMenuItem(item.id, { priceCents })
+      }
 
-        itemError.set('')
-        savedId.set(item.id)
-        setTimeout(() => savedId.set(0), 2000)
-        load()
+      async function saveMenuItem(id: number, changes: { priceCents?: number, isAvailable?: boolean }) {
+        if (menuEdits()[id]?.pending)
+          return
+        const business = slug()
+        const token = authToken()
+        const current = () => menuActive && slug() === business && authToken() === token
+        const failure = say('manage.item_save_failed', 'Could not save the item. Try again.')
+        setMenuEdit(id, { pending: true, saved: false, error: '', invalid: false })
+        try {
+          const response = await send(`/api/manage/${encodeURIComponent(business)}/items/${id}`, changes)
+          const payload = await response.json().catch(() => ({})) as { data?: { item?: SavedMenuItem }, message?: string }
+          if (!current())
+            return
+          const saved = payload.data?.item
+          if (!response.ok || saved?.id !== id) {
+            setMenuEdit(id, { error: payload.message || failure })
+            return
+          }
+          view.update((previous: ManageView | null) => {
+            if (!previous || previous.business.slug !== business)
+              return previous
+            const items = previous.items.map(item => item.id === saved.id ? { ...item, ...saved } : item)
+            const unavailable = items.filter(item => !item.archived && !item.isAvailable).length
+            return { ...previous, items, counts: { ...previous.counts, unavailable } }
+          })
+          if (changes.priceCents !== undefined)
+            setMenuEdit(id, { draft: undefined })
+          setMenuEdit(id, { saved: true })
+        }
+        catch {
+          if (current())
+            setMenuEdit(id, { error: failure })
+        }
+        finally {
+          if (current())
+            setMenuEdit(id, { pending: false })
+        }
       }
 
       function hourState(day, changes) {

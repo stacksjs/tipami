@@ -1065,6 +1065,8 @@ courier_payout:
   unavailable: Der Auszahlungsstatus von Stripe ist vorübergehend nicht verfügbar.
 
 manage:
+  price_invalid: "Gib einen Preis von 0,01 bis 1000 mit höchstens zwei Nachkommastellen ein."
+  item_save_failed: "Der Artikel konnte nicht gespeichert werden. Versuche es erneut."
   orders_and_boxes: Bestellungen und Kisten
   who_delivers: Wer liefert neue Bestellungen?
   own_delivery: Dein Team

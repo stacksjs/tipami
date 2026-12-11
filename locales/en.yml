@@ -1066,6 +1066,8 @@ courier_payout:
   unavailable: Stripe payout status is temporarily unavailable.
 
 manage:
+  price_invalid: "Enter a price from 0.01 to 1000 with at most two decimal places."
+  item_save_failed: "Could not save the item. Try again."
   orders_and_boxes: Orders and boxes
   who_delivers: Who delivers new orders?
   own_delivery: Your team

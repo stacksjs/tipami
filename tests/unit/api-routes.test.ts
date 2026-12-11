@@ -1543,8 +1543,12 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post(path, {
       revision: cleared.revision, groups: [{ ...draft, options: [{ ...draft.options[0], delta: -900 }] }],
     }, merchant)).status).toBe(200)
-    expect((await post(`/manage/a-shop/items/${productId}`, { priceCents: 900 }, merchant)).status).toBe(422)
-    expect((await post(`/manage/a-shop/items/${productId}`, { priceCents: 901 }, merchant)).status).toBe(200)
+    const quickEdit = `/manage/a-shop/items/${productId}`
+    expect((await post(quickEdit, { priceCents: 900 }, merchant)).status).toBe(422)
+    expect((await post(quickEdit, { priceCents: 900.6 }, merchant)).status).toBe(422)
+    const edited = await post(quickEdit, { priceCents: 901 }, merchant)
+    expect(edited.status).toBe(200)
+    expect(edited.body.data).toMatchObject({ ok: true, item: { id: productId, priceCents: 901, isAvailable: true } })
   })
 
   test('only a restaurant manager can request its share refund and operations can see its review', async () => {

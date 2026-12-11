@@ -1065,6 +1065,8 @@ courier_payout:
   unavailable: De uitbetalingsstatus van Stripe is tijdelijk niet beschikbaar.
 
 manage:
+  price_invalid: "Voer een prijs van 0,01 tot 1000 in met maximaal twee decimalen."
+  item_save_failed: "Het gerecht kon niet worden opgeslagen. Probeer het opnieuw."
   orders_and_boxes: Bestellingen en boxen
   who_delivers: Wie bezorgt nieuwe bestellingen?
   own_delivery: Je team
