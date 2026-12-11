@@ -588,7 +588,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const userId = await signedInUserId(request)
     if (!userId)
       return response.json({ message: 'Sign in first.' }, 401)
-    return response.json({ data: await userCuratedLists(userId) })
+    return Response.json({ data: await userCuratedLists(userId) }, { headers: { 'Cache-Control': 'private, no-store' } })
   })
 
   route.post('/lists', async (request: any) => {
@@ -611,9 +611,10 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const slug = String(request?.getParam?.('slug') ?? '')
     const userId = await signedInUserId(request)
     const list = await publicCuratedList(slug, userId)
-    if (!list)
-      return response.json({ message: 'List not found.' }, 404)
-    return response.json({ data: list })
+    const headers = { 'Cache-Control': 'private, no-store' }
+    return list
+      ? Response.json({ data: list }, { headers })
+      : Response.json({ message: 'List not found.' }, { status: 404, headers })
   })
 
   route.post('/lists/{slug}/items', async (request: any) => {

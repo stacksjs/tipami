@@ -221,6 +221,7 @@ jobs:
           bun tests/acceptance/storefront-home-active-order.ts "$APP_URL"
           bun tests/acceptance/storefront-tracking-retry.ts "$APP_URL"
           bun tests/acceptance/storefront-share-links.ts "$APP_URL"
+          bun tests/acceptance/storefront-private-lists.ts "$APP_URL"
 
   deploy:
     name: Deploy verified main revision

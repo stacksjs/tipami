@@ -1,19 +1,26 @@
 <script server>
 /*
- * A list somebody made public: places, in their order, with why each is on it,
- * plotted on a numbered ts-maps food crawl map with interactive owner editing,
- * visitor cloning, and curator following.
+ * A food list with ordered places, notes, a map, and owner editing.
+ * Only public details are included in the server document.
  */
+import { Auth, mfaEnrollmentPending } from '@stacksjs/auth'
+import { authCookieName } from '@stacksjs/auth/cookie'
 import { currentLocale, t } from '../../../app/Actions/Locale/translate'
 import { visualFor } from '../../../app/Actions/Business/identity'
-import { publicCuratedList } from '../../../app/Actions/Social/lists'
+import { requestCookie } from '../../../app/Actions/Request/context'
+import { ownsPrivateCuratedList, publicCuratedList } from '../../../app/Actions/Social/lists'
 import { ensureProfile } from '../../../app/Actions/Social/profile'
 
 const includeMapStyles = true
 const listSlug = String(params.slug ?? '')
 const list = listSlug ? await publicCuratedList(listSlug, null) : null
-if (!list)
+const sessionToken = list || !listSlug ? null : requestCookie(authCookieName())
+const owner = sessionToken ? await Auth.getUserFromToken(sessionToken) : null
+const ownerId = Number(owner?.id)
+const privateOwner = ownerId > 0 && !await mfaEnrollmentPending(ownerId) && await ownsPrivateCuratedList(listSlug, ownerId)
+if (!list && !privateOwner)
   setResponseStatus(404)
+setResponseHeader('Cache-Control', 'private, no-store')
 
 const prefix = currentLocale() === 'en' ? '' : `/${currentLocale()}`
 const authorProfile = list ? await ensureProfile(list.authorUserId) : null
@@ -92,7 +99,7 @@ const clientStrings = JSON.stringify({
   'common.error': t('common.error'),
 })
 
-const pageTitle = list ? `${list.title} - Tipami` : `${t('list.not_found_title')} - Tipami`
+const pageTitle = list ? `${list.title} - Tipami` : `${t(privateOwner ? 'social.your_lists_title' : 'list.not_found_title')} - Tipami`
 const pageDescription = list?.description || t('list.meta_description')
 const canonicalPath = `/lists/${listSlug}`
 const ogImage = list ? `/api/og/list/${encodeURIComponent(listSlug)}.jpg` : '/social/community.jpg'
@@ -128,7 +135,8 @@ const initialPayload = JSON.stringify({
   title: list?.title ?? '',
   description: list?.description ?? '',
   city: list?.city ?? '',
-  isPublic: list?.isPublic ?? true,
+  isPublic: list?.isPublic ?? false,
+  privateOwner,
   authorHandle,
   savedPath: `${prefix}/saved`,
 })
@@ -149,26 +157,51 @@ const initialPayload = JSON.stringify({
       <div id="list-page-meta" hidden data-payload="{{ initialPayload }}"></div>
 
       <div class="pb-24 pt-12 sm:pb-40">
-        @if (list)
+        @if (list || privateOwner)
+          @if (privateOwner)
+            <p :if="privateStatus() === 'loading'" role="status" class="storefront-empty">{{ t('common.loading') }}</p>
+            <div :if="privateStatus() === 'unavailable'" x-cloak class="storefront-empty">
+              <p role="status">{{ t('common.error') }}</p>
+              <button type="button" class="storefront-cta" @click="hydrateViewer()">{{ t('common.retry') }}</button>
+            </div>
+            <div :if="privateStatus() === 'missing'" x-cloak class="storefront-empty">
+              <h3>{{ t('list.not_found_title') }}</h3>
+              <p>{{ t('list.not_found_body') }}</p>
+              <a href="{{ prefix }}/saved" class="storefront-cta">{{ t('nav.saved') }}</a>
+            </div>
+            <div :if="privateEntry()" x-cloak>
+          @endif
           <nav class="flex flex-wrap gap-1.5 items-center mb-4 text-[13px]" style="color: var(--ink-soft)" aria-label="Breadcrumb">
-            <a href="{{ communityHref }}" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">
-              <i class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
-              <span>{{ t('nav.community') }}</span>
-            </a>
-            @if (list.city)
-              <span aria-hidden="true">/</span>
-              <span>{{ list.city }}</span>
+            @if (privateOwner)
+              <a href="{{ prefix }}/saved" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">
+                <i class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
+                {{ t('nav.saved') }}
+              </a>
+            @else
+              <a href="{{ communityHref }}" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">
+                <i class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
+                <span>{{ t('nav.community') }}</span>
+              </a>
+              @if (list?.city)
+                <span aria-hidden="true">/</span>
+                <span>{{ list?.city }}</span>
+              @endif
             @endif
             <span aria-hidden="true">/</span>
-            <span aria-current="page" class="font-medium truncate" style="color: var(--ink)">{{ listTitle }}</span>
+            <span aria-current="page" class="font-medium truncate" style="color: var(--ink)" :text="title()">{{ listTitle }}</span>
           </nav>
 
           <p class="storefront-eyebrow">
             <i class="h-3.5 w-3.5 i-hugeicons-bookmark-02" aria-hidden="true"></i>
-            {{ listMeta }}
+            @if (privateOwner)
+              <span :if="!isPublic()">{{ t('list.private_badge') }}</span>
+              <span :if="privateEntry()?.city" :text="privateEntry()?.city"></span>
+            @else
+              {{ listMeta }}
+            @endif
           </p>
-          <h1 class="mt-3 storefront-heading" :text="title() || '{{ listTitle }}'">{{ listTitle }}</h1>
-          <p :if="description()" class="mt-3 max-w-xl leading-relaxed text-[16px]" style="color: var(--ink-soft)" :text="description()">{{ list.description }}</p>
+          <h1 class="mt-3 storefront-heading" :text="title()">{{ listTitle }}</h1>
+          <p :if="description()" class="mt-3 max-w-xl leading-relaxed text-[16px]" style="color: var(--ink-soft)" :text="description()">{{ list?.description ?? '' }}</p>
 
           <div class="flex flex-wrap gap-3 items-center justify-between mt-5">
             <p class="text-[14px]" style="color: var(--ink-soft)">
@@ -200,7 +233,7 @@ const initialPayload = JSON.stringify({
               @endif
 
               <button
-                :if="signedIn() && !isMine()"
+                :if="isPublic() && signedIn() && !isMine()"
                 x-cloak
                 type="button"
                 class="pill"
@@ -306,6 +339,7 @@ const initialPayload = JSON.stringify({
             </section>
           @endif
 
+          @if (list)
           <ol class="curated-items">
             @foreach (items as item)
               <li :if="!removedSlugs().includes('{{ item.slug }}')">
@@ -341,6 +375,36 @@ const initialPayload = JSON.stringify({
               </li>
             @endforeach
           </ol>
+          @endif
+
+          @if (privateOwner)
+            <section :if="privateMapStops().length > 0" class="mt-8" aria-label="{{ t('social.list_map_title') }}">
+              <h2 class="mb-2.5 font-semibold text-[13px] tracking-[0.12em] uppercase" style="color: var(--ink-soft)">{{ t('social.list_map_title') }}</h2>
+              <div ref="privateCrawlMap" class="list-crawl-map"></div>
+            </section>
+            <ol class="curated-items">
+              <li :for="(item, index) in privateEntry()?.items ?? []" :key="item.slug">
+                <div class="flex gap-2 items-start">
+                  <a :href="placePath(item.slug)" class="flex-1 curated-item">
+                    <span class="curated-number" aria-hidden="true">{{ index + 1 }}</span>
+                    <div class="cover" :data-blur="item.photoBlur" :style="'--h: ' + item.hue + '; --h2: ' + item.hueEnd">
+                      <img class="cover-photo" :src="item.photo" :srcset="item.photoSrcset" sizes="96px" alt="" loading="lazy" decoding="async" width="160" height="160">
+                    </div>
+                    <div class="min-w-0">
+                      <h2>{{ item.name }}</h2>
+                      <p>{{ [item.cuisine, item.city].filter(Boolean).join(' · ') }}</p>
+                      <p :if="item.note" class="mt-1.5" style="color: var(--ink)">{{ item.note }}</p>
+                      <p :if="item.recommendedDish" class="curated-dish">{{ item.recommendedDish }}</p>
+                    </div>
+                  </a>
+                  <button type="button" class="shrink-0 mt-3 px-2.5 py-1.5 text-[12px] border rounded-full" style="border-color: var(--line); color: var(--ink-soft)" :disabled="busy()" @click="removeStop(item.slug)">
+                    {{ t('social.remove_from_list') }}
+                  </button>
+                </div>
+              </li>
+            </ol>
+            </div>
+          @endif
         @else
           <div class="storefront-empty">
             <i class="h-8 w-8 i-hugeicons-bookmark-02" aria-hidden="true"></i>
@@ -353,21 +417,27 @@ const initialPayload = JSON.stringify({
     </main>
 
     <script client lang="ts">
-      import { listPath } from '../../functions/activity'
+      import type { CuratedListView } from '../../../app/Actions/Social/lists'
+      import { listPath, placePath } from '../../functions/activity'
       import { say } from '../../functions/i18n'
       import { ACCOUNT_CHANGED, apiGet, authToken, discard, patch, send } from '../../functions/session'
-      import { mountListCrawlMapById, readDomJsonPayload } from '../../lib/list-crawl-map'
+      import { mountListCrawlMap, mountListCrawlMapById, readDomJsonPayload } from '../../lib/list-crawl-map'
 
       const initial = readDomJsonPayload<Record<string, unknown>>('list-page-meta', {})
       const slug = String(initial.slug || '')
       const authorHandle = String(initial.authorHandle || '')
       const savedPath = String(initial.savedPath || '/saved')
+      const privateEntry = state<CuratedListView | null>(null)
+      const privateStatus = state<'loading' | 'ready' | 'missing' | 'unavailable'>('loading')
+      const privateCrawlMap = useRef('privateCrawlMap')
+      let privateMap: ReturnType<typeof mountListCrawlMap> = null
+      let privateRequest: AbortController | undefined
 
       const title = state(String(initial.title || ''))
       const description = state(String(initial.description || ''))
       const signedIn = state(Boolean(authToken()))
       const isMine = state(false)
-      const isPublic = state(initial.isPublic !== false)
+      const isPublic = state(initial.isPublic === true)
       const followingAuthor = state(false)
       const editing = state(false)
       const editTitle = state(String(initial.title || ''))
@@ -380,10 +450,91 @@ const initialPayload = JSON.stringify({
       const problem = state('')
 
       const disposeMap = mountListCrawlMapById('list-crawl-map')
-      onDestroy(disposeMap)
+      onDestroy(() => {
+        disposeMap()
+        privateRequest?.abort()
+        privateMap?.remove()
+      })
+
+      const privateMapStops = derived(() => (privateEntry()?.items ?? []).flatMap((item, index) => {
+        const { latitude, longitude } = item
+        if (latitude == null || longitude == null || !Number.isFinite(latitude) || !Number.isFinite(longitude))
+          return []
+        return [{
+          number: index + 1, slug: item.slug, name: item.name, path: placePath(item.slug),
+          meta: [item.cuisine, item.city].filter(Boolean).join(' · '), dish: item.recommendedDish,
+          latitude, longitude,
+        }]
+      }))
+
+      function updatePrivateMap() {
+        privateMap?.remove()
+        privateMap = null
+        const entry = privateEntry()
+        void nextTick(() => {
+          if (!privateRequest?.signal.aborted && entry && privateEntry() === entry && privateCrawlMap.current)
+            privateMap = mountListCrawlMap(privateCrawlMap.current, privateMapStops())
+        })
+      }
+
+      function showList(data: CuratedListView) {
+        title.set(data.title)
+        description.set(data.description)
+        isPublic.set(data.isPublic)
+        editTitle.set(data.title)
+        editDescription.set(data.description)
+        editCity.set(data.city)
+        editPublic.set(data.isPublic)
+      }
+
+      async function hydratePrivateList() {
+        privateRequest?.abort()
+        const controller = new AbortController()
+        privateRequest = controller
+        privateEntry.set(null)
+        isMine.set(false)
+        editing.set(false)
+        problem.set('')
+        notice.set('')
+        privateStatus.set('loading')
+        updatePrivateMap()
+        try {
+          const response = await apiGet(`/api/lists/${encodeURIComponent(slug)}`, 'no-store', controller.signal)
+          if (controller.signal.aborted)
+            return
+          if (response.status === 404 || response.status === 401 || response.status === 403) {
+            privateStatus.set('missing')
+            return
+          }
+          if (!response.ok) {
+            privateStatus.set('unavailable')
+            return
+          }
+          const { data }: { data: CuratedListView } = await response.json()
+          if (controller.signal.aborted)
+            return
+          if (!data.isMine) {
+            privateStatus.set('missing')
+            return
+          }
+          showList(data)
+          isMine.set(true)
+          privateEntry.set(data)
+          privateStatus.set('ready')
+          updatePrivateMap()
+        }
+        catch {
+          if (!controller.signal.aborted)
+            privateStatus.set('unavailable')
+        }
+      }
 
       async function hydrateViewer() {
         signedIn.set(Boolean(authToken()))
+        if (initial.privateOwner) {
+          await hydratePrivateList()
+          return
+        }
         if (!slug || !signedIn()) {
           isMine.set(false)
           followingAuthor.set(false)
@@ -462,10 +613,12 @@ const initialPayload = JSON.stringify({
             problem.set(say('common.error', 'Something went wrong.'))
             return
           }
-          const body = await res.json()
-          title.set(String(body?.data?.title || editTitle().trim()))
-          description.set(String(body?.data?.description || ''))
-          isPublic.set(body?.data?.isPublic ?? editPublic())
+          const { data }: { data: CuratedListView } = await res.json()
+          if (data.isPublic !== isPublic())
+            invalidateRoute(listPath(slug))
+          showList(data)
+          if (privateEntry())
+            privateEntry.set(data)
           editing.set(false)
           notice.set(say('social.list_save', 'Save list'))
         }
@@ -481,8 +634,16 @@ const initialPayload = JSON.stringify({
         problem.set('')
         try {
           const res = await discard(`/api/lists/${encodeURIComponent(slug)}/items/${encodeURIComponent(businessSlug)}`)
-          if (res.ok)
-            removedSlugs.update(list => [...list, businessSlug])
+          if (res.ok) {
+            const data = privateEntry()
+            if (data) {
+              privateEntry.set({ ...data, items: data.items.filter(item => item.slug !== businessSlug) })
+              updatePrivateMap()
+            }
+            else {
+              removedSlugs.update(list => [...list, businessSlug])
+            }
+          }
           else
             problem.set(say('common.error', 'Something went wrong.'))
         }

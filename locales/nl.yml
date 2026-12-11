@@ -2615,6 +2615,7 @@ community:
   answers_count: "{count} antwoorden"
 
 list:
+  private_badge: "Privélijst"
   by: "Een lijst van {name}"
   order: "Bestel: {dish}"
   meta_description: "Een lijst met plekken op Tipami."

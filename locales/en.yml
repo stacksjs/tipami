@@ -2617,6 +2617,7 @@ community:
   answers_count: "{count} answers"
 
 list:
+  private_badge: "Private list"
   by: "A list by {name}"
   order: "Order: {dish}"
   meta_description: "A list of places on Tipami."

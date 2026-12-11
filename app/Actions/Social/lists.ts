@@ -393,6 +393,16 @@ export async function publicCuratedList(listSlug: string, viewerUserId: number |
   return await loadListView(listSlug, viewerUserId)
 }
 
+export async function ownsPrivateCuratedList(slug: string, userId: number): Promise<boolean> {
+  const row = await db.selectFrom('curated_lists')
+    .select('id')
+    .where('slug', '=', slug)
+    .where('user_id', '=', userId)
+    .where('is_public', '=', 0)
+    .executeTakeFirst()
+  return Boolean(row)
+}
+
 export async function userCuratedLists(userId: number): Promise<Array<{ slug: string, title: string, city: string, itemCount: number, isPublic: boolean }>> {
   const rows = await db.unsafe(`
     SELECT cl.slug, cl.title, cl.city, cl.is_public,
