@@ -39,9 +39,9 @@ const config: LintConfig = {
       // their own dev and build verification.
       'stx-config-keys': 2,
 
-      // Two templates still carry a <style> block; the destination is
-      // config/css.ts preflights.
-      'style-block': 2,
+      // The bundled mobile offline page embeds its stylesheet so it can
+      // render when the storefront and its assets are unreachable.
+      'style-block': 1,
 
       // coming-soon.stx and index.stx are still imperative.
       'dom-guard': 3,

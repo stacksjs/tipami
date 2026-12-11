@@ -246,19 +246,3 @@ async function save() {
 
 load()
 </script>
-
-<style>
-.menu-options-muted { color: var(--ink-soft); }
-.menu-options-panel { background: var(--paper-raised); border: 1px solid var(--line); }
-.menu-options-choice { border: 1px solid var(--line); }
-.menu-options-panel input:not([type="checkbox"]) {
-  min-width: 0;
-  min-height: 2.75rem;
-  width: 100%;
-  border: 1px solid var(--control-rim);
-  border-radius: .75rem;
-  padding: .5rem .75rem;
-  background: var(--paper);
-}
-.menu-options-panel input[type="checkbox"] { accent-color: var(--accent); }
-</style>

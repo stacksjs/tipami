@@ -328,22 +328,6 @@ const canonicalPath = '/kitchen'
       </dialog>
     </main>
 
-    <style>
-      dialog[aria-labelledby="kitchen-cancel-title"] {
-        width: min(28rem, calc(100% - 2rem));
-        margin: auto;
-        background: var(--paper);
-        color: var(--ink);
-        border-color: var(--line);
-      }
-      dialog[aria-labelledby="kitchen-cancel-title"]::backdrop {
-        background: rgb(14 11 9 / 62%);
-      }
-      dialog[aria-labelledby="kitchen-cancel-title"] button:disabled {
-        opacity: 0.6;
-      }
-    </style>
-
     <script client>
       import { say } from '../functions/i18n'
       import { scheduledTimeLabel } from '../lib/order-time'

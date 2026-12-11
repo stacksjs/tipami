@@ -292,19 +292,3 @@ async function setArchived(archived) {
 
 load()
 </script>
-
-<style>
-.menu-item-panel { background: var(--paper-raised); border-color: var(--line); }
-.menu-item-panel label { display: grid; gap: .375rem; min-width: 0; font-size: .875rem; font-weight: 500; }
-.menu-item-panel :is(input, textarea, select) {
-  min-width: 0;
-  min-height: 2.75rem;
-  width: 100%;
-  border: 1px solid var(--control-rim);
-  border-radius: .75rem;
-  padding: .5rem .75rem;
-  background: var(--paper);
-  font-weight: 400;
-}
-.menu-item-panel textarea { resize: vertical; }
-</style>

@@ -8011,3 +8011,84 @@ input[type='search']::-webkit-search-results-decoration {
   height: 3rem;
   border-radius: 1rem;
 }
+
+/* Footer links and preferences */
+.footer-link {
+  color: var(--ink);
+  border-radius: .35rem;
+  transition: color 200ms var(--ease-out);
+}
+
+.footer-link:hover {
+  color: var(--action);
+}
+
+.lang-option {
+  color: var(--ink-soft);
+  background: transparent;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.lang-option:hover:not([aria-current='true']):not([aria-pressed='true']) {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+
+.lang-option:active {
+  transform: scale(.97);
+}
+
+.lang-option[aria-current='true'],
+.lang-option[aria-pressed='true'] {
+  background: var(--sel);
+  color: var(--sel-ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-rest);
+}
+
+/* Kitchen order cancellation */
+dialog[aria-labelledby="kitchen-cancel-title"] {
+  width: min(28rem, calc(100% - 2rem));
+  margin: auto;
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+dialog[aria-labelledby="kitchen-cancel-title"]::backdrop {
+  background: rgb(14 11 9 / 62%);
+}
+dialog[aria-labelledby="kitchen-cancel-title"] button:disabled {
+  opacity: 0.6;
+}
+
+/* Merchant menu item editor */
+.menu-item-panel { background: var(--paper-raised); border-color: var(--line); }
+.menu-item-panel label { display: grid; gap: .375rem; min-width: 0; font-size: .875rem; font-weight: 500; }
+.menu-item-panel :is(input, textarea, select) {
+  min-width: 0;
+  min-height: 2.75rem;
+  width: 100%;
+  border: 1px solid var(--control-rim);
+  border-radius: .75rem;
+  padding: .5rem .75rem;
+  background: var(--paper);
+  font-weight: 400;
+}
+.menu-item-panel textarea { resize: vertical; }
+
+/* Merchant menu option editor */
+.menu-options-muted { color: var(--ink-soft); }
+.menu-options-panel { background: var(--paper-raised); border: 1px solid var(--line); }
+.menu-options-choice { border: 1px solid var(--line); }
+.menu-options-panel input:not([type="checkbox"]) {
+  min-width: 0;
+  min-height: 2.75rem;
+  width: 100%;
+  border: 1px solid var(--control-rim);
+  border-radius: .75rem;
+  padding: .5rem .75rem;
+  background: var(--paper);
+}
+.menu-options-panel input[type="checkbox"] { accent-color: var(--accent); }
