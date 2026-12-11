@@ -481,7 +481,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     const checkMs = scheduledFor ? Date.parse(scheduledFor) : at.getTime()
     const untilMs = Date.parse(pausedUntil)
     if (!Number.isFinite(checkMs) || checkMs <= untilMs)
-      return { ok: false, reason: `${business.name} has temporarily paused new orders.`, code: 'kitchen_paused' }
+      return { ok: false, reason: t('checkout.kitchen_paused', { business: String(business.name) }), code: 'kitchen_paused' }
   }
 
   const busyBump = Math.max(0, Number(business.busy_prep_bump_minutes ?? 0) || 0)

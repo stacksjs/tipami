@@ -394,7 +394,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     let receipt: NativeReceipt
     try {
       result = await session.send('/api/orders', 'POST', placement)
-      if (result.status === 422)
+      if (result.status === 422 || (result.status === 409 && result.body?.code === 'kitchen_paused'))
         await write({ ...stored, placement: null })
       receipt = data<NativeReceipt>(result, 'Could not check whether your order was placed. Try again.')
     }

@@ -1750,6 +1750,7 @@ checkout:
   address_no_match: We could not find an exact match. Check the street, number and city.
   address_unconfirmed: Confirm your delivery address before placing the order.
   market_orders_paused: New orders are paused in this area.
+  kitchen_paused: "{business} has temporarily paused new orders."
   address_outside_delivery: "{business} does not deliver to this address."
   label_it: Label it (home, work)
   save_it: Save address

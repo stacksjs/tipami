@@ -2079,8 +2079,9 @@ describe('what a signed-in stranger still may not do', () => {
     expect(await alerts.read()).toBe(false)
   })
 
-  test.each(['available', 'not committed yet', 'unavailable'] as const)('German native checkout recovers a lost placement reply with its first receipt lookup %s', async (lookup) => {
-    const { productId } = shopWithADish()
+  test.each(['available', 'not committed yet', 'unavailable', 'kitchen paused'] as const)('German native checkout handles an interrupted or rejected placement: %s', async (lookup) => {
+    const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
+    const { productId } = shopWithADish({ team_id: teamId })
     const token = await signIn(['customer'])
     const origin = 'https://tipami.example.invalid'
     const credentials: Record<string, string> = { 'tipami.visitor': 'nativecheckoutbuyer1' }
@@ -2103,7 +2104,7 @@ describe('what a signed-in stranger still may not do', () => {
     })
     let quotedTotal: number | undefined
     let placed: { orderId: number, trackingToken: string } | undefined
-    let placements = 0
+    const placements: { key: string, status: number }[] = []
     let receiptLookups = 0
     const mount = () => mountNativeScreen(compiled.code, 'Checkout', {
       appURL: origin,
@@ -2130,7 +2131,12 @@ describe('what a signed-in stranger still may not do', () => {
         if (path === '/api/orders/quote' && result.ok)
           quotedTotal = body.data.totalCents
         if (path === '/api/orders' && init.method === 'POST') {
-          placements++
+          placements.push({ key: JSON.parse(String(init.body)).placementKey, status: result.status })
+          if (lookup === 'kitchen paused') {
+            if (result.ok)
+              placed = body.data
+            return nativeStatus(result.status, body)
+          }
           expect(result.status).toBe(201)
           placed = body.data
           throw new Error('Connection closed before checkout received its receipt')
@@ -2147,9 +2153,37 @@ describe('what a signed-in stranger still may not do', () => {
       screen.press(screen.byTestID('native-quote-order')!)
       await screen.waitFor(() => quotedTotal !== undefined && Boolean(button('Bestellung aufgeben'))
         && screen.texts().includes(`Gesamt · ${nativeMoney(quotedTotal, '$', 'de')}`), 'pickup quote retains the market currency', 4_000)
+      const merchant = lookup === 'kitchen paused'
+        ? { authorization: `Bearer ${await signIn(['merchant'], 'paused-kitchen@example.invalid')}` }
+        : null
+      if (merchant) {
+        const user = database.connection().query<{ id: number }, [string]>('SELECT id FROM users WHERE email = ?').get('paused-kitchen@example.invalid')!
+        database.seed('team_members', [{ team_id: teamId, user_id: user.id, role: 'owner', status: 'active' }])
+        expect((await post('/merchant/a-shop/busy-mode', { pauseMinutes: 30 }, merchant)).status).toBe(200)
+      }
       screen.press(screen.byTestID('native-place-order')!)
       await screen.waitFor(() => Boolean(screen.byTestID('native-place-confirm')), 'the order waits for a last look')
       screen.press(screen.byTestID('native-place-confirm')!)
+      if (merchant) {
+        await screen.waitFor(() => placements[0]?.status === 409 && !screen.byTestID('native-check-submitted-order')
+          && screen.texts().includes('A Shop nimmt vorübergehend keine neuen Bestellungen an.')
+          && Boolean(button('Gesamtbetrag prüfen')),
+          'a definitive pause reopens the basket for review', 4_000)
+        expect(await nativeCheckout(api, host, 'a-shop').read()).toMatchObject({
+          placement: null, receipt: null, basket: [{ productId, quantity: 1 }],
+        })
+        assertDatabaseCount('orders', 0)
+        assertDatabaseCount('order_idempotency', 0)
+        expect((await post('/merchant/a-shop/busy-mode', { pauseMinutes: 0 }, merchant)).status).toBe(200)
+        quotedTotal = undefined
+        screen.press(screen.byTestID('native-quote-order')!)
+        await screen.waitFor(() => quotedTotal !== undefined && Boolean(button('Bestellung aufgeben'))
+          && screen.texts().includes(`Gesamt · ${nativeMoney(quotedTotal, '$', 'de')}`), 'fresh review after the kitchen resumes', 4_000)
+        screen.press(screen.byTestID('native-place-order')!)
+        await screen.waitFor(() => screen.byTestID('native-place-review')?.style.display !== 'none'
+          && Boolean(screen.byTestID('native-place-confirm')), 'the new review awaits confirmation')
+        screen.press(screen.byTestID('native-place-confirm')!)
+      }
       if (lookup === 'unavailable') {
         await screen.waitFor(() => Boolean(placed && button('Bestellung prüfen')), 'receipt recovery after lost reply', 4_000)
         const unconfirmed = 'Wir konnten deine Bestellung noch nicht bestätigen. Prüfe den Status, bevor du erneut bestellst.'
@@ -2163,8 +2197,10 @@ describe('what a signed-in stranger still may not do', () => {
       }
       await screen.waitFor(() => Boolean(placed && screen.requests.includes(`POST /api/payment/${placed.orderId}/native`)), 'original receipt is checked for payment', 10_000)
       await screen.settle()
-      expect(placements).toBe(1)
-      expect(receiptLookups).toBe(lookup === 'available' ? 1 : 2)
+      expect(placements.map(attempt => attempt.status)).toEqual(merchant ? [409, 201] : [201])
+      if (merchant)
+        expect(placements[0]?.key).not.toBe(placements[1]?.key)
+      expect(receiptLookups).toBe(merchant ? 0 : lookup === 'available' ? 1 : 2)
       const restored = await nativeCheckout(api, host, 'a-shop').read()
       expect(restored).toMatchObject({ placement: null, basket: [], receipt: placed })
       expect((await get(`/orders/track/${placed!.trackingToken}`)).status).toBe(200)

@@ -1749,6 +1749,7 @@ checkout:
   address_no_match: We konden geen exacte overeenkomst vinden. Controleer de straat, het huisnummer en de plaats.
   address_unconfirmed: Bevestig je bezorgadres voordat je bestelt.
   market_orders_paused: Nieuwe bestellingen zijn in dit gebied gepauzeerd.
+  kitchen_paused: "{business} neemt tijdelijk geen nieuwe bestellingen aan."
   address_outside_delivery: "{business} bezorgt niet op dit adres."
   label_it: Geef het een naam (thuis, werk)
   save_it: Adres opslaan

@@ -83,29 +83,42 @@ test('checkout retries a failed secure session bootstrap without replacing an es
   expect(attempts).toBe(2)
 })
 
-test('a lost wallet placement response can be recovered after rebuilding the native screen', async () => {
+test.each([true, false])('a lost wallet placement response preserves one order with the first lookup available: %s', async (available) => {
   const host = hostFixture()
   const reviewed = { ...draft, walletCreditCents: 600 }
   const receipt = { orderId: 9, trackingToken: 'native-order-fixture', fulfilment: 'delivery' } as NativeReceipt
   let committed: NativePlacement | undefined
+  let submissions = 0
+  let lookups = 0
   const api = {
     origin: 'https://tipami.example',
     bindSession: bind(async (path, method, body) => {
       if (path === '/api/orders' && method === 'POST') {
+        submissions++
         expect(body).toMatchObject({ ...reviewed, expectedTotalCents: 2600 })
         expect((await nativeCheckout(api, host, 'a-shop').read()).placement).toEqual(body as NativePlacement)
         committed = body as NativePlacement
         throw new Error('Connection closed before the receipt arrived')
       }
       expect(path).toBe('/api/orders/attempts/' + committed?.placementKey)
+      if (++lookups === 1 && !available)
+        return { status: 503, ok: false, body: null }
       return { status: 200, ok: true, body: { data: receipt } }
     }),
   }
   const checkout = nativeCheckout(api, host, 'a-shop')
-  await expect(checkout.place(reviewed, 2600)).rejects.toThrow('Connection closed')
-  const reopened = nativeCheckout(api, host, 'a-shop')
-  expect(await reopened.place()).toEqual(receipt)
-  expect(await reopened.read()).toEqual({ basket: [], placement: null, receipt })
+  if (available) {
+    expect(await checkout.place(reviewed, 2600)).toEqual(receipt)
+  }
+  else {
+    await expect(checkout.place(reviewed, 2600)).rejects.toThrow('Connection closed')
+    const reopened = nativeCheckout(api, host, 'a-shop')
+    expect((await reopened.read()).placement).toEqual(committed!)
+    expect(await reopened.place()).toEqual(receipt)
+  }
+  expect(await checkout.read()).toEqual({ basket: [], placement: null, receipt })
+  expect(submissions).toBe(1)
+  expect(lookups).toBe(available ? 1 : 2)
 })
 
 test('opening tracking only retires the matching receipt when checkout has already placed another order', async () => {
@@ -147,6 +160,28 @@ test('opening tracking only retires the matching receipt when checkout has alrea
   expect((await latest.read()).receipt).toBeNull()
 })
 
+test('a conflicting order attempt survives reopening and checks the original receipt before another submission', async () => {
+  const host = hostFixture()
+  const receipt = { orderId: 11, trackingToken: 'original-attempt', fulfilment: 'delivery' } as NativeReceipt
+  const requests: string[] = []
+  const api = {
+    origin: 'https://tipami.example',
+    bindSession: bind(async (path, method = 'GET') => {
+      requests.push(method + ' ' + path)
+      return method === 'POST'
+        ? { status: 409, ok: false, body: { code: 'order_attempt_conflict', message: 'Check the original order.' } }
+        : { status: 200, ok: true, body: { data: receipt } }
+    }),
+  }
+  const checkout = nativeCheckout(api, host, 'a-shop')
+  await expect(checkout.place(draft, 2600)).rejects.toThrow('Check the original order.')
+  const reopened = nativeCheckout(api, host, 'a-shop')
+  const { placement } = await reopened.read()
+  expect(placement).toMatchObject({ ...draft, expectedTotalCents: 2600 })
+  expect(await reopened.place()).toEqual(receipt)
+  expect(requests).toEqual(['POST /api/orders', 'GET /api/orders/attempts/' + placement?.placementKey])
+})
+
 test('loads a fresh quote when the API rejects a changed total without losing the basket', async () => {
   const host = hostFixture()
   const reviewed = { totalCents: 2900 }
@@ -165,10 +200,11 @@ test('loads a fresh quote when the API rejects a changed total without losing th
   expect(await checkout.quote(draft)).toMatchObject(reviewed)
 })
 
-test('a checkout from the previous buyer cannot submit its stored attempt after account changes', async () => {
+test.each([true, false])('a previous checkout stays isolated when the buyer changes during submission: %s', async (duringSubmission) => {
   const host = hostFixture()
   let currentScope = 'session:first'
   let submissions = 0
+  let lookups = 0
   const api = {
     origin: 'https://tipami.example',
     bindSession: async () => {
@@ -176,8 +212,16 @@ test('a checkout from the previous buyer cannot submit its stored attempt after 
       return {
         scope,
         current: async () => scope === currentScope,
-        send: async () => {
+        send: async (_path, method) => {
+          if (scope !== currentScope)
+            throw new Error('Your session changed')
+          if (method !== 'POST') {
+            lookups++
+            return { status: 503, ok: false, body: null }
+          }
           submissions++
+          if (duringSubmission)
+            currentScope = 'session:second'
           throw new Error('Connection closed')
         },
       }
@@ -190,6 +234,9 @@ test('a checkout from the previous buyer cannot submit its stored attempt after 
   const second = nativeCheckout(api, host, 'a-shop')
   expect(await second.read()).toEqual({ basket: [], placement: null, receipt: null })
   expect(submissions).toBe(1)
+  expect(lookups).toBe(duringSubmission ? 0 : 1)
+  currentScope = 'session:first'
+  expect((await first.read()).placement).toMatchObject({ ...draft, expectedTotalCents: 2600 })
 })
 
 test('opaque native sign-ins preserve the basket across relaunch and isolate an account change', async () => {

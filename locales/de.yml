@@ -1749,6 +1749,7 @@ checkout:
   address_no_match: Wir konnten keine genaue Übereinstimmung finden. Prüfe Straße, Hausnummer und Stadt.
   address_unconfirmed: Bestätige deine Lieferadresse, bevor du bestellst.
   market_orders_paused: Neue Bestellungen sind in dieser Region derzeit pausiert.
+  kitchen_paused: "{business} nimmt vorübergehend keine neuen Bestellungen an."
   address_outside_delivery: "{business} liefert nicht an diese Adresse."
   label_it: Benennen (Zuhause, Arbeit)
   save_it: Adresse speichern
