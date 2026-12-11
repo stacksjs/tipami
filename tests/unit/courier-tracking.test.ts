@@ -71,7 +71,7 @@ test('uploads on foregrounding and retries only the unacknowledged recording chu
         acknowledgeRecording,
       },
     } }) },
-    document: { configurable: true, value: { cookie: '' } },
+    document: { configurable: true, value: { cookie: 'X-CSRF-Token=courier-fixture' } },
     fetch: { configurable: true, value: fetchRecording },
     localStorage: { configurable: true, value: {
       getItem: (key: string) => cursors.get(key) ?? null,

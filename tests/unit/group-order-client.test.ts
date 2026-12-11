@@ -166,7 +166,7 @@ async function settle(): Promise<void> {
 beforeEach(() => {
   held.clear()
   // `send` reads the CSRF cookie, and the poll asks whether anybody is looking.
-  Object.defineProperty(globalThis, 'document', { configurable: true, writable: true, value: { cookie: '', visibilityState: 'visible' } })
+  Object.defineProperty(globalThis, 'document', { configurable: true, writable: true, value: { cookie: 'X-CSRF-Token=group-fixture', visibilityState: 'visible' } })
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: {
     getItem: (key: string) => held.get(key) ?? null,
     setItem: (key: string, value: string) => { held.set(key, String(value)) },

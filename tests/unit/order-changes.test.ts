@@ -81,7 +81,7 @@ beforeEach(() => {
     'GET /api/businesses/a-shop/menu': { data: MENU },
     'GET /api/addresses': { data: [HOME, OLD, ELSEWHERE] },
   }
-  ;(globalThis as any).document = { cookie: '' }
+  ;(globalThis as any).document = { cookie: 'X-CSRF-Token=order-change-fixture' }
   ;(globalThis as any).localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
   ;(globalThis as any).fetch = async (url: string, init: any = {}) => {
     const method = init.method ?? 'GET'

@@ -153,7 +153,7 @@ const originalGlobals = {
 
 beforeEach(() => {
   storage = fakeStorage()
-  ;(globalThis as any).document = { cookie: '' }
+  ;(globalThis as any).document = { cookie: 'X-CSRF-Token=checkout-fixture' }
   ;(globalThis as any).localStorage = storage
   ;(globalThis as any).fetch = async () => new Response(JSON.stringify({ data: null }), { status: 200 })
 })
