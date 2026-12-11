@@ -30,7 +30,7 @@ import { t } from '../../app/Actions/Locale/translate'
 {{-- Signed out. The only one of the four with an obvious next step. --}}
 <div :if="!loading() && !signedIn()" class="max-w-md">
   <p class="text-[15px]">{{ t('operator.sign_in_first') }}</p>
-  <a href="/account" class="mt-4 storefront-cta">{{ t('operator.go_to_account') }}</a>
+  <StxLink to="/account" class="mt-4 storefront-cta">{{ t('operator.go_to_account') }}</StxLink>
 </div>
 
 {{-- Signed in, asked for something that is somebody else's. --}}

@@ -172,8 +172,8 @@ const canonicalPath = '/track'
               <p class="font-bold text-[17px] tracking-[-0.02em]">{{ t('order_flow.tracking_wait_loyalty_title') }}</p>
               <p class="mt-1.5 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ t('order_flow.tracking_wait_loyalty_body') }}</p>
               <div class="flex flex-wrap gap-2 mt-4">
-                <a href="/account" class="font-semibold pill">{{ t('order_flow.tracking_wait_loyalty_cta') }}</a>
-                <a href="/discover?rescue=1" class="pill">{{ t('tipami_features.rescue_tab') }}</a>
+                <StxLink to="/account" class="font-semibold pill">{{ t('order_flow.tracking_wait_loyalty_cta') }}</StxLink>
+                <StxLink to="/discover?rescue=1" class="pill">{{ t('tipami_features.rescue_tab') }}</StxLink>
               </div>
             </div>
           </section>

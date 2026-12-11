@@ -62,7 +62,7 @@ const canonicalPath = '/rate'
         <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
         <p :if="phase() === 'loading'" role="status" class="text-[15px]" style="color: var(--ink-soft)">{{ t('rating.looking') }}</p>
-        <p :if="phase() === 'missing'" class="text-[15px]">{{ t('rating.no_code') }} <a class="underline underline-offset-4" href="/orders">{{ t('rating.your_orders') }}</a></p>
+        <p :if="phase() === 'missing'" class="text-[15px]">{{ t('rating.no_code') }} <StxLink class="underline underline-offset-4" to="/orders">{{ t('rating.your_orders') }}</StxLink></p>
         <p :if="phase() === 'refused'" role="alert" class="text-[15px]">{{ notice() }}</p>
 
         {{-- The questions. --}}
@@ -173,7 +173,7 @@ const canonicalPath = '/rate'
             <p :if="form().photoError" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ form().photoError }}</p>
           </section>
 
-          <p class="mt-8 leading-relaxed text-[13px]" style="color: var(--ink-soft)">{{ t('rating.terms_prefix') }} <a class="underline underline-offset-4" href="/terms">{{ t('rating.terms_link') }}</a>{{ t('rating.terms_suffix') }}</p>
+          <p class="mt-8 leading-relaxed text-[13px]" style="color: var(--ink-soft)">{{ t('rating.terms_prefix') }} <StxLink class="underline underline-offset-4" to="/terms">{{ t('rating.terms_link') }}</StxLink>{{ t('rating.terms_suffix') }}</p>
 
           <div class="rate-foot">
             <p :if="form().error" role="alert" class="mb-2 text-[13px] text-center" style="color: var(--accent)">{{ form().error }}</p>
@@ -200,7 +200,7 @@ const canonicalPath = '/rate'
 
           <div class="flex flex-wrap gap-3 mt-6">
             <a :href="'/places/' + rating().business.slug + '#reviews'" class="storefront-cta storefront-cta-small">{{ t('rating.see_place') }}</a>
-            <a href="/orders" class="pill">{{ t('rating.your_orders') }}</a>
+            <StxLink to="/orders" class="pill">{{ t('rating.your_orders') }}</StxLink>
           </div>
         </section>
       </div>

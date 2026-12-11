@@ -20,14 +20,14 @@ const config: LintConfig = {
       'dist-component-error': 0,
       'dist-layout-published': 0,
       'dist-path-leak': 0,
+      'plain-internal-anchor': 0,
       'script-tag-balance': 0,
       'strict-lint': 0,
       'unmanaged-timer': 0,
 
-      // config/ui.ts sets none of strict/root/pagesDir. Pinning root+pagesDir
-      // changes how stx resolves topology, so it wants its own dev+build pass
-      // rather than being swept in with a lint change.
-      'stx-config-keys': 3,
+      // config/ui.ts pins root. Strict validation and pagesDir still need
+      // their own dev and build verification.
+      'stx-config-keys': 2,
 
       // The marketing and desktop shells still own their DOCTYPE. Blocked on
       // stacksjs/stx#1798 (generateDocumentShell htmlAttrs) - without it,
@@ -45,10 +45,6 @@ const config: LintConfig = {
       // whose sanctioned form is a :class with literal branches.
       'inline-style-attr': 49,
 
-      // One unrouted <a href="/"> left (index.stx's brand link). Anchors
-      // carrying data-stx-link or data-no-router are not counted: both already
-      // declare what they are.
-      'plain-internal-anchor': 1,
     },
   },
 }

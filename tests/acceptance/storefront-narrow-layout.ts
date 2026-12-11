@@ -84,6 +84,21 @@ try {
   await waitFor(() => cdp.evaluate(`new URLSearchParams(location.search).get('region') === 'wuppertal'
     && document.readyState === 'complete' && document.querySelector('${picker} > button')?.innerText.includes('Wuppertal')`), 20_000, { label: 'the storefront reloads in the selected city' })
   console.log('The location picker waits for current results and reloads the storefront in the selected city.')
+
+  await cdp.send('Page.navigate', { url: origin + '/de/terms' })
+  const relatedPolicy = 'main a[href="/de/privacy"]'
+  await waitFor(() => cdp.evaluate(`document.documentElement.lang === 'de' && Boolean(document.querySelector('${relatedPolicy}'))`), 15_000, { label: 'German Terms links to German Privacy' })
+  await cdp.evaluate('window.policyNavigationProbe = true')
+  await click(cdp, relatedPolicy)
+  await waitFor(() => cdp.evaluate(`location.pathname === '/de/privacy' && Boolean(document.querySelector('main a[href="/de/terms"]'))`), 15_000, { label: 'Privacy renders with a localized link back to Terms' })
+  assert.equal(await cdp.evaluate('window.policyNavigationProbe === true'), true, 'Policy navigation preserves the open storefront document')
+  await click(cdp, 'main a[href="/de/account"]')
+  await waitFor(() => cdp.evaluate(`location.pathname === '/de/account' && document.documentElement.lang === 'de' && Boolean(document.querySelector('main h1'))`), 15_000, { label: 'Account opens without switching language' })
+  assert.equal(await cdp.evaluate('window.policyNavigationProbe === true'), true, 'The policy back link uses storefront routing')
+
+  await click(cdp, '#lang-switch a[data-lang=nl]')
+  await waitFor(() => cdp.evaluate(`document.documentElement.lang === 'nl' && location.pathname === '/nl/account'`), 15_000, { label: 'Footer switches language while staying on Account' })
+  console.log('Storefront policy links preserve the current language and the footer can switch language on Account.')
 }
 finally {
   await browser.close()

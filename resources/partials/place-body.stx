@@ -898,7 +898,7 @@ function menuAnchor(name: string): string {
 
             <p :if="share().joined" class="mt-4 p-6 leading-relaxed text-[14px] rounded-[1.5rem]" style="background: var(--accent-soft); color: var(--ink)">
               {{ joinedLine(share().joined.nextBoxAt) }}
-              <a href="/shares" class="underline underline-offset-4">{{ t('place.your_shares') }}</a>.
+              <StxLink to="/shares" class="underline underline-offset-4">{{ t('place.your_shares') }}</StxLink>.
               {{ t('place.joined_tail') }}
             </p>
           </section>
@@ -1586,7 +1586,7 @@ function menuAnchor(name: string): string {
         <div class="flex flex-wrap gap-x-5 gap-y-2 items-center mt-5">
           <a :if="placed().tabUrl" :href="placed().tabUrl" class="storefront-cta">{{ t('table.back_to_tab') }}</a>
           <a :if="!placed().tabUrl" :href="'/track?code=' + placed().trackingToken" class="storefront-cta storefront-cta-small">{{ t('checkout.track_it') }}</a>
-          <a :if="!placed().tabUrl" href="/orders" class="flex items-center min-h-11 text-sm underline underline-offset-4">{{ t('checkout.view_orders') }}</a>
+          <StxLink :if="!placed().tabUrl" to="/orders" class="flex items-center min-h-11 text-sm underline underline-offset-4">{{ t('checkout.view_orders') }}</StxLink>
         </div>
         <p :if="placed().photosUnsent" role="status" class="mt-3 text-[13px]" style="color: var(--accent)">{{ t('checkout.door_photos_unsent') }}</p>
 

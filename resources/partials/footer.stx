@@ -131,9 +131,9 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
         </div>
 
         <nav id="lang-switch" aria-label="{{ t('footer.language') }}" class="flex gap-1 items-center text-[12px]">
-          <a href="/en/" data-lang="en" hreflang="en" class="px-3 py-2 rounded-full duration-500 transition-all lang-option">EN</a>
-          <a href="/de/" data-lang="de" hreflang="de" class="px-3 py-2 rounded-full duration-500 transition-all lang-option">DE</a>
-          <a href="/nl/" data-lang="nl" hreflang="nl" class="px-3 py-2 rounded-full duration-500 transition-all lang-option">NL</a>
+          <StxLink to="/en/" data-lang="en" hreflang="en" class="px-3 py-2 rounded-full duration-500 transition-all lang-option">EN</StxLink>
+          <StxLink to="/de/" data-lang="de" hreflang="de" class="px-3 py-2 rounded-full duration-500 transition-all lang-option">DE</StxLink>
+          <StxLink to="/nl/" data-lang="nl" hreflang="nl" class="px-3 py-2 rounded-full duration-500 transition-all lang-option">NL</StxLink>
         </nav>
       </div>
     </div>

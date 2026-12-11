@@ -8,10 +8,10 @@
 
     <main id="main-content" tabindex="-1" class="mx-auto pb-20 pt-10 px-4 sm:pt-14 sm:px-8 max-w-3xl" data-stx-content>
       <article class="max-w-2xl">
-        <a href="/account" class="inline-flex gap-2 items-center text-[14px] underline underline-offset-4">
+        <StxLink to="/account" class="inline-flex gap-2 items-center text-[14px] underline underline-offset-4">
           <i aria-hidden="true" class="h-4 w-4 i-hugeicons-arrow-left-02"></i>
           {{ t('legal.back_to_account') }}
-        </a>
+        </StxLink>
 
         <h1 class="mt-6 break-words font-semibold text-[clamp(1.7rem,5vw,3.25rem)] tracking-[-0.035em]">{{ heading }}</h1>
         <p class="mt-2 text-[14px]" style="color: var(--ink-soft)">
@@ -35,8 +35,8 @@
         </div>
 
         <nav class="flex flex-wrap gap-x-6 gap-y-3 mt-10 pt-5 text-[14px] border-t" aria-label="{{ t('legal.related') }}" style="border-color: var(--line)">
-          <a href="{{ otherPolicyPath }}" class="underline underline-offset-4">{{ otherPolicyTitle }}</a>
-          <a href="/data-sources" class="underline underline-offset-4">{{ t('data_sources.title') }}</a>
+          <StxLink to="{{ otherPolicyPath }}" class="underline underline-offset-4">{{ otherPolicyTitle }}</StxLink>
+          <StxLink to="/data-sources" class="underline underline-offset-4">{{ t('data_sources.title') }}</StxLink>
           @if (canonicalPath === '/privacy')
             <a href="https://stripe.com/privacy" class="underline underline-offset-4">{{ t('legal.stripe_privacy') }}</a>
           @endif

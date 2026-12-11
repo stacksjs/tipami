@@ -136,7 +136,7 @@ const canonicalPath = '/account'
             </form>
             <div :if="invitation()?.accepted">
               <p class="mt-2 text-[14px]" style="color: var(--ink-soft)">{{ t('courier_invitation.accepted') }}</p>
-              <a href="/courier" class="mt-4 w-full storefront-cta">{{ t('courier_invitation.open_console') }}</a>
+              <StxLink to="/courier" class="mt-4 w-full storefront-cta">{{ t('courier_invitation.open_console') }}</StxLink>
             </div>
           </section>
 
@@ -422,8 +422,8 @@ const canonicalPath = '/account'
             </p>
 
             <p class="mt-6 leading-relaxed text-[12px]" style="color: var(--ink-soft)">
-              {{ t('account.agree_prefix') }} <a href="/terms" class="underline underline-offset-4">{{ t('account.terms') }}</a>{{ t('account.agree_middle') }}
-              <a href="/privacy" class="underline underline-offset-4">{{ t('account.privacy') }}</a>{{ t('account.agree_suffix') }}
+              {{ t('account.agree_prefix') }} <StxLink to="/terms" class="underline underline-offset-4">{{ t('account.terms') }}</StxLink>{{ t('account.agree_middle') }}
+              <StxLink to="/privacy" class="underline underline-offset-4">{{ t('account.privacy') }}</StxLink>{{ t('account.agree_suffix') }}
             </p>
           </div>
 
