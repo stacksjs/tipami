@@ -79,7 +79,7 @@ const press = (id: string): SimulatorStep[] => [
   { command: 'scrollto', text: id },
   { command: 'tapid', text: id },
 ]
-const consentStages = ['initial', 'first-tip', 'resumed-tip'] as const
+const consentStages = ['initial', 'retried-order', 'first-tip', 'resumed-tip'] as const
 const openSheet = (stage: typeof consentStages[number]): SimulatorStep[] => [
   { command: 'tree', name: stage + '-consent-app' },
   { command: 'systemtree', name: stage + '-consent-springboard' },
@@ -148,6 +148,13 @@ const steps: SimulatorStep[] = [
   ...press('native-pay-order'),
   ...openSheet('initial'),
   { command: 'tree', name: 'initial-payment-tree' },
+  { command: 'expect', text: 'Card number', seconds: 35 },
+  { command: 'tapid', text: 'Close' },
+  { command: 'expectexact', text: 'Payment due', seconds: 35 },
+  { command: 'expectexact', text: amount, seconds: 20 },
+  { command: 'exec', name: 'verify-dismissed-order' },
+  ...press('native-pay-order'),
+  ...openSheet('retried-order'),
   ...fillCard,
   // The hosted page automatically closes on payment return.
   { command: 'expectexact', text: 'Order received', seconds: 75 },
@@ -184,9 +191,11 @@ async function pendingChanges() {
 
 async function verify(name: string) {
   switch (name) {
-    case 'verify-unpaid-order': {
+    case 'verify-unpaid-order':
+    case 'verify-dismissed-order': {
       const order = await waitFor(fixtureOrder, 25_000, { label: 'Scheduled delivery reached the kitchen' })
-      orderId = order.id
+      orderId ??= order.id
+      assert.equal(order.id, orderId, 'Closing the sheet keeps the original order')
       assert.equal(order.status, 'PENDING')
       assert.equal(order.orderType, 'DELIVERY')
       assert.equal(order.totalCents, total)
@@ -197,7 +206,9 @@ async function verify(name: string) {
       assert(history.ok)
       const receipt = history.body.data.find((row: { id: number }) => row.id === order.id)
       assert(receipt && /^[a-f0-9]{24}$/.test(receipt.trackingToken))
-      trackingPath = '/api/orders/track/' + receipt.trackingToken
+      const path = '/api/orders/track/' + receipt.trackingToken
+      trackingPath ??= path
+      assert.equal(path, trackingPath, 'The unpaid receipt keeps its original tracking link')
       break
     }
     case 'verify-paid-order':
