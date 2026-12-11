@@ -130,6 +130,7 @@ export const operationLabels = {
   pauseOrdersDescription: t('marketplace.market_orders_pause_description'),
   resumeOrdersDescription: t('marketplace.market_orders_resume_description'),
   numberLocale: currentLocale(),
+  noStatement: t('earnings.no_statement'),
   inviteStatus: {
     pending: t('courier_invitation.pending'),
     accepted: t('courier_invitation.accepted_status'),
@@ -245,7 +246,8 @@ defineClientPayload({ operationLabels, showListingConnect })
   <div :if="failure()" class="flex flex-wrap gap-3 items-center mt-5 p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 rounded-2xl dark:border-red-900/60" role="alert">
     <p class="text-red-800 text-sm dark:text-red-200">{{ failure()?.message }}</p>
     <a :if="failure()?.status === 401" :href="marketplaceSignInUrl()" data-stx-no-router class="font-semibold text-red-900 text-sm underline dark:text-red-100">{{ t('nav.sign_in') }}</a>
-    <Button :if="failure()?.status !== 401 && failure()?.status !== 403" variant="secondary" @click="load">{{ t('common.retry') }}</Button>
+    <Button :if="failure()?.status !== 401 && failure()?.status !== 403 && !unavailableBalanceStatement()" variant="secondary" @click="load">{{ t('common.retry') }}</Button>
+    <Button :if="balanceStatementParam() !== undefined" variant="secondary" @click="closeStatement">{{ t('earnings.all_balances') }}</Button>
   </div>
   <div :if="loading() && active() !== 'orderSupport' && active() !== 'paymentReview' && active() !== 'listings'" class="flex flex-col items-center mt-6 p-8 text-center bg-white dark:bg-gray-900/80 border border-gray-200/90 rounded-2xl dark:border-gray-800 shadow-xs" role="status">
     <img src="/images/logos/tipami.svg" alt="" width="40" height="40" class="rounded-[11px] motion-safe:animate-pulse">
@@ -1287,7 +1289,9 @@ const packingDate = new Intl.DateTimeFormat(labels.numberLocale, { dateStyle: 'm
 const issueDate = new Intl.DateTimeFormat(labels.numberLocale, { dateStyle: 'medium', timeStyle: 'short' })
 const balances = state<Balance[]>([])
 const balanceGroups = derived(() => balancesByCurrency(balances()))
-const balanceSelection = state<{ row: LedgerParty, currency: string } | null>(null)
+const balanceStatementParam = derived(() => active() === 'balances' ? searchParams.get('statement') : undefined)
+const balanceSelection = derived(() => parseBalanceStatement(balanceStatementParam()))
+const unavailableBalanceStatement = derived(() => balanceStatementParam() !== undefined && [400, 404, 422].includes(failure()?.status ?? 0))
 type CourierPayout = { state: Exclude<keyof typeof labels.courierPayoutStates, 'checking'>, settlementCurrency?: string }
 const courierPayout = state<CourierPayout | { state: 'checking' } | null>(null)
 const courierTransferNotice = state('')
@@ -1396,6 +1400,9 @@ function marketplaceLanguageUrl(locale: string) {
     query.set('q', listing)
   if (listingKitchenMissing())
     query.set('kitchen', 'missing')
+  const statement = balanceStatementParam()
+  if (statement !== undefined && balanceSelection())
+    query.set('statement', statement)
   return `/marketplace?${query}`
 }
 
@@ -1491,12 +1498,17 @@ async function load() {
       case 'balances': {
         const selected = balanceSelection()
         courierPayout.set(null)
+        if (balanceStatementParam() !== undefined && !selected) {
+          failure.set({ message: labels.noStatement, status: 400 })
+          break
+        }
         if (selected) {
-          await receive(read<Data<Statement>>(statementPagePath(selected.row, selected.currency)), ({ data }) => ledgerStatement.set(data))
-          if (request === requestNumber && showListingConnect && selected.row.partyType === 'courier' && selected.row.partyId > 0) {
+          const { party, currency } = selected
+          await receive(read<Data<Statement>>(statementPagePath(party, currency)), ({ data }) => ledgerStatement.set(data))
+          if (request === requestNumber && showListingConnect && party.partyType === 'courier' && party.partyId > 0) {
             courierPayout.set({ state: 'checking' })
             void receive(
-              read<Data<CourierPayout | { state: 'disabled' }>>(`/api/courier/${selected.row.partyId}/connect`)
+              read<Data<CourierPayout | { state: 'disabled' }>>(`/api/courier/${party.partyId}/connect`)
                 .then(({ data }) => data).catch(() => ({ state: 'unavailable' } as const)),
               status => courierPayout.set(status.state === 'disabled' ? null : status),
             )
@@ -2380,30 +2392,29 @@ function ledgerName(row: LedgerParty | undefined) {
   return row.name
 }
 
-async function openStatement(row: LedgerParty | undefined, currency: string) {
+function parseBalanceStatement(value: string | undefined) {
+  const match = value?.match(/^(business|courier|platform|tax)\/([0-9]{1,16})\/([a-z]{3})$/)
+  if (!match)
+    return null
+
+  const partyId = Number(match[2])
+  if (!Number.isSafeInteger(partyId))
+    return null
+
+  return { party: { partyType: match[1] as LedgerParty['partyType'], partyId }, currency: match[3]! }
+}
+
+function openStatement(row: LedgerParty | undefined, currency: string) {
   if (!row)
     return
 
-  notice.set(false)
-  courierTransferNotice.set('')
-  mutationError.set('')
-  ledgerStatement.set(null)
-  const selection = { row, currency }
-  balanceSelection.set(selection)
-  await load()
-  void nextTick(() => {
-    if (active() === 'balances' && balanceSelection() === selection && ledgerStatement())
-      ledgerStatementHeading.current?.focus()
-  })
+  const statement = `${row.partyType}/${row.partyId}/${currency}`
+  if (statement !== balanceStatementParam())
+    searchParams.set('statement', statement)
 }
 
 function closeStatement() {
-  notice.set(false)
-  courierTransferNotice.set('')
-  mutationError.set('')
-  balanceSelection.set(null)
-  ledgerStatement.set(null)
-  load()
+  searchParams.delete('statement')
 }
 
 async function loadOlder() {
@@ -2470,8 +2481,8 @@ async function postChange(change: Operation | null, close: () => void, onFailure
     return
 
   const section = active()
-  const statement = balanceSelection()
-  const observingChange = () => active() === section && (!change.courierTransfer || balanceSelection() === statement)
+  const statement = balanceStatementParam()
+  const observingChange = () => active() === section && balanceStatementParam() === statement
   working.set(true)
   mutationError.set('')
   notice.set(false)
@@ -2501,9 +2512,10 @@ async function postChange(change: Operation | null, close: () => void, onFailure
   }
 }
 
-watch([active, supportOrderParam, listingSearchParam, listingKitchenMissing], () => {
+watch([active, supportOrderParam, listingSearchParam, listingKitchenMissing, balanceStatementParam], async () => {
   const order = supportOrderFilter()
   const param = supportOrderParam()
+  const statement = balanceStatementParam()
   supportOrderEdit.set(null)
   reimbursementReferences.set({})
   listingSearchEdit.set(null)
@@ -2516,7 +2528,18 @@ watch([active, supportOrderParam, listingSearchParam, listingKitchenMissing], ()
   closeInvitations()
   releasing.set(null)
   notice.set(false)
-  void load()
+  ledgerStatement.set(null)
+  courierTransferNotice.set('')
+  mutationError.set('')
+  const loadingQueue = load()
+  const request = requestNumber
+  await loadingQueue
+  if (statement && request === requestNumber && ledgerStatement()) {
+    void nextTick(() => {
+      if (request === requestNumber)
+        ledgerStatementHeading.current?.focus()
+    })
+  }
 }, { immediate: true })
 
 watch([cancellationOrderParam], () => {

@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
 import { DEMO_OPERATOR_EMAIL, DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { dashboardOrigin } from '../../config/dashboard'
+import { verifyMarketplaceBalances } from './marketplace-balances'
 
 const origin = new URL(Bun.argv[2] ?? dashboardOrigin).origin
 const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 700, mobile: true } })
@@ -388,6 +389,7 @@ try {
     { label: 'the refund evidence check also offers sign-in after its session expires' })
   assert.equal(new URL(evidenceSignIn, origin).searchParams.get('next'), '/marketplace?section=paymentReview&locale=en')
   console.log('Payment Review offers sign-in when a cancellation lookup or Stripe evidence loses authorization.')
+  await verifyMarketplaceBalances(cdp, origin, signIn)
 }
 catch (error) {
   const state = await cdp.evaluate(`({

@@ -44,6 +44,8 @@ In **Order Support**, choose **Check Stripe balance** for a failed refund under 
 
 Order links carry the selected order between **Delivery Issues**, **Order Support**, and **Payment Review**. Payment Review stores a submitted cancellation lookup in the URL, so an operator can bookmark the result or return to it with the browser’s Back button. **Clear search** removes the order lookup and leaves the payment queues available.
 
+**Balances** keeps the open statement’s party and currency in the URL. Bookmark the statement to reopen it later, or use the browser’s Back button to return to the list. Changing the dashboard language or signing in again keeps the same statement selected.
+
 ## Dashboard Sidebar Configuration
 
 `config/dashboard.ts` wires Tipami's custom Marketplace navigation directly into the Stacks dashboard alongside built-in model browsers (`/models/order`, `/models/courier`, `/models/delivery-route`), commerce, marketing, analytics, and data views, while disabling unused Library and Content sections.
