@@ -188,11 +188,12 @@ jobs:
       - name: Verify offline browser navigation
         run: bun tests/acceptance/storefront-offline-navigation.ts
 
-      - name: Verify seeded storefront journeys
+      - name: Verify seeded storefront and Marketplace journeys
         env:
           APP_URL: http://127.0.0.1:47247
           APP_ENV: development
           PORT_API: '47248'
+          PORT_DASHBOARD: '47249'
           DB_CONNECTION: sqlite
           DB_DATABASE_PATH: ${{ runner.temp }}/tipami-discover-acceptance.sqlite
           IOS_DOWNLOAD_URL: https://ios.example.invalid/tipami
@@ -207,7 +208,9 @@ jobs:
           api_pid=$!
           ./buddy serve --port 47247 > "$logs/web.log" 2>&1 &
           web_pid=$!
-          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          API_URL="http://127.0.0.1:$PORT_API" bun --preload ./scripts/dashboard-serve-options.ts node_modules/@stacksjs/actions/dist/serve/dashboard.js > "$logs/dashboard.log" 2>&1 &
+          dashboard_pid=$!
+          trap 'kill "$api_pid" "$web_pid" "$dashboard_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 45); do
             if curl -fsS --max-time 3 "$APP_URL/api/businesses?partners_only=1" -o /dev/null; then
               break
@@ -226,6 +229,18 @@ jobs:
           bun tests/acceptance/storefront-share-links.ts "$APP_URL"
           bun tests/acceptance/storefront-private-lists.ts "$APP_URL"
           bun tests/acceptance/merchant-menu-quick-edit.ts "$APP_URL"
+          dashboard="http://127.0.0.1:$PORT_DASHBOARD"
+          for attempt in $(seq 1 20); do
+            if curl -fsS --max-time 5 "$dashboard/login" -o /dev/null; then
+              break
+            fi
+            if [ "$attempt" = 20 ]; then
+              tail -n 30 "$logs/dashboard.log"
+              exit 1
+            fi
+            sleep 2
+          done
+          bun tests/acceptance/marketplace-payment-review.ts "$dashboard"
 
   deploy:
     name: Deploy verified main revision

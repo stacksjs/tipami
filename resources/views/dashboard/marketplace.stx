@@ -882,8 +882,8 @@ defineClientPayload({ operationLabels, showListingConnect })
                       <input
                         type="text"
                         maxlength="120"
-                        :value="reimbursementReferences()[issue.id] ?? ''"
-                        @input="setReimbursementReference(issue.id, $event.target.value)"
+                        :value="reimbursementReference(issue)"
+                        @input="setReimbursementReference(issue, $event.target.value)"
                         placeholder="{{ t('support_queue.reimbursement_reference_placeholder') }}"
                         class="px-3 py-2 text-gray-900 text-sm dark:text-white bg-white dark:bg-gray-900 border border-gray-300 rounded-md dark:border-gray-600"
                       >
@@ -1232,7 +1232,8 @@ const supportOrderEdit = state<string | null>(null)
 const supportOrderDraft = derived(() => supportOrderEdit() ?? supportOrderFilter()?.toString() ?? supportOrderParam() ?? '')
 const supportOrderError = state('')
 const settlementChecks = state<Partial<Record<number, { checking: boolean, data: SupportRefundSettlement | null }>>>({})
-const reimbursementReferences = state<Partial<Record<number, string>>>({})
+type ReimbursementDraft = { refundId: string, value: string }
+const reimbursementReferences = state<Partial<Record<number, ReimbursementDraft>>>({})
 const openSupportIssues = derived(() => supportIssues().filter(issue => !issue.historicalRefund && !issue.recentResolution))
 const processingSupport = (issue: SupportIssue) => issue.status === 'refund_pending' || issue.status === 'refund_processing'
 const supportWorkGroups = derived(() => [
@@ -1417,7 +1418,6 @@ async function load() {
   const controller = new AbortController()
   queueRequest = controller
   settlementChecks.set({})
-  reimbursementReferences.set({})
   loading.set(true)
   loadingOlder.set(false)
   olderFailed.set(false)
@@ -1450,7 +1450,14 @@ async function load() {
         }
         if (order !== null)
           query.set('orderId', String(order))
-        await receive(read<Data<SupportIssue[]>>(`/api/admin/issues?${query}`), ({ data }) => supportIssues.set(data))
+        await receive(read<Data<SupportIssue[]>>(`/api/admin/issues?${query}`), ({ data }) => {
+          const drafts = reimbursementReferences()
+          reimbursementReferences.set(Object.fromEntries(data.flatMap((issue) => {
+            const draft = drafts[issue.id]
+            return draft && draft.refundId === issue.settlementReviewRefundId ? [[issue.id, draft] as const] : []
+          })))
+          supportIssues.set(data)
+        })
         break
       }
       case 'guards':
@@ -1522,6 +1529,8 @@ async function load() {
   }
   catch (error) {
     if (request === requestNumber && !controller.signal.aborted) {
+      if (error instanceof DashboardApiError && (error.status === 401 || error.status === 403))
+        reimbursementReferences.set({})
       failure.set(error instanceof DashboardApiError
         ? { message: error.message, status: error.status }
         : { message: labels.failed, status: 0 })
@@ -1773,9 +1782,10 @@ async function checkSettlement(issueId: number) {
   if (settlementChecks()[issueId]?.checking)
     return
   const request = requestNumber
+  const signal = queueRequest?.signal
   settlementChecks.update(checks => ({ ...checks, [issueId]: { checking: true, data: null } }))
-  const result = await dashboardApi<Data<SupportRefundSettlement>>(`/api/admin/issues/${issueId}/settlement`).catch(() => null)
-  if (request === requestNumber)
+  const result = await dashboardApi<Data<SupportRefundSettlement>>(`/api/admin/issues/${issueId}/settlement`, { signal }).catch(() => null)
+  if (request === requestNumber && !signal?.aborted)
     settlementChecks.update(checks => ({ ...checks, [issueId]: { checking: false, data: result?.data ?? null } }))
 }
 
@@ -1785,17 +1795,24 @@ function canResolveSettlement(issueId: number): boolean {
     && (!data.connect || data.connect.state === 'verified'))
 }
 
-function setReimbursementReference(issueId: number, value: string) {
-  reimbursementReferences.update(refs => ({ ...refs, [issueId]: value }))
+function reimbursementReference(issue: SupportIssue): string {
+  const draft = reimbursementReferences()[issue.id]
+  return draft && draft.refundId === issue.settlementReviewRefundId ? draft.value : ''
+}
+
+function setReimbursementReference(issue: SupportIssue, value: string) {
+  const refundId = issue.settlementReviewRefundId
+  if (refundId)
+    reimbursementReferences.update(refs => ({ ...refs, [issue.id]: { refundId, value } }))
 }
 
 function askReimburse(issue: SupportIssue, method: 'wallet_credit' | 'external_transfer') {
   const cardCents = issue.failedCardRefundCents ?? 0
-  if (cardCents < 1)
+  if (!canResolveSettlement(issue.id) || cardCents < 1)
     return
   const copy = labels.orderSupport
   const formattedAmount = amount(cardCents, issue.currency)
-  const reference = String(reimbursementReferences()[issue.id] ?? '').trim()
+  const reference = reimbursementReference(issue).trim()
   if (method === 'external_transfer' && reference.length < 3) {
     mutationError.set(copy.reimbursementReferenceRequired)
     return
@@ -2468,6 +2485,7 @@ watch([active, supportOrderParam, listingSearchParam, listingKitchenMissing], ()
   const order = supportOrderFilter()
   const param = supportOrderParam()
   supportOrderEdit.set(null)
+  reimbursementReferences.set({})
   listingSearchEdit.set(null)
   listingKitchenEdit.set(null)
   supportOrderError.set(param !== undefined && order === null ? labels.orderSupport.invalidOrder : '')

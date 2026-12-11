@@ -50,6 +50,20 @@ try {
           headers.delete('Authorization');
           return request(resource, { ...options, headers, credentials: 'omit' });
         }
+        if (url.pathname === '/api/admin/issues' && url.searchParams.get('orderId') === '789') {
+          lookup.supportReads = (lookup.supportReads || 0) + 1;
+          return Promise.resolve(Response.json({ data: [{
+            id: 987, orderId: 789, businessName: 'Fixture Cafe', category: 'missing_item', affectedItems: [],
+            status: 'refund_settlement_review', settlementReviewRefundId: lookup.refundId || 're_fixture_first',
+            failedCardRefundCents: 950, requestedCents: 950, currency: 'usd',
+          }] }));
+        }
+        if (url.pathname === '/api/admin/issues/987/settlement')
+          return Promise.resolve(Response.json({ data: { state: 'available', ledger: 'verified' } }));
+        if (url.pathname === '/api/admin/issues/987/settlement/resolve') {
+          lookup.remittanceWrites = (lookup.remittanceWrites || 0) + 1;
+          return Promise.resolve(Response.json({ message: 'Synthetic refund writes are isolated' }, { status: 409 }));
+        }
         if (url.pathname === '/api/admin/wallet-transfers') {
           lookup.walletReads++;
           return Promise.resolve(Response.json({ data: [] }));
@@ -189,6 +203,34 @@ try {
   const retryTarget = new URL(retrySignIn, origin)
   assert.equal(retryTarget.pathname, '/login')
   assert.equal(new URL(retryTarget.searchParams.get('next') ?? '', origin).searchParams.get('section'), 'paymentReview')
+
+  await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=orderSupport&locale=en&orderId=789` })
+  const supportRow = '#support-report-987'
+  const reference = `${supportRow} input`
+  const referenceValue = () => cdp.evaluate<string | undefined>(`document.querySelector('${reference}')?.value`)
+  const verifyBalance = () => click(cdp, { selector: `${supportRow} button`, text: 'Check Stripe balance' })
+  const reloadSupport = () => click(cdp, { selector: `${orderSupport} button`, text: 'Refresh' })
+  await verifyBalance()
+  await click(cdp, reference)
+  await cdp.send('Input.insertText', { text: 'Synthetic transfer R402' })
+  assert.equal(await referenceValue(), 'Synthetic transfer R402')
+
+  await reloadSupport()
+  await waitFor(() => cdp.evaluate(`window.paymentReviewFixture.supportReads === 2
+    && document.querySelector('${supportRow}')?.getClientRects().length && !document.querySelector('${reference}')`),
+  10_000, { label: 'refresh hides reimbursement until evidence is checked again' })
+  await verifyBalance()
+  await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${reference}')?.getClientRects().length)`), 10_000)
+  assert.equal(await referenceValue(), 'Synthetic transfer R402', 'Refreshing the same refund preserves its unsent reference')
+
+  await cdp.evaluate("window.paymentReviewFixture.refundId = 're_fixture_replacement'")
+  await reloadSupport()
+  await waitFor(() => hasText(supportRow, 're_fixture_replacement'), 10_000)
+  await verifyBalance()
+  await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${reference}')?.getClientRects().length)`), 10_000)
+  assert.equal(await referenceValue(), '', 'The replacement refund does not reuse the earlier reference')
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.remittanceWrites ?? 0'), 0)
+  console.log('Order Support keeps a reference for the same refund through refresh and clears it when the refund changes.')
 
   await cdp.send('Page.navigate', { url: `${origin}${orderSupportPath}` })
   await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${orderSupport}')?.getClientRects().length)`), 20_000, { label: 'Order Support opened for the selected order' })
