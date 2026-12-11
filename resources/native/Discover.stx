@@ -28,6 +28,7 @@ const { copy } = useNativeCopy(craft, 'nav.discover')
 const regionSlug = state('los-angeles')
 const customRegion = state<{ name: string, latitude: number, longitude: number, radiusMeters: number, currency: string } | null>(null)
 const locating = state(false)
+let locationRequest = 0
 const query = state('')
 const category = state('')
 const fulfilment = state('')
@@ -158,15 +159,27 @@ function sortLabel(): string {
   return copy.t('search.sort_distance')
 }
 
+function selectRegion(slug: string) {
+  locationRequest++
+  locating.set(false)
+  customRegion.set(null)
+  regionSlug.set(slug)
+}
+
 async function detectMyLocation() {
   if (locating())
     return
+  const request = ++locationRequest
   locating.set(true)
   void craft.haptics?.selection?.()
   try {
-    const loc = await (craft as unknown as { location?: { getCurrentPosition?: () => Promise<{ latitude: number, longitude: number }> } }).location?.getCurrentPosition?.()
+    const loc = await craft.location?.getCurrentPosition()
+    if (!active || request !== locationRequest)
+      return
     if (loc && Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude)) {
       const detected = await api.readPublic(`/api/locations/detect?lat=${loc.latitude}&lng=${loc.longitude}`)
+      if (!active || request !== locationRequest)
+        return
       const data = detected?.ok ? detected.body?.data : null
       customRegion.set({
         name: String(data?.name || copy.t('location.nearby')),
@@ -181,7 +194,8 @@ async function detectMyLocation() {
   }
   catch {}
   finally {
-    locating.set(false)
+    if (active && request === locationRequest)
+      locating.set(false)
   }
 }
 
@@ -350,7 +364,7 @@ function searchRoute() {
 }
 
 function applyRoute(params: Record<string, unknown>) {
-  regionSlug.set(String(params.region || 'los-angeles'))
+  selectRegion(String(params.region || 'los-angeles'))
   query.set(String(params.q || ''))
   category.set(String(params.type || ''))
   fulfilment.set(String(params.fulfilment || ''))
@@ -408,7 +422,7 @@ onMount(() => {
           :testID="'native-discover-region-' + entry.slug"
           :class="!customRegion() && regionSlug() === entry.slug ? ui.chipActive : ui.chip"
           :accessibilityState="{ selected: !customRegion() && regionSlug() === entry.slug }"
-          @click="customRegion.set(null); regionSlug.set(entry.slug); search()"
+          @click="selectRegion(entry.slug); search()"
         >
           <Text :class="!customRegion() && regionSlug() === entry.slug ? ui.chipActiveText : ui.chipText" :text="entry.name" />
         </Pressable>

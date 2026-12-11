@@ -1171,6 +1171,58 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
+  test('Discover honors a named region after using Near me or waiting for location', async () => {
+    const location = { latitude: 50.95, longitude: 6.96 }
+    const detected = { data: { ...location, name: 'Nearby fixture', currency: 'eur' } }
+    const delayed = Promise.withResolvers<typeof detected>()
+    const directory: URLSearchParams[] = []
+    let detectionReads = 0
+    const screen = mountNativeScreen(await screens(), 'Discover', {
+      appURL: origin,
+      apiBase: origin,
+      capabilities: ['geolocation'],
+      native(module, method) {
+        if (module === 'Location' && method === 'getCurrentPosition')
+          return location
+      },
+      api(path) {
+        const url = new URL(path, origin)
+        if (url.pathname === '/api/locations/detect')
+          return ++detectionReads === 1 ? detected : delayed.promise
+        if (url.pathname === '/api/businesses')
+          directory.push(url.searchParams)
+        return { data: [], total: 0, nextOffset: null }
+      },
+    })
+    const nearMe = () => screen.byTestID('native-discover-near-me')!
+    try {
+      await screen.waitFor(() => Boolean(nearMe()), 'nearby location is selectable')
+      screen.press(nearMe())
+      await screen.waitFor(() => directory.at(-1)?.get('lat') === '50.95', 'the nearby catalog uses detected coordinates')
+      expect(nearMe().props.accessibilityState).toMatchObject({ selected: true })
+
+      screen.newParams({ region: 'wuppertal', q: 'pizza' })
+      await screen.waitFor(() => directory.at(-1)?.get('q') === 'pizza', 'the retained Discover tab handles the search link')
+      expect(directory.at(-1)?.get('lat')).toBe('51.2562')
+      expect(nearMe().props.accessibilityState).toMatchObject({ selected: false })
+      expect(screen.byTestID('native-discover-region-wuppertal')?.props.accessibilityState).toMatchObject({ selected: true })
+
+      screen.press(nearMe())
+      await screen.waitFor(() => detectionReads === 2, 'the second location lookup is pending')
+      screen.press(screen.byTestID('native-discover-region-los-angeles')!)
+      await screen.waitFor(() => directory.at(-1)?.get('lat') === '34.0195', 'the explicit city selection loads Los Angeles')
+      const requests = directory.length
+      delayed.resolve(detected)
+      await screen.settle()
+      expect(directory).toHaveLength(requests)
+      expect(screen.byTestID('native-discover-region-los-angeles')?.props.accessibilityState).toMatchObject({ selected: true })
+    }
+    finally {
+      delayed.resolve(detected)
+      screen.unmount()
+    }
+  }, 30_000)
+
   test('Discover keeps photo-free cards readable and resets category without changing the region', async () => {
     const directoryRequests: URLSearchParams[] = []
     const places = [
