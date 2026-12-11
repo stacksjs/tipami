@@ -37,13 +37,16 @@ export function surplusScheduleFor(row: Record<string, unknown>, now: Date) {
   const latestLegacyChange = Number(row.is_active) === 1 ? orderInstant(row.updated_at ?? row.created_at) : null
   const publishedOn = typeof row.published_on === 'string' ? row.published_on
     : latestLegacyChange === null ? null : localTime(new Date(latestLegacyChange), timezone).date
+  const runsToday = days.length === 0 || days.includes(local.dayOfWeek)
+  const beforeClose = endMinute !== null && local.minuteOfDay < endMinute
 
   return {
     date: local.date,
     publishedOn,
-    runsToday: days.length === 0 || days.includes(local.dayOfWeek),
-    beforeClose: endMinute !== null && local.minuteOfDay < endMinute,
+    runsToday,
+    beforeClose,
     passedClose: endMinute !== null && local.minuteOfDay >= endMinute,
+    availableForPickup: Number(row.is_recurring) !== 1 || (runsToday && beforeClose && publishedOn === local.date),
   }
 }
 

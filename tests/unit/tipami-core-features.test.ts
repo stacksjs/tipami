@@ -5,7 +5,7 @@ import { clearRecentSearches, readRecentSearches, saveRecentSearch } from '../..
 import { qrDataUri } from '../../resources/functions/qr'
 import { placeViewModel } from '../../app/Actions/Business/place-view'
 import { businessBySlug, isLocalsRecommended, searchBusinesses } from '../../app/Actions/Business/search'
-import { activeSurplusBags, businessSurplusReservations, createSurplusBag, redeemSurplusReservation, reserveSurplusBag } from '../../app/Actions/Business/surplus'
+import { activeSurplusBags, availableSurplusBusinessIds, businessSurplusReservations, createSurplusBag, redeemSurplusReservation, reserveSurplusBag } from '../../app/Actions/Business/surplus'
 import { syncRecurringSurplusBags } from '../../app/Actions/Business/surplus-schedule'
 import { getMarketplaceConfig, invalidateMarketplaceConfigCache, saveBusinessFeatureSettings, saveMarketplaceConfigOverride } from '../../app/Actions/Config/marketplace'
 import { buyerLoyaltyOverview, configureLoyaltyProgram, previewCheckoutLoyaltyDiscount, recordLoyaltyStamp, redeemLoyaltyCard } from '../../app/Actions/Loyalty/rewards'
@@ -68,10 +68,12 @@ describe('Tipami 10 core product features', () => {
     const attempt = crypto.randomUUID()
     const reservation = await reserveSurplusBag(bagId, buyer, 1, attempt, friday)
     expect(reservation).toMatchObject({ ok: true, quantityRemaining: 1, reservation: { pickupDate: '2026-12-04' } })
+    expect(await availableSurplusBusinessIds([world.bakeryId], friday)).toEqual([world.bakeryId])
 
     // The exact pickup deadline also closes ordering before the next scheduler run.
     const fridayClose = new Date('2026-12-05T05:00:00Z')
     expect(await activeSurplusBags({ market: world.marketSlug }, fridayClose)).toEqual([])
+    expect(await availableSurplusBusinessIds([world.bakeryId], fridayClose)).toEqual([])
     expect(await reserveSurplusBag(bagId, buyer, 1, undefined, fridayClose)).toMatchObject({ ok: false, status: 409 })
 
     // Saturday is excluded even when Friday's stock was still active.

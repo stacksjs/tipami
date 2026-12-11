@@ -8,7 +8,7 @@ import { compileNativeBundle } from '@stacksjs/stx/native'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import { mountNativeScreen, status as nativeStatus, type NativeNode, waitFor as waitForNative } from '@stacksjs/stx/native/testing'
 import { localTime } from '../../app/Actions/Business/hours'
-import { invalidateMarketplaceConfigCache } from '../../app/Actions/Config/marketplace'
+import { getMarketplaceConfig, invalidateMarketplaceConfigCache, saveMarketplaceConfigOverride } from '../../app/Actions/Config/marketplace'
 import { placeViewModel } from '../../app/Actions/Business/place-view'
 import { translateFor } from '../../app/Actions/Locale/translate'
 import { demoKitchenRoster, seedDemoKitchenAccess } from '../../app/Actions/Merchant/demo-kitchen-access'
@@ -167,22 +167,29 @@ describe('finding places', () => {
   })
 
   test('Discover offers includes coupons and in-stock rescue bags before pagination', async () => {
-    const [couponId, rescueId, bothId, soldOutId] = database.seed('businesses', [
-      factory.business({ name: 'Coupon Corner', slug: 'coupon-corner' }),
-      factory.business({ name: 'Rescue Bakery', slug: 'rescue-bakery' }),
-      factory.business({ name: 'Both Bistro', slug: 'both-bistro' }),
-      factory.business({ name: 'Sold Out Bakery', slug: 'sold-out-bakery' }),
+    const [pausedMarket] = database.seed('markets', [factory.market({ slug: 'paused-offers-market', orders_paused: 1 })])
+    const [couponId, rescueId, bothId, soldOutId, pausedKitchenId, staleRecurringId, pausedMarketId, unpartneredId] = database.seed('businesses', [
+      factory.business({ name: 'Coupon Corner', slug: 'coupon-corner', is_partner: 1 }),
+      factory.business({ name: 'Rescue Bakery', slug: 'rescue-bakery', is_partner: 1 }),
+      factory.business({ name: 'Both Bistro', slug: 'both-bistro', is_partner: 1 }),
+      factory.business({ name: 'Sold Out Bakery', slug: 'sold-out-bakery', is_partner: 1 }),
+      factory.business({ name: 'Disabled Rescue Kitchen', slug: 'disabled-rescue-kitchen', is_partner: 1, features_json: '{"rescueBagsEnabled":false}' }),
+      factory.business({ name: 'Expired Recurring Kitchen', slug: 'expired-recurring-kitchen', is_partner: 1 }),
+      factory.business({ name: 'Paused Market Kitchen', slug: 'paused-market-kitchen', is_partner: 1, market_id: pausedMarket }),
+      factory.business({ name: 'Unpartnered Kitchen', slug: 'unpartnered-kitchen' }),
       factory.business({ name: 'No Deal Diner', slug: 'no-deal-diner' }),
     ])
     database.seed('coupons', [couponId, bothId].map(businessId => ({
       uuid: crypto.randomUUID(), business_id: businessId, code: `OFFER${businessId}`,
       discount_type: 'percentage', discount_value: 10, is_active: 1,
     })))
-    database.seed('surplus_bags', [rescueId, bothId, soldOutId].map(businessId => ({
+    database.seed('surplus_bags', [rescueId, bothId, soldOutId, pausedKitchenId, staleRecurringId, pausedMarketId, unpartneredId].map(businessId => ({
       uuid: crypto.randomUUID(), business_id: businessId, title: 'Evening Bag',
       original_price_cents: 1200, rescue_price_cents: 400, quantity_total: 1,
       quantity_remaining: businessId === soldOutId ? 0 : 1, is_active: 1,
       pickup_start: '17:30', pickup_end: '19:00',
+      is_recurring: businessId === staleRecurringId ? 1 : 0,
+      published_on: businessId === staleRecurringId ? '2000-01-01' : null,
     })))
 
     const firstPage = await get('/businesses?offers_only=1&sort=name&limit=2')
@@ -194,6 +201,12 @@ describe('finding places', () => {
       .toEqual(['both-bistro', 'coupon-corner'])
     expect((await get('/businesses?rescue_only=1&sort=name')).body.data.map((entry: { slug: string }) => entry.slug))
       .toEqual(['both-bistro', 'rescue-bakery'])
+    const unavailable = ['disabled-rescue-kitchen', 'expired-recurring-kitchen', 'paused-market-kitchen', 'unpartnered-kitchen']
+    const directory = (await get('/businesses?sort=name')).body.data
+    for (const slug of unavailable) {
+      expect(directory.find((entry: { slug: string }) => entry.slug === slug)).toMatchObject({ activeSurplusCount: 0 })
+      expect((await get(`/businesses/${slug}/surplus?all=1`)).body.data).toEqual([])
+    }
 
     const compiled = await compileNativeBundle({
       screens: { Discover: resolve('resources/native/Discover.stx') },
@@ -217,6 +230,7 @@ describe('finding places', () => {
       expect(screen.texts()).toContain('Coupon Corner')
       expect(screen.texts()).not.toContain('Sold Out Bakery')
       expect(screen.texts()).not.toContain('No Deal Diner')
+      expect(screen.texts()).not.toContain('Disabled Rescue Kitchen')
       screen.press(offers())
       await screen.waitFor(() => screen.texts().includes('No Deal Diner'), 'turning off Offers restores other listings')
       screen.press(offers())
@@ -225,6 +239,19 @@ describe('finding places', () => {
     }
     finally {
       screen.unmount()
+    }
+
+    try {
+      const { features } = await getMarketplaceConfig()
+      await saveMarketplaceConfigOverride({ features: { ...features, rescueBags: false } })
+      expect((await get('/businesses?offers_only=1&sort=name')).body.data)
+        .toMatchObject([{ slug: 'both-bistro', activeSurplusCount: 0 }, { slug: 'coupon-corner', activeSurplusCount: 0 }])
+      expect((await get('/businesses?rescue_only=1')).body.data).toEqual([])
+      expect((await get('/surplus')).body.data).toEqual([])
+    }
+    finally {
+      database.connection().query("DELETE FROM marketplace_settings WHERE key = 'marketplace_config'").run()
+      invalidateMarketplaceConfigCache()
     }
   }, 30_000)
 

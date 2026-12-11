@@ -267,6 +267,32 @@ function toBagView(row: Record<string, unknown>): SurplusBagView {
   }
 }
 
+const publicSurplusFrom = `
+  FROM surplus_bags sb
+  JOIN businesses b ON b.id = sb.business_id
+  LEFT JOIN markets m ON m.id = b.market_id
+`
+const publicSurplusWhere = `sb.is_active = 1 AND b.deleted_at IS NULL AND b.is_partner = 1 AND COALESCE(m.orders_paused, 0) = 0`
+
+function isPublicSurplusBag(row: Record<string, unknown>, now: Date): boolean {
+  return parseBusinessFeatures(row.features_json).rescueBagsEnabled && surplusScheduleFor(row, now).availableForPickup
+}
+
+/** One business ID per reservable bag in this directory batch. */
+export async function availableSurplusBusinessIds(businessIds: number[], now: Date): Promise<number[]> {
+  if (businessIds.length === 0)
+    return []
+
+  const placeholders = businessIds.map(() => '?').join(',')
+  const rows = await db.unsafe(`
+    SELECT sb.business_id, sb.pickup_end, sb.is_active, sb.is_recurring, sb.recurring_days, sb.published_on,
+      sb.created_at, sb.updated_at, b.features_json, m.timezone
+    ${publicSurplusFrom}
+    WHERE ${publicSurplusWhere} AND sb.quantity_remaining > 0 AND sb.business_id IN (${placeholders})
+  `, businessIds).execute() as unknown as Array<Record<string, unknown>>
+  return rows.filter(row => isPublicSurplusBag(row, now)).map(row => Number(row.business_id))
+}
+
 export async function activeSurplusBags(options: {
   market?: string
   businessSlug?: string
@@ -279,7 +305,7 @@ export async function activeSurplusBags(options: {
 
   const limit = Math.max(1, Math.min(48, Math.trunc(options.limit ?? 12)))
   const params: unknown[] = []
-  const where: string[] = ['sb.is_active = 1', 'b.deleted_at IS NULL']
+  const where: string[] = [publicSurplusWhere]
 
   if (!options.includeSoldOut)
     where.push('sb.quantity_remaining > 0')
@@ -300,22 +326,15 @@ export async function activeSurplusBags(options: {
     const rows = await db.unsafe(`
       SELECT sb.*, b.slug AS business_slug, b.name AS business_name, b.city, b.cuisine,
         b.type AS business_type, b.features_json, m.timezone, COALESCE(m.currency, 'usd') AS currency
-      FROM surplus_bags sb
-      JOIN businesses b ON b.id = sb.business_id
-      LEFT JOIN markets m ON m.id = b.market_id
+      ${publicSurplusFrom}
       WHERE ${where.join(' AND ')}
       ORDER BY sb.quantity_remaining DESC, sb.id DESC
       LIMIT ? OFFSET ?
     `, [...params, pageSize, offset]).execute() as unknown as Array<Record<string, unknown>>
 
     for (const row of rows) {
-      if (!parseBusinessFeatures(row.features_json).rescueBagsEnabled)
+      if (!isPublicSurplusBag(row, now))
         continue
-      if (Number(row.is_recurring) === 1) {
-        const { date, publishedOn, runsToday, beforeClose } = surplusScheduleFor(row, now)
-        if (!runsToday || !beforeClose || publishedOn !== date)
-          continue
-      }
       bags.push(toBagView(row))
       if (bags.length === limit)
         return bags
@@ -516,7 +535,7 @@ export async function reserveSurplusBag(
       return { ok: false as const, status: 403 as const, reason: 'This kitchen has paused rescue bags.' }
 
     const pickup = surplusScheduleFor(bag, now)
-    if (Number(bag.is_recurring) === 1 && (!pickup.runsToday || !pickup.beforeClose || pickup.publishedOn !== pickup.date))
+    if (!pickup.availableForPickup)
       return { ok: false as const, status: 409 as const, reason: 'This rescue bag is not available for pickup today.' }
 
     const remaining = Number(bag.quantity_remaining ?? 0)

@@ -18,6 +18,7 @@ import { localTime, openStatus } from './hours'
 import { visualFor } from './identity'
 import { dishPhotoFor } from './imagery'
 import { publicAddress, publicCoordinates } from './privacy'
+import { availableSurplusBusinessIds } from './surplus'
 
 /**
  * Business discovery: the query behind the browse page, the map and the API.
@@ -209,6 +210,7 @@ function wordMatchesHaystack(word: string, haystack: string): boolean {
 
 export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promise<BusinessSearchPage> {
   const marketplaceCfg = await getMarketplaceConfig()
+  const now = new Date()
   const rawLat = query.latitude
   const rawLng = query.longitude
   const hasCentre = typeof rawLat === 'number' && typeof rawLng === 'number'
@@ -354,7 +356,7 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
       }
     }
 
-    const nowIso = new Date().toISOString()
+    const nowIso = now.toISOString()
     const [rawCoupons, rawFiveStars, rawSurplus] = await Promise.all([
       Promise.all(idChunks.map((chunk) => {
         const ph = chunk.map(() => '?').join(',')
@@ -378,24 +380,16 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
           GROUP BY business_id
         `, chunk).execute() as unknown as Promise<Array<{ business_id: number, n: number }>>
       })).then(parts => parts.flat()),
-      Promise.all(idChunks.map((chunk) => {
-        const ph = chunk.map(() => '?').join(',')
-        return Promise.resolve().then(() => db.unsafe(`
-          SELECT business_id, COUNT(*) AS n
-          FROM surplus_bags
-          WHERE business_id IN (${ph})
-            AND is_active = 1
-            AND quantity_remaining > 0
-          GROUP BY business_id
-        `, chunk).execute() as unknown as Promise<Array<{ business_id: number, n: number }>>).catch(() => [])
-      })).then(parts => parts.flat()),
+      marketplaceCfg.features.rescueBags
+        ? Promise.all(idChunks.map(chunk => availableSurplusBusinessIds(chunk, now))).then(parts => parts.flat())
+        : [],
     ])
     for (const c of rawCoupons)
       promoBizIds.add(Number(c.business_id))
     for (const fs of rawFiveStars)
       fiveStarCountByBiz.set(Number(fs.business_id), Number(fs.n ?? 0))
-    for (const sb of rawSurplus)
-      surplusCountByBiz.set(Number(sb.business_id), Number(sb.n ?? 0))
+    for (const businessId of rawSurplus)
+      surplusCountByBiz.set(businessId, (surplusCountByBiz.get(businessId) ?? 0) + 1)
   }
 
   const candidates = inRadius.filter(({ row }) => {
@@ -434,7 +428,6 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
     loadHours(candidates.map(({ row }) => Number(row.id))),
     markets(),
   ])
-  const now = new Date()
   const nowMs = now.getTime()
 
   const results: BusinessSearchMatch[] = []
