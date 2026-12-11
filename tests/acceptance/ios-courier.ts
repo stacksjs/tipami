@@ -52,7 +52,14 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
   let acceptedLogin: string | undefined
   let relaunch = false
   let sessionRestored = false
-  const consoleRequests: { endpoint: 'viewer' | 'console', authorization: 'fixture' | 'different' | 'missing', status: number | null }[] = []
+  const consoleRequests: {
+    endpoint: 'viewer' | 'console'
+    authorization: 'fixture' | 'different' | 'missing'
+    startedAt: number
+    elapsedMs?: number
+    status?: number | null
+    relayStatus?: 502 | 504
+  }[] = []
   const stopRequests: {
     stopId: number
     action: string
@@ -188,15 +195,23 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         backgroundStoredOnRoute: backgroundFix ? stored(backgroundFix) : null,
       }
     },
-    observeConsoleRequest(path: string, method: string, headers: Headers, status: number | null) {
+    observeConsoleRequest(path: string, method: string, headers: Headers) {
       if (!relaunch || method !== 'GET' || (path !== '/api/me' && path !== consolePath))
         return
       const bearer = headers.get('authorization')
-      consoleRequests.push({
+      const started = performance.now()
+      const request: typeof consoleRequests[number] = {
         endpoint: path === '/api/me' ? 'viewer' : 'console',
         authorization: acceptedLogin && bearer === `Bearer ${acceptedLogin}` ? 'fixture' : bearer ? 'different' : 'missing',
-        status,
-      })
+        startedAt: Date.now(),
+      }
+      consoleRequests.push(request)
+      return (status: number | null, relayStatus?: 502 | 504) => {
+        request.status = status
+        request.elapsedMs = Math.round(performance.now() - started)
+        if (relayStatus !== undefined)
+          request.relayStatus = relayStatus
+      }
     },
     observeStopRequest(path: string, method: string, headers: Headers) {
       const stop = method === 'POST' && /^\/api\/courier\/stops\/(\d+)\/(start|complete)$/.exec(path)

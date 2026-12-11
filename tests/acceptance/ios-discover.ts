@@ -70,6 +70,11 @@ if (tracedRestaurant) {
   restaurantTrafficRoutes.set(`GET /api/businesses/${tracedRestaurant}`, 'restaurant')
   restaurantTrafficRoutes.set(`GET /api/businesses/${tracedRestaurant}/menu`, 'menu')
 }
+if (localization) {
+  restaurantTrafficRoutes.set(`GET /api/businesses/${localizationPlace}/order-times`, 'order-times')
+  restaurantTrafficRoutes.set(`GET /api/businesses/${localizationPlace}/promos`, 'promos')
+  restaurantTrafficRoutes.set('GET /api/addresses', 'addresses')
+}
 if (community) {
   restaurantTrafficRoutes.set('GET /api/businesses', 'discover')
   restaurantTrafficRoutes.set(`GET /api/businesses/${communityPlace}/questions`, 'questions')
@@ -82,6 +87,7 @@ const restaurantTraffic: {
   route: string
   startedAt: number
   upstreamStatus?: number | null
+  relayStatus?: 502 | 504
   upstreamMs?: number
   returnedMs?: number
 }[] = []
@@ -169,6 +175,7 @@ const transport = Bun.serve({
     for (const name of ['host', 'connection', 'content-length', 'transfer-encoding'])
       headers.delete(name)
     headers.set('accept-encoding', 'identity')
+    const finishConsoleRequest = courier?.observeConsoleRequest(incoming.pathname, request.method, headers)
     const finishStopRequest = courier?.observeStopRequest(incoming.pathname, request.method, headers)
     const startedAt = performance.now()
     const route = restaurantTrafficRoutes.get(`${request.method} ${incoming.pathname}`)
@@ -186,14 +193,17 @@ const transport = Bun.serve({
       })
     }
     catch (error) {
+      const status = error instanceof Error && error.name === 'TimeoutError' ? 504 : 502
       if (trace) {
         trace.upstreamStatus = null
         trace.upstreamMs = Math.round(performance.now() - startedAt)
+        trace.relayStatus = status
       }
-      courier?.observeConsoleRequest(incoming.pathname, request.method, headers, null)
+      finishConsoleRequest?.(null, status)
+      if (finishConsoleRequest || trace)
+        sampleApi('failure')
       finishStopRequest?.(null)
       courier?.positionsUnavailable(incoming.pathname, request.method)
-      const status = error instanceof Error && error.name === 'TimeoutError' ? 504 : 502
       catalogAttempt?.record(status)
       console.warn(`iOS relay ${request.method} ${incoming.pathname} failed upstream (${status})`)
       return new Response(null, { status })
@@ -202,8 +212,10 @@ const transport = Bun.serve({
       trace.upstreamStatus = response.status
       trace.upstreamMs = Math.round(performance.now() - startedAt)
     }
+    if ((finishConsoleRequest || trace) && [502, 503, 504].includes(response.status))
+      sampleApi('failure')
     catalogAttempt?.record(response.status)
-    courier?.observeConsoleRequest(incoming.pathname, request.method, headers, response.status)
+    finishConsoleRequest?.(response.status)
     finishStopRequest?.(response.status)
     const params = incoming.searchParams
     if (response.ok && request.method === 'GET' && incoming.pathname === '/api/businesses'
@@ -240,6 +252,44 @@ const heartbeat = setInterval(() => {
   lastHeartbeat = now
 }, heartbeatIntervalMs)
 heartbeat.unref()
+
+// Use the same unauthenticated viewer request on both hops so a relay failure
+// can be compared with the direct API and storefront during the same run.
+const probePort = Number(Bun.env.PORT_API)
+const probeTargets = (courier || community || localization) && ['127.0.0.1', 'localhost'].includes(new URL(origin).hostname)
+  && Number.isInteger(probePort) && probePort > 0 && probePort <= 65535
+  ? { api: `http://127.0.0.1:${probePort}/api/me`, storefront: `${origin}/api/me` }
+  : undefined
+const apiProbes: {
+  hop: string
+  trigger: 'failure' | 'complete'
+  startedAt: number
+  elapsedMs?: number
+  status?: number
+  failure?: 'deadline' | 'transport'
+}[] = []
+let pendingProbes: Promise<void> | undefined
+
+function sampleApi(trigger: 'failure' | 'complete') {
+  if (!probeTargets || pendingProbes)
+    return
+  pendingProbes = Promise.all(Object.entries(probeTargets).map(async ([hop, url]) => {
+    const entry: typeof apiProbes[number] = { hop, trigger, startedAt: Date.now() }
+    apiProbes.push(entry)
+    const started = performance.now()
+    try {
+      const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(3_000) })
+      entry.status = response.status
+      await response.arrayBuffer()
+    }
+    catch (error) {
+      entry.failure = error instanceof Error && error.name === 'TimeoutError' ? 'deadline' : 'transport'
+    }
+    finally {
+      entry.elapsedMs = Math.round(performance.now() - started)
+    }
+  })).then(() => { pendingProbes = undefined })
+}
 
 const controller = Bun.serve({
   hostname: '127.0.0.1',
@@ -373,10 +423,9 @@ try {
     '-test-timeouts-enabled', 'YES', '-maximum-test-execution-time-allowance', '540',
   ], 1_200_000)
   assert.deepEqual([...verified], journeys.map(journey => journey.name), 'Verify every installed iOS journey in order')
+  sampleApi('complete')
 }
 catch (error) {
-  if (courier)
-    await Bun.write(join(artifacts, 'courier-console-requests.json'), JSON.stringify(courier.consoleDiagnostics(), null, 2))
   if (offline)
     await Bun.write(join(artifacts, 'offline-catalog.json'), JSON.stringify(offline.evidence, null, 2))
   if (device)
@@ -385,7 +434,10 @@ catch (error) {
 }
 finally {
   clearInterval(heartbeat)
-  await Bun.write(join(artifacts, 'ios-controller-timing.json'), JSON.stringify({ journey: requestedJourney, noteRequests, eventLoopDelays }, null, 2))
+  await pendingProbes
+  if (courier)
+    await Bun.write(join(artifacts, 'courier-console-requests.json'), JSON.stringify(courier.consoleDiagnostics(), null, 2))
+  await Bun.write(join(artifacts, 'ios-controller-timing.json'), JSON.stringify({ journey: requestedJourney, noteRequests, eventLoopDelays, apiProbes }, null, 2))
   await Bun.write(join(artifacts, 'discover-requests.json'), JSON.stringify({
     ...catalogCounts, traffic, verified: [...verified],
     ...(community ? { communityTraffic: restaurantTraffic } : {}),
