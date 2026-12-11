@@ -52,7 +52,8 @@ const loading = state(true)
 const signedIn = state(Boolean(authToken()))
 const busyHandle = state('')
 const searchQuery = state('')
-let searchTimer: ReturnType<typeof setTimeout> | undefined
+const search = useTimeout(() => { void loadPeople() }, 200)
+let peopleRequest: AbortController | undefined
 
 function accountHref(): string {
   return `${localePrefix()}/account`
@@ -67,24 +68,32 @@ function listByline(name: string): string {
 }
 
 async function loadPeople() {
+  peopleRequest?.abort()
+  const request = new AbortController()
+  peopleRequest = request
   const selected = showcaseRegion()
   const regionQuery = selected ? `&region=${encodeURIComponent(selected)}` : ''
   const q = searchQuery().trim()
   const qParam = q ? `&q=${encodeURIComponent(q)}` : ''
   try {
-    const peopleRes = await apiGet(`/api/social/people?limit=${Number(showcaseTasterLimit()) || 6}${regionQuery}${qParam}`, 'no-store')
+    const peopleRes = await apiGet(`/api/social/people?limit=${Number(showcaseTasterLimit()) || 6}${regionQuery}${qParam}`, 'no-store', request.signal)
     if (peopleRes.ok) {
       const body = await peopleRes.json()
-      tasters.set(Array.isArray(body?.data) ? body.data : [])
+      if (!request.signal.aborted)
+        tasters.set(Array.isArray(body?.data) ? body.data : [])
     }
   }
   catch {}
+  finally {
+    if (peopleRequest === request)
+      peopleRequest = undefined
+  }
 }
 
 function onSearchPeople(value: string) {
   searchQuery.set(value)
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => { void loadPeople() }, 200)
+  peopleRequest?.abort()
+  search.start()
 }
 
 async function load() {
@@ -92,17 +101,12 @@ async function load() {
   signedIn.set(Boolean(authToken()))
   const selected = showcaseRegion()
   const regionQuery = selected ? `&region=${encodeURIComponent(selected)}` : ''
-  const q = searchQuery().trim()
-  const qParam = q ? `&q=${encodeURIComponent(q)}` : ''
   try {
-    const [peopleRes, listsRes] = await Promise.all([
-      apiGet(`/api/social/people?limit=${Number(showcaseTasterLimit()) || 6}${regionQuery}${qParam}`, 'no-store'),
+    search.stop()
+    const [listsRes] = await Promise.all([
       apiGet(`/api/social/lists?limit=${Number(showcaseListLimit()) || 4}${regionQuery}`, 'no-store'),
+      loadPeople(),
     ])
-    if (peopleRes.ok) {
-      const body = await peopleRes.json()
-      tasters.set(Array.isArray(body?.data) ? body.data : [])
-    }
     if (listsRes.ok) {
       const body = await listsRes.json()
       lists.set(Array.isArray(body?.data) ? body.data : [])
@@ -116,7 +120,7 @@ async function load() {
   }
 }
 
-onDestroy(() => clearTimeout(searchTimer))
+onDestroy(() => peopleRequest?.abort())
 
 async function toggleFollow(taster: FeaturedTaster) {
   if (!signedIn() || busyHandle() === taster.handle || taster.isMe)
