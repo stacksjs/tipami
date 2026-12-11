@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
+import { storefrontStylesheet } from './storefront-stylesheet'
 
 const origin = new URL(Bun.argv[2] ?? 'https://tipami.org').origin
 const width = 320
@@ -78,7 +79,9 @@ try {
     assert.equal(await cdp.evaluate(`document.querySelector(${JSON.stringify(retry)})?.parentElement.querySelector('[role=status]')?.textContent.trim()`), failure)
     const target = await waitFor(() => cdp.evaluate<{ width: number, height: number, left: number, right: number } | null>(`(() => {
       const button = document.querySelector(${JSON.stringify(retry)});
-      const style = document.querySelector('link[href="/assets/styles/storefront.css"]');
+      const stylesheet = new RegExp(${JSON.stringify('^' + storefrontStylesheet.source + '$')});
+      const style = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+        .find(link => stylesheet.test(link.getAttribute('href')));
       if (document.readyState !== 'complete' || !style?.sheet || !button?.getClientRects().length)
         return null;
       const { width, height, left, right } = button.getBoundingClientRect();

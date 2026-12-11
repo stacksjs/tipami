@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
+import { storefrontStylesheet } from './storefront-stylesheet'
 
 const origin = new URL(Bun.argv[2] ?? 'http://127.0.0.1:47247').origin
 const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 568, mobile: true } })
@@ -22,7 +23,7 @@ function expectTheme(mode: 'dark' | 'light', control: string) {
 try {
   const html = await (await fetch(origin + '/')).text()
   const bootstrap = html.indexOf('data-stx-appearance-bootstrap')
-  const stylesheet = html.search(/<link\b[^>]*\bhref="\/assets\/styles\/storefront(?:\.stx-[a-f0-9]+)?\.css"/)
+  const stylesheet = html.search(new RegExp(String.raw`<link\b[^>]*\bhref="${storefrontStylesheet.source}"`))
   assert(bootstrap >= 0 && bootstrap < stylesheet, 'The STX appearance script runs before the storefront stylesheet')
 
   await systemScheme('light')
