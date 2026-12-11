@@ -43,6 +43,14 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     memoryMb: 3072,
     artifactsDirectory,
   })
+  const scrollGestures: {
+    at: number
+    target: string
+    viewport?: string
+    from: { x: string, y: string }
+    to: { x: string, y: string }
+    screenIds: string[]
+  }[] = []
 
   async function adb(...args: string[]): Promise<string> {
     const child = Bun.spawn([emulator.adb, '-s', emulator.serial, ...args], {
@@ -117,7 +125,11 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
         const x = String(Math.round(left + (right - left) * swipeFraction))
         const start = String(Math.round(top + (bottom - top) * 0.75))
         const end = String(Math.round(top + (bottom - top) * 0.3))
-        await adb('shell', 'input', 'swipe', x, scroll === 'down' ? start : end, x, scroll === 'down' ? end : start, '350')
+        const from = { x, y: scroll === 'down' ? start : end }
+        const to = { x, y: scroll === 'down' ? end : start }
+        const screenIds = nodes.map(node => node['resource-id']).filter(id => /^native-.*-scroll$/.test(id ?? ''))
+        scrollGestures.push({ at: Date.now(), target: String(label), viewport: scrollWithin, from, to, screenIds })
+        await adb('shell', 'input', 'swipe', from.x, from.y, to.x, to.y, '350')
       }
       return undefined
     }, 35_000, { label: String(label) })
@@ -261,5 +273,5 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     await adb('pull', deviceImage, resolve(artifactsDirectory, `${name}.png`))
   }
 
-  return { adb, uiNodes, tapNode, visible: findNode, press, visibleInHorizontalRow, pressInHorizontalRow, enterText, dismissKeyboard, open, screenshot, dispose: emulator.dispose }
+  return { adb, uiNodes, tapNode, visible: findNode, press, visibleInHorizontalRow, pressInHorizontalRow, enterText, dismissKeyboard, open, screenshot, scrollGestures, dispose: emulator.dispose }
 }

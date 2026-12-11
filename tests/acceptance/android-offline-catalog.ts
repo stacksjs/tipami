@@ -279,6 +279,7 @@ finally {
     await Promise.all([
       Bun.write(resolve(artifacts, 'offline-catalog.json'), JSON.stringify(probe.evidence, null, 2)),
       Bun.write(resolve(artifacts, 'offline-catalog-retry-trace.json'), JSON.stringify(retryTrace, null, 2)),
+      Bun.write(resolve(artifacts, 'offline-catalog-scroll-gestures.json'), JSON.stringify(device.scrollGestures, null, 2)),
       Bun.write(resolve(artifacts, 'narrow-card-trace.json'), JSON.stringify(narrowTrace, null, 2)),
     ])
   }
