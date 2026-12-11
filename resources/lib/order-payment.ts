@@ -1,5 +1,5 @@
 import type { PaymentSetup } from '../../app/Actions/Payment/checkout'
-import { csrfToken, send } from '../functions/session'
+import { refreshCsrfCookie, send } from '../functions/session'
 
 type StripeElement = {
   on: (event: 'ready' | 'loaderror', listener: () => void) => void
@@ -69,22 +69,15 @@ function changePath(change: OrderChangePayment): string {
   return `/api/orders/track/${encodeURIComponent(change.trackingCode)}/adjustments/${encodeURIComponent(change.changeId)}`
 }
 
-async function ensureCsrfCookie(): Promise<void> {
-  await fetch('/api/csrf', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null)
-}
-
 /**
- * Send a payment POST, bootstrapping or refreshing the CSRF cookie once when
- * an isolated system browser (such as iOS ASWebAuthenticationSession after
- * 3-D Secure or relaunch) lacks or holds a stale `X-CSRF-Token` cookie.
+ * Refresh the CSRF cookie once if a system browser resumes a payment with
+ * a stale token, for example after 3-D Secure or relaunch.
  */
 async function sendPayment(url: string, body?: unknown): Promise<Response> {
-  if (!csrfToken())
-    await ensureCsrfCookie()
   const first = await send(url, body)
   if (first.status !== 403)
     return first
-  await ensureCsrfCookie()
+  await refreshCsrfCookie()
   return await send(url, body)
 }
 

@@ -16,8 +16,17 @@ async function signIn(browser: typeof owner, email: string) {
     await click(tab, `main form input[type=${type}]`)
     await tab.send('Input.insertText', { text: value })
   }
+  await tab.evaluate(`document.querySelector('main form').addEventListener('submit', () => {
+    document.cookie = 'X-CSRF-Token=; Path=/; Max-Age=0';
+    performance.clearResourceTimings();
+  }, { capture: true, once: true })`)
   await click(tab, 'main form button[type=submit]')
   await waitFor(() => tab.evaluate('Boolean(localStorage.getItem("tipami.auth"))'), 15_000, { label: 'signed-in account' })
+  const writes = await tab.evaluate<{ path: string, status: number }[]>(`performance.getEntriesByType('resource')
+    .map(entry => ({ path: new URL(entry.name).pathname, status: entry.responseStatus }))
+    .filter(entry => ['/api/csrf', '/login'].includes(entry.path))`)
+  assert.deepEqual(writes, [{ path: '/api/csrf', status: 204 }, { path: '/login', status: 200 }],
+    'Submitting an account form with no cookie uses the server bootstrap before login')
 }
 
 try {

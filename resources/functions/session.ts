@@ -14,17 +14,26 @@ adoptLegacyStorage()
  * to one of them was a fix to one of them.
  */
 
-/**
- * The CSRF token, minted by the head partial before anything can POST.
- *
- * Read from the cookie rather than kept in a variable: the head script may
- * have set it after this module was evaluated, and a stale copy fails a
- * comparison the server is right to make.
- */
+/** Read the current server-issued token, which may change between writes. */
 export function csrfToken(): string {
   const match = document.cookie.match(/(?:^|;\s*)X-CSRF-Token=([^;]+)/)
 
   return match ? decodeURIComponent(match[1] as string) : ''
+}
+
+let csrfRefresh: Promise<string> | undefined
+
+/** Shared by simultaneous writes and by payment resuming in a system browser. */
+export function refreshCsrfCookie(): Promise<string> {
+  csrfRefresh ??= fetch('/api/csrf', { credentials: 'same-origin', cache: 'no-store' })
+    .then((response) => {
+      const token = csrfToken()
+      if (!response.ok || !token)
+        throw new Error('Could not start a secure browser session')
+      return token
+    })
+    .finally(() => { csrfRefresh = undefined })
+  return csrfRefresh
 }
 
 /**
@@ -166,16 +175,8 @@ export async function clearAuthToken(): Promise<void> {
 
 /** POST JSON with every token this request could need. */
 export async function send(url: string, body?: unknown): Promise<Response> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    'x-csrf-token': csrfToken(),
-    'x-visitor': visitorToken(),
-  }
-
-  const bearer = hasNativeMobileHost() ? await loadAuthToken() : browserToken()
-
-  if (bearer)
-    headers.Authorization = `Bearer ${bearer}`
+  const headers = await writeHeaders()
+  headers['Content-Type'] = 'application/json'
 
   return fetch(url, {
     method: 'POST',
@@ -187,12 +188,11 @@ export async function send(url: string, body?: unknown): Promise<Response> {
 
 /** The tokens every write carries, without saying what kind of body follows. */
 async function writeHeaders(): Promise<Record<string, string>> {
+  const bearer = hasNativeMobileHost() ? await loadAuthToken() : browserToken()
   const headers: Record<string, string> = {
-    'x-csrf-token': csrfToken(),
+    'x-csrf-token': csrfToken() || await refreshCsrfCookie(),
     'x-visitor': visitorToken(),
   }
-
-  const bearer = hasNativeMobileHost() ? await loadAuthToken() : browserToken()
 
   if (bearer)
     headers.Authorization = `Bearer ${bearer}`

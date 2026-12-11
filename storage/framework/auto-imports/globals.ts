@@ -175,6 +175,7 @@ declare global {
   const discard: typeof autoImports.discard
   const apiGet: typeof autoImports.apiGet
   const csrfToken: typeof autoImports.csrfToken
+  const refreshCsrfCookie: typeof autoImports.refreshCsrfCookie
   const visitorToken: typeof autoImports.visitorToken
   const resetNativeSessionForTests: typeof autoImports.resetNativeSessionForTests
   const authToken: typeof autoImports.authToken

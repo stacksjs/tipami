@@ -51,7 +51,7 @@ export { newRatingForm, rateHandlers, MAX_DISH_PHOTOS } from '../../../resources
 export type { RateSignals } from '../../../resources/functions/rate-order'
 export { loadA11yPreferences, applyA11yPreferences, isSpeechSupported, isReadingAloud, stopReadAloud, extractReadableText, startReadAloud } from '../../../resources/functions/read-aloud'
 export type { A11yPreferences } from '../../../resources/functions/read-aloud'
-export { loadAuthToken, setAuthToken, clearAuthToken, send, upload, patch, discard, apiGet, csrfToken, visitorToken, resetNativeSessionForTests, authToken, courierInvitationChallenge, safeNextPath, socialSignInUrl, rememberSocialInvitation, takeSocialSignInReturn, money, me, forgetMe, may, ACCOUNT_CHANGED, WALLET_CHANGED } from '../../../resources/functions/session'
+export { loadAuthToken, setAuthToken, clearAuthToken, send, upload, patch, discard, apiGet, csrfToken, refreshCsrfCookie, visitorToken, resetNativeSessionForTests, authToken, courierInvitationChallenge, safeNextPath, socialSignInUrl, rememberSocialInvitation, takeSocialSignInReturn, money, me, forgetMe, may, ACCOUNT_CHANGED, WALLET_CHANGED } from '../../../resources/functions/session'
 export type { MeState } from '../../../resources/functions/session'
 export { snapCoord, createTableManager, TABLE_ZONE_SUGGESTIONS, TABLE_SEAT_PRESETS } from '../../../resources/functions/table-manager'
 export type { ManagedTableItem, ManagedTableSetup, TableManagerMessages } from '../../../resources/functions/table-manager'
