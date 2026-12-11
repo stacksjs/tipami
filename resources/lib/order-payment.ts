@@ -1,5 +1,5 @@
 import type { PaymentSetup } from '../../app/Actions/Payment/checkout'
-import { send } from '../functions/session'
+import { csrfToken, send } from '../functions/session'
 
 type StripeElement = {
   on: (event: 'ready' | 'loaderror', listener: () => void) => void
@@ -69,16 +69,35 @@ function changePath(change: OrderChangePayment): string {
   return `/api/orders/track/${encodeURIComponent(change.trackingCode)}/adjustments/${encodeURIComponent(change.changeId)}`
 }
 
+async function ensureCsrfCookie(): Promise<void> {
+  await fetch('/api/csrf', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null)
+}
+
+/**
+ * Send a payment POST, bootstrapping or refreshing the CSRF cookie once when
+ * an isolated system browser (such as iOS ASWebAuthenticationSession after
+ * 3-D Secure or relaunch) lacks or holds a stale `X-CSRF-Token` cookie.
+ */
+async function sendPayment(url: string, body?: unknown): Promise<Response> {
+  if (!csrfToken())
+    await ensureCsrfCookie()
+  const first = await send(url, body)
+  if (first.status !== 403)
+    return first
+  await ensureCsrfCookie()
+  return await send(url, body)
+}
+
 export async function loadOrderPayment(subject: PaymentSubject): Promise<PaymentSetup> {
   const response = typeof subject === 'number'
-    ? await send(`/api/payment/${subject}/intent`)
+    ? await sendPayment(`/api/payment/${subject}/intent`)
     : 'nativeToken' in subject
-      ? await send('/api/payment/native/intent', { token: subject.nativeToken })
-      : await send(`${changePath(subject)}/pay`)
-  const { data } = await response.json()
-  if (!response.ok || !data)
+      ? await sendPayment('/api/payment/native/intent', { token: subject.nativeToken })
+      : await sendPayment(`${changePath(subject)}/pay`)
+  const payload = await response.json().catch(() => null) as { data?: PaymentSetup } | null
+  if (!response.ok || !payload?.data)
     throw new Error('Order payment is unavailable')
-  return data
+  return payload.data
 }
 
 async function recheckNativePayment(subject: NativeOrderPayment): Promise<OrderPaymentConfirmation> {
@@ -194,7 +213,7 @@ export function takeChangeReturn(): string | null {
  * the provider before it changes anything.
  */
 export async function confirmOrderChange(change: OrderChangePayment): Promise<boolean> {
-  return (await send(`${changePath(change)}/confirm`)).ok
+  return (await sendPayment(`${changePath(change)}/confirm`)).ok
 }
 
 /** Recover the owner’s order from history after a provider redirect. */
@@ -267,8 +286,8 @@ export async function mountOrderPayment(
 
       const transactionId = result.paymentIntent.id
       if (typeof subject !== 'number' && 'nativeToken' in subject) {
-        const confirmation = await send('/api/payment/native/confirm', { token: subject.nativeToken, transactionId }).catch(() => null)
-        if (!confirmation || confirmation.status >= 500)
+        const confirmation = await sendPayment('/api/payment/native/confirm', { token: subject.nativeToken, transactionId }).catch(() => null)
+        if (!confirmation || confirmation.status >= 500 || confirmation.status === 409 || confirmation.status === 429)
           return recheckNativePayment(subject)
         const body = confirmation.ok ? await confirmation.json().catch(() => null) : null
         const processing = body?.data?.processing === true
@@ -280,7 +299,7 @@ export async function mountOrderPayment(
       }
 
       if (typeof subject === 'number') {
-        const confirmation = await send('/api/payment/confirm', { transactionId })
+        const confirmation = await sendPayment('/api/payment/confirm', { transactionId })
         const body = confirmation.ok ? await confirmation.json().catch(() => null) : null
         const processing = body?.data?.processing === true
         return {
