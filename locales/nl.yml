@@ -1182,6 +1182,9 @@ marketplace:
     listings: Bedrijfsvermeldingen
     couriers: Bezorgers
     delivery_routes: Bezorgroutes
+    partner_inquiries: Partneraanvragen
+    merchant_referrals: Aanbevelingen van ondernemers
+    settings: Marktplaatsinstellingen
   payment_check_pending: "Betaling wordt gecontroleerd."
   payment_check_review: "Betaling moet worden gecontroleerd."
   view_stripe_refund: "Stripe-terugbetaling bekijken"

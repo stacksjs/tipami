@@ -10,6 +10,12 @@ const review = 'section[aria-labelledby=marketplace-payment-review]'
 const orderSupport = 'section[aria-labelledby=marketplace-order-support]'
 const orderSupportPath = '/marketplace?section=orderSupport&locale=de&orderId=123'
 const paymentReviewUrl = `${origin}/marketplace?section=paymentReview&orderId=123&locale=en`
+const marketplaceLinks = ['/models/surplus-bag', '/models/partner-inquiry', '/models/merchant-referral']
+const marketplaceLabels = {
+  en: ['Rescue bags', 'Partner inquiries', 'Merchant referrals'],
+  de: ['Retter-Tüten', 'Partneranfragen', 'Händlerempfehlungen'],
+  nl: ['Reddingspakketten', 'Partneraanvragen', 'Aanbevelingen van ondernemers'],
+}
 
 async function signIn() {
   await waitFor(() => cdp.evaluate('Boolean(document.querySelector("form input[type=email]"))'), 15_000, { label: 'Operations sign-in form' })
@@ -117,12 +123,29 @@ try {
       && queue.closest('[lang]')?.lang === 'de';
   })()`), 20_000, { label: 'Signing in returns to the selected order, queue, and language' })
   console.log('Marketplace Order Support restored the selected order after signing back in.')
+
+  for (const [locale, labels] of Object.entries(marketplaceLabels)) {
+    await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=orderSupport&locale=${locale}` })
+    const actualLabels = await waitFor(() => cdp.evaluate<string[] | null>(`(() => {
+      const queue = document.querySelector('${orderSupport}');
+      if (queue?.closest('[lang]')?.lang !== ${JSON.stringify(locale)})
+        return null;
+      const anchors = Array.from(document.querySelectorAll('a[href]')).filter(link => link.getClientRects().length);
+      const labels = ${JSON.stringify(marketplaceLinks)}.map(path => anchors.find(link => new URL(link.href).pathname === path)?.textContent.trim());
+      return labels.includes(undefined) ? null : labels;
+    })()`), 20_000, { label: `Marketplace sidebar for ${locale}` })
+    assert.deepEqual(actualLabels, labels, `Marketplace labels in ${locale}`)
+  }
+  console.log('Marketplace sidebar labels match the operator’s English, German, or Dutch locale.')
 }
 catch (error) {
   const state = await cdp.evaluate(`({
       lookup: window.paymentReviewFixture ?? null,
       path: location.pathname,
       section: new URLSearchParams(location.search).get('section'),
+      locale: new URLSearchParams(location.search).get('locale'),
+      supportLanguage: document.querySelector('${orderSupport}')?.closest('[lang]')?.lang,
+      marketplaceLinks: Array.from(document.querySelectorAll('a[href]')).filter(link => ${JSON.stringify(marketplaceLinks)}.includes(new URL(link.href).pathname)).map(link => [link.textContent.trim(), link.getClientRects().length]),
       supportVisible: Boolean(document.querySelector('${orderSupport}')?.getClientRects().length),
       reviewVisible: Boolean(document.querySelector('${review}')?.getClientRects().length),
       orderInUrl: new URLSearchParams(location.search).has('orderId'),

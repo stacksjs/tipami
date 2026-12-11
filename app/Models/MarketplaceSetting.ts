@@ -12,6 +12,8 @@ export default defineModel({
   autoIncrement: true,
   traits: { useTimestamps: true },
 
+  dashboard: { roles: ['admin'] },
+
   indexes: [
     { name: 'marketplace_settings_key_unique', columns: ['key'], unique: true },
   ],

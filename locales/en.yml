@@ -1183,6 +1183,9 @@ marketplace:
     listings: Business listings
     couriers: Couriers
     delivery_routes: Delivery routes
+    partner_inquiries: Partner inquiries
+    merchant_referrals: Merchant referrals
+    settings: Marketplace settings
   payment_check_pending: "Checking payment."
   payment_check_review: "Payment needs review."
   view_stripe_refund: "View Stripe refund"
