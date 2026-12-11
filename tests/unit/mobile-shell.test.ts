@@ -1798,6 +1798,8 @@ describe('native buyer changes', () => {
     let browserOpens = 0
     let checks = 0
     let paid = false
+    let holdCheck = false
+    const settlement = Promise.withResolvers<{ data: { state: 'complete' } }>()
     const screen = mountNativeScreen(await screens(), 'Checkout', {
       appURL: origin,
       apiBase: origin,
@@ -1840,6 +1842,8 @@ describe('native buyer changes', () => {
       api(path, request) {
         expect([path, request.method]).toEqual(['/api/payment/7/native', 'POST'])
         checks++
+        if (holdCheck)
+          return settlement.promise
         return { data: paid ? { state: 'complete' } : { state: 'payment', path: paymentPath } }
       },
     })
@@ -1882,10 +1886,24 @@ describe('native buyer changes', () => {
       await screen.waitFor(() => timers.has(-5_000), 'a delayed provider confirmation receives a second check')
       screen.background()
       await screen.waitFor(() => timers.size === 0, 'background checkout cancels the check')
-      paid = true
       screen.resume()
       await screen.waitFor(() => timers.has(-5_000), 'foregrounding resumes the remaining checks')
       timers.get(-5_000)!()
+      await screen.waitFor(() => timers.has(-10_000), 'the receipt is still waiting on the provider')
+
+      holdCheck = true
+      const beforeLastCheck = checks
+      timers.get(-10_000)!()
+      await screen.waitFor(() => checks === beforeLastCheck + 1, 'the last automatic check is in flight')
+      screen.background()
+      settlement.resolve({ data: { state: 'complete' } })
+      await screen.settle()
+      expect(visibleButton(screen, 'Track order')).toBeUndefined()
+      holdCheck = false
+      paid = true
+      screen.resume()
+      await screen.waitFor(() => timers.has(-10_000), 'an interrupted last check can resume in the foreground')
+      timers.get(-10_000)!()
       await screen.waitFor(() => !screen.texts().includes('Payment due') && Boolean(visibleButton(screen, 'Track order')), 'verified settlement replaces Pay with Track order')
       expect(browserOpens).toBe(1)
       expect(timers.size).toBe(0)
@@ -1924,6 +1942,7 @@ describe('native buyer changes', () => {
       }
     }
     finally {
+      settlement.resolve({ data: { state: 'complete' } })
       screen.unmount()
     }
   }, 30_000)

@@ -1,5 +1,6 @@
 <script client lang="ts">
 import type { NativeCraft } from '@stacksjs/stx/native'
+import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import type { AddressRow } from '../../app/Actions/Customer/addresses'
 import type { TableSession } from '../../app/Actions/Dine/tables'
 import type { GroupView } from '../../app/Actions/Order/group'
@@ -680,12 +681,18 @@ async function review() {
 }
 
 const REVIEW_SECONDS = 5
-let countdownTimer: ReturnType<typeof setInterval> | undefined
+const countdownTick = useDebounce(() => {
+  const left = reviewLeft() - 1
+  if (left <= 0) {
+    confirmPlace()
+    return
+  }
+  reviewLeft.set(left)
+  countdownTick()
+}, 1000)
 
 function stopCountdown() {
-  if (countdownTimer)
-    clearInterval(countdownTimer)
-  countdownTimer = undefined
+  countdownTick.cancel()
   reviewLeft.set(0)
 }
 
@@ -697,13 +704,7 @@ function startPlace() {
   if (reviewLeft() || !canPlaceFromReview())
     return
   reviewLeft.set(REVIEW_SECONDS)
-  countdownTimer = setInterval(() => {
-    const left = reviewLeft() - 1
-    if (left <= 0)
-      confirmPlace()
-    else
-      reviewLeft.set(left)
-  }, 1000)
+  countdownTick()
 }
 
 function confirmPlace() {
@@ -820,39 +821,36 @@ async function recheckPayment() {
   }
 }
 
+const paymentRechecks = paymentRecheckDelays.map(delay => useDebounce((check: () => void) => check(), delay))
+
 effect(() => {
   const orderId = receipt()?.orderId
   if (!orderId || payment() !== 'payment' || busy() || !paymentVisible())
     return
   const owner = checkout
   let stopped = false
-  let timer: ReturnType<typeof setTimeout> | undefined
-  function schedule(id: number) {
-    const delay = paymentRecheckDelays[paymentRecheckIndex]
-    if (!stopped && delay !== undefined)
-      timer = setTimeout(() => { void refresh(id) }, delay)
-  }
+  const schedule = () => paymentRechecks[paymentRecheckIndex]?.(() => { void refresh(orderId) })
+
   async function refresh(id: number) {
+    const status = await nativePaymentFor(owner, id).catch(() => null)
+    const current = await owner.current().catch(() => false)
+    if (stopped || !current || !isCurrent(owner) || receipt()?.orderId !== id)
+      return
     paymentRecheckIndex++
-    try {
-      const status = await nativePaymentFor(owner, id)
-      const current = await owner.current()
-      if (stopped || !current || !isCurrent(owner) || receipt()?.orderId !== id)
-        return
-      if (status.state !== 'payment') {
-        error.set('')
-        payment.set(status.state)
-        announceNativeCopy(craft, copy.t('tracking.track_order'))
-        return
-      }
+    if (status && status.state !== 'payment') {
+      error.set('')
+      payment.set(status.state)
+      announceNativeCopy(craft, copy.t('tracking.track_order'))
+      return
     }
-    catch {}
-    schedule(id)
+    schedule()
   }
-  schedule(orderId)
+
+  schedule()
   return () => {
     stopped = true
-    clearTimeout(timer)
+    for (const check of paymentRechecks)
+      check.cancel()
   }
 })
 
