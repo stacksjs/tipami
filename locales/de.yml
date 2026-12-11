@@ -92,7 +92,7 @@ native:
     kitchen_waits: "Die Küche beginnt nach der Zahlungsbestätigung."
     pay: "Sicher bezahlen"
     check_payment: "Zahlung prüfen"
-    recovery_help: "Wir prüfen vor einem erneuten Versuch, ob die Küche deine Bestellung erhalten hat."
+    recovery_help: "Wir konnten deine Bestellung noch nicht bestätigen. Prüfe den Status, bevor du erneut bestellst."
     check_order: "Bestellung prüfen"
     other_address: "Andere Adresse verwenden"
     pin_tap: "Tippe auf die Karte, wo dieser Pin hin soll."

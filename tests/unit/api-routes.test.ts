@@ -2152,9 +2152,13 @@ describe('what a signed-in stranger still may not do', () => {
       screen.press(screen.byTestID('native-place-confirm')!)
       if (lookup === 'unavailable') {
         await screen.waitFor(() => Boolean(placed && button('Bestellung prüfen')), 'receipt recovery after lost reply', 4_000)
+        const unconfirmed = 'Wir konnten deine Bestellung noch nicht bestätigen. Prüfe den Status, bevor du erneut bestellst.'
+        expect(screen.texts()).toContain(unconfirmed)
+        expect(screen.texts()).not.toContain('Diese Bestellung konnte nicht aufgegeben werden.')
         screen.unmount()
         screen = mount()
         await screen.waitFor(() => Boolean(button('Bestellung prüfen')), 'reopened checkout has a recoverable receipt', 4_000)
+        expect(screen.texts()).toContain(unconfirmed)
         screen.press(button('Bestellung prüfen')!)
       }
       await screen.waitFor(() => Boolean(placed && screen.requests.includes(`POST /api/payment/${placed.orderId}/native`)), 'original receipt is checked for payment', 10_000)

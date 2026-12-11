@@ -268,7 +268,8 @@ async function verifyBuyerJourney() {
   assert(deliveryQuote.deliveryFeeCents > 0, 'The delivery quote includes delivery')
   dropDeliveryReply = true
   await device.press('native-place-order', 'down')
-  await device.visible('Check submitted order')
+  await device.visible('native-check-submitted-order')
+  await device.visible('We haven’t confirmed your order yet. Check its status before placing another.')
   assert(blockedAutomaticRecovery, 'An unavailable automatic lookup leaves the submitted order recoverable after relaunch')
   const [, delivery] = ownOrders()
   assert(interrupted && delivery && delivery.order_type === 'DELIVERY')
@@ -283,7 +284,7 @@ async function verifyBuyerJourney() {
   await device.open(`places/${slug}`)
   await device.visible('Continue order')
   await device.press('native-review-checkout')
-  await device.press('Check submitted order')
+  await device.press('native-check-submitted-order')
   await track(delivery)
   assert.deepEqual(ownOrders().map(order => order.id), [pickup.id, delivery.id])
   assert.equal(attempts.get(delivery.id)?.count, 1)

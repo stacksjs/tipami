@@ -753,12 +753,13 @@ async function place() {
     const stored = await owner.read().catch(() => null)
     if (!isCurrent(owner))
       return
-    paymentPending.set(Boolean(stored?.placement))
+    const unconfirmed = Boolean(stored?.placement)
+    paymentPending.set(unconfirmed)
     if (cause instanceof Error && 'code' in cause
       && (cause.code === 'order_closed' || cause.code === 'order_time_unavailable'))
       await refreshTimes(owner).catch(() => {})
     if (isCurrent(owner))
-      error.set(checkoutError(cause, 'checkout.could_not_place'))
+      error.set(checkoutError(cause, unconfirmed ? 'native.checkout.recovery_help' : 'checkout.could_not_place'))
   }
   finally {
     if (isCurrent(owner))
@@ -977,7 +978,7 @@ onMount(() => {
       <LoadingScreen variant="cards" />
     </View>
     <ActivityIndicator :if="busy() && (shop() || receipt() || paymentPending())" class="my-4" />
-    <Text :show="error()" :text="error() && copy.t(error(), { business: shop()?.name ?? '' })" :class="ui.danger" class="mx-4 my-2" />
+    <Text :show="error() && !paymentPending()" :text="error() && copy.t(error(), { business: shop()?.name ?? '' })" :class="ui.danger" class="mx-4 my-2" />
     <Pressable :show="!busy() && !shop() && !receipt() && !paymentPending()" :class="ui.secondary" class="mx-4" testID="native-checkout-retry" @click="load()">
       <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
     </Pressable>
@@ -1008,10 +1009,11 @@ onMount(() => {
       </Pressable>
     </View>
 
-    <View :show="paymentPending() && !receipt()" :class="ui.card" class="gap-3 mt-4">
+    <View :if="paymentPending() && !receipt()" :class="ui.card" class="gap-3 mt-4">
       <Text :class="ui.titleStrong" :text="copy.t('checkout.attempt_heading')" />
-      <Text :class="ui.caption" :text="copy.t('native.checkout.recovery_help')" />
-      <Button :class="ui.action" :disabled="busy()" :title="copy.t('native.checkout.check_order')" @click="place()" />
+      <Text :class="ui.caption" accessibilityLiveRegion="polite"
+        :text="copy.t(busy() ? 'checkout.checking_attempt' : error() || 'native.checkout.recovery_help', { business: shop()?.name ?? '' })" />
+      <Button :class="ui.action" :disabled="busy()" :title="copy.t('native.checkout.check_order')" testID="native-check-submitted-order" @click="place()" />
     </View>
 
     <View :show="shop() && basket().length && !paymentPending() && !receipt()" :class="ui.card" class="gap-4">
