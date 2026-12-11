@@ -2,6 +2,7 @@ import type { BusinessResult } from '../../app/Actions/Business/search'
 import { formatDistance } from '../../app/Actions/Business/geo'
 import { waitLabel } from '../../app/Actions/Business/hours'
 import { deliveryFee } from '../../app/Actions/Order/pricing'
+import { foldSearchText } from './discovery-search'
 
 type Translate = (key: string, fallback: string) => string
 
@@ -75,7 +76,7 @@ export function discoveryListing(business: BusinessResult, currency: string, loc
     deliveryFeeCents: feeCents ?? 0,
     hasDeliveryFee: feeCents !== null,
     deliveryFee: feeCents !== null ? currency + (feeCents / 100).toFixed(2) : '',
-    haystack: `${business.name} ${business.cuisine} ${business.city} ${business.description} ${(business.dietaryTags ?? []).join(' ')} ${dishNames}`.toLowerCase(),
+    haystack: foldSearchText(`${business.name} ${business.cuisine} ${business.city} ${business.description} ${(business.dietaryTags ?? []).join(' ')} ${dishNames}`),
     lat: business.latitude,
     lng: business.longitude,
     photoId: business.photoId,

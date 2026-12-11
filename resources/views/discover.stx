@@ -105,7 +105,6 @@ const discoveryPage = {
   centre: CENTRE,
   placeBase,
   pageLocale,
-  searchRemotely: everything.length >= listingLimit,
   currency: CURRENCY_SYMBOL,
 }
 defineClientPayload({ discoveryPage })
@@ -749,6 +748,7 @@ const discoverClientStrings = JSON.stringify({
       import { say } from '../functions/i18n'
       import { showToast } from '../functions/toast'
       import { discoveryListing as toDiscoveryListing } from '../lib/discovery-listing'
+      import { discoverySearchWords, foldSearchText, matchesDiscoveryWords } from '../lib/discovery-search'
 
       type Artwork = Pick<SearchResult, 'photo' | 'photoSrcset' | 'photoBlur'>
       type Listing = ReturnType<typeof toDiscoveryListing>
@@ -757,14 +757,14 @@ const discoverClientStrings = JSON.stringify({
       type PlaceProof = Partial<FollowedPlaceProof> & { people?: { name: string }[], total?: number }
       type FilterChip = { kind: string, value: string, label: string }
 
-      const { listings, artwork, centre, placeBase, pageLocale, searchRemotely, currency } = discoveryPage
+      const { listings, artwork, centre, placeBase, pageLocale, currency } = discoveryPage
       const cards = state<Card[]>(listings.map(card => ({ ...card, ...artwork[card.photoId] })))
 
       function withinBounds(card: Card, box: MapBounds) {
         return card.lat >= box.south && card.lat <= box.north && card.lng >= box.west && card.lng <= box.east
       }
 
-      const extraCards = state<Card[]>([])
+      const searchResults = state<{ params: string, cards: Card[] } | null>(null)
       const query = state('')
       const type = state('')
       const sort = state('distance')
@@ -796,6 +796,40 @@ const discoverClientStrings = JSON.stringify({
       const cuisines = state<string[]>([])
       const maxPrice = state(Number(initialFilters.get('maxPrice')) >= 1 && Number(initialFilters.get('maxPrice')) <= 4 ? Number(initialFilters.get('maxPrice')) : 4)
       const minRating = state(Number(initialFilters.get('minRating')) > 0 ? Number(initialFilters.get('minRating')) : 0)
+
+      const additionalSearch = derived(() => {
+        const term = query().trim()
+        if (term.length < 3)
+          return ''
+        const params = new URLSearchParams({
+          q: term,
+          lat: String(centre.latitude),
+          lng: String(centre.longitude),
+          radius: String(centre.radiusMeters),
+        })
+        if (selectedDietary().length)
+          params.set('dietary', selectedDietary().join(','))
+        if (maxEta() > 0)
+          params.set('max_eta', String(maxEta()))
+        if (maxDeliveryFee() > 0)
+          params.set('max_delivery_fee', String(maxDeliveryFee()))
+        if (offersOnly())
+          params.set('offers_only', '1')
+        return params.toString()
+      })
+
+      const searchCards = derived(() => {
+        const current = searchResults()
+        const remote = current && current.params === additionalSearch() ? current.cards : []
+        const verifiedSlugs = new Set(remote.map(card => card.slug))
+        if (!remote.length)
+          return { candidates: cards(), verifiedSlugs }
+
+        const bySlug = new Map(cards().map(card => [card.slug, card]))
+        for (const card of remote)
+          bySlug.set(card.slug, card)
+        return { candidates: [...bySlug.values()], verifiedSlugs }
+      })
 
       const quickRatingOptions = [
         { value: 0, label: say('filters_ux.any_rating', 'Any rating') },
@@ -859,8 +893,7 @@ const discoverClientStrings = JSON.stringify({
         const favs = [...favoriteCuisines(), ...dietaryTags()]
         if (!favs.length)
           return false
-        const hay = String(card.haystack || card.cuisine || '').toLowerCase()
-        return favs.some((tag) => hay.includes(String(tag).replace(/_/g, ' ').toLowerCase()))
+        return favs.some(tag => card.haystack.includes(foldSearchText(String(tag).replace(/_/g, ' '))))
       }
 
       async function loadFollowedProof() {
@@ -1263,11 +1296,12 @@ const discoverClientStrings = JSON.stringify({
        * advertising places the list would not show.
        */
       function matches(options: { ignoreTime?: boolean }) {
-        const words = query().trim().toLowerCase().split(/\s+/).filter(Boolean)
+        const words = discoverySearchWords(query())
         const wanted = cuisines()
         const viewBox = followMap() ? bounds() : null
+        const { candidates, verifiedSlugs } = searchCards()
 
-        return [...cards(), ...extraCards()].filter((card) => {
+        return candidates.filter((card) => {
           if (type() && card.type !== type())
             return false
 
@@ -1295,8 +1329,8 @@ const discoverClientStrings = JSON.stringify({
           if (maxDeliveryFee() > 0 && (!card.acceptsOrders || !card.offersDelivery || card.hasDeliveryFee === false || Number(card.deliveryFeeCents || 0) > maxDeliveryFee()))
             return false
 
-          if (selectedDietary().length > 0) {
-            const norm = (s: string) => String(s).toLowerCase().replace(/[-_\s]+/g, '-')
+          if (selectedDietary().length > 0 && !verifiedSlugs.has(card.slug)) {
+            const norm = (s: string) => foldSearchText(s).replace(/[-_\s]+/g, '-')
             const tags = (Array.isArray(card.dietaryTags) ? card.dietaryTags : []).map(norm)
             const hay = norm(String(card.haystack || ''))
             if (!selectedDietary().every(tag => tags.includes(norm(tag)) || hay.includes(norm(tag))))
@@ -1334,9 +1368,8 @@ const discoverClientStrings = JSON.stringify({
           if (viewBox && !withinBounds(card, viewBox))
             return false
 
-          // Every word has to appear somewhere, so "venice coffee" narrows
-          // rather than widening the way an any-word match would.
-          return words.every(word => card.haystack.includes(word))
+          // The directory also searches menu descriptions that the cards do not carry.
+          return verifiedSlugs.has(card.slug) || matchesDiscoveryWords(words, card.haystack)
         })
       }
 
@@ -1413,26 +1446,6 @@ const discoverClientStrings = JSON.stringify({
       }
 
       let searchRequest: AbortController | undefined
-      const additionalSearch = derived(() => {
-        const term = query().trim()
-        if (!searchRemotely || term.length < 3)
-          return ''
-        const params = new URLSearchParams({
-          q: term,
-          lat: String(centre.latitude),
-          lng: String(centre.longitude),
-          radius: String(centre.radiusMeters),
-        })
-        if (selectedDietary().length)
-          params.set('dietary', selectedDietary().join(','))
-        if (maxEta() > 0)
-          params.set('max_eta', String(maxEta()))
-        if (maxDeliveryFee() > 0)
-          params.set('max_delivery_fee', String(maxDeliveryFee()))
-        if (offersOnly())
-          params.set('offers_only', '1')
-        return params.toString()
-      })
 
       const loadAdditionalMatches = useDebounce(async (params: string) => {
         if (!params || params !== additionalSearch())
@@ -1445,17 +1458,15 @@ const discoverClientStrings = JSON.stringify({
             return
 
           const { data }: { data: SearchResult[] } = await response.json()
-          if (request.signal.aborted)
+          if (request.signal.aborted || params !== additionalSearch())
             return
 
-          const existing = new Set(cards().map(card => card.slug))
-          const matches = data.filter(business => !existing.has(business.slug))
-          extraCards.set(matches.map(business => ({
+          searchResults.set({ params, cards: data.map(business => ({
             ...toDiscoveryListing(business, currency, pageLocale, say),
             photo: business.photo,
             photoSrcset: business.photoSrcset,
             photoBlur: business.photoBlur,
-          })))
+          })) })
         }
         catch {
           // The local results remain usable if the additional search fails.
@@ -1464,7 +1475,7 @@ const discoverClientStrings = JSON.stringify({
 
       watch(additionalSearch, (params) => {
         searchRequest?.abort()
-        extraCards.set([])
+        searchResults.set(null)
         loadAdditionalMatches(params)
       }, { immediate: true })
 

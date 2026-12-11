@@ -33,6 +33,35 @@ try {
   await waitFor(async () => await filteredSearches() === 2, 10_000, { label: 'Restoring the filter searches again with the same query' })
   assert.equal(await cdp.evaluate(`Boolean(document.querySelector(${JSON.stringify(listing)}))`), false, 'Restoring fast delivery excludes the listing again')
   console.log('Discover found and filtered Il Moro as delivery-speed filters changed without retyping the search.')
+
+  const ingredient = 'Mettwurstchen'
+  const restaurant = 'zur-schwebenden-laterne'
+  const result = await fetch(`${origin}/api/businesses?q=${ingredient}&lat=51.2562&lng=7.1508&radius=35000`)
+  assert.equal(result.status, 200)
+  const { data } = await result.json() as { data: { slug: string, matchingDishes: { name: string }[] }[] }
+  const confirmed = data.find(place => place.slug === restaurant)
+  assert(confirmed?.matchingDishes.some(dish => dish.name === 'Bergische Kartoffelsuppe'), 'Discover API matches the ingredient in the dish description')
+
+  await cdp.send('Page.navigate', { url: `${origin}/discover?region=wuppertal&q=${ingredient}` })
+  const ingredientCard = `[data-discover-slug="${restaurant}"]`
+  await waitFor(() => cdp.evaluate(`document.querySelector(${JSON.stringify(ingredientCard)})?.textContent.includes('Zur Schwebenden Laterne')`),
+    15_000, { label: 'Discover displays the restaurant returned for a dish description' })
+  assert.equal(await cdp.evaluate(`document.querySelectorAll(${JSON.stringify(ingredientCard)}).length`), 1)
+  assert.equal(await cdp.evaluate(`document.querySelector(${JSON.stringify(ingredientCard + ' a.listing-link')})?.getAttribute('href')`), `/places/${restaurant}`)
+
+  const mapButton = 'button[aria-controls="discover-map-panel"]'
+  await click(cdp, mapButton)
+  await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('.discover-place-marker[aria-label="Zur Schwebenden Laterne"]'))`),
+    15_000, { label: 'the ingredient match appears on the Discover map' })
+  await click(cdp, mapButton)
+
+  await click(cdp, '.discover-query button')
+  await click(cdp, '.discover-query input')
+  await cdp.send('Input.insertText', { text: 'NoSuchDishZ9' })
+  await waitFor(() => cdp.evaluate(`window.discoverSearches?.some(read => read.term === 'NoSuchDishZ9' && read.status === 200)`),
+    15_000, { label: 'replacing the ingredient issues another directory search' })
+  assert.equal(await cdp.evaluate(`Boolean(document.querySelector(${JSON.stringify(ingredientCard)}))`), false)
+  console.log('Discover found Zur Schwebenden Laterne once when searching for an unaccented ingredient in a dish description.')
 }
 finally {
   await browser.close()

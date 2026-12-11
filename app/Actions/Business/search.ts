@@ -3,6 +3,7 @@ import type { BusinessVisual } from './identity'
 import { isKitchenPaused } from '@stacksjs/commerce/kitchen-status'
 import { scoreDiscoveryCandidate } from '@stacksjs/commerce/ranking'
 import { db } from '@stacksjs/database'
+import { discoverySearchWords, foldSearchText, matchesDiscoveryWords } from '../../../resources/lib/discovery-search'
 import type { BusinessFeatureSettings } from '../Config/marketplace'
 import { evaluateConfigurableLocalsSeal, getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { diningProfileFor } from '../Dine/reservations'
@@ -184,30 +185,6 @@ function chunkIds(ids: number[], size = 450): number[][] {
   return chunks
 }
 
-function foldSearchText(value: unknown): string {
-  return String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-}
-
-const SEARCH_SYNONYMS: Record<string, string[]> = {
-  coffee: ['coffee', 'kaffee', 'cafe', 'espresso'],
-  kaffee: ['kaffee', 'coffee', 'cafe', 'espresso'],
-  bakery: ['bakery', 'backerei', 'baeckerei', 'brot', 'pastry'],
-  backerei: ['backerei', 'baeckerei', 'bakery', 'brot'],
-  baeckerei: ['baeckerei', 'backerei', 'bakery', 'brot'],
-  doner: ['doner', 'doener', 'kebab', 'kebap'],
-  kebab: ['kebab', 'kebap', 'doner', 'doener'],
-}
-
-function wordMatchesHaystack(word: string, haystack: string): boolean {
-  const variants = SEARCH_SYNONYMS[word]
-  if (!variants)
-    return haystack.includes(word)
-  return variants.some(v => haystack.includes(v))
-}
-
 export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promise<BusinessSearchPage> {
   const marketplaceCfg = await getMarketplaceConfig()
   const now = new Date()
@@ -249,7 +226,7 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
 
   const rows = await builder.execute() as Array<Record<string, unknown>>
 
-  const words = foldSearchText(query.q ?? '').trim().split(/\s+/).filter(Boolean)
+  const words = discoverySearchWords(query.q ?? '')
   const wantedDietary = (query.dietary ?? []).map(d => d.trim().toLowerCase().replace(/[-_\s]+/g, '-')).filter(Boolean)
   const excludedAllergens = (query.excludeAllergens ?? []).map(a => a.trim().toLowerCase()).filter(Boolean)
   const needsFullProductScan = words.length > 0 || wantedDietary.length > 0 || excludedAllergens.length > 0
@@ -316,7 +293,7 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
 
         if (words.length > 0 && passesDietary && passesAllergens) {
           const dishHaystack = foldSearchText(`${pName} ${pDesc} ${tags.join(' ')}`)
-          if (words.every(word => wordMatchesHaystack(word, dishHaystack))) {
+          if (matchesDiscoveryWords(words, dishHaystack)) {
             const list = matchingDishesByBiz.get(bizId) ?? []
             if (list.length < 4)
               list.push({ id: Number(p.id), name: pName, priceCents: Number(p.price ?? 0) })
@@ -415,7 +392,7 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
 
     if (words.length > 0) {
       const haystack = foldSearchText([row.name, row.cuisine, row.description, row.city].map(value => String(value ?? '')).join(' '))
-      const textMatch = words.every(word => wordMatchesHaystack(word, haystack))
+      const textMatch = matchesDiscoveryWords(words, haystack)
       const dishMatch = (matchingDishesByBiz.get(bizId)?.length ?? 0) > 0
       if (!textMatch && !dishMatch)
         return false
