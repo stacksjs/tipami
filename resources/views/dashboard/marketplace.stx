@@ -149,6 +149,14 @@ export const operationLabels = {
   },
   entriesShown: t('earnings.entries_shown', { count: '{count}' }),
   listingPage: t('marketplace.listing_page', { page: '{page}' }),
+  listingConflictFields: {
+    name: t('listing_editor.name'),
+    description: t('listing_editor.description_label'),
+    cuisine: t('listing_editor.cuisine'),
+    phone: t('listing_editor.phone_label'),
+    website: t('listing_editor.website_label'),
+  },
+  listingValueEmpty: t('listing_editor.conflict_empty'),
   loadOlder: t('earnings.load_older'),
   loadingOlder: t('earnings.loading_older'),
   ledgerActivity: ledgerActivityCopy(),
@@ -977,33 +985,55 @@ defineClientPayload({ operationLabels, showListingConnect })
     </div>
     <p :if="listingLoading()" role="status" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
     <form @submit.prevent="saveListing()" class="mt-4 space-y-4">
-      <div :if="listingDraft()" class="grid gap-3 sm:grid-cols-2">
+      <fieldset :if="listingDraft()" :disabled="working() || listingSaveBlocked()" class="grid gap-3 sm:grid-cols-2 min-w-0">
+        <legend class="sr-only">{{ t('listing_editor.description') }}</legend>
         <label class="grid gap-1 sm:col-span-2 text-sm">
           {{ t('listing_editor.name') }}
-          <input :value="listingDraft()?.details.name" @input="changeListing('name', $event.target.value)" required maxlength="160" :disabled="working()" class="marketplace-field">
+          <input ref="listingName" :value="listingDraft()?.details.name" @input="changeListing('name', $event.target.value)" required maxlength="160" class="marketplace-field">
         </label>
         <label class="grid gap-1 sm:col-span-2 text-sm">
           {{ t('listing_editor.description_label') }}
-          <textarea :value="listingDraft()?.details.description" @input="changeListing('description', $event.target.value)" cols="20" rows="3" maxlength="2000" :disabled="working()" class="resize-y marketplace-field"></textarea>
+          <textarea :value="listingDraft()?.details.description" @input="changeListing('description', $event.target.value)" cols="20" rows="3" maxlength="2000" class="resize-y marketplace-field"></textarea>
         </label>
         <label class="grid gap-1 sm:col-span-2 text-sm">
           {{ t('listing_editor.cuisine') }}
-          <input :value="listingDraft()?.details.cuisine" @input="changeListing('cuisine', $event.target.value)" maxlength="200" :disabled="working()" class="marketplace-field">
+          <input :value="listingDraft()?.details.cuisine" @input="changeListing('cuisine', $event.target.value)" maxlength="200" class="marketplace-field">
         </label>
         <label class="grid gap-1 text-sm">
           {{ t('listing_editor.phone_label') }}
-          <input :value="listingDraft()?.details.phone" @input="changeListing('phone', $event.target.value)" type="tel" maxlength="40" :disabled="working()" class="marketplace-field">
+          <input :value="listingDraft()?.details.phone" @input="changeListing('phone', $event.target.value)" type="tel" maxlength="40" class="marketplace-field">
         </label>
         <label class="grid gap-1 text-sm">
           {{ t('listing_editor.website_label') }}
-          <input :value="listingDraft()?.details.website" @input="changeListing('website', $event.target.value)" type="url" maxlength="255" :disabled="working()" class="marketplace-field">
+          <input :value="listingDraft()?.details.website" @input="changeListing('website', $event.target.value)" type="url" maxlength="255" class="marketplace-field">
         </label>
-      </div>
+      </fieldset>
+      <section :if="listingConflicts().length > 0" aria-labelledby="listing-conflict-heading" class="space-y-3">
+        <h3 id="listing-conflict-heading" ref="listingConflictHeading" tabindex="-1" class="font-semibold text-gray-900 dark:text-white">{{ t('listing_editor.conflict_choose') }}</h3>
+        <fieldset :for="conflict in listingConflicts()" x-cloak :data-listing-conflict="conflict.field" class="p-3 space-y-2 min-w-0 border border-gray-300 rounded-lg dark:border-gray-700">
+          <legend class="px-1 font-semibold text-sm">{{ conflict.label }}</legend>
+          <dl class="grid gap-2 sm:grid-cols-2 text-sm">
+            <div class="min-w-0">
+              <dt class="font-medium">{{ t('listing_editor.conflict_saved') }}</dt>
+              <dd class="break-words whitespace-pre-wrap">{{ conflict.saved || labels.listingValueEmpty }}</dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="font-medium">{{ t('listing_editor.conflict_draft') }}</dt>
+              <dd class="break-words whitespace-pre-wrap">{{ conflict.draft || labels.listingValueEmpty }}</dd>
+            </div>
+          </dl>
+          <div class="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" @click="resolveListingConflict(conflict.field, true)">{{ t('listing_editor.conflict_use_saved') }}</Button>
+            <Button type="button" variant="secondary" @click="resolveListingConflict(conflict.field, false)">{{ t('listing_editor.conflict_keep_draft') }}</Button>
+          </div>
+        </fieldset>
+      </section>
       <p :if="listingLoadError() || mutationError()" role="alert" class="text-red-700 text-sm dark:text-red-300">{{ listingLoadError() || mutationError() }}</p>
       <div class="flex flex-wrap gap-2 justify-end">
         <Button type="button" variant="secondary" :disabled="working()" @click="closeListingEditor()">{{ t('common.cancel') }}</Button>
-        <Button :if="listingLoadError()" type="button" variant="secondary" @click="loadListingEditor()">{{ t('common.retry') }}</Button>
-        <Button :if="listingDraft()" type="submit" :loading="working()">{{ t('common.save') }}</Button>
+        <Button :if="listingNeedsReview()" type="button" variant="secondary" :disabled="listingLoading()" @click="loadListingEditor(true)">{{ t('listing_editor.conflict_review') }}</Button>
+        <Button :if="listingLoadError() && !listingNeedsReview()" type="button" variant="secondary" @click="loadListingEditor()">{{ t('common.retry') }}</Button>
+        <Button :if="listingDraft()" type="submit" :loading="working()" :disabled="listingSaveBlocked()">{{ t('common.save') }}</Button>
       </div>
     </form>
   </Modal>
@@ -1167,6 +1197,8 @@ type Coverage = Awaited<ReturnType<typeof courierCoverage>> & { canInvite: boole
 type GuardReport = { allPassed: boolean, results: (GuardResult & { title: string, detail: string })[] }
 type MarketStatus = { id: number, name: string, active: boolean, ordersPaused: boolean }
 type ListingDraft = NonNullable<Awaited<ReturnType<typeof listingDetails>>>
+type ListingField = keyof ListingDraft['details']
+type ListingConflict = { field: ListingField, label: string, saved: string, draft: string }
 type MergePreview = NonNullable<Awaited<ReturnType<typeof mergeCandidates>>['data']> & { canConfirm: boolean }
 type MergeCard = MergePreview['source']
 type InvitationLink = NonNullable<Awaited<ReturnType<typeof courierInvitationLink>>>
@@ -1287,8 +1319,14 @@ const nextListingCursor = state<string | null>(null)
 const task = state<Confirmation | null>(null)
 const editingListing = state<CurationRow | null>(null)
 const listingDraft = state<ListingDraft | null>(null)
+const listingNeedsReview = state(false)
+const listingConflicts = state<ListingConflict[]>([])
+const listingConflictHeading = useRef('listingConflictHeading')
+const listingName = useRef('listingName')
+let listingBase: ListingDraft | null = null
 const listingConnect = state<ConnectStatus | null>(null)
 const listingLoading = state(false)
+const listingSaveBlocked = derived(() => listingLoading() || listingNeedsReview() || listingConflicts().length > 0)
 const listingLoadError = state('')
 let listingRequest: AbortController | undefined
 const mergingListing = state<CurationRow | null>(null)
@@ -1837,31 +1875,61 @@ function closeListingEditor() {
   listingRequest = undefined
   editingListing.set(null)
   listingDraft.set(null)
+  listingBase = null
+  listingNeedsReview.set(false)
+  listingConflicts.set([])
   listingConnect.set(null)
   listingLoading.set(false)
   listingLoadError.set('')
 }
 
-async function loadListingEditor() {
+async function loadListingEditor(review = false) {
   const listing = editingListing()
-  if (!listing)
+  const draft = listingDraft()
+  const base = listingBase
+  if (!listing || (review && (!draft || !base || !listingNeedsReview() || listingLoading())))
     return
 
   listingRequest?.abort()
   const controller = new AbortController()
   listingRequest = controller
   const { signal } = controller
-  listingDraft.set(null)
-  listingConnect.set(null)
+  if (!review) {
+    listingDraft.set(null)
+    listingConnect.set(null)
+  }
   listingLoadError.set('')
   listingLoading.set(true)
-  if (showListingConnect && listing.isPartner)
+  if (showListingConnect && listing.isPartner && !listingConnect())
     void loadListingConnect(listing.slug, signal)
 
   try {
     const { data } = await dashboardApi<Data<ListingDraft>>(listingPath(listing), { signal })
-    if (!signal.aborted)
+    if (signal.aborted)
+      return
+    listingBase = data
+    if (review && draft && base) {
+      const details = { ...data.details }
+      const conflicts: ListingConflict[] = []
+      for (const field of Object.keys(labels.listingConflictFields) as ListingField[]) {
+        const edited = draft.details[field]
+        const saved = data.details[field]
+        const original = base.details[field]
+        if (edited === original || edited === saved)
+          continue
+        details[field] = edited
+        if (saved !== original)
+          conflicts.push({ field, label: labels.listingConflictFields[field], saved, draft: edited })
+      }
+      listingDraft.set({ ...data, details })
+      listingConflicts.set(conflicts)
+      listingNeedsReview.set(false)
+      mutationError.set('')
+      focusListingReview()
+    }
+    else {
       listingDraft.set(data)
+    }
   }
   catch (error) {
     if (!signal.aborted)
@@ -1886,16 +1954,39 @@ async function loadListingConnect(slug: string, signal: AbortSignal) {
     listingConnect.set(status)
 }
 
-function changeListing(field: keyof ListingDraft['details'], value: string) {
+function changeListing(field: ListingField, value: string) {
   const draft = listingDraft()
   if (draft)
     listingDraft.set({ ...draft, details: { ...draft.details, [field]: value } })
 }
 
+function focusListingReview() {
+  void nextTick(() => {
+    if (listingConflicts().length > 0)
+      listingConflictHeading.current?.focus()
+    else
+      listingName.current?.focus()
+  })
+}
+
+function resolveListingConflict(field: ListingField, useSaved: boolean) {
+  const conflict = listingConflicts().find(entry => entry.field === field)
+  if (!conflict)
+    return
+  if (useSaved)
+    changeListing(field, conflict.saved)
+  listingConflicts.update(conflicts => conflicts.filter(entry => entry.field !== field))
+  focusListingReview()
+}
+
 async function saveListing() {
   const draft = listingDraft()
-  if (draft)
-    await postChange({ path: listingPath(draft), body: { revision: draft.revision, details: draft.details } }, closeListingEditor)
+  if (!draft || listingSaveBlocked())
+    return
+  await postChange({ path: listingPath(draft), body: { revision: draft.revision, details: draft.details } }, closeListingEditor, (error) => {
+    if (listingDraft() === draft && error instanceof DashboardApiError && error.status === 409)
+      listingNeedsReview.set(true)
+  })
 }
 
 function mergePath() {
@@ -2337,7 +2428,7 @@ async function apply() {
   await postChange(task(), () => task.set(null))
 }
 
-async function postChange(change: Operation | null, close: () => void) {
+async function postChange(change: Operation | null, close: () => void, onFailure?: (error: unknown) => void) {
   if (!change || working())
     return
 
@@ -2363,8 +2454,10 @@ async function postChange(change: Operation | null, close: () => void) {
       notice.set(true)
   }
   catch (error) {
-    if (observingChange())
+    if (observingChange()) {
       mutationError.set(error instanceof DashboardApiError ? error.message : labels.failed)
+      onFailure?.(error)
+    }
   }
   finally {
     working.set(false)

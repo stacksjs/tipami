@@ -20,7 +20,7 @@ try {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const fetchOriginal = window.fetch.bind(window);
-      const calls = window.listingFixture = { reads: [], details: 0, superseded: 0, aborted: 0 };
+      const calls = window.listingFixture = { reads: [], details: 0, saves: [], superseded: 0, aborted: 0 };
       window.fetch = (resource, options) => {
         const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
         if (url.pathname === '/api/admin/listings') {
@@ -36,8 +36,14 @@ try {
           const data = [{ name, slug: 'fixture-kitchen', city: 'Fixture City', type: 'restaurant', kitchenAccess: matched ? 'missing' : null }];
           return Promise.resolve(Response.json({ data, nextCursor: matched && !after ? 'page-2' : null }));
         }
-        if (url.pathname !== '/api/admin/listings/fixture-kitchen/details' || (options?.method ?? 'GET') !== 'GET')
+        if (url.pathname !== '/api/admin/listings/fixture-kitchen/details')
           return fetchOriginal(resource, options);
+        if (options?.method === 'POST') {
+          calls.saves.push(JSON.parse(options.body));
+          return Promise.resolve(calls.saves.length === 1
+            ? Response.json({ message: 'Someone changed these details.' }, { status: 409 })
+            : Response.json({ data: { ok: true } }));
+        }
         calls.details += 1;
         if (calls.details === 1) {
           return new Promise((_, reject) => options?.signal?.addEventListener('abort', () => {
@@ -45,8 +51,13 @@ try {
             reject(options.signal.reason);
           }, { once: true }));
         }
-        if (calls.details === 2)
+        if (calls.details === 2 || calls.details === 4)
           return Promise.resolve(Response.json({ message: 'Listing details are unavailable' }, { status: 503 }));
+        if (calls.details >= 5) {
+          const data = { slug: 'fixture-kitchen', source: 'test', revision: 'latest-revision',
+            details: { name: 'Saved Fixture Kitchen', description: 'Saved hours description', cuisine: '', phone: '+1 213 555 0103', website: '' } };
+          return Promise.resolve(Response.json({ data }));
+        }
         const data = { slug: 'fixture-kitchen', source: 'test', revision: 'fixture-revision',
           details: { name: 'Second Fixture Kitchen', description: '', cuisine: '', phone: '', website: '' } };
         return Promise.resolve(Response.json({ data }));
@@ -106,7 +117,45 @@ try {
   assert.equal(await cdp.evaluate('window.listingFixture.details'), 3, 'Retry reloads the same listing once')
   assert.ok(await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(button =>
     button.textContent.trim() === 'Save' && !button.disabled)`), 'The recovered listing is editable')
-  console.log('Marketplace Listings replaces pending searches, preserves combined filters, and recovers failed editor reads at 320px.')
+
+  const editField = async (field: string, value: string) => {
+    await click(cdp, `dialog[open] ${field}`)
+    await cdp.evaluate(`document.querySelector('dialog[open] ${field}').select()`)
+    await cdp.send('Input.insertText', { text: value })
+  }
+  const name = 'input[maxlength="160"]'
+  const cuisine = 'input[maxlength="200"]'
+  const save = () => click(cdp, { selector: 'dialog[open] button', text: 'Save' })
+  const review = () => click(cdp, { selector: 'dialog[open] button', text: 'Review latest changes' })
+  const fieldValue = (field: string) => cdp.evaluate<string>(`document.querySelector('dialog[open] ${field}')?.value`)
+  await editField(name, 'Draft Fixture Kitchen')
+  await editField('textarea', 'Draft seasonal description')
+  await editField(cuisine, 'Seasonal')
+  await save()
+  await waitFor(() => cdp.evaluate('window.listingFixture.saves.length === 1'), 10_000)
+  await review()
+  await waitFor(() => cdp.evaluate(`document.querySelector('dialog[open] [role=alert]')?.textContent.includes('Listing details are unavailable')`), 10_000)
+  assert.equal(await fieldValue(name), 'Draft Fixture Kitchen', 'A failed refresh preserves the draft')
+  await review()
+  const conflict = 'dialog[open] [data-listing-conflict=name]'
+  await waitFor(() => cdp.evaluate(`document.querySelector('${conflict}')?.textContent.includes('Saved Fixture Kitchen')`), 10_000)
+  assert.ok(await cdp.evaluate(`document.querySelector('${conflict}')?.textContent.includes('Draft Fixture Kitchen')`))
+  assert.equal(await fieldValue(cuisine), 'Seasonal', 'The operator keeps an unrelated edit')
+  assert.equal(await fieldValue('input[type=tel]'), '+1 213 555 0103', 'The latest unrelated saved change is retained')
+  assert.ok(await cdp.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth'), 'Conflict review fits the narrow dashboard')
+  assert.ok(await cdp.evaluate(`document.querySelector('dialog[open] button[type=submit]')?.disabled`), 'Saving waits for an explicit conflict choice')
+  await click(cdp, { selector: `${conflict} button`, text: 'Use saved value' })
+  assert.equal(await fieldValue(name), 'Saved Fixture Kitchen')
+  assert.ok(await cdp.evaluate(`document.querySelector('dialog[open] button[type=submit]')?.disabled`), 'Another field still needs review')
+  await click(cdp, { selector: 'dialog[open] [data-listing-conflict=description] button', text: 'Keep my edit' })
+  assert.equal(await fieldValue('textarea'), 'Draft seasonal description')
+  await save()
+  await waitFor(() => cdp.evaluate('window.listingFixture.saves.length === 2 && !document.querySelector("dialog[open]")'), 10_000)
+  assert.deepEqual(await cdp.evaluate('window.listingFixture.saves'), [
+    { revision: 'fixture-revision', details: { name: 'Draft Fixture Kitchen', description: 'Draft seasonal description', cuisine: 'Seasonal', phone: '', website: '' } },
+    { revision: 'latest-revision', details: { name: 'Saved Fixture Kitchen', description: 'Draft seasonal description', cuisine: 'Seasonal', phone: '+1 213 555 0103', website: '' } },
+  ])
+  console.log('Marketplace Listings recovers search, editor reads, and concurrent edits at 320px.')
 }
 finally {
   await close()

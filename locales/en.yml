@@ -1121,7 +1121,14 @@ listing_editor:
   phone: "Enter a public phone number with 5 to 15 digits."
   website: "Enter a full website address that begins with http:// or https://."
   missing: "This listing is unavailable for editing."
-  conflict: "Someone changed these details. Close and reopen the editor to load the current listing."
+  conflict: "Someone updated this listing. Review their changes before saving your draft."
+  conflict_review: "Review latest changes"
+  conflict_choose: "Choose which values to save"
+  conflict_saved: "Saved value"
+  conflict_draft: "Your draft"
+  conflict_empty: "Not set"
+  conflict_use_saved: "Use saved value"
+  conflict_keep_draft: "Keep my edit"
 
 listing_merge:
   open: "Merge duplicate"

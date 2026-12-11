@@ -1120,7 +1120,14 @@ listing_editor:
   phone: "Gib eine öffentliche Telefonnummer mit 5 bis 15 Ziffern ein."
   website: "Gib eine vollständige Webadresse ein, die mit http:// oder https:// beginnt."
   missing: "Dieser Eintrag kann nicht bearbeitet werden."
-  conflict: "Diese Angaben wurden geändert. Schließe die Bearbeitung und öffne sie erneut, um den aktuellen Eintrag zu laden."
+  conflict: "Dieser Eintrag wurde aktualisiert. Prüfe die Änderungen, bevor du deinen Entwurf speicherst."
+  conflict_review: "Aktuelle Änderungen prüfen"
+  conflict_choose: "Wähle die Werte aus, die du speichern möchtest"
+  conflict_saved: "Gespeicherter Wert"
+  conflict_draft: "Dein Entwurf"
+  conflict_empty: "Keine Angabe"
+  conflict_use_saved: "Gespeicherten Wert verwenden"
+  conflict_keep_draft: "Meine Änderung behalten"
 
 listing_merge:
   open: "Doppelten Eintrag zusammenführen"

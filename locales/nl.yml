@@ -1120,7 +1120,14 @@ listing_editor:
   phone: "Vul een openbaar telefoonnummer in met 5 tot 15 cijfers."
   website: "Vul een volledig webadres in dat begint met http:// of https://."
   missing: "Deze vermelding kan niet worden bewerkt."
-  conflict: "Iemand heeft deze gegevens gewijzigd. Sluit het venster en open het opnieuw om de huidige vermelding te laden."
+  conflict: "Iemand heeft deze vermelding bijgewerkt. Bekijk de wijzigingen voordat je je concept opslaat."
+  conflict_review: "Bekijk de laatste wijzigingen"
+  conflict_choose: "Kies welke waarden je wilt opslaan"
+  conflict_saved: "Opgeslagen waarde"
+  conflict_draft: "Jouw concept"
+  conflict_empty: "Niet ingevuld"
+  conflict_use_saved: "Opgeslagen waarde gebruiken"
+  conflict_keep_draft: "Mijn wijziging behouden"
 
 listing_merge:
   open: "Dubbele vermelding samenvoegen"
