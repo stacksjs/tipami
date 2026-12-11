@@ -230,6 +230,7 @@ const { refreshing, pullRefresh } = useNativePullRefresh(load)
 const error = state('')
 let active = true
 let loadVersion = 0
+let reviewVersion = 0
 let basketVersion = 0
 let favoriteVersion = 0
 
@@ -1033,9 +1034,11 @@ function applyReviews(response: { ok: boolean, body: any } | null) {
   ratePath.set(typeof data?.ratePath === 'string' && data.ratePath ? data.ratePath : null)
 }
 
-async function loadReviews() {
+async function loadReviews(clearOnFailure = false) {
+  const load = loadVersion
+  const version = ++reviewVersion
   const response = await api.send(reviewsPath).catch(() => null)
-  if (active && response?.ok)
+  if (active && load === loadVersion && version === reviewVersion && (response?.ok || clearOnFailure))
     applyReviews(response)
 }
 
@@ -1048,11 +1051,13 @@ function ratingLine(stats: ReviewStats | null): string {
 async function voteReview(review: { id: number }) {
   if (votingReview() !== null)
     return
+  const buyer = checkout
   votingReview.set(review.id)
   try {
     const response = await api.send(`/api/reviews/${review.id}/helpful`, 'POST', { helpful: true })
-    if (!active || !response.ok)
+    if (!active || buyer !== checkout || !response.ok)
       return
+    reviewVersion++
     void craft.haptics?.selection?.()
     const voted = response.body?.data?.voted === true
     const helpfulCount = Number(response.body?.data?.helpfulCount ?? 0)
@@ -1538,22 +1543,23 @@ async function load() {
   loading.set(true)
   error.set('')
   try {
-    const [placeRes, menuRes, plansRes, reviewsRes, savedRes, stored] = await Promise.all([
+    const shopper = Promise.all([
+      buyer.send('/api/saved').catch(() => null),
+      buyer.read().catch(() => null),
+    ])
+    // Supplemental sections can finish after the restaurant and menu are usable.
+    void loadReviews(true)
+    void api.send(`/api/csa/${encodeURIComponent(slug)}/plans`).catch(() => null).then((plans) => {
+      if (active && version === loadVersion && buyer === checkout)
+        sharePlans.set(plans?.ok && Array.isArray(plans.body?.data) ? plans.body.data : [])
+    })
+    const [placeRes, menuRes] = await Promise.all([
       api.send(`/api/businesses/${encodeURIComponent(slug)}`).catch((cause) => {
         const secure = cause instanceof Error && 'code' in cause && cause.code === 'SECURE_SESSION_UNAVAILABLE'
         throw new Error(secure ? 'native.account.secure_session_unavailable' : 'native.basket.place_connection_failed', { cause })
       }),
       api.send(`/api/businesses/${encodeURIComponent(slug)}/menu`).catch(() => ({ ok: false, status: 0, body: null })),
-      api.send(`/api/csa/${encodeURIComponent(slug)}/plans`).catch(() => ({ ok: false, status: 0, body: null })),
-      api.send(reviewsPath).catch(() => ({ ok: false, status: 0, body: null })),
-      buyer.send('/api/saved').catch(() => null),
-      buyer.read().catch(() => {
-        throw new Error('native.account.secure_session_unavailable')
-      }),
     ])
-    const current = await buyer.current().catch(() => {
-      throw new Error('native.account.secure_session_unavailable')
-    })
     if (!active || version !== loadVersion || buyer !== checkout)
       return
     const detail = placeRes.body?.data
@@ -1599,11 +1605,17 @@ async function load() {
     menu.set(catalogue)
     if (catalogue?.passConfig)
       void loadNativeCoopPass(buyer, version)
-    sharePlans.set(plansRes?.ok && Array.isArray(plansRes.body?.data) ? plansRes.body.data : [])
-    applyReviews(reviewsRes)
-    // Questions are an extra: read beside the rest and never allowed to hold the page up.
     if (p.isPartner && !communityBusy())
       void loadQuestions()
+
+    const [savedRes, stored] = await shopper
+    const current = await buyer.current().catch(() => {
+      throw new Error('native.account.secure_session_unavailable')
+    })
+    if (!active || version !== loadVersion || buyer !== checkout)
+      return
+    if (!stored)
+      throw new Error('native.account.secure_session_unavailable')
     if (!current) {
       clearShopper()
       return

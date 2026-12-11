@@ -926,10 +926,14 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
-  test('Place ignores a delayed favorite response and basket from the previous shopper', async () => {
+  test('Place ignores delayed saved and review responses and the basket from the previous shopper', async () => {
     const slug = 'fixture-kitchen'
     const previousFavorites = Promise.withResolvers<{ data: { slug: string }[] }>()
     const currentFavorites = Promise.withResolvers<{ data: { slug: string }[] }>()
+    const review = (id: number, title: string) => ({ id, rating: 4, title, body: '', authorName: 'Guest', helpfulCount: 0, photos: [] })
+    const previousReview = review(1, 'Previous shopper review')
+    const currentReview = review(2, 'Current shopper review')
+    const previousReviews = Promise.withResolvers<{ data: { reviews: (typeof previousReview)[] } }>()
     const stored = { 'tipami.visitor': 'nativebuyerfixture' } as Record<string, string>
     const secureStorage = {
       get: (key: string) => stored[key] ?? null,
@@ -943,6 +947,7 @@ describe('native buyer changes', () => {
       }])
     }
     let firstLoads = 0
+    let firstReviewLoads = 0
     let secondLoads = 0
     const screen = mountNativeScreen(await screens(), 'Place', {
       appURL: origin,
@@ -966,15 +971,19 @@ describe('native buyer changes', () => {
           const chips = { id: 2, name: 'Chips', priceCents: 300, groups: [], allergens: [] }
           return { data: { business: { currency: 'usd', offersPickup: true }, sections: [{ name: 'Sides', items: [chips] }] } }
         }
-        if (path.endsWith('/reviews'))
-          return { data: { reviews: [] } }
+        if (path.endsWith('/reviews')) {
+          if (request.headers?.Authorization === 'Bearer first-fixture')
+            return ++firstReviewLoads === 1 ? { data: { reviews: [] } } : previousReviews.promise
+          expect(request.headers?.Authorization).toBe('Bearer second-fixture')
+          return { data: { reviews: [currentReview] } }
+        }
         return { data: { business: { name: 'Fixture Kitchen', is_partner: true } } }
       },
     })
     try {
       await screen.waitFor(() => screen.texts().includes('1 × first-fixture') && screen.texts().includes('Saved'), 'first buyer sees their saved state and basket')
       screen.press(screen.byTestID('native-place-scroll')!, 'onRefresh')
-      await screen.waitFor(() => firstLoads === 2, 'first buyer refresh is pending')
+      await screen.waitFor(() => firstLoads === 2 && firstReviewLoads === 2, 'first buyer refresh is pending')
       screen.press(screen.byTestID('native-review-checkout')!)
       await screen.waitFor(() => screen.byTestID('native-place-addons')?.style.display !== 'none', 'the first buyer sees optional add-ons')
       screen.setSessionToken('second-fixture')
@@ -986,8 +995,12 @@ describe('native buyer changes', () => {
       currentFavorites.resolve({ data: [] })
       await screen.waitFor(() => screen.texts().includes('1 × second-fixture')
         && screen.byTestID('native-place-addons')?.style.display === 'none', 'the second buyer returns to their own basket')
+      await screen.waitFor(() => screen.texts().includes(currentReview.title), 'second buyer sees their review response')
       previousFavorites.resolve({ data: [{ slug }] })
+      previousReviews.resolve({ data: { reviews: [previousReview] } })
       await screen.settle()
+      expect(screen.texts()).toContain(currentReview.title)
+      expect(screen.texts()).not.toContain(previousReview.title)
       expect(screen.texts()).toContain('1 × second-fixture')
       expect(screen.texts()).not.toContain('1 × first-fixture')
       expect(screen.texts()).not.toContain('Saved')
@@ -1001,6 +1014,7 @@ describe('native buyer changes', () => {
       screen.unmount()
       previousFavorites.resolve({ data: [] })
       currentFavorites.resolve({ data: [] })
+      previousReviews.resolve({ data: { reviews: [] } })
     }
   }, 30_000)
 
@@ -3575,6 +3589,9 @@ describe('the native community and own profile', () => {
   test('a place shows its popular dishes, what it offers, and reviews that can be sorted and searched', async () => {
     const dish = (id: number, name: string, popular = false) => ({ id, name, description: '', priceCents: 1200, prepMinutes: 10, availableAtMenuTime: true, timed: false, popular, allergens: [], iconClass: '', photo: '', photoSrcset: '', photoBlur: '', groups: [] })
     const review = (id: number, rating: number, title: string) => ({ id, rating, title, body: '', authorName: 'Guest', authorHandle: null, helpfulCount: 0, photos: [] })
+    const pendingReviews = Promise.withResolvers<{ data: { reviews: ReturnType<typeof review>[] } }>()
+    const pendingPlans = Promise.withResolvers<{ data: unknown[] }>()
+    const pendingSaved = Promise.withResolvers<{ data: { slug: string }[] }>()
     const screen = mountNativeScreen(await placeBundle(), 'Place', {
       appURL: origin,
       apiBase: origin,
@@ -3588,7 +3605,7 @@ describe('the native community and own profile', () => {
         if (path.includes('/questions'))
           return { data: { questions: [], total: 0, nextOffset: null } }
         if (path === '/api/saved')
-          return { data: [] }
+          return pendingSaved.promise
         if (path.endsWith('/menu')) {
           return { data: {
             business: { currency: 'usd', offersPickup: true, offersDelivery: false, offersDineIn: true },
@@ -3596,9 +3613,9 @@ describe('the native community and own profile', () => {
           } }
         }
         if (path.endsWith('/reviews'))
-          return { data: { reviews: [review(11, 3, 'Fine'), review(12, 5, 'Great pasta'), review(13, 1, 'Cold'), review(14, 4, 'Good')] } }
+          return pendingReviews.promise
         if (path.endsWith('/plans'))
-          return { data: [] }
+          return pendingPlans.promise
         return { data: {
           business: { name: 'Nonna Pia', slug: 'nonna-pia', is_partner: 1, offers_pickup: 1, offers_delivery: 0, offers_dine_in: 1 },
           acceptsWaitlist: true,
@@ -3609,6 +3626,15 @@ describe('the native community and own profile', () => {
       },
     })
     try {
+      await screen.waitFor(() => screen.texts().includes('Nonna Pia') && screen.texts().includes('Ragu'), 'the restaurant and menu appear with optional requests pending')
+      expect(screen.texts()).not.toContain('Great pasta')
+      expect(screen.byTestID('native-menu-item-action-1')?.props.disabled).toBe(true)
+      pendingSaved.resolve({ data: [{ slug: 'nonna-pia' }] })
+      await screen.waitFor(() => screen.texts().includes('Saved') && screen.byTestID('native-menu-item-action-1')?.props.disabled === false,
+        'the current buyer can start ordering while plans and reviews are still pending')
+      pendingPlans.resolve({ data: [{ id: 8, name: 'Weekly harvest box', priceCents: 2500, cadence: 'weekly' }] })
+      await screen.waitFor(() => screen.texts().includes('Weekly harvest box'), 'farm shares appear when their response arrives')
+      pendingReviews.resolve({ data: { reviews: [review(11, 3, 'Fine'), review(12, 5, 'Great pasta'), review(13, 1, 'Cold'), review(14, 4, 'Good')] } })
       await screen.waitFor(() => screen.texts().includes('Great pasta'), 'the reviews are shown')
       // Most ordered first, then what the menu marks popular; nothing padded in.
       expect(screen.byTestID('native-place-popular-3')).toBeTruthy()
@@ -3633,6 +3659,9 @@ describe('the native community and own profile', () => {
       expect(order()).toEqual(['Cold'])
     }
     finally {
+      pendingSaved.resolve({ data: [] })
+      pendingPlans.resolve({ data: [] })
+      pendingReviews.resolve({ data: { reviews: [] } })
       screen.unmount()
     }
   }, 75_000)
