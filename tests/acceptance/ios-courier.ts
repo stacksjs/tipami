@@ -53,6 +53,14 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
   let relaunch = false
   let sessionRestored = false
   const consoleRequests: { endpoint: 'viewer' | 'console', authorization: 'fixture' | 'different' | 'missing', status: number | null }[] = []
+  const stopRequests: {
+    stopId: number
+    action: string
+    authorization: 'fixture' | 'different' | 'missing'
+    startedAt: number
+    status?: number | null
+    elapsedMs?: number
+  }[] = []
   const positionRequests: { status: number | null, accepted?: number, rejected?: number }[] = []
   let outage = false
   let failedUploads = 0
@@ -169,6 +177,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         loginObserved: Boolean(acceptedLogin),
         sessionRestored,
         requests: consoleRequests,
+        stopRequests,
         positionRequests,
         foregroundRecorded,
         foregroundStoredRoutes,
@@ -188,6 +197,24 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         authorization: acceptedLogin && bearer === `Bearer ${acceptedLogin}` ? 'fixture' : bearer ? 'different' : 'missing',
         status,
       })
+    },
+    observeStopRequest(path: string, method: string, headers: Headers) {
+      const stop = method === 'POST' && /^\/api\/courier\/stops\/(\d+)\/(start|complete)$/.exec(path)
+      if (!stop)
+        return
+      const bearer = headers.get('authorization')
+      const started = performance.now()
+      const request: typeof stopRequests[number] = {
+        stopId: Number(stop[1]),
+        action: stop[2]!,
+        authorization: acceptedLogin && bearer === `Bearer ${acceptedLogin}` ? 'fixture' : bearer ? 'different' : 'missing',
+        startedAt: Date.now(),
+      }
+      stopRequests.push(request)
+      return (status: number | null) => {
+        request.status = status
+        request.elapsedMs = Math.round(performance.now() - started)
+      }
     },
     refuse(path: string) {
       if (path !== pingsPath || !outage)
@@ -276,7 +303,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
       assert(delivered, `Read the assigned order’s delivered status in ${locale} through the buyer tracking endpoint`)
       assert.equal(stored(foregroundFix), 1)
       assert.equal(stored(backgroundFix), 1)
-      return { locale, sessionRestored, foregroundFixes: 1, replayedBackgroundFixes: 1, failedUploads, confirmedStop, delivered }
+      return { locale, sessionRestored, foregroundFixes: 1, replayedBackgroundFixes: 1, failedUploads, confirmedStop, delivered, stopRequests }
     },
   }
 }

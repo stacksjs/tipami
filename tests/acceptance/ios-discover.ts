@@ -169,6 +169,7 @@ const transport = Bun.serve({
     for (const name of ['host', 'connection', 'content-length', 'transfer-encoding'])
       headers.delete(name)
     headers.set('accept-encoding', 'identity')
+    const finishStopRequest = courier?.observeStopRequest(incoming.pathname, request.method, headers)
     const startedAt = performance.now()
     const route = restaurantTrafficRoutes.get(`${request.method} ${incoming.pathname}`)
     const trace: typeof restaurantTraffic[number] | undefined = route ? { route, startedAt: Date.now() } : undefined
@@ -190,6 +191,7 @@ const transport = Bun.serve({
         trace.upstreamMs = Math.round(performance.now() - startedAt)
       }
       courier?.observeConsoleRequest(incoming.pathname, request.method, headers, null)
+      finishStopRequest?.(null)
       courier?.positionsUnavailable(incoming.pathname, request.method)
       const status = error instanceof Error && error.name === 'TimeoutError' ? 504 : 502
       catalogAttempt?.record(status)
@@ -202,6 +204,7 @@ const transport = Bun.serve({
     }
     catalogAttempt?.record(response.status)
     courier?.observeConsoleRequest(incoming.pathname, request.method, headers, response.status)
+    finishStopRequest?.(response.status)
     const params = incoming.searchParams
     if (response.ok && request.method === 'GET' && incoming.pathname === '/api/businesses'
       && params.get('lat') === String(region.latitude) && params.get('lng') === String(region.longitude)
