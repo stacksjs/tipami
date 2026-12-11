@@ -274,12 +274,12 @@ const publicSurplusFrom = `
 `
 const publicSurplusWhere = `sb.is_active = 1 AND b.deleted_at IS NULL AND b.is_partner = 1 AND COALESCE(m.orders_paused, 0) = 0`
 
-function isPublicSurplusBag(row: Record<string, unknown>, now: Date): boolean {
-  return parseBusinessFeatures(row.features_json).rescueBagsEnabled && surplusScheduleFor(row, now).availableForPickup
+function isPublicSurplusBag(row: Record<string, unknown>, now: Date, autoExpirePastWindow: boolean): boolean {
+  return parseBusinessFeatures(row.features_json).rescueBagsEnabled && surplusScheduleFor(row, now, autoExpirePastWindow).availableForPickup
 }
 
 /** One business ID per reservable bag in this directory batch. */
-export async function availableSurplusBusinessIds(businessIds: number[], now: Date): Promise<number[]> {
+export async function availableSurplusBusinessIds(businessIds: number[], now: Date, autoExpirePastWindow: boolean): Promise<number[]> {
   if (businessIds.length === 0)
     return []
 
@@ -290,7 +290,7 @@ export async function availableSurplusBusinessIds(businessIds: number[], now: Da
     ${publicSurplusFrom}
     WHERE ${publicSurplusWhere} AND sb.quantity_remaining > 0 AND sb.business_id IN (${placeholders})
   `, businessIds).execute() as unknown as Array<Record<string, unknown>>
-  return rows.filter(row => isPublicSurplusBag(row, now)).map(row => Number(row.business_id))
+  return rows.filter(row => isPublicSurplusBag(row, now, autoExpirePastWindow)).map(row => Number(row.business_id))
 }
 
 export async function activeSurplusBags(options: {
@@ -333,7 +333,7 @@ export async function activeSurplusBags(options: {
     `, [...params, pageSize, offset]).execute() as unknown as Array<Record<string, unknown>>
 
     for (const row of rows) {
-      if (!isPublicSurplusBag(row, now))
+      if (!isPublicSurplusBag(row, now, config.surplus.autoExpirePastWindow))
         continue
       bags.push(toBagView(row))
       if (bags.length === limit)
@@ -397,7 +397,10 @@ export async function createSurplusBag(
 
   const { date, runsToday, beforeClose } = surplusScheduleFor({
     timezone: business.timezone, pickup_end: pickupEnd, recurring_days: recurringDays,
-  }, now)
+  }, now, config.surplus.autoExpirePastWindow)
+  if (!isRecurring && config.surplus.autoExpirePastWindow && !beforeClose)
+    return { ok: false, status: 422, reason: 'Choose a pickup window that ends later today.' }
+
   const active = !isRecurring || (runsToday && beforeClose)
   const uuid = crypto.randomUUID()
   const timestamp = now.toISOString()
@@ -534,7 +537,7 @@ export async function reserveSurplusBag(
     if (!parseBusinessFeatures(bag.features_json).rescueBagsEnabled)
       return { ok: false as const, status: 403 as const, reason: 'This kitchen has paused rescue bags.' }
 
-    const pickup = surplusScheduleFor(bag, now)
+    const pickup = surplusScheduleFor(bag, now, config.surplus.autoExpirePastWindow)
     if (!pickup.availableForPickup)
       return { ok: false as const, status: 409 as const, reason: 'This rescue bag is not available for pickup today.' }
 

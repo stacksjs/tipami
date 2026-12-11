@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { db } from '@stacksjs/database/runtime'
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, setSystemTime, test } from 'bun:test'
 import { clearRecentSearches, readRecentSearches, saveRecentSearch } from '../../resources/functions/cart-badge'
 import { qrDataUri } from '../../resources/functions/qr'
 import { placeViewModel } from '../../app/Actions/Business/place-view'
@@ -68,12 +68,12 @@ describe('Tipami 10 core product features', () => {
     const attempt = crypto.randomUUID()
     const reservation = await reserveSurplusBag(bagId, buyer, 1, attempt, friday)
     expect(reservation).toMatchObject({ ok: true, quantityRemaining: 1, reservation: { pickupDate: '2026-12-04' } })
-    expect(await availableSurplusBusinessIds([world.bakeryId], friday)).toEqual([world.bakeryId])
+    expect(await availableSurplusBusinessIds([world.bakeryId], friday, true)).toEqual([world.bakeryId])
 
     // The exact pickup deadline also closes ordering before the next scheduler run.
     const fridayClose = new Date('2026-12-05T05:00:00Z')
     expect(await activeSurplusBags({ market: world.marketSlug }, fridayClose)).toEqual([])
-    expect(await availableSurplusBusinessIds([world.bakeryId], fridayClose)).toEqual([])
+    expect(await availableSurplusBusinessIds([world.bakeryId], fridayClose, true)).toEqual([])
     expect(await reserveSurplusBag(bagId, buyer, 1, undefined, fridayClose)).toMatchObject({ ok: false, status: 409 })
 
     // Saturday is excluded even when Friday's stock was still active.
@@ -95,8 +95,62 @@ describe('Tipami 10 core product features', () => {
       .toMatchObject([{ title: 'Monday Bakery Bag', quantityRemaining: 2 }])
   })
 
+  test('one-time rescue stock closes at its pickup deadline and cannot reopen the next morning', async () => {
+    const world = await seedKitchens()
+    database.connection().query('UPDATE markets SET timezone = ? WHERE slug = ?').run('America/Los_Angeles', world.marketSlug)
+    const [published, legacy] = database.seed('surplus_bags', [
+      { title: 'Published Bread Bag', published_on: '2026-12-04' },
+      { title: 'Legacy Bread Bag', published_on: null, updated_at: '2026-12-05 17:00:00' },
+    ].map(bag => ({
+      uuid: crypto.randomUUID(), business_id: world.bakeryId, original_price_cents: 1200, rescue_price_cents: 450,
+      quantity_total: 2, quantity_remaining: 2, pickup_start: '17:00', pickup_end: '21:00',
+      is_active: 1, created_at: '2026-12-05 01:00:00', ...bag,
+    })))
+    const open = new Date('2026-12-05T04:59:59Z')
+    const close = new Date('2026-12-05T05:00:00Z')
+    const nextMorning = new Date('2026-12-05T17:00:00Z')
+    const buyer = { visitorToken: null, userId: world.userId }
+    const attemptKey = crypto.randomUUID()
+    const directoryIds = [world.bakeryId]
+    const listing = { market: world.marketSlug }
+
+    expect(await availableSurplusBusinessIds(directoryIds, open, true)).toEqual([world.bakeryId, world.bakeryId])
+    expect(await reserveSurplusBag(published, buyer, 1, attemptKey, open))
+      .toMatchObject({ ok: true, quantityRemaining: 1, reservation: { pickupDate: '2026-12-04' } })
+
+    for (const time of [close, nextMorning]) {
+      expect(await activeSurplusBags(listing, time)).toEqual([])
+      expect(await availableSurplusBusinessIds(directoryIds, time, true)).toEqual([])
+      expect(await reserveSurplusBag(published, buyer, 1, attemptKey, time))
+        .toMatchObject({ ok: true, replayed: true, quantityRemaining: 1, reservation: { pickupDate: '2026-12-04' } })
+      expect(await reserveSurplusBag(legacy, buyer, 1, undefined, time)).toMatchObject({ ok: false, status: 409 })
+    }
+    expect(await businessSurplusReservations('baeckerei-morgenrot'))
+      .toMatchObject([{ bagId: published, pickupDate: '2026-12-04' }])
+    expect(await createSurplusBag('baeckerei-morgenrot', {
+      title: 'Late Bread Bag', originalPriceCents: 1200, rescuePriceCents: 450, quantityTotal: 2,
+      pickupStart: '17:00', pickupEnd: '21:00',
+    }, close)).toMatchObject({ ok: false, status: 422 })
+
+    const settings = await getMarketplaceConfig()
+    try {
+      await saveMarketplaceConfigOverride({ surplus: { ...settings.surplus, autoExpirePastWindow: false } })
+      expect(await syncRecurringSurplusBags(nextMorning)).toEqual({ republished: 0, expired: 0 })
+      expect(await activeSurplusBags(listing, nextMorning)).toHaveLength(2)
+      expect(await availableSurplusBusinessIds(directoryIds, nextMorning, false)).toEqual([world.bakeryId, world.bakeryId])
+      expect(await reserveSurplusBag(legacy, buyer, 1, undefined, nextMorning)).toMatchObject({ ok: true })
+    }
+    finally {
+      database.connection().query("DELETE FROM marketplace_settings WHERE key = 'marketplace_config'").run()
+      invalidateMarketplaceConfigCache()
+    }
+    expect(await syncRecurringSurplusBags(nextMorning)).toEqual({ republished: 0, expired: 2 })
+    expect(await reserveSurplusBag(published, buyer, 1, attemptKey, nextMorning)).toMatchObject({ ok: true, replayed: true })
+  })
+
   test('surplus rescue bags support creation, atomic reservation, decrement, and sold-out rejection', async () => {
     const world = await seedKitchens()
+    const now = new Date('2026-12-04T15:00:00Z')
     const created = await createSurplusBag('baeckerei-morgenrot', {
       title: 'Abend-Brottüte',
       description: 'Frisches Sauerteigbrot und Gebäck',
@@ -106,7 +160,7 @@ describe('Tipami 10 core product features', () => {
       pickupStart: '17:30',
       pickupEnd: '19:00',
       dietaryTags: ['vegetarian'],
-    })
+    }, now)
     expect(created.ok).toBe(true)
     if (!created.ok)
       return
@@ -114,17 +168,17 @@ describe('Tipami 10 core product features', () => {
     expect(created.bag.savingsPercent).toBeGreaterThanOrEqual(65)
     expect(created.bag.quantityRemaining).toBe(2)
 
-    const listed = await activeSurplusBags({ market: world.marketSlug })
+    const listed = await activeSurplusBags({ market: world.marketSlug }, now)
     expect(listed.some(b => b.id === created.bag.id)).toBe(true)
 
-    const first = await reserveSurplusBag(created.bag.id, { visitorToken: 'v1', userId: world.userId }, 2)
+    const first = await reserveSurplusBag(created.bag.id, { visitorToken: 'v1', userId: world.userId }, 2, undefined, now)
     expect(first.ok).toBe(true)
     if (!first.ok)
       return
     expect(first.quantityRemaining).toBe(0)
     expect(first.reservation.pickupCode).toMatch(/^RES-/)
 
-    const soldOut = await reserveSurplusBag(created.bag.id, { visitorToken: 'v1', userId: world.userId }, 1)
+    const soldOut = await reserveSurplusBag(created.bag.id, { visitorToken: 'v1', userId: world.userId }, 1, undefined, now)
     expect(soldOut.ok).toBe(false)
     if (!soldOut.ok)
       expect(soldOut.status).toBe(409)
@@ -451,26 +505,32 @@ describe('Tipami 10 core product features', () => {
   })
 
   test('searchBusinesses batches activeSurplusCount and filters by rescueOnly', async () => {
-    const world = await seedKitchens()
-    const created = await createSurplusBag('baeckerei-morgenrot', {
-      title: 'Evening Bread Bag',
-      originalPriceCents: 1600,
-      rescuePriceCents: 500,
-      quantityTotal: 3,
-      pickupStart: '18:00',
-      pickupEnd: '20:00',
-    })
-    expect(created.ok).toBe(true)
+    setSystemTime(new Date('2026-12-04T15:00:00Z'))
+    try {
+      await seedKitchens()
+      const created = await createSurplusBag('baeckerei-morgenrot', {
+        title: 'Evening Bread Bag',
+        originalPriceCents: 1600,
+        rescuePriceCents: 500,
+        quantityTotal: 3,
+        pickupStart: '18:00',
+        pickupEnd: '20:00',
+      })
+      expect(created.ok).toBe(true)
 
-    const all = await searchBusinesses({ limit: 20 })
-    const bakery = all.find(b => b.slug === 'baeckerei-morgenrot')
-    const osteria = all.find(b => b.slug === 'osteria-wupper')
-    expect(bakery?.activeSurplusCount).toBeGreaterThanOrEqual(1)
-    expect(osteria?.activeSurplusCount).toBe(0)
+      const all = await searchBusinesses({ limit: 20 })
+      const bakery = all.find(b => b.slug === 'baeckerei-morgenrot')
+      const osteria = all.find(b => b.slug === 'osteria-wupper')
+      expect(bakery?.activeSurplusCount).toBeGreaterThanOrEqual(1)
+      expect(osteria?.activeSurplusCount).toBe(0)
 
-    const rescueOnly = await searchBusinesses({ rescueOnly: true, limit: 20 })
-    expect(rescueOnly.map(b => b.slug)).toContain('baeckerei-morgenrot')
-    expect(rescueOnly.map(b => b.slug)).not.toContain('osteria-wupper')
+      const rescueOnly = await searchBusinesses({ rescueOnly: true, limit: 20 })
+      expect(rescueOnly.map(b => b.slug)).toContain('baeckerei-morgenrot')
+      expect(rescueOnly.map(b => b.slug)).not.toContain('osteria-wupper')
+    }
+    finally {
+      setSystemTime()
+    }
   })
 
   test('qrDataUri generates scannable SVG data URIs and new UI surfaces are wired end-to-end', () => {

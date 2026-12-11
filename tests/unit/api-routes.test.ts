@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, spyOn, test } from 'bun:test'
+import { beforeAll, describe, expect, setSystemTime, spyOn, test } from 'bun:test'
 import { generateKeyPairSync } from 'node:crypto'
 import { resolve } from 'node:path'
 import { config } from '@stacksjs/config'
@@ -97,6 +97,21 @@ async function read(response: any): Promise<{ status: number, body: any }> {
   }
 }
 
+const rescuePickupDate = '2026-12-04'
+const rescueTestTime = new Date(`${rescuePickupDate}T15:00:00Z`)
+
+function rescueTest(name: string, verify: () => Promise<void>, timeout?: number) {
+  test(name, async () => {
+    setSystemTime(rescueTestTime)
+    try {
+      await verify()
+    }
+    finally {
+      setSystemTime()
+    }
+  }, timeout)
+}
+
 /** A partner with a market, so prices and currencies resolve. */
 function seedShop(overrides: Record<string, unknown> = {}): { businessId: number, marketId: number } {
   const [marketId] = database.seed('markets', [factory.market()])
@@ -166,7 +181,7 @@ describe('finding places', () => {
     expect((await get(`${path}&open_now=confirmed`)).body).toMatchObject({ data: [], total: 0, nextOffset: null })
   })
 
-  test('Discover offers includes coupons and in-stock rescue bags before pagination', async () => {
+  rescueTest('Discover offers includes coupons and in-stock rescue bags before pagination', async () => {
     const [pausedMarket] = database.seed('markets', [factory.market({ slug: 'paused-offers-market', orders_paused: 1 })])
     const [couponId, rescueId, bothId, soldOutId, pausedKitchenId, staleRecurringId, pausedMarketId, unpartneredId] = database.seed('businesses', [
       factory.business({ name: 'Coupon Corner', slug: 'coupon-corner', is_partner: 1 }),
@@ -189,7 +204,7 @@ describe('finding places', () => {
       quantity_remaining: businessId === soldOutId ? 0 : 1, is_active: 1,
       pickup_start: '17:30', pickup_end: '19:00',
       is_recurring: businessId === staleRecurringId ? 1 : 0,
-      published_on: businessId === staleRecurringId ? '2000-01-01' : null,
+      published_on: businessId === staleRecurringId ? '2000-01-01' : rescuePickupDate,
     })))
 
     const firstPage = await get('/businesses?offers_only=1&sort=name&limit=2')
@@ -240,6 +255,14 @@ describe('finding places', () => {
     finally {
       screen.unmount()
     }
+
+    for (const time of ['2026-12-05T03:00:00Z', '2026-12-05T17:00:00Z']) {
+      setSystemTime(new Date(time))
+      expect((await get('/businesses?offers_only=1&sort=name')).body.data)
+        .toMatchObject([{ slug: 'both-bistro', activeSurplusCount: 0 }, { slug: 'coupon-corner', activeSurplusCount: 0 }])
+      expect((await get('/businesses/rescue-bakery/surplus?all=1')).body.data).toEqual([])
+    }
+    setSystemTime(rescueTestTime)
 
     try {
       const { features } = await getMarketplaceConfig()
@@ -3739,10 +3762,11 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await get('/orders/mine', otherDevice)).body.data).toEqual([])
   })
 
-  test('buyer history recovers an owned rescue pickup even when the bag sells out', async () => {
+  rescueTest('buyer history recovers an owned rescue pickup even when the bag sells out', async () => {
     const { businessId } = shopWithADish()
     const [bagId] = database.seed('surplus_bags', [{ uuid: crypto.randomUUID(), business_id: businessId, title: 'Evening Bread Bag',
-      original_price_cents: 1200, rescue_price_cents: 400, quantity_total: 1, quantity_remaining: 1, pickup_start: '17:30', pickup_end: '19:00' }])
+      original_price_cents: 1200, rescue_price_cents: 400, quantity_total: 1, quantity_remaining: 1,
+      pickup_start: '17:30', pickup_end: '19:00', published_on: rescuePickupDate }])
     const guest = { 'x-visitor': 'rescueorderguest1234567' }
     const stranger = { 'x-visitor': 'rescueorderstranger1234567' }
     const reserved = await post(`/surplus/${bagId}/reserve`, { quantity: 1 }, guest)
@@ -3762,14 +3786,14 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await get('/orders/mine', guest)).body.surplusReservations).toEqual([])
   })
 
-  test('a rescue reservation retry keeps the original receipt and consumes stock once', async () => {
+  rescueTest('a rescue reservation retry keeps the original receipt and consumes stock once', async () => {
     const { businessId } = shopWithADish()
     const [marketId] = database.seed('markets', [factory.market({ slug: 'rescue-market', currency: 'eur' })])
     database.connection().query('UPDATE businesses SET market_id = ? WHERE id = ?').run(marketId, businessId)
     const [bagId] = database.seed('surplus_bags', [{
       uuid: crypto.randomUUID(), business_id: businessId, title: 'Evening Bread Bag',
       original_price_cents: 1200, rescue_price_cents: 400, quantity_total: 1, quantity_remaining: 1,
-      pickup_start: '17:30', pickup_end: '19:00',
+      pickup_start: '17:30', pickup_end: '19:00', published_on: rescuePickupDate,
     }])
     const guest = { 'x-visitor': 'rescueretryguest1234567' }
     const stranger = { 'x-visitor': 'rescueretrystranger1234567' }
@@ -3810,7 +3834,7 @@ describe('what a signed-in stranger still may not do', () => {
     }
   })
 
-  test('only the assigned kitchen can verify and collect a rescue bag once', async () => {
+  rescueTest('only the assigned kitchen can verify and collect a rescue bag once', async () => {
     const [teamId, otherTeamId] = database.seed('teams', [
       { name: 'Rescue Team', uuid: crypto.randomUUID() },
       { name: 'Other Team', uuid: crypto.randomUUID() },
@@ -3820,7 +3844,7 @@ describe('what a signed-in stranger still may not do', () => {
     const [bagId] = database.seed('surplus_bags', [{
       uuid: crypto.randomUUID(), business_id: businessId, title: 'Rescue Box',
       original_price_cents: 1200, rescue_price_cents: 400, quantity_total: 1, quantity_remaining: 1,
-      pickup_start: '17:30', pickup_end: '19:00',
+      pickup_start: '17:30', pickup_end: '19:00', published_on: rescuePickupDate,
     }])
     const guest = { 'x-visitor': 'rescuecollectguest123456' }
     const [staff, other, customer] = await Promise.all([

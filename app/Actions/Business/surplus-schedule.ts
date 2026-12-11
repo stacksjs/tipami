@@ -29,24 +29,28 @@ export function parseRecurringDays(raw: unknown): number[] {
   return []
 }
 
-export function surplusScheduleFor(row: Record<string, unknown>, now: Date) {
+export function surplusScheduleFor(row: Record<string, unknown>, now: Date, autoExpirePastWindow: boolean) {
   const timezone = marketTimezone(row.timezone)
   const local = localTime(now, timezone)
+  const recurring = Number(row.is_recurring) === 1
   const days = parseRecurringDays(row.recurring_days)
   const endMinute = parsePickupMinutes(String(row.pickup_end ?? ''))
-  const latestLegacyChange = Number(row.is_active) === 1 ? orderInstant(row.updated_at ?? row.created_at) : null
+  // For legacy one-time stock, reservations update the row but never change its original pickup date.
+  const legacyDate = recurring ? row.updated_at ?? row.created_at : row.created_at ?? row.updated_at
+  const latestLegacyChange = Number(row.is_active) === 1 ? orderInstant(legacyDate) : null
   const publishedOn = typeof row.published_on === 'string' ? row.published_on
     : latestLegacyChange === null ? null : localTime(new Date(latestLegacyChange), timezone).date
   const runsToday = days.length === 0 || days.includes(local.dayOfWeek)
   const beforeClose = endMinute !== null && local.minuteOfDay < endMinute
+  const publishedToday = publishedOn === local.date
 
   return {
     date: local.date,
     publishedOn,
     runsToday,
     beforeClose,
-    passedClose: endMinute !== null && local.minuteOfDay >= endMinute,
-    availableForPickup: Number(row.is_recurring) !== 1 || (runsToday && beforeClose && publishedOn === local.date),
+    oneTimeExpired: autoExpirePastWindow && (!publishedOn || publishedOn < local.date || (publishedToday && !beforeClose)),
+    availableForPickup: recurring ? runsToday && beforeClose && publishedToday : !autoExpirePastWindow || (beforeClose && publishedToday),
   }
 }
 
@@ -71,7 +75,7 @@ export async function syncRecurringSurplusBags(now = new Date()): Promise<{ repu
     let expired = 0
     const updatedAt = now.toISOString()
     for (const row of rows) {
-      const { date, publishedOn, runsToday, beforeClose, passedClose } = surplusScheduleFor(row, now)
+      const { date, publishedOn, runsToday, beforeClose, oneTimeExpired } = surplusScheduleFor(row, now, config.surplus.autoExpirePastWindow)
       const recurring = Number(row.is_recurring) === 1
       const active = Number(row.is_active) === 1
       const canPublish = runsToday && beforeClose && parseBusinessFeatures(row.features_json).rescueBagsEnabled
@@ -83,10 +87,10 @@ export async function syncRecurringSurplusBags(now = new Date()): Promise<{ repu
         republished += 1
         republishedBags.push({ businessId: Number(row.business_id), bagId: Number(row.id) })
       }
-      else if (active && (recurring ? !canPublish || publishedOn !== date : config.surplus.autoExpirePastWindow && passedClose)) {
+      else if (active && (recurring ? !canPublish || publishedOn !== date : oneTimeExpired)) {
         await db.unsafe(
           'UPDATE surplus_bags SET is_active = 0, published_on = ?, updated_at = ? WHERE id = ?',
-          [recurring ? publishedOn : null, updatedAt, Number(row.id)],
+          [publishedOn, updatedAt, Number(row.id)],
         ).execute()
         expired += 1
       }

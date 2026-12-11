@@ -381,7 +381,7 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
         `, chunk).execute() as unknown as Promise<Array<{ business_id: number, n: number }>>
       })).then(parts => parts.flat()),
       marketplaceCfg.features.rescueBags
-        ? Promise.all(idChunks.map(chunk => availableSurplusBusinessIds(chunk, now))).then(parts => parts.flat())
+        ? Promise.all(idChunks.map(chunk => availableSurplusBusinessIds(chunk, now, marketplaceCfg.surplus.autoExpirePastWindow))).then(parts => parts.flat())
         : [],
     ])
     for (const c of rawCoupons)
