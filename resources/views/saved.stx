@@ -148,6 +148,10 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
               <span class="font-medium text-[14px]">{{ t('social.create_list_city') }}</span>
               <input type="text" maxlength="80" class="mt-1.5 account-input" :value="newListCity()" @input="newListCity.set($event.target.value)">
             </label>
+            <label class="flex gap-2 items-center min-h-11 text-sm cursor-pointer">
+              <input type="checkbox" :checked="newListPublic()" :disabled="creatingList()" @change="newListPublic.set($event.target.checked)">
+              <span>{{ t('social.create_list_public') }}</span>
+            </label>
             <div class="flex flex-wrap gap-3 items-center">
               <button type="submit" class="storefront-cta" :disabled="creatingList() || newListTitle().trim().length < 3">
                 {{ creatingList() ? t('social.create_list_creating') : t('social.create_list_submit') }}
@@ -186,6 +190,10 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
       const signedIn = state(Boolean(authToken()))
       useEventListener(ACCOUNT_CHANGED, () => {
         signedIn.set(Boolean(authToken()))
+        myLists.set([])
+        listsLoading.set(false)
+        closeListForm()
+        creatingList.set(false)
         void loadLists()
       })
 
@@ -227,29 +235,41 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
       const newListTitle = state('')
       const newListDesc = state('')
       const newListCity = state('')
+      const newListPublic = state(false)
       const creatingList = state(false)
       const listError = state('')
 
+      function closeListForm() {
+        newListTitle.set('')
+        newListDesc.set('')
+        newListCity.set('')
+        newListPublic.set(false)
+        listError.set('')
+        showListForm.set(false)
+      }
+
       async function loadLists() {
-        if (!authToken()) {
-          myLists.set([])
+        const token = authToken()
+        if (!token)
           return
-        }
         listsLoading.set(true)
         try {
           const response = await apiGet('/api/lists/mine', 'no-store')
           if (response.ok) {
             const { data } = await response.json()
-            myLists.set(Array.isArray(data) ? data : [])
+            if (token === authToken())
+              myLists.set(Array.isArray(data) ? data : [])
           }
         }
         finally {
-          listsLoading.set(false)
+          if (token === authToken())
+            listsLoading.set(false)
         }
       }
 
       async function createList() {
-        if (creatingList() || newListTitle().trim().length < 3)
+        const token = authToken()
+        if (!token || creatingList() || newListTitle().trim().length < 3)
           return
         creatingList.set(true)
         listError.set('')
@@ -258,20 +278,20 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
             title: newListTitle().trim(),
             description: newListDesc().trim() || undefined,
             city: newListCity().trim() || undefined,
-            isPublic: true,
+            isPublic: newListPublic(),
           })
+          if (token !== authToken())
+            return
           if (!response.ok) {
             listError.set(say('social.create_list_failed', 'Could not create the list. Check the title and try again.'))
             return
           }
-          newListTitle.set('')
-          newListDesc.set('')
-          newListCity.set('')
-          showListForm.set(false)
+          closeListForm()
           await loadLists()
         }
         finally {
-          creatingList.set(false)
+          if (token === authToken())
+            creatingList.set(false)
         }
       }
 

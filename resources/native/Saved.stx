@@ -26,6 +26,7 @@ const signedIn = state(false)
 const showCreateList = state(false)
 const newListTitle = state('')
 const newListCity = state('')
+const newListPublic = state(false)
 const creatingList = state(false)
 const listError = state('')
 const loading = state(true)
@@ -57,6 +58,10 @@ const filteredPlaces = derived(() => {
     return `${place?.name || ''} ${place?.cuisine || ''} ${place?.city || ''}`.toLowerCase().includes(q)
   })
 })
+
+function inputText(value: string | { text?: string }): string {
+  return typeof value === 'string' ? value : value.text ?? ''
+}
 
 function photo(place: any): string {
   return nativeImageUrl(craft, place?.photo)
@@ -109,6 +114,8 @@ async function load() {
     listBuyer = buyer
     places.set(Array.isArray(res.body?.data) ? res.body.data : [])
     const hasToken = Boolean(await api.readToken().catch(() => ''))
+    if (!active || version !== loadVersion)
+      return
     signedIn.set(hasToken)
     if (hasToken) {
       const listsRes = await buyer.send('/api/lists/mine').catch(() => null)
@@ -131,31 +138,34 @@ async function load() {
 
 async function createList() {
   const title = newListTitle().trim()
-  if (title.length < 3 || creatingList())
+  const buyer = listBuyer
+  const version = sessionVersion
+  if (!buyer || !signedIn() || title.length < 3 || creatingList())
     return
   creatingList.set(true)
   listError.set('')
   try {
-    const buyer = await api.bindSession()
     const res = await buyer.send('/api/lists', 'POST', {
       title,
       city: newListCity().trim() || undefined,
-      isPublic: true,
-    })
-    if (!active)
+      isPublic: newListPublic(),
+    }).catch(() => null)
+    const current = await buyer.current().catch(() => false)
+    if (!active || version !== sessionVersion || !current)
       return
-    if (!res.ok) {
+    if (!res?.ok) {
       listError.set('social.create_list_failed')
       return
     }
     void craft.haptics?.selection?.()
     newListTitle.set('')
     newListCity.set('')
+    newListPublic.set(false)
     showCreateList.set(false)
     await load()
   }
   finally {
-    if (active)
+    if (active && version === sessionVersion)
       creatingList.set(false)
   }
 }
@@ -171,6 +181,11 @@ onMount(() => {
     myLists.set([])
     signedIn.set(false)
     showCreateList.set(false)
+    newListTitle.set('')
+    newListCity.set('')
+    newListPublic.set(false)
+    creatingList.set(false)
+    listError.set('')
     removing.set([])
     loading.set(true)
     if (craft.navigation.isFocused()) {
@@ -216,7 +231,7 @@ onMount(() => {
         :placeholder="copy.t('search.placeholder')"
         :value="searchQuery"
         testID="native-saved-search"
-        @input="searchQuery.set($event)"
+        @input="searchQuery.set(inputText($event))"
       />
       <ScrollView :show="savedCities().length > 1" horizontal showsHorizontalScrollIndicator="false">
         <View class="flex-row gap-2">
@@ -270,19 +285,31 @@ onMount(() => {
           :class="ui.input"
           :value="newListTitle"
           :placeholder="copy.t('social.create_list_placeholder')"
-          @input="newListTitle.set($event)"
+          @input="newListTitle.set(inputText($event))"
         />
         <TextInput
           :class="ui.input"
           :value="newListCity"
           :placeholder="copy.t('social.create_list_city')"
-          @input="newListCity.set($event)"
+          @input="newListCity.set(inputText($event))"
         />
+        <Pressable
+          class="flex-row gap-2 items-center min-h-11"
+          accessibilityRole="checkbox"
+          :accessibilityState="{ checked: newListPublic() }"
+          :disabled="creatingList()"
+          testID="native-saved-list-public"
+          @click="newListPublic.set(!newListPublic())"
+        >
+          <Icon :symbol="newListPublic() ? 'checkmark.square.fill' : 'square'" class="text-link" />
+          <Text :class="ui.subtitle" :text="copy.t('social.create_list_public')" />
+        </Pressable>
         <Text :show="listError" :text="listError() && copy.t(listError())" :class="ui.danger" />
         <Button
           :class="ui.action"
           :title="creatingList() ? copy.t('social.create_list_creating') : copy.t('social.create_list_submit')"
           :disabled="creatingList() || newListTitle().trim().length < 3"
+          testID="native-saved-list-submit"
           @click="createList()"
         />
       </View>

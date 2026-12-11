@@ -3,7 +3,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
 /*
  * Add any place directly to one of the signed-in user's curated lists, or
- * create a new public list on the spot.
+ * create a new list on the spot.
  */
 export const slug = String($props.slug || '')
 export const city = String($props.city || '')
@@ -16,6 +16,7 @@ const strNewList = t('social.create_list')
 const strListTitle = t('social.create_list_title')
 const strListPlaceholder = t('social.create_list_placeholder')
 const strCreateList = t('social.create_list_submit')
+const strPublic = t('social.create_list_public')
 const strSignInLists = t('social.sign_in_for_lists')
 
 const clientStrings = JSON.stringify({
@@ -43,6 +44,7 @@ const selectedSlug = state('')
 const dish = state('')
 const note = state('')
 const newTitle = state('')
+const newPublic = state(false)
 const creatingNew = state(false)
 const notice = state('')
 const problem = state('')
@@ -52,14 +54,17 @@ function accountHref(): string {
 }
 
 async function loadLists() {
-  signedIn.set(Boolean(authToken()))
-  if (!signedIn())
+  const token = authToken()
+  signedIn.set(Boolean(token))
+  if (!token)
     return
   loading.set(true)
   try {
     const res = await apiGet('/api/lists/mine', 'no-store')
     if (res.ok) {
       const body = await res.json()
+      if (token !== authToken())
+        return
       const items = Array.isArray(body?.data) ? body.data : []
       lists.set(items)
       if (!selectedSlug() && items[0]?.slug)
@@ -67,7 +72,8 @@ async function loadLists() {
     }
   }
   finally {
-    loading.set(false)
+    if (token === authToken())
+      loading.set(false)
   }
 }
 
@@ -82,7 +88,8 @@ function toggleOpen() {
 
 async function addSelected() {
   const target = selectedSlug()
-  if (!target || saving())
+  const token = authToken()
+  if (!token || !target || saving())
     return
   saving.set(true)
   problem.set('')
@@ -93,6 +100,8 @@ async function addSelected() {
       recommendedDish: dish().trim() || undefined,
       note: note().trim() || undefined,
     })
+    if (token !== authToken())
+      return
     if (!res.ok) {
       problem.set(say('social.create_list_failed', 'Could not update the list. Try again.'))
       return
@@ -103,13 +112,15 @@ async function addSelected() {
     await loadLists()
   }
   finally {
-    saving.set(false)
+    if (token === authToken())
+      saving.set(false)
   }
 }
 
 async function createAndAdd() {
   const title = newTitle().trim()
-  if (title.length < 3 || saving())
+  const token = authToken()
+  if (!token || title.length < 3 || saving())
     return
   saving.set(true)
   problem.set('')
@@ -118,36 +129,62 @@ async function createAndAdd() {
     const created = await send('/api/lists', {
       title,
       city: placeCity() || undefined,
-      isPublic: true,
+      isPublic: newPublic(),
     })
+    if (token !== authToken())
+      return
     if (!created.ok) {
       problem.set(say('social.create_list_failed', 'Could not create the list. Check the title and try again.'))
       return
     }
     const createdBody = await created.json()
+    if (token !== authToken())
+      return
     const slug = String(createdBody?.data?.slug || '')
-    if (slug) {
-      await send(`/api/lists/${encodeURIComponent(slug)}/items`, {
-        businessSlug: placeSlug(),
-        recommendedDish: dish().trim() || undefined,
-        note: note().trim() || undefined,
-      })
-      selectedSlug.set(slug)
+    if (!slug) {
+      problem.set(say('social.create_list_failed', 'Could not create the list. Check the title and try again.'))
+      return
     }
+    const added = await send(`/api/lists/${encodeURIComponent(slug)}/items`, {
+      businessSlug: placeSlug(),
+      recommendedDish: dish().trim() || undefined,
+      note: note().trim() || undefined,
+    })
+    if (token !== authToken())
+      return
+    selectedSlug.set(slug)
     newTitle.set('')
-    dish.set('')
-    note.set('')
+    newPublic.set(false)
     creatingNew.set(false)
-    notice.set(say('social.added_to_list', 'Added to list'))
+    if (added.ok) {
+      dish.set('')
+      note.set('')
+      notice.set(say('social.added_to_list', 'Added to list'))
+    }
+    else {
+      problem.set(say('social.create_list_failed', 'Could not update the list. Try again.'))
+    }
     await loadLists()
   }
   finally {
-    saving.set(false)
+    if (token === authToken())
+      saving.set(false)
   }
 }
 
 useEventListener(ACCOUNT_CHANGED, () => {
   signedIn.set(Boolean(authToken()))
+  lists.set([])
+  selectedSlug.set('')
+  newTitle.set('')
+  newPublic.set(false)
+  dish.set('')
+  note.set('')
+  notice.set('')
+  problem.set('')
+  creatingNew.set(false)
+  saving.set(false)
+  loading.set(false)
   if (open())
     void loadLists()
 })
@@ -236,6 +273,10 @@ useEventListener(ACCOUNT_CHANGED, () => {
             :value="dish()"
             @input="dish.set($event.target.value)"
           >
+          <label class="flex gap-2 items-center min-h-11 text-sm cursor-pointer">
+            <input type="checkbox" :checked="newPublic()" :disabled="saving()" @change="newPublic.set($event.target.checked)">
+            <span>{{ strPublic }}</span>
+          </label>
           <div class="flex flex-wrap gap-2 items-center">
             <button type="button" class="storefront-cta storefront-cta-small" :disabled="saving() || newTitle().trim().length < 3" @click="createAndAdd()">
               {{ strCreateList }}

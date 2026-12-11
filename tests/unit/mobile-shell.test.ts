@@ -1193,6 +1193,43 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
+  test('Saved creates private lists by default and offers explicit publication', async () => {
+    const submissions: Array<{ title: string, isPublic: boolean }> = []
+    const screen = mountNativeScreen(await screens(), 'Saved', {
+      appURL: origin,
+      apiBase: origin,
+      sessionTokenKey: `tipami.session:${origin}`,
+      secureStorage: { [`tipami.session:${origin}`]: 'first-fixture', 'tipami.visitor': 'nativebuyerfixture' },
+      api(path, request) {
+        if (path === '/api/lists' && request.method === 'POST') {
+          submissions.push(JSON.parse(String(request.body)))
+          return { data: { slug: 'new-list' } }
+        }
+        return { data: [] }
+      },
+    })
+    const publication = () => screen.byTestID('native-saved-list-public')!
+    try {
+      await screen.waitFor(() => visibleButton(screen, 'New list') !== undefined, 'the buyer can create a list')
+      for (const isPublic of [false, true, false]) {
+        screen.press(screen.byTestID('native-saved-new-list')!)
+        await screen.settle()
+        expect(publication().props.accessibilityState).toEqual({ checked: false })
+        if (isPublic)
+          screen.press(publication())
+        const title = `List ${submissions.length + 1}`
+        screen.type(screen.byTestID('native-list-title-input')!, title)
+        await screen.settle()
+        screen.press(screen.byTestID('native-saved-list-submit')!)
+        await screen.waitFor(() => screen.byTestID('native-saved-list-submit')?.props.disabled === true, 'the list was saved and its draft reset')
+        expect(submissions.at(-1)).toEqual({ title, isPublic })
+      }
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
   test('Saved keeps each market’s currency while its ratings follow the selected language', async () => {
     const screen = mountNativeScreen(await screens(), 'Saved', {
       appURL: origin,
@@ -4320,6 +4357,88 @@ describe('unified Craft desktop and native social screens', () => {
       }
     }
     finally {
+      screen.unmount()
+    }
+  }, 75_000)
+
+  test('List screen shares only after publication and discards an earlier buyer’s update', async () => {
+    const { code } = await compileNativeBundle({
+      screens: { List: join(process.cwd(), 'resources/native/List.stx') },
+      initialScreen: 'List',
+      root: process.cwd(),
+    })
+    const list = {
+      slug: 'secret-spots',
+      title: 'Secret spots',
+      description: 'Owner-only note',
+      city: 'Santa Monica',
+      isPublic: false,
+      isMine: true,
+      items: [],
+    }
+    const previousUpdate = Promise.withResolvers<{ data: typeof list }>()
+    const newRead = Promise.withResolvers<{ data: typeof list }>()
+    const updates: boolean[] = []
+    const shares: unknown[] = []
+    let otherBuyerRead = false
+    const screen = mountNativeScreen(code, 'List', {
+      appURL: origin,
+      apiBase: origin,
+      params: { slug: list.slug },
+      capabilities: ['share'],
+      sessionTokenKey: `tipami.session:${origin}`,
+      secureStorage: { [`tipami.session:${origin}`]: 'first-fixture' },
+      native(module, method, args) {
+        if (module === 'Share' && method === 'share')
+          shares.push(args[0])
+      },
+      api(path, request) {
+        if (path !== `/api/lists/${list.slug}`)
+          return { data: null }
+        if (request.headers?.Authorization === 'Bearer second-fixture') {
+          otherBuyerRead = true
+          return newRead.promise
+        }
+        if (request.method === 'PATCH') {
+          const { isPublic } = JSON.parse(String(request.body))
+          updates.push(isPublic)
+          return isPublic ? { data: { ...list, isPublic } } : previousUpdate.promise
+        }
+        return { data: list }
+      },
+    })
+    const share = () => screen.byTestID('native-list-share')!
+    const publication = () => screen.byTestID('native-list-public')!
+    try {
+      await screen.waitFor(() => screen.texts().includes(list.description), 'the owner sees their private note')
+      expect(share().style.display).toBe('none')
+      expect(publication().props.accessibilityState).toEqual({ checked: false })
+      screen.press(publication())
+      await screen.waitFor(() => publication().props.accessibilityState?.checked === true, 'the save confirms publication')
+      expect(share().style.display).not.toBe('none')
+      screen.press(share())
+      await screen.waitFor(() => shares.length === 1, 'the public link opens the share sheet')
+      expect(shares[0]).toEqual({ title: list.title, url: `${origin}/lists/${list.slug}` })
+
+      screen.press(publication())
+      await screen.waitFor(() => updates.length === 2, 'the owner’s second save is pending')
+      expect(updates).toEqual([true, false])
+      screen.setSessionToken('second-fixture')
+      screen.keepSnapshot(SESSION_SNAPSHOT, { signedIn: true })
+      await screen.waitFor(() => otherBuyerRead, 'the new buyer’s request is pending')
+      expect(screen.texts()).not.toContain(list.description)
+
+      newRead.resolve({ data: { ...list, title: 'Public view', description: '', isPublic: true, isMine: false } })
+      await screen.waitFor(() => screen.texts().includes('Public view'), 'the new buyer sees their own response')
+      previousUpdate.resolve({ data: list })
+      await screen.settle()
+      expect(screen.texts()).toContain('Public view')
+      expect(screen.texts()).not.toContain(list.description)
+      expect(publication().style.display).toBe('none')
+    }
+    finally {
+      previousUpdate.resolve({ data: list })
+      newRead.resolve({ data: list })
       screen.unmount()
     }
   }, 75_000)

@@ -25,6 +25,7 @@ try {
   await cdp.send('Page.navigate', { url: site.origin + '/saved' })
   await click(cdp, { selector: 'section[aria-labelledby=saved-lists-heading] button', text: 'New list' })
   const form = 'section[aria-labelledby=saved-lists-heading] form'
+  assert.equal(await cdp.evaluate(`document.querySelector('${form} input[type=checkbox]')?.checked`), false)
   await click(cdp, `${form} input[required]`)
   await cdp.send('Input.insertText', { text: title })
   await click(cdp, `${form} button[type=submit]`)
@@ -39,15 +40,21 @@ try {
     }, body: JSON.stringify({ businessSlug: 'nonna-pia', note: ${JSON.stringify(note)} }) })).status;
   })()`)
   assert.ok(added >= 200 && added < 300, 'The owner adds a stop through the real list API')
-  await click(cdp, { selector: 'main button', text: 'Edit list' })
-  await click(cdp, 'main form input[type=checkbox]')
-  await click(cdp, 'main form button[type=submit]')
   const ownerApi = () => cdp.evaluate<{ status: number, cache: string, data?: { title: string, isPublic: boolean } }>(`(async () => {
     const res = await fetch('/api' + ${JSON.stringify(path)}, { headers: {
       authorization: 'Bearer ' + localStorage.getItem('tipami.auth'),
     }, cache: 'no-store' });
     return { status: res.status, cache: res.headers.get('cache-control'), data: (await res.json()).data };
   })()`)
+  assert.equal((await ownerApi()).data?.isPublic, false, 'Saved creates a private list by default')
+  await click(cdp, { selector: 'main button', text: 'Edit list' })
+  await click(cdp, 'main form input[type=checkbox]')
+  await click(cdp, 'main form button[type=submit]')
+  await waitFor(async () => (await ownerApi()).data?.isPublic === true, 10_000, { label: 'the owner explicitly publishes the new list' })
+  assert.equal((await fetch(site.origin + path, { cache: 'no-store' })).status, 200)
+  await click(cdp, { selector: 'main button', text: 'Edit list' })
+  await click(cdp, 'main form input[type=checkbox]')
+  await click(cdp, 'main form button[type=submit]')
   await waitFor(async () => (await ownerApi()).data?.isPublic === false, 10_000, { label: 'the edit actually converts the list to private' })
   const anon = await fetch(site.origin + path, { cache: 'no-store' })
   assert.equal(anon.status, 404)
@@ -103,7 +110,26 @@ try {
   const published = await fetch(site.origin + path, { cache: 'no-store' })
   assert.equal(published.status, 200)
   assert.ok((await published.text()).includes(updatedTitle))
-  console.log('A signed-in owner reopens, edits, and republishes the private list. Guests and other accounts cannot read it.')
+  const quickTitle = title + ' from a restaurant'
+  await cdp.send('Page.navigate', { url: site.origin + '/places/nonna-pia' })
+  const quickPanel = 'main .inline-block:has(> button[aria-expanded="true"])'
+  await click(cdp, { selector: 'main button[aria-expanded]', text: 'Add to list' })
+  await click(cdp, { selector: `${quickPanel} button`, text: 'New list' })
+  assert.equal(await cdp.evaluate(`document.querySelector('${quickPanel} input[type=checkbox]')?.checked`), false)
+  await click(cdp, `${quickPanel} input[maxlength="100"]`)
+  await cdp.send('Input.insertText', { text: quickTitle })
+  await click(cdp, { selector: `${quickPanel} button`, text: 'Create list' })
+  await waitFor(() => cdp.evaluate(`document.querySelector('${quickPanel} [role=status]')?.textContent.includes('Added to list')`), 10_000, { label: 'the restaurant was added to the new list' })
+  const quickList = await cdp.evaluate<{ slug: string, isPublic: boolean, itemCount: number }>(`(async () => {
+    const res = await fetch('/api/lists/mine', { headers: {
+      authorization: 'Bearer ' + localStorage.getItem('tipami.auth'),
+    }, cache: 'no-store' });
+    return (await res.json()).data.find(item => item.title === ${JSON.stringify(quickTitle)});
+  })()`)
+  assert.equal(quickList.isPublic, false)
+  assert.equal(quickList.itemCount, 1)
+  assert.equal((await fetch(site.origin + '/lists/' + quickList.slug, { cache: 'no-store' })).status, 404)
+  console.log('Saved creates a private list, and its owner can publish it, make it private again, and republish it. Guests and other accounts cannot read the private list.')
 }
 finally {
   await owner.close()

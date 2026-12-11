@@ -25,10 +25,15 @@ const error = state('')
 const { refreshing, pullRefresh } = useNativePullRefresh(load)
 let active = true
 let loadVersion = 0
+let listScope = 0
 
-async function read(path: string) {
-  const session = await api.bindExistingSession().catch(() => null)
-  return session ? await session.send(path) : await api.readPublic(path)
+function resetListScope() {
+  listScope++
+  list.set(null)
+  busy.set(false)
+  notice.set('')
+  craft.navigation.setOptions({ title: copy.t('nav.favorites'), largeTitle: false })
+  void load()
 }
 
 async function load() {
@@ -37,8 +42,11 @@ async function load() {
   error.set('')
   missing.set(false)
   try {
-    const res = await read(`/api/lists/${encodeURIComponent(slug())}`)
-    if (!active || version !== loadVersion)
+    const path = `/api/lists/${encodeURIComponent(slug())}`
+    const session = await api.bindExistingSession().catch(() => null)
+    const res = session ? await session.send(path) : await api.readPublic(path)
+    const current = !session || await session.current()
+    if (!active || version !== loadVersion || !current)
       return
     if (res.status === 404) {
       list.set(null)
@@ -63,7 +71,7 @@ async function load() {
 
 async function shareList() {
   const current = list()
-  if (!current || !craft.share)
+  if (!current?.isPublic || busy() || !craft.share)
     return
   void craft.haptics?.selection?.()
   await craft.share.share({
@@ -80,14 +88,16 @@ async function cloneList() {
   const current = list()
   if (!current || busy())
     return
-  const session = await api.bindExistingSession().catch(() => null)
-  if (!session)
-    return
+  const scope = listScope
   busy.set(true)
   notice.set('')
   try {
+    const session = await api.bindExistingSession()
+    if (!session || !active || scope !== listScope)
+      return
     const res = await session.send(`/api/lists/${encodeURIComponent(current.slug)}/clone`, 'POST', {})
-    if (active && res?.ok && res.body?.data?.slug) {
+    const stillCurrent = await session.current()
+    if (active && scope === listScope && stillCurrent && res.ok && res.body?.data?.slug) {
       notice.set(copy.t('social.list_cloned'))
       void craft.haptics?.notification?.('success')
       await craft.navigation.open(`/lists/${encodeURIComponent(String(res.body.data.slug))}`)
@@ -95,29 +105,48 @@ async function cloneList() {
   }
   catch {}
   finally {
-    if (active)
+    if (active && scope === listScope)
       busy.set(false)
   }
 }
 
-async function removeStop(businessSlug: string) {
+function changeVisibility() {
+  return updateList('PATCH', '', { isPublic: !list()?.isPublic })
+}
+
+function removeStop(businessSlug: string) {
+  return updateList('DELETE', `/items/${encodeURIComponent(businessSlug)}`)
+}
+
+async function updateList(method: 'PATCH' | 'DELETE', suffix: string, body?: { isPublic: boolean }) {
   const current = list()
-  if (!current || !current.isMine || busy())
+  if (!current?.isMine || busy())
     return
-  const session = await api.bindExistingSession().catch(() => null)
-  if (!session)
-    return
+  const scope = listScope
   busy.set(true)
+  error.set('')
   try {
-    const res = await session.send(`/api/lists/${encodeURIComponent(current.slug)}/items/${encodeURIComponent(businessSlug)}`, 'DELETE')
-    if (active && res?.ok) {
-      list.set({ ...current, items: current.items.filter(item => item.slug !== businessSlug) })
-      void craft.haptics?.selection?.()
-    }
+    const session = await api.bindExistingSession()
+    if (!session || !active || scope !== listScope)
+      return
+    const res = await session.send(`/api/lists/${encodeURIComponent(current.slug)}${suffix}`, method, body)
+    const stillCurrent = await session.current()
+    if (!active || scope !== listScope || !stillCurrent)
+      return
+    if (!res.ok || !res.body?.data)
+      throw new Error('List update failed')
+    loadVersion++
+    loading.set(false)
+    missing.set(false)
+    list.set(res.body.data as CuratedListView)
+    void craft.haptics?.selection?.()
   }
-  catch {}
+  catch {
+    if (active && scope === listScope)
+      error.set('common.error')
+  }
   finally {
-    if (active)
+    if (active && scope === listScope)
       busy.set(false)
   }
 }
@@ -125,13 +154,12 @@ async function removeStop(businessSlug: string) {
 onMount(() => {
   const unsubParams = craft.route.onParams((params: Record<string, unknown>) => {
     const next = String(params.slug || '')
-    if (next && next !== slug()) {
+    if (next !== slug()) {
       slug.set(next)
-      list.set(null)
-      void load()
+      resetListScope()
     }
   })
-  const unsubSession = onNativeSessionChange(craft, () => { void load() })
+  const unsubSession = onNativeSessionChange(craft, resetListScope)
   void load()
   return () => {
     active = false
@@ -173,11 +201,23 @@ onMount(() => {
             <Pressable :show="list() && !list()?.isMine" :class="ui.pill" :disabled="busy()" testID="native-list-clone" @click="cloneList()">
               <Text :class="ui.pillText" :text="copy.t('social.list_clone')" />
             </Pressable>
-            <Pressable :class="ui.pill" @click="shareList()">
+            <Pressable :show="list()?.isPublic" :class="ui.pill" :disabled="busy()" testID="native-list-share" @click="shareList()">
               <Text :class="ui.pillText" :text="copy.t('social.share_list')" />
             </Pressable>
           </View>
         </View>
+        <Pressable
+          :show="list()?.isMine"
+          class="flex-row gap-2 items-center min-h-11"
+          accessibilityRole="checkbox"
+          :accessibilityState="{ checked: Boolean(list()?.isPublic) }"
+          :disabled="busy()"
+          testID="native-list-public"
+          @click="changeVisibility()"
+        >
+          <Icon :symbol="list()?.isPublic ? 'checkmark.square.fill' : 'square'" class="text-link" />
+          <Text :class="ui.subtitle" :text="copy.t('social.create_list_public')" />
+        </Pressable>
         <Text :show="notice()" :text="notice()" class="font-semibold text-[13px] text-accent" />
       </View>
 

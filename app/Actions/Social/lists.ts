@@ -303,7 +303,7 @@ export async function cloneCuratedList(
     title: source.title,
     description: source.description,
     city: source.city,
-    isPublic: true,
+    isPublic: false,
   })
   if (!created.ok)
     return created

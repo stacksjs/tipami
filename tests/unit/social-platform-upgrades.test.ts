@@ -104,6 +104,7 @@ describe('social platform upgrades', () => {
     if (cloned.ok) {
       expect(cloned.list.authorUserId).toBe(world.noorId)
       expect(cloned.list.items).toHaveLength(1)
+      expect(cloned.list.isPublic).toBe(false)
     }
 
     const forbidden = await deleteCuratedList(world.noorId, created.list.slug)
