@@ -77,7 +77,7 @@ const canonicalPath = '/discover'
       const target = slug ? `${localePrefix}/places/${slug}` : `${localePrefix}/discover`
       const destination = state(target)
 
-      location.replace(target)
+      navigate(target, { reload: true, replace: true })
     </script>
 
     @include('footer')

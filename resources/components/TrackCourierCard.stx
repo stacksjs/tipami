@@ -279,7 +279,7 @@ effect(() => {
     wantsCall = false
     forgetIntent('call')
     if (mine() && courier()?.phone)
-      location.href = telLink()
+      navigate(telLink(), { reload: true })
   }
 })
 </script>

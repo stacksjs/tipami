@@ -476,7 +476,7 @@ defineClientPayload({ galleryPhotos })
         if (!token) {
           const { pathname, search } = globalThis.location
           const prefix = /^\/(de|nl)(?:\/|$)/.exec(pathname)?.[0].replace(/\/$/, '') ?? ''
-          globalThis.location.assign(`${prefix}/account?next=${encodeURIComponent(pathname + search)}`)
+          navigate(`${prefix}/account?next=${encodeURIComponent(pathname + search)}`, { reload: true })
           return
         }
         if (coopPassBusy() || coopPassActive())
