@@ -250,14 +250,19 @@ const groupSheet = state<'' | 'start' | 'join'>('')
 const groupName = state('')
 const groupError = state('')
 const groupBusy = state(false)
+const groupSaving = state(false)
 let groupMyName = ''
-let groupSaving = false
 let groupQueued: NativeBasketLine[] | null = null
 let groupLastSent = ''
+let groupMembership = 0
+let groupRead = 0
+let groupLinkRequest = 0
+let openingGroup = false
 let groupTimer: ReturnType<typeof setTimeout> | undefined
 const groupJoined = derived(() => groupLive(group()) && Boolean(group()?.myName))
 const groupHost = derived(() => groupJoined() && Boolean(group()?.isHost))
 const groupGuest = derived(() => groupJoined() && !group()?.isHost)
+const groupUpdating = derived(() => groupBusy() || groupSaving())
 const groupOthers = derived(() => groupJoined() ? group()!.members.filter(member => !member.mine && member.lines.length > 0) : [])
 // What the person checking out pays for beyond their own lines.
 const groupOthersCount = derived(() => groupHost()
@@ -611,7 +616,7 @@ function removeDish(key: string) {
 
 async function openCheckout() {
   const buyer = checkout
-  if (!checkoutReady() || (!orderCount() && !pendingOrder()) || groupGuest())
+  if (!checkoutReady() || (!orderCount() && !pendingOrder()) || groupGuest() || groupUpdating())
     return
   const table = craft.route.params?.table
   const suffix = typeof table === 'string' && table
@@ -1246,32 +1251,36 @@ function acceptGroup(next: GroupView) {
     }
     return
   }
-  if (groupJoined() && !groupSaving && !groupQueued)
+  if (groupJoined() && !groupSaving() && !groupQueued)
     adoptGroup(next)
 }
 
-async function refreshGroup(code = group()?.code ?? ''): Promise<boolean> {
-  if (!code || !checkoutReady())
-    return false
+function fetchGroup(buyer: typeof checkout, code: string) {
+  return buyer.send(`/api/groups/${encodeURIComponent(code)}?business=${encodeURIComponent(slug)}`)
+}
+
+async function refreshGroup(): Promise<void> {
+  const code = group()?.code
+  if (!code || !checkoutReady() || openingGroup || groupSaving() || groupBusy())
+    return
   const buyer = checkout
+  const membership = groupMembership
+  const read = ++groupRead
   try {
-    const res = await buyer.send(`/api/groups/${encodeURIComponent(code)}?business=${encodeURIComponent(slug)}`)
-    if (!active || buyer !== checkout)
-      return false
+    const res = await fetchGroup(buyer, code)
+    if (!active || buyer !== checkout || membership !== groupMembership || read !== groupRead)
+      return
     if (res.status === 404) {
       leaveGroup()
       groupError.set(copy.t('group_order.missing'))
-      return false
     }
-    if (res.ok && res.body?.data) {
+    else if (res.ok && res.body?.data) {
       acceptGroup(res.body.data)
-      return true
     }
   }
   catch {
     // Offline for a moment: the last answer stays on the screen.
   }
-  return false
 }
 
 function stopGroupPoll() {
@@ -1298,32 +1307,29 @@ function pollGroup() {
  */
 async function saveGroupLines(lines: NativeBasketLine[]): Promise<void> {
   const current = group()
-  if (!current)
+  if (!groupLive(current) || !current?.myName)
     return
   const body = JSON.stringify(groupWire(lines))
-  if (body === groupLastSent && !groupSaving)
-    return
-  if (groupSaving) {
+  if (groupSaving() || groupBusy()) {
     groupQueued = lines
     return
   }
+  if (body === groupLastSent)
+    return
   const buyer = checkout
-  groupSaving = true
+  const membership = groupMembership
+  groupRead++
+  groupSaving.set(true)
   groupLastSent = body
   try {
     const res = await buyer.send(`/api/groups/${encodeURIComponent(current.code)}/lines`, 'POST', { name: groupMyName, lines: groupWire(lines) })
-    if (!active || buyer !== checkout)
+    if (!active || buyer !== checkout || membership !== groupMembership)
       return
-    groupSaving = false
+    groupSaving.set(false)
     if (res.ok && res.body?.data) {
       groupError.set('')
-      if (groupQueued) {
-        const next = groupQueued
-        groupQueued = null
-        await saveGroupLines(next)
-        return
-      }
       acceptGroup(res.body.data)
+      await saveQueuedGroupLines()
       return
     }
     // Refused: closed while they were choosing, or full. Say why, and show
@@ -1334,11 +1340,20 @@ async function saveGroupLines(lines: NativeBasketLine[]): Promise<void> {
     await refreshGroup()
   }
   catch {
-    groupSaving = false
+    if (!active || buyer !== checkout || membership !== groupMembership)
+      return
+    groupSaving.set(false)
+    groupQueued = null
     groupLastSent = ''
-    if (active && buyer === checkout)
-      groupError.set(copy.t('group_order.failed'))
+    groupError.set(copy.t('group_order.failed'))
   }
+}
+
+function saveQueuedGroupLines() {
+  const lines = groupQueued
+  groupQueued = null
+  if (lines)
+    return saveGroupLines(lines)
 }
 
 /** Become a member: the basket on this screen is now my part of the group. */
@@ -1358,14 +1373,24 @@ function enterGroup(name: string) {
 }
 
 /** This screen stops being a group's. The basket is this buyer's own again. */
-function leaveGroup() {
+function resetGroup() {
+  groupMembership++
+  groupLinkRequest++
+  openingGroup = false
   stopGroupPoll()
   groupMyName = ''
   groupLastSent = ''
   groupQueued = null
-  groupSaving = false
+  groupSaving.set(false)
+  groupBusy.set(false)
   group.set(null)
   groupSheet.set('')
+  groupName.set('')
+  groupError.set('')
+}
+
+function leaveGroup() {
+  resetGroup()
   rememberGroup(null)
 }
 
@@ -1374,19 +1399,49 @@ function leaveGroup() {
  * by my lines or as the host, and this device remembers the name it gave the
  * group. Failing both, the screen asks once.
  */
-async function openGroup(code: string, remembered: NativeGroupMembership | null) {
-  if (!await refreshGroup(code))
-    return
-  const current = group()
-  if (!groupLive(current))
-    return
-  const name = current!.myName || (remembered?.code === code ? remembered.name : '')
-  if (name)
-    enterGroup(name)
-  else if (current!.status === 'open') {
-    groupName.set(remembered?.name ?? '')
-    groupError.set('')
-    groupSheet.set('join')
+async function openGroup(code: string, remembered?: NativeGroupMembership | null) {
+  const buyer = checkout
+  const link = ++groupLinkRequest
+  openingGroup = true
+  groupRead++
+  try {
+    const [res, stored] = await Promise.all([
+      fetchGroup(buyer, code),
+      remembered === undefined ? buyer.read().then(stored => stored.group) : remembered,
+    ])
+    if (!active || buyer !== checkout || link !== groupLinkRequest)
+      return
+    if (res.status === 404) {
+      if (group()?.code === code || (!group() && stored?.code === code))
+        leaveGroup()
+      groupError.set(copy.t('group_order.missing'))
+      return
+    }
+    if (!res.ok || !res.body?.data)
+      return
+    const switching = group()?.code !== code
+    if (switching)
+      resetGroup()
+    const current: GroupView = res.body.data
+    acceptGroup(current)
+    if (!groupLive(current))
+      return
+    const name = current.myName || (stored?.code === code ? stored.name : '')
+    if (name)
+      enterGroup(name)
+    else {
+      if (switching)
+        rememberGroup(null)
+      if (current.status === 'open')
+        groupSheet.set('join')
+    }
+  }
+  catch {
+    // Keep the selected group when a new link cannot be loaded offline.
+  }
+  finally {
+    if (link === groupLinkRequest)
+      openingGroup = false
   }
 }
 
@@ -1419,11 +1474,12 @@ async function startGroup() {
     return
   }
   const buyer = checkout
+  const membership = groupMembership
   groupBusy.set(true)
   groupError.set('')
   try {
     const res = await buyer.send('/api/groups', 'POST', { businessSlug: slug, name })
-    if (!active || buyer !== checkout)
+    if (!active || buyer !== checkout || membership !== groupMembership)
       return
     if (!res.ok || !res.body?.data) {
       groupError.set(res.body?.message || copy.t('group_order.failed_start'))
@@ -1436,12 +1492,14 @@ async function startGroup() {
     await shareGroup()
   }
   catch {
-    if (active && buyer === checkout)
+    if (active && buyer === checkout && membership === groupMembership)
       groupError.set(copy.t('group_order.failed_start'))
   }
   finally {
-    if (active && buyer === checkout)
+    if (active && buyer === checkout && membership === groupMembership) {
       groupBusy.set(false)
+      void saveQueuedGroupLines()
+    }
   }
 }
 
@@ -1483,33 +1541,40 @@ async function shareGroup() {
   }
 }
 
-async function groupHostAction(path: string, body: Record<string, unknown>): Promise<boolean> {
+async function groupHostAction(path: string, body: Record<string, unknown>): Promise<void> {
   const current = group()
-  if (!current?.isHost || groupBusy())
-    return false
+  if (!current?.isHost || groupUpdating())
+    return
   const buyer = checkout
+  const membership = groupMembership
+  groupRead++
   groupBusy.set(true)
+  let refresh = false
   try {
     const res = await buyer.send(`/api/groups/${encodeURIComponent(current.code)}/${path}`, 'POST', body)
-    if (!active || buyer !== checkout)
-      return false
+    if (!active || buyer !== checkout || membership !== groupMembership)
+      return
     if (!res.ok || !res.body?.data) {
       groupError.set(res.body?.message || copy.t('group_order.failed'))
-      await refreshGroup()
-      return false
+      refresh = true
+      return
     }
     groupError.set('')
     acceptGroup(res.body.data)
-    return true
+    if (res.body.data.status === 'cancelled')
+      leaveGroup()
   }
   catch {
-    if (active && buyer === checkout)
+    if (active && buyer === checkout && membership === groupMembership)
       groupError.set(copy.t('group_order.failed'))
-    return false
   }
   finally {
-    if (active && buyer === checkout)
+    if (active && buyer === checkout && membership === groupMembership) {
       groupBusy.set(false)
+      void saveQueuedGroupLines()
+      if (refresh)
+        void refreshGroup()
+    }
   }
 }
 
@@ -1524,9 +1589,8 @@ function removeGroupLine(lineId: number) {
 }
 
 /** Call the group off. My own lines stay in my basket, as an order of one. */
-async function cancelGroup() {
-  if (await groupHostAction('status', { status: 'cancelled' }))
-    leaveGroup()
+function cancelGroup() {
+  void groupHostAction('status', { status: 'cancelled' })
 }
 
 async function load() {
@@ -1635,7 +1699,7 @@ async function load() {
       void refreshGroup()
       pollGroup()
     }
-    else if (groupCode && !pendingOrder() && !groupSheet()) {
+    else if (groupCode && !pendingOrder() && !openingGroup && !groupSheet()) {
       void openGroup(groupCode, stored.group ?? null)
     }
     if (favorite === favoriteVersion) {
@@ -1741,16 +1805,7 @@ function clearShopper() {
   joinedShare.set(null)
   savingBasket.set(false)
   orderError.set('')
-  stopGroupPoll()
-  groupMyName = ''
-  groupLastSent = ''
-  groupQueued = null
-  groupSaving = false
-  group.set(null)
-  groupSheet.set('')
-  groupName.set('')
-  groupError.set('')
-  groupBusy.set(false)
+  resetGroup()
 }
 
 function retryLoad() {
@@ -1789,7 +1844,7 @@ onMount(() => {
   const unsubscribeParams = craft.route.onParams((params: Record<string, unknown>) => {
     const code = groupCodeFrom(params?.group)
     if (code && code !== group()?.code && String(params?.slug ?? slug) === slug && checkoutReady())
-      void checkout.read().then(stored => openGroup(code, stored.group ?? null)).catch(() => {})
+      void openGroup(code)
   })
   if (typeof craft.route.params?.dish === 'string' && craft.route.params.dish.trim())
     menuQuery.set(craft.route.params.dish.trim())
@@ -2085,10 +2140,10 @@ onMount(() => {
             <Pressable :class="ui.chipActive" :disabled="groupBusy()" testID="native-group-share" @click="shareGroup()">
               <Text :class="ui.chipActiveText" :text="copy.t('group_order.share')" />
             </Pressable>
-            <Pressable :class="ui.chip" :disabled="groupBusy()" :accessibilityState="{ checked: group()?.status === 'locked' }" testID="native-group-lock" @click="toggleGroupLock()">
+            <Pressable :class="ui.chip" :disabled="groupUpdating()" :accessibilityState="{ checked: group()?.status === 'locked' }" testID="native-group-lock" @click="toggleGroupLock()">
               <Text :class="ui.chipText" :text="copy.t(group()?.status === 'locked' ? 'group_order.unlock' : 'group_order.lock')" />
             </Pressable>
-            <Pressable :class="ui.chip" :disabled="groupBusy()" testID="native-group-cancel" @click="cancelGroup()">
+            <Pressable :class="ui.chip" :disabled="groupUpdating()" testID="native-group-cancel" @click="cancelGroup()">
               <Text :class="ui.chipText" :text="copy.t('group_order.cancel')" />
             </Pressable>
           </View>
@@ -2282,7 +2337,7 @@ onMount(() => {
                 <Text :text="line.quantity + ' × ' + line.name" :class="ui.body" :testID="'native-group-line-' + line.id" />
                 <Text :show="line.labels.length" :text="line.labels.join(', ')" :class="ui.caption" />
               </View>
-              <Pressable :show="groupHost()" :disabled="groupBusy()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t('group_order.remove_line') + ' ' + line.name" :testID="'native-group-remove-' + line.id" @click="removeGroupLine(line.id)">
+              <Pressable :show="groupHost()" :disabled="groupUpdating()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t('group_order.remove_line') + ' ' + line.name" :testID="'native-group-remove-' + line.id" @click="removeGroupLine(line.id)">
                 <Icon symbol="trash" class="text-[16px] text-fg" />
               </Pressable>
             </View>
@@ -2872,7 +2927,7 @@ onMount(() => {
       <Text class="flex-1 font-semibold text-[13.5px] text-inverse-ink" :text="copy.t('order_flow.saving_headline', { amount: nativeMoney(nativeCartSavingsCents(), currency(), copy.locale) }) + ' ' + copy.t('order_flow.saving_sub_offers')" />
     </View>
     <View :show="!groupGuest()">
-      <Button :class="ui.action" :disabled="savingBasket()" :title="basketAction()" :ariaLabel="basketAction()" @click="reviewBasket()" testID="native-review-checkout" />
+      <Button :class="ui.action" :disabled="savingBasket() || groupUpdating()" :title="basketAction()" :ariaLabel="basketAction()" @click="reviewBasket()" testID="native-review-checkout" />
     </View>
     <Text :show="groupGuest()" :text="copy.t('group_order.guest_hint')" :class="ui.caption" class="py-2 text-center" testID="native-group-guest-bar" />
   </View>

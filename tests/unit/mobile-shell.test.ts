@@ -4450,6 +4450,9 @@ describe('native group orders', () => {
     const shares: any[] = []
     const sentLines: unknown[] = []
     const statuses: unknown[] = []
+    const stalePoll = Promise.withResolvers<void>()
+    let holdPoll = false
+    let pollPending = false
     let started: unknown
     let ada = 0
     let groupStatus = 'open'
@@ -4468,7 +4471,7 @@ describe('native group orders', () => {
           return true
         }
       },
-      api(path, request) {
+      async api(path, request) {
         if (path.endsWith('/menu'))
           return menu
         if (path === `/api/businesses/${slug}`)
@@ -4488,6 +4491,13 @@ describe('native group orders', () => {
           statuses.push(body)
           groupStatus = body.status
           return { data: view({ viewer: 'Ada', ada, ben: 2, status: groupStatus }) }
+        }
+        if (path.startsWith(`/api/groups/${code}?`) && holdPoll) {
+          holdPoll = false
+          pollPending = true
+          const stale = view({ viewer: 'Ada', ada, ben: 2, status: groupStatus })
+          await stalePoll.promise
+          return { data: stale }
         }
         if (path.startsWith(`/api/groups/${code}?`))
           return { data: view({ viewer: 'Ada', ada, ben: 2, status: groupStatus }) }
@@ -4535,16 +4545,22 @@ describe('native group orders', () => {
       await screen.waitFor(() => screen.byTestID('native-review-checkout')?.props.accessibilityLabel === 'View basket · 3', 'the basket counts everybody’s items')
       expect(screen.byTestID('native-group-subtotal')?.children.join('')).toContain('27')
 
-      await screen.settle()
+      holdPoll = true
+      screen.appear()
+      await screen.waitFor(() => pollPending, 'an older group read is still pending')
       screen.press(screen.byTestID('native-group-lock')!)
       await screen.waitFor(() => screen.texts().includes('Take additions again'), 'the host stops additions')
       expect(statuses).toEqual([{ status: 'locked' }])
+      stalePoll.resolve()
+      await screen.settle()
+      expect(screen.texts()).toContain('Take additions again')
 
       await screen.settle()
       screen.press(screen.byTestID('native-review-checkout')!)
       await screen.waitFor(() => screen.opened.includes(`/checkout/${slug}?fulfilment=pickup`), 'the host goes on to checkout')
     }
     finally {
+      stalePoll.resolve()
       screen.unmount()
     }
 
@@ -4664,6 +4680,75 @@ describe('native group orders', () => {
       expect(screen.texts()).toContain('Ada · Host')
     }
     finally {
+      screen.unmount()
+    }
+  }, 45_000)
+
+  test('a second group invitation asks for a name and survives the first group’s delayed response', async () => {
+    const nextCode = 'groupfixture0000000000bc'
+    const stale = Promise.withResolvers<void>()
+    let oldReadPending = false
+    let reads = 0
+    let joined: unknown
+    const screen = mountNativeScreen(await screens(), 'Place', {
+      appURL: origin,
+      apiBase: origin,
+      params: { slug, group: code },
+      sessionTokenKey: sessionKey,
+      secureStorage: { [sessionKey]: 'group-switch-fixture', 'tipami.visitor': 'groupswitchfixture' },
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get')
+          return screen.secureStorage[String(args[0])] ?? null
+      },
+      async api(path, request) {
+        if (path.endsWith('/menu'))
+          return menu
+        if (path === `/api/businesses/${slug}`)
+          return detail
+        if (path.startsWith(`/api/groups/${code}?`)) {
+          if (++reads === 1)
+            return { data: view({ viewer: 'Ben', ada: 1, ben: 1, myName: 'Ben' }) }
+          oldReadPending = true
+          await stale.promise
+          return status(404)
+        }
+        if (path.startsWith(`/api/groups/${nextCode}?`)) {
+          const next = view({ viewer: 'Ben', ada: 1, ben: 0 })
+          return { data: { ...next, code: nextCode, hostName: 'Clara', members: next.members.map(member => ({ ...member, name: 'Clara' })) } }
+        }
+        if (path === `/api/groups/${nextCode}/lines`) {
+          joined = JSON.parse(String(request.body))
+          const next = view({ viewer: 'Ben', ada: 1, ben: 1, myName: 'Benny' })
+          return { data: { ...next, code: nextCode, hostName: 'Clara' } }
+        }
+        return { data: [] }
+      },
+    })
+    try {
+      await screen.waitFor(() => shown(screen, 'native-group-guest-bar'), 'the guest is in Ada’s group')
+      screen.appear()
+      await screen.waitFor(() => oldReadPending, 'the first group refresh is pending')
+      screen.newParams({ slug, group: nextCode })
+      await screen.waitFor(() => shown(screen, 'native-group-sheet'), 'the second host’s invitation asks the guest to join')
+      expect(screen.texts()).toContain('You\'re adding to Clara\'s group order.')
+      stale.resolve()
+      await screen.settle()
+      expect(shown(screen, 'native-group-sheet')).toBe(true)
+      expect(screen.texts()).toContain('You\'re adding to Clara\'s group order.')
+      screen.press(screen.byTestID('native-group-submit')!)
+      await screen.waitFor(() => screen.texts().includes('Add your name so the others know whose order this is.'), 'a name must be supplied for the new group')
+      screen.type(screen.byTestID('native-group-name')!, 'Benny')
+      await screen.settle()
+      screen.press(screen.byTestID('native-group-submit')!)
+      await screen.waitFor(() => Boolean(joined), 'the guest’s basket follows them into the new group')
+      expect(joined).toEqual({ name: 'Benny', lines: [{ productId: 1, quantity: 1, modifierIds: [], notes: '' }] })
+      const host = { secureStorage: { get: (key: string) => screen.secureStorage[key] ?? null } }
+      const saved = await nativeCheckout(createNativeApi(host, origin), host, slug).read()
+      expect(saved.group).toEqual({ code: nextCode, name: 'Benny' })
+      expect(saved.basket.map(line => line.quantity)).toEqual([1])
+    }
+    finally {
+      stale.resolve()
       screen.unmount()
     }
   }, 45_000)

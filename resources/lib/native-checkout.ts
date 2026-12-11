@@ -295,6 +295,12 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       throw new Error('This device could not save checkout. Try again before placing an order.')
     await storage.set(await key(), JSON.stringify(checkout))
   }
+  let basketOrGroupWrite = Promise.resolve()
+  const updateBasketOrGroup = (update: (stored: Storage) => Storage) => {
+    const updated = basketOrGroupWrite.then(async () => write(update(await read())))
+    basketOrGroupWrite = updated.catch(() => {})
+    return updated
+  }
 
   async function syncCartIndex(basket: NativeBasketLine[]): Promise<void> {
     try {
@@ -314,17 +320,17 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
   }
 
   async function saveBasket(basket: NativeBasketLine[]): Promise<void> {
-    const stored = await read()
-    if (stored.placement)
-      throw new Error('Check your submitted order before changing the basket.')
-    await write({ ...stored, basket })
+    await updateBasketOrGroup((stored) => {
+      if (stored.placement)
+        throw new Error('Check your submitted order before changing the basket.')
+      return { ...stored, basket }
+    })
     await syncCartIndex(basket)
   }
 
   /** Remember the group this buyer joined here, or forget it with null. */
   async function saveGroup(group: NativeGroupMembership | null): Promise<void> {
-    const stored = await read()
-    await write({ ...stored, group })
+    await updateBasketOrGroup(stored => ({ ...stored, group }))
   }
 
   async function quote(draft: NativeOrderDraft): Promise<CheckoutQuotePricing> {
