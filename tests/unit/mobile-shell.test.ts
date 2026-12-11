@@ -4662,7 +4662,7 @@ describe('native group orders', () => {
     expect(discoverSource).toContain('testID="native-discover-order-online"')
   })
 
-  test('a Dutch pickup receipt surfaces an actionable error when tracking navigation fails and succeeds on retry', async () => {
+  test('a Dutch pickup receipt can retry tracking after a session error or leaving the receipt', async () => {
     const compiled = await compileNativeBundle({
       screens: { Checkout: join(process.cwd(), 'resources/native/Checkout.stx') },
       initialScreen: 'Checkout',
@@ -4690,6 +4690,10 @@ describe('native group orders', () => {
     })
 
     let failNextSessionRead = false
+    const holdSessionRead = () => ({ started: false, token: Promise.withResolvers<string | null>() })
+    const abandoned = holdSessionRead()
+    const retry = holdSessionRead()
+    let nextSessionRead: ReturnType<typeof holdSessionRead> | undefined
     const screen = mountNativeScreen(compiled.code, 'Checkout', {
       appURL: origin,
       apiBase: origin,
@@ -4698,11 +4702,18 @@ describe('native group orders', () => {
       secureStorage: stored,
       native(module, method, args) {
         if (module === 'SecureStorage' && method === 'get') {
-          if (failNextSessionRead && String(args[0]) === `tipami.session:${origin}`) {
+          const key = String(args[0])
+          if (failNextSessionRead && key === `tipami.session:${origin}`) {
             failNextSessionRead = false
             return ''
           }
-          return secureStorage.get(String(args[0]))
+          if (nextSessionRead && key === `tipami.session:${origin}`) {
+            const pending = nextSessionRead
+            nextSessionRead = undefined
+            pending.started = true
+            return pending.token.promise
+          }
+          return secureStorage.get(key)
         }
       },
       api(path) {
@@ -4723,14 +4734,32 @@ describe('native group orders', () => {
       expect(Boolean(screen.byTestID('native-checkout-track-order')?.props.disabled)).toBe(false)
       expect(screen.opened).toEqual([])
 
+      nextSessionRead = abandoned
       screen.press(screen.byTestID('native-checkout-track-order')!)
+      await screen.waitFor(() => abandoned.started, 'the original session check is pending')
+      screen.disappear()
+      screen.appear()
+      await screen.waitFor(() => screen.byTestID('native-checkout-track-order')?.props.disabled === false, 'returning to the receipt enables tracking again')
+
+      nextSessionRead = retry
+      screen.press(screen.byTestID('native-checkout-track-order')!)
+      await screen.waitFor(() => retry.started, 'the new session check is pending')
+      abandoned.token.resolve(secureStorage.get(`tipami.session:${origin}`))
+      await screen.settle()
+      expect(screen.opened).toEqual([])
+      expect(screen.byTestID('native-checkout-track-order')?.props.disabled).toBe(true)
+
+      retry.token.resolve(secureStorage.get(`tipami.session:${origin}`))
       await screen.waitFor(
         () => screen.opened.includes('/track?code=nl-pickup-receipt-token&checkout=1'),
         'retrying Track order opens the exact pickup tracking screen',
       )
+      expect(screen.opened).toEqual(['/track?code=nl-pickup-receipt-token&checkout=1'])
       expect(screen.texts()).not.toContain('De bestelstatus kon niet worden geladen.')
     }
     finally {
+      abandoned.token.resolve(null)
+      retry.token.resolve(null)
       screen.unmount()
     }
   }, 45_000)

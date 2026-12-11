@@ -66,6 +66,7 @@ const receipt = state<NativeReceipt | null>(null)
 const payment = state<'complete' | 'closed' | 'payment' | null>(null)
 const busy = state(true)
 const openingTracking = state(false)
+let trackingAttempt = 0
 const paymentVisible = state(craft.navigation.isFocused() && craft.lifecycle.getState() === 'active')
 const paymentRecheckDelays = [2_000, 5_000, 10_000]
 let paymentRecheckIndex = paymentRecheckDelays.length
@@ -875,27 +876,29 @@ async function openTableBill() {
 
 async function track() {
   const order = receipt()
-  if (!order || openingTracking() || (payment() !== 'complete' && payment() !== 'closed'))
+  if (!order || openingTracking() || !craft.navigation.isFocused() || (payment() !== 'complete' && payment() !== 'closed'))
     return
   const owner = checkout
+  const attempt = ++trackingAttempt
+  const isCurrentAttempt = () => attempt === trackingAttempt && isCurrent(owner) && receipt() === order && craft.navigation.isFocused()
   openingTracking.set(true)
   error.set('')
   try {
     const result = await openReceiptTracking({
       order,
       currentSession: () => owner.current(),
-      isCurrentOrder: () => isCurrent(owner) && receipt() === order,
+      isCurrentOrder: isCurrentAttempt,
       open: path => craft.navigation.open(path),
     })
-    if (!result.ok && result.reason !== 'stale' && isCurrent(owner))
+    if (!result.ok && result.reason !== 'stale' && isCurrentAttempt())
       error.set(checkoutError(result.cause, 'native.tracking.load_failed'))
   }
   catch (cause) {
-    if (isCurrent(owner))
+    if (isCurrentAttempt())
       error.set(checkoutError(cause, 'native.tracking.load_failed'))
   }
   finally {
-    if (isCurrent(owner))
+    if (isCurrentAttempt())
       openingTracking.set(false)
   }
 }
@@ -904,10 +907,10 @@ onMount(() => {
   void load()
   const stopAppear = craft.navigation.onAppear(() => {
     paymentVisible.set(craft.lifecycle.getState() === 'active')
-    openingTracking.set(false)
   })
   const stopDisappear = craft.navigation.onDisappear(() => {
     paymentVisible.set(false)
+    trackingAttempt++
     openingTracking.set(false)
     stopCountdown()
   })
@@ -928,6 +931,7 @@ onMount(() => {
     receipt.set(null)
     payment.set(null)
     paymentPending.set(false)
+    trackingAttempt++
     openingTracking.set(false)
     savedAddress.set(null)
     verification.set(null)
