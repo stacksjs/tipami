@@ -49,6 +49,8 @@ try {
   }
   const field = `${row} input`
   const save = () => click(cdp, { selector: `${row} button`, text: 'Save' })
+  await waitFor(() => cdp.evaluate(`document.querySelector('${field}')?.value`), 15_000)
+  const originalPrice = await cdp.evaluate<number>(`Math.round(Number(document.querySelector('${field}').value) * 100)`)
   await input(field, '18.279')
   await save()
   assert.deepEqual(await cdp.evaluate('window.menuQuickFixture.writes'), [], 'Over-precision never reaches the update endpoint')
@@ -70,7 +72,7 @@ try {
   await cdp.evaluate("window.menuQuickFixture.mode = 'pass'; window.menuQuickFixture.release()")
   await waitFor(() => cdp.evaluate(`document.querySelector('${row} [role=status]')?.textContent.includes('Saved')`), 10_000)
   const id = await cdp.evaluate<number>('window.menuQuickFixture.writes[1].id')
-  assert.deepEqual(await cdp.evaluate('window.menuQuickFixture.writes.map(write => write.body)'), [{ priceCents: 1827 }, { priceCents: 1827 }])
+  assert.deepEqual(await cdp.evaluate('window.menuQuickFixture.writes.map(write => write.body)'), [{ priceCents: 1827, expectedPriceCents: originalPrice }, { priceCents: 1827, expectedPriceCents: originalPrice }])
   assert.equal(await cdp.evaluate(`document.querySelector('${field}').value`), '18.27')
   assert.equal(await cdp.evaluate(`document.querySelector('${nextRow} input').value`), '21.13', 'Other price drafts survive the save')
   assert.equal(await cdp.evaluate('window.menuQuickFixture.reads'), 1, 'Saving does not reload the merchant console')
@@ -82,11 +84,34 @@ try {
     return data.sections.flatMap(section => section.items).find(item => item.id === id)
   }
   assert.equal((await buyerMenuItem())?.priceCents, 1827, 'The buyer menu serves the exact persisted price')
+  await input(field, '19.30')
+  const competingSave = await cdp.evaluate<number>(`(async () => {
+    const csrf = document.cookie.match(/(?:^|;\\s*)X-CSRF-Token=([^;]+)/)?.[1] || '';
+    const response = await fetch('/api/manage/nonna-pia/items/${id}', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-csrf-token': decodeURIComponent(csrf),
+        authorization: 'Bearer ' + localStorage.getItem('tipami.auth'),
+      },
+      body: JSON.stringify({ priceCents: 1865 }),
+    });
+    return response.status;
+  })()`)
+  assert.equal(competingSave, 200, 'A separate write changes the saved price while the merchant has a draft')
   await click(cdp, { selector: `${row} button`, text: 'On' })
-  await waitFor(() => cdp.evaluate(`Array.from(document.querySelectorAll('${row} button')).some(button => button.textContent.trim() === 'Off')`), 10_000)
-  assert.equal(await buyerMenuItem(), undefined, 'A sold-out item is removed from the buyer menu')
+  await waitFor(async () => (await buyerMenuItem()) === undefined, 10_000, { label: 'a sold-out item is removed from the buyer menu' })
+  await click(cdp, { selector: `${row} button`, text: 'Off' })
+  await waitFor(async () => (await buyerMenuItem())?.priceCents === 1865, 10_000, { label: 'availability edits leave the newer price in place' })
+  await save()
+  await waitFor(() => cdp.evaluate(`${activity}?.includes('18.65')`), 6_000, { label: 'the stale save explains the current saved price' })
+  assert.equal((await buyerMenuItem())?.priceCents, 1865, 'The buyer menu keeps the newer price after the conflict')
+  assert.equal(await cdp.evaluate(`document.querySelector('${field}').value`), '19.30', 'The conflict preserves the merchant’s draft')
+  assert.equal(await cdp.evaluate(`document.querySelector('${nextRow} input').value`), '21.13')
+  await save()
+  await waitFor(async () => (await buyerMenuItem())?.priceCents === 1930, 10_000, { label: 'a deliberate second save applies the reviewed price' })
   assert.equal(await cdp.evaluate('window.menuQuickFixture.reads'), 1)
-  console.log('Merchant menu price and availability saves reach the buyer menu without clearing other drafts.')
+  console.log('Merchant Quick Edit preserves price drafts on failure and conflict, and availability changes reach the buyer menu.')
 }
 finally {
   await close()

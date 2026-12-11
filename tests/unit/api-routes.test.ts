@@ -1612,6 +1612,37 @@ describe('what a signed-in stranger still may not do', () => {
     expect(edited.body.data).toMatchObject({ ok: true, item: { id: productId, priceCents: 901, isAvailable: true } })
   })
 
+  test('merchant quick price edits keep the newer price when two requests use the same original price', async () => {
+    const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
+    const { productId } = shopWithADish({ team_id: teamId }, { price: 1000, is_available: 1 })
+    const merchant = { authorization: `Bearer ${await signIn(['merchant'])}` }
+    const { id: userId } = database.connection().query<{ id: number }, []>('SELECT id FROM users').get()!
+    database.seed('team_members', [{ team_id: teamId, user_id: userId, role: 'owner' }])
+    const path = `/manage/a-shop/items/${productId}`
+
+    const edits = await Promise.all([
+      post(path, { priceCents: 1150, expectedPriceCents: 1000 }, merchant),
+      post(path, { priceCents: 1250, expectedPriceCents: 1000 }, merchant),
+    ])
+    expect(edits.map(edit => edit.status).sort()).toEqual([200, 409])
+    const savedPrice: number = edits.find(edit => edit.status === 200)!.body.data.item.priceCents
+    const reviewedPrice = savedPrice === 1150 ? 1250 : 1150
+    expect(edits.find(edit => edit.status === 409)!.body).toMatchObject({
+      code: 'menu_price_conflict',
+      data: { item: { id: productId, priceCents: savedPrice } },
+    })
+    expect((await get('/businesses/a-shop/menu')).body.data.sections[0].items[0].priceCents).toBe(savedPrice)
+
+    expect((await post(path, { isAvailable: false }, merchant)).status).toBe(200)
+    const replay = await post(path, { priceCents: savedPrice, expectedPriceCents: 1000 }, merchant)
+    expect(replay.status).toBe(200)
+    expect(replay.body.data.item.isAvailable).toBe(false)
+    const reviewed = await post(path, { priceCents: reviewedPrice, expectedPriceCents: savedPrice }, merchant)
+    expect(reviewed.status).toBe(200)
+    expect(reviewed.body.data.item).toMatchObject({ id: productId, priceCents: reviewedPrice, isAvailable: false })
+    expect((await post(path, { priceCents: 2000, expectedPriceCents: '0' }, merchant)).status).toBe(422)
+  })
+
   test('only a restaurant manager can request its share refund and operations can see its review', async () => {
     const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
     const { businessId } = seedShop({ team_id: teamId, offers_dine_in: 1 })

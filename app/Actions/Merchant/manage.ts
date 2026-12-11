@@ -29,6 +29,15 @@ export interface ManageItem {
 
 export type SavedMenuItem = Pick<ManageItem, 'id' | 'priceCents' | 'description' | 'isAvailable'>
 
+function savedMenuItem(row: { id: unknown, price: unknown, description: unknown, is_available: unknown }): SavedMenuItem {
+  return {
+    id: Number(row.id),
+    priceCents: Number(row.price),
+    description: String(row.description ?? ''),
+    isAvailable: Number(row.is_available) === 1,
+  }
+}
+
 export interface ManageView {
   business: {
     id: number
@@ -143,8 +152,8 @@ export async function manageView(businessSlug: string): Promise<ManageView | nul
 export async function updateItem(
   businessSlug: string,
   itemId: number,
-  changes: { priceCents?: number, description?: string, isAvailable?: boolean },
-): Promise<{ ok: true, item: SavedMenuItem } | { ok: false, reason: string }> {
+  changes: { priceCents?: number, description?: string, isAvailable?: boolean, expectedPriceCents?: unknown },
+): Promise<{ ok: true, item: SavedMenuItem } | { ok: false, reason: string, conflict?: SavedMenuItem }> {
   const business = await db.selectFrom('businesses')
     .where('slug', '=', String(businessSlug))
     .select(['id'])
@@ -176,6 +185,12 @@ export async function updateItem(
     nextPrice = price
   }
 
+  const { expectedPriceCents } = changes
+  if (expectedPriceCents !== undefined
+    && (nextPrice === undefined || typeof expectedPriceCents !== 'number'
+      || !Number.isSafeInteger(expectedPriceCents) || expectedPriceCents < 0))
+    return { ok: false, reason: t('manage.price_invalid') }
+
   if (changes.description !== undefined)
     update.description = String(changes.description).slice(0, 500)
 
@@ -189,25 +204,31 @@ export async function updateItem(
     if (nextPrice !== undefined && !await optionPricesFit(Number(itemId), nextPrice))
       return { ok: false, reason: t('menu_options.invalid_price') }
 
-    const updated = await db.updateTable('products')
+    const write = db.updateTable('products')
       .set(update as never)
       .where('id', '=', Number(itemId))
       .where('business_id', '=', Number(business.id))
       .where('archived_at', 'is', null)
-      .returning(['id', 'price', 'description', 'is_available']).executeTakeFirst()
 
-    if (!updated)
-      return { ok: false, reason: t('menu_item.restore_first') }
+    // Accept a replay when the earlier save already wrote the requested price.
+    const guardedWrite = expectedPriceCents !== undefined && nextPrice !== undefined
+      ? write.where('price', 'in', [expectedPriceCents, nextPrice])
+      : write
+    const saved = await guardedWrite.returning(['id', 'price', 'description', 'is_available']).executeTakeFirst()
+    if (saved)
+      return { ok: true, item: savedMenuItem(saved) }
 
-    return {
-      ok: true,
-      item: {
-        id: Number(updated.id),
-        priceCents: Number(updated.price),
-        description: String(updated.description ?? ''),
-        isAvailable: Number(updated.is_available) === 1,
-      },
+    if (expectedPriceCents !== undefined) {
+      const current = await db.selectFrom('products')
+        .where('id', '=', Number(itemId))
+        .where('business_id', '=', Number(business.id))
+        .where('archived_at', 'is', null)
+        .select(['id', 'price', 'description', 'is_available']).executeTakeFirst()
+      if (current)
+        return { ok: false, reason: t('manage.price_conflict'), conflict: savedMenuItem(current) }
     }
+
+    return { ok: false, reason: t('menu_item.restore_first') }
   }, sqliteWriteOptions())
 }
 

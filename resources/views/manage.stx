@@ -59,6 +59,7 @@ const clientStrings = JSON.stringify({
   'manage.available_on': t('manage.available_on'),
   'manage.available_off': t('manage.available_off'),
   'manage.price_invalid': t('manage.price_invalid'),
+  'manage.price_conflict_current': t('manage.price_conflict_current', { price: '{price}' }),
   'manage.item_save_failed': t('manage.item_save_failed'),
   'manage.hours_save': t('manage.hours_save'),
   'manage.hours_saving': t('manage.hours_saving'),
@@ -333,7 +334,7 @@ const canonicalPath = '/manage'
                       :disabled="menuEdits()[item.id]?.pending"
                       :aria-invalid="menuEdits()[item.id]?.invalid || undefined"
                       :aria-describedby="menuEdits()[item.id]?.error ? 'menu-item-error-' + item.id : undefined"
-                      @input="editItemPrice(item.id, $event.target.value)"
+                      @input="editItemPrice(item, $event.target.value)"
                       class="px-3 py-1.5 w-24 tabular-nums text-[14px] rounded-full"
                       style="background: var(--paper); border: 1px solid var(--line)"
                     >
@@ -861,7 +862,7 @@ const canonicalPath = '/manage'
         }
       }
 
-      type MenuEdit = { draft?: string, pending?: boolean, saved?: boolean, invalid?: boolean, error?: string }
+      type MenuEdit = { draft?: string, expectedPriceCents?: number, pending?: boolean, saved?: boolean, invalid?: boolean, error?: string }
       const menuEdits = state<Record<number, MenuEdit>>({})
       const priceFormat = new Intl.NumberFormat(manageLocale, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 })
       let menuActive = true
@@ -1355,8 +1356,9 @@ const canonicalPath = '/manage'
         menuEdits.update(edits => ({ ...edits, [id]: { ...edits[id], ...changes } }))
       }
 
-      function editItemPrice(id: number, draft: string) {
-        setMenuEdit(id, { draft, saved: false, error: '', invalid: false })
+      function editItemPrice(item: ManageItem, draft: string) {
+        const expectedPriceCents = menuEdits()[item.id]?.expectedPriceCents ?? item.priceCents
+        setMenuEdit(item.id, { draft, expectedPriceCents, saved: false, error: '', invalid: false })
       }
 
       function toggle(item: ManageItem) {
@@ -1364,18 +1366,29 @@ const canonicalPath = '/manage'
       }
 
       function savePrice(item: ManageItem) {
-        const draft = menuEdits()[item.id]?.draft
-        if (draft === undefined || menuEdits()[item.id]?.pending)
+        const edit = menuEdits()[item.id]
+        const draft = edit?.draft
+        if (draft === undefined || edit?.pending)
           return
         const priceCents = parseMoneyTextToCents(draft)
         if (priceCents === null || priceCents < 1 || priceCents > 100_000) {
           setMenuEdit(item.id, { invalid: true, error: say('manage.price_invalid', 'Enter a price from 0.01 to 1000 with at most two decimal places.') })
           return
         }
-        void saveMenuItem(item.id, { priceCents })
+        void saveMenuItem(item.id, { priceCents, expectedPriceCents: edit.expectedPriceCents })
       }
 
-      async function saveMenuItem(id: number, changes: { priceCents?: number, isAvailable?: boolean }) {
+      function applySavedMenuItem(business: string, saved: SavedMenuItem) {
+        view.update((previous: ManageView | null) => {
+          if (!previous || previous.business.slug !== business)
+            return previous
+          const items = previous.items.map(item => item.id === saved.id ? { ...item, ...saved } : item)
+          const unavailable = items.filter(item => !item.archived && !item.isAvailable).length
+          return { ...previous, items, counts: { ...previous.counts, unavailable } }
+        })
+      }
+
+      async function saveMenuItem(id: number, changes: { priceCents?: number, isAvailable?: boolean, expectedPriceCents?: number }) {
         if (menuEdits()[id]?.pending)
           return
         const business = slug()
@@ -1385,23 +1398,24 @@ const canonicalPath = '/manage'
         setMenuEdit(id, { pending: true, saved: false, error: '', invalid: false })
         try {
           const response = await send(`/api/manage/${encodeURIComponent(business)}/items/${id}`, changes)
-          const payload = await response.json().catch(() => ({})) as { data?: { item?: SavedMenuItem }, message?: string }
+          const payload = await response.json().catch(() => ({})) as { data?: { item?: SavedMenuItem }, message?: string, code?: string }
           if (!current())
             return
           const saved = payload.data?.item
+          if (response.status === 409 && payload.code === 'menu_price_conflict' && saved?.id === id) {
+            applySavedMenuItem(business, saved)
+            const price = money(saved.priceCents, view()?.business.currency)
+            const message = say('manage.price_conflict_current', 'This price changed. The current price is {price}. Your draft is still here.')
+            setMenuEdit(id, { expectedPriceCents: saved.priceCents, error: message.replace('{price}', price) })
+            return
+          }
           if (!response.ok || saved?.id !== id) {
             setMenuEdit(id, { error: payload.message || failure })
             return
           }
-          view.update((previous: ManageView | null) => {
-            if (!previous || previous.business.slug !== business)
-              return previous
-            const items = previous.items.map(item => item.id === saved.id ? { ...item, ...saved } : item)
-            const unavailable = items.filter(item => !item.archived && !item.isAvailable).length
-            return { ...previous, items, counts: { ...previous.counts, unavailable } }
-          })
+          applySavedMenuItem(business, saved)
           if (changes.priceCents !== undefined)
-            setMenuEdit(id, { draft: undefined })
+            setMenuEdit(id, { draft: undefined, expectedPriceCents: undefined })
           setMenuEdit(id, { saved: true })
         }
         catch {
