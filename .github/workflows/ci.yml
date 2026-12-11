@@ -188,7 +188,7 @@ jobs:
       - name: Verify offline browser navigation
         run: bun tests/acceptance/storefront-offline-navigation.ts
 
-      - name: Verify extended Discover search and storefront reorder
+      - name: Verify Discover search, reorder, and Home order refresh
         env:
           APP_URL: http://127.0.0.1:47247
           APP_ENV: development
@@ -218,6 +218,7 @@ jobs:
           done
           bun tests/acceptance/storefront-discover-extended-search.ts
           bun tests/acceptance/storefront-reorder.ts "$APP_URL"
+          bun tests/acceptance/storefront-home-active-order.ts "$APP_URL"
 
   deploy:
     name: Deploy verified main revision

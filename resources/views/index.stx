@@ -965,7 +965,6 @@ function typeIcon(type: string) {
     <script client>
       import type { ordersForBuyer, trackOrder } from '../../app/Actions/Order/api'
       import type { OrderProgress } from '../lib/order-progress'
-      import { isPageVisible } from '../functions/browser-actions'
       import { apiGet, me, send } from '../functions/session'
       import { say } from '../functions/i18n'
       import { finishOrderActivity, orderActivity, orderActivityEnd, settleOrderActivities, syncOrderActivity } from '../lib/order-activity'
@@ -988,16 +987,27 @@ function typeIcon(type: string) {
       type BuyerOrder = Awaited<ReturnType<typeof ordersForBuyer>>[number]
       type TrackingSnapshot = NonNullable<Awaited<ReturnType<typeof trackOrder>>>
       const activeOrder = state<{ code: string, order: TrackingSnapshot, progress: OrderProgress } | null>(null)
-      let orderTimer: ReturnType<typeof setTimeout> | undefined
+      const visibility = useDocumentVisibility()
+      const orderRequest = new AbortController()
+      const orderTimer = useTimeout(() => { void loadActiveOrder() }, 30_000)
+      orderTimer.stop()
+      let loadingActiveOrder = false
+      let hasLiveOrder = false
 
       async function loadActiveOrder() {
-        clearTimeout(orderTimer)
+        if (loadingActiveOrder || orderRequest.signal.aborted || visibility() !== 'visible')
+          return
+        loadingActiveOrder = true
+        orderTimer.stop()
         try {
-          const mine = await apiGet('/api/orders/mine', 'no-store')
-          if (!mine.ok)
+          const mine = await apiGet('/api/orders/mine', 'no-store', orderRequest.signal)
+          if (!mine.ok || orderRequest.signal.aborted)
             return
           const { data }: { data: BuyerOrder[] } = await mine.json()
+          if (orderRequest.signal.aborted)
+            return
           const live = data.find(order => LIVE_STATUSES.includes(order.status) && order.trackingToken)
+          hasLiveOrder = Boolean(live)
           // An order that ended while the app was closed may still be on the
           // lock screen as if it were coming. Give it its last word, or clear it.
           void settleOrderActivities(live?.trackingToken ?? null, lastWordFor)
@@ -1006,26 +1016,32 @@ function typeIcon(type: string) {
             return
           }
 
-          const tracked = await apiGet(`/api/orders/track/${encodeURIComponent(live.trackingToken)}`, 'no-store')
-          if (!tracked.ok)
+          const tracked = await apiGet(`/api/orders/track/${encodeURIComponent(live.trackingToken)}`, 'no-store', orderRequest.signal)
+          if (!tracked.ok || orderRequest.signal.aborted)
             return
           const { data: order }: { data: TrackingSnapshot } = await tracked.json()
+          if (orderRequest.signal.aborted)
+            return
           const progress = orderProgress(order, say)
+          hasLiveOrder = !progress.finished
           activeOrder.set(progress.finished ? null : { code: live.trackingToken, order, progress })
           // It can end between the list and this reading: then it says so and goes.
           const activity = orderActivity(order, progress, live.trackingToken, say)
           void (activity ? syncOrderActivity(activity) : finishOrderActivity(live.trackingToken, orderActivityEnd(order, progress, say)))
-          if (!progress.finished)
-            orderTimer = setTimeout(loadActiveOrder, 30000)
         }
         catch {
-          // Offline, or the API is away: the page is still a page.
+          // Preserve the last confirmed order during a temporary outage.
+        }
+        finally {
+          loadingActiveOrder = false
+          if (hasLiveOrder && !orderRequest.signal.aborted && visibility() === 'visible')
+            orderTimer.start()
         }
       }
 
       /* What a finished order's Live Activity ends on. Undefined leaves it be. */
       async function lastWordFor(code: string) {
-        const tracked = await apiGet(`/api/orders/track/${encodeURIComponent(code)}`, 'no-store')
+        const tracked = await apiGet(`/api/orders/track/${encodeURIComponent(code)}`, 'no-store', orderRequest.signal)
         if (tracked.status === 404)
           return null
         if (!tracked.ok)
@@ -1035,12 +1051,14 @@ function typeIcon(type: string) {
         return progress.finished ? orderActivityEnd(order, progress, say) : undefined
       }
 
-      onDestroy(() => clearTimeout(orderTimer))
-      useEventListener('visibilitychange', () => {
-        if (isPageVisible())
-          loadActiveOrder()
+      onDestroy(() => orderRequest.abort())
+      watch(visibility, () => {
+        if (visibility() === 'visible')
+          void loadActiveOrder()
+        else
+          orderTimer.stop()
       })
-      loadActiveOrder()
+      void loadActiveOrder()
 
       /*
        * The signup at the foot of the page, and nothing else.
