@@ -237,7 +237,8 @@ jobs:
           api_pid=$!
           ./buddy serve --port "$PORT" > "$logs/web.log" 2>&1 &
           web_pid=$!
-          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          processes=("$api_pid" "$web_pid")
+          trap 'kill "${processes[@]}" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 45); do
             if curl -fsS --max-time 3 "$APP_URL/api/businesses?partners_only=1" -o /dev/null; then
               break
@@ -248,6 +249,10 @@ jobs:
             fi
             sleep 2
           done
+          if [ "$TIPAMI_IOS_TEST_JOURNEY" = community ]; then
+            bun tests/acceptance/ios-community-server-timing.ts > "$logs/ios-community-server-timing.jsonl" &
+            processes+=("$!")
+          fi
           tar -xzf "$RUNNER_TEMP/tipami-ios-acceptance-app.tar.gz" -C "$RUNNER_TEMP"
           bun tests/acceptance/ios-discover.ts \
             "$RUNNER_TEMP/Tipami.app" \
@@ -263,6 +268,7 @@ jobs:
             ${{ runner.temp }}/tipami-ios-acceptance/failed-assertion-tree.txt
             ${{ runner.temp }}/tipami-ios-acceptance/ios-test-summary.json
             ${{ runner.temp }}/tipami-ios-acceptance/ios-controller-timing.json
+            ${{ runner.temp }}/tipami-ios-acceptance/ios-community-server-timing.jsonl
             ${{ runner.temp }}/tipami-ios-acceptance/discover-requests.json
             ${{ runner.temp }}/tipami-ios-acceptance/tracking-stream.json
             ${{ runner.temp }}/tipami-ios-acceptance/buyer-session.json
