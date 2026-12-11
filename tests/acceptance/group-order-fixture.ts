@@ -5,14 +5,18 @@ import { dish, slug } from './android-checkout'
 
 type GroupMember = { name: string, lines: { productId: number, quantity: number }[] }
 
+export function createGroupOrderVisitor(origin: string) {
+  const store = new Map([['tipami.visitor', crypto.randomUUID().replaceAll('-', '')]])
+  return createNativeApi({
+    secureStorage: { get: key => store.get(key), set: (key, value) => { store.set(key, value) } },
+  }, origin)
+}
+
 export async function prepareGroupOrderFixture(origin: string) {
   assert(['127.0.0.1', 'localhost'].includes(new URL(origin).hostname), 'Use an isolated local demo for this journey')
 
   async function start(host: string, guest: string) {
-    const store = new Map([['tipami.visitor', crypto.randomUUID().replaceAll('-', '')]])
-    const api = createNativeApi({
-      secureStorage: { get: key => store.get(key), set: (key, value) => { store.set(key, value) } },
-    }, origin)
+    const api = createGroupOrderVisitor(origin)
     const reply = await api.send('/api/groups', 'POST', { businessSlug: slug, name: host })
     assert.equal(reply.status, 201, 'Create an invitation through Tipami’s group order API')
     const code = String(reply.body?.data?.code)
@@ -49,6 +53,7 @@ export async function prepareGroupOrderFixture(origin: string) {
   return {
     first: { link: first.link, host: first.host, guest: first.guest },
     second: { link: second.link, host: second.host, guest: second.guest },
+    productId,
     menuAction: `native-menu-item-action-${productId}`,
     async observe(path: string, method: string, response: Response, extendRelayTimeout: () => void) {
       if (holdNext && path === first.path && method === 'GET' && response.ok) {
