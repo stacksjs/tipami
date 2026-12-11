@@ -2144,6 +2144,9 @@ describe('what a signed-in stranger still may not do', () => {
     let locationJournal: unknown = null
     let locationAllowed = false
     let offersJournal: unknown = null
+    let consoleReads = 0
+    let tickConsole: (() => void) | undefined
+    const pollHandle = -5_000
     const compiled = await compileNativeBundle({
       screens: { Courier: resolve('resources/native/Courier.stx') },
       initialScreen: 'Courier',
@@ -2156,6 +2159,35 @@ describe('what a signed-in stranger still may not do', () => {
       platform: 'android',
       sessionTokenKey: sessionKey,
       secureStorage: credentials,
+      globals: {
+        setInterval(callback: () => void, delay: number) {
+          if (delay !== 5_000)
+            return setInterval(callback, delay)
+          tickConsole = callback
+          return pollHandle
+        },
+        clearInterval(handle: ReturnType<typeof setInterval> | number) {
+          if (handle === pollHandle)
+            tickConsole = undefined
+          else
+            clearInterval(handle)
+        },
+        setTimeout(callback: () => void, delay: number) {
+          if (delay !== 5_000)
+            return setTimeout(callback, delay)
+          tickConsole = () => {
+            tickConsole = undefined
+            callback()
+          }
+          return pollHandle
+        },
+        clearTimeout(handle: ReturnType<typeof setTimeout> | number) {
+          if (handle === pollHandle)
+            tickConsole = undefined
+          else
+            clearTimeout(handle)
+        },
+      },
       capabilities: ['crypto', 'geolocation', 'locationRecordingOwnership', 'locationRecordingIntentIdentity', 'storageCompareAndSet', 'storageSetIfAbsent', 'push'],
       native(module, method, args) {
         if (module === 'SecureStorage' && method === 'get')
@@ -2203,6 +2235,8 @@ describe('what a signed-in stranger still may not do', () => {
           return { id: (args[0] as { expectedId: string }).expectedId, active: false }
       },
       async api(path, init) {
+        if (path === `/api/courier/${courierId}/console`)
+          consoleReads++
         if (init.method === 'GET' && path === `/api/courier/${courierId}/offer-notifications`)
           return nativeStatus(200, { data: { configured: true } })
         const result = await route.handleRequest(new Request(
@@ -2239,6 +2273,23 @@ describe('what a signed-in stranger still may not do', () => {
       assertDatabaseHas('push_devices', { courier_id: courierId, active: 0 })
       await tap('native-courier-shift', 'Go online')
       await screen.waitFor(() => screen.texts().includes('Online and accepting offers'), 'online shift')
+      await screen.settle()
+      const beforeBackground = consoleReads
+      screen.background()
+      await screen.settle()
+      expect(consoleReads).toBe(beforeBackground)
+      screen.resume()
+      await screen.waitFor(() => consoleReads === beforeBackground + 1, 'foreground console refreshes without waiting for the poll', 1_500)
+      await screen.settle()
+      const beforeHidden = consoleReads
+      screen.disappear()
+      screen.background()
+      screen.resume()
+      await screen.settle()
+      expect(consoleReads).toBe(beforeHidden)
+      expect(tickConsole).toBeUndefined()
+      screen.appear()
+      await screen.waitFor(() => consoleReads === beforeHidden + 1, 'visible console refreshes when opened again')
       await tap('native-courier-accept', 'Accept')
       await screen.waitFor(() => screen.texts().includes('12 Main Street'), 'assigned drop-off')
       await tap('native-courier-location-toggle', 'Share position')
@@ -2248,6 +2299,8 @@ describe('what a signed-in stranger still may not do', () => {
       await screen.waitFor(() => screen.texts().includes('Stop sharing'), 'Location sharing started')
       locationJournal = (locationJournal as { phase: string }[]).map(entry => ({ ...entry, phase: 'stopped' }))
       const interruption = translateFor('native.courier.location_interrupted', 'en')
+      expect(tickConsole).toBeDefined()
+      tickConsole?.()
       await screen.waitFor(() => screen.texts().includes(interruption) && screen.texts().includes('Share position'),
         'The open screen reports the interrupted recording', 7_500)
       await tap('native-courier-location-toggle', 'Share position')

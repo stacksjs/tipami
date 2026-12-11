@@ -1,4 +1,5 @@
 <script client lang="ts">
+import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import type { CourierConsole, CourierRun } from '../../app/Actions/Courier/console'
 import type { CourierConnectStatus } from '../../app/Actions/Courier/connect'
@@ -43,7 +44,6 @@ const reportStopId = state<number | null>(null)
 const reason = state('')
 const reporting = derived(() => reportStopId() !== null && reportStopId() === current()?.stopId)
 let active = true
-let visible = true
 let revision = 0
 let reading = false
 let courierSession: Awaited<ReturnType<typeof api.bindSession>> | null = null
@@ -203,7 +203,7 @@ async function refreshLocation() {
       locationRecords.set(courierRecords)
       if (interrupted) {
         locationError.set('native.courier.location_interrupted')
-        if (visible)
+        if (consoleIsVisible())
           announceNativeCopy(craft, copy.t('native.courier.location_interrupted'))
       }
     }
@@ -355,8 +355,36 @@ function transferAmount(cents: number, currency: string) {
   return nativeMoney(cents, nativeCurrencySymbol(currency), copy.locale)
 }
 
+function consoleIsVisible() {
+  return active && craft.navigation.isFocused() && craft.lifecycle.getState() === 'active'
+}
+
+const pollConsole = useDebounce(() => {
+  if (!consoleIsVisible())
+    return
+  if (!locationPending())
+    void refreshLocation()
+  if (online() && !working() && !reading)
+    void load(false, true)
+  pollConsole()
+}, 5_000)
+
+function refreshVisibleConsole() {
+  if (!consoleIsVisible())
+    return
+  if (!locationPending())
+    void refreshLocation()
+  void refreshOfferAlerts()
+  const hasConsole = Boolean(view())
+  if (!reading && (!hasConsole || !working()))
+    void load(!hasConsole, hasConsole)
+  pollConsole()
+}
+
 onMount(() => {
   const stopSession = onNativeSessionChange(craft, () => {
+    revision++
+    reading = false
     courierSession = null
     view.set(null)
     payoutStatus.set(null)
@@ -371,32 +399,23 @@ onMount(() => {
     locationError.set('')
     reportStopId.set(null)
     reason.set('')
-    void load()
+    refreshVisibleConsole()
   })
-  const stopAppear = craft.navigation.onAppear(() => {
-    visible = true
-    void refreshLocation()
-    void refreshOfferAlerts()
-    if (!working() && !reading)
-      void load(false, true)
-  })
-  const stopDisappear = craft.navigation.onDisappear(() => { visible = false })
-  const stopState = craft.lifecycle.onStateChange(state => {
-    if (state === 'active' && visible && payoutStatus())
+  const stopAppear = craft.navigation.onAppear(refreshVisibleConsole)
+  const stopDisappear = craft.navigation.onDisappear(pollConsole.cancel)
+  const stopState = craft.lifecycle.onStateChange((state) => {
+    if (state !== 'active') {
+      pollConsole.cancel()
+      return
+    }
+    refreshVisibleConsole()
+    if (consoleIsVisible() && payoutStatus())
       void updatePayout()
   })
-  const poll = setInterval(() => {
-    if (visible && craft.lifecycle.getState() === 'active') {
-      if (!locationPending())
-        void refreshLocation()
-      if (online() && !working() && !reading)
-        void load(false, true)
-    }
-  }, 5_000)
-  void load()
+  refreshVisibleConsole()
   return () => {
     active = false
-    clearInterval(poll)
+    pollConsole.cancel()
     stopSession()
     stopAppear()
     stopDisappear()
