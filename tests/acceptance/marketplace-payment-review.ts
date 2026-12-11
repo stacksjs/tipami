@@ -137,6 +137,43 @@ try {
     assert.deepEqual(actualLabels, labels, `Marketplace labels in ${locale}`)
   }
   console.log('Marketplace sidebar labels match the operator’s English, German, or Dutch locale.')
+
+  for (const scheme of ['light', 'dark']) {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] })
+    const contrast = await waitFor(() => cdp.evaluate<{ language: number, queue: number, queueSelection: number } | null>(`(() => {
+      if (document.documentElement.classList.contains('dark') !== ${scheme === 'dark'}) return null;
+      const language = document.querySelector('.marketplace-language[aria-current=true]');
+      const queue = document.querySelector('.marketplace-tab[aria-pressed=true]');
+      const otherQueue = document.querySelector('.marketplace-tab:not([aria-pressed=true])');
+      if ([language, queue, otherQueue].some(element => !element?.getClientRects().length || element.getAnimations().some(animation => animation.playState === 'running')))
+        return null;
+
+      // Normalize modern CSS color functions to sRGB before measuring contrast.
+      const context = new OffscreenCanvas(1, 1).getContext('2d');
+      function luminance(color) {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        const channels = Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3), byte => byte / 255);
+        const [red, green, blue] = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+      }
+      function contrast(left, right) {
+        return (Math.max(left, right) + 0.05) / (Math.min(left, right) + 0.05);
+      }
+      const languageStyle = getComputedStyle(language);
+      const queueStyle = getComputedStyle(queue);
+      const queueBackground = luminance(queueStyle.backgroundColor);
+      return {
+        language: contrast(luminance(languageStyle.color), luminance(languageStyle.backgroundColor)),
+        queue: contrast(luminance(queueStyle.color), queueBackground),
+        queueSelection: contrast(luminance(getComputedStyle(otherQueue).backgroundColor), queueBackground),
+      };
+    })()`), 10_000, { label: `${scheme} Marketplace language and queue selection` })
+    assert.ok(contrast.language >= 4.5, `Selected language text contrast in ${scheme} mode is ${contrast.language.toFixed(2)}:1`)
+    assert.ok(contrast.queue >= 4.5, `Selected queue text contrast in ${scheme} mode is ${contrast.queue.toFixed(2)}:1`)
+    assert.ok(contrast.queueSelection >= 3, `Selected queue background contrast in ${scheme} mode is ${contrast.queueSelection.toFixed(2)}:1`)
+  }
+  console.log('Marketplace language and queue selections are readable in light and dark mode.')
 }
 catch (error) {
   const state = await cdp.evaluate(`({

@@ -36,6 +36,29 @@
   border-color: var(--color-gray-700, #374151);
   background: var(--color-gray-900, #111827);
 }
+/* Keep foreground, background and border in the same cascade for each state. */
+.marketplace-language {
+  color: var(--color-gray-600, #4b5563);
+}
+.dark .marketplace-language {
+  color: var(--color-gray-300, #d1d5db);
+}
+.marketplace-tab {
+  color: var(--color-gray-700, #374151);
+  background: white;
+  border-color: var(--color-gray-200, #e5e7eb);
+}
+.marketplace-tab:hover {
+  border-color: var(--color-gray-300, #d1d5db);
+}
+.dark .marketplace-tab {
+  color: var(--color-gray-200, #e5e7eb);
+  background: var(--color-gray-900, #111827);
+  border-color: var(--color-gray-800, #1f2937);
+}
+.dark .marketplace-tab:hover {
+  border-color: var(--color-gray-700, #374151);
+}
 .marketplace-tab[aria-pressed="true"],
 .marketplace-language[aria-current="true"],
 .marketplace-primary {

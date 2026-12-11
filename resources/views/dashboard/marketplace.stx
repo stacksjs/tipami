@@ -173,7 +173,7 @@ const showListingConnect = merchantConnectEnabled()
 const marketplaceLanguage = currentLocale()
 const listingPageButton = `inline-flex gap-1.5 items-center justify-center px-3 min-h-11 font-medium text-[13px] rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40 disabled:cursor-not-allowed ${buttonVariantClasses.secondary}`
 const orderQueueLink = 'inline-flex items-center px-2 min-h-11 font-medium text-gray-700 text-sm underline underline-offset-4 hover:text-gray-950 dark:text-gray-200 dark:hover:text-white rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2'
-const queueButton = 'inline-flex gap-1.5 items-center px-3.5 min-h-10 font-semibold text-gray-700 text-xs sm:text-sm dark:text-gray-200 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-2xs transition-all hover:border-gray-300 dark:hover:border-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 marketplace-tab'
+const queueButton = 'inline-flex gap-1.5 items-center px-3.5 min-h-10 font-semibold text-xs sm:text-sm border rounded-xl shadow-2xs transition-all focus-visible:outline-2 focus-visible:outline-offset-2 marketplace-tab'
 const queues = [
   { section: 'claims', label: t('claims.title'), icon: 'i-hugeicons-legal-document-01' },
   { section: 'listings', label: t('admin.listings'), icon: 'i-hugeicons-store-01' },
@@ -211,7 +211,7 @@ defineClientPayload({ operationLabels, showListingConnect })
             hreflang="{{ language.code }}"
             @if (marketplaceLanguage === language.code) aria-current="true" @endif
             data-stx-no-router
-            class="inline-flex items-center px-3 min-h-9 font-semibold text-gray-600 text-xs dark:text-gray-300 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 transition-colors marketplace-language"
+            class="inline-flex items-center px-3 min-h-9 font-semibold text-xs rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 transition-colors marketplace-language"
           >{{ language.name }}</a>
         @endforeach
       </nav>
@@ -655,7 +655,7 @@ defineClientPayload({ operationLabels, showListingConnect })
           type="button"
           :aria-pressed="ledgerStatement()?.currency === currency"
           @click="openStatement(ledgerStatement()?.party, currency)"
-          class="px-3 py-2 font-medium text-gray-700 text-sm dark:text-gray-200 border border-gray-300 rounded-lg dark:border-gray-700 marketplace-tab"
+          class="px-3 py-2 font-medium text-sm border rounded-lg marketplace-tab"
         >{{ currency.toUpperCase() }}</button>
       </div>
 
