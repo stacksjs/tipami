@@ -2079,7 +2079,7 @@ describe('what a signed-in stranger still may not do', () => {
     expect(await alerts.read()).toBe(false)
   })
 
-  test('German native checkout recovers the original order after its placement reply is lost', async () => {
+  test.each(['available', 'not committed yet', 'unavailable'] as const)('German native checkout recovers a lost placement reply with its first receipt lookup %s', async (lookup) => {
     const { productId } = shopWithADish()
     const token = await signIn(['customer'])
     const origin = 'https://tipami.example.invalid'
@@ -2104,6 +2104,7 @@ describe('what a signed-in stranger still may not do', () => {
     let quotedTotal: number | undefined
     let placed: { orderId: number, trackingToken: string } | undefined
     let placements = 0
+    let receiptLookups = 0
     const mount = () => mountNativeScreen(compiled.code, 'Checkout', {
       appURL: origin,
       apiBase: origin,
@@ -2120,6 +2121,8 @@ describe('what a signed-in stranger still may not do', () => {
           return crypto.randomUUID()
       },
       async api(path, init) {
+        if (path.startsWith('/api/orders/attempts/') && ++receiptLookups === 1 && lookup !== 'available')
+          return nativeStatus(lookup === 'unavailable' ? 503 : 404, {})
         const result = await route.handleRequest(new Request(`http://localhost${path.replace(/^\/api(?=\/)/, '')}`, {
           method: init.method, body: init.body, headers: init.headers,
         }))
@@ -2147,14 +2150,17 @@ describe('what a signed-in stranger still may not do', () => {
       screen.press(screen.byTestID('native-place-order')!)
       await screen.waitFor(() => Boolean(screen.byTestID('native-place-confirm')), 'the order waits for a last look')
       screen.press(screen.byTestID('native-place-confirm')!)
-      await screen.waitFor(() => Boolean(placed && button('Bestellung prüfen')), 'receipt recovery after lost reply', 4_000)
-      screen.unmount()
-      screen = mount()
-      await screen.waitFor(() => Boolean(button('Bestellung prüfen')), 'reopened checkout has a recoverable receipt', 4_000)
-      screen.press(button('Bestellung prüfen')!)
-      await screen.waitFor(() => screen.requests.includes(`POST /api/payment/${placed!.orderId}/native`), 'original receipt is checked for payment', 4_000)
+      if (lookup === 'unavailable') {
+        await screen.waitFor(() => Boolean(placed && button('Bestellung prüfen')), 'receipt recovery after lost reply', 4_000)
+        screen.unmount()
+        screen = mount()
+        await screen.waitFor(() => Boolean(button('Bestellung prüfen')), 'reopened checkout has a recoverable receipt', 4_000)
+        screen.press(button('Bestellung prüfen')!)
+      }
+      await screen.waitFor(() => Boolean(placed && screen.requests.includes(`POST /api/payment/${placed.orderId}/native`)), 'original receipt is checked for payment', 10_000)
       await screen.settle()
       expect(placements).toBe(1)
+      expect(receiptLookups).toBe(lookup === 'available' ? 1 : 2)
       const restored = await nativeCheckout(api, host, 'a-shop').read()
       expect(restored).toMatchObject({ placement: null, basket: [], receipt: placed })
       expect((await get(`/orders/track/${placed!.trackingToken}`)).status).toBe(200)

@@ -14,6 +14,8 @@ export async function prepareIosLocalization(database: Database, origin: string,
   const slotControl = `native-schedule-slot-${schedule.slot}`
   const orders: Array<{ locale: string, id: number, code: string, totalCents: number, scheduledFor: string }> = []
   let placementRequests = 0
+  let interruptedOrder: number | undefined
+  let recoveredOrder: number | undefined
   const tracked = new Set<number>()
   const inHistory = new Set<number>()
   const steps: SimulatorStep[] = []
@@ -136,6 +138,14 @@ export async function prepareIosLocalization(database: Database, origin: string,
           totalCents: order.pricing.totalCents,
           scheduledFor: order.scheduledFor,
         })
+        if (headers.get('accept-language') === 'de') {
+          interruptedOrder = order.orderId
+          return new Response(null, { status: 502 })
+        }
+      }
+      if (method === 'GET' && path.startsWith('/api/orders/attempts/') && headers.get('accept-language') === 'de') {
+        const { data } = await response.clone().json()
+        recoveredOrder = data.orderId
       }
       if (method === 'GET' && path.startsWith('/api/orders/track/')) {
         const order = orders.find(order => path === '/api/orders/track/' + order.code)
@@ -158,6 +168,10 @@ export async function prepareIosLocalization(database: Database, origin: string,
     verify() {
       assert.equal(placementRequests, languages.length, 'Place exactly one request per selected language, including after backgrounding')
       assert.deepEqual(orders.map(order => order.locale), [...languages], 'Place one installed pickup in each selected language')
+      if (languages.includes('de')) {
+        assert(interruptedOrder, 'The relay lost the successful German placement response')
+        assert.equal(recoveredOrder, interruptedOrder, 'The German receipt comes from the authorized lookup for the committed order')
+      }
       for (const order of orders) {
         const stored = database.query<{ currency: string, total_amount: number, scheduled_for: string }, [number]>(
           'SELECT currency, total_amount, scheduled_for FROM orders WHERE id = ?',
@@ -171,6 +185,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
       }
       return orders.map(({ locale, id, totalCents, scheduledFor }) => ({
         locale, orderId: id, currency: 'eur', timeZone: schedule.timeZone, scheduledFor, total: nativeMoney(totalCents, '€', locale),
+        recoveredAfterInterruptedReply: recoveredOrder === id,
       }))
     },
   }

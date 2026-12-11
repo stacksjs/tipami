@@ -66,6 +66,7 @@ const trackingReads: string[] = []
 const traffic: Array<{ action: string, status: number }> = []
 const browseReads: DiscoverRead[] = []
 let dropDeliveryReply = false
+let blockedAutomaticRecovery = false
 let interrupted: Placement | undefined
 let proxyError: string | undefined
 let confirmedDeliveryAddress = false
@@ -117,6 +118,13 @@ async function forward(request: IncomingMessage, reply: ServerResponse) {
   const placement: Placement | undefined = placing ? { fulfilment: draft.fulfilment, key: draft.placementKey, visitor } : undefined
   if (placement)
     submissions.push(placement)
+
+  if (recovering && incoming.pathname === `/api/orders/attempts/${interrupted?.key}` && !blockedAutomaticRecovery) {
+    blockedAutomaticRecovery = true
+    traffic.push({ action: 'recover', status: 503 })
+    reply.writeHead(503).end()
+    return
+  }
 
   const response = await fetch(target, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(25_000) })
   await liveTracking?.observe(incoming.pathname, headers, startedAt, response)
@@ -261,6 +269,7 @@ async function verifyBuyerJourney() {
   dropDeliveryReply = true
   await device.press('native-place-order', 'down')
   await device.visible('Check submitted order')
+  assert(blockedAutomaticRecovery, 'An unavailable automatic lookup leaves the submitted order recoverable after relaunch')
   const [, delivery] = ownOrders()
   assert(interrupted && delivery && delivery.order_type === 'DELIVERY')
   assert.equal(interrupted.orderId, delivery.id)

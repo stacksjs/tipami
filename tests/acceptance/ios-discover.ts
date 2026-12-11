@@ -191,8 +191,9 @@ const transport = Bun.serve({
     const finishStopRequest = courier?.observeStopRequest(incoming.pathname, request.method, headers)
     const startedAt = performance.now()
     const trackingRead = request.method === 'GET' && /^\/api\/orders\/track\/[^/]+$/.test(incoming.pathname)
+    const receiptRead = request.method === 'GET' && incoming.pathname.startsWith('/api/orders/attempts/')
     const route = restaurantTrafficRoutes.get(`${request.method} ${incoming.pathname}`)
-      ?? (localization && trackingRead ? 'order-tracking' : undefined)
+      ?? (localization && trackingRead ? 'order-tracking' : localization && receiptRead ? 'order-recovery' : undefined)
     const trace: typeof restaurantTraffic[number] | undefined = route ? { route, startedAt: Date.now() } : undefined
     if (trace)
       restaurantTraffic.push(trace)
@@ -240,12 +241,16 @@ const transport = Bun.serve({
     }
     await buyer?.observe(incoming.pathname, headers, response)
     await courier?.observe(incoming.pathname, request.method, headers, response)
-    await localization?.observe(incoming.pathname, request.method, headers, response)
+    const interruptedPlacement = await localization?.observe(incoming.pathname, request.method, headers, response)
     await groupOrder?.observe(incoming.pathname, request.method, response, () => server.timeout(request, 90))
     await orderSupport?.observe(incoming.pathname, request.method, response)
-    const result = tracking ? await tracking.observe(incoming.pathname, headers, startedAt, response) : response
-    if (trace)
+    const tracked = tracking ? await tracking.observe(incoming.pathname, headers, startedAt, response) : response
+    const result = interruptedPlacement ?? tracked
+    if (trace) {
       trace.returnedMs = Math.round(performance.now() - startedAt)
+      if (interruptedPlacement)
+        trace.relayStatus = 502
+    }
     if (request.method === 'GET' && incoming.pathname === '/api/businesses') {
       // These journeys exercise new catalog responses and induced outages.
       // Keep the seeded catalog fixture out of the simulator's HTTP cache.

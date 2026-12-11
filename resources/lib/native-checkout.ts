@@ -187,6 +187,8 @@ export async function payNativeOrder(
 }
 
 export const TRACKING_HANDOFF_TIMEOUT_MS = 10_000
+const PLACEMENT_LOOKUP_WINDOW_MS = 10_000
+const PLACEMENT_COMMIT_GRACE_MS = 6_000
 
 export type ReceiptTrackingResult
   = | { ok: true, path: string }
@@ -364,15 +366,18 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
   async function place(draft?: NativeOrderDraft, expectedTotalCents?: number): Promise<NativeReceipt> {
     const session = await buyer()
     const stored = await read()
+    const readAttempt = (key: string) => session.send(`/api/orders/attempts/${key}`)
+    async function saveReceipt(receipt: NativeReceipt): Promise<NativeReceipt> {
+      await write({ basket: [], placement: null, receipt })
+      await syncCartIndex([])
+      return receipt
+    }
+
     let placement = stored.placement
     if (placement) {
-      const recovered = await session.send(`/api/orders/attempts/${placement.placementKey}`)
-      if (recovered.status !== 404) {
-        const receipt = data<NativeReceipt>(recovered, 'Could not check your submitted order.')
-        await write({ basket: [], placement: null, receipt })
-        await syncCartIndex([])
-        return receipt
-      }
+      const recovered = await readAttempt(placement.placementKey)
+      if (recovered.status !== 404)
+        return await saveReceipt(data<NativeReceipt>(recovered, 'Could not check your submitted order.'))
     }
     else {
       if (!draft || expectedTotalCents === undefined)
@@ -384,13 +389,33 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       await write({ ...stored, placement })
     }
 
-    const result = await session.send('/api/orders', 'POST', placement)
-    if (result.status === 422)
-      await write({ ...stored, placement: null })
-    const receipt = data<NativeReceipt>(result, 'Could not check whether your order was placed. Try again.')
-    await write({ basket: [], placement: null, receipt })
-    await syncCartIndex([])
-    return receipt
+    const key = placement.placementKey
+    let result: NativeResponse | undefined
+    let receipt: NativeReceipt
+    try {
+      result = await session.send('/api/orders', 'POST', placement)
+      if (result.status === 422)
+        await write({ ...stored, placement: null })
+      receipt = data<NativeReceipt>(result, 'Could not check whether your order was placed. Try again.')
+    }
+    catch (error) {
+      if (result && !result.ok && result.status !== 408 && result.status < 500)
+        throw error
+
+      const started = Date.now()
+      const recovered = await settleBeforeDeadline(async () => {
+        const first = await readAttempt(key)
+        if (first.status !== 404)
+          return first
+        // The original request may still be committing after the client times out.
+        await new Promise<void>(resolve => setTimeout(resolve, Math.max(0, PLACEMENT_COMMIT_GRACE_MS - (Date.now() - started))))
+        return Date.now() - started < PLACEMENT_LOOKUP_WINDOW_MS ? readAttempt(key) : first
+      }, PLACEMENT_LOOKUP_WINDOW_MS).catch(() => null)
+      if (!recovered || recovered === DEADLINE_SENTINEL || !recovered.ok || !recovered.body?.data)
+        throw error
+      receipt = data<NativeReceipt>(recovered, 'Could not check your submitted order.')
+    }
+    return await saveReceipt(receipt)
   }
 
   async function acknowledgeTrackedReceipt(trackingToken: string): Promise<void> {
