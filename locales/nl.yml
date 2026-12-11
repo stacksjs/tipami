@@ -64,6 +64,7 @@ native:
     missing_place: "Kies eerst een plek."
     place_failed: "Deze plek kon niet worden geladen."
     place_connection_failed: "Kon geen verbinding maken met Tipami. Controleer je verbinding en probeer het opnieuw."
+    menu_load_failed: "We konden het menu niet laden."
     share: "Delen"
     search_menu: "Menu doorzoeken"
     search_empty: "Geen passende gerechten gevonden."

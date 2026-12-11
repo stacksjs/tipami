@@ -65,6 +65,7 @@ native:
     missing_place: "Choose a place first."
     place_failed: "Could not load this place."
     place_connection_failed: "Could not connect to Tipami. Check your connection and try again."
+    menu_load_failed: "We couldn’t load the menu."
     share: "Share"
     search_menu: "Search the menu"
     search_empty: "No dishes match your search."

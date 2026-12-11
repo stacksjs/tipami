@@ -312,6 +312,7 @@ const basketAction = derived(() => pendingOrder()
   ? copy.t('native.basket.continue_order')
   : copy.t('native.basket.view', { count: orderCount() }))
 const currency = derived(() => nativeCurrencySymbol(menu()?.business.currency ?? place()?.currency))
+const menuUnavailable = derived(() => Boolean(place()?.isPartner && !menu() && !error()))
 const canOrder = derived(() => Boolean(place()?.isPartner && !place()?.ordersPaused && menu()
   && (place()?.offersDelivery || place()?.offersPickup || place()?.offersDineIn)))
 // A table's round is its own bill, so a group order starts only for delivery or pickup.
@@ -1648,7 +1649,8 @@ async function load() {
     if (!placeRes.ok || !detail?.business)
       throw new Error('Place is unavailable')
     const business = detail.business
-    const catalogue: Menu | null = menuRes.ok ? menuRes.body?.data ?? null : null
+    const menuData: Menu | undefined = menuRes.ok ? menuRes.body?.data : undefined
+    const catalogue = menuData?.business && Array.isArray(menuData.sections) ? menuData : null
     const p = {
       ...business,
       photo: catalogue?.business.photo || business.hero_image,
@@ -1682,9 +1684,11 @@ async function load() {
       if (active && version === loadVersion && res?.ok && Array.isArray(res.body?.data))
         surplusBags.set(res.body.data)
     }).catch(() => {})
-    place.set(p)
+    batch(() => {
+      place.set(p)
+      menu.set(catalogue)
+    })
     craft.navigation.setOptions({ title: p.name, largeTitle: false })
-    menu.set(catalogue)
     if (catalogue?.passConfig)
       void loadNativeCoopPass(buyer, version)
     if (p.isPartner && !communityBusy())
@@ -1912,6 +1916,11 @@ onMount(() => {
         <View class="flex-row gap-2 items-center justify-between">
           <Text :text="place()?.name || ''" class="flex-1 font-semibold text-[26px] text-fg" />
           <Text :show="Number(place()?.ratingCount || 0) > 0" :text="nativeRating(place()?.ratingAverage, copy.locale, place()?.ratingCount)" :class="ui.ratingBadge" />
+        </View>
+        <View :if="menuUnavailable()" class="gap-2 mt-2 p-4 bg-panel border border-line rounded-panel">
+          <Text :text="copy.t('native.basket.menu_load_failed')" :class="ui.danger" accessibilityLiveRegion="polite" />
+          <Button :class="ui.secondary" :title="copy.t(loading() ? 'common.loading' : 'common.retry')"
+            :disabled="loading()" @click="!loading() && load()" testID="native-retry-menu" />
         </View>
         <Text :text="[place()?.cuisine || nativeBusinessType(copy, place()?.type), nativePriceTier(place()?.priceTier, currency()), nativeOpenLabel(place(), copy.t)].filter(Boolean).join(' · ')" :class="ui.subtitle" />
         <Text :show="place()?.address || place()?.city" :text="place()?.address && place()?.city && String(place()?.address).trim().toLowerCase() !== String(place()?.city).trim().toLowerCase() ? place()?.address + ', ' + place()?.city : (place()?.address || place()?.city || '')" :class="ui.caption" />

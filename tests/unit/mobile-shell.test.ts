@@ -935,6 +935,7 @@ describe('native buyer changes', () => {
       screen.press(visibleButton(screen, 'Try again')!)
       await screen.waitFor(() => screen.texts().includes('Fixture Kitchen'), 'Retry loads the original restaurant')
       expect(screen.texts()).not.toContain(error)
+      expect(screen.byTestID('native-retry-menu')).toBeUndefined()
     }
     finally {
       screen.unmount()
@@ -944,6 +945,7 @@ describe('native buyer changes', () => {
   test('Place searches dish names and names the basket action in the selected language', async () => {
     const slug = 'fixture-kitchen'
     let placeUnavailable = false
+    let menuUnavailable = true
     const screen = mountNativeScreen(await screens(), 'Place', {
       appURL: origin,
       apiBase: origin,
@@ -955,6 +957,8 @@ describe('native buyer changes', () => {
       },
       api(path) {
         if (path.endsWith('/menu')) {
+          if (menuUnavailable)
+            return status(503)
           const items = ['Bergische Kartoffelsuppe', 'Reibekuchen'].map((name, index) => ({
             id: index + 1, name, description: '', priceCents: 850, groups: [], allergens: [],
           }))
@@ -966,7 +970,15 @@ describe('native buyer changes', () => {
       },
     })
     try {
-      await screen.waitFor(() => screen.texts().includes('Reibekuchen'), 'the full menu is visible')
+      const menuRetry = () => screen.byTestID('native-retry-menu')
+      await screen.waitFor(() => Boolean(menuRetry()) && screen.texts().includes('Fixture Kitchen'),
+        'a failed menu read offers its own retry on the loaded restaurant')
+      expect(screen.texts()).toContain('Die Speisekarte konnte nicht geladen werden.')
+      expect(screen.texts()).not.toContain('Reibekuchen')
+      menuUnavailable = false
+      screen.press(menuRetry()!)
+      await screen.waitFor(() => screen.texts().includes('Reibekuchen'), 'retry restores the full menu')
+      expect(menuRetry()).toBeUndefined()
       expect(screen.texts()).toContain('★ 4,7 (12)')
       expect(screen.texts().some(value => value.includes('€€€'))).toBe(true)
       const search = screen.byTestID('native-menu-search')!
@@ -1028,7 +1040,18 @@ describe('native buyer changes', () => {
       await screen.settle()
       screen.press(screen.byTestID('native-basket-less-1')!)
       await screen.waitFor(() => qty() === '1', 'the stepper takes one away')
-      await screen.settle()
+
+      menuUnavailable = true
+      screen.appear()
+      await screen.waitFor(() => menuRetry()?.props.disabled === false, 'a later failed menu read offers another retry')
+      expect(qty()).toBe('1')
+      menuUnavailable = false
+      screen.press(menuRetry()!)
+      await screen.waitFor(() => screen.byTestID('native-menu-item-action-1') !== undefined && menuRetry() === undefined,
+        'the verified menu returns')
+      expect(screen.byTestID('native-menu-search')?.props.value).toBe(exact)
+      expect(qty()).toBe('1')
+      expect(subtotal()).toContain('8,50')
       screen.press(basket()!)
       const addons = () => screen.byTestID('native-place-addons')
       await screen.waitFor(() => addons()?.style.display !== 'none', 'the basket offers add-ons before checkout')
