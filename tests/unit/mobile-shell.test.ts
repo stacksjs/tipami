@@ -96,6 +96,49 @@ test('all Tipami native STX screens compile into valid Craft bundles', async () 
   expect(compiled.diagnostics.filter(d => !d.message.startsWith('dropped-subtree:'))).toEqual([])
 }, 75_000)
 
+test('native Search only shows suggestions for the current query in the selected market', async () => {
+  const compiled = await compileNativeBundle({
+    screens: { Search: join(process.cwd(), 'resources/native/Search.stx') },
+    initialScreen: 'Search',
+    root: process.cwd(),
+  })
+  const searches: string[] = []
+  let complete: ((data: object) => void) | undefined
+  const screen = mountNativeScreen(compiled.code, 'Search', {
+    params: { region: 'wuppertal' },
+    api(path) {
+      const url = new URL(path, 'https://tipami.test')
+      if (url.pathname !== '/api/search/typeahead')
+        return { data: { orderAgain: [], dishesYoullLove: [], topCategories: [] } }
+      searches.push(url.search)
+      if (url.searchParams.get('q') === 'suppe')
+        return new Promise<object>(resolve => { complete = resolve })
+      return { data: { places: [{ name: 'Pizza am Markt', slug: 'pizza-am-markt' }], dishes: [] } }
+    },
+  })
+  try {
+    const input = () => screen.byTestID('native-search-hub-input')!
+    screen.type(input(), 'pizza')
+    await screen.waitFor(() => screen.texts().includes('Pizza am Markt'), 'the first search shows its suggestion')
+    expect(searches).toEqual(['?q=pizza&market=nordrhein-westfalen'])
+
+    screen.type(input(), 'suppe')
+    await screen.waitFor(() => Boolean(complete), 'the second search is in flight')
+    expect(screen.texts()).not.toContain('Pizza am Markt')
+    screen.type(input(), '')
+    complete!({ data: { places: [{ name: 'Suppenküche', slug: 'suppenkueche' }], dishes: [] } })
+
+    screen.type(input(), 'pizzas')
+    await screen.waitFor(() => searches.includes('?q=pizzas&market=nordrhein-westfalen')
+      && screen.texts().includes('Pizza am Markt'), 'the current search shows its own suggestion')
+    expect(screen.texts()).not.toContain('Suppenküche')
+  }
+  finally {
+    complete?.({ data: { places: [], dishes: [] } })
+    screen.unmount()
+  }
+})
+
 describe('prepared native tabs', () => {
   test('Discover puts the cart above Android tabs and beside iOS tabs', async () => {
     const compiled = await compileNativeBundle({
