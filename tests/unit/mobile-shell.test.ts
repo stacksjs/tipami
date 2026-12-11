@@ -1358,6 +1358,42 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
+  test('Discover resumes the latest typed search after returning to the tab', async () => {
+    const directory: URLSearchParams[] = []
+    const screen = mountNativeScreen(await screens(), 'Discover', {
+      appURL: origin,
+      apiBase: origin,
+      api(path) {
+        const url = new URL(path, origin)
+        if (url.pathname === '/api/businesses')
+          directory.push(url.searchParams)
+        return { data: [], total: 0, nextOffset: null }
+      },
+    })
+    const input = () => screen.byTestID('native-discover-search')!
+    try {
+      await screen.waitFor(() => directory.length === 1 && Boolean(input()), 'the first Discover page loads')
+      screen.type(input(), 'piz')
+      screen.type(input(), 'pizza')
+      screen.disappear()
+      await Bun.sleep(350)
+      expect(directory.map(query => query.get('q'))).toEqual([null])
+
+      screen.appear()
+      await screen.waitFor(() => directory.at(-1)?.get('q') === 'pizza', 'the latest query loads on return')
+      expect(directory.map(query => query.get('q'))).toEqual([null, 'pizza'])
+
+      screen.type(input(), 'pasta')
+      screen.press(screen.byTestID('native-discover-pickup')!)
+      await screen.waitFor(() => directory.at(-1)?.get('fulfilment') === 'pickup', 'a filter loads the current search immediately')
+      await Bun.sleep(350)
+      expect(directory.map(query => query.get('q'))).toEqual([null, 'pizza', 'pasta'])
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
   test('Discover keeps photo-free cards readable and resets category without changing the region', async () => {
     const directoryRequests: URLSearchParams[] = []
     const places = [

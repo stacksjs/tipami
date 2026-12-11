@@ -1,6 +1,7 @@
 <script client lang="ts">
 import type { NativeCraft } from '@stacksjs/stx/native'
 import type { BusinessResult, BusinessSearchPage } from '../../app/Actions/Business/search'
+import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import {
   NATIVE_CATEGORIES,
   NATIVE_REGIONS,
@@ -59,8 +60,8 @@ let loadVersion = 0
 let savedVersion = 0
 let savedBuyer: Awaited<ReturnType<typeof api.bindSession>> | null = null
 const pendingFavorites = new Map<string, Promise<unknown>>()
-let routeNeedsSearch = true
-let searchTimer: ReturnType<typeof setTimeout> | undefined
+let needsSearch = true
+let searchScheduled = false
 
 const region = derived(() => {
   const custom = customRegion()
@@ -325,8 +326,14 @@ async function loadPage(version: number, offset: number) {
   }
 }
 
+const scheduleSearch = useDebounce((version: number) => {
+  searchScheduled = false
+  void loadPage(version, 0)
+}, 250)
+
 function search(debounce = false) {
-  clearTimeout(searchTimer)
+  scheduleSearch.cancel()
+  searchScheduled = debounce
   const version = ++loadVersion
   places.set([])
   total.set(null)
@@ -336,7 +343,7 @@ function search(debounce = false) {
   loading.set(true)
   loadingMore.set(false)
   if (debounce)
-    searchTimer = setTimeout(() => { void loadPage(version, 0) }, 250)
+    scheduleSearch(version)
   else
     return loadPage(version, 0)
 }
@@ -353,12 +360,12 @@ function loadMore() {
 function loadOnAppear() {
   void syncNativeCartAccessory(craft, api, copy.t('carts_screen.title'))
   void loadSaved()
-  searchRoute()
+  searchIfNeeded()
 }
 
-function searchRoute() {
-  if (routeNeedsSearch) {
-    routeNeedsSearch = false
+function searchIfNeeded() {
+  if (needsSearch) {
+    needsSearch = false
     search()
   }
 }
@@ -373,14 +380,21 @@ function applyRoute(params: Record<string, unknown>) {
   offersOnly.set(params.offers === '1' || params.has_promo === '1')
   rescueOnly.set(params.rescue === '1')
   localsOnly.set(params.locals === '1')
-  routeNeedsSearch = true
+  needsSearch = true
   if (craft.navigation.isFocused())
-    searchRoute()
+    searchIfNeeded()
 }
 
 onMount(() => {
   const unsubParams = craft.route.onParams(applyRoute)
   const unsubAppear = craft.navigation.onAppear(loadOnAppear)
+  const unsubDisappear = craft.navigation.onDisappear(() => {
+    if (searchScheduled) {
+      scheduleSearch.cancel()
+      searchScheduled = false
+      needsSearch = true
+    }
+  })
   const unsubSession = onNativeSessionChange(craft, () => {
     savedVersion++
     savedBuyer = null
@@ -395,9 +409,10 @@ onMount(() => {
     loadOnAppear()
   return () => {
     active = false
-    clearTimeout(searchTimer)
+    scheduleSearch.cancel()
     unsubParams()
     unsubAppear()
+    unsubDisappear()
     unsubSession()
   }
 })
