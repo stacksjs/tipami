@@ -81,6 +81,12 @@ if (localization) {
   restaurantTrafficRoutes.set('POST /api/orders/quote', 'order-quote')
   restaurantTrafficRoutes.set('POST /api/orders', 'place-order')
 }
+if (orderSupport || community || groupOrder) {
+  // Account loads both requests together. Probe a reset while the relay sees it,
+  // before XCTest finishes searching for the sign-in fields.
+  restaurantTrafficRoutes.set('GET /api/account', 'account')
+  restaurantTrafficRoutes.set('GET /api/me', 'viewer')
+}
 if (community) {
   restaurantTrafficRoutes.set('GET /api/businesses', 'discover')
   restaurantTrafficRoutes.set(`GET /api/businesses/${communityPlace}/questions`, 'questions')
@@ -464,6 +470,7 @@ finally {
   await Bun.write(join(artifacts, 'ios-controller-timing.json'), JSON.stringify({ journey: requestedJourney, noteRequests, eventLoopDelays, apiProbes }, null, 2))
   await Bun.write(join(artifacts, 'discover-requests.json'), JSON.stringify({
     ...catalogCounts, traffic, verified: [...verified],
+    ...(orderSupport || groupOrder ? { accountTraffic: restaurantTraffic } : {}),
     ...(community ? { communityTraffic: restaurantTraffic } : {}),
     ...(localization ? { localizationTraffic: restaurantTraffic } : {}),
   }, null, 2))
