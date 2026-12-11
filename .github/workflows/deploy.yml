@@ -580,13 +580,26 @@ jobs:
 
           matches_release() {
             local asset="$1"
-            curl -fsS --max-time 10 -D "$headers" -o "$response" "${SITE_URL%/}$asset" \
-              && grep -qiE '^cache-control:.*(^|[ ,])no-store([ ,[:space:]]|$)' "$headers" \
-              && cmp -s "$response" "public$asset"
+            if ! curl -fsS --max-time 10 -D "$headers" -o "$response" "${SITE_URL%/}$asset"; then
+              echo "$asset could not be fetched."
+              return 1
+            fi
+            if ! grep -qiE '^cache-control:.*(^|[ ,])no-store([ ,[:space:]]|$)' "$headers"; then
+              echo "$asset does not send Cache-Control: no-store."
+              return 1
+            fi
+            if ! cmp -s "$response" "public$asset"; then
+              echo "$asset differs from the release. Hosted: $(wc -c < "$response") bytes. Expected: $(wc -c < "public$asset") bytes."
+              return 1
+            fi
           }
 
           for attempt in $(seq 1 6); do
-            if matches_release /sw.js && matches_release /offline/browser.html; then
+            worker=failed
+            page=failed
+            matches_release /sw.js && worker=verified
+            matches_release /offline/browser.html && page=verified
+            if [[ "$worker" == verified && "$page" == verified ]]; then
               echo '::notice::The hosted worker and offline page match the release and forbid HTTP caching.'
               exit 0
             fi
@@ -595,6 +608,12 @@ jobs:
 
           echo '::error::A hosted browser offline asset is missing, differs from the release, or allows HTTP caching.'
           exit 1
+
+      - name: Verify hosted browser offline recovery
+        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: bun tests/acceptance/storefront-offline-navigation.ts "$SITE_URL"
 
       - name: Verify the hosted Stripe sandbox
         if: steps.runtime.outputs.stripe_sandbox == 'true' && (inputs.environment || 'production') == 'production'
