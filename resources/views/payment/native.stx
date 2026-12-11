@@ -39,7 +39,7 @@ const returnLink = state(nativePaymentReturnLink())
 function onPaid() {
   paid.set(true)
   try {
-    globalThis.location.assign(returnLink())
+    navigate(returnLink(), { reload: true })
   }
   catch {}
 }

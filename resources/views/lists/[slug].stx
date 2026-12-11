@@ -589,7 +589,7 @@ const initialPayload = JSON.stringify({
           const clonedSlug = String(body?.data?.slug || '')
           notice.set(say('social.list_cloned', 'Saved to your lists'))
           if (clonedSlug)
-            globalThis.location.assign(listPath(clonedSlug))
+            navigate(listPath(clonedSlug), { reload: true })
         }
         finally {
           busy.set(false)
@@ -661,7 +661,7 @@ const initialPayload = JSON.stringify({
         try {
           const res = await discard(`/api/lists/${encodeURIComponent(slug)}`)
           if (res.ok)
-            globalThis.location.assign(savedPath)
+            navigate(savedPath, { reload: true })
           else
             problem.set(say('common.error', 'Something went wrong.'))
         }

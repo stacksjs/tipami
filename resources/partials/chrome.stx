@@ -720,7 +720,7 @@ syncCartBadge()
 function openDeepLink(path) {
   const here = globalThis.location.pathname + globalThis.location.search
   if (path !== here)
-    globalThis.location.assign(path)
+    navigate(path, { reload: true })
 }
 
 if (hasNativeMobileHost())

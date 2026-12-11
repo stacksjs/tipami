@@ -541,7 +541,7 @@ const canonicalPath = '/track'
             if (fromActivity) {
               fromActivity = false
               if (data.status === 'DELIVERED' && data.ratePath) {
-                location.replace(data.ratePath)
+                navigate(data.ratePath, { reload: true, replace: true })
                 return
               }
             }

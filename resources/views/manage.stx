@@ -1198,7 +1198,7 @@ const canonicalPath = '/manage'
             return
           }
           if (payload.data.url)
-            globalThis.location.assign(payload.data.url)
+            navigate(payload.data.url, { reload: true })
           else {
             const status = connect()
             if (status)

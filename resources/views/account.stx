@@ -783,7 +783,7 @@ const canonicalPath = '/account'
           account.set(loadedAccount)
           if (data.user) {
             if (nextPath) {
-              globalThis.location.assign(nextPath)
+              navigate(nextPath, { reload: true })
               return
             }
             await Promise.all([loadAddresses(), reviewInvitation(), loadPublicHandle(token)])
@@ -958,7 +958,7 @@ const canonicalPath = '/account'
           if (registeredNow)
             showOnboarding.set(true)
           if (nextPath && !registeredNow) {
-            globalThis.location.assign(nextPath)
+            navigate(nextPath, { reload: true })
             return
           }
           await load()

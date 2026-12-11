@@ -598,9 +598,9 @@ const operatorNothing = t('courier.not_a_courier')
         throw new Error('Stripe onboarding link unavailable')
       if (!consoleClosed) {
         if (resume)
-          globalThis.location.replace(payload.data.url)
+          navigate(payload.data.url, { reload: true, replace: true })
         else
-          globalThis.location.assign(payload.data.url)
+          navigate(payload.data.url, { reload: true })
       }
     }
     catch {
