@@ -9,12 +9,12 @@ defineClientPayload({ supportLocale })
 import type { OrderIssueCategory, OrderIssueRecord } from '../../app/Actions/Order/issues'
 import { ledgerAmount } from '../functions/ledger'
 import { apiGet, send } from '../functions/session'
-import { supportCardRefundUnderReview, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
+import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
 
 const code = useReactiveProp('code', '')
 const order = useReactiveProp<{ status: string, currency?: string, dropoffPinCode?: string, handoff?: { mine?: boolean } } | null>('order', null)
-const orderStatus = derived(() => order()?.status)
-const mine = derived(() => Boolean(order()?.handoff?.mine))
+const orderStatus = memo(() => order()?.status, Object.is)
+const mine = memo(() => Boolean(order()?.handoff?.mine), Object.is)
 const visibility = useDocumentVisibility()
 let supportVersion = 0
 let supportReceipt = ''
@@ -39,6 +39,24 @@ const issues = state<OrderIssueRecord[]>([])
 const supportNotice = state<'idle' | 'failed' | 'received' | 'credited'>('idle')
 const reorderNotice = state('')
 const reordering = state(false)
+
+let refreshSupport: (() => Promise<void>) | undefined
+const pendingRefresh = useTimeout(() => { void refreshSupport?.() }, pendingRefundRefreshMs)
+const confirmedRefresh = useTimeout(() => { void refreshSupport?.() }, confirmedRefundRefreshMs)
+pendingRefresh.stop()
+confirmedRefresh.stop()
+
+function scheduleSupport() {
+  pendingRefresh.stop()
+  confirmedRefresh.stop()
+  if (!refreshSupport)
+    return
+  const delay = supportRefreshDelay(issues())
+  if (delay === pendingRefundRefreshMs)
+    pendingRefresh.start()
+  else if (delay === confirmedRefundRefreshMs)
+    confirmedRefresh.start()
+}
 
 const needsItems = derived(() => ['missing_item', 'wrong_item', 'damaged_in_transit'].includes(issueCategory()))
 const lineChoices = derived(() => reportableItems().map(line => ({
@@ -150,6 +168,7 @@ async function submitIssue() {
     issueOpen.set(false)
     supportNotice.set(data.status === 'credit_issued' ? 'credited' : 'received')
     issues.set([data, ...issues().filter(issue => issue.id !== data.id)])
+    scheduleSupport()
     emit('changed')
   }
   catch {
@@ -234,17 +253,17 @@ effect(() => {
   if (!trackingCode || !status || !mine() || visibility() !== 'visible')
     return
   const request = new AbortController()
-  const delay = supportRefreshDelay(issues())
-  let refresh: ReturnType<typeof setTimeout> | undefined
-  async function refreshSupport() {
+  refreshSupport = async () => {
     await loadSupport(trackingCode, request.signal)
-    if (!request.signal.aborted && delay)
-      refresh = setTimeout(() => { void refreshSupport() }, delay)
+    if (!request.signal.aborted)
+      scheduleSupport()
   }
   void refreshSupport()
   return () => {
     request.abort()
-    clearTimeout(refresh)
+    refreshSupport = undefined
+    pendingRefresh.stop()
+    confirmedRefresh.stop()
   }
 })
 </script>

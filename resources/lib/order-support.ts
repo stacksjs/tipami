@@ -3,6 +3,9 @@ import type { OrderIssueRecord } from '../../app/Actions/Order/issues'
 type RefundIssue = Pick<OrderIssueRecord, 'status' | 'approvedCents' | 'refundConfirmed' | 'walletRestoredCents'>
   & Partial<Pick<OrderIssueRecord, 'reimbursement'>>
 
+export const pendingRefundRefreshMs = 15_000
+export const confirmedRefundRefreshMs = 60_000
+
 export function supportCardRefundUnderReview(issue: RefundIssue): number {
   const { approvedCents, walletRestoredCents } = issue
   if (issue.status !== 'refund_settlement_review' || !Number.isSafeInteger(approvedCents)
@@ -25,8 +28,8 @@ export function supportReimbursedCents(issue: RefundIssue): number {
 
 export function supportRefreshDelay(issues: RefundIssue[]): number | undefined {
   if (issues.some(issue => issue.status === 'refund_pending' || issue.status === 'refund_processing'))
-    return 15_000
+    return pendingRefundRefreshMs
   if (issues.some(issue => issue.status === 'refund_settlement_review'
     || (issue.refundConfirmed && issue.approvedCents > issue.walletRestoredCents)))
-    return 60_000
+    return confirmedRefundRefreshMs
 }
