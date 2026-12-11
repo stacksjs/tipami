@@ -277,7 +277,7 @@ heartbeat.unref()
 // Use the same unauthenticated viewer request on both hops so a relay failure
 // can be compared with the direct API and storefront during the same run.
 const probePort = Number(Bun.env.PORT_API)
-const probeTargets = (courier || community || localization) && ['127.0.0.1', 'localhost'].includes(new URL(origin).hostname)
+const probeTargets = (courier || community || localization || orderSupport || groupOrder) && ['127.0.0.1', 'localhost'].includes(new URL(origin).hostname)
   && Number.isInteger(probePort) && probePort > 0 && probePort <= 65535
   ? { api: `http://127.0.0.1:${probePort}/api/me`, storefront: `${origin}/api/me` }
   : undefined
@@ -329,7 +329,7 @@ const controller = Bun.serve({
         const note = (await request.text()).trim()
         timing.bodyReadMs = Math.round(performance.now() - start)
         tracking?.note(note)
-        console.log(note.replace(/(tipami:\/\/track\?code=)[a-f0-9]+/g, '$1[fixture]').replace(/\bTIP-[A-F0-9]{10}\b/g, '[fixture code]'))
+        // XCTest already prints each note. A second stdout write can block the acknowledgement.
         const response = new Response('ok')
         timing.responseReadyMs = Math.round(performance.now() - start)
         return response
@@ -447,6 +447,7 @@ try {
   sampleApi('complete')
 }
 catch (error) {
+  sampleApi('failure')
   if (offline)
     await Bun.write(join(artifacts, 'offline-catalog.json'), JSON.stringify(offline.evidence, null, 2))
   if (device)
