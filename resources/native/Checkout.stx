@@ -24,6 +24,7 @@ const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft, 'checkout.title', false)
 const slug = String(craft.route.params?.slug ?? '')
+const paymentReturnOrder = String(craft.route.params?.receipt ?? '')
 const routedTableCode = String(craft.route.params?.table ?? '')
 const routedFulfilment = String(craft.route.params?.fulfilment ?? '')
 let checkout = nativeCheckout(api, craft, slug)
@@ -202,14 +203,21 @@ async function load() {
     const stored = await owner.read()
     if (!isCurrent(owner))
       return
+    if (paymentReturnOrder && String(stored.receipt?.orderId) !== paymentReturnOrder) {
+      await craft.navigation.replace('/orders')
+      return
+    }
     basket.set(stored.basket)
     group.set(null)
     receipt.set(stored.receipt)
     paymentPending.set(Boolean(stored.placement))
     if (stored.receipt) {
       const status = await nativePaymentFor(owner, stored.receipt.orderId)
-      if (isCurrent(owner))
+      if (isCurrent(owner)) {
         payment.set(status.state)
+        if (status.state !== 'payment')
+          void owner.acknowledgeBrowserPayment(stored.receipt.orderId).catch(() => {})
+      }
       return
     }
     if (stored.placement)
@@ -771,10 +779,13 @@ async function pay() {
           origin: owner.origin,
           send: owner.send,
           current: async () => await owner.current() && isCurrent(owner),
-        }, { payments: nativePayments, browser: craft.browser }, order.orderId, copy.locale)
+        }, { payments: nativePayments, browser: craft.browser }, order.orderId, copy.locale, path => owner.paymentBrowserPath(path, order.orderId))
       : await nativePaymentFor(owner, order.orderId)
-    if (isCurrent(owner))
+    if (isCurrent(owner)) {
       payment.set(status.state)
+      if (status.state !== 'payment')
+        void owner.acknowledgeBrowserPayment(order.orderId).catch(() => {})
+    }
   }
   catch (cause) {
     if (isCurrent(owner))

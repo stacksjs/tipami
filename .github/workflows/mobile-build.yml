@@ -40,6 +40,7 @@ on:
       - resources/functions/session.ts
       - resources/functions/native-*.ts
       - resources/lib/native-checkout.ts
+      - resources/lib/native-payment-return.ts
       - resources/lib/order-payment.ts
       - resources/lib/order-time.ts
       - resources/mobile-app.ts
@@ -90,6 +91,7 @@ on:
       - resources/functions/session.ts
       - resources/functions/native-*.ts
       - resources/lib/native-checkout.ts
+      - resources/lib/native-payment-return.ts
       - resources/lib/order-payment.ts
       - resources/lib/order-time.ts
       - resources/mobile-app.ts
@@ -112,6 +114,11 @@ on:
         type: choice
         options: [card, ideal]
         default: card
+      hosted_android_payment_return:
+        description: Keep Tipami running or restart it during browser checkout
+        type: choice
+        options: [retained, restart]
+        default: retained
 
 concurrency:
   group: mobile-builds-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.head_ref || github.ref }}
@@ -485,13 +492,14 @@ jobs:
       - name: Pay and track a sandbox delivery in the installed app
         env:
           PAYMENT_METHOD: ${{ inputs.hosted_android_payment_method }}
+          PAYMENT_RETURN: ${{ inputs.hosted_android_payment_return }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/tipami-hosted-payment"
           sudo chown "$(id -u):$(id -g)" /dev/kvm
           bun tests/acceptance/android-payment.ts \
             "$RUNNER_TEMP/tipami-hosted-android-apk/app-debug.apk" \
-            "$RUNNER_TEMP/tipami-hosted-payment" "${PAYMENT_METHOD:-card}"
+            "$RUNNER_TEMP/tipami-hosted-payment" "${PAYMENT_METHOD:-card}" "${PAYMENT_RETURN:-retained}"
       - name: Upload hosted payment device logs
         if: always()
         uses: actions/upload-artifact@v7.0.2

@@ -19,6 +19,7 @@ export const DESKTOP_ROUTES: Record<string, string> = {
   '/people/:handle': 'Person',
   '/lists/:slug': 'List',
   '/checkout/:slug': 'Checkout',
+  '/payment-return': 'PaymentReturn',
   '/t/:token': 'Table',
   '/saved': 'Saved',
   '/orders': 'Orders',
@@ -154,9 +155,7 @@ export function openDesktopRoute(craft: NativeCraft | undefined | null, rawPath:
 }
 
 /**
- * Connects `craft.navigation.open(path)` on macOS to Tipami's route table so every shared
- * screen (`Place`, `Discover`, `Shares`, `Courier`, ...) pushes onto AppKit's native
- * in-window navigation stack with extracted route params and query parameters.
+ * Resolves paths and query parameters for AppKit's named screen navigation.
  */
 export function bindMacosDesktopRouter(craft: NativeCraft | undefined | null): void {
   if (!craft || !isMacosDesktop(craft) || !craft.navigation || boundHosts.has(craft as unknown as object))
@@ -166,6 +165,7 @@ export function bindMacosDesktopRouter(craft: NativeCraft | undefined | null): v
   const origOpen = typeof craft.navigation.open === 'function'
     ? craft.navigation.open.bind(craft.navigation)
     : undefined
+  const origReplace = craft.navigation.replace?.bind(craft.navigation)
 
   craft.navigation.open = (path: string) => {
     const resolved = resolveNativeRoute(path)
@@ -174,6 +174,12 @@ export function bindMacosDesktopRouter(craft: NativeCraft | undefined | null): v
       return resolved.path
     }
     return origOpen ? origOpen(path) : path
+  }
+  if (origReplace) {
+    craft.navigation.replace = (path, params) => {
+      const resolved = resolveNativeRoute(path)
+      return resolved ? origReplace(resolved.screen, { ...resolved.params, ...params }) : origReplace(path, params)
+    }
   }
 }
 

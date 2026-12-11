@@ -1689,6 +1689,7 @@ checkout:
   native_payment_amount: "Te betalen bedrag"
   native_payment_body: "Rond de testbetaling af en ga terug naar de app om je bestelling te volgen."
   native_payment_reopen: "Open de betaling opnieuw via de Tipami-app."
+  native_payment_receipt_unavailable: "Deze betaallink is niet meer beschikbaar. Bekijk je bestellingen voor het betaalbewijs."
   native_payment_return: "Terug naar Tipami"
   attempt_conflict: "Deze bestelpoging hoort bij een andere winkelmand of klant. Controleer eerst je bestellingen."
   attempt_not_found: "Er is geen bevestigde bestelling gevonden voor deze poging."

@@ -22,23 +22,24 @@ const canonicalPath = '/payment/native'
       <div :if="token()">
         <BuyerOrderPayment :nativeToken="token()" :nativeAttempt="attempt()" @paid="onPaid()" />
       </div>
-      <a href="tipami://payment-return" :class="paid() ? 'mt-5 storefront-cta' : 'mt-5 storefront-secondary'">{{ t('checkout.native_payment_return') }}</a>
+      <a :href="returnLink()" :class="paid() ? 'mt-5 storefront-cta' : 'mt-5 storefront-secondary'">{{ t('checkout.native_payment_return') }}</a>
     </main>
   </body>
 </html>
 
 <script client>
-import { takeNativePayment } from '../../lib/order-payment'
+import { nativePaymentReturnLink, takeNativePayment } from '../../lib/order-payment'
 
 const token = state('')
 const attempt = state('')
 const loading = state(true)
 const paid = state(false)
+const returnLink = state(nativePaymentReturnLink())
 
 function onPaid() {
   paid.set(true)
   try {
-    globalThis.location.assign('tipami://payment-return')
+    globalThis.location.assign(returnLink())
   }
   catch {}
 }
@@ -46,6 +47,7 @@ function onPaid() {
 onMount(() => {
   try {
     const payment = takeNativePayment()
+    returnLink.set(nativePaymentReturnLink(payment?.nativeReturn))
     attempt.set(payment?.nativeAttempt ?? '')
     token.set(payment?.nativeToken ?? '')
   }

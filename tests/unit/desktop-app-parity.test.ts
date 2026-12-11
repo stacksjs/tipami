@@ -20,7 +20,7 @@ import {
 const ROOT = process.cwd()
 
 describe('Tipami macOS desktop optimization and full cross-app parity', () => {
-  test('config/desktop.ts is valid, enables MapKit, Dock menu, traffic lights, and shares all 20 screens with mobile', () => {
+  test('desktop enables MapKit, Dock menu, and traffic lights and shares the native screens with mobile', () => {
     const resolved = resolveMacosDesktop(desktop.macos, desktop.macos.version)
     expect(validateMacosDesktop(resolved)).toEqual([])
     expect(desktop.macos.maps).toBe(true)
@@ -31,6 +31,7 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     expect(desktop.macos.nativeScreens).toEqual(Object.values(mobile.ios.nativeScreens!))
     expect(desktop.macos.nativeScreens).toContain('HomeKitchens')
     expect(desktop.macos.nativeScreens).toContain('Admin')
+    expect(desktop.macos.nativeScreens).toContain('PaymentReturn')
     expect(Object.keys(DESKTOP_ROUTES).length).toBe(Object.keys(mobile.ios.nativeScreens!).length)
 
     for (const screen of Object.values(mobile.ios.nativeScreens!)) {
@@ -71,8 +72,9 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     })
   })
 
-  test('bindMacosDesktopRouter dispatches URL routes into native in-window craft.navigation.push on macOS and leaves iOS untouched', () => {
+  test('the macOS router maps paths to named screens for native push and replace', () => {
     const pushed: Array<{ screen: string, params?: Record<string, unknown> }> = []
+    const replaced: Array<{ screen: string, params?: Record<string, unknown> }> = []
     const iosOpened: string[] = []
 
     const macHost = {
@@ -84,6 +86,10 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
           return screen
         },
         open: (p: string) => p,
+        replace: (screen: string, params: Record<string, unknown>) => {
+          replaced.push({ screen, params })
+          return screen
+        },
       },
     } as unknown as NativeCraft
 
@@ -92,10 +98,14 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
 
     macHost.navigation.open('/places/nonna-pia?group=XYZ')
     openDesktopRoute(macHost, 'tipami://operator/nonna-pia')
+    openDesktopRoute(macHost, 'tipami://payment-return?ref=ref')
+    macHost.navigation.replace('/checkout/nonna-pia?receipt=7')
     expect(pushed).toEqual([
       { screen: 'Place', params: { slug: 'nonna-pia', group: 'XYZ' } },
       { screen: 'Operator', params: { slug: 'nonna-pia' } },
+      { screen: 'PaymentReturn', params: { ref: 'ref' } },
     ])
+    expect(replaced).toEqual([{ screen: 'Checkout', params: { slug: 'nonna-pia', receipt: '7' } }])
 
     const iosHost = {
       platform: 'ios',

@@ -1,12 +1,13 @@
 import { expect, mock, test } from 'bun:test'
-import { mountOrderPayment, takeNativePayment } from '../../resources/lib/order-payment'
+import { mountOrderPayment, nativePaymentReturnLink, takeNativePayment } from '../../resources/lib/order-payment'
 
 test('navigating back to an earlier native payment restores that order grant', () => {
   const origin = 'https://native-payment.example.invalid'
   const first = `first.${'a'.repeat(43)}`
   const second = `second.${'b'.repeat(43)}`
   const values = new Map([['tipami.native-payment', first]])
-  const location = { href: `${origin}/payment/native#${first}` }
+  const returnRef = 'a'.repeat(32)
+  const location = { href: `${origin}/payment/native?return=${returnRef}#${first}` }
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   let storageBlocked = false
   const globals = {
@@ -31,17 +32,20 @@ test('navigating back to an earlier native payment restores that order grant', (
   try {
     const firstPayment = takeNativePayment()
     expect(firstPayment?.nativeToken).toBe(first)
+    expect(nativePaymentReturnLink(firstPayment?.nativeReturn)).toBe(`tipami://payment-return?ref=${returnRef}`)
     const earlier = location.href
     expect(new URL(earlier).searchParams.get('attempt')).toBe(firstPayment?.nativeAttempt!)
     expect(earlier).not.toContain(first)
+    expect(earlier).not.toContain(returnRef)
     location.href = `${origin}/payment/native#${second}`
     const secondPayment = takeNativePayment()
     expect(secondPayment?.nativeToken).toBe(second)
+    expect(nativePaymentReturnLink(secondPayment?.nativeReturn)).toBe('tipami://payment-return')
     expect(secondPayment?.nativeAttempt).not.toBe(firstPayment?.nativeAttempt)
     location.href = earlier
     expect(takeNativePayment()).toEqual(firstPayment!)
 
-    location.href = `${earlier}&payment_intent=pi_fixture&payment_intent_client_secret=pi_fixture_secret&redirect_status=succeeded`
+    location.href = `${earlier}&return=${'b'.repeat(32)}&payment_intent=pi_fixture&payment_intent_client_secret=pi_fixture_secret&redirect_status=succeeded`
     expect(takeNativePayment()).toEqual(firstPayment!)
     expect(location.href).toBe(earlier)
 

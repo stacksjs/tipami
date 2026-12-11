@@ -2,6 +2,7 @@ import type { CheckoutQuotePricing, OrderRequestLine, PlaceOrderInput, PlacedOrd
 import type { NativeApi, NativeApiHost, NativeResponse } from '../functions/native-api'
 import { nativeLanguageOptions, nativeLocalizedPath } from '../functions/native-language'
 import { summarizeCartLines } from './commerce-extensions'
+import { acknowledgeNativeBrowserCheckout, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
 import { readRescueConfirmation, rescueAttemptRejected } from './rescue-reservation'
 
 export interface NativeBasketLine extends Required<OrderRequestLine> {
@@ -127,15 +128,18 @@ export async function openNativePayment(
   browser: { open: (url: string, options: { mode: 'auth', callbackScheme: string }) => Promise<{ cancelled: boolean, error?: string }> } | undefined,
   orderId: number,
   language = 'en',
+  prepareBrowserReturn?: (path: `/${string}`) => Promise<`/${string}`>,
 ): Promise<NativePayment> {
   const payment = await nativePaymentFor(api, orderId)
   if (payment.state !== 'payment')
     return payment
   if (!browser || !/^\/payment\/native#[\w-]+\.[\w-]{43}$/.test(payment.path))
     throw new Error('Secure payment could not open on this device.')
+  const path = payment.path as `/${string}`
+  const browserPath = prepareBrowserReturn ? await prepareBrowserReturn(path) : path
   if (!await api.current())
     throw new Error('Your session changed. Open checkout again.')
-  const result = await browser.open(api.origin + nativeLocalizedPath(payment.path as `/${string}`, language), {
+  const result = await browser.open(api.origin + nativeLocalizedPath(browserPath, language), {
     mode: 'auth', callbackScheme: 'tipami',
   }).catch(() => ({ error: true }))
   if (!await api.current())
@@ -163,6 +167,7 @@ export async function payNativeOrder(
   },
   orderId: number,
   language = 'en',
+  prepareBrowserReturn?: (path: `/${string}`) => Promise<`/${string}`>,
 ): Promise<NativePayment> {
   if (typeof host.payments?.presentPaymentSheet === 'function') {
     const sheetRes = await api.send(`/api/orders/${orderId}/native-sheet`, 'POST').catch(() => null)
@@ -178,7 +183,7 @@ export async function payNativeOrder(
     }
   }
 
-  return await openNativePayment(api, host.browser, orderId, language)
+  return await openNativePayment(api, host.browser, orderId, language, prepareBrowserReturn)
 }
 
 export const TRACKING_HANDOFF_TIMEOUT_MS = 10_000
@@ -391,5 +396,15 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     await storage.set(trackedReceiptKey(await key(), receipt.orderId), '1')
   }
 
-  return { origin: api.origin, send, current, read, saveBasket, saveGroup, quote, reserveRescueBag, place, acknowledgeTrackedReceipt }
+  async function paymentBrowserPath(path: `/${string}`, orderId: number): Promise<`/${string}`> {
+    const owner = await buyer()
+    const ref = await rememberNativePaymentReturn(api.origin, host, owner, `/checkout/${encodeURIComponent(slug)}?receipt=${orderId}`)
+    return nativePaymentBrowserPath(path, ref)
+  }
+
+  async function acknowledgeBrowserPayment(orderId: number): Promise<void> {
+    await acknowledgeNativeBrowserCheckout(api.origin, host, await buyer(), orderId)
+  }
+
+  return { origin: api.origin, send, current, read, saveBasket, saveGroup, quote, reserveRescueBag, place, acknowledgeTrackedReceipt, paymentBrowserPath, acknowledgeBrowserPayment }
 }

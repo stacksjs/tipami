@@ -23,6 +23,7 @@ const nativeScreens = {
   '/people/:handle': 'Person',
   '/lists/:slug': 'List',
   '/checkout/:slug': 'Checkout',
+  '/payment-return': 'PaymentReturn',
   '/t/:token': 'Table',
   '/saved': 'Saved',
   '/orders': 'Orders',

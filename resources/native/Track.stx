@@ -14,6 +14,7 @@ import { MAX_ADDED_LINES, MAX_TIP_CENTS, MIN_TIP_CENTS } from '../../app/Actions
 import { parseMoneyTextToCents } from '@stacksjs/commerce/modifiers'
 import { defaultChoices, TIP_PERCENTS, unansweredGroup } from '../functions/cart'
 import { nativeCheckout } from '../lib/native-checkout'
+import { nativePaymentBrowserPath, rememberNativePaymentReturn } from '../lib/native-payment-return'
 import { supportCardRefundUnderReview, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
 import { scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
 
@@ -778,7 +779,11 @@ async function payChange(view: TrackingView, buyer: TrackingBuyer, id: string): 
   if (data.state === 'payment') {
     if (!craft.browser || !/^\/payment\/native#[\w-]+\.[\w-]{43}$/.test(String(data.path)))
       throw new Error(copy.t('order_changes.provider_unavailable'))
-    const result = await craft.browser.open(api.origin + nativeLocalizedPath(data.path, copy.locale), { mode: 'auth', callbackScheme: 'tipami' })
+    const ref = await rememberNativePaymentReturn(api.origin, craft, buyer, `/track?code=${encodeURIComponent(view.code)}`)
+    if (!await currentBuyer(view, buyer))
+      return ''
+    const browserPath = nativePaymentBrowserPath(data.path, ref)
+    const result = await craft.browser.open(api.origin + nativeLocalizedPath(browserPath, copy.locale), { mode: 'auth', callbackScheme: 'tipami' })
       .catch(() => ({ error: true }))
     paymentOpenFailed = Boolean(result.error)
     if (!await currentBuyer(view, buyer))

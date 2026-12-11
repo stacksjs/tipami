@@ -1,0 +1,46 @@
+<script client lang="ts">
+import type { NativeCraft } from '@stacksjs/stx/native'
+import { createNativeApi } from '../functions/native-api'
+import { useNativeCopy } from '../functions/native-copy'
+import { nativeUi as ui } from '../functions/native-ui'
+import { nativePaymentReturnPath } from '../lib/native-payment-return'
+
+const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
+const api = createNativeApi(craft)
+const { copy } = useNativeCopy(craft, 'checkout.payment', false)
+const missing = state(false)
+
+onMount(() => {
+  let request = 0
+  async function resume(ref: string) {
+    const current = ++request
+    missing.set(false)
+    const path = await nativePaymentReturnPath(api, craft, ref).catch(() => null)
+    if (request !== current)
+      return
+    if (path) {
+      try {
+        await craft.navigation.replace(path)
+        return
+      }
+      catch {}
+    }
+    missing.set(true)
+  }
+  const stopParams = craft.route.onParams(params => { void resume(String(params.ref ?? '')) })
+  void resume(String(craft.route.params?.ref ?? ''))
+  return () => {
+    request++
+    stopParams()
+  }
+})
+</script>
+
+<View :class="ui.screen" testID="native-payment-return">
+  <NativeDesktopChrome />
+  <View :class="ui.desktopNarrow" class="gap-3 p-4">
+    <Text :class="ui.titleStrong" :text="copy.t('checkout.payment')" />
+    <Text :class="ui.body" :text="copy.t(missing() ? 'checkout.native_payment_receipt_unavailable' : 'common.loading')" />
+    <Button :show="missing()" :class="ui.action" :title="copy.t('nav.orders')" @click="craft.navigation.replace('/orders')" testID="native-payment-return-orders" />
+  </View>
+</View>

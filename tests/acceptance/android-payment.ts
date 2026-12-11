@@ -10,10 +10,11 @@ import { buyerSchedule, confirmation, dish, restaurant, reviewBuyerCheckout, slu
 import { packageName, startAndroidDevice } from './android-device'
 import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePageKind, chromeProcessKills, redactCheckoutAlert } from './android-payment-diagnostics'
 
-const [apk, artifactsDirectory, method = 'card'] = Bun.argv.slice(2)
+const [apk, artifactsDirectory, method = 'card', returnMode = 'retained'] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
 assert(apk && artifactsDirectory && sdk, 'Supply the hosted APK, artifact directory, and Android SDK')
 assert(method === 'card' || method === 'ideal', 'Use card or ideal for the hosted checkout')
+assert(returnMode === 'retained' || returnMode === 'restart', 'Use retained or restart for the native payment return')
 const artifacts = resolve(artifactsDirectory)
 
 const origin = 'https://tipami.org'
@@ -58,6 +59,7 @@ const imageArch = process.arch === 'arm64' ? 'arm64-v8a' : 'x86_64'
 const device = await startAndroidDevice(sdk, artifacts, `system-images;android-35;google_apis_playstore;${imageArch}`)
 let browserOpenedAt: number | undefined
 let returnTappedAt: number | undefined
+let appStoppedAt: number | undefined
 let chromeDebuggerPort: number | undefined
 let inspectChromeTargets: (() => Promise<Target[]>) | undefined
 const chrome = {
@@ -138,7 +140,7 @@ async function recordPaymentHandoff() {
 
   // Keep the activity names and timing without exporting raw intents or URLs.
   const chromeKills = chromeProcessKills(events, browserOpenedAt)
-  await Bun.write(resolve(artifacts, 'payment-handoff.json'), JSON.stringify({ browserOpenedAt, returnTappedAt, activities, chromeKills }, null, 2))
+  await Bun.write(resolve(artifacts, 'payment-handoff.json'), JSON.stringify({ browserOpenedAt, appStoppedAt, returnTappedAt, activities, chromeKills }, null, 2))
 }
 
 interface Target {
@@ -440,13 +442,22 @@ try {
     const url = new URL(tab.url)
     return url.origin === origin && url.pathname === '/payment/native'
   }), 35_000, { label: 'Pay securely opened the hosted checkout in Android Chrome' })
+  if (returnMode === 'restart') {
+    // Model Android reclaiming the background process while Chrome keeps the checkout.
+    assert.match(await device.adb('shell', 'pidof', packageName), /^\d+$/, 'Tipami was running before payment')
+    await waitFor(async () => {
+      await device.adb('shell', 'am', 'kill', packageName)
+      return !(await device.adb('shell', `pidof ${packageName} || true`))
+    }, 15_000, { label: 'Android ended the background Tipami process with checkout still open' })
+    appStoppedAt = Date.now()
+  }
   chrome.stage = 'payment-document'
   const page = await attach(target.id)
   const confirmStatuses: number[] = []
   const stripeStatuses: number[] = []
   let trustedPayClicks = 0
   const checkoutInput: { type: string, onPayButton: boolean, onReturnLink: boolean, x: number, y: number }[] = []
-  const returnLink = 'a[href="tipami://payment-return"]'
+  const returnLink = 'a[href="tipami://payment-return"], a[href^="tipami://payment-return?ref="]'
   const browserTransitions: { event: string, visibility: string, focused: boolean, sinceNavigationMs: number }[] = []
   let payBounds: string | undefined
   let stripeConfirmRequests = 0

@@ -1689,6 +1689,7 @@ checkout:
   native_payment_amount: "Zu zahlender Betrag"
   native_payment_body: "Schließe die Testzahlung ab und kehre dann zur App zurück, um deine Bestellung zu verfolgen."
   native_payment_reopen: "Öffne die Zahlung erneut über die Tipami-App."
+  native_payment_receipt_unavailable: "Dieser Zahlungslink ist nicht mehr verfügbar. Den Beleg findest du bei deinen Bestellungen."
   native_payment_return: "Zurück zu Tipami"
   attempt_conflict: "Dieser Bestellversuch gehört zu einem anderen Warenkorb oder Konto. Prüfe zuerst deine Bestellungen."
   attempt_not_found: "Für diesen Bestellversuch wurde keine bestätigte Bestellung gefunden."

@@ -12,6 +12,7 @@ import mobile from '../../config/mobile'
 import site from '../../config/site'
 import { SESSION_SNAPSHOT, createNativeApi } from '../../resources/functions/native-api'
 import { nativeCheckout } from '../../resources/lib/native-checkout'
+import { acknowledgeNativeBrowserCheckout, rememberNativePaymentReturn, restoreNativeBrowserCheckout } from '../../resources/lib/native-payment-return'
 import launchTipami from '../../resources/mobile-app'
 import { browserFallbackPage, mobileAppIcon, mobileFallbackPage, renderMobileAppIcon, renderMobileFallback, touchIcon } from '../../scripts/build-mobile-assets'
 
@@ -65,6 +66,46 @@ test('the app entrypoint leaves registered deep links with the native shell', as
   await Promise.resolve()
   stop()
   expect(calls).toEqual([])
+})
+
+test('Android restores the current buyer’s verified browser payment after a cold start', async () => {
+  const origin = 'https://tipami.example.invalid'
+  const values = new Map<string, string>()
+  const opened: string[] = []
+  const reads: string[] = []
+  let status = 'payment'
+  const buyer = {
+    scope: 'session:receipt-buyer',
+    current: async () => true,
+    async send(path: string, method?: string) {
+      reads.push(`${method} ${path}`)
+      return { ok: true, status: 200, body: { data: { state: status } } }
+    },
+  }
+  const host = {
+    platform: 'android',
+    crypto: { randomUUID: async () => '60be8a2e-d2bf-4b2a-a409-2bb088c81116' },
+    secureStorage: { get: key => values.get(key), set: (key, value) => values.set(key, value) },
+    navigation: { open: (path: string) => { opened.push(path); return path } },
+  } as NativeCraft
+  const api = { origin, bindExistingSession: async () => buyer }
+  await rememberNativePaymentReturn(origin, host, buyer, '/checkout/a-shop?receipt=7')
+
+  async function launch() {
+    const dispose = restoreNativeBrowserCheckout(host, api)
+    await Bun.sleep(0)
+    dispose()
+  }
+
+  await launch()
+  expect(opened).toEqual([])
+  status = 'complete'
+  await launch()
+  expect(opened).toEqual(['/checkout/a-shop?receipt=7'])
+  await acknowledgeNativeBrowserCheckout(origin, host, buyer, 7)
+  await launch()
+  expect(opened).toEqual(['/checkout/a-shop?receipt=7'])
+  expect(reads).toEqual(['POST /api/payment/7/native', 'POST /api/payment/7/native'])
 })
 
 test('every Android tab has a distinct packaged vector', () => {
@@ -584,6 +625,7 @@ describe('native buyer changes', () => {
       screens: {
         Orders: join(process.cwd(), 'resources/native/Orders.stx'),
         Checkout: join(process.cwd(), 'resources/native/Checkout.stx'),
+        PaymentReturn: join(process.cwd(), 'resources/native/PaymentReturn.stx'),
         Home: join(process.cwd(), 'resources/native/Home.stx'),
         Saved: join(process.cwd(), 'resources/native/Saved.stx'),
         Account: join(process.cwd(), 'resources/native/Account.stx'),
@@ -1678,6 +1720,8 @@ describe('native buyer changes', () => {
     const timers = new Map<number, () => void>()
     const paymentPath = '/payment/native#grantfixture.' + 'a'.repeat(43)
     const receiptKey = `tipami.checkout:${origin}:session:receipt-buyer:a-shop`
+    const uuid = '60be8a2e-d2bf-4b2a-a409-2bb088c81116'
+    const ref = uuid.replaceAll('-', '')
     let browserOpens = 0
     let checks = 0
     let paid = false
@@ -1685,7 +1729,7 @@ describe('native buyer changes', () => {
       appURL: origin,
       apiBase: origin,
       params: { slug: 'a-shop' },
-      capabilities: ['browser'],
+      capabilities: ['browser', 'crypto'],
       secureStorage: {
         'tipami.visitor': visitor,
         [`tipami.session:${origin}`]: 'token:receipt-buyer',
@@ -1712,7 +1756,10 @@ describe('native buyer changes', () => {
       native(module, method, args) {
         if (module === 'SecureStorage' && method === 'get')
           return screen.secureStorage[String(args[0])] ?? null
+        if (module === 'Crypto' && method === 'randomUUID')
+          return uuid
         if (module === 'Browser' && method === 'open') {
+          expect(args[0]).toBe(`${origin}/payment/native?return=${ref}#${paymentPath.split('#')[1]}`)
           browserOpens++
           return { cancelled: false }
         }
@@ -1734,6 +1781,29 @@ describe('native buyer changes', () => {
 
       screen.press(screen.byTestID('native-pay-order')!)
       await screen.waitFor(() => browserOpens === 1 && timers.has(-2_000), 'the returned payment sheet schedules settlement checks')
+      const bundle = await screens()
+      const returned = mountNativeScreen(bundle, 'PaymentReturn', {
+        appURL: origin,
+        apiBase: origin,
+        params: { ref },
+        secureStorage: { ...screen.secureStorage },
+      })
+      const otherBuyer = mountNativeScreen(bundle, 'PaymentReturn', {
+        appURL: origin,
+        apiBase: origin,
+        params: { ref },
+        secureStorage: { ...screen.secureStorage, [sessionKey]: 'token:another-buyer' },
+      })
+      try {
+        await returned.waitFor(() => returned.replaced.length === 1, 'a new native process opens the original receipt')
+        expect(returned.replaced).toEqual(['/checkout/a-shop?receipt=7'])
+        await otherBuyer.waitFor(() => otherBuyer.texts().some(text => text.includes('payment link is no longer available')), 'a different buyer cannot claim the return')
+        expect(otherBuyer.replaced).toEqual([])
+      }
+      finally {
+        returned.unmount()
+        otherBuyer.unmount()
+      }
       expect(screen.texts()).toContain('Payment due')
       timers.get(-2_000)!()
       await screen.waitFor(() => timers.has(-5_000), 'a delayed provider confirmation receives a second check')
@@ -2785,6 +2855,7 @@ describe('live native order tracking', () => {
   }, 30_000)
 
   test('a buyer adds food and a tip to a placed order from tracking, paying a paid order separately', async () => {
+    const uuid = '08bbed5d-99f1-44fe-8874-7440594d0973'
     const quotes: any[] = []
     const made: any[] = []
     const opened: any[] = []
@@ -2797,10 +2868,12 @@ describe('live native order tracking', () => {
       params: { code: firstCode },
       sessionTokenKey: `tipami.session:${origin}`,
       secureStorage: { [`tipami.session:${origin}`]: 'change-buyer-fixture', 'tipami.visitor': 'nativetrackingfixture' },
-      capabilities: ['browser'],
+      capabilities: ['browser', 'crypto'],
       native(module, method, args) {
         if (module === 'SecureStorage' && method === 'get')
           return screen.secureStorage[String(args[0])] ?? null
+        if (module === 'Crypto' && method === 'randomUUID')
+          return uuid
         if (module === 'Browser' && method === 'open') {
           opened.push(args)
           return { cancelled: false }
@@ -2878,7 +2951,7 @@ describe('live native order tracking', () => {
       pendingTip.resolve({ data: { adjustment: { id: 'chg-2', needsPayment: true } } })
       await screen.waitFor(() => confirmed === 1, 'the separate charge is confirmed with the server')
       expect(opened).toHaveLength(1)
-      expect(String(opened[0][0])).toBe(`${origin}/payment/native#grantfixture.${'a'.repeat(43)}`)
+      expect(String(opened[0][0])).toBe(`${origin}/payment/native?return=${uuid.replaceAll('-', '')}#grantfixture.${'a'.repeat(43)}`)
       expect(opened[0][1]).toMatchObject({ mode: 'auth', callbackScheme: 'tipami' })
       await screen.waitFor(() => screen.texts().includes('Your order was updated.'), 'the paid tip is reported')
 
@@ -2919,10 +2992,12 @@ describe('live native order tracking', () => {
       params: { code: firstCode },
       sessionTokenKey: sessionKey,
       secureStorage,
-      capabilities: ['browser'],
+      capabilities: ['browser', 'crypto'],
       native(module, method, args) {
         if (module === 'SecureStorage' && method === 'get')
           return secureStorage[String(args[0])] ?? null
+        if (module === 'Crypto' && method === 'randomUUID')
+          return crypto.randomUUID()
         if (module === 'Browser' && method === 'open') {
           browserOpens += 1
           paid = browserOpens === 2

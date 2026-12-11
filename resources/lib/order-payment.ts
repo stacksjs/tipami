@@ -55,6 +55,7 @@ export type PaymentSubject = number | OrderChangePayment | NativeOrderPayment
 export interface NativeOrderPayment {
   nativeToken: string
   nativeAttempt: string
+  nativeReturn?: string
 }
 
 interface OrderPaymentConfirmation {
@@ -107,7 +108,7 @@ const NATIVE_ATTEMPT = /^[\da-f]{32}$/
 const NATIVE_ATTEMPTS_KEY = 'tipami.native-payment-attempts'
 const NATIVE_ATTEMPT_LIFETIME = 30 * 60_000
 
-type StoredAttempt = { token: string, expiresAt: number }
+type StoredAttempt = { token: string, expiresAt: number, returnRef?: string }
 
 function readNativeAttempts(): Record<string, StoredAttempt> {
   try {
@@ -123,6 +124,7 @@ function readNativeAttempts(): Record<string, StoredAttempt> {
 export function takeNativePayment(): NativeOrderPayment | null {
   const url = new URL(globalThis.location.href)
   const token = url.hash.slice(1)
+  const returnRef = url.searchParams.get('return') ?? ''
   let attempt = url.searchParams.get('attempt') ?? ''
   const starting = NATIVE_GRANT.test(token)
   if (starting) {
@@ -135,6 +137,7 @@ export function takeNativePayment(): NativeOrderPayment | null {
     url.searchParams.delete('attempt')
   }
   url.hash = ''
+  url.searchParams.delete('return')
   for (const key of PROVIDER_RETURN_KEYS)
     url.searchParams.delete(key)
   if (url.href !== globalThis.location.href)
@@ -144,7 +147,11 @@ export function takeNativePayment(): NativeOrderPayment | null {
     return null
   const attempts = readNativeAttempts()
   if (starting) {
-    attempts[attempt] = { token, expiresAt: Date.now() + NATIVE_ATTEMPT_LIFETIME }
+    attempts[attempt] = {
+      token,
+      expiresAt: Date.now() + NATIVE_ATTEMPT_LIFETIME,
+      ...(NATIVE_ATTEMPT.test(returnRef) ? { returnRef } : {}),
+    }
     try {
       globalThis.sessionStorage.setItem(NATIVE_ATTEMPTS_KEY, JSON.stringify(attempts))
     }
@@ -153,7 +160,18 @@ export function takeNativePayment(): NativeOrderPayment | null {
     }
   }
   const saved = attempts[attempt]
-  return saved ? { nativeToken: saved.token, nativeAttempt: attempt } : null
+  if (!saved)
+    return null
+  return {
+    nativeToken: saved.token,
+    nativeAttempt: attempt,
+    ...(saved.returnRef && NATIVE_ATTEMPT.test(saved.returnRef) ? { nativeReturn: saved.returnRef } : {}),
+  }
+}
+
+export function nativePaymentReturnLink(ref?: string): string {
+  const callback = 'tipami://payment-return'
+  return ref && NATIVE_ATTEMPT.test(ref) ? `${callback}?ref=${ref}` : callback
 }
 
 /** Recover the change a provider redirect was paying for, and leave the address bar as it was. */

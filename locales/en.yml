@@ -1690,6 +1690,7 @@ checkout:
   native_payment_amount: "Amount due"
   native_payment_body: "Complete your test payment, then return to the app to track your order."
   native_payment_reopen: "Open payment again from the Tipami app."
+  native_payment_receipt_unavailable: "This payment link is no longer available. Check your orders for the receipt."
   native_payment_return: "Return to Tipami"
   attempt_conflict: "This checkout attempt belongs to a different basket or buyer. Check your orders before trying again."
   attempt_not_found: "No confirmed order was found for this checkout."
