@@ -1104,6 +1104,8 @@ admin:
   checking: Wordt gecontroleerd…
   listings: Vermeldingen
   find_listing: Vermelding zoeken
+  listings_unavailable: De vermeldingen konden niet worden geladen. Probeer het opnieuw.
+  listings_denied: Dit account kan geen vermeldingen beheren.
   hidden: Verborgen
   put_back: Terugzetten
   take_down: Weghalen

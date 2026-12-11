@@ -230,6 +230,7 @@ jobs:
           bun tests/acceptance/storefront-private-lists.ts "$APP_URL"
           bun tests/acceptance/merchant-menu-quick-edit.ts "$APP_URL"
           bun tests/acceptance/storefront-partner-claim-search.ts "$APP_URL"
+          bun tests/acceptance/storefront-operations-listings.ts "$APP_URL"
           dashboard="http://127.0.0.1:$PORT_DASHBOARD"
           for attempt in $(seq 1 20); do
             if curl -fsS --max-time 5 "$dashboard/login" -o /dev/null; then
@@ -242,6 +243,7 @@ jobs:
             sleep 2
           done
           bun tests/acceptance/marketplace-payment-review.ts "$dashboard"
+          bun tests/acceptance/marketplace-listings.ts "$dashboard"
 
       - name: Verify seeded account food preferences
         env:

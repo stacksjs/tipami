@@ -1105,6 +1105,8 @@ admin:
   checking: Checking…
   listings: Listings
   find_listing: Find a listing
+  listings_unavailable: Could not load listings. Please try again.
+  listings_denied: This account cannot manage listings.
   hidden: Hidden
   put_back: Put it back
   take_down: Take it down

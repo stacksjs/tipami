@@ -139,15 +139,18 @@ const canonicalPath = '/admin'
           </div>
         </section>
 
-        <section :if="allowed()" class="mt-12">
-          <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('admin.listings') }}</h2>
+        <section :if="allowed()" class="mt-12" aria-labelledby="operations-listings">
+          <h2 id="operations-listings" class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('admin.listings') }}</h2>
 
           <p class="mt-3 max-w-xl leading-relaxed text-[14px]" style="color: var(--ink-soft)">
             {{ t('admin.listings_lede') }}
           </p>
 
           <input
+            :if="listingsStatus() !== 'denied'"
             type="search"
+            maxlength="100"
+            aria-label="{{ t('admin.find_listing') }}"
             placeholder="{{ t('admin.find_listing') }}"
             :value="query()"
             @input="onQuery($event.target.value)"
@@ -155,9 +158,16 @@ const canonicalPath = '/admin'
             style="background: var(--paper); border: 1px solid var(--line)"
           >
 
-          <p :if="error()" class="mt-3 text-[13px]" style="color: var(--accent)">{{ error() }}</p>
+          <p :if="listingsStatus() === 'loading'" class="mt-4 text-[14px]" role="status">{{ t('common.loading') }}</p>
+          <div :if="listingsStatus() === 'failed'" class="flex flex-wrap gap-3 items-center mt-4">
+            <p role="alert" class="text-[14px]">{{ t('admin.listings_unavailable') }}</p>
+            <button type="button" class="min-h-11 storefront-secondary" @click="searchListings(false)">{{ t('common.retry') }}</button>
+          </div>
+          <p :if="listingsStatus() === 'denied'" class="mt-4 text-[14px]" role="alert">{{ t('admin.listings_denied') }}</p>
+          <p :if="listingsStatus() === 'ready' && !rows().length" class="mt-4 text-[14px]" role="status">{{ t('marketplace.no_listings') }}</p>
+          <p :if="error()" class="mt-3 text-[13px]" style="color: var(--accent)" role="alert">{{ error() }}</p>
 
-          <div class="mt-5 space-y-2">
+          <div :if="listingsStatus() === 'ready' && rows().length" class="mt-5 space-y-2">
             <div :for="row in rows()" x-cloak class="flex flex-wrap gap-4 items-center p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)">
               <div class="flex-1 min-w-[200px]" :style="row.hidden ? 'opacity: 0.5' : ''">
                 <a :href="'/places/' + row.slug" class="font-medium text-[15px] hover:opacity-70 duration-500 transition-opacity">{{ row.name }}</a>
@@ -185,6 +195,9 @@ const canonicalPath = '/admin'
     </main>
 
     <script client>
+      import type { CurationRow } from '../../app/Actions/Admin/curation'
+      import type { GuardResult } from '../../app/Actions/Admin/guards'
+      import { useDebounce } from '@stacksjs/stx/composables/use-timer'
       import { say } from '../functions/i18n'
       import { apiGet, may, me, send } from '../functions/session'
 
@@ -202,7 +215,7 @@ const canonicalPath = '/admin'
        * It used to print the stored column: `home_kitchen`, lower-case and
        * untranslated, followed by the English words partner and claimed.
        */
-      function rowLine(row) {
+      function rowLine(row: CurationRow) {
         const parts = [row.city, say('type.' + row.type, String(row.type ?? '').replace(/_/g, ' '))]
 
         if (row.isPartner)
@@ -214,27 +227,28 @@ const canonicalPath = '/admin'
         return parts.filter(Boolean).join(' · ')
       }
 
-      function guardName(guard) {
+      function guardName(guard: GuardResult) {
         return say(`guard.${guard.key}_name`, String(guard.key ?? ''))
       }
 
-      function guardMatters(guard) {
+      function guardMatters(guard: GuardResult) {
         return say(`guard.${guard.key}_matters`, '')
       }
 
-      function guardDetail(guard) {
+      function guardDetail(guard: GuardResult) {
         let text = say(`guard.${guard.key}_${guard.detailKey}`, '')
 
         for (const [name, value] of Object.entries(guard.detailValues || {}))
-          text = text.replace(`{${name}}`, value)
+          text = text.replace(`{${name}}`, String(value))
 
         return text
       }
 
-      const guards = state([])
+      const guards = state<GuardResult[]>([])
       const allPassed = state(true)
       const loading = state(true)
-      const rows = state([])
+      const rows = state<CurationRow[]>([])
+      const listingsStatus = state<'loading' | 'ready' | 'failed' | 'denied'>('loading')
       const query = state('')
       const error = state('')
 
@@ -253,12 +267,14 @@ const canonicalPath = '/admin'
         return '/admin'
       }
 
-      let pending = null
+      let active = true
+      const scheduleListings = useDebounce(loadListings, 250)
       let listingsController: AbortController | null = null
       const togglingSlugs = new Set<string>()
 
       onDestroy(() => {
-        clearTimeout(pending)
+        active = false
+        scheduleListings.cancel()
         listingsController?.abort()
         listingsController = null
       })
@@ -284,35 +300,58 @@ const canonicalPath = '/admin'
         }
       }
 
-      async function loadListings() {
-        listingsController?.abort()
-        const controller = new AbortController()
-        listingsController = controller
+      async function loadListings(term: string, signal: AbortSignal) {
         try {
-          const response = await apiGet(`/api/admin/listings?q=${encodeURIComponent(query())}`, 'no-store', controller.signal)
-          if (controller.signal.aborted)
+          const response = await apiGet(`/api/admin/listings?q=${encodeURIComponent(term)}`, 'no-store', signal)
+          if (signal.aborted)
             return
-
-          if (!response.ok) {
-            denied.set(true)
+          if (response.status === 401) {
+            allowed.set(false)
+            signedIn.set(false)
             return
           }
-
-          const { data } = await response.json().catch(() => ({ data: [] }))
-          if (!controller.signal.aborted)
+          if (response.status === 403) {
+            listingsStatus.set('denied')
+            return
+          }
+          if (!response.ok)
+            throw new Error('Listing search failed')
+          const { data }: { data: CurationRow[] } = await response.json()
+          if (!Array.isArray(data))
+            throw new Error('Listing search returned invalid data')
+          if (!signal.aborted) {
             rows.set(data)
+            listingsStatus.set('ready')
+          }
         }
-        catch {}
+        catch {
+          if (!signal.aborted)
+            listingsStatus.set('failed')
+        }
       }
 
-      function onQuery(value) {
+      function searchListings(debounce: boolean) {
+        if (!active)
+          return
+        scheduleListings.cancel()
+        listingsController?.abort()
+        rows.set([])
+        listingsStatus.set('loading')
+        const request = new AbortController()
+        listingsController = request
+        const term = query().trim()
+        if (debounce)
+          scheduleListings(term, request.signal)
+        else
+          return loadListings(term, request.signal)
+      }
+
+      function onQuery(value: string) {
         query.set(value)
-
-        clearTimeout(pending)
-        pending = setTimeout(loadListings, 250)
+        searchListings(true)
       }
 
-      async function setHidden(slug, hidden) {
+      async function setHidden(slug: string, hidden: boolean) {
         if (togglingSlugs.has(slug))
           return
         togglingSlugs.add(slug)
@@ -326,7 +365,7 @@ const canonicalPath = '/admin'
           }
 
           error.set('')
-          void loadListings()
+          void searchListings(false)
         }
         catch {
           error.set('Could not update listing status.')
@@ -344,6 +383,8 @@ const canonicalPath = '/admin'
        */
       async function load() {
         const account = await me()
+        if (!active)
+          return
 
         signedIn.set(Boolean(account))
 
@@ -357,7 +398,7 @@ const canonicalPath = '/admin'
 
         allowed.set(true)
 
-        await Promise.all([loadGuards(), loadListings()])
+        await Promise.all([loadGuards(), searchListings(false)])
       }
 
       load()

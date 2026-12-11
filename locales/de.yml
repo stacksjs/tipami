@@ -1104,6 +1104,8 @@ admin:
   checking: Wird geprüft…
   listings: Einträge
   find_listing: Eintrag suchen
+  listings_unavailable: Die Einträge konnten nicht geladen werden. Versuch es bitte erneut.
+  listings_denied: Dieses Konto kann keine Einträge verwalten.
   hidden: Ausgeblendet
   put_back: Wieder einblenden
   take_down: Ausblenden
