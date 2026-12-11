@@ -50,6 +50,9 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     from: { x: string, y: string }
     to: { x: string, y: string }
     screenIds: string[]
+    startTargets: string[]
+    endTargets: string[]
+    screensAfter?: string[]
   }[] = []
 
   async function adb(...args: string[]): Promise<string> {
@@ -102,9 +105,15 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     scrollWithin?: string,
   ) {
     let remaining = scroll ? 8 : 0
+    let previousGesture: typeof scrollGestures[number] | undefined
     const matches = matching(label)
     return waitFor(async () => {
       const nodes = await uiNodes()
+      const screenIds = nodes.map(node => node['resource-id']).filter(id => /^native-.*-scroll$/.test(id ?? ''))
+      if (previousGesture && screenIds.length) {
+        previousGesture.screensAfter = screenIds
+        previousGesture = undefined
+      }
       const candidates = nodes.filter(node => matches(node) && (!enabled || node.enabled === 'true') && visibleBounds(node))
       for (const candidate of candidates) {
         if (!ready || await ready(candidate))
@@ -127,8 +136,20 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
         const end = String(Math.round(top + (bottom - top) * 0.3))
         const from = { x, y: scroll === 'down' ? start : end }
         const to = { x, y: scroll === 'down' ? end : start }
-        const screenIds = nodes.map(node => node['resource-id']).filter(id => /^native-.*-scroll$/.test(id ?? ''))
-        scrollGestures.push({ at: Date.now(), target: String(label), viewport: scrollWithin, from, to, screenIds })
+        const targetsAt = (point: { x: string, y: string }) => {
+          const x = Number(point.x)
+          const y = Number(point.y)
+          return nodes.flatMap((node) => {
+            const id = node['resource-id']
+            const frame = visibleBounds(node)
+            if (!id?.startsWith('native-') || !frame)
+              return []
+            const [left, top, right, bottom] = frame
+            return x >= left && x < right && y >= top && y < bottom ? [id] : []
+          })
+        }
+        previousGesture = { at: Date.now(), target: String(label), viewport: scrollWithin, from, to, screenIds, startTargets: targetsAt(from), endTargets: targetsAt(to) }
+        scrollGestures.push(previousGesture)
         await adb('shell', 'input', 'swipe', from.x, from.y, to.x, to.y, '350')
       }
       return undefined

@@ -432,11 +432,12 @@ onMount(() => {
         </Pressable>
       </View>
 
-      <ScrollView horizontal class="px-4" showsHorizontalScrollIndicator="false">
+      <ScrollView horizontal class="px-4" showsHorizontalScrollIndicator="false" testID="native-home-most-booked">
         <View class="flex-row gap-3">
           <Pressable
             :for="spot in mostBooked()"
             :key="'booked-' + spot.slug"
+            testID="native-home-most-booked-card"
             class="overflow-hidden w-[212px] bg-panel border border-line rounded-[1.25rem]"
             @click="craft.navigation.open('/places/' + encodeURIComponent(spot.slug))"
           >
@@ -524,6 +525,7 @@ onMount(() => {
         <Pressable
           :for="bag in rescueBags()"
           :key="bag.id"
+          testID="native-home-rescue-card"
           class="gap-1.5 p-4 w-[236px] bg-panel border border-line rounded-[1.35rem]"
           @click="craft.navigation.open('/places/' + encodeURIComponent(bag.businessSlug))"
         >
@@ -542,6 +544,7 @@ onMount(() => {
       <Pressable
         :for="place in openNow()"
         :key="place.slug"
+        testID="native-home-open-now-card"
         class="flex-row gap-3.5 items-center px-4 py-3.5 border-b border-line"
         @click="openPlace(place)"
       >
