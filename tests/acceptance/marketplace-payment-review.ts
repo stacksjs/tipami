@@ -68,6 +68,21 @@ try {
           headers.delete('Authorization');
           return request(resource, { ...options, headers, credentials: 'omit' });
         }
+        const deniedLookup = lookup.accessFailure === 'lookup' && url.pathname === '/api/admin/cancellation-payments/by-order/4321';
+        const evidencePath = url.pathname === '/api/admin/cancellation-payments/321/refund-evidence';
+        const deniedEvidence = lookup.accessFailure === 'evidence' && evidencePath;
+        if (lookup.accessFailure === 'forbidden' && evidencePath)
+          return Promise.resolve(Response.json({ message: 'Payment review access denied.' }, { status: 403 }));
+        if (deniedLookup || deniedEvidence) {
+          const headers = new Headers(options?.headers);
+          headers.delete('Authorization');
+          return request(resource, { ...options, headers, credentials: 'omit' }).then(response => {
+            lookup.deniedStatus = response.status;
+            return response;
+          });
+        }
+        if (url.pathname === '/api/admin/cancellation-payments/by-order/4321')
+          return Promise.resolve(Response.json({ data: { orderId: 4321, businessName: 'Fixture Cafe', paymentState: 'none' } }));
         if (url.pathname === '/api/admin/issues' && url.searchParams.get('orderId') === '789') {
           lookup.supportReads = (lookup.supportReads || 0) + 1;
           return Promise.resolve(Response.json({ data: [{
@@ -327,6 +342,52 @@ try {
     assert.ok(contrast.queueSelection >= 3, `Selected queue background contrast in ${scheme} mode is ${contrast.queueSelection.toFixed(2)}:1`)
   }
   console.log('Marketplace language and queue selections are readable in light and dark mode.')
+
+  const lookupReturn = '/marketplace?section=paymentReview&locale=nl&orderId=4321'
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: true })
+  await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=paymentReview&locale=nl` })
+  await click(cdp, '#marketplace-cancellation-order')
+  await cdp.send('Input.insertText', { text: '4321' })
+  await cdp.evaluate("window.paymentReviewFixture.accessFailure = 'lookup'")
+  await click(cdp, { selector: `${review} form button`, text: 'Annulering zoeken' })
+  await waitFor(() => cdp.evaluate('window.paymentReviewFixture.deniedStatus === 401'), 10_000,
+    { label: 'the actual cancellation lookup returns unauthenticated after session expiry' })
+  const lookupSignIn = await waitFor(() => cdp.evaluate<string | null>(`document.querySelector('${signInLink}')?.getAttribute('href') ?? null`), 10_000,
+    { label: 'the cancellation lookup offers sign-in after its session expires' })
+  assert.equal(new URL(lookupSignIn, origin).searchParams.get('next'), lookupReturn)
+  assert.equal(await cdp.evaluate(`Boolean(document.querySelector('${review}')?.getClientRects().length)`), false, 'An unauthorized lookup removes the sensitive payment queue')
+  await cdp.send('Network.clearBrowserCookies', {})
+  await click(cdp, signInLink)
+  await signIn()
+  await waitFor(() => hasText('#marketplace-cancellation-order-title', 'Fixture Cafe'), 20_000,
+    { label: 'signing in restores the same cancellation lookup' })
+  assert.deepEqual(await cdp.evaluate(`({
+    path: location.pathname,
+    section: new URLSearchParams(location.search).get('section'),
+    order: new URLSearchParams(location.search).get('orderId'),
+    language: document.querySelector('${review}')?.closest('[lang]')?.lang,
+  })`), { path: '/marketplace', section: 'paymentReview', order: '4321', language: 'nl' })
+
+  async function checkEvidenceAccess(accessFailure: 'evidence' | 'forbidden') {
+    await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=paymentReview&locale=en` })
+    await waitFor(() => hasText(cancellation, 'Fixture Cafe'), 10_000)
+    await cdp.evaluate(`window.paymentReviewFixture.accessFailure = ${JSON.stringify(accessFailure)}`)
+    await openEvidence()
+  }
+
+  await checkEvidenceAccess('forbidden')
+  await waitFor(() => hasText('.marketplace-shell div[role=alert]', 'Payment review access denied.'), 10_000,
+    { label: 'forbidden refund evidence shows the permission error' })
+  assert.equal(await cdp.evaluate(`Boolean(document.querySelector('.marketplace-shell div[role=alert] :is(a,button)'))`), false,
+    'A permission denial offers neither sign-in nor retry')
+
+  await checkEvidenceAccess('evidence')
+  await waitFor(() => cdp.evaluate('window.paymentReviewFixture.deniedStatus === 401'), 10_000,
+    { label: 'the actual Stripe evidence endpoint returns unauthenticated' })
+  const evidenceSignIn = await waitFor(() => cdp.evaluate<string | null>(`document.querySelector('${signInLink}')?.getAttribute('href') ?? null`), 10_000,
+    { label: 'the refund evidence check also offers sign-in after its session expires' })
+  assert.equal(new URL(evidenceSignIn, origin).searchParams.get('next'), '/marketplace?section=paymentReview&locale=en')
+  console.log('Payment Review offers sign-in when a cancellation lookup or Stripe evidence loses authorization.')
 }
 catch (error) {
   const state = await cdp.evaluate(`({

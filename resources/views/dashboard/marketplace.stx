@@ -1608,9 +1608,21 @@ async function loadCancellationPayment() {
       cancellationLookup.set({ state: 'ready', data })
   }
   catch (error) {
-    if (remainsCurrent())
+    if (!remainsCurrent())
+      return
+    if (showPaymentAccessFailure(error))
+      cancellationLookup.set(null)
+    else
       cancellationLookup.set({ state: error instanceof DashboardApiError && error.status === 404 ? 'missing' : 'unavailable' })
   }
+}
+
+function showPaymentAccessFailure(error: unknown): boolean {
+  if (!(error instanceof DashboardApiError) || (error.status !== 401 && error.status !== 403))
+    return false
+
+  failure.set({ message: error.message, status: error.status })
+  return true
 }
 
 async function loadPaymentPanel(panel: PaymentPanel, controller: AbortController) {
@@ -1653,9 +1665,7 @@ async function loadPaymentPanel(panel: PaymentPanel, controller: AbortController
   catch (error) {
     if (!isCurrent())
       return
-    if (error instanceof DashboardApiError && (error.status === 401 || error.status === 403))
-      failure.set({ message: error.message, status: error.status })
-    else
+    if (!showPaymentAccessFailure(error))
       setPanel('unavailable')
   }
 }
@@ -2199,12 +2209,22 @@ async function checkCancellationRefund(id: number) {
   cancellationRefundRequest = controller
   cancellationRefundCheck.set({ id, data: null })
   checkingCancellationRefund.set(true)
-  const result = await dashboardApi<Data<CancellationRefundEvidence>>(`/api/admin/cancellation-payments/${id}/refund-evidence`, { signal: controller.signal }).catch(() => null)
-  if (cancellationRefundRequest !== controller || controller.signal.aborted)
-    return
-  cancellationRefundRequest = undefined
-  cancellationRefundCheck.set({ id, data: result?.data ?? null })
-  checkingCancellationRefund.set(false)
+  const remainsCurrent = () => cancellationRefundRequest === controller && !controller.signal.aborted && active() === 'paymentReview'
+  try {
+    const { data } = await dashboardApi<Data<CancellationRefundEvidence>>(`/api/admin/cancellation-payments/${id}/refund-evidence`, { signal: controller.signal })
+    if (remainsCurrent())
+      cancellationRefundCheck.set({ id, data })
+  }
+  catch (error) {
+    if (remainsCurrent() && showPaymentAccessFailure(error))
+      cancellationRefundCheck.set(null)
+  }
+  finally {
+    if (remainsCurrent()) {
+      cancellationRefundRequest = undefined
+      checkingCancellationRefund.set(false)
+    }
+  }
 }
 
 function canRecheckCancellation(id: number) {
