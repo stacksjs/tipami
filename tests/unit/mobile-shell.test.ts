@@ -1220,6 +1220,50 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
+  test('Home keeps the current buyer’s tracking shortcut through a temporary order-list failure', async () => {
+    const name = 'Active Fixture Kitchen'
+    let orderReads = 0
+    const screen = mountNativeScreen(await screens(), 'Home', {
+      appURL: origin,
+      apiBase: origin,
+      sessionTokenKey: sessionKey,
+      secureStorage: { [sessionKey]: 'buyer-fixture', 'tipami.visitor': 'nativebuyerfixture' },
+      api(path) {
+        if (path !== '/api/orders/mine')
+          return { data: [] }
+        switch (++orderReads) {
+          case 1:
+          case 4: return { data: [{ businessName: name, status: 'PROCESSING', trackingToken: 'fixture-track' }] }
+          case 2: return status(503, {})
+          case 5: return status(401, {})
+          default: return { data: [] }
+        }
+      },
+    })
+    const refresh = async (expected: number) => {
+      screen.press(screen.byTestID('native-home-scroll')!, 'onRefresh')
+      await screen.waitFor(() => orderReads === expected && screen.byTestID('native-home-scroll')?.props.refreshing === false,
+        `the order refresh ${expected} completes`)
+    }
+    try {
+      await screen.waitFor(() => screen.texts().includes(name), 'the active order is visible')
+      await refresh(2)
+      expect(screen.texts()).toContain(name)
+      screen.press(screen.byTestID('native-home-active-order')!)
+      await screen.waitFor(() => screen.opened.includes('/track?code=fixture-track'), 'the buyer can still open tracking')
+
+      await refresh(3)
+      expect(screen.texts()).not.toContain(name)
+      await refresh(4)
+      expect(screen.texts()).toContain(name)
+      await refresh(5)
+      expect(screen.texts()).not.toContain(name)
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
   test('Discover honors a named region after using Near me or waiting for location', async () => {
     const location = { latitude: 50.95, longitude: 6.96 }
     const detected = { data: { ...location, name: 'Nearby fixture', currency: 'eur' } }

@@ -155,11 +155,6 @@ async function trackOrder() {
   }
 }
 
-async function loadBuyerOrders() {
-  const buyer = await api.bindExistingSession()
-  return buyer ? { buyer, response: await buyer.send('/api/orders/mine') } : null
-}
-
 /*
  * The social feed, tasters, and lists are read beside the places and never hold
  * them up: a home screen without them is still a home screen, so a failure here
@@ -197,14 +192,17 @@ function openPlaceOf(item: ActivityItem) {
 }
 
 async function loadActiveOrder(version: number) {
-  const buyerOrders = await loadBuyerOrders().catch(() => null)
-  const buyer = buyerOrders?.buyer ?? null
-  const ordersRes = buyerOrders?.response
-  const ownsOrder = buyer && await buyer.current().catch(() => false)
+  const buyer = await api.bindExistingSession().catch(() => null)
+  const response = await buyer?.send('/api/orders/mine').catch(() => null)
+  const sameSession = buyer && await buyer.current().catch(() => false)
   if (!active || version !== loadVersion)
     return
-  const orders = ownsOrder && ordersRes?.ok && Array.isArray(ordersRes.body?.data) ? ordersRes.body.data : []
-  const live = orders.find((o: any) => NATIVE_ACTIVE_ORDER_STATES.has(String(o.status || '')) && o.trackingToken)
+  if (sameSession && orderBuyer?.scope === buyer.scope && (!response || response.status >= 500 || response.status === 429)) {
+    orderBuyer = buyer
+    return
+  }
+  const orders = sameSession && response?.ok && Array.isArray(response.body?.data) ? response.body.data : []
+  const live = orders.find((order: any) => NATIVE_ACTIVE_ORDER_STATES.has(String(order.status || '')) && order.trackingToken)
   showOrder(live ?? null, live ? buyer : null)
 }
 
