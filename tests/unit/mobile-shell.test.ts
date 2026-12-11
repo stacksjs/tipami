@@ -4622,9 +4622,13 @@ describe('native group orders', () => {
     const shares: any[] = []
     const sentLines: unknown[] = []
     const statuses: unknown[] = []
+    const previousAppearance = Promise.withResolvers<void>()
     const stalePoll = Promise.withResolvers<void>()
-    let holdPoll = false
-    let pollPending = false
+    const groupTimerId = -1
+    let pollGroup: (() => void) | undefined
+    let guestQuantity = 2
+    let holdPoll: Promise<void> | undefined
+    let groupReads = 0
     let started: unknown
     let ada = 0
     let groupStatus = 'open'
@@ -4633,6 +4637,23 @@ describe('native group orders', () => {
       apiBase: origin,
       params: { slug },
       capabilities: ['share'],
+      globals: {
+        setTimeout(callback: () => void, delay: number) {
+          if (delay !== 5_000)
+            return setTimeout(callback, delay)
+          pollGroup = () => {
+            pollGroup = undefined
+            callback()
+          }
+          return groupTimerId
+        },
+        clearTimeout(timer: ReturnType<typeof setTimeout> | typeof groupTimerId) {
+          if (timer === groupTimerId)
+            pollGroup = undefined
+          else
+            clearTimeout(timer)
+        },
+      },
       sessionTokenKey: sessionKey,
       secureStorage: { [sessionKey]: 'group-host-fixture', 'tipami.visitor': 'grouphostfixture' },
       native(module, method, args) {
@@ -4656,23 +4677,23 @@ describe('native group orders', () => {
           const body = JSON.parse(String(request.body))
           sentLines.push(body)
           ada = body.lines.reduce((sum: number, entry: { quantity: number }) => sum + entry.quantity, 0)
-          return { data: view({ viewer: 'Ada', ada, ben: 2, status: groupStatus }) }
+          return { data: view({ viewer: 'Ada', ada, ben: guestQuantity, status: groupStatus }) }
         }
         if (path === `/api/groups/${code}/status`) {
           const body = JSON.parse(String(request.body))
           statuses.push(body)
           groupStatus = body.status
-          return { data: view({ viewer: 'Ada', ada, ben: 2, status: groupStatus }) }
+          return { data: view({ viewer: 'Ada', ada, ben: guestQuantity, status: groupStatus }) }
         }
-        if (path.startsWith(`/api/groups/${code}?`) && holdPoll) {
-          holdPoll = false
-          pollPending = true
-          const stale = view({ viewer: 'Ada', ada, ben: 2, status: groupStatus })
-          await stalePoll.promise
-          return { data: stale }
+        if (path.startsWith(`/api/groups/${code}?`)) {
+          groupReads++
+          const snapshot = view({ viewer: 'Ada', ada, ben: guestQuantity, status: groupStatus })
+          const pending = holdPoll
+          holdPoll = undefined
+          if (pending)
+            await pending
+          return { data: snapshot }
         }
-        if (path.startsWith(`/api/groups/${code}?`))
-          return { data: view({ viewer: 'Ada', ada, ben: 2, status: groupStatus }) }
         return { data: [] }
       },
     })
@@ -4717,9 +4738,35 @@ describe('native group orders', () => {
       await screen.waitFor(() => screen.byTestID('native-review-checkout')?.props.accessibilityLabel === 'View basket · 3', 'the basket counts everybody’s items')
       expect(screen.byTestID('native-group-subtotal')?.children.join('')).toContain('27')
 
-      holdPoll = true
+      await screen.waitFor(() => Boolean(pollGroup), 'the visible group basket schedules its next refresh')
+      screen.background()
+      await screen.waitFor(() => !pollGroup, 'backgrounding cancels the group basket refresh')
+      guestQuantity = 3
+      screen.resume()
+      await screen.waitFor(() => screen.byTestID('native-review-checkout')?.props.accessibilityLabel === 'View basket · 4' && Boolean(pollGroup), 'the foreground basket picks up the guest’s addition before the next timer')
+
+      const firstAppearanceReads = groupReads
+      holdPoll = previousAppearance.promise
+      pollGroup!()
+      await screen.waitFor(() => groupReads === firstAppearanceReads + 1 && Boolean(pollGroup), 'an old read is pending while the group is visible')
+      pollGroup!()
+      await screen.settle()
+      expect(groupReads).toBe(firstAppearanceReads + 1)
+
+      screen.disappear()
+      await screen.waitFor(() => !pollGroup, 'leaving the restaurant cancels the group basket refresh')
+      guestQuantity = 2
       screen.appear()
-      await screen.waitFor(() => pollPending, 'an older group read is still pending')
+      await screen.waitFor(() => screen.byTestID('native-review-checkout')?.props.accessibilityLabel === 'View basket · 3' && Boolean(pollGroup), 'reopening the restaurant picks up the guest’s updated basket')
+
+      previousAppearance.resolve()
+      await screen.settle()
+      expect(screen.byTestID('native-review-checkout')?.props.accessibilityLabel).toBe('View basket · 3')
+
+      const readsBeforeLock = groupReads
+      holdPoll = stalePoll.promise
+      pollGroup!()
+      await screen.waitFor(() => groupReads === readsBeforeLock + 1, 'an older group read is still pending')
       screen.press(screen.byTestID('native-group-lock')!)
       await screen.waitFor(() => screen.texts().includes('Take additions again'), 'the host stops additions')
       expect(statuses).toEqual([{ status: 'locked' }])
@@ -4732,6 +4779,7 @@ describe('native group orders', () => {
       await screen.waitFor(() => screen.opened.includes(`/checkout/${slug}?fulfilment=pickup`), 'the host goes on to checkout')
     }
     finally {
+      previousAppearance.resolve()
       stalePoll.resolve()
       screen.unmount()
     }

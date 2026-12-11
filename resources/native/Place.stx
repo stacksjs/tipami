@@ -5,6 +5,7 @@ import type { Menu, MenuGroup, MenuItem } from '../../app/Actions/Order/menu'
 import type { GroupLineView, GroupView } from '../../app/Actions/Order/group'
 import type { NativeBasketLine, NativeGroupMembership } from '../lib/native-checkout'
 import type { ReviewSort, ReviewStats } from '../functions/place-details'
+import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import { agoLabel } from '../functions/activity'
 import { placeFacts, popularDishIds, ratingBars, REVIEW_FLAG_REASONS, REVIEW_SORTS, reviewComposerState, shownReviews } from '../functions/place-details'
 import { matchDishDietary } from '../functions/place-ux'
@@ -256,9 +257,10 @@ let groupQueued: NativeBasketLine[] | null = null
 let groupLastSent = ''
 let groupMembership = 0
 let groupRead = 0
+let groupReadInFlight: number | undefined
 let groupLinkRequest = 0
 let openingGroup = false
-let groupTimer: ReturnType<typeof setTimeout> | undefined
+const refreshGroupLater = useDebounce(refreshVisibleGroup, GROUP_POLL_MS)
 const groupJoined = derived(() => groupLive(group()) && Boolean(group()?.myName))
 const groupHost = derived(() => groupJoined() && Boolean(group()?.isHost))
 const groupGuest = derived(() => groupJoined() && !group()?.isHost)
@@ -1261,14 +1263,15 @@ function fetchGroup(buyer: typeof checkout, code: string) {
 
 async function refreshGroup(): Promise<void> {
   const code = group()?.code
-  if (!code || !checkoutReady() || openingGroup || groupSaving() || groupBusy())
+  if (!groupIsVisible() || !code || !checkoutReady() || openingGroup || groupSaving() || groupBusy() || groupReadInFlight === groupRead)
     return
   const buyer = checkout
   const membership = groupMembership
   const read = ++groupRead
+  groupReadInFlight = read
   try {
     const res = await fetchGroup(buyer, code)
-    if (!active || buyer !== checkout || membership !== groupMembership || read !== groupRead)
+    if (!groupIsVisible() || buyer !== checkout || membership !== groupMembership || read !== groupRead)
       return
     if (res.status === 404) {
       leaveGroup()
@@ -1281,23 +1284,32 @@ async function refreshGroup(): Promise<void> {
   catch {
     // Offline for a moment: the last answer stays on the screen.
   }
+  finally {
+    if (groupReadInFlight === read)
+      groupReadInFlight = undefined
+  }
+}
+
+function groupIsVisible(): boolean {
+  return active && craft.navigation.isFocused() && craft.lifecycle.getState() === 'active'
 }
 
 function stopGroupPoll() {
-  clearTimeout(groupTimer)
-  groupTimer = undefined
+  groupRead++
+  refreshGroupLater.cancel()
+}
+
+function pollGroup() {
+  if (groupIsVisible() && groupLive(group()))
+    refreshGroupLater()
 }
 
 /** Ask what the others have added, while somebody is looking at this screen. */
-function pollGroup() {
-  stopGroupPoll()
-  if (!active || !groupLive(group()))
+function refreshVisibleGroup() {
+  if (!groupIsVisible() || !groupLive(group()))
     return
-  groupTimer = setTimeout(async () => {
-    if (craft.navigation.isFocused() && craft.lifecycle.getState() === 'active')
-      await refreshGroup()
-    pollGroup()
-  }, GROUP_POLL_MS)
+  void refreshGroup()
+  pollGroup()
 }
 
 /**
@@ -1696,8 +1708,7 @@ async function load() {
     const linkedGroup = groupCodeFrom(craft.route.params?.group)
     const groupCode = linkedGroup || group()?.code || stored.group?.code || ''
     if (groupCode && groupJoined() && group()?.code === groupCode) {
-      void refreshGroup()
-      pollGroup()
+      refreshVisibleGroup()
     }
     else if (groupCode && !pendingOrder() && !openingGroup && !groupSheet()) {
       void openGroup(groupCode, stored.group ?? null)
@@ -1819,6 +1830,13 @@ function retryLoad() {
 
 onMount(() => {
   const unsubscribe = craft.navigation.onAppear(() => { void load() })
+  const unsubscribeDisappear = craft.navigation.onDisappear(stopGroupPoll)
+  const unsubscribeState = craft.lifecycle.onStateChange((appState) => {
+    if (appState === 'active')
+      refreshVisibleGroup()
+    else
+      stopGroupPoll()
+  })
   const unsubscribeSession = onNativeSessionChange(craft, () => {
     loadVersion++
     communityVersion++
@@ -1853,6 +1871,8 @@ onMount(() => {
     active = false
     stopGroupPoll()
     unsubscribe()
+    unsubscribeDisappear()
+    unsubscribeState()
     unsubscribeSession()
     unsubscribeParams()
   }
