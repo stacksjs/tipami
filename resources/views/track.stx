@@ -435,24 +435,37 @@ const canonicalPath = '/track'
       let wantsDeliveryEdit = false
       let fromActivity = false
 
-
       let stream: ReturnType<typeof useBroadcastStream> | null = null
       let connected = false
       let refreshQueued = false
-      let refreshTimer: ReturnType<typeof setTimeout> | undefined
+      const disconnectedRefresh = useTimeout(() => refreshTracking(), 5_000)
+      const connectedRefresh = useTimeout(() => refreshTracking(), 20_000)
+      const settlementRefresh = useTimeout(() => refreshTracking(), 60_000)
+      stopTrackingTimers()
+
+      function stopTrackingTimers() {
+        disconnectedRefresh.stop()
+        connectedRefresh.stop()
+        settlementRefresh.stop()
+      }
+
+      function closeTrackingStream() {
+        stream?.close()
+        stream = null
+        connected = false
+      }
 
       onDestroy(() => {
         trackingRequest.abort()
-        clearTimeout(refreshTimer)
-        stream?.close()
+        closeTrackingStream()
         trackingMap?.dispose()
         trackingMap = null
       })
 
       function refreshTracking() {
-        if (trackingRequest.signal.aborted)
+        if (trackingRequest.signal.aborted || !code() || visibility() !== 'visible')
           return
-        clearTimeout(refreshTimer)
+        stopTrackingTimers()
         if (refreshing()) {
           refreshQueued = true
           return
@@ -478,12 +491,15 @@ const canonicalPath = '/track'
       }
 
       watch(visibility, () => {
-        if (!shouldMonitorConfirmedRefund(order()))
+        if (visibility() !== 'visible') {
+          stopTrackingTimers()
+          closeTrackingStream()
+          refreshQueued = false
           return
-        if (visibility() === 'visible')
+        }
+        const data = order()
+        if (loading() || unavailable() || (data && (!finished(data) || shouldMonitorConfirmedRefund(data))))
           refreshTracking()
-        else
-          clearTimeout(refreshTimer)
       })
 
       function finished(data: TrackingSnapshot) {
@@ -499,6 +515,8 @@ const canonicalPath = '/track'
           // With the buyer's own tokens: the order's owner is also shown, and
           // may correct, what they told the courier.
           const response = await apiGet(`/api/orders/track/${encodeURIComponent(code())}`, 'no-store', trackingRequest.signal)
+          if (trackingRequest.signal.aborted)
+            return
           if (response.status === 404) {
             missing = true
             updateMap(null)
@@ -544,8 +562,10 @@ const canonicalPath = '/track'
           // Keep the last confirmed status during a network interruption.
           failed = true
         }
+        finally {
+          refreshing.set(false)
+        }
 
-        refreshing.set(false)
         if (trackingRequest.signal.aborted)
           return
         const data = order()
@@ -553,12 +573,14 @@ const canonicalPath = '/track'
           unavailable.set(true)
           loading.set(false)
         }
+        if (visibility() !== 'visible')
+          return
         if (missing || finished(data)) {
-          stream?.close()
-          stream = null
+          refreshQueued = false
+          closeTrackingStream()
           // A provider can retract a previously confirmed cancellation refund.
-          if (!missing && shouldMonitorConfirmedRefund(data) && visibility() === 'visible')
-            refreshTimer = setTimeout(refreshTracking, 60_000)
+          if (!missing && shouldMonitorConfirmedRefund(data))
+            settlementRefresh.start()
           return
         }
 
@@ -584,15 +606,16 @@ const canonicalPath = '/track'
 
         // Workers can change an order outside the API process. Re-read the
         // snapshot periodically and after the stream reconnects.
-        const delay = data?.cancellationPayment === 'review' ? 60000
-          : !connected || data?.cancellationPayment === 'pending' ? 5000 : 20000
         if (refreshQueued) {
           refreshQueued = false
           refreshTracking()
         }
-        else {
-          refreshTimer = setTimeout(refreshTracking, delay)
-        }
+        else if (data?.cancellationPayment === 'review')
+          settlementRefresh.start()
+        else if (!connected || data?.cancellationPayment === 'pending')
+          disconnectedRefresh.start()
+        else
+          connectedRefresh.start()
       }
 
       function updateMap(data: TrackingSnapshot) {

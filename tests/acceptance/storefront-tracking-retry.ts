@@ -11,11 +11,22 @@ try {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const request = window.fetch.bind(window);
-      const fixture = { reads: 0, recovered: false };
+      const timeout = window.setTimeout.bind(window);
+      const lifecycle = location.search.includes('tracking-visible-fixture') || location.search.includes('tracking-refund-fixture');
+      // Keep the two production cadences distinct while testing them at browser-test speed.
+      if (lifecycle)
+        window.setTimeout = (fn, delay, ...args) => timeout(fn, delay === 5000 ? 800 : delay === 60000 ? 1600 : delay, ...args);
+      const fixture = {
+        reads: 0, recovered: false, status: 'PROCESSING', refund: 'pending', streamOpened: 0, streamClosed: 0,
+        setVisibility(value) {
+          Object.defineProperty(document, 'visibilityState', { configurable: true, value });
+          document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+        },
+      };
       window.trackingFixture = fixture;
-      const snapshot = (status, orderType) => Response.json({ data: {
+      const snapshot = (status, orderType, extra) => Response.json({ data: {
         id: 1, status, orderType, placedAt: '2026-12-10T17:00:00Z',
-        business: { name: 'Fixture Kitchen' }, currency: 'eur',
+        business: { name: 'Fixture Kitchen' }, currency: 'eur', ...extra,
       } });
       window.fetch = async (resource, options) => {
         const { pathname } = new URL(resource instanceof Request ? resource.url : resource, location.href);
@@ -24,6 +35,21 @@ try {
         if (pathname === '/api/orders/track/tracking-refresh-fixture') {
           fixture.reads++;
           return fixture.reads === 1 ? snapshot('PROCESSING', 'DINE_IN') : new Response(null, { status: 503 });
+        }
+        if (pathname === '/api/orders/track/tracking-visible-fixture') {
+          fixture.reads++;
+          return snapshot(fixture.status, 'PICKUP');
+        }
+        if (pathname === '/api/orders/track/tracking-refund-fixture') {
+          fixture.reads++;
+          return snapshot('CANCELLED', 'PICKUP', { cancellationPayment: fixture.refund, handoff: { mine: true } });
+        }
+        if (pathname === '/api/orders/tracking/events' && lifecycle) {
+          fixture.streamOpened++;
+          return new Promise((_, reject) => options.signal.addEventListener('abort', () => {
+            fixture.streamClosed++;
+            reject(options.signal.reason);
+          }, { once: true }));
         }
         if (pathname === '/api/orders/tracking/events')
           return new Response(null, { status: 503 });
@@ -75,7 +101,40 @@ try {
   await cdp.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
   assert.equal(await headline(), confirmed, 'A failed refresh preserves the last confirmed order status')
   assert.equal(await cdp.evaluate(`Boolean(document.querySelector(${JSON.stringify(retry)}))`), false)
-  console.log('Tracking distinguishes a temporary outage from a missing order and retries in English, German, and Dutch.')
+
+  await cdp.send('Page.navigate', { url: `${origin}/track?code=tracking-visible-fixture` })
+  await waitFor(() => cdp.evaluate('window.trackingFixture?.reads === 1 && window.trackingFixture.streamOpened === 1'), 12_000, { label: 'the active order opens its tracking stream' })
+  await cdp.evaluate(`window.trackingFixture.setVisibility('hidden')`)
+  await Bun.sleep(1_050)
+  assert.deepEqual(await cdp.evaluate('[window.trackingFixture.reads, window.trackingFixture.streamClosed]'), [1, 1], 'A hidden receipt stops polling and closes its stream')
+  await cdp.evaluate(`window.trackingFixture.status = 'SHIPPED'; window.trackingFixture.setVisibility('visible')`)
+  await waitFor(async () => await headline() === 'Ready for pickup', 4_000, { label: 'returning to the receipt immediately refreshes the pickup status' })
+  assert.equal(await cdp.evaluate('window.trackingFixture.streamOpened'), 2, 'The visible receipt reopens its stream')
+  await cdp.evaluate(`window.trackingFixture.status = 'DELIVERED'`)
+  await waitFor(() => cdp.evaluate('window.trackingFixture.streamClosed === 2'), 4_000, { label: 'pickup completion closes the reopened stream' })
+  const completedReads = await cdp.evaluate<number>('window.trackingFixture.reads')
+  await cdp.evaluate(`window.trackingFixture.setVisibility('hidden')`)
+  await cdp.evaluate(`window.trackingFixture.setVisibility('visible')`)
+  await Bun.sleep(1_050)
+  assert.equal(await cdp.evaluate('window.trackingFixture.reads'), completedReads, 'A completed order does not restart polling on return')
+
+  await cdp.send('Page.navigate', { url: `${origin}/track?code=tracking-refund-fixture` })
+  const refundStatus = (text: string) => cdp.evaluate(`Array.from(document.querySelectorAll('main p[role=status]')).some(node => node.textContent.includes(${JSON.stringify(text)}))`)
+  await waitFor(() => refundStatus('checking your payment'), 12_000, { label: 'the cancellation receipt shows the pending payment' })
+  await cdp.evaluate(`window.trackingFixture.refund = 'review'`)
+  await waitFor(() => refundStatus('reviewing your payment'), 3_000, { label: 'the active refund refreshes to payment review' })
+  const reviewReads = await cdp.evaluate<number>('window.trackingFixture.reads')
+  await cdp.evaluate(`window.trackingFixture.refund = 'refunded'`)
+  await Bun.sleep(1_050)
+  assert.equal(await cdp.evaluate('window.trackingFixture.reads'), reviewReads, 'Payment review uses the slower settlement cadence')
+  await waitFor(() => refundStatus('Refund complete'), 3_000, { label: 'a later refund confirmation reaches the receipt' })
+  const refundedReads = await cdp.evaluate<number>('window.trackingFixture.reads')
+  await cdp.evaluate(`window.trackingFixture.refund = 'review'; window.trackingFixture.setVisibility('hidden')`)
+  await Bun.sleep(1_750)
+  assert.equal(await cdp.evaluate('window.trackingFixture.reads'), refundedReads, 'A hidden receipt also pauses confirmed refund monitoring')
+  await cdp.evaluate(`window.trackingFixture.setVisibility('visible')`)
+  await waitFor(() => refundStatus('reviewing your payment'), 3_000, { label: 'returning detects that a confirmed refund was put back in review' })
+  console.log('Tracking recovers from an outage in all three locales and resumes a visible receipt without polling in the background.')
 }
 finally {
   await browser.close()
