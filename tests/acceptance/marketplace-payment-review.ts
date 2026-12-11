@@ -42,7 +42,7 @@ try {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const request = window.fetch.bind(window);
-      const lookup = window.paymentReviewFixture = { calls: 0, aborted: 0, destinationReads: 0, walletReads: 0, balanceReads: 0 };
+      const lookup = window.paymentReviewFixture = { calls: 0, aborted: 0, destinationReads: 0, walletReads: 0, balanceReads: 0, evidenceReads: 0, evidenceAborted: 0 };
       window.fetch = (resource, options) => {
         const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
         if (window.expiredMarketplaceSession && ['/api/admin/issues', '/api/admin/destination-settlements'].includes(url.pathname)) {
@@ -66,6 +66,22 @@ try {
           if (lookup.destinationReads === 1 || lookup.failDestination)
             return Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }));
           return Promise.resolve(Response.json({ data: [{ orderId: 456, businessName: 'Fixture Cafe', amountCents: 1950, currency: 'usd' }] }));
+        }
+        if (url.pathname === '/api/admin/cancellation-payments') {
+          return Promise.resolve(Response.json({ data: [{ id: 321, orderId: 654, businessName: 'Fixture Cafe', source: 'kitchen', paymentState: 'review', totalCents: 1950, currency: 'usd' }] }));
+        }
+        if (url.pathname === '/api/admin/cancellation-payments/321/refund-evidence') {
+          lookup.evidenceReads++;
+          if (lookup.evidenceReads === 3) {
+            return new Promise((_, reject) => options?.signal?.addEventListener('abort', () => {
+              lookup.evidenceAborted++;
+              reject(options.signal.reason);
+            }, { once: true }));
+          }
+          const cardUnavailable = lookup.evidenceReads === 1;
+          return Promise.resolve(Response.json({ data: { state: 'verified', currency: 'usd', capturedCents: 1950,
+            refundedCents: lookup.evidenceReads === 4 ? 1000 : 500, pendingCents: 0,
+            retryableCents: cardUnavailable ? 0 : 950, cardUnavailable, disputed: false } }));
         }
         if (url.pathname !== '/api/admin/cancellation-payments/by-order/123')
           return request(resource, options);
@@ -145,6 +161,24 @@ try {
       !document.querySelector('#marketplace-cancellation-result')?.getClientRects().length
   `), 10_000, { label: 'Clear search cancels and clears the pending lookup' })
   console.log('Marketplace Payment Review retried and canceled a failed order lookup.')
+
+  const cancellation = '[data-cancellation-id="321"]'
+  const openEvidence = () => click(cdp, { selector: `${cancellation} button`, text: 'View Stripe refund' })
+  const refreshReview = () => click(cdp, { selector: `${review} button`, text: 'Refresh' })
+  await openEvidence()
+  await waitFor(() => hasText(cancellation, 'Arrange another way to reimburse the buyer'), 10_000)
+  assert.equal(await hasText(cancellation, 'Check payment again'), false, 'A verified unavailable card prevents a repeat refund check')
+  await refreshReview()
+  await waitFor(() => hasText(cancellation, 'Check payment again'), 10_000, { label: 'Refresh uses the latest card evidence in the same row' })
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.evidenceReads'), 2)
+  assert.equal(await hasText(cancellation, 'Arrange another way to reimburse the buyer'), false)
+
+  await openEvidence()
+  await waitFor(() => hasText(cancellation, 'Checking the original card charge'), 10_000)
+  await refreshReview()
+  await waitFor(() => hasText(cancellation, '$10.00'), 10_000, { label: 'Refresh replaces an in-flight evidence read' })
+  assert.deepEqual(await cdp.evaluate('[window.paymentReviewFixture.evidenceReads, window.paymentReviewFixture.evidenceAborted]'), [4, 1])
+  console.log('Marketplace refresh rechecks the open refund evidence and cancels its superseded read.')
 
   await cdp.evaluate('window.paymentReviewFixture.failDestination = true')
   await click(cdp, { selector: `${review} button`, text: 'Refresh' })

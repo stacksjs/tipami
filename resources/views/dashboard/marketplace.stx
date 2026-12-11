@@ -581,7 +581,7 @@ defineClientPayload({ operationLabels, showListingConnect })
         </div>
         <div class="flex flex-wrap gap-2 items-center">
           <Button :if="check.paymentState === 'review'" type="button" variant="secondary" :disabled="checkingCancellationRefund() || working()" @click="checkCancellationRefund(check.id)">{{ t('marketplace.view_stripe_refund') }}</Button>
-          <Button :if="check.paymentState === 'review' && canRecheckCancellation(check.id)" type="button" variant="secondary" :disabled="working()" @click="askPaymentCheck(check)">{{ t('marketplace.retry_refund') }}</Button>
+          <Button :if="check.paymentState === 'review' && canRecheckCancellation(check.id)" type="button" variant="secondary" :disabled="working() || (checkingCancellationRefund() && cancellationRefundCheck()?.id === check.id)" @click="askPaymentCheck(check)">{{ t('marketplace.retry_refund') }}</Button>
           <a :if="foundCancellation()?.orderId !== check.orderId" :href="orderQueueUrl('orderSupport', check.orderId)" data-stx-no-router class="{{ orderQueueLink }}">{{ t('marketplace.view_order_support') }}</a>
         </div>
         <div :if="cancellationRefundCheck()?.id === check.id" role="status" class="basis-full pt-3 space-y-2 text-gray-700 text-sm dark:text-gray-200 border-gray-200 border-t dark:border-gray-700">
@@ -1226,6 +1226,7 @@ const paymentPanelNames = Object.keys(loadingPaymentPanels) as PaymentPanel[]
 const paymentPanels = state<Record<PaymentPanel, 'loading' | 'ready' | 'unavailable'>>(loadingPaymentPanels)
 const cancellationRefundCheck = state<{ id: number, data: CancellationRefundEvidence | null } | null>(null)
 const checkingCancellationRefund = state(false)
+let cancellationRefundRequest: AbortController | undefined
 const cancellationRefund = derived(() => {
   const data = cancellationRefundCheck()?.data
   return data?.state === 'unavailable' ? null : data
@@ -1493,6 +1494,7 @@ async function load() {
 onDestroy(() => {
   queueRequest?.abort()
   cancellationLookupRequest?.abort()
+  cancellationRefundRequest?.abort()
   listingRequest?.abort()
 })
 
@@ -1576,7 +1578,12 @@ async function loadPaymentPanel(panel: PaymentPanel, controller: AbortController
   try {
     switch (panel) {
       case 'cancellations':
-        await read<PaymentCheck[]>('/api/admin/cancellation-payments', data => paymentReview.set(data))
+        await read<PaymentCheck[]>('/api/admin/cancellation-payments', (data) => {
+          paymentReview.set(data)
+          const openEvidence = cancellationRefundCheck()
+          if (openEvidence && !data.some(check => check.id === openEvidence.id && check.paymentState === 'review'))
+            clearCancellationRefund()
+        })
         break
       case 'dineIn':
         await read<DineRefund[]>('/api/admin/dine-refunds', data => dineRefunds.set(data))
@@ -1608,7 +1615,8 @@ function retryPaymentPanel(panel: PaymentPanel) {
 }
 
 async function refreshPaymentReview() {
-  await Promise.all([load(), loadCancellationPayment()])
+  const evidence = cancellationRefundCheck()
+  await Promise.all([load(), loadCancellationPayment(), evidence && checkCancellationRefund(evidence.id)])
 }
 
 function findSupportOrder() {
@@ -2066,14 +2074,24 @@ function askCancellation(issue: DeliveryIssue, paymentOnly = false) {
   })
 }
 
+function clearCancellationRefund() {
+  cancellationRefundRequest?.abort()
+  cancellationRefundRequest = undefined
+  cancellationRefundCheck.set(null)
+  checkingCancellationRefund.set(false)
+}
+
 async function checkCancellationRefund(id: number) {
-  if (checkingCancellationRefund())
-    return
+  cancellationRefundRequest?.abort()
+  const controller = new AbortController()
+  cancellationRefundRequest = controller
   cancellationRefundCheck.set({ id, data: null })
   checkingCancellationRefund.set(true)
-  const result = await dashboardApi<Data<CancellationRefundEvidence>>(`/api/admin/cancellation-payments/${id}/refund-evidence`).catch(() => null)
-  if (cancellationRefundCheck()?.id === id)
-    cancellationRefundCheck.set({ id, data: result?.data ?? null })
+  const result = await dashboardApi<Data<CancellationRefundEvidence>>(`/api/admin/cancellation-payments/${id}/refund-evidence`, { signal: controller.signal }).catch(() => null)
+  if (cancellationRefundRequest !== controller || controller.signal.aborted)
+    return
+  cancellationRefundRequest = undefined
+  cancellationRefundCheck.set({ id, data: result?.data ?? null })
   checkingCancellationRefund.set(false)
 }
 
@@ -2329,7 +2347,7 @@ async function postChange(change: Operation | null, close: () => void) {
   try {
     const result = await dashboardApi<Data<{ state?: keyof typeof labels.courierTransferStates }>>(change.path, { method: 'POST', body: change.body ?? {} })
     if (section === 'paymentReview')
-      cancellationRefundCheck.set(null)
+      clearCancellationRefund()
     close()
     if (active() === 'paymentReview')
       await refreshPaymentReview()
@@ -2356,7 +2374,7 @@ watch([active, supportOrderParam, listingSearchParam, listingKitchenMissing], ()
   listingSearchEdit.set(null)
   listingKitchenEdit.set(null)
   supportOrderError.set(param !== undefined && order === null ? labels.orderSupport.invalidOrder : '')
-  cancellationRefundCheck.set(null)
+  clearCancellationRefund()
   task.set(null)
   closeListingEditor()
   mergingListing.set(null)
