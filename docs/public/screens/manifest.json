@@ -9,7 +9,7 @@
     "blocked": [],
     "externalParents": []
   },
-  "configHash": "3335489374d0a2e2f3824d271def9076b477cbc0d20b5ed7836dec6ede561631",
+  "configHash": "816a88cb0ceaa418a429c86c78fd5298b9f2990f3df5be50730609588f763388",
   "inventory": [
     {
       "id": "index",
@@ -427,7 +427,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "carts/guest-desktop.png",
-      "sha256": "3bc0e71131c0e40bf2d83ff9872ab7dc6c884cdf4c17de4e9ccb1722fd656c75"
+      "sha256": "ebb51b0a347836e5be9800bc8d07fd9c8da5c8817200b15af9a606f5fdb3a40b"
     },
     {
       "id": "community",
@@ -482,7 +482,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "data-sources/guest-desktop.png",
-      "sha256": "cb16051a5338b0342ef65b15773fa4a760debfa09027204f53660ed4fa55b744"
+      "sha256": "7fbc8c9aa61d2ac7e24fca7703e004a48b328671602c18adc400fe8debbb59fe"
     },
     {
       "id": "discover",
@@ -571,11 +571,11 @@
       },
       "title": "Curated food list",
       "description": "Shareable neighborhood food list with numbered crawl map, curator notes, and dish recommendations.",
-      "path": "/lists/late-noodles-on-the-westside-b6d902",
+      "path": "/lists/late-noodles-on-the-westside-202a22",
       "status": "captured",
       "httpStatus": 200,
       "file": "lists-slug/guest-desktop.png",
-      "sha256": "d2cc4fcd6a5edd166a8faf1883965dd30bad6619517f854d16a0bfcfb789843d"
+      "sha256": "0233b7deb9f3fe9040f7438fd8d5db834b818252f27eb2efda7e859149e14c31"
     },
     {
       "id": "order",
@@ -643,7 +643,7 @@
       },
       "title": "Taster profile",
       "description": "Public diner profile showing verified reviews, curated neighborhood lists, and follow controls.",
-      "path": "/people/maya-okafor-68145b",
+      "path": "/people/maya-okafor-34a9ba",
       "status": "captured",
       "httpStatus": 200,
       "file": "people-handle/guest-desktop.png",
@@ -685,7 +685,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "privacy/guest-desktop.png",
-      "sha256": "476e4ff4d7aa890f1c0071380212df3a8de414811d8eb90ae2e5e6b59a893721"
+      "sha256": "985025d742eebd41a6845709e5cb04051b012671b6602c3a12110b1a53eec421"
     },
     {
       "id": "rate",
@@ -721,7 +721,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "search/guest-desktop.png",
-      "sha256": "f6c7c956e49710e59901fb42f444239ebbea3d6265c5f84858328971a98546f9"
+      "sha256": "7dd30bb8e769aa2372ec538f84616d50049413a628661814df7279456ab29ec8"
     },
     {
       "id": "t",
@@ -753,7 +753,7 @@
       },
       "title": "Dine-in table tab",
       "description": "QR-opened shared restaurant table tab for round-by-round ordering and split-check payment.",
-      "path": "/t/391237a988314190881b9c748a46c28a",
+      "path": "/t/7438f4c51dcb43bea007c6ac2abc89c7",
       "status": "captured",
       "httpStatus": 200,
       "file": "t-code/guest-desktop.png",
@@ -776,7 +776,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "terms/guest-desktop.png",
-      "sha256": "48540912aae59ba74e14fd806c73898d909c0df2b43705e395f206055f0bf494"
+      "sha256": "ed70713423e90ea3b3746cc702d36d3902f0a8a556fabff85ee9e9a5654f8dd7"
     },
     {
       "id": "track",
@@ -795,7 +795,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "track/guest-desktop.png",
-      "sha256": "0cca90cb7277082e75cb17a8f6cb29ac16ba75355882edff46f9156968e50b29"
+      "sha256": "76af7a6550688275f38676689dad2518034d4af3d70356f076074bbb0ea5547c"
     },
     {
       "id": "farm-storefront",
@@ -894,7 +894,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "carts/guest-tablet.png",
-      "sha256": "baf68dd4239d7f02cbda289c808bb43b398c378161e69b2d6606dbd4c7f285d0"
+      "sha256": "27009b8ce57950413b6c78c7503d8f76b7ad3d694d0f0766a5058b29c11152e2"
     },
     {
       "id": "community",
@@ -914,7 +914,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "community/guest-tablet.png",
-      "sha256": "d1f535ed55b397dd6d8552641913f5c0c2a135f9cd5f3211e3bd976411bc4c9e"
+      "sha256": "9ed809e5b6d8afd9d428e1e95cf9d46c7506eb2e1c15ed67d75f05fd33891698"
     },
     {
       "id": "dashboard-marketplace",
@@ -972,7 +972,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "discover/guest-tablet.png",
-      "sha256": "a231adc2473f939e917d051810e0e7920420d68d0a8a9d268c25c087864c5a6d"
+      "sha256": "c93201417d4d677b7e5e170026248e292a97e14d032ec45bcd6f1cef51f7cca5"
     },
     {
       "id": "errors-404",
@@ -1046,11 +1046,11 @@
       },
       "title": "Curated food list",
       "description": "Shareable neighborhood food list with numbered crawl map, curator notes, and dish recommendations.",
-      "path": "/lists/late-noodles-on-the-westside-b6d902",
+      "path": "/lists/late-noodles-on-the-westside-202a22",
       "status": "captured",
       "httpStatus": 200,
       "file": "lists-slug/guest-tablet.png",
-      "sha256": "3b87053c00731d1913bb5c900619682fad10c38dbe73b73cd5c3a38bdb491eda"
+      "sha256": "6334a61def95f91c02232688aa6a655d451fb85742f9a36b72f9e7564756abdb"
     },
     {
       "id": "order",
@@ -1088,7 +1088,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "partner/guest-tablet.png",
-      "sha256": "91641b0b746a1ae3133c5ccc7c2e057877714dcfeecd6f1f7a46f47e12a99746"
+      "sha256": "7756c8673224fdcb152648d10a8634e76847a445396162ce5e0ea07fc078478d"
     },
     {
       "id": "payment-native",
@@ -1122,11 +1122,11 @@
       },
       "title": "Taster profile",
       "description": "Public diner profile showing verified reviews, curated neighborhood lists, and follow controls.",
-      "path": "/people/pia-marchetti-a91c00",
+      "path": "/people/pia-marchetti-32db19",
       "status": "captured",
       "httpStatus": 200,
       "file": "people-handle/guest-tablet.png",
-      "sha256": "4012a24a752318fccfb2396c3bd5bebf758e725b1a9eb91e2e34f7f246667ab7"
+      "sha256": "a733983f5ba34716b8d17cb32a76b357e88aa6614e9d54dbf3cd78a64ad7f650"
     },
     {
       "id": "places-slug",
@@ -1238,11 +1238,11 @@
       },
       "title": "Dine-in table tab",
       "description": "QR-opened shared restaurant table tab for round-by-round ordering and split-check payment.",
-      "path": "/t/391237a988314190881b9c748a46c28a",
+      "path": "/t/7438f4c51dcb43bea007c6ac2abc89c7",
       "status": "captured",
       "httpStatus": 200,
       "file": "t-code/guest-tablet.png",
-      "sha256": "8abda0a31e286580e760aa3e66648e2df39d069bc034fc4a55848da8f4619955"
+      "sha256": "db0798ec1ee37ca05749869109ee58476015fb24c6bd13b6fa8358ebd875fa37"
     },
     {
       "id": "terms",
@@ -1262,7 +1262,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "terms/guest-tablet.png",
-      "sha256": "b8157eb52afd0eae7096aa14c7c66ee00b8ea27010c9ddff482f0315f2d0dd26"
+      "sha256": "980f847a1515e7d7186b26fc1076c52211de211aed9ff146a2d5e24938a6fa19"
     },
     {
       "id": "track",
@@ -1282,7 +1282,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "track/guest-tablet.png",
-      "sha256": "3915200e07fb4ef6ddf8e5c3283faa4a552bd2cef984c6ea6d2f73a4e971d17b"
+      "sha256": "aed652182534afb058abc51004eb681d4f952115d151e5219e8e6021bfc02d4e"
     },
     {
       "id": "farm-storefront",
@@ -1302,7 +1302,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "farm-storefront/guest-tablet.png",
-      "sha256": "d84d57b8abf1565ab14cc258c0ff22f203b02a098560da1221ba1f0ec5f59fd0"
+      "sha256": "1cf331fd8f38c7da3775169f5259262983ea8b756486f1f1fddc9b3539362ef8"
     },
     {
       "id": "index",
@@ -1362,7 +1362,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "attribution/guest-mobile.png",
-      "sha256": "067c89a94cb497dd14223fcfbcb55cdbebd3b41ab75aa3db28ded7a5d145b76b"
+      "sha256": "b68a1144f75d8a60f905d670174cdc37c32397d95d888236c03f703614d545fa"
     },
     {
       "id": "carts",
@@ -1402,7 +1402,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "community/guest-mobile.png",
-      "sha256": "60dbbb3e92b2cbfe28c285050414533febd87bcfb58e8836e4dcec9a78185051"
+      "sha256": "75e44fe2d130be3204336b68d447deae75d0bbb85ca9f4f027f6787eeb7a8188"
     },
     {
       "id": "dashboard-marketplace",
@@ -1498,7 +1498,7 @@
       "status": "captured",
       "httpStatus": 500,
       "file": "errors-500/guest-mobile.png",
-      "sha256": "0cdf8aab35fa99df19218532c1ceacc4327bfdd90127bc8ce79b4c7350b3e7f3"
+      "sha256": "bfe56245f4e161e0b76ac370b77e8d1ccf33da7524fd7f8ac225b02cdcc5d9fe"
     },
     {
       "id": "home-kitchens",
@@ -1518,7 +1518,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "home-kitchens/guest-mobile.png",
-      "sha256": "79ffcc305494bd54b7b36bf2f47f1ddfddad0b0f281747b8b33168786510e234"
+      "sha256": "39b62d3085422d87fee9e3b6eedfa00957a5c7cafc25dda08ae744f85d08ac0e"
     },
     {
       "id": "lists-slug",
@@ -1534,11 +1534,11 @@
       },
       "title": "Curated food list",
       "description": "Shareable neighborhood food list with numbered crawl map, curator notes, and dish recommendations.",
-      "path": "/lists/late-noodles-on-the-westside-b6d902",
+      "path": "/lists/late-noodles-on-the-westside-202a22",
       "status": "captured",
       "httpStatus": 200,
       "file": "lists-slug/guest-mobile.png",
-      "sha256": "accead77858407ef7dbcdc1bac141bc9477b2ca05e56f57687a2f191ed86ef0d"
+      "sha256": "f4c2e97fccf4d26dfa65eaf33dbf6bbf4f5a41e195b282c553591c7d4358fe84"
     },
     {
       "id": "order",
@@ -1576,7 +1576,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "partner/guest-mobile.png",
-      "sha256": "44711c8eb16631de0b4402f9f05aa0954881c424dc85c3ef7daed8f59da4b476"
+      "sha256": "829f062603509ccdd015505bff3e9143b9f620f2ab681494b8ec15fe79c1afb2"
     },
     {
       "id": "payment-native",
@@ -1610,7 +1610,7 @@
       },
       "title": "Taster profile",
       "description": "Public diner profile showing verified reviews, curated neighborhood lists, and follow controls.",
-      "path": "/people/pia-marchetti-a91c00",
+      "path": "/people/pia-marchetti-32db19",
       "status": "captured",
       "httpStatus": 200,
       "file": "people-handle/guest-mobile.png",
@@ -1654,7 +1654,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "privacy/guest-mobile.png",
-      "sha256": "1c5138bbd80c88506b1f2e322156b068db6d18a970e86ce3482a188defdaa069"
+      "sha256": "48e1d0c01b0706b2dd67889c110f1b98ba80e27b7fd5e00a5e0ed39997240011"
     },
     {
       "id": "rate",
@@ -1692,7 +1692,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "search/guest-mobile.png",
-      "sha256": "106d33b1a312e5c42fb6134b397748dc397d99b7c1fa98df3b9298d84f0b4569"
+      "sha256": "86237e2c3d4169e9fb82aca284aa4e1dba683518392ac4b687d59130e60369c6"
     },
     {
       "id": "t",
@@ -1726,11 +1726,11 @@
       },
       "title": "Dine-in table tab",
       "description": "QR-opened shared restaurant table tab for round-by-round ordering and split-check payment.",
-      "path": "/t/391237a988314190881b9c748a46c28a",
+      "path": "/t/7438f4c51dcb43bea007c6ac2abc89c7",
       "status": "captured",
       "httpStatus": 200,
       "file": "t-code/guest-mobile.png",
-      "sha256": "c88acf92f0ef0b720c314907839044a515fc1d42804f8617e0adb488ac752a6a"
+      "sha256": "19a756329baed89f737555a86190511f16f37852687fe53121115c228c37e9ab"
     },
     {
       "id": "terms",
@@ -1770,7 +1770,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "track/guest-mobile.png",
-      "sha256": "b4d856fde6eafd6a8034fb5f5071c166442ee310c2a0cffeec2b7a5a421fad75"
+      "sha256": "e79f648f3a4b820d80a43d0039b1bb3237d34057246738fa2e2447c2e05ab46f"
     },
     {
       "id": "farm-storefront",
@@ -1790,7 +1790,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "farm-storefront/guest-mobile.png",
-      "sha256": "c9ce16a4c7969f7974e046d12cda454eb685a1c8c1da47386ef8eeda6aad5248"
+      "sha256": "8b2c13994e45b878241a5c2f6b316c919f6f4fac3c0724ba470e1ad8603aef0b"
     },
     {
       "id": "index",
@@ -2010,11 +2010,11 @@
       },
       "title": "Curated food list",
       "description": "Shareable neighborhood food list with numbered crawl map, curator notes, and dish recommendations.",
-      "path": "/lists/late-noodles-on-the-westside-b6d902",
+      "path": "/lists/late-noodles-on-the-westside-202a22",
       "status": "captured",
       "httpStatus": 200,
       "file": "lists-slug/guest-desktop-dark.png",
-      "sha256": "0d113025dcb25002a1cfa84b0f023323523b9b5ad1431b4eb61bc4a418e258ba"
+      "sha256": "3044d4120478ecadb11584d7f7fd3a7ad303b9b7d2a52a3819da1dd4e288f9ba"
     },
     {
       "id": "order",
@@ -2082,7 +2082,7 @@
       },
       "title": "Taster profile",
       "description": "Public diner profile showing verified reviews, curated neighborhood lists, and follow controls.",
-      "path": "/people/pia-marchetti-a91c00",
+      "path": "/people/pia-marchetti-32db19",
       "status": "captured",
       "httpStatus": 200,
       "file": "people-handle/guest-desktop-dark.png",
@@ -2192,7 +2192,7 @@
       },
       "title": "Dine-in table tab",
       "description": "QR-opened shared restaurant table tab for round-by-round ordering and split-check payment.",
-      "path": "/t/391237a988314190881b9c748a46c28a",
+      "path": "/t/7438f4c51dcb43bea007c6ac2abc89c7",
       "status": "captured",
       "httpStatus": 200,
       "file": "t-code/guest-desktop-dark.png",
@@ -2234,7 +2234,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "track/guest-desktop-dark.png",
-      "sha256": "5e2729ee9897283fc0d88110044921c97d307d350d9e5ddcd4ff830009fa86a5"
+      "sha256": "73b5f1c715c52852d511ac2fad012f803e600d8e470d5afe9f7c0aaf2f0c0fd3"
     },
     {
       "id": "farm-storefront",
@@ -2485,11 +2485,11 @@
       },
       "title": "Curated food list",
       "description": "Shareable neighborhood food list with numbered crawl map, curator notes, and dish recommendations.",
-      "path": "/lists/late-noodles-on-the-westside-b6d902",
+      "path": "/lists/late-noodles-on-the-westside-202a22",
       "status": "captured",
       "httpStatus": 200,
       "file": "lists-slug/guest-mobile-dark.png",
-      "sha256": "294701874cb87b881125f34b769817ace312a10b3407c1970be87159f658bca3"
+      "sha256": "457b777c175d020898a01e34c6d460242ccb8f22fef0da99b9cf234a227b336f"
     },
     {
       "id": "order",
@@ -2561,7 +2561,7 @@
       },
       "title": "Taster profile",
       "description": "Public diner profile showing verified reviews, curated neighborhood lists, and follow controls.",
-      "path": "/people/pia-marchetti-a91c00",
+      "path": "/people/pia-marchetti-32db19",
       "status": "captured",
       "httpStatus": 200,
       "file": "people-handle/guest-mobile-dark.png",
@@ -2677,7 +2677,7 @@
       },
       "title": "Dine-in table tab",
       "description": "QR-opened shared restaurant table tab for round-by-round ordering and split-check payment.",
-      "path": "/t/391237a988314190881b9c748a46c28a",
+      "path": "/t/7438f4c51dcb43bea007c6ac2abc89c7",
       "status": "captured",
       "httpStatus": 200,
       "file": "t-code/guest-mobile-dark.png",
@@ -2721,7 +2721,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "track/guest-mobile-dark.png",
-      "sha256": "20bb0af74623de2fac258d6db579d65ed38121817c2ea5cfd01a1171d57184a5"
+      "sha256": "0feadd9eee0c4685fbc1007505298e8f0abd70aefd2fc0bea4f7290c6475d126"
     },
     {
       "id": "farm-storefront",
@@ -2817,7 +2817,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "shares/customer-desktop.png",
-      "sha256": "4d6aa26c65b9d6ce718b8979359862b46abf5095e7cf1233cc04c219480725ff"
+      "sha256": "a6c99fac8b24431a13466f68f4a005f1f8292737222ba79f34d58683876ae44b"
     },
     {
       "id": "account",
@@ -2857,7 +2857,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "orders/customer-tablet.png",
-      "sha256": "c94a70e2e313644faa76f45d8819ba6c5eace1c3de540fd55f769fe1293136a1"
+      "sha256": "9a02759e0516b13c8f946f0da3925acea2e8383740dfc0997be917b93197af82"
     },
     {
       "id": "saved",
@@ -3152,7 +3152,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "codes-slug/merchant-desktop.png",
-      "sha256": "5f3e47ef5bfe65150810ac685ba15ed9166c25f8d99305f8e4bd440660467249"
+      "sha256": "01edd72e0ed6bd983cb616bd2b6799d321bf2b1e0de94c7d7051ddda135468d4"
     },
     {
       "id": "earnings",
@@ -3171,7 +3171,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "earnings/merchant-desktop.png",
-      "sha256": "27d639c2e9dab5564d17965a71ca4d9a5927ef2c4238822695d6495f6a9a3147"
+      "sha256": "0c14037da98e312a81b9a98a78617b8d04842f6cc2e31060f75bd51f2b6cacf0"
     },
     {
       "id": "kitchen",
@@ -3190,7 +3190,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "kitchen/merchant-desktop.png",
-      "sha256": "646182a88cab2decad642fa03b0e8df22ad20f436af3672d8fd9860229575930"
+      "sha256": "8b38c69f681f61586b7646f7fbfe2e2d554575a0b6b86b20d3ae565463d64d06"
     },
     {
       "id": "manage",
@@ -3247,7 +3247,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "menu-item/merchant-desktop.png",
-      "sha256": "03fdddb88ecba9d85109e4a461c60fa774ce28e0691fb4c602f2a238d07d17be"
+      "sha256": "4ad4a78b6890199616187a06bd42283af0f4fc9af91fc077e03b9732a1facdd7"
     },
     {
       "id": "menu-options",
@@ -3325,7 +3325,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "earnings/merchant-tablet.png",
-      "sha256": "908d08a9aec63a930191579dc140568375d2f78d8ccb13a75f553c36c824c6b9"
+      "sha256": "8954e8551e52afcc16ee0c681d2c21a367e84d294959dd1b9afc8f93d453c0c4"
     },
     {
       "id": "kitchen",
@@ -3345,7 +3345,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "kitchen/merchant-tablet.png",
-      "sha256": "cb66b5341430b8efafc9bf20a43686eb05a465d379e90329540e99d8ffb1d0b0"
+      "sha256": "b0f31bc23103e2388b0e133f28d58f725805ef3f7f1c1a4dcf14cee338bd6634"
     },
     {
       "id": "manage",
@@ -3465,7 +3465,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "codes-slug/merchant-mobile.png",
-      "sha256": "e577d03f08d5d3fd6dd3ea236a8e4fffc6560370c1431cff7bcd7133a0eb846c"
+      "sha256": "b888c8ef10dc50bcfe511c250353f76f49deccb0b881976456ad95c7f281d5d2"
     },
     {
       "id": "earnings",
@@ -3485,7 +3485,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "earnings/merchant-mobile.png",
-      "sha256": "cf4461e5ed87b9bca68dbd2d4ac35cd96d719ebb2cab66648945cb11f2b1f6a7"
+      "sha256": "b9ce22c39383f47863e2475911b2560115faa2e49700e66e650ef0c4a8a450d0"
     },
     {
       "id": "kitchen",
@@ -3505,7 +3505,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "kitchen/merchant-mobile.png",
-      "sha256": "b98ff5c450fedd1f967dc3b51d25297654daa9c7036d559e30ad5b847ecec3d1"
+      "sha256": "d4c27ed988b3c3d4d8c537812191fbaaac96f806b88daec9bd7b4ba183dad25c"
     },
     {
       "id": "manage",
@@ -3525,7 +3525,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "manage/merchant-mobile.png",
-      "sha256": "e0abae8953d806b5a776178fe0edb934aa4b075ccd8d94630447335444bd6f34"
+      "sha256": "62205fdaa92eebc3ecdd4102ab3a5b35cd7fb4000d2401680e3d46e497710b7c"
     },
     {
       "id": "menu-availability",
@@ -3585,7 +3585,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "menu-options/merchant-mobile.png",
-      "sha256": "b4c8476cba2cea176f691b8aaa49504a7eac888ebb65c6bbd7b3075d89e428a4"
+      "sha256": "3fd33753d59fbee496fd71e34f84bcd453f396a9eaea410fa12eb9ae4c620841"
     },
     {
       "id": "review-code",
@@ -3662,7 +3662,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "kitchen/merchant-desktop-dark.png",
-      "sha256": "099bf286c2ed19c9c701aad83decee4544312fca76dff3862be559455339e08b"
+      "sha256": "7317d5b3e5b8d1a0f6163ddfa59f574d7e16a5242e67a8c62672472546425d81"
     },
     {
       "id": "manage",
@@ -3976,7 +3976,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "home-kitchen-studio/home_kitchen-mobile.png",
-      "sha256": "00a089fa10144dde688cbf1edf47cb93e385ae16f4295aad6fcd9d06d4bdd1d4"
+      "sha256": "b4b97db5682df08df0c1e7a3e7febacf002684932186f4f7f1cdc32610ea1be4"
     },
     {
       "id": "home-kitchen-studio",
@@ -4015,7 +4015,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "home-kitchen-studio/home_kitchen-mobile-dark.png",
-      "sha256": "d30c3dc497e1469cffc25902b2d5f2135d2926fab1aa20aee4707da2c4813fed"
+      "sha256": "cfd5434ad2fade882ddaa2f0f2829f0226c30f091f5a5145e6929dccddf43a28"
     },
     {
       "id": "farm-studio",
@@ -4034,7 +4034,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "farm-studio/farm-desktop.png",
-      "sha256": "7c11cb4bf30a80403b97b1f8264de20a15cd2d4d39ad60d57e64956d8591ed9f"
+      "sha256": "e366fa86e0ab52499245a4ef5d4b8bc932b355a34a57795e6ddd2f80275a9eb7"
     },
     {
       "id": "farm-studio",
@@ -4054,7 +4054,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "farm-studio/farm-tablet.png",
-      "sha256": "53386c1954de5bdd7e949836eb56a3210ed43d4f3ee7354ea041151809fb11ae"
+      "sha256": "8b2254694f43581fe7ba5f847b07b474cfee3716206646b0260b42c2cb2b7f4a"
     },
     {
       "id": "farm-studio",
@@ -4074,7 +4074,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "farm-studio/farm-mobile.png",
-      "sha256": "a35d6f0ef48be5a31c906f4a940883122cea893d7a1a5c53682b8788e49b67c9"
+      "sha256": "dbef5e37d07f9f1bc2e7cfc8fcc5c426b91fe1f78304fe8c9dd8b0e431cd15fa"
     },
     {
       "id": "farm-studio",
@@ -4093,7 +4093,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "farm-studio/farm-desktop-dark.png",
-      "sha256": "ddcf22a881fe6c4804a76f9ad5ce1bda7cab9cf8e0d4b00dbf5f44b17a93ab41"
+      "sha256": "82eb2dc99a9ee73acb07e0b20838fb5437c619486b36d98ba3ec505f7fc71db6"
     },
     {
       "id": "farm-studio",
@@ -4113,7 +4113,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "farm-studio/farm-mobile-dark.png",
-      "sha256": "5ed11cf2f1aff5813d99e318d8aaad1b8c8a36b7051902761d241a00e34b73fc"
+      "sha256": "87372ca46234f7eeb6b351b87013a110ad6e4eff08b92a34a3bbae6b5f615c3b"
     },
     {
       "id": "courier",
@@ -4152,7 +4152,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "courier/courier-tablet.png",
-      "sha256": "6690fb1979e22d7ee39312861fd5f8562445e4609c213e09717c13f642edfe82"
+      "sha256": "9cc7a358097424f4d2b7e480dc3e93777358fe8589370e8b1bf6b4fc599b3afc"
     },
     {
       "id": "courier",
@@ -4172,7 +4172,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "courier/courier-mobile.png",
-      "sha256": "f76ffb13f970ad21ff44f8814d6f257688ca3b1ed5e4097e8640fd9f0ce7dd3a"
+      "sha256": "ed4e1e740d5b40b90ecd857929db45915d4fbdfb6a1e63c9e78668c71d083dda"
     },
     {
       "id": "courier",
@@ -4249,7 +4249,7 @@
       "status": "captured",
       "httpStatus": 200,
       "file": "claims/ops-desktop.png",
-      "sha256": "202479016da89923f3d3301cdccc5e3b57eb7dee6fe5f3eb6ca3e3b564c2e76f"
+      "sha256": "330f135276c3295d035baeb4bb002698c16f2cd307884f174b607dfc1c9f1028"
     },
     {
       "id": "admin",
@@ -4414,7 +4414,7 @@
     {
       "viewport": "desktop",
       "file": "film-desktop.mp4",
-      "sha256": "201d0b3b370501512e8464fbc022805094573514080cba9aafba4bf76588e885",
+      "sha256": "a5516ac746a6a6079eccb8c3504714d040368fed8ea85b886914bb1f568700ef",
       "screens": 36,
       "seconds": 72,
       "label": "Desktop",
@@ -4426,7 +4426,7 @@
     {
       "viewport": "tablet",
       "file": "film-tablet.mp4",
-      "sha256": "fa8333d08f41250d46d21263e7065299be9a1c080162b8c192769876e373e46e",
+      "sha256": "32ea3d778046fc898ce1a5f65004ad3de9b577d38231f397167f4919d63525d7",
       "screens": 36,
       "seconds": 72,
       "label": "Tablet",
@@ -4438,7 +4438,7 @@
     {
       "viewport": "mobile",
       "file": "film-mobile.mp4",
-      "sha256": "325d37bdbeaff5b9287d7387815272758af39ef70af8bf66cb5fab1cc2d911c0",
+      "sha256": "0af81345314b72920e521c184c0104f2dc1feca0574149d49c4caee629a09b1e",
       "screens": 36,
       "seconds": 72,
       "label": "Mobile",
@@ -4450,6 +4450,6 @@
   ],
   "docsPage": {
     "path": "docs/screens.md",
-    "sha256": "8b83bb42b1e0a8560d030ce4f9b1bc39e8edd7a5fee28d21c25603f14dfeab8d"
+    "sha256": "1c4e1f33125ef8d991ddc19161560de0b4249fea8d6379c7b798f26334e33004"
   }
 }
