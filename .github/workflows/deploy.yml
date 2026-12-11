@@ -615,6 +615,12 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-offline-navigation.ts "$SITE_URL"
 
+      - name: Verify hosted storefront appearance
+        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: bun tests/acceptance/storefront-theme.ts "$SITE_URL"
+
       - name: Verify the hosted Stripe sandbox
         if: steps.runtime.outputs.stripe_sandbox == 'true' && (inputs.environment || 'production') == 'production'
         env:

@@ -22,7 +22,8 @@ function expectTheme(mode: 'dark' | 'light', control: string) {
 try {
   const html = await (await fetch(origin + '/')).text()
   const bootstrap = html.indexOf('data-stx-appearance-bootstrap')
-  assert(bootstrap >= 0 && bootstrap < html.indexOf('href="/assets/styles/storefront.css"'), 'The STX appearance script runs before the storefront stylesheet')
+  const stylesheet = html.search(/<link\b[^>]*\bhref="\/assets\/styles\/storefront(?:\.stx-[a-f0-9]+)?\.css"/)
+  assert(bootstrap >= 0 && bootstrap < stylesheet, 'The STX appearance script runs before the storefront stylesheet')
 
   await systemScheme('light')
   const { identifier } = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', {
