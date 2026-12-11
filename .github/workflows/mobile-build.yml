@@ -50,6 +50,7 @@ on:
       - routes/platform-extensions.ts
       - tests/acceptance/android-*.ts
       - tests/acceptance/ios-*.ts
+      - tests/acceptance/group-order-fixture.ts
       - tests/acceptance/native-tracking.ts
       - tests/acceptance/offline-catalog.ts
   pull_request:
@@ -101,6 +102,7 @@ on:
       - routes/platform-extensions.ts
       - tests/acceptance/android-*.ts
       - tests/acceptance/ios-*.ts
+      - tests/acceptance/group-order-fixture.ts
       - tests/acceptance/native-tracking.ts
       - tests/acceptance/offline-catalog.ts
   workflow_dispatch:
@@ -380,6 +382,10 @@ jobs:
           - journey: community
             artifacts: tipami-android-community-acceptance
             readiness_path: /api/businesses/nonna-pia/questions
+            readiness_status: '200'
+          - journey: group-order
+            artifacts: tipami-android-group-order-acceptance
+            readiness_path: /api/businesses/zur-schwebenden-laterne/menu
             readiness_status: '200'
           - journey: courier
             artifacts: tipami-android-acceptance
