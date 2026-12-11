@@ -181,14 +181,14 @@ const discoverClientStrings = JSON.stringify({
               type="search"
               placeholder="{{ t('home.search_hint') }}"
               :value="query()"
-              @input="onQuery($event.target.value)"
+              @input="query.set($event.target.value)"
               class="flex-1 min-w-0 text-[17px] outline-none"
               style="background: transparent"
             >
             <button
               :if="query()"
               type="button"
-              @click="onQuery('')"
+              @click="query.set('')"
               aria-label="{{ t('discover.clear_search') }}"
               class="inline-flex flex-none items-center justify-center h-6 w-6 rounded-full hover:opacity-70 duration-300 transition-opacity"
               style="background: var(--ink-faint); color: var(--paper-raised)"
@@ -1068,7 +1068,7 @@ const discoverClientStrings = JSON.stringify({
       }
 
       function resetSearch() {
-        onQuery('')
+        query.set('')
         type.set('')
         when.set('any')
         partnersOnly.set(false)
@@ -1412,28 +1412,11 @@ const discoverClientStrings = JSON.stringify({
         return say('discover.show_closed', 'Show {count} more places outside current hours').replace('{count}', String(count))
       }
 
-      let searchTimer: ReturnType<typeof setTimeout> | undefined
       let searchRequest: AbortController | undefined
-
-      function onQuery(value: string) {
-        query.set(value)
-
-        if (!searchRemotely)
-          return
-
-        clearTimeout(searchTimer)
-        searchRequest?.abort()
-        extraCards.set([])
-
-        const term = value.trim()
-
-        if (term.length >= 3)
-          searchTimer = setTimeout(() => loadAdditionalMatches(term), 250)
-      }
-
-      async function loadAdditionalMatches(term: string) {
-        const request = new AbortController()
-        searchRequest = request
+      const additionalSearch = derived(() => {
+        const term = query().trim()
+        if (!searchRemotely || term.length < 3)
+          return ''
         const params = new URLSearchParams({
           q: term,
           lat: String(centre.latitude),
@@ -1448,7 +1431,12 @@ const discoverClientStrings = JSON.stringify({
           params.set('max_delivery_fee', String(maxDeliveryFee()))
         if (offersOnly())
           params.set('has_promo', '1')
+        return params.toString()
+      })
 
+      const loadAdditionalMatches = useDebounce(async (params: string) => {
+        const request = new AbortController()
+        searchRequest = request
         try {
           const response = await fetch(`/api/businesses?${params}`, { signal: request.signal })
           if (!response.ok)
@@ -1470,10 +1458,16 @@ const discoverClientStrings = JSON.stringify({
         catch {
           // The local results remain usable if the additional search fails.
         }
-      }
+      }, 250)
 
-      if (query())
-        onQuery(query())
+      watch(additionalSearch, (params) => {
+        searchRequest?.abort()
+        extraCards.set([])
+        if (params)
+          loadAdditionalMatches(params)
+        else
+          loadAdditionalMatches.cancel()
+      }, { immediate: true })
 
       effect(() => {
         void shown()
@@ -1500,7 +1494,6 @@ const discoverClientStrings = JSON.stringify({
       })
 
       onDestroy(() => {
-        clearTimeout(searchTimer)
         searchRequest?.abort()
         disposeMap?.()
         disposeMap = null

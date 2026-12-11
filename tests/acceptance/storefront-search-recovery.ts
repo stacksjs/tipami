@@ -18,7 +18,7 @@ try {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const request = window.fetch.bind(window);
-      const fixture = { calls: [], recovered: false };
+      const fixture = { calls: [], discover: [], recovered: false };
       window.searchFixture = fixture;
       const suggestions = (name, slug) => Response.json({ data: {
         places: [{ name, slug, icon: 'restaurant-01' }],
@@ -26,6 +26,11 @@ try {
       } });
       window.fetch = async (resource, options) => {
         const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
+        if (url.pathname === '/api/businesses' && url.searchParams.has('q')) {
+          const response = await request(resource, options);
+          fixture.discover.push({ term: url.searchParams.get('q'), maxEta: url.searchParams.get('max_eta'), status: response.status });
+          return response;
+        }
         if (url.pathname !== '/api/search/typeahead')
           return request(resource, options);
         const term = url.searchParams.get('q');
@@ -102,6 +107,20 @@ try {
       assert.equal(await expanded(), 'true')
   }
   console.log('Storefront search clears stale suggestions on mobile and desktop and recovers in English, German, and Dutch.')
+
+  await cdp.send('Page.navigate', { url: `${origin}/discover?region=los-angeles&maxEta=30&q=Il+Moro` })
+  const fastFilter = '[data-testid="filter-pill-eta"]'
+  const listing = '[data-discover-slug="il-moro"]'
+  const filteredSearches = () => cdp.evaluate<number>(`window.searchFixture?.discover.filter(read => read.term === 'Il Moro' && read.maxEta === '30' && read.status === 200).length ?? 0`)
+  await waitFor(filteredSearches, 15_000, { label: 'Discover searches the full catalog with the delivery-speed filter' })
+  assert.equal(await cdp.evaluate(`Boolean(document.querySelector(${JSON.stringify(listing)}))`), false, 'Fast delivery excludes this directory listing')
+  await click(cdp, fastFilter)
+  await waitFor(() => cdp.evaluate(`window.searchFixture?.discover.some(read => read.term === 'Il Moro' && read.maxEta === null && read.status === 200)`), 10_000, { label: 'Clearing the filter searches the full catalog again with the same query' })
+  await waitFor(() => cdp.evaluate(`document.querySelector(${JSON.stringify(listing)})?.textContent.includes('Il Moro')`), 10_000, { label: 'The broadened search displays the real listing outside the initial catalog page' })
+  await click(cdp, fastFilter)
+  await waitFor(async () => await filteredSearches() === 2, 10_000, { label: 'Restoring the filter searches again with the same query' })
+  assert.equal(await cdp.evaluate(`Boolean(document.querySelector(${JSON.stringify(listing)}))`), false, 'Restoring fast delivery excludes the listing again')
+  console.log('Discover found and filtered Il Moro as delivery-speed filters changed without retyping the search.')
 }
 finally {
   await browser.close()
