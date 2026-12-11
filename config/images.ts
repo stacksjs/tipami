@@ -20,7 +20,7 @@ export default {
     body: '@expo-google-fonts/geist/500Medium/Geist_500Medium.ttf',
   },
 
-  // The site's own paper, ink and tangerine (resources/partials/head.stx), with
+  // The site's own paper, ink and tangerine (public/assets/styles/storefront.css), with
   // the teal and peach wash of its home page, so a link preview looks like the
   // page it opens. See docs/reference/brand.md.
   background: {

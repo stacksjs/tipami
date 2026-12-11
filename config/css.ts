@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs'
  *   - `info` is teal, for facts: a rating, a time, "open now", a text link.
  *
  * The web storefront declares the same palette as CSS variables in
- * resources/partials/head.stx. Its page is white; a phone's is the cool grey a
+ * public/assets/styles/storefront.css. Its page is white; a phone's is the cool grey a
  * grouped list sits on, with white cards.
  */
 const theme: ThemeRoleOverrides = {

@@ -204,12 +204,10 @@ describe('End-to-end ordering, cart, checkout, tracking, and home flow parity (S
     expect(chromePartial).toContain('<FloatingSearchBar')
     expect(chromePartial).toContain('chromeDockLeading')
 
-    const headPartial = readFileSync(join(ROOT, 'resources/partials/head.stx'), 'utf8')
-    expect(headPartial).toContain('--stx-search-bar-background:')
-    expect(headPartial).toContain('--stx-search-bar-tint:')
-    expect(headPartial).toContain(':root[data-theme="dark"] .pickup-lower-fees')
-
     const storefrontCss = readFileSync(join(ROOT, 'public/assets/styles/storefront.css'), 'utf8')
+    expect(storefrontCss).toContain('--stx-search-bar-background:')
+    expect(storefrontCss).toContain('--stx-search-bar-tint:')
+    expect(storefrontCss).toContain(':root[data-theme="dark"] .pickup-lower-fees')
     expect(storefrontCss).toContain(':root[data-theme=\'dark\'] .tipami-toast')
 
     const gitignore = readFileSync(join(ROOT, '.gitignore'), 'utf8')

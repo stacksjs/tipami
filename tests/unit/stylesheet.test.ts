@@ -31,8 +31,8 @@ describe('the storefront stylesheet', () => {
     expect(depth).toBe(0)
     // A closing brace with nothing open ends the wrong block.
     expect(shallowest).toBe(0)
-    // A rule inside a media query is as deep as this file goes: deeper means a rule swallowed its neighbours.
-    expect(deepest).toBeLessThanOrEqual(2)
+    // Card reveals require both scroll-animation support and motion preference.
+    expect(deepest).toBeLessThanOrEqual(3)
   })
 
   test('still has the last rule of each feature that was appended to it', () => {
