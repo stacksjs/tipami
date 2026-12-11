@@ -3178,12 +3178,13 @@ test('tracking and account actions keep readable button labels in both native th
   const shopper = 'Synthetic shopper'
   const order = { id: 1, status: 'PENDING', orderType: 'PICKUP', businessName: restaurant, canPay: true, trackingToken: 'sandbox-order' }
   const cases = [
-    { name: 'Track', labels: ['Order more'] },
-    { name: 'Account', labels: ['Sign out', 'Use device language'] },
-    { name: 'Orders', labels: ['Track order'] },
+    { name: 'Track', labels: ['Order more'], content: restaurant },
+    { name: 'Account', labels: ['Sign out', 'Use device language'], content: shopper },
+    { name: 'Account', labels: ['Try again'], content: 'Could not load your account.', viewerUnavailable: true },
+    { name: 'Orders', labels: ['Track order'], content: restaurant },
   ]
   for (const colorScheme of ['light', 'dark'] as const) {
-    for (const { name, labels } of cases) {
+    for (const { name, labels, content, viewerUnavailable } of cases) {
       const screen = mountNativeScreen(code, name, {
         appURL: origin,
         apiBase: origin,
@@ -3197,14 +3198,14 @@ test('tracking and account actions keep readable button labels in both native th
         },
         api(path) {
           if (path === '/api/me')
-            return { data: { user: { name: shopper } } }
+            return viewerUnavailable ? status(503) : { data: { user: { name: shopper } } }
           if (path === '/api/orders/mine')
             return { data: [order, { ...order, id: 2, canPay: false }] }
           return { data: { ...order, business: { name: restaurant, slug: 'demo-kitchen' } } }
         },
       })
       try {
-        await screen.waitFor(() => screen.texts().includes(name === 'Account' ? shopper : restaurant), `${name} loads its visible content`)
+        await screen.waitFor(() => screen.texts().includes(content), `${name} loads its visible content`)
         for (const label of labels) {
           const buttons = () => screen.ofType('Pressable').filter(button => button.style.display !== 'none'
             && button.children.some(child => typeof child !== 'string' && child.type === 'Text' && child.children.includes(label)))

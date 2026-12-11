@@ -420,7 +420,9 @@ onMount(() => {
     </View>
     <View :if="loadFailed() && !loading()" :class="ui.card" class="gap-3 mt-4">
       <Text :class="ui.danger" :text="copy.t('native.account.load_failed')" />
-      <Button :class="ui.secondary" :title="copy.t('common.retry')" testID="native-account-retry" @click="load()" />
+      <Pressable :class="ui.secondary" testID="native-account-retry" @click="load()">
+        <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
+      </Pressable>
     </View>
     <Text :show="error() && surfaces()?.user" :text="error() && copy.t(error())" :class="ui.danger" class="mt-3 mx-4" />
 
