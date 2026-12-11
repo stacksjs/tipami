@@ -20,12 +20,17 @@ try {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const fetchOriginal = window.fetch.bind(window);
-      const calls = window.listingFixture = { reads: [], details: 0, aborted: 0 };
+      const calls = window.listingFixture = { reads: [], details: 0, superseded: 0, aborted: 0 };
       window.fetch = (resource, options) => {
         const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
         if (url.pathname === '/api/admin/listings') {
           const [q, kitchen, after] = ['q', 'kitchen', 'after'].map(name => url.searchParams.get(name));
           calls.reads.push({ q, kitchen, after });
+          if (q === 'Slow')
+            return new Promise((_, reject) => options.signal.addEventListener('abort', () => {
+              calls.superseded += 1;
+              reject(options.signal.reason);
+            }, { once: true }));
           const matched = q === 'Nook' && kitchen === 'missing';
           const name = matched ? (after ? 'Second Fixture Kitchen' : 'First Fixture Kitchen') : 'Initial Fixture Kitchen';
           const data = [{ name, slug: 'fixture-kitchen', city: 'Fixture City', type: 'restaurant', kitchenAccess: matched ? 'missing' : null }];
@@ -59,15 +64,28 @@ try {
     await click(cdp, { selector: '[data-dashboard-onboarding] button', text: 'Skip' })
   const row = (name: string) => cdp.evaluate(`document.querySelector('${listings}')?.textContent.includes(${JSON.stringify(name)})`)
   await waitFor(() => row('Initial Fixture Kitchen'), 20_000)
-  await click(cdp, `${listings} input[type=search]`)
+  const search = `${listings} input[type=search]`
+  const submit = `${listings} button[type=submit]`
+  await click(cdp, search)
+  await cdp.send('Input.insertText', { text: 'Slow' })
+  await click(cdp, submit)
+  await waitFor(() => cdp.evaluate('window.listingFixture.reads.some(read => read.q === "Slow")'), 10_000)
+  await waitFor(() => cdp.evaluate(`document.querySelector('${submit}')?.disabled`), 10_000, { label: 'The submitted search cannot be sent twice while pending' })
+  assert.equal(await cdp.evaluate(`document.querySelector('${listings} form + [role=status]')?.textContent.trim()`), 'Loading', 'Listings announces a pending search below its filters')
+
+  await click(cdp, search)
+  await cdp.evaluate(`document.querySelector('${search}').select()`)
   await cdp.send('Input.insertText', { text: 'Nook' })
   await click(cdp, `${listings} input[type=checkbox]`)
-  await click(cdp, `${listings} button[type=submit]`)
+  await waitFor(() => cdp.evaluate(`document.querySelector('${submit}')?.disabled === false`), 5_000, { label: 'Edited filters can replace a pending search' })
+  await click(cdp, submit)
+  await waitFor(() => cdp.evaluate('window.listingFixture.superseded === 1'), 10_000, { label: 'The superseded Listings request is canceled' })
   await waitFor(() => row('First Fixture Kitchen'), 15_000)
   await click(cdp, { selector: `${listings} nav button`, text: 'Next page' })
   await waitFor(() => row('Second Fixture Kitchen'), 15_000)
   assert.deepEqual(await cdp.evaluate('window.listingFixture.reads'), [
     { q: '', kitchen: null, after: null },
+    { q: 'Slow', kitchen: null, after: null },
     { q: 'Nook', kitchen: 'missing', after: null },
     { q: 'Nook', kitchen: 'missing', after: 'page-2' },
   ], 'Pagination preserves the submitted search and kitchen filter')
@@ -88,7 +106,7 @@ try {
   assert.equal(await cdp.evaluate('window.listingFixture.details'), 3, 'Retry reloads the same listing once')
   assert.ok(await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(button =>
     button.textContent.trim() === 'Save' && !button.disabled)`), 'The recovered listing is editable')
-  console.log('Marketplace Listings preserves combined filters and recovers from canceled and failed editor reads at 320px.')
+  console.log('Marketplace Listings replaces pending searches, preserves combined filters, and recovers failed editor reads at 320px.')
 }
 finally {
   await close()
