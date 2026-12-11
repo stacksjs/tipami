@@ -76,11 +76,16 @@ try {
       && document.querySelector(${JSON.stringify(retry)})?.textContent.trim()`), 12_000, { label: `${lang} shows a retry after the first tracking error` })
     assert.equal(text, label)
     assert.equal(await cdp.evaluate(`document.querySelector(${JSON.stringify(retry)})?.parentElement.querySelector('[role=status]')?.textContent.trim()`), failure)
-    const target = await cdp.evaluate<{ width: number, height: number, left: number, right: number }>(`(() => {
-      const { width, height, left, right } = document.querySelector(${JSON.stringify(retry)}).getBoundingClientRect();
+    const target = await waitFor(() => cdp.evaluate<{ width: number, height: number, left: number, right: number } | null>(`(() => {
+      const button = document.querySelector(${JSON.stringify(retry)});
+      const style = document.querySelector('link[href="/assets/styles/storefront.css"]');
+      if (document.readyState !== 'complete' || !style?.sheet || !button?.getClientRects().length)
+        return null;
+      const { width, height, left, right } = button.getBoundingClientRect();
       return { width, height, left, right };
-    })()`)
-    assert.ok(target.width >= 44 && target.height >= 44 && target.left >= 0 && target.right <= width, `${lang} has a usable Retry target on a 320px display`)
+    })()`), 10_000, { label: `${lang} Retry is laid out with the storefront stylesheet` })
+    assert.ok(target.width >= 44 && target.height >= 44 && target.left >= 0 && target.right <= width,
+      `${lang} has a usable Retry target on a 320px display, measured ${JSON.stringify(target)}`)
     const reads = await cdp.evaluate<number>('window.trackingFixture.reads')
     await cdp.evaluate('window.trackingFixture.recovered = true')
     await click(cdp, { selector: retry, text: label })
