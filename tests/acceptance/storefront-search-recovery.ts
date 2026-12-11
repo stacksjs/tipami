@@ -8,9 +8,9 @@ const input = '[data-testid="search-hub-input"]'
 const results = '[data-testid="search-hub-live"]'
 const retry = `${results} button`
 
-async function search(term: string) {
-  await click(cdp, input)
-  await cdp.evaluate(`document.querySelector('${input}').select()`)
+async function search(term: string, selector = input) {
+  await click(cdp, selector)
+  await cdp.evaluate(`document.querySelector(${JSON.stringify(selector)}).select()`)
   await cdp.send('Input.insertText', { text: term })
 }
 
@@ -77,7 +77,31 @@ try {
     await cdp.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
     assert.equal(await cdp.evaluate(`document.querySelector('${results}')?.textContent.includes('Pasta Kitchen')`), false)
   }
-  console.log('Storefront search clears stale suggestions and recovers in English, German, and Dutch.')
+
+  for (const mobile of [false, true]) {
+    const width = mobile ? 320 : 1280
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 720, deviceScaleFactor: 1, mobile })
+    await cdp.send('Page.navigate', { url: `${origin}/` })
+    const headerInput = mobile ? '.mobile-search-sheet input[type="search"]' : '.storefront-header-input'
+    if (mobile)
+      await click(cdp, 'button.header-icon-pill:has(.i-hugeicons-search-01)')
+    const group = mobile ? '.mobile-search-sheet' : '#header-search-typeahead'
+    const hasSuggestion = (name: string) => cdp.evaluate<boolean>(`Array.from(document.querySelectorAll('${group} .header-typeahead-row')).some(row => row.getClientRects().length && row.textContent.trim() === ${JSON.stringify(name)})`)
+    const expanded = () => cdp.evaluate<string>(`document.querySelector(${JSON.stringify(headerInput)}).getAttribute('aria-expanded')`)
+
+    await search('Soup', headerInput)
+    await waitFor(() => hasSuggestion('Soup Kitchen'), 10_000, { label: `${width}px header shows the first suggestions` })
+    await search('Pasta', headerInput)
+    await waitFor(() => cdp.evaluate('typeof window.searchFixture?.release === "function"'), 10_000, { label: `${width}px header requests the new query` })
+    assert.equal(await hasSuggestion('Soup Kitchen'), false, `${width}px header must hide the old suggestions while the new request is pending`)
+    if (!mobile)
+      assert.equal(await expanded(), 'false')
+    await cdp.evaluate('window.searchFixture.release()')
+    await waitFor(() => hasSuggestion('Pasta Kitchen'), 10_000, { label: `${width}px header shows the new suggestions` })
+    if (!mobile)
+      assert.equal(await expanded(), 'true')
+  }
+  console.log('Storefront search clears stale suggestions on mobile and desktop and recovers in English, German, and Dutch.')
 }
 finally {
   await browser.close()
