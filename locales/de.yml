@@ -1288,6 +1288,8 @@ marketplace:
   market_orders_invalid: Wähle einen gültigen Markt und Bestellstatus.
   market_orders_unavailable: Dieser Markt ist inaktiv oder nicht verfügbar.
   coverage_market: Markt
+  coverage_choose_market: Markt auswählen
+  coverage_market_unavailable: Dieser Markt ist nicht verfügbar. Wähle einen anderen Markt.
   coverage_available: Verfügbar
   coverage_offered: Angebot ausstehend
   coverage_delivering: Auf einer Lieferung

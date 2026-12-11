@@ -1,22 +1,12 @@
+import type { Cdp } from '@stacksjs/testing/browser'
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
 import { DEMO_OPERATOR_EMAIL, DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { dashboardOrigin } from '../../config/dashboard'
 
-const origin = new URL(Bun.argv[2] ?? dashboardOrigin).origin
-const { cdp, close } = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 700, mobile: true } })
 const listings = 'section[aria-labelledby=listing-management]'
 
-try {
-  await cdp.send('Page.navigate', { url: `${origin}/login` })
-  await waitFor(() => cdp.evaluate('Boolean(document.querySelector("form input[type=email]"))'), 15_000)
-  for (const [type, value] of [['email', DEMO_OPERATOR_EMAIL], ['password', DEMO_PASSWORD]] as const) {
-    await click(cdp, { selector: `form input[type=${type}]` })
-    await cdp.send('Input.insertText', { text: value })
-  }
-  await click(cdp, { selector: 'form button[type=submit]:not([disabled])' })
-  await waitFor(() => cdp.evaluate('location.pathname !== "/login"'), 15_000)
-
+export async function verifyMarketplaceListings(cdp: Cdp, origin: string) {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const fetchOriginal = window.fetch.bind(window);
@@ -91,9 +81,9 @@ try {
   await waitFor(() => cdp.evaluate(`document.querySelector('${submit}')?.disabled === false`), 5_000, { label: 'Edited filters can replace a pending search' })
   await click(cdp, submit)
   await waitFor(() => cdp.evaluate('window.listingFixture.superseded === 1'), 10_000, { label: 'The superseded Listings request is canceled' })
-  await waitFor(() => row('First Fixture Kitchen'), 15_000)
+  await waitFor(() => row('First Fixture Kitchen'), 15_000, { label: 'the first filtered kitchen appears' })
   await click(cdp, { selector: `${listings} nav button`, text: 'Next page' })
-  await waitFor(() => row('Second Fixture Kitchen'), 15_000)
+  await waitFor(() => row('Second Fixture Kitchen'), 15_000, { label: 'the second filtered kitchen appears' })
   assert.deepEqual(await cdp.evaluate('window.listingFixture.reads'), [
     { q: '', kitchen: null, after: null },
     { q: 'Slow', kitchen: null, after: null },
@@ -157,6 +147,37 @@ try {
   ])
   console.log('Marketplace Listings recovers search, editor reads, and concurrent edits at 320px.')
 }
-finally {
-  await close()
+
+if (import.meta.main) {
+  const origin = new URL(Bun.argv[2] ?? dashboardOrigin).origin
+  const { cdp, close } = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 700, mobile: true } })
+
+  try {
+    const loginRequests = new Set<string>()
+    let loginStatus: number | undefined
+    await cdp.send('Network.enable')
+    cdp.on('Network.requestWillBeSent', ({ requestId, request }) => {
+      if (request.method === 'POST' && new URL(request.url).pathname === '/login')
+        loginRequests.add(requestId)
+    })
+    cdp.on('Network.responseReceived', ({ requestId, response }) => {
+      if (loginRequests.has(requestId))
+        loginStatus = response.status
+    })
+    await cdp.send('Page.navigate', { url: `${origin}/login` })
+    await waitFor(() => cdp.evaluate('Boolean(document.querySelector("form input[type=email]"))'), 15_000, { label: 'Marketplace Listings sign-in form' })
+    for (const [type, value] of [['email', DEMO_OPERATOR_EMAIL], ['password', DEMO_PASSWORD]] as const) {
+      await click(cdp, { selector: `form input[type=${type}]` })
+      await cdp.send('Input.insertText', { text: value })
+    }
+    await click(cdp, { selector: 'form button[type=submit]:not([disabled])' })
+    await waitFor(() => {
+      assert(!loginStatus || loginStatus < 400, `Marketplace Listings sign-in returned HTTP ${loginStatus}`)
+      return cdp.evaluate('location.pathname !== "/login"')
+    }, 15_000, { label: 'Marketplace Listings operator signs in' })
+    await verifyMarketplaceListings(cdp, origin)
+  }
+  finally {
+    await close()
+  }
 }

@@ -1289,6 +1289,8 @@ marketplace:
   market_orders_invalid: Choose a valid market and order status.
   market_orders_unavailable: This market is inactive or unavailable.
   coverage_market: Market
+  coverage_choose_market: Choose a market
+  coverage_market_unavailable: This market is unavailable. Choose another market.
   coverage_available: Available
   coverage_offered: Offer pending
   coverage_delivering: On a delivery

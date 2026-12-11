@@ -269,7 +269,6 @@ jobs:
             sleep 2
           done
           bun tests/acceptance/marketplace-payment-review.ts "$APP_URL"
-          bun tests/acceptance/marketplace-listings.ts "$APP_URL"
 
       - name: Verify seeded account food preferences
         env:

@@ -6,11 +6,11 @@ import { unstartedAssignments } from '../Delivery/release'
 export async function courierCoverage() {
   const markets = await db.unsafe(`
     WITH dispatchable AS (${dispatchableOrders})
-    SELECT markets.id, markets.name, markets.is_active AS active,
+    SELECT markets.id, markets.slug, markets.name, markets.is_active AS active,
       (SELECT COUNT(*) FROM dispatchable WHERE dispatchable.market_id = markets.id
         AND NOT EXISTS (SELECT 1 FROM delivery_offers WHERE order_id = dispatchable.order_id AND status = 'pending')) AS waiting
     FROM markets ORDER BY markets.is_active DESC, markets.name
-  `).execute() as Array<{ id: number, name: string, active: number, waiting: number }>
+  `).execute() as Array<{ id: number, slug: string, name: string, active: number, waiting: number }>
 
   const roster = await db.unsafe(`
     SELECT couriers.id, couriers.name,

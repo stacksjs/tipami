@@ -46,6 +46,8 @@ Order links carry the selected order between **Delivery Issues**, **Order Suppor
 
 **Balances** keeps the open statement’s party and currency in the URL. Bookmark the statement to reopen it later, or use the browser’s Back button to return to the list. Changing the dashboard language or signing in again keeps the same statement selected.
 
+**Courier Coverage** keeps the selected market in the URL. Operators can share a link to that market or return to it after changing languages or signing in again. If the market is unavailable, select another market to see its courier roster and assignment controls.
+
 ## Dashboard Sidebar Configuration
 
 `config/dashboard.ts` wires Tipami's custom Marketplace navigation directly into the Stacks dashboard alongside built-in model browsers (`/models/order`, `/models/courier`, `/models/delivery-route`), commerce, marketing, analytics, and data views, while disabling unused Library and Content sections.

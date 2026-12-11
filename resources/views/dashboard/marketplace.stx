@@ -354,20 +354,21 @@ defineClientPayload({ operationLabels, showListingConnect })
   <section :if="active() === 'coverage' && !failure() && !loading()" class="mt-7" aria-labelledby="courier-coverage">
     <div class="flex flex-wrap gap-3 items-center justify-between">
       <h2 id="courier-coverage" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.coverage_title') }}</h2>
-      <Button :if="coverage()?.canInvite" variant="secondary" :disabled="working()" @click="openInvitations()">{{ t('courier_invitation.manage') }}</Button>
+      <Button :if="market() && coverage()?.canInvite" variant="secondary" :disabled="working()" @click="openInvitations()">{{ t('courier_invitation.manage') }}</Button>
     </div>
-    <p :if="!market()" class="mt-2 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.coverage_no_markets') }}</p>
+    <p :if="!coverage()?.markets.length" class="mt-2 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.coverage_no_markets') }}</p>
 
-    <div :if="market()" class="mt-4">
+    <div :if="coverage()?.markets.length" class="mt-4">
       <div class="flex flex-wrap gap-x-8 gap-y-4 items-end">
         <div class="flex flex-col gap-1.5">
           <label for="coverage-market" class="font-medium text-gray-700 text-sm dark:text-gray-200">{{ t('marketplace.coverage_market') }}</label>
-          <select id="coverage-market" x-model.number="marketId" class="text-sm rounded-lg storefront-select">
-            <option :for="entry in coverage()?.markets ?? []" x-cloak :value="entry.id">{{ entry.name }}</option>
+          <select id="coverage-market" class="text-sm rounded-lg storefront-select" :disabled="working()" @change="selectCoverageMarket($event.target.value)">
+            <option :if="!market()" value="" selected disabled>{{ t('marketplace.coverage_choose_market') }}</option>
+            <option :for="entry in coverage()?.markets ?? []" :key="entry.slug" x-cloak :value="entry.slug" :selected="market()?.slug === entry.slug">{{ entry.name }}</option>
           </select>
         </div>
 
-        <dl class="flex flex-wrap gap-x-6 gap-y-2">
+        <dl :if="market()" class="flex flex-wrap gap-x-6 gap-y-2">
           <div>
             <dt class="text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.coverage_available') }}</dt>
             <dd class="font-semibold tabular-nums text-gray-900 text-lg dark:text-white">{{ market()?.available }}</dd>
@@ -387,7 +388,8 @@ defineClientPayload({ operationLabels, showListingConnect })
         </dl>
       </div>
 
-      <p :if="!market()?.active" class="mt-4 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.coverage_inactive') }}</p>
+      <p :if="!market()" role="status" class="mt-4 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.coverage_market_unavailable') }}</p>
+      <p :if="market() && !market()?.active" class="mt-4 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.coverage_inactive') }}</p>
       <p :if="market()?.active && market()?.onShift === 0" class="mt-4 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.coverage_no_shift') }}</p>
       <p :if="market()?.active && (market()?.onShift ?? 0) > 0 && market()?.available === 0" class="mt-4 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.coverage_no_capacity') }}</p>
       <section :if="unstartedPickups().length" class="mt-6" aria-labelledby="unstarted-pickups">
@@ -402,8 +404,8 @@ defineClientPayload({ operationLabels, showListingConnect })
           </li>
         </ul>
       </section>
-      <p :if="(coverage()?.couriers.length ?? 0) === 0" class="mt-4 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.coverage_no_couriers') }}</p>
-      <ul :if="coverage()?.couriers.length" class="mt-5 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700" aria-label="{{ t('marketplace.coverage_assignments') }}">
+      <p :if="market() && (coverage()?.couriers.length ?? 0) === 0" class="mt-4 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.coverage_no_couriers') }}</p>
+      <ul :if="market() && coverage()?.couriers.length" class="mt-5 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700" aria-label="{{ t('marketplace.coverage_assignments') }}">
         <li :for="courier in coverage()?.couriers ?? []" x-cloak class="flex flex-wrap gap-3 items-center justify-between py-3">
           <div class="min-w-0">
             <p class="font-medium text-gray-900 dark:text-white">{{ courier.name }}</p>
@@ -1305,8 +1307,13 @@ const ledgerStatement = state<Statement | null>(null)
 const ledgerStatementHeading = useRef('ledgerStatementHeading')
 const loadingOlder = state(false)
 const olderFailed = state(false)
-const marketId = state(0)
-const market = derived(() => coverage()?.markets.find(entry => entry.id === marketId()) ?? null)
+const coverageMarketParam = derived(() => active() === 'coverage' ? searchParams.get('market') : undefined)
+const market = derived(() => {
+  const markets = coverage()?.markets ?? []
+  const slug = coverageMarketParam()
+  return (slug === undefined ? markets[0] : markets.find(entry => entry.slug === slug)) ?? null
+})
+const marketId = derived(() => market()?.id ?? 0)
 const unstartedPickups = derived(() => (coverage()?.assignments ?? []).filter(assignment => assignment.marketId === marketId()))
 const listingSearchParam = derived(() => active() === 'listings' ? searchParams.get('q') : undefined)
 const listingSearch = derived(() => listingSearchParam()?.trim().slice(0, 100) ?? '')
@@ -1390,6 +1397,11 @@ function select(section: string) {
     searchParams.set('section', queue)
 }
 
+function selectCoverageMarket(slug: string) {
+  if (slug !== coverageMarketParam() && coverage()?.markets.some(entry => entry.slug === slug))
+    searchParams.set('market', slug)
+}
+
 function marketplaceLanguageUrl(locale: string) {
   const query = new URLSearchParams({ section: active(), locale })
   const order = supportOrderFilter() ?? supportOrderNumber(cancellationOrderParam())
@@ -1403,6 +1415,9 @@ function marketplaceLanguageUrl(locale: string) {
   const statement = balanceStatementParam()
   if (statement !== undefined && balanceSelection())
     query.set('statement', statement)
+  const coverageMarket = coverageMarketParam()
+  if (coverageMarket !== undefined)
+    query.set('market', coverageMarket)
   return `/marketplace?${query}`
 }
 
@@ -1477,11 +1492,7 @@ async function load() {
         })
         break
       case 'coverage':
-        await receive(read<Data<Coverage>>('/api/admin/courier-coverage'), ({ data }) => {
-          coverage.set(data)
-          if (!data.markets.some(entry => entry.id === marketId()))
-            marketId.set(data.markets[0]?.id ?? 0)
-        })
+        await receive(read<Data<Coverage>>('/api/admin/courier-coverage'), ({ data }) => coverage.set(data))
         break
       case 'deliveryIssues':
         await receive(read<Data<DeliveryIssue[]>>('/api/admin/delivery-issues'), ({ data }) => deliveryIssues.set(data))
@@ -2482,7 +2493,8 @@ async function postChange(change: Operation | null, close: () => void, onFailure
 
   const section = active()
   const statement = balanceStatementParam()
-  const observingChange = () => active() === section && balanceStatementParam() === statement
+  const coverageMarket = coverageMarketParam()
+  const observingChange = () => active() === section && balanceStatementParam() === statement && coverageMarketParam() === coverageMarket
   working.set(true)
   mutationError.set('')
   notice.set(false)
@@ -2546,5 +2558,15 @@ watch([cancellationOrderParam], () => {
   cancellationOrderEdit.set(null)
   void loadCancellationPayment()
 }, { immediate: true })
+
+watch([coverageMarketParam], () => {
+  if (active() !== 'coverage')
+    return
+  task.set(null)
+  releasing.set(null)
+  closeInvitations()
+  notice.set(false)
+  mutationError.set('')
+})
 </script>
 @endsection

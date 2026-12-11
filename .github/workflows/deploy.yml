@@ -731,13 +731,9 @@ jobs:
         if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production'
         run: bun .github/scripts/verify-marketplace-styles.ts
 
-      - name: Verify Marketplace Payment Review in Chromium
+      - name: Verify Marketplace operator journeys in Chromium
         if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
         run: bun tests/acceptance/marketplace-payment-review.ts
-
-      - name: Verify Marketplace Listings in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
-        run: bun tests/acceptance/marketplace-listings.ts
 
       - name: Verify the narrow storefront in Chromium
         if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'

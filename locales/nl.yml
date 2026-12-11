@@ -1288,6 +1288,8 @@ marketplace:
   market_orders_invalid: Kies een geldige markt en bestelstatus.
   market_orders_unavailable: Deze markt is inactief of niet beschikbaar.
   coverage_market: Markt
+  coverage_choose_market: Kies een markt
+  coverage_market_unavailable: Deze markt is niet beschikbaar. Kies een andere markt.
   coverage_available: Beschikbaar
   coverage_offered: Aanbod in afwachting
   coverage_delivering: Bezig met bezorging
