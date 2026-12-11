@@ -1622,6 +1622,10 @@ function menuAnchor(name: string): string {
             </button>
           </div>
 
+          <p :if="reorderUnavailable().length > 0" role="status" data-testid="cart-reorder-unavailable" class="mt-4 text-sm">
+            {{ t('buyer_loyalty.reorder_unavailable') }} <span :text="reorderUnavailable().join(', ')"></span>
+          </p>
+
           <p :if="cartCount() === 0" class="mt-6 text-[14px]" style="color: var(--ink-soft)">{{ t('checkout.nothing_yet') }}</p>
 
           <ul :if="cartCount() > 0" class="mt-5 checkout-lines">

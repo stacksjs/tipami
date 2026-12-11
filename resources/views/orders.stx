@@ -10,6 +10,12 @@ const paymentDrawerTitle = t('orders.resume_payment')
 const historyLocale = currentLocale()
 const ordersPrefix = historyLocale === 'en' ? '' : `/${historyLocale}`
 const historyLabels = {
+  reorderError: t('buyer_loyalty.reorder_error'),
+  reorderPending: t('checkout.attempt_pending'),
+  reorderAction: t('orders_screen.reorder'),
+  loading: t('common.loading'),
+  itemOne: t('carts_screen.item_one'),
+  itemMany: t('carts_screen.item_many'),
   ...orderProgressStrings(),
   'status.refunded': t('status.refunded'),
   'status.unavailable': t('status.unavailable'),
@@ -173,7 +179,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                   <div class="min-w-0">
                     <a :href="placePath(order.businessSlug)" class="font-semibold leading-snug text-[17px] hover:opacity-70 duration-200 transition-opacity">{{ order.businessName }}</a>
                     <p class="mt-0.5 tabular-nums text-[13.5px]" style="color: var(--ink-soft)">
-                      <span :if="order.placedDate">{{ order.placedDate?.label }}</span><span :if="order.placedDate && !order.csaBox"> · </span><span :if="!order.csaBox">{{ money(order.totalCents, order.currency) }}</span><span :if="order.itemCount > 0"> · {{ order.itemCount }} {{ order.itemCount === 1 ? t('carts_screen.item_one') : t('carts_screen.item_many') }}</span>
+                      <span :if="order.placedDate">{{ order.placedDate?.label }}</span><span :if="order.placedDate && !order.csaBox"> · </span><span :if="!order.csaBox">{{ money(order.totalCents, order.currency) }}</span><span :if="order.itemCount > 0"> · {{ order.itemCount }} {{ order.itemCount === 1 ? historyLabels.itemOne : historyLabels.itemMany }}</span>
                     </p>
                   </div>
 
@@ -185,10 +191,9 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                       class="px-4 py-2 font-semibold text-[13.5px] rounded-full hover:opacity-80 transition-opacity"
                       style="background: var(--paper-sunken); color: var(--ink)"
                       :data-testid="'orders-reorder-' + order.id"
+                      :text="reorderingId() === order.id ? historyLabels.loading : historyLabels.reorderAction"
                       @click="quickReorder(order)"
-                    >
-                      {{ reorderingId() === order.id ? t('common.loading') : t('orders_screen.reorder') }}
-                    </button>
+                    >{{ t('orders_screen.reorder') }}</button>
                     <a
                       :if="(!order.canReorder || isLive(order)) && order.businessSlug"
                       :href="placePath(order.businessSlug)"
@@ -281,7 +286,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       import type { SurplusReservationView } from '../../app/Actions/Business/surplus'
       import type { TableReservationView } from '../../app/Actions/Dine/reservations'
       import { placePath } from '../functions/activity'
-      import { navigateClient, writeReorderCart } from '../functions/cart-badge'
+      import { navigateClient, openReorderBasket } from '../functions/cart-badge'
       import { filterUpcomingReservations } from '../lib/commerce-extensions'
       import { qrDataUri } from '../functions/qr'
       import { takePaymentReturn } from '../lib/order-payment'
@@ -419,15 +424,18 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         try {
           const res = await send(`/api/orders/${order.id}/reorder`, {})
           const body = await res.json().catch(() => ({}))
-          if (!res.ok || !body?.data) {
-            showToast(String(body?.message || 'Opening store menu instead.'), 'warning')
-            navigateClient(`${placePath(order.businessSlug)}#menu`)
+          if (!res.ok) {
+            showToast(String(body?.message || historyLabels.reorderError), 'warning')
             return
           }
-          const cart = body.data
-          writeReorderCart(cart.businessSlug, cart.businessName, cart.currency, cart.lines)
-          showToast(`Added ${cart.lines.length} items to your cart`, 'success')
-          navigateClient(`${placePath(cart.businessSlug)}?openCart=1#menu`)
+          const outcome = openReorderBasket(body.data)
+          if (outcome === 'pending')
+            showToast(historyLabels.reorderPending, 'warning')
+          else if (outcome === 'failed')
+            showToast(historyLabels.reorderError, 'warning')
+        }
+        catch {
+          showToast(historyLabels.reorderError, 'warning')
         }
         finally {
           reorderingId.set(null)

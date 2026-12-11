@@ -3290,6 +3290,7 @@ buyer_loyalty:
   redeemed_notice: Bonus wurde deinem Tipami-Guthaben gutgeschrieben!
   redeem_error: Stempelkarte konnte nicht eingelöst werden.
   reorder_error: Warenkorb konnte nicht neu geladen werden.
+  reorder_unavailable: 'Diese Artikel konnten nicht hinzugefügt werden:'
 
 courier_offer_extra:
   online: Online

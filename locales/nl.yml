@@ -3290,6 +3290,7 @@ buyer_loyalty:
   redeemed_notice: Beloning toegevoegd aan je Tipami-tegoed!
   redeem_error: Kon stempelkaart niet inwisselen.
   reorder_error: Kon dat winkelmandje niet opnieuw opbouwen.
+  reorder_unavailable: 'Deze artikelen konden niet worden toegevoegd:'
 
 courier_offer_extra:
   online: Online

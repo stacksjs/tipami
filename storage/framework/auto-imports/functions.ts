@@ -5,7 +5,7 @@ export { localePrefix, personPath, listPath, communityPath, placePath, agoLabel,
 export { deliveryBasemapStyle, basemapStyle, DARK, LIGHT } from '../../../resources/functions/basemap-style'
 export type { Palette } from '../../../resources/functions/basemap-style'
 export { printCurrentPage, isPageVisible, toggleFullscreenById } from '../../../resources/functions/browser-actions'
-export { readRecentSearches, saveRecentSearch, removeRecentSearch, clearRecentSearches, navigateClient, readAllActiveCarts, readStoredCartRaw, restoreStoredCartRaw, removeStoredCart, writeReorderCart, readActiveCartBadge, readTotalCartItemCount, bindSearchShortcut, focusHeaderSearch, bindEscapeOrOutsideClose, CART_CHANGED } from '../../../resources/functions/cart-badge'
+export { readRecentSearches, saveRecentSearch, removeRecentSearch, clearRecentSearches, navigateClient, readAllActiveCarts, readStoredCartRaw, restoreStoredCartRaw, removeStoredCart, openReorderBasket, readActiveCartBadge, readTotalCartItemCount, bindSearchShortcut, focusHeaderSearch, bindEscapeOrOutsideClose, CART_CHANGED } from '../../../resources/functions/cart-badge'
 export type { ActiveCartBadge } from '../../../resources/functions/cart-badge'
 export { newFlow, unansweredGroup, requestLines, groupRuleLabel, optionPriceLabel, cartHandlers, MAX_DOOR_PHOTOS, REVIEW_SECONDS, TIP_PERCENTS, STORE_TIP_CENTS, basketLine, basketLineCents, centsFrom, configuredCents, defaultChoices, menuItems, toggledChoices } from '../../../resources/functions/cart'
 export type { CartSignals, DoorPhoto, BasketStore, CheckoutStep, CheckoutSheet, PinKind } from '../../../resources/functions/cart'

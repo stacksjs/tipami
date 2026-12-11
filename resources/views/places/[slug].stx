@@ -393,6 +393,7 @@ defineClientPayload({ galleryPhotos })
       const quote = state(null)
       const placed = state(null)
       const cartError = state('')
+      const reorderUnavailable = state<string[]>([])
 
       /*
        * A group order, when this page is one: the group as the server last
@@ -456,7 +457,7 @@ defineClientPayload({ galleryPhotos })
         addDoorPhotos, removeDoorPhoto, doorPhotosLabel,
         applyPreset, isPresetActive, groupProgress, firstMissingGroup, configCrossSell, quickAddCrossSell, quickRemoveCrossSell,
         load: loadCart, dispose: disposeCart, syncFromStorage,
-      } = cartHandlers({ slug: placePoint.slug, menu, cart, cartOpen, config, checkout, addresses, quote, placed, cartError, flow, doorPhotos })
+      } = cartHandlers({ slug: placePoint.slug, menu, cart, cartOpen, config, checkout, addresses, quote, placed, cartError, reorderUnavailable, flow, doorPhotos })
 
       effect(() => {
         if (!itemOpen())

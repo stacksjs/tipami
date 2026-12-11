@@ -1,16 +1,17 @@
 <script server>
-import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { t } from '../../app/Actions/Locale/translate'
 
-const loyaltyStripPrefix = currentLocale() === 'en' ? '' : `/${currentLocale()}`
 const loyaltyStripStrings = JSON.stringify({
   'buyer_loyalty.redeemed_notice': t('buyer_loyalty.redeemed_notice'),
   'buyer_loyalty.redeem_error': t('buyer_loyalty.redeem_error'),
   'buyer_loyalty.reorder_error': t('buyer_loyalty.reorder_error'),
+  'checkout.attempt_pending': t('checkout.attempt_pending'),
   'buyer_loyalty.orders_progress': t('buyer_loyalty.orders_progress', { stamps: '{stamps}', target: '{target}', reward: '{reward}' }),
 })
 </script>
 
 <script client lang="ts">
+import { openReorderBasket } from '../functions/cart-badge'
 import { say } from '../functions/i18n'
 import { WALLET_CHANGED, apiGet, money, send } from '../functions/session'
 
@@ -24,11 +25,8 @@ const shortcuts = state<Array<{ orderId: number, businessSlug: string, businessN
 const notice = state('')
 const busySlug = state('')
 
-function localePrefix(): string {
-  const path = globalThis.location?.pathname ?? '/'
-  const match = /^\/(de|nl)(?:\/|$)/.exec(path)
-  return match ? `/${match[1]}` : ''
-}
+const reorderNotice = state('')
+const reordering = state(false)
 
 function cardProgressLabel(card: { stamps: number, targetStamps: number, rewardCents: number }): string {
   return say('buyer_loyalty.orders_progress', '{stamps} / {target} orders · {reward} reward')
@@ -77,24 +75,29 @@ async function redeemCard(slug: string) {
 }
 
 async function reorderShortcut(orderId: number) {
-  notice.set('')
+  if (reordering())
+    return
+  reordering.set(true)
+  reorderNotice.set('')
+  const failure = say('buyer_loyalty.reorder_error', 'Could not rebuild that basket.')
   try {
     const res = await send(`/api/orders/${orderId}/reorder`, {})
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
-      notice.set(json.message ?? say('buyer_loyalty.reorder_error', 'Could not rebuild that basket.'))
+      reorderNotice.set(json.message ?? failure)
       return
     }
-    if (json.data?.businessSlug) {
-      try {
-        localStorage.setItem(`tipami.reorder.${json.data.businessSlug}`, JSON.stringify(json.data.lines ?? []))
-      }
-      catch {}
-      globalThis.location.href = `${localePrefix()}/places/${encodeURIComponent(json.data.businessSlug)}?reorder=1`
-    }
+    const outcome = openReorderBasket(json.data)
+    if (outcome === 'pending')
+      reorderNotice.set(say('checkout.attempt_pending', 'We have not confirmed your order yet. Retry checkout to check whether it went through.'))
+    else if (outcome === 'failed')
+      reorderNotice.set(failure)
   }
   catch {
-    notice.set(say('buyer_loyalty.reorder_error', 'Could not rebuild that basket.'))
+    reorderNotice.set(failure)
+  }
+  finally {
+    reordering.set(false)
   }
 }
 
@@ -103,7 +106,7 @@ loadLoyaltyAndShortcuts()
 </script>
 
 <template>
-  <div :if="overview() || shortcuts().length > 0" data-i18n-strings="{{ loyaltyStripStrings }}" data-prefix="{{ loyaltyStripPrefix }}" class="mt-8 space-y-6">
+  <div :if="overview() || shortcuts().length > 0" data-i18n-strings="{{ loyaltyStripStrings }}" class="mt-8 space-y-6">
     {{-- 1-Tap Order Again Strip --}}
     <section :if="shortcuts().length > 0" aria-labelledby="quick-reorder-title">
       <h2 id="quick-reorder-title" class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('buyer_loyalty.order_again_title') }}</h2>
@@ -113,11 +116,12 @@ loadLoyaltyAndShortcuts()
             <p class="font-semibold text-[15px] truncate">{{ item.businessName }}</p>
             <p class="mt-0.5 text-[12px] truncate" style="color: var(--ink-soft)">{{ item.itemSummary }}</p>
           </div>
-          <button type="button" @click="reorderShortcut(item.orderId)" class="shrink-0 storefront-cta storefront-cta-small">
+          <button type="button" :disabled="reordering()" @click="reorderShortcut(item.orderId)" class="shrink-0 storefront-cta storefront-cta-small">
             <i class="mr-1 h-3.5 w-3.5 i-hugeicons-repeat" aria-hidden="true"></i>{{ t('buyer_loyalty.reorder') }}
           </button>
         </div>
       </div>
+      <p :if="reorderNotice()" role="status" class="mt-3 text-sm">{{ reorderNotice() }}</p>
     </section>
 
     {{-- Wallet Credit, Punch Cards, & Referral Code --}}

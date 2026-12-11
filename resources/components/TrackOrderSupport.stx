@@ -2,11 +2,14 @@
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 
 const supportLocale = currentLocale()
-defineClientPayload({ supportLocale })
+const supportReorderError = t('buyer_loyalty.reorder_error')
+const supportReorderPending = t('checkout.attempt_pending')
+defineClientPayload({ supportLocale, supportReorderError, supportReorderPending })
 </script>
 
 <script client lang="ts">
 import type { OrderIssueCategory, OrderIssueRecord } from '../../app/Actions/Order/issues'
+import { openReorderBasket } from '../functions/cart-badge'
 import { ledgerAmount } from '../functions/ledger'
 import { apiGet, send } from '../functions/session'
 import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
@@ -194,23 +197,18 @@ async function triggerReorder() {
     if (version !== supportVersion)
       return
     if (!res.ok) {
-      reorderNotice.set(json.message ?? 'Some items are currently unavailable.')
+      reorderNotice.set(json.message ?? supportReorderError)
       return
     }
-    const cart = json.data
-    if (cart?.businessSlug) {
-      try {
-        localStorage.setItem(`tipami.reorder.${cart.businessSlug}`, JSON.stringify(cart.lines ?? []))
-      }
-      catch {}
-      const prefixMatch = /^\/(de|nl)(?:\/|$)/.exec(globalThis.location?.pathname ?? '')
-      const localePrefix = prefixMatch ? `/${prefixMatch[1]}` : ''
-      globalThis.location.href = `${localePrefix}/places/${encodeURIComponent(cart.businessSlug)}?reorder=1`
-    }
+    const outcome = openReorderBasket(json.data)
+    if (outcome === 'pending')
+      reorderNotice.set(supportReorderPending)
+    else if (outcome === 'failed')
+      reorderNotice.set(supportReorderError)
   }
   catch {
     if (version === supportVersion)
-      reorderNotice.set('Could not prepare reorder. Please try again.')
+      reorderNotice.set(supportReorderError)
   }
   finally {
     if (version === supportVersion)

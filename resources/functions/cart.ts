@@ -77,6 +77,7 @@ interface StoredBasket {
   placementKey?: string
   attemptPending?: boolean
   scheduledFor?: string
+  reorderUnavailable?: string[]
 }
 
 export interface CartSignals {
@@ -94,6 +95,8 @@ export interface CartSignals {
   quote: any
   placed: any
   cartError: any
+  /** Unavailable items reported when reopening a past order. */
+  reorderUnavailable?: { set: (items: string[]) => void }
   /**
    * Where in the checkout the buyer is: the step, the open sheet and what is
    * being typed into it, and the seconds left on the review. See `newFlow`.
@@ -606,8 +609,11 @@ export function cartHandlers(page: CartSignals) {
       patch(page.checkout, 'scheduledFor', stored.scheduledFor)
     }
     editCart(lines)
-    if (search.get('openCart') === '1' && lines.length > 0)
+    if (search.get('openCart') === '1' && lines.length > 0) {
+      if (Array.isArray(stored.reorderUnavailable))
+        page.reorderUnavailable?.set(stored.reorderUnavailable.filter(item => typeof item === 'string'))
       page.cartOpen.set(true)
+    }
   }
 
   /* ---------------------------------------------------------------- rows -- */

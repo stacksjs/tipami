@@ -3292,6 +3292,7 @@ buyer_loyalty:
   redeemed_notice: Reward added to your Tipami credit wallet!
   redeem_error: Could not redeem punch card.
   reorder_error: Could not rebuild that basket.
+  reorder_unavailable: 'These items could not be added:'
 
 courier_offer_extra:
   online: Online

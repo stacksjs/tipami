@@ -3,8 +3,10 @@
  * header, multi-store Carts page, and Search Hub all see live multi-merchant
  * cart counts and subtotals from any page.
  */
+import type { ReorderCart } from '../../app/Actions/Order/reorder'
 import type { MerchantCartSnapshot, MerchantCartSummary } from '../lib/commerce-extensions'
 import { summarizeMerchantCarts, totalCartItemCount } from '../lib/commerce-extensions'
+import { placePath } from './activity'
 
 export const CART_CHANGED = 'tipami:cart-changed'
 
@@ -150,19 +152,27 @@ export function removeStoredCart(slug: string): void {
   catch {}
 }
 
-/** Write a reconstructed reorder cart directly into `tipami.cart.<slug>`. */
-export function writeReorderCart(
-  slug: string,
-  businessName: string,
-  currency: string,
-  lines: Array<{ productId: number, name: string, quantity: number, unitPriceCents: number, modifierIds: number[], modifierNames: string[], notes: string }>,
-): void {
+/** Stage the server-rebuilt basket, then open the merchant’s checkout drawer. */
+export function openReorderBasket(cart: ReorderCart): 'opened' | 'pending' | 'failed' {
+  if (!cart?.businessSlug || !Array.isArray(cart.lines) || cart.lines.length === 0)
+    return 'failed'
+
   try {
-    const payload = {
+    const storage = globalThis.localStorage
+    if (!storage)
+      return 'failed'
+
+    const key = `tipami.cart.${cart.businessSlug}`
+    const existing = JSON.parse(storage.getItem(key) ?? 'null')
+    if (existing?.attemptPending && existing.placementKey)
+      return 'pending'
+
+    storage.setItem(key, JSON.stringify({
       savedAt: Date.now(),
-      businessName,
-      currency,
-      lines: lines.map(line => ({
+      businessName: cart.businessName,
+      currency: cart.currency,
+      reorderUnavailable: cart.unavailableItems?.map(item => item.name) ?? [],
+      lines: cart.lines.map(line => ({
         productId: line.productId,
         name: line.name,
         unitCents: line.unitPriceCents,
@@ -171,11 +181,15 @@ export function writeReorderCart(
         labels: line.modifierNames,
         notes: line.notes,
       })),
-    }
-    globalThis.localStorage?.setItem(`tipami.cart.${slug}`, JSON.stringify(payload))
-    globalThis.dispatchEvent?.(new CustomEvent(CART_CHANGED))
+    }))
   }
-  catch {}
+  catch {
+    return 'failed'
+  }
+
+  globalThis.dispatchEvent?.(new CustomEvent(CART_CHANGED))
+  navigateClient(`${placePath(cart.businessSlug)}?openCart=1#menu`)
+  return 'opened'
 }
 
 export function readActiveCartBadge(): ActiveCartBadge | null {

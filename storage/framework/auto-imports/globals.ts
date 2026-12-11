@@ -33,7 +33,7 @@ declare global {
   const readStoredCartRaw: typeof autoImports.readStoredCartRaw
   const restoreStoredCartRaw: typeof autoImports.restoreStoredCartRaw
   const removeStoredCart: typeof autoImports.removeStoredCart
-  const writeReorderCart: typeof autoImports.writeReorderCart
+  const openReorderBasket: typeof autoImports.openReorderBasket
   const readActiveCartBadge: typeof autoImports.readActiveCartBadge
   const readTotalCartItemCount: typeof autoImports.readTotalCartItemCount
   const bindSearchShortcut: typeof autoImports.bindSearchShortcut
