@@ -691,6 +691,12 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-order-support.ts "$SITE_URL"
 
+      - name: Verify storefront order tracking recovery in Chromium
+        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: bun tests/acceptance/storefront-tracking-retry.ts "$SITE_URL"
+
       - name: Verify kitchen order refresh in Chromium
         if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
         env:

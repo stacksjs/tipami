@@ -64,7 +64,15 @@ const canonicalPath = '/track'
           </p>
         </div>
 
-        <div :if="!loading() && code() && !order()" class="storefront-empty" role="status">
+        <div :if="unavailable()" class="storefront-empty">
+          <i class="h-8 w-8 i-hugeicons-delivery-truck-01" aria-hidden="true"></i>
+          <p role="status">{{ t('native.tracking.load_failed') }}</p>
+          <button type="button" class="storefront-cta" data-testid="tracking-retry" :disabled="refreshing()" @click="refreshTracking()">
+            {{ t('common.retry') }}
+          </button>
+        </div>
+
+        <div :if="!loading() && !unavailable() && code() && !order()" class="storefront-empty" role="status">
           <i class="h-8 w-8 i-hugeicons-search-01" aria-hidden="true"></i>
           <p>{{ t('tracking.not_found') }}</p>
         </div>
@@ -329,6 +337,8 @@ const canonicalPath = '/track'
       type TrackingSnapshot = Awaited<ReturnType<typeof trackOrder>>
       const order = state<TrackingSnapshot>(null)
       const loading = state(true)
+      const unavailable = state(false)
+      const refreshing = state(false)
       const code = state('')
       const privacyOpen = state(false)
       const courierVisible = state(false)
@@ -427,7 +437,6 @@ const canonicalPath = '/track'
 
       let stream: ReturnType<typeof useBroadcastStream> | null = null
       let connected = false
-      let refreshing = false
       let refreshQueued = false
       let refreshTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -443,7 +452,7 @@ const canonicalPath = '/track'
         if (trackingRequest.signal.aborted)
           return
         clearTimeout(refreshTimer)
-        if (refreshing) {
+        if (refreshing()) {
           refreshQueued = true
           return
         }
@@ -481,8 +490,9 @@ const canonicalPath = '/track'
       }
 
       async function readTracking() {
-        refreshing = true
+        refreshing.set(true)
         let missing = false
+        let failed = false
 
         try {
           // With the buyer's own tokens: the order's owner is also shown, and
@@ -492,6 +502,7 @@ const canonicalPath = '/track'
             missing = true
             updateMap(null)
             order.set(null)
+            unavailable.set(false)
             loading.set(false)
           }
           else if (response.ok) {
@@ -499,6 +510,7 @@ const canonicalPath = '/track'
             if (trackingRequest.signal.aborted)
               return
             order.set(data)
+            unavailable.set(false)
             loading.set(false)
             // In the iPhone app the same reading goes to the lock screen, and
             // an order that has ended leaves its last word there.
@@ -523,15 +535,23 @@ const canonicalPath = '/track'
                 updateMap(data)
             })
           }
+          else {
+            failed = true
+          }
         }
         catch {
           // Keep the last confirmed status during a network interruption.
+          failed = true
         }
 
-        refreshing = false
+        refreshing.set(false)
         if (trackingRequest.signal.aborted)
           return
         const data = order()
+        if (failed && !data) {
+          unavailable.set(true)
+          loading.set(false)
+        }
         if (missing || finished(data)) {
           stream?.close()
           stream = null
