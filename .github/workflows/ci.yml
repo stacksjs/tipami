@@ -188,11 +188,13 @@ jobs:
       - name: Verify offline browser navigation
         run: bun tests/acceptance/storefront-offline-navigation.ts
 
+      # Keep these fixed listeners below the Linux ephemeral port range. Outbound
+      # browser connections can otherwise occupy the next suite’s API port.
       - name: Verify seeded storefront journeys
         env:
-          APP_URL: http://127.0.0.1:47247
+          APP_URL: http://127.0.0.1:17247
           APP_ENV: development
-          PORT_API: '47248'
+          PORT_API: '17248'
           DB_CONNECTION: sqlite
           DB_DATABASE_PATH: ${{ runner.temp }}/tipami-discover-acceptance.sqlite
           # This seeded storefront uses the demo checkout without a card provider.
@@ -208,7 +210,7 @@ jobs:
           ./buddy seed:demo > "$logs/seed.log" 2>&1 || { tail -n 40 "$logs/seed.log"; exit 1; }
           ./buddy dev api --no-schedule > "$logs/api.log" 2>&1 &
           api_pid=$!
-          ./buddy serve --port 47247 > "$logs/web.log" 2>&1 &
+          ./buddy serve --port 17247 > "$logs/web.log" 2>&1 &
           web_pid=$!
           trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 45); do
@@ -241,10 +243,10 @@ jobs:
       # and process-local login limits isolated from the storefront sessions.
       - name: Verify seeded Marketplace journeys
         env:
-          APP_URL: http://127.0.0.1:47249
+          APP_URL: http://127.0.0.1:17249
           APP_ENV: development
-          PORT_API: '47250'
-          PORT_DASHBOARD: '47249'
+          PORT_API: '17250'
+          PORT_DASHBOARD: '17249'
           DB_CONNECTION: sqlite
           DB_DATABASE_PATH: ${{ runner.temp }}/tipami-marketplace-acceptance.sqlite
         run: |
@@ -274,9 +276,9 @@ jobs:
 
       - name: Verify seeded account food preferences
         env:
-          APP_URL: http://127.0.0.1:47257
+          APP_URL: http://127.0.0.1:17257
           APP_ENV: development
-          PORT_API: '47258'
+          PORT_API: '17258'
           DB_CONNECTION: sqlite
           DB_DATABASE_PATH: ${{ runner.temp }}/tipami-dietary-acceptance.sqlite
         run: |
@@ -287,7 +289,7 @@ jobs:
           ./buddy seed:demo > "$logs/seed.log" 2>&1 || { tail -n 40 "$logs/seed.log"; exit 1; }
           ./buddy dev api --no-schedule > "$logs/api.log" 2>&1 &
           api_pid=$!
-          ./buddy serve --port 47257 > "$logs/web.log" 2>&1 &
+          ./buddy serve --port 17257 > "$logs/web.log" 2>&1 &
           web_pid=$!
           trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 45); do
