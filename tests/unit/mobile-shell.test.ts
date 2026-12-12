@@ -4962,6 +4962,66 @@ describe('native group orders', () => {
     }
   }, 45_000)
 
+  for (const first of ['cancellation', 'invitation']) {
+    test(`opening a group while cancelling the previous one keeps the invitation when ${first} finishes first`, async () => {
+      const nextCode = 'groupfixture0000000000bc'
+      const cancel = Promise.withResolvers<void>()
+      const invite = Promise.withResolvers<void>()
+      let cancelling = false
+      let opening = false
+      const screen = mountNativeScreen(await screens(), 'Place', {
+        appURL: origin,
+        apiBase: origin,
+        params: { slug, group: code },
+        sessionTokenKey: sessionKey,
+        secureStorage: { [sessionKey]: 'group-host-fixture', 'tipami.visitor': 'grouphostfixture' },
+        async api(path) {
+          if (path.endsWith('/menu'))
+            return menu
+          if (path === `/api/businesses/${slug}`)
+            return detail
+          if (path.startsWith(`/api/groups/${code}?`))
+            return { data: view({ viewer: 'Ada', ada: 1, ben: 0 }) }
+          if (path === `/api/groups/${code}/status`) {
+            cancelling = true
+            await cancel.promise
+            return { data: view({ viewer: 'Ada', status: 'cancelled', ada: 1, ben: 0 }) }
+          }
+          if (path.startsWith(`/api/groups/${nextCode}?`)) {
+            opening = true
+            await invite.promise
+            return { data: { ...view({ viewer: 'Ben', ada: 1, ben: 0 }), code: nextCode, hostName: 'Clara' } }
+          }
+          return { data: [] }
+        },
+      })
+      try {
+        await screen.waitFor(() => shown(screen, 'native-group-banner'), 'the host group loaded')
+        screen.press(screen.byTestID('native-group-cancel')!)
+        await screen.waitFor(() => cancelling, 'the host cancellation started')
+        screen.newParams({ slug, group: nextCode })
+        await screen.waitFor(() => opening, 'the new invitation started')
+        if (first === 'cancellation') {
+          cancel.resolve()
+          await screen.waitFor(() => !shown(screen, 'native-group-banner'), 'the previous group closed')
+        }
+        invite.resolve()
+        await screen.waitFor(() => shown(screen, 'native-group-sheet'), 'the invitation asks for a guest name')
+        cancel.resolve()
+        await screen.settle()
+        expect(shown(screen, 'native-group-sheet')).toBe(true)
+        expect(screen.texts()).toContain("You're adding to Clara's group order.")
+        screen.press(screen.byTestID('native-group-submit')!)
+        await screen.waitFor(() => screen.texts().includes('Add your name so the others know whose order this is.'), 'the old host name was cleared')
+      }
+      finally {
+        invite.resolve()
+        cancel.resolve()
+        screen.unmount()
+      }
+    }, 45_000)
+  }
+
   test('a second group invitation asks for a name and survives the first group’s delayed response', async () => {
     const nextCode = 'groupfixture0000000000bc'
     const stale = Promise.withResolvers<void>()

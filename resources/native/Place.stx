@@ -1393,9 +1393,8 @@ function enterGroup(name: string) {
 
 /** This screen stops being a group's. The basket is this buyer's own again. */
 function resetGroup() {
+  // Ending this membership must leave a newer invitation free to finish.
   groupMembership++
-  groupLinkRequest++
-  openingGroup = false
   stopGroupPoll()
   groupMyName = ''
   groupLastSent = ''
@@ -1826,6 +1825,9 @@ function clearShopper() {
   joinedShare.set(null)
   savingBasket.set(false)
   orderError.set('')
+  // Invalidate pending invitations when the shopper changes or reloads.
+  groupLinkRequest++
+  openingGroup = false
   resetGroup()
 }
 
