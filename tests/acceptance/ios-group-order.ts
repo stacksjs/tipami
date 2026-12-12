@@ -11,7 +11,7 @@ export async function prepareIosGroupOrder(origin: string) {
   const participant = createGroupOrderVisitor(origin)
   const held = Promise.withResolvers<void>()
   const checkedOldRead = Promise.withResolvers<void>()
-  const reads: number[] = []
+  const reads: { startedAt: number, respondedAt?: number }[] = []
   const groupPollMs = 5_000
   const participantName = 'Background Guest'
   let hostPath = ''
@@ -20,16 +20,41 @@ export async function prepareIosGroupOrder(origin: string) {
   let oldReadReleased = false
   let checkingOldRead = false
   let resumedAt = 0
+  let activationReturnedAt = 0
   let backgroundReads = -1
 
-  async function observe(path: string, method: string, response: Response, extendRelayTimeout: () => void) {
+  // Count starts even if a background request fails or returns after activation.
+  // Never retain the invitation path or the group's code in timing evidence.
+  function beginHostRead(path: string, method: string, startedAt: number) {
+    if (method !== 'GET' || path !== hostPath)
+      return undefined
+    const read: typeof reads[number] = { startedAt }
+    reads.push(read)
+    return read
+  }
+
+  function resumeTiming() {
+    if (!resumedAt)
+      return { backgroundReads }
+    const afterResume = reads.filter(read => read.startedAt >= resumedAt)
+    const responses = afterResume.flatMap(read => read.respondedAt === undefined ? [] : [read.respondedAt])
+    return {
+      backgroundReads,
+      // XCTest can return from activate() after the app starts its first read.
+      activationCheckpointMs: activationReturnedAt ? Math.round(activationReturnedAt - resumedAt) : null,
+      firstRequestMs: afterResume.length ? Math.round(afterResume[0]!.startedAt - resumedAt) : null,
+      resumeMs: responses.length ? Math.round(Math.min(...responses) - resumedAt) : null,
+    }
+  }
+
+  async function observe(path: string, method: string, response: Response, extendRelayTimeout: () => void, hostRead?: typeof reads[number]) {
     if (path === '/api/groups' && method === 'POST' && response.status === 201) {
       const { data } = await response.clone().json() as { data: GroupView }
       assert.match(data.code, /^[a-z0-9]{20,40}$/)
       hostPath = `/api/groups/${data.code}`
     }
-    if (path === hostPath && method === 'GET' && response.ok) {
-      reads.push(performance.now())
+    if (hostRead && response.ok) {
+      hostRead.respondedAt = performance.now()
       if (holdBeforeBackground) {
         extendRelayTimeout()
         holdBeforeBackground = false
@@ -67,6 +92,9 @@ export async function prepareIosGroupOrder(origin: string) {
         resumedAt = performance.now()
         return true
       }
+      case 'host-activated':
+        activationReturnedAt = performance.now()
+        return true
       case 'release-host-basket':
         checkingOldRead = true
         held.resolve()
@@ -121,6 +149,7 @@ export async function prepareIosGroupOrder(origin: string) {
       { command: 'home' },
       { command: 'exec', name: 'update-host-basket' },
       { command: 'activate' },
+      { command: 'exec', name: 'host-activated' },
       { command: 'scrollto', text: participantName },
       { command: 'expectexact', text: `2 × ${dish}`, seconds: 15 },
       { command: 'exec', name: 'release-host-basket' },
@@ -142,14 +171,16 @@ export async function prepareIosGroupOrder(origin: string) {
       { command: 'tapid', text: 'native-dish-add-cta' },
       { command: 'shot', name: 'second-group-order' },
     ] satisfies SimulatorStep[],
+    beginHostRead,
     observe,
     checkpoint,
+    resumeTiming,
     async verify() {
-      const firstAfterResume = reads.find(started => started >= resumedAt)
-      assert(resumedAt > 0 && firstAfterResume !== undefined && oldReadReleased)
-      const resumeMs = Math.round(firstAfterResume - resumedAt)
-      assert(resumeMs < groupPollMs, `The host must refresh before the usual five-second poll (observed ${resumeMs} ms)`)
-      return { ...await fixture.verify(), hostResume: { backgroundReads, resumeMs, guestQuantity: 2 } }
+      const timing = resumeTiming()
+      assert(resumedAt > 0 && activationReturnedAt >= resumedAt && oldReadReleased)
+      assert(timing.resumeMs != null && timing.firstRequestMs != null, 'A fresh basket request succeeded on resume')
+      assert(timing.resumeMs < groupPollMs, `The host must refresh before the usual five-second poll (observed ${timing.resumeMs} ms)`)
+      return { ...await fixture.verify(), hostResume: { ...timing, guestQuantity: 2 } }
     },
     close() {
       held.resolve()

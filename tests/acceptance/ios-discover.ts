@@ -69,7 +69,7 @@ const courier = includesJourney('courier')
   : undefined
 const traffic: { filtered: boolean, total: number, orderable: boolean }[] = []
 const restaurantTrafficRoutes = new Map<string, string>()
-const tracedRestaurant = community ? communityPlace : (localization || offline) ? localizationPlace : undefined
+const tracedRestaurant = community ? communityPlace : (localization || offline || groupOrder) ? localizationPlace : undefined
 if (tracedRestaurant) {
   restaurantTrafficRoutes.set(`GET /api/businesses/${tracedRestaurant}`, 'restaurant')
   restaurantTrafficRoutes.set(`GET /api/businesses/${tracedRestaurant}/menu`, 'menu')
@@ -91,10 +91,12 @@ if (orderSupport) {
   for (const [endpoint, label] of orderSupport.observedRoutes)
     restaurantTrafficRoutes.set(endpoint, label)
 }
-if (community) {
+if (groupOrder || community) {
   restaurantTrafficRoutes.set('GET /api/businesses', 'discover')
-  restaurantTrafficRoutes.set(`GET /api/businesses/${communityPlace}/questions`, 'questions')
   restaurantTrafficRoutes.set('GET /api/csrf', 'guest-session')
+}
+if (community) {
+  restaurantTrafficRoutes.set(`GET /api/businesses/${communityPlace}/questions`, 'questions')
   restaurantTrafficRoutes.set('POST /login', 'sign-in')
   for (const [endpoint, label] of community.observedRoutes)
     restaurantTrafficRoutes.set(endpoint, label)
@@ -198,9 +200,11 @@ const transport = Bun.serve({
     const finishAccessRequest = courier?.observeAccessRequest(incoming.pathname, request.method, headers)
     const finishStopRequest = courier?.observeStopRequest(incoming.pathname, request.method, headers)
     const startedAt = performance.now()
+    const hostRead = groupOrder?.beginHostRead(incoming.pathname, request.method, startedAt)
     const trackingRead = request.method === 'GET' && /^\/api\/orders\/track\/[^/]+$/.test(incoming.pathname)
     const receiptRead = request.method === 'GET' && incoming.pathname.startsWith('/api/orders/attempts/')
     const route = restaurantTrafficRoutes.get(`${request.method} ${incoming.pathname}`)
+      ?? (hostRead ? 'host-basket' : undefined)
       ?? (localization && trackingRead ? 'order-tracking' : localization && receiptRead ? 'order-recovery' : undefined)
     const trace: typeof restaurantTraffic[number] | undefined = route ? { route, startedAt: Date.now() } : undefined
     if (trace)
@@ -257,7 +261,7 @@ const transport = Bun.serve({
     await buyer?.observe(incoming.pathname, headers, response)
     await courier?.observe(incoming.pathname, request.method, headers, response)
     const interruptedPlacement = await localization?.observe(incoming.pathname, request.method, headers, response)
-    await groupOrder?.observe(incoming.pathname, request.method, response, () => server.timeout(request, 90))
+    await groupOrder?.observe(incoming.pathname, request.method, response, () => server.timeout(request, 90), hostRead)
     await orderSupport?.observe(incoming.pathname, request.method, response)
     const tracked = tracking ? await tracking.observe(incoming.pathname, headers, startedAt, response) : response
     const result = interruptedPlacement ?? tracked
@@ -507,6 +511,7 @@ finally {
     ...catalogCounts, traffic, verified: [...verified],
     ...(orderSupport || groupOrder ? { accountTraffic: restaurantTraffic } : {}),
     ...(offline ? { restaurantTraffic } : {}),
+    ...(groupOrder ? { hostResume: groupOrder.resumeTiming() } : {}),
     ...(community ? { communityTraffic: restaurantTraffic } : {}),
     ...(localization ? { localizationTraffic: restaurantTraffic } : {}),
   }, null, 2))
