@@ -1243,6 +1243,8 @@ describe('native buyer changes', () => {
 
   test('Saved creates private lists by default and offers explicit publication', async () => {
     const submissions: Array<{ title: string, isPublic: boolean }> = []
+    const choices = [false, true, false]
+    const saves = choices.map(() => Promise.withResolvers<{ data: { slug: string } }>())
     const screen = mountNativeScreen(await screens(), 'Saved', {
       appURL: origin,
       apiBase: origin,
@@ -1251,7 +1253,7 @@ describe('native buyer changes', () => {
       api(path, request) {
         if (path === '/api/lists' && request.method === 'POST') {
           submissions.push(JSON.parse(String(request.body)))
-          return { data: { slug: 'new-list' } }
+          return saves[submissions.length - 1].promise
         }
         return { data: [] }
       },
@@ -1259,18 +1261,26 @@ describe('native buyer changes', () => {
     const publication = () => screen.byTestID('native-saved-list-public')!
     try {
       await screen.waitFor(() => visibleButton(screen, 'New list') !== undefined, 'the buyer can create a list')
-      for (const isPublic of [false, true, false]) {
+      for (const [index, isPublic] of choices.entries()) {
         screen.press(screen.byTestID('native-saved-new-list')!)
         await screen.settle()
         expect(publication().props.accessibilityState).toEqual({ checked: false })
         if (isPublic)
           screen.press(publication())
-        const title = `List ${submissions.length + 1}`
-        screen.type(screen.byTestID('native-list-title-input')!, title)
-        await screen.settle()
-        screen.press(screen.byTestID('native-saved-list-submit')!)
-        await screen.waitFor(() => screen.byTestID('native-saved-list-submit')?.props.disabled === true, 'the list was saved and its draft reset')
-        expect(submissions.at(-1)).toEqual({ title, isPublic })
+        const title = `List ${index + 1}`
+        const submit = () => screen.byTestID('native-saved-list-submit')!
+        const input = () => screen.byTestID('native-list-title-input')!
+        screen.type(input(), title)
+        await screen.waitFor(() => submit().props.disabled === false, 'the new list is ready to submit')
+        expect(publication().props.accessibilityState).toEqual({ checked: isPublic })
+        screen.press(submit())
+        await screen.waitFor(() => submissions.length === index + 1 && submit().props.disabled === true, 'the list is saving')
+        expect(submissions[index]).toEqual({ title, isPublic })
+        expect(input().props.value).toBe(title)
+
+        saves[index].resolve({ data: { slug: `list-${index + 1}` } })
+        await screen.waitFor(() => input().props.value === '', 'the saved draft cleared')
+        expect(submit().props.disabled).toBe(true)
       }
     }
     finally {
