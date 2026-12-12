@@ -16,7 +16,7 @@ import { parseMoneyTextToCents } from '@stacksjs/commerce/modifiers'
 import { defaultChoices, TIP_PERCENTS, unansweredGroup } from '../functions/cart'
 import { nativeCheckout } from '../lib/native-checkout'
 import { nativePaymentBrowserPath, rememberNativePaymentReturn } from '../lib/native-payment-return'
-import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
+import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportMixedReturnCents, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
 import { scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -536,13 +536,15 @@ function issueStatusKey(issue: IssueLine): string {
     return 'order_support.refund_cancellation'
   if (issue.status === 'refund_settlement_review')
     return 'order_support.refund_card_review'
+  if (issue.status === 'refund_reimbursed' && !issue.reimbursement)
+    return 'order_support.reimbursement_unavailable'
   if (issue.status === 'refund_reimbursed')
     return issue.reimbursement?.method === 'external_transfer' ? 'order_support.reimbursed_external' : 'order_support.reimbursed_wallet'
   return 'order_support.report_received'
 }
 
 function issueLabel(issue: IssueLine): string {
-  const amount = issue.approvedCents > 0 && (issue.refundConfirmed || issue.status === 'credit_issued' || issue.status === 'refund_reimbursed')
+  const amount = issue.approvedCents > 0 && (issue.refundConfirmed || issue.status === 'credit_issued')
     ? ' · ' + nativeMoney(issue.approvedCents, order()?.currency === 'eur' ? '€' : '$', copy.locale)
     : ''
   return copy.t('order_support.' + issue.category) + ' · ' + copy.t(issueStatusKey(issue)) + amount
@@ -1312,6 +1314,7 @@ onMount(() => {
           <Text :show="supportReimbursedCents(issue) > 0" :text="copy.t('order_support.reimbursed_amount') + ' · ' + changeMoney(supportReimbursedCents(issue))" :class="ui.caption" />
           <Text :show="supportCardRefundUnderReview(issue) > 0" :text="copy.t('order_support.refund_card_amount') + ' · ' + changeMoney(supportCardRefundUnderReview(issue))" :class="ui.caption" />
           <Text :show="(issue.refundConfirmed || issue.status === 'refund_settlement_review' || issue.status === 'refund_reimbursed') && issue.walletRestoredCents > 0" :text="copy.t('order_support.wallet_restored') + ' · ' + changeMoney(issue.walletRestoredCents || 0)" :class="ui.caption" />
+          <Text :show="supportMixedReturnCents(issue) > 0" :text="copy.t('order_support.total_returned') + ' · ' + changeMoney(supportMixedReturnCents(issue))" :class="ui.body" />
         </View>
         <Text :show="supportNotice()" :text="supportNotice()" :class="ui.caption" testID="native-track-support-notice" />
         <View :if="supportUnavailable()" class="gap-2">

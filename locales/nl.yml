@@ -2272,6 +2272,8 @@ order_support:
   reimbursed_wallet: Vergoed als Tipami-wallet-tegoed
   reimbursed_external: Afzonderlijk vergoed
   reimbursed_amount: Vergoed bedrag
+  reimbursement_unavailable: Details van de vergoeding niet beschikbaar
+  total_returned: Totaal teruggekregen
   rejected: Melding afgewezen
 
 support_queue:

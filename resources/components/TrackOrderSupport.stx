@@ -12,7 +12,7 @@ import type { OrderIssueCategory, OrderIssueRecord } from '../../app/Actions/Ord
 import { openReorderBasket } from '../functions/cart-badge'
 import { ledgerAmount } from '../functions/ledger'
 import { apiGet, send } from '../functions/session'
-import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
+import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportMixedReturnCents, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
 
 const code = useReactiveProp('code', '')
 const order = useReactiveProp<{ status: string, currency?: string, dropoffPinCode?: string, handoff?: { mine?: boolean } } | null>('order', null)
@@ -339,7 +339,7 @@ effect(() => {
       <p :if="supportNotice() === 'credited'" role="status" class="mt-2 text-sm">{{ t('order_support.credited') }}</p>
 
       <div :if="issues().length > 0" aria-live="polite" class="mt-3 space-y-2">
-        <div :for="iss in issues()" :key="iss.id" x-cloak class="flex flex-wrap gap-2 items-center justify-between px-3.5 py-2.5 text-[13px] rounded-xl web-bg-paper web-bordered-panel">
+        <div :for="iss in issues()" :key="iss.id" :data-support-issue="iss.id" x-cloak class="flex flex-wrap gap-2 items-center justify-between px-3.5 py-2.5 text-[13px] rounded-xl web-bg-paper web-bordered-panel">
           <div>
             <span :if="iss.category === 'missing_item'">{{ t('order_support.missing_item') }}</span>
             <span :if="iss.category === 'wrong_item'">{{ t('order_support.wrong_item') }}</span>
@@ -350,7 +350,8 @@ effect(() => {
             <strong :if="iss.status === 'rejected'" class="block">{{ t('order_support.rejected') }}</strong>
             <strong :if="iss.refundConfirmed" class="block">{{ t('order_support.refund_issued') }}</strong>
             <strong :if="refundStatus(iss.status) === 'reimbursed' && iss.reimbursement?.method === 'external_transfer'" class="block">{{ t('order_support.reimbursed_external') }}</strong>
-            <strong :if="refundStatus(iss.status) === 'reimbursed' && iss.reimbursement?.method !== 'external_transfer'" class="block">{{ t('order_support.reimbursed_wallet') }}</strong>
+            <strong :if="refundStatus(iss.status) === 'reimbursed' && iss.reimbursement?.method === 'wallet_credit'" class="block">{{ t('order_support.reimbursed_wallet') }}</strong>
+            <strong :if="refundStatus(iss.status) === 'reimbursed' && !iss.reimbursement" class="block">{{ t('order_support.reimbursement_unavailable') }}</strong>
             <span :if="supportReimbursedCents(iss) > 0" class="block text-xs web-text-ink-soft">
               {{ t('order_support.reimbursed_amount') }} <span class="tabular-nums">{{ supportMoney(supportReimbursedCents(iss)) }}</span>
             </span>
@@ -361,13 +362,16 @@ effect(() => {
             <span :if="(iss.refundConfirmed || iss.status === 'refund_settlement_review' || iss.status === 'refund_reimbursed') && iss.walletRestoredCents > 0" class="block text-xs web-text-ink-soft">
               {{ t('order_support.wallet_restored') }} <span class="tabular-nums">{{ supportMoney(iss.walletRestoredCents) }}</span>
             </span>
+            <span :if="supportMixedReturnCents(iss) > 0" class="block font-medium">
+              {{ t('order_support.total_returned') }} <span class="tabular-nums">{{ supportMoney(supportMixedReturnCents(iss)) }}</span>
+            </span>
             <strong :if="refundStatus(iss.status) === 'pending'" class="block">{{ t('order_support.refund_pending') }}</strong>
             <strong :if="refundStatus(iss.status) === 'review'" class="block">{{ t('order_support.refund_review') }}</strong>
             <strong :if="refundStatus(iss.status) === 'failed'" class="block">{{ t('order_support.refund_failed') }}</strong>
             <strong :if="refundStatus(iss.status) === 'cancellation'" class="block">{{ t('order_support.refund_cancellation') }}</strong>
             <strong :if="!iss.refundConfirmed && iss.status !== 'credit_issued' && iss.status !== 'rejected' && refundStatus(iss.status) === 'received'" class="block">{{ t('order_support.report_received') }}</strong>
           </div>
-          <span :if="iss.approvedCents > 0 && (iss.refundConfirmed || iss.status === 'credit_issued' || iss.status === 'refund_reimbursed')" class="font-medium tabular-nums web-text-accent">{{ supportMoney(iss.approvedCents) }}</span>
+          <span :if="iss.approvedCents > 0 && (iss.refundConfirmed || iss.status === 'credit_issued')" class="font-medium tabular-nums web-text-accent">{{ supportMoney(iss.approvedCents) }}</span>
         </div>
       </div>
 

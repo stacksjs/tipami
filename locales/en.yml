@@ -2274,6 +2274,8 @@ order_support:
   reimbursed_wallet: Reimbursed as Tipami wallet credit
   reimbursed_external: Reimbursed separately
   reimbursed_amount: Reimbursed amount
+  reimbursement_unavailable: Reimbursement details unavailable
+  total_returned: Total returned
   rejected: Report declined
 
 support_queue:

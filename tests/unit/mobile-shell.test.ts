@@ -2946,7 +2946,10 @@ describe('live native order tracking', () => {
     }
   }, 30_000)
 
-  test('a cancelled receipt refreshes a late card refund failure and keeps the restored wallet amount', async () => {
+  test.each([
+    ['wallet_credit', 'Reimbursed as Tipami wallet credit'],
+    ['external_transfer', 'Reimbursed separately'],
+  ])('a cancelled receipt refreshes a late card refund failure and separates %s from restored wallet funds', async (method, label) => {
     const supportTimerId = -2
     let checkSupport: (() => void) | undefined
     let issueStatus = 'refunded'
@@ -2985,7 +2988,7 @@ describe('live native order tracking', () => {
               id: 7, category: 'missing_item', status: issueStatus, approvedCents: 450, walletRestoredCents: 125,
               refundConfirmed: issueStatus === 'refunded',
               reimbursement: issueStatus === 'refund_reimbursed'
-                ? { method: 'wallet_credit', amountCents: 325, currency: 'eur', reimbursedAt: '2026-12-09T12:00:00.000Z' }
+                ? { method, amountCents: 325, currency: 'eur', reimbursedAt: '2026-12-09T12:00:00.000Z' }
                 : null,
             }],
             canReport: false,
@@ -3012,8 +3015,10 @@ describe('live native order tracking', () => {
 
       issueStatus = 'refund_reimbursed'
       checkSupport!()
-      await screen.waitFor(() => screen.texts().includes('Missing item · Reimbursed as Tipami wallet credit · €4.50'), 'the receipt shows the verified reimbursement outcome')
+      await screen.waitFor(() => screen.texts().includes(`Missing item · ${label}`), 'the receipt shows the verified reimbursement outcome')
       expect(screen.texts()).toContain('Reimbursed amount · €3.25')
+      expect(screen.texts()).toContain('Total returned · €4.50')
+      expect(screen.texts()).not.toContain(`Missing item · ${label} · €4.50`)
       expect(screen.texts()).toContain('Returned to your wallet · €1.25')
       expect(screen.texts()).not.toContain('Card refund amount · €3.25')
       await screen.waitFor(() => !checkSupport, 'the receipt stops polling once reimbursement is confirmed')

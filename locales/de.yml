@@ -2272,6 +2272,8 @@ order_support:
   reimbursed_wallet: Als Tipami-Guthaben erstattet
   reimbursed_external: Separat erstattet
   reimbursed_amount: Erstatteter Betrag
+  reimbursement_unavailable: Details zur Erstattung nicht verfügbar
+  total_returned: Insgesamt zurückerhalten
   rejected: Meldung abgelehnt
 
 support_queue:

@@ -18,12 +18,17 @@ export function supportReimbursedCents(issue: RefundIssue): number {
   if (issue.status !== 'refund_reimbursed')
     return 0
   const amount = issue.reimbursement?.amountCents
-  if (Number.isSafeInteger(amount) && Number(amount) > 0)
-    return Number(amount)
-  const { approvedCents, walletRestoredCents } = issue
-  if (!Number.isSafeInteger(approvedCents) || !Number.isSafeInteger(walletRestoredCents) || walletRestoredCents < 0)
+  return Number.isSafeInteger(amount) && Number(amount) > 0 ? Number(amount) : 0
+}
+
+// Only show a combined total when both recorded payments reconcile.
+export function supportMixedReturnCents(issue: RefundIssue): number {
+  const replacement = supportReimbursedCents(issue)
+  const restored = issue.walletRestoredCents
+  if (!replacement || !Number.isSafeInteger(restored) || restored <= 0)
     return 0
-  return Math.max(0, approvedCents - walletRestoredCents)
+  const total = replacement + restored
+  return Number.isSafeInteger(total) && total === issue.approvedCents ? total : 0
 }
 
 export function supportRefreshDelay(issues: RefundIssue[]): number | undefined {

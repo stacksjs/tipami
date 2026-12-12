@@ -24,6 +24,14 @@ try {
           return answer({ data: { open: false, messages: [] } });
         if (pathname === '/api/orders/support-fixture/issues') {
           window.issueReads.push(performance.now());
+          if (location.search.includes('receipt=mixed')) {
+            const issue = { status: 'refund_reimbursed', category: 'missing_item', refundConfirmed: false };
+            return answer({ data: [
+              { ...issue, id: 2, approvedCents: 450, walletRestoredCents: 125, reimbursement: { method: 'external_transfer', amountCents: 325 } },
+              { ...issue, id: 3, approvedCents: 766, walletRestoredCents: 0, reimbursement: { method: 'wallet_credit', amountCents: 766 } },
+              { ...issue, id: 4, approvedCents: 550, walletRestoredCents: 0, reimbursement: null },
+            ] });
+          }
           const status = window.issueReads.length === 1 ? 'refund_pending' : 'rejected';
           return answer({ data: [{ id: 1, status, category: 'missing_item', approvedCents: 200, walletRestoredCents: 0, refundConfirmed: false }] });
         }
@@ -31,9 +39,32 @@ try {
       };
     })()`,
   })
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: true })
+  for (const [locale, external, wallet, restored, total, unavailable] of [
+    ['en', 'Reimbursed separately', 'Reimbursed as Tipami wallet credit', 'Returned to your wallet', 'Total returned', 'Reimbursement details unavailable'],
+    ['de', 'Separat erstattet', 'Als Tipami-Guthaben erstattet', 'Guthaben zurückgebucht', 'Insgesamt zurückerhalten', 'Details zur Erstattung nicht verfügbar'],
+    ['nl', 'Afzonderlijk vergoed', 'Vergoed als Tipami-wallet-tegoed', 'Terug in je wallet', 'Totaal teruggekregen', 'Details van de vergoeding niet beschikbaar'],
+  ] as const) {
+    await cdp.send('Page.navigate', { url: `${origin}/${locale}/track?code=support-fixture&receipt=mixed` })
+    const text = (id: number) => cdp.evaluate<string>(`document.querySelector('[data-support-issue="${id}"]')?.innerText || ''`)
+    await waitFor(async () => (await text(2)).includes(external), 20_000, { label: `${locale} reimbursement receipt` })
+    const mixed = await text(2)
+    const amount = (cents: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', currencyDisplay: 'narrowSymbol' }).format(cents / 100)
+    assert.ok(mixed.includes(amount(325)))
+    assert.ok(mixed.includes(restored) && mixed.includes(amount(125)))
+    assert.ok(mixed.includes(total) && mixed.split(amount(450)).length === 2)
+    const single = await text(3)
+    assert.ok(single.includes(wallet) && single.split(amount(766)).length === 2)
+    assert.ok(!single.includes(restored) && !single.includes(total))
+    const missing = await text(4)
+    assert.ok(missing.includes(unavailable) && !missing.includes(wallet) && !missing.includes(amount(550)))
+    assert.equal(await cdp.evaluate('document.documentElement.scrollWidth'), 320)
+  }
+  console.log('Receipts separate replacement payments from wallet restoration in English, German and Dutch.')
+
   const readTimes = () => cdp.evaluate<number[]>('window.issueReads ?? []')
   await cdp.send('Page.navigate', { url: `${origin}/track?code=support-fixture` })
-  await waitFor(async () => (await readTimes()).length >= 1, 20_000, { label: 'tracking fetches support for the order owner' })
+  await waitFor(() => cdp.evaluate('location.search === "?code=support-fixture" && window.issueReads?.length >= 1'), 20_000, { label: 'tracking fetches support for the order owner' })
   await Bun.sleep(1000)
   assert.equal((await readTimes()).length, 1, 'Loading the first issue does not immediately trigger another request')
 
