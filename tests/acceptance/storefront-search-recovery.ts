@@ -81,10 +81,22 @@ try {
   for (const mobile of [false, true]) {
     const width = mobile ? 320 : 1280
     await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 720, deviceScaleFactor: 1, mobile })
+    // Resizing exposes the mobile button on the outgoing desktop document.
+    // Both visits use the same URL, so wait for the new document's header.
+    const previous = await cdp.evaluate<number>('performance.timeOrigin')
     await cdp.send('Page.navigate', { url: `${origin}/` })
     const headerInput = mobile ? '.mobile-search-sheet input[type="search"]' : '.storefront-header-input'
-    if (mobile)
-      await click(cdp, 'button.header-icon-pill:has(.i-hugeicons-search-01)')
+    const toggle = 'button.header-icon-pill:has(.i-hugeicons-search-01)'
+    const control = JSON.stringify(mobile ? toggle : headerInput)
+    await waitFor(() => cdp.evaluate(`
+      performance.timeOrigin !== ${previous}
+      && document.readyState !== 'loading'
+      && document.querySelector(${control})?.getAttribute('aria-expanded') === 'false'
+    `), 15_000, { label: `${width}px search is ready in the new document` })
+    if (mobile) {
+      await click(cdp, toggle)
+      await waitFor(() => cdp.evaluate(`document.querySelector(${control})?.getAttribute('aria-expanded') === 'true'`), 10_000, { label: 'The mobile search button opens the sheet' })
+    }
     const group = mobile ? '.mobile-search-sheet' : '#header-search-typeahead'
     const hasSuggestion = (name: string) => cdp.evaluate<boolean>(`Array.from(document.querySelectorAll('${group} .header-typeahead-row')).some(row => row.getClientRects().length && row.textContent.trim() === ${JSON.stringify(name)})`)
     const expanded = () => cdp.evaluate<string>(`document.querySelector(${JSON.stringify(headerInput)}).getAttribute('aria-expanded')`)
