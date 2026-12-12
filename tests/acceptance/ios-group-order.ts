@@ -112,8 +112,11 @@ export async function prepareIosGroupOrder(origin: string) {
       { command: 'tapid', text: 'native-group-submit' },
       { command: 'expectexact', text: 'Copy', seconds: 15 },
       { command: 'tapexact', text: 'Copy' },
-      { command: 'absentid', text: 'ShareSheet.RemoteContainerView' },
+      // Copy dismisses the system sheet asynchronously. Verify the host can
+      // reach Share again, then check that UIKit removed the outgoing sheet.
       { command: 'expectid', text: 'native-group-banner', seconds: 25 },
+      { command: 'scrollto', text: 'native-group-share' },
+      { command: 'absentid', text: 'ShareSheet.RemoteContainerView' },
       { command: 'exec', name: 'hold-host-basket' },
       { command: 'home' },
       { command: 'exec', name: 'update-host-basket' },
