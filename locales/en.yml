@@ -1187,6 +1187,16 @@ courier_invitation:
   expires: "Expires"
 
 marketplace:
+  summary:
+    overview: Overview
+    open_work: Open work
+    updated: Updated
+    deliveryIssues: Interrupted deliveries
+    orderSupport: Buyer reports needing review
+    farmBoxHolds: Farm boxes on hold
+    claims: Business claims awaiting approval
+    reviewFlags: Flagged reviews
+    empty: No open items in these queues.
   listing_pages: Listing pages
   listing_page: "Page {page}"
   previous_listing_page: Previous page

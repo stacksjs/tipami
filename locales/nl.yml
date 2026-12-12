@@ -1186,6 +1186,16 @@ courier_invitation:
   expires: "Verloopt"
 
 marketplace:
+  summary:
+    overview: Overzicht
+    open_work: Openstaande taken
+    updated: Bijgewerkt
+    deliveryIssues: Onderbroken bezorgingen
+    orderSupport: Te beoordelen klantmeldingen
+    farmBoxHolds: Boerderijboxen in de wacht
+    claims: Openstaande bedrijfsclaims
+    reviewFlags: Gemelde reviews
+    empty: Geen openstaande taken in deze wachtrijen.
   listing_pages: Pagina’s met vermeldingen
   listing_page: "Pagina {page}"
   previous_listing_page: Vorige pagina

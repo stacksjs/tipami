@@ -355,6 +355,9 @@ export async function listOrderIssues(
   }
 }
 
+export const supportNeedsAttention = "status IN ('needs_review', 'refund_review', 'refund_uncertain', 'refund_failed', 'refund_settlement_review')"
+export const supportProcessing = "status IN ('refund_pending', 'refund_processing')"
+
 export async function openAdminOrderIssues(includeResolved = false, orderId?: number) {
   const rows = await db.unsafe(`
     WITH support_issues AS (
@@ -397,7 +400,7 @@ export async function openAdminOrderIssues(includeResolved = false, orderId?: nu
       ORDER BY history_at DESC, id DESC ${orderId === undefined ? 'LIMIT 20' : ''}
     )
     SELECT *, id IN (SELECT id FROM recent_resolutions) AS recent_resolution FROM support_issues
-    WHERE status IN ('needs_review', 'refund_pending', 'refund_processing', 'refund_review', 'refund_uncertain', 'refund_failed', 'refund_settlement_review')
+    WHERE (${supportNeedsAttention} OR ${supportProcessing})
       OR (
         status IN ('auto_approved', 'refunded') AND resolution_type = 'refund'
         AND stripe_refund_id IS NULL AND wallet_restored_cents = 0 AND ledger_only = 1

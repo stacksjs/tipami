@@ -5,6 +5,7 @@ import { dashboardOrigin } from '../../config/dashboard'
 import { verifyMarketplaceBalances } from './marketplace-balances'
 import { verifyMarketplaceCoverage } from './marketplace-coverage'
 import { verifyMarketplaceListings } from './marketplace-listings'
+import { verifyMarketplaceOverview } from './marketplace-overview'
 
 const origin = new URL(Bun.argv[2] ?? dashboardOrigin).origin
 const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 700, mobile: true } })
@@ -51,6 +52,7 @@ try {
   })
   await cdp.send('Page.navigate', { url: `${origin}/login` })
   await signIn()
+  await verifyMarketplaceOverview(cdp, origin)
 
   const support = await cdp.evaluate<{ status: number, hasQueue: boolean }>(`(async () => {
     const response = await fetch('/api/admin/issues?includeResolved=1', { cache: 'no-store' });

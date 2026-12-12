@@ -15,6 +15,7 @@ export const actions = {
   'Actions/Admin/foursquare-crosscheck': '../../../app/Actions/Admin/foursquare-crosscheck.ts',
   'Actions/Admin/guards': '../../../app/Actions/Admin/guards.ts',
   'Actions/Admin/listing-merge': '../../../app/Actions/Admin/listing-merge.ts',
+  'Actions/Admin/marketplace-overview': '../../../app/Actions/Admin/marketplace-overview.ts',
   'Actions/Auth/SocialCallbackAction': '../../../app/Actions/Auth/SocialCallbackAction.ts',
   'Actions/Business/attribution': '../../../app/Actions/Business/attribution.ts',
   'Actions/Business/business-hours': '../../../app/Actions/Business/business-hours.ts',

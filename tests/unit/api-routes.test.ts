@@ -832,6 +832,7 @@ describe('what is closed to a stranger', () => {
     ['POST', '/manage/a-shop/hours'],
     ['POST', '/manage/a-shop/fulfilment'],
     ['GET', '/admin/guards'],
+    ['GET', '/admin/marketplace-overview'],
     ['GET', '/admin/listings'],
     ['GET', '/admin/listings/a-shop/details'],
     ['POST', '/admin/listings/a-shop/details'],
@@ -2979,6 +2980,7 @@ describe('what a signed-in stranger still may not do', () => {
 
     const token = await signIn(['admin'])
     const issues = await get('/admin/delivery-issues', { authorization: `Bearer ${token}` })
+    expect((await get('/admin/marketplace-overview', { authorization: `Bearer ${token}` })).body.data.deliveryIssues).toBe(1)
     expect(issues.status).toBe(200)
     expect(issues.body.data).toMatchObject([{
       orderId, businessName: 'A Shop', courierName: 'A Courier', type: 'pickup', reason: 'Closed kitchen',
@@ -3207,7 +3209,9 @@ describe('what a signed-in stranger still may not do', () => {
     const response = await route.handleRequest(new Request(`http://localhost${queue}`, { headers: operator }))
     expect(response?.headers.get('cache-control')).toBe('private, no-store')
     expect((await read(response)).body.data).toMatchObject([{ businessName: 'A Shop', reason: 'spam', reviewTitle: 'An advert' }])
+    expect((await get('/admin/marketplace-overview', operator)).body.data.reviewFlags).toBe(1)
     expect((await post(decision, { decision: 'hide_review' }, operator)).body.data.status).toBe('hidden')
+    expect((await get('/admin/marketplace-overview', operator)).body.data.reviewFlags).toBe(0)
     expect((await get(queue, operator)).body.data).toEqual([])
     expect((await get('/businesses/a-shop/reviews')).body.data.reviews.map((review: { title: string }) => review.title)).toEqual(['Great food'])
     assertDatabaseHas('businesses', { id: businessId, rating_average: 5, rating_count: 1 })
@@ -3249,6 +3253,13 @@ describe('what a signed-in stranger still may not do', () => {
     const withResolved = `${queue}?includeResolved=1`
     const operator = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
     const merchant = { authorization: `Bearer ${await signIn(['merchant'])}` }
+    const overview = '/admin/marketplace-overview'
+    expect((await get(overview, merchant)).status).toBe(403)
+    const summary = await route.handleRequest(new Request(`http://localhost${overview}`, { headers: operator }))
+    expect(summary?.headers.get('cache-control')).toBe('private, no-store')
+    expect((await read(summary)).body.data).toEqual({
+      deliveryIssues: 0, orderSupport: 3, processing: 0, farmBoxHolds: 0, claims: 0, reviewFlags: 0,
+    })
     expect((await get(queue)).status).toBe(401)
     expect((await get(queue, merchant)).status).toBe(403)
     expect((await get(withResolved, merchant)).status).toBe(403)
@@ -3279,6 +3290,7 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post(`${queue}/${pending}/decide`, { decision: 'approve_refund' }, operator)).status).toBe(422)
     expect((await get(queue, operator)).body.data.map((row: { status: string }) => row.status))
       .toEqual(['refund_pending', 'refund_processing', 'auto_approved', 'refund_failed'])
+    expect((await get(overview, operator)).body.data).toMatchObject({ orderSupport: 1, processing: 2 })
     const [accountId] = database.seed('business_connect_accounts', [{
       uuid: crypto.randomUUID(), business_id: businessId, country: 'DE', stripe_account_id: 'acct_supportTest',
     }])

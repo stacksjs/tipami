@@ -57,6 +57,7 @@ import { can, canActOnBusiness, canReadStatement, courierFor, viewerFor } from '
 import { meState } from '../app/Actions/Account/surfaces'
 import { catalogLocale, currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
 import { dashboardLanguages } from '../config/dashboard'
+import { marketplaceOverview } from '../app/Actions/Admin/marketplace-overview'
 import { runGuards } from '../app/Actions/Admin/guards'
 import { storefrontOrigin } from '../app/Actions/Request/context'
 import { claims, decideClaim, searchClaimableBusinesses, submitClaim, submitNewBusinessAndClaim } from '../app/Actions/Claim/claims'
@@ -2110,6 +2111,15 @@ route.post('/manage/{slug}/profile', async (request: any) => {
     return response.json({ message: result.reason }, 422)
 
   return Response.json({ data: { ok: true, prepTimeMinutes: result.prepTimeMinutes, deliveryRadiusMeters: result.deliveryRadiusMeters } }, { headers: { 'Cache-Control': 'private, no-store' } })
+})
+
+route.get('/admin/marketplace-overview', async (request: any) => {
+  const viewer = await viewerOf(request)
+  if (!can(viewer, 'deliveries.read.issues') || !can(viewer, 'payments.review')
+    || !can(viewer, 'shares.review_holds') || !can(viewer, 'claims.read') || !can(viewer, 'listings.curate'))
+    return refuse(viewer)
+
+  return Response.json({ data: await marketplaceOverview() }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 /**

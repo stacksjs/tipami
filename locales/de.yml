@@ -1186,6 +1186,16 @@ courier_invitation:
   expires: "Gültig bis"
 
 marketplace:
+  summary:
+    overview: Übersicht
+    open_work: Offene Aufgaben
+    updated: Aktualisiert
+    deliveryIssues: Unterbrochene Lieferungen
+    orderSupport: Kundenmeldungen zur Prüfung
+    farmBoxHolds: Zurückgestellte Hofkisten
+    claims: Anträge auf Inhaberschaft
+    reviewFlags: Gemeldete Bewertungen
+    empty: Keine offenen Aufgaben in diesen Bereichen.
   listing_pages: Eintragsseiten
   listing_page: "Seite {page}"
   previous_listing_page: Vorherige Seite

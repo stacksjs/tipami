@@ -74,16 +74,20 @@ export async function flagReview(
   }, sqliteWriteOptions())
 }
 
+export const pendingFlagRows = `
+    FROM review_flags rf
+    JOIN business_reviews br ON br.id = rf.business_review_id
+    JOIN businesses b ON b.id = br.business_id
+    WHERE rf.status = 'pending'
+`
+
 export async function pendingReviewFlags(): Promise<ReviewFlagRecord[]> {
   const rows = await db.unsafe(`
     SELECT
       rf.id, rf.uuid, rf.business_review_id, rf.reason, rf.details, rf.status, rf.created_at,
       br.business_id, br.title AS review_title, br.body AS review_body,
       b.name AS business_name
-    FROM review_flags rf
-    JOIN business_reviews br ON br.id = rf.business_review_id
-    JOIN businesses b ON b.id = br.business_id
-    WHERE rf.status = 'pending'
+    ${pendingFlagRows}
     ORDER BY rf.id ASC
     LIMIT 100
   `).execute() as Array<Record<string, unknown>>

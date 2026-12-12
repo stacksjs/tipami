@@ -184,6 +184,7 @@ const secondaryActionButton = `inline-flex gap-1.5 items-center justify-center p
 const orderQueueLink = 'inline-flex items-center px-2 min-h-11 font-medium text-gray-700 text-sm underline underline-offset-4 hover:text-gray-950 dark:text-gray-200 dark:hover:text-white rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2'
 const queueButton = 'inline-flex gap-1.5 items-center px-3.5 min-h-10 font-semibold text-xs sm:text-sm border rounded-xl shadow-2xs transition-all focus-visible:outline-2 focus-visible:outline-offset-2 marketplace-tab'
 const queues = [
+  { section: 'overview', label: t('marketplace.summary.overview'), icon: 'i-hugeicons-dashboard-square-01' },
   { section: 'claims', label: t('claims.title'), icon: 'i-hugeicons-legal-document-01' },
   { section: 'listings', label: t('admin.listings'), icon: 'i-hugeicons-store-01' },
   { section: 'reviewFlags', label: t('review_flag.queue'), icon: 'i-hugeicons-flag-01' },
@@ -195,6 +196,13 @@ const queues = [
   { section: 'paymentReview', label: t('marketplace.payment_review_title'), icon: 'i-hugeicons-credit-card' },
   { section: 'balances', label: t('earnings.balances'), icon: 'i-hugeicons-coins-01' },
   { section: 'guards', label: t('marketplace.demo_checks'), icon: 'i-hugeicons-shield-01' },
+] as const
+const overviewRows = [
+  { section: 'deliveryIssues', label: t('marketplace.summary.deliveryIssues'), icon: 'i-hugeicons-bicycle-01' },
+  { section: 'orderSupport', label: t('marketplace.summary.orderSupport'), icon: 'i-hugeicons-customer-support' },
+  { section: 'farmBoxHolds', label: t('marketplace.summary.farmBoxHolds'), icon: 'i-hugeicons-plant-01' },
+  { section: 'claims', label: t('marketplace.summary.claims'), icon: 'i-hugeicons-store-01' },
+  { section: 'reviewFlags', label: t('marketplace.summary.reviewFlags'), icon: 'i-hugeicons-flag-01' },
 ] as const
 defineClientPayload({ operationLabels, showListingConnect })
 </script>
@@ -262,6 +270,30 @@ defineClientPayload({ operationLabels, showListingConnect })
     <i class="h-4 w-4 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
     {{ t('common.saved') }}
   </p>
+
+  <section :if="active() === 'overview' && overview() && !failure() && !loading()" class="mt-6" aria-labelledby="marketplace-overview">
+    <div class="flex flex-wrap gap-3 items-center justify-between mb-4">
+      <div>
+        <h2 id="marketplace-overview" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.summary.open_work') }}</h2>
+        <p class="text-gray-600 text-sm dark:text-gray-400" role="status">{{ t('marketplace.summary.updated') }} <span :text="overviewTime()"></span></p>
+      </div>
+      <Button type="button" variant="secondary" @click="load">{{ t('support_queue.refresh') }}</Button>
+    </div>
+    <p :if="overviewEmpty()" class="mb-3 text-gray-600 text-sm dark:text-gray-300">{{ t('marketplace.summary.empty') }}</p>
+    <div class="overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 divide-gray-200 divide-y rounded-2xl dark:border-gray-800 dark:divide-gray-800">
+      @foreach (overviewRows as row)
+        <a href="/marketplace?section={{ row.section }}&locale={{ marketplaceLanguage }}" data-stx-no-router data-work="{{ row.section }}" class="flex gap-3 items-center p-3 sm:p-4 hover:bg-gray-50 dark:hover:bg-gray-800 focus-visible:outline-2 focus-visible:-outline-offset-2">
+          <i class="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400 {{ row.icon }}" aria-hidden="true"></i>
+          <span class="flex-1 min-w-0 font-medium text-gray-900 text-sm dark:text-gray-100">{{ row.label }}</span>
+          <strong class="inline-flex items-center justify-center px-2 min-h-8 min-w-8 tabular-nums rounded-lg" :class="overviewBadge('{{ row.section }}')" :text="overviewCount('{{ row.section }}')"></strong>
+          <i class="shrink-0 h-4 w-4 text-gray-500 dark:text-gray-400 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+        </a>
+      @endforeach
+    </div>
+    <a :if="(overview()?.processing ?? 0) > 0" href="/marketplace?section=orderSupport&locale={{ marketplaceLanguage }}" data-stx-no-router class="inline-flex gap-2 items-center mt-3 min-h-11 text-gray-700 text-sm underline underline-offset-4 dark:text-gray-300">
+      {{ t('support_queue.processing_heading') }} <span :text="overviewCount('processing')"></span>
+    </a>
+  </section>
 
   <section :if="active() === 'claims' && !failure() && !loading()" class="mt-7" aria-labelledby="pending-claims">
     <h2 id="pending-claims" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('claims.waiting') }}</h2>
@@ -1175,6 +1207,7 @@ defineClientPayload({ operationLabels, showListingConnect })
 <script client>
 import type { courierCoverage } from '../../../app/Actions/Admin/courier-coverage'
 import type { CurationRow, listingDetails } from '../../../app/Actions/Admin/curation'
+import type { marketplaceOverview } from '../../../app/Actions/Admin/marketplace-overview'
 import type { GuardResult } from '../../../app/Actions/Admin/guards'
 import type { mergeCandidates } from '../../../app/Actions/Admin/listing-merge'
 import type { ClaimRow } from '../../../app/Actions/Claim/claims'
@@ -1220,12 +1253,30 @@ type Confirmation = Operation & { title: string, label: string, description: str
 
 const labels = operationLabels
 const searchParams = useSearchParams()
-const sections = ['claims', 'listings', 'reviewFlags', 'orderSupport', 'markets', 'coverage', 'deliveryIssues', 'farmBoxHolds', 'paymentReview', 'balances', 'guards'] as const
+const sections = ['overview', 'claims', 'listings', 'reviewFlags', 'orderSupport', 'markets', 'coverage', 'deliveryIssues', 'farmBoxHolds', 'paymentReview', 'balances', 'guards'] as const
 type Section = typeof sections[number]
-const active = derived(() => sections.find(section => section === searchParams.get('section')) ?? 'claims')
+const active = derived(() => sections.find(section => section === searchParams.get('section')) ?? 'overview')
 const loading = state(true)
 const failure = state<{ message: string, status: number } | null>(null)
 const notice = state(false)
+type WorkCounts = Awaited<ReturnType<typeof marketplaceOverview>>
+const overview = state<WorkCounts | null>(null)
+const overviewTime = state('')
+const overviewEmpty = derived(() => {
+  const counts = overview()
+  return counts && !counts.deliveryIssues && !counts.orderSupport && !counts.farmBoxHolds && !counts.claims && !counts.reviewFlags
+})
+
+function overviewCount(key: keyof WorkCounts) {
+  return overview()?.[key]?.toLocaleString(labels.numberLocale) ?? ''
+}
+
+function overviewBadge(key: keyof WorkCounts) {
+  return overview()?.[key]
+    ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
+    : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+}
+
 const claims = state<ClaimRow[]>([])
 const listings = state<CurationRow[]>([])
 const reviewFlags = state<ReviewFlagRecord[]>([])
@@ -1457,6 +1508,12 @@ async function load() {
 
   try {
     switch (section) {
+      case 'overview':
+        await receive(read<Data<WorkCounts>>('/api/admin/marketplace-overview'), ({ data }) => {
+          overview.set(data)
+          overviewTime.set(new Date().toLocaleTimeString(labels.numberLocale))
+        })
+        break
       case 'claims':
         await receive(read<Data<ClaimRow[]>>('/api/claims'), ({ data }) => claims.set(data))
         break

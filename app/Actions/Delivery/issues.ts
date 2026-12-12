@@ -99,6 +99,20 @@ export type DeliveryIssue = {
   retryId: number | null
 }
 
+export const openDeliveryRows = `
+    FROM delivery_stops AS failed
+    JOIN orders ON orders.id = failed.order_id
+    JOIN businesses ON businesses.id = orders.business_id
+    LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
+    JOIN delivery_routes AS delivery ON delivery.id = failed.delivery_route_id
+    LEFT JOIN delivery_assignment_releases AS release ON release.delivery_stop_id = failed.id
+    LEFT JOIN delivery_retries AS retry ON retry.delivery_stop_id = failed.id AND ${currentRetry}
+    LEFT JOIN delivery_cancellations AS cancellation ON cancellation.delivery_stop_id = failed.id
+    WHERE ${currentInterruptedStop}
+      AND orders.order_type = 'DELIVERY'
+      AND (orders.status IN ('SHIPPED', 'OUT_FOR_DELIVERY') OR cancellation.payment_state IN ('pending', 'review'))
+`
+
 export async function openDeliveryIssues(): Promise<DeliveryIssue[]> {
   const rows = await db.unsafe(`
     SELECT failed.id AS stopId, orders.id AS orderId, businesses.name AS businessName,
@@ -112,17 +126,7 @@ export async function openDeliveryIssues(): Promise<DeliveryIssue[]> {
       (retry.id IS NOT NULL AND orders.status = 'SHIPPED' AND ${marketplaceDeliveryOrder}
         AND ${orderHasNoOpenStops} AND ${retryRoundExhausted}) AS canReopen,
       retry.id AS retryId
-    FROM delivery_stops AS failed
-    JOIN orders ON orders.id = failed.order_id
-    JOIN businesses ON businesses.id = orders.business_id
-    LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
-    JOIN delivery_routes AS delivery ON delivery.id = failed.delivery_route_id
-    LEFT JOIN delivery_assignment_releases AS release ON release.delivery_stop_id = failed.id
-    LEFT JOIN delivery_retries AS retry ON retry.delivery_stop_id = failed.id AND ${currentRetry}
-    LEFT JOIN delivery_cancellations AS cancellation ON cancellation.delivery_stop_id = failed.id
-    WHERE ${currentInterruptedStop}
-      AND orders.order_type = 'DELIVERY'
-      AND (orders.status IN ('SHIPPED', 'OUT_FOR_DELIVERY') OR cancellation.payment_state IN ('pending', 'review'))
+    ${openDeliveryRows}
     ORDER BY delivery.completed_at DESC, failed.id DESC
   `).execute() as Array<Omit<DeliveryIssue, 'retrying' | 'canRetry' | 'canReopen' | 'canCancel'> & { retrying: number, canRetry: number, canReopen: number, canCancel: number }>
   return rows.map(row => ({
