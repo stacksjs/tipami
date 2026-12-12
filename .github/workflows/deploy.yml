@@ -735,11 +735,10 @@ jobs:
 
       - name: Verify generated Marketplace stylesheets
         if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production'
-        run: bun .github/scripts/verify-marketplace-styles.ts
-
-      - name: Verify Marketplace operator journeys in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
-        run: bun tests/acceptance/marketplace-payment-review.ts
+        id: marketplace_styles
+        run: |
+          bun .github/scripts/verify-marketplace-styles.ts
+          echo "signed_in_by=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - name: Verify the narrow storefront in Chromium
         if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
@@ -788,6 +787,21 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/kitchen-board-refresh.ts "$SITE_URL"
+
+      # The stylesheet probe signs in once. Run independent storefront checks
+      # before the five real sign-ins that exercise session recovery in Chromium.
+      - name: Verify Marketplace operator journeys in Chromium
+        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        env:
+          STYLES_SIGNED_IN_BY: ${{ steps.marketplace_styles.outputs.signed_in_by }}
+        run: |
+          set -euo pipefail
+          # POST /login allows five requests per minute from this runner.
+          remaining=$((STYLES_SIGNED_IN_BY + 60 - $(date +%s)))
+          if (( remaining > 0 )); then
+            sleep "$remaining"
+          fi
+          bun tests/acceptance/marketplace-payment-review.ts
 
       - name: Verify password-protected documentation
         if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production'
