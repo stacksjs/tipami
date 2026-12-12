@@ -32,8 +32,7 @@ defineClientPayload({
         action="{{ searchPrefix }}/discover"
         method="get"
         role="search"
-        class="flex gap-3 items-center px-4 min-h-[52px] rounded-full"
-        style="background: var(--paper-sunken); border: 1px solid var(--line)"
+        class="flex gap-3 items-center px-4 min-h-[52px] rounded-full web-bg-paper-sunken web-bordered-panel"
         @submit="onSubmit()"
       >
         <input type="hidden" name="region" value="{{ searchRegion.slug }}">
@@ -55,8 +54,7 @@ defineClientPayload({
         <button
           :if="query()"
           type="button"
-          class="inline-flex items-center justify-center h-11 w-11 rounded-full"
-          style="background: var(--line); color: var(--ink)"
+          class="inline-flex items-center justify-center h-11 w-11 rounded-full web-bg-line web-text-ink"
           aria-label="{{ t('discover.clear_search') }}"
           @click="onInput('')"
         >
@@ -77,29 +75,29 @@ defineClientPayload({
         </div>
 
         <div :if="!searching() && live().places.length > 0">
-          <h2 class="mb-2 font-semibold text-[15px]" style="color: var(--ink-soft)">{{ t('header_tools.typeahead_places') }}</h2>
-          <div class="overflow-hidden rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
-            <a :for="p in live().places" :key="p.slug" :href="placeHref(p.slug)" class="flex gap-3 items-center px-4 py-3 border-b last:border-b-0" style="border-color: var(--line)">
+          <h2 class="mb-2 font-semibold text-[15px] web-text-ink-soft">{{ t('header_tools.typeahead_places') }}</h2>
+          <div class="overflow-hidden rounded-2xl web-bg-paper-raised web-bordered-panel">
+            <a :for="p in live().places" :key="p.slug" :href="placeHref(p.slug)" class="flex gap-3 items-center px-4 py-3 border-b last:border-b-0 web-border-line">
               <i class="flex-none h-5 w-5" :class="'i-hugeicons-' + p.icon" aria-hidden="true"></i>
               <div class="flex-1 min-w-0">
                 <p class="font-semibold text-[15px] truncate">{{ p.name }}</p>
-                <p class="text-[13px] truncate" style="color: var(--ink-soft)">{{ p.cuisine || p.city }}</p>
+                <p class="text-[13px] truncate web-text-ink-soft">{{ p.cuisine || p.city }}</p>
               </div>
-              <i class="h-4 w-4 i-hugeicons-arrow-right-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+              <i class="h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
             </a>
           </div>
         </div>
 
         <div :if="!searching() && live().dishes.length > 0">
-          <h2 class="mb-2 font-semibold text-[15px]" style="color: var(--ink-soft)">{{ t('header_tools.typeahead_dishes') }}</h2>
-          <div class="overflow-hidden rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
-            <a :for="d in live().dishes" :key="d.businessSlug + d.name" :href="placeDishHref(d.businessSlug, d.name)" class="flex gap-3 items-center px-4 py-3 border-b last:border-b-0" style="border-color: var(--line)">
+          <h2 class="mb-2 font-semibold text-[15px] web-text-ink-soft">{{ t('header_tools.typeahead_dishes') }}</h2>
+          <div class="overflow-hidden rounded-2xl web-bg-paper-raised web-bordered-panel">
+            <a :for="d in live().dishes" :key="d.businessSlug + d.name" :href="placeDishHref(d.businessSlug, d.name)" class="flex gap-3 items-center px-4 py-3 border-b last:border-b-0 web-border-line">
               <i class="flex-none h-5 w-5 i-hugeicons-restaurant-01" aria-hidden="true"></i>
               <div class="flex-1 min-w-0">
                 <p class="font-semibold text-[15px] truncate">{{ d.name }}</p>
-                <p class="text-[13px] truncate" style="color: var(--ink-soft)">{{ d.businessName }}</p>
+                <p class="text-[13px] truncate web-text-ink-soft">{{ d.businessName }}</p>
               </div>
-              <i class="h-4 w-4 i-hugeicons-arrow-right-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+              <i class="h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
             </a>
           </div>
         </div>
@@ -116,19 +114,19 @@ defineClientPayload({
         <section :if="recent().length === 0" x-cloak aria-label="{{ t('header_tools.quick_shortcuts') }}">
           <div class="flex overflow-x-auto flex-nowrap gap-2 pb-1 no-scrollbar">
             <a href="{{ searchPrefix }}/discover?region={{ searchRegion.slug }}&amp;when=open" class="shrink-0 search-recent-pill">
-              <i class="h-4 w-4 i-hugeicons-clock-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+              <i class="h-4 w-4 i-hugeicons-clock-01 web-text-ink-soft" aria-hidden="true"></i>
               <span>{{ t('search.open_now') }}</span>
             </a>
             <a href="{{ searchPrefix }}/discover?region={{ searchRegion.slug }}&amp;type=cafe" class="shrink-0 search-recent-pill">
-              <i class="h-4 w-4 i-hugeicons-coffee-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+              <i class="h-4 w-4 i-hugeicons-coffee-01 web-text-ink-soft" aria-hidden="true"></i>
               <span>{{ t('types.cafe') }}</span>
             </a>
             <a href="{{ searchPrefix }}/discover?region={{ searchRegion.slug }}&amp;type=bakery" class="shrink-0 search-recent-pill">
-              <i class="h-4 w-4 i-hugeicons-bread-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+              <i class="h-4 w-4 i-hugeicons-bread-01 web-text-ink-soft" aria-hidden="true"></i>
               <span>{{ t('types.bakery') }}</span>
             </a>
             <a href="{{ searchPrefix }}/discover?region={{ searchRegion.slug }}&amp;fulfilment=dinein" class="shrink-0 search-recent-pill">
-              <i class="h-4 w-4 i-hugeicons-restaurant-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+              <i class="h-4 w-4 i-hugeicons-restaurant-01 web-text-ink-soft" aria-hidden="true"></i>
               <span>{{ t('dine_out.tab_label') }}</span>
             </a>
           </div>
@@ -137,13 +135,13 @@ defineClientPayload({
         {{-- Recent searches 2-row pill chips --}}
         <section :if="recent().length > 0" x-cloak aria-label="{{ t('header_tools.recent_searches') }}">
           <div class="flex items-center justify-between mb-2.5">
-            <h2 class="font-medium text-[14px]" style="color: var(--ink-soft)">{{ t('header_tools.recent_searches') }}</h2>
-            <button type="button" class="font-medium text-[12.5px] hover:underline" style="color: var(--ink-soft)" @click="clearRecent()">{{ t('header_tools.clear_recent') }}</button>
+            <h2 class="font-medium text-[14px] web-text-ink-soft">{{ t('header_tools.recent_searches') }}</h2>
+            <button type="button" class="font-medium text-[12.5px] hover:underline web-text-ink-soft" @click="clearRecent()">{{ t('header_tools.clear_recent') }}</button>
           </div>
           <div class="search-recent-rows">
             <span :for="term in recent()" :key="term" class="search-recent-pill">
               <a :href="discoverQueryHref(term)" class="inline-flex gap-1.5 items-center">
-                <i class="h-4 w-4 i-hugeicons-clock-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+                <i class="h-4 w-4 i-hugeicons-clock-01 web-text-ink-soft" aria-hidden="true"></i>
                 <span>{{ term }}</span>
               </a>
               <button
@@ -160,7 +158,7 @@ defineClientPayload({
 
         {{-- Order again circular avatar rail with cart indicator badge --}}
         <section :if="hub().orderAgain.length > 0" x-cloak aria-labelledby="search-order-again-heading">
-          <h2 id="search-order-again-heading" class="mb-3 font-medium text-[15px]" style="color: var(--ink-soft)">{{ t('search_hub.order_again') }}</h2>
+          <h2 id="search-order-again-heading" class="mb-3 font-medium text-[15px] web-text-ink-soft">{{ t('search_hub.order_again') }}</h2>
           <div class="order-again-rail" data-testid="search-hub-order-again">
             <a :for="place in hub().orderAgain" :key="place.slug" :href="placeHref(place.slug)" class="order-again-item">
               <div class="order-again-avatar-wrap">
@@ -170,14 +168,14 @@ defineClientPayload({
                 </span>
               </div>
               <span class="w-full font-semibold text-[13px] truncate">{{ place.name }}</span>
-              <span class="tabular-nums text-[12px]" style="color: var(--ink-soft)">{{ place.etaMinutes }} min</span>
+              <span class="tabular-nums text-[12px] web-text-ink-soft">{{ place.etaMinutes }} min</span>
             </a>
           </div>
         </section>
 
         {{-- Dishes you'll love 2-row visual grid --}}
         <section :if="hub().dishesYoullLove.length > 0" x-cloak aria-labelledby="search-dishes-love-heading">
-          <h2 id="search-dishes-love-heading" class="mb-3 font-medium text-[15px]" style="color: var(--ink-soft)">{{ t('search_hub.dishes_youll_love') }}</h2>
+          <h2 id="search-dishes-love-heading" class="mb-3 font-medium text-[15px] web-text-ink-soft">{{ t('search_hub.dishes_youll_love') }}</h2>
           <div class="dishes-love-grid" data-testid="search-hub-dishes">
             <a :for="dish in hub().dishesYoullLove" :key="dish.name" :href="dish.businessSlug ? placeDishHref(dish.businessSlug, dish.name) : discoverQueryHref(dish.query)" class="dish-love-tile">
               <div class="dish-love-thumb">
@@ -190,14 +188,14 @@ defineClientPayload({
 
         {{-- Top categories list --}}
         <section :if="hub().topCategories.length > 0" x-cloak aria-labelledby="search-categories-heading">
-          <h2 id="search-categories-heading" class="mb-2 font-medium text-[15px]" style="color: var(--ink-soft)">{{ t('search_hub.top_categories') }}</h2>
+          <h2 id="search-categories-heading" class="mb-2 font-medium text-[15px] web-text-ink-soft">{{ t('search_hub.top_categories') }}</h2>
           <div data-testid="search-hub-categories">
             <a :for="cat in hub().topCategories" :key="cat.id" :href="categoryHref(cat)" class="top-category-row">
-              <span class="inline-flex items-center justify-center h-9 w-9 rounded-xl" style="background: var(--accent-soft); color: var(--action)">
+              <span class="inline-flex items-center justify-center h-9 w-9 rounded-xl web-bg-accent-soft web-text-action">
                 <i class="h-5 w-5" :class="'i-hugeicons-' + cat.icon" aria-hidden="true"></i>
               </span>
               <span class="flex-1">{{ cat.label }}</span>
-              <span :if="cat.count > 0" class="tabular-nums text-[13px]" style="color: var(--ink-soft)">{{ cat.count }}</span>
+              <span :if="cat.count > 0" class="tabular-nums text-[13px] web-text-ink-soft">{{ cat.count }}</span>
             </a>
           </div>
         </section>

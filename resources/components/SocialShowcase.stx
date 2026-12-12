@@ -165,12 +165,12 @@ void load()
       <div class="home-section-heading">
         <div>
           <h2 class="storefront-heading">{{ strTastersLead }} <span>{{ strTastersRest }}</span></h2>
-          <p class="mt-1.5 text-[14px]" style="color: var(--ink-soft)">{{ strTastersLede }}</p>
+          <p class="mt-1.5 text-[14px] web-text-ink-soft">{{ strTastersLede }}</p>
         </div>
         <div class="flex flex-wrap gap-3 items-center">
           @if (searchable)
-            <label class="flex gap-2 items-center px-3.5 py-2 border rounded-full" style="background: var(--paper-raised); border-color: var(--line)">
-              <i class="h-4 w-4 i-hugeicons-search-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+            <label class="flex gap-2 items-center px-3.5 py-2 border rounded-full web-bg-paper-raised web-border-line">
+              <i class="h-4 w-4 i-hugeicons-search-01 web-text-ink-soft" aria-hidden="true"></i>
               <input
                 type="search"
                 placeholder="{{ strSearchPlaceholder }}"
@@ -192,7 +192,7 @@ void load()
       <div class="taster-grid">
         <article :for="taster in tasters()" :key="taster.handle" class="taster-card">
           <div class="taster-card-top">
-            <a :href="personPath(taster.handle)" class="person-mark" :style="'--h: ' + taster.hue" :aria-label="taster.name">
+            <a :href="personPath(taster.handle)" class="person-mark" :data-hue="taster.hue" :aria-label="taster.name">
               {{ taster.initials }}
             </a>
             <div class="flex-1 min-w-0">
@@ -243,14 +243,14 @@ void load()
       <div class="home-section-heading">
         <div>
           <h2 class="storefront-heading">{{ strListsLead }} <span>{{ strListsRest }}</span></h2>
-          <p class="mt-1.5 text-[14px]" style="color: var(--ink-soft)">{{ strListsLede }}</p>
+          <p class="mt-1.5 text-[14px] web-text-ink-soft">{{ strListsLede }}</p>
         </div>
       </div>
 
       <div class="social-lists-grid">
         <a :for="list in lists()" :key="list.slug" :href="listPath(list.slug)" class="group social-list-card">
           <div class="social-list-collage">
-            <div :for="place in list.previewPlaces" :key="place.slug" class="cover social-list-tile" :data-blur="place.photoBlur" :style="'--h: ' + place.hue + '; --h2: ' + place.hueEnd">
+            <div :for="place in list.previewPlaces" :key="place.slug" class="cover social-list-tile" :data-blur="place.photoBlur" :data-hue="place.hue" :data-hue-end="place.hueEnd">
               <img class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="180px" alt="" loading="lazy" decoding="async" width="240" height="180">
             </div>
           </div>
@@ -262,7 +262,7 @@ void load()
             <h3>{{ list.title }}</h3>
             <p :if="list.description" class="social-list-desc">{{ list.description }}</p>
             <div class="social-list-author">
-              <span class="person-mark person-mark-small" :style="'--h: ' + list.author.hue" aria-hidden="true">{{ list.author.initials }}</span>
+              <span class="person-mark person-mark-small" :data-hue="list.author.hue" aria-hidden="true">{{ list.author.initials }}</span>
               <span>{{ listByline(list.author.name) }}</span>
             </div>
           </div>

@@ -118,21 +118,21 @@ void loadSuggestions()
 </script>
 
 <template>
-  <section class="mt-8 p-6 rounded-[1.5rem]" style="background: var(--market-surface); border: 1px solid var(--line)" aria-labelledby="onboarding-heading">
+  <section class="mt-8 p-6 rounded-[1.5rem] web-bg-market-surface web-bordered-panel" aria-labelledby="onboarding-heading">
     <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
     <div class="flex flex-wrap gap-3 items-start justify-between">
       <div class="max-w-xl">
         <h2 id="onboarding-heading" class="font-semibold text-[19px] tracking-[-0.025em]">{{ strTitle }}</h2>
-        <p class="mt-1.5 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ strBody }}</p>
+        <p class="mt-1.5 leading-relaxed text-[14px] web-text-ink-soft">{{ strBody }}</p>
       </div>
-      <button type="button" class="text-[13px] underline underline-offset-4" style="color: var(--ink-soft)" @click="finish()">
+      <button type="button" class="text-[13px] underline underline-offset-4 web-text-ink-soft" @click="finish()">
         {{ strSkip }}
       </button>
     </div>
 
     <div class="mt-5">
-      <p class="font-semibold text-[12px] tracking-[0.12em] uppercase" style="color: var(--ink-soft)">{{ strStepTastes }}</p>
+      <p class="font-semibold text-[12px] tracking-[0.12em] uppercase web-text-ink-soft">{{ strStepTastes }}</p>
       <div class="flex flex-wrap gap-2 mt-2.5">
         <button
           :for="tag in DIETARY_QUICK"
@@ -149,7 +149,7 @@ void loadSuggestions()
     </div>
 
     <div class="mt-5">
-      <p class="font-semibold text-[12px] tracking-[0.12em] uppercase" style="color: var(--ink-soft)">{{ strStepCuisines }}</p>
+      <p class="font-semibold text-[12px] tracking-[0.12em] uppercase web-text-ink-soft">{{ strStepCuisines }}</p>
       <div class="flex flex-wrap gap-2 mt-2.5">
         <button
           :for="cuisine in CUISINE_QUICK"
@@ -166,19 +166,18 @@ void loadSuggestions()
     </div>
 
     <div :if="tasters().length > 0" class="mt-6">
-      <p class="font-semibold text-[12px] tracking-[0.12em] uppercase" style="color: var(--ink-soft)">{{ strStepFollow }}</p>
+      <p class="font-semibold text-[12px] tracking-[0.12em] uppercase web-text-ink-soft">{{ strStepFollow }}</p>
       <div class="mt-2.5 space-y-2">
         <div
           :for="taster in tasters()"
           :key="taster.handle"
-          class="flex gap-3 items-center justify-between p-3 rounded-xl"
-          style="background: var(--paper-raised); border: 1px solid var(--line)"
+          class="flex gap-3 items-center justify-between p-3 rounded-xl web-bg-paper-raised web-bordered-panel"
         >
           <div class="flex gap-3 items-center min-w-0">
-            <span class="flex-none person-mark person-mark-small" :style="'--h: ' + taster.hue" aria-hidden="true">{{ taster.initials }}</span>
+            <span class="flex-none person-mark person-mark-small" :data-hue="taster.hue" aria-hidden="true">{{ taster.initials }}</span>
             <div class="min-w-0">
               <p class="font-semibold text-[14px] truncate">{{ taster.name }}</p>
-              <p :if="taster.city" class="text-[12px] truncate" style="color: var(--ink-soft)">{{ taster.city }}</p>
+              <p :if="taster.city" class="text-[12px] truncate web-text-ink-soft">{{ taster.city }}</p>
             </div>
           </div>
           <button

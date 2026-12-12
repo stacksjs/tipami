@@ -24,7 +24,7 @@ function menuAnchor(name: string): string {
       {{-- Localized copy for the place and cart interactions. --}}
       <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
-      <nav class="flex flex-wrap gap-1.5 items-center mt-3 text-[13px]" style="color: var(--ink-soft)" aria-label="Breadcrumb">
+      <nav class="flex flex-wrap gap-1.5 items-center mt-3 text-[13px] web-text-ink-soft" aria-label="Breadcrumb">
         <a href="{{ placeDiscoverHref }}" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">
           <i class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
           <span>{{ t('nav.discover') }}</span>
@@ -34,17 +34,17 @@ function menuAnchor(name: string): string {
           <a href="{{ placeDiscoverHref }}?q={{ encodeURIComponent(vm.city) }}" class="underline-offset-4 hover:underline">{{ vm.city }}</a>
         @endif
         <span aria-hidden="true">/</span>
-        <span aria-current="page" class="font-medium truncate" style="color: var(--ink)">{{ vm.name }}</span>
+        <span aria-current="page" class="font-medium truncate web-text-ink">{{ vm.name }}</span>
       </nav>
 
       <section class="place-intro">
         <div>
           <div class="flex flex-wrap gap-2 items-center">
-            <span class="font-semibold text-[13px]" style="color: var(--action)">
+            <span class="font-semibold text-[13px] web-text-action">
               {{ vm.typeLabel }}
             </span>
             @if (vm.isPartner && !vm.ordersPaused)
-              <span class="px-2 py-1 font-medium text-[12px] rounded-md" style="border: 1px solid var(--line); color: var(--ink-soft)">
+              <span class="px-2 py-1 font-medium text-[12px] rounded-md web-bordered-panel web-text-ink-soft">
                 {{ t('search.takes_orders') }}
               </span>
             @endif
@@ -61,7 +61,7 @@ function menuAnchor(name: string): string {
             @if (vm.hasRating)
               <a href="#reviews" class="inline-flex gap-2 items-center">
                 <i class="h-4 w-4 i-hugeicons-star" aria-hidden="true"></i>
-                <strong style="color: var(--ink)">{{ vm.ratingAverage }}</strong>
+                <strong class="web-text-ink">{{ vm.ratingAverage }}</strong>
                 <span>{{ vm.ratingLabel }}</span>
               </a>
             @endif
@@ -81,7 +81,7 @@ function menuAnchor(name: string): string {
             should know the address exists and is being kept back, rather than
             assume the listing is half-finished. --}}
           @if (vm.addressWithheld)
-            <p class="mt-1.5 text-[13px]" style="color: var(--ink-soft)">
+            <p class="mt-1.5 text-[13px] web-text-ink-soft">
               {{ t('home_kitchen.address_note') }}
             </p>
           @endif
@@ -100,7 +100,7 @@ function menuAnchor(name: string): string {
           @endif
 
           @if (vm.ordersPaused)
-            <p class="mt-4 font-medium text-[14px]" style="color: var(--ink-soft)">{{ t('checkout.market_orders_paused') }}</p>
+            <p class="mt-4 font-medium text-[14px] web-text-ink-soft">{{ t('checkout.market_orders_paused') }}</p>
           @endif
 
           <div class="place-service-strip" role="group" aria-label="{{ t('discover.fulfilment_label') }}">
@@ -127,12 +127,12 @@ function menuAnchor(name: string): string {
           <div class="place-quick-split" aria-label="{{ t('place_sections.quick_facts') }}">
             <div class="place-quick-split-cell">
               <span class="font-semibold text-[13px]">{{ t('discover.cuisine') }}</span>
-              <span class="text-[13.5px]" style="color: var(--ink-soft)">{{ vm.cuisine || vm.typeLabel }}</span>
+              <span class="text-[13.5px] web-text-ink-soft">{{ vm.cuisine || vm.typeLabel }}</span>
             </div>
             <div class="place-quick-split-cell">
               <span class="font-semibold text-[13px]">{{ t('dine_out.price') }}</span>
               <span class="font-semibold text-[13.5px] tracking-wider">
-                <span>{{ vm.priceLabel }}</span><span style="opacity: 0.25">{{ (vm.currency === 'eur' ? '€' : '$').repeat(Math.max(0, 4 - vm.priceTier)) }}</span>
+                <span>{{ vm.priceLabel }}</span><span class="opacity-25">{{ (vm.currency === 'eur' ? '€' : '$').repeat(Math.max(0, 4 - vm.priceTier)) }}</span>
               </span>
             </div>
           </div>
@@ -154,15 +154,14 @@ function menuAnchor(name: string): string {
             <span class="shrink-0">@include('place-share')</span>
           </div>
         </div>
-        <div class="flex relative items-center justify-center cover" data-blur="{{ vm.photoBlur }}" style="--h: {{ vm.hue }}; --h2: {{ vm.hueEnd }}">
+        <div class="flex relative items-center justify-center cover" data-blur="{{ vm.photoBlur }}" data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}">
           <i class="cover-mark w-14 h-14 {{ vm.iconClass }}" aria-hidden="true"></i>
           <img class="cover-photo" src="{{ vm.photo }}" srcset="{{ vm.photoSrcset }}" sizes="(min-width: 1280px) 550px, (min-width: 640px) 48vw, 92vw" alt="" fetchpriority="high" decoding="async" width="800" height="560">
           @if (vm.photos.length > 0)
             <button
               type="button"
               @click="openLightbox(0)"
-              class="inline-flex absolute bottom-3 right-3 z-10 gap-1.5 items-center px-3 py-1.5 font-semibold text-[13px] text-white rounded-full backdrop-blur-md"
-              style="background: rgba(0, 0, 0, 0.56)"
+              class="inline-flex absolute bottom-3 right-3 z-10 gap-1.5 items-center px-3 py-1.5 font-semibold text-[13px] text-white rounded-full backdrop-blur-md [background:rgba(0,_0,_0,_0.56)]"
             >
               <span>{{ t('dine_out.see_all_photos') }}</span>
               <i class="h-4 w-4 i-hugeicons-image-02" aria-hidden="true"></i>
@@ -192,20 +191,19 @@ function menuAnchor(name: string): string {
         <div :if="placeMode() !== 'dineout'" x-cloak class="mt-5">
           <button
             type="button"
-            class="flex gap-3 items-center justify-between px-4 py-3 w-full text-left rounded-2xl transition-colors"
-            style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)"
+            class="flex gap-3 items-center justify-between px-4 py-3 w-full text-left rounded-2xl transition-colors web-bg-paper-raised web-bordered-panel web-shadow-rest"
             @click="selectPlaceMode('dineout')"
           >
             <span class="flex gap-3 items-center min-w-0">
-              <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl" style="background: var(--accent-soft); color: var(--action)">
+              <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl web-bg-accent-soft web-text-action">
                 <i class="h-4 w-4 i-hugeicons-calendar-03" aria-hidden="true"></i>
               </span>
               <span class="min-w-0">
                 <span class="block font-semibold text-[14px]">{{ t('dine_out.make_reservation') }}</span>
-                <span class="block text-[12.5px] truncate" style="color: var(--ink-soft)">{{ vm.diningProfile.reservationOffer.cashbackPercent }}% {{ t('dine_out.back_in_cash') }}</span>
+                <span class="block text-[12.5px] truncate web-text-ink-soft">{{ vm.diningProfile.reservationOffer.cashbackPercent }}% {{ t('dine_out.back_in_cash') }}</span>
               </span>
             </span>
-            <i class="shrink-0 h-4 w-4 i-hugeicons-arrow-right-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+            <i class="shrink-0 h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
           </button>
         </div>
         <div :if="placeMode() === 'dineout'" x-cloak>
@@ -286,8 +284,7 @@ function menuAnchor(name: string): string {
               @foreach (vm.photos as galleryPhoto, photoIdx)
                 <button
                   type="button"
-                  class="overflow-hidden flex-none w-52 text-left rounded-2xl cursor-pointer group"
-                  style="background: var(--paper-raised); border: 1px solid var(--line)"
+                  class="overflow-hidden flex-none w-52 text-left rounded-2xl cursor-pointer group web-bg-paper-raised web-bordered-panel"
                   aria-label="{{ t('story.place_gallery_open') }}: {{ galleryPhoto.alt || vm.name }}"
                   @click="openLightbox({{ photoIdx }})"
                 >
@@ -298,24 +295,23 @@ function menuAnchor(name: string): string {
           @endif
 
           @if (vm.topDishes.length > 0)
-            <div class="p-5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+            <div class="p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
               <div class="flex gap-2 items-center mb-3">
-                <i class="h-4 w-4 i-hugeicons-star" style="color: var(--action)" aria-hidden="true"></i>
-                <h2 class="font-semibold text-[14px] tracking-[0.06em] uppercase" style="color: var(--ink-soft)">{{ t('storefront_refresh.top_dishes') }}</h2>
+                <i class="h-4 w-4 i-hugeicons-star web-text-action" aria-hidden="true"></i>
+                <h2 class="font-semibold text-[14px] tracking-[0.06em] uppercase web-text-ink-soft">{{ t('storefront_refresh.top_dishes') }}</h2>
               </div>
               <div class="flex overflow-x-auto gap-3 pb-1 no-scrollbar">
                 @foreach (vm.topDishes as topDish)
                   <button
                     type="button"
-                    class="flex-none p-3.5 min-w-[200px] text-left rounded-xl hover:opacity-85 transition-opacity cursor-pointer"
-                    style="background: var(--paper); border: 1px solid var(--line)"
+                    class="flex-none p-3.5 min-w-[200px] text-left rounded-xl hover:opacity-85 transition-opacity cursor-pointer web-bg-paper web-bordered-panel"
                     data-top-dish="{{ topDish.name }}"
                     @click="menuFilter.set($event.currentTarget.dataset.topDish || ''); if (globalThis.location) globalThis.location.hash = 'menu'"
                   >
                     <p class="font-semibold text-[14px] truncate">{{ topDish.name }}</p>
-                    <p class="mt-1 tabular-nums text-[12px]" style="color: var(--ink-soft)">
+                    <p class="mt-1 tabular-nums text-[12px] web-text-ink-soft">
                       @if (topDish.approvalLabel)
-                        <span class="font-semibold" style="color: var(--mint-ink)">{{ topDish.approvalLabel }}</span>
+                        <span class="font-semibold web-text-mint-ink">{{ topDish.approvalLabel }}</span>
                         <span> · </span>
                       @endif
                       <span>{{ topDish.orderCountLabel }}</span>
@@ -368,7 +364,7 @@ function menuAnchor(name: string): string {
                     </span>
                     <div class="min-w-0">
                       <p class="font-semibold text-[14.5px]">{{ t('tipami_features.group_banner_title') }}</p>
-                      <p class="mt-0.5 text-[13px]" style="color: var(--ink-soft)">{{ t('tipami_features.group_banner_body') }}</p>
+                      <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ t('tipami_features.group_banner_body') }}</p>
                     </div>
                   </div>
                   <button type="button" @click="openGroupStart()" class="shrink-0 storefront-cta-small">
@@ -381,17 +377,17 @@ function menuAnchor(name: string): string {
               <div :if="menuReady() && !menu().business.ordersPaused" x-cloak class="mt-5 space-y-3.5" data-testid="place-storefront-metrics">
                 <div class="place-metrics-strip">
                   <div class="place-metric-cell">
-                    <span class="font-semibold text-[13.5px]" style="color: var(--mint-ink)">{{ t('order_flow.pass_benefits_title') }}</span>
-                    <span :if="menu()?.passConfig" class="text-[12px]" style="color: var(--ink-soft)">{{ t('order_flow.pass_benefits_from') }} {{ coopPassMinimum() }}</span>
+                    <span class="font-semibold text-[13.5px] web-text-mint-ink">{{ t('order_flow.pass_benefits_title') }}</span>
+                    <span :if="menu()?.passConfig" class="text-[12px] web-text-ink-soft">{{ t('order_flow.pass_benefits_from') }} {{ coopPassMinimum() }}</span>
                   </div>
                   <div class="place-metric-cell">
                     <span :if="checkout().fulfilment === 'delivery' && quote()" class="font-semibold tabular-nums text-[13.5px]">{{ price(quote().deliveryFeeCents) }}</span>
                     <span :else class="font-semibold text-[13.5px]">{{ t('order_flow.delivery_fee_at_checkout') }}</span>
-                    <span class="text-[12px]" style="color: var(--ink-soft)">{{ t('order_flow.delivery_fee_label') }}</span>
+                    <span class="text-[12px] web-text-ink-soft">{{ t('order_flow.delivery_fee_label') }}</span>
                   </div>
                   <div class="place-metric-cell">
                     <span class="font-semibold tabular-nums text-[13.5px]">{{ menu()?.business?.prepTimeMinutes ? (menu().business.prepTimeMinutes + ' min') : (orderFacts()[1]?.value || '25 min') }}</span>
-                    <span class="text-[12px]" style="color: var(--ink-soft)">{{ t('order_flow.earliest_arrival') }}</span>
+                    <span class="text-[12px] web-text-ink-soft">{{ t('order_flow.earliest_arrival') }}</span>
                   </div>
                 </div>
 
@@ -419,7 +415,7 @@ function menuAnchor(name: string): string {
                 </div>
 
                 <div :if="menu()?.passConfig" class="coop-pass-banner" data-testid="place-coop-pass-banner">
-                  <span class="flex items-center justify-center shrink-0 h-9 w-9 rounded-xl" style="background: var(--accent-soft); color: var(--action)">
+                  <span class="flex items-center justify-center shrink-0 h-9 w-9 rounded-xl web-bg-accent-soft web-text-action">
                     <i class="h-4.5 w-4.5 i-hugeicons-gift" aria-hidden="true"></i>
                   </span>
                   <div class="flex-1 space-y-1 min-w-0">
@@ -430,8 +426,7 @@ function menuAnchor(name: string): string {
                   </div>
                   <button
                     type="button"
-                    class="shrink-0 px-3.5 py-1.5 font-semibold text-[13px] rounded-full"
-                    style="background: var(--ink); color: var(--paper)"
+                    class="shrink-0 px-3.5 py-1.5 font-semibold text-[13px] rounded-full web-bg-ink web-text-paper"
                     :disabled="coopPassBusy() || coopPassActive()"
                     @click="joinCoopPass()"
                     data-testid="place-coop-pass-cta"
@@ -443,7 +438,7 @@ function menuAnchor(name: string): string {
 
                 <div :if="exclusiveDeals().length > 0" class="pt-2" data-testid="place-exclusives-shelf">
                   <h3 class="flex gap-2 items-center mb-3 font-bold text-[19px] tracking-[-0.02em]">
-                    <span class="inline-flex items-center justify-center h-6 w-6 rounded-md" style="background: color-mix(in srgb, var(--mint) 18%, var(--paper-raised)); color: var(--mint-ink)">
+                    <span class="inline-flex items-center justify-center h-6 w-6 rounded-md [background:color-mix(in_srgb,_var(--mint)_18%,_var(--paper-raised))] web-text-mint-ink">
                       <i class="h-3.5 w-3.5 i-hugeicons-discount-tag-01" aria-hidden="true"></i>
                     </span>
                     <span>{{ t('order_flow.exclusives_title') }}</span>
@@ -452,28 +447,26 @@ function menuAnchor(name: string): string {
                     <div
                       :for="deal in exclusiveDeals()"
                       :key="'deal-' + deal.id"
-                      class="flex gap-3 items-start justify-between p-3.5 rounded-2xl cursor-pointer"
-                      style="background: var(--paper-raised); border: 1px solid var(--line)"
+                      class="flex gap-3 items-start justify-between p-3.5 rounded-2xl cursor-pointer web-bg-paper-raised web-bordered-panel"
                       @click="openItem(deal.id)"
                     >
                       <div class="flex-1 min-w-0">
                         <p class="font-semibold text-[15.5px]">{{ deal.name }}</p>
                         <p class="flex flex-wrap gap-1.5 items-baseline mt-1 tabular-nums text-[14px]">
-                          <span :if="deal.offer.kind === 'bogo'" class="font-semibold" style="color: var(--mint-ink)">2 for {{ price(deal.priceCents) }}</span>
-                          <s :if="deal.offer.kind === 'bogo'" style="color: var(--ink-soft)">{{ price(deal.priceCents * 2) }}</s>
-                          <span :if="deal.offer.kind === 'percent_off'" class="font-semibold" style="color: var(--mint-ink)">{{ price(Math.round(deal.priceCents * (100 - (deal.offer.percent || 20)) / 100)) }}</span>
-                          <s :if="deal.offer.kind === 'percent_off'" style="color: var(--ink-soft)">{{ price(deal.priceCents) }}</s>
-                          <span :if="deal.approvalPercent" class="text-[12.5px]" style="color: var(--ink-soft)">· 👍 {{ deal.approvalPercent }}% ({{ deal.approvalCount }})</span>
+                          <span :if="deal.offer.kind === 'bogo'" class="font-semibold web-text-mint-ink">2 for {{ price(deal.priceCents) }}</span>
+                          <s :if="deal.offer.kind === 'bogo'" class="web-text-ink-soft">{{ price(deal.priceCents * 2) }}</s>
+                          <span :if="deal.offer.kind === 'percent_off'" class="font-semibold web-text-mint-ink">{{ price(Math.round(deal.priceCents * (100 - (deal.offer.percent || 20)) / 100)) }}</span>
+                          <s :if="deal.offer.kind === 'percent_off'" class="web-text-ink-soft">{{ price(deal.priceCents) }}</s>
+                          <span :if="deal.approvalPercent" class="text-[12.5px] web-text-ink-soft">· 👍 {{ deal.approvalPercent }}% ({{ deal.approvalCount }})</span>
                         </p>
                         <span class="mt-1.5 offer-pill-green">{{ deal.offer.label }}</span>
-                        <p :if="deal.description" class="mt-1.5 line-clamp-2 text-[13px]" style="color: var(--ink-soft)">{{ deal.description }}</p>
+                        <p :if="deal.description" class="mt-1.5 line-clamp-2 text-[13px] web-text-ink-soft">{{ deal.description }}</p>
                       </div>
-                      <div class="overflow-hidden relative shrink-0 h-24 w-24 rounded-xl" style="background: var(--paper-sunken)">
+                      <div class="overflow-hidden relative shrink-0 h-24 w-24 rounded-xl web-bg-paper-sunken">
                         <img :if="deal.photo" :src="deal.photo" alt="" loading="lazy" decoding="async" class="object-cover h-full w-full">
                         <button
                           type="button"
-                          class="flex absolute bottom-1.5 right-1.5 items-center justify-center h-8 w-8 font-bold text-[13px] rounded-full shadow"
-                          style="background: var(--paper-raised); color: var(--ink); border: 1px solid var(--line)"
+                          class="flex absolute bottom-1.5 right-1.5 items-center justify-center h-8 w-8 font-bold text-[13px] rounded-full shadow web-bg-paper-raised web-text-ink web-bordered-panel"
                           @click.stop="quickAddCrossSell(deal.id)"
                         >
                           <span :if="qtyOf(deal.id) > 0">{{ qtyOf(deal.id) }}</span>
@@ -485,10 +478,9 @@ function menuAnchor(name: string): string {
                 </div>
               </div>
 
-              <section :if="menuCanSchedule()" class="mt-5 p-4 rounded-2xl"
-                style="background: var(--paper-raised); border: 1px solid var(--line)" aria-labelledby="menu-order-time-heading">
+              <section :if="menuCanSchedule()" class="mt-5 p-4 rounded-2xl web-bg-paper-raised web-bordered-panel" aria-labelledby="menu-order-time-heading">
                 <h3 id="menu-order-time-heading" class="font-semibold text-sm">{{ t('menu_availability.pick_time') }}</h3>
-                <p class="mt-1 text-sm" style="color: var(--ink-soft)">{{ t('menu_availability.future_hint') }}</p>
+                <p class="mt-1 text-sm web-text-ink-soft">{{ t('menu_availability.future_hint') }}</p>
                 <div :if="checkout().orderTimes && checkout().orderTimes.days.length" class="grid gap-3 sm:grid-cols-2 mt-3">
                   <div class="grid gap-1 min-w-0 text-sm">
                     <label for="menu-order-day">{{ t('checkout.order_day') }}</label>
@@ -511,7 +503,7 @@ function menuAnchor(name: string): string {
                 </div>
                 <p :if="checkout().timingLoading || checkout().menuTimingLoading" role="status" class="mt-2 text-sm">{{ t('common.loading') }}</p>
                 <p :if="checkout().orderTimes && checkout().orderTimes.state === 'closed' && !checkout().orderTimes.days.length" class="mt-2 text-sm">{{ t('checkout.no_order_times') }}</p>
-                <p :if="checkout().menuTimingFailed || checkout().timingFailed" role="alert" class="mt-2 text-sm" style="color: var(--accent)">{{ t('menu_availability.menu_failed') }}</p>
+                <p :if="checkout().menuTimingFailed || checkout().timingFailed" role="alert" class="mt-2 text-sm web-text-accent">{{ t('menu_availability.menu_failed') }}</p>
                 <button :if="checkout().menuTimingFailed || checkout().timingFailed" type="button" @click="reloadCheckoutTimes()"
                   class="mt-2 storefront-cta-small storefront-secondary">{{ t('common.retry') }}</button>
               </section>
@@ -554,11 +546,11 @@ function menuAnchor(name: string): string {
 
               @foreach (vm.menu as section)
                 <div id="{{ menuAnchor(section.section) }}" class="mt-8 scroll-mt-24">
-                  <h3 class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ section.section }}</h3>
+                  <h3 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ section.section }}</h3>
 
                   <div class="mt-4 space-y-3">
                     @foreach (section.items as item)
-                      <div :if="matchesMenuFilter({{ item.id }})" data-menu-timed="{{ item.timed }}" data-menu-available="{{ item.availableAtMenuTime }}" class="place-dish-card p-1.5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)">
+                      <div :if="matchesMenuFilter({{ item.id }})" data-menu-timed="{{ item.timed }}" data-menu-available="{{ item.availableAtMenuTime }}" class="place-dish-card p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
                         <div class="flex gap-4 items-start sm:gap-5 p-4 sm:p-5 rounded-[calc(1.5rem-0.375rem)]">
                           <button
                             type="button"
@@ -570,7 +562,7 @@ function menuAnchor(name: string): string {
                             <span
                               class="flex flex-none items-center justify-center h-20 w-20 sm:h-24 sm:w-24 rounded-[1rem] cover"
                               data-blur="{{ item.photoBlur }}"
-                              style="--h: {{ vm.hue }}; --h2: {{ vm.hueEnd }}"
+                              data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}"
                               aria-hidden="true"
                             >
                               <i class="cover-mark w-6 h-6 {{ vm.iconClass }}"></i>
@@ -579,7 +571,7 @@ function menuAnchor(name: string): string {
                             <span class="min-w-0">
                               <span id="dish-name-{{ item.id }}" class="block font-medium text-[15px]">{{ item.name }}</span>
                               <span id="dish-details-{{ item.id }}" class="block">
-                                <span class="mt-1.5 leading-relaxed line-clamp-2 text-[14px]" style="color: var(--ink-soft)">{{ item.description }}</span>
+                                <span class="mt-1.5 leading-relaxed line-clamp-2 text-[14px] web-text-ink-soft">{{ item.description }}</span>
                                 <span class="block mt-2 font-medium tabular-nums text-[15px]">{{ item.price }}</span>
                                 <span
                                   :if="dishBadgesFor({{ item.id }}).matches.length > 0 || dishBadgesFor({{ item.id }}).warnings.length > 0"
@@ -604,7 +596,7 @@ function menuAnchor(name: string): string {
                                   </span>
                                 </span>
                                 <span :if="menuReady() && itemById({{ item.id }})?.timed && itemById({{ item.id }})?.availableAtMenuTime === false && !checkout().menuTimingLoading"
-                                  class="block mt-1 text-xs" style="color: var(--ink-soft)">{{ t('menu_availability.unavailable') }}</span>
+                                  class="block mt-1 text-xs web-text-ink-soft">{{ t('menu_availability.unavailable') }}</span>
                               </span>
                             </span>
                           </button>
@@ -626,8 +618,7 @@ function menuAnchor(name: string): string {
                               :if="qtyOf({{ item.id }}) === 0"
                               @click="addOne({{ item.id }})"
                               :disabled="!itemCanBeAdded({{ item.id }})"
-                              class="flex gap-1.5 items-center px-4 h-9 font-medium text-[13px] rounded-full disabled:opacity-50 duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-all active:scale-[0.95]"
-                              style="border: 1px solid var(--line); color: var(--ink)"
+                              class="flex gap-1.5 items-center px-4 h-9 font-medium text-[13px] rounded-full disabled:opacity-50 duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-all active:scale-[0.95] web-bordered-panel web-text-ink"
                               aria-label="{{ t('cart.add') }} {{ item.name }}"
                             >
                               <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
@@ -636,25 +627,22 @@ function menuAnchor(name: string): string {
 
                             <div
                               :if="qtyOf({{ item.id }}) > 0"
-                              class="flex gap-1 items-center p-1 rounded-full"
-                              style="background: var(--accent-soft)"
+                              class="flex gap-1 items-center p-1 rounded-full web-bg-accent-soft"
                             >
                               <button
                                 @click="removeOne({{ item.id }})"
-                                class="flex items-center justify-center h-7 w-7 rounded-full duration-500 transition-all active:scale-90"
-                                style="color: var(--accent)"
+                                class="flex items-center justify-center h-7 w-7 rounded-full duration-500 transition-all active:scale-90 web-text-accent"
                                 aria-label="{{ t('cart.remove_one') }} {{ item.name }}"
                               >
                                 <i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i>
                               </button>
 
-                              <span class="w-6 font-medium tabular-nums text-[14px] text-center" style="color: var(--accent)" :text="qtyOf({{ item.id }})"></span>
+                              <span class="w-6 font-medium tabular-nums text-[14px] text-center web-text-accent" :text="qtyOf({{ item.id }})"></span>
 
                               <button
                                 @click="addOne({{ item.id }})"
                               :disabled="!itemCanBeAdded({{ item.id }})"
-                                class="flex items-center justify-center h-7 w-7 rounded-full duration-500 transition-all active:scale-90"
-                                style="background: var(--accent); color: #fff"
+                                class="flex items-center justify-center h-7 w-7 rounded-full duration-500 transition-all active:scale-90 web-bg-accent text-white"
                                 aria-label="{{ t('cart.add_one') }} {{ item.name }}"
                               >
                                 <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
@@ -670,16 +658,16 @@ function menuAnchor(name: string): string {
             </section>
           @elseif (!vm.isPartner && !vm.isClaimed)
             {{-- Effortless 60-second restaurant owner claim card. --}}
-            <section id="claim-listing" class="p-1.5 rounded-[2rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)" data-testid="place-claim-card">
+            <section id="claim-listing" class="p-1.5 rounded-[2rem] web-bg-paper-raised web-bordered-panel web-shadow-card" data-testid="place-claim-card">
               <div class="p-6 sm:p-8 rounded-[calc(2rem-0.375rem)]">
                 <div class="flex flex-wrap gap-3 items-start justify-between">
                   <div>
-                    <span class="inline-flex gap-1.5 items-center mb-2 px-2.5 py-1 font-semibold text-[11.5px] rounded-full" style="background: var(--accent-soft); color: var(--accent)">
+                    <span class="inline-flex gap-1.5 items-center mb-2 px-2.5 py-1 font-semibold text-[11.5px] rounded-full web-bg-accent-soft web-text-accent">
                       <i class="h-3.5 w-3.5 i-hugeicons-store-01" aria-hidden="true"></i>
                       <span>{{ t('claim_funnel.badge_free') }}</span>
                     </span>
                     <h2 class="font-semibold text-[21px] tracking-[-0.02em]">{{ t('claim_funnel.place_card_title') }}</h2>
-                    <p class="mt-2 max-w-2xl leading-relaxed text-[14.5px]" style="color: var(--ink-soft)">
+                    <p class="mt-2 max-w-2xl leading-relaxed text-[14.5px] web-text-ink-soft">
                       {{ vm.notPartnerBody }}
                     </p>
                   </div>
@@ -693,42 +681,42 @@ function menuAnchor(name: string): string {
                     data-testid="open-claim-form-btn"
                   >
                     <span>{{ t('place.claim_mine') }}</span>
-                    <span class="flex items-center justify-center h-7 w-7 rounded-full duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-px" style="background: rgba(255,255,255,0.14)">
+                    <span class="flex items-center justify-center h-7 w-7 rounded-full duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-px [background:rgba(255,255,255,0.14)]">
                       <i class="h-3.5 w-3.5 i-hugeicons-arrow-up-right-01" aria-hidden="true"></i>
                     </span>
                   </button>
-                  <span class="text-[13px]" style="color: var(--ink-soft)">{{ t('claim_funnel.takes_60_seconds') }}</span>
+                  <span class="text-[13px] web-text-ink-soft">{{ t('claim_funnel.takes_60_seconds') }}</span>
                 </div>
 
-                <div :if="claim().open && !claim().sent" class="mt-6 p-5 sm:p-6 rounded-[1.5rem]" style="background: var(--paper); border: 1px solid var(--line)" data-testid="place-claim-form">
-                  <p class="leading-relaxed text-[14px]" style="color: var(--ink-soft)">
+                <div :if="claim().open && !claim().sent" class="mt-6 p-5 sm:p-6 rounded-[1.5rem] web-bg-paper web-bordered-panel" data-testid="place-claim-form">
+                  <p class="leading-relaxed text-[14px] web-text-ink-soft">
                     {{ vm.claimBody }}
                   </p>
 
-                  <p class="mt-4 font-semibold text-[12.5px] tracking-wider uppercase" style="color: var(--ink-soft)">{{ t('claim_funnel.goal_label') }}</p>
+                  <p class="mt-4 font-semibold text-[12.5px] tracking-wider uppercase web-text-ink-soft">{{ t('claim_funnel.goal_label') }}</p>
                   <div class="grid gap-2 sm:grid-cols-2 mt-2">
                     <button
                       type="button"
                       class="px-3.5 py-2.5 font-medium text-[13.5px] text-left rounded-xl transition-colors"
-                      :style="claim().intent === 'claim_orders' ? 'background: var(--ink); color: var(--paper)' : 'background: var(--paper-raised); border: 1px solid var(--line); color: var(--ink)'"
+                      :class="claim().intent === 'claim_orders' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-raised web-bordered-panel web-text-ink'"
                       @click="setClaim('intent', 'claim_orders')"
                     >{{ t('claim_funnel.intent_orders') }}</button>
                     <button
                       type="button"
                       class="px-3.5 py-2.5 font-medium text-[13.5px] text-left rounded-xl transition-colors"
-                      :style="claim().intent === 'claim_manage' ? 'background: var(--ink); color: var(--paper)' : 'background: var(--paper-raised); border: 1px solid var(--line); color: var(--ink)'"
+                      :class="claim().intent === 'claim_manage' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-raised web-bordered-panel web-text-ink'"
                       @click="setClaim('intent', 'claim_manage')"
                     >{{ t('claim_funnel.intent_manage') }}</button>
                     <button
                       type="button"
                       class="px-3.5 py-2.5 font-medium text-[13.5px] text-left rounded-xl transition-colors"
-                      :style="claim().intent === 'update_info' ? 'background: var(--ink); color: var(--paper)' : 'background: var(--paper-raised); border: 1px solid var(--line); color: var(--ink)'"
+                      :class="claim().intent === 'update_info' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-raised web-bordered-panel web-text-ink'"
                       @click="setClaim('intent', 'update_info')"
                     >{{ t('claim_funnel.intent_update') }}</button>
                     <button
                       type="button"
                       class="px-3.5 py-2.5 font-medium text-[13.5px] text-left rounded-xl transition-colors"
-                      :style="claim().intent === 'remove_listing' ? 'background: var(--ink); color: var(--paper)' : 'background: var(--paper-raised); border: 1px solid var(--line); color: var(--ink)'"
+                      :class="claim().intent === 'remove_listing' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-raised web-bordered-panel web-text-ink'"
                       @click="setClaim('intent', 'remove_listing')"
                     >{{ t('claim_funnel.intent_remove') }}</button>
                   </div>
@@ -739,14 +727,12 @@ function menuAnchor(name: string): string {
                       maxlength="120"
                       :value="claim().name"
                       @input="setClaim('name', $event.target.value)"
-                      class="px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                      style="background: var(--paper-raised); border: 1px solid var(--line)"
+                      class="px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
                     >
                     <select
                       :value="claim().role"
                       @change="setClaim('role', $event.target.value)"
-                      class="px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                      style="background: var(--paper-raised); border: 1px solid var(--line)"
+                      class="px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
                       aria-label="{{ t('claim_funnel.role_label') }}"
                     >
                       <option value="owner">{{ t('claim_funnel.role_owner') }}</option>
@@ -760,8 +746,7 @@ function menuAnchor(name: string): string {
                       maxlength="200"
                       :value="claim().email"
                       @input="setClaim('email', $event.target.value)"
-                      class="px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                      style="background: var(--paper-raised); border: 1px solid var(--line)"
+                      class="px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
                     >
                     <input
                       type="tel"
@@ -769,8 +754,7 @@ function menuAnchor(name: string): string {
                       maxlength="40"
                       :value="claim().phone"
                       @input="setClaim('phone', $event.target.value)"
-                      class="px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                      style="background: var(--paper-raised); border: 1px solid var(--line)"
+                      class="px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
                     >
                   </div>
 
@@ -780,8 +764,7 @@ function menuAnchor(name: string): string {
                     maxlength="200"
                     :value="claim().website"
                     @input="setClaim('website', $event.target.value)"
-                    class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                    style="background: var(--paper-raised); border: 1px solid var(--line)"
+                    class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
                   >
 
                   <textarea
@@ -790,24 +773,23 @@ function menuAnchor(name: string): string {
                     maxlength="1800"
                     :value="claim().message"
                     @input="setClaim('message', $event.target.value)"
-                    class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                    style="background: var(--paper-raised); border: 1px solid var(--line)"
+                    class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
                   ></textarea>
 
-                  <p :if="claim().error" class="mt-3 text-[13px]" style="color: var(--accent)">{{ claim().error }}</p>
+                  <p :if="claim().error" class="mt-3 text-[13px] web-text-accent">{{ claim().error }}</p>
 
                   <div class="flex flex-wrap gap-3 items-center mt-4">
                     <button type="button" :disabled="claim().busy" @click="sendClaim()" class="storefront-cta" data-testid="submit-claim-btn">
                       {{ t('place.claim_send') }}
                     </button>
-                    <span class="text-[12.5px]" style="color: var(--ink-soft)">{{ t('claim_funnel.domain_fast_track_hint') }}</span>
+                    <span class="text-[12.5px] web-text-ink-soft">{{ t('claim_funnel.domain_fast_track_hint') }}</span>
                   </div>
                 </div>
 
-                <div :if="claim().sent" class="mt-6 p-6 space-y-2.5 rounded-[1.5rem]" style="background: var(--mint-soft); color: var(--mint-ink)" data-testid="place-claim-confirmation">
+                <div :if="claim().sent" class="mt-6 p-6 space-y-2.5 rounded-[1.5rem] web-bg-mint-soft web-text-mint-ink" data-testid="place-claim-confirmation">
                   <div class="flex flex-wrap gap-2 items-center justify-between">
                     <strong class="text-[15.5px]">{{ t('claim_funnel.confirmed_title') }}</strong>
-                    <span :if="claim().referenceCode" class="px-2.5 py-0.5 font-mono font-semibold text-[12px] rounded-full" style="background: var(--paper-raised); color: var(--ink)">{{ claim().referenceCode }}</span>
+                    <span :if="claim().referenceCode" class="px-2.5 py-0.5 font-mono font-semibold text-[12px] rounded-full web-bg-paper-raised web-text-ink">{{ claim().referenceCode }}</span>
                   </div>
                   <p class="leading-relaxed text-[14px]">{{ t('place.claim_sent') }}</p>
                   <p :if="claim().domainVerified" class="inline-flex gap-1.5 items-center font-semibold text-[13px]">
@@ -822,36 +804,36 @@ function menuAnchor(name: string): string {
           {{-- Farms only, and only when the farm actually runs shares. --}}
           <section :if="plans().length > 0" class="mt-16">
             <h2 class="font-semibold text-[28px] tracking-[-0.03em]">{{ t('place.take_share') }}</h2>
-            <p class="mt-3 max-w-xl leading-relaxed text-[15px]" style="color: var(--ink-soft)">
+            <p class="mt-3 max-w-xl leading-relaxed text-[15px] web-text-ink-soft">
               {{ t('place.share_lede') }}
             </p>
-            <p :if="plans()[0]?.ordersPaused" class="mt-3 font-medium text-[14px]" style="color: var(--ink-soft)">
+            <p :if="plans()[0]?.ordersPaused" class="mt-3 font-medium text-[14px] web-text-ink-soft">
               {{ t('shares.market_signups_paused') }}
             </p>
 
             <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 mt-8">
-              <div :for="plan in plans()" x-cloak class="p-1.5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)">
+              <div :for="plan in plans()" x-cloak class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
                 <div class="flex flex-col p-6 h-full rounded-[calc(1.5rem-0.375rem)]">
                   <div class="flex gap-4 items-baseline justify-between">
                     <p class="font-semibold text-[16px]">{{ plan.name }}</p>
                     <p class="shrink-0 tabular-nums text-[15px]">{{ money(plan.priceCents) }}</p>
                   </div>
 
-                  <p class="mt-2 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ plan.description }}</p>
+                  <p class="mt-2 leading-relaxed text-[14px] web-text-ink-soft">{{ plan.description }}</p>
 
                   <div class="flex flex-wrap gap-2 items-center mt-auto pt-5">
-                    <span class="px-2.5 py-1 text-[11px] rounded-full" style="background: var(--accent-soft); color: var(--accent)">{{ cadence(plan.cadence) }}</span>
-                    <span class="px-2.5 py-1 text-[11px] rounded-full" style="border: 1px solid var(--line); color: var(--ink-soft)">{{ everyDay(plan.dayOfWeek) }}</span>
-                    <span :if="plan.feeds" class="px-2.5 py-1 text-[11px] rounded-full" style="border: 1px solid var(--line); color: var(--ink-soft)">{{ plan.feeds }}</span>
+                    <span class="px-2.5 py-1 text-[11px] rounded-full web-bg-accent-soft web-text-accent">{{ cadence(plan.cadence) }}</span>
+                    <span class="px-2.5 py-1 text-[11px] rounded-full web-bordered-panel web-text-ink-soft">{{ everyDay(plan.dayOfWeek) }}</span>
+                    <span :if="plan.feeds" class="px-2.5 py-1 text-[11px] rounded-full web-bordered-panel web-text-ink-soft">{{ plan.feeds }}</span>
                     <button @click="setShare('plan', plan)" :disabled="share().busy || plan.ordersPaused || (!plan.offersPickup && !plan.offersDelivery)" class="ml-auto storefront-cta storefront-cta-small">{{ t('place.join') }}</button>
                   </div>
                 </div>
               </div>
             </div>
 
-            <fieldset :if="share().plan && !share().joined" :disabled="share().busy" class="mt-4 p-6 min-w-0 w-full rounded-[1.5rem]" style="background: var(--paper); border: 1px solid var(--line)">
+            <fieldset :if="share().plan && !share().joined" :disabled="share().busy" class="mt-4 p-6 min-w-0 w-full rounded-[1.5rem] web-bg-paper web-bordered-panel">
               <p class="font-semibold text-[15px]">{{ share().plan.name }}</p>
-              <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">
+              <p class="mt-1 text-[13px] web-text-ink-soft">
                 {{ boxLine(share().plan) }}
               </p>
 
@@ -860,8 +842,7 @@ function menuAnchor(name: string): string {
                 maxlength="60"
                 :value="share().name"
                 @input="setShare('name', $event.target.value)"
-                class="mt-4 px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                style="background: var(--paper-raised); border: 1px solid var(--line)"
+                class="mt-4 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
               >
 
               <div class="flex flex-wrap gap-4 mt-3 text-[14px]">
@@ -875,19 +856,19 @@ function menuAnchor(name: string): string {
 
               <div :if="share().fulfilment === 'delivery'" class="grid gap-3 sm:grid-cols-2 mt-4">
                 <label class="grid gap-1 sm:col-span-2 text-[13px]">{{ t('checkout.street_number') }}
-                  <input autocomplete="address-line1" maxlength="120" :value="share().address" @input="setShare('address', $event.target.value)" class="px-4 py-3 w-full text-[14px] rounded-xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
+                  <input autocomplete="address-line1" maxlength="120" :value="share().address" @input="setShare('address', $event.target.value)" class="px-4 py-3 w-full text-[14px] rounded-xl web-bg-paper-raised web-bordered-panel">
                 </label>
                 <label class="grid gap-1 text-[13px]">{{ t('checkout.address_city') }}
-                  <input autocomplete="address-level2" maxlength="80" :value="share().city || ''" @input="setShare('city', $event.target.value)" class="px-4 py-3 w-full text-[14px] rounded-xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
+                  <input autocomplete="address-level2" maxlength="80" :value="share().city || ''" @input="setShare('city', $event.target.value)" class="px-4 py-3 w-full text-[14px] rounded-xl web-bg-paper-raised web-bordered-panel">
                 </label>
                 <label :if="share().plan.market === 'los-angeles'" class="grid gap-1 text-[13px]">{{ t('checkout.address_postal_code') }}
-                  <input autocomplete="postal-code" inputmode="numeric" maxlength="5" :value="share().postalCode || ''" @input="setShare('postalCode', $event.target.value)" class="px-4 py-3 w-full text-[14px] rounded-xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
+                  <input autocomplete="postal-code" inputmode="numeric" maxlength="5" :value="share().postalCode || ''" @input="setShare('postalCode', $event.target.value)" class="px-4 py-3 w-full text-[14px] rounded-xl web-bg-paper-raised web-bordered-panel">
                 </label>
               </div>
 
-              <p :if="share().error" role="alert" class="mt-3 text-[13px]" style="color: var(--accent)">{{ share().error }}</p>
-              <p :if="share().unavailable" role="alert" class="mt-3 text-[13px]" style="color: var(--accent)">{{ t('shares.request_failed') }}</p>
-              <p :if="share().plan.testCheckout" class="mt-4 text-[13px]" style="color: var(--ink-soft)">{{ t('shares.test_checkout_notice') }}</p>
+              <p :if="share().error" role="alert" class="mt-3 text-[13px] web-text-accent">{{ share().error }}</p>
+              <p :if="share().unavailable" role="alert" class="mt-3 text-[13px] web-text-accent">{{ t('shares.request_failed') }}</p>
+              <p :if="share().plan.testCheckout" class="mt-4 text-[13px] web-text-ink-soft">{{ t('shares.test_checkout_notice') }}</p>
 
               <button type="button" @click="joinShare()" class="mt-4 storefront-cta">
                 <span :if="share().busy">{{ t('common.loading') }}</span>
@@ -896,7 +877,7 @@ function menuAnchor(name: string): string {
               </button>
             </fieldset>
 
-            <p :if="share().joined" class="mt-4 p-6 leading-relaxed text-[14px] rounded-[1.5rem]" style="background: var(--accent-soft); color: var(--ink)">
+            <p :if="share().joined" class="mt-4 p-6 leading-relaxed text-[14px] rounded-[1.5rem] web-bg-accent-soft web-text-ink">
               {{ joinedLine(share().joined.nextBoxAt) }}
               <StxLink to="/shares" class="underline underline-offset-4">{{ t('place.your_shares') }}</StxLink>.
               {{ t('place.joined_tail') }}
@@ -912,15 +893,15 @@ function menuAnchor(name: string): string {
           <section id="reviews" class="mt-16 scroll-mt-6" aria-labelledby="reviews-heading">
             <div class="flex flex-wrap gap-4 items-baseline justify-between">
               <h2 id="reviews-heading" class="font-semibold text-[28px] tracking-[-0.03em]">{{ t('business.reviews') }}</h2>
-              <p :if="stats() && stats().count > 0" class="text-[14px]" style="color: var(--ink-soft)">
+              <p :if="stats() && stats().count > 0" class="text-[14px] web-text-ink-soft">
                 {{ ratingSummary(stats()) }}
               </p>
             </div>
 
             <div :if="stats() && stats().count > 0" class="mt-6 space-y-1.5 max-w-xs">
-              <div :for="bar in barsFrom(stats())" x-cloak class="flex gap-3 items-center text-[12px]" style="color: var(--ink-soft)">
+              <div :for="bar in barsFrom(stats())" x-cloak class="flex gap-3 items-center text-[12px] web-text-ink-soft">
                 <span class="w-3 tabular-nums text-right">{{ bar.star }}</span>
-                <span class="overflow-hidden flex-1 h-1.5 rounded-full" style="background: var(--paper-sunken)">
+                <span class="overflow-hidden flex-1 h-1.5 rounded-full web-bg-paper-sunken">
                   <span class="block h-full rounded-full" :style="'width: ' + bar.percent + '%; background: var(--info-fill)'"></span>
                 </span>
                 <span class="w-5 tabular-nums text-right">{{ bar.count }}</span>
@@ -932,7 +913,7 @@ function menuAnchor(name: string): string {
               <div class="h-24 rounded-2xl skeleton"></div>
             </div>
 
-            <p :if="!loadingReviews() && reviews().length === 0" class="mt-6 text-[15px]" style="color: var(--ink-soft)">{{ t('place.no_reviews_yet') }}</p>
+            <p :if="!loadingReviews() && reviews().length === 0" class="mt-6 text-[15px] web-text-ink-soft">{{ t('place.no_reviews_yet') }}</p>
 
             {{-- Sort and search, once there are enough reviews to need them. --}}
             <div :if="reviews().length > 2" x-cloak class="reviews-tools">
@@ -944,7 +925,7 @@ function menuAnchor(name: string): string {
               <label class="discover-sort">
                 <i class="h-4 w-4 i-hugeicons-sort-by-down-01" aria-hidden="true"></i>
                 <span class="sr-only">{{ t('reviews_tools.sort_label') }}</span>
-                <select :value="reviewSort()" @change="reviewSort.set($event.target.value)" class="appearance-none" style="appearance: none; -webkit-appearance: none; background: transparent; background-image: none">
+                <select :value="reviewSort()" @change="reviewSort.set($event.target.value)" class="appearance-none [-webkit-appearance:none] [background:transparent] bg-none">
                   <option value="newest">{{ t('reviews_tools.sort_newest') }}</option>
                   <option value="highest">{{ t('reviews_tools.sort_highest') }}</option>
                   <option value="lowest">{{ t('reviews_tools.sort_lowest') }}</option>
@@ -953,31 +934,31 @@ function menuAnchor(name: string): string {
                 <i class="h-3.5 w-3.5 select-caret i-hugeicons-arrow-down-01" aria-hidden="true"></i>
               </label>
             </div>
-            <p :if="reviews().length > 0 && shownReviews().length === 0" x-cloak class="mt-5 text-[14px]" style="color: var(--ink-soft)">{{ t('reviews_tools.no_match') }}</p>
+            <p :if="reviews().length > 0 && shownReviews().length === 0" x-cloak class="mt-5 text-[14px] web-text-ink-soft">{{ t('reviews_tools.no_match') }}</p>
 
             <div class="mt-6 space-y-4">
-              <article :for="review in shownReviews()" x-cloak class="p-1.5 rounded-[1.75rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)">
+              <article :for="review in shownReviews()" x-cloak class="p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
                 <div class="p-6 rounded-[calc(1.75rem-0.375rem)]">
                   <div class="flex gap-4 items-start">
                     {{-- Initials in a colour of their own. The honest version
                       of a face: a stock portrait would be somebody who never
                       wrote this. --}}
-                    <a :if="review.authorHandle" :href="personPath(review.authorHandle)" class="person-mark" :style="'--h: ' + review.authorHue" :aria-label="review.authorName">{{ review.authorInitials }}</a>
-                    <span :if="!review.authorHandle" class="person-mark" :style="'--h: ' + review.authorHue" aria-hidden="true">{{ review.authorInitials }}</span>
+                    <a :if="review.authorHandle" :href="personPath(review.authorHandle)" class="person-mark" :data-hue="review.authorHue" :aria-label="review.authorName">{{ review.authorInitials }}</a>
+                    <span :if="!review.authorHandle" class="person-mark" :data-hue="review.authorHue" aria-hidden="true">{{ review.authorInitials }}</span>
 
                     <div class="flex-1 min-w-0">
                       <div class="flex flex-wrap gap-3 items-baseline justify-between">
                         <p class="font-semibold text-[15px]">{{ review.title || say('review.untitled', 'Untitled') }}</p>
-                        <span class="shrink-0 text-[13px] tracking-[0.1em]" style="color: var(--info-fill)">{{ stars(review.rating) }}</span>
+                        <span class="shrink-0 text-[13px] tracking-[0.1em] web-text-info-fill">{{ stars(review.rating) }}</span>
                       </div>
 
-                      <p class="mt-1 text-[12px]" style="color: var(--ink-soft)">
-                        <a :if="review.authorHandle" :href="personPath(review.authorHandle)" class="font-semibold underline-offset-4 hover:underline" style="color: var(--ink)">{{ review.authorName }}</a><span :if="!review.authorHandle">{{ review.authorName }}</span>{{ review.verified ? ' · ' + say('review.verified', 'ordered through Tipami') : '' }}
+                      <p class="mt-1 text-[12px] web-text-ink-soft">
+                        <a :if="review.authorHandle" :href="personPath(review.authorHandle)" class="font-semibold underline-offset-4 hover:underline web-text-ink">{{ review.authorName }}</a><span :if="!review.authorHandle">{{ review.authorName }}</span>{{ review.verified ? ' · ' + say('review.verified', 'ordered through Tipami') : '' }}
                       </p>
                     </div>
                   </div>
 
-                  <p :if="review.body" class="mt-3 leading-relaxed text-[15px]" style="color: var(--ink-soft)">{{ review.body }}</p>
+                  <p :if="review.body" class="mt-3 leading-relaxed text-[15px] web-text-ink-soft">{{ review.body }}</p>
 
                   <ul :if="review.photos && review.photos.length" class="activity-photos">
                     <li :for="photo in review.photos" :key="photo.url">
@@ -991,22 +972,22 @@ function menuAnchor(name: string): string {
                     <li :for="tag in review.tagLabels" x-cloak class="rate-chip-said">{{ tag }}</li>
                   </ul>
 
-                  <p :if="review.dishes" class="mt-3 text-[13px]" style="color: var(--ink-soft)">{{ dishesLine(review.dishes) }}</p>
+                  <p :if="review.dishes" class="mt-3 text-[13px] web-text-ink-soft">{{ dishesLine(review.dishes) }}</p>
 
-                  <div :if="review.ownerResponse" class="mt-5 pl-4 border-l" style="border-color: var(--line)">
-                    <p class="font-medium text-[12px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">{{ t('review.owner_response') }}</p>
-                    <p class="mt-2 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ review.ownerResponse }}</p>
+                  <div :if="review.ownerResponse" class="mt-5 pl-4 border-l web-border-line">
+                    <p class="font-medium text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('review.owner_response') }}</p>
+                    <p class="mt-2 leading-relaxed text-[14px] web-text-ink-soft">{{ review.ownerResponse }}</p>
                   </div>
 
                   <div class="flex gap-4 items-center mt-5">
-                    <span :if="review.mine" class="text-[12px]" style="color: var(--ink-soft)">{{ t('place.your_review') }}</span>
+                    <span :if="review.mine" class="text-[12px] web-text-ink-soft">{{ t('place.your_review') }}</span>
                     <button
                       :if="!review.mine"
                       @click="vote(review.id)"
                       class="text-[12px] hover:opacity-70 duration-500 transition-opacity"
-                      :style="review.votedByMe ? 'color: var(--accent)' : 'color: var(--ink-soft)'"
+                      :class="review.votedByMe ? 'web-text-accent' : 'web-text-ink-soft'"
                     >{{ review.votedByMe ? say('review.helpful_yours', 'You found this helpful') : say('review.helpful', 'Helpful') }}</button>
-                    <span class="text-[12px]" style="color: var(--ink-soft)">{{ helpfulCount(review.helpfulCount) }}</span>
+                    <span class="text-[12px] web-text-ink-soft">{{ helpfulCount(review.helpfulCount) }}</span>
                   </div>
                   <ReportReview :if="!review.mine" :reviewId="review.id" />
                 </div>
@@ -1017,12 +998,12 @@ function menuAnchor(name: string): string {
               from open data agreed to nothing, and the page says so rather than
               hiding the composer without explanation. --}}
             @if (!vm.isPartner)
-              <p class="mt-8 max-w-lg leading-relaxed text-[14px]" style="color: var(--ink-soft)">
+              <p class="mt-8 max-w-lg leading-relaxed text-[14px] web-text-ink-soft">
                 {{ vm.reviewsClosed }}
               </p>
             @endif
 
-            <p :if="canReview() && wroteOne()" class="mt-8 text-[14px]" style="color: var(--ink-soft)">
+            <p :if="canReview() && wroteOne()" class="mt-8 text-[14px] web-text-ink-soft">
               {{ t('place.reviewed_once') }}
             </p>
 
@@ -1030,21 +1011,21 @@ function menuAnchor(name: string): string {
               the same review, with the courier and the dishes beside it. --}}
             <div :if="canReview() && composer().ratePath" class="order-card mt-8">
               <p class="font-semibold text-[15px]">{{ t('rating.rate_order') }}</p>
-              <p class="mt-1 leading-relaxed text-[13px]" style="color: var(--ink-soft)">{{ t('rating.place_prompt') }}</p>
+              <p class="mt-1 leading-relaxed text-[13px] web-text-ink-soft">{{ t('rating.place_prompt') }}</p>
               <a :href="composer().ratePath" class="mt-4 storefront-cta storefront-cta-small">{{ t('rating.rate_order') }}</a>
             </div>
 
-            <div :if="canReview() && !wroteOne() && !composer().ratePath" class="mt-10 p-1.5 rounded-[1.75rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)">
+            <div :if="canReview() && !wroteOne() && !composer().ratePath" class="mt-10 p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
               <div class="p-7 rounded-[calc(1.75rem-0.375rem)]">
                 <h3 class="font-semibold text-[18px] tracking-[-0.02em]">{{ t('review.write') }}</h3>
-                <p class="mt-2 leading-relaxed text-[13px]" style="color: var(--ink-soft)">
+                <p class="mt-2 leading-relaxed text-[13px] web-text-ink-soft">
                   {{ t('place.review_prompt') }}
                 </p>
 
                 {{-- Five bare stars said nothing to a screen reader and named
                   nothing on the page. The label is what the group is for, and
                   each star says which one it is. --}}
-                <p class="mt-5 font-medium text-[12px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">{{ t('review.rating') }}</p>
+                <p class="mt-5 font-medium text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('review.rating') }}</p>
 
                 <div class="flex gap-1 mt-2" role="group" aria-label="{{ t('review.rating') }}">
                   <button
@@ -1054,7 +1035,7 @@ function menuAnchor(name: string): string {
                     :aria-label="starLabel(star)"
                     :aria-pressed="star <= composer().rating ? 'true' : 'false'"
                     class="p-1 leading-none text-[22px] duration-500 transition-transform hover:scale-110"
-                    :style="star <= composer().rating ? 'color: var(--accent)' : 'color: var(--line)'"
+                    :class="star <= composer().rating ? 'web-text-accent' : 'web-text-line'"
                   >★</button>
                 </div>
 
@@ -1063,16 +1044,14 @@ function menuAnchor(name: string): string {
                   maxlength="60"
                   :value="composer().authorName"
                   @input="setComposer('authorName', $event.target.value)"
-                  class="mt-5 px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                  style="background: var(--paper); border: 1px solid var(--line)"
+                  class="mt-5 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper web-bordered-panel"
                 >
                 <input
                   placeholder="{{ t('review.title_placeholder') }}"
                   maxlength="120"
                   :value="composer().title"
                   @input="setComposer('title', $event.target.value)"
-                  class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                  style="background: var(--paper); border: 1px solid var(--line)"
+                  class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper web-bordered-panel"
                 >
                 <textarea
                   rows="4"
@@ -1080,19 +1059,17 @@ function menuAnchor(name: string): string {
                   maxlength="4000"
                   :value="composer().body"
                   @input="setComposer('body', $event.target.value)"
-                  class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                  style="background: var(--paper); border: 1px solid var(--line)"
+                  class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper web-bordered-panel"
                 ></textarea>
                 <input
                   placeholder="{{ t('review.dishes_placeholder') }}"
                   maxlength="200"
                   :value="composer().dishes"
                   @input="setComposer('dishes', $event.target.value)"
-                  class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem]"
-                  style="background: var(--paper); border: 1px solid var(--line)"
+                  class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper web-bordered-panel"
                 >
 
-                <p :if="composer().error" class="mt-3 text-[13px]" style="color: var(--accent)">{{ composer().error }}</p>
+                <p :if="composer().error" class="mt-3 text-[13px] web-text-accent">{{ composer().error }}</p>
 
                 <button @click="postReview()" class="mt-5 storefront-cta">
                   {{ t('place.review_post') }}
@@ -1103,23 +1080,23 @@ function menuAnchor(name: string): string {
         </div>
 
         <aside class="lg:col-span-5">
-          <div class="p-1.5 rounded-[2rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)">
+          <div class="p-1.5 rounded-[2rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
             <div class="p-7 rounded-[calc(2rem-0.375rem)]">
-              <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('business.hours') }}</h2>
+              <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('business.hours') }}</h2>
 
               <dl class="mt-4 space-y-2 text-[14px]">
                 @foreach (vm.week as day)
                   <div class="flex gap-6 justify-between">
-                    <dt style="color: var(--ink-soft)">{{ day.name }}</dt>
+                    <dt class="web-text-ink-soft">{{ day.name }}</dt>
                     <dd class="tabular-nums text-right">{{ day.text }}</dd>
                   </div>
                 @endforeach
               </dl>
 
               @if (vm.fulfilment.length > 0)
-                <div class="mt-6 pt-6 border-t" style="border-color: var(--line)">
-                  <h3 class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('place.how_to_get') }}</h3>
-                  <ul class="mt-3 space-y-1.5 text-[14px]" style="color: var(--ink-soft)">
+                <div class="mt-6 pt-6 border-t web-border-line">
+                  <h3 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('place.how_to_get') }}</h3>
+                  <ul class="mt-3 space-y-1.5 text-[14px] web-text-ink-soft">
                     @foreach (vm.fulfilment as option)
                       <li>{{ option }}</li>
                     @endforeach
@@ -1163,51 +1140,51 @@ function menuAnchor(name: string): string {
                   <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-call" aria-hidden="true"></i></span>
                   <div class="flex-1 min-w-0">
                     <p class="font-semibold text-[14.5px]">{{ t('dine_out.phone') }}</p>
-                    <p class="tabular-nums text-[13.5px]" style="color: var(--ink-soft)">{{ vm.phone }}</p>
+                    <p class="tabular-nums text-[13.5px] web-text-ink-soft">{{ vm.phone }}</p>
                   </div>
-                  <i class="h-4 w-4 i-hugeicons-arrow-right-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+                  <i class="h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
                 </a>
               @endif
               <div class="place-about-row">
                 <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-money-03" aria-hidden="true"></i></span>
                 <div class="flex-1 min-w-0">
                   <p class="font-semibold text-[14.5px]">{{ t('dine_out.price_range') }}</p>
-                  <p class="text-[13.5px]" style="color: var(--ink-soft)">{{ vm.diningProfile.dining.priceRange }}</p>
+                  <p class="text-[13.5px] web-text-ink-soft">{{ vm.diningProfile.dining.priceRange }}</p>
                 </div>
               </div>
               <div class="place-about-row">
                 <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-credit-card" aria-hidden="true"></i></span>
                 <div class="flex-1 min-w-0">
                   <p class="font-semibold text-[14.5px]">{{ t('dine_out.payment_options') }}</p>
-                  <p class="text-[13.5px] truncate" style="color: var(--ink-soft)">{{ vm.diningProfile.dining.paymentOptions.join(', ') }}</p>
+                  <p class="text-[13.5px] truncate web-text-ink-soft">{{ vm.diningProfile.dining.paymentOptions.join(', ') }}</p>
                 </div>
               </div>
               <div class="place-about-row">
                 <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-restaurant-01" aria-hidden="true"></i></span>
                 <div class="flex-1 min-w-0">
                   <p class="font-semibold text-[14.5px]">{{ t('discover.cuisine') }}</p>
-                  <p class="text-[13.5px]" style="color: var(--ink-soft)">{{ vm.diningProfile.dining.cuisine }}</p>
+                  <p class="text-[13.5px] web-text-ink-soft">{{ vm.diningProfile.dining.cuisine }}</p>
                 </div>
               </div>
               <div class="place-about-row">
                 <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-t-shirt" aria-hidden="true"></i></span>
                 <div class="flex-1 min-w-0">
                   <p class="font-semibold text-[14.5px]">{{ t('dine_out.dress_code') }}</p>
-                  <p class="text-[13.5px]" style="color: var(--ink-soft)">{{ vm.diningProfile.dining.dressCode }}</p>
+                  <p class="text-[13.5px] web-text-ink-soft">{{ vm.diningProfile.dining.dressCode }}</p>
                 </div>
               </div>
               <div class="place-about-row">
                 <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-serving-food" aria-hidden="true"></i></span>
                 <div class="flex-1 min-w-0">
                   <p class="font-semibold text-[14.5px]">{{ t('dine_out.dining_style') }}</p>
-                  <p class="text-[13.5px]" style="color: var(--ink-soft)">{{ vm.diningProfile.dining.diningStyle }}</p>
+                  <p class="text-[13.5px] web-text-ink-soft">{{ vm.diningProfile.dining.diningStyle }}</p>
                 </div>
               </div>
               <div class="place-about-row">
                 <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-parking-area-circle" aria-hidden="true"></i></span>
                 <div class="flex-1 min-w-0">
                   <p class="font-semibold text-[14.5px]">{{ t('dine_out.parking') }}</p>
-                  <p class="text-[13.5px]" style="color: var(--ink-soft)">{{ vm.diningProfile.dining.parking }}</p>
+                  <p class="text-[13.5px] web-text-ink-soft">{{ vm.diningProfile.dining.parking }}</p>
                 </div>
               </div>
             </div>
@@ -1219,7 +1196,7 @@ function menuAnchor(name: string): string {
               <a href="{{ placeLocale === 'en' ? '' : '/' + placeLocale }}/orders" class="place-about-row hover:opacity-80">
                 <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-help-circle" aria-hidden="true"></i></span>
                 <span class="flex-1 font-semibold text-[15px]">{{ t('dine_out.help') }}</span>
-                <i class="h-4 w-4 i-hugeicons-arrow-right-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+                <i class="h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
               </a>
             </div>
           </section>
@@ -1232,7 +1209,7 @@ function menuAnchor(name: string): string {
           </section>
 
           <div class="mt-5">
-            <div id="place-map" ref="placeMapElement" class="overflow-hidden h-[240px] w-full rounded-2xl isolate" style="background: var(--market-surface)"></div>
+            <div id="place-map" ref="placeMapElement" class="overflow-hidden h-[240px] w-full rounded-2xl isolate web-bg-market-surface"></div>
             @include('map-attribution')
           </div>
         </aside>
@@ -1253,35 +1230,35 @@ function menuAnchor(name: string): string {
       backdropClass="bg-black/40"
     >
       <div :if="config()" class="place-drawer-content pb-6">
-        <div class="flex overflow-hidden relative items-center justify-center h-52 rounded-[1.25rem] cover" :data-blur="config().item.photoBlur" style="--h: {{ vm.hue }}; --h2: {{ vm.hueEnd }}">
+        <div class="flex overflow-hidden relative items-center justify-center h-52 rounded-[1.25rem] cover" :data-blur="config().item.photoBlur" data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}">
           <i class="h-10 w-10 cover-mark" :class="config().item.iconClass"></i>
           <img class="cover-photo" :src="config().item.photo" alt="" decoding="async" width="600" height="400">
         </div>
 
         <h2 class="mt-5 font-bold text-[24px] tracking-[-0.025em]">{{ config().item.name }}</h2>
         <p class="mt-0.5 font-semibold tabular-nums text-[17px]">{{ price(config().item.priceCents) }}</p>
-        <p :if="itemById(config().item.id)?.availableAtMenuTime === false" class="mt-2 text-sm" style="color: var(--ink-soft)">{{ t('menu_availability.unavailable') }}</p>
-        <p class="mt-2 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ config().item.description }}</p>
-        <p :if="config().item.allergens.length > 0" class="mt-2 text-[12px]" style="color: var(--ink-soft)">{{ allergenLine(config().item.allergens) }}</p>
+        <p :if="itemById(config().item.id)?.availableAtMenuTime === false" class="mt-2 text-sm web-text-ink-soft">{{ t('menu_availability.unavailable') }}</p>
+        <p class="mt-2 leading-relaxed text-[14px] web-text-ink-soft">{{ config().item.description }}</p>
+        <p :if="config().item.allergens.length > 0" class="mt-2 text-[12px] web-text-ink-soft">{{ allergenLine(config().item.allergens) }}</p>
 
         {{-- Calm Menu Photo Cashback Reward Card --}}
         <div :if="config().item.photoRewardCents > 0" class="photo-reward-card" data-testid="dish-photo-reward">
-          <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl" style="background: var(--paper-raised); color: var(--action)">
+          <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl web-bg-paper-raised web-text-action">
             <i class="h-5 w-5 i-hugeicons-camera-02" aria-hidden="true"></i>
           </span>
-          <p class="flex-1 leading-snug text-[13px]" style="color: var(--ink-soft)">
-            <strong style="color: var(--ink)">{{ t('dish_drawer.photo_reward_prefix') }} {{ price(config().item.photoRewardCents) }}</strong> {{ t('dish_drawer.photo_reward_body') }}
+          <p class="flex-1 leading-snug text-[13px] web-text-ink-soft">
+            <strong class="web-text-ink">{{ t('dish_drawer.photo_reward_prefix') }} {{ price(config().item.photoRewardCents) }}</strong> {{ t('dish_drawer.photo_reward_body') }}
           </p>
           <button type="button" class="inline-flex items-center justify-center shrink-0 h-8 w-8 rounded-full opacity-70 hover:opacity-100" aria-label="{{ t('common.info') }}" @click="photoRewardInfoOpen.set(!photoRewardInfoOpen())">
             <i class="h-4 w-4 i-hugeicons-information-circle" aria-hidden="true"></i>
           </button>
         </div>
-        <p :if="photoRewardInfoOpen()" x-cloak class="mt-2 px-3 py-2 text-[12.5px] rounded-xl" style="background: var(--paper-sunken); color: var(--ink-soft)">
+        <p :if="photoRewardInfoOpen()" x-cloak class="mt-2 px-3 py-2 text-[12.5px] rounded-xl web-bg-paper-sunken web-text-ink-soft">
           {{ t('dish_drawer.photo_reward_help') }}
         </p>
 
         {{-- Screenshot 8: Most popular preset combinations horizontal radio carousel --}}
-        <div :if="config().item.popularPresets && config().item.popularPresets.length > 0" class="mt-5 pt-4 border-t" style="border-color: var(--line)" data-testid="dish-popular-presets">
+        <div :if="config().item.popularPresets && config().item.popularPresets.length > 0" class="mt-5 pt-4 border-t web-border-line" data-testid="dish-popular-presets">
           <p class="mb-2.5 font-semibold text-[15px]">{{ t('dish_drawer.most_popular') }}</p>
           <div class="popular-preset-rail">
             <button
@@ -1294,7 +1271,7 @@ function menuAnchor(name: string): string {
             >
               <div class="min-w-0">
                 <p class="font-semibold text-[14px]">#{{ preset.rank }} {{ t('dish_drawer.ordered_label') }} ({{ preset.countLabel }})</p>
-                <p class="mt-0.5 text-[13px] truncate" style="color: var(--ink-soft)">{{ preset.summary }}</p>
+                <p class="mt-0.5 text-[13px] truncate web-text-ink-soft">{{ preset.summary }}</p>
               </div>
               <span class="popular-preset-radio" aria-hidden="true"></span>
             </button>
@@ -1302,27 +1279,26 @@ function menuAnchor(name: string): string {
         </div>
 
         {{-- Screenshots 8, 9, 10: Modifier Groups (radio-list, 3-column visual-grid, checkbox-list) --}}
-        <div :for="group in config().item.groups" :key="group.id" :id="'dish-group-' + group.id" x-cloak class="mt-5 pt-5 border-t" style="border-color: var(--line)">
+        <div :for="group in config().item.groups" :key="group.id" :id="'dish-group-' + group.id" x-cloak class="mt-5 pt-5 border-t web-border-line">
           <div class="flex gap-2 items-center justify-between">
             <div>
               <p class="font-bold text-[17px] tracking-[-0.02em]">{{ group.name }}</p>
-              <p class="mt-0.5 text-[13px]" style="color: var(--ink-soft)">
+              <p class="mt-0.5 text-[13px] web-text-ink-soft">
                 <span :if="group.max > 1">{{ t('dish_drawer.choose_up_to') }} {{ group.max }}<span :if="groupProgress(group).selectedCount > 0"> · {{ groupProgress(group).selectedCount }}/{{ group.max }}</span></span>
                 <span :if="group.max <= 1">{{ groupRule(group) }}</span>
               </p>
             </div>
             <span
               :if="group.min > 0 && groupProgress(group).satisfied"
-              class="inline-flex gap-1 items-center px-2.5 py-1 font-semibold text-[12px] rounded-full"
-              style="background: #dcfce7; color: #166534"
+              class="inline-flex gap-1 items-center px-2.5 py-1 font-semibold text-[12px] rounded-full web-bg-mint-soft web-text-mint-ink"
             >✓ {{ t('common.done') }}</span>
             <span
               :if="group.min > 0 && !groupProgress(group).satisfied"
               class="px-2.5 py-1 font-semibold text-[12px] rounded-full"
-              :style="config().error ? 'background: var(--accent-soft); color: var(--accent)' : 'background: var(--paper-sunken); color: var(--ink)'"
+              :class="config().error ? 'web-bg-accent-soft web-text-accent' : 'web-bg-paper-sunken web-text-ink'"
             >{{ t('checkout.group_required') }}</span>
           </div>
-          <p :if="group.description" class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ group.description }}</p>
+          <p :if="group.description" class="mt-1 text-[13px] web-text-ink-soft">{{ group.description }}</p>
 
           {{-- 3-column Visual Add-on Grid (Screenshot 9) --}}
           <div :if="group.layout === 'visual-grid'" class="modifier-visual-grid">
@@ -1332,7 +1308,7 @@ function menuAnchor(name: string): string {
               type="button"
               class="modifier-visual-card"
               :aria-pressed="chosenIn(group.id, option.id) ? 'true' : 'false'"
-              :style="groupProgress(group).atMax && !chosenIn(group.id, option.id) ? 'opacity: 0.48' : ''"
+              :class="groupProgress(group).atMax && !chosenIn(group.id, option.id) ? 'opacity-[0.48]' : ''"
               @click="toggleChoice(group, option.id)"
             >
               <span class="modifier-visual-thumb">
@@ -1340,7 +1316,7 @@ function menuAnchor(name: string): string {
                 <i :if="!option.photo" class="h-5 w-5 i-hugeicons-restaurant-01" aria-hidden="true"></i>
               </span>
               <span class="font-medium leading-tight line-clamp-2 text-[12.5px]">{{ option.name }}</span>
-              <span :if="option.priceDeltaCents !== 0" class="tabular-nums text-[12px]" style="color: var(--ink-soft)">{{ optionPrice(option) }}</span>
+              <span :if="option.priceDeltaCents !== 0" class="tabular-nums text-[12px] web-text-ink-soft">{{ optionPrice(option) }}</span>
             </button>
           </div>
 
@@ -1360,7 +1336,7 @@ function menuAnchor(name: string): string {
                 </span>
                 <div class="min-w-0">
                   <p class="font-medium text-[15px]">{{ option.name }}</p>
-                  <p :if="option.priceDeltaCents !== 0" class="tabular-nums text-[13px]" style="color: var(--ink-soft)">{{ optionPrice(option) }}</p>
+                  <p :if="option.priceDeltaCents !== 0" class="tabular-nums text-[13px] web-text-ink-soft">{{ optionPrice(option) }}</p>
                 </div>
               </div>
               <span class="modifier-checkbox-box" aria-hidden="true">✓</span>
@@ -1381,12 +1357,12 @@ function menuAnchor(name: string): string {
         </div>
 
         {{-- Screenshot 10: Allergy requests policy + collapsible Kitchen note --}}
-        <div class="mt-5 pt-5 border-t" style="border-color: var(--line)">
+        <div class="mt-5 pt-5 border-t web-border-line">
           <div class="flex gap-3 items-start pb-4">
-            <i class="shrink-0 mt-0.5 h-5 w-5 i-hugeicons-leaf-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+            <i class="shrink-0 mt-0.5 h-5 w-5 i-hugeicons-leaf-01 web-text-ink-soft" aria-hidden="true"></i>
             <div>
-              <p class="font-semibold text-[14.5px]" :style="config().item.allergyPolicy?.acceptsInAppRequests ? '' : 'color: var(--ink-soft)'">{{ t('dish_drawer.allergy_requests') }}</p>
-              <p class="mt-0.5 text-[13px]" style="color: var(--ink-soft)">{{ config().item.allergyPolicy?.notice || t('dish_drawer.allergy_default_notice') }}</p>
+              <p class="font-semibold text-[14.5px]" :class="config().item.allergyPolicy?.acceptsInAppRequests ? '' : 'web-text-ink-soft'">{{ t('dish_drawer.allergy_requests') }}</p>
+              <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ config().item.allergyPolicy?.notice || t('dish_drawer.allergy_default_notice') }}</p>
             </div>
           </div>
 
@@ -1400,7 +1376,7 @@ function menuAnchor(name: string): string {
             <span>{{ t('cart.note_label') }}</span>
           </button>
 
-          <div :if="dishNoteOpen() || config().note" x-cloak class="pt-3 border-t" style="border-color: var(--line)">
+          <div :if="dishNoteOpen() || config().note" x-cloak class="pt-3 border-t web-border-line">
             <label class="font-medium text-[13px]" for="item-note">{{ t('cart.note_label') }}</label>
             <textarea
               id="item-note"
@@ -1409,20 +1385,18 @@ function menuAnchor(name: string): string {
               placeholder="{{ t('cart.note_placeholder') }}"
               :value="config().note"
               @input="setConfig('note', $event.target.value)"
-              class="mt-2 px-4 py-3 w-full text-[14px] rounded-[1rem] resize-none"
-              style="background: var(--paper); border: 1px solid var(--line); color: var(--ink)"
+              class="mt-2 px-4 py-3 w-full text-[14px] rounded-[1rem] resize-none web-bg-paper web-bordered-panel web-text-ink"
             ></textarea>
           </div>
         </div>
 
         {{-- Quantity Stepper Pill (Screenshot 10) --}}
         <div class="mt-5">
-          <div class="inline-flex gap-2 items-center px-2 py-1 rounded-full" style="background: var(--paper-sunken); border: 1px solid var(--line)">
+          <div class="inline-flex gap-2 items-center px-2 py-1 rounded-full web-bg-paper-sunken web-bordered-panel">
             <button
               type="button"
               @click="setConfigQuantity(config().quantity - 1)"
-              class="flex items-center justify-center h-9 w-9 rounded-full duration-300 transition-all active:scale-90"
-              style="color: var(--ink)"
+              class="flex items-center justify-center h-9 w-9 rounded-full duration-300 transition-all active:scale-90 web-text-ink"
               aria-label="{{ t('cart.remove_one') }}"
             >
               <i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i>
@@ -1431,8 +1405,7 @@ function menuAnchor(name: string): string {
             <button
               type="button"
               @click="setConfigQuantity(config().quantity + 1)"
-              class="flex items-center justify-center h-9 w-9 rounded-full duration-300 transition-all active:scale-90"
-              style="color: var(--ink)"
+              class="flex items-center justify-center h-9 w-9 rounded-full duration-300 transition-all active:scale-90 web-text-ink"
               aria-label="{{ t('cart.add_one') }}"
             >
               <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
@@ -1441,7 +1414,7 @@ function menuAnchor(name: string): string {
         </div>
 
         {{-- Screenshot 10: Add sides cross-sell list --}}
-        <div :if="configCrossSell().sides.length > 0" class="mt-6 pt-5 border-t" style="border-color: var(--line)" data-testid="dish-add-sides">
+        <div :if="configCrossSell().sides.length > 0" class="mt-6 pt-5 border-t web-border-line" data-testid="dish-add-sides">
           <h3 class="mb-2 font-bold text-[19px] tracking-[-0.02em]">{{ t('dish_drawer.add_sides') }}</h3>
           <div>
             <div :for="side in configCrossSell().sides" :key="'side-' + side.id" class="cross-sell-row">
@@ -1450,10 +1423,10 @@ function menuAnchor(name: string): string {
               </span>
               <div class="flex-1 min-w-0">
                 <p class="font-semibold leading-snug text-[15px]">{{ side.name }}</p>
-                <p class="mt-0.5 tabular-nums text-[14px]" style="color: var(--ink-soft)">{{ price(side.priceCents) }}</p>
+                <p class="mt-0.5 tabular-nums text-[14px] web-text-ink-soft">{{ price(side.priceCents) }}</p>
                 <span :if="side.popular" class="mt-1 popular-green-badge">{{ t('checkout.popular') }}</span>
               </div>
-              <div :if="qtyOf(side.id) > 0" class="inline-flex gap-1 items-center p-1 rounded-full" style="background: var(--paper-sunken); border: 1px solid var(--line)">
+              <div :if="qtyOf(side.id) > 0" class="inline-flex gap-1 items-center p-1 rounded-full web-bg-paper-sunken web-bordered-panel">
                 <button type="button" class="inline-flex items-center justify-center h-7 w-7 rounded-full" :aria-label="'Remove ' + side.name" @click="quickRemoveCrossSell(side.id)">
                   <i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i>
                 </button>
@@ -1470,7 +1443,7 @@ function menuAnchor(name: string): string {
         </div>
 
         {{-- Screenshot 11: Add desserts cross-sell list --}}
-        <div :if="configCrossSell().desserts.length > 0" class="mt-6 pt-5 border-t" style="border-color: var(--line)" data-testid="dish-add-desserts">
+        <div :if="configCrossSell().desserts.length > 0" class="mt-6 pt-5 border-t web-border-line" data-testid="dish-add-desserts">
           <h3 class="mb-2 font-bold text-[19px] tracking-[-0.02em]">{{ t('dish_drawer.add_desserts') }}</h3>
           <div>
             <div :for="dessert in configCrossSell().desserts" :key="'dessert-' + dessert.id" class="cross-sell-row">
@@ -1479,10 +1452,10 @@ function menuAnchor(name: string): string {
               </span>
               <div class="flex-1 min-w-0">
                 <p class="font-semibold leading-snug text-[15px]">{{ dessert.name }}</p>
-                <p class="mt-0.5 tabular-nums text-[14px]" style="color: var(--ink-soft)">{{ price(dessert.priceCents) }}</p>
+                <p class="mt-0.5 tabular-nums text-[14px] web-text-ink-soft">{{ price(dessert.priceCents) }}</p>
                 <span :if="dessert.popular" class="mt-1 popular-green-badge">{{ t('checkout.popular') }}</span>
               </div>
-              <div :if="qtyOf(dessert.id) > 0" class="inline-flex gap-1 items-center p-1 rounded-full" style="background: var(--paper-sunken); border: 1px solid var(--line)">
+              <div :if="qtyOf(dessert.id) > 0" class="inline-flex gap-1 items-center p-1 rounded-full web-bg-paper-sunken web-bordered-panel">
                 <button type="button" class="inline-flex items-center justify-center h-7 w-7 rounded-full" :aria-label="'Remove ' + dessert.name" @click="quickRemoveCrossSell(dessert.id)">
                   <i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i>
                 </button>
@@ -1499,7 +1472,7 @@ function menuAnchor(name: string): string {
         </div>
 
         {{-- Screenshot 11: More to explore horizontal carousel --}}
-        <div :if="configCrossSell().moreToExplore.length > 0" class="mt-6 pt-5 border-t" style="border-color: var(--line)" data-testid="dish-more-explore">
+        <div :if="configCrossSell().moreToExplore.length > 0" class="mt-6 pt-5 border-t web-border-line" data-testid="dish-more-explore">
           <h3 class="mb-3 font-bold text-[19px] tracking-[-0.02em]">{{ t('dine_out.tab_more') }}</h3>
           <div class="explore-more-rail">
             <div :for="extra in configCrossSell().moreToExplore" :key="'extra-' + extra.id" class="explore-more-card">
@@ -1517,15 +1490,15 @@ function menuAnchor(name: string): string {
                 </button>
               </div>
               <p class="font-semibold leading-snug line-clamp-2 text-[14px]">{{ extra.name }}</p>
-              <p class="tabular-nums text-[13.5px]" style="color: var(--ink-soft)">{{ price(extra.priceCents) }}</p>
+              <p class="tabular-nums text-[13.5px] web-text-ink-soft">{{ price(extra.priceCents) }}</p>
             </div>
           </div>
         </div>
 
-        <p :if="config().error" class="mt-4 px-4 py-3 text-[13px] rounded-2xl" style="background: var(--accent-soft); color: var(--accent)">{{ config().error }}</p>
+        <p :if="config().error" class="mt-4 px-4 py-3 text-[13px] rounded-2xl web-bg-accent-soft web-text-accent">{{ config().error }}</p>
 
         {{-- Sticky Bottom CTA Button matching Screenshots 8-11: guides user directly to missing required group or adds immediately --}}
-        <div class="bottom-0 sticky mt-6 pb-1 pt-4 border-t" style="background: var(--paper-raised); border-color: var(--line)">
+        <div class="bottom-0 sticky mt-6 pb-1 pt-4 border-t web-bg-paper-raised web-border-line">
           <button
             type="button"
             @click="addConfigured()"
@@ -1559,7 +1532,7 @@ function menuAnchor(name: string): string {
       {{-- After it is placed: what happens next, and paying for it. --}}
       <div :if="placed()" class="place-drawer-content" data-order-receipt>
         <h2 class="font-semibold text-[22px] tracking-[-0.02em]">{{ t('checkout.order_placed') }}</h2>
-        <p class="mt-3 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ placedBody(menu().business.name) }}</p>
+        <p class="mt-3 leading-relaxed text-[14px] web-text-ink-soft">{{ placedBody(menu().business.name) }}</p>
 
         <p :if="placed().scheduledFor" class="mt-3 font-medium text-[14px]">
           <span :if="placed().fulfilment === 'pickup'">{{ t('checkout.scheduled_for') }}</span>
@@ -1567,14 +1540,14 @@ function menuAnchor(name: string): string {
           <time :datetime="placed().scheduledFor">{{ scheduledTimeLabel(placed().scheduledFor, placed().timeZone) }}</time>
         </p>
 
-        <p class="mt-6 text-[13px]" style="color: var(--ink-soft)">{{ t('order.total') }}</p>
+        <p class="mt-6 text-[13px] web-text-ink-soft">{{ t('order.total') }}</p>
         <p class="font-semibold tabular-nums text-[30px] tracking-[-0.03em]">{{ price(placed().pricing.totalCents) }}</p>
-        <p :if="placed().pricing.loyaltyRewardAppliedCents" class="mt-2 text-[14px]" style="color: var(--ink-soft)">
+        <p :if="placed().pricing.loyaltyRewardAppliedCents" class="mt-2 text-[14px] web-text-ink-soft">
           {{ loyaltyRewardLabel(placed().pricing) }}
         </p>
         <dl :if="placed().pricing.walletCreditAppliedCents" class="mt-3 space-y-1.5 max-w-xs text-[14px]">
           <div class="flex gap-4 justify-between">
-            <dt style="color: var(--ink-soft)">{{ t('checkout.wallet_credit_label') }}</dt>
+            <dt class="web-text-ink-soft">{{ t('checkout.wallet_credit_label') }}</dt>
             <dd class="tabular-nums">-{{ price(placed().pricing.walletCreditAppliedCents) }}</dd>
           </div>
           <div class="flex gap-4 justify-between font-semibold">
@@ -1588,7 +1561,7 @@ function menuAnchor(name: string): string {
           <a :if="!placed().tabUrl" :href="'/track?code=' + placed().trackingToken" class="storefront-cta storefront-cta-small">{{ t('checkout.track_it') }}</a>
           <StxLink :if="!placed().tabUrl" to="/orders" class="flex items-center min-h-11 text-sm underline underline-offset-4">{{ t('checkout.view_orders') }}</StxLink>
         </div>
-        <p :if="placed().photosUnsent" role="status" class="mt-3 text-[13px]" style="color: var(--accent)">{{ t('checkout.door_photos_unsent') }}</p>
+        <p :if="placed().photosUnsent" role="status" class="mt-3 text-[13px] web-text-accent">{{ t('checkout.door_photos_unsent') }}</p>
 
         <div :if="cartOpen() && !placed().tabUrl">
           <BuyerOrderPayment :orderId="placed().orderId" />
@@ -1608,8 +1581,8 @@ function menuAnchor(name: string): string {
         <section :if="checkout().attemptPending" class="mt-2" aria-labelledby="order-recovery-heading" data-checkout-recovery>
           <h2 class="font-semibold text-[22px] tracking-[-0.02em]">{{ vm.name }}</h2>
           <h3 id="order-recovery-heading" class="mt-5 font-semibold text-sm">{{ t('checkout.attempt_heading') }}</h3>
-          <p :if="checkout().placing" role="status" class="mt-2 text-sm" style="color: var(--ink-soft)">{{ t('checkout.checking_attempt') }}</p>
-          <p :if="!checkout().placing" role="status" class="mt-2 text-sm" style="color: var(--ink-soft)">{{ t('checkout.attempt_pending') }}</p>
+          <p :if="checkout().placing" role="status" class="mt-2 text-sm web-text-ink-soft">{{ t('checkout.checking_attempt') }}</p>
+          <p :if="!checkout().placing" role="status" class="mt-2 text-sm web-text-ink-soft">{{ t('checkout.attempt_pending') }}</p>
           <button :if="!checkout().placing" type="button" @click="placeOrder()" class="mt-4 storefront-cta">{{ t('checkout.retry_attempt') }}</button>
         </section>
 
@@ -1626,26 +1599,26 @@ function menuAnchor(name: string): string {
             {{ t('buyer_loyalty.reorder_unavailable') }} <span :text="reorderUnavailable().join(', ')"></span>
           </p>
 
-          <p :if="cartCount() === 0" class="mt-6 text-[14px]" style="color: var(--ink-soft)">{{ t('checkout.nothing_yet') }}</p>
+          <p :if="cartCount() === 0" class="mt-6 text-[14px] web-text-ink-soft">{{ t('checkout.nothing_yet') }}</p>
 
           <ul :if="cartCount() > 0" class="mt-5 checkout-lines">
             <li :for="line in cartLines()" x-cloak class="flex gap-3 items-start py-4">
-              <div class="flex flex-none items-center justify-center h-16 w-16 rounded-[0.85rem] cover" :data-blur="line.photoBlur" style="--h: {{ vm.hue }}; --h2: {{ vm.hueEnd }}">
+              <div class="flex flex-none items-center justify-center h-16 w-16 rounded-[0.85rem] cover" :data-blur="line.photoBlur" data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}">
                 <i class="h-5 w-5 cover-mark" :class="itemById(line.productId)?.iconClass" aria-hidden="true"></i>
                 <img :if="line.photo" class="cover-photo" :src="line.photo" alt="" decoding="async" width="400" height="280">
               </div>
 
               <div class="flex-1 min-w-0">
                 <p class="font-medium leading-snug text-[15px]">{{ line.name }}</p>
-                <p :if="line.labels.length > 0" class="mt-0.5 text-[12px]" style="color: var(--ink-soft)">{{ line.labels.join(', ') }}</p>
-                <p :if="line.notes" class="mt-0.5 italic text-[12px]" style="color: var(--ink-soft)">{{ line.notes }}</p>
+                <p :if="line.labels.length > 0" class="mt-0.5 text-[12px] web-text-ink-soft">{{ line.labels.join(', ') }}</p>
+                <p :if="line.notes" class="mt-0.5 italic text-[12px] web-text-ink-soft">{{ line.notes }}</p>
                 <p class="flex flex-wrap gap-1.5 items-baseline mt-1 tabular-nums text-[14px]">
-                  <span :if="lineOfferEval(line).eval.savingsCents > 0" class="font-semibold" style="color: #15803d">{{ price(lineOfferEval(line).eval.discountedCents) }}</span>
-                  <s :if="lineOfferEval(line).eval.savingsCents > 0" style="color: var(--ink-soft)">{{ price(lineOfferEval(line).eval.originalCents) }}</s>
-                  <span :if="lineOfferEval(line).eval.savingsCents === 0" style="color: var(--ink-soft)">{{ linePrice(line) }}</span>
+                  <span :if="lineOfferEval(line).eval.savingsCents > 0" class="font-semibold web-text-mint-ink">{{ price(lineOfferEval(line).eval.discountedCents) }}</span>
+                  <s :if="lineOfferEval(line).eval.savingsCents > 0" class="web-text-ink-soft">{{ price(lineOfferEval(line).eval.originalCents) }}</s>
+                  <span :if="lineOfferEval(line).eval.savingsCents === 0" class="web-text-ink-soft">{{ linePrice(line) }}</span>
                 </p>
                 <span :if="lineOfferEval(line).offer" class="mt-1 offer-pill-green">{{ lineOfferEval(line).offer.label }}</span>
-                <p :if="lineOfferEval(line).eval.hintAddOneMore" class="mt-1 font-medium text-[12px]" style="color: #15803d">{{ t('order_flow.bogo_add_second') }}</p>
+                <p :if="lineOfferEval(line).eval.hintAddOneMore" class="mt-1 font-medium text-[12px] web-text-mint-ink">{{ t('order_flow.bogo_add_second') }}</p>
               </div>
 
               {{-- One fewer of the last one is the same as taking it off, so
@@ -1680,14 +1653,14 @@ function menuAnchor(name: string): string {
           </div>
 
           {{-- Screenshot 2: Inline "Offers for you" horizontal upsell carousel right inside the Cart step --}}
-          <section :if="cartCount() > 0 && offersForYou().length > 0" class="mt-5 pt-4 border-t" style="border-color: var(--line)" data-testid="cart-offers-for-you">
+          <section :if="cartCount() > 0 && offersForYou().length > 0" class="mt-5 pt-4 border-t web-border-line" data-testid="cart-offers-for-you">
             <h3 class="mb-2.5 font-bold text-[18px] tracking-[-0.02em]">{{ t('order_flow.offers_for_you') }}</h3>
             <div class="offers-for-you-rail">
               <div :for="offerItem in offersForYou()" :key="'ofy-' + offerItem.id" class="offer-upsell-card">
                 <div class="offer-upsell-media">
                   <img :if="offerItem.photo" :src="offerItem.photo" alt="" loading="lazy" decoding="async" width="160" height="140">
                   <span :if="!offerItem.photo" class="flex items-center justify-center h-full w-full">
-                    <i class="h-6 w-6" :class="offerItem.iconClass || 'i-hugeicons-restaurant-01'" style="color: var(--ink-soft)" aria-hidden="true"></i>
+                    <i class="h-6 w-6 web-text-ink-soft" :class="offerItem.iconClass || 'i-hugeicons-restaurant-01'" aria-hidden="true"></i>
                   </span>
                   <button
                     type="button"
@@ -1702,7 +1675,7 @@ function menuAnchor(name: string): string {
                 <p class="font-semibold leading-snug line-clamp-2 text-[13.5px]">{{ offerItem.name }}</p>
                 <p class="flex gap-1.5 items-baseline tabular-nums text-[13px]">
                   <span :if="offerItem.offer && offerItem.offer.kind === 'percent_off'" class="font-semibold">{{ price(Math.round(offerItem.priceCents * (100 - (offerItem.offer.percent || 20)) / 100)) }}</span>
-                  <s :if="offerItem.offer && offerItem.offer.kind === 'percent_off'" style="color: var(--ink-soft)">{{ price(offerItem.priceCents) }}</s>
+                  <s :if="offerItem.offer && offerItem.offer.kind === 'percent_off'" class="web-text-ink-soft">{{ price(offerItem.priceCents) }}</s>
                   <span :if="!offerItem.offer || offerItem.offer.kind !== 'percent_off'" class="font-medium">{{ price(offerItem.priceCents) }}</span>
                 </p>
                 <span :if="offerItem.offer" class="self-start offer-pill-red">{{ offerItem.offer.label }}</span>
@@ -1718,7 +1691,7 @@ function menuAnchor(name: string): string {
               <span class="flex-1 min-w-0">
                 <span class="checkout-row-title">{{ t('cart.note_row') }}</span>
                 <span :if="!checkout().note" class="checkout-row-detail">{{ t('cart.note_hint') }}</span>
-                <span :if="checkout().note" class="line-clamp-2 checkout-row-detail" style="color: var(--ink)">{{ checkout().note }}</span>
+                <span :if="checkout().note" class="line-clamp-2 checkout-row-detail web-text-ink">{{ checkout().note }}</span>
               </span>
               <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
             </button>
@@ -1727,8 +1700,8 @@ function menuAnchor(name: string): string {
               <span class="flex-1 min-w-0">
                 <span class="checkout-row-title">{{ t('cart.gift_row') }}</span>
                 <span :if="!checkout().gift" class="checkout-row-detail">{{ t('cart.gift_hint') }}</span>
-                <span :if="checkout().giftTo && checkout().fulfilment === 'delivery'" class="checkout-row-detail" style="color: var(--ink)">{{ t('kitchen.gift_for') }} {{ checkout().giftTo }}</span>
-                <span :if="checkout().gift" class="line-clamp-2 checkout-row-detail" style="color: var(--ink)">{{ checkout().gift }}</span>
+                <span :if="checkout().giftTo && checkout().fulfilment === 'delivery'" class="checkout-row-detail web-text-ink">{{ t('kitchen.gift_for') }} {{ checkout().giftTo }}</span>
+                <span :if="checkout().gift" class="line-clamp-2 checkout-row-detail web-text-ink">{{ checkout().gift }}</span>
               </span>
               <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
             </button>
@@ -1737,12 +1710,12 @@ function menuAnchor(name: string): string {
           <div :if="cartCount() > 0" class="flex items-baseline justify-between mt-6 font-semibold text-[18px]">
             <span>{{ t('order.subtotal') }}</span>
             <span class="flex gap-2 items-baseline tabular-nums">
-              <s :if="cartItemDealsSavingsCents() > 0" class="font-normal text-[15px]" style="color: var(--ink-soft)">{{ cartSubtotal() }}</s>
+              <s :if="cartItemDealsSavingsCents() > 0" class="font-normal text-[15px] web-text-ink-soft">{{ cartSubtotal() }}</s>
               <span>{{ cartItemDealsSavingsCents() > 0 ? price(cartDiscountedSubtotalCents()) : cartSubtotal() }}</span>
             </span>
           </div>
 
-          <p :if="unavailableItemInCart()" role="status" class="mt-4 text-sm" style="color: var(--accent)">{{ t('menu_availability.review_basket') }}</p>
+          <p :if="unavailableItemInCart()" role="status" class="mt-4 text-sm web-text-accent">{{ t('menu_availability.review_basket') }}</p>
 
           <div :if="cartCount() > 0 && !groupGuest()" class="space-y-2.5 checkout-foot">
             <div :if="cartTotalSavingsCents() > 0" class="savings-bar" data-testid="cart-savings-bar">
@@ -1765,12 +1738,12 @@ function menuAnchor(name: string): string {
               <div class="flex-1 min-w-0">
                 <p class="font-medium leading-snug text-[15px]">{{ item.name }}</p>
                 <p class="mt-0.5 tabular-nums text-[14px]">{{ price(item.priceCents) }}</p>
-                <p :if="item.description" class="mt-1 leading-relaxed line-clamp-2 text-[13px]" style="color: var(--ink-soft)">{{ item.description }}</p>
-                <p :if="item.popular" class="inline-block mt-2 px-2 py-0.5 font-medium text-[12px] rounded-md" style="background: var(--accent-soft); color: var(--accent)">{{ t('checkout.popular') }}</p>
+                <p :if="item.description" class="mt-1 leading-relaxed line-clamp-2 text-[13px] web-text-ink-soft">{{ item.description }}</p>
+                <p :if="item.popular" class="inline-block mt-2 px-2 py-0.5 font-medium text-[12px] rounded-md web-bg-accent-soft web-text-accent">{{ t('checkout.popular') }}</p>
               </div>
 
               <div class="relative flex-none">
-                <div class="flex items-center justify-center h-20 w-20 rounded-[1rem] cover" :data-blur="item.photoBlur" style="--h: {{ vm.hue }}; --h2: {{ vm.hueEnd }}">
+                <div class="flex items-center justify-center h-20 w-20 rounded-[1rem] cover" :data-blur="item.photoBlur" data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}">
                   <i class="h-6 w-6 cover-mark" :class="item.iconClass" aria-hidden="true"></i>
                   <img :if="item.photo" class="cover-photo" :src="item.photo" alt="" loading="lazy" decoding="async" width="400" height="280">
                 </div>
@@ -1850,10 +1823,10 @@ function menuAnchor(name: string): string {
 
             <div :if="!checkout().address" class="flex flex-wrap gap-3 items-center mt-3">
               <button type="button" @click="saveAddress(false)" :disabled="checkout().addressBusy || !checkout().addressLine || !checkout().addressCity || (menu() && menu().business.market === 'los-angeles' && !checkout().addressPostalCode)" class="storefront-cta storefront-cta-small">{{ t('checkout.address_check') }}</button>
-              <p :if="!checkout().addressBusy" class="text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.address_fee_hint') }}</p>
+              <p :if="!checkout().addressBusy" class="text-[13px] web-text-ink-soft">{{ t('checkout.address_fee_hint') }}</p>
             </div>
-            <p :if="checkout().addressBusy" role="status" class="mt-2 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.address_checking') }}</p>
-            <p :if="checkout().address" role="status" class="mt-3 font-medium text-[13px]" style="color: var(--ink)">
+            <p :if="checkout().addressBusy" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('checkout.address_checking') }}</p>
+            <p :if="checkout().address" role="status" class="mt-3 font-medium text-[13px] web-text-ink">
               <i class="mr-1 i-hugeicons-tick-02" aria-hidden="true"></i>{{ t('checkout.address_confirmed') }}
             </p>
 
@@ -1869,8 +1842,8 @@ function menuAnchor(name: string): string {
               <button type="button" @click="saveAddress(true)" :disabled="checkout().addressBusy" class="pill">{{ t('checkout.save_it') }}</button>
             </div>
 
-            <p :if="checkout().addressError" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ checkout().addressError }}</p>
-            <p :if="checkout().addressUnavailable" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ t('checkout.address_lookup_unavailable') }}</p>
+            <p :if="checkout().addressError" role="alert" class="mt-2 text-[13px] web-text-accent">{{ checkout().addressError }}</p>
+            <p :if="checkout().addressUnavailable" role="alert" class="mt-2 text-[13px] web-text-accent">{{ t('checkout.address_lookup_unavailable') }}</p>
 
             {{-- Where it is going, as a picture, and a way to say "not there,
               here": the register knows the parcel, the buyer knows the door. --}}
@@ -1885,7 +1858,7 @@ function menuAnchor(name: string): string {
                 <i class="h-5 w-5 i-hugeicons-door-01" aria-hidden="true"></i>
                 <span class="flex-1 min-w-0">
                   <span class="checkout-row-title">{{ dropoffLabel(checkout().dropoffOption) }}</span>
-                  <span :if="!checkout().instructions" class="checkout-row-detail" style="color: var(--accent)">{{ t('checkout.add_instructions') }}</span>
+                  <span :if="!checkout().instructions" class="checkout-row-detail web-text-accent">{{ t('checkout.add_instructions') }}</span>
                   <span :if="checkout().instructions" class="line-clamp-2 checkout-row-detail">{{ checkout().instructions }}</span>
                   <span :if="doorPhotos().length" class="checkout-row-detail">{{ doorPhotosLabel() }}</span>
                 </span>
@@ -1907,13 +1880,13 @@ function menuAnchor(name: string): string {
                   <i class="mt-0.5 h-5 w-5 i-hugeicons-car-01" aria-hidden="true"></i>
                   <div class="min-w-0">
                     <p class="font-semibold text-[14.5px]">{{ t('order_flow.autonomous_title') }}</p>
-                    <p class="flex gap-1 items-center text-[13px]" style="color: var(--ink-soft)">
+                    <p class="flex gap-1 items-center text-[13px] web-text-ink-soft">
                       <span>{{ t('order_flow.autonomous_sub') }}</span>
                       <button type="button" class="inline-flex items-center justify-center h-5 w-5 rounded-full" :aria-expanded="autonomousInfoOpen()" @click="autonomousInfoOpen.set(!autonomousInfoOpen())" aria-label="Info">
                         <i class="h-3.5 w-3.5 i-hugeicons-information-circle" aria-hidden="true"></i>
                       </button>
                     </p>
-                    <p :if="autonomousInfoOpen()" x-cloak class="mt-1 text-[12.5px]" style="color: var(--ink-soft)">{{ t('order_flow.autonomous_info') }}</p>
+                    <p :if="autonomousInfoOpen()" x-cloak class="mt-1 text-[12.5px] web-text-ink-soft">{{ t('order_flow.autonomous_info') }}</p>
                   </div>
                 </div>
                 <button
@@ -1938,18 +1911,18 @@ function menuAnchor(name: string): string {
                 <span :if="checkout().fulfilment === 'delivery'">{{ t('checkout.delivery_time') }}</span>
                 <span :if="checkout().fulfilment !== 'delivery'">{{ t('checkout.pickup_time') }}</span>
               </p>
-              <p :if="checkout().orderTimes && !checkout().timingFailed" class="tabular-nums text-[14px] text-right" style="color: var(--ink-soft)">{{ timeLabel() }}</p>
+              <p :if="checkout().orderTimes && !checkout().timingFailed" class="tabular-nums text-[14px] text-right web-text-ink-soft">{{ timeLabel() }}</p>
             </div>
 
-            <p :if="checkout().timingLoading && !checkout().orderTimes" role="status" class="mt-2 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.checking_times') }}</p>
+            <p :if="checkout().timingLoading && !checkout().orderTimes" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('checkout.checking_times') }}</p>
             <div :if="checkout().timingFailed" class="flex flex-wrap gap-x-3 gap-y-1 items-baseline mt-2 text-[13px]">
               <p role="alert">{{ t('checkout.could_not_load_times') }}</p>
               <button type="button" @click="reloadCheckoutTimes()" class="min-h-11 underline underline-offset-4">{{ t('common.retry') }}</button>
             </div>
 
             <div :if="checkout().orderTimes && !checkout().timingFailed">
-              <p :if="checkout().orderTimes.state === 'closed' && checkout().orderTimes.days.length" class="mt-2 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.closed_schedule') }}</p>
-              <p :if="checkout().orderTimes.state === 'closed' && !checkout().orderTimes.days.length" role="status" class="mt-2 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.no_order_times') }}</p>
+              <p :if="checkout().orderTimes.state === 'closed' && checkout().orderTimes.days.length" class="mt-2 text-[13px] web-text-ink-soft">{{ t('checkout.closed_schedule') }}</p>
+              <p :if="checkout().orderTimes.state === 'closed' && !checkout().orderTimes.days.length" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('checkout.no_order_times') }}</p>
 
               <div class="time-cards">
                 <button
@@ -1960,22 +1933,22 @@ function menuAnchor(name: string): string {
                   :aria-pressed="card.selected"
                   class="time-card"
                 >
-                  <span class="tabular-nums time-card-title">{{ card.title }}<i :if="card.kind === 'priority'" class="ml-1.5 h-4 w-4 i-hugeicons-flash" style="color: var(--accent)" aria-hidden="true"></i></span>
+                  <span class="tabular-nums time-card-title">{{ card.title }}<i :if="card.kind === 'priority'" class="ml-1.5 h-4 w-4 i-hugeicons-flash web-text-accent" aria-hidden="true"></i></span>
                   <span class="time-card-detail">{{ card.detail }}</span>
-                  <span :if="card.extra" class="time-card-detail" style="color: var(--accent)">{{ card.extra }}</span>
+                  <span :if="card.extra" class="time-card-detail web-text-accent">{{ card.extra }}</span>
                   <span :if="card.fee" class="tabular-nums time-card-detail">{{ card.fee }}</span>
                 </button>
               </div>
-              <p :if="checkout().scheduledFor && checkout().fulfilment === 'delivery'" class="mt-2 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.scheduled_delivery_hint') }}</p>
+              <p :if="checkout().scheduledFor && checkout().fulfilment === 'delivery'" class="mt-2 text-[13px] web-text-ink-soft">{{ t('checkout.scheduled_delivery_hint') }}</p>
             </div>
-            <p :if="checkout().timeError" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ checkout().timeError }}</p>
+            <p :if="checkout().timeError" role="alert" class="mt-2 text-[13px] web-text-accent">{{ checkout().timeError }}</p>
           </fieldset>
 
           {{-- What is in it, folded away: it was just on the screen before. --}}
           <section class="mt-7" aria-labelledby="order-summary-heading">
             <h3 id="order-summary-heading" class="font-semibold text-[20px] tracking-[-0.02em]">{{ t('checkout.order_summary') }}</h3>
             <button type="button" @click="setSummaryOpen(!flow().summaryOpen)" :aria-expanded="flow().summaryOpen" class="mt-2 checkout-row">
-              <span class="flex flex-none items-center justify-center h-10 w-10 rounded-full cover" style="--h: {{ vm.hue }}; --h2: {{ vm.hueEnd }}">
+              <span class="flex flex-none items-center justify-center h-10 w-10 rounded-full cover" data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}">
                 <i class="cover-mark w-4 h-4 {{ vm.iconClass }}" aria-hidden="true"></i>
               </span>
               <span class="flex-1 min-w-0">
@@ -1988,12 +1961,12 @@ function menuAnchor(name: string): string {
             </button>
             <ul :if="flow().summaryOpen" class="checkout-lines">
               <li :for="line in checkoutLines()" x-cloak class="flex gap-3 items-baseline py-3 text-[14px]">
-                <span class="flex-none px-1.5 min-w-6 tabular-nums text-center rounded" style="background: var(--paper); border: 1px solid var(--line)">{{ line.quantity }}</span>
+                <span class="flex-none px-1.5 min-w-6 tabular-nums text-center rounded web-bg-paper web-bordered-panel">{{ line.quantity }}</span>
                 <span class="flex-1 min-w-0">
                   {{ line.name }}
-                  <span :if="line.memberName" class="block break-words font-medium text-[12px]" style="color: var(--ink-soft)">{{ line.memberName }}</span>
-                  <span :if="line.labels.length > 0" class="block text-[12px]" style="color: var(--ink-soft)">{{ line.labels.join(', ') }}</span>
-                  <span :if="line.memberName && line.notes" class="block break-words text-[12px]" style="color: var(--ink-soft)">{{ line.notes }}</span>
+                  <span :if="line.memberName" class="block break-words font-medium text-[12px] web-text-ink-soft">{{ line.memberName }}</span>
+                  <span :if="line.labels.length > 0" class="block text-[12px] web-text-ink-soft">{{ line.labels.join(', ') }}</span>
+                  <span :if="line.memberName && line.notes" class="block break-words text-[12px] web-text-ink-soft">{{ line.notes }}</span>
                 </span>
                 <span class="shrink-0 tabular-nums">{{ line.memberName ? groupPrice(line.lineCents) : linePrice(line) }}</span>
               </li>
@@ -2003,25 +1976,25 @@ function menuAnchor(name: string): string {
           {{-- Screenshot 5: Promotions summary row with seal badge ("1 promotion applied, 1 available") --}}
           <div class="mt-2 checkout-rows">
             <button type="button" @click="openSheet('promo')" :disabled="checkout().placing" class="checkout-row" data-testid="checkout-promo-row">
-              <span class="flex items-center justify-center shrink-0 h-8 w-8 rounded-full" style="background: var(--accent-soft); color: var(--action)">
+              <span class="flex items-center justify-center shrink-0 h-8 w-8 rounded-full web-bg-accent-soft web-text-action">
                 <i class="h-4 w-4 i-hugeicons-tick-02" aria-hidden="true"></i>
               </span>
               <span class="flex-1 min-w-0">
                 <span class="checkout-row-title">{{ promoSummaryTitle() }}</span>
-                <span :if="checkout().promo && quote() && quote().discountCents" class="font-medium checkout-row-detail" style="color: var(--mint-ink)">{{ checkout().promo }} · {{ t('checkout.promo_applied') }}</span>
-                <span :if="checkout().promoError" role="alert" class="checkout-row-detail" style="color: var(--accent)">{{ checkout().promoError }}</span>
+                <span :if="checkout().promo && quote() && quote().discountCents" class="font-medium checkout-row-detail web-text-mint-ink">{{ checkout().promo }} · {{ t('checkout.promo_applied') }}</span>
+                <span :if="checkout().promoError" role="alert" class="checkout-row-detail web-text-accent">{{ checkout().promoError }}</span>
               </span>
               <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
             </button>
           </div>
 
-          <p :if="unavailableItemInCart() && !cartError()" role="status" class="mt-4 text-sm" style="color: var(--accent)">{{ t('menu_availability.review_basket') }}</p>
-          <p :if="cartError()" role="alert" class="mt-5 px-4 py-3 text-[13px] rounded-2xl" style="background: var(--accent-soft); color: var(--accent)">{{ cartError() }}</p>
+          <p :if="unavailableItemInCart() && !cartError()" role="status" class="mt-4 text-sm web-text-accent">{{ t('menu_availability.review_basket') }}</p>
+          <p :if="cartError()" role="alert" class="mt-5 px-4 py-3 text-[13px] rounded-2xl web-bg-accent-soft web-text-accent">{{ cartError() }}</p>
 
           <div :if="quote()?.loyaltyRewardAvailableCents" class="flex flex-wrap gap-x-4 gap-y-2 items-center justify-between mt-5">
             <div class="min-w-0">
               <p class="font-semibold text-[14px]">{{ t('tipami_features.checkout_loyalty_ready') }}</p>
-              <p class="mt-0.5 text-[13px]" style="color: var(--ink-soft)">
+              <p class="mt-0.5 text-[13px] web-text-ink-soft">
                 {{ loyaltyRewardLabel(quote()) }}
               </p>
             </div>
@@ -2037,8 +2010,8 @@ function menuAnchor(name: string): string {
           <div :if="quote() && quote().walletCreditAvailableCents > 0" class="flex flex-wrap gap-x-4 gap-y-2 items-center justify-between mt-5">
             <div class="min-w-0">
               <p class="font-semibold text-[14px]">{{ t('checkout.wallet_credit_label') }}</p>
-              <p class="mt-0.5 tabular-nums text-[13px]" style="color: var(--ink-soft)">{{ walletCreditBalanceLabel() }}</p>
-              <p :if="!quote().walletCreditUsableCents" class="mt-0.5 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.wallet_checkout_unavailable') }}</p>
+              <p class="mt-0.5 tabular-nums text-[13px] web-text-ink-soft">{{ walletCreditBalanceLabel() }}</p>
+              <p :if="!quote().walletCreditUsableCents" class="mt-0.5 text-[13px] web-text-ink-soft">{{ t('checkout.wallet_checkout_unavailable') }}</p>
             </div>
             <button
               :if="quote().walletCreditUsableCents > 0 || quote().walletCreditAppliedCents > 0"
@@ -2055,57 +2028,57 @@ function menuAnchor(name: string): string {
           </div>
 
           {{-- Every number here came from the server, with strikethrough original prices when Co-op Pass or offers reduce them. --}}
-          <dl :if="quote()" class="mt-5 pt-5 space-y-2 text-[14px] border-t" style="border-color: var(--line)">
+          <dl :if="quote()" class="mt-5 pt-5 space-y-2 text-[14px] border-t web-border-line">
             <div class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('order.subtotal') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('order.subtotal') }}</dt>
               <dd class="flex gap-1.5 items-baseline tabular-nums">
-                <s :if="quote().discountCents" style="color: var(--ink-soft)">{{ price(quote().subtotalCents) }}</s>
-                <span :style="quote().discountCents ? 'color: #15803d; font-weight: 600' : ''">{{ price(Math.max(0, quote().subtotalCents - (quote().discountCents || 0))) }}</span>
+                <s :if="quote().discountCents" class="web-text-ink-soft">{{ price(quote().subtotalCents) }}</s>
+                <span :class="quote().discountCents ? 'web-text-mint-ink font-semibold' : ''">{{ price(Math.max(0, quote().subtotalCents - (quote().discountCents || 0))) }}</span>
               </dd>
             </div>
             <div :if="quote().deliveryFeeCents || quote().deliveryFeeSavedCents" class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('order.delivery_fee') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('order.delivery_fee') }}</dt>
               <dd class="flex gap-1.5 items-baseline tabular-nums">
-                <s :if="quote().deliveryFeeSavedCents" style="color: var(--ink-soft)">{{ price(quote().originalDeliveryFeeCents) }}</s>
-                <span :style="quote().deliveryFeeSavedCents ? 'color: #15803d; font-weight: 600' : ''">{{ price(baseDeliveryCents()) }}</span>
+                <s :if="quote().deliveryFeeSavedCents" class="web-text-ink-soft">{{ price(quote().originalDeliveryFeeCents) }}</s>
+                <span :class="quote().deliveryFeeSavedCents ? 'web-text-mint-ink font-semibold' : ''">{{ price(baseDeliveryCents()) }}</span>
               </dd>
             </div>
             <div :if="quote().distanceFeeCents" class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('checkout.distance_fee') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('checkout.distance_fee') }}</dt>
               <dd class="tabular-nums">{{ price(quote().distanceFeeCents) }}</dd>
             </div>
             <div :if="quote().priorityFeeCents" class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('checkout.priority') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('checkout.priority') }}</dt>
               <dd class="tabular-nums">{{ price(quote().priorityFeeCents) }}</dd>
             </div>
             <div class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('order.service_fee') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('order.service_fee') }}</dt>
               <dd class="flex gap-1.5 items-baseline tabular-nums">
-                <s :if="quote().serviceFeeSavedCents" style="color: var(--ink-soft)">{{ price(quote().originalServiceFeeCents) }}</s>
-                <span :style="quote().serviceFeeSavedCents ? 'color: #15803d; font-weight: 600' : ''">{{ price(quote().serviceFeeCents) }}</span>
+                <s :if="quote().serviceFeeSavedCents" class="web-text-ink-soft">{{ price(quote().originalServiceFeeCents) }}</s>
+                <span :class="quote().serviceFeeSavedCents ? 'web-text-mint-ink font-semibold' : ''">{{ price(quote().serviceFeeCents) }}</span>
               </dd>
             </div>
             <div class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('order.tax') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('order.tax') }}</dt>
               <dd class="tabular-nums">{{ price(quote().taxCents) }}</dd>
             </div>
             <div :if="quote().tipCents" class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('order.tip') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('order.tip') }}</dt>
               <dd class="tabular-nums">{{ price(quote().tipCents) }}</dd>
             </div>
             <div :if="quote().storeTipCents" class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('checkout.store_tip_line') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('checkout.store_tip_line') }}</dt>
               <dd class="tabular-nums">{{ price(quote().storeTipCents) }}</dd>
             </div>
-            <div class="flex items-center justify-between pt-3 font-semibold text-[18px] border-t" style="border-color: var(--line)">
+            <div class="flex items-center justify-between pt-3 font-semibold text-[18px] border-t web-border-line">
               <dt>{{ t('order.total') }}</dt>
               <dd class="flex gap-2 items-center tabular-nums">
-                <s :if="cartTotalSavingsCents() > 0" class="font-normal text-[15px]" style="color: var(--ink-soft)"><span class="sr-only">{{ t('checkout.was') }} </span>{{ price(quote().undiscountedTotalCents) }}</s>
+                <s :if="cartTotalSavingsCents() > 0" class="font-normal text-[15px] web-text-ink-soft"><span class="sr-only">{{ t('checkout.was') }} </span>{{ price(quote().undiscountedTotalCents) }}</s>
                 <span :class="cartTotalSavingsCents() > 0 ? 'savings-total-pill' : ''">{{ price(quote().totalCents) }}</span>
               </dd>
             </div>
             <div :if="quote().walletCreditAppliedCents" class="flex gap-4 justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('checkout.wallet_credit_label') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('checkout.wallet_credit_label') }}</dt>
               <dd class="tabular-nums">-{{ price(quote().walletCreditAppliedCents) }}</dd>
             </div>
             <div :if="quote().walletCreditAppliedCents" class="flex gap-4 justify-between font-semibold">
@@ -2134,22 +2107,22 @@ function menuAnchor(name: string): string {
             </button>
           </div>
 
-          <p :if="checkout().quoting" role="status" class="mt-4 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.updating_total') }}</p>
-          <p :if="!quote() && !checkout().quoting && checkout().fulfilment === 'delivery' && !checkout().address" class="mt-4 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.needs_address') }}</p>
+          <p :if="checkout().quoting" role="status" class="mt-4 text-[13px] web-text-ink-soft">{{ t('checkout.updating_total') }}</p>
+          <p :if="!quote() && !checkout().quoting && checkout().fulfilment === 'delivery' && !checkout().address" class="mt-4 text-[13px] web-text-ink-soft">{{ t('checkout.needs_address') }}</p>
 
           <div class="checkout-foot">
             <button type="button" @click="continueCheckout()" :disabled="!quote() || checkout().quoting || checkout().placing || checkout().timingLoading" class="justify-between w-full storefront-cta">
               <span>{{ t('checkout.next') }}</span>
               <span :if="quote()" class="tabular-nums">{{ price(quote().cashDueCents ?? quote().totalCents) }}</span>
             </button>
-            <p class="mt-2 text-[11px] text-center" style="color: var(--ink-soft)">{{ t('checkout.test_mode') }}</p>
+            <p class="mt-2 text-[11px] text-center web-text-ink-soft">{{ t('checkout.test_mode') }}</p>
           </div>
         </div>
 
         {{-- 4. A tip, for an order somebody carries. --}}
         <div :if="flow().step === 'tip' && !checkout().attemptPending" data-checkout-step="tip">
           <h2 class="mt-2 font-semibold leading-tight text-[24px] tracking-[-0.03em]" data-testid="checkout-tip-heading">{{ tipHeadingLabel() }}</h2>
-          <p class="mt-2 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ t('checkout.tip_body') }}</p>
+          <p class="mt-2 leading-relaxed text-[14px] web-text-ink-soft">{{ t('checkout.tip_body') }}</p>
 
           <div class="tip-grid" role="group" aria-label="{{ t('order.tip') }}">
             <button
@@ -2170,8 +2143,8 @@ function menuAnchor(name: string): string {
             </button>
           </div>
 
-          <p :if="cartError()" role="alert" class="mt-5 px-4 py-3 text-[13px] rounded-2xl" style="background: var(--accent-soft); color: var(--accent)">{{ cartError() }}</p>
-          <p :if="checkout().quoting" role="status" class="mt-4 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.updating_total') }}</p>
+          <p :if="cartError()" role="alert" class="mt-5 px-4 py-3 text-[13px] rounded-2xl web-bg-accent-soft web-text-accent">{{ cartError() }}</p>
+          <p :if="checkout().quoting" role="status" class="mt-4 text-[13px] web-text-ink-soft">{{ t('checkout.updating_total') }}</p>
 
           <div class="checkout-foot">
             <button type="button" @click="startReview()" :disabled="!quote() || checkout().quoting || checkout().placing" class="justify-between w-full storefront-cta">
@@ -2190,14 +2163,14 @@ function menuAnchor(name: string): string {
               <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-location-01" aria-hidden="true"></i>
               <span>
                 <span class="block font-medium">{{ checkout().addressLabel || checkout().addressLine }}</span>
-                <span class="block text-[14px]" style="color: var(--ink-soft)">{{ dropoffLabel(checkout().dropoffOption) }}</span>
+                <span class="block text-[14px] web-text-ink-soft">{{ dropoffLabel(checkout().dropoffOption) }}</span>
               </span>
             </li>
             <li :if="checkout().fulfilment !== 'delivery'" class="flex gap-3 items-start py-4">
               <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-store-01" aria-hidden="true"></i>
               <span>
                 <span class="block font-medium">{{ t('order.pickup') }}</span>
-                <span class="block text-[14px]" style="color: var(--ink-soft)">{{ vm.name }}</span>
+                <span class="block text-[14px] web-text-ink-soft">{{ vm.name }}</span>
               </span>
             </li>
             <li :if="checkout().fulfilment !== 'dine_in'" class="flex gap-3 items-start py-4">
@@ -2208,7 +2181,7 @@ function menuAnchor(name: string): string {
               <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-shopping-bag-01" aria-hidden="true"></i>
               <span class="flex-1 min-w-0">
                 <span class="block font-medium">{{ vm.name }}</span>
-                <span :for="line in checkoutLines()" x-cloak class="flex gap-3 mt-1 text-[14px]" style="color: var(--ink-soft)">
+                <span :for="line in checkoutLines()" x-cloak class="flex gap-3 mt-1 text-[14px] web-text-ink-soft">
                   <span class="shrink-0 w-7 tabular-nums">{{ line.quantity }}x</span>
                   <span class="min-w-0">
                     {{ line.name }}
@@ -2226,11 +2199,11 @@ function menuAnchor(name: string): string {
             <li :if="quote() && quote().walletCreditAppliedCents" class="py-4">
               <dl class="space-y-2">
                 <div class="flex gap-4 justify-between">
-                  <dt style="color: var(--ink-soft)">{{ t('order.total') }}</dt>
+                  <dt class="web-text-ink-soft">{{ t('order.total') }}</dt>
                   <dd class="tabular-nums">{{ price(quote().totalCents) }}</dd>
                 </div>
                 <div class="flex gap-4 justify-between">
-                  <dt style="color: var(--ink-soft)">{{ t('checkout.wallet_credit_label') }}</dt>
+                  <dt class="web-text-ink-soft">{{ t('checkout.wallet_credit_label') }}</dt>
                   <dd class="tabular-nums">-{{ price(quote().walletCreditAppliedCents) }}</dd>
                 </div>
                 <div class="flex gap-4 justify-between font-semibold">
@@ -2238,11 +2211,11 @@ function menuAnchor(name: string): string {
                   <dd class="tabular-nums">{{ price(quote().cashDueCents) }}</dd>
                 </div>
               </dl>
-              <p :if="quote().cashDueCents > 0" class="mt-2 text-[13px]" style="color: var(--ink-soft)">{{ paymentLabel() }}</p>
+              <p :if="quote().cashDueCents > 0" class="mt-2 text-[13px] web-text-ink-soft">{{ paymentLabel() }}</p>
             </li>
           </ul>
 
-          <p :if="cartError()" role="alert" class="mt-5 px-4 py-3 text-[13px] rounded-2xl" style="background: var(--accent-soft); color: var(--accent)">{{ cartError() }}</p>
+          <p :if="cartError()" role="alert" class="mt-5 px-4 py-3 text-[13px] rounded-2xl web-bg-accent-soft web-text-accent">{{ cartError() }}</p>
 
           <div class="checkout-foot">
             <button type="button" @click="confirmReview()" :disabled="checkout().placing" class="w-full review-confirm storefront-cta" :style="'--left: ' + flow().countdown">
@@ -2275,7 +2248,7 @@ function menuAnchor(name: string): string {
 
         <div :if="flow().sheet === 'gift'">
           <label class="checkout-sheet-title" for="gift-message">{{ t('cart.gift_row') }}</label>
-          <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('cart.gift_body') }}</p>
+          <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('cart.gift_body') }}</p>
           <div :if="checkout().fulfilment === 'delivery'" class="grid gap-3 sm:grid-cols-2 mt-3" data-checkout-gift-recipient>
             <label class="block text-[13px]" for="gift-recipient">{{ t('cart.gift_recipient') }}
               <input id="gift-recipient" autocomplete="off" maxlength="80" :value="flow().draftGiftTo" @input="setDraft('draftGiftTo', $event.target.value)" class="mt-1 checkout-input">
@@ -2305,7 +2278,7 @@ function menuAnchor(name: string): string {
             phone until the order exists, then sent with it. --}}
           <div class="mt-4" data-door-photos>
             <p class="text-[13px]">{{ t('order_photos.instruction_title') }}</p>
-            <p class="text-[13px]" style="color: var(--ink-soft)">{{ t('order_photos.instruction_hint') }}</p>
+            <p class="text-[13px] web-text-ink-soft">{{ t('order_photos.instruction_hint') }}</p>
             <div class="order-photos mt-2">
               <ul :if="doorPhotos().length" class="order-photos-list">
                 <li :for="photo in doorPhotos()" x-cloak>
@@ -2332,7 +2305,7 @@ function menuAnchor(name: string): string {
           <div class="day-chips" role="group" aria-label="{{ t('checkout.order_day') }}">
             <button :for="day in scheduleDays()" x-cloak type="button" @click="pickScheduleDay(day.value)" :aria-pressed="flow().draftDay === day.value" class="day-chip">
               <span class="font-medium">{{ day.title }}</span>
-              <span style="color: var(--ink-soft)">{{ day.date }}</span>
+              <span class="web-text-ink-soft">{{ day.date }}</span>
             </button>
           </div>
 
@@ -2356,7 +2329,7 @@ function menuAnchor(name: string): string {
             <button type="button" @click="pickPinKind('entrance')" :aria-pressed="flow().pinKind === 'entrance'">{{ t('checkout.pin_entrance') }}</button>
             <button type="button" @click="pickPinKind('parking')" :aria-pressed="flow().pinKind === 'parking'">{{ t('checkout.pin_parking') }}</button>
           </div>
-          <p class="mt-3 text-[14px]" style="color: var(--ink-soft)" aria-live="polite">{{ pinHelp() }}</p>
+          <p class="mt-3 text-[14px] web-text-ink-soft" aria-live="polite">{{ pinHelp() }}</p>
           <button type="button" @click="donePins()" class="mt-4 w-full storefront-cta">{{ t('checkout.done') }}</button>
         </div>
 
@@ -2372,25 +2345,25 @@ function menuAnchor(name: string): string {
               <i :if="(checkout().payment || 'card') === choice.value" class="h-5 w-5 i-hugeicons-tick-02" aria-hidden="true"></i>
             </button>
           </div>
-          <p class="mt-3 text-[12px]" style="color: var(--ink-soft)">{{ t('checkout.test_mode') }}</p>
+          <p class="mt-3 text-[12px] web-text-ink-soft">{{ t('checkout.test_mode') }}</p>
         </div>
 
         <div :if="flow().sheet === 'promo'">
           <label class="checkout-sheet-title" for="promo-code">{{ t('checkout.promo_add') }}</label>
-          <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.promo_body') }}</p>
+          <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('checkout.promo_body') }}</p>
           <input id="promo-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" :value="flow().draft" @input="setDraft('draft', $event.target.value)" class="mt-3 tracking-[0.08em] uppercase checkout-input">
           <button type="button" @click="saveSheet()" class="mt-4 w-full storefront-cta">{{ t('checkout.promo_apply') }}</button>
           <button :if="checkout().promo" type="button" @click="removePromo(); closeSheet()" class="mt-2 w-full storefront-secondary">{{ t('checkout.promo_remove') }}</button>
           <div :if="flow().promos.length" class="mt-6" data-checkout-promos>
-            <p class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('checkout.promotions') }}</p>
+            <p class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('checkout.promotions') }}</p>
             <ul class="mt-2 space-y-2">
-              <li :for="promo in flow().promos" class="flex gap-3 items-center justify-between px-4 py-3 rounded-2xl" style="border: 1px solid var(--line)">
+              <li :for="promo in flow().promos" class="flex gap-3 items-center justify-between px-4 py-3 rounded-2xl web-bordered-panel">
                 <span class="min-w-0">
                   <span class="block font-semibold tracking-[0.06em]">{{ promo.code }}</span>
-                  <span class="block text-[13px]" style="color: var(--ink-soft)">{{ promoOffer(promo) }}</span>
+                  <span class="block text-[13px] web-text-ink-soft">{{ promoOffer(promo) }}</span>
                 </span>
                 <button :if="checkout().promo !== promo.code" type="button" @click="applyPromo(promo.code)" class="pill">{{ t('checkout.promo_apply') }}</button>
-                <span :if="checkout().promo === promo.code" class="text-[13px]" style="color: var(--accent)">{{ t('checkout.promo_applied') }}</span>
+                <span :if="checkout().promo === promo.code" class="text-[13px] web-text-accent">{{ t('checkout.promo_applied') }}</span>
               </li>
             </ul>
           </div>
@@ -2399,8 +2372,8 @@ function menuAnchor(name: string): string {
         <div :if="flow().sheet === 'tip'">
           <label class="checkout-sheet-title" for="tip-amount">{{ t('checkout.tip_sheet_title') }}</label>
           <input id="tip-amount" inputmode="decimal" autocomplete="off" maxlength="7" placeholder="0.00" :value="flow().draft" @input="setDraft('draft', $event.target.value)" class="mt-4 font-semibold tabular-nums text-[28px] text-center checkout-input" :aria-invalid="flow().draftError ? 'true' : 'false'" aria-describedby="tip-amount-hint">
-          <p id="tip-amount-hint" class="mt-2 text-[13px] text-center" style="color: var(--ink-soft)">
-            <span :if="flow().draftError" role="alert" style="color: var(--accent)">{{ flow().draftError }}</span>
+          <p id="tip-amount-hint" class="mt-2 text-[13px] text-center web-text-ink-soft">
+            <span :if="flow().draftError" role="alert" class="web-text-accent">{{ flow().draftError }}</span>
             <span :if="!flow().draftError && quote()">{{ t('checkout.tip_order_total') }} <span class="tabular-nums">{{ price(quote().totalCents - quote().tipCents) }}</span></span>
           </p>
           <button type="button" @click="saveSheet()" class="mt-4 w-full storefront-cta">{{ t('cart.save') }}</button>

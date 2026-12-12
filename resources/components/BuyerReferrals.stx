@@ -277,7 +277,7 @@ onMount(() => {
     </div>
   </div>
 @else
-  <section class="mt-6 py-2 border-y" style="border-color: var(--line)" aria-labelledby="referrals-title">
+  <section class="mt-6 py-2 border-y web-border-line" aria-labelledby="referrals-title">
     <h2 id="referrals-title">
       <button type="button" class="flex gap-4 items-center justify-between py-2 min-h-11 w-full font-semibold text-left rounded-lg"
         :aria-expanded="open() ? 'true' : 'false'" aria-controls="referral-content" @click="toggle()">
@@ -292,15 +292,15 @@ onMount(() => {
           <h3 id="referrals-invite" class="font-semibold" :text="label('invite')"></h3>
           <div class="flex flex-wrap gap-2" role="group" :aria-label="label('currency')">
             <button :for="offer in snapshot()?.offers ?? []" :key="offer.currency" type="button"
-              class="px-3 min-h-11 font-semibold text-sm border rounded-xl" style="border-color: var(--line)"
+              class="px-3 min-h-11 font-semibold text-sm border rounded-xl web-border-line"
               :aria-pressed="currency() === offer.currency ? 'true' : 'false'" :disabled="Boolean(activity())"
-              :style="currency() === offer.currency ? 'background: var(--paper-raised); color: var(--ink); border-color: var(--accent)' : ''"
+              :class="currency() === offer.currency ? 'web-bg-paper-raised web-text-ink web-border-accent' : ''"
               @click="selectCurrency(offer.currency)" :text="offer.currency.toUpperCase()"></button>
           </div>
-          <p class="text-sm" style="color: var(--ink-soft)" :text="inviteDescription()"></p>
+          <p class="text-sm web-text-ink-soft" :text="inviteDescription()"></p>
           <p class="text-sm">
             <strong class="tabular-nums" :text="displayMoney(selected()?.walletBalanceCents ?? 0, currency())"></strong>
-            <span class="ml-1" style="color: var(--ink-soft)" :text="label('wallet')"></span>
+            <span class="ml-1 web-text-ink-soft" :text="label('wallet')"></span>
           </p>
           <div :if="selected()?.code" class="flex flex-wrap gap-3 items-center">
             <code class="font-mono font-semibold text-sm" data-referral-code :text="selected()?.code"></code>
@@ -310,21 +310,20 @@ onMount(() => {
           <button :if="!selected()?.code" type="button" class="min-h-11 storefront-cta storefront-cta-small"
             :disabled="Boolean(activity())" @click="perform('create')" :text="label('create')"></button>
         </section>
-        <section class="pt-4 space-y-3 sm:pt-0 min-w-0 border-t sm:border-t-0" style="border-color: var(--line)" aria-labelledby="referrals-redeem">
+        <section class="pt-4 space-y-3 sm:pt-0 min-w-0 border-t sm:border-t-0 web-border-line" aria-labelledby="referrals-redeem">
           <h3 id="referrals-redeem" class="font-semibold" :text="label('redeem')"></h3>
-          <p :if="!eligible()" :role="snapshot()?.rewarded ? 'status' : undefined" class="text-sm" style="color: var(--ink-soft)" :text="eligibilityNote()"></p>
+          <p :if="!eligible()" :role="snapshot()?.rewarded ? 'status' : undefined" class="text-sm web-text-ink-soft" :text="eligibilityNote()"></p>
           <form :if="eligible()" class="space-y-3" @submit.prevent="perform('redeem')">
-            <p class="text-sm" style="color: var(--ink-soft)" :text="orderLabel()"></p>
+            <p class="text-sm web-text-ink-soft" :text="orderLabel()"></p>
             <label for="referral-code-entry" class="block font-medium text-sm" :text="label('code_label')"></label>
             <input id="referral-code-entry" type="text" maxlength="24" autocapitalize="characters" spellcheck="false"
-              x-model="draft" class="px-3 min-h-11 w-full text-sm border rounded-xl"
-              style="color: var(--ink); background: var(--paper-raised); border-color: var(--line)">
+              x-model="draft" class="px-3 min-h-11 w-full text-sm border rounded-xl web-text-ink web-bg-paper-raised web-border-line">
             <button type="submit" class="min-h-11 storefront-cta storefront-cta-small"
               :disabled="Boolean(activity()) || !draft().trim()" :text="label('apply')"></button>
           </form>
         </section>
       </div>
-      <p :show="Boolean(error())" role="alert" class="mt-2 text-sm" style="color: var(--accent)" :text="error()"></p>
+      <p :show="Boolean(error())" role="alert" class="mt-2 text-sm web-text-accent" :text="error()"></p>
       <button :show="!snapshot() && Boolean(error())" type="button" class="min-h-11 text-sm underline"
         @click="perform('read')" :text="label('retry')"></button>
       <p :show="Boolean(feedback()) && (!snapshot()?.rewarded || feedback() !== label('redeemed'))" role="status" class="mt-2 text-sm" :text="feedback()"></p>

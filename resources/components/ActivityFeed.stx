@@ -263,8 +263,8 @@ void load()
 
     <ol :if="!loading() && entries().length > 0" x-cloak class="activity-feed">
       <li :for="item in entries()" :key="item.id" class="activity-item">
-        <a :if="item.person.handle" :href="personPath(item.person.handle)" class="person-mark" :style="'--h: ' + item.person.hue" :aria-label="item.person.name">{{ item.person.initials }}</a>
-        <span :if="!item.person.handle" class="person-mark" :style="'--h: ' + item.person.hue" aria-hidden="true">{{ item.person.initials }}</span>
+        <a :if="item.person.handle" :href="personPath(item.person.handle)" class="person-mark" :data-hue="item.person.hue" :aria-label="item.person.name">{{ item.person.initials }}</a>
+        <span :if="!item.person.handle" class="person-mark" :data-hue="item.person.hue" aria-hidden="true">{{ item.person.initials }}</span>
 
         <div class="activity-body">
           <p :if="item.kind === 'review'" class="activity-line">
@@ -298,7 +298,7 @@ void load()
           </div>
 
           <div :if="item.kind === 'review'" class="activity-quote">
-            <a :href="placePath(item.place.slug)" class="flex-none activity-thumb cover" :data-blur="item.place.photoBlur" :style="'--h: ' + item.place.hue + '; --h2: ' + item.place.hueEnd" tabindex="-1" aria-hidden="true">
+            <a :href="placePath(item.place.slug)" class="flex-none activity-thumb cover" :data-blur="item.place.photoBlur" :data-hue="item.place.hue" :data-hue-end="item.place.hueEnd" tabindex="-1" aria-hidden="true">
               <img class="cover-photo" :src="item.place.photo" :srcset="item.place.photoSrcset" sizes="96px" alt="" loading="lazy" decoding="async" width="160" height="160">
             </a>
             <blockquote>
@@ -332,11 +332,11 @@ void load()
           </div>
 
           <div :if="item.kind === 'checkin'" class="activity-quote">
-            <a :href="placePath(item.place.slug)" class="flex-none activity-thumb cover" :data-blur="item.place.photoBlur" :style="'--h: ' + item.place.hue + '; --h2: ' + item.place.hueEnd" tabindex="-1" aria-hidden="true">
+            <a :href="placePath(item.place.slug)" class="flex-none activity-thumb cover" :data-blur="item.place.photoBlur" :data-hue="item.place.hue" :data-hue-end="item.place.hueEnd" tabindex="-1" aria-hidden="true">
               <img class="cover-photo" :src="item.place.photo" :srcset="item.place.photoSrcset" sizes="96px" alt="" loading="lazy" decoding="async" width="160" height="160">
             </a>
             <blockquote>
-              <p :if="item.dishName" class="inline-flex gap-1.5 items-center mb-1.5 px-2.5 py-0.5 font-semibold text-[12px] rounded-full" style="background: var(--accent-soft); color: var(--action)">
+              <p :if="item.dishName" class="inline-flex gap-1.5 items-center mb-1.5 px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-accent-soft web-text-action">
                 <i class="h-3.5 w-3.5 i-hugeicons-restaurant-01" aria-hidden="true"></i>
                 <span>{{ item.dishName }}</span>
               </p>

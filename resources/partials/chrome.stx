@@ -54,7 +54,7 @@ const chromeStrings = JSON.stringify({
       <div class="hidden lg:block relative flex-1 max-w-[28rem]">
         <form action="{{ navDiscoverAction }}" method="get" role="search" class="flex items-center w-full storefront-header-search" @submit="rememberSearch()">
           <label class="flex flex-1 gap-2 items-center pl-4 pr-2 min-w-0 storefront-header-query">
-            <i class="flex-none h-4 w-4 i-hugeicons-search-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+            <i class="flex-none h-4 w-4 i-hugeicons-search-01 web-text-ink-soft" aria-hidden="true"></i>
             <span class="sr-only">{{ t('search.label') }}</span>
             <input
               ref="headerSearchInput"
@@ -74,11 +74,11 @@ const chromeStrings = JSON.stringify({
             >
             <kbd class="header-kbd" aria-hidden="true">/</kbd>
           </label>
-          <span class="h-5 w-px" style="background: var(--line)" aria-hidden="true"></span>
+          <span class="h-5 w-px web-bg-line" aria-hidden="true"></span>
           <label class="storefront-header-region">
-            <i class="flex-none h-3.5 w-3.5 i-hugeicons-location-01" style="color: var(--action)" aria-hidden="true"></i>
+            <i class="flex-none h-3.5 w-3.5 i-hugeicons-location-01 web-text-action" aria-hidden="true"></i>
             <span class="sr-only">{{ t('region.label') }}</span>
-            <select name="region" class="appearance-none storefront-header-select" style="appearance: none; -webkit-appearance: none; background: transparent; background-image: none">
+            <select name="region" class="appearance-none storefront-header-select [-webkit-appearance:none] [background:transparent] bg-none">
               @if (navRegion.isCustom)
                 <option value="{{ navRegion.slug }}" selected>{{ navRegion.name }}</option>
               @endif
@@ -109,7 +109,7 @@ const chromeStrings = JSON.stringify({
             <div :if="recentSearches().length > 0" class="header-typeahead-group">
               <div class="flex gap-2 items-center justify-between px-2.5 py-1">
                 <p class="!p-0 header-typeahead-label">{{ t('header_tools.recent_searches') }}</p>
-                <button type="button" class="font-medium text-[11px] hover:underline" style="color: var(--ink-soft)" @click="clearRecent()">{{ t('header_tools.clear_recent') }}</button>
+                <button type="button" class="font-medium text-[11px] hover:underline web-text-ink-soft" @click="clearRecent()">{{ t('header_tools.clear_recent') }}</button>
               </div>
               <a
                 :for="term in recentSearches()"
@@ -119,7 +119,7 @@ const chromeStrings = JSON.stringify({
                 :data-active="isRowActive('recent:' + term) ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
               >
-                <i class="flex-none h-4 w-4 i-hugeicons-clock-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+                <i class="flex-none h-4 w-4 i-hugeicons-clock-01 web-text-ink-soft" aria-hidden="true"></i>
                 <span class="flex-1 font-medium truncate">{{ term }}</span>
               </a>
             </div>
@@ -132,7 +132,7 @@ const chromeStrings = JSON.stringify({
                 :data-active="isRowActive('shortcut:open') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
               >
-                <i class="flex-none h-4 w-4 i-hugeicons-clock-01" style="color: var(--info)" aria-hidden="true"></i>
+                <i class="flex-none h-4 w-4 i-hugeicons-clock-01 web-text-info" aria-hidden="true"></i>
                 <span class="flex-1 font-medium truncate">{{ t('search.open_now') }}</span>
               </a>
               <a
@@ -141,7 +141,7 @@ const chromeStrings = JSON.stringify({
                 :data-active="isRowActive('shortcut:rescue') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
               >
-                <i class="flex-none h-4 w-4 i-hugeicons-shopping-bag-02" style="color: var(--action)" aria-hidden="true"></i>
+                <i class="flex-none h-4 w-4 i-hugeicons-shopping-bag-02 web-text-action" aria-hidden="true"></i>
                 <span class="flex-1 font-medium truncate">{{ t('tipami_features.rescue_tab') }}</span>
               </a>
               <a
@@ -150,7 +150,7 @@ const chromeStrings = JSON.stringify({
                 :data-active="isRowActive('shortcut:locals') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
               >
-                <i class="flex-none h-4 w-4 i-hugeicons-award-01" style="color: var(--mint-ink)" aria-hidden="true"></i>
+                <i class="flex-none h-4 w-4 i-hugeicons-award-01 web-text-mint-ink" aria-hidden="true"></i>
                 <span class="flex-1 font-medium truncate">{{ t('tipami_features.discover_mood_locals') }}</span>
               </a>
               <a
@@ -159,7 +159,7 @@ const chromeStrings = JSON.stringify({
                 :data-active="isRowActive('shortcut:delivery') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
               >
-                <i class="flex-none h-4 w-4 i-hugeicons-bicycle-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+                <i class="flex-none h-4 w-4 i-hugeicons-bicycle-01 web-text-ink-soft" aria-hidden="true"></i>
                 <span class="flex-1 font-medium truncate">{{ t('order.delivery') }}</span>
               </a>
             </div>
@@ -170,7 +170,7 @@ const chromeStrings = JSON.stringify({
             <a :for="place in typeahead().places" :key="place.slug" :href="placePath(place.slug)" class="header-typeahead-row" :data-active="isRowActive('place:' + place.slug) ? 'true' : 'false'" @click="searchOpen.set(false)">
               <i class="flex-none h-4 w-4" :class="'i-hugeicons-' + place.icon" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ place.name }}</span>
-              <span class="text-[12px]" style="color: var(--ink-soft)">{{ place.cuisine || place.city }}</span>
+              <span class="text-[12px] web-text-ink-soft">{{ place.cuisine || place.city }}</span>
             </a>
           </div>
           <div :if="typeahead().dishes.length > 0" class="header-typeahead-group">
@@ -178,7 +178,7 @@ const chromeStrings = JSON.stringify({
             <a :for="dish in typeahead().dishes" :key="dish.businessSlug + dish.name" :href="placePath(dish.businessSlug) + '#menu'" class="header-typeahead-row" :data-active="isRowActive('dish:' + dish.businessSlug + ':' + dish.name) ? 'true' : 'false'" @click="searchOpen.set(false)">
               <i class="flex-none h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ dish.name }}</span>
-              <span class="text-[12px]" style="color: var(--ink-soft)">{{ dish.businessName }}</span>
+              <span class="text-[12px] web-text-ink-soft">{{ dish.businessName }}</span>
             </a>
           </div>
           <div :if="typeahead().lists.length > 0" class="header-typeahead-group">
@@ -186,15 +186,15 @@ const chromeStrings = JSON.stringify({
             <a :for="item in typeahead().lists" :key="item.slug" :href="listPath(item.slug)" class="header-typeahead-row" :data-active="isRowActive('list:' + item.slug) ? 'true' : 'false'" @click="searchOpen.set(false)">
               <i class="flex-none h-4 w-4 i-hugeicons-bookmark-02" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ item.title }}</span>
-              <span class="text-[12px]" style="color: var(--ink-soft)">{{ item.city }}</span>
+              <span class="text-[12px] web-text-ink-soft">{{ item.city }}</span>
             </a>
           </div>
           <div :if="typeahead().tasters.length > 0" class="header-typeahead-group">
             <p class="header-typeahead-label">{{ t('header_tools.typeahead_tasters') }}</p>
             <a :for="person in typeahead().tasters" :key="person.handle" :href="personPath(person.handle)" class="header-typeahead-row" :data-active="isRowActive('taster:' + person.handle) ? 'true' : 'false'" @click="searchOpen.set(false)">
-              <span class="person-mark person-mark-small" :style="'--h: ' + person.hue" aria-hidden="true">{{ person.initials }}</span>
+              <span class="person-mark person-mark-small" :data-hue="person.hue" aria-hidden="true">{{ person.initials }}</span>
               <span class="flex-1 font-medium truncate">{{ person.name }}</span>
-              <span class="text-[12px]" style="color: var(--ink-soft)">{{ person.city }}</span>
+              <span class="text-[12px] web-text-ink-soft">{{ person.city }}</span>
             </a>
           </div>
         </div>
@@ -258,22 +258,22 @@ const chromeStrings = JSON.stringify({
         </button>
 
         <div :if="notifOpen()" class="header-notif-popover" role="region" aria-label="{{ t('social.notifications_title') }}">
-          <div class="flex gap-2 items-center justify-between pb-2.5 border-b" style="border-color: var(--line)">
+          <div class="flex gap-2 items-center justify-between pb-2.5 border-b web-border-line">
             <strong class="text-[13.5px]">{{ t('social.notifications_title') }}</strong>
-            <button :if="unreadNotifs() > 0" type="button" class="font-semibold text-[12px]" style="color: var(--info)" @click="markNotifsRead()">
+            <button :if="unreadNotifs() > 0" type="button" class="font-semibold text-[12px] web-text-info" @click="markNotifsRead()">
               {{ t('social.notifications_mark_read') }}
             </button>
           </div>
-          <p :if="notifications().length === 0" class="py-4 text-[13px]" style="color: var(--ink-soft)">
+          <p :if="notifications().length === 0" class="py-4 text-[13px] web-text-ink-soft">
             {{ t('social.notifications_empty') }}
           </p>
-          <ul :if="notifications().length > 0" class="mt-1 divide-y" style="border-color: var(--line)">
-            <li :for="note in notifications()" :key="note.id" class="py-2.5 text-[13px]" :style="note.unread ? 'font-weight: 500' : ''">
+          <ul :if="notifications().length > 0" class="mt-1 divide-y web-border-line">
+            <li :for="note in notifications()" :key="note.id" class="py-2.5 text-[13px]" :class="note.unread ? 'font-medium' : ''">
               <a :href="notifHref(note)" class="flex gap-2.5 items-start hover:opacity-80" @click="notifOpen.set(false)">
-                <span class="flex-none person-mark person-mark-small" :style="'--h: ' + note.actor.hue" aria-hidden="true">{{ note.actor.initials }}</span>
+                <span class="flex-none person-mark person-mark-small" :data-hue="note.actor.hue" aria-hidden="true">{{ note.actor.initials }}</span>
                 <span class="flex-1 min-w-0 leading-snug">
                   <strong>{{ note.actor.name }}</strong> {{ notifText(note) }}
-                  <span class="block mt-0.5 text-[11.5px]" style="color: var(--ink-soft)">{{ notifWhen(note.at) }}</span>
+                  <span class="block mt-0.5 text-[11.5px] web-text-ink-soft">{{ notifWhen(note.at) }}</span>
                 </span>
               </a>
             </li>
@@ -291,8 +291,8 @@ const chromeStrings = JSON.stringify({
   @if (showHeaderSearch)
     <div :if="mobileSearchOpen()" x-cloak class="lg:hidden mobile-search-sheet">
       <div class="mx-auto px-4 py-3 max-w-7xl">
-        <form action="{{ navDiscoverAction }}" method="get" role="search" class="flex gap-2 items-center px-3.5 py-2 border rounded-full" style="background: var(--paper); border-color: var(--line)">
-          <i class="flex-none h-4 w-4 i-hugeicons-search-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+        <form action="{{ navDiscoverAction }}" method="get" role="search" class="flex gap-2 items-center px-3.5 py-2 border rounded-full web-bg-paper web-border-line">
+          <i class="flex-none h-4 w-4 i-hugeicons-search-01 web-text-ink-soft" aria-hidden="true"></i>
           <input
             type="search"
             name="q"
@@ -313,7 +313,7 @@ const chromeStrings = JSON.stringify({
             <a :for="place in typeahead().places" :key="place.slug" :href="placePath(place.slug)" class="header-typeahead-row" @click="mobileSearchOpen.set(false)">
               <i class="flex-none h-4 w-4" :class="'i-hugeicons-' + place.icon" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ place.name }}</span>
-              <span class="text-[12px]" style="color: var(--ink-soft)">{{ place.city }}</span>
+              <span class="text-[12px] web-text-ink-soft">{{ place.city }}</span>
             </a>
           </div>
           <div :if="typeahead().dishes.length > 0">
@@ -321,7 +321,7 @@ const chromeStrings = JSON.stringify({
             <a :for="dish in typeahead().dishes" :key="dish.businessSlug + dish.name" :href="placePath(dish.businessSlug) + '#menu'" class="header-typeahead-row" @click="mobileSearchOpen.set(false)">
               <i class="flex-none h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ dish.name }}</span>
-              <span class="text-[12px]" style="color: var(--ink-soft)">{{ dish.businessName }}</span>
+              <span class="text-[12px] web-text-ink-soft">{{ dish.businessName }}</span>
             </a>
           </div>
           <div :if="typeahead().lists.length > 0">
@@ -329,15 +329,15 @@ const chromeStrings = JSON.stringify({
             <a :for="item in typeahead().lists" :key="item.slug" :href="listPath(item.slug)" class="header-typeahead-row" @click="mobileSearchOpen.set(false)">
               <i class="flex-none h-4 w-4 i-hugeicons-bookmark-02" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ item.title }}</span>
-              <span class="text-[12px]" style="color: var(--ink-soft)">{{ item.city }}</span>
+              <span class="text-[12px] web-text-ink-soft">{{ item.city }}</span>
             </a>
           </div>
           <div :if="typeahead().tasters.length > 0">
             <p class="header-typeahead-label">{{ t('header_tools.typeahead_tasters') }}</p>
             <a :for="person in typeahead().tasters" :key="person.handle" :href="personPath(person.handle)" class="header-typeahead-row" @click="mobileSearchOpen.set(false)">
-              <span class="person-mark person-mark-small" :style="'--h: ' + person.hue" aria-hidden="true">{{ person.initials }}</span>
+              <span class="person-mark person-mark-small" :data-hue="person.hue" aria-hidden="true">{{ person.initials }}</span>
               <span class="flex-1 font-medium truncate">{{ person.name }}</span>
-              <span class="text-[12px]" style="color: var(--ink-soft)">{{ person.city }}</span>
+              <span class="text-[12px] web-text-ink-soft">{{ person.city }}</span>
             </a>
           </div>
         </div>

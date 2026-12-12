@@ -240,13 +240,13 @@ void loadSlots()
       <div class="flex flex-wrap gap-3 items-center justify-between">
         <div>
           <h2 id="place-reservations-heading" class="font-bold text-[22px] tracking-[-0.02em]">{{ t('dine_out.reservations_title') }}</h2>
-          <p class="flex gap-1.5 items-center mt-0.5 font-medium text-[13.5px]" style="color: var(--ink-soft)">
-            <i class="h-3.5 w-3.5 i-hugeicons-discount-tag-02" style="color: var(--action)" aria-hidden="true"></i>
+          <p class="flex gap-1.5 items-center mt-0.5 font-medium text-[13.5px] web-text-ink-soft">
+            <i class="h-3.5 w-3.5 i-hugeicons-discount-tag-02 web-text-action" aria-hidden="true"></i>
             <span>{{ ridePerkLabel }}</span>
           </p>
         </div>
 
-        <div class="flex gap-1.5 items-center px-3 py-1.5 rounded-full" style="background: var(--paper-sunken); border: 1px solid var(--line)">
+        <div class="flex gap-1.5 items-center px-3 py-1.5 rounded-full web-bg-paper-sunken web-bordered-panel">
           <i class="h-4 w-4 i-hugeicons-user-group" aria-hidden="true"></i>
           <button type="button" class="px-1 font-bold" aria-label="Decrease party size" @click="changeParty(-1)">-</button>
           <span class="font-semibold tabular-nums text-[13.5px]">{{ partySize() }}</span>
@@ -256,10 +256,10 @@ void loadSlots()
         </div>
       </div>
 
-      <div :if="confirmed()" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-4 p-4 rounded-2xl" style="background: var(--accent-soft); border: 1px solid var(--line)" data-testid="reservation-confirmed">
+      <div :if="confirmed()" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-4 p-4 rounded-2xl web-bg-accent-soft web-bordered-panel" data-testid="reservation-confirmed">
         <div>
           <p class="font-semibold text-[15px]">{{ t('dine_out.confirmed_title') }} · <span class="font-mono">{{ confirmed()?.confirmationCode }}</span></p>
-          <p class="mt-1 text-[13.5px]" style="color: var(--ink-soft)">
+          <p class="mt-1 text-[13.5px] web-text-ink-soft">
             {{ confirmed()?.partySize }} {{ t('dine_out.guests') }} · {{ confirmed()?.reservedDate }} · {{ confirmed()?.timeLabel }}
           </p>
         </div>
@@ -280,7 +280,7 @@ void loadSlots()
           :key="slot.time"
           type="button"
           class="flex-none px-4 py-2 font-semibold tabular-nums text-[13.5px] rounded-xl transition-colors"
-          :style="selectedSlot() === slot.time ? 'background: var(--ink); color: var(--paper)' : 'background: var(--paper-raised); border: 1px solid var(--line); color: var(--ink)'"
+          :class="selectedSlot() === slot.time ? 'web-bg-ink web-text-paper' : 'web-bg-paper-raised web-bordered-panel web-text-ink'"
           @click="openBooking(slot.time)"
         >
           {{ slot.label }}
@@ -288,10 +288,10 @@ void loadSlots()
       </div>
 
       {{-- Interactive booking form panel --}}
-      <div :if="bookingOpen()" x-cloak class="mt-4 p-5 space-y-3 rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)" data-testid="reservation-form">
+      <div :if="bookingOpen()" x-cloak class="mt-4 p-5 space-y-3 rounded-2xl web-bg-paper-raised web-bordered-panel" data-testid="reservation-form">
         <div class="flex items-center justify-between">
           <h3 class="font-semibold text-[16px]">{{ t('dine_out.confirm_heading') }}</h3>
-          <button type="button" class="font-medium text-[13px]" style="color: var(--ink-soft)" @click="bookingOpen.set(false)">{{ t('common.cancel') }}</button>
+          <button type="button" class="font-medium text-[13px] web-text-ink-soft" @click="bookingOpen.set(false)">{{ t('common.cancel') }}</button>
         </div>
 
         <div class="flex overflow-x-auto gap-1.5 pb-1">
@@ -300,7 +300,7 @@ void loadSlots()
             :key="offset"
             type="button"
             class="flex-none px-3 py-1.5 font-semibold text-[12.5px] rounded-full"
-            :style="dateOffset() === offset ? 'background: var(--ink); color: var(--paper)' : 'border: 1px solid var(--line); color: var(--ink-soft)'"
+            :class="dateOffset() === offset ? 'web-bg-ink web-text-paper' : 'web-bordered-panel web-text-ink-soft'"
             @click="changeDay(offset)"
           >{{ labelForOffset(offset) }}</button>
         </div>
@@ -312,8 +312,7 @@ void loadSlots()
             placeholder="{{ t('account.your_name') }}"
             :value="guestName()"
             @input="guestName.set($event.target.value)"
-            class="px-3.5 py-2.5 text-[14px] rounded-xl"
-            style="background: var(--paper); border: 1px solid var(--line)"
+            class="px-3.5 py-2.5 text-[14px] rounded-xl web-bg-paper web-bordered-panel"
             data-testid="reservation-guest-name"
           >
           <input
@@ -322,8 +321,7 @@ void loadSlots()
             placeholder="{{ t('dine_out.phone_optional') }}"
             :value="guestPhone()"
             @input="guestPhone.set($event.target.value)"
-            class="px-3.5 py-2.5 text-[14px] rounded-xl"
-            style="background: var(--paper); border: 1px solid var(--line)"
+            class="px-3.5 py-2.5 text-[14px] rounded-xl web-bg-paper web-bordered-panel"
           >
         </div>
 
@@ -333,11 +331,10 @@ void loadSlots()
           placeholder="{{ t('dine_out.notes_placeholder') }}"
           :value="notes()"
           @input="notes.set($event.target.value)"
-          class="px-3.5 py-2.5 w-full text-[14px] rounded-xl"
-          style="background: var(--paper); border: 1px solid var(--line)"
+          class="px-3.5 py-2.5 w-full text-[14px] rounded-xl web-bg-paper web-bordered-panel"
         >
 
-        <p :if="bookingError()" class="font-medium text-[13px]" style="color: var(--accent)">{{ bookingError() }}</p>
+        <p :if="bookingError()" class="font-medium text-[13px] web-text-accent">{{ bookingError() }}</p>
 
         <button
           type="button"

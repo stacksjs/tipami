@@ -46,9 +46,9 @@ const config: LintConfig = {
       // coming-soon.stx and index.stx are still imperative.
       'dom-guard': 3,
 
-      // Mostly the desktop demo components, plus pre-hydration display:none
-      // whose sanctioned form is a :class with literal branches.
-      'inline-style-attr': 49,
+      // Live rating and activity measurements (10), floor rows and coordinates
+      // (2), and the checkout countdown (1). Static styles belong in utilities.
+      'inline-style-attr': 13,
 
     },
   },

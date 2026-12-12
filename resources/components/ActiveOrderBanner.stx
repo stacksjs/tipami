@@ -52,9 +52,9 @@ function openOrder() {
     <section class="order-card home-live-order-card home-order" aria-labelledby="{{ headingId }}">
       <div class="flex gap-4 items-start justify-between">
         <div class="min-w-0">
-          <p :if="eyebrowText()" class="text-[13px]" style="color: var(--ink-soft)" :text="eyebrowText()">{{ eyebrow }}</p>
+          <p :if="eyebrowText()" class="text-[13px] web-text-ink-soft" :text="eyebrowText()">{{ eyebrow }}</p>
           <h2 id="{{ headingId }}" class="mt-0.5 font-bold leading-tight text-[21px] tracking-[-0.025em]" aria-live="polite" :text="titleText()">{{ title }}</h2>
-          <p :if="subtitleText()" class="mt-0.5 tabular-nums text-[14.5px]" style="color: var(--ink-soft)" :text="subtitleText()">{{ subtitle }}</p>
+          <p :if="subtitleText()" class="mt-0.5 tabular-nums text-[14.5px] web-text-ink-soft" :text="subtitleText()">{{ subtitle }}</p>
         </div>
         <a :if="linkHref()" :href="linkHref()" class="flex-none storefront-cta storefront-cta-small" :text="actionText()">{{ ctaLabel }}</a>
       </div>

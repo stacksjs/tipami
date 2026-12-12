@@ -46,7 +46,7 @@ function triggerAction() {
   <div class="storefront-empty settle mt-8 {{ className }}" @if(testID)data-testid="{{ testID }}"@endif>
     <i class="w-8 h-8 {{ icon }}" aria-hidden="true"></i>
     <h3 :text="heading()">{{ title }}</h3>
-    <p :if="body()" class="max-w-md text-[14px]" style="color: var(--ink-soft)" :text="body()">{{ description }}</p>
+    <p :if="body()" class="max-w-md text-[14px] web-text-ink-soft" :text="body()">{{ description }}</p>
     @if (actionHref)
       <a :if="showCta() && cta()" href="{{ actionHref }}" class="storefront-cta" :text="cta()">{{ actionLabel }}</a>
     @else

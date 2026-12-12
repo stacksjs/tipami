@@ -292,7 +292,7 @@ function typeIcon(type: string) {
       <div class="mt-3 space-y-3" data-testid="home-quick-hub">
         <div class="flex flex-wrap gap-2 items-center justify-between">
           <LocationPicker currentCity="{{ region.name }}" currentCountry="{{ region.countryCode }}" targetPath="/" />
-          <a href="{{ homePathPrefix }}/partner#claim" class="inline-flex gap-1.5 items-center px-3 py-1.5 font-semibold text-[12.5px] rounded-full hover:opacity-80 transition-opacity" style="background: var(--paper-sunken); color: var(--ink-soft); border: 1px solid var(--line)">
+          <a href="{{ homePathPrefix }}/partner#claim" class="inline-flex gap-1.5 items-center px-3 py-1.5 font-semibold text-[12.5px] rounded-full hover:opacity-80 transition-opacity web-bg-paper-sunken web-text-ink-soft web-bordered-panel">
             <i class="h-3.5 w-3.5 i-hugeicons-store-01" aria-hidden="true"></i>
             <span>{{ t('claim_funnel.own_a_restaurant') }}</span>
           </a>
@@ -322,29 +322,29 @@ function typeIcon(type: string) {
 
         <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" data-testid="home-quick-categories">
           <a href="{{ homePathPrefix }}/shares" class="hover:opacity-80 home-cat-tile">
-            <span class="home-cat-icon" style="background: color-mix(in srgb, var(--mint) 16%, var(--paper-raised)); color: var(--mint-ink)"><i class="h-6 w-6 i-hugeicons-leaf-01" aria-hidden="true"></i></span>
+            <span class="home-cat-icon [background:color-mix(in_srgb,_var(--mint)_16%,_var(--paper-raised))] web-text-mint-ink"><i class="h-6 w-6 i-hugeicons-leaf-01" aria-hidden="true"></i></span>
             <span>{{ t('order_flow.home_cat_grocery') }}</span>
           </a>
           <a href="{{ discoverHref }}&amp;rescue=1" class="hover:opacity-80 home-cat-tile">
-            <span class="home-cat-icon" style="background: var(--accent-soft); color: var(--action)"><i class="h-6 w-6 i-hugeicons-shopping-bag-01" aria-hidden="true"></i></span>
+            <span class="home-cat-icon web-bg-accent-soft web-text-action"><i class="h-6 w-6 i-hugeicons-shopping-bag-01" aria-hidden="true"></i></span>
             <span>{{ t('order_flow.home_cat_deals') }}</span>
           </a>
           <a href="{{ discoverHref }}&amp;partners=1" class="hover:opacity-80 home-cat-tile">
-            <span class="home-cat-icon" style="background: var(--paper-sunken); color: var(--ink)"><i class="h-6 w-6 i-hugeicons-discount-tag-01" aria-hidden="true"></i></span>
+            <span class="home-cat-icon web-bg-paper-sunken web-text-ink"><i class="h-6 w-6 i-hugeicons-discount-tag-01" aria-hidden="true"></i></span>
             <span>{{ t('order_flow.home_cat_offers') }}</span>
           </a>
           <a href="{{ discoverHref }}&amp;locals=1" class="hover:opacity-80 home-cat-tile">
-            <span class="home-cat-icon" style="background: var(--paper-sunken); color: var(--action)"><i class="h-6 w-6 i-hugeicons-star" aria-hidden="true"></i></span>
+            <span class="home-cat-icon web-bg-paper-sunken web-text-action"><i class="h-6 w-6 i-hugeicons-star" aria-hidden="true"></i></span>
             <span>{{ t('order_flow.home_cat_favorites') }}</span>
           </a>
           <a href="{{ homePathPrefix }}/community" class="hover:opacity-80 home-cat-tile">
-            <span class="home-cat-icon" style="background: var(--paper-sunken); color: var(--ink)"><i class="h-6 w-6 i-hugeicons-user-group" aria-hidden="true"></i></span>
+            <span class="home-cat-icon web-bg-paper-sunken web-text-ink"><i class="h-6 w-6 i-hugeicons-user-group" aria-hidden="true"></i></span>
             <span>{{ t('order_flow.home_cat_group') }}</span>
           </a>
         </div>
 
         <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" data-testid="home-quick-filters">
-          <a href="{{ homePathPrefix }}/account?tab=pass" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-award-01" style="color: var(--mint-ink)" aria-hidden="true"></i>{{ t('order_flow.home_filter_pass') }}</a>
+          <a href="{{ homePathPrefix }}/account?tab=pass" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-award-01 web-text-mint-ink" aria-hidden="true"></i>{{ t('order_flow.home_filter_pass') }}</a>
           <a href="{{ discoverHref }}&amp;rescue=1" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-discount-tag-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_offers') }}</a>
           <a href="{{ discoverHref }}&amp;when=open" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-clock-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_fast') }}</a>
           <a href="{{ discoverHref }}&amp;locals=1" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-medal-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_best') }}</a>
@@ -458,7 +458,7 @@ function typeIcon(type: string) {
           @if (heroPlace)
             <h2 class="sr-only">{{ t('home.browse_lead') }}</h2>
             <a href="{{ homePathPrefix }}/places/{{ heroPlace.slug }}" class="group hero-card hero-card-place">
-              <div class="flex items-center justify-center cover" data-blur="{{ heroPlace.photoBlur }}" style="--h: {{ heroPlace.hue }}; --h2: {{ heroPlace.hueEnd }}">
+              <div class="flex items-center justify-center cover" data-blur="{{ heroPlace.photoBlur }}" data-hue="{{ heroPlace.hue }}" data-hue-end="{{ heroPlace.hueEnd }}">
                 <i class="cover-mark w-8 h-8 i-hugeicons-{{ heroPlace.icon }}" aria-hidden="true"></i>
                 <img class="cover-photo" src="{{ heroPlace.photo }}" srcset="{{ heroPlace.photoSrcset }}" sizes="320px" alt="" decoding="async" width="800" height="560">
               </div>
@@ -547,7 +547,7 @@ function typeIcon(type: string) {
             <div class="home-listings">
               @foreach (partnerCards as place)
                 <a href="{{ homePathPrefix }}/places/{{ place.slug }}" class="group storefront-listing">
-                  <div class="flex aspect-[16/10] items-center justify-center cover" data-blur="{{ place.photoBlur }}" style="--h: {{ place.hue }}; --h2: {{ place.hueEnd }}">
+                  <div class="flex aspect-[16/10] items-center justify-center cover" data-blur="{{ place.photoBlur }}" data-hue="{{ place.hue }}" data-hue-end="{{ place.hueEnd }}">
                     <i class="cover-mark w-9 h-9 i-hugeicons-{{ place.icon }}" aria-hidden="true"></i>
                     <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 390px, (min-width: 640px) 45vw, 75vw" alt="" loading="lazy" decoding="async" width="800" height="560">
                     <span class="cover-scrim"></span>
@@ -614,7 +614,7 @@ function typeIcon(type: string) {
             <div class="home-open-list">
               @foreach (openCards as place)
                 <a href="{{ homePathPrefix }}/places/{{ place.slug }}" class="home-open-place">
-                  <div class="flex items-center justify-center cover" data-blur="{{ place.photoBlur }}" style="--h: {{ place.hue }}; --h2: {{ place.hueEnd }}">
+                  <div class="flex items-center justify-center cover" data-blur="{{ place.photoBlur }}" data-hue="{{ place.hue }}" data-hue-end="{{ place.hueEnd }}">
                     <i class="cover-mark w-6 h-6 i-hugeicons-{{ place.icon }}" aria-hidden="true"></i>
                     <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="76px" alt="" loading="lazy" decoding="async" width="76" height="76">
                   </div>
@@ -646,7 +646,7 @@ function typeIcon(type: string) {
             <div class="home-listings">
               @foreach (homeKitchenCards as place)
                 <a href="{{ homePathPrefix }}/places/{{ place.slug }}" class="group storefront-listing">
-                  <div class="flex aspect-[16/10] items-center justify-center cover" data-blur="{{ place.photoBlur }}" style="--h: {{ place.hue }}; --h2: {{ place.hueEnd }}">
+                  <div class="flex aspect-[16/10] items-center justify-center cover" data-blur="{{ place.photoBlur }}" data-hue="{{ place.hue }}" data-hue-end="{{ place.hueEnd }}">
                     <i class="cover-mark w-9 h-9 i-hugeicons-{{ place.icon }}" aria-hidden="true"></i>
                     <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 390px, (min-width: 640px) 45vw, 75vw" alt="" loading="lazy" decoding="async" width="800" height="560">
                     <span class="cover-scrim"></span>
@@ -680,18 +680,18 @@ function typeIcon(type: string) {
             <div class="max-w-lg">
               <span class="icon-tile icon-tile-info"><i class="h-5 w-5 i-hugeicons-invoice-03" aria-hidden="true"></i></span>
               <h2 id="home-fair-math" class="mt-6 storefront-heading">{{ t('storefront_refresh.receipt_title') }}</h2>
-              <p class="mt-4 leading-relaxed text-[16px]" style="color: var(--ink-soft)">{{ t('storefront_refresh.receipt_body') }}</p>
+              <p class="mt-4 leading-relaxed text-[16px] web-text-ink-soft">{{ t('storefront_refresh.receipt_body') }}</p>
 
               <div class="grid gap-3 sm:grid-cols-2 mt-6" aria-label="{{ t('story.receipt_compare_label') }}">
-                <div class="p-4 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)">
-                  <p class="font-semibold text-[11.5px] tracking-[0.1em] uppercase" style="color: var(--ink-soft)">{{ t('story.receipt_typical_app') }}</p>
-                  <p class="mt-1.5 font-semibold tabular-nums text-[22px]" style="color: var(--ink-soft)">70%</p>
-                  <p class="text-[12.5px]" style="color: var(--ink-soft)">{{ t('story.receipt_kitchen_keeps') }}</p>
+                <div class="p-4 rounded-2xl web-bg-paper web-bordered-panel">
+                  <p class="font-semibold text-[11.5px] tracking-[0.1em] uppercase web-text-ink-soft">{{ t('story.receipt_typical_app') }}</p>
+                  <p class="mt-1.5 font-semibold tabular-nums text-[22px] web-text-ink-soft">70%</p>
+                  <p class="text-[12.5px] web-text-ink-soft">{{ t('story.receipt_kitchen_keeps') }}</p>
                 </div>
-                <div class="p-4 rounded-2xl" style="background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--action) 28%, var(--line))">
-                  <p class="font-semibold text-[11.5px] tracking-[0.1em] uppercase" style="color: var(--action)">{{ t('story.receipt_tipami') }}</p>
-                  <p class="mt-1.5 font-semibold tabular-nums text-[22px]" style="color: var(--ink)">100%</p>
-                  <p class="text-[12.5px]" style="color: var(--ink-soft)">{{ t('story.receipt_kitchen_keeps') }}</p>
+                <div class="p-4 rounded-2xl web-bg-accent-soft [border:1px_solid_color-mix(in_srgb,_var(--action)_28%,_var(--line))]">
+                  <p class="font-semibold text-[11.5px] tracking-[0.1em] uppercase web-text-action">{{ t('story.receipt_tipami') }}</p>
+                  <p class="mt-1.5 font-semibold tabular-nums text-[22px] web-text-ink">100%</p>
+                  <p class="text-[12.5px] web-text-ink-soft">{{ t('story.receipt_kitchen_keeps') }}</p>
                 </div>
               </div>
 
@@ -784,7 +784,7 @@ function typeIcon(type: string) {
                   <span>{{ t('story.beyond_eyebrow') }}</span>
                 </p>
                 <h2 id="home-beyond" class="text-[clamp(1.6rem,2.7vw,2.125rem)] storefront-heading">{{ t('story.beyond_lead') }} <span>{{ t('story.beyond_rest') }}</span></h2>
-                <p class="mt-3 max-w-[46ch] leading-relaxed text-[15px]" style="color: var(--ink-soft)">
+                <p class="mt-3 max-w-[46ch] leading-relaxed text-[15px] web-text-ink-soft">
                   {{ t('story.beyond_body') }}
                 </p>
                 <ul class="home-farm-facts">
@@ -810,14 +810,14 @@ function typeIcon(type: string) {
                 <div class="grid gap-4 grid-cols-1 sm:grid-cols-3">
                   @foreach (farmCards as place)
                     <a href="{{ homePathPrefix }}/places/{{ place.slug }}" class="group home-farm-card">
-                      <div class="flex items-center justify-center cover" data-blur="{{ place.photoBlur }}" style="--h: {{ place.hue }}; --h2: {{ place.hueEnd }}">
+                      <div class="flex items-center justify-center cover" data-blur="{{ place.photoBlur }}" data-hue="{{ place.hue }}" data-hue-end="{{ place.hueEnd }}">
                         <i class="cover-mark w-7 h-7 i-hugeicons-{{ place.icon }}" aria-hidden="true"></i>
                         <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 25vw, (min-width: 640px) 45vw, 92vw" alt="" loading="lazy" decoding="async" width="800" height="560">
                         <span class="cover-scrim"></span>
                       </div>
                       <div>
                         <h3 class="font-semibold leading-snug text-[15px] tracking-[-0.01em] truncate">{{ place.name }}</h3>
-                        <p class="mt-0.5 text-[13px] truncate" style="color: var(--ink-soft)">{{ place.city }}</p>
+                        <p class="mt-0.5 text-[13px] truncate web-text-ink-soft">{{ place.city }}</p>
                       </div>
                     </a>
                   @endforeach
@@ -872,12 +872,12 @@ function typeIcon(type: string) {
             <div class="max-w-lg">
               <div class="flex gap-3 items-center mb-4">
                 <img src="/images/logos/tipami.svg" alt="" width="40" height="40" class="flex-none storefront-mark">
-                <span class="font-semibold text-[13px] tracking-[0.12em] uppercase" style="color: var(--ink-soft)">Tipami</span>
+                <span class="font-semibold text-[13px] tracking-[0.12em] uppercase web-text-ink-soft">Tipami</span>
               </div>
               <h2 id="home-closing-heading" class="font-semibold leading-[1.08] text-[clamp(1.75rem,3.4vw,2.45rem)] text-balance tracking-[-0.04em]">
                 {{ t('account.home_join_title') }}
               </h2>
-              <p class="mt-4 leading-relaxed text-[15px]" style="color: var(--ink-soft)">
+              <p class="mt-4 leading-relaxed text-[15px] web-text-ink-soft">
                 {{ t('account.home_join_body') }}
               </p>
               <div :if="!signedInUser()" class="flex flex-wrap gap-2.5 items-center mt-6">
@@ -892,15 +892,15 @@ function typeIcon(type: string) {
               </div>
             </div>
 
-            <div class="p-6 sm:p-8 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)">
+            <div class="p-6 sm:p-8 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
               <h3 class="font-semibold text-[19px] tracking-[-0.02em]">{{ t('home.subscribe_title') }}</h3>
-              <p class="mt-2 leading-relaxed text-[14px]" style="color: var(--ink-soft)">
+              <p class="mt-2 leading-relaxed text-[14px] web-text-ink-soft">
                 {{ subscribeBody }}
               </p>
 
               <form :if="!subscribed()" @submit="$event.preventDefault(); sendSubscribe()" class="flex flex-col gap-2 sm:flex-row mt-5">
                 <label class="flex relative flex-1 items-center">
-                  <i class="absolute left-4 h-5 w-5 i-hugeicons-mail-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+                  <i class="absolute left-4 h-5 w-5 i-hugeicons-mail-01 web-text-ink-soft" aria-hidden="true"></i>
                   <span class="sr-only">{{ t('home.subscribe_label') }}</span>
                   <input
                     type="email"
@@ -924,14 +924,14 @@ function typeIcon(type: string) {
                 </button>
               </form>
 
-              <p :if="subscribed()" role="status" class="inline-flex gap-2.5 items-center mt-5 px-4 py-3 font-medium text-[15px] rounded-[1rem]" style="background: var(--paper); color: var(--ink); border: 1px solid var(--line)">
-                <i class="h-5 w-5 i-hugeicons-checkmark-circle-02" style="color: var(--info-fill)" aria-hidden="true"></i>
+              <p :if="subscribed()" role="status" class="inline-flex gap-2.5 items-center mt-5 px-4 py-3 font-medium text-[15px] rounded-[1rem] web-bg-paper web-text-ink web-bordered-panel">
+                <i class="h-5 w-5 i-hugeicons-checkmark-circle-02 web-text-info-fill" aria-hidden="true"></i>
                 {{ t('home.subscribe_done') }}
               </p>
 
-              <p :if="subscribeError()" role="alert" class="mt-3 font-medium text-[13px]" style="color: var(--action)">{{ subscribeError() }}</p>
+              <p :if="subscribeError()" role="alert" class="mt-3 font-medium text-[13px] web-text-action">{{ subscribeError() }}</p>
 
-              <p class="mt-3 text-[12px]" style="color: var(--ink-soft)">
+              <p class="mt-3 text-[12px] web-text-ink-soft">
                 {{ t('home.subscribe_note') }}
               </p>
             </div>
@@ -944,17 +944,16 @@ function typeIcon(type: string) {
         <div
           :if="!passToastDismissed()"
           x-cloak
-          class="flex bottom-[5.25rem] fixed left-3 right-3 z-40 gap-3 items-center px-4 py-3 rounded-2xl shadow-lg"
-          style="background: var(--paper-raised); border: 1px solid var(--line)"
+          class="flex bottom-[5.25rem] fixed left-3 right-3 z-40 gap-3 items-center px-4 py-3 rounded-2xl shadow-lg web-bg-paper-raised web-bordered-panel"
           data-testid="home-pass-toast"
         >
-          <span class="flex items-center justify-center shrink-0 h-8 w-8 rounded-lg" style="background: var(--accent-soft); color: var(--accent)">
+          <span class="flex items-center justify-center shrink-0 h-8 w-8 rounded-lg web-bg-accent-soft web-text-accent">
             <i class="h-4 w-4 i-hugeicons-discount-tag-01" aria-hidden="true"></i>
           </span>
-          <a href="{{ homePathPrefix }}/account?tab=pass" class="flex-1 font-semibold leading-snug text-[13.5px]" style="color: var(--ink)" :text="passToastLabel()">
+          <a href="{{ homePathPrefix }}/account?tab=pass" class="flex-1 font-semibold leading-snug text-[13.5px] web-text-ink" :text="passToastLabel()">
             {{ t('order_flow.home_pass_toast', { percent: 40 }) }}
           </a>
-          <button type="button" class="flex items-center justify-center shrink-0 h-7 w-7 rounded-full" style="color: var(--ink-soft)" aria-label="Dismiss" @click="passToastDismissed.set(true)">
+          <button type="button" class="flex items-center justify-center shrink-0 h-7 w-7 rounded-full web-text-ink-soft" aria-label="Dismiss" @click="passToastDismissed.set(true)">
             <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
           </button>
         </div>

@@ -5381,6 +5381,7 @@ html::view-transition-group(stx-content) {
 }
 
 .rescue-grid-media {
+  background: linear-gradient(135deg, hsl(var(--h) 55% 45%), hsl(var(--h2) 60% 35%));
   position: relative;
   height: 9.5rem;
   overflow: hidden;

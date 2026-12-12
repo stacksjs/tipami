@@ -17,28 +17,28 @@ import { Drawer as StorefrontDrawer } from '@stacksjs/components'
   <div class="place-drawer-content checkout-sheet" data-group-sheet>
     <form :if="groupFlow().sheet === 'start'" @submit.prevent="startGroup()">
       <p class="checkout-sheet-title">{{ t('group_order.start_title') }}</p>
-      <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('group_order.start_body') }}</p>
+      <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('group_order.start_body') }}</p>
       <label class="block mt-4 text-[13px]" for="group-host-name">{{ t('group_order.name_label') }}
         <input id="group-host-name" autocomplete="given-name" maxlength="40" :value="groupFlow().name" @input="setGroupName($event.target.value)" class="mt-1 checkout-input">
       </label>
-      <p :if="groupFlow().error" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ groupFlow().error }}</p>
+      <p :if="groupFlow().error" role="alert" class="mt-2 text-[13px] web-text-accent">{{ groupFlow().error }}</p>
       <button type="submit" :disabled="groupFlow().busy" class="mt-4 w-full storefront-cta">{{ t('group_order.start_cta') }}</button>
     </form>
 
     <form :if="groupFlow().sheet === 'join'" @submit.prevent="joinGroup()">
       <p class="checkout-sheet-title">{{ t('group_order.join_title') }}</p>
-      <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ groupBanner() }} {{ t('group_order.join_body') }}</p>
+      <p class="mt-1 text-[13px] web-text-ink-soft">{{ groupBanner() }} {{ t('group_order.join_body') }}</p>
       <label class="block mt-4 text-[13px]" for="group-member-name">{{ t('group_order.name_label') }}
         <input id="group-member-name" autocomplete="given-name" maxlength="40" :value="groupFlow().name" @input="setGroupName($event.target.value)" class="mt-1 checkout-input">
       </label>
-      <p :if="groupFlow().error" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ groupFlow().error }}</p>
+      <p :if="groupFlow().error" role="alert" class="mt-2 text-[13px] web-text-accent">{{ groupFlow().error }}</p>
       <button type="submit" :disabled="groupFlow().busy" class="mt-4 w-full storefront-cta">{{ t('group_order.join_cta') }}</button>
     </form>
 
     <div :if="groupFlow().sheet === 'share'">
       <p class="checkout-sheet-title">{{ t('group_order.share_sheet_title') }}</p>
-      <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('group_order.share_body') }}</p>
-      <div :if="groupShareLink()" class="flex gap-4 items-center mt-4 p-3.5 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)">
+      <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('group_order.share_body') }}</p>
+      <div :if="groupShareLink()" class="flex gap-4 items-center mt-4 p-3.5 rounded-2xl web-bg-paper web-bordered-panel">
         <img
           :src="qrDataUri(groupShareLink())"
           alt="{{ t('group_order.qr_alt') }}"
@@ -48,7 +48,7 @@ import { Drawer as StorefrontDrawer } from '@stacksjs/components'
         >
         <div class="min-w-0">
           <p class="font-semibold text-[14px]">{{ t('group_order.qr_title') }}</p>
-          <p class="mt-0.5 leading-relaxed text-[12.5px]" style="color: var(--ink-soft)">{{ t('group_order.qr_hint') }}</p>
+          <p class="mt-0.5 leading-relaxed text-[12.5px] web-text-ink-soft">{{ t('group_order.qr_hint') }}</p>
         </div>
       </div>
       <label class="block mt-4 text-[13px]" for="group-link">{{ t('group_order.link_label') }}

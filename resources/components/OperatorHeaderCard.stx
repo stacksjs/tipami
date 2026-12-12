@@ -108,19 +108,19 @@ const webRoleIcon = derived(() => {
           <span
             :if="badge()"
             class="inline-flex gap-1.5 items-center px-2.5 py-1 font-semibold text-[11px] tracking-[0.06em] uppercase rounded-full"
-            :style="isFarm() ? 'background: var(--mint-soft); color: var(--mint-ink)' : 'background: var(--accent-soft); color: var(--action)'"
+            :class="isFarm() ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bg-accent-soft web-text-action'"
           >
             <i class="h-3.5 w-3.5" :class="webRoleIcon()" aria-hidden="true"></i>
             <span :text="badge()">{{ badgeLabel }}</span>
           </span>
-          <span :if="isHomeKitchen()" class="inline-flex gap-1.5 items-center px-2.5 py-1 font-medium text-[11px] rounded-full" style="background: var(--paper); border: 1px solid var(--line); color: var(--ink-soft)">
-            <i class="h-3.5 w-3.5 i-hugeicons-shield-01" style="color: var(--mint-ink)" aria-hidden="true"></i>
+          <span :if="isHomeKitchen()" class="inline-flex gap-1.5 items-center px-2.5 py-1 font-medium text-[11px] rounded-full web-bg-paper web-bordered-panel web-text-ink-soft">
+            <i class="h-3.5 w-3.5 i-hugeicons-shield-01 web-text-mint-ink" aria-hidden="true"></i>
             <span :text="sub()">{{ subtitle }}</span>
           </span>
-          <span :if="!isHomeKitchen() && sub()" class="font-medium text-[12px]" style="color: var(--ink-soft)" :text="sub()">{{ subtitle }}</span>
+          <span :if="!isHomeKitchen() && sub()" class="font-medium text-[12px] web-text-ink-soft" :text="sub()">{{ subtitle }}</span>
         </div>
 
-        <p class="mt-2.5 font-semibold text-[12px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)" :text="name()">{{ businessName }}</p>
+        <p class="mt-2.5 font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft" :text="name()">{{ businessName }}</p>
         <h1 class="mt-1 font-semibold text-[clamp(1.9rem,4vw,2.6rem)] tracking-[-0.03em]" :text="heading()">{{ title }}</h1>
       </div>
 
@@ -129,20 +129,20 @@ const webRoleIcon = derived(() => {
 
     <div class="mt-6 console-stat-grid">
       <div class="console-stat-card">
-        <p class="font-medium text-[12px]" style="color: var(--ink-soft)" :text="s1Label()">{{ stat1Label }}</p>
-        <p class="mt-1 font-semibold tabular-nums text-[24px]" :style="s1Accent() ? 'color: var(--action)' : ''" :text="String(s1Value())">{{ stat1Value }}</p>
+        <p class="font-medium text-[12px] web-text-ink-soft" :text="s1Label()">{{ stat1Label }}</p>
+        <p class="mt-1 font-semibold tabular-nums text-[24px]" :class="s1Accent() ? 'web-text-action' : ''" :text="String(s1Value())">{{ stat1Value }}</p>
       </div>
       <div class="console-stat-card">
-        <p class="font-medium text-[12px]" style="color: var(--ink-soft)" :text="s2Label()">{{ stat2Label }}</p>
-        <p class="mt-1 font-semibold tabular-nums text-[24px]" :style="s2Accent() ? 'color: var(--mint-ink)' : ''" :text="String(s2Value())">{{ stat2Value }}</p>
+        <p class="font-medium text-[12px] web-text-ink-soft" :text="s2Label()">{{ stat2Label }}</p>
+        <p class="mt-1 font-semibold tabular-nums text-[24px]" :class="s2Accent() ? 'web-text-mint-ink' : ''" :text="String(s2Value())">{{ stat2Value }}</p>
       </div>
       <div class="console-stat-card">
-        <p class="font-medium text-[12px]" style="color: var(--ink-soft)" :text="s3Label()">{{ stat3Label }}</p>
-        <p class="mt-1 font-semibold tabular-nums text-[24px]" :style="s3Accent() ? 'color: var(--action)' : ''" :text="String(s3Value())">{{ stat3Value }}</p>
+        <p class="font-medium text-[12px] web-text-ink-soft" :text="s3Label()">{{ stat3Label }}</p>
+        <p class="mt-1 font-semibold tabular-nums text-[24px]" :class="s3Accent() ? 'web-text-action' : ''" :text="String(s3Value())">{{ stat3Value }}</p>
       </div>
       <div class="console-stat-card">
-        <p class="font-medium text-[12px]" style="color: var(--ink-soft)" :text="s4Label()">{{ stat4Label }}</p>
-        <p class="mt-1 font-semibold tabular-nums text-[24px]" :style="s4Accent() ? 'color: var(--mint-ink)' : ''" :text="String(s4Value())">{{ stat4Value }}</p>
+        <p class="font-medium text-[12px] web-text-ink-soft" :text="s4Label()">{{ stat4Label }}</p>
+        <p class="mt-1 font-semibold tabular-nums text-[24px]" :class="s4Accent() ? 'web-text-mint-ink' : ''" :text="String(s4Value())">{{ stat4Value }}</p>
       </div>
     </div>
   </div>

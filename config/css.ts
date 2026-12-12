@@ -95,9 +95,56 @@ const theme: ThemeRoleOverrides = {
   shapes: { control: '14px', panel: '22px' },
 }
 
+// Business covers and profile marks receive integer hues from the API.
+const identityColors = Array.from({ length: 360 }, (_, hue) =>
+  `[data-hue="${hue}"]{--h:${hue}}[data-hue-end="${hue}"]{--h2:${hue}}`).join('\n')
+
 export default {
   ...theme,
-  preflights: [{ getCSS: () => readFileSync(new URL('../resources/views/dashboard/marketplace.css', import.meta.url), 'utf8') }],
+  // Prefix storefront shortcuts to keep native STX theme roles intact.
+  shortcuts: {
+    'web-accent-action': '[accent-color:var(--action)]',
+    'web-accent-ink': '[accent-color:var(--ink)]',
+    'web-bg-accent': '[background:var(--accent)]',
+    'web-bg-accent-soft': '[background:var(--accent-soft)]',
+    'web-bg-action': '[background:var(--action)]',
+    'web-bg-ink': '[background:var(--ink)]',
+    'web-bg-ink-faint': '[background:var(--ink-faint)]',
+    'web-bg-line': '[background:var(--line)]',
+    'web-bg-market-surface': '[background:var(--market-surface)]',
+    'web-bg-mint': '[background:var(--mint)]',
+    'web-bg-mint-soft': '[background:var(--mint-soft)]',
+    'web-bg-paper': '[background:var(--paper)]',
+    'web-bg-paper-raised': '[background:var(--paper-raised)]',
+    'web-bg-paper-sunken': '[background:var(--paper-sunken)]',
+    'web-bg-sel': '[background:var(--sel)]',
+    'web-border-accent': '[border-color:var(--accent)]',
+    'web-border-line': '[border-color:var(--line)]',
+    'web-bordered-control': '[border:1px_solid_var(--control-rim)]',
+    'web-bordered-panel': '[border:1px_solid_var(--line)]',
+    'web-bordered-mint': '[border:1px_solid_var(--mint-ink)]',
+    'web-bordered-selected': '[border:1px_solid_var(--sel)]',
+    'web-bordered-top': '[border-top:1px_solid_var(--line)]',
+    'web-shadow-card': '[box-shadow:var(--shadow-card)]',
+    'web-shadow-rest': '[box-shadow:var(--shadow-rest)]',
+    'web-text-accent': '[color:var(--accent)]',
+    'web-text-action': '[color:var(--action)]',
+    'web-text-action-ink': '[color:var(--action-ink)]',
+    'web-text-field': '[color:var(--field)]',
+    'web-text-info': '[color:var(--info)]',
+    'web-text-info-fill': '[color:var(--info-fill)]',
+    'web-text-ink': '[color:var(--ink)]',
+    'web-text-ink-soft': '[color:var(--ink-soft)]',
+    'web-text-line': '[color:var(--line)]',
+    'web-text-mint-ink': '[color:var(--mint-ink)]',
+    'web-text-paper': '[color:var(--paper)]',
+    'web-text-paper-raised': '[color:var(--paper-raised)]',
+    'web-text-sel-ink': '[color:var(--sel-ink)]',
+  },
+  preflights: [
+    { getCSS: () => identityColors },
+    { getCSS: () => readFileSync(new URL('../resources/views/dashboard/marketplace.css', import.meta.url), 'utf8') },
+  ],
   content: [
     './resources/**/*.{stx,html}',
     './storage/framework/defaults/resources/views/**/*.{stx,html}',

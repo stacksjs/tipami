@@ -244,34 +244,34 @@ effect(() => {
   <div data-i18n-strings="{{ growthStrings }}" class="mt-14 space-y-10">
     {{-- Merchant Analytics & 0% Commission Savings --}}
     <section :if="analytics()" aria-labelledby="manage-analytics">
-      <h2 id="manage-analytics" class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('merchant_growth.analytics_title') }}</h2>
+      <h2 id="manage-analytics" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('merchant_growth.analytics_title') }}</h2>
       <div class="grid gap-3 grid-cols-2 sm:grid-cols-4 mt-4">
-        <div class="p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
           <p class="font-semibold tabular-nums text-[22px]">{{ analytics().orderCount }}</p>
-          <p class="mt-0.5 text-[12px]" style="color: var(--ink-soft)">{{ t('merchant_growth.orders') }}</p>
+          <p class="mt-0.5 text-[12px] web-text-ink-soft">{{ t('merchant_growth.orders') }}</p>
         </div>
-        <div class="p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
           <p class="font-semibold tabular-nums text-[22px]">{{ money(analytics().grossRevenueCents, currency() || 'usd') }}</p>
-          <p class="mt-0.5 text-[12px]" style="color: var(--ink-soft)">{{ t('merchant_growth.gross_sales') }}</p>
+          <p class="mt-0.5 text-[12px] web-text-ink-soft">{{ t('merchant_growth.gross_sales') }}</p>
         </div>
-        <div class="p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
           <p class="font-semibold tabular-nums text-[22px]">{{ analytics().repeatBuyerRatePercent }}%</p>
-          <p class="mt-0.5 text-[12px]" style="color: var(--ink-soft)">{{ t('merchant_growth.repeat_diners') }}</p>
+          <p class="mt-0.5 text-[12px] web-text-ink-soft">{{ t('merchant_growth.repeat_diners') }}</p>
         </div>
-        <div class="p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
-          <p class="font-semibold tabular-nums text-[22px]" style="color: var(--accent)">{{ money(analytics().estimatedCommissionSavedCents, currency() || 'usd') }}</p>
-          <p class="mt-0.5 text-[12px]" style="color: var(--ink-soft)">{{ t('merchant_growth.saved_vs_apps') }}</p>
+        <div class="p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
+          <p class="font-semibold tabular-nums text-[22px] web-text-accent">{{ money(analytics().estimatedCommissionSavedCents, currency() || 'usd') }}</p>
+          <p class="mt-0.5 text-[12px] web-text-ink-soft">{{ t('merchant_growth.saved_vs_apps') }}</p>
         </div>
       </div>
 
-      <div :if="analytics().topDishes?.length > 0" class="mt-4 p-5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+      <div :if="analytics().topDishes?.length > 0" class="mt-4 p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
         <p class="mb-3 font-medium text-[13px]">{{ t('merchant_growth.top_dishes') }}</p>
         <div class="space-y-2">
           <div :for="dish in analytics().topDishes.slice(0, 5)" x-cloak class="flex gap-3 items-center justify-between text-[13px]">
             <span class="font-medium">{{ dish.name }}</span>
-            <span class="tabular-nums" style="color: var(--ink-soft)">
+            <span class="tabular-nums web-text-ink-soft">
               {{ dish.unitsSold }} {{ t('merchant_growth.sold') }}
-              <span :if="dish.approvalPercent !== null" style="color: var(--accent)"> · {{ dish.approvalPercent }}% {{ t('merchant_growth.liked') }}</span>
+              <span :if="dish.approvalPercent !== null" class="web-text-accent"> · {{ dish.approvalPercent }}% {{ t('merchant_growth.liked') }}</span>
             </span>
           </div>
         </div>
@@ -279,12 +279,12 @@ effect(() => {
     </section>
 
     {{-- Paste-Text Menu Importer --}}
-    <section aria-labelledby="manage-import" class="p-6 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+    <section aria-labelledby="manage-import" class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
       <div class="flex gap-2 items-center">
-        <i class="h-5 w-5 i-hugeicons-file-import" style="color: var(--accent)" aria-hidden="true"></i>
+        <i class="h-5 w-5 i-hugeicons-file-import web-text-accent" aria-hidden="true"></i>
         <h2 id="manage-import" class="font-semibold text-[16px]">{{ t('merchant_growth.import_title') }}</h2>
       </div>
-      <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('merchant_growth.import_hint') }}</p>
+      <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('merchant_growth.import_hint') }}</p>
 
       <textarea
         rows="4"
@@ -292,8 +292,7 @@ effect(() => {
         :value="menuRaw()"
         @input="menuRaw.set($event.target.value)"
         placeholder="## Mains&#10;Margherita Pizza - Fresh mozzarella and basil $16.00&#10;Crispy Tofu Bowl (Vegan, GF) $14.50"
-        class="mt-3 px-4 py-3 w-full font-mono text-[13px] rounded-xl"
-        style="background: var(--paper); border: 1px solid var(--line)"
+        class="mt-3 px-4 py-3 w-full font-mono text-[13px] rounded-xl web-bg-paper web-bordered-panel"
       ></textarea>
 
       <div class="flex flex-wrap gap-2 items-center mt-3">
@@ -302,16 +301,16 @@ effect(() => {
           {{ t('merchant_growth.import_items', { count: '' }) }} {{ importPreview()?.totalItems ?? 0 }}
         </button>
       </div>
-      <p :if="importNotice()" role="status" class="mt-2 text-[13px]" style="color: var(--accent)">{{ importNotice() }}</p>
+      <p :if="importNotice()" role="status" class="mt-2 text-[13px] web-text-accent">{{ importNotice() }}</p>
     </section>
 
     {{-- Real Restaurant & Dish Photography --}}
-    <section aria-labelledby="manage-photos" class="p-6 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+    <section aria-labelledby="manage-photos" class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
       <div class="flex gap-2 items-center">
-        <i class="h-5 w-5 i-hugeicons-camera-01" style="color: var(--accent)" aria-hidden="true"></i>
+        <i class="h-5 w-5 i-hugeicons-camera-01 web-text-accent" aria-hidden="true"></i>
         <h2 id="manage-photos" class="font-semibold text-[16px]">{{ t('merchant_growth.photos_title') }}</h2>
       </div>
-      <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('merchant_growth.photos_hint') }}</p>
+      <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('merchant_growth.photos_hint') }}</p>
 
       <div class="flex flex-wrap gap-3 items-center mt-4">
         <input
@@ -320,8 +319,7 @@ effect(() => {
           :value="photoCaption()"
           @input="photoCaption.set($event.target.value)"
           placeholder="{{ t('merchant_growth.caption_placeholder') }}"
-          class="flex-1 px-4 py-2 min-w-[200px] text-[13px] rounded-full"
-          style="background: var(--paper); border: 1px solid var(--line)"
+          class="flex-1 px-4 py-2 min-w-[200px] text-[13px] rounded-full web-bg-paper web-bordered-panel"
         >
         <label class="flex gap-1.5 items-center text-[13px]">
           <input type="checkbox" :checked="photoIsHero()" @change="photoIsHero.set($event.target.checked)">
@@ -332,77 +330,77 @@ effect(() => {
           <input type="file" accept="image/*" class="sr-only" @change="handlePhotoUpload($event)">
         </label>
       </div>
-      <p :if="photoNotice()" role="status" class="mt-2 text-[13px]" style="color: var(--accent)">{{ photoNotice() }}</p>
+      <p :if="photoNotice()" role="status" class="mt-2 text-[13px] web-text-accent">{{ photoNotice() }}</p>
     </section>
 
     {{-- Loyalty Punch Card & Thermal Printer --}}
     <div class="grid gap-6 md:grid-cols-2">
-      <section class="p-6 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+      <section class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
         <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.loyalty_title') }}</h2>
-        <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('merchant_growth.loyalty_hint') }}</p>
+        <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('merchant_growth.loyalty_hint') }}</p>
 
         <div class="grid gap-2 grid-cols-3 mt-4">
           <label class="text-[12px]">
-            <span style="color: var(--ink-soft)">{{ t('merchant_growth.orders_needed') }}</span>
-            <input type="number" min="0" max="30" :value="loyaltyStamps()" @input="loyaltyStamps.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl" style="background: var(--paper); border: 1px solid var(--line)">
+            <span class="web-text-ink-soft">{{ t('merchant_growth.orders_needed') }}</span>
+            <input type="number" min="0" max="30" :value="loyaltyStamps()" @input="loyaltyStamps.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
           </label>
           <label class="text-[12px]">
-            <span style="color: var(--ink-soft)">{{ t('merchant_growth.reward_label') }}</span>
-            <input type="number" min="0" max="100" :value="loyaltyRewardDollars()" @input="loyaltyRewardDollars.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl" style="background: var(--paper); border: 1px solid var(--line)">
+            <span class="web-text-ink-soft">{{ t('merchant_growth.reward_label') }}</span>
+            <input type="number" min="0" max="100" :value="loyaltyRewardDollars()" @input="loyaltyRewardDollars.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
           </label>
           <label class="text-[12px]">
-            <span style="color: var(--ink-soft)">{{ t('merchant_growth.min_order_label') }}</span>
-            <input type="number" min="0" max="200" :value="loyaltyMinDollars()" @input="loyaltyMinDollars.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl" style="background: var(--paper); border: 1px solid var(--line)">
+            <span class="web-text-ink-soft">{{ t('merchant_growth.min_order_label') }}</span>
+            <input type="number" min="0" max="200" :value="loyaltyMinDollars()" @input="loyaltyMinDollars.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
           </label>
         </div>
 
         <button type="button" :disabled="savingLoyalty()" @click="saveLoyalty()" class="mt-4 storefront-cta-small storefront-secondary">{{ t('merchant_growth.save_program') }}</button>
-        <p :if="loyaltyNotice()" role="status" class="mt-2 text-[12px]" style="color: var(--accent)">{{ loyaltyNotice() }}</p>
+        <p :if="loyaltyNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ loyaltyNotice() }}</p>
       </section>
 
-      <section class="p-6 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+      <section class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
         <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.printer_title') }}</h2>
-        <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('merchant_growth.printer_hint') }}</p>
+        <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('merchant_growth.printer_hint') }}</p>
 
         <div class="grid gap-2 grid-cols-3 mt-4">
           <label class="col-span-2 text-[12px]">
-            <span style="color: var(--ink-soft)">Printer IP / host</span>
-            <input type="text" :value="printerHost()" @input="printerHost.set($event.target.value)" placeholder="192.168.1.50" class="mt-1 px-3 py-2 w-full rounded-xl" style="background: var(--paper); border: 1px solid var(--line)">
+            <span class="web-text-ink-soft">Printer IP / host</span>
+            <input type="text" :value="printerHost()" @input="printerHost.set($event.target.value)" placeholder="192.168.1.50" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
           </label>
           <label class="text-[12px]">
-            <span style="color: var(--ink-soft)">Port</span>
-            <input type="number" :value="printerPort()" @input="printerPort.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl" style="background: var(--paper); border: 1px solid var(--line)">
+            <span class="web-text-ink-soft">Port</span>
+            <input type="number" :value="printerPort()" @input="printerPort.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
           </label>
         </div>
 
         <button type="button" :disabled="savingPrinter()" @click="savePrinter()" class="mt-4 storefront-cta-small storefront-secondary">{{ t('merchant_growth.save_printer') }}</button>
-        <p :if="printerNotice()" role="status" class="mt-2 text-[12px]" style="color: var(--accent)">{{ printerNotice() }}</p>
+        <p :if="printerNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ printerNotice() }}</p>
       </section>
     </div>
 
     {{-- Live Dine-In Waitlist Host Stand --}}
-    <section class="p-6 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+    <section class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
       <div class="flex flex-wrap gap-3 items-center justify-between">
         <div>
           <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.waitlist_title') }}</h2>
-          <p class="mt-0.5 text-[13px]" style="color: var(--ink-soft)">{{ t('merchant_growth.waitlist_hint') }}</p>
+          <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ t('merchant_growth.waitlist_hint') }}</p>
         </div>
         <button type="button" :disabled="waitlistBusy()" @click="toggleWaitlist()" :class="waitlistEnabled() ? 'storefront-cta storefront-cta-small' : 'storefront-secondary storefront-cta-small'">
           {{ waitlistEnabled() ? t('common.on') : t('common.off') }}
         </button>
       </div>
-      <p :if="waitlistNotice()" role="status" class="mt-2 text-[12px]" style="color: var(--accent)">{{ waitlistNotice() }}</p>
+      <p :if="waitlistNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ waitlistNotice() }}</p>
 
       <div :if="waitlistEntries().length > 0" class="mt-4 space-y-2">
-        <div :for="entry in waitlistEntries()" x-cloak class="flex flex-wrap gap-3 items-center justify-between p-3.5 rounded-xl" style="background: var(--paper); border: 1px solid var(--line)">
+        <div :for="entry in waitlistEntries()" x-cloak class="flex flex-wrap gap-3 items-center justify-between p-3.5 rounded-xl web-bg-paper web-bordered-panel">
           <div>
             <p class="font-semibold text-[14px]">#{{ entry.position }} {{ entry.guestName }} · Party of {{ entry.partySize }}</p>
-            <p class="text-[12px]" style="color: var(--ink-soft)">Quoted {{ entry.quotedWaitMinutes }}m · Status: {{ entry.status }}</p>
+            <p class="text-[12px] web-text-ink-soft">Quoted {{ entry.quotedWaitMinutes }}m · Status: {{ entry.status }}</p>
           </div>
           <div class="flex gap-2">
             <button :if="entry.status === 'waiting'" type="button" :disabled="waitlistBusy()" @click="updateParty(entry.uuid, 'notified')" class="storefront-cta storefront-cta-small">Notify ready</button>
             <button type="button" :disabled="waitlistBusy()" @click="updateParty(entry.uuid, 'seated')" class="storefront-cta-small storefront-secondary">Seat</button>
-            <button type="button" :disabled="waitlistBusy()" @click="updateParty(entry.uuid, 'cancelled')" class="px-3 py-1.5 text-[12px] rounded-full" style="color: var(--ink-soft)">Remove</button>
+            <button type="button" :disabled="waitlistBusy()" @click="updateParty(entry.uuid, 'cancelled')" class="px-3 py-1.5 text-[12px] rounded-full web-text-ink-soft">Remove</button>
           </div>
         </div>
       </div>

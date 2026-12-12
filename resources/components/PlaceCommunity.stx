@@ -210,7 +210,7 @@ void load()
       <span class="icon-tile icon-tile-info"><i class="h-5 w-5 i-hugeicons-help-circle" aria-hidden="true"></i></span>
       <div>
         <h2 id="community-heading" class="font-semibold text-[28px] tracking-[-0.03em]">{{ t('community.title_lead') }} <span class="font-light">{{ t('community.title_rest') }}</span></h2>
-        <p class="mt-1 text-[14px]" style="color: var(--ink-soft)">{{ strLede }}</p>
+        <p class="mt-1 text-[14px] web-text-ink-soft">{{ strLede }}</p>
       </div>
     </div>
 
@@ -226,13 +226,13 @@ void load()
       <span>{{ strSignInAsk }}</span>
       <i class="ml-auto h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
     </a>
-    <p :if="problem()" role="alert" class="mt-3 font-medium text-[13px]" style="color: var(--action)">{{ problem() }}</p>
+    <p :if="problem()" role="alert" class="mt-3 font-medium text-[13px] web-text-action">{{ problem() }}</p>
 
     <div :if="loading()" x-no-cloak class="mt-6 space-y-3" aria-hidden="true">
       <div class="h-28 rounded-[1.5rem] skeleton"></div>
     </div>
 
-    <p :if="!loading() && questions().length === 0" x-cloak class="mt-6 text-[15px]" style="color: var(--ink-soft)">{{ strEmpty }}</p>
+    <p :if="!loading() && questions().length === 0" x-cloak class="mt-6 text-[15px] web-text-ink-soft">{{ strEmpty }}</p>
 
     <ul class="community-list">
       <li :for="question in questions()" :key="question.id" x-cloak class="community-question">
@@ -250,8 +250,8 @@ void load()
 
         <ul :if="answersOf(question).length > 0" class="community-answers">
           <li :for="reply in answersOf(question)" :key="reply.id" class="community-answer">
-            <a :if="reply.person.handle" :href="personPath(reply.person.handle)" class="person-mark person-mark-small" :style="'--h: ' + reply.person.hue" :aria-label="reply.person.name">{{ reply.person.initials }}</a>
-            <span :if="!reply.person.handle" class="person-mark person-mark-small" :style="'--h: ' + reply.person.hue" aria-hidden="true">{{ reply.person.initials }}</span>
+            <a :if="reply.person.handle" :href="personPath(reply.person.handle)" class="person-mark person-mark-small" :data-hue="reply.person.hue" :aria-label="reply.person.name">{{ reply.person.initials }}</a>
+            <span :if="!reply.person.handle" class="person-mark person-mark-small" :data-hue="reply.person.hue" aria-hidden="true">{{ reply.person.initials }}</span>
             <div class="min-w-0">
               <p class="community-meta">
                 <a :if="reply.person.handle" :href="personPath(reply.person.handle)">{{ reply.person.name }}</a><strong :if="!reply.person.handle">{{ reply.person.name }}</strong>

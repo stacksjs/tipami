@@ -14,24 +14,24 @@
         <div class="mt-10 space-y-10">
           <section>
             <h2 class="font-semibold text-[19px]">{{ t('data_sources.directory_title') }}</h2>
-            <p class="mt-2 leading-relaxed text-[16px]" style="color: var(--ink-soft)">{{ t('data_sources.directory_body') }}</p>
+            <p class="mt-2 leading-relaxed text-[16px] web-text-ink-soft">{{ t('data_sources.directory_body') }}</p>
             <p class="mt-3 text-[14px]">
               <a href="{{ localePrefix }}/claims" class="underline underline-offset-4">{{ t('data_sources.claim_link') }}</a>
             </p>
 
             @if (attribution.hasLiveData && attribution.sources.length > 0)
-              <div class="mt-5 p-4 border rounded-xl" style="border-color: var(--line); background: var(--paper)">
-                <div class="flex flex-wrap gap-2 items-baseline justify-between pb-3 border-b" style="border-color: var(--line)">
+              <div class="mt-5 p-4 border rounded-xl web-border-line web-bg-paper">
+                <div class="flex flex-wrap gap-2 items-baseline justify-between pb-3 border-b web-border-line">
                   <h3 class="font-semibold text-[14px]">{{ t('data_sources.listings_breakdown_title') }}</h3>
-                  <span class="tabular-nums text-[13px]" style="color: var(--ink-soft)">{{ attribution.totalListingsLabel }}</span>
+                  <span class="tabular-nums text-[13px] web-text-ink-soft">{{ attribution.totalListingsLabel }}</span>
                 </div>
-                <dl class="divide-y" style="border-color: var(--line)">
+                <dl class="divide-y web-border-line">
                   @foreach (attribution.sources as item)
                     <div class="flex flex-wrap gap-3 items-center justify-between py-2.5 text-[14px]">
                       <dt class="flex flex-wrap gap-2 items-center">
                         <span>{{ item.label }}</span>
                         @if (item.license && item.licenseUrl)
-                          <a href="{{ item.licenseUrl }}" rel="noopener noreferrer" class="px-2 py-0.5 text-[12px] underline-offset-2 hover:underline border rounded-full" style="border-color: var(--line); color: var(--ink-soft)">{{ item.license }}</a>
+                          <a href="{{ item.licenseUrl }}" rel="noopener noreferrer" class="px-2 py-0.5 text-[12px] underline-offset-2 hover:underline border rounded-full web-border-line web-text-ink-soft">{{ item.license }}</a>
                         @endif
                       </dt>
                       <dd class="font-medium tabular-nums">{{ item.countLabel }}</dd>
@@ -44,7 +44,7 @@
 
           <section>
             <h2 class="font-semibold text-[19px]">{{ t('data_sources.foursquare_title') }}</h2>
-            <p class="mt-2 leading-relaxed text-[16px]" style="color: var(--ink-soft)">{{ t('data_sources.foursquare_body') }}</p>
+            <p class="mt-2 leading-relaxed text-[16px] web-text-ink-soft">{{ t('data_sources.foursquare_body') }}</p>
             <div class="flex flex-wrap gap-x-5 gap-y-2 mt-3 text-[14px]">
               <a href="https://opensource.foursquare.com/os-places/" rel="noopener noreferrer" class="underline underline-offset-4">{{ t('data_sources.foursquare_link') }}</a>
               <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener noreferrer" class="underline underline-offset-4">{{ t('data_sources.foursquare_license') }}</a>
@@ -53,7 +53,7 @@
 
           <section>
             <h2 class="font-semibold text-[19px]">{{ t('data_sources.maps_title') }}</h2>
-            <p class="mt-2 leading-relaxed text-[16px]" style="color: var(--ink-soft)">{{ t('data_sources.maps_body') }}</p>
+            <p class="mt-2 leading-relaxed text-[16px] web-text-ink-soft">{{ t('data_sources.maps_body') }}</p>
             <div class="flex flex-wrap gap-x-5 gap-y-2 mt-3 text-[14px]">
               <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" class="underline underline-offset-4">{{ t('data_sources.openstreetmap_credit') }}</a>
               <a href="https://openmaptiles.org/" rel="noopener noreferrer" class="underline underline-offset-4">{{ t('data_sources.openmaptiles_credit') }}</a>
@@ -63,35 +63,35 @@
 
           <section>
             <h2 class="font-semibold text-[19px]">{{ t('data_sources.photos_title') }}</h2>
-            <p class="mt-2 leading-relaxed text-[16px]" style="color: var(--ink-soft)">{{ t('data_sources.photos_body') }}</p>
+            <p class="mt-2 leading-relaxed text-[16px] web-text-ink-soft">{{ t('data_sources.photos_body') }}</p>
             <p class="mt-3 text-[14px]">
               <a href="https://unsplash.com/license" rel="noopener noreferrer" class="underline underline-offset-4">{{ t('data_sources.photos_unsplash_credit') }}</a>
             </p>
 
             @if (attribution.photoCredits.length > 0)
-              <div class="mt-5 p-4 border rounded-xl" style="border-color: var(--line); background: var(--paper)">
-                <h3 class="pb-3 font-semibold text-[14px] border-b" style="border-color: var(--line)">{{ t('data_sources.photos_credits_heading') }}</h3>
-                <ul class="divide-y" style="border-color: var(--line)">
+              <div class="mt-5 p-4 border rounded-xl web-border-line web-bg-paper">
+                <h3 class="pb-3 font-semibold text-[14px] border-b web-border-line">{{ t('data_sources.photos_credits_heading') }}</h3>
+                <ul class="divide-y web-border-line">
                   @foreach (attribution.photoCredits as entry)
                     <li class="flex flex-wrap gap-3 items-baseline justify-between py-2.5 text-[14px]">
                       <span class="break-words">{{ entry.credit }}</span>
-                      <span class="tabular-nums text-[13px]" style="color: var(--ink-soft)">{{ entry.countLabel }}</span>
+                      <span class="tabular-nums text-[13px] web-text-ink-soft">{{ entry.countLabel }}</span>
                     </li>
                   @endforeach
                 </ul>
               </div>
             @elseif (attribution.hasLiveData)
-              <p class="mt-3 text-[14px]" style="color: var(--ink-soft)">{{ t('data_sources.photos_none') }}</p>
+              <p class="mt-3 text-[14px] web-text-ink-soft">{{ t('data_sources.photos_none') }}</p>
             @endif
           </section>
 
           <section>
             <h2 class="font-semibold text-[19px]">{{ t('data_sources.demo_title') }}</h2>
-            <p class="mt-2 leading-relaxed text-[16px]" style="color: var(--ink-soft)">{{ t('data_sources.demo_body') }}</p>
+            <p class="mt-2 leading-relaxed text-[16px] web-text-ink-soft">{{ t('data_sources.demo_body') }}</p>
           </section>
         </div>
 
-        <nav class="flex flex-wrap gap-x-6 gap-y-3 mt-10 pt-5 text-[14px] border-t" aria-label="{{ t('legal.related') }}" style="border-color: var(--line)">
+        <nav class="flex flex-wrap gap-x-6 gap-y-3 mt-10 pt-5 text-[14px] border-t web-border-line" aria-label="{{ t('legal.related') }}">
           <a href="{{ localePrefix }}/terms" class="underline underline-offset-4">{{ t('legal.terms.title') }}</a>
           <a href="{{ localePrefix }}/privacy" class="underline underline-offset-4">{{ t('legal.privacy.title') }}</a>
         </nav>

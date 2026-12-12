@@ -151,25 +151,24 @@ void load()
       <div
         :if="partyOpen()"
         x-cloak
-        class="absolute left-0 z-30 mt-2 p-4 space-y-3 w-72 rounded-2xl shadow-xl"
-        style="background: var(--paper-raised); border: 1px solid var(--line)"
+        class="absolute left-0 z-30 mt-2 p-4 space-y-3 w-72 rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel"
       >
         <div class="flex items-center justify-between">
           <span class="font-semibold text-[13px]">{{ t('dine_out.party_size') }}</span>
           <div class="flex gap-2 items-center">
-            <button type="button" class="inline-flex items-center justify-center h-8 w-8 rounded-full" style="border: 1px solid var(--line)" @click="partySize.set(Math.max(1, partySize() - 1))">-</button>
+            <button type="button" class="inline-flex items-center justify-center h-8 w-8 rounded-full web-bordered-panel" @click="partySize.set(Math.max(1, partySize() - 1))">-</button>
             <span class="w-5 font-semibold tabular-nums text-center">{{ partySize() }}</span>
-            <button type="button" class="inline-flex items-center justify-center h-8 w-8 rounded-full" style="border: 1px solid var(--line)" @click="partySize.set(Math.min(12, partySize() + 1))">+</button>
+            <button type="button" class="inline-flex items-center justify-center h-8 w-8 rounded-full web-bordered-panel" @click="partySize.set(Math.min(12, partySize() + 1))">+</button>
           </div>
         </div>
         <div class="flex gap-1.5">
-          <button type="button" class="flex-1 py-1.5 font-semibold text-[12.5px] rounded-full" :style="dayChoice() === 'today' ? 'background: var(--ink); color: var(--paper)' : 'border: 1px solid var(--line)'" @click="dayChoice.set('today')">{{ t('checkout.today') }}</button>
-          <button type="button" class="flex-1 py-1.5 font-semibold text-[12.5px] rounded-full" :style="dayChoice() === 'tomorrow' ? 'background: var(--ink); color: var(--paper)' : 'border: 1px solid var(--line)'" @click="dayChoice.set('tomorrow')">{{ t('checkout.tomorrow') }}</button>
+          <button type="button" class="flex-1 py-1.5 font-semibold text-[12.5px] rounded-full" :class="dayChoice() === 'today' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="dayChoice.set('today')">{{ t('checkout.today') }}</button>
+          <button type="button" class="flex-1 py-1.5 font-semibold text-[12.5px] rounded-full" :class="dayChoice() === 'tomorrow' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="dayChoice.set('tomorrow')">{{ t('checkout.tomorrow') }}</button>
         </div>
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :style="timeChoice() === 'anytime' ? 'background: var(--ink); color: var(--paper)' : 'border: 1px solid var(--line)'" @click="timeChoice.set('anytime')">{{ t('dine_out.anytime') }}</button>
-          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :style="timeChoice() === 'lunch' ? 'background: var(--ink); color: var(--paper)' : 'border: 1px solid var(--line)'" @click="timeChoice.set('lunch')">{{ t('dine_out.lunch') }}</button>
-          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :style="timeChoice() === 'dinner' ? 'background: var(--ink); color: var(--paper)' : 'border: 1px solid var(--line)'" @click="timeChoice.set('dinner')">{{ t('dine_out.dinner') }}</button>
+          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :class="timeChoice() === 'anytime' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="timeChoice.set('anytime')">{{ t('dine_out.anytime') }}</button>
+          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :class="timeChoice() === 'lunch' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="timeChoice.set('lunch')">{{ t('dine_out.lunch') }}</button>
+          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :class="timeChoice() === 'dinner' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="timeChoice.set('dinner')">{{ t('dine_out.dinner') }}</button>
         </div>
         <button type="button" class="justify-center !min-h-9 w-full !text-[13px] storefront-cta" @click="partyOpen.set(false)">{{ t('common.done') }}</button>
       </div>
@@ -177,14 +176,14 @@ void load()
 
     {{-- Interactive Map Preview Banner matching Screenshot 3 --}}
     <div class="map-preview-banner">
-      <span class="map-preview-pin" style="left: 19%; top: 14%;" aria-hidden="true">
+      <span class="map-preview-pin left-[19%] top-[14%]" aria-hidden="true">
         <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
       </span>
       <span class="map-preview-user-dot" aria-hidden="true"></span>
-      <span class="map-preview-pin" style="right: 14%; top: 18%;" aria-hidden="true">
+      <span class="map-preview-pin right-[14%] top-[18%]" aria-hidden="true">
         <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
       </span>
-      <span class="map-preview-pin" style="right: 22%; bottom: 12%;" aria-hidden="true">
+      <span class="map-preview-pin right-[22%] bottom-[12%]" aria-hidden="true">
         <i class="h-4 w-4 i-hugeicons-favourite" aria-hidden="true"></i>
       </span>
       <a
@@ -202,8 +201,7 @@ void load()
         <h2 id="dine-out-most-booked-heading" class="font-bold text-[22px] tracking-[-0.02em]">{{ t('dine_out.most_booked') }}</h2>
         <a
           :href="dineOutPrefix + '/discover?region=' + encodeURIComponent(activeRegion()) + '&fulfilment=dinein'"
-          class="inline-flex items-center justify-center h-9 w-9 rounded-full"
-          style="background: var(--paper-sunken); color: var(--ink)"
+          class="inline-flex items-center justify-center h-9 w-9 rounded-full web-bg-paper-sunken web-text-ink"
           aria-label="{{ t('dine_out.see_all') }}"
         >
           <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
@@ -224,7 +222,7 @@ void load()
           :href="dineOutPrefix + '/places/' + encodeURIComponent(place.slug) + '?' + placeReservationQuery()"
           class="most-booked-card"
         >
-          <div class="cover most-booked-media" :data-blur="place.photoBlur" :style="'--h: ' + place.hue + '; --h2: ' + place.hueEnd">
+          <div class="cover most-booked-media" :data-blur="place.photoBlur" :data-hue="place.hue" :data-hue-end="place.hueEnd">
             <img class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="260px" alt="" loading="lazy" decoding="async" width="400" height="260">
             <span :if="place.cashbackPercent > 0" class="cashback-ribbon">
               <i class="h-3.5 w-3.5 i-hugeicons-calendar-03" aria-hidden="true"></i>
@@ -233,8 +231,8 @@ void load()
           </div>
           <div class="p-3">
             <h3 class="font-semibold text-[15px] truncate">{{ place.name }}</h3>
-            <p class="mt-0.5 tabular-nums text-[12.5px] truncate" style="color: var(--ink-soft)">
-              <strong style="color: var(--ink)">{{ place.ratingAverage }}</strong> ★ ({{ ratingCountShort(place.ratingCount) }}) · {{ priceMarks(place.priceTier, place.currency) }} · {{ place.distanceLabel }}
+            <p class="mt-0.5 tabular-nums text-[12.5px] truncate web-text-ink-soft">
+              <strong class="web-text-ink">{{ place.ratingAverage }}</strong> ★ ({{ ratingCountShort(place.ratingCount) }}) · {{ priceMarks(place.priceTier, place.currency) }} · {{ place.distanceLabel }}
             </p>
           </div>
         </a>
@@ -243,7 +241,7 @@ void load()
 
     {{-- Dismissible Tipami Pass Promo Ticket Banner (Screenshot 3) --}}
     <div :if="!passDismissed()" x-cloak class="mb-6 pass-ticket-banner" data-testid="membership-pass-ticket">
-      <span class="inline-flex items-center justify-center shrink-0 h-10 w-10 rounded-xl" style="background: var(--accent-soft); color: var(--accent)">
+      <span class="inline-flex items-center justify-center shrink-0 h-10 w-10 rounded-xl web-bg-accent-soft web-text-accent">
         <i class="h-5 w-5 i-hugeicons-discount-tag-02" aria-hidden="true"></i>
       </span>
       <a :href="dineOutPrefix + '/account'" class="flex-1 min-w-0 font-semibold text-[15px] hover:underline">

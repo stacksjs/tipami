@@ -114,6 +114,24 @@ jobs:
       - name: Check documentation links and build
         run: ./buddy docs:links --check && bun run docs:build
 
+      - name: Audit storefront source and built HTML
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE_PATH: ${{ runner.temp }}/tipami-design.sqlite
+          SITE_URL: https://tipami.org
+        run: |
+          set -euo pipefail
+          ./buddy migrate
+          ./buddy seed:demo
+          NODE_ENV=production ./buddy build:views 2>&1 | tee "$RUNNER_TEMP/design-build.log"
+          # STX can finish a build after a server script threw and rendered empty data.
+          if grep -Eq 'server <script>.*threw' "$RUNNER_TEMP/design-build.log"; then
+            echo "::error::A server script failed while rendering the seeded storefront."
+            exit 1
+          fi
+          test -s dist/index.html
+          ./buddy lint --stx
+
   test:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25

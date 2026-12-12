@@ -22,11 +22,11 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate })
 
     <main id="main-content" class="mx-auto pb-28 pt-6 px-4 sm:px-6 max-w-2xl" data-stx-content>
       <div class="flex gap-3 items-center justify-between">
-        <a href="{{ cartsPrefix }}/discover" class="inline-flex items-center justify-center h-10 w-10 rounded-full hover:opacity-75" style="background: var(--paper-raised); border: 1px solid var(--line)" aria-label="{{ t('common.back') }}">
+        <a href="{{ cartsPrefix }}/discover" class="inline-flex items-center justify-center h-10 w-10 rounded-full hover:opacity-75 web-bg-paper-raised web-bordered-panel" aria-label="{{ t('common.back') }}">
           <i class="h-5 w-5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
         </a>
 
-        <a href="{{ cartsPrefix }}/orders" class="inline-flex gap-2 items-center px-4 h-10 font-semibold text-[14px] rounded-full" style="background: var(--paper-raised); border: 1px solid var(--line); color: var(--ink)">
+        <a href="{{ cartsPrefix }}/orders" class="inline-flex gap-2 items-center px-4 h-10 font-semibold text-[14px] rounded-full web-bg-paper-raised web-bordered-panel web-text-ink">
           <i class="h-4 w-4 i-hugeicons-invoice-03" aria-hidden="true"></i>
           <span>{{ t('nav.orders') }}</span>
         </a>
@@ -34,12 +34,12 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate })
 
       <div class="mt-5">
         <h1 class="font-bold text-[34px] tracking-[-0.03em]">{{ t('carts_screen.title') }}</h1>
-        <p :if="!loading() && carts().length > 0" x-cloak class="mt-1 tabular-nums text-[14px]" style="color: var(--ink-soft)">
+        <p :if="!loading() && carts().length > 0" x-cloak class="mt-1 tabular-nums text-[14px] web-text-ink-soft">
           {{ carts().length }} {{ carts().length === 1 ? 'store' : 'stores' }} · {{ totalCartItems() }} {{ totalCartItems() === 1 ? t('carts_screen.item_one') : t('carts_screen.item_many') }}
         </p>
       </div>
 
-      <div :if="removedCart()" x-cloak class="flex gap-3 items-center justify-between mt-4 px-4 py-3 rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)" data-testid="cart-undo-bar">
+      <div :if="removedCart()" x-cloak class="flex gap-3 items-center justify-between mt-4 px-4 py-3 rounded-2xl web-bg-paper-raised web-bordered-panel" data-testid="cart-undo-bar">
         <p class="font-medium text-[14px] truncate">{{ removedNoticeText() }}</p>
         <button type="button" class="!px-3.5 !min-h-8 font-semibold text-[13px] pill" @click="undoRemoveCart()">{{ t('carts_screen.undo') }}</button>
       </div>
@@ -63,23 +63,23 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate })
       <div :if="!loading() && carts().length > 0" x-cloak class="mt-6 space-y-4" data-testid="multi-carts-list">
         <article :for="cart in carts()" :key="cart.slug" class="multi-cart-card" :data-cart-slug="cart.slug">
           <div class="flex gap-4 items-start">
-            <div class="cover multi-cart-avatar" :data-blur="cart.photoBlur" :style="'--h: ' + cart.hue + '; --h2: ' + cart.hueEnd">
+            <div class="cover multi-cart-avatar" :data-blur="cart.photoBlur" :data-hue="cart.hue" :data-hue-end="cart.hueEnd">
               <img :if="cart.photo" class="cover-photo" :src="cart.photo" alt="" loading="lazy" decoding="async" width="128" height="128">
               <i :if="!cart.photo" class="h-6 w-6 cover-mark" :class="'i-hugeicons-' + cart.icon" aria-hidden="true"></i>
             </div>
 
             <div class="flex-1 min-w-0">
               <h2 class="font-semibold text-[18px] tracking-[-0.02em] truncate">{{ cart.businessName }}</h2>
-              <p class="mt-0.5 tabular-nums text-[14.5px]" style="color: var(--ink-soft)">
+              <p class="mt-0.5 tabular-nums text-[14.5px] web-text-ink-soft">
                 {{ t('carts_screen.subtotal_prefix') }} {{ money(cart.subtotalCents, cart.currency) }} · {{ cart.itemCount }} {{ cart.itemCount === 1 ? t('carts_screen.item_one') : t('carts_screen.item_many') }}
               </p>
-              <p :if="cart.lineSummary" class="mt-0.5 text-[13.5px] truncate" style="color: var(--ink-soft)">
+              <p :if="cart.lineSummary" class="mt-0.5 text-[13.5px] truncate web-text-ink-soft">
                 {{ cart.lineSummary }}
               </p>
-              <p :if="deliveryLabel()" class="mt-0.5 text-[14px]" style="color: var(--ink-soft)">
+              <p :if="deliveryLabel()" class="mt-0.5 text-[14px] web-text-ink-soft">
                 {{ t('carts_screen.deliver_to') }} {{ deliveryLabel() }}
               </p>
-              <p :if="cart.statusNote" class="mt-0.5 font-medium text-[13.5px]" style="color: var(--accent)">
+              <p :if="cart.statusNote" class="mt-0.5 font-medium text-[13.5px] web-text-accent">
                 {{ cart.statusNote }}
               </p>
             </div>
@@ -87,8 +87,7 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate })
             <div class="relative shrink-0" data-cart-menu>
               <button
                 type="button"
-                class="inline-flex items-center justify-center h-9 w-9 rounded-full"
-                style="background: var(--paper-sunken); color: var(--ink)"
+                class="inline-flex items-center justify-center h-9 w-9 rounded-full web-bg-paper-sunken web-text-ink"
                 :aria-label="'Options for ' + cart.businessName"
                 @click="toggleMenu(cart.slug)"
               >
@@ -96,13 +95,11 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate })
               </button>
               <div
                 :if="menuSlug() === cart.slug"
-                class="absolute right-0 z-20 mt-1.5 p-1.5 min-w-[10rem] rounded-2xl shadow-lg"
-                style="background: var(--paper-raised); border: 1px solid var(--line)"
+                class="absolute right-0 z-20 mt-1.5 p-1.5 min-w-[10rem] rounded-2xl shadow-lg web-bg-paper-raised web-bordered-panel"
               >
                 <button
                   type="button"
-                  class="flex gap-2 items-center px-3 py-2 w-full font-medium text-[13.5px] text-left rounded-xl hover:opacity-80"
-                  style="color: var(--accent)"
+                  class="flex gap-2 items-center px-3 py-2 w-full font-medium text-[13.5px] text-left rounded-xl hover:opacity-80 web-text-accent"
                   @click="clearCart(cart.slug)"
                 >
                   <i class="h-4 w-4 i-hugeicons-delete-02" aria-hidden="true"></i>

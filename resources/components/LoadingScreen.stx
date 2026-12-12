@@ -88,17 +88,17 @@ export const heading = Boolean($props.heading)
 
     @if (variant === 'cards')
       <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mt-8 w-full" aria-hidden="true">
-        <div class="p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
           <div class="h-32 rounded-xl skeleton"></div>
           <div class="mt-4 h-4 w-3/4 rounded-full skeleton"></div>
           <div class="mt-2.5 h-3 w-1/2 rounded-full skeleton"></div>
         </div>
-        <div class="p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
           <div class="h-32 rounded-xl skeleton"></div>
           <div class="mt-4 h-4 w-2/3 rounded-full skeleton"></div>
           <div class="mt-2.5 h-3 w-1/2 rounded-full skeleton"></div>
         </div>
-        <div class="hidden lg:block p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="hidden lg:block p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
           <div class="h-32 rounded-xl skeleton"></div>
           <div class="mt-4 h-4 w-4/5 rounded-full skeleton"></div>
           <div class="mt-2.5 h-3 w-2/5 rounded-full skeleton"></div>
@@ -106,7 +106,7 @@ export const heading = Boolean($props.heading)
       </div>
     @elseif (variant === 'board')
       <div class="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 mt-8 w-full" aria-hidden="true">
-        <div class="p-5 space-y-3 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="p-5 space-y-3 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
           <div class="flex gap-4 justify-between">
             <div class="h-4 w-28 rounded-full skeleton"></div>
             <div class="h-4 w-12 rounded-full skeleton"></div>
@@ -115,7 +115,7 @@ export const heading = Boolean($props.heading)
           <div class="h-3.5 w-1/2 rounded-full skeleton"></div>
           <div class="pt-3 h-10 w-32 rounded-xl skeleton"></div>
         </div>
-        <div class="p-5 space-y-3 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="p-5 space-y-3 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
           <div class="flex gap-4 justify-between">
             <div class="h-4 w-24 rounded-full skeleton"></div>
             <div class="h-4 w-14 rounded-full skeleton"></div>
@@ -124,7 +124,7 @@ export const heading = Boolean($props.heading)
           <div class="h-3.5 w-2/3 rounded-full skeleton"></div>
           <div class="pt-3 h-10 w-28 rounded-xl skeleton"></div>
         </div>
-        <div class="hidden xl:block p-5 space-y-3 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="hidden xl:block p-5 space-y-3 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
           <div class="flex gap-4 justify-between">
             <div class="h-4 w-32 rounded-full skeleton"></div>
             <div class="h-4 w-10 rounded-full skeleton"></div>
@@ -135,7 +135,7 @@ export const heading = Boolean($props.heading)
         </div>
       </div>
     @elseif (variant === 'account')
-      <div class="flex gap-4 items-center mt-8 mx-auto p-6 max-w-xl w-full rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)" aria-hidden="true">
+      <div class="flex gap-4 items-center mt-8 mx-auto p-6 max-w-xl w-full rounded-[1.5rem] web-bg-paper-raised web-bordered-panel" aria-hidden="true">
         <div class="shrink-0 h-14 w-14 rounded-full skeleton"></div>
         <div class="flex-1 space-y-2.5">
           <div class="h-4 w-44 rounded-full skeleton"></div>
@@ -143,7 +143,7 @@ export const heading = Boolean($props.heading)
         </div>
       </div>
     @elseif (variant === 'table')
-      <div class="mt-8 mx-auto p-6 space-y-4 max-w-xl w-full rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)" aria-hidden="true">
+      <div class="mt-8 mx-auto p-6 space-y-4 max-w-xl w-full rounded-[1.5rem] web-bg-paper-raised web-bordered-panel" aria-hidden="true">
         <div class="h-4 w-36 rounded-full skeleton"></div>
         <div class="h-8 w-52 rounded-xl skeleton"></div>
         <div class="h-3.5 w-full rounded-full skeleton"></div>
@@ -151,21 +151,21 @@ export const heading = Boolean($props.heading)
       </div>
     @elseif (variant === 'list')
       <div class="mt-6 space-y-2.5 w-full" aria-hidden="true">
-        <div class="flex gap-4 items-center justify-between p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="flex gap-4 items-center justify-between p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
           <div class="flex-1 space-y-2">
             <div class="h-4 w-48 rounded-full skeleton"></div>
             <div class="h-3 w-32 rounded-full skeleton"></div>
           </div>
           <div class="h-9 w-24 rounded-xl skeleton"></div>
         </div>
-        <div class="flex gap-4 items-center justify-between p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="flex gap-4 items-center justify-between p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
           <div class="flex-1 space-y-2">
             <div class="h-4 w-40 rounded-full skeleton"></div>
             <div class="h-3 w-28 rounded-full skeleton"></div>
           </div>
           <div class="h-9 w-24 rounded-xl skeleton"></div>
         </div>
-        <div class="flex gap-4 items-center justify-between p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div class="flex gap-4 items-center justify-between p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
           <div class="flex-1 space-y-2">
             <div class="h-4 w-56 rounded-full skeleton"></div>
             <div class="h-3 w-36 rounded-full skeleton"></div>

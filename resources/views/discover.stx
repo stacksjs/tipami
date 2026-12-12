@@ -174,23 +174,21 @@ const discoverClientStrings = JSON.stringify({
         </div>
         <div role="search" class="discover-search">
           <label class="flex gap-3 items-center min-w-0 discover-query">
-            <i class="flex-none h-5 w-5 i-hugeicons-search-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+            <i class="flex-none h-5 w-5 i-hugeicons-search-01 web-text-ink-soft" aria-hidden="true"></i>
             <span class="sr-only">{{ t('search.label') }}</span>
             <input
               type="search"
               placeholder="{{ t('home.search_hint') }}"
               :value="query()"
               @input="query.set($event.target.value)"
-              class="flex-1 min-w-0 text-[17px] outline-none"
-              style="background: transparent"
+              class="flex-1 min-w-0 text-[17px] outline-none [background:transparent]"
             >
             <button
               :if="query()"
               type="button"
               @click="query.set('')"
               aria-label="{{ t('discover.clear_search') }}"
-              class="inline-flex flex-none items-center justify-center h-6 w-6 rounded-full hover:opacity-70 duration-300 transition-opacity"
-              style="background: var(--ink-faint); color: var(--paper-raised)"
+              class="inline-flex flex-none items-center justify-center h-6 w-6 rounded-full hover:opacity-70 duration-300 transition-opacity web-bg-ink-faint web-text-paper-raised"
             >
               <i class="h-3 w-3 i-hugeicons-cancel-01" aria-hidden="true"></i>
             </button>
@@ -198,14 +196,13 @@ const discoverClientStrings = JSON.stringify({
 
           <label class="flex gap-2 items-center min-w-0 discover-select">
             <span class="inline-flex flex-none items-center">
-              <i class="h-4 w-4 i-hugeicons-clock-01" style="color: var(--info-fill)" aria-hidden="true"></i>
+              <i class="h-4 w-4 i-hugeicons-clock-01 web-text-info-fill" aria-hidden="true"></i>
             </span>
             <span class="sr-only">{{ t('discover.when_label') }}</span>
             <select
               :value="when()"
               @change="when.set($event.target.value)"
-              class="font-medium text-[14px] outline-none appearance-none cursor-pointer"
-              style="appearance: none; -webkit-appearance: none; background: transparent; background-image: none"
+              class="font-medium text-[14px] outline-none appearance-none cursor-pointer [-webkit-appearance:none] [background:transparent] bg-none"
             >
               <option value="open">{{ t('search.open_now') }}</option>
               <option value="any">{{ t('discover.when_later') }}</option>
@@ -330,14 +327,14 @@ const discoverClientStrings = JSON.stringify({
           </button>
           </div>
 
-          <div :if="openPopover() === 'rating'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-2.5 max-w-[92vw] w-56 rounded-2xl shadow-xl" style="background: var(--paper-raised); border: 1px solid var(--line)" role="dialog" aria-label="{{ t('filters_ux.rating') }}">
+          <div :if="openPopover() === 'rating'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-2.5 max-w-[92vw] w-56 rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel" role="dialog" aria-label="{{ t('filters_ux.rating') }}">
             <div class="flex flex-col gap-1">
               <button
                 :for="opt in quickRatingOptions"
                 :key="'r-' + opt.value"
                 type="button"
                 class="flex items-center justify-between px-3 py-2 min-h-11 font-medium text-[13.5px] text-left rounded-xl"
-                :style="minRating() === opt.value ? 'background: var(--ink); color: var(--paper)' : 'color: var(--ink)'"
+                :class="minRating() === opt.value ? 'web-bg-ink web-text-paper' : 'web-text-ink'"
                 @click="minRating.set(opt.value); openPopover.set('')"
               >
                 <span>{{ opt.label }}</span>
@@ -346,15 +343,15 @@ const discoverClientStrings = JSON.stringify({
             </div>
           </div>
 
-          <div :if="openPopover() === 'price'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-3 max-w-[92vw] w-64 rounded-2xl shadow-xl" style="background: var(--paper-raised); border: 1px solid var(--line)" role="dialog" aria-label="{{ t('filters_ux.max_price') }}">
-            <p class="mb-2 font-semibold text-[12px] tracking-wider uppercase" style="color: var(--ink-soft)">{{ t('filters_ux.max_price') }}</p>
+          <div :if="openPopover() === 'price'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-3 max-w-[92vw] w-64 rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel" role="dialog" aria-label="{{ t('filters_ux.max_price') }}">
+            <p class="mb-2 font-semibold text-[12px] tracking-wider uppercase web-text-ink-soft">{{ t('filters_ux.max_price') }}</p>
             <div class="grid gap-1.5 grid-cols-4">
               <button
                 :for="tier in [1, 2, 3, 4]"
                 :key="'tier-' + tier"
                 type="button"
                 class="py-2 min-h-11 font-semibold text-[13px] rounded-xl"
-                :style="maxPrice() === tier ? 'background: var(--ink); color: var(--paper)' : 'background: var(--paper-sunken); color: var(--ink)'"
+                :class="maxPrice() === tier ? 'web-bg-ink web-text-paper' : 'web-bg-paper-sunken web-text-ink'"
                 @click="maxPrice.set(maxPrice() === tier ? 4 : tier); openPopover.set('')"
               >
                 {{ currency.trim().length <= 1 ? currency.repeat(tier) : currency.trim() + ' ' + '·'.repeat(tier) }}
@@ -362,14 +359,14 @@ const discoverClientStrings = JSON.stringify({
             </div>
           </div>
 
-          <div :if="openPopover() === 'fee'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-2.5 max-w-[92vw] w-56 rounded-2xl shadow-xl" style="background: var(--paper-raised); border: 1px solid var(--line)" role="dialog" aria-label="{{ t('filters_ux.delivery_fee') }}">
+          <div :if="openPopover() === 'fee'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-2.5 max-w-[92vw] w-56 rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel" role="dialog" aria-label="{{ t('filters_ux.delivery_fee') }}">
             <div class="flex flex-col gap-1">
               <button
                 :for="opt in deliveryFeeOptions"
                 :key="'f-' + opt.value"
                 type="button"
                 class="flex items-center justify-between px-3 py-2 min-h-11 font-medium text-[13.5px] text-left rounded-xl"
-                :style="maxDeliveryFee() === opt.value ? 'background: var(--ink); color: var(--paper)' : 'color: var(--ink)'"
+                :class="maxDeliveryFee() === opt.value ? 'web-bg-ink web-text-paper' : 'web-text-ink'"
                 @click="maxDeliveryFee.set(opt.value); openPopover.set('')"
               >
                 <span>{{ opt.label }}</span>
@@ -378,21 +375,21 @@ const discoverClientStrings = JSON.stringify({
             </div>
           </div>
 
-          <div :if="openPopover() === 'dietary'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-3 max-w-[92vw] w-64 rounded-2xl shadow-xl" style="background: var(--paper-raised); border: 1px solid var(--line)" role="dialog" aria-label="{{ t('filters_ux.dietary') }}">
+          <div :if="openPopover() === 'dietary'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-3 max-w-[92vw] w-64 rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel" role="dialog" aria-label="{{ t('filters_ux.dietary') }}">
             <div class="flex flex-col gap-1">
               <button
                 :for="opt in dietaryOptions"
                 :key="'d-' + opt.value"
                 type="button"
                 class="flex items-center justify-between px-3 py-2 min-h-11 font-medium text-[13.5px] text-left rounded-xl"
-                :style="selectedDietary().includes(opt.value) ? 'background: var(--accent-soft); color: var(--accent)' : 'color: var(--ink)'"
+                :class="selectedDietary().includes(opt.value) ? 'web-bg-accent-soft web-text-accent' : 'web-text-ink'"
                 @click="toggleDietary(opt.value)"
               >
                 <span>{{ opt.label }}</span>
                 <span class="check" :aria-pressed="selectedDietary().includes(opt.value) ? 'true' : 'false'" aria-hidden="true">✓</span>
               </button>
             </div>
-            <button type="button" class="mt-2 py-2 min-h-11 w-full font-semibold text-[13px] rounded-xl" style="background: var(--ink); color: var(--paper)" @click="openPopover.set('')">
+            <button type="button" class="mt-2 py-2 min-h-11 w-full font-semibold text-[13px] rounded-xl web-bg-ink web-text-paper" @click="openPopover.set('')">
               {{ say('filters_ux.show_results', 'Show {count} places').replace('{count}', String(shown().length)) }}
             </button>
           </div>
@@ -403,7 +400,7 @@ const discoverClientStrings = JSON.stringify({
         </div>
 
         {{-- Nearby pickup listings for this market. --}}
-        <div :if="fulfilment() === 'pickup'" x-cloak class="overflow-hidden mb-6 rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)" data-testid="pickup-spots-sheet">
+        <div :if="fulfilment() === 'pickup'" x-cloak class="overflow-hidden mb-6 rounded-2xl web-bg-paper-raised web-bordered-panel" data-testid="pickup-spots-sheet">
           <div class="p-4">
             <div class="flex gap-2 items-center justify-between mb-3">
               <h2 class="font-bold text-[19px] tracking-[-0.02em]">{{ t('pickup_map.spots_near_you') }}</h2>
@@ -414,13 +411,13 @@ const discoverClientStrings = JSON.stringify({
               </button>
             </div>
             <div class="flex overflow-x-auto gap-3 pb-1">
-              <a :for="spot in visibleCards().slice(0, 6)" :key="'pickup-' + spot.slug" :href="placeBase + spot.slug" class="overflow-hidden flex-none w-56 border rounded-xl" style="background: var(--paper); border-color: var(--line)">
-                <div class="aspect-[16/9] relative cover" :data-blur="spot.photoBlur" :style="'--h: ' + spot.hue + '; --h2: ' + spot.hueEnd">
+              <a :for="spot in visibleCards().slice(0, 6)" :key="'pickup-' + spot.slug" :href="placeBase + spot.slug" class="overflow-hidden flex-none w-56 border rounded-xl web-bg-paper web-border-line">
+                <div class="aspect-[16/9] relative cover" :data-blur="spot.photoBlur" :data-hue="spot.hue" :data-hue-end="spot.hueEnd">
                   <img class="cover-photo" :src="spot.photo" :srcset="spot.photoSrcset" sizes="240px" alt="" loading="lazy" decoding="async" width="320" height="180">
                 </div>
                 <div class="p-2.5">
                   <p class="font-semibold text-[14px] truncate">{{ spot.name }}</p>
-                  <p class="tabular-nums text-[12px] truncate" style="color: var(--ink-soft)">{{ spot.rating > 0 ? spot.rating + ' ★ · ' : '' }}{{ spot.distance || spot.city }}</p>
+                  <p class="tabular-nums text-[12px] truncate web-text-ink-soft">{{ spot.rating > 0 ? spot.rating + ' ★ · ' : '' }}{{ spot.distance || spot.city }}</p>
                 </div>
               </a>
             </div>
@@ -484,7 +481,7 @@ const discoverClientStrings = JSON.stringify({
 
                   <div class="flex items-baseline justify-between mt-1 text-[12px]">
                     <span class="font-medium">{{ maxPrice() >= 4 ? say('discover.any_price', 'Any price') : currency + ' - ' + currency.repeat(maxPrice()) }}</span>
-                    <span style="color: var(--ink-soft)">{{ say('discover.average', 'Average') }}: {{ averagePrice() }}</span>
+                    <span class="web-text-ink-soft">{{ say('discover.average', 'Average') }}: {{ averagePrice() }}</span>
                   </div>
                 </div>
               </div>
@@ -524,7 +521,7 @@ const discoverClientStrings = JSON.stringify({
                 </div>
               </div>
 
-              <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--line)">
+              <div class="flex items-center justify-between pt-3 border-t web-border-line">
                 <button type="button" class="storefront-link" @click="resetAdvanced()">{{ t('discover.reset') }}</button>
                 <button type="button" class="storefront-cta storefront-cta-small" @click="moreFilters.set(false)">
                   {{ say('filters_ux.show_results', 'Show {count} places').replace('{count}', String(shown().length)) }}
@@ -537,7 +534,7 @@ const discoverClientStrings = JSON.stringify({
           {{-- A pin per result, and a popup that links through. --}}
           <div id="discover-map-panel" class="discover-map" hidden :hidden="!mapView()">
             <div id="discover-map-shell" class="relative h-full discover-map-shell">
-              <div id="discover-map" ref="discoveryMap" class="overflow-hidden h-full w-full rounded-[inherit]" style="background: var(--paper-sunken)"></div>
+              <div id="discover-map" ref="discoveryMap" class="overflow-hidden h-full w-full rounded-[inherit] web-bg-paper-sunken"></div>
 
               <button
                 type="button"
@@ -594,7 +591,7 @@ const discoverClientStrings = JSON.stringify({
               <label class="discover-sort">
                 <i class="h-4 w-4 i-hugeicons-sort-by-down-01" aria-hidden="true"></i>
                 <span class="sr-only">{{ t('discover.order_results') }}</span>
-                <select :value="sort()" @change="sort.set($event.target.value)" class="appearance-none" style="appearance: none; -webkit-appearance: none; background: transparent; background-image: none">
+                <select :value="sort()" @change="sort.set($event.target.value)" class="appearance-none [-webkit-appearance:none] [background:transparent] bg-none">
                   <option value="recommended">{{ t('storefront_refresh.recommended') }}</option>
                   <option value="distance">{{ t('search.sort_distance') }}</option>
                   <option value="eta">{{ t('filters_ux.sort_fastest') }}</option>
@@ -660,7 +657,7 @@ const discoverClientStrings = JSON.stringify({
                 @mouseleave="hoveredSlug.set('')"
               >
                 <a :href="placeBase + card.slug" class="listing-link">
-                  <div class="flex aspect-[16/10] items-center justify-center cover" :data-blur="card.photoBlur" :style="'--h: ' + card.hue + '; --h2: ' + card.hueEnd">
+                  <div class="flex aspect-[16/10] items-center justify-center cover" :data-blur="card.photoBlur" :data-hue="card.hue" :data-hue-end="card.hueEnd">
                     <i class="h-9 w-9 cover-mark" :class="'i-hugeicons-' + card.icon" aria-hidden="true"></i>
                     <img class="cover-photo" :src="card.photo" :srcset="card.photoSrcset" sizes="(min-width: 1280px) 392px, (min-width: 640px) 45vw, 92vw" alt="" loading="lazy" decoding="async" width="800" height="560">
                     <span class="cover-scrim"></span>
@@ -688,7 +685,7 @@ const discoverClientStrings = JSON.stringify({
                       <span :if="card.offersDineIn">{{ t('order.dine_in') }}</span>
                     </div>
                     <div :if="card.hasActivePromo || card.localsRecommended || card.activeSurplusCount > 0 || matchesTaste(card)" class="flex flex-wrap gap-1.5 mt-2">
-                      <span :if="card.hasActivePromo" class="inline-flex gap-1 items-center px-2 py-0.5 font-semibold text-[11.5px] rounded-full" style="background: var(--mint-soft); color: var(--mint-ink)">
+                      <span :if="card.hasActivePromo" class="inline-flex gap-1 items-center px-2 py-0.5 font-semibold text-[11.5px] rounded-full web-bg-mint-soft web-text-mint-ink">
                         <i class="h-3 w-3 i-hugeicons-discount-tag-02" aria-hidden="true"></i>
                         <span>{{ t('filters_ux.deal_badge') }}</span>
                       </span>
@@ -713,8 +710,7 @@ const discoverClientStrings = JSON.stringify({
                 <a
                   :if="!card.acceptsOrders && !card.isClaimed"
                   :href="placeBase + card.slug + '?claim=1#claim-listing'"
-                  class="inline-flex gap-1 items-center mb-3 mx-4 font-medium text-[11.5px] hover:underline"
-                  style="color: var(--ink-soft)"
+                  class="inline-flex gap-1 items-center mb-3 mx-4 font-medium text-[11.5px] hover:underline web-text-ink-soft"
                 >
                   <i class="h-3 w-3 i-hugeicons-store-01" aria-hidden="true"></i>
                   <span>{{ t('claim_funnel.own_this_place') }}</span>

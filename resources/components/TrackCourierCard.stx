@@ -25,7 +25,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
       <div class="min-w-0">
         <p id="courier-card-name" class="font-semibold leading-snug text-[17px]">
-          <span style="color: var(--accent)">{{ courier().name }}</span><span :if="courier().plate"> · <span class="tabular-nums">{{ courier().plate }}</span></span>
+          <span class="web-text-accent">{{ courier().name }}</span><span :if="courier().plate"> · <span class="tabular-nums">{{ courier().plate }}</span></span>
         </p>
         <p :if="courier().vehicle" class="leading-snug text-[16px]">{{ courier().vehicle }}</p>
         <p :if="courier().likedPercent !== null" class="sr-only">{{ likedLine() }}</p>
@@ -57,8 +57,8 @@ import { t } from '../../app/Actions/Locale/translate'
     <div class="place-drawer-content checkout-sheet" data-order-thread>
       <p class="checkout-sheet-title">{{ threadTitle() }}</p>
 
-      <p :if="thread().loading && !thread().messages.length" role="status" class="mt-3 text-[14px]" style="color: var(--ink-soft)">{{ t('common.loading') }}…</p>
-      <p :if="!thread().loading && !thread().messages.length" class="mt-3 text-[14px]" style="color: var(--ink-soft)">{{ t('order_messages.empty_thread') }}</p>
+      <p :if="thread().loading && !thread().messages.length" role="status" class="mt-3 text-[14px] web-text-ink-soft">{{ t('common.loading') }}…</p>
+      <p :if="!thread().loading && !thread().messages.length" class="mt-3 text-[14px] web-text-ink-soft">{{ t('order_messages.empty_thread') }}</p>
 
       <ol ref="threadList" class="order-thread" aria-live="polite">
         <li :for="message in thread().messages" x-cloak :data-mine="message.mine">
@@ -67,7 +67,7 @@ import { t } from '../../app/Actions/Locale/translate'
         </li>
       </ol>
 
-      <p :if="!thread().canSend && thread().messages.length" class="mt-3 text-[13px]" style="color: var(--ink-soft)">{{ t('order_messages.closed') }}</p>
+      <p :if="!thread().canSend && thread().messages.length" class="mt-3 text-[13px] web-text-ink-soft">{{ t('order_messages.closed') }}</p>
 
       <div :if="thread().canSend">
         <div class="order-thread-quick">
@@ -79,7 +79,7 @@ import { t } from '../../app/Actions/Locale/translate'
           <button type="submit" :disabled="thread().sending || !thread().draft.trim()" class="storefront-cta">{{ t('order_messages.send') }}</button>
         </form>
       </div>
-      <p :if="thread().error" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ thread().error }}</p>
+      <p :if="thread().error" role="alert" class="mt-2 text-[13px] web-text-accent">{{ thread().error }}</p>
     </div>
   </Drawer>
 </div>

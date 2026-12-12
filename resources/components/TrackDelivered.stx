@@ -34,14 +34,14 @@ import { t } from '../../app/Actions/Locale/translate'
   <div :if="proof()">
     @include('map-attribution')
   </div>
-  <p :if="guideError()" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ guideError() }}</p>
+  <p :if="guideError()" role="alert" class="mt-2 text-[13px] web-text-accent">{{ guideError() }}</p>
 
   <h2 class="mt-6 font-semibold leading-tight text-[26px] tracking-[-0.03em]">{{ t('delivered.enjoy') }}</h2>
-  <p class="mt-2 leading-relaxed text-[15px]" style="color: var(--ink-soft)">{{ thanksLine() }}</p>
-  <p :if="deliveredAt()" class="mt-1 tabular-nums text-[14px]" style="color: var(--ink-soft)">{{ deliveredLine() }}</p>
+  <p class="mt-2 leading-relaxed text-[15px] web-text-ink-soft">{{ thanksLine() }}</p>
+  <p :if="deliveredAt()" class="mt-1 tabular-nums text-[14px] web-text-ink-soft">{{ deliveredLine() }}</p>
 
   <div :if="mine()" class="mt-4 checkout-rows">
-    <div :if="courier()" class="checkout-row" style="cursor: default">
+    <div :if="courier()" class="checkout-row cursor-default">
       <span class="courier-card-face courier-card-face-small" aria-hidden="true"><span class="courier-card-initials">{{ initials() }}</span></span>
       <span class="flex-1 min-w-0">
         <span class="checkout-row-title">{{ deliveredByLine() }}</span>
@@ -64,7 +64,7 @@ import { t } from '../../app/Actions/Locale/translate'
   <div :if="mine()" class="mt-5">
     <a :if="!rated()" :href="rateLink()" class="w-full storefront-cta">{{ t('delivered.rate') }}</a>
     <p :if="rated()" role="status" class="flex gap-2 items-center justify-center font-medium text-[15px]">
-      <i class="h-5 w-5 i-hugeicons-tick-02" style="color: var(--accent)" aria-hidden="true"></i>{{ t('delivered.thanks_for_rating') }}
+      <i class="h-5 w-5 i-hugeicons-tick-02 web-text-accent" aria-hidden="true"></i>{{ t('delivered.thanks_for_rating') }}
     </p>
   </div>
 </div>

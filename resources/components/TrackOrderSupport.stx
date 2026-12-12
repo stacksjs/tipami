@@ -269,30 +269,29 @@ effect(() => {
 <template>
   <div id="order-help" class="mt-6 space-y-4">
     {{-- 4-digit dropoff PIN when order requires handover verification --}}
-    <section :if="order()?.dropoffPinCode" class="p-5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+    <section :if="order()?.dropoffPinCode" class="p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
       <div class="flex gap-3 items-center justify-between">
         <div>
-          <p class="font-medium text-[12px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">{{ t('track_support.handover_pin') }}</p>
-          <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('track_support.handover_pin_hint') }}</p>
+          <p class="font-medium text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('track_support.handover_pin') }}</p>
+          <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('track_support.handover_pin_hint') }}</p>
         </div>
-        <p class="font-semibold tabular-nums text-[28px] tracking-[0.2em]" style="color: var(--accent)">{{ order()?.dropoffPinCode }}</p>
+        <p class="font-semibold tabular-nums text-[28px] tracking-[0.2em] web-text-accent">{{ order()?.dropoffPinCode }}</p>
       </div>
     </section>
 
     {{-- Direct kitchen messaging while the kitchen is preparing the order --}}
-    <section :if="mine() && kitchenOpen()" class="p-5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+    <section :if="mine() && kitchenOpen()" class="p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
       <div class="flex gap-2 items-center">
-        <i class="h-4 w-4 i-hugeicons-message-01" style="color: var(--accent)" aria-hidden="true"></i>
+        <i class="h-4 w-4 i-hugeicons-message-01 web-text-accent" aria-hidden="true"></i>
         <h2 class="font-semibold text-[15px]">{{ t('track_support.message_kitchen') }}</h2>
       </div>
-      <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('track_support.message_kitchen_hint') }}</p>
+      <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('track_support.message_kitchen_hint') }}</p>
 
       <div :if="kitchenMessages().length > 0" class="overflow-y-auto mt-3 space-y-2 max-h-48">
         <div
           :for="msg in kitchenMessages()" x-cloak
           class="px-3.5 py-2 max-w-[85%] text-[13px] rounded-2xl"
-          :class="msg.mine ? 'ml-auto' : ''"
-          :style="msg.mine ? 'background: var(--accent-soft); color: var(--ink)' : 'background: var(--paper); border: 1px solid var(--line)'"
+          :class="msg.mine ? 'ml-auto web-bg-accent-soft web-text-ink' : 'web-bg-paper web-bordered-panel'"
         >{{ msg.body }}</div>
       </div>
 
@@ -303,14 +302,13 @@ effect(() => {
           :value="draftMessage()"
           @input="draftMessage.set($event.target.value)"
           placeholder="{{ t('track_support.message_placeholder') }}"
-          class="flex-1 px-4 py-2.5 text-[14px] rounded-full"
-          style="background: var(--paper); border: 1px solid var(--line)"
+          class="flex-1 px-4 py-2.5 text-[14px] rounded-full web-bg-paper web-bordered-panel"
         >
         <button type="submit" :disabled="sendingMsg() || !draftMessage().trim()" class="storefront-cta storefront-cta-small">{{ t('track_support.send') }}</button>
       </form>
     </section>
 
-    <section :if="mine() && (canReport() || reorderOrderId() || issues().length > 0)" class="p-5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+    <section :if="mine() && (canReport() || reorderOrderId() || issues().length > 0)" class="p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
       <div class="flex flex-wrap gap-3 items-center justify-between">
         <h2 class="font-semibold text-[15px]">{{ t('order_support.title') }}</h2>
         <div class="flex flex-wrap gap-2">
@@ -335,13 +333,13 @@ effect(() => {
         </div>
       </div>
 
-      <p :if="reorderNotice()" role="status" class="mt-2 text-[13px]" style="color: var(--accent)">{{ reorderNotice() }}</p>
+      <p :if="reorderNotice()" role="status" class="mt-2 text-[13px] web-text-accent">{{ reorderNotice() }}</p>
       <p :if="supportNotice() === 'failed'" role="alert" class="mt-2 text-sm">{{ t('order_support.submit_error') }}</p>
       <p :if="supportNotice() === 'received'" role="status" class="mt-2 text-sm">{{ t('order_support.received') }}</p>
       <p :if="supportNotice() === 'credited'" role="status" class="mt-2 text-sm">{{ t('order_support.credited') }}</p>
 
       <div :if="issues().length > 0" aria-live="polite" class="mt-3 space-y-2">
-        <div :for="iss in issues()" :key="iss.id" x-cloak class="flex flex-wrap gap-2 items-center justify-between px-3.5 py-2.5 text-[13px] rounded-xl" style="background: var(--paper); border: 1px solid var(--line)">
+        <div :for="iss in issues()" :key="iss.id" x-cloak class="flex flex-wrap gap-2 items-center justify-between px-3.5 py-2.5 text-[13px] rounded-xl web-bg-paper web-bordered-panel">
           <div>
             <span :if="iss.category === 'missing_item'">{{ t('order_support.missing_item') }}</span>
             <span :if="iss.category === 'wrong_item'">{{ t('order_support.wrong_item') }}</span>
@@ -353,14 +351,14 @@ effect(() => {
             <strong :if="iss.refundConfirmed" class="block">{{ t('order_support.refund_issued') }}</strong>
             <strong :if="refundStatus(iss.status) === 'reimbursed' && iss.reimbursement?.method === 'external_transfer'" class="block">{{ t('order_support.reimbursed_external') }}</strong>
             <strong :if="refundStatus(iss.status) === 'reimbursed' && iss.reimbursement?.method !== 'external_transfer'" class="block">{{ t('order_support.reimbursed_wallet') }}</strong>
-            <span :if="supportReimbursedCents(iss) > 0" class="block text-xs" style="color: var(--ink-soft)">
+            <span :if="supportReimbursedCents(iss) > 0" class="block text-xs web-text-ink-soft">
               {{ t('order_support.reimbursed_amount') }} <span class="tabular-nums">{{ supportMoney(supportReimbursedCents(iss)) }}</span>
             </span>
             <strong :if="refundStatus(iss.status) === 'settlement'" class="block">{{ t('order_support.refund_card_review') }}</strong>
-            <span :if="supportCardRefundUnderReview(iss) > 0" class="block text-xs" style="color: var(--ink-soft)">
+            <span :if="supportCardRefundUnderReview(iss) > 0" class="block text-xs web-text-ink-soft">
               {{ t('order_support.refund_card_amount') }} <span class="tabular-nums">{{ supportMoney(supportCardRefundUnderReview(iss)) }}</span>
             </span>
-            <span :if="(iss.refundConfirmed || iss.status === 'refund_settlement_review' || iss.status === 'refund_reimbursed') && iss.walletRestoredCents > 0" class="block text-xs" style="color: var(--ink-soft)">
+            <span :if="(iss.refundConfirmed || iss.status === 'refund_settlement_review' || iss.status === 'refund_reimbursed') && iss.walletRestoredCents > 0" class="block text-xs web-text-ink-soft">
               {{ t('order_support.wallet_restored') }} <span class="tabular-nums">{{ supportMoney(iss.walletRestoredCents) }}</span>
             </span>
             <strong :if="refundStatus(iss.status) === 'pending'" class="block">{{ t('order_support.refund_pending') }}</strong>
@@ -369,14 +367,14 @@ effect(() => {
             <strong :if="refundStatus(iss.status) === 'cancellation'" class="block">{{ t('order_support.refund_cancellation') }}</strong>
             <strong :if="!iss.refundConfirmed && iss.status !== 'credit_issued' && iss.status !== 'rejected' && refundStatus(iss.status) === 'received'" class="block">{{ t('order_support.report_received') }}</strong>
           </div>
-          <span :if="iss.approvedCents > 0 && (iss.refundConfirmed || iss.status === 'credit_issued' || iss.status === 'refund_reimbursed')" class="font-medium tabular-nums" style="color: var(--accent)">{{ supportMoney(iss.approvedCents) }}</span>
+          <span :if="iss.approvedCents > 0 && (iss.refundConfirmed || iss.status === 'credit_issued' || iss.status === 'refund_reimbursed')" class="font-medium tabular-nums web-text-accent">{{ supportMoney(iss.approvedCents) }}</span>
         </div>
       </div>
 
-      <form :if="canReport() && issueOpen()" class="mt-4 pt-4 space-y-3" style="border-top: 1px solid var(--line)" @submit.prevent="submitIssue()">
+      <form :if="canReport() && issueOpen()" class="mt-4 pt-4 space-y-3 web-bordered-top" @submit.prevent="submitIssue()">
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="block text-[13px]">
-            <span class="block mb-1" style="color: var(--ink-soft)">{{ t('order_support.reason') }}</span>
+            <span class="block mb-1 web-text-ink-soft">{{ t('order_support.reason') }}</span>
             <select
               :value="issueCategory()"
               @change="issueCategory.set($event.target.value)"
@@ -399,9 +397,9 @@ effect(() => {
 
         <fieldset :if="needsItems()" :disabled="submittingIssue()" class="space-y-2 min-w-0">
           <legend class="mb-1 font-medium text-sm">{{ t('order_support.affected_items') }}</legend>
-          <p class="text-sm" style="color: var(--ink-soft)">{{ t('order_support.quantity_hint') }}</p>
-          <label :for="line in lineChoices()" :key="line.id" class="flex gap-3 items-center justify-between px-3 py-2 rounded-xl" style="background: var(--paper); border: 1px solid var(--line)">
-            <span class="min-w-0 break-words text-sm">{{ line.name }} <span class="whitespace-nowrap" style="color: var(--ink-soft)">×{{ line.quantity }}</span></span>
+          <p class="text-sm web-text-ink-soft">{{ t('order_support.quantity_hint') }}</p>
+          <label :for="line in lineChoices()" :key="line.id" class="flex gap-3 items-center justify-between px-3 py-2 rounded-xl web-bg-paper web-bordered-panel">
+            <span class="min-w-0 break-words text-sm">{{ line.name }} <span class="whitespace-nowrap web-text-ink-soft">×{{ line.quantity }}</span></span>
             <select
               :value="selectedQuantities()[line.id] ?? 0"
               @change="changeQuantity(line.id, Number($event.target.value))"
@@ -420,8 +418,7 @@ effect(() => {
             :value="issueDescription()"
             :disabled="submittingIssue()"
             @input="issueDescription.set($event.target.value)"
-            class="px-3.5 py-2.5 w-full text-[14px] rounded-xl resize-y"
-            style="background: var(--paper); border: 1px solid var(--line)"
+            class="px-3.5 py-2.5 w-full text-[14px] rounded-xl resize-y web-bg-paper web-bordered-panel"
           ></textarea>
         </label>
 

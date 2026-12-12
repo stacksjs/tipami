@@ -4,7 +4,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
 <template>
 <div :if="visiblePhotos().length" class="order-photos">
-  <p class="text-[13px]" style="color: var(--ink-soft)">{{ t('order_photos.from_customer') }}</p>
+  <p class="text-[13px] web-text-ink-soft">{{ t('order_photos.from_customer') }}</p>
   <ul class="order-photos-list mt-2">
     <li :for="photo in visiblePhotos()" x-cloak>
       <a :href="photo.src" target="_blank" rel="noopener" aria-label="{{ t('order_photos.open') }}">

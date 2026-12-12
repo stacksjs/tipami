@@ -171,7 +171,7 @@ const initialPayload = JSON.stringify({
             </div>
             <div :if="privateEntry()" x-cloak>
           @endif
-          <nav class="flex flex-wrap gap-1.5 items-center mb-4 text-[13px]" style="color: var(--ink-soft)" aria-label="Breadcrumb">
+          <nav class="flex flex-wrap gap-1.5 items-center mb-4 text-[13px] web-text-ink-soft" aria-label="Breadcrumb">
             @if (privateOwner)
               <a href="{{ prefix }}/saved" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">
                 <i class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
@@ -188,7 +188,7 @@ const initialPayload = JSON.stringify({
               @endif
             @endif
             <span aria-hidden="true">/</span>
-            <span aria-current="page" class="font-medium truncate" style="color: var(--ink)" :text="title()">{{ listTitle }}</span>
+            <span aria-current="page" class="font-medium truncate web-text-ink" :text="title()">{{ listTitle }}</span>
           </nav>
 
           <p class="storefront-eyebrow">
@@ -201,12 +201,12 @@ const initialPayload = JSON.stringify({
             @endif
           </p>
           <h1 class="mt-3 storefront-heading" :text="title()">{{ listTitle }}</h1>
-          <p :if="description()" class="mt-3 max-w-xl leading-relaxed text-[16px]" style="color: var(--ink-soft)" :text="description()">{{ list?.description ?? '' }}</p>
+          <p :if="description()" class="mt-3 max-w-xl leading-relaxed text-[16px] web-text-ink-soft" :text="description()">{{ list?.description ?? '' }}</p>
 
           <div class="flex flex-wrap gap-3 items-center justify-between mt-5">
-            <p class="text-[14px]" style="color: var(--ink-soft)">
+            <p class="text-[14px] web-text-ink-soft">
               @if (authorPath)
-                <a href="{{ authorPath }}" class="font-semibold underline-offset-4 hover:underline" style="color: var(--ink)">{{ listByline }}</a>
+                <a href="{{ authorPath }}" class="font-semibold underline-offset-4 hover:underline web-text-ink">{{ listByline }}</a>
               @else
                 {{ listByline }}
               @endif
@@ -258,15 +258,14 @@ const initialPayload = JSON.stringify({
             </div>
           </div>
 
-          <p :if="notice()" x-cloak role="status" class="mt-3 font-medium text-[13.5px]" style="color: var(--mint-ink)">{{ notice() }}</p>
-          <p :if="problem()" x-cloak role="alert" class="mt-3 text-[13.5px]" style="color: var(--accent)">{{ problem() }}</p>
+          <p :if="notice()" x-cloak role="status" class="mt-3 font-medium text-[13.5px] web-text-mint-ink">{{ notice() }}</p>
+          <p :if="problem()" x-cloak role="alert" class="mt-3 text-[13.5px] web-text-accent">{{ problem() }}</p>
 
           <form
             :if="isMine() && editing()"
             x-cloak
             @submit.prevent="saveEdits()"
-            class="mt-6 p-5 space-y-4 rounded-[1.25rem]"
-            style="background: var(--paper-raised); border: 1px solid var(--line)"
+            class="mt-6 p-5 space-y-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel"
           >
             <div class="grid gap-3 sm:grid-cols-2">
               <label class="block">
@@ -278,8 +277,7 @@ const initialPayload = JSON.stringify({
                   maxlength="80"
                   :value="editTitle()"
                   @input="editTitle.set($event.target.value)"
-                  class="px-3.5 py-2.5 w-full text-[14px] rounded-xl"
-                  style="background: var(--paper); border: 1px solid var(--line)"
+                  class="px-3.5 py-2.5 w-full text-[14px] rounded-xl web-bg-paper web-bordered-panel"
                 >
               </label>
               <label class="block">
@@ -289,8 +287,7 @@ const initialPayload = JSON.stringify({
                   maxlength="60"
                   :value="editCity()"
                   @input="editCity.set($event.target.value)"
-                  class="px-3.5 py-2.5 w-full text-[14px] rounded-xl"
-                  style="background: var(--paper); border: 1px solid var(--line)"
+                  class="px-3.5 py-2.5 w-full text-[14px] rounded-xl web-bg-paper web-bordered-panel"
                 >
               </label>
             </div>
@@ -301,8 +298,7 @@ const initialPayload = JSON.stringify({
                 maxlength="280"
                 :value="editDescription()"
                 @input="editDescription.set($event.target.value)"
-                class="px-3.5 py-2.5 w-full text-[14px] rounded-xl"
-                style="background: var(--paper); border: 1px solid var(--line)"
+                class="px-3.5 py-2.5 w-full text-[14px] rounded-xl web-bg-paper web-bordered-panel"
               ></textarea>
             </label>
             <label class="inline-flex gap-2 items-center text-[13.5px] cursor-pointer">
@@ -313,7 +309,7 @@ const initialPayload = JSON.stringify({
               <button type="submit" :disabled="busy()" class="storefront-cta storefront-cta-small">
                 {{ t('social.list_save') }}
               </button>
-              <button type="button" :disabled="busy()" class="font-medium text-[13px] underline underline-offset-4" style="color: var(--accent)" @click="deleteList()">
+              <button type="button" :disabled="busy()" class="font-medium text-[13px] underline underline-offset-4 web-text-accent" @click="deleteList()">
                 {{ t('social.list_delete') }}
               </button>
             </div>
@@ -323,9 +319,9 @@ const initialPayload = JSON.stringify({
             <section class="mt-8" aria-label="{{ t('social.list_map_title') }}">
               <div class="flex flex-wrap gap-3 items-center justify-between mb-2.5">
                 <div class="flex flex-wrap gap-2 items-center">
-                  <h2 class="font-semibold text-[13px] tracking-[0.12em] uppercase" style="color: var(--ink-soft)">{{ t('social.list_map_title') }}</h2>
+                  <h2 class="font-semibold text-[13px] tracking-[0.12em] uppercase web-text-ink-soft">{{ t('social.list_map_title') }}</h2>
                   @if (routeSummaryLabel)
-                    <span class="px-2.5 py-0.5 font-medium text-[12px] rounded-full" style="background: var(--paper-sunken); color: var(--ink-soft)">{{ routeSummaryLabel }}</span>
+                    <span class="px-2.5 py-0.5 font-medium text-[12px] rounded-full web-bg-paper-sunken web-text-ink-soft">{{ routeSummaryLabel }}</span>
                   @endif
                 </div>
                 @if (mapsDirectionsUrl)
@@ -346,14 +342,14 @@ const initialPayload = JSON.stringify({
                 <div class="flex gap-2 items-start">
                   <a href="{{ item.path }}" class="flex-1 curated-item">
                     <span class="curated-number" aria-hidden="true">{{ item.number }}</span>
-                    <div class="cover" data-blur="{{ item.photoBlur }}" style="--h: {{ item.hue }}; --h2: {{ item.hueEnd }}">
+                    <div class="cover" data-blur="{{ item.photoBlur }}" data-hue="{{ item.hue }}" data-hue-end="{{ item.hueEnd }}">
                       <img class="cover-photo" src="{{ item.photo }}" srcset="{{ item.photoSrcset }}" sizes="96px" alt="" loading="lazy" decoding="async" width="160" height="160">
                     </div>
                     <div class="min-w-0">
                       <h2>{{ item.name }}</h2>
                       <p>{{ item.meta }}</p>
                       @if (item.note)
-                        <p class="mt-1.5" style="color: var(--ink)">{{ item.note }}</p>
+                        <p class="mt-1.5 web-text-ink">{{ item.note }}</p>
                       @endif
                       @if (item.dish)
                         <p class="curated-dish">{{ item.dish }}</p>
@@ -364,8 +360,7 @@ const initialPayload = JSON.stringify({
                     :if="isMine()"
                     x-cloak
                     type="button"
-                    class="shrink-0 mt-3 px-2.5 py-1.5 text-[12px] border rounded-full"
-                    style="border-color: var(--line); color: var(--ink-soft)"
+                    class="shrink-0 mt-3 px-2.5 py-1.5 text-[12px] border rounded-full web-border-line web-text-ink-soft"
                     :disabled="busy()"
                     @click="removeStop('{{ item.slug }}')"
                   >
@@ -379,7 +374,7 @@ const initialPayload = JSON.stringify({
 
           @if (privateOwner)
             <section :if="privateMapStops().length > 0" class="mt-8" aria-label="{{ t('social.list_map_title') }}">
-              <h2 class="mb-2.5 font-semibold text-[13px] tracking-[0.12em] uppercase" style="color: var(--ink-soft)">{{ t('social.list_map_title') }}</h2>
+              <h2 class="mb-2.5 font-semibold text-[13px] tracking-[0.12em] uppercase web-text-ink-soft">{{ t('social.list_map_title') }}</h2>
               <div ref="privateCrawlMap" class="list-crawl-map"></div>
             </section>
             <ol class="curated-items">
@@ -387,17 +382,17 @@ const initialPayload = JSON.stringify({
                 <div class="flex gap-2 items-start">
                   <a :href="placePath(item.slug)" class="flex-1 curated-item">
                     <span class="curated-number" aria-hidden="true">{{ index + 1 }}</span>
-                    <div class="cover" :data-blur="item.photoBlur" :style="'--h: ' + item.hue + '; --h2: ' + item.hueEnd">
+                    <div class="cover" :data-blur="item.photoBlur" :data-hue="item.hue" :data-hue-end="item.hueEnd">
                       <img class="cover-photo" :src="item.photo" :srcset="item.photoSrcset" sizes="96px" alt="" loading="lazy" decoding="async" width="160" height="160">
                     </div>
                     <div class="min-w-0">
                       <h2>{{ item.name }}</h2>
                       <p>{{ [item.cuisine, item.city].filter(Boolean).join(' · ') }}</p>
-                      <p :if="item.note" class="mt-1.5" style="color: var(--ink)">{{ item.note }}</p>
+                      <p :if="item.note" class="mt-1.5 web-text-ink">{{ item.note }}</p>
                       <p :if="item.recommendedDish" class="curated-dish">{{ item.recommendedDish }}</p>
                     </div>
                   </a>
-                  <button type="button" class="shrink-0 mt-3 px-2.5 py-1.5 text-[12px] border rounded-full" style="border-color: var(--line); color: var(--ink-soft)" :disabled="busy()" @click="removeStop(item.slug)">
+                  <button type="button" class="shrink-0 mt-3 px-2.5 py-1.5 text-[12px] border rounded-full web-border-line web-text-ink-soft" :disabled="busy()" @click="removeStop(item.slug)">
                     {{ t('social.remove_from_list') }}
                   </button>
                 </div>

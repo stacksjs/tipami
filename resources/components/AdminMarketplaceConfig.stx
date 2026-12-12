@@ -157,11 +157,11 @@ async function saveConfig(): Promise<void> {
 void loadConfig()
 </script>
 
-<section class="mt-14 pt-12 border-t" style="border-color: var(--line)" aria-labelledby="admin-config-heading">
+<section class="mt-14 pt-12 border-t web-border-line" aria-labelledby="admin-config-heading">
   <div class="flex flex-wrap gap-4 items-end justify-between">
     <div>
       <h2 id="admin-config-heading" class="storefront-heading">{{ say('tipami_features.admin_config_title', 'Marketplace configuration') }}</h2>
-      <p class="mt-2 max-w-xl text-[14px]" style="color: var(--ink-soft)">
+      <p class="mt-2 max-w-xl text-[14px] web-text-ink-soft">
         {{ say('tipami_features.admin_config_lede', 'Tune global feature flags, loyalty card defaults, Rescue Bag thresholds, trust seals, and B2B referral payouts without redeploying.') }}
       </p>
     </div>
@@ -170,8 +170,8 @@ void loadConfig()
     </button>
   </div>
 
-  <p :if="status()" role="status" class="mt-4 font-medium text-[13px]" style="color: var(--mint-ink)">{{ status() }}</p>
-  <p :if="error()" role="alert" class="mt-4 text-[13px]" style="color: var(--action)">{{ error() }}</p>
+  <p :if="status()" role="status" class="mt-4 font-medium text-[13px] web-text-mint-ink">{{ status() }}</p>
+  <p :if="error()" role="alert" class="mt-4 text-[13px] web-text-action">{{ error() }}</p>
 
   <div :if="loading()" role="status" class="grid gap-3 sm:grid-cols-2 mt-6">
     <div class="h-14 rounded-2xl skeleton"></div>
@@ -194,47 +194,47 @@ void loadConfig()
       </button>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 p-5 rounded-[1.35rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 p-5 rounded-[1.35rem] web-bg-paper-raised web-bordered-panel">
       <label class="grid gap-1 text-[13px]">
-        <span style="color: var(--ink-soft)">{{ say('tipami_features.admin_loyalty_stamps', 'Default stamps') }}</span>
+        <span class="web-text-ink-soft">{{ say('tipami_features.admin_loyalty_stamps', 'Default stamps') }}</span>
         <input type="number" min="1" max="30" :value="loyaltyTarget()" @input="loyaltyTarget.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <label class="grid gap-1 text-[13px]">
-        <span style="color: var(--ink-soft)">{{ say('tipami_features.admin_loyalty_pct', 'Default reward %') }}</span>
+        <span class="web-text-ink-soft">{{ say('tipami_features.admin_loyalty_pct', 'Default reward %') }}</span>
         <input type="number" min="0" max="100" :value="loyaltyPercent()" @input="loyaltyPercent.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <label class="grid gap-1 text-[13px]">
-        <span style="color: var(--ink-soft)">{{ say('tipami_features.admin_loyalty_cap', 'Max cap (cents)') }}</span>
+        <span class="web-text-ink-soft">{{ say('tipami_features.admin_loyalty_cap', 'Max cap (cents)') }}</span>
         <input type="number" min="0" step="100" :value="loyaltyCapCents()" @input="loyaltyCapCents.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <label class="grid gap-1 text-[13px]">
-        <span style="color: var(--ink-soft)">{{ say('tipami_features.admin_loyalty_expiry', 'Stamp expiry (days, 0=never)') }}</span>
+        <span class="web-text-ink-soft">{{ say('tipami_features.admin_loyalty_expiry', 'Stamp expiry (days, 0=never)') }}</span>
         <input type="number" min="0" max="365" :value="loyaltyExpiryDays()" @input="loyaltyExpiryDays.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
 
       <label class="grid gap-1 text-[13px]">
-        <span style="color: var(--ink-soft)">{{ say('tipami_features.admin_surplus_min', 'Rescue min discount %') }}</span>
+        <span class="web-text-ink-soft">{{ say('tipami_features.admin_surplus_min', 'Rescue min discount %') }}</span>
         <input type="number" min="10" max="90" :value="surplusMinDiscount()" @input="surplusMinDiscount.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <label class="grid gap-1 text-[13px]">
-        <span style="color: var(--ink-soft)">{{ say('tipami_features.admin_surplus_max', 'Max bags per order') }}</span>
+        <span class="web-text-ink-soft">{{ say('tipami_features.admin_surplus_max', 'Max bags per order') }}</span>
         <input type="number" min="1" max="20" :value="surplusMaxQty()" @input="surplusMaxQty.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <label class="grid gap-1 text-[13px]">
-        <span style="color: var(--ink-soft)">{{ say('tipami_features.admin_locals_five', 'Locals seal min 5-star') }}</span>
+        <span class="web-text-ink-soft">{{ say('tipami_features.admin_locals_five', 'Locals seal min 5-star') }}</span>
         <input type="number" min="1" max="50" :value="localsMinFiveStar()" @input="localsMinFiveStar.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <label class="grid gap-1 text-[13px]">
-        <span style="color: var(--ink-soft)">{{ say('tipami_features.admin_locals_avg', 'Locals seal min avg') }}</span>
+        <span class="web-text-ink-soft">{{ say('tipami_features.admin_locals_avg', 'Locals seal min avg') }}</span>
         <input type="number" min="1" max="5" step="0.1" :value="localsMinAvg()" @input="localsMinAvg.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
 
       <label class="grid gap-1 text-[13px]">
-        <span style="color: var(--ink-soft)">{{ say('tipami_features.admin_ref_usd', 'B2B bonus USD (cents)') }}</span>
+        <span class="web-text-ink-soft">{{ say('tipami_features.admin_ref_usd', 'B2B bonus USD (cents)') }}</span>
         <input type="number" min="0" step="500" :value="merchantBonusUsd()" @input="merchantBonusUsd.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <label class="grid gap-1 text-[13px]">
-        <span style="color: var(--ink-soft)">{{ say('tipami_features.admin_ref_eur', 'B2B bonus EUR (cents)') }}</span>
+        <span class="web-text-ink-soft">{{ say('tipami_features.admin_ref_eur', 'B2B bonus EUR (cents)') }}</span>
         <input type="number" min="0" step="500" :value="merchantBonusEur()" @input="merchantBonusEur.set(Number($event.target.value))" class="!mt-0 account-input">
       </label>
       <div class="flex items-end sm:col-span-2">

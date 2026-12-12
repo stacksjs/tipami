@@ -3,7 +3,7 @@ import { t } from '../../app/Actions/Locale/translate'
 </script>
 
 <details class="mt-1" data-review-report>
-  <summary class="flex items-center min-h-11 w-fit text-sm underline underline-offset-4 cursor-pointer" style="color: var(--ink-soft)">{{ t('review_flag.report') }}</summary>
+  <summary class="flex items-center min-h-11 w-fit text-sm underline underline-offset-4 cursor-pointer web-text-ink-soft">{{ t('review_flag.report') }}</summary>
   <form :if="result() !== 'sent' && result() !== 'duplicate'" class="pt-2 space-y-3 max-w-sm" @submit.prevent="report()">
     <label class="grid gap-1 text-sm">
       {{ t('review_flag.reason') }}
@@ -18,13 +18,13 @@ import { t } from '../../app/Actions/Locale/translate'
     </label>
     <label class="grid gap-1 text-sm">
       {{ t('review_flag.details') }}
-      <textarea rows="3" maxlength="600" x-model="details" :disabled="working()" class="px-3 py-2 w-full rounded-xl resize-y" style="background: var(--paper); border: 1px solid var(--line)"></textarea>
+      <textarea rows="3" maxlength="600" x-model="details" :disabled="working()" class="px-3 py-2 w-full rounded-xl resize-y web-bg-paper web-bordered-panel"></textarea>
     </label>
     <button type="submit" :disabled="working() || !reason()" class="storefront-cta storefront-cta-small">{{ t('review_flag.submit') }}</button>
-    <p :if="result() === 'failed'" role="alert" class="text-sm" style="color: var(--accent)">{{ t('common.error') }}</p>
+    <p :if="result() === 'failed'" role="alert" class="text-sm web-text-accent">{{ t('common.error') }}</p>
   </form>
-  <p :if="result() === 'sent'" role="status" class="text-sm" style="color: var(--ink-soft)">{{ t('review_flag.sent') }}</p>
-  <p :if="result() === 'duplicate'" role="status" class="text-sm" style="color: var(--ink-soft)">{{ t('review_flag.already_reported') }}</p>
+  <p :if="result() === 'sent'" role="status" class="text-sm web-text-ink-soft">{{ t('review_flag.sent') }}</p>
+  <p :if="result() === 'duplicate'" role="status" class="text-sm web-text-ink-soft">{{ t('review_flag.already_reported') }}</p>
 </details>
 
 <script client>

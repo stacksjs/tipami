@@ -26,21 +26,21 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
     @include('chrome')
     <main id="main-content" tabindex="-1" class="mx-auto pb-20 pt-8 px-4 sm:pt-12 sm:px-8 max-w-3xl w-full" data-stx-content>
       <div class="console-hero">
-        <a :href="backPath" class="inline-flex gap-1.5 items-center font-medium text-[13px] hover:opacity-75 transition-opacity" style="color: var(--action)">
+        <a :href="backPath" class="inline-flex gap-1.5 items-center font-medium text-[13px] hover:opacity-75 transition-opacity web-text-action">
           <i class="h-4 w-4 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
           {{ t('menu_item.back') }}
         </a>
         <header class="mt-3">
-          <p :if="view()" class="font-semibold text-[12px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">{{ view().business.name }}</p>
+          <p :if="view()" class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ view().business.name }}</p>
           <h1 class="mt-1 font-semibold text-[clamp(1.75rem,3.5vw,2.35rem)] tracking-[-0.03em]">{{ t('menu_availability.title') }}</h1>
-          <p class="mt-2 max-w-xl leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ t('menu_availability.hint') }}</p>
+          <p class="mt-2 max-w-xl leading-relaxed text-[14px] web-text-ink-soft">{{ t('menu_availability.hint') }}</p>
         </header>
       </div>
 
       <div :if="loading()" class="mt-6" role="status">
         <LoadingScreen variant="list" compact="true" label="{{ t('common.loading') }}" />
       </div>
-      <p :if="loadError()" role="alert" class="mt-6 text-sm" style="color: var(--accent)">{{ loadError() }}</p>
+      <p :if="loadError()" role="alert" class="mt-6 text-sm web-text-accent">{{ loadError() }}</p>
       <p :if="view() && !view().targets.length" class="mt-6 text-sm">{{ t('menu_availability.no_targets') }}</p>
 
       <div :if="active()" class="mt-6 console-section-card">
@@ -58,9 +58,9 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
 
         <form @submit.prevent="save()" class="mt-5">
           <fieldset :disabled="active().working" class="m-0 p-0 min-w-0 border-0">
-            <p :if="!active().windows.length" class="mb-3 text-sm" style="color: var(--ink-soft)">{{ t('menu_availability.unrestricted') }}</p>
+            <p :if="!active().windows.length" class="mb-3 text-sm web-text-ink-soft">{{ t('menu_availability.unrestricted') }}</p>
             <fieldset :for="(period, index) in active().windows" :key="period.key" x-cloak
-              class="mb-3 p-3 sm:p-4 min-w-0 rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)"
+              class="mb-3 p-3 sm:p-4 min-w-0 rounded-2xl web-bg-paper-raised web-bordered-panel"
               :aria-label="windowName(index)">
               <div class="grid gap-1 max-w-56 text-sm">
                 <label :for="'menu-window-day-' + period.key">{{ t('menu_availability.day') }}</label>
@@ -74,19 +74,19 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
                 <label class="grid gap-1 min-w-0 text-sm">
                   {{ t('manage.hours_opens') }}
                   <input type="time" required :value="clock(period.opensAt)" @input="editWindow(period.key, 'opensAt', minutes($event.target.value))"
-                    class="block px-2 sm:px-3 min-h-11 min-w-0 w-full text-sm rounded-xl" style="background: var(--paper); border: 1px solid var(--line); color: var(--ink)">
+                    class="block px-2 sm:px-3 min-h-11 min-w-0 w-full text-sm rounded-xl web-bg-paper web-bordered-panel web-text-ink">
                 </label>
                 <label class="grid gap-1 min-w-0 text-sm">
                   {{ t('manage.hours_closes') }}
                   <input type="time" required :value="clock(period.closesAt)" @input="editWindow(period.key, 'closesAt', minutes($event.target.value))"
-                    class="block px-2 sm:px-3 min-h-11 min-w-0 w-full text-sm rounded-xl" style="background: var(--paper); border: 1px solid var(--line); color: var(--ink)">
+                    class="block px-2 sm:px-3 min-h-11 min-w-0 w-full text-sm rounded-xl web-bg-paper web-bordered-panel web-text-ink">
                 </label>
               </div>
-              <p :if="overnight(period)" class="mt-2 text-sm" style="color: var(--ink-soft)">{{ t('manage.hours_next_day') }}</p>
+              <p :if="overnight(period)" class="mt-2 text-sm web-text-ink-soft">{{ t('manage.hours_next_day') }}</p>
               <div class="flex flex-wrap gap-4 items-center mt-1">
                 <label class="inline-flex gap-2 items-center min-h-11 text-sm cursor-pointer">
                   <input type="checkbox" :checked="allDay(period)" @change="setAllDay(period.key, $event.target.checked)"
-                    class="size-4" style="accent-color: var(--ink)">
+                    class="size-4 web-accent-ink">
                   {{ t('manage.hours_all_day') }}
                 </label>
                 <button type="button" @click="remove(period.key)" class="min-h-11 text-sm underline underline-offset-4">{{ t('menu_availability.remove') }}</button>
@@ -103,7 +103,7 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
               <button :if="active().conflict" type="button" @click="applySaved(active().conflict, false)"
                 class="storefront-cta-small storefront-secondary">{{ t('menu_availability.load_saved') }}</button>
             </div>
-            <p :if="active().error" class="mt-3 text-sm" role="alert" style="color: var(--accent)">{{ active().error }}</p>
+            <p :if="active().error" class="mt-3 text-sm web-text-accent" role="alert">{{ active().error }}</p>
           </fieldset>
         </form>
       </div>

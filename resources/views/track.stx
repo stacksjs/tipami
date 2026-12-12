@@ -79,13 +79,13 @@ const canonicalPath = '/track'
         </div>
 
         <div :if="order()">
-          <p class="text-[13px]" style="color: var(--ink-soft)">{{ order().business ? order().business.name : '' }}</p>
+          <p class="text-[13px] web-text-ink-soft">{{ order().business ? order().business.name : '' }}</p>
           {{-- What is happening, in the page's largest type, and when it
             arrives under it. This used to be a fixed title over a checklist,
             which made the reader find their place in a list to learn what the
             page could simply say. --}}
           <h1 aria-live="polite" class="mt-1 font-semibold leading-tight text-[clamp(1.75rem,4.5vw,3rem)] tracking-[-0.035em]">{{ progress().headline }}</h1>
-          <p :if="progress().arrival" class="mt-1 tabular-nums text-[17px]" style="color: var(--ink-soft)">{{ progress().arrival }}</p>
+          <p :if="progress().arrival" class="mt-1 tabular-nums text-[17px] web-text-ink-soft">{{ progress().arrival }}</p>
 
           <ol :if="!cancelled()" class="order-progress" aria-label="{{ t('tracking.title') }}">
             <li :for="step in progress().stages" x-cloak :aria-current="step.current ? 'step' : undefined" :data-done="step.done" :data-current="step.current">
@@ -93,33 +93,31 @@ const canonicalPath = '/track'
             </li>
           </ol>
 
-          <p :if="order().deliveryIssue === 'pickup'" role="status" class="mt-3 font-medium text-[15px]" style="color: var(--accent)">{{ t('tracking.pickup_failed') }}</p>
-          <p :if="order().deliveryIssue === 'dropoff'" role="status" class="mt-3 font-medium text-[15px]" style="color: var(--accent)">{{ t('tracking.dropoff_failed') }}</p>
-          <p :if="order().deliveryIssue === 'retrying'" role="status" class="mt-3 font-medium text-[15px]" style="color: var(--accent)">{{ t('tracking.delivery_retrying') }}</p>
-          <p :if="order().deliveryIssue === 'exhausted'" role="status" class="mt-3 font-medium text-[15px]" style="color: var(--accent)">{{ t('tracking.delivery_retry_exhausted') }}</p>
-          <p :if="approach() === 'arrived'" role="status" class="mt-3 font-medium text-[15px]" style="color: var(--accent)">{{ t('tracking.courier_arrived') }}</p>
-          <p :if="approach() === 'nearby'" role="status" class="mt-3 leading-relaxed text-[15px]" style="color: var(--ink-soft)">{{ nearbyLine() }}</p>
+          <p :if="order().deliveryIssue === 'pickup'" role="status" class="mt-3 font-medium text-[15px] web-text-accent">{{ t('tracking.pickup_failed') }}</p>
+          <p :if="order().deliveryIssue === 'dropoff'" role="status" class="mt-3 font-medium text-[15px] web-text-accent">{{ t('tracking.dropoff_failed') }}</p>
+          <p :if="order().deliveryIssue === 'retrying'" role="status" class="mt-3 font-medium text-[15px] web-text-accent">{{ t('tracking.delivery_retrying') }}</p>
+          <p :if="order().deliveryIssue === 'exhausted'" role="status" class="mt-3 font-medium text-[15px] web-text-accent">{{ t('tracking.delivery_retry_exhausted') }}</p>
+          <p :if="approach() === 'arrived'" role="status" class="mt-3 font-medium text-[15px] web-text-accent">{{ t('tracking.courier_arrived') }}</p>
+          <p :if="approach() === 'nearby'" role="status" class="mt-3 leading-relaxed text-[15px] web-text-ink-soft">{{ nearbyLine() }}</p>
 
           {{-- The map is set up once and then only moved. It sits outside any
             binding that could re-render it: tearing down a map every five
             seconds would throw away the tiles it just fetched. `isolate`
             keeps the map's own layers and its button, which stack in the
             hundreds, from painting over a sheet opened on this page. --}}
-          <div :if="!cancelled() && !isDineIn() && !delivered()" class="relative mt-8 p-2 rounded-[2rem] isolate" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)" data-testid="tracking-live-map-card">
-            <div ref="trackingMap" class="overflow-hidden h-[360px] w-full rounded-[calc(2rem-0.5rem)]" style="background: var(--paper)"></div>
+          <div :if="!cancelled() && !isDineIn() && !delivered()" class="relative mt-8 p-2 rounded-[2rem] isolate web-bg-paper-raised web-bordered-panel web-shadow-card" data-testid="tracking-live-map-card">
+            <div ref="trackingMap" class="overflow-hidden h-[360px] w-full rounded-[calc(2rem-0.5rem)] web-bg-paper"></div>
             <a
               href="{{ trackPrefix }}/discover"
               aria-label="{{ t('nav.discover') }}"
-              class="flex absolute left-4 top-4 z-[700] items-center justify-center h-10 w-10 rounded-full shadow-sm"
-              style="background: var(--paper-raised); color: var(--ink); border: 1px solid var(--line)"
+              class="flex absolute left-4 top-4 z-[700] items-center justify-center h-10 w-10 rounded-full shadow-sm web-bg-paper-raised web-text-ink web-bordered-panel"
               data-testid="tracking-map-close"
             >
               <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
             </a>
             <a
               :href="order().handoff && order().handoff.mine ? '#order-help' : 'mailto:chris@stacksjs.com?subject=Tipami%20order'"
-              class="absolute right-4 top-4 z-[700] shadow-sm pill"
-              style="background: var(--paper-raised)"
+              class="absolute right-4 top-4 z-[700] shadow-sm pill web-bg-paper-raised"
               data-testid="tracking-map-help"
             >
               <i class="h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></i>
@@ -133,28 +131,28 @@ const canonicalPath = '/track'
           <TrackDelivered :code="code()" :order="order()" @changed="refreshTracking()" />
           <TrackOrderSupport :code="code()" :order="order()" @changed="refreshTracking()" />
 
-          <p :if="order().cancellationPayment === 'none' && !order().cancellationRefund?.walletRestored" class="mt-2 text-[14px]" style="color: var(--ink-soft)">{{ t('tracking.cancelled_no_payment') }}</p>
-          <p :if="order().cancellationPayment === 'pending'" role="status" class="mt-2 text-[14px]" style="color: var(--ink-soft)">{{ t('tracking.cancelled_payment_pending') }}</p>
-          <p :if="order().cancellationPayment === 'refunded' || order().cancellationRefund?.walletRestored" role="status" class="mt-2 text-[14px]" style="color: var(--ink-soft)">
+          <p :if="order().cancellationPayment === 'none' && !order().cancellationRefund?.walletRestored" class="mt-2 text-[14px] web-text-ink-soft">{{ t('tracking.cancelled_no_payment') }}</p>
+          <p :if="order().cancellationPayment === 'pending'" role="status" class="mt-2 text-[14px] web-text-ink-soft">{{ t('tracking.cancelled_payment_pending') }}</p>
+          <p :if="order().cancellationPayment === 'refunded' || order().cancellationRefund?.walletRestored" role="status" class="mt-2 text-[14px] web-text-ink-soft">
             <span :if="cancellationRefundTender() === 'mixed'">{{ t('tracking.cancelled_card_and_wallet_refunded') }}</span>
             <span :if="cancellationRefundTender() === 'wallet'">{{ t('tracking.cancelled_wallet_restored') }}</span>
             <span :if="cancellationRefundTender() === 'card'">{{ t('tracking.cancelled_payment_refunded') }}</span>
             <span :if="cancellationRefundTender() === null">{{ t('tracking.cancelled_refund_complete') }}</span>
           </p>
-          <p :if="order().cancellationPayment === 'review'" role="status" class="mt-2 text-[14px]" style="color: var(--ink-soft)">{{ t('tracking.cancelled_payment_review') }}</p>
+          <p :if="order().cancellationPayment === 'review'" role="status" class="mt-2 text-[14px] web-text-ink-soft">{{ t('tracking.cancelled_payment_review') }}</p>
 
           {{-- What was agreed about the door, and the few things that can
             still be done about this order. --}}
           <section :if="!cancelled() && !order().csaBox" class="order-card mt-6" aria-labelledby="order-details-heading">
-            <p id="order-details-heading" class="text-[13px]" style="color: var(--ink-soft)">
+            <p id="order-details-heading" class="text-[13px] web-text-ink-soft">
               <span :if="order().delivery">{{ t('tracking.delivery_details') }}</span>
               <span :if="!order().delivery">{{ t('tracking.order_details') }}</span>
             </p>
             <p :if="order().delivery" class="mt-0.5 font-semibold leading-snug text-[17px]">{{ dropoffLabel(order().delivery.dropoffOption) }}<span :if="order().deliveryAddress">, {{ order().deliveryAddress }}</span></p>
             <p :if="isPickup() && order().business" class="mt-0.5 font-semibold leading-snug text-[17px]">{{ order().business.address }}</p>
-            <p :if="order().delivery && order().delivery.instructions" class="mt-1 text-[14px] whitespace-pre-line" style="color: var(--ink-soft)">{{ order().delivery.instructions }}</p>
+            <p :if="order().delivery && order().delivery.instructions" class="mt-1 text-[14px] whitespace-pre-line web-text-ink-soft">{{ order().delivery.instructions }}</p>
 
-            <ul :if="order().items.length" class="mt-3 space-y-1 text-[14px]" style="color: var(--ink-soft)">
+            <ul :if="order().items.length" class="mt-3 space-y-1 text-[14px] web-text-ink-soft">
               <li :for="item in order().items" x-cloak class="flex gap-3"><span class="w-7 tabular-nums">{{ item.quantity }}x</span><span>{{ item.name }}</span></li>
             </ul>
 
@@ -169,9 +167,9 @@ const canonicalPath = '/track'
           {{-- Screenshot 7 (upgraded for Tipami): "While you wait..." local loyalty & referral card (zero third-party ads) --}}
           <section :if="!cancelled() && !delivered()" class="mt-6" aria-labelledby="while-you-wait-heading" data-testid="tracking-while-you-wait">
             <h2 id="while-you-wait-heading" class="mb-3 font-bold text-[18px] tracking-[-0.02em]">{{ t('order_flow.tracking_while_you_wait_generic') }}</h2>
-            <div class="p-5 rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
+            <div class="p-5 rounded-2xl web-bg-paper-raised web-bordered-panel">
               <p class="font-bold text-[17px] tracking-[-0.02em]">{{ t('order_flow.tracking_wait_loyalty_title') }}</p>
-              <p class="mt-1.5 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ t('order_flow.tracking_wait_loyalty_body') }}</p>
+              <p class="mt-1.5 leading-relaxed text-[14px] web-text-ink-soft">{{ t('order_flow.tracking_wait_loyalty_body') }}</p>
               <div class="flex flex-wrap gap-2 mt-4">
                 <StxLink to="/account" class="font-semibold pill">{{ t('order_flow.tracking_wait_loyalty_cta') }}</StxLink>
                 <StxLink to="/discover?rescue=1" class="pill">{{ t('tipami_features.rescue_tab') }}</StxLink>
@@ -187,44 +185,44 @@ const canonicalPath = '/track'
             @click="privacyOpen.set(true)"
             data-testid="tracking-privacy-trigger"
           >
-            <i class="shrink-0 h-5 w-5 i-hugeicons-lock" style="color: var(--ink)" aria-hidden="true"></i>
+            <i class="shrink-0 h-5 w-5 i-hugeicons-lock web-text-ink" aria-hidden="true"></i>
             <span class="flex-1 min-w-0">
               <span class="block font-semibold text-[15px]">{{ t('order_flow.tracking_privacy_title') }}</span>
-              <span class="block text-[13.5px]" style="color: var(--ink-soft)">{{ t('order_flow.tracking_privacy_sub') }}</span>
+              <span class="block text-[13.5px] web-text-ink-soft">{{ t('order_flow.tracking_privacy_sub') }}</span>
             </span>
-            <i class="shrink-0 h-4 w-4 i-hugeicons-arrow-right-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+            <i class="shrink-0 h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
           </button>
 
-          <dl class="mt-8 pt-6 space-y-2 text-[14px] border-t" style="border-color: var(--line)">
+          <dl class="mt-8 pt-6 space-y-2 text-[14px] border-t web-border-line">
             <div :if="order().scheduledFor" class="flex gap-4 justify-between">
-              <dt style="color: var(--ink-soft)">
+              <dt class="web-text-ink-soft">
                 <span :if="isPickup()">{{ t('checkout.scheduled_for') }}</span>
                 <span :if="!isPickup()">{{ t('checkout.courier_handoff') }}</span>
               </dt>
               <dd class="text-right"><time :datetime="order().scheduledFor">{{ scheduledTimeLabel(order().scheduledFor, order().timeZone) }}</time></dd>
             </div>
             <div :if="isPickup() && order().business" class="flex gap-4 justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('tracking.pickup_address') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('tracking.pickup_address') }}</dt>
               <dd class="text-right">{{ order().business.address }}</dd>
             </div>
             <div :if="order().courier" class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('tracking.courier') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('tracking.courier') }}</dt>
               <dd>{{ order().courier.name }}</dd>
             </div>
             <div :if="order().deliveryAddress" class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('tracking.to') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('tracking.to') }}</dt>
               <dd>{{ order().deliveryAddress }}</dd>
             </div>
             <div :if="order().tipCents" class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('order.tip') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('order.tip') }}</dt>
               <dd class="tabular-nums">{{ money(order().tipCents, order().currency) }}</dd>
             </div>
             <div :if="!order().csaBox" class="flex justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('tracking.total') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('tracking.total') }}</dt>
               <dd class="tabular-nums">{{ money(order().totalCents, order().currency) }}</dd>
             </div>
             <div :if="order().csaBox" class="flex gap-3 justify-between">
-              <dt style="color: var(--ink-soft)">{{ t('shares.box') }}</dt>
+              <dt class="web-text-ink-soft">{{ t('shares.box') }}</dt>
               <dd class="text-right">{{ order().csaBox.planName }}</dd>
             </div>
           </dl>
@@ -278,9 +276,9 @@ const canonicalPath = '/track'
           <input id="tracked-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" :value="deliveryDraft().phone" @input="setDeliveryDraft('phone', $event.target.value)" class="mt-1 checkout-input">
         </label>
         <p class="mt-4 text-[13px]">{{ t('order_photos.instruction_title') }}</p>
-        <p class="mb-2 text-[13px]" style="color: var(--ink-soft)">{{ t('order_photos.instruction_hint') }}</p>
+        <p class="mb-2 text-[13px] web-text-ink-soft">{{ t('order_photos.instruction_hint') }}</p>
         <OrderPhotoPicker :code="code()" kind="instruction" :photos="instructionPhotos()" :editable="deliveryEditable()" @changed="refreshTracking()" />
-        <p :if="deliveryDraft().error" role="alert" class="mt-3 text-[13px]" style="color: var(--accent)">{{ deliveryDraft().error }}</p>
+        <p :if="deliveryDraft().error" role="alert" class="mt-3 text-[13px] web-text-accent">{{ deliveryDraft().error }}</p>
         <button type="button" @click="saveDelivery()" :disabled="deliveryDraft().saving" class="mt-4 w-full storefront-cta">{{ t('checkout.done') }}</button>
       </div>
     </Drawer>
@@ -297,12 +295,12 @@ const canonicalPath = '/track'
           <i class="h-5 w-5 i-hugeicons-lock" aria-hidden="true"></i>
           <p class="checkout-sheet-title">{{ t('order_flow.tracking_privacy_title') }}</p>
         </div>
-        <p class="mt-2 text-[14px]" style="color: var(--ink-soft)">{{ t('order_flow.tracking_privacy_sub') }}</p>
+        <p class="mt-2 text-[14px] web-text-ink-soft">{{ t('order_flow.tracking_privacy_sub') }}</p>
         <ul class="mt-4 space-y-3 text-[14px]">
-          <li class="flex gap-2.5 items-start"><i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-location-01" style="color: var(--accent)" aria-hidden="true"></i><span>{{ t('order_flow.tracking_privacy_point_address') }}</span></li>
-          <li class="flex gap-2.5 items-start"><i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-call" style="color: var(--accent)" aria-hidden="true"></i><span>{{ t('order_flow.tracking_privacy_point_phone') }}</span></li>
-          <li class="flex gap-2.5 items-start"><i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-clock-01" style="color: var(--accent)" aria-hidden="true"></i><span>{{ t('order_flow.tracking_privacy_point_expiry') }}</span></li>
-          <li class="flex gap-2.5 items-start"><i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-shield-01" style="color: var(--accent)" aria-hidden="true"></i><span>{{ t('order_flow.tracking_privacy_point_payment') }}</span></li>
+          <li class="flex gap-2.5 items-start"><i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-location-01 web-text-accent" aria-hidden="true"></i><span>{{ t('order_flow.tracking_privacy_point_address') }}</span></li>
+          <li class="flex gap-2.5 items-start"><i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-call web-text-accent" aria-hidden="true"></i><span>{{ t('order_flow.tracking_privacy_point_phone') }}</span></li>
+          <li class="flex gap-2.5 items-start"><i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-clock-01 web-text-accent" aria-hidden="true"></i><span>{{ t('order_flow.tracking_privacy_point_expiry') }}</span></li>
+          <li class="flex gap-2.5 items-start"><i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-shield-01 web-text-accent" aria-hidden="true"></i><span>{{ t('order_flow.tracking_privacy_point_payment') }}</span></li>
         </ul>
         <button type="button" @click="privacyOpen.set(false)" class="mt-5 w-full storefront-cta">{{ t('checkout.done') }}</button>
       </div>

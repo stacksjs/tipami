@@ -90,16 +90,16 @@ effect(() => {
 </script>
 
 <template>
-  <section :if="status()" data-i18n-strings="{{ kitchenBarStrings }}" class="mt-6 p-4 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+  <section :if="status()" data-i18n-strings="{{ kitchenBarStrings }}" class="mt-6 p-4 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
     <div class="flex flex-wrap gap-3 items-center justify-between">
       <div class="flex gap-2.5 items-center">
-        <i class="h-5 w-5 i-hugeicons-clock-01" style="color: var(--accent)" aria-hidden="true"></i>
+        <i class="h-5 w-5 i-hugeicons-clock-01 web-text-accent" aria-hidden="true"></i>
         <div>
           <p class="font-semibold text-[14px]">
-            <span :if="status()?.ordersPaused" style="color: var(--accent)">{{ t('kitchen_bar.orders_paused') }}</span>
+            <span :if="status()?.ordersPaused" class="web-text-accent">{{ t('kitchen_bar.orders_paused') }}</span>
             <span :if="!status()?.ordersPaused">{{ liveLabel() }}</span>
           </p>
-          <p class="text-[12px]" style="color: var(--ink-soft)">
+          <p class="text-[12px] web-text-ink-soft">
             <span :if="status()?.ordersPaused">{{ t('kitchen_bar.paused_hint') }}</span>
             <span :if="!status()?.ordersPaused">{{ breakdownLabel() }}</span>
           </p>
@@ -153,6 +153,6 @@ effect(() => {
       </div>
     </div>
 
-    <p :if="notice()" role="status" class="mt-2 text-[12px]" style="color: var(--ink-soft)">{{ notice() }}</p>
+    <p :if="notice()" role="status" class="mt-2 text-[12px] web-text-ink-soft">{{ notice() }}</p>
   </section>
 </template>

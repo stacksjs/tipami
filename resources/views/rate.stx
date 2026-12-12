@@ -62,7 +62,7 @@ const canonicalPath = '/rate'
         {{-- What this page's own script writes, already translated. --}}
         <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
-        <p :if="phase() === 'loading'" role="status" class="text-[15px]" style="color: var(--ink-soft)">{{ t('rating.looking') }}</p>
+        <p :if="phase() === 'loading'" role="status" class="text-[15px] web-text-ink-soft">{{ t('rating.looking') }}</p>
         <p :if="phase() === 'missing'" class="text-[15px]">{{ t('rating.no_code') }} <StxLink class="underline underline-offset-4" to="/orders">{{ t('rating.your_orders') }}</StxLink></p>
         <p :if="phase() === 'refused'" role="alert" class="text-[15px]">{{ notice() }}</p>
 
@@ -71,9 +71,9 @@ const canonicalPath = '/rate'
           <header class="flex gap-4 items-start justify-between">
             <div class="min-w-0">
               <h1 class="font-semibold leading-tight text-[clamp(1.75rem,4.5vw,2.5rem)] tracking-[-0.035em]">{{ t('rating.title') }}</h1>
-              <p class="mt-1 text-[15px]" style="color: var(--ink-soft)">{{ rating().business.name }} · <time :datetime="rating().deliveredAt">{{ deliveredLabel() }}</time></p>
+              <p class="mt-1 text-[15px] web-text-ink-soft">{{ rating().business.name }} · <time :datetime="rating().deliveredAt">{{ deliveredLabel() }}</time></p>
             </div>
-            <span class="flex flex-none items-center justify-center h-14 w-14 rounded-full cover" :style="'--h: ' + rating().business.hue + '; --h2: ' + rating().business.hueEnd">
+            <span class="flex flex-none items-center justify-center h-14 w-14 rounded-full cover" :data-hue="rating().business.hue" :data-hue-end="rating().business.hueEnd">
               <i class="h-6 w-6 cover-mark" :class="rating().business.iconClass" aria-hidden="true"></i>
             </span>
           </header>
@@ -103,9 +103,9 @@ const canonicalPath = '/rate'
             <p class="rate-question">{{ beforeDiscountsLine() }}</p>
             <div class="flex flex-wrap gap-x-4 gap-y-2 items-center mt-4">
               <a :href="tipHref()" class="pill">
-                <i class="h-4 w-4 i-hugeicons-coins-01" style="color: var(--accent)" aria-hidden="true"></i>{{ tipButton() }}
+                <i class="h-4 w-4 i-hugeicons-coins-01 web-text-accent" aria-hidden="true"></i>{{ tipButton() }}
               </a>
-              <p class="tabular-nums text-[14px]" style="color: var(--ink-soft)">{{ tipLine() }}</p>
+              <p class="tabular-nums text-[14px] web-text-ink-soft">{{ tipLine() }}</p>
             </div>
           </section>
 
@@ -122,7 +122,7 @@ const canonicalPath = '/rate'
               </label>
             </div>
 
-            <p :if="form().stars > 0" class="mt-3 text-[14px]" style="color: var(--ink-soft)">{{ t('rating.tags_hint') }}</p>
+            <p :if="form().stars > 0" class="mt-3 text-[14px] web-text-ink-soft">{{ t('rating.tags_hint') }}</p>
             <div :if="form().stars > 0" class="rate-chips" role="group" aria-labelledby="rate-store-title">
               <button :for="tag in storeTagChoices()" x-cloak type="button" @click="toggleStoreTag(tag.key)" :aria-pressed="tag.on" class="pill">{{ tag.label }}</button>
             </div>
@@ -137,7 +137,7 @@ const canonicalPath = '/rate'
 
             <ul class="mt-2 checkout-lines">
               <li :for="item in rating().items" x-cloak class="flex gap-3 items-center py-3">
-                <div class="flex flex-none items-center justify-center h-14 w-14 rounded-[0.85rem] cover" :data-blur="item.photoBlur" :style="'--h: ' + rating().business.hue + '; --h2: ' + rating().business.hueEnd">
+                <div class="flex flex-none items-center justify-center h-14 w-14 rounded-[0.85rem] cover" :data-blur="item.photoBlur" :data-hue="rating().business.hue" :data-hue-end="rating().business.hueEnd">
                   <i class="h-5 w-5 cover-mark" :class="item.iconClass" aria-hidden="true"></i>
                   <img :if="item.photo" class="cover-photo" :src="item.photo" alt="" loading="lazy" decoding="async" width="400" height="280">
                 </div>
@@ -170,14 +170,14 @@ const canonicalPath = '/rate'
               <input type="file" accept="image/*" multiple class="sr-only" @change="pickPhotos($event)">
               <i class="h-4 w-4 i-hugeicons-camera-01" aria-hidden="true"></i>{{ t('rating.photos_add') }}
             </label>
-            <p :if="form().uploading" role="status" class="mt-4 text-[14px]" style="color: var(--ink-soft)">{{ t('rating.uploading') }}</p>
-            <p :if="form().photoError" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ form().photoError }}</p>
+            <p :if="form().uploading" role="status" class="mt-4 text-[14px] web-text-ink-soft">{{ t('rating.uploading') }}</p>
+            <p :if="form().photoError" role="alert" class="mt-2 text-[13px] web-text-accent">{{ form().photoError }}</p>
           </section>
 
-          <p class="mt-8 leading-relaxed text-[13px]" style="color: var(--ink-soft)">{{ t('rating.terms_prefix') }} <StxLink class="underline underline-offset-4" to="/terms">{{ t('rating.terms_link') }}</StxLink>{{ t('rating.terms_suffix') }}</p>
+          <p class="mt-8 leading-relaxed text-[13px] web-text-ink-soft">{{ t('rating.terms_prefix') }} <StxLink class="underline underline-offset-4" to="/terms">{{ t('rating.terms_link') }}</StxLink>{{ t('rating.terms_suffix') }}</p>
 
           <div class="rate-foot">
-            <p :if="form().error" role="alert" class="mb-2 text-[13px] text-center" style="color: var(--accent)">{{ form().error }}</p>
+            <p :if="form().error" role="alert" class="mb-2 text-[13px] text-center web-text-accent">{{ form().error }}</p>
             <button type="submit" :disabled="!canSubmit()" class="w-full storefront-cta">
               <span :if="form().saving">{{ t('rating.submitting') }}</span>
               <span :if="!form().saving">{{ t('rating.submit') }}</span>
@@ -188,12 +188,12 @@ const canonicalPath = '/rate'
         {{-- Said, and saved. The page now shows the answer back. --}}
         <section :if="phase() === 'done' && rating()" aria-labelledby="rate-done-title" data-rate-done>
           <h1 id="rate-done-title" class="font-semibold leading-tight text-[clamp(1.75rem,4.5vw,2.5rem)] tracking-[-0.035em]">{{ t('rating.thanks_title') }}</h1>
-          <p class="mt-2 leading-relaxed text-[15px]" style="color: var(--ink-soft)">{{ thanksLine() }}</p>
+          <p class="mt-2 leading-relaxed text-[15px] web-text-ink-soft">{{ thanksLine() }}</p>
 
           <div :if="rating().rated" class="order-card mt-6">
-            <p class="text-[13px]" style="color: var(--ink-soft)">{{ t('rating.your_rating') }} · {{ rating().business.name }}</p>
-            <p class="mt-1 text-[22px] tracking-[0.12em]" style="color: var(--accent)" :aria-label="rating().rated.stars + ' / 5'">{{ givenStars() }}</p>
-            <ul :if="givenTags().length" class="rate-chips" style="margin-top: .6rem">
+            <p class="text-[13px] web-text-ink-soft">{{ t('rating.your_rating') }} · {{ rating().business.name }}</p>
+            <p class="mt-1 text-[22px] tracking-[0.12em] web-text-accent" :aria-label="rating().rated.stars + ' / 5'">{{ givenStars() }}</p>
+            <ul :if="givenTags().length" class="rate-chips mt-[.6rem]">
               <li :for="tag in givenTags()" x-cloak class="rate-chip-said">{{ tag }}</li>
             </ul>
             <p :if="rating().rated.body" class="mt-3 leading-relaxed text-[15px] whitespace-pre-line">{{ rating().rated.body }}</p>

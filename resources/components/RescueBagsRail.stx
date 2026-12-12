@@ -103,15 +103,15 @@ void loadBags()
     @if (!hideHeading)
       <div class="rescue-rail-head">
         <h2 class="storefront-heading">{{ titleText }}</h2>
-        <p class="mt-1.5 text-[14px]" style="color: var(--ink-soft)">{{ ledeText }}</p>
+        <p class="mt-1.5 text-[14px] web-text-ink-soft">{{ ledeText }}</p>
       </div>
     @endif
 
-    <p :if="loaded() && bags().length === 0" x-cloak class="py-6 text-[14px]" style="color: var(--ink-soft)">{{ emptyText }}</p>
+    <p :if="loaded() && bags().length === 0" x-cloak class="py-6 text-[14px] web-text-ink-soft">{{ emptyText }}</p>
 
     <div :if="bags().length > 0" x-cloak class="rescue-grid">
       <article :for="bag in bags()" :key="bag.id" class="rescue-grid-card">
-        <div class="rescue-grid-media" :style="'background: linear-gradient(135deg, hsl(' + bag.hue + ', 55%, 45%), hsl(' + bag.hueEnd + ', 60%, 35%))'">
+        <div class="rescue-grid-media" :data-hue="bag.hue" :data-hue-end="bag.hueEnd">
           <img :if="bag.photo" :src="bag.photo" :alt="bag.businessName" loading="lazy" decoding="async" />
           <span class="rescue-grid-badge">-{{ bag.savingsPercent }}%</span>
           <span class="rescue-grid-stock">{{ bag.quantityRemaining > 0 ? `${bag.quantityRemaining} left` : soldOutBtnText }}</span>

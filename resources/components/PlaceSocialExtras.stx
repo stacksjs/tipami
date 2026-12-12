@@ -71,36 +71,35 @@ void load()
     <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
     <section :if="checkins().length > 0" aria-labelledby="place-checkins-heading">
-      <h2 id="place-checkins-heading" class="font-semibold text-[13px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">
+      <h2 id="place-checkins-heading" class="font-semibold text-[13px] tracking-[0.14em] uppercase web-text-ink-soft">
         {{ strRecentCheckins }}
       </h2>
       <ul class="grid gap-3 sm:grid-cols-2 mt-3">
         <li
           :for="entry in checkins()"
           :key="entry.id"
-          class="flex gap-3 items-start p-4 rounded-2xl"
-          style="background: var(--paper-raised); border: 1px solid var(--line)"
+          class="flex gap-3 items-start p-4 rounded-2xl web-bg-paper-raised web-bordered-panel"
         >
-          <a :if="entry.person.handle" :href="personPath(entry.person.handle)" class="flex-none person-mark person-mark-small" :style="'--h: ' + entry.person.hue">{{ entry.person.initials }}</a>
-          <span :if="!entry.person.handle" class="flex-none person-mark person-mark-small" :style="'--h: ' + entry.person.hue" aria-hidden="true">{{ entry.person.initials }}</span>
+          <a :if="entry.person.handle" :href="personPath(entry.person.handle)" class="flex-none person-mark person-mark-small" :data-hue="entry.person.hue">{{ entry.person.initials }}</a>
+          <span :if="!entry.person.handle" class="flex-none person-mark person-mark-small" :data-hue="entry.person.hue" aria-hidden="true">{{ entry.person.initials }}</span>
           <div class="flex-1 min-w-0">
             <div class="flex gap-2 items-baseline justify-between">
               <a :if="entry.person.handle" :href="personPath(entry.person.handle)" class="font-semibold text-[14px] truncate hover:underline">{{ entry.person.name }}</a>
               <strong :if="!entry.person.handle" class="font-semibold text-[14px] truncate">{{ entry.person.name }}</strong>
-              <span class="flex-none text-[11.5px]" style="color: var(--ink-soft)">{{ whenLabel(entry.createdAt) }}</span>
+              <span class="flex-none text-[11.5px] web-text-ink-soft">{{ whenLabel(entry.createdAt) }}</span>
             </div>
-            <p :if="entry.dishName" class="inline-flex gap-1 items-center mt-1.5 px-2.5 py-0.5 font-semibold text-[11.5px] rounded-full" style="background: var(--accent-soft); color: var(--action)">
+            <p :if="entry.dishName" class="inline-flex gap-1 items-center mt-1.5 px-2.5 py-0.5 font-semibold text-[11.5px] rounded-full web-bg-accent-soft web-text-action">
               <i class="h-3 w-3 i-hugeicons-restaurant-01" aria-hidden="true"></i>
               <span>{{ entry.dishName }}</span>
             </p>
-            <p :if="entry.note" class="mt-1.5 leading-snug text-[13px]" style="color: var(--ink-soft)">{{ entry.note }}</p>
+            <p :if="entry.note" class="mt-1.5 leading-snug text-[13px] web-text-ink-soft">{{ entry.note }}</p>
           </div>
         </li>
       </ul>
     </section>
 
     <section :if="featuredLists().length > 0" aria-labelledby="place-lists-heading">
-      <h2 id="place-lists-heading" class="font-semibold text-[13px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">
+      <h2 id="place-lists-heading" class="font-semibold text-[13px] tracking-[0.14em] uppercase web-text-ink-soft">
         {{ strFeaturedLists }}
       </h2>
       <div class="grid gap-3 sm:grid-cols-2 mt-3">
@@ -108,18 +107,17 @@ void load()
           :for="list in featuredLists()"
           :key="list.slug"
           :href="listPath(list.slug)"
-          class="flex flex-col gap-2 p-4 rounded-2xl duration-300 transition-transform hover:-translate-y-0.5"
-          style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)"
+          class="flex flex-col gap-2 p-4 rounded-2xl duration-300 transition-transform hover:-translate-y-0.5 web-bg-paper-raised web-bordered-panel web-shadow-rest"
         >
-          <div class="flex gap-2 items-center justify-between text-[12px]" style="color: var(--ink-soft)">
+          <div class="flex gap-2 items-center justify-between text-[12px] web-text-ink-soft">
             <span>{{ list.city || listCountLabel(list.itemCount) }}</span>
             <span>{{ listCountLabel(list.itemCount) }}</span>
           </div>
           <h3 class="font-semibold leading-snug text-[15px]">{{ list.title }}</h3>
-          <p :if="list.recommendedDish" class="font-semibold text-[12.5px]" style="color: var(--action)">{{ dishHint(list.recommendedDish) }}</p>
-          <p :if="list.note" class="line-clamp-2 text-[13px]" style="color: var(--ink-soft)">{{ list.note }}</p>
-          <div class="flex gap-2 items-center mt-auto pt-1 text-[12.5px]" style="color: var(--ink-soft)">
-            <span class="person-mark person-mark-small" :style="'--h: ' + list.authorHue" aria-hidden="true">{{ list.authorInitials }}</span>
+          <p :if="list.recommendedDish" class="font-semibold text-[12.5px] web-text-action">{{ dishHint(list.recommendedDish) }}</p>
+          <p :if="list.note" class="line-clamp-2 text-[13px] web-text-ink-soft">{{ list.note }}</p>
+          <div class="flex gap-2 items-center mt-auto pt-1 text-[12.5px] web-text-ink-soft">
+            <span class="person-mark person-mark-small" :data-hue="list.authorHue" aria-hidden="true">{{ list.authorInitials }}</span>
             <span class="truncate">{{ byline(list.authorName) }}</span>
           </div>
         </a>

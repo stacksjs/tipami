@@ -85,15 +85,15 @@ effect(() => {
 </script>
 
 <template>
-  <section class="mb-8 p-5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+  <section class="mb-8 p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
     <div class="flex flex-wrap gap-3 items-center justify-between">
       <div class="flex gap-3 items-center">
-        <span class="inline-flex items-center justify-center h-10 w-10 rounded-xl" style="background: var(--accent-soft); color: var(--action)">
+        <span class="inline-flex items-center justify-center h-10 w-10 rounded-xl web-bg-accent-soft web-text-action">
           <i class="h-5 w-5 i-hugeicons-clock-01" aria-hidden="true"></i>
         </span>
         <div>
           <p class="font-semibold text-[15px]">{{ say('storefront_refresh.waitlist_title', 'Table waitlist') }}</p>
-          <p class="text-[13px]" style="color: var(--ink-soft)">
+          <p class="text-[13px] web-text-ink-soft">
             {{ queueLabel() }}
           </p>
         </div>
@@ -104,13 +104,13 @@ effect(() => {
       </button>
     </div>
 
-    <p :if="joined()" role="status" class="mt-3 px-4 py-2.5 font-medium text-[13px] rounded-xl" style="background: var(--mint); color: var(--mint-ink)">
+    <p :if="joined()" role="status" class="mt-3 px-4 py-2.5 font-medium text-[13px] rounded-xl web-bg-mint web-text-mint-ink">
       {{ joinedLabel() }}
     </p>
 
-    <form :if="open() && !joined()" class="grid gap-3 sm:grid-cols-3 mt-4 pt-4 border-t" style="border-color: var(--line)" @submit.prevent="submitWaitlist()">
+    <form :if="open() && !joined()" class="grid gap-3 sm:grid-cols-3 mt-4 pt-4 border-t web-border-line" @submit.prevent="submitWaitlist()">
       <label class="text-[12px]">
-        <span style="color: var(--ink-soft)">{{ say('storefront_refresh.waitlist_name', 'Your name') }}</span>
+        <span class="web-text-ink-soft">{{ say('storefront_refresh.waitlist_name', 'Your name') }}</span>
         <input
           type="text"
           required
@@ -119,13 +119,12 @@ effect(() => {
           minlength="2"
           maxlength="80"
           autocomplete="name"
-          class="mt-1 px-3.5 py-2 w-full text-[14px] rounded-xl"
-          style="background: var(--paper); border: 1px solid var(--line)"
+          class="mt-1 px-3.5 py-2 w-full text-[14px] rounded-xl web-bg-paper web-bordered-panel"
         >
       </label>
 
       <label class="text-[12px]">
-        <span style="color: var(--ink-soft)">{{ say('storefront_refresh.waitlist_size', 'Party size') }}</span>
+        <span class="web-text-ink-soft">{{ say('storefront_refresh.waitlist_size', 'Party size') }}</span>
         <input
           type="number"
           min="1"
@@ -133,8 +132,7 @@ effect(() => {
           required
           :value="partySize()"
           @input="partySize.set(Number($event.target.value))"
-          class="mt-1 px-3.5 py-2 w-full text-[14px] rounded-xl"
-          style="background: var(--paper); border: 1px solid var(--line)"
+          class="mt-1 px-3.5 py-2 w-full text-[14px] rounded-xl web-bg-paper web-bordered-panel"
         >
       </label>
 
@@ -145,6 +143,6 @@ effect(() => {
       </div>
     </form>
 
-    <p :if="error()" role="alert" class="mt-2 text-[13px]" style="color: var(--action)">{{ error() }}</p>
+    <p :if="error()" role="alert" class="mt-2 text-[13px] web-text-action">{{ error() }}</p>
   </section>
 </template>

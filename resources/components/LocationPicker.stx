@@ -22,27 +22,25 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
   <button
     ref="pickerButton"
     type="button"
-    class="inline-flex gap-1.5 items-center px-3 min-h-11 font-semibold text-[13.5px] rounded-full transition-colors cursor-pointer"
-    style="background: var(--paper-sunken); color: var(--ink); border: 1px solid var(--line)"
+    class="inline-flex gap-1.5 items-center px-3 min-h-11 font-semibold text-[13.5px] rounded-full transition-colors cursor-pointer web-bg-paper-sunken web-text-ink web-bordered-panel"
     :aria-expanded="open() ? 'true' : 'false'"
     aria-haspopup="dialog"
     @click="toggleOpen()"
   >
-    <i class="flex-none h-4 w-4 i-hugeicons-location-01" style="color: var(--action)" aria-hidden="true"></i>
+    <i class="flex-none h-4 w-4 i-hugeicons-location-01 web-text-action" aria-hidden="true"></i>
     <span class="max-w-[140px] truncate">{{ selectedLabel() }}</span>
-    <i class="flex-none h-3.5 w-3.5 i-hugeicons-arrow-down-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+    <i class="flex-none h-3.5 w-3.5 i-hugeicons-arrow-down-01 web-text-ink-soft" aria-hidden="true"></i>
   </button>
 
   <div
     :if="open()"
     x-cloak
-    class="absolute left-0 top-full z-50 mt-2 p-3 max-w-[90vw] w-[320px] rounded-2xl shadow-xl"
-    style="background: var(--paper-raised); border: 1px solid var(--line)"
+    class="absolute left-0 top-full z-50 mt-2 p-3 max-w-[90vw] w-[320px] rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel"
     role="dialog"
     aria-label="{{ t('location.pick_city') }}"
   >
-    <div class="flex gap-2 items-center px-3 py-2 rounded-xl" style="background: var(--paper-sunken); border: 1px solid var(--line)">
-      <i class="flex-none h-4 w-4 i-hugeicons-search-01" style="color: var(--ink-soft)" aria-hidden="true"></i>
+    <div class="flex gap-2 items-center px-3 py-2 rounded-xl web-bg-paper-sunken web-bordered-panel">
+      <i class="flex-none h-4 w-4 i-hugeicons-search-01 web-text-ink-soft" aria-hidden="true"></i>
       <input
         ref="citySearch"
         type="search"
@@ -57,8 +55,7 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
 
     <button
       type="button"
-      class="flex gap-2 items-center mt-2 px-3 py-2 min-h-11 w-full font-semibold text-[13px] text-left rounded-xl transition-colors cursor-pointer"
-      style="background: var(--accent-soft); color: var(--accent)"
+      class="flex gap-2 items-center mt-2 px-3 py-2 min-h-11 w-full font-semibold text-[13px] text-left rounded-xl transition-colors cursor-pointer web-bg-accent-soft web-text-accent"
       :disabled="locating() || choosing()"
       @click="useMyLocation()"
     >
@@ -66,35 +63,33 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
       <span>{{ locating() ? locatingLabel : nearMeLabel }}</span>
     </button>
 
-    <p :if="locationError()" role="alert" class="mt-2 px-1 text-[12px]" style="color: var(--accent)">{{ locationError() }}</p>
+    <p :if="locationError()" role="alert" class="mt-2 px-1 text-[12px] web-text-accent">{{ locationError() }}</p>
 
     <div class="overflow-y-auto mt-2.5 space-y-1 max-h-64" aria-live="polite">
-      <div :if="loading()" class="px-2 py-3 text-[12.5px]" style="color: var(--ink-soft)">
+      <div :if="loading()" class="px-2 py-3 text-[12.5px] web-text-ink-soft">
         {{ t('location.locating') }}
       </div>
       <button
         :for="item in options()"
         :key="item.slug + '-' + item.countryCode + '-' + item.latitude"
         type="button"
-        class="flex gap-2.5 items-center justify-between px-3 py-2 min-h-11 w-full text-left rounded-xl hover:opacity-85 transition-opacity cursor-pointer"
-        style="background: var(--paper)"
+        class="flex gap-2.5 items-center justify-between px-3 py-2 min-h-11 w-full text-left rounded-xl hover:opacity-85 transition-opacity cursor-pointer web-bg-paper"
         :disabled="choosing()"
         @click="choose(item)"
       >
         <span class="min-w-0">
-          <span class="block font-semibold text-[13.5px] truncate" style="color: var(--ink)">{{ item.name }}</span>
-          <span class="block text-[11.5px] truncate" style="color: var(--ink-soft)">{{ item.subtitle || item.countryName }}</span>
+          <span class="block font-semibold text-[13.5px] truncate web-text-ink">{{ item.name }}</span>
+          <span class="block text-[11.5px] truncate web-text-ink-soft">{{ item.subtitle || item.countryName }}</span>
         </span>
         <span
           :if="item.listingCount > 0"
-          class="shrink-0 px-2 py-0.5 font-semibold tabular-nums text-[11px] rounded-full"
-          style="background: var(--paper-sunken); color: var(--ink-soft)"
+          class="shrink-0 px-2 py-0.5 font-semibold tabular-nums text-[11px] rounded-full web-bg-paper-sunken web-text-ink-soft"
         >
           {{ item.listingCount }}
         </span>
       </button>
 
-      <p :if="!loading() && options().length === 0" class="px-2 py-3 text-[12.5px]" style="color: var(--ink-soft)">
+      <p :if="!loading() && options().length === 0" class="px-2 py-3 text-[12.5px] web-text-ink-soft">
         {{ t('location.no_city_match') }}
       </p>
     </div>

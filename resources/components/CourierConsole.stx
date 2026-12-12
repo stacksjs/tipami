@@ -87,12 +87,12 @@ const operatorNothing = t('courier.not_a_courier')
           <div class="flex flex-wrap gap-2 items-center mb-1.5">
             <span
               class="inline-flex gap-1.5 items-center px-2.5 py-1 font-semibold text-[11px] tracking-[0.06em] uppercase rounded-full"
-              :style="online() ? 'background: var(--mint-soft); color: var(--mint-ink)' : 'background: var(--paper); border: 1px solid var(--line); color: var(--ink-soft)'"
+              :class="online() ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bg-paper web-bordered-panel web-text-ink-soft'"
             >
               <i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>
               <span>{{ online() ? t('courier_offer_extra.online') : t('courier_offer_extra.offline') }}</span>
             </span>
-            <span :if="vehicleLabel()" class="font-medium text-[12px]" style="color: var(--ink-soft)">{{ vehicleLabel() }}</span>
+            <span :if="vehicleLabel()" class="font-medium text-[12px] web-text-ink-soft">{{ vehicleLabel() }}</span>
           </div>
           <h1 class="font-semibold text-[clamp(1.7rem,4vw,2.25rem)] tracking-[-0.03em]">{{ view().courier.name }}</h1>
         </div>
@@ -105,51 +105,51 @@ const operatorNothing = t('courier.not_a_courier')
       </div>
     </div>
 
-    <p :if="error()" role="alert" class="mt-3 text-[13px]" style="color: var(--accent)">{{ error() }}</p>
+    <p :if="error()" role="alert" class="mt-3 text-[13px] web-text-accent">{{ error() }}</p>
 
-    <p :if="stopReported()" role="status" class="mt-3 text-[14px]" style="color: var(--ink-soft)">{{ t('courier.stop_reported') }}</p>
+    <p :if="stopReported()" role="status" class="mt-3 text-[14px] web-text-ink-soft">{{ t('courier.stop_reported') }}</p>
 
-    <p :if="offerError() === 'expired'" role="status" class="mt-3 text-[14px]" style="color: var(--ink-soft)">{{ t('courier.offer_expired') }}</p>
-    <p :if="offerError() === 'retry'" role="alert" class="mt-3 text-[14px]" style="color: var(--accent)">{{ t('courier.offer_retry') }}</p>
+    <p :if="offerError() === 'expired'" role="status" class="mt-3 text-[14px] web-text-ink-soft">{{ t('courier.offer_expired') }}</p>
+    <p :if="offerError() === 'retry'" role="alert" class="mt-3 text-[14px] web-text-accent">{{ t('courier.offer_retry') }}</p>
 
     <p role="status" class="sr-only">{{ activeOffer() ? say('courier.offer_title', 'New delivery offer') : '' }}</p>
 
-    <section :if="activeOffer()" aria-labelledby="delivery-offer-title" class="mt-6 p-6 rounded-[1.75rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+    <section :if="activeOffer()" aria-labelledby="delivery-offer-title" class="mt-6 p-6 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel">
       <div class="flex flex-wrap gap-2 items-center justify-between">
         <h2 id="delivery-offer-title" class="font-semibold text-[21px] tracking-[-0.02em]">{{ t('courier.offer_title') }}</h2>
         <div class="flex flex-wrap gap-1.5 items-center">
-          <span :if="activeOffer().priority" class="px-2.5 py-0.5 font-semibold text-[11px] rounded-full" style="background: var(--accent-soft); color: var(--accent)">{{ t('courier_offer_extra.priority') }}</span>
-          <span :if="activeOffer().isBatched" class="px-2.5 py-0.5 font-semibold text-[11px] rounded-full" style="border: 1px solid var(--line); color: var(--ink)">{{ t('courier_offer_extra.stacked_route') }}</span>
+          <span :if="activeOffer().priority" class="px-2.5 py-0.5 font-semibold text-[11px] rounded-full web-bg-accent-soft web-text-accent">{{ t('courier_offer_extra.priority') }}</span>
+          <span :if="activeOffer().isBatched" class="px-2.5 py-0.5 font-semibold text-[11px] rounded-full web-bordered-panel web-text-ink">{{ t('courier_offer_extra.stacked_route') }}</span>
         </div>
       </div>
 
       {{-- Upfront guaranteed pay breakdown (zero hidden tips) --}}
-      <div :if="activeOffer().guaranteedPayCents > 0" class="flex flex-wrap gap-4 items-baseline justify-between mt-4 p-4 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)">
+      <div :if="activeOffer().guaranteedPayCents > 0" class="flex flex-wrap gap-4 items-baseline justify-between mt-4 p-4 rounded-2xl web-bg-paper web-bordered-panel">
         <div>
-          <p class="font-medium text-[11px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">{{ t('courier_offer_extra.guaranteed_pay') }}</p>
-          <p class="mt-0.5 font-semibold tabular-nums text-[28px] tracking-[-0.02em]" style="color: var(--accent)">{{ money(activeOffer().guaranteedPayCents, activeOffer().currency || 'usd') }}</p>
+          <p class="font-medium text-[11px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('courier_offer_extra.guaranteed_pay') }}</p>
+          <p class="mt-0.5 font-semibold tabular-nums text-[28px] tracking-[-0.02em] web-text-accent">{{ money(activeOffer().guaranteedPayCents, activeOffer().currency || 'usd') }}</p>
         </div>
-        <div class="flex flex-wrap gap-x-4 gap-y-1 tabular-nums text-[13px]" style="color: var(--ink-soft)">
+        <div class="flex flex-wrap gap-x-4 gap-y-1 tabular-nums text-[13px] web-text-ink-soft">
           <span>{{ t('courier_offer_extra.fee_label') }} {{ money(activeOffer().deliveryFeeCents || 0, activeOffer().currency || 'usd') }}</span>
           <span>{{ t('courier_offer_extra.tip_label') }} {{ money(activeOffer().tipCents || 0, activeOffer().currency || 'usd') }}</span>
-          <span :if="activeOffer().peakIncentiveCents > 0" style="color: var(--accent)">+{{ money(activeOffer().peakIncentiveCents, activeOffer().currency || 'usd') }} {{ t('courier_offer_extra.peak_label') }}</span>
+          <span :if="activeOffer().peakIncentiveCents > 0" class="web-text-accent">+{{ money(activeOffer().peakIncentiveCents, activeOffer().currency || 'usd') }} {{ t('courier_offer_extra.peak_label') }}</span>
         </div>
       </div>
 
       <div class="flex flex-wrap gap-5 justify-between mt-4">
         <div class="min-w-0">
-          <p class="text-[14px]" style="color: var(--ink-soft)">{{ t('courier.offer_pickup') }}</p>
+          <p class="text-[14px] web-text-ink-soft">{{ t('courier.offer_pickup') }}</p>
           <p class="mt-1 font-semibold text-[18px]">{{ activeOffer().businessName }}</p>
-          <p class="mt-1 text-[15px]" style="color: var(--ink-soft)">{{ activeOffer().pickupAddress }}</p>
-          <p :if="activeOffer().dropoffArea" class="mt-2 text-[14px]" style="color: var(--ink)">
+          <p class="mt-1 text-[15px] web-text-ink-soft">{{ activeOffer().pickupAddress }}</p>
+          <p :if="activeOffer().dropoffArea" class="mt-2 text-[14px] web-text-ink">
             <i class="mr-1 h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ t('courier_offer_extra.dropoff_label') }}: {{ activeOffer().dropoffArea }}
-            <span :if="activeOffer().estimatedDistanceMeters" class="tabular-nums" style="color: var(--ink-soft)"> · {{ (activeOffer().estimatedDistanceMeters / 1000).toFixed(1) }} km</span>
-            <span :if="activeOffer().estimatedMinutes" class="tabular-nums" style="color: var(--ink-soft)"> · ~{{ activeOffer().estimatedMinutes }} min</span>
+            <span :if="activeOffer().estimatedDistanceMeters" class="tabular-nums web-text-ink-soft"> · {{ (activeOffer().estimatedDistanceMeters / 1000).toFixed(1) }} km</span>
+            <span :if="activeOffer().estimatedMinutes" class="tabular-nums web-text-ink-soft"> · ~{{ activeOffer().estimatedMinutes }} min</span>
           </p>
         </div>
 
         <div>
-          <p class="text-[14px]" style="color: var(--ink-soft)">{{ t('courier.offer_time_left') }}</p>
+          <p class="text-[14px] web-text-ink-soft">{{ t('courier.offer_time_left') }}</p>
           <p role="timer" class="mt-1 font-semibold tabular-nums text-[21px]">{{ offerTimer() }}</p>
         </div>
       </div>
@@ -164,10 +164,10 @@ const operatorNothing = t('courier.not_a_courier')
       A courier can be on shift while walking to their bike, and a phone
       reporting a position nobody asked it for is a phone somebody
       eventually turns off. --}}
-    <div class="flex flex-wrap gap-3 items-center mt-6 p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)">
+    <div class="flex flex-wrap gap-3 items-center mt-6 p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
       <div class="flex-1 min-w-[200px]">
         <p class="font-medium text-[14px]">{{ sharing() ? say('courier.sharing_position', 'Sharing your position') : say('courier.position_private', 'Position not shared') }}</p>
-        <p class="mt-1 leading-relaxed text-[12px]" style="color: var(--ink-soft)">{{ trackingNote() }}</p>
+        <p class="mt-1 leading-relaxed text-[12px] web-text-ink-soft">{{ trackingNote() }}</p>
       </div>
 
       <button
@@ -175,20 +175,20 @@ const operatorNothing = t('courier.not_a_courier')
         @click="toggleTracking()"
         :disabled="trackingPending()"
         class="px-5 py-2.5 min-h-11 font-medium text-[14px] rounded-full disabled:opacity-60 duration-500 transition-all active:scale-[0.98]"
-        :style="sharing() ? 'background: var(--accent-soft); color: var(--accent)' : 'border: 1px solid var(--line); color: var(--ink-soft)'"
+        :class="sharing() ? 'web-bg-accent-soft web-text-accent' : 'web-bordered-panel web-text-ink-soft'"
       >{{ sharing() ? say('courier.stop_sharing', 'Stop sharing') : say('courier.share_position', 'Share position') }}</button>
     </div>
 
-    <p :if="trackingError()" role="status" class="mt-3 text-[14px]" style="color: var(--accent)">{{ trackingError() }}</p>
+    <p :if="trackingError()" role="status" class="mt-3 text-[14px] web-text-accent">{{ trackingError() }}</p>
 
     <a :href="'/earnings?party=courier:' + courierId()" class="grid gap-3 grid-cols-3 mt-8 duration-500 transition-transform hover:-translate-y-0.5">
-      <div :for="tile in earningTiles()" x-cloak class="p-5 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)">
+      <div :for="tile in earningTiles()" x-cloak class="p-5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
         <p :for="value in tile.values" x-cloak class="font-semibold tabular-nums text-[18px] tracking-[-0.02em] sm:text-[22px]">{{ value }}</p>
-        <p class="mt-1 text-[12px]" style="color: var(--ink-soft)">{{ tile.label }}</p>
+        <p class="mt-1 text-[12px] web-text-ink-soft">{{ tile.label }}</p>
       </div>
     </a>
 
-    <section :if="payoutStatus() && payoutStatus()?.state !== 'disabled'" class="mt-5 p-5 rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)" aria-labelledby="courier-payout-title">
+    <section :if="payoutStatus() && payoutStatus()?.state !== 'disabled'" class="mt-5 p-5 rounded-2xl web-bg-paper-raised web-bordered-panel" aria-labelledby="courier-payout-title">
       <h2 id="courier-payout-title" class="font-semibold text-[17px]">{{ t('courier_payout.title') }}</h2>
       <p :if="payoutStatus()?.state === 'new'" role="status" class="mt-2 text-sm">{{ t('courier_payout.new') }}</p>
       <p :if="payoutStatus()?.state === 'onboarding'" role="status" class="mt-2 text-sm">{{ t('courier_payout.onboarding') }}</p>
@@ -199,46 +199,44 @@ const operatorNothing = t('courier.not_a_courier')
         <button :if="payoutStatus()?.state === 'new' || payoutStatus()?.state === 'onboarding'" type="button" :disabled="payoutWorking()" @click="openCourierStripe()" class="px-4 min-h-11 storefront-cta">
           {{ t('merchant_connect.open') }}
         </button>
-        <button :if="payoutStatus()?.state !== 'new'" type="button" :disabled="payoutWorking()" @click="loadCourierPayout()" class="px-4 min-h-11 text-sm border rounded-full" style="border-color: var(--line)">
+        <button :if="payoutStatus()?.state !== 'new'" type="button" :disabled="payoutWorking()" @click="loadCourierPayout()" class="px-4 min-h-11 text-sm border rounded-full web-border-line">
           {{ t('merchant_connect.check_again') }}
         </button>
       </div>
     </section>
 
     {{-- The job in hand. --}}
-    <div :if="view().current" class="mt-8 p-1.5 rounded-[1.75rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)">
+    <div :if="view().current" class="mt-8 p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
       <div class="p-6 rounded-[calc(1.75rem-0.375rem)]">
-        <p class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--accent)">
+        <p class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-accent">
           {{ view().current.type === 'pickup' ? say('courier.collect_order', 'Collect the order') : say('courier.deliver_order', 'Deliver the order') }}
         </p>
         <p class="mt-2 font-semibold text-[20px] tracking-[-0.02em]">
           {{ view().current.type === 'pickup' ? view().current.businessName : view().current.recipientName }}
         </p>
-        <p class="mt-1 text-[15px]" style="color: var(--ink-soft)">{{ view().current.address }}</p>
+        <p class="mt-1 text-[15px] web-text-ink-soft">{{ view().current.address }}</p>
         <div :if="view().current.type === 'dropoff'" class="mt-3 space-y-1.5 text-[14px]">
           <p class="flex flex-wrap gap-x-2 gap-y-1 items-center font-medium">
-            <span :if="view().current.priority" class="px-2 py-0.5 text-[12px] rounded-full" style="background: var(--accent-soft); color: var(--accent)">{{ say('courier.priority', 'Priority') }}</span>
+            <span :if="view().current.priority" class="px-2 py-0.5 text-[12px] rounded-full web-bg-accent-soft web-text-accent">{{ say('courier.priority', 'Priority') }}</span>
             <span>{{ view().current.dropoffOption === 'hand' ? say('courier.hand_to_customer', 'Hand it to the customer') : say('courier.leave_at_door', 'Leave it at the door') }}</span>
           </p>
-          <p :if="view().current.instructions" class="whitespace-pre-line" style="color: var(--ink)">{{ view().current.instructions }}</p>
+          <p :if="view().current.instructions" class="whitespace-pre-line web-text-ink">{{ view().current.instructions }}</p>
           <a :if="view().current.phone" :href="'tel:' + (view().current.callRelay?.dialUri || view().current.phone.replace(/[^+0-9]/g, ''))" class="inline-flex gap-1.5 items-center min-h-11 underline underline-offset-4">
             <i class="h-4 w-4 i-hugeicons-call" aria-hidden="true"></i>{{ say('courier.call_customer', 'Call the customer') }}
-            <span :if="view().current.callRelay?.maskedDisplay" class="no-underline text-[12px]" style="color: var(--ink-soft)">({{ view().current.callRelay.maskedDisplay }})</span>
+            <span :if="view().current.callRelay?.maskedDisplay" class="no-underline text-[12px] web-text-ink-soft">({{ view().current.callRelay.maskedDisplay }})</span>
           </a>
           <div :if="view().current.navigationLinks" class="flex flex-wrap gap-2 pt-1">
             <a
               :href="view().current.navigationLinks.apple"
               target="_blank"
               rel="noreferrer"
-              class="inline-flex gap-1.5 items-center px-3.5 py-2 font-medium text-[13px] rounded-full"
-              style="background: var(--paper); border: 1px solid var(--line)"
+              class="inline-flex gap-1.5 items-center px-3.5 py-2 font-medium text-[13px] rounded-full web-bg-paper web-bordered-panel"
             ><i class="h-4 w-4 i-hugeicons-navigation-03" aria-hidden="true"></i>Apple Maps</a>
             <a
               :href="view().current.navigationLinks.google"
               target="_blank"
               rel="noreferrer"
-              class="inline-flex gap-1.5 items-center px-3.5 py-2 font-medium text-[13px] rounded-full"
-              style="background: var(--paper); border: 1px solid var(--line)"
+              class="inline-flex gap-1.5 items-center px-3.5 py-2 font-medium text-[13px] rounded-full web-bg-paper web-bordered-panel"
             ><i class="h-4 w-4 i-hugeicons-maps" aria-hidden="true"></i>Google Maps</a>
           </div>
           <div :if="view().current.pins?.entrance || view().current.pins?.parking" class="flex flex-wrap gap-x-5">
@@ -258,7 +256,7 @@ const operatorNothing = t('courier.not_a_courier')
             ><i class="h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ t('courier.parking_directions') }}</a>
           </div>
         </div>
-        <p :if="view().current.distanceMeters !== null" class="mt-2 text-[13px]" style="color: var(--ink-soft)">
+        <p :if="view().current.distanceMeters !== null" class="mt-2 text-[13px] web-text-ink-soft">
           {{ awayLine(view().current.distanceMeters) }}
         </p>
 
@@ -275,8 +273,7 @@ const operatorNothing = t('courier.not_a_courier')
             :href="directionsUrl(view().current)"
             target="_blank"
             rel="noopener"
-            class="flex items-center justify-center px-5 py-3 font-medium text-[14px] rounded-full duration-500 transition-all"
-            style="border: 1px solid var(--line)"
+            class="flex items-center justify-center px-5 py-3 font-medium text-[14px] rounded-full duration-500 transition-all web-bordered-panel"
           >{{ t('courier.navigate') }}</a>
 
           <button
@@ -306,8 +303,7 @@ const operatorNothing = t('courier.not_a_courier')
         <form
           :if="reportingStop()"
           @submit="submitStopReport($event)"
-          class="mt-4 pt-4 border-t"
-          style="border-color: var(--line)"
+          class="mt-4 pt-4 border-t web-border-line"
         >
           <label for="stop-reason" class="block font-medium text-[14px]">{{ t('courier.stop_reason') }}</label>
           <textarea
@@ -317,8 +313,7 @@ const operatorNothing = t('courier.not_a_courier')
             @input="reportReason.set($event.target.value)"
             :disabled="updatingStop()"
             required maxlength="240" rows="2"
-            class="mt-2 px-3 py-2 w-full text-[15px] border rounded-lg"
-            style="background: var(--paper); border-color: var(--line); color: var(--ink)"
+            class="mt-2 px-3 py-2 w-full text-[15px] border rounded-lg web-bg-paper web-border-line web-text-ink"
           ></textarea>
           <div class="flex flex-wrap gap-2 mt-2">
             <button
@@ -337,26 +332,26 @@ const operatorNothing = t('courier.not_a_courier')
       </div>
     </div>
 
-    <div :if="!view().current && !activeOffer()" class="mt-8 p-8 text-center rounded-[1.75rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)">
-      <p class="text-[15px]" style="color: var(--ink-soft)">
+    <div :if="!view().current && !activeOffer()" class="mt-8 p-8 text-center rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
+      <p class="text-[15px] web-text-ink-soft">
         {{ online() ? say('courier.nothing_assigned', 'Nothing assigned. Waiting for a job.') : say('courier.you_are_offline', 'You are offline.') }}
       </p>
     </div>
 
     <section :if="view().remaining.length > 0" class="mt-8">
-      <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('courier.then') }}</h2>
+      <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('courier.then') }}</h2>
       <ul class="mt-3 space-y-2 text-[14px]">
         <li :for="stop in view().remaining" x-cloak class="flex gap-4 justify-between">
           <span>{{ stop.type === 'pickup' ? say('courier.collect_from', 'Collect from') : say('courier.deliver_to', 'Deliver to') }} {{ stop.address }}</span>
-          <span :if="stop.distanceMeters !== null" class="shrink-0 tabular-nums" style="color: var(--ink-soft)">{{ km(stop.distanceMeters) }}</span>
+          <span :if="stop.distanceMeters !== null" class="shrink-0 tabular-nums web-text-ink-soft">{{ km(stop.distanceMeters) }}</span>
         </li>
       </ul>
     </section>
 
-    <section class="mt-8 p-5 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+    <section class="mt-8 p-5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
       <form @submit.prevent="saveVehicle()">
         <label for="courier-vehicle" class="block font-semibold text-[15px]">{{ t('courier.vehicle_type') }}</label>
-        <p id="courier-vehicle-note" class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('courier.vehicle_applies') }}</p>
+        <p id="courier-vehicle-note" class="mt-1 text-[13px] web-text-ink-soft">{{ t('courier.vehicle_applies') }}</p>
         <div class="flex flex-wrap gap-3 mt-3">
           <select id="courier-vehicle" aria-describedby="courier-vehicle-note" :value="selectedVehicle()"
             @change="chooseVehicle($event.target.value)" :disabled="vehicleSaving()" required
@@ -368,25 +363,24 @@ const operatorNothing = t('courier.not_a_courier')
           <button type="submit" :disabled="vehicleSaving() || !selectedVehicle() || selectedVehicle() === view().courier.vehicleType"
             class="whitespace-nowrap storefront-secondary">{{ t('courier.vehicle_save') }}</button>
         </div>
-        <p :if="vehicleError()" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ vehicleError() }}</p>
-        <p :if="vehicleSaved()" role="status" class="mt-2 text-[13px]" style="color: var(--ink-soft)">{{ t('courier.vehicle_saved') }}</p>
+        <p :if="vehicleError()" role="alert" class="mt-2 text-[13px] web-text-accent">{{ vehicleError() }}</p>
+        <p :if="vehicleSaved()" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('courier.vehicle_saved') }}</p>
       </form>
 
       {{-- What a buyer looking out of a window should look for. --}}
       <form @submit.prevent="saveVehicleModel()" class="mt-5">
         <label for="courier-vehicle-model" class="block font-semibold text-[15px]">{{ t('courier_card.model_label') }}</label>
-        <p id="courier-vehicle-model-note" class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ t('courier_card.model_hint') }}</p>
+        <p id="courier-vehicle-model-note" class="mt-1 text-[13px] web-text-ink-soft">{{ t('courier_card.model_hint') }}</p>
         <div class="flex flex-wrap gap-3 mt-3">
           <input id="courier-vehicle-model" maxlength="60" autocomplete="off" aria-describedby="courier-vehicle-model-note"
             placeholder="{{ t('courier_card.model_placeholder') }}" :value="selectedModel()"
             @input="chooseModel($event.target.value)" :disabled="modelSaving()"
-            class="flex-1 px-3 min-h-11 min-w-[12rem] text-[16px] border rounded-xl"
-            style="background: var(--paper); border-color: var(--line); color: var(--ink)">
+            class="flex-1 px-3 min-h-11 min-w-[12rem] text-[16px] border rounded-xl web-bg-paper web-border-line web-text-ink">
           <button type="submit" :disabled="modelSaving() || selectedModel().trim() === view().courier.vehicleModel"
             class="whitespace-nowrap storefront-secondary">{{ t('courier_card.model_save') }}</button>
         </div>
-        <p :if="modelError()" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ modelError() }}</p>
-        <p :if="modelSaved()" role="status" class="mt-2 text-[13px]" style="color: var(--ink-soft)">{{ t('courier_card.model_saved') }}</p>
+        <p :if="modelError()" role="alert" class="mt-2 text-[13px] web-text-accent">{{ modelError() }}</p>
+        <p :if="modelSaved()" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('courier_card.model_saved') }}</p>
       </form>
     </section>
   </div>

@@ -32,7 +32,7 @@ import { t } from '../../app/Actions/Locale/translate'
     <span :if="busy()">{{ t('order_photos.sending') }}</span>
   </label>
 
-  <p :if="error()" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ error() }}</p>
+  <p :if="error()" role="alert" class="mt-2 text-[13px] web-text-accent">{{ error() }}</p>
 </div>
 </template>
 

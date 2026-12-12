@@ -66,15 +66,15 @@ const canonicalPath = '/t'
         </div>
         <p :if="!loading() && !token() && !receiptReference()" class="text-[15px]">{{ t('table.scan_to_start') }}</p>
         <p :if="!loading() && token() && !session()" class="text-[15px]">{{ t('table.code_no_match') }}</p>
-        <p :if="billError()" role="alert" class="mb-5 text-[14px]" style="color: var(--accent)">{{ billError() }}</p>
+        <p :if="billError()" role="alert" class="mb-5 text-[14px] web-text-accent">{{ billError() }}</p>
 
-        <section :if="receipt()" class="mx-auto p-6 sm:p-8 max-w-lg rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
-          <p class="text-[14px]" style="color: var(--ink-soft)">{{ receipt().name }}</p>
+        <section :if="receipt()" class="mx-auto p-6 sm:p-8 max-w-lg rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
+          <p class="text-[14px] web-text-ink-soft">{{ receipt().name }}</p>
           <h1 class="mt-2 font-semibold text-[28px] tracking-[-0.03em]"><span :if="receipt().status === 'paid'">{{ t('table.receipt_title') }}</span><span :if="receipt().status !== 'paid'">{{ t('table.payment_status') }}</span></h1>
           <p :if="receipt().status === 'pending'" role="status" class="mt-3">{{ t('table.receipt_pending') }}</p>
           <p :if="receipt().status === 'paid'" role="status" class="mt-3">{{ t('table.receipt_paid') }}</p>
           <p :if="receipt().status === 'returned'" role="status" class="mt-3">{{ t('table.receipt_returned') }}</p>
-          <p :if="receipt().status === 'paid'" class="mt-2 text-[14px]" style="color: var(--ink-soft)">{{ t('dine_refunds.bill') }} #{{ receipt().bill.tabId }} · {{ t('dine_refunds.share') }} {{ receipt().shareNumber }}</p>
+          <p :if="receipt().status === 'paid'" class="mt-2 text-[14px] web-text-ink-soft">{{ t('dine_refunds.bill') }} #{{ receipt().bill.tabId }} · {{ t('dine_refunds.share') }} {{ receipt().shareNumber }}</p>
           <p :if="receipt().refund?.status === 'pending'" role="status" class="mt-3">{{ t('dine_refunds.buyer_pending') }}</p>
           <p :if="receipt().refund?.status === 'review'" role="status" class="mt-3">{{ t('dine_refunds.review') }}</p>
           <p :if="receipt().refund?.status === 'refunded'" role="status" class="mt-3">{{ t('dine_refunds.buyer_refunded') }}</p>
@@ -107,21 +107,21 @@ const canonicalPath = '/t'
         <div :if="session() && !bill()">
           <section class="console-hero">
             <div class="flex flex-wrap gap-2 items-center mb-3">
-              <span class="inline-flex gap-1.5 items-center px-2.5 py-1 font-semibold text-[11px] tracking-[0.06em] uppercase rounded-full" style="background: var(--accent-soft); color: var(--action)">
+              <span class="inline-flex gap-1.5 items-center px-2.5 py-1 font-semibold text-[11px] tracking-[0.06em] uppercase rounded-full web-bg-accent-soft web-text-action">
                 <i class="h-3.5 w-3.5 i-hugeicons-restaurant-01" aria-hidden="true"></i>
                 {{ t('order.dine_in') }}
               </span>
-              <span :if="session()?.table?.zone" class="px-2.5 py-1 font-medium text-[11px] rounded-full" style="background: var(--paper); border: 1px solid var(--line); color: var(--ink-soft)">
+              <span :if="session()?.table?.zone" class="px-2.5 py-1 font-medium text-[11px] rounded-full web-bg-paper web-bordered-panel web-text-ink-soft">
                 {{ session().table.zone }}
               </span>
-              <span :if="session()?.table?.seats" class="px-2.5 py-1 font-medium text-[11px] rounded-full" style="background: var(--paper); border: 1px solid var(--line); color: var(--ink-soft)">
+              <span :if="session()?.table?.seats" class="px-2.5 py-1 font-medium text-[11px] rounded-full web-bg-paper web-bordered-panel web-text-ink-soft">
                 {{ session().table.seats }} seats
               </span>
             </div>
 
-            <p class="font-semibold text-[12px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">{{ session().business.name }}</p>
+            <p class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ session().business.name }}</p>
             <h1 class="mt-1 font-semibold text-[clamp(2rem,4.5vw,3rem)] tracking-[-0.035em]">{{ t('kitchen.table') }} {{ session().table.label }}</h1>
-            <p class="mt-3 max-w-xl leading-relaxed text-[15px]" style="color: var(--ink-soft)">
+            <p class="mt-3 max-w-xl leading-relaxed text-[15px] web-text-ink-soft">
               {{ t('table.tab_open_lede') }}
             </p>
 
@@ -131,7 +131,7 @@ const canonicalPath = '/t'
                 class="group storefront-cta"
               >
                 <span>{{ session().rounds.length > 0 ? say('table.add_round', 'Order more') : say('table.see_menu', 'See the menu') }}</span>
-                <span class="flex items-center justify-center h-7 w-7 rounded-full duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-transform group-hover:translate-x-0.5" style="background: rgba(255,255,255,0.2)">
+                <span class="flex items-center justify-center h-7 w-7 rounded-full duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-transform group-hover:translate-x-0.5 [background:rgba(255,255,255,0.2)]">
                   <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
                 </span>
               </a>
@@ -143,35 +143,35 @@ const canonicalPath = '/t'
           </section>
 
           <section :if="session().rounds.length > 0" class="mt-12">
-            <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('table.tab_open') }}</h2>
+            <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('table.tab_open') }}</h2>
 
             <div class="mt-4 space-y-3">
-              <div :for="round in numberedRounds()" x-cloak class="p-1.5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)">
+              <div :for="round in numberedRounds()" x-cloak class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
                 <div class="p-5 rounded-[calc(1.5rem-0.375rem)]">
                   <div class="flex items-baseline justify-between">
                     <p class="font-medium text-[14px]">{{ say('table.round', 'Round') }} {{ round.number }}</p>
                     <p class="tabular-nums text-[14px]">{{ money(round.totalCents, currency()) }}</p>
                   </div>
 
-                  <ul class="mt-3 space-y-1 text-[14px]" style="color: var(--ink-soft)">
+                  <ul class="mt-3 space-y-1 text-[14px] web-text-ink-soft">
                     <li :for="item in round.items" x-cloak>
-                      {{ item.quantity }} × {{ item.name }}<span :if="item.modifiers.length > 0" style="opacity:.75"> ({{ item.modifiers.join(', ') }})</span>
+                      {{ item.quantity }} × {{ item.name }}<span :if="item.modifiers.length > 0" class="opacity-75"> ({{ item.modifiers.join(', ') }})</span>
                     </li>
                   </ul>
                 </div>
               </div>
             </div>
 
-            <div class="mt-6 p-1.5 rounded-[1.75rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)">
+            <div class="mt-6 p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
               <div class="p-6 rounded-[calc(1.75rem-0.375rem)]">
                 <div class="flex justify-between font-semibold text-[17px]">
                   <span>{{ t('table.tab_total') }}</span>
                   <span class="tabular-nums">{{ money(session().tab.totalCents, currency()) }}</span>
                 </div>
 
-                <p :if="!session().testCheckout" class="mt-5 text-[14px]" style="color: var(--ink-soft)">{{ t('table.sandbox_unavailable') }}</p>
+                <p :if="!session().testCheckout" class="mt-5 text-[14px] web-text-ink-soft">{{ t('table.sandbox_unavailable') }}</p>
                 <div :if="session().testCheckout && !served()" class="mt-5">
-                  <p class="text-[14px]" style="color: var(--ink-soft)">{{ t('table.waiting_service') }}</p>
+                  <p class="text-[14px] web-text-ink-soft">{{ t('table.waiting_service') }}</p>
                   <button type="button" @click="load()" class="mt-3 font-medium text-[14px] underline underline-offset-4">{{ t('table.refresh_service') }}</button>
                 </div>
 
@@ -195,7 +195,7 @@ const canonicalPath = '/t'
                   </fieldset>
                   <label :if="splitMode() !== 'single_payer'" class="flex flex-wrap gap-3 items-center mt-4">
                     {{ t('table.diners') }}
-                    <input type="number" min="2" max="40" :value="diners()" @change="changeDiners(Number($event.target.value))" class="p-2 w-20 rounded-lg" style="background: var(--paper); border: 1px solid var(--line)">
+                    <input type="number" min="2" max="40" :value="diners()" @change="changeDiners(Number($event.target.value))" class="p-2 w-20 rounded-lg web-bg-paper web-bordered-panel">
                   </label>
                   <div :if="splitMode() === 'by_item'" class="mt-5 space-y-3">
                     <label :for="item in orderedItems()" x-cloak class="grid gap-2 items-center sm:grid-cols-[1fr_auto] text-[14px]">
@@ -213,7 +213,7 @@ const canonicalPath = '/t'
           </section>
         </div>
 
-        <section :if="bill()" class="mx-auto p-6 sm:p-8 max-w-lg rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <section :if="bill()" class="mx-auto p-6 sm:p-8 max-w-lg rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
           <h1 ref="billHeading" tabindex="-1" class="font-semibold text-[28px] tracking-[-0.03em]">{{ t('table.the_bill') }}</h1>
           <dl class="mt-6 space-y-3 text-[15px]">
             <div class="flex gap-4 justify-between">
@@ -227,17 +227,17 @@ const canonicalPath = '/t'
           </dl>
 
           <ul class="mt-6 space-y-4">
-            <li :for="share in bill().shares" x-cloak class="grid gap-3 items-center sm:grid-cols-[1fr_auto] pt-4 border-t" style="border-color: var(--line)">
+            <li :for="share in bill().shares" x-cloak class="grid gap-3 items-center sm:grid-cols-[1fr_auto] pt-4 border-t web-border-line">
               <div>
                 <p :if="bill().shares.length > 1" class="font-medium">{{ say('table.person', 'Person') }} {{ share.number }}</p>
                 <p class="tabular-nums">{{ money(share.amountCents, currency()) }}</p>
-                <p :if="share.itemIds.length" class="text-[13px]" style="color: var(--ink-soft)">{{ itemsForShare(share).map(item => item.name).join(', ') }}</p>
+                <p :if="share.itemIds.length" class="text-[13px] web-text-ink-soft">{{ itemsForShare(share).map(item => item.name).join(', ') }}</p>
               </div>
               <p :if="share.paid" class="text-[14px]">{{ t('table.paid') }}</p>
               <button :if="!share.paid" :disabled="busy()" @click="pay(share.number)" class="justify-self-start storefront-cta storefront-cta-small">{{ t('table.pay_amount') }}</button>
             </li>
           </ul>
-          <p :if="due() > 0" class="mt-5 text-[13px]" style="color: var(--ink-soft)">{{ t('table.stripe_notice') }}</p>
+          <p :if="due() > 0" class="mt-5 text-[13px] web-text-ink-soft">{{ t('table.stripe_notice') }}</p>
           <p :if="due() === 0" role="status" class="mt-5 text-[14px]">{{ t('table.receipt_settled') }}</p>
           <button :if="due() > 0" type="button" @click="refreshBill()" class="mt-4 font-medium text-[14px] underline underline-offset-4">{{ t('table.refresh_bill') }}</button>
         </section>

@@ -44,6 +44,15 @@ try {
   await waitFor(async () => (await read())?.failed, 10_000, { label: 'the missing photo uses the fallback' })
   assert.equal((await read())?.hidden, true)
 
+  const palette = await cdp.evaluate<boolean>(`(() => {
+    const cover = document.querySelector('${listingPhoto}').closest('.cover');
+    const colors = getComputedStyle(cover);
+    return Boolean(cover.dataset.hue && cover.dataset.hueEnd)
+      && colors.getPropertyValue('--h').trim() === cover.dataset.hue
+      && colors.getPropertyValue('--h2').trim() === cover.dataset.hueEnd;
+  })()`)
+  assert(palette, 'The fallback uses both colors supplied by the listing')
+
   async function setBlur(mean: number) {
     const hash = Buffer.from([mean, ...Array.from({ length: 15 }, () => 0)]).toString('base64')
     await cdp.evaluate(`(() => {

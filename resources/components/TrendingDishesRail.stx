@@ -57,14 +57,14 @@ void load()
       <div class="home-section-heading">
         <div>
           <h2 id="trending-dishes-heading" class="storefront-heading">{{ strTitleLead }} <span>{{ strTitleRest }}</span></h2>
-          <p class="mt-1.5 text-[14px]" style="color: var(--ink-soft)">{{ strLede }}</p>
+          <p class="mt-1.5 text-[14px] web-text-ink-soft">{{ strLede }}</p>
         </div>
       </div>
     @endif
 
     <div class="trending-dishes-grid">
       <a :for="dish in dishes()" :key="dish.businessSlug + '-' + dish.dishName" :href="placePath(dish.businessSlug) + '#menu'" class="group trending-dish-card">
-        <div class="cover trending-dish-cover" :data-blur="dish.photoBlur" :style="'--h: ' + dish.hue + '; --h2: ' + dish.hueEnd">
+        <div class="cover trending-dish-cover" :data-blur="dish.photoBlur" :data-hue="dish.hue" :data-hue-end="dish.hueEnd">
           <img class="cover-photo" :src="dish.photo" :srcset="dish.photoSrcset" sizes="240px" alt="" loading="lazy" decoding="async" width="320" height="220">
           <span class="cover-scrim"></span>
           <span class="tabular-nums trending-dish-price">{{ money(dish.priceCents, dish.currency) }}</span>

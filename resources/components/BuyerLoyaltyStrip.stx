@@ -109,12 +109,12 @@ loadLoyaltyAndShortcuts()
   <div :if="overview() || shortcuts().length > 0" data-i18n-strings="{{ loyaltyStripStrings }}" class="mt-8 space-y-6">
     {{-- 1-Tap Order Again Strip --}}
     <section :if="shortcuts().length > 0" aria-labelledby="quick-reorder-title">
-      <h2 id="quick-reorder-title" class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('buyer_loyalty.order_again_title') }}</h2>
+      <h2 id="quick-reorder-title" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('buyer_loyalty.order_again_title') }}</h2>
       <div class="grid gap-3 sm:grid-cols-2 mt-3">
-        <div :for="item in shortcuts()" x-cloak class="flex gap-3 items-center justify-between p-4 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+        <div :for="item in shortcuts()" x-cloak class="flex gap-3 items-center justify-between p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
           <div class="min-w-0">
             <p class="font-semibold text-[15px] truncate">{{ item.businessName }}</p>
-            <p class="mt-0.5 text-[12px] truncate" style="color: var(--ink-soft)">{{ item.itemSummary }}</p>
+            <p class="mt-0.5 text-[12px] truncate web-text-ink-soft">{{ item.itemSummary }}</p>
           </div>
           <button type="button" :disabled="reordering()" @click="reorderShortcut(item.orderId)" class="shrink-0 storefront-cta storefront-cta-small">
             <i class="mr-1 h-3.5 w-3.5 i-hugeicons-repeat" aria-hidden="true"></i>{{ t('buyer_loyalty.reorder') }}
@@ -125,22 +125,22 @@ loadLoyaltyAndShortcuts()
     </section>
 
     {{-- Wallet Credit, Punch Cards, & Referral Code --}}
-    <section :if="(overview()?.walletBalanceCents ?? 0) > 0 || (overview()?.cards?.length ?? 0) > 0" class="p-5 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
+    <section :if="(overview()?.walletBalanceCents ?? 0) > 0 || (overview()?.cards?.length ?? 0) > 0" class="p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
       <div class="flex flex-wrap gap-4 items-center justify-between">
         <div>
-          <p class="font-medium text-[12px] tracking-[0.16em] uppercase" style="color: var(--ink-soft)">{{ t('buyer_loyalty.wallet_title') }}</p>
+          <p class="font-medium text-[12px] tracking-[0.16em] uppercase web-text-ink-soft">{{ t('buyer_loyalty.wallet_title') }}</p>
           <p class="mt-1 font-semibold tabular-nums text-[22px]">
             {{ money(overview()?.walletBalanceCents ?? 0, overview()?.currency || 'usd') }}
-            <span class="font-normal text-[13px]" style="color: var(--ink-soft)">{{ t('buyer_loyalty.credit_available') }}</span>
+            <span class="font-normal text-[13px] web-text-ink-soft">{{ t('buyer_loyalty.credit_available') }}</span>
           </p>
         </div>
       </div>
 
       <div :if="(overview()?.cards?.length ?? 0) > 0" class="grid gap-3 sm:grid-cols-2 mt-4">
-        <div :for="card in overview()?.cards ?? []" x-cloak class="flex gap-3 items-center justify-between p-3.5 rounded-xl" style="background: var(--paper); border: 1px solid var(--line)">
+        <div :for="card in overview()?.cards ?? []" x-cloak class="flex gap-3 items-center justify-between p-3.5 rounded-xl web-bg-paper web-bordered-panel">
           <div>
             <p class="font-medium text-[14px]">{{ card.businessName }}</p>
-            <p class="tabular-nums text-[12px]" style="color: var(--ink-soft)">
+            <p class="tabular-nums text-[12px] web-text-ink-soft">
               {{ cardProgressLabel(card) }}
             </p>
           </div>
@@ -148,7 +148,7 @@ loadLoyaltyAndShortcuts()
         </div>
       </div>
 
-      <p :if="notice()" role="status" class="mt-3 text-[13px]" style="color: var(--accent)">{{ notice() }}</p>
+      <p :if="notice()" role="status" class="mt-3 text-[13px] web-text-accent">{{ notice() }}</p>
     </section>
   </div>
 </template>

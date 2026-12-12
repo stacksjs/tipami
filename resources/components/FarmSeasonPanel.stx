@@ -295,12 +295,12 @@ function onTogglePlan(plan: any) {
   <section id="farm-season" class="mt-8 scroll-mt-24 console-section-card" aria-labelledby="farm-season-heading" @if(testID)data-testid="{{ testID }}"@endif>
     <div class="flex flex-wrap gap-4 items-start justify-between">
       <div>
-        <span class="inline-flex gap-1.5 items-center px-2.5 py-1 font-semibold text-[11px] tracking-[0.08em] uppercase rounded-full" style="background: var(--mint-soft); color: var(--mint-ink)">
+        <span class="inline-flex gap-1.5 items-center px-2.5 py-1 font-semibold text-[11px] tracking-[0.08em] uppercase rounded-full web-bg-mint-soft web-text-mint-ink">
           <i class="h-3.5 w-3.5 i-hugeicons-leaf-01" aria-hidden="true"></i>
           {{ L('farm_season_studio', 'Farm season & CSA studio') }}
         </span>
         <h2 id="farm-season-heading" class="mt-2 font-semibold text-[22px] tracking-[-0.02em]">{{ L('harvest_shares_heading', 'Harvest shares & box packing') }}</h2>
-        <p :if="marketLabel()" class="mt-1 text-[13px]" style="color: var(--ink-soft)" :text="marketLabel()">{{ market }}</p>
+        <p :if="marketLabel()" class="mt-1 text-[13px] web-text-ink-soft" :text="marketLabel()">{{ market }}</p>
       </div>
 
       <button
@@ -315,27 +315,27 @@ function onTogglePlan(plan: any) {
 
     <div class="mt-5 console-stat-grid">
       <div class="console-stat-card">
-        <p class="font-medium text-[12px]" style="color: var(--ink-soft)">{{ L('boxes_to_pack_next', 'Boxes to pack next') }}</p>
-        <p class="mt-1 font-semibold tabular-nums text-[24px]" style="color: var(--mint-ink)" :text="String(nextBoxesCount())">{{ boxesNext }}</p>
+        <p class="font-medium text-[12px] web-text-ink-soft">{{ L('boxes_to_pack_next', 'Boxes to pack next') }}</p>
+        <p class="mt-1 font-semibold tabular-nums text-[24px] web-text-mint-ink" :text="String(nextBoxesCount())">{{ boxesNext }}</p>
       </div>
       <div class="console-stat-card">
-        <p class="font-medium text-[12px]" style="color: var(--ink-soft)">{{ L('active_members', 'Active members') }}</p>
+        <p class="font-medium text-[12px] web-text-ink-soft">{{ L('active_members', 'Active members') }}</p>
         <p class="mt-1 font-semibold tabular-nums text-[24px]" :text="String(activeCount())">{{ activeMembers }}</p>
       </div>
       <div class="console-stat-card">
-        <p class="font-medium text-[12px]" style="color: var(--ink-soft)">{{ L('paused_members', 'Paused members') }}</p>
+        <p class="font-medium text-[12px] web-text-ink-soft">{{ L('paused_members', 'Paused members') }}</p>
         <p class="mt-1 font-semibold tabular-nums text-[24px]" :text="String(pausedCount())">{{ pausedMembers }}</p>
       </div>
       <div class="console-stat-card">
-        <p class="font-medium text-[12px]" style="color: var(--ink-soft)">{{ L('packing_holds', 'Packing holds') }}</p>
-        <p class="mt-1 font-semibold tabular-nums text-[24px]" :style="heldCount() > 0 ? 'color: var(--action)' : ''" :text="String(heldCount())">0</p>
+        <p class="font-medium text-[12px] web-text-ink-soft">{{ L('packing_holds', 'Packing holds') }}</p>
+        <p class="mt-1 font-semibold tabular-nums text-[24px]" :class="heldCount() > 0 ? 'web-text-action' : ''" :text="String(heldCount())">0</p>
       </div>
     </div>
 
-    <p :if="errMsg()" role="alert" class="mt-4 font-medium text-[13px]" style="color: var(--accent)" :text="errMsg()"></p>
-    <p :if="okMsg()" role="status" class="mt-4 font-medium text-[13px]" style="color: var(--mint-ink)" :text="okMsg()"></p>
+    <p :if="errMsg()" role="alert" class="mt-4 font-medium text-[13px] web-text-accent" :text="errMsg()"></p>
+    <p :if="okMsg()" role="status" class="mt-4 font-medium text-[13px] web-text-mint-ink" :text="okMsg()"></p>
 
-    <form :if="composerOpen()" @submit.prevent="submitPlan()" class="mt-5 p-5 space-y-4 rounded-2xl" style="background: var(--paper); border: 1px solid var(--line)">
+    <form :if="composerOpen()" @submit.prevent="submitPlan()" class="mt-5 p-5 space-y-4 rounded-2xl web-bg-paper web-bordered-panel">
       <div class="grid gap-3 sm:grid-cols-3">
         <label class="block font-medium text-[13px]">
           {{ L('box_name', 'Box name') }}
@@ -353,7 +353,7 @@ function onTogglePlan(plan: any) {
 
       <div class="grid gap-3 sm:grid-cols-2">
         <div>
-          <p class="font-semibold text-[12px] tracking-[0.1em] uppercase" style="color: var(--ink-soft)">{{ L('cadence', 'Cadence') }}</p>
+          <p class="font-semibold text-[12px] tracking-[0.1em] uppercase web-text-ink-soft">{{ L('cadence', 'Cadence') }}</p>
           <div class="flex flex-wrap gap-2 mt-2">
             <button
               :for="opt in CADENCE_OPTIONS"
@@ -361,13 +361,13 @@ function onTogglePlan(plan: any) {
               type="button"
               @click="draftCadence.set(opt.id)"
               class="px-3 py-1.5 font-semibold text-[13px] rounded-full"
-              :style="draftCadence() === opt.id ? 'background: var(--sel); color: var(--sel-ink); border: 1px solid var(--sel)' : 'background: var(--paper-raised); color: var(--ink-soft); border: 1px solid var(--line)'"
+              :class="draftCadence() === opt.id ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bg-paper-raised web-text-ink-soft web-bordered-panel'"
             >{{ cadenceText(opt.id) }}</button>
           </div>
         </div>
 
         <div>
-          <p class="font-semibold text-[12px] tracking-[0.1em] uppercase" style="color: var(--ink-soft)">{{ L('packing_day', 'Packing day') }}</p>
+          <p class="font-semibold text-[12px] tracking-[0.1em] uppercase web-text-ink-soft">{{ L('packing_day', 'Packing day') }}</p>
           <div class="flex flex-wrap gap-1.5 mt-2">
             <button
               :for="(dName, idx) in DAY_NAMES"
@@ -375,7 +375,7 @@ function onTogglePlan(plan: any) {
               type="button"
               @click="draftDay.set(idx)"
               class="px-2.5 py-1.5 font-semibold text-[12px] rounded-full"
-              :style="draftDay() === idx ? 'background: var(--mint-soft); color: var(--mint-ink); border: 1px solid var(--mint-ink)' : 'background: var(--paper-raised); color: var(--ink-soft); border: 1px solid var(--line)'"
+              :class="draftDay() === idx ? 'web-bg-mint-soft web-text-mint-ink web-bordered-mint' : 'web-bg-paper-raised web-text-ink-soft web-bordered-panel'"
             >{{ dName }}</button>
           </div>
         </div>
@@ -388,7 +388,7 @@ function onTogglePlan(plan: any) {
 
       <div class="flex flex-wrap gap-4 items-center justify-between">
         <label class="inline-flex gap-2 items-center font-medium text-[13px] cursor-pointer">
-          <input type="checkbox" :checked="draftDelivery()" @change="draftDelivery.set($event.target.checked)" class="size-4" style="accent-color: var(--action)">
+          <input type="checkbox" :checked="draftDelivery()" @change="draftDelivery.set($event.target.checked)" class="size-4 web-accent-action">
           {{ L('offer_delivery', 'Offer local doorstep delivery for this box') }}
         </label>
         <button type="submit" :disabled="isSaving()" class="storefront-cta storefront-cta-small">{{ L('save_share_box', 'Save share box') }}</button>
@@ -396,35 +396,33 @@ function onTogglePlan(plan: any) {
     </form>
 
     <div class="mt-6">
-      <h3 class="font-semibold text-[12px] tracking-[0.16em] uppercase" style="color: var(--ink-soft)">{{ L('csa_share_plans', 'CSA share plans') }}</h3>
+      <h3 class="font-semibold text-[12px] tracking-[0.16em] uppercase web-text-ink-soft">{{ L('csa_share_plans', 'CSA share plans') }}</h3>
       <div class="grid gap-3 md:grid-cols-2 mt-3">
         <div
           :for="plan in planList()"
           :key="plan.id"
           x-cloak
-          class="flex flex-col gap-3 justify-between p-4 rounded-2xl"
-          style="background: var(--paper); border: 1px solid var(--line)"
+          class="flex flex-col gap-3 justify-between p-4 rounded-2xl web-bg-paper web-bordered-panel"
         >
           <div>
             <div class="flex gap-3 items-start justify-between">
               <p class="font-semibold text-[16px]">{{ plan.name }}</p>
               <p class="font-semibold tabular-nums text-[15px]">{{ formatMoney(plan.priceCents) }}</p>
             </div>
-            <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">{{ planSummary(plan) }}</p>
-            <p :if="plan.description" class="mt-1.5 text-[13px]" style="color: var(--ink-soft)">{{ plan.description }}</p>
+            <p class="mt-1 text-[13px] web-text-ink-soft">{{ planSummary(plan) }}</p>
+            <p :if="plan.description" class="mt-1.5 text-[13px] web-text-ink-soft">{{ plan.description }}</p>
           </div>
 
-          <div class="flex flex-wrap gap-2 items-center justify-between pt-2 border-t" style="border-color: var(--line)">
+          <div class="flex flex-wrap gap-2 items-center justify-between pt-2 border-t web-border-line">
             <span
               class="px-2.5 py-1 font-semibold text-[11px] rounded-full"
-              :style="plan.isActive !== false ? 'background: var(--mint-soft); color: var(--mint-ink)' : 'background: var(--paper-raised); color: var(--ink-soft); border: 1px solid var(--line)'"
+              :class="plan.isActive !== false ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bg-paper-raised web-text-ink-soft web-bordered-panel'"
             >{{ plan.isActive !== false ? L('open_for_members', 'Open for members') : L('paused', 'Paused') }}</span>
             <button
               type="button"
               :disabled="isSaving()"
               @click="onTogglePlan(plan)"
-              class="px-3 py-1.5 font-semibold text-[12px] rounded-full transition-colors"
-              style="border: 1px solid var(--line); background: var(--paper-raised)"
+              class="px-3 py-1.5 font-semibold text-[12px] rounded-full transition-colors web-bordered-panel web-bg-paper-raised"
             >{{ plan.isActive !== false ? L('pause_plan', 'Pause plan') : L('activate_plan', 'Activate') }}</button>
           </div>
         </div>
@@ -433,37 +431,36 @@ function onTogglePlan(plan: any) {
 
     <div class="mt-7">
       <div class="flex flex-wrap gap-3 items-center justify-between">
-        <h3 class="font-semibold text-[12px] tracking-[0.16em] uppercase" style="color: var(--ink-soft)">{{ L('members_roster', 'Members & packing roster') }}</h3>
+        <h3 class="font-semibold text-[12px] tracking-[0.16em] uppercase web-text-ink-soft">{{ L('members_roster', 'Members & packing roster') }}</h3>
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" @click="memberFilter.set('all')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :style="memberFilter() === 'all' ? 'background: var(--sel); color: var(--sel-ink); border: 1px solid var(--sel)' : 'border: 1px solid var(--line); color: var(--ink-soft)'">{{ L('all', 'All') }}</button>
-          <button type="button" @click="memberFilter.set('active')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :style="memberFilter() === 'active' ? 'background: var(--sel); color: var(--sel-ink); border: 1px solid var(--sel)' : 'border: 1px solid var(--line); color: var(--ink-soft)'">{{ L('active', 'Active') }}</button>
-          <button type="button" @click="memberFilter.set('paused')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :style="memberFilter() === 'paused' ? 'background: var(--sel); color: var(--sel-ink); border: 1px solid var(--sel)' : 'border: 1px solid var(--line); color: var(--ink-soft)'">{{ L('paused', 'Paused') }}</button>
-          <button :if="heldCount() > 0" type="button" @click="memberFilter.set('held')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :style="memberFilter() === 'held' ? 'background: var(--sel); color: var(--sel-ink); border: 1px solid var(--sel)' : 'border: 1px solid var(--line); color: var(--ink-soft)'">{{ L('held', 'Held') }} ({{ heldCount() }})</button>
+          <button type="button" @click="memberFilter.set('all')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'all' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('all', 'All') }}</button>
+          <button type="button" @click="memberFilter.set('active')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'active' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('active', 'Active') }}</button>
+          <button type="button" @click="memberFilter.set('paused')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'paused' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('paused', 'Paused') }}</button>
+          <button :if="heldCount() > 0" type="button" @click="memberFilter.set('held')" class="px-3 py-1 font-semibold text-[12px] rounded-full" :class="memberFilter() === 'held' ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'">{{ L('held', 'Held') }} ({{ heldCount() }})</button>
         </div>
       </div>
 
-      <p :if="filteredMembers().length === 0" class="mt-3 text-[14px]" style="color: var(--ink-soft)">{{ L('no_members_match', 'No share members match this filter.') }}</p>
+      <p :if="filteredMembers().length === 0" class="mt-3 text-[14px] web-text-ink-soft">{{ L('no_members_match', 'No share members match this filter.') }}</p>
 
       <div class="mt-3 space-y-2">
         <div
           :for="member in filteredMembers()"
           :key="member.id"
           x-cloak
-          class="flex flex-wrap gap-4 items-start justify-between p-4 rounded-2xl"
-          style="background: var(--paper); border: 1px solid var(--line)"
+          class="flex flex-wrap gap-4 items-start justify-between p-4 rounded-2xl web-bg-paper web-bordered-panel"
         >
           <div class="min-w-0">
             <p class="font-semibold text-[15px] truncate">{{ member.name || L('csa_member', 'CSA Member') }}</p>
-            <p class="mt-0.5 text-[13px]" style="color: var(--ink-soft)">{{ memberSummary(member) }}</p>
-            <div :if="member.hold" class="mt-2.5 p-3 text-[13px] rounded-xl" style="background: var(--accent-soft)">
-              <p class="font-semibold" style="color: var(--action)">{{ L('packing_hold', 'Packing hold') }} · {{ member.hold.packingDate }}</p>
+            <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ memberSummary(member) }}</p>
+            <div :if="member.hold" class="mt-2.5 p-3 text-[13px] rounded-xl web-bg-accent-soft">
+              <p class="font-semibold web-text-action">{{ L('packing_hold', 'Packing hold') }} · {{ member.hold.packingDate }}</p>
               <a href="#ordering-options" class="inline-block mt-1 font-semibold underline underline-offset-4">{{ L('review_ordering', 'Review ordering options') }}</a>
             </div>
           </div>
 
           <span
             class="shrink-0 px-3 py-1 capitalize font-semibold text-[11px] rounded-full"
-            :style="member.hold ? 'background: var(--accent-soft); color: var(--action)' : member.status === 'active' ? 'background: var(--mint-soft); color: var(--mint-ink)' : 'border: 1px solid var(--line); color: var(--ink-soft)'"
+            :class="member.hold ? 'background: var(--accent-soft); color: var(--action)' : member.status === 'active' ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bordered-panel web-text-ink-soft'"
           >{{ member.hold ? L('held', 'Held') : (member.status === 'active' ? L('active', 'Active') : member.status === 'paused' ? L('paused', 'Paused') : member.status) }}</span>
         </div>
       </div>

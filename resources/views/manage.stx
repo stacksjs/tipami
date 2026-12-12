@@ -225,7 +225,7 @@ const canonicalPath = '/manage'
                 :for="place in mine()" x-cloak
                 :href="'/manage?business=' + place.slug"
                 class="px-3 py-1.5 font-semibold text-[12px] rounded-full duration-300 transition-all"
-                :style="place.slug === slug() ? 'background: var(--sel); color: var(--sel-ink); border: 1px solid var(--sel)' : 'border: 1px solid var(--line); color: var(--ink-soft)'"
+                :class="place.slug === slug() ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'"
               >{{ place.name }}</a>
             </div>
 
@@ -306,24 +306,24 @@ const canonicalPath = '/manage'
 
           <section class="mt-8 console-section-card" aria-labelledby="manage-menu">
             <div class="flex flex-wrap gap-4 items-baseline justify-between">
-              <h2 id="manage-menu" class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('business.menu') }}</h2>
-              <p :if="view().counts.unavailable > 0" class="text-[13px]" style="color: var(--accent)">{{ offMenu(view().counts.unavailable) }}</p>
+              <h2 id="manage-menu" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('business.menu') }}</h2>
+              <p :if="view().counts.unavailable > 0" class="text-[13px] web-text-accent">{{ offMenu(view().counts.unavailable) }}</p>
               <div class="flex flex-wrap gap-2">
                 <a :href="menuHoursPath()" class="storefront-cta-small storefront-secondary">{{ t('menu_availability.title') }}</a>
                 <a :href="menuItemPath()" class="storefront-cta-small storefront-secondary">{{ t('menu_item.add') }}</a>
               </div>
             </div>
 
-            <p :if="!activeItems().length" class="mt-4 text-sm" style="color: var(--ink-soft)">{{ t('menu_item.empty') }}</p>
+            <p :if="!activeItems().length" class="mt-4 text-sm web-text-ink-soft">{{ t('menu_item.empty') }}</p>
             <div class="mt-4 space-y-2">
-              <div :for="item in activeItems()" :key="item.id" x-cloak class="p-1.5 rounded-[1.25rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)">
+              <div :for="item in activeItems()" :key="item.id" x-cloak class="p-1.5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
                 <div class="flex flex-wrap gap-4 items-center p-4 rounded-[calc(1.25rem-0.375rem)]">
-                  <div class="flex-1 min-w-[200px]" :style="item.isAvailable ? '' : 'opacity: 0.5'">
+                  <div class="flex-1 min-w-[200px]" :class="item.isAvailable ? '' : 'opacity-50'">
                     <p class="font-medium text-[15px]">{{ item.name }}</p>
-                    <p class="mt-0.5 text-[12px]" style="color: var(--ink-soft)">{{ item.section }}</p>
+                    <p class="mt-0.5 text-[12px] web-text-ink-soft">{{ item.section }}</p>
                   </div>
 
-                  <label class="flex gap-2 items-center text-[13px]" style="color: var(--ink-soft)">
+                  <label class="flex gap-2 items-center text-[13px] web-text-ink-soft">
                     <span class="sr-only">{{ t('menu_item.price') }} {{ item.name }}</span>
                     {{ view().business.currency === 'eur' ? '€' : '$' }}
                     <input
@@ -335,12 +335,11 @@ const canonicalPath = '/manage'
                       :aria-invalid="menuEdits()[item.id]?.invalid || undefined"
                       :aria-describedby="menuEdits()[item.id]?.error ? 'menu-item-error-' + item.id : undefined"
                       @input="editItemPrice(item, $event.target.value)"
-                      class="px-3 py-1.5 w-24 tabular-nums text-[14px] rounded-full"
-                      style="background: var(--paper); border: 1px solid var(--line)"
+                      class="px-3 py-1.5 w-24 tabular-nums text-[14px] rounded-full web-bg-paper web-bordered-panel"
                     >
                   </label>
 
-                  <button type="button" :disabled="menuEdits()[item.id]?.pending || menuEdits()[item.id]?.draft === undefined" @click="savePrice(item)" class="px-4 py-2 text-[13px] rounded-full duration-500 transition-all" style="border: 1px solid var(--line); color: var(--ink-soft)">
+                  <button type="button" :disabled="menuEdits()[item.id]?.pending || menuEdits()[item.id]?.draft === undefined" @click="savePrice(item)" class="px-4 py-2 text-[13px] rounded-full duration-500 transition-all web-bordered-panel web-text-ink-soft">
                     {{ t('common.save') }}
                   </button>
 
@@ -354,12 +353,12 @@ const canonicalPath = '/manage'
                     :disabled="menuEdits()[item.id]?.pending"
                     @click="toggle(item)"
                     class="px-4 py-2 font-medium text-[13px] rounded-full duration-500 transition-all"
-                    :style="item.isAvailable ? 'background: var(--accent-soft); color: var(--accent)' : 'background: var(--ink); color: var(--paper)'"
+                    :class="item.isAvailable ? 'web-bg-accent-soft web-text-accent' : 'web-bg-ink web-text-paper'"
                   >{{ item.isAvailable ? say('manage.available_on', 'On') : say('manage.available_off', 'Off') }}</button>
                 </div>
 
-                <p :if="menuEdits()[item.id]?.error" :id="'menu-item-error-' + item.id" role="alert" class="pb-3 px-4 text-[13px]" style="color: var(--accent)">{{ menuEdits()[item.id]?.error }}</p>
-                <p :if="menuEdits()[item.id]?.pending || menuEdits()[item.id]?.saved" role="status" class="pb-3 px-4 text-[13px]" style="color: var(--ink-soft)">
+                <p :if="menuEdits()[item.id]?.error" :id="'menu-item-error-' + item.id" role="alert" class="pb-3 px-4 text-[13px] web-text-accent">{{ menuEdits()[item.id]?.error }}</p>
+                <p :if="menuEdits()[item.id]?.pending || menuEdits()[item.id]?.saved" role="status" class="pb-3 px-4 text-[13px] web-text-ink-soft">
                   {{ menuEdits()[item.id]?.pending ? say('common.saving', 'Saving…') : say('common.saved', 'Saved') }}
                 </p>
               </div>
@@ -375,27 +374,26 @@ const canonicalPath = '/manage'
           </section>
 
           <section class="mt-12" id="opening-hours" aria-labelledby="opening-hours-title">
-            <h2 id="opening-hours-title" class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('business.hours') }}</h2>
-            <p class="mt-2 text-sm" style="color: var(--ink-soft)">{{ t('manage.hours_hint') }}</p>
+            <h2 id="opening-hours-title" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('business.hours') }}</h2>
+            <p class="mt-2 text-sm web-text-ink-soft">{{ t('manage.hours_hint') }}</p>
 
             <div class="mt-4 space-y-2">
               <details :for="day in hourDays()" :key="day.dayOfWeek" x-cloak
-                :data-hours-day="day.dayOfWeek" class="rounded-[1.25rem] group"
-                style="background: var(--paper-raised); border: 1px solid var(--line)">
+                :data-hours-day="day.dayOfWeek" class="rounded-[1.25rem] group web-bg-paper-raised web-bordered-panel">
                 <summary class="flex gap-3 items-center justify-between px-3 py-2 sm:px-4 min-h-12 text-sm rounded-[1.25rem] cursor-pointer">
                   <span class="grid flex-1 gap-3 grid-cols-[5.5rem_minmax(0,1fr)] items-baseline min-w-0">
                     <span :id="'hours-day-' + day.dayOfWeek" class="font-semibold">{{ dayName(day.dayOfWeek) }}</span>
-                    <span class="tabular-nums" style="color: var(--ink-soft)">{{ savedHoursLabel(day) }}</span>
+                    <span class="tabular-nums web-text-ink-soft">{{ savedHoursLabel(day) }}</span>
                   </span>
                   <span class="shrink-0 size-4 group-open:rotate-180 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
                 </summary>
                 <form @submit.prevent="saveHours(day)" :aria-labelledby="'hours-day-' + day.dayOfWeek"
-                  class="mx-3 py-2 sm:mx-4 sm:py-3" style="border-top: 1px solid var(--line)">
+                  class="mx-3 py-2 sm:mx-4 sm:py-3 web-bordered-top">
                   <fieldset :disabled="day.saving" class="m-0 p-0 min-w-0 border-0">
                     <div class="flex gap-2 items-center mt-1">
                       <label class="inline-flex gap-2 items-center min-h-11 text-sm cursor-pointer">
                         <input type="checkbox" :checked="day.isClosed" @change="setHoursClosed(day, $event.target.checked)"
-                          class="size-4" style="accent-color: var(--ink)">
+                          class="size-4 web-accent-ink">
                         {{ t('business.closed') }}
                       </label>
                     </div>
@@ -408,28 +406,26 @@ const canonicalPath = '/manage'
                             <label class="grid gap-1 min-w-0 text-sm">
                               <span>{{ t('manage.hours_opens') }}</span>
                               <input type="time" required :value="clock(shift.opensAt)" @input="editShift(day, shift.key, 'opensAt', $event.target.value)"
-                                class="block px-2 sm:px-3 min-h-11 min-w-0 w-full text-sm rounded-xl"
-                                style="background: var(--paper); border: 1px solid var(--line); color: var(--ink)">
+                                class="block px-2 sm:px-3 min-h-11 min-w-0 w-full text-sm rounded-xl web-bg-paper web-bordered-panel web-text-ink">
                             </label>
                             <label class="grid gap-1 min-w-0 text-sm">
                               <span>{{ t('manage.hours_closes') }}</span>
                               <input type="time" required :value="clock(shift.closesAt)" @input="editShift(day, shift.key, 'closesAt', $event.target.value)"
-                                class="block px-2 sm:px-3 min-h-11 min-w-0 w-full text-sm rounded-xl"
-                                style="background: var(--paper); border: 1px solid var(--line); color: var(--ink)">
+                                class="block px-2 sm:px-3 min-h-11 min-w-0 w-full text-sm rounded-xl web-bg-paper web-bordered-panel web-text-ink">
                             </label>
                           </div>
                           <div class="flex flex-wrap gap-x-4 items-center">
                             <label class="inline-flex gap-2 items-center min-h-11 text-sm cursor-pointer">
                               <input type="checkbox" :checked="isAllDay(shift)" @change="setShiftAllDay(day, shift, $event.target.checked)"
-                                class="size-4" style="accent-color: var(--ink)">
+                                class="size-4 web-accent-ink">
                               {{ t('manage.hours_all_day') }}
                             </label>
                             <button type="button" :aria-label="removeShiftName(index)" @click="removeShift(day, shift.key)"
-                              class="min-h-11 text-sm underline underline-offset-4" style="color: var(--ink-soft)">
+                              class="min-h-11 text-sm underline underline-offset-4 web-text-ink-soft">
                               {{ t('manage.hours_remove') }}
                             </button>
                           </div>
-                          <p :if="isOvernight(shift)" class="w-full text-sm" style="color: var(--ink-soft)">{{ t('manage.hours_next_day') }}</p>
+                          <p :if="isOvernight(shift)" class="w-full text-sm web-text-ink-soft">{{ t('manage.hours_next_day') }}</p>
                         </div>
                       </fieldset>
                     </div>
@@ -444,7 +440,7 @@ const canonicalPath = '/manage'
                       <button :if="day.conflict" type="button" @click="loadSavedHours(day)"
                         class="storefront-cta-small storefront-secondary">{{ t('manage.hours_load_saved') }}</button>
                     </div>
-                    <p :if="day.error" role="alert" class="mt-2 text-sm" style="color: var(--accent)">{{ day.error }}</p>
+                    <p :if="day.error" role="alert" class="mt-2 text-sm web-text-accent">{{ day.error }}</p>
                   </fieldset>
                 </form>
               </details>
@@ -454,7 +450,7 @@ const canonicalPath = '/manage'
           {{-- Farm season is now rendered above via the shared FarmSeasonPanel STX component. --}}
 
           <section id="ordering-options" class="mt-12 scroll-mt-24">
-            <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('manage.how_people_order') }}</h2>
+            <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('manage.how_people_order') }}</h2>
 
             <div class="flex flex-wrap gap-2 mt-4">
               <button
@@ -463,7 +459,7 @@ const canonicalPath = '/manage'
                 :aria-pressed="mode.on"
                 @click="setMode(mode.key, !mode.on)"
                 class="px-4 py-2 text-[14px] rounded-full duration-500 transition-all"
-                :style="mode.on ? 'background: var(--sel); color: var(--sel-ink); border: 1px solid var(--sel)' : 'border: 1px solid var(--line); color: var(--ink-soft)'"
+                :class="mode.on ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'"
               >{{ mode.label }}</button>
             </div>
 
@@ -474,20 +470,20 @@ const canonicalPath = '/manage'
                 <button type="button" :aria-pressed="!view().business.selfDelivery ? 'true' : 'false'" @click="setMode('selfDelivery', false)" class="!rounded-full pill">{{ t('manage.marketplace_delivery') }}</button>
               </div>
             </fieldset>
-            <p :if="modeError()" role="alert" class="mt-3 text-[13px]" style="color: var(--ink-soft)">{{ modeError() }}</p>
+            <p :if="modeError()" role="alert" class="mt-3 text-[13px] web-text-ink-soft">{{ modeError() }}</p>
           </section>
 
           {{-- The restaurant's own offers. What a code takes off comes out
             of the restaurant's revenue, so the restaurant writes it. --}}
           <section id="promo-codes" class="mt-12 scroll-mt-24" aria-labelledby="promo-codes-title">
-            <h2 id="promo-codes-title" class="font-medium text-[12px] tracking-[0.18em] uppercase" style="color: var(--ink-soft)">{{ t('promos.title') }}</h2>
-            <p class="mt-2 max-w-[60ch] text-[14px]" style="color: var(--ink-soft)">{{ t('promos.body') }}</p>
+            <h2 id="promo-codes-title" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('promos.title') }}</h2>
+            <p class="mt-2 max-w-[60ch] text-[14px] web-text-ink-soft">{{ t('promos.body') }}</p>
 
             <ul :if="promos().length" class="mt-4 space-y-2">
-              <li :for="promo in promos()" x-cloak class="flex flex-wrap gap-x-4 gap-y-1 items-center justify-between px-4 py-3 rounded-2xl" style="border: 1px solid var(--line)">
+              <li :for="promo in promos()" x-cloak class="flex flex-wrap gap-x-4 gap-y-1 items-center justify-between px-4 py-3 rounded-2xl web-bordered-panel">
                 <span class="min-w-0">
                   <span class="font-semibold tracking-[0.06em]">{{ promo.code }}</span>
-                  <span class="block text-[13px]" style="color: var(--ink-soft)">{{ promoSummary(promo) }}</span>
+                  <span class="block text-[13px] web-text-ink-soft">{{ promoSummary(promo) }}</span>
                 </span>
                 <span class="flex flex-wrap gap-2">
                   <button type="button" :aria-pressed="promo.showAtCheckout" @click="listPromo(promo)" class="pill" data-promo-listed>
@@ -527,7 +523,7 @@ const canonicalPath = '/manage'
                 <button type="submit" :disabled="promoDraft().saving" class="w-full storefront-cta">{{ t('promos.add') }}</button>
               </div>
             </form>
-            <p :if="promoDraft().error" role="alert" class="mt-3 text-[13px]" style="color: var(--accent)">{{ promoDraft().error }}</p>
+            <p :if="promoDraft().error" role="alert" class="mt-3 text-[13px] web-text-accent">{{ promoDraft().error }}</p>
           </section>
 
           @include('table-manager')
@@ -539,20 +535,20 @@ const canonicalPath = '/manage'
             <form @submit.prevent="loadDinePayments()" class="flex flex-wrap gap-2 items-end mt-4">
               <label class="flex flex-col gap-1 text-[14px]">
                 {{ t('dine_refunds.bill_number') }}
-                <input x-model.trim="dineBillNumber" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="16" class="px-3 py-2 min-h-11 w-40 rounded-xl" style="background: var(--paper-raised); border: 1px solid var(--control-rim)" />
+                <input x-model.trim="dineBillNumber" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="16" class="px-3 py-2 min-h-11 w-40 rounded-xl web-bg-paper-raised web-bordered-control" />
               </label>
               <button type="submit" :disabled="dineLoading() || refundWorking()" class="storefront-cta storefront-cta-small">{{ t('dine_refunds.find') }}</button>
               <button :if="dineBillNumber()" type="button" :disabled="refundWorking()" @click="clearDineLookup()" class="storefront-cta-small storefront-secondary">{{ t('dine_refunds.recent') }}</button>
             </form>
             <p :if="dineLoading()" role="status" class="mt-4 text-[14px]">{{ t('common.loading') }}</p>
-            <p :if="dineError() && !selectedRefund()" role="alert" class="mt-4 text-[14px]" style="color: var(--accent)">{{ t('dine_refunds.unavailable') }}</p>
-            <p :if="!dineLoading() && !dineError() && !dinePayments().length" class="mt-4 text-[14px]" style="color: var(--ink-soft)">{{ t('dine_refunds.empty') }}</p>
+            <p :if="dineError() && !selectedRefund()" role="alert" class="mt-4 text-[14px] web-text-accent">{{ t('dine_refunds.unavailable') }}</p>
+            <p :if="!dineLoading() && !dineError() && !dinePayments().length" class="mt-4 text-[14px] web-text-ink-soft">{{ t('dine_refunds.empty') }}</p>
             <div :if="!dineLoading() && dinePayments().length" class="mt-4">
-              <article :for="check in dinePayments()" x-cloak class="py-4 border-t" style="border-color: var(--line)">
+              <article :for="check in dinePayments()" x-cloak class="py-4 border-t web-border-line">
                 <div class="flex flex-wrap gap-3 items-start justify-between">
                   <div>
                     <h3 class="font-medium text-[15px]">{{ t('dine_refunds.bill') }} #{{ check.tabId }} · {{ t('dine_refunds.share') }} {{ check.shareNumber }}</h3>
-                    <p class="mt-1 text-[14px]" style="color: var(--ink-soft)">{{ t('kitchen.table') }} {{ check.tableName }} · {{ dinePaymentTime(check.paidAt) }}</p>
+                    <p class="mt-1 text-[14px] web-text-ink-soft">{{ t('kitchen.table') }} {{ check.tableName }} · {{ dinePaymentTime(check.paidAt) }}</p>
                   </div>
                   <div class="flex flex-wrap gap-3 items-center">
                     <span class="font-medium tabular-nums">{{ dineAmount(check.amountCents, check.currency) }}</span>
@@ -562,9 +558,9 @@ const canonicalPath = '/manage'
                     <span :if="check.refundState === 'refunded'" role="status" class="text-[14px]">{{ t('dine_refunds.refunded') }}</span>
                   </div>
                 </div>
-                <div :if="!check.refundState && selectedRefund() === check.id" class="mt-3 px-4 py-3 rounded-xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
+                <div :if="!check.refundState && selectedRefund() === check.id" class="mt-3 px-4 py-3 rounded-xl web-bg-paper-raised web-bordered-panel">
                   <p class="text-[14px]">{{ t('dine_refunds.confirm') }} <strong class="tabular-nums">{{ dineAmount(check.amountCents, check.currency) }}</strong></p>
-                  <p :if="dineError()" role="alert" class="mt-2 text-[14px]" style="color: var(--accent)">{{ t('dine_refunds.unavailable') }}</p>
+                  <p :if="dineError()" role="alert" class="mt-2 text-[14px] web-text-accent">{{ t('dine_refunds.unavailable') }}</p>
                   <div class="flex flex-wrap gap-2 mt-3">
                     <button type="button" :disabled="refundWorking()" @click="refundDinePayment(check.id)" class="storefront-cta storefront-cta-small">{{ t('dine_refunds.confirm_action') }}</button>
                     <button type="button" :disabled="refundWorking()" @click="chooseDineRefund(0)" class="storefront-cta-small storefront-secondary">{{ t('common.cancel') }}</button>
@@ -573,12 +569,12 @@ const canonicalPath = '/manage'
               </article>
             </div>
           </section>
-          <section :if="connect() && connect()?.state !== 'disabled'" id="stripe-connect" class="mt-10 p-5 rounded-2xl scroll-mt-24"
-            aria-labelledby="stripe-connect-title" style="background: var(--paper-raised); border: 1px solid var(--line)">
+          <section :if="connect() && connect()?.state !== 'disabled'" id="stripe-connect" class="mt-10 p-5 rounded-2xl scroll-mt-24 web-bg-paper-raised web-bordered-panel"
+            aria-labelledby="stripe-connect-title">
             <h2 id="stripe-connect-title" class="font-semibold text-[20px]">{{ t('merchant_connect.title') }}</h2>
-            <p role="status" class="mt-2 text-[14px]" style="color: var(--ink-soft)">{{ connectStatus() }}</p>
-            <p :if="connect()?.canOnboard && !connect()?.connected" class="mt-2 text-[14px]" style="color: var(--ink-soft)">{{ t('merchant_connect.contact_email') }}</p>
-            <p :if="connectError()" role="alert" class="mt-2 text-[14px]" style="color: var(--accent)">{{ connectError() }}</p>
+            <p role="status" class="mt-2 text-[14px] web-text-ink-soft">{{ connectStatus() }}</p>
+            <p :if="connect()?.canOnboard && !connect()?.connected" class="mt-2 text-[14px] web-text-ink-soft">{{ t('merchant_connect.contact_email') }}</p>
+            <p :if="connectError()" role="alert" class="mt-2 text-[14px] web-text-accent">{{ connectError() }}</p>
             <div class="flex gap-3 mt-4">
               <button :if="connect()?.canOnboard && (connect()?.state === 'new' || connect()?.state === 'onboarding')"
                 type="button" :disabled="connectWorking()" @click="openStripe(false)" class="storefront-secondary">

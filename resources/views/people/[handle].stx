@@ -72,17 +72,17 @@ defineClientPayload({ profileHandle })
         </div>
 
         <div :if="person()" x-cloak>
-          <nav class="flex flex-wrap gap-1.5 items-center pt-5 text-[13px]" style="color: var(--ink-soft)" aria-label="Breadcrumb">
+          <nav class="flex flex-wrap gap-1.5 items-center pt-5 text-[13px] web-text-ink-soft" aria-label="Breadcrumb">
             <a href="{{ communityHref }}" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">
               <i class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
               <span>{{ t('nav.community') }}</span>
             </a>
             <span aria-hidden="true">/</span>
-            <span aria-current="page" class="font-medium truncate" style="color: var(--ink)">{{ person()?.name }}</span>
+            <span aria-current="page" class="font-medium truncate web-text-ink">{{ person()?.name }}</span>
           </nav>
 
           <header class="profile-head">
-            <span class="person-mark person-mark-large" :style="'--h: ' + person()?.hue" aria-hidden="true">{{ person()?.initials }}</span>
+            <span class="person-mark person-mark-large" :data-hue="person()?.hue" aria-hidden="true">{{ person()?.initials }}</span>
 
             <div class="min-w-0">
               <p :if="!person()?.isPublic" class="mb-3 storefront-eyebrow">
@@ -128,17 +128,16 @@ defineClientPayload({ profileHandle })
                 <div class="profile-stat"><dd>{{ person()?.counts.following }}</dd><dt>{{ t('profile.stat_following') }}</dt></div>
               </dl>
 
-              <div :if="(person()?.topCuisines?.length ?? 0) > 0" class="mt-6 p-4 rounded-2xl" style="background: var(--paper-raised); border: 1px solid var(--line)">
-                <h2 class="font-semibold text-[11.5px] tracking-[0.14em] uppercase" style="color: var(--ink-soft)">{{ t('story.profile_taste_dna') }}</h2>
+              <div :if="(person()?.topCuisines?.length ?? 0) > 0" class="mt-6 p-4 rounded-2xl web-bg-paper-raised web-bordered-panel">
+                <h2 class="font-semibold text-[11.5px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('story.profile_taste_dna') }}</h2>
                 <div class="flex flex-wrap gap-1.5 mt-3">
                   <span
                     :for="item in person()?.topCuisines ?? []"
                     :key="item.name"
-                    class="inline-flex gap-1.5 items-center px-2.5 py-1 font-medium text-[12px] rounded-full"
-                    style="background: var(--paper); border: 1px solid var(--line)"
+                    class="inline-flex gap-1.5 items-center px-2.5 py-1 font-medium text-[12px] rounded-full web-bg-paper web-bordered-panel"
                   >
                     <span>{{ item.name }}</span>
-                    <span class="tabular-nums text-[11px]" style="color: var(--ink-soft)">{{ item.count }}</span>
+                    <span class="tabular-nums text-[11px] web-text-ink-soft">{{ item.count }}</span>
                   </span>
                 </div>
               </div>
@@ -173,8 +172,8 @@ defineClientPayload({ profileHandle })
                 </div>
                 <div class="flex flex-wrap gap-3 items-center">
                   <button type="submit" class="storefront-cta" :disabled="busy()">{{ busy() ? say('profile.saving', 'Saving') : say('profile.save', 'Save profile') }}</button>
-                  <p :if="notice()" role="status" class="font-medium text-[14px]" style="color: var(--info)">{{ notice() }}</p>
-                  <p :if="problem()" role="alert" class="font-medium text-[14px]" style="color: var(--action)">{{ problem() }}</p>
+                  <p :if="notice()" role="status" class="font-medium text-[14px] web-text-info">{{ notice() }}</p>
+                  <p :if="problem()" role="alert" class="font-medium text-[14px] web-text-action">{{ problem() }}</p>
                 </div>
               </form>
 
@@ -202,7 +201,7 @@ defineClientPayload({ profileHandle })
                 <h2 class="profile-aside-title">{{ t('profile.following_title') }}</h2>
                 <ul class="profile-people">
                   <li :for="other in person()?.following ?? []" :key="other.handle">
-                    <a :href="personPath(other.handle)" class="person-mark person-mark-small" :style="'--h: ' + other.hue" :title="other.name" :aria-label="other.name">{{ other.initials }}</a>
+                    <a :href="personPath(other.handle)" class="person-mark person-mark-small" :data-hue="other.hue" :title="other.name" :aria-label="other.name">{{ other.initials }}</a>
                   </li>
                 </ul>
               </div>
@@ -211,7 +210,7 @@ defineClientPayload({ profileHandle })
                 <h2 class="profile-aside-title">{{ t('profile.followers_title') }}</h2>
                 <ul class="profile-people">
                   <li :for="other in person()?.followers ?? []" :key="other.handle">
-                    <a :href="personPath(other.handle)" class="person-mark person-mark-small" :style="'--h: ' + other.hue" :title="other.name" :aria-label="other.name">{{ other.initials }}</a>
+                    <a :href="personPath(other.handle)" class="person-mark person-mark-small" :data-hue="other.hue" :title="other.name" :aria-label="other.name">{{ other.initials }}</a>
                   </li>
                 </ul>
               </div>
@@ -220,7 +219,7 @@ defineClientPayload({ profileHandle })
                 <h2 class="profile-aside-title">{{ t('profile.lists_title') }}</h2>
                 <div class="mt-3 profile-places">
                   <a :for="list in person()?.lists ?? []" :key="list.slug" :href="listPath(list.slug)" class="profile-place">
-                    <div class="cover" :style="'--h: ' + (list.coverHue || 24) + '; --h2: ' + (list.coverHueEnd || 52)">
+                    <div class="cover" :data-hue="(list.coverHue || 24)" :data-hue-end="(list.coverHueEnd || 52)">
                       <img :if="list.coverPhoto" class="cover-photo" :src="list.coverPhoto" sizes="56px" alt="" loading="lazy" decoding="async" width="112" height="112">
                     </div>
                     <div class="min-w-0">
@@ -235,7 +234,7 @@ defineClientPayload({ profileHandle })
                 <h2 class="profile-aside-title">{{ t('profile.saved_title') }}</h2>
                 <div class="profile-places">
                   <a :for="place in person()?.saved ?? []" :key="place.slug" :href="placePath(place.slug)" class="profile-place">
-                    <div class="cover" :data-blur="place.photoBlur" :style="'--h: ' + place.hue + '; --h2: ' + place.hueEnd">
+                    <div class="cover" :data-blur="place.photoBlur" :data-hue="place.hue" :data-hue-end="place.hueEnd">
                       <img class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="56px" alt="" loading="lazy" decoding="async" width="112" height="112">
                     </div>
                     <div class="min-w-0">

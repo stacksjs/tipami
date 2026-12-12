@@ -83,13 +83,13 @@ const clientStrings = JSON.stringify({
       backdropClass="bg-black/40"
     >
       <div class="order-change-sheet place-drawer-content checkout-sheet">
-        <p :if="sheet().loading" role="status" class="text-[14px]" style="color: var(--ink-soft)">{{ t('order_changes.loading') }}</p>
+        <p :if="sheet().loading" role="status" class="text-[14px] web-text-ink-soft">{{ t('order_changes.loading') }}</p>
 
         {{-- A larger tip. What was already given is said first, so a second
           tip is never mistaken for the first one. --}}
         <div :if="sheet().kind === 'tip' && !sheet().loading" data-order-change="tip">
           <p class="checkout-sheet-title">{{ t('order_changes.tip_title') }}</p>
-          <p :if="account()" class="mt-1 text-[14px]" style="color: var(--ink-soft)">{{ tippedLabel() }}</p>
+          <p :if="account()" class="mt-1 text-[14px] web-text-ink-soft">{{ tippedLabel() }}</p>
 
           <div :if="!sheet().payingId">
             <div class="tip-grid" role="group" aria-label="{{ t('order_changes.tip_presets') }}">
@@ -109,7 +109,7 @@ const clientStrings = JSON.stringify({
             <label class="block mt-4 text-[13px]" for="order-change-tip">{{ t('order_changes.tip_other') }}
               <input id="order-change-tip" inputmode="decimal" autocomplete="off" maxlength="7" placeholder="0.00" :value="sheet().draft" @input="setTipDraft($event.target.value)" :disabled="sheet().saving" class="mt-1 font-semibold tabular-nums text-[22px] text-center checkout-input" :aria-invalid="tipDraftInvalid() ? 'true' : 'false'" aria-describedby="order-change-tip-hint">
             </label>
-            <p id="order-change-tip-hint" class="mt-2 text-[13px] text-center" :style="tipDraftInvalid() ? 'color: var(--accent)' : 'color: var(--ink-soft)'">{{ tipHint() }}</p>
+            <p id="order-change-tip-hint" class="mt-2 text-[13px] text-center" :class="tipDraftInvalid() ? 'web-text-accent' : 'web-text-ink-soft'">{{ tipHint() }}</p>
           </div>
         </div>
 
@@ -117,7 +117,7 @@ const clientStrings = JSON.stringify({
           asked for as the sheet opens. --}}
         <div :if="sheet().kind === 'priority' && !sheet().loading" data-order-change="priority">
           <p class="checkout-sheet-title">{{ t('order_changes.priority_title') }}</p>
-          <p class="mt-1 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ t('order_changes.priority_body') }}</p>
+          <p class="mt-1 leading-relaxed text-[14px] web-text-ink-soft">{{ t('order_changes.priority_body') }}</p>
           <p :if="arrivalLabel()" class="mt-4 font-semibold tabular-nums text-[17px]" aria-live="polite">{{ arrivalLabel() }}</p>
         </div>
 
@@ -125,8 +125,8 @@ const clientStrings = JSON.stringify({
         <div :if="sheet().kind === 'items' && !sheet().loading" data-order-change="items">
           <div :if="!config()">
             <p class="checkout-sheet-title">{{ t('order_changes.items_title') }}</p>
-            <p class="mt-1 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ t('order_changes.items_body') }}</p>
-            <p :if="!menu() && !sheet().error" role="status" class="mt-4 text-[14px]" style="color: var(--ink-soft)">{{ t('order_changes.loading') }}</p>
+            <p class="mt-1 leading-relaxed text-[14px] web-text-ink-soft">{{ t('order_changes.items_body') }}</p>
+            <p :if="!menu() && !sheet().error" role="status" class="mt-4 text-[14px] web-text-ink-soft">{{ t('order_changes.loading') }}</p>
 
             <div :if="!sheet().payingId" class="order-change-menu">
               <section :for="section in sections()" x-cloak>
@@ -135,7 +135,7 @@ const clientStrings = JSON.stringify({
                   <li :for="item in section.items" x-cloak class="order-change-item">
                     <span class="flex-1 min-w-0">
                       <span class="block font-medium text-[15px]">{{ item.name }}</span>
-                      <span class="block tabular-nums text-[13px]" style="color: var(--ink-soft)">{{ price(item.priceCents) }}</span>
+                      <span class="block tabular-nums text-[13px] web-text-ink-soft">{{ price(item.priceCents) }}</span>
                     </span>
                     <span class="qty-pill">
                       <button :if="qtyOf(item.id) > 0" type="button" @click="removeOne(item.id)" :disabled="sheet().saving" aria-label="{{ t('cart.remove_one') }}"><i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
@@ -151,8 +151,8 @@ const clientStrings = JSON.stringify({
               <p class="checkout-heading">{{ t('order_changes.items_chosen') }}</p>
               <ul class="mt-1 text-[14px] checkout-lines">
                 <li :for="line in cart()" x-cloak class="flex gap-3 items-baseline py-2">
-                  <span class="w-7 tabular-nums" style="color: var(--ink-soft)">{{ line.quantity }}x</span>
-                  <span class="flex-1 min-w-0">{{ line.name }}<span :if="line.labels.length > 0" style="color: var(--ink-soft)"> ({{ line.labels.join(', ') }})</span></span>
+                  <span class="w-7 tabular-nums web-text-ink-soft">{{ line.quantity }}x</span>
+                  <span class="flex-1 min-w-0">{{ line.name }}<span :if="line.labels.length > 0" class="web-text-ink-soft"> ({{ line.labels.join(', ') }})</span></span>
                   <span class="tabular-nums">{{ linePrice(line) }}</span>
                 </li>
               </ul>
@@ -164,12 +164,12 @@ const clientStrings = JSON.stringify({
           <div :if="config()" data-order-change-item>
             <button type="button" @click="closeItem()" class="pill"><i class="h-4 w-4 i-hugeicons-arrow-left-01" aria-hidden="true"></i>{{ t('checkout.back') }}</button>
             <p class="mt-4 checkout-sheet-title">{{ config().item.name }}</p>
-            <p :if="config().item.description" class="mt-1 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ config().item.description }}</p>
+            <p :if="config().item.description" class="mt-1 leading-relaxed text-[14px] web-text-ink-soft">{{ config().item.description }}</p>
 
-            <div :for="group in configGroups()" x-cloak class="mt-4 pt-4 border-t" style="border-color: var(--line)">
+            <div :for="group in configGroups()" x-cloak class="mt-4 pt-4 border-t web-border-line">
               <p class="font-medium text-[13px]">
                 {{ group.name }}
-                <span class="ml-1 text-[12px]" style="color: var(--ink-soft)">{{ groupRule(group) }}</span>
+                <span class="ml-1 text-[12px] web-text-ink-soft">{{ groupRule(group) }}</span>
               </p>
               <div class="flex flex-wrap gap-2 mt-3">
                 <button
@@ -185,7 +185,7 @@ const clientStrings = JSON.stringify({
             <label class="block mt-4 text-[13px]" for="order-change-note">{{ t('cart.note_label') }}
               <textarea id="order-change-note" rows="2" maxlength="300" placeholder="{{ t('cart.note_placeholder') }}" :value="config().note" @input="setConfig('note', $event.target.value)" class="mt-1 resize-none checkout-input"></textarea>
             </label>
-            <p :if="config().error" role="alert" class="mt-4 px-4 py-3 text-[13px] rounded-2xl" style="background: var(--accent-soft); color: var(--accent)">{{ config().error }}</p>
+            <p :if="config().error" role="alert" class="mt-4 px-4 py-3 text-[13px] rounded-2xl web-bg-accent-soft web-text-accent">{{ config().error }}</p>
 
             <div class="flex gap-3 items-center checkout-foot">
               <div class="qty-pill">
@@ -205,7 +205,7 @@ const clientStrings = JSON.stringify({
           follows the distance. --}}
         <div :if="sheet().kind === 'address' && !sheet().loading" data-order-change="address">
           <p class="checkout-sheet-title">{{ t('order_changes.address_title') }}</p>
-          <p class="mt-1 leading-relaxed text-[14px]" style="color: var(--ink-soft)">{{ t('order_changes.address_body') }}</p>
+          <p class="mt-1 leading-relaxed text-[14px] web-text-ink-soft">{{ t('order_changes.address_body') }}</p>
 
           <div :if="!sheet().payingId">
             <div :if="addresses().length > 0" class="flex flex-wrap gap-2 mt-4" role="group" aria-label="{{ t('order_changes.address_saved') }}">
@@ -234,9 +234,9 @@ const clientStrings = JSON.stringify({
             </div>
 
             <button :if="!sheet().address" type="button" @click="checkAddress()" :disabled="sheet().addressBusy || !addressComplete()" class="mt-3 storefront-cta storefront-cta-small">{{ t('checkout.address_check') }}</button>
-            <p :if="sheet().addressBusy" role="status" class="mt-2 text-[13px]" style="color: var(--ink-soft)">{{ t('checkout.address_checking') }}</p>
+            <p :if="sheet().addressBusy" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('checkout.address_checking') }}</p>
             <p :if="sheet().address" role="status" class="mt-3 font-medium text-[13px]"><i class="mr-1 i-hugeicons-tick-02" aria-hidden="true"></i>{{ t('checkout.address_confirmed') }}</p>
-            <p :if="sheet().addressError" role="alert" class="mt-2 text-[13px]" style="color: var(--accent)">{{ sheet().addressError }}</p>
+            <p :if="sheet().addressError" role="alert" class="mt-2 text-[13px] web-text-accent">{{ sheet().addressError }}</p>
           </div>
         </div>
 
@@ -249,8 +249,8 @@ const clientStrings = JSON.stringify({
               <dd class="tabular-nums">{{ row.value }}</dd>
             </div>
           </dl>
-          <p :if="quote() && paymentNote()" class="mt-2 text-[13px]" style="color: var(--ink-soft)">{{ paymentNote() }}</p>
-          <p :if="sheet().error" role="alert" class="mt-4 px-4 py-3 text-[13px] rounded-2xl" style="background: var(--accent-soft); color: var(--accent)">{{ sheet().error }}</p>
+          <p :if="quote() && paymentNote()" class="mt-2 text-[13px] web-text-ink-soft">{{ paymentNote() }}</p>
+          <p :if="sheet().error" role="alert" class="mt-4 px-4 py-3 text-[13px] rounded-2xl web-bg-accent-soft web-text-accent">{{ sheet().error }}</p>
 
           <div :if="!sheet().payingId" class="checkout-foot">
             <button type="button" @click="confirm()" :disabled="!ready()" class="w-full storefront-cta" data-order-change-confirm>{{ confirmLabel() }}</button>

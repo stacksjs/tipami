@@ -44,10 +44,10 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
 
         {{-- The invitation to sign in is for a guest. Somebody who already
           has is told what signing in got them instead. --}}
-        <p :if="!signedIn()" class="mt-3 max-w-xl leading-relaxed text-[15px]" style="color: var(--ink-soft)">
+        <p :if="!signedIn()" class="mt-3 max-w-xl leading-relaxed text-[15px] web-text-ink-soft">
           {{ t('saved.lede') }}
         </p>
-        <p :if="signedIn()" x-cloak class="mt-3 max-w-xl leading-relaxed text-[15px]" style="color: var(--ink-soft)">
+        <p :if="signedIn()" x-cloak class="mt-3 max-w-xl leading-relaxed text-[15px] web-text-ink-soft">
           {{ t('saved.lede_signed_in') }}
         </p>
 
@@ -59,10 +59,10 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
         </div>
 
         <div :if="failed()" x-cloak class="mt-10">
-          <p role="alert" class="text-[15px]" style="color: var(--ink-soft)">{{ t('common.error') }}</p>
+          <p role="alert" class="text-[15px] web-text-ink-soft">{{ t('common.error') }}</p>
           <button type="button" @click="load()" class="mt-4 text-[14px] underline underline-offset-4">{{ t('common.retry') }}</button>
         </div>
-        <p :if="removeFailed()" x-cloak role="alert" class="mt-5 text-[15px]" style="color: var(--accent)">{{ t('common.error') }}</p>
+        <p :if="removeFailed()" x-cloak role="alert" class="mt-5 text-[15px] web-text-accent">{{ t('common.error') }}</p>
 
         <div :if="!loading() && !failed() && places().length === 0" x-cloak>
           <EmptyStateCard
@@ -87,42 +87,42 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
         </div>
 
         <div class="mt-8 space-y-3">
-          <div :for="place in filteredPlaces()" x-cloak class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-5 sm:p-6 rounded-[1.5rem] settle" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)">
+          <div :for="place in filteredPlaces()" x-cloak class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-5 sm:p-6 rounded-[1.5rem] settle web-bg-paper-raised web-bordered-panel web-shadow-rest">
               <a
                 :href="placePath(place.slug)"
                 :aria-label="place.name"
                 class="flex flex-1 gap-4 items-center min-w-0 rounded-xl hover:opacity-70 transition-opacity"
               >
-                <div class="flex items-center justify-center shrink-0 h-12 w-12 rounded-[0.9rem] cover" :data-blur="place.photoBlur" :style="'--h: ' + place.hue + '; --h2: ' + place.hueEnd">
+                <div class="flex items-center justify-center shrink-0 h-12 w-12 rounded-[0.9rem] cover" :data-blur="place.photoBlur" :data-hue="place.hue" :data-hue-end="place.hueEnd">
                   <i class="h-5 w-5 cover-mark" :class="place.iconClass"></i>
                   <img class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="64px" alt="" loading="lazy" decoding="async" width="160" height="160">
                 </div>
 
                 <div class="min-w-0">
                   <h2 class="font-semibold text-[16px]">{{ place.name }}</h2>
-                  <p class="mt-1 text-[13px]" style="color: var(--ink-soft)">
+                  <p class="mt-1 text-[13px] web-text-ink-soft">
                     {{ place.cuisine }} · {{ place.city }}
                   </p>
                   <span :if="place.ratingCount > 0" class="inline-flex gap-1.5 items-center mt-1 text-[12px]">
                     <span class="text-[12px] stars">★★★★★<span :style="'width: ' + (place.ratingAverage / 5 * 100) + '%'">★★★★★</span></span>
-                    <span style="color: var(--ink-soft)">{{ ratingLine(place) }}</span>
+                    <span class="web-text-ink-soft">{{ ratingLine(place) }}</span>
                   </span>
                 </div>
               </a>
 
               <div class="flex flex-wrap gap-2 items-center shrink-0 sm:justify-end">
                 <a :if="place.isPartner" :href="placePath(place.slug)" class="storefront-cta storefront-cta-small">{{ t('place.order') }}</a>
-                <span :if="!place.isPartner" class="px-3 py-1 text-[11px] rounded-full" style="border: 1px solid var(--line); color: var(--ink-soft)">{{ t('saved.listing_only') }}</span>
-                <button type="button" @click="unsave(place.slug)" :disabled="Boolean(removing())" class="px-3 py-2 min-h-10 text-[13px] disabled:opacity-50 hover:opacity-70 duration-300 transition-opacity" style="color: var(--ink-soft)">{{ t('saved.remove') }}</button>
+                <span :if="!place.isPartner" class="px-3 py-1 text-[11px] rounded-full web-bordered-panel web-text-ink-soft">{{ t('saved.listing_only') }}</span>
+                <button type="button" @click="unsave(place.slug)" :disabled="Boolean(removing())" class="px-3 py-2 min-h-10 text-[13px] disabled:opacity-50 hover:opacity-70 duration-300 transition-opacity web-text-ink-soft">{{ t('saved.remove') }}</button>
               </div>
           </div>
         </div>
 
-        <section class="mt-16 pt-12 border-t" style="border-color: var(--line)" aria-labelledby="saved-lists-heading">
+        <section class="mt-16 pt-12 border-t web-border-line" aria-labelledby="saved-lists-heading">
           <div class="flex flex-wrap gap-4 items-end justify-between">
             <div>
               <h2 id="saved-lists-heading" class="storefront-heading">{{ t('social.your_lists_title') }}</h2>
-              <p class="mt-2 max-w-xl text-[14px]" style="color: var(--ink-soft)">{{ t('social.your_lists_lede') }}</p>
+              <p class="mt-2 max-w-xl text-[14px] web-text-ink-soft">{{ t('social.your_lists_lede') }}</p>
             </div>
             <button :if="signedIn()" x-cloak type="button" class="storefront-secondary" @click="showListForm.set(!showListForm())">
               <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
@@ -130,12 +130,12 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
             </button>
           </div>
 
-          <div :if="!signedIn()" class="mt-6 p-6 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line)">
-            <p class="text-[14px]" style="color: var(--ink-soft)">{{ t('social.sign_in_for_lists') }}</p>
+          <div :if="!signedIn()" class="mt-6 p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
+            <p class="text-[14px] web-text-ink-soft">{{ t('social.sign_in_for_lists') }}</p>
             <a href="{{ savedPrefix }}/account" class="mt-4 storefront-cta">{{ t('nav.sign_in') }}</a>
           </div>
 
-          <form :if="signedIn() && showListForm()" x-cloak class="mt-6 p-6 space-y-4 rounded-[1.5rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card)" @submit="$event.preventDefault(); createList()">
+          <form :if="signedIn() && showListForm()" x-cloak class="mt-6 p-6 space-y-4 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card" @submit="$event.preventDefault(); createList()">
             <label class="block">
               <span class="font-medium text-[14px]">{{ t('social.create_list_title') }}</span>
               <input type="text" maxlength="100" required placeholder="{{ t('social.create_list_placeholder') }}" class="mt-1.5 account-input" :value="newListTitle()" @input="newListTitle.set($event.target.value)">
@@ -156,17 +156,17 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
               <button type="submit" class="storefront-cta" :disabled="creatingList() || newListTitle().trim().length < 3">
                 {{ creatingList() ? t('social.create_list_creating') : t('social.create_list_submit') }}
               </button>
-              <p :if="listError()" role="alert" class="font-medium text-[13px]" style="color: var(--action)">{{ listError() }}</p>
+              <p :if="listError()" role="alert" class="font-medium text-[13px] web-text-action">{{ listError() }}</p>
             </div>
           </form>
 
-          <p :if="signedIn() && !listsLoading() && myLists().length === 0" x-cloak class="mt-6 text-[14px]" style="color: var(--ink-soft)">
+          <p :if="signedIn() && !listsLoading() && myLists().length === 0" x-cloak class="mt-6 text-[14px] web-text-ink-soft">
             {{ t('social.no_lists_yet') }}
           </p>
 
           <div :if="signedIn() && myLists().length > 0" x-cloak class="grid gap-4 sm:grid-cols-2 mt-6">
-            <article :for="list in myLists()" :key="list.slug" class="p-5 rounded-[1.4rem]" style="background: var(--paper-raised); border: 1px solid var(--line); box-shadow: var(--shadow-rest)">
-              <p class="font-semibold text-[12px] tracking-[0.06em] uppercase" style="color: var(--ink-soft)">
+            <article :for="list in myLists()" :key="list.slug" class="p-5 rounded-[1.4rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
+              <p class="font-semibold text-[12px] tracking-[0.06em] uppercase web-text-ink-soft">
                 <span :if="list.city">{{ list.city }} · </span>{{ listSize(list.itemCount) }}
               </p>
               <h3 class="mt-1 font-semibold text-[17px]">{{ list.title }}</h3>
