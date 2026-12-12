@@ -1076,8 +1076,9 @@ onMount(() => {
       <LoadingScreen variant="table" />
     </View>
     <Text :show="error" :text="error() && copy.t(error())" :class="ui.danger" class="m-4" />
-    <Button :if="error() === 'native.tracking.load_failed'" :class="ui.secondary" class="mx-4"
-      :title="copy.t('common.retry')" @click="refreshTracking()" testID="native-track-retry" />
+    <Pressable :if="error() === 'native.tracking.load_failed'" :class="ui.secondary" class="mx-4" accessibilityRole="button" :accessibilityLabel="copy.t('common.retry')" @click="refreshTracking()" testID="native-track-retry">
+      <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
+    </Pressable>
 
     <View :show="order" class="gap-4 mt-4">
       <View :class="ui.card" class="gap-2 border border-accent">
@@ -1319,7 +1320,9 @@ onMount(() => {
         <Text :show="supportNotice()" :text="supportNotice()" :class="ui.caption" testID="native-track-support-notice" />
         <View :if="supportUnavailable()" class="gap-2">
           <Text :text="copy.t('order_support.load_failed')" :class="ui.danger" />
-          <Button :class="ui.secondary" :title="copy.t('common.retry')" :disabled="supportLoading() || reporting()" @click="retrySupport()" testID="native-track-support-retry" />
+          <Pressable :class="ui.secondary" accessibilityRole="button" :accessibilityLabel="copy.t('common.retry')" :disabled="supportLoading() || reporting()" @click="retrySupport()" testID="native-track-support-retry">
+            <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
+          </Pressable>
         </View>
         <Pressable :if="canOpenReport() && !reportOpen()" :class="ui.secondary" testID="native-track-report" @click="toggleReport()">
           <Text :class="ui.secondaryText" :text="copy.t('order_support.report')" />

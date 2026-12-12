@@ -1901,8 +1901,10 @@ onMount(() => {
   <NativeDesktopChrome active="discover" :showBack="true" @refresh="load()" />
   <View :if="menuUnavailable() && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="gap-2 mt-2 mx-4 p-4 bg-panel border border-line rounded-panel">
     <Text :text="copy.t('native.basket.menu_load_failed')" :class="ui.danger" accessibilityLiveRegion="polite" />
-    <Button :class="ui.secondary" :title="copy.t(loading() ? 'common.loading' : 'common.retry')"
-      :disabled="loading()" @click="!loading() && load()" testID="native-retry-menu" />
+    <Pressable :class="ui.secondary" accessibilityRole="button" :accessibilityLabel="copy.t(loading() ? 'common.loading' : 'common.retry')"
+      :disabled="loading()" @click="!loading() && load()" testID="native-retry-menu">
+      <Text :class="ui.secondaryText" :text="copy.t(loading() ? 'common.loading' : 'common.retry')" />
+    </Pressable>
   </View>
   <ScrollView :show="!dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="flex-1 pb-10" keyboardDismissMode="on-drag" :refreshing="refreshing" @refresh="pullRefresh()" :scrollTarget="placeScrollTarget()" testID="native-place-scroll">
     <View :class="ui.desktopWrap">

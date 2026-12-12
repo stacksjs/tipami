@@ -980,6 +980,7 @@ describe('native buyer changes', () => {
       expect(contains(screen.byTestID('native-place-scroll')!, menuRetry()!)).toBe(false)
       expect(screen.texts()).not.toContain('Reibekuchen')
       menuUnavailable = false
+      expectReadableAction(screen.all(), menuRetry()!, 'Erneut versuchen')
       screen.press(menuRetry()!)
       await screen.waitFor(() => screen.texts().includes('Reibekuchen'), 'retry restores the full menu')
       expect(menuRetry()).toBeUndefined()
@@ -1992,6 +1993,7 @@ describe('native buyer changes', () => {
         await tracking.waitFor(() => Boolean(tracking.byTestID('native-track-retry')), 'the failed tracking request leaves a retry action')
         expect(tracking.secureStorage[marker]).toBeUndefined()
         trackingAvailable = true
+        expectReadableAction(tracking.all(), tracking.byTestID('native-track-retry')!, 'Try again')
         tracking.press(tracking.byTestID('native-track-retry')!)
         await tracking.waitFor(() => tracking.secureStorage[marker] === '1', 'loading the matching order retires its checkout receipt')
       }
@@ -2925,6 +2927,7 @@ describe('live native order tracking', () => {
       await screen.waitFor(() => screen.texts().includes('Delivered') && screen.byTestID('native-track-support-retry') !== undefined, 'the completed receipt offers a support retry')
       expect(screen.texts()).toContain('We couldn’t load order support. Please try again.')
       expect(screen.byTestID('native-track-report')).toBeUndefined()
+      expectReadableAction(screen.all(), screen.byTestID('native-track-support-retry')!, 'Try again')
       screen.press(screen.byTestID('native-track-support-retry')!)
       await screen.waitFor(() => screen.byTestID('native-track-report') !== undefined && screen.texts().includes('Report an issue'), 'a delivered order offers a report')
       expect(supportReads).toBe(2)
@@ -3648,14 +3651,7 @@ describe('live native order tracking', () => {
   }, 30_000)
 })
 
-test('tracking and account actions keep readable button labels in both native themes', async () => {
-  const origin = 'https://tipami.example.invalid'
-  const { code } = await compileNativeBundle({
-    screens: Object.fromEntries(['Track', 'Account', 'Orders'].map(name => [name, join(process.cwd(), 'resources/native', `${name}.stx`)])),
-    initialScreen: 'Track',
-    root: process.cwd(),
-    minify: true,
-  })
+function expectReadableAction(nodes: NativeNode[], button: NativeNode, label: string) {
   type Color = { rgb: number[], opacity: number }
   function parseColor(hex: string): Color {
     const pairs = /^#([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})?$/i.exec(hex)
@@ -3685,6 +3681,32 @@ test('tracking and account actions keep readable button labels in both native th
     return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!
   }
 
+  const parents = new Map<string, NativeNode>()
+  for (const parent of nodes) {
+    for (const child of parent.children) {
+      if (typeof child !== 'string')
+        parents.set(child.id, parent)
+    }
+  }
+  const text = button.children.find(child => typeof child !== 'string' && child.type === 'Text')
+  if (!text || typeof text === 'string')
+    throw new Error(`Missing rendered label for ${label}`)
+  const backdrop = paintedBackground(button, parents)
+  const background = luminance(backdrop)
+  const foreground = luminance(composite(parseColor(text.style.color), backdrop))
+  expect(text.children).toContain(label)
+  expect((Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05)).toBeGreaterThanOrEqual(4.5)
+  return background
+}
+
+test('tracking and account actions keep readable button labels in both native themes', async () => {
+  const origin = 'https://tipami.example.invalid'
+  const { code } = await compileNativeBundle({
+    screens: Object.fromEntries(['Track', 'Account', 'Orders'].map(name => [name, join(process.cwd(), 'resources/native', `${name}.stx`)])),
+    initialScreen: 'Track',
+    root: process.cwd(),
+    minify: true,
+  })
   const restaurant = 'Demo Kitchen'
   const shopper = 'Synthetic shopper'
   const order = { id: 1, status: 'PENDING', orderType: 'PICKUP', businessName: restaurant, canPay: true, trackingToken: 'sandbox-order' }
@@ -3723,24 +3745,11 @@ test('tracking and account actions keep readable button labels in both native th
           const count = name === 'Orders' ? 2 : 1
           await screen.waitFor(() => buttons().length === count, `${name} renders ${label} in ${colorScheme}`)
           const actions = buttons()
-          const parents = new Map<string, NativeNode>()
-          for (const parent of screen.all()) {
-            for (const child of parent.children) {
-              if (typeof child !== 'string')
-                parents.set(child.id, parent)
-            }
-          }
           expect(new Set(actions.map(button => button.style.backgroundColor)).size).toBe(count)
           for (const button of actions) {
-            const text = button.children.find(child => typeof child !== 'string' && child.type === 'Text')
-            if (!text || typeof text === 'string')
-              throw new Error(`Missing rendered label for ${label}`)
-            const backdrop = paintedBackground(button, parents)
-            const background = luminance(backdrop)
-            const foreground = luminance(composite(parseColor(text.style.color), backdrop))
+            const background = expectReadableAction(screen.all(), button, label)
             if (name === 'Track')
               expect(background < 0.5).toBe(colorScheme === 'dark')
-            expect((Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05)).toBeGreaterThanOrEqual(4.5)
           }
           if (name === 'Track') {
             screen.press(actions[0]!)
