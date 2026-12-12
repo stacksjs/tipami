@@ -373,6 +373,11 @@ const controller = Bun.serve({
           verified.add(name)
           return new Response('ok')
         }
+        if (community && name === 'community-question-removed') {
+          const withdrawals = restaurantTraffic.filter(entry => entry.route === 'withdraw-question')
+          assert.deepEqual(withdrawals.map(entry => entry.upstreamStatus), [200], 'One question withdrawal completed before leaving the restaurant')
+          return new Response('ok')
+        }
         if (await buyer?.exec(name) || await courier?.checkpoint(name) || await offline?.checkpoint(name) || await groupOrder?.checkpoint(name))
           return new Response('ok')
       }

@@ -108,6 +108,9 @@ try {
   await device.press('native-community-more-questions', 'down')
   await device.visible(fixture.olderText, 'down')
   await device.press(`native-community-remove-question-${fixture.olderId}`, 'down')
+  await device.visible('Question taken down')
+  await device.screenshot('community-question-removed')
+  assert(!(await device.uiNodes()).some(node => node.text === fixture.olderText || node['resource-id'] === `native-community-remove-question-${fixture.olderId}`), 'The removed question disappeared before leaving the restaurant')
   await device.press('Back')
   stage = 'buyer-sign-out'
   await openAccount()

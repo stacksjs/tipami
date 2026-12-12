@@ -3652,6 +3652,13 @@ describe('live native order tracking', () => {
 })
 
 function expectReadableAction(nodes: NativeNode[], button: NativeNode, label: string) {
+  const text = button.children.find(child => typeof child !== 'string' && child.type === 'Text')
+  if (!text || typeof text === 'string')
+    throw new Error(`Missing rendered label for ${label}`)
+  return expectReadableText(nodes, text, label)
+}
+
+function expectReadableText(nodes: NativeNode[], text: NativeNode, label: string) {
   type Color = { rgb: number[], opacity: number }
   function parseColor(hex: string): Color {
     const pairs = /^#([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})?$/i.exec(hex)
@@ -3688,10 +3695,7 @@ function expectReadableAction(nodes: NativeNode[], button: NativeNode, label: st
         parents.set(child.id, parent)
     }
   }
-  const text = button.children.find(child => typeof child !== 'string' && child.type === 'Text')
-  if (!text || typeof text === 'string')
-    throw new Error(`Missing rendered label for ${label}`)
-  const backdrop = paintedBackground(button, parents)
+  const backdrop = paintedBackground(text, parents)
   const background = luminance(backdrop)
   const foreground = luminance(composite(parseColor(text.style.color), backdrop))
   expect(text.children).toContain(label)
@@ -4310,8 +4314,56 @@ describe('the native community and own profile', () => {
     }
   }, 75_000)
 
+  for (const [locale, label, confirmation, badge, colorScheme] of [
+    ['de', 'Frage zurückziehen', 'Frage zurückgezogen', 'Vom Betrieb', 'light'],
+    ['nl', 'Vraag intrekken', 'Vraag ingetrokken', 'Van de zaak', 'dark'],
+  ] as const) {
+    test(`confirms a withdrawn question and keeps the next question in ${locale}`, async () => {
+      const fallback = placeApi([])
+      const mine = { ...question, id: 5, mine: true, body: 'Is there a lift?', answers: [], answerCount: 0 }
+      const screen = mountNativeScreen(await placeBundle(), 'Place', {
+        appURL: origin,
+        colorScheme,
+        apiBase: origin,
+        params: { slug: 'nonna-pia' },
+        snapshots: { 'tipami-language': locale },
+        sessionTokenKey: sessionKey,
+        secureStorage: { [sessionKey]: 'community-member-token', 'tipami.visitor': 'communitymemberfixture' },
+        native(module, method, args) {
+          if (module === 'SecureStorage' && method === 'get')
+            return screen.secureStorage[String(args[0])] ?? null
+        },
+        api(path, request) {
+          if (path.endsWith('/questions?limit=5'))
+            return { data: { questions: [mine, question], total: 2, nextOffset: null } }
+          if (path === '/api/questions/5/withdraw')
+            return { data: { ok: true } }
+          return fallback(path, request)
+        },
+      })
+      try {
+        const button = () => screen.byTestID('native-community-remove-question-5')
+        await screen.waitFor(() => button()?.props.disabled === false, 'the buyer can withdraw their question')
+        expect(button()?.props.accessibilityLabel).toBe(label)
+        screen.press(button()!)
+        await screen.waitFor(() => screen.texts().includes(confirmation), 'the buyer sees confirmation in their selected language')
+        expect(screen.texts()).not.toContain(mine.body)
+        expect(screen.texts()).toContain(question.body)
+        const merchant = screen.all().find(node => node.type === 'Text' && node.children.includes(badge))!
+        expectReadableText(screen.all(), merchant, badge)
+        expect(button()).toBeFalsy()
+        expect(screen.requests.filter(request => request.endsWith('/withdraw'))).toEqual(['POST /api/questions/5/withdraw'])
+      }
+      finally {
+        screen.unmount()
+      }
+    }, 75_000)
+  }
+
   test('pages questions and replies, then refreshes the open thread after withdrawal', async () => {
     const fallback = placeApi([])
+    const removal = Promise.withResolvers<void>()
+    let attempts = 0
     const later = { ...question, id: 12, body: 'Is there a quieter room?', mine: true, answerCount: 0, answers: [] }
     let replies = Array.from({ length: 22 }, (_, index) => ({
       ...question.answers[0]!,
@@ -4350,8 +4402,12 @@ describe('the native community and own profile', () => {
           replies = replies.filter(reply => reply.id !== 33)
           return { data: { ok: true } }
         }
-        if (path === '/api/questions/12/withdraw')
+        if (path === '/api/questions/12/withdraw') {
+          attempts++
+          if (attempts === 1)
+            return removal.promise.then(() => status(503, {}))
           return { data: { ok: true } }
+        }
         return fallback(path, request)
       },
     })
@@ -4369,8 +4425,21 @@ describe('the native community and own profile', () => {
       screen.press(screen.byTestID('native-community-remove-reply-33')!)
       await screen.waitFor(() => !screen.texts().includes('Reply number 4') && screen.texts().includes('Show fewer'), 'the removed reply disappears from the open thread')
       await screen.settle()
-      screen.press(screen.byTestID('native-community-remove-question-12')!)
-      await screen.waitFor(() => !screen.texts().includes(later.body), 'the buyer can take down the older question')
+      const takeDown = () => screen.byTestID('native-community-remove-question-12')!
+      expect(takeDown().props.disabled).toBe(false)
+      screen.press(takeDown())
+      await screen.waitFor(() => attempts === 1 && takeDown().props.disabled === true, 'a single withdrawal is pending')
+      expect(screen.texts()).toContain('Taking down…')
+      expect(screen.texts()).toContain(later.body)
+      expect(screen.texts()).not.toContain('Question taken down')
+      removal.resolve()
+      await screen.waitFor(() => screen.texts().includes('Could not take this down. Try again.'), 'a failed withdrawal leaves the question available')
+      expect(screen.texts()).toContain(later.body)
+      expect(takeDown().props.disabled).toBe(false)
+      expect(screen.texts()).not.toContain('Question taken down')
+      screen.press(takeDown())
+      await screen.waitFor(() => !screen.texts().includes(later.body) && screen.texts().includes('Question taken down'), 'the buyer sees confirmation only after withdrawal')
+      expect(attempts).toBe(2)
       expect(screen.requests).toContain('POST /api/answers/33/withdraw')
       expect(screen.requests).toContain('POST /api/questions/12/withdraw')
       await screen.settle()

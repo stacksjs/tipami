@@ -9,6 +9,7 @@ function tapAfterScrolling(id: string): SimulatorStep[] {
 
 export async function prepareIosCommunity(origin: string) {
   const fixture = await prepareCommunityFixture(origin)
+  const removeQuestion = `native-community-remove-question-${fixture.olderId}`
   const expand = `native-community-thread-${fixture.threadId}`
   const replyInput = `native-community-reply-input-${fixture.threadId}`
   const openPlace: SimulatorStep[] = [
@@ -58,7 +59,14 @@ export async function prepareIosCommunity(origin: string) {
     { command: 'absentid', text: expand },
     ...tapAfterScrolling('native-community-more-questions'),
     { command: 'scrollto', text: fixture.olderText },
-    ...tapAfterScrolling(`native-community-remove-question-${fixture.olderId}`),
+    { command: 'scrollto', text: removeQuestion },
+    { command: 'labelid', id: removeQuestion, text: 'Take down question' },
+    { command: 'tapid', text: removeQuestion },
+    { command: 'expectexact', text: 'Question taken down', seconds: 25 },
+    { command: 'absentid', text: removeQuestion },
+    { command: 'absent', text: fixture.olderText },
+    { command: 'exec', name: 'community-question-removed' },
+    { command: 'shot', name: 'community-question-removed' },
     ...signOut,
     ...signIn(communityMerchant),
     ...openPlace,
