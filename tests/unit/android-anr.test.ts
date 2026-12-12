@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { readAndroidAnrEvents, readAndroidAnrStacks } from '../acceptance/android-anr'
+import { collectAndroidAnr, readAndroidAnrEvents, readAndroidAnrStacks } from '../acceptance/android-anr'
 
 test('captures the main and render stacks belonging to the reported Android ANR owner', () => {
   const events = readAndroidAnrEvents([
@@ -48,4 +48,13 @@ Cmd line: com.android.launcher3
 test('retains the Android ANR owner when logcat truncates the reason', () => {
   expect(readAndroidAnrEvents('1796302802.410  587  3135 I am_anr : [0,1244,com.google.android.permissioncontroller,0,Input dispatching'))
     .toEqual([{ timestamp: 1796302802.410, pid: 1244, processName: 'com.google.android.permissioncontroller', reason: null }])
+})
+
+test('collects Android freeze evidence even if the app cannot expose its UI', async () => {
+  const evidence = await collectAndroidAnr(async command => command === 'logcat'
+    ? '1796302802.410  587  3135 I am_anr : [0,1244,org.tipami.app,0,Input dispatching timed out]'
+    : '----- pid 1244 at 2026-12-03 -----\nCmd line: org.tipami.app\n"main" prio=5\n  at org.tipami.Main.render(Main.kt:88)\n  private payload', [])
+  expect(evidence?.mainStack).toEqual(['at org.tipami.Main.render(Main.kt:88)'])
+  expect(evidence?.events[0]?.processName).toBe('org.tipami.app')
+  expect(await collectAndroidAnr(async () => '', [])).toBeUndefined()
 })

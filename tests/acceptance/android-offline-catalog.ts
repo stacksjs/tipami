@@ -6,6 +6,7 @@ import process from 'node:process'
 import { waitFor } from '@stacksjs/testing/browser'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
+import { collectAndroidAnr } from './android-anr'
 import { acceptanceCopy, acceptanceLocales } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
 import { createOfflineCatalogProbe } from './offline-catalog'
@@ -272,6 +273,11 @@ try {
 }
 catch (error) {
   await device.screenshot('offline-catalog-failure').catch(() => {})
+  const evidence = await collectAndroidAnr(device.adb, await device.uiNodes())
+  if (evidence) {
+    await Bun.write(resolve(artifacts, 'android-anr.json'), JSON.stringify(evidence, null, 2))
+      .catch(() => console.warn('Could not save Android ANR evidence.'))
+  }
   throw error
 }
 finally {

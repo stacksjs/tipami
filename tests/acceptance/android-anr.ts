@@ -25,3 +25,15 @@ export function readAndroidAnrStacks(traces: string, event: ReturnType<typeof re
   }
   return { mainStack: frames('main'), renderStack: frames('RenderThread') }
 }
+
+export async function collectAndroidAnr(adb: (...args: string[]) => Promise<string>, nodes: Record<string, string>[]) {
+  const dialogVisible = nodes.some(node => node.package === 'android' && node['resource-id'] === 'android:id/aerr_wait')
+  const events = await adb('logcat', '-d', '-b', 'events', '-v', 'epoch', '-s', 'am_anr').then(readAndroidAnrEvents).catch(() => [])
+  const latestEvent = events.at(-1)
+  if (!latestEvent && !dialogVisible)
+    return
+
+  const traces = latestEvent ? await adb('shell', 'dumpsys', '-t', '15', 'activity', 'lastanr-traces').catch(() => '') : ''
+  const stacks = latestEvent ? readAndroidAnrStacks(traces, latestEvent) : { mainStack: [], renderStack: [] }
+  return { dialogVisible, events, ...stacks }
+}
