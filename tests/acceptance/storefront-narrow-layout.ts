@@ -72,6 +72,13 @@ try {
     })()`,
   })
   await cdp.send('Page.navigate', { url: `${origin}/` })
+  // The outgoing Dutch page also has a picker. Wait for the English one
+  // with the delayed city search installed before interacting with it.
+  await waitFor(() => cdp.evaluate(`
+    location.pathname === '/' && document.documentElement?.lang === 'en'
+    && document.readyState !== 'loading'
+    && document.querySelector('${picker} > button')?.getAttribute('aria-expanded') === 'false'
+  `), 15_000, { label: 'the English storefront location picker is ready' })
   const searchFocused = () => cdp.evaluate<boolean>(`document.activeElement?.matches('${picker} input[type=search]')`)
   await click(cdp, { selector: `${picker} > button` })
   await waitFor(searchFocused, 10_000, { label: 'opening the location picker focuses its search field' })
