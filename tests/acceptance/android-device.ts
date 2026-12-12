@@ -292,7 +292,9 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
 
     recordPrefix('beforeTap', field)
     const tappedAt = performance.now()
-    const tap = await tapNode(field)
+    // An autofocus field already accepts keys. Its original bounds can now
+    // overlap the keyboard, where a second tap would type an extra character.
+    const tap = field.focused === 'true' ? null : await tapNode(field)
     const observations: {
       elapsedMs: number
       field: ReturnType<typeof describeFocus>
@@ -327,7 +329,7 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
         recordPrefix('afterFirstKey', (await uiNodes()).find(isField))
     }
     if (trace)
-      await Bun.write(resolve(artifactsDirectory, 'android-input-prefix.json'), JSON.stringify({ id, prefixes }, null, 2))
+      await Bun.write(resolve(artifactsDirectory, 'android-input-prefix.json'), JSON.stringify({ id, tap, prefixes }, null, 2))
         .catch(() => console.warn('Could not save Android input prefix evidence.'))
 
     if (checkValue) {
