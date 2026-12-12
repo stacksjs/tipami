@@ -110,6 +110,10 @@ export async function prepareIosOrderSupport(origin: string) {
   let recovered: OrderIssueRecord[] = []
   return {
     steps,
+    observedRoutes: [
+      [`GET ${path}`, 'support-read'],
+      [`POST ${path}`, 'support-report'],
+    ] as const,
     refuse(pathname: string, method: string) {
       if (pathname !== path || method !== 'GET' || (reads.length !== 0 && reads.length !== 2))
         return false

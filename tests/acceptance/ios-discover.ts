@@ -69,7 +69,7 @@ const courier = includesJourney('courier')
   : undefined
 const traffic: { filtered: boolean, total: number, orderable: boolean }[] = []
 const restaurantTrafficRoutes = new Map<string, string>()
-const tracedRestaurant = community ? communityPlace : localization ? localizationPlace : undefined
+const tracedRestaurant = community ? communityPlace : (localization || offline) ? localizationPlace : undefined
 if (tracedRestaurant) {
   restaurantTrafficRoutes.set(`GET /api/businesses/${tracedRestaurant}`, 'restaurant')
   restaurantTrafficRoutes.set(`GET /api/businesses/${tracedRestaurant}/menu`, 'menu')
@@ -87,6 +87,10 @@ if (orderSupport || community || groupOrder) {
   restaurantTrafficRoutes.set('GET /api/account', 'account')
   restaurantTrafficRoutes.set('GET /api/me', 'viewer')
 }
+if (orderSupport) {
+  for (const [endpoint, label] of orderSupport.observedRoutes)
+    restaurantTrafficRoutes.set(endpoint, label)
+}
 if (community) {
   restaurantTrafficRoutes.set('GET /api/businesses', 'discover')
   restaurantTrafficRoutes.set(`GET /api/businesses/${communityPlace}/questions`, 'questions')
@@ -99,7 +103,7 @@ const restaurantTraffic: {
   route: string
   startedAt: number
   upstreamStatus?: number | null
-  relayStatus?: 502 | 504
+  relayStatus?: 502 | 503 | 504
   upstreamMs?: number
   returnedMs?: number
 }[] = []
@@ -175,8 +179,6 @@ const transport = Bun.serve({
     const incoming = new URL(request.url)
     if (courier?.refuse(incoming.pathname))
       return new Response(null, { status: 503 })
-    if (orderSupport?.refuse(incoming.pathname, request.method))
-      return new Response(null, { status: 503 })
     const catalogAttempt = offline?.matchingRequest(incoming, request)
     if (catalogAttempt?.unavailable) {
       catalogAttempt.record(503)
@@ -203,6 +205,13 @@ const transport = Bun.serve({
     const trace: typeof restaurantTraffic[number] | undefined = route ? { route, startedAt: Date.now() } : undefined
     if (trace)
       restaurantTraffic.push(trace)
+    if (orderSupport?.refuse(incoming.pathname, request.method)) {
+      if (trace) {
+        trace.relayStatus = 503
+        trace.returnedMs = Math.round(performance.now() - startedAt)
+      }
+      return new Response(null, { status: 503 })
+    }
     let response: Response
     try {
       response = await fetch(upstream, {
@@ -267,7 +276,14 @@ const transport = Bun.serve({
     return result
   },
 })
-const noteRequests: { receivedAt: number, bodyReadMs?: number, responseReadyMs?: number, failedMs?: number }[] = []
+interface ControllerTiming {
+  receivedAt: number
+  bodyReadMs?: number
+  responseReadyMs?: number
+  failedMs?: number
+}
+const noteRequests: ControllerTiming[] = []
+const screenshotRequests: (ControllerTiming & { name: string, savedMs?: number })[] = []
 const eventLoopDelays: { observedAt: number, delayMs: number }[] = []
 const heartbeatIntervalMs = 1_000
 let lastHeartbeat = performance.now()
@@ -283,7 +299,7 @@ heartbeat.unref()
 // Use the same unauthenticated viewer request on both hops so a relay failure
 // can be compared with the direct API and storefront during the same run.
 const probePort = Number(Bun.env.PORT_API)
-const probeTargets = (courier || community || localization || orderSupport || groupOrder) && ['127.0.0.1', 'localhost'].includes(new URL(origin).hostname)
+const probeTargets = (courier || community || localization || orderSupport || groupOrder || offline) && ['127.0.0.1', 'localhost'].includes(new URL(origin).hostname)
   && Number.isInteger(probePort) && probePort > 0 && probePort <= 65535
   ? { api: `http://127.0.0.1:${probePort}/api/me`, storefront: `${origin}/api/me` }
   : undefined
@@ -373,9 +389,23 @@ const controller = Bun.serve({
       }
       if (!/^[\w-]+\.png$/.test(name))
         return new Response('Invalid screenshot name', { status: 400 })
-      await Bun.write(join(artifacts, name), await request.arrayBuffer())
-      await buyer?.checkpoint(name)
-      return new Response('ok')
+      const start = performance.now()
+      const timing: typeof screenshotRequests[number] = { name, receivedAt: Date.now() }
+      screenshotRequests.push(timing)
+      try {
+        const image = await request.arrayBuffer()
+        timing.bodyReadMs = Math.round(performance.now() - start)
+        await Bun.write(join(artifacts, name), image)
+        timing.savedMs = Math.round(performance.now() - start)
+        await buyer?.checkpoint(name)
+        const response = new Response('ok')
+        timing.responseReadyMs = Math.round(performance.now() - start)
+        return response
+      }
+      catch (error) {
+        timing.failedMs = Math.round(performance.now() - start)
+        throw error
+      }
     }
     return new Response('Not found', { status: 404 })
   },
@@ -467,10 +497,11 @@ finally {
     await Bun.write(join(artifacts, 'restaurant-menu-recovery.json'), JSON.stringify(offline.menuEvidence, null, 2))
   if (courier)
     await Bun.write(join(artifacts, 'courier-console-requests.json'), JSON.stringify(courier.consoleDiagnostics(), null, 2))
-  await Bun.write(join(artifacts, 'ios-controller-timing.json'), JSON.stringify({ journey: requestedJourney, noteRequests, eventLoopDelays, apiProbes }, null, 2))
+  await Bun.write(join(artifacts, 'ios-controller-timing.json'), JSON.stringify({ journey: requestedJourney, noteRequests, screenshotRequests, eventLoopDelays, apiProbes }, null, 2))
   await Bun.write(join(artifacts, 'discover-requests.json'), JSON.stringify({
     ...catalogCounts, traffic, verified: [...verified],
     ...(orderSupport || groupOrder ? { accountTraffic: restaurantTraffic } : {}),
+    ...(offline ? { restaurantTraffic } : {}),
     ...(community ? { communityTraffic: restaurantTraffic } : {}),
     ...(localization ? { localizationTraffic: restaurantTraffic } : {}),
   }, null, 2))
