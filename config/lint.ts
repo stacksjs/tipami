@@ -35,16 +35,12 @@ const config: LintConfig = {
       'strict-lint': 0,
       'unmanaged-timer': 0,
 
-      // config/ui.ts pins root. Strict validation and pagesDir still need
-      // their own dev and build verification.
-      'stx-config-keys': 2,
+      'stx-config-keys': 0,
+      'dom-guard': 0,
 
       // The bundled mobile offline page embeds its stylesheet so it can
       // render when the storefront and its assets are unreachable.
       'style-block': 1,
-
-      // coming-soon.stx and index.stx are still imperative.
-      'dom-guard': 3,
 
       // Live rating and activity measurements (10), floor rows and coordinates
       // (2), and the checkout countdown (1). Static styles belong in utilities.

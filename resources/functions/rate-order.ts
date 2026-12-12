@@ -1,5 +1,6 @@
 import { courierTagsFor, storeTagsFor } from '../../app/Actions/Review/rating-tags'
 import { tipPath } from '../lib/order-links'
+import { say } from './i18n'
 import { apiGet, discard, money, send, upload } from './session'
 
 /**
@@ -51,18 +52,6 @@ export function newRatingForm() {
 }
 
 export function rateHandlers(page: RateSignals) {
-  /*
-   * The words this module writes, in the language the server served.
-   *
-   * The English text is the second argument rather than a fallback to the key,
-   * so a string no page carries reads as English rather than as its own name.
-   */
-  function say(key: string, english: string): string {
-    const tipami = (globalThis as any).Tipami
-
-    return tipami && tipami.t ? tipami.t(key, english) : english
-  }
-
   function patch(fields: Record<string, unknown>): void {
     page.form.set({ ...page.form(), ...fields })
   }

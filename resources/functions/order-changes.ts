@@ -16,6 +16,7 @@ import {
   toggledChoices,
   unansweredGroup,
 } from './cart'
+import { say } from './i18n'
 import { apiGet, money, send } from './session'
 
 /**
@@ -93,17 +94,6 @@ export function orderChangeHandlers(
   changed: () => void,
   search: string = globalThis.location?.search ?? '',
 ) {
-  /*
-   * The words this module writes, in the language the server served. The
-   * English text is the second argument rather than a fallback to the key, so
-   * a string no holder carries reads as English rather than as its own name.
-   */
-  function say(key: string, english: string): string {
-    const tipami = (globalThis as any).Tipami
-
-    return tipami && tipami.t ? tipami.t(key, english) : english
-  }
-
   function patch(fields: Record<string, unknown>): void {
     page.sheet.set({ ...page.sheet(), ...fields })
   }

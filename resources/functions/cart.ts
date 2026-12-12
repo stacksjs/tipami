@@ -23,6 +23,7 @@ import {
 import { evaluateLineOffer, selectOffersForYou } from '../lib/order-offers'
 import { clockLabel, dayChip, orderDayLabel, orderSlotLabel, timeWindowLabel } from '../lib/order-time'
 import { uploadPhoto } from '../lib/order-photos'
+import { say } from './i18n'
 import { apiGet, money, send } from './session'
 
 const PRIORITY_FEE_CENTS: number = Number(DEFAULT_PRIORITY_FEE_CENTS)
@@ -255,18 +256,6 @@ export function cartHandlers(page: CartSignals) {
   const tableCode = search.get('table') ?? ''
   const tabId = Number(search.get('tab'))
   const tableOrder = Boolean(tableCode) && Number.isSafeInteger(tabId) && tabId > 0
-
-  /*
-   * The words this module writes, in the language the server served.
-   *
-   * The English text is the second argument rather than a fallback to the key,
-   * so a string no page carries reads as English rather than as its own name.
-   */
-  function say(key: string, english: string): string {
-    const tipami = (globalThis as any).Tipami
-
-    return tipami && tipami.t ? tipami.t(key, english) : english
-  }
 
   /** Update one field of a grouped signal, keeping the rest. */
   function patch(signal: any, field: string, value: unknown): void {

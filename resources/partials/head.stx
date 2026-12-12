@@ -189,7 +189,7 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 
   This holder carries the strings every page needs. A page with a vocabulary
   of its own - the kitchen board, the courier screen, the checkout - adds a
-  second holder of its own with `data-i18n-strings`, and the lookup below
+  second holder of its own with `data-i18n-strings`, and the client translation helper
   merges them. Shipping every operator screen's wording to every visitor's
   home page would be a few kilobytes spent on words that page will never
   show.
@@ -268,71 +268,9 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
   }) }}"
 ></div>
 
-<script>
-  ;(function () {
-    window.Tipami = window.Tipami || {}
-    window.Tipami.locale = (document.getElementById('tipami-i18n') || {}).dataset?.locale || 'en'
-
-    var strings = null
-
-    /*
-     * Every holder on the page, merged.
-     *
-     * Collected on demand rather than here, because this script runs in the
-     * <head> and a page's own holder is further down the document - at the
-     * moment this line executes it does not exist yet. Nothing asks for a
-     * string before the client scripts run, which is well after the body has
-     * been parsed.
-     */
-    function collect() {
-      var merged = {}
-      var holders = document.querySelectorAll('[data-i18n-strings]')
-
-      for (var i = 0; i < holders.length; i++) {
-        try {
-          var parsed = JSON.parse(holders[i].dataset.i18nStrings || '{}')
-
-          for (var key in parsed)
-            merged[key] = parsed[key]
-        }
-        catch (error) {
-          // An unparseable holder leaves its keys on their English fallbacks,
-          // which is a page in one language rather than a page of key names.
-        }
-      }
-
-      strings = merged
-      window.Tipami.strings = merged
-
-      return merged
-    }
-
-    /*
-     * The lookup a client script calls.
-     *
-     * Takes the English text as its second argument rather than falling back
-     * to the key, so a string no holder carries renders as English rather
-     * than as `search.open_now`. A page in the wrong language is a bug; a
-     * page showing its own key names is a broken page.
-     */
-    window.Tipami.t = function (key, english) {
-      var table = strings || collect()
-
-      return table[key] || english || key
-    }
-
-    // A client-side hop swaps the body, and with it the page's own holder and locale.
-    function forget() {
-      strings = null
-      window.Tipami.locale = (document.getElementById('tipami-i18n') || {}).dataset?.locale || document.documentElement.lang || 'en'
-    }
-
-    window.addEventListener('stx:navigate', forget)
-    window.addEventListener('popstate', forget)
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !window.craft && location.protocol === 'https:') {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function () {})
-      }, { once: true })
-    }
-  })()
+<script client>
+onMount(() => {
+  if (location.protocol === 'https:' && 'serviceWorker' in navigator && !('craft' in globalThis))
+    void navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {})
+})
 </script>

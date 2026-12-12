@@ -1,14 +1,10 @@
+import { pageLocale } from './i18n'
+
 /**
  * What the activity feed and the profile page share on the client: how long
  * ago something happened, in the reader's language, and the address of a
  * person or a place under the locale the page was served in.
  */
-
-type TipamiGlobal = typeof globalThis & { Tipami?: { locale?: string } }
-
-function pageLocale(): string {
-  return (globalThis as TipamiGlobal).Tipami?.locale || 'en'
-}
 
 /** `/de` for a German page, nothing for an English one. */
 export function localePrefix(): string {

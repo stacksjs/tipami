@@ -1,6 +1,7 @@
 import type { DineBill, DineSplit } from '../../app/Actions/Dine/bill'
 import type { dinePaymentStatus } from '../../app/Actions/Dine/billing'
 import type { TableSession } from '../../app/Actions/Dine/tables'
+import { say } from './i18n'
 import { apiGet, send } from './session'
 
 interface Signal<T> {
@@ -27,11 +28,6 @@ interface TableSignals {
 
 export function tableSessionHandlers(signals: TableSignals) {
   const { session, bill, receipt, receiptReference, splitMode, diners, assignments, loading, token, billError, busy } = signals
-
-  function say(key: string, fallback = ''): string {
-    const language = (globalThis as typeof globalThis & { Tipami?: { t?: (key: string, fallback: string) => string } }).Tipami
-    return language?.t?.(key, fallback) ?? fallback
-  }
 
   function menuLink(): string {
     const current = session()

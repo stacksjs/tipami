@@ -1,6 +1,7 @@
 import type { GroupLineView, GroupView } from '../../app/Actions/Order/group'
 import type { BasketStore } from './cart'
 import { hasNativeMobileHost, share as nativeShare } from '@stacksjs/mobile'
+import { say } from './i18n'
 import { apiGet, money, send } from './session'
 
 /**
@@ -93,11 +94,6 @@ function wire(lines: any[]): Array<Record<string, unknown>> {
 
 export function groupHandlers(page: GroupSignals, cart: GroupCart) {
   const { slug } = page
-
-  function say(key: string, english: string): string {
-    const tipami = (globalThis as any).Tipami
-    return tipami && tipami.t ? tipami.t(key, english) : english
-  }
 
   function setFlow(fields: Record<string, unknown>): void {
     page.groupFlow.set({ ...page.groupFlow(), ...fields })

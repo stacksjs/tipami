@@ -75,6 +75,7 @@ declare global {
   const othersInGroup: typeof autoImports.othersInGroup
   const groupHandlers: typeof autoImports.groupHandlers
   const GROUP_POLL_MS: typeof autoImports.GROUP_POLL_MS
+  const pageLocale: typeof autoImports.pageLocale
   const say: typeof autoImports.say
   const loadOlderStatement: typeof autoImports.loadOlderStatement
   const balancesByCurrency: typeof autoImports.balancesByCurrency

@@ -1,6 +1,6 @@
 import { basemap } from './map'
 import { confirmShareAddress } from './csa-address'
-import { say } from './i18n'
+import { pageLocale, say } from './i18n'
 import { ratingBars } from './place-details'
 import { apiGet, money, send } from './session'
 import { showToast } from './toast'
@@ -257,19 +257,6 @@ export function placeHandlers(page: PlaceSignals) {
     return '★'.repeat(value) + '☆'.repeat(5 - value)
   }
 
-  /**
-   * A string in the language the server served.
-   *
-   * The English text is the second argument rather than a fallback to the key,
-   * so a string no holder carries reads as English rather than as its own
-   * name. The holder for this partial is in partials/place-body.stx.
-   */
-  function say(key: string, english: string): string {
-    const tipami = (globalThis as any).Tipami
-
-    return tipami && tipami.t ? tipami.t(key, english) : english
-  }
-
   function cadence(value: string): string {
     if (value === 'weekly')
       return say('place.cadence_weekly', 'Every week')
@@ -293,7 +280,7 @@ export function placeHandlers(page: PlaceSignals) {
    * cannot shift the answer by a day.
    */
   function dayName(dayOfWeek: number): string {
-    const locale = (globalThis as any).Tipami?.locale ?? 'en'
+    const locale = pageLocale()
 
     // 2024-01-07 was a Sunday.
     return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' })

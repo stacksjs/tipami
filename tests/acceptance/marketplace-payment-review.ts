@@ -23,6 +23,26 @@ const marketplaceLabels = {
 
 const signIns = new Map<string, { sameOrigin: boolean, status?: number, transportError?: string }>()
 
+async function toggleSearch() {
+  for (const type of ['keyDown', 'keyUp'])
+    await cdp.send('Input.dispatchKeyEvent', { type, key: 'k', code: 'KeyK', modifiers: 2, windowsVirtualKeyCode: 75 })
+}
+
+async function verifyQueueSearch(label: string) {
+  await toggleSearch()
+  await waitFor(() => cdp.evaluate('document.activeElement?.matches("[data-dashboard-global-search-input]") && !document.activeElement.value'),
+    5000, { label: 'Command palette focuses a fresh search' })
+  await cdp.send('Input.insertText', { text: label })
+  await waitFor(() => cdp.evaluate(`(() => {
+    const id = document.activeElement?.getAttribute('aria-activedescendant');
+    const option = id && document.getElementById(id);
+    return option?.getAttribute('aria-selected') === 'true' && option.textContent.includes(${JSON.stringify(label)});
+  })()`), 5000, { label: `Spotlight selects ${label}` })
+  await toggleSearch()
+  await waitFor(() => cdp.evaluate('!document.querySelector("[data-dashboard-global-search-input]")?.checkVisibility({ visibilityProperty: true, opacityProperty: true })'),
+    5000, { label: 'Command palette closes on the second shortcut' })
+}
+
 async function signIn() {
   await waitFor(() => cdp.evaluate('Boolean(document.querySelector("form input[type=email]"))'), 15_000, { label: 'Operations sign-in form' })
   for (const [type, value] of [['email', DEMO_OPERATOR_EMAIL], ['password', DEMO_PASSWORD]] as const) {
@@ -50,16 +70,6 @@ try {
     if (attempt)
       attempt.transportError = errorText
   })
-  await cdp.send('Page.navigate', { url: `${origin}/login` })
-  await signIn()
-
-  const support = await cdp.evaluate<{ status: number, hasQueue: boolean }>(`(async () => {
-    const response = await fetch('/api/admin/issues?includeResolved=1', { cache: 'no-store' });
-    const body = await response.json();
-    return { status: response.status, hasQueue: Array.isArray(body.data) };
-  })()`)
-  assert.deepEqual(support, { status: 200, hasQueue: true }, 'The operator browser session opens the real Order Support API')
-
   // Inject isolated payment failures while other requests use the live dashboard.
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
@@ -148,7 +158,10 @@ try {
       };
     })()`,
   })
-  await cdp.send('Page.navigate', { url: paymentReviewUrl })
+  const login = new URL('/login', origin)
+  login.searchParams.set('next', paymentReviewUrl.slice(origin.length))
+  await cdp.send('Page.navigate', { url: login.href })
+  await signIn()
   const dashboardEntry = () => cdp.evaluate<'onboarding' | 'review' | null>(`(() => {
     if (location.pathname === '/onboarding' && document.querySelector('[data-dashboard-onboarding]'))
       return 'onboarding';
@@ -162,6 +175,15 @@ try {
     await click(cdp, { selector: '[data-dashboard-onboarding] button', text: 'Skip' })
     await waitFor(async () => await dashboardEntry() === 'review', 20_000, { label: 'Onboarding returns to the Payment Review deep link' })
   }
+  // The first sign-in can still redirect through onboarding. Check the live
+  // queue from the destination, once navigation can no longer abort the read.
+  const support = await cdp.evaluate<{ status: number, hasQueue: boolean }>(`(async () => {
+    const response = await fetch('/api/admin/issues?includeResolved=1', { cache: 'no-store' });
+    const body = await response.json();
+    return { status: response.status, hasQueue: Array.isArray(body.data) };
+  })()`)
+  assert.deepEqual(support, { status: 200, hasQueue: true }, 'The operator browser session opens the real Order Support API')
+
   await waitFor(() => cdp.evaluate(`
     window.paymentReviewFixture?.calls > 0 &&
       Array.from(document.querySelectorAll('#marketplace-cancellation-result p')).some(
@@ -296,6 +318,11 @@ try {
   })()`), 20_000, { label: 'Signing in returns to the selected order, queue, and language' })
   console.log('Marketplace Order Support restored the selected order after signing back in.')
 
+  const recordSearches: string[] = []
+  cdp.on('Network.requestWillBeSent', ({ request }) => {
+    if (new URL(request.url).pathname === '/api/dashboard/search')
+      recordSearches.push(request.method)
+  })
   for (const [locale, labels] of Object.entries(marketplaceLabels)) {
     await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=orderSupport&locale=${locale}` })
     const actualLabels = await waitFor(() => cdp.evaluate<string[] | null>(`(() => {
@@ -307,7 +334,10 @@ try {
       return labels.includes(undefined) ? null : labels;
     })()`), 20_000, { label: `Marketplace sidebar for ${locale}` })
     assert.deepEqual(actualLabels, labels, `Marketplace labels in ${locale}`)
+    await verifyQueueSearch(locale === 'de' ? 'Zahlungsprüfung' : locale === 'nl' ? 'Betalingscontrole' : 'Payment review')
+    await verifyQueueSearch(locale === 'de' ? 'Kurierabdeckung' : locale === 'nl' ? 'Koeriersdekking' : 'Courier coverage')
   }
+  assert.deepEqual(recordSearches, [], 'Operator navigation does not query admin-only records')
   console.log('Marketplace sidebar labels match the operator’s English, German, or Dutch locale.')
 
   for (const scheme of ['light', 'dark']) {
