@@ -1331,6 +1331,7 @@ onMount(() => {
     <ScrollView class="flex-1" :scrollTarget="scheduleScrollTarget()" testID="native-schedule-slots">
       <Pressable :for="slot in slots()" :key="slot" :class="ui.row" class="border-b border-line"
         :testID="`native-schedule-slot-${slot}`"
+        :accessibilityLabel="scheduleLabel(slot, orderSlotLabel)"
         :accessibilityState="{ selected: slot === draftSlot() }"
         @click="draftSlot.set(slot)"
       >

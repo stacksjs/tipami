@@ -2472,6 +2472,9 @@ describe('native buyer changes', () => {
       const slotList = screen.byTestID('native-schedule-slots')!
       expect(sheet.children).toContain(slotList)
       expect(slotList.props.scrollTarget).toEqual({ id: `native-schedule-slot-${slots[0]}`, animated: false })
+      const firstSlot = screen.byTestID(`native-schedule-slot-${slots[0]}`)!
+      expect(firstSlot.props.accessibilityLabel).toMatch(/^10:00 AM (PST|GMT-8)$/)
+      expect(screen.texts()).toContain(firstSlot.props.accessibilityLabel)
       const containsSave = (node: NativeNode): boolean => node.props.testID === 'native-schedule-save'
         || node.children.some(child => typeof child !== 'string' && containsSave(child))
       expect(containsSave(footer)).toBe(true)
@@ -2487,6 +2490,7 @@ describe('native buyer changes', () => {
       expect(screen.byTestID('native-schedule-save')?.props.disabled).toBe(true)
       screen.press(screen.byTestID('native-quote-order')!)
       expect(quotes).toEqual([])
+      expect(screen.byTestID(`native-schedule-slot-${nextDaySlot}`)?.props.accessibilityLabel).toMatch(/^11:00 AM (PST|GMT-8)$/)
       screen.press(screen.byTestID(`native-schedule-slot-${nextDaySlot}`)!)
       await screen.settle()
       screen.press(screen.byTestID('native-schedule-save')!)

@@ -68,8 +68,15 @@ export async function reviewBuyerCheckout(
 
   await device.press(copy.t('checkout.schedule'), 'down')
   await device.visible(orderDayLabel(slot, timeZone, locale))
-  await device.press(`native-schedule-day-${date}`)
-  await device.press(orderSlotLabel(slot, timeZone, locale), 'down', 'native-schedule-slots')
+  const dayId = `native-schedule-day-${date}`
+  const slotId = `native-schedule-slot-${slot}`
+  const selected = (node: Record<string, string>) => node.selected === 'true'
+  await device.press(dayId)
+  await device.visible(dayId, undefined, true, undefined, selected)
+  const choice = await device.visible(slotId, 'down', true, undefined, undefined, 'native-schedule-slots')
+  assert.equal(choice['content-desc']?.replace(/\s+/g, ' ').trim(), orderSlotLabel(slot, timeZone, locale).replace(/\s+/g, ' ').trim())
+  await device.tapNode(choice)
+  await device.visible(slotId, undefined, true, undefined, selected)
   await device.press('native-schedule-save', 'down')
   if (note) {
     await device.visible('native-order-note', 'down')
