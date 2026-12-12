@@ -52,7 +52,6 @@ try {
   })
   await cdp.send('Page.navigate', { url: `${origin}/login` })
   await signIn()
-  await verifyMarketplaceOverview(cdp, origin)
 
   const support = await cdp.evaluate<{ status: number, hasQueue: boolean }>(`(async () => {
     const response = await fetch('/api/admin/issues?includeResolved=1', { cache: 'no-store' });
@@ -393,6 +392,8 @@ try {
     { label: 'the refund evidence check also offers sign-in after its session expires' })
   assert.equal(new URL(evidenceSignIn, origin).searchParams.get('next'), '/marketplace?section=paymentReview&locale=en')
   console.log('Payment Review offers sign-in when a cancellation lookup or Stripe evidence loses authorization.')
+  // First-run onboarding has now returned the operator to the requested queue.
+  await verifyMarketplaceOverview(cdp, origin)
   await verifyMarketplaceBalances(cdp, origin, signIn)
   await verifyMarketplaceCoverage(cdp, origin, signIn)
   await verifyMarketplaceListings(cdp, origin)

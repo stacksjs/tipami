@@ -53,7 +53,9 @@ export async function verifyMarketplaceCoverage(cdp: Cdp, origin: string, signIn
   await selected('Nordrhein-Westfalen')
 
   await cdp.send('Page.navigate', { url: origin + url('en', 'unavailable-market') })
-  await waitFor(() => cdp.evaluate(`document.querySelector('${coverage} [role=status]')?.textContent.includes('This market is unavailable')`),
+  await waitFor(() => cdp.evaluate(`document.querySelector('${selectMarket} option[value="${la}"]')
+    && document.querySelector('${selectMarket}').value === ''
+    && document.querySelector('${coverage} [role=status]')?.innerText.includes('This market is unavailable')`),
     15_000, { label: 'an unavailable market does not substitute another market' })
   assert.equal(await cdp.evaluate(`Boolean(document.querySelector('${roster}'))`), false)
   await choose('Los Angeles')
