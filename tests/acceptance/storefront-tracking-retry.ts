@@ -31,8 +31,10 @@ try {
       } });
       window.fetch = async (resource, options) => {
         const { pathname } = new URL(resource instanceof Request ? resource.url : resource, location.href);
-        if (pathname === '/api/orders/track/tracking-missing-fixture')
+        if (pathname === '/api/orders/track/tracking-missing-fixture') {
+          fixture.reads++;
           return new Response(null, { status: 404 });
+        }
         if (pathname === '/api/orders/track/tracking-refresh-fixture') {
           fixture.reads++;
           return fixture.reads === 1 ? snapshot('PROCESSING', 'DINE_IN') : new Response(null, { status: 503 });
@@ -99,7 +101,9 @@ try {
   }
 
   await cdp.send('Page.navigate', { url: `${origin}/track?code=tracking-missing-fixture` })
-  await waitFor(() => cdp.evaluate(`document.querySelector('main .storefront-empty[role=status]')?.textContent.includes('No order with that code.')`), 12_000, { label: 'a confirmed 404 reports the missing order' })
+  await waitFor(() => cdp.evaluate(`window.trackingFixture?.reads > 0
+    && document.querySelector('main .storefront-empty[role=status]')?.getClientRects().length
+    && document.querySelector('main .storefront-empty[role=status]').textContent.includes('No order with that code.')`), 12_000, { label: 'a confirmed 404 reports the missing order' })
   assert.equal(await cdp.evaluate(`Boolean(document.querySelector(${JSON.stringify(retry)}))`), false)
 
   await cdp.send('Page.navigate', { url: `${origin}/track?code=tracking-refresh-fixture` })
