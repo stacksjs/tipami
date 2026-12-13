@@ -34,7 +34,7 @@ try {
   })()`)
   assert.equal(hours, 200)
 
-  const board = () => kitchen.evaluate<{ active: { id: number, status: string, awaitingPayment: boolean }[], completed: { id: number, status: string }[] }>(`
+  const board = () => kitchen.evaluate<{ active: { id: number, status: string, awaitingPayment: boolean, items: { name: string, quantity: number }[] }[], completed: { id: number, status: string }[] }>(`
     fetch('/api/merchant/${slug}/board', {
       headers: { Authorization: 'Bearer ' + localStorage.getItem('tipami.auth') }, cache: 'no-store',
     }).then(async response => {
@@ -103,6 +103,16 @@ try {
       25_000, { label: `the same buyer receipt shows ${heading}` },
     )
     await expectTracking('Order received')
+    await cdp.send('Page.navigate', { url: origin + '/' })
+    await click(cdp, `a[href="/track?code=${trackingToken}&edit=items"]`, { timeoutMs: 20_000 })
+    await click(cdp, `[data-order-change="items"] button[aria-label="Add ${dish}"]`, { timeoutMs: 20_000 })
+    await click(cdp, '[data-order-change-confirm]:not([disabled])')
+    await waitFor(() => cdp.evaluate(`document.querySelector('[data-order-change="done"]')?.innerText.includes("Your order was updated.")`),
+      15_000, { label: 'the buyer adds a second dish to the same receipt' })
+    await click(cdp, '[data-order-change="done"] button')
+    const pending = (await board()).active.filter(order => !before.has(order.id))
+    assert.deepEqual(pending.map(order => order.id), [orderId])
+    assert.equal(pending[0]!.items.filter(item => item.name === dish).reduce((sum, item) => sum + item.quantity, 0), 2)
 
     await kitchen.send('Page.navigate', { url: origin + '/kitchen?business=' + slug })
     const ticket = `article[data-order-id="${orderId}"]`
@@ -112,6 +122,7 @@ try {
       await click(kitchen, { selector: `${ticket} button.storefront-cta`, text: action! })
       await expectTracking(status!)
     }
+    assert.equal(await cdp.evaluate('document.querySelectorAll("[data-order-change-open=items]").length'), 0)
     const completed = await board()
     assert.equal(completed.active.some(order => order.id === orderId), false)
     assert.equal(completed.completed.find(order => order.id === orderId)?.status, 'DELIVERED')

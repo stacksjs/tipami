@@ -143,6 +143,21 @@ describe('which changes are offered', () => {
     expect(build({ order: { changes: undefined } }).sheet.can('tip')).toBe(false)
   })
 
+  test.each(['items', 'address'] as const)('requested edits open %s once, only when allowed', async (kind) => {
+    const search = '?code=code123&edit=' + kind
+    const blocked = build({ search, changes: { [kind]: false } })
+    blocked.sheet.arrive()
+    expect(blocked.page.sheet().kind).toBe('')
+    expect(calls).toEqual([])
+    const { page, sheet } = build({ search })
+    sheet.arrive()
+    await settled()
+    expect(page.sheet().kind).toBe(kind)
+    sheet.close()
+    sheet.arrive()
+    expect(page.sheet().kind).toBe('')
+  })
+
   test('the link that asks for the tip sheet opens it once the order is known, and only once', async () => {
     const { sheet, page } = build({ search: '?code=code123&tip=1', order: null })
 

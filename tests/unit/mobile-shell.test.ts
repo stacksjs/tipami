@@ -1367,6 +1367,8 @@ describe('native buyer changes', () => {
       sessionTokenKey: sessionKey,
       secureStorage: { [sessionKey]: 'buyer-fixture', 'tipami.visitor': 'nativebuyerfixture' },
       api(path) {
+        if (path === '/api/orders/track/fixture-track')
+          return { data: { status: 'PROCESSING', changes: { items: orderReads === 1, address: false }, delivery: { editable: true } } }
         if (path !== '/api/orders/mine')
           return { data: [] }
         switch (++orderReads) {
@@ -1385,6 +1387,10 @@ describe('native buyer changes', () => {
     }
     try {
       await screen.waitFor(() => screen.texts().includes(name), 'the active order is visible')
+      await screen.waitFor(() => Boolean(screen.byTestID('native-home-active-add-items')), 'items can be added')
+      expect(screen.byTestID('native-home-active-edit-address')).toBeUndefined()
+      screen.press(screen.byTestID('native-home-active-add-items')!)
+      await screen.waitFor(() => screen.opened.includes('/track?code=fixture-track&edit=items'), 'edit the current order')
       await refresh(2)
       expect(screen.texts()).toContain(name)
       screen.press(screen.byTestID('native-home-active-order')!)
@@ -1394,6 +1400,8 @@ describe('native buyer changes', () => {
       expect(screen.texts()).not.toContain(name)
       await refresh(4)
       expect(screen.texts()).toContain(name)
+      expect(screen.byTestID('native-home-active-add-items')).toBeUndefined()
+      expect(screen.byTestID('native-home-active-instructions')).toBeDefined()
       await refresh(5)
       expect(screen.texts()).not.toContain(name)
     }
@@ -2809,7 +2817,8 @@ describe('live native order tracking', () => {
         ? { data: {
             status: orderStatus,
             orderType: 'DELIVERY',
-            business: { name: 'Fixture Kitchen' },
+            business: { name: 'Fixture Kitchen', slug: 'fixture-kitchen' },
+            delivery: { editable: false },
             handoff: { mine: true },
             dropoffPinCode: orderStatus === 'OUT_FOR_DELIVERY' ? '0428' : undefined,
           } }
@@ -2851,6 +2860,7 @@ describe('live native order tracking', () => {
       screen.streams[3]!.write(changed)
       await screen.waitFor(() => screen.texts().includes('Delivered') && !screen.streams.some(stream => stream.open), 'delivery ends the subscription')
       expect(screen.texts()).not.toContain('0428')
+      expect(screen.byTestID('native-track-quick-add')).toBeUndefined()
       expect(announced).toEqual(['Being prepared', 'On the way', 'Delivered'])
       expect(screen.mutationErrors).toEqual([])
     }
@@ -3118,7 +3128,7 @@ describe('live native order tracking', () => {
       await screen.waitFor(() => Boolean(screen.byTestID('native-track-change-items')), 'a change the server allows is offered')
       expect(screen.byTestID('native-track-change-priority')).toBeFalsy()
       await screen.settle()
-      screen.press(screen.byTestID('native-track-change-items')!)
+      screen.newParams({ code: firstCode, edit: 'items' })
       await screen.waitFor(() => Boolean(screen.byTestID('native-track-change-more-5')), 'the menu lists what can be added')
       // A dish that needs a choice first is not offered here.
       expect(screen.byTestID('native-track-change-more-6')).toBeFalsy()

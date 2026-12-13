@@ -138,9 +138,9 @@ const clientStrings = JSON.stringify({
                       <span class="block tabular-nums text-[13px] web-text-ink-soft">{{ price(item.priceCents) }}</span>
                     </span>
                     <span class="qty-pill">
-                      <button :if="qtyOf(item.id) > 0" type="button" @click="removeOne(item.id)" :disabled="sheet().saving" aria-label="{{ t('cart.remove_one') }}"><i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
+                      <button :if="qtyOf(item.id) > 0" type="button" @click="removeOne(item.id)" :disabled="sheet().saving" :aria-label="'{{ t('cart.remove_one') }}' + ' ' + item.name"><i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
                       <span :if="qtyOf(item.id) > 0" class="tabular-nums" aria-live="polite">{{ qtyOf(item.id) }}</span>
-                      <button type="button" @click="addOne(item.id)" :disabled="!itemCanBeAdded(item.id)" aria-label="{{ t('cart.add_one') }}"><i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
+                      <button type="button" @click="addOne(item.id)" :disabled="!itemCanBeAdded(item.id)" :aria-label="'{{ t('cart.add') }}' + ' ' + item.name"><i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
                     </span>
                   </li>
                 </ul>
@@ -315,7 +315,7 @@ const {
   chooseAddress, setAddressField, addressComplete, checkAddress,
 } = orderChangeHandlers({ code, order, sheet, account, quote, menu, cart, config, addresses }, () => emit('changed'))
 
-// `&tip=1` opens the tip sheet, once the snapshot says whose order this is.
+// Open the requested change once the snapshot says what the buyer can edit.
 effect(() => {
   if (order())
     arrive()

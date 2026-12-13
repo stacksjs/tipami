@@ -140,14 +140,14 @@ function showOrder(order: any, buyer: typeof orderBuyer = null) {
   updateDesktopDockBadge(craft, order ? 1 : 0)
 }
 
-async function trackOrder() {
+async function trackOrder(edit?: 'items' | 'address' | 'delivery') {
   const order = activeOrder()
   const buyer = orderBuyer
   if (!order || !buyer)
     return
   try {
     if (await buyer.current() && active && buyer === orderBuyer)
-      await craft.navigation.open('/track?code=' + encodeURIComponent(order.trackingToken))
+      await craft.navigation.open('/track?code=' + encodeURIComponent(order.trackingToken) + (edit ? '&edit=' + edit : ''))
   }
   catch {
     if (active && buyer === orderBuyer)
@@ -199,11 +199,32 @@ async function loadActiveOrder(version: number) {
     return
   if (sameSession && orderBuyer?.scope === buyer.scope && (!response || response.status >= 500 || response.status === 429)) {
     orderBuyer = buyer
+    if (activeOrder())
+      activeOrder.set({ ...activeOrder(), canAddItems: false, canEditAddress: false, canEditDelivery: false })
     return
   }
   const orders = sameSession && response?.ok && Array.isArray(response.body?.data) ? response.body.data : []
   const live = orders.find((order: any) => NATIVE_ACTIVE_ORDER_STATES.has(String(order.status || '')) && order.trackingToken)
   showOrder(live ?? null, live ? buyer : null)
+  if (!live || !buyer)
+    return
+
+  // Check the same permissions as tracking without retaining the private snapshot.
+  const tracked = await buyer.send('/api/orders/track/' + encodeURIComponent(live.trackingToken)).catch(() => null)
+  const snapshot = tracked?.ok ? tracked.body?.data : null
+  if (!snapshot?.status || !await buyer.current().catch(() => false) || !active || version !== loadVersion || orderBuyer !== buyer)
+    return
+  if (!NATIVE_ACTIVE_ORDER_STATES.has(snapshot.status)) {
+    showOrder(null)
+    return
+  }
+  activeOrder.set({
+    ...live,
+    status: snapshot.status,
+    canAddItems: Boolean(snapshot.changes?.items),
+    canEditAddress: Boolean(snapshot.changes?.address),
+    canEditDelivery: Boolean(snapshot.delivery?.editable),
+  })
 }
 
 async function loadRescueBags(slug: string, version: number) {
@@ -334,13 +355,13 @@ onMount(() => {
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator="false">
           <View class="flex-row gap-2">
-            <Pressable :show="activeOrder()?.businessSlug" :class="ui.pill" testID="native-home-active-add-items" @click="craft.navigation.open('/places/' + encodeURIComponent(activeOrder().businessSlug))">
+            <Pressable :if="activeOrder()?.canAddItems" :class="ui.pill" testID="native-home-active-add-items" @click="trackOrder('items')">
               <Text :class="ui.pillText" :text="'+ ' + copy.t('order_flow.tracking_add_items')" />
             </Pressable>
-            <Pressable :class="ui.pill" testID="native-home-active-edit-address" @click="trackOrder()">
+            <Pressable :if="activeOrder()?.canEditAddress" :class="ui.pill" testID="native-home-active-edit-address" @click="trackOrder('address')">
               <Text :class="ui.pillText" :text="copy.t('order_flow.tracking_edit_address')" />
             </Pressable>
-            <Pressable :class="ui.pill" testID="native-home-active-instructions" @click="activeOrder()?.trackingToken && craft.navigation.open('/track?code=' + encodeURIComponent(activeOrder().trackingToken) + '&edit=delivery')">
+            <Pressable :if="activeOrder()?.canEditDelivery" :class="ui.pill" testID="native-home-active-instructions" @click="trackOrder('delivery')">
               <Text :class="ui.pillText" :text="copy.t('order_flow.tracking_delivery_instructions')" />
             </Pressable>
           </View>

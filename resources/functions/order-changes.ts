@@ -192,13 +192,16 @@ export function orderChangeHandlers(
    * to leave the page. Both wait for the snapshot, since until it is read
    * nobody knows whose order this is.
    */
-  let wantsTip = new URLSearchParams(search).get('tip') === '1'
+  const params = new URLSearchParams(search)
+  const edit = params.get('edit')
+  let requested: AdjustmentKind | null = params.get('tip') === '1' ? 'tip' : edit === 'items' || edit === 'address' ? edit : null
 
   function arrive(): void {
-    if (wantsTip && page.order() && !page.sheet().kind) {
-      wantsTip = false
-      void open('tip')
-    }
+    if (!requested || !page.order() || page.sheet().kind)
+      return
+    const kind = requested
+    requested = null
+    void open(kind)
   }
 
   /** Back from a provider's own page: ask the server whether that charge went through. */

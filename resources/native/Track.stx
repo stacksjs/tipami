@@ -38,7 +38,7 @@ interface TrackingView {
 }
 
 let code = String(craft.route.params?.code || '')
-let wantsDeliveryEdit = craft.route.params?.edit === 'delivery'
+let requestedEdit = craft.route.params?.edit
 let checkoutReceipt = craft.route.params?.checkout === '1'
 let tracking: TrackingView | null = null
 const refreshOrderLater = useDebounce((view: TrackingView) => { void refresh(view) }, 15_000)
@@ -169,7 +169,7 @@ async function refresh(view: TrackingView, showLoading = false) {
         order.set(null)
         view.missing = true
         stopSupport(view)
-        wantsDeliveryEdit = false
+        requestedEdit = undefined
         error.set('tracking.not_found')
       }
       else if (showLoading || !order()) {
@@ -190,7 +190,7 @@ async function refresh(view: TrackingView, showLoading = false) {
       // Tracking stays available when the optional local receipt write fails.
       void nativeCheckout(owner, craft, snapshot.business.slug).acknowledgeTrackedReceipt(view.code).catch(() => {})
     }
-    openRequestedDelivery()
+    openRequestedEdit()
     if (previous && previous !== res.body.data.status)
       announceNativeCopy(craft, stageLabel(res.body.data.status))
     if (snapshot.handoff?.mine) {
@@ -263,11 +263,15 @@ async function openDelivery() {
   editingDelivery.set(true)
 }
 
-function openRequestedDelivery() {
-  if (!wantsDeliveryEdit || !order())
+function openRequestedEdit() {
+  if (!requestedEdit || !order())
     return
-  wantsDeliveryEdit = false
-  void openDelivery()
+  const edit = requestedEdit
+  requestedEdit = undefined
+  if (edit === 'delivery')
+    void openDelivery()
+  else if ((edit === 'items' || edit === 'address') && changeKinds().includes(edit) && changeKind() !== edit)
+    void openChange(edit)
 }
 
 function closeDelivery() {
@@ -1039,14 +1043,14 @@ onMount(() => {
   })
   const stopParams = craft.route.onParams((params) => {
     const next = String(params.code || '')
-    wantsDeliveryEdit = params.edit === 'delivery'
+    requestedEdit = params.edit
     checkoutReceipt = params.checkout === '1'
     if (next === code) {
       if (checkoutReceipt && tracking)
         void refresh(tracking)
-      else if (delivery()?.editable)
-        openRequestedDelivery()
-      else if (wantsDeliveryEdit && tracking)
+      else if (requestedEdit === 'delivery' && delivery()?.editable)
+        openRequestedEdit()
+      else if (requestedEdit && tracking)
         void refresh(tracking)
       return
     }
@@ -1100,20 +1104,90 @@ onMount(() => {
         <Text :class="ui.titleStrong" :text="order()?.dropoffPinCode" testID="native-track-pin" />
         <Text :class="ui.body" :text="copy.t('track_support.handover_pin_hint')" />
       </View>
+      <View :show="changeKinds().length || pendingChanges().length || changeNotice()" :class="ui.card" class="gap-3 border border-line" testID="native-track-changes">
+        <View :for="change in pendingChanges()" :key="change.id" class="gap-2 pb-3 border-b border-line">
+          <Text :text="describePendingChange(change.kind, change.amountCents)" :class="ui.body" />
+          <Button :class="ui.action" :disabled="changeSubmitting()" :title="copy.t('orders.resume_payment')"
+            :testID="'native-track-resume-change-' + change.id" @click="resumeChange(change.id)" />
+        </View>
+        <View class="flex-row flex-wrap gap-2">
+          <Pressable :for="kind in changeKinds()" :key="kind" :class="changeKind() === kind ? ui.chipActive : ui.chip"
+            :disabled="changeSubmitting()" :accessibilityState="{ selected: changeKind() === kind }" :testID="'native-track-change-' + kind" @click="openChange(kind)"
+          >
+            <Text :class="changeKind() === kind ? ui.chipActiveText : ui.chipText" :text="copy.t('order_changes.' + kind)" />
+          </Pressable>
+        </View>
+        <Text :show="changeNotice()" :text="changeNotice()" :class="ui.caption" testID="native-track-change-notice" />
+
+        <View :show="changeKind()" class="gap-3" testID="native-track-change-panel">
+          <Text :text="copy.t('order_changes.' + (changeKind() ?? 'tip') + '_title')" class="font-semibold text-[18px] text-fg" />
+          <Text :show="changeKind() === 'priority'" :text="copy.t('order_changes.priority_body')" :class="ui.caption" />
+          <Text :show="changeKind() === 'items'" :text="copy.t('order_changes.items_body')" :class="ui.caption" />
+          <Text :show="changeKind() === 'address'" :text="copy.t('order_changes.address_body')" :class="ui.caption" />
+
+          <View :show="changeKind() === 'tip'" class="gap-2">
+            <Text :text="(changeAccount()?.tipCents ?? 0) > 0 ? copy.t('order_changes.tip_already', { amount: changeMoney(changeAccount()?.tipCents ?? 0) }) : copy.t('order_changes.tip_none')" :class="ui.caption" />
+            <View class="flex-row flex-wrap gap-2">
+              <Pressable :for="preset in changeTipPresets()" :key="preset.percent" :class="changeTipPercent() === preset.percent ? ui.chipActive : ui.chip"
+                :disabled="changeSubmitting()" :testID="'native-track-change-tip-' + preset.percent" @click="chooseChangeTip(preset.percent, preset.cents)"
+              >
+                <Text :class="changeTipPercent() === preset.percent ? ui.chipActiveText : ui.chipText" :text="preset.percent + '% · ' + changeMoney(preset.cents)" />
+              </Pressable>
+            </View>
+            <TextInput :class="ui.input" keyboardType="decimal-pad" maxLength="8" :placeholder="copy.t('order_changes.tip_other')" :accessibilityLabel="copy.t('order_changes.tip_other')"
+              :editable="!changeSubmitting()" x-model="changeTipDraft" testID="native-track-change-tip-amount"
+            />
+            <Text :text="copy.t('order_changes.tip_hint', { min: changeMoney(MIN_TIP_CENTS), max: changeMoney(Math.max(MIN_TIP_CENTS, Math.min(MAX_TIP_CENTS, tipRoom()))) })" :class="ui.caption" />
+          </View>
+
+          <View :show="changeKind() === 'address'" class="gap-2">
+            <Text :text="copy.t('order_changes.address_saved')" :class="ui.body" class="font-semibold" />
+            <Pressable :for="address in changeAddresses()" :key="address.id" :class="changeAddressId() === address.id ? ui.chipActive : ui.chip"
+              :disabled="changeSubmitting()" :testID="'native-track-change-address-' + address.id" @click="chooseChangeAddress(address.id)"
+            >
+              <Text :class="changeAddressId() === address.id ? ui.chipActiveText : ui.chipText" :text="address.label + ' · ' + address.line" />
+            </Pressable>
+          </View>
+
+          <View :show="changeKind() === 'items'" class="gap-1">
+            <View :for="item in changeItems()" :key="item.id" :class="ui.row" class="border-b border-line">
+              <View class="flex-1 gap-0.5">
+                <Text :text="item.name" :class="ui.body" />
+                <Text :text="changeMoney(item.priceCents)" :class="ui.caption" />
+              </View>
+              <Pressable :show="(changeCart()[item.id] ?? 0) > 0" class="items-center justify-center h-9 w-9 border border-line rounded-full" :accessibilityLabel="copy.t('cart.remove_one')"
+                :disabled="changeSubmitting()" :testID="'native-track-change-less-' + item.id" @click="changeItem(item.id, -1)"
+              >
+                <Icon symbol="minus" class="text-[15px] text-fg" />
+              </Pressable>
+              <Text :show="(changeCart()[item.id] ?? 0) > 0" :text="String(changeCart()[item.id] ?? 0)" class="w-7 font-semibold text-[15px] text-center text-fg" />
+              <Pressable class="items-center justify-center h-9 w-9 bg-fg rounded-full" :accessibilityLabel="copy.t('cart.add_one')"
+                :disabled="changeSubmitting()" :testID="'native-track-change-more-' + item.id" @click="changeItem(item.id, 1)"
+              >
+                <Icon symbol="plus" class="text-[15px] text-inverse-ink" />
+              </Pressable>
+            </View>
+          </View>
+
+          <Text :show="changeArrival()" :text="changeArrival()" :class="ui.body" />
+          <View :show="changeQuote()" class="gap-1" testID="native-track-change-quote">
+            <Text :text="copy.t((changeQuote()?.amountCents ?? 0) < 0 ? 'order_changes.row_less' : 'order_changes.row_added') + ' · ' + changeMoney(Math.abs(changeQuote()?.amountCents ?? 0))" :class="ui.body" />
+            <Text :text="copy.t('order_changes.row_total') + ' · ' + changeMoney(changeQuote()?.pricing.totalCents ?? 0)" :class="ui.titleStrong" />
+            <Text :show="changePaymentNote()" :text="changePaymentNote()" :class="ui.caption" />
+          </View>
+          <Text :show="changeError()" :text="changeError()" :class="ui.danger" testID="native-track-change-error" />
+          <Button :class="ui.action" :disabled="!changeQuote() || changeBusy() || changeSubmitting()" :title="changeConfirmLabel()" testID="native-track-change-confirm" @click="confirmChange()" />
+        </View>
+      </View>
+
       <View :if="delivery() || handoffAddress()" :class="ui.card" class="gap-2 border border-line">
         <Text :text="copy.t(delivery() ? 'tracking.delivery_details' : 'tracking.pickup_address')" :class="ui.titleStrong" />
         <Text :show="handoffAddress()" :text="handoffAddress()" :class="ui.body" />
         <Text :show="delivery() && !editingDelivery()" :text="copy.t(delivery()?.dropoffOption === 'hand' ? 'checkout.dropoff_hand' : 'checkout.dropoff_door')" :class="ui.body" />
         <Text :show="!editingDelivery() && delivery()?.instructions" :text="delivery()?.instructions ?? ''" :class="ui.subtitle" />
         <Text :show="!editingDelivery() && delivery()?.phone" :text="delivery()?.phone ?? ''" :class="ui.subtitle" />
-        <View :if="!editingDelivery()" class="flex-row flex-wrap gap-2 mt-1" testID="native-track-quick-actions">
-          <Pressable :show="order()?.business?.slug" :class="ui.pill" testID="native-track-quick-add" @click="openPlace()">
-            <Text :class="ui.pillText" :text="'+ ' + copy.t('order_flow.tracking_add_items')" />
-          </Pressable>
-          <Pressable :show="changeKinds().includes('address')" :class="ui.pill" testID="native-track-quick-address" @click="openChange('address')">
-            <Text :class="ui.pillText" :text="copy.t('order_flow.tracking_edit_address')" />
-          </Pressable>
-          <Pressable :if="delivery()?.editable" :class="ui.pill" @click="openDelivery()" testID="native-track-edit-delivery">
+        <View :if="!editingDelivery() && delivery()?.editable" class="flex-row flex-wrap gap-2 mt-1" testID="native-track-quick-actions">
+          <Pressable :class="ui.pill" @click="openDelivery()" testID="native-track-edit-delivery">
             <Text :class="ui.pillText" :text="copy.t('order_flow.tracking_delivery_instructions')" />
           </Pressable>
         </View>
@@ -1234,82 +1308,6 @@ onMount(() => {
           <Text :text="'· ' + copy.t('order_flow.tracking_privacy_point_phone')" :class="ui.caption" />
           <Text :text="'· ' + copy.t('order_flow.tracking_privacy_point_expiry')" :class="ui.caption" />
           <Text :text="'· ' + copy.t('order_flow.tracking_privacy_point_payment')" :class="ui.caption" />
-        </View>
-      </View>
-
-      <View :show="changeKinds().length || pendingChanges().length || changeNotice()" :class="ui.card" class="gap-3 border border-line" testID="native-track-changes">
-        <View :for="change in pendingChanges()" :key="change.id" class="gap-2 pb-3 border-b border-line">
-          <Text :text="describePendingChange(change.kind, change.amountCents)" :class="ui.body" />
-          <Button :class="ui.action" :disabled="changeSubmitting()" :title="copy.t('orders.resume_payment')"
-            :testID="'native-track-resume-change-' + change.id" @click="resumeChange(change.id)" />
-        </View>
-        <View class="flex-row flex-wrap gap-2">
-          <Pressable :for="kind in changeKinds()" :key="kind" :class="changeKind() === kind ? ui.chipActive : ui.chip"
-            :disabled="changeSubmitting()" :accessibilityState="{ selected: changeKind() === kind }" :testID="'native-track-change-' + kind" @click="openChange(kind)"
-          >
-            <Text :class="changeKind() === kind ? ui.chipActiveText : ui.chipText" :text="copy.t('order_changes.' + kind)" />
-          </Pressable>
-        </View>
-        <Text :show="changeNotice()" :text="changeNotice()" :class="ui.caption" testID="native-track-change-notice" />
-
-        <View :show="changeKind()" class="gap-3" testID="native-track-change-panel">
-          <Text :text="copy.t('order_changes.' + (changeKind() ?? 'tip') + '_title')" class="font-semibold text-[18px] text-fg" />
-          <Text :show="changeKind() === 'priority'" :text="copy.t('order_changes.priority_body')" :class="ui.caption" />
-          <Text :show="changeKind() === 'items'" :text="copy.t('order_changes.items_body')" :class="ui.caption" />
-          <Text :show="changeKind() === 'address'" :text="copy.t('order_changes.address_body')" :class="ui.caption" />
-
-          <View :show="changeKind() === 'tip'" class="gap-2">
-            <Text :text="(changeAccount()?.tipCents ?? 0) > 0 ? copy.t('order_changes.tip_already', { amount: changeMoney(changeAccount()?.tipCents ?? 0) }) : copy.t('order_changes.tip_none')" :class="ui.caption" />
-            <View class="flex-row flex-wrap gap-2">
-              <Pressable :for="preset in changeTipPresets()" :key="preset.percent" :class="changeTipPercent() === preset.percent ? ui.chipActive : ui.chip"
-                :disabled="changeSubmitting()" :testID="'native-track-change-tip-' + preset.percent" @click="chooseChangeTip(preset.percent, preset.cents)"
-              >
-                <Text :class="changeTipPercent() === preset.percent ? ui.chipActiveText : ui.chipText" :text="preset.percent + '% · ' + changeMoney(preset.cents)" />
-              </Pressable>
-            </View>
-            <TextInput :class="ui.input" keyboardType="decimal-pad" maxLength="8" :placeholder="copy.t('order_changes.tip_other')" :accessibilityLabel="copy.t('order_changes.tip_other')"
-              :editable="!changeSubmitting()" x-model="changeTipDraft" testID="native-track-change-tip-amount"
-            />
-            <Text :text="copy.t('order_changes.tip_hint', { min: changeMoney(MIN_TIP_CENTS), max: changeMoney(Math.max(MIN_TIP_CENTS, Math.min(MAX_TIP_CENTS, tipRoom()))) })" :class="ui.caption" />
-          </View>
-
-          <View :show="changeKind() === 'address'" class="gap-2">
-            <Text :text="copy.t('order_changes.address_saved')" :class="ui.body" class="font-semibold" />
-            <Pressable :for="address in changeAddresses()" :key="address.id" :class="changeAddressId() === address.id ? ui.chipActive : ui.chip"
-              :disabled="changeSubmitting()" :testID="'native-track-change-address-' + address.id" @click="chooseChangeAddress(address.id)"
-            >
-              <Text :class="changeAddressId() === address.id ? ui.chipActiveText : ui.chipText" :text="address.label + ' · ' + address.line" />
-            </Pressable>
-          </View>
-
-          <View :show="changeKind() === 'items'" class="gap-1">
-            <View :for="item in changeItems()" :key="item.id" :class="ui.row" class="border-b border-line">
-              <View class="flex-1 gap-0.5">
-                <Text :text="item.name" :class="ui.body" />
-                <Text :text="changeMoney(item.priceCents)" :class="ui.caption" />
-              </View>
-              <Pressable :show="(changeCart()[item.id] ?? 0) > 0" class="items-center justify-center h-9 w-9 border border-line rounded-full" :accessibilityLabel="copy.t('cart.remove_one')"
-                :disabled="changeSubmitting()" :testID="'native-track-change-less-' + item.id" @click="changeItem(item.id, -1)"
-              >
-                <Icon symbol="minus" class="text-[15px] text-fg" />
-              </Pressable>
-              <Text :show="(changeCart()[item.id] ?? 0) > 0" :text="String(changeCart()[item.id] ?? 0)" class="w-7 font-semibold text-[15px] text-center text-fg" />
-              <Pressable class="items-center justify-center h-9 w-9 bg-fg rounded-full" :accessibilityLabel="copy.t('cart.add_one')"
-                :disabled="changeSubmitting()" :testID="'native-track-change-more-' + item.id" @click="changeItem(item.id, 1)"
-              >
-                <Icon symbol="plus" class="text-[15px] text-inverse-ink" />
-              </Pressable>
-            </View>
-          </View>
-
-          <Text :show="changeArrival()" :text="changeArrival()" :class="ui.body" />
-          <View :show="changeQuote()" class="gap-1" testID="native-track-change-quote">
-            <Text :text="copy.t((changeQuote()?.amountCents ?? 0) < 0 ? 'order_changes.row_less' : 'order_changes.row_added') + ' · ' + changeMoney(Math.abs(changeQuote()?.amountCents ?? 0))" :class="ui.body" />
-            <Text :text="copy.t('order_changes.row_total') + ' · ' + changeMoney(changeQuote()?.pricing.totalCents ?? 0)" :class="ui.titleStrong" />
-            <Text :show="changePaymentNote()" :text="changePaymentNote()" :class="ui.caption" />
-          </View>
-          <Text :show="changeError()" :text="changeError()" :class="ui.danger" testID="native-track-change-error" />
-          <Button :class="ui.action" :disabled="!changeQuote() || changeBusy() || changeSubmitting()" :title="changeConfirmLabel()" testID="native-track-change-confirm" @click="confirmChange()" />
         </View>
       </View>
 

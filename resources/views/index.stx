@@ -281,8 +281,8 @@ function typeIcon(type: string) {
           </ol>
 
           <div class="order-actions mt-3">
-            <a :if="activeOrder().order.business" :href="'/places/' + activeOrder().order.business.slug" class="pill"><i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>{{ t('order_flow.tracking_add_items') }}</a>
-            <a :if="activeOrder().order.delivery && activeOrder().order.delivery.editable" :href="'/track?code=' + activeOrder().code" class="pill"><i class="h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ t('order_flow.tracking_edit_address') }}</a>
+            <a :if="activeOrder().order.changes?.items" :href="'/track?code=' + activeOrder().code + '&edit=items'" class="pill"><i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>{{ t('order_flow.tracking_add_items') }}</a>
+            <a :if="activeOrder().order.changes?.address" :href="'/track?code=' + activeOrder().code + '&edit=address'" class="pill"><i class="h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ t('order_flow.tracking_edit_address') }}</a>
             <a :if="activeOrder().order.delivery && activeOrder().order.delivery.editable" :href="'/track?code=' + activeOrder().code + '&edit=delivery'" class="pill"><i class="h-4 w-4 i-hugeicons-pencil-edit-02" aria-hidden="true"></i>{{ t('order_flow.tracking_delivery_instructions') }}</a>
           </div>
         </ActiveOrderBanner>

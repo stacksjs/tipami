@@ -55,6 +55,7 @@ try {
             return new Response(null, { status: 503 });
           const status = ['PROCESSING', '', 'SHIPPED', 'DELIVERED'][fixture.trackingReads - 1] ?? 'DELIVERED';
           return Response.json({ data: {
+            changes: { items: status === 'PROCESSING', address: false },
             status, orderType: 'PICKUP', business: { slug: 'nonna-pia', name: 'Fixture Kitchen' },
           } });
         }
@@ -72,6 +73,8 @@ try {
   await cdp.evaluate('window.homeOrderFixture.hold = false; window.homeOrderFixture.release()')
   const heading = () => cdp.evaluate<string | undefined>(`document.querySelector(${JSON.stringify(banner)})?.querySelector('h2, h3')?.textContent.trim()`)
   await waitFor(heading, 4_000, { label: 'Home displays the active order' })
+  const editLinks = () => cdp.evaluate<string[]>(`Array.from(document.querySelectorAll('a[href*="&edit="]')).filter(a => a.getClientRects().length).map(a => a.getAttribute("href"))`)
+  assert.deepEqual(await editLinks(), ['/track?code=home-active-order-fixture&edit=items'])
   const preparing = await heading()
   await visibility('hidden')
   await Bun.sleep(1250)
@@ -80,6 +83,7 @@ try {
   await waitFor(() => cdp.evaluate('window.homeOrderFixture.trackingReads === 2'), 4_000, { label: 'the first refresh after returning receives 503' })
   assert.equal(await heading(), preparing, 'Home retains the last confirmed status during an outage')
   await waitFor(async () => await heading() === 'Ready for pickup', 4_000, { label: 'Home automatically recovers and shows the latest status' })
+  assert.deepEqual(await editLinks(), [], 'Ready for pickup no longer offers item changes')
   await waitFor(async () => await cdp.evaluate('window.homeOrderFixture.trackingReads === 4') && !await heading(), 4_000, { label: 'Home removes an order after pickup' })
   await Bun.sleep(1250)
   assert.equal(await cdp.evaluate('window.homeOrderFixture.listReads'), 4, 'Home stops polling a completed order')
