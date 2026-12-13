@@ -114,6 +114,10 @@ export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
     { command: 'expectid', text: 'native-place-addons', seconds: 20 },
     { command: 'tapexact', text: menuCopy.t('checkout.no_thanks') },
     { command: 'expectid', text: 'native-checkout-scroll', seconds: 35 },
+    // Checkout also reads the menu. Its scroll view mounts during loading,
+    // before the basket and fulfilment controls are ready.
+    { command: 'expectid', text: 'native-checkout-fulfilment-pickup', seconds: 25 },
+    { command: 'labelid', id: 'native-checkout-fulfilment-pickup', text: menuCopy.t('order.pickup') },
     menuAttempt('menu-return-outage', 503),
     { command: 'back' },
     { command: 'expectid', text: 'native-place-scroll', seconds: 35 },
