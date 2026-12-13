@@ -15,15 +15,21 @@ export interface VerifiedGroupPaymentIntent {
   metadata?: Record<string, string>
 }
 
+function fullyCaptured(intent: { amount: number, latest_charge: string | null | {
+  livemode: boolean, disputed: boolean, amount_refunded: number, amount_captured: number
+} }): boolean {
+  const charge = intent.latest_charge
+  return !!charge && typeof charge !== 'string' && charge.livemode === false && !charge.disputed
+    && charge.amount_refunded === 0 && charge.amount_captured === intent.amount
+}
+
 async function retrieveStripePaymentIntent(id: string): Promise<VerifiedGroupPaymentIntent | null> {
   if ('reason' in sandboxKeys())
     return null
   try {
     const { stripe } = await import('@stacksjs/payments')
     const intent = await stripe.paymentIntents.retrieve(id, { expand: ['latest_charge'] })
-    const charge = intent.latest_charge
-    if (!charge || typeof charge === 'string' || charge.livemode !== false || charge.disputed
-      || charge.amount_refunded !== 0 || charge.amount_captured !== intent.amount)
+    if (!fullyCaptured(intent))
       return null
     return {
       id: intent.id,
@@ -225,6 +231,146 @@ export async function groupSplitSummary(code: string): Promise<GroupSplitSummary
   }
 }
 
+type GroupCardRequest = {
+  cancel: boolean
+  intentId: string | null
+  amount: number
+  currency: string
+  metadata: { groupOrderId: string, groupShareUuid: string }
+}
+
+export type GroupCardProvider = (request: GroupCardRequest) => Promise<(VerifiedGroupPaymentIntent & { clientSecret: string | null }) | null>
+
+const stripeGroupCard: GroupCardProvider = async ({ intentId, amount, currency, metadata, cancel }) => {
+  if ('reason' in sandboxKeys())
+    return null
+  const { stripe, stacksIdempotencyKey } = await import('@stacksjs/payments')
+  const { connectCheckoutMethods } = await import('../Payment/checkout')
+  let intent = intentId
+    ? await stripe.paymentIntents.retrieve(intentId, { expand: ['latest_charge'] })
+    : await stripe.paymentIntents.create({
+        amount, currency, metadata, ...connectCheckoutMethods(currency, false),
+      }, { idempotencyKey: stacksIdempotencyKey('tipami.group.share', metadata.groupShareUuid) })
+  if (cancel && intentId && intent.id === intentId && intent.livemode === false
+    && intent.metadata?.groupShareUuid === metadata.groupShareUuid && intent.metadata.groupOrderId === metadata.groupOrderId
+    && intent.amount === amount && intent.currency === currency && intent.amount_received === 0
+    && ['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status)) {
+    intent = await stripe.paymentIntents.cancel(intentId, {}, {
+      idempotencyKey: stacksIdempotencyKey('tipami.group.cancel', metadata.groupShareUuid, intentId),
+    })
+  }
+  if (intent.status === 'succeeded' && !fullyCaptured(intent))
+    return null
+  return {
+    id: intent.id, status: intent.status, livemode: intent.livemode, amount: intent.amount,
+    amountReceived: intent.amount_received, currency: intent.currency,
+    metadata: intent.metadata ?? {}, clientSecret: intent.client_secret,
+  }
+}
+
+type CardResult =
+  | { ok: true, state: 'ready', clientSecret: string, intentId: string }
+  | { ok: true, state: 'paid', summary: GroupSplitSummary }
+  | { ok: true, state: 'processing' }
+  | { ok: true, state: 'canceled', summary: GroupSplitSummary }
+  | { ok: false, status: 403 | 404 | 409 | 422 | 503, reason: string }
+
+/** Only the diner gets the client secret. Bind the unconfirmed intent before
+ * returning it, so a host reopening during creation never leaves a payable link. */
+export async function prepareGroupCard(
+  code: string,
+  shareUuid: string,
+  actor: { visitorToken: unknown, userId: number | null },
+  provider: GroupCardProvider = stripeGroupCard,
+  operation: 'resume' | 'cancel' = 'resume',
+): Promise<CardResult> {
+  const share = await db.selectFrom('group_order_shares')
+    .join('group_orders', 'group_orders.id', '=', 'group_order_shares.group_order_id')
+    .where('group_orders.code', '=', code)
+    .where('group_order_shares.uuid', '=', shareUuid)
+    .select('group_order_shares.*')
+    .executeTakeFirst() as {
+      group_order_id: number, member_key: string, amount_cents: number, currency: string,
+      status: string, stripe_payment_intent_id: string | null
+    } | undefined
+  if (!share)
+    return { ok: false, status: 404, reason: 'Group share not found.' }
+  const ids = await customerIdsForBuyer(actor.visitorToken, actor.userId)
+  if (!ids.some(id => `c${id}` === share.member_key))
+    return { ok: false, status: 403, reason: 'Only the diner can start this payment.' }
+  if (share.status === 'paid')
+    return { ok: true, state: 'paid', summary: (await groupSplitSummary(code))! }
+
+  const closed = { ok: false, status: 409, reason: 'This payment is no longer available.' } as const
+  const intentId = share.stripe_payment_intent_id
+  const cancel = operation === 'cancel'
+  if (!intentId && (cancel || !await groupPaymentOpen(code)))
+    return closed
+  const amount = Number(share.amount_cents)
+  const currency = share.currency.toLowerCase()
+  const metadata = { groupOrderId: String(share.group_order_id), groupShareUuid: shareUuid }
+  const intent = await provider({ intentId, amount, currency, metadata, cancel }).catch(() => null)
+  if (!intent)
+    return { ok: false, status: 503, reason: 'Could not check the card payment. Try again.' }
+  if (intent.livemode !== false || !/^pi_[a-zA-Z0-9_]+$/.test(intent.id) || (intentId && intent.id !== intentId)
+    || intent.amount !== amount || intent.currency !== currency || intent.metadata?.groupShareUuid !== shareUuid
+    || intent.metadata.groupOrderId !== String(share.group_order_id))
+    return closed
+  if (intent.status === 'succeeded' && intentId) {
+    const result = await markGroupSharePaid(code, shareUuid, intentId, actor, async () => intent)
+    if (result.ok)
+      return { ...result, state: 'paid' }
+    // A concurrent recovery may have committed while the provider was answering.
+    // Only resume the identical receipt. Duplicate settlement still returns 409.
+    if (result.status === 409) {
+      const receipt = await db.selectFrom('group_order_shares')
+        .where('uuid', '=', shareUuid).where('status', '=', 'paid')
+        .where('stripe_payment_intent_id', '=', intentId).select(['id']).executeTakeFirst()
+      if (receipt)
+        return { ok: true, state: 'paid', summary: (await groupSplitSummary(code))! }
+    }
+    return result
+  }
+  if (intent.status === 'processing' && intentId)
+    return { ok: true, state: 'processing' }
+  if (intent.status === 'canceled' && intentId && intent.amountReceived === 0) {
+    // A new attempt needs a fresh Stripe idempotency key. Retire the old
+    // share URL as well, so delayed browser callbacks cannot use it again.
+    return db.transaction(async (): Promise<CardResult> => {
+      const pending = await db.selectFrom('group_order_shares')
+        .where('uuid', '=', shareUuid).where('status', '=', 'pending')
+        .where('stripe_payment_intent_id', '=', intentId).select(['id']).executeTakeFirst()
+      if (!pending)
+        return closed
+      await db.updateTable('group_order_shares')
+        .set({ uuid: crypto.randomUUID(), stripe_payment_intent_id: null, updated_at: new Date().toISOString() } as never)
+        .where('id', '=', Number(pending.id)).execute()
+      return { ok: true, state: 'canceled', summary: (await groupSplitSummary(code))! }
+    }, sqliteWriteOptions())
+  }
+  const secret = intent.clientSecret
+  if (cancel || !secret || !['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status))
+    return closed
+
+  return db.transaction(async (): Promise<CardResult> => {
+    if (!await groupPaymentOpen(code))
+      return closed
+    const current = await db.selectFrom('group_order_shares').where('uuid', '=', shareUuid)
+      .select(['status', 'stripe_payment_intent_id']).executeTakeFirst()
+    if (current?.status !== 'pending' || (current.stripe_payment_intent_id && current.stripe_payment_intent_id !== intent.id))
+      return closed
+    if (!current.stripe_payment_intent_id) {
+      const used = await db.selectFrom('group_order_shares').where('stripe_payment_intent_id', '=', intent.id).select(['id']).executeTakeFirst()
+      if (used)
+        return closed
+      await db.updateTable('group_order_shares')
+        .set({ stripe_payment_intent_id: intent.id, updated_at: new Date().toISOString() } as never)
+        .where('uuid', '=', shareUuid).execute()
+    }
+    return { ok: true, state: 'ready', clientSecret: secret, intentId: intent.id }
+  }, sqliteWriteOptions())
+}
+
 export async function markGroupSharePaid(
   code: string,
   shareUuid: string,
@@ -243,8 +389,8 @@ export async function markGroupSharePaid(
   const sharePreview = await db.selectFrom('group_order_shares')
     .where('uuid', '=', shareUuid)
     .where('group_order_id', '=', Number(group.id))
-    .select(['id', 'member_key', 'amount_cents', 'currency', 'status'])
-    .executeTakeFirst() as { id: number, member_key?: string, amount_cents: number, currency: string, status: string } | undefined
+    .select(['id', 'member_key', 'amount_cents', 'currency', 'status', 'stripe_payment_intent_id'])
+    .executeTakeFirst() as { id: number, member_key?: string, amount_cents: number, currency: string, status: string, stripe_payment_intent_id: string | null } | undefined
   if (!sharePreview)
     return { ok: false, status: 404, reason: 'Group share not found.' }
 
@@ -257,6 +403,9 @@ export async function markGroupSharePaid(
   if (!/^pi_[a-zA-Z0-9_]+$/.test(cleanIntent))
     return { ok: false, status: 422, reason: 'A verified Stripe PaymentIntent is required to mark this share paid.' }
 
+  if (sharePreview.stripe_payment_intent_id && sharePreview.stripe_payment_intent_id !== cleanIntent)
+    return { ok: false, status: 409, reason: 'This share already has a different card payment.' }
+
   const verified = await (verifyPaymentIntent ?? retrieveStripePaymentIntent)(cleanIntent)
   if (!verified || verified.id !== cleanIntent || verified.livemode !== false || verified.status !== 'succeeded')
     return { ok: false, status: 422, reason: 'The Stripe sandbox payment has not succeeded.' }
@@ -268,20 +417,23 @@ export async function markGroupSharePaid(
 
   return db.transaction(async (): Promise<SplitResult> => {
     // The host may have reopened the basket while Stripe was answering.
-    if (!await groupPaymentOpen(code))
+    if (!sharePreview.stripe_payment_intent_id && !await groupPaymentOpen(code))
       return { ok: false, status: 409, reason: 'This split is no longer active.' }
     const share = await db.selectFrom('group_order_shares')
       .where('uuid', '=', shareUuid)
       .where('group_order_id', '=', Number(group.id))
-      .select(['id', 'status'])
-      .executeTakeFirst() as { id: number, status: string } | undefined
+      .select(['id', 'status', 'stripe_payment_intent_id'])
+      .executeTakeFirst() as { id: number, status: string, stripe_payment_intent_id: string | null } | undefined
     if (!share)
       return { ok: false, status: 404, reason: 'Group share not found.' }
     if (share.status === 'paid')
       return { ok: false, status: 409, reason: 'This share has already been paid.' }
 
+    if (share.stripe_payment_intent_id !== sharePreview.stripe_payment_intent_id)
+      return { ok: false, status: 409, reason: 'The card payment changed. Refresh this share.' }
     const reused = await db.selectFrom('group_order_shares')
       .where('stripe_payment_intent_id', '=', cleanIntent)
+      .where('id', '!=', Number(share.id))
       .select(['id'])
       .executeTakeFirst()
     if (reused)

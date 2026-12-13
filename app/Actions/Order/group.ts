@@ -566,6 +566,14 @@ export async function setGroupStatus(code: unknown, viewer: GroupViewer, wanted:
       return { ok: false, status: 409, reason: t(`group_order.closed_${status}`) }
 
     if (wanted === 'open' || wanted === 'cancelled') {
+      const pendingCard = await db.selectFrom('group_order_shares')
+        .where('group_order_id', '=', Number(group.id))
+        .where('status', '=', 'pending')
+        .where('stripe_payment_intent_id', 'is not', null)
+        .select(['id'])
+        .executeTakeFirst()
+      if (pendingCard)
+        return { ok: false, status: 409, reason: 'A diner has started a card payment. Resolve it before changing the group.' }
       const paidShare = await db.selectFrom('group_order_shares')
         .where('group_order_id', '=', Number(group.id))
         .where('status', '=', 'paid')

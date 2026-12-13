@@ -1,9 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'bun:test'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
-import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid } from '../../app/Actions/Order/group-split'
+import { enableGroupSplitPay, groupSplitSummary, prepareGroupCard } from '../../app/Actions/Order/group-split'
 import { previewOrder } from '../../app/Actions/Order/place'
-import { connectCheckoutMethods } from '../../app/Actions/Payment/checkout'
 import { sandboxKeys } from '../../app/Actions/Payment/sandbox'
 import { factory, refreshDatabase } from '../support/database'
 
@@ -39,7 +38,6 @@ for (const currency of ['usd', 'eur']) {
     assert.equal(totalCents, quote.pricing.totalCents)
     assert.equal(shares.reduce((sum, s) => sum + s.taxShareCents, 0), inclusive ? 0 : quote.pricing.taxCents)
     assert(shares.every(s => s.currency === currency))
-    const row = database.connection().query('SELECT id FROM group_orders WHERE code = ?').get(code) as { id: number }
 
     const keys = sandboxKeys()
     assert(!('reason' in keys) && keys.secret === process.env.STRIPE_SECRET_KEY && process.env.TIPAMI_GROUP_SANDBOX === '1',
@@ -47,18 +45,30 @@ for (const currency of ['usd', 'eur']) {
     const { stripe, stacksIdempotencyKey } = await import('@stacksjs/payments')
     const charges = new Map<string, number>()
     try {
-      for (const share of shares) {
-        const intent = await stripe.paymentIntents.create({
-          amount: share.amountCents, currency, confirm: true, ...connectCheckoutMethods(currency, false),
+      const original = shares.find(share => share.memberName === 'Sam')!
+      const started = await prepareGroupCard(code, original.uuid, host)
+      assert(started.ok && started.state === 'ready')
+      const canceled = await prepareGroupCard(code, original.uuid, host, undefined, 'cancel')
+      assert(canceled.ok && canceled.state === 'canceled')
+      assert(!canceled.summary.shares.some(share => share.uuid === original.uuid))
+      assert.equal((await stripe.paymentIntents.retrieve(started.intentId)).status, 'canceled')
+      for (const share of canceled.summary.shares) {
+        const viewer = share.memberName === 'Sam' ? host : guest
+        const resume = () => prepareGroupCard(code, share.uuid, viewer)
+        const card = await resume()
+        assert(card.ok && card.state === 'ready')
+        const retry = await resume()
+        assert(retry.ok && retry.state === 'ready' && retry.intentId === card.intentId && retry.clientSecret === card.clientSecret)
+        const intent = await stripe.paymentIntents.confirm(card.intentId, {
           payment_method: share.memberName === 'Sam' ? 'pm_card_visa' : 'pm_card_mastercard',
-          metadata: { groupOrderId: String(row.id), groupShareUuid: share.uuid },
-        }, { idempotencyKey: stacksIdempotencyKey('tipami.test.group.share', share.uuid) })
+        }, { idempotencyKey: stacksIdempotencyKey('tipami.test.group.confirm', share.uuid) })
         assert.equal(intent.livemode, false)
         assert.equal(intent.status, 'succeeded')
         charges.set(intent.id, share.amountCents)
-        const viewer = share.memberName === 'Sam' ? host : guest
-        const result = await markGroupSharePaid(code, share.uuid, intent.id, viewer)
-        assert(result.ok)
+        // No browser callback. A new visit must discover the completed card.
+        const result = await resume()
+        assert(result.ok && result.state === 'paid')
+        assert.deepEqual(await resume(), result)
         assert.equal(result.summary.remainingCents, totalCents - [...charges.values()].reduce((sum, cents) => sum + cents, 0))
       }
       assert.equal(charges.size, 2)

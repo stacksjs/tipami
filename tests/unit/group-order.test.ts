@@ -12,7 +12,7 @@ import {
   setGroupStatus,
   startGroupOrder,
 } from '../../app/Actions/Order/group'
-import { enableGroupSplitPay, markGroupSharePaid } from '../../app/Actions/Order/group-split'
+import { enableGroupSplitPay, type GroupCardProvider, markGroupSharePaid, prepareGroupCard } from '../../app/Actions/Order/group-split'
 import { boardFor } from '../../app/Actions/Merchant/board'
 import { placementFingerprint } from '../../app/Actions/Order/placement-attempt'
 import { placeOrder, previewOrder } from '../../app/Actions/Order/place'
@@ -348,6 +348,91 @@ describe('checking a group out', () => {
     expect(split.summary.totalCents).toBe(quote.pricing.totalCents)
     expect(split.summary.shares.map(s => [s.memberName, s.subtotalCents, s.taxShareCents]))
       .toEqual([['Chris', 1000, 0], ['Ana', 1700, 0], ['Ben', 1200, 0]])
+  })
+
+  test('only the diner can resume a reserved card payment and recover a lost confirmation', async () => {
+    const { code } = await filled()
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup' })
+    if (!split.ok)
+      throw new Error(split.reason)
+    const share = split.summary.shares.find(s => s.memberName === 'Ana')!
+    const calls: Array<string | null> = []
+    let succeeded = false
+    const provider: GroupCardProvider = async (request) => {
+      calls.push(request.intentId)
+      return {
+        id: 'pi_ana', livemode: false, amount: request.amount, currency: request.currency,
+        metadata: request.metadata, clientSecret: 'private_ana',
+        status: succeeded ? 'succeeded' : 'requires_payment_method',
+        amountReceived: succeeded ? request.amount : 0,
+      }
+    }
+    const resume = (viewer = ANA) => prepareGroupCard(code, share.uuid, viewer, provider)
+    for (const viewer of [HOST, STRANGER, BEN])
+      expect(await resume(viewer)).toMatchObject({ ok: false, status: 403 })
+    expect(calls).toEqual([])
+    const first = await resume()
+    expect(first).toMatchObject({ ok: true, state: 'ready', clientSecret: 'private_ana' })
+    expect(await resume()).toEqual(first)
+    expect(calls).toEqual([null, 'pi_ana'])
+    expect(await setGroupStatus(code, HOST, 'open')).toMatchObject({ ok: false, status: 409 })
+    expect(await setGroupStatus(code, HOST, 'cancelled')).toMatchObject({ ok: false, status: 409 })
+    expect(await markGroupSharePaid(code, share.uuid, 'pi_other', ANA, async () => null)).toMatchObject({ ok: false, status: 409 })
+    succeeded = true
+    database.connection().query("UPDATE group_orders SET created_at = '2020-01-01' WHERE code = ?").run(code)
+    const [recovered, concurrent] = await Promise.all([resume(), resume()])
+    expect(concurrent).toEqual(recovered)
+    expect(recovered).toMatchObject({ ok: true, state: 'paid', summary: { paidCents: share.amountCents } })
+    expect(JSON.stringify(recovered)).not.toContain('private_ana')
+    expect(await resume()).toEqual(recovered)
+    expect(calls).toEqual([null, 'pi_ana', 'pi_ana', 'pi_ana'])
+  })
+
+  test('reopening during card creation never hands out a secret for a stale share', async () => {
+    const { code } = await filled()
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup' })
+    if (!split.ok)
+      throw new Error(split.reason)
+    const share = split.summary.shares[0]!
+    const result = await prepareGroupCard(code, share.uuid, HOST, async (request) => {
+      expect((await setGroupStatus(code, HOST, 'open')).ok).toBe(true)
+      return {
+        id: 'pi_stale', livemode: false, status: 'requires_payment_method', amountReceived: 0,
+        amount: request.amount, metadata: request.metadata, currency: request.currency, clientSecret: 'private_stale',
+      }
+    })
+    expect(result).toMatchObject({ ok: false, status: 409 })
+    expect(result).not.toHaveProperty('clientSecret')
+    assertDatabaseCount('group_order_shares', 0)
+  })
+
+  test('only confirmed cancellation releases the basket and retires the payment key', async () => {
+    const { code } = await filled()
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup' })
+    if (!split.ok)
+      throw new Error(split.reason)
+    const share = split.summary.shares[0]!
+    let status = 'requires_payment_method'
+    const provider: GroupCardProvider = async request => ({
+      id: 'pi_card', livemode: false, status, amountReceived: 0, amount: request.amount,
+      metadata: request.metadata, currency: request.currency, clientSecret: 'secret',
+    })
+    const resume = () => prepareGroupCard(code, share.uuid, HOST, provider)
+    expect(await resume()).toMatchObject({ ok: true, state: 'ready' })
+    status = 'processing'
+    expect(await resume()).toEqual({ ok: true, state: 'processing' })
+    expect(await setGroupStatus(code, HOST, 'open')).toMatchObject({ ok: false, status: 409 })
+    const result = await prepareGroupCard(code, share.uuid, HOST, async (request) => {
+      expect(request.cancel).toBe(true)
+      status = 'canceled'
+      return provider(request)
+    }, 'cancel')
+    if (!result.ok || result.state !== 'canceled')
+      throw new Error('Expected the canceled share to be replaced')
+    expect(result.summary.shares[0]!.uuid).not.toBe(share.uuid)
+    expect(result.summary.remainingCents).toBe(split.summary.totalCents)
+    expect(await resume()).toMatchObject({ ok: false, status: 404 })
+    expect((await setGroupStatus(code, HOST, 'open')).ok).toBe(true)
   })
 
   test('a delayed provider response cannot settle a reopened group', async () => {
