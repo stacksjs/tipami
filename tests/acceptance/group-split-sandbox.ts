@@ -3,6 +3,7 @@ import { test } from 'bun:test'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
 import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid } from '../../app/Actions/Order/group-split'
 import { previewOrder } from '../../app/Actions/Order/place'
+import { connectCheckoutMethods } from '../../app/Actions/Payment/checkout'
 import { sandboxKeys } from '../../app/Actions/Payment/sandbox'
 import { factory, refreshDatabase } from '../support/database'
 
@@ -48,7 +49,7 @@ for (const currency of ['usd', 'eur']) {
     try {
       for (const share of shares) {
         const intent = await stripe.paymentIntents.create({
-          amount: share.amountCents, currency, confirm: true, payment_method_types: ['card'],
+          amount: share.amountCents, currency, confirm: true, ...connectCheckoutMethods(currency, false),
           payment_method: share.memberName === 'Sam' ? 'pm_card_visa' : 'pm_card_mastercard',
           metadata: { groupOrderId: String(row.id), groupShareUuid: share.uuid },
         }, { idempotencyKey: stacksIdempotencyKey('tipami.test.group.share', share.uuid) })
