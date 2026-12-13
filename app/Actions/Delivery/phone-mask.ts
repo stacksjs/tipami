@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { db } from '@stacksjs/database/runtime'
 
 /**
@@ -72,26 +72,29 @@ export async function requiresDropoffPin(orderTotalCents: number, customerIds: n
 }
 
 const MAX_PIN_ATTEMPTS = 5
-const failedPinAttempts = new Map<number, { count: number, updatedAt: number }>()
 
-function prunePinAttempts(now = Date.now()): void {
-  if (failedPinAttempts.size <= 1000)
+/** Only called in the transaction recording a new, verified replacement delivery. */
+export async function rotateDropoffPin(orderId: number): Promise<void> {
+  const order = await db.selectFrom('orders').where('id', '=', orderId).select('dropoff_pin_code').executeTakeFirst()
+  if (!order?.dropoff_pin_code)
     return
-  for (const [id, entry] of failedPinAttempts) {
-    if (now - entry.updatedAt > 6 * 3600_000)
-      failedPinAttempts.delete(id)
-  }
+
+  let replacement: string
+  do {
+    replacement = String(randomInt(1000, 10000))
+  } while (replacement === order.dropoff_pin_code)
+  await db.updateTable('orders')
+    .set({ dropoff_pin_code: replacement, dropoff_pin_failures: 0 })
+    .where('id', '=', orderId)
+    .execute()
 }
 
-export function resetDropoffPinAttemptsForTests(): void {
-  failedPinAttempts.clear()
-}
-
+/** The caller holds the same write transaction through completion and settlement. */
 export async function verifyDropoffPin(orderId: number, submittedPin: unknown): Promise<{ ok: boolean, reason?: string, locked?: boolean }> {
   const order = await db.selectFrom('orders')
     .where('id', '=', orderId)
-    .select(['dropoff_pin_code'])
-    .executeTakeFirst() as { dropoff_pin_code?: string | null } | undefined
+    .select(['dropoff_pin_code', 'dropoff_pin_failures'])
+    .executeTakeFirst()
 
   if (!order)
     return { ok: false, reason: 'No such order.' }
@@ -100,20 +103,24 @@ export async function verifyDropoffPin(orderId: number, submittedPin: unknown): 
   if (!expected)
     return { ok: true }
 
-  const prior = failedPinAttempts.get(orderId)
-  if (prior && prior.count >= MAX_PIN_ATTEMPTS)
+  const prior = Number(order.dropoff_pin_failures)
+  if (prior >= MAX_PIN_ATTEMPTS)
     return { ok: false, locked: true, reason: 'Too many incorrect dropoff PIN attempts. Contact support to complete handoff.' }
 
   const given = typeof submittedPin === 'string' && /^\d{4}$/.test(submittedPin) ? submittedPin : ''
   const a = Buffer.from(given, 'utf8')
   const b = Buffer.from(expected, 'utf8')
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    const nextCount = (prior?.count ?? 0) + 1
-    failedPinAttempts.set(orderId, { count: nextCount, updatedAt: Date.now() })
-    prunePinAttempts()
-    return { ok: false, locked: nextCount >= MAX_PIN_ATTEMPTS, reason: 'Dropoff PIN does not match the buyer confirmation code.' }
+    const [updated] = await db.unsafe(`
+      UPDATE orders SET dropoff_pin_failures = dropoff_pin_failures + 1
+      WHERE id = ? AND dropoff_pin_failures < ?
+      RETURNING dropoff_pin_failures
+    `, [orderId, MAX_PIN_ATTEMPTS]).execute() as Array<{ dropoff_pin_failures: number }>
+    const locked = !updated || updated.dropoff_pin_failures >= MAX_PIN_ATTEMPTS
+    return { ok: false, locked, reason: 'Dropoff PIN does not match the buyer confirmation code.' }
   }
 
-  failedPinAttempts.delete(orderId)
+  if (prior > 0)
+    await db.updateTable('orders').set({ dropoff_pin_failures: 0 }).where('id', '=', orderId).execute()
   return { ok: true }
 }

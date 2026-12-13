@@ -11,7 +11,7 @@ import BusinessReviewModel from '../../app/Models/BusinessReview'
 import ReviewVoteModel from '../../app/Models/ReviewVote'
 import { inferCountryCodeFromCoords } from '../../app/Actions/Business/regions'
 import { recordBatch, recordPing } from '../../app/Actions/Courier/pings'
-import { resetDropoffPinAttemptsForTests, verifyDropoffPin } from '../../app/Actions/Delivery/phone-mask'
+import { verifyDropoffPin } from '../../app/Actions/Delivery/phone-mask'
 import { cancelTableReservation } from '../../app/Actions/Dine/reservations'
 import { advanceWaitlistEntry } from '../../app/Actions/Dine/waitlist'
 import { activateMembershipPass } from '../../app/Actions/Loyalty/rewards'
@@ -26,7 +26,7 @@ import { connectAllocation } from '../../app/Actions/Payment/order-connect'
 import { tileResponse } from '../../app/Actions/Tiles/serve'
 import { runSqliteMaintenance } from '../../app/Jobs/MaintainSqliteDatabase'
 import { resolveNativeRoute } from '../../resources/functions/native-desktop'
-import { factory, refreshDatabase } from '../support/database'
+import { factory, refreshDatabase, testDatabasePath } from '../support/database'
 
 const database = refreshDatabase()
 
@@ -240,7 +240,6 @@ describe('Round 2 security, financial, maps, and ops regressions', () => {
   })
 
   test('verifyDropoffPin enforces 5-attempt lockout against brute force', async () => {
-    resetDropoffPinAttemptsForTests()
     const bizId = seedBiz('pin-r2')
     const [orderId] = database.seed('orders', [{
       uuid: crypto.randomUUID(),
@@ -259,7 +258,16 @@ describe('Round 2 security, financial, maps, and ops regressions', () => {
     }
     const lockedOut = await verifyDropoffPin(Number(orderId), '4829')
     expect(lockedOut).toMatchObject({ ok: false, locked: true })
-    resetDropoffPinAttemptsForTests()
+
+    // A fresh worker with no in-memory state still rejects the correct code.
+    const worker = Bun.spawnSync([process.execPath, '--no-env-file', '-e', `
+      import { verifyDropoffPin } from './app/Actions/Delivery/phone-mask'
+      const result = await verifyDropoffPin(${Number(orderId)}, '4829')
+      if (!result.locked || result.ok) process.exit(1)
+    `], {
+      env: { ...process.env, DB_CONNECTION: 'sqlite', DB_DATABASE_PATH: testDatabasePath() },
+    })
+    expect(worker.exitCode).toBe(0)
   })
 
   test('registerPushDevice protects kitchen and user tokens from hijacking and supports unregister', async () => {

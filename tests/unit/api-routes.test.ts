@@ -13,7 +13,6 @@ import { placeViewModel } from '../../app/Actions/Business/place-view'
 import { translateFor } from '../../app/Actions/Locale/translate'
 import { demoKitchenRoster, seedDemoKitchenAccess } from '../../app/Actions/Merchant/demo-kitchen-access'
 import type { CourierVehicleType } from '../../app/Actions/Courier/vehicle-type'
-import { resetDropoffPinAttemptsForTests } from '../../app/Actions/Delivery/phone-mask'
 import { farmDate } from '../../app/Actions/Csa/calendar'
 import { viewerFor } from '../../app/Actions/Account/access'
 import type { MerchantConnectProvider } from '../../app/Actions/Payment/merchant-connect'
@@ -2268,22 +2267,20 @@ describe('what a signed-in stranger still may not do', () => {
   test('PIN handover locks on the fifth mismatch and never completes or pays the courier', async () => {
     const { headers, orderId, pickup, dropoff, courierPath } = await deliveryWithCourier()
     database.connection().run("UPDATE orders SET dropoff_pin_code = '0791' WHERE id = ?", [orderId])
-    try {
-      for (const step of [`${pickup}/start`, `${pickup}/complete`, `${dropoff}/start`])
-        expect((await post(step, {}, headers)).status).toBe(200)
-      for (let attempt = 1; attempt <= 6; attempt++) {
-        const result = await post(`${dropoff}/complete`, { pin: attempt === 6 ? '0791' : '0000' }, headers)
-        expect(result.status).toBe(422)
-        expect(result.body.code).toBe(attempt < 5 ? 'handover_pin_invalid' : 'handover_pin_locked')
-      }
-      expect((await get(courierPath, headers)).body.data).toMatchObject({
-        current: { type: 'dropoff', dropoffPinRequired: true },
-        earnings: { deliveries: 0 },
-      })
-    }
-    finally {
-      resetDropoffPinAttemptsForTests()
-    }
+    for (const step of [`${pickup}/start`, `${pickup}/complete`, `${dropoff}/start`])
+      expect((await post(step, {}, headers)).status).toBe(200)
+    const attempts = await Promise.all(Array.from({ length: 5 }, () => post(`${dropoff}/complete`, { pin: '0000' }, headers)))
+    expect(attempts.every(result => result.status === 422)).toBe(true)
+    expect(attempts.filter(result => result.body.code === 'handover_pin_invalid')).toHaveLength(4)
+    expect(attempts.filter(result => result.body.code === 'handover_pin_locked')).toHaveLength(1)
+    const blocked = await post(`${dropoff}/complete`, { pin: '0791' }, headers)
+    expect(blocked.status).toBe(422)
+    expect(blocked.body.code).toBe('handover_pin_locked')
+    assertDatabaseHas('orders', { id: orderId, dropoff_pin_failures: 5 })
+    expect((await get(courierPath, headers)).body.data).toMatchObject({
+      current: { type: 'dropoff', dropoffPinRequired: true },
+      earnings: { deliveries: 0 },
+    })
   })
 
   test('native courier goes online, accepts an offer, and completes both stops through the router', async () => {
@@ -3088,6 +3085,9 @@ describe('what a signed-in stranger still may not do', () => {
 
   test('operations can dispatch another attempt without rewriting the failed stops or paying twice', async () => {
     const { headers, courierId, courierPath, marketId, orderId, pickup, trackingPath } = await deliveryWithCourier()
+    const guest = { 'x-visitor': 'replacement123456789012' }
+    const [buyer] = database.seed('customers', [{ name: 'Buyer', email: `visitor-${guest['x-visitor']}@demo.tipami.invalid`, avatar: '' }])
+    database.connection().run("UPDATE orders SET customer_id = ?, dropoff_pin_code = '0791', dropoff_pin_failures = 5 WHERE id = ?", [buyer!, orderId])
     expect((await post(pickup + '/fail', { reason: 'Kitchen closed' }, headers)).status).toBe(200)
     expect((await post(`/courier/${courierId}/shift`, { online: false }, headers)).status).toBe(200)
     const admin = { authorization: `Bearer ${await signIn(['admin'])}` }
@@ -3131,6 +3131,7 @@ describe('what a signed-in stranger still may not do', () => {
     }
 
     const unsuccessful = await acceptAndCollect()
+    expect((await post(unsuccessful + '/complete', { pin: '0791' }, substitute)).body.code).toBe('handover_pin_locked')
     expect((await post(unsuccessful + '/fail', { reason: 'Unable to reach customer' }, substitute)).status).toBe(200)
     const failedDropoff = Number(unsuccessful.split('/').at(-1))
     const next = `/admin/delivery-issues/${failedDropoff}/retry`
@@ -3140,7 +3141,17 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post(path, { confirmation: 'pickup_ready' }, admin)).body.data.retryId).toBe(attempts[0]!.body.data.retryId)
 
     const successful = await acceptAndCollect()
-    expect((await post(successful + '/complete', {}, substitute)).status).toBe(200)
+    expect((await get(trackingPath)).body.data.dropoffPinCode).toBeUndefined()
+    const replacement = (await get(trackingPath, guest)).body.data.dropoffPinCode
+    expect(replacement).toMatch(/^\d{4}$/)
+    expect(replacement).not.toBe('0791')
+    expect((await post(successful + '/complete', { pin: '0791' }, substitute)).body.code).toBe('handover_pin_invalid')
+    const replay = await post(next, { confirmation: 'replacement_ready' }, admin)
+    expect(replay.status).toBe(200)
+    expect(replay.body.data).toEqual({ retryId: expect.any(Number) })
+    assertDatabaseHas('orders', { id: orderId, dropoff_pin_code: replacement, dropoff_pin_failures: 1 })
+    expect((await post(successful + '/complete', { pin: replacement }, substitute)).status).toBe(200)
+    assertDatabaseHas('orders', { id: orderId, dropoff_pin_failures: 0 })
     expect((await get('/admin/delivery-issues', admin)).body.data).toEqual([])
     expect((await get(trackingPath)).body.data).toMatchObject({ status: 'DELIVERED', deliveryIssue: null, courier: null })
     expect((await get(statement, substitute)).body.data).toMatchObject({ outstandingCents: 450, pendingCents: 0 })

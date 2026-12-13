@@ -1948,6 +1948,7 @@ declare module '@stacksjs/database' {
       rated_at: string
       gift_message: string
       gift_recipient: string
+      dropoff_pin_failures: number
       business_id: number
       customer_id: number
       coupon_id: number

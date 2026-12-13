@@ -1,6 +1,7 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { offerReadyDeliveries } from './dispatch'
 import { currentInterruptedStop, currentRetry, orderHasNoOpenStops, retryRoundExhausted, marketplaceDeliveryOrder } from './issues'
+import { rotateDropoffPin } from './phone-mask'
 
 type RetryConfirmation = 'pickup_ready' | 'replacement_ready'
 type RetryResult = { ok: true, retryId: number } | { ok: false, reason: 'confirmation' | 'unavailable' }
@@ -56,6 +57,8 @@ export async function retryDelivery(stopId: number, userId: number, confirmation
       .returning('id')
       .executeTakeFirstOrThrow()
 
+    if (confirmation === 'replacement_ready')
+      await rotateDropoffPin(failed.order_id)
     await offerReadyDeliveries(failed.order_id)
     return { ok: true, retryId: Number(id) }
   }, sqliteWriteOptions())

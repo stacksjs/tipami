@@ -424,6 +424,16 @@ export default defineModel({
       validation: { rule: schema.string().max(80) },
       factory: () => '',
     },
+
+    /** Failed handover checks follow the order across workers and courier changes. */
+    dropoffPinFailures: {
+      order: 37,
+      fillable: false,
+      required: true,
+      default: 0,
+      validation: { rule: schema.number().min(0).max(5) },
+      factory: () => 0,
+    },
   },
 
   dashboard: {

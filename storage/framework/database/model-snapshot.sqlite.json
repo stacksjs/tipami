@@ -9492,6 +9492,15 @@
             "hasDefault": true,
             "defaultValue": "",
             "maxLength": 80
+          },
+          {
+            "name": "dropoff_pin_failures",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": 0
           }
         ],
         "indexes": [
@@ -23422,7 +23431,7 @@
       }
     ]
   },
-  "hash": "d928e68d758cce5bf58d8993fb147f371e9ceddd73f89f60cb8a52b4a27277f7",
+  "hash": "518ea151ac2707e03c7108baf79dea56fb3878d009f45ce1053a527eb99753db",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-11T00:48:38.286Z"
+  "updatedAt": "2026-12-13T02:34:47.280Z"
 }
