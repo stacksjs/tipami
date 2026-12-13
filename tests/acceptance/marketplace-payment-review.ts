@@ -31,7 +31,7 @@ async function toggleSearch() {
 async function verifyQueueSearch(label: string) {
   await toggleSearch()
   await waitFor(() => cdp.evaluate('document.activeElement?.matches("[data-dashboard-global-search-input]") && !document.activeElement.value'),
-    5000, { label: 'Command palette focuses a fresh search' })
+    5000, { label: `Command palette focuses a fresh search for ${label}` })
   await cdp.send('Input.insertText', { text: label })
   await waitFor(() => cdp.evaluate(`(() => {
     const id = document.activeElement?.getAttribute('aria-activedescendant');
@@ -327,7 +327,9 @@ try {
     await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=orderSupport&locale=${locale}` })
     const actualLabels = await waitFor(() => cdp.evaluate<string[] | null>(`(() => {
       const queue = document.querySelector('${orderSupport}');
-      if (queue?.closest('[lang]')?.lang !== ${JSON.stringify(locale)})
+      if (queue?.closest('[lang]')?.lang !== ${JSON.stringify(locale)} || !queue.getClientRects().length
+        || !queue.querySelector('#marketplace-support-order')?.getClientRects().length
+        || document.readyState !== 'complete')
         return null;
       const anchors = Array.from(document.querySelectorAll('a[href]')).filter(link => link.getClientRects().length);
       const labels = ${JSON.stringify(marketplaceLinks)}.map(path => anchors.find(link => new URL(link.href).pathname === path)?.textContent.trim());
@@ -434,6 +436,11 @@ catch (error) {
       path: location.pathname,
       section: new URLSearchParams(location.search).get('section'),
       locale: new URLSearchParams(location.search).get('locale'),
+      pageReady: document.readyState,
+      focusedTag: document.activeElement?.tagName,
+      searchVisible: Boolean(document.querySelector('[data-dashboard-global-search-input]')?.checkVisibility({ visibilityProperty: true, opacityProperty: true })),
+      searchFocused: document.activeElement?.matches('[data-dashboard-global-search-input]'),
+      searchEmpty: document.querySelector('[data-dashboard-global-search-input]')?.value === '',
       supportLanguage: document.querySelector('${orderSupport}')?.closest('[lang]')?.lang,
       marketplaceLinks: Array.from(document.querySelectorAll('a[href]')).filter(link => ${JSON.stringify(marketplaceLinks)}.includes(new URL(link.href).pathname)).map(link => [link.textContent.trim(), link.getClientRects().length]),
       supportVisible: Boolean(document.querySelector('${orderSupport}')?.getClientRects().length),

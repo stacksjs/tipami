@@ -3020,7 +3020,7 @@ describe('live native order tracking', () => {
   ])('a cancelled receipt refreshes a late card refund failure and separates %s from restored wallet funds', async (method, label) => {
     const supportTimerId = -2
     let checkSupport: (() => void) | undefined
-    let issueStatus = 'refunded'
+    let issueStatus = 'needs_review'
     let supportOutage = false
     const screen = mountNativeScreen(await trackingScreen(), 'Track', {
       appURL: origin,
@@ -3053,7 +3053,7 @@ describe('live native order tracking', () => {
             return status(503, {})
           return {
             data: [{
-              id: 7, category: 'missing_item', status: issueStatus, approvedCents: 450, walletRestoredCents: 125,
+              id: 7, category: 'missing_item', status: issueStatus, approvedCents: issueStatus === 'needs_review' ? 0 : 450, walletRestoredCents: 125,
               refundConfirmed: issueStatus === 'refunded',
               reimbursement: issueStatus === 'refund_reimbursed'
                 ? { method, amountCents: 325, currency: 'eur', reimbursedAt: '2026-12-09T12:00:00.000Z' }
@@ -3066,6 +3066,14 @@ describe('live native order tracking', () => {
       },
     })
     try {
+      await screen.waitFor(() => screen.texts().includes('Missing item · Report received') && Boolean(checkSupport), 'a manual decision is pending')
+      for (const phase of ['refund_review', 'refund_uncertain']) {
+        issueStatus = phase
+        checkSupport!()
+        await screen.waitFor(() => screen.texts().includes('Missing item · Refund under review') && Boolean(checkSupport), phase)
+      }
+      issueStatus = 'refunded'
+      checkSupport!()
       await screen.waitFor(() => screen.texts().includes('Missing item · Refund issued · €4.50') && Boolean(checkSupport), 'the cancelled receipt shows its confirmed refund and schedules a support check')
       supportOutage = true
       checkSupport!()

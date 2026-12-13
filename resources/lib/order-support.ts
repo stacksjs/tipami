@@ -34,7 +34,10 @@ export function supportMixedReturnCents(issue: RefundIssue): number {
 export function supportRefreshDelay(issues: RefundIssue[]): number | undefined {
   if (issues.some(issue => issue.status === 'refund_pending' || issue.status === 'refund_processing'))
     return pendingRefundRefreshMs
-  if (issues.some(issue => issue.status === 'refund_settlement_review'
+  // An operator can still resolve these after order tracking has ended.
+  if (issues.some(issue => issue.status === 'needs_review'
+    || issue.status === 'refund_review' || issue.status === 'refund_uncertain'
+    || issue.status === 'refund_settlement_review'
     || (issue.refundConfirmed && issue.approvedCents > issue.walletRestoredCents)))
     return confirmedRefundRefreshMs
 }

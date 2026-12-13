@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { launch, waitFor } from '@stacksjs/testing/browser'
+import { click, launch, waitFor } from '@stacksjs/testing/browser'
 
 const origin = new URL(Bun.argv[2] ?? 'https://tipami.org').origin
 const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000 })
@@ -21,7 +21,9 @@ try {
           } });
         }
         if (pathname === '/api/orders/support-fixture/kitchen-messages')
-          return answer({ data: { open: false, messages: [] } });
+          return location.search.includes('receipt=operator')
+            ? Promise.reject(new Error('Kitchen chat offline'))
+            : answer({ data: { open: false, messages: [] } });
         if (pathname === '/api/orders/support-fixture/issues') {
           window.issueReads.push(performance.now());
           if (location.search.includes('receipt=mixed')) {
@@ -32,6 +34,15 @@ try {
               { ...issue, id: 4, approvedCents: 550, walletRestoredCents: 0, reimbursement: null },
             ] });
           }
+          if (location.search.includes('receipt=operator')) {
+            if (window.issueReads.length === 1)
+              return Promise.resolve(new Response(null, { status: 503 }));
+            const decided = window.issueReads.length >= 3;
+            return answer({ data: [{ id: 8, status: decided ? 'credit_issued' : 'needs_review',
+              category: 'missing_item', approvedCents: decided ? 450 : 0, walletRestoredCents: 0, refundConfirmed: false }] });
+          }
+          if (location.search.includes('receipt=revoked') && window.issueReads.length > 1)
+            return Promise.resolve(new Response(null, { status: 403 }));
           const status = window.issueReads.length === 1 ? 'refund_pending' : 'rejected';
           return answer({ data: [{ id: 1, status, category: 'missing_item', approvedCents: 200, walletRestoredCents: 0, refundConfirmed: false }] });
         }
@@ -63,6 +74,23 @@ try {
   console.log('Receipts separate replacement payments from wallet restoration in English, German and Dutch.')
 
   const readTimes = () => cdp.evaluate<number[]>('window.issueReads ?? []')
+  await cdp.send('Page.navigate', { url: `${origin}/track?code=support-fixture&receipt=operator` })
+  const retry = '#order-help [data-support-retry]'
+  await click(cdp, retry, { timeoutMs: 15_000 })
+  const result = () => cdp.evaluate<string>(`document.querySelector('[data-support-issue="8"]')?.innerText || ''`)
+  await waitFor(async () => (await result()).includes('Report received'), 10_000, { label: 'Retry restores the report while kitchen chat is offline' })
+  assert.equal(await cdp.evaluate(`Boolean(document.querySelector('${retry}')?.offsetWidth)`), false)
+  await waitFor(async () => (await result()).includes('Wallet credit issued'), 70_000, { label: 'Marketplace decision reaches the open buyer receipt' })
+  assert.ok((await result()).includes('€4.50'))
+  assert.equal((await readTimes()).length, 3)
+  assert.equal(await cdp.evaluate('document.documentElement.scrollWidth'), 320)
+  console.log('Order support recovers separately from kitchen messages and refreshes the reviewed report.')
+
+  await cdp.send('Page.navigate', { url: `${origin}/track?code=support-fixture&receipt=revoked` })
+  await waitFor(() => cdp.evaluate(`!!document.querySelector('[data-support-issue="1"]')?.offsetWidth`), 15_000)
+  await waitFor(() => cdp.evaluate(`window.issueReads.length === 2 && !document.querySelector('[data-support-issue]')?.offsetWidth`), 20_000, { label: 'access loss removes private support details' })
+  assert.equal(await cdp.evaluate(`Boolean(document.querySelector('${retry}')?.offsetWidth)`), false)
+
   await cdp.send('Page.navigate', { url: `${origin}/track?code=support-fixture` })
   await waitFor(() => cdp.evaluate('location.search === "?code=support-fixture" && window.issueReads?.length >= 1'), 20_000, { label: 'tracking fetches support for the order owner' })
   await Bun.sleep(1000)
