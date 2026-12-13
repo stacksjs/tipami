@@ -151,6 +151,8 @@ export async function prepareIosGroupOrder(origin: string) {
       { command: 'activate' },
       { command: 'exec', name: 'host-activated' },
       { command: 'scrollto', text: participantName },
+      // The guest's name can sit just above the checkout bar with the dish below it.
+      { command: 'scrollto', text: `2 × ${dish}` },
       { command: 'expectexact', text: `2 × ${dish}`, seconds: 15 },
       { command: 'exec', name: 'release-host-basket' },
       { command: 'delay', milliseconds: 500 },
