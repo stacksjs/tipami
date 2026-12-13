@@ -1118,6 +1118,8 @@ onMount(() => {
               :key="card.kind"
               class="flex-1 gap-1 p-3 border rounded-panel"
               :class="card.selected ? 'border-fg bg-panel' : 'border-line bg-panel'"
+              accessibilityRole="button"
+              :accessibilityLabel="[card.title, card.detail, card.fee].filter(Boolean).join(', ')"
               :accessibilityState="{ selected: card.selected }"
               :testID="'native-checkout-time-' + card.kind"
               @click="pickTime(card.kind)"
@@ -1320,7 +1322,7 @@ onMount(() => {
   </ScrollView>
   <SafeAreaView :show="scheduling()" :edges="['top']" class="flex-1 gap-3 pt-4 px-4" testID="native-schedule-sheet">
     <Text :text="copy.t(fulfilment() === 'delivery' ? 'checkout.schedule_delivery' : 'checkout.schedule_pickup')" class="font-semibold text-[20px] text-fg" />
-    <ScrollView horizontal showsHorizontalScrollIndicator="false" class="shrink-0">
+    <ScrollView testID="native-schedule-days" horizontal showsHorizontalScrollIndicator="false" class="shrink-0">
       <View class="flex-row gap-2">
         <Pressable :for="day in days()" :key="day.date" :class="day.date === scheduleDay() ? ui.chipActive : ui.chip"
           :testID="`native-schedule-day-${day.date}`"

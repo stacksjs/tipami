@@ -66,18 +66,43 @@ export async function reviewBuyerCheckout(
     await device.visible(confirmation, 'up')
   }
 
-  await device.press(copy.t('checkout.schedule'), 'down')
-  await device.visible(orderDayLabel(slot, timeZone, locale))
+  const scheduleId = 'native-checkout-time-schedule'
   const dayId = `native-schedule-day-${date}`
   const slotId = `native-schedule-slot-${slot}`
   const selected = (node: Record<string, string>) => node.selected === 'true'
-  await device.press(dayId)
-  await device.visible(dayId, undefined, true, undefined, selected)
+  const card = await device.visible(scheduleId, 'down', true)
+  assert.ok(card['content-desc']?.startsWith(copy.t('checkout.schedule') + ', '), 'Schedule announces its time on the card')
+  const before = await device.adb('shell', 'pidof', card.package!)
+  const tap = await device.tapNode(card)
+  try {
+    await device.visible('native-schedule-sheet')
+    const day = await device.visibleInHorizontalRow(dayId, 'native-schedule-days', 'end')
+    assert.equal(day['content-desc'], orderDayLabel(slot, timeZone, locale))
+    await device.tapNode(day)
+    await device.visible(dayId, undefined, true, undefined, selected)
+  }
+  catch (error) {
+    const after = await device.adb('shell', 'pidof', card.package!).catch(() => '')
+    const nodes = await device.uiNodes()
+    const ids = nodes.map(node => node['resource-id'])
+    console.error('Schedule selection failed', {
+      process: !after ? 'stopped' : before === after ? 'same' : 'restarted',
+      cardBounds: card.bounds, tap,
+      checkoutVisible: ids.includes('native-checkout-scroll'),
+      sheetVisible: ids.includes('native-schedule-sheet'),
+      dayVisible: ids.includes(dayId),
+      confirmationVisible: nodes.some(node => node.text === confirmation),
+    })
+    throw error
+  }
   const choice = await device.visible(slotId, 'down', true, undefined, undefined, 'native-schedule-slots')
   assert.equal(choice['content-desc']?.replace(/\s+/g, ' ').trim(), orderSlotLabel(slot, timeZone, locale).replace(/\s+/g, ' ').trim())
   await device.tapNode(choice)
   await device.visible(slotId, undefined, true, undefined, selected)
   await device.press('native-schedule-save', 'down')
+  await device.visible(scheduleId, 'up', true, undefined, selected)
+  if (fulfilment === 'delivery')
+    await device.visible(confirmation, 'up')
   if (note) {
     await device.visible('native-order-note', 'down')
     await device.enterText('native-order-note', note)

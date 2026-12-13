@@ -556,6 +556,7 @@ test('native checkout asks for a ZIP code only in the market that verifies it', 
     await nativeCheckout(api, { secureStorage }, 'a-shop').saveBasket([{
       productId: 1, quantity: 1, modifierIds: [], notes: '', key: 'dish', name: 'A Dish', labels: [], unitCents: 1000,
     }])
+    const slot = '2026-12-15T19:00:00.000Z'
     let sentAddress: unknown
     const screen = mountNativeScreen(compiled.code, 'Checkout', {
       appURL: origin,
@@ -569,6 +570,10 @@ test('native checkout asks for a ZIP code only in the market that verifies it', 
       api(path, request) {
         if (path.endsWith('/menu'))
           return { data: { business: { name: 'A Shop', offersDelivery: true, market } } }
+        if (path.endsWith('/order-times')) {
+          const timeZone = market === 'los-angeles' ? 'America/Los_Angeles' : 'Europe/Berlin'
+          return { data: { state: 'open', timeZone, days: [{ date: '2026-12-15', slots: [slot] }] } }
+        }
         if (path === '/api/addresses/confirm') {
           sentAddress = JSON.parse(String(request.body))
           return { data: { line: verifiedLine, city, postalCode: zip, confirmationToken: 'address-confirmation' } }
@@ -608,6 +613,19 @@ test('native checkout asks for a ZIP code only in the market that verifies it', 
       const label = `${verifiedLine}, ${city}${zip ? ` ${zip}` : ''}`
       await screen.waitFor(() => screen.texts().includes(label), 'the confirmed address uses the registry result')
       expect(sentAddress).toEqual({ businessSlug: 'a-shop', line: street, city, postalCode: zip })
+      const schedule = screen.byTestID('native-checkout-time-schedule')!
+      expect(schedule.props.accessibilityRole).toBe('button')
+      expect(schedule.props.accessibilityLabel).toContain('Schedule, Earliest:')
+      expect(screen.byTestID('native-checkout-time-priority')?.props.accessibilityLabel).toContain('Priority')
+      screen.press(schedule)
+      await screen.waitFor(() => screen.byTestID('native-schedule-sheet')?.style.display !== 'none', 'the delivery schedule opens')
+      screen.press(screen.byTestID(`native-schedule-slot-${slot}`)!)
+      await screen.waitFor(() => screen.byTestID('native-schedule-save')?.props.disabled === false, 'the delivery slot is selectable')
+      screen.press(screen.byTestID('native-schedule-save')!)
+      await screen.waitFor(() => screen.byTestID('native-checkout-time-schedule')?.props.accessibilityState?.selected === true, 'the scheduled delivery is selected')
+      expect(screen.byTestID('native-schedule-sheet')?.style.display).toBe('none')
+      expect(screen.texts()).toContain(label)
+      expect(screen.byTestID('native-checkout-time-schedule')?.props.accessibilityLabel).not.toContain('Earliest:')
     }
     finally {
       screen.unmount()
