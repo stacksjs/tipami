@@ -37,7 +37,7 @@ export function deliveryCallRelay(orderId: number, rawPhone: string): {
 
   const digest = createHmac('sha256', relaySecret()).update(`relay:${orderId}`).digest()
   const code = ((digest[0]! << 8) | digest[1]!) % 9000 + 1000
-  const relayNumber = process.env.TIPAMI_CALL_RELAY_NUMBER || '+1-800-555-0199'
+  const relayNumber = (process.env.TIPAMI_CALL_RELAY_NUMBER ?? '').replace(/[^+0-9]/g, '')
 
   return {
     maskedDisplay: maskPhoneNumber(rawPhone),
@@ -57,13 +57,13 @@ export function generateDropoffPin(orderId: number): string {
  * Determine whether an order requires a 4-digit dropoff confirmation PIN
  * (high-value orders >= $75 / €75, or buyers with prior never-delivered claims).
  */
-export async function requiresDropoffPin(orderTotalCents: number, customerId: number | null): Promise<boolean> {
+export async function requiresDropoffPin(orderTotalCents: number, customerIds: number[]): Promise<boolean> {
   if (orderTotalCents >= 7500)
     return true
-  if (!customerId)
+  if (!customerIds.length)
     return false
   const prior = await db.selectFrom('order_issues')
-    .where('customer_id', '=', customerId)
+    .where('customer_id', 'in', customerIds)
     .where('category', '=', 'never_delivered')
     .select(['id'])
     .limit(1)
@@ -104,7 +104,7 @@ export async function verifyDropoffPin(orderId: number, submittedPin: unknown): 
   if (prior && prior.count >= MAX_PIN_ATTEMPTS)
     return { ok: false, locked: true, reason: 'Too many incorrect dropoff PIN attempts. Contact support to complete handoff.' }
 
-  const given = String(submittedPin ?? '').replace(/\D/g, '').trim()
+  const given = typeof submittedPin === 'string' && /^\d{4}$/.test(submittedPin) ? submittedPin : ''
   const a = Buffer.from(given, 'utf8')
   const b = Buffer.from(expected, 'utf8')
   if (a.length !== b.length || !timingSafeEqual(a, b)) {

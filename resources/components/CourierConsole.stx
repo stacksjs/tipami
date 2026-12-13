@@ -26,6 +26,8 @@ import { t } from '../../app/Actions/Locale/translate'
 const clientStrings = JSON.stringify({
   'courier.cannot_pick_up': t('courier.cannot_pick_up'),
   'courier.cannot_drop_off': t('courier.cannot_drop_off'),
+  'courier.pin_invalid': t('courier.pin_invalid'),
+  'courier.pin_locked': t('courier.pin_locked'),
   'courier.stop_retry': t('courier.stop_retry'),
   'courier.offer_title': t('courier.offer_title'),
   'courier.shift_end': t('courier.shift_end'),
@@ -94,7 +96,7 @@ const operatorNothing = t('courier.not_a_courier')
             </span>
             <span :if="vehicleLabel()" class="font-medium text-[12px] web-text-ink-soft">{{ vehicleLabel() }}</span>
           </div>
-          <h1 class="font-semibold text-[clamp(1.7rem,4vw,2.25rem)] tracking-[-0.03em]">{{ view().courier.name }}</h1>
+          <h1 class="font-semibold text-[clamp(1.7rem,4vw,2.25rem)] tracking-[-0.03em]">{{ view()?.courier.name }}</h1>
         </div>
 
         <button
@@ -118,33 +120,33 @@ const operatorNothing = t('courier.not_a_courier')
       <div class="flex flex-wrap gap-2 items-center justify-between">
         <h2 id="delivery-offer-title" class="font-semibold text-[21px] tracking-[-0.02em]">{{ t('courier.offer_title') }}</h2>
         <div class="flex flex-wrap gap-1.5 items-center">
-          <span :if="activeOffer().priority" class="px-2.5 py-0.5 font-semibold text-[11px] rounded-full web-bg-accent-soft web-text-accent">{{ t('courier_offer_extra.priority') }}</span>
-          <span :if="activeOffer().isBatched" class="px-2.5 py-0.5 font-semibold text-[11px] rounded-full web-bordered-panel web-text-ink">{{ t('courier_offer_extra.stacked_route') }}</span>
+          <span :if="activeOffer()?.priority" class="px-2.5 py-0.5 font-semibold text-[11px] rounded-full web-bg-accent-soft web-text-accent">{{ t('courier_offer_extra.priority') }}</span>
+          <span :if="activeOffer()?.isBatched" class="px-2.5 py-0.5 font-semibold text-[11px] rounded-full web-bordered-panel web-text-ink">{{ t('courier_offer_extra.stacked_route') }}</span>
         </div>
       </div>
 
       {{-- Upfront guaranteed pay breakdown (zero hidden tips) --}}
-      <div :if="activeOffer().guaranteedPayCents > 0" class="flex flex-wrap gap-4 items-baseline justify-between mt-4 p-4 rounded-2xl web-bg-paper web-bordered-panel">
+      <div :if="(activeOffer()?.guaranteedPayCents ?? 0) > 0" class="flex flex-wrap gap-4 items-baseline justify-between mt-4 p-4 rounded-2xl web-bg-paper web-bordered-panel">
         <div>
           <p class="font-medium text-[11px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('courier_offer_extra.guaranteed_pay') }}</p>
-          <p class="mt-0.5 font-semibold tabular-nums text-[28px] tracking-[-0.02em] web-text-accent">{{ money(activeOffer().guaranteedPayCents, activeOffer().currency || 'usd') }}</p>
+          <p class="mt-0.5 font-semibold tabular-nums text-[28px] tracking-[-0.02em] web-text-accent">{{ money(activeOffer()?.guaranteedPayCents ?? 0, activeOffer()?.currency || 'usd') }}</p>
         </div>
         <div class="flex flex-wrap gap-x-4 gap-y-1 tabular-nums text-[13px] web-text-ink-soft">
-          <span>{{ t('courier_offer_extra.fee_label') }} {{ money(activeOffer().deliveryFeeCents || 0, activeOffer().currency || 'usd') }}</span>
-          <span>{{ t('courier_offer_extra.tip_label') }} {{ money(activeOffer().tipCents || 0, activeOffer().currency || 'usd') }}</span>
-          <span :if="activeOffer().peakIncentiveCents > 0" class="web-text-accent">+{{ money(activeOffer().peakIncentiveCents, activeOffer().currency || 'usd') }} {{ t('courier_offer_extra.peak_label') }}</span>
+          <span>{{ t('courier_offer_extra.fee_label') }} {{ money(activeOffer()?.basePayCents || 0, activeOffer()?.currency || 'usd') }}</span>
+          <span>{{ t('courier_offer_extra.tip_label') }} {{ money(activeOffer()?.tipCents || 0, activeOffer()?.currency || 'usd') }}</span>
+          <span :if="(activeOffer()?.peakIncentiveCents ?? 0) > 0" class="web-text-accent">+{{ money(activeOffer()?.peakIncentiveCents ?? 0, activeOffer()?.currency || 'usd') }} {{ t('courier_offer_extra.peak_label') }}</span>
         </div>
       </div>
 
       <div class="flex flex-wrap gap-5 justify-between mt-4">
         <div class="min-w-0">
           <p class="text-[14px] web-text-ink-soft">{{ t('courier.offer_pickup') }}</p>
-          <p class="mt-1 font-semibold text-[18px]">{{ activeOffer().businessName }}</p>
-          <p class="mt-1 text-[15px] web-text-ink-soft">{{ activeOffer().pickupAddress }}</p>
-          <p :if="activeOffer().dropoffArea" class="mt-2 text-[14px] web-text-ink">
-            <i class="mr-1 h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ t('courier_offer_extra.dropoff_label') }}: {{ activeOffer().dropoffArea }}
-            <span :if="activeOffer().estimatedDistanceMeters" class="tabular-nums web-text-ink-soft"> · {{ (activeOffer().estimatedDistanceMeters / 1000).toFixed(1) }} km</span>
-            <span :if="activeOffer().estimatedMinutes" class="tabular-nums web-text-ink-soft"> · ~{{ activeOffer().estimatedMinutes }} min</span>
+          <p class="mt-1 font-semibold text-[18px]">{{ activeOffer()?.businessName }}</p>
+          <p class="mt-1 text-[15px] web-text-ink-soft">{{ activeOffer()?.pickupAddress }}</p>
+          <p :if="activeOffer()?.dropoffArea" class="mt-2 text-[14px] web-text-ink">
+            <i class="mr-1 h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ t('courier_offer_extra.dropoff_label') }}: {{ activeOffer()?.dropoffArea }}
+            <span :if="activeOffer()?.totalDistanceMeters" class="tabular-nums web-text-ink-soft"> · {{ km(activeOffer()?.totalDistanceMeters ?? 0) }}</span>
+            <span :if="activeOffer()?.estimatedMinutes" class="tabular-nums web-text-ink-soft"> · ~{{ activeOffer()?.estimatedMinutes }} min</span>
           </p>
         </div>
 
@@ -206,89 +208,97 @@ const operatorNothing = t('courier.not_a_courier')
     </section>
 
     {{-- The job in hand. --}}
-    <div :if="view().current" class="mt-8 p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+    <div :if="currentStop()" class="mt-8 p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
       <div class="p-6 rounded-[calc(1.75rem-0.375rem)]">
         <p class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-accent">
-          {{ view().current.type === 'pickup' ? say('courier.collect_order', 'Collect the order') : say('courier.deliver_order', 'Deliver the order') }}
+          {{ currentStop()?.type === 'pickup' ? say('courier.collect_order', 'Collect the order') : say('courier.deliver_order', 'Deliver the order') }}
         </p>
         <p class="mt-2 font-semibold text-[20px] tracking-[-0.02em]">
-          {{ view().current.type === 'pickup' ? view().current.businessName : view().current.recipientName }}
+          {{ currentStop()?.type === 'pickup' ? currentStop()?.businessName : currentStop()?.recipientName }}
         </p>
-        <p class="mt-1 text-[15px] web-text-ink-soft">{{ view().current.address }}</p>
-        <div :if="view().current.type === 'dropoff'" class="mt-3 space-y-1.5 text-[14px]">
+        <p class="mt-1 text-[15px] web-text-ink-soft">{{ currentStop()?.address }}</p>
+        <div :if="currentStop()?.type === 'dropoff'" class="mt-3 space-y-1.5 text-[14px]">
           <p class="flex flex-wrap gap-x-2 gap-y-1 items-center font-medium">
-            <span :if="view().current.priority" class="px-2 py-0.5 text-[12px] rounded-full web-bg-accent-soft web-text-accent">{{ say('courier.priority', 'Priority') }}</span>
-            <span>{{ view().current.dropoffOption === 'hand' ? say('courier.hand_to_customer', 'Hand it to the customer') : say('courier.leave_at_door', 'Leave it at the door') }}</span>
+            <span :if="currentStop()?.priority" class="px-2 py-0.5 text-[12px] rounded-full web-bg-accent-soft web-text-accent">{{ say('courier.priority', 'Priority') }}</span>
+            <span>{{ currentStop()?.dropoffOption === 'hand' ? say('courier.hand_to_customer', 'Hand it to the customer') : say('courier.leave_at_door', 'Leave it at the door') }}</span>
           </p>
-          <p :if="view().current.instructions" class="whitespace-pre-line web-text-ink">{{ view().current.instructions }}</p>
-          <a :if="view().current.phone" :href="'tel:' + (view().current.callRelay?.dialUri || view().current.phone.replace(/[^+0-9]/g, ''))" class="inline-flex gap-1.5 items-center min-h-11 underline underline-offset-4">
+          <p :if="currentStop()?.instructions" class="whitespace-pre-line web-text-ink">{{ currentStop()?.instructions }}</p>
+          <a :if="currentStop()?.callRelay?.relayNumber" :href="'tel:' + (currentStop()?.callRelay?.relayNumber + ';ext=' + currentStop()?.callRelay?.extension)" class="inline-flex gap-1.5 items-center min-h-11 underline underline-offset-4">
             <i class="h-4 w-4 i-hugeicons-call" aria-hidden="true"></i>{{ say('courier.call_customer', 'Call the customer') }}
-            <span :if="view().current.callRelay?.maskedDisplay" class="no-underline text-[12px] web-text-ink-soft">({{ view().current.callRelay.maskedDisplay }})</span>
+            <span :if="currentStop()?.callRelay?.maskedDisplay" class="no-underline text-[12px] web-text-ink-soft">({{ currentStop()?.callRelay?.maskedDisplay }})</span>
           </a>
-          <div :if="view().current.navigationLinks" class="flex flex-wrap gap-2 pt-1">
+          <div :if="currentStop()?.navigationLinks" class="flex flex-wrap gap-2 pt-1">
             <a
-              :href="view().current.navigationLinks.apple"
+              :href="currentStop()?.navigationLinks?.apple"
               target="_blank"
               rel="noreferrer"
               class="inline-flex gap-1.5 items-center px-3.5 py-2 font-medium text-[13px] rounded-full web-bg-paper web-bordered-panel"
             ><i class="h-4 w-4 i-hugeicons-navigation-03" aria-hidden="true"></i>Apple Maps</a>
             <a
-              :href="view().current.navigationLinks.google"
+              :href="currentStop()?.navigationLinks?.google"
               target="_blank"
               rel="noreferrer"
               class="inline-flex gap-1.5 items-center px-3.5 py-2 font-medium text-[13px] rounded-full web-bg-paper web-bordered-panel"
             ><i class="h-4 w-4 i-hugeicons-maps" aria-hidden="true"></i>Google Maps</a>
           </div>
-          <div :if="view().current.pins?.entrance || view().current.pins?.parking" class="flex flex-wrap gap-x-5">
+          <div :if="currentStop()?.pins?.entrance || currentStop()?.pins?.parking" class="flex flex-wrap gap-x-5">
             <a
-              :if="view().current.pins.entrance"
-              :href="directionsUrl(view().current.pins.entrance)"
+              :if="currentStop()?.pins?.entrance"
+              :href="directionsUrl(currentStop()?.pins?.entrance)"
               target="_blank"
               rel="noreferrer"
               class="inline-flex gap-1.5 items-center min-h-11 underline underline-offset-4"
             ><i class="h-4 w-4 i-hugeicons-door-01" aria-hidden="true"></i>{{ t('courier.entrance_directions') }}</a>
             <a
-              :if="view().current.pins.parking"
-              :href="directionsUrl(view().current.pins.parking)"
+              :if="currentStop()?.pins?.parking"
+              :href="directionsUrl(currentStop()?.pins?.parking)"
               target="_blank"
               rel="noreferrer"
               class="inline-flex gap-1.5 items-center min-h-11 underline underline-offset-4"
             ><i class="h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ t('courier.parking_directions') }}</a>
           </div>
         </div>
-        <p :if="view().current.distanceMeters !== null" class="mt-2 text-[13px] web-text-ink-soft">
-          {{ awayLine(view().current.distanceMeters) }}
+        <p :if="currentStop()?.distanceMeters !== null" class="mt-2 text-[13px] web-text-ink-soft">
+          {{ awayLine(currentStop()?.distanceMeters) }}
         </p>
 
         {{-- The buyer's pictures of the door, a photograph of where it was
           left, and the thread with the buyer. --}}
         <CourierHandover :courierId="courierId()" :stop="currentStop()" @changed="refreshConsole()" />
 
+        <div :if="needsPin() && !reportingStop()" class="mt-5">
+          <label for="handover-pin" class="block font-semibold">{{ t('track_support.handover_pin') }}</label>
+          <p id="pin-hint" class="mt-1 text-[14px] web-text-ink-soft">{{ t('courier.pin_hint') }}</p>
+          <input :if="pinError() !== 'courier.pin_locked'" id="handover-pin" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" aria-describedby="pin-hint pin-feedback" x-model="pin" class="mt-2 tabular-nums tracking-[0.2em] checkout-input">
+          <p id="pin-feedback" role="alert" class="mt-2 text-[14px] web-text-accent">{{ pinError() ? say(pinError(), '') : '' }}</p>
+        </div>
         <div class="grid gap-2 grid-cols-1 sm:grid-cols-2 mt-6">
           {{-- Navigation is handed to the map the courier already uses.
             Rebuilding turn-by-turn inside a demo would be worse at the
             one job it has. --}}
           <a
-            :if="view().current.latitude !== null && view().current.longitude !== null"
-            :href="directionsUrl(view().current)"
+            :if="currentStop()?.latitude !== null && currentStop()?.longitude !== null"
+            :href="directionsUrl(currentStop())"
             target="_blank"
             rel="noopener"
             class="flex items-center justify-center px-5 py-3 font-medium text-[14px] rounded-full duration-500 transition-all web-bordered-panel"
           >{{ t('courier.navigate') }}</a>
 
           <button
-            :if="view().current.status === 'pending'"
-            @click="advance(view().current.stopId, 'start')"
+            :if="currentStop()?.status === 'pending'"
+            data-testid="courier-advance"
+            @click="advance(currentStop()?.stopId ?? null, 'start')"
             :disabled="updatingStop() || reportingStop()"
             class="storefront-cta"
           >{{ t('courier.on_my_way') }}</button>
 
           <button
-            :if="view().current.status !== 'pending'"
-            @click="advance(view().current.stopId, 'complete')"
-            :disabled="updatingStop() || reportingStop()"
+            :if="currentStop()?.status !== 'pending'"
+            data-testid="courier-advance"
+            @click="advance(currentStop()?.stopId ?? null, 'complete')"
+            :disabled="updatingStop() || reportingStop() || !pinReady()"
             class="storefront-cta"
-          >{{ view().current.type === 'pickup' ? say('courier.picked_it_up', 'Picked it up') : say('courier.handed_it_over', 'Handed it over') }}</button>
+          >{{ currentStop()?.type === 'pickup' ? say('courier.picked_it_up', 'Picked it up') : say('courier.handed_it_over', 'Handed it over') }}</button>
         </div>
 
         <button
@@ -298,7 +308,7 @@ const operatorNothing = t('courier.not_a_courier')
           @click="openStopReport()"
           :disabled="updatingStop()"
           class="mt-3 px-3 min-h-10 text-[14px] underline underline-offset-4 rounded-md"
-        >{{ view().current.type === 'pickup' ? say('courier.cannot_pick_up', 'Can’t pick up') : say('courier.cannot_drop_off', 'Can’t complete drop-off') }}</button>
+        >{{ currentStop()?.type === 'pickup' ? say('courier.cannot_pick_up', 'Can’t pick up') : say('courier.cannot_drop_off', 'Can’t complete drop-off') }}</button>
 
         <form
           :if="reportingStop()"
@@ -332,16 +342,16 @@ const operatorNothing = t('courier.not_a_courier')
       </div>
     </div>
 
-    <div :if="!view().current && !activeOffer()" class="mt-8 p-8 text-center rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
+    <div :if="!currentStop() && !activeOffer()" class="mt-8 p-8 text-center rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
       <p class="text-[15px] web-text-ink-soft">
         {{ online() ? say('courier.nothing_assigned', 'Nothing assigned. Waiting for a job.') : say('courier.you_are_offline', 'You are offline.') }}
       </p>
     </div>
 
-    <section :if="view().remaining.length > 0" class="mt-8">
+    <section :if="(view()?.remaining.length ?? 0) > 0" class="mt-8">
       <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('courier.then') }}</h2>
       <ul class="mt-3 space-y-2 text-[14px]">
-        <li :for="stop in view().remaining" x-cloak class="flex gap-4 justify-between">
+        <li :for="stop in view()?.remaining" x-cloak class="flex gap-4 justify-between">
           <span>{{ stop.type === 'pickup' ? say('courier.collect_from', 'Collect from') : say('courier.deliver_to', 'Deliver to') }} {{ stop.address }}</span>
           <span :if="stop.distanceMeters !== null" class="shrink-0 tabular-nums web-text-ink-soft">{{ km(stop.distanceMeters) }}</span>
         </li>
@@ -360,7 +370,7 @@ const operatorNothing = t('courier.not_a_courier')
             <option value="bicycle">{{ t('courier.vehicle_bicycle') }}</option>
             <option value="motor_vehicle">{{ t('courier.vehicle_motor') }}</option>
           </select>
-          <button type="submit" :disabled="vehicleSaving() || !selectedVehicle() || selectedVehicle() === view().courier.vehicleType"
+          <button type="submit" :disabled="vehicleSaving() || !selectedVehicle() || selectedVehicle() === view()?.courier.vehicleType"
             class="whitespace-nowrap storefront-secondary">{{ t('courier.vehicle_save') }}</button>
         </div>
         <p :if="vehicleError()" role="alert" class="mt-2 text-[13px] web-text-accent">{{ vehicleError() }}</p>
@@ -376,7 +386,7 @@ const operatorNothing = t('courier.not_a_courier')
             placeholder="{{ t('courier_card.model_placeholder') }}" :value="selectedModel()"
             @input="chooseModel($event.target.value)" :disabled="modelSaving()"
             class="flex-1 px-3 min-h-11 min-w-[12rem] text-[16px] border rounded-xl web-bg-paper web-border-line web-text-ink">
-          <button type="submit" :disabled="modelSaving() || selectedModel().trim() === view().courier.vehicleModel"
+          <button type="submit" :disabled="modelSaving() || selectedModel().trim() === view()?.courier.vehicleModel"
             class="whitespace-nowrap storefront-secondary">{{ t('courier_card.model_save') }}</button>
         </div>
         <p :if="modelError()" role="alert" class="mt-2 text-[13px] web-text-accent">{{ modelError() }}</p>
@@ -388,17 +398,24 @@ const operatorNothing = t('courier.not_a_courier')
 </template>
 
 <script client>
+  import type { CourierConsole } from '../../app/Actions/Courier/console'
+  import type { CourierVehicleType } from '../../app/Actions/Courier/vehicle-type'
+  import type { TrackingHandle } from '../functions/courier-tracking'
   import type { CourierConnectStatus } from '../../app/Actions/Courier/connect'
   import { useInterval } from '@stacksjs/stx/browser-composables'
   import { say } from '../functions/i18n'
   import { restoreTracking, startTracking } from '../functions/courier-tracking'
-  import { apiGet, me, money, send } from '../functions/session'
+  import { ACCOUNT_CHANGED, apiGet, me, money, send } from '../functions/session'
 
-  function awayLine(metres) {
+  function awayLine(metres: number | null | undefined) {
+    if (metres == null)
+      return ''
     return say('courier.away', '{distance} away').replace('{distance}', km(metres))
   }
 
-  function directionsUrl(point: { latitude: number, longitude: number }): string {
+  function directionsUrl(point?: { latitude: number | null, longitude: number | null } | null): string {
+    if (point?.latitude == null || point.longitude == null)
+      return ''
     const url = new URL('https://www.google.com/maps/dir/')
     url.searchParams.set('api', '1')
     url.searchParams.set('destination', `${point.latitude},${point.longitude}`)
@@ -409,7 +426,7 @@ const operatorNothing = t('courier.not_a_courier')
   const payoutStatus = state<CourierConnectStatus | null>(null)
   const payoutWorking = state(false)
   const payoutError = state('')
-  const view = state(null)
+  const view = state<CourierConsole | null>(null)
 
   /* Who is signed in; see functions/session.ts. */
   const signedIn = state(false)
@@ -437,7 +454,7 @@ const operatorNothing = t('courier.not_a_courier')
   const responding = state(false)
   const shifting = state(false)
   const updatingStop = state(false)
-  const vehicleDraft = state(null)
+  const vehicleDraft = state<CourierVehicleType | null>(null)
   const vehicleSaving = state(false)
   const vehicleSaved = state(false)
   const vehicleError = state('')
@@ -450,14 +467,18 @@ const operatorNothing = t('courier.not_a_courier')
       return say('courier.vehicle_motor', 'Motor vehicle')
     return courier?.vehicle ?? ''
   })
-  const modelDraft = state(null)
+  const modelDraft = state<string | null>(null)
   const modelSaving = state(false)
   const modelSaved = state(false)
   const modelError = state('')
   const selectedModel = derived(() => modelDraft() ?? view()?.courier.vehicleModel ?? '')
   /* The stop in hand, as a signal of its own for the hand-over component. */
   const currentStop = derived(() => view()?.current ?? null)
-  const reportStopId = state(null)
+  const pin = state('')
+  const pinError = state('')
+  const needsPin = derived(() => currentStop()?.type === 'dropoff' && currentStop()?.status !== 'pending' && Boolean(currentStop()?.dropoffPinRequired))
+  const pinReady = derived(() => !needsPin() || (pinError() !== 'courier.pin_locked' && /^[0-9]{4}$/.test(pin())))
+  const reportStopId = state<number | null>(null)
   const reportReason = state('')
   const stopReported = state(false)
   const reportButton = useRef('reportButton')
@@ -473,7 +494,7 @@ const operatorNothing = t('courier.not_a_courier')
     return `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
   })
 
-  const online = derived(() => Boolean(view()) && view().courier.status !== 'offline')
+  const online = derived(() => Boolean(view()) && view()?.courier.status !== 'offline')
 
   const sharing = state(false)
   const nativeTracking = state(false)
@@ -489,7 +510,7 @@ const operatorNothing = t('courier.not_a_courier')
       : say('courier.reporting_screen', 'Reporting while this screen is open.')
   })
 
-  let tracker = null
+  let tracker: TrackingHandle | null = null
   let consoleClosed = false
 
   /*
@@ -551,7 +572,7 @@ const operatorNothing = t('courier.not_a_courier')
     ]
   })
 
-  function km(meters) {
+  function km(meters: number) {
     return `${(meters / 1000).toFixed(1)} km`
   }
 
@@ -640,6 +661,14 @@ const operatorNothing = t('courier.not_a_courier')
   }
 
   let refreshVersion = 0
+  useEventListener('blur', () => pin.set(''))
+  useEventListener(ACCOUNT_CHANGED, () => {
+    refreshVersion++
+    pin.set('')
+    pinError.set('')
+    view.set(null)
+    void load()
+  })
 
   async function refreshConsole() {
     const version = ++refreshVersion
@@ -650,8 +679,13 @@ const operatorNothing = t('courier.not_a_courier')
         return
 
       denied.set(response.status === 401 || response.status === 403)
-      if (data || response.status === 404 || denied())
+      if (data || response.status === 404 || denied()) {
+        if (view()?.courier.id !== data?.courier.id || view()?.current?.stopId !== data?.current?.stopId || !data?.current?.dropoffPinRequired) {
+          pin.set('')
+          pinError.set('')
+        }
         view.set(data)
+      }
     }
     catch {}
   }
@@ -675,7 +709,9 @@ const operatorNothing = t('courier.not_a_courier')
     }
   }
 
-  function chooseVehicle(vehicle) {
+  function chooseVehicle(vehicle: string) {
+    if (vehicle !== 'bicycle' && vehicle !== 'motor_vehicle')
+      return
     vehicleDraft.set(vehicle)
     vehicleSaved.set(false)
     vehicleError.set('')
@@ -707,7 +743,7 @@ const operatorNothing = t('courier.not_a_courier')
     }
   }
 
-  function chooseModel(model) {
+  function chooseModel(model: string) {
     modelDraft.set(model)
     modelSaved.set(false)
     modelError.set('')
@@ -741,7 +777,7 @@ const operatorNothing = t('courier.not_a_courier')
     }
   }
 
-  async function answerOffer(accept) {
+  async function answerOffer(accept: boolean) {
     const offer = activeOffer()
     if (!offer || responding())
       return
@@ -763,7 +799,8 @@ const operatorNothing = t('courier.not_a_courier')
   }
 
   function openStopReport() {
-    reportStopId.set(view().current.stopId)
+    pin.set('')
+    reportStopId.set(currentStop()?.stopId ?? null)
     reportReason.set('')
     stopReported.set(false)
     void nextTick(() => reasonField.current?.focus())
@@ -775,17 +812,25 @@ const operatorNothing = t('courier.not_a_courier')
     void nextTick(() => reportButton.current?.focus())
   }
 
-  async function submitStopReport(event) {
+  async function submitStopReport(event: Event) {
     event.preventDefault()
     const reason = reportReason().trim()
     if (reportingStop() && reason)
       await advance(reportStopId(), 'fail', { reason })
   }
 
-  async function advance(stopId, action, body) {
-    if (updatingStop())
+  async function advance(stopId: number | null, action: 'start' | 'complete' | 'fail', body?: { reason?: string, pin?: string }) {
+    if (updatingStop() || stopId !== view()?.current?.stopId)
       return
 
+    if (action === 'complete' && needsPin()) {
+      if (!pinReady() || reportingStop())
+        return
+      body = { pin: pin() }
+      pin.set('')
+      pinError.set('')
+    }
+    refreshVersion++
     updatingStop.set(true)
     error.set('')
     stopReported.set(false)
@@ -793,7 +838,10 @@ const operatorNothing = t('courier.not_a_courier')
       const response = await send(`/api/courier/stops/${stopId}/${action}`, body)
       if (!response.ok) {
         const data = await response.json()
-        error.set(data.message || say('courier.stop_retry', 'Could not update this stop. Try again.'))
+        if (data.code === 'handover_pin_locked' || data.code === 'handover_pin_invalid')
+          pinError.set(data.code === 'handover_pin_locked' ? 'courier.pin_locked' : 'courier.pin_invalid')
+        else
+          error.set(data.message || say('courier.stop_retry', 'Could not update this stop. Try again.'))
         await refreshConsole()
         return
       }

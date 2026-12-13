@@ -1159,6 +1159,23 @@ describe('a tip for the kitchen', () => {
   })
 })
 
+test('high-value delivery requires an in-person handover and keeps the PIN off the placement receipt', async () => {
+  const { businessId, productId } = seedShop({ offers_delivery: 1, delivery_radius_meters: 8000 }, { price: 7500 })
+  const delivery = confirmedDelivery(businessId)
+  const request = order({ ...delivery, dropoffOption: 'door' }, [{ productId, quantity: 1 }])
+  expect(await previewOrder(request)).toMatchObject({ ok: true, pricing: { dropoffPinRequired: true } })
+  const result = await placeOrder(request)
+  expect(result.ok).toBe(true)
+  if (!result.ok)
+    return
+  const saved = database.connection().query<{ pin: string, option: string }, [number]>(
+    'SELECT dropoff_pin_code AS pin, dropoff_option AS option FROM orders WHERE id = ?',
+  ).get(result.orderId)!
+  expect(saved.option).toBe('hand')
+  expect(saved.pin).toMatch(/^[0-9]{4}$/)
+  expect(result).not.toHaveProperty('dropoffPinCode')
+})
+
 describe('the pins a buyer places for the courier', () => {
   test('guide the courier to the door, and decide nothing about the fee', async () => {
     const { businessId, productId } = seedShop({ offers_delivery: 1, delivery_radius_meters: 8000, market_id: seedMarket({ default_tax_rate: 9.5 }) })

@@ -8,6 +8,7 @@ import { nativeLanguageOptions } from '../../resources/functions/native-language
 import { collectAndroidAnr } from './android-anr'
 import { acceptanceCopy, acceptanceLocales } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
+import { fixturePin, requireHandoverPin } from './handover-fixture'
 
 const [apk, databasePath, artifactsDirectory] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
@@ -39,6 +40,8 @@ const assignment = database.query<{
   ORDER BY r.id LIMIT 1
 `).get()
 assert(assignment, 'The seeded courier must have a delivery to pick up')
+if (locale === 'de')
+  requireHandoverPin(assignment.tracking_token)
 
 // The courier recorder uses Google Play services for foreground and background fixes.
 const courierImage = process.arch === 'arm64' ? 'system-images;android-35;google_apis_playstore;arm64-v8a' : undefined
@@ -233,6 +236,10 @@ try {
   assert.equal(routePingCount.get(route)!.count, stoppedAt, 'No GPS reports should arrive after Stop sharing')
   await press(copy.t('courier.picked_it_up'), 'up')
   await press(copy.t('courier.on_my_way'))
+  if (locale === 'de') {
+    await visible(copy.t('courier.pin_hint'))
+    await enterText('native-courier-pin', fixturePin)
+  }
   await press(copy.t('courier.handed_it_over'))
   await waitFor(async () => {
     const response = await fetch(`${origin}/api/orders/track/${assignment.tracking_token}`)

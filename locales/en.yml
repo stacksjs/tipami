@@ -782,6 +782,9 @@ courier:
   stop_reason: Reason for the operations team
   report_stop: Report failed stop
   stop_reported: Delivery problem reported.
+  pin_hint: Ask the customer for the 4-digit PIN on their tracking screen.
+  pin_invalid: That PIN didn’t match. Check the four digits with the customer.
+  pin_locked: Too many attempts. Contact support before handing over the order.
   stop_retry: Could not update this stop. Try again.
   stop_reason_required: Enter a reason of 240 characters or fewer.
   pickup_required: Complete pickup first.
@@ -1654,6 +1657,7 @@ checkout:
   closed_schedule: "Closed right now. Choose a time to order ahead."
   order_summary: "Order summary"
   dropoff_door: "Leave at my door"
+  pin_required: Meet your courier in person. You’ll find a 4-digit PIN in order tracking when your order is on the way.
   dropoff_hand: "Hand it to me"
   handoff: "How to hand it over"
   add_instructions: "Add delivery instructions"

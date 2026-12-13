@@ -781,6 +781,9 @@ courier:
   stop_reason: Reden voor het operationele team
   report_stop: Meld het probleem
   stop_reported: Bezorgprobleem gemeld.
+  pin_hint: Vraag de klant om de 4-cijferige pincode op het volgscherm.
+  pin_invalid: De pincode klopt niet. Controleer de vier cijfers met de klant.
+  pin_locked: Te veel pogingen. Neem vóór de overdracht contact op met de klantenservice.
   stop_retry: Deze stop kon niet worden bijgewerkt. Probeer het opnieuw.
   stop_reason_required: Geef een reden van maximaal 240 tekens op.
   pickup_required: Rond eerst het ophalen af.
@@ -1653,6 +1656,7 @@ checkout:
   closed_schedule: "Nu gesloten. Kies een tijd om vooruit te bestellen."
   order_summary: "Besteloverzicht"
   dropoff_door: "Bij de deur achterlaten"
+  pin_required: Neem je bestelling persoonlijk in ontvangst. Zodra die onderweg is, vind je de 4-cijferige pincode op het volgscherm.
   dropoff_hand: "Persoonlijk overhandigen"
   handoff: "Manier van overhandigen"
   add_instructions: "Bezorginstructies toevoegen"

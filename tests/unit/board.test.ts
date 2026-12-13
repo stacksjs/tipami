@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
+import { trackOrder } from '../../app/Actions/Order/api'
 import { assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
 /**
@@ -261,6 +262,28 @@ describe('moving an order along', () => {
 
     expect((await advanceOrder(orderId, 'DELIVERED')).ok).toBe(false)
     assertDatabaseHas('orders', { id: orderId, status: 'SHIPPED' })
+  })
+
+  test('restaurant handover verifies the PIN and exposes it only to the buyer on the way', async () => {
+    const { businessId } = seedShop({ self_delivery: 1 })
+    const visitorToken = 'restaurantpinbuyer1234'
+    const [customerId] = database.seed('customers', [{ name: 'Buyer', email: `visitor-${visitorToken}@demo.tipami.invalid`, avatar: '' }])
+    const code = '1234567890abcdef12345678'
+    const id = seedOrder(businessId, {
+      status: 'SHIPPED', order_type: 'DELIVERY', tracking_token: code, customer_id: customerId, dropoff_pin_code: '0345',
+    })
+    const buyer = () => trackOrder(code, { visitorToken, userId: null })
+    expect((await buyer())?.dropoffPinCode).toBeUndefined()
+    expect((await advanceOrder(id, 'OUT_FOR_DELIVERY')).ok).toBe(true)
+    expect((await buyer())?.dropoffPinCode).toBe('0345')
+    expect((await trackOrder(code))?.dropoffPinCode).toBeUndefined()
+    const ticket = (await boardFor('a-shop'))!.active[0]!
+    expect(ticket.deliveryHandoff?.pinRequired).toBe(true)
+    expect(ticket.deliveryHandoff).not.toHaveProperty('dropoffPinCode')
+    expect(await advanceOrder(id, 'DELIVERED')).toMatchObject({ ok: false, code: 'handover_pin_invalid' })
+    assertDatabaseHas('orders', { id, status: 'OUT_FOR_DELIVERY' })
+    expect((await advanceOrder(id, 'DELIVERED', null, undefined, '0345')).ok).toBe(true)
+    expect((await buyer())?.dropoffPinCode).toBeUndefined()
   })
 
   test('a restaurant that delivers its own orders can complete a handover', async () => {

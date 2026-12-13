@@ -781,6 +781,9 @@ courier:
   stop_reason: Grund für das Einsatzteam
   report_stop: Problem melden
   stop_reported: Lieferproblem gemeldet.
+  pin_hint: Frag nach der 4-stelligen PIN aus der Bestellverfolgung.
+  pin_invalid: Die PIN stimmt nicht. Prüft gemeinsam die vier Ziffern.
+  pin_locked: Zu viele Versuche. Kontaktiere vor der Übergabe den Support.
   stop_retry: Dieser Stopp konnte nicht aktualisiert werden. Versuch es erneut.
   stop_reason_required: Gib einen Grund mit höchstens 240 Zeichen ein.
   pickup_required: Schließe zuerst die Abholung ab.
@@ -1653,6 +1656,7 @@ checkout:
   closed_schedule: "Gerade geschlossen. Wähle eine Zeit, um vorzubestellen."
   order_summary: "Bestellübersicht"
   dropoff_door: "Vor die Tür stellen"
+  pin_required: Nimm die Bestellung persönlich entgegen. Sobald sie unterwegs ist, findest du die 4-stellige PIN in der Bestellverfolgung.
   dropoff_hand: "Persönlich übergeben"
   handoff: "Art der Übergabe"
   add_instructions: "Lieferhinweise hinzufügen"

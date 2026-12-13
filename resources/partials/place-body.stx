@@ -1857,7 +1857,8 @@ function menuAnchor(name: string): string {
               <button type="button" @click="openSheet('instructions')" class="checkout-row">
                 <i class="h-5 w-5 i-hugeicons-door-01" aria-hidden="true"></i>
                 <span class="flex-1 min-w-0">
-                  <span class="checkout-row-title">{{ dropoffLabel(checkout().dropoffOption) }}</span>
+                  <span class="checkout-row-title">{{ dropoffLabel(quote()?.dropoffPinRequired ? 'hand' : checkout().dropoffOption) }}</span>
+                  <span :if="quote()?.dropoffPinRequired" class="checkout-row-detail">{{ t('checkout.pin_required') }}</span>
                   <span :if="!checkout().instructions" class="checkout-row-detail web-text-accent">{{ t('checkout.add_instructions') }}</span>
                   <span :if="checkout().instructions" class="line-clamp-2 checkout-row-detail">{{ checkout().instructions }}</span>
                   <span :if="doorPhotos().length" class="checkout-row-detail">{{ doorPhotosLabel() }}</span>
@@ -2263,7 +2264,8 @@ function menuAnchor(name: string): string {
 
         <div :if="flow().sheet === 'instructions'">
           <p class="checkout-sheet-title">{{ t('checkout.instructions_title') }}</p>
-          <div class="mt-4 segmented" role="group" aria-label="{{ t('checkout.handoff') }}">
+          <p :if="quote()?.dropoffPinRequired" class="mt-4 text-[14px]">{{ t('checkout.pin_required') }}</p>
+          <div :if="!quote()?.dropoffPinRequired" class="mt-4 segmented" role="group" aria-label="{{ t('checkout.handoff') }}">
             <button type="button" @click="setDraft('draftOption', 'door')" :aria-pressed="flow().draftOption === 'door'">{{ t('checkout.dropoff_door') }}</button>
             <button type="button" @click="setDraft('draftOption', 'hand')" :aria-pressed="flow().draftOption === 'hand'">{{ t('checkout.dropoff_hand') }}</button>
           </div>

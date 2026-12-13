@@ -42,6 +42,32 @@ const recording = derived(() => locationRecords().find(entry => entry.phase !== 
 const waitingToSync = derived(() => locationRecords().some(entry => entry.phase === 'stopped'))
 const reportStopId = state<number | null>(null)
 const reason = state('')
+const pin = state('')
+const pinError = state('')
+const needsPin = derived(() => current()?.type === 'dropoff' && current()?.status !== 'pending' && Boolean(current()?.dropoffPinRequired))
+const pinReady = derived(() => !needsPin() || (pinError() !== 'courier.pin_locked' && /^[0-9]{4}$/.test(pin())))
+
+function setConsole(next: CourierConsole | null) {
+  const previous = view()
+  const sameCourier = next && previous && next.courier.id === previous.courier.id
+  const changed = !sameCourier || next.current?.stopId !== previous.current?.stopId
+  if (changed || !next?.current?.dropoffPinRequired) {
+    pin.set('')
+    pinError.set('')
+  }
+  view.set(next)
+  if (!sameCourier || !consoleIsVisible())
+    return
+  if (next.current && changed)
+    announceNativeCopy(craft, copy.t(next.current.type === 'pickup' ? 'courier.collect_order' : 'courier.deliver_order'))
+  else if (needsPin() && previous.current?.status === 'pending')
+    announceNativeCopy(craft, copy.t('courier.pin_hint'))
+  else if (next.offer && next.offer.id !== previous.offer?.id)
+    announceNativeCopy(craft, copy.t('courier.offer_title'))
+  else if (next.earnings.deliveries > previous.earnings.deliveries)
+    announceNativeCopy(craft, copy.t('status.delivered'))
+}
+
 const reporting = derived(() => reportStopId() !== null && reportStopId() === current()?.stopId)
 let active = true
 let revision = 0
@@ -64,7 +90,7 @@ async function load(clearError = true, refresh = false) {
 
     if (me.status === 401 || me.status === 403 || (me.ok && !me.body?.data?.courier?.id)) {
       courierSession = null
-      view.set(null)
+      setConsole(null)
       unavailable.set(true)
       return
     }
@@ -77,7 +103,7 @@ async function load(clearError = true, refresh = false) {
 
     if (result.status === 401 || result.status === 403 || result.status === 404) {
       courierSession = null
-      view.set(null)
+      setConsole(null)
       unavailable.set(true)
       return
     }
@@ -85,7 +111,7 @@ async function load(clearError = true, refresh = false) {
       throw new Error('Could not load the courier console.')
 
     courierSession = session
-    view.set(result.body.data as CourierConsole)
+    setConsole(result.body.data as CourierConsole)
     unavailable.set(false)
     void refreshLocation()
     if (!refresh) {
@@ -264,7 +290,15 @@ async function update(path: string, data: unknown, retry: string) {
     if (!active || courierSession !== session)
       return
     if (!response.ok) {
-      error.set(retry)
+      const code = response.body?.code
+      if (code === 'handover_pin_invalid' || code === 'handover_pin_locked') {
+        pinError.set(code === 'handover_pin_locked' ? 'courier.pin_locked' : 'courier.pin_invalid')
+        if (consoleIsVisible())
+          announceNativeCopy(craft, copy.t(pinError()))
+      }
+      else {
+        error.set(retry)
+      }
       await load(false)
       return
     }
@@ -302,13 +336,17 @@ function respond(accept: boolean) {
 
 function advance() {
   const stop = current()
-  if (stop) {
+  if (stop && !reporting() && pinReady() && !working() && !loading()) {
+    const data = needsPin() ? { pin: pin() } : {}
+    pin.set('')
+    pinError.set('')
     const action = stop.status === 'pending' ? 'start' : 'complete'
-    return update(`/api/courier/stops/${stop.stopId}/${action}`, {}, 'courier.stop_retry')
+    return update(`/api/courier/stops/${stop.stopId}/${action}`, data, 'courier.stop_retry')
   }
 }
 
 function beginReport() {
+  pin.set('')
   reportStopId.set(current()?.stopId ?? null)
   reason.set('')
 }
@@ -386,7 +424,7 @@ onMount(() => {
     revision++
     reading = false
     courierSession = null
-    view.set(null)
+    setConsole(null)
     payoutStatus.set(null)
     payoutTransfers.set([])
     payoutError.set(false)
@@ -402,9 +440,13 @@ onMount(() => {
     refreshVisibleConsole()
   })
   const stopAppear = craft.navigation.onAppear(refreshVisibleConsole)
-  const stopDisappear = craft.navigation.onDisappear(pollConsole.cancel)
+  const stopDisappear = craft.navigation.onDisappear(() => {
+    pin.set('')
+    pollConsole.cancel()
+  })
   const stopState = craft.lifecycle.onStateChange((state) => {
     if (state !== 'active') {
+      pin.set('')
       pollConsole.cancel()
       return
     }
@@ -468,7 +510,13 @@ onMount(() => {
         <Text class="text-[16px] text-fg" :text="current()?.address" />
         <Text :show="current()?.type === 'dropoff'" :class="ui.subtitle" :text="copy.t(current()?.dropoffOption === 'hand' ? 'courier.hand_to_customer' : 'courier.leave_at_door')" />
         <Text :show="current()?.instructions" class="text-[15px] text-fg" :text="current()?.instructions" />
-        <Button :show="!reporting()" :class="ui.action" :disabled="working || loading" :title="stopAction(current())" @click="advance()" testID="native-courier-advance" />
+        <View :if="needsPin() && !reporting()" class="gap-2">
+          <Text :class="ui.subtitle" :text="copy.t('track_support.handover_pin')" />
+          <Text :class="ui.body" :text="copy.t('courier.pin_hint')" />
+          <TextInput :if="pinError() !== 'courier.pin_locked'" :class="ui.input" :accessibilityLabel="copy.t('track_support.handover_pin')" keyboardType="number-pad" maxLength="4" x-model="pin" testID="native-courier-pin" />
+          <Text :show="pinError()" :class="ui.body" :text="pinError() ? copy.t(pinError()) : ''" />
+        </View>
+        <Button :show="!reporting()" :class="ui.action" :disabled="working() || loading() || !pinReady()" :title="stopAction(current())" @click="advance()" testID="native-courier-advance" />
         <Pressable :show="!reporting() && current()?.latitude != null && current()?.longitude != null" @click="openDirections()" :class="ui.secondary">
           <Text :class="ui.secondaryText" :text="copy.t('native.courier.directions')" />
         </Pressable>

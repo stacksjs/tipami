@@ -1189,6 +1189,10 @@ onMount(() => {
       <View :show="reviewing()" class="gap-3">
         <Text :class="ui.titleStrong" :text="copy.t('native.checkout.review_title')" />
         <Text :text="accepted()?.handoff || copy.t('order.pickup')" :class="ui.body" />
+        <View :if="pricing()?.dropoffPinRequired" :class="ui.card" class="gap-1" testID="native-checkout-pin">
+          <Text :class="ui.titleStrong" :text="copy.t('checkout.dropoff_hand')" />
+          <Text :class="ui.body" :text="copy.t('checkout.pin_required')" />
+        </View>
         <Text :show="accepted()?.draft.fulfilment !== 'dine_in'" :text="dateLabel()" :class="ui.caption" />
         <Pressable :class="ui.row" class="border-line border-y" :accessibilityState="{ expanded: summaryOpen() }" testID="native-checkout-summary" @click="summaryOpen.set(!summaryOpen())">
           <View class="flex-1 gap-0.5">

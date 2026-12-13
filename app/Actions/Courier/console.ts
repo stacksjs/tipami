@@ -195,7 +195,7 @@ export async function consoleFor(courierId: number): Promise<CourierConsole | nu
       etaAt: stop.eta_at ?? null,
       // Read from the order, not the stop: a buyer may still correct the
       // instructions after the courier has been assigned.
-      dropoffOption: order?.dropoff_option === 'hand' ? 'hand' : 'door',
+      dropoffOption: order?.dropoff_pin_code || order?.dropoff_option === 'hand' ? 'hand' : 'door',
       instructions: stop.type === 'dropoff' ? String(order?.delivery_instructions ?? '') : '',
       pins: stop.type === 'dropoff' ? parseStoredPins(order?.delivery_pins) : null,
       phone: relay ? relay.maskedDisplay : rawPhone,

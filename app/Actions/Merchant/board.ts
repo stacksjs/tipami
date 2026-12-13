@@ -4,6 +4,7 @@ import { marketTimezone } from '../Business/business-hours'
 import { MINUTE_MS, preparationMinutes, scheduledHandoff } from '../Order/order-times'
 import type { DispatchProgress } from '../Delivery/dispatch'
 import { dispatchProgressFor, offerReadyDeliveries } from '../Delivery/dispatch'
+import { verifyDropoffPin } from '../Delivery/phone-mask'
 import { schedulePredictiveDispatch } from '../Delivery/predictive-dispatch'
 import type { CancellationPaymentState } from '../Order/cancel'
 import { findCancellation, recordOrderCancellation } from '../Order/cancel'
@@ -33,6 +34,7 @@ export interface BoardOrder {
   selfDelivery: boolean
   deliveryHandoff: {
     address: string
+    pinRequired: boolean
     dropoffOption: 'door' | 'hand'
     instructions: string
     phone: string
@@ -292,7 +294,8 @@ async function shapeOrder(
     const [instructionPhotos, guide] = await Promise.all([deliveryInstructionPhotos(orderId), guidePhotoFor(orderId)])
     deliveryHandoff = {
       address: String(order.delivery_address ?? ''),
-      dropoffOption: order.dropoff_option === 'hand' ? 'hand' : 'door',
+      pinRequired: Boolean(order.dropoff_pin_code),
+      dropoffOption: order.dropoff_pin_code || order.dropoff_option === 'hand' ? 'hand' : 'door',
       instructions: String(order.delivery_instructions ?? ''),
       phone: String(order.contact_phone ?? ''),
       instructionPhotos,
@@ -342,13 +345,16 @@ const KITCHEN_TRANSITIONS: Record<string, string> = {
   SHIPPED: 'DELIVERED',
 }
 
+type BoardError = 'tab_closed' | 'handover_pin_invalid' | 'handover_pin_locked'
+
 export async function advanceOrder(
   orderId: number,
   to: string,
   userId: number | null = null,
   now?: Date,
-): Promise<{ ok: boolean, status?: string, reason?: string, code?: 'tab_closed' }> {
-  const result = await db.transaction(async (): Promise<{ ok: boolean, status?: string, reason?: string, code?: 'tab_closed', businessId?: number, customerId?: number, subtotalCents?: number }> => {
+  pin?: unknown,
+): Promise<{ ok: boolean, status?: string, reason?: string, code?: BoardError }> {
+  const result = await db.transaction(async (): Promise<{ ok: boolean, status?: string, reason?: string, code?: BoardError, businessId?: number, customerId?: number, subtotalCents?: number }> => {
     const [order] = await db.unsafe(`
       SELECT orders.status, orders.order_type, orders.tab_id, orders.scheduled_for,
         orders.business_id, orders.customer_id, orders.subtotal_cents,
@@ -399,6 +405,12 @@ export async function advanceOrder(
 
     if (order.awaiting_payment === 1)
       return { ok: false, reason: t('kitchen.waiting_payment') }
+
+    if (to === 'DELIVERED' && order.order_type === 'DELIVERY') {
+      const verification = await verifyDropoffPin(orderId, pin)
+      if (!verification.ok)
+        return { ok: false, reason: verification.reason, code: verification.locked ? 'handover_pin_locked' : 'handover_pin_invalid' }
+    }
 
     await db.updateTable('orders')
       .set({

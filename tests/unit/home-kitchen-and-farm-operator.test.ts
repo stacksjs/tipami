@@ -180,6 +180,7 @@ describe('home kitchen and farmer native + web operator experience', () => {
 
     const calls: Array<{ method: string, path: string, body?: unknown }> = []
 
+    let deliveryStatus = 'SHIPPED'
     const hkScreen = mountNativeScreen(compiled.code, 'Operator', {
       appURL: origin,
       apiBase: origin,
@@ -240,7 +241,7 @@ describe('home kitchen and farmer native + web operator experience', () => {
           return {
             data: {
               business: { id: 5, slug: 'ammas-table', name: "Amma's Table", type: 'home_kitchen', currency: 'usd', timeZone: 'America/Los_Angeles', selfDelivery: true, isFarm: false, isHomeKitchen: true },
-              active: [{ id: 901, status: 'PENDING', orderType: 'PICKUP', selfDelivery: true, deliveryHandoff: null, placedAt: null, minutesAgo: 3, scheduledFor: null, nextActionAt: null, totalCents: 1600, tableLabel: null, dispatchProgress: null, awaitingPayment: false, canCancel: true, cancellationPayment: null, csaBox: null, items: [{ name: 'Masala Dosa', quantity: 2, modifiers: [], notes: '', person: '' }], note: '', giftMessage: '', priority: false }],
+              active: [{ id: 902, status: deliveryStatus, orderType: 'DELIVERY', selfDelivery: true, deliveryHandoff: { pinRequired: true }, items: [] }, { id: 901, status: 'PENDING', orderType: 'PICKUP', selfDelivery: true, deliveryHandoff: null, placedAt: null, minutesAgo: 3, scheduledFor: null, nextActionAt: null, totalCents: 1600, tableLabel: null, dispatchProgress: null, awaitingPayment: false, canCancel: true, cancellationPayment: null, csaBox: null, items: [{ name: 'Masala Dosa', quantity: 2, modifiers: [], notes: '', person: '' }], note: '', giftMessage: '', priority: false }],
               completed: [],
               today: { orders: 1, grossCents: 1600, netCents: 1520 },
             },
@@ -253,6 +254,10 @@ describe('home kitchen and farmer native + web operator experience', () => {
           return { data: { ok: true } }
         if (path === '/api/manage/ammas-table/profile')
           return { data: { ok: true, prepTimeMinutes: 60, deliveryRadiusMeters: 3000 } }
+        if (path === '/api/merchant/orders/902/status') {
+          deliveryStatus = body.status
+          return { data: { orderId: 902, status: deliveryStatus } }
+        }
         if (path === '/api/merchant/orders/901/status')
           return { data: { orderId: 901, status: 'PROCESSING' } }
         return { data: {} }
@@ -265,6 +270,22 @@ describe('home kitchen and farmer native + web operator experience', () => {
       await hkScreen.waitFor(() => calls.some(c => c.path === '/api/merchant/orders/901/status'), 'home kitchen order advances')
       await hkScreen.settle()
 
+      const advance = () => hkScreen.byTestID('native-operator-advance-902')!
+      hkScreen.press(advance())
+      await hkScreen.waitFor(() => Boolean(hkScreen.byTestID('native-operator-pin-902')), 'restaurant delivery awaits the PIN')
+      await hkScreen.settle()
+      expect(advance().props.disabled).toBe(true)
+      hkScreen.type(hkScreen.byTestID('native-operator-pin-902')!, '0123')
+      await hkScreen.settle()
+      expect(hkScreen.byTestID('native-operator-pin-902')!.props.value).toBe('0123')
+      expect(advance().props.disabled).toBe(false)
+      hkScreen.press(advance())
+      await hkScreen.waitFor(() => deliveryStatus === 'DELIVERED', 'restaurant confirmed the handover')
+      await hkScreen.settle()
+      expect(calls.filter(call => call.path.endsWith('/902/status')).map(call => call.body)).toEqual([
+        { status: 'OUT_FOR_DELIVERY' },
+        { status: 'DELIVERED', pin: '0123' },
+      ])
       hkScreen.press(hkScreen.byTestID('native-operator-tab-menu')!)
       await hkScreen.waitFor(() => Boolean(hkScreen.byTestID('native-operator-item-toggle-101')), 'home kitchen dish toggle renders')
       hkScreen.press(hkScreen.byTestID('native-operator-item-toggle-101')!)

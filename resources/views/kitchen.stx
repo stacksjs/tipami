@@ -34,6 +34,8 @@ const clientStrings = JSON.stringify({
   'kitchen.complete_delivery': t('kitchen.complete_delivery'),
   'tracking.picked_up': t('tracking.picked_up'),
   'tracking.served': t('tracking.served'),
+  'courier.pin_invalid': t('courier.pin_invalid'),
+  'courier.pin_locked': t('courier.pin_locked'),
   'kitchen.update_failed': t('kitchen.update_failed'),
   'kitchen.untitled': t('kitchen.untitled'),
   'kitchen.reviews_waiting': t('kitchen.reviews_waiting'),
@@ -109,10 +111,10 @@ const canonicalPath = '/kitchen'
                     {{ t('studio.local_farm') }}
                   </span>
                 </div>
-                <p class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ board().business.name }}</p>
+                <p class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ board()?.business.name }}</p>
                 <h1 class="mt-1 font-semibold text-[clamp(1.9rem,4vw,2.6rem)] tracking-[-0.03em]">
-                  <span :if="board().business.isFarm">{{ t('manage.orders_and_boxes') }}</span>
-                  <span :if="!board().business.isFarm">{{ t('kitchen.orders') }}</span>
+                  <span :if="board()?.business.isFarm">{{ t('manage.orders_and_boxes') }}</span>
+                  <span :if="!board()?.business.isFarm">{{ t('kitchen.orders') }}</span>
                 </h1>
 
                 {{-- Only when there is something to switch to. --}}
@@ -142,22 +144,22 @@ const canonicalPath = '/kitchen'
               </div>
             </div>
 
-            <div :if="!board().business.isFarm || board().today.grossCents > 0" class="mt-6 console-stat-grid">
+            <div :if="!board()?.business.isFarm || (board()?.today.grossCents ?? 0) > 0" class="mt-6 console-stat-grid">
               <div class="console-stat-card">
                 <p class="font-medium text-[12px] web-text-ink-soft">{{ t('kitchen.cooking_now') }}</p>
-                <p class="mt-1 font-semibold tabular-nums text-[24px]" :class="board().active.length > 0 ? 'web-text-action' : ''">{{ board().active.length }}</p>
+                <p class="mt-1 font-semibold tabular-nums text-[24px]" :class="(board()?.active.length ?? 0) > 0 ? 'web-text-action' : ''">{{ board()?.active.length }}</p>
               </div>
               <div class="console-stat-card">
                 <p class="capitalize font-medium text-[12px] web-text-ink-soft">{{ t('kitchen.orders_word') }}</p>
-                <p class="mt-1 font-semibold tabular-nums text-[24px]">{{ board().today.orders }}</p>
+                <p class="mt-1 font-semibold tabular-nums text-[24px]">{{ board()?.today.orders }}</p>
               </div>
               <div class="console-stat-card">
                 <p class="capitalize font-medium text-[12px] web-text-ink-soft">{{ t('kitchen.gross') }}</p>
-                <p class="mt-1 font-semibold tabular-nums text-[24px]">{{ money(board().today.grossCents, board().business.currency) }}</p>
+                <p class="mt-1 font-semibold tabular-nums text-[24px]">{{ money(board()?.today.grossCents ?? 0, board()?.business.currency) }}</p>
               </div>
-              <a :href="'/earnings?party=business:' + board().business.id" class="hover:border-current transition-colors console-stat-card">
+              <a :href="'/earnings?party=business:' + board()?.business.id" class="hover:border-current transition-colors console-stat-card">
                 <p class="capitalize font-medium text-[12px] web-text-ink-soft">{{ t('kitchen.yours') }}</p>
-                <p class="mt-1 font-semibold tabular-nums text-[24px] web-text-mint-ink">{{ money(board().today.netCents, board().business.currency) }}</p>
+                <p class="mt-1 font-semibold tabular-nums text-[24px] web-text-mint-ink">{{ money(board()?.today.netCents ?? 0, board()?.business.currency) }}</p>
               </a>
             </div>
           </div>
@@ -167,15 +169,15 @@ const canonicalPath = '/kitchen'
 
           <section class="mt-8">
             <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">
-              <span :if="board().business.isFarm">{{ t('shares.packing_and_handoff') }}</span>
-              <span :if="!board().business.isFarm">{{ t('kitchen.cooking_now') }}</span>
+              <span :if="board()?.business.isFarm">{{ t('shares.packing_and_handoff') }}</span>
+              <span :if="!board()?.business.isFarm">{{ t('kitchen.cooking_now') }}</span>
             </h2>
 
             <p :if="boardError()" role="alert" class="mt-4 text-[14px] web-text-accent">{{ boardError() }}</p>
-            <p :if="board().active.length === 0" class="mt-4 text-[15px] web-text-ink-soft">{{ t('kitchen.nothing_waiting') }}</p>
+            <p :if="board()?.active.length === 0" class="mt-4 text-[15px] web-text-ink-soft">{{ t('kitchen.nothing_waiting') }}</p>
 
             <div class="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 mt-4">
-              <article :for="order in board().active" x-cloak :data-order-id="order.id" class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+              <article :for="order in board()?.active" x-cloak :data-order-id="order.id" class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
                 <div class="p-5 rounded-[calc(1.5rem-0.375rem)]">
                   <div class="flex gap-4 items-baseline justify-between">
                     <p class="font-semibold text-[15px]">
@@ -192,7 +194,7 @@ const canonicalPath = '/kitchen'
                   <p :if="order.scheduledFor" class="mt-3 font-medium text-[14px]">
                     <span :if="order.orderType === 'PICKUP'">{{ t('checkout.scheduled_for') }}</span>
                     <span :if="order.orderType === 'DELIVERY'">{{ t('checkout.courier_handoff') }}</span>
-                    <time :datetime="order.scheduledFor">{{ scheduledTimeLabel(order.scheduledFor, board().business.timeZone) }}</time>
+                    <time :datetime="order.scheduledFor">{{ scheduledTimeLabel(order.scheduledFor, board()?.business.timeZone ?? 'UTC') }}</time>
                   </p>
 
                   <div :if="order.csaBox" class="mt-3">
@@ -226,18 +228,25 @@ const canonicalPath = '/kitchen'
                     <DeliveryInstructionPhotos :photos="order.deliveryHandoff.instructionPhotos" :guide="order.deliveryHandoff.guidePhoto" />
                   </section>
 
+                  <label :if="needsPin(order)" class="block mt-4 text-[14px]">
+                    <span class="block font-semibold">{{ t('track_support.handover_pin') }}</span>
+                    {{ t('courier.pin_hint') }}
+                    <input type="text" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" class="mt-2 tabular-nums checkout-input" :value="pins()[order.id] || ''" @input="pins.set({ ...pins(), [order.id]: $event.target.value })">
+                    <span role="alert" class="block web-text-accent">{{ pinErrors()[order.id] || '' }}</span>
+                  </label>
                   <div class="flex flex-wrap gap-2 items-center mt-4 pt-4 border-t web-border-line">
                     <button
                       :if="nextStep(order)"
-                      @click="advance(order.id, nextStep(order).to)"
+                      :disabled="needsPin(order) && !pinReady(order.id)"
+                      @click="advance(order.id, nextStep(order)?.to)"
                       class="storefront-cta storefront-cta-small"
-                    >{{ nextStep(order).label }}</button>
+                    >{{ nextStep(order)?.label }}</button>
 
                     <span :if="order.awaitingSettlement" role="status" class="text-[13px] web-text-ink-soft">{{ t('kitchen.waiting_settlement') }}</span>
                     <span :if="order.awaitingPayment && !order.awaitingSettlement" role="status" class="text-[13px] web-text-ink-soft">{{ t('kitchen.waiting_payment') }}</span>
                     <span :if="!order.awaitingPayment && order.nextActionAt" class="text-[13px] web-text-ink-soft">
                       <span>{{ t('kitchen.scheduled_wait') }}</span>
-                      <time :datetime="order.nextActionAt">{{ scheduledTimeLabel(order.nextActionAt, board().business.timeZone) }}</time>
+                      <time :datetime="order.nextActionAt">{{ scheduledTimeLabel(order.nextActionAt, board()?.business.timeZone ?? 'UTC') }}</time>
                     </span>
                     <span :if="!order.awaitingPayment && !order.nextActionAt && !nextStep(order) && !order.dispatchProgress" class="text-[13px] web-text-ink-soft">{{ t('kitchen.waiting_handover') }}</span>
                     <span :if="order.dispatchProgress === 'waiting'" class="text-[13px] web-text-ink-soft">{{ t('kitchen.courier_waiting') }}</span>
@@ -249,24 +258,24 @@ const canonicalPath = '/kitchen'
 
                     <button :if="order.canCancel" type="button" @click="askCancellation(order)" class="px-4 py-2 text-[13px] rounded-full duration-500 transition-all web-bordered-panel web-text-ink-soft">{{ t('marketplace.cancel_delivery') }}</button>
 
-                    <span :if="!order.csaBox" class="ml-auto tabular-nums text-[13px] web-text-ink-soft">{{ money(order.totalCents, board().business.currency) }}</span>
+                    <span :if="!order.csaBox" class="ml-auto tabular-nums text-[13px] web-text-ink-soft">{{ money(order.totalCents, board()?.business.currency) }}</span>
                   </div>
                 </div>
               </article>
             </div>
           </section>
 
-          <section :if="board().completed.length > 0" class="mt-12">
+          <section :if="(board()?.completed.length ?? 0) > 0" class="mt-12">
             <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('kitchen.done') }}</h2>
             <ul class="mt-4 space-y-2 text-[14px]">
-              <li :for="order in board().completed" x-cloak class="flex gap-4 justify-between">
+              <li :for="order in board()?.completed" x-cloak class="flex gap-4 justify-between">
                 <div>
                   <span>#{{ order.id }} <span class="web-text-ink-soft">{{ statusLabel(order) }}</span></span>
                   <p :if="order.cancellationPayment === 'pending'" class="mt-1 text-[13px] web-text-ink-soft">{{ t('marketplace.payment_check_pending') }}</p>
                   <p :if="order.cancellationPayment === 'review'" class="mt-1 text-[13px] web-text-ink-soft">{{ t('marketplace.payment_check_review') }}</p>
                   <p :if="order.cancellationPayment === 'refunded'" class="mt-1 text-[13px] web-text-ink-soft">{{ t('kitchen.payment_refunded') }}</p>
                 </div>
-                <span :if="!order.csaBox" class="tabular-nums web-text-ink-soft">{{ money(order.totalCents, board().business.currency) }}</span>
+                <span :if="!order.csaBox" class="tabular-nums web-text-ink-soft">{{ money(order.totalCents, board()?.business.currency) }}</span>
                 <span :if="order.csaBox" class="text-[13px] web-text-ink-soft">{{ order.csaBox.planName }}</span>
               </li>
             </ul>
@@ -326,13 +335,15 @@ const canonicalPath = '/kitchen'
 
     <script client>
       import { say } from '../functions/i18n'
+      import type { BoardOrder, MerchantBoard } from '../../app/Actions/Merchant/board'
+      import type { MeState } from '../functions/session'
       import { scheduledTimeLabel } from '../lib/order-time'
-      import { apiGet, authToken, me, money, send } from '../functions/session'
+      import { ACCOUNT_CHANGED, apiGet, authToken, me, money, send } from '../functions/session'
 
       const slug = state('')
 
       /* Who is signed in, and what they run; see functions/session.ts. */
-      const mine = state([])
+      const mine = state<MeState['businesses']>([])
       const signedIn = state(false)
       const denied = state(false)
 
@@ -340,31 +351,40 @@ const canonicalPath = '/kitchen'
       const allowed = derived(() => Boolean(board()))
 
       /* Where the chooser in partials/operator-empty points. */
-      function operatorLink(slug) {
+      function operatorLink(slug: string) {
         return `/kitchen?business=${encodeURIComponent(slug)}`
       }
-      const board = state(null)
+      const board = state<MerchantBoard | null>(null)
       const boardError = state('')
-      const cancelDialog = useRef('cancelDialog')
-      const cancelOrderId = state(null)
+      const pins = state<Record<number, string>>({})
+      const pinErrors = state<Record<number, string>>({})
+      const needsPin = (order: BoardOrder | undefined) => order?.status === 'OUT_FOR_DELIVERY' && order.deliveryHandoff?.pinRequired
+      const pinReady = (id: number) => /^[0-9]{4}$/.test(pins()[id] || '')
+      useEventListener('blur', () => pins.set({}))
+      useEventListener(ACCOUNT_CHANGED, () => {
+        pins.set({})
+        pinErrors.set({})
+      })
+      const cancelDialog = useRef<HTMLDialogElement>('cancelDialog')
+      const cancelOrderId = state<number | null>(null)
       const cancelError = state('')
       const cancelling = state(false)
       const refreshTimer = useTimeout(() => { void load() }, 8000)
       refreshTimer.stop()
-      const reviews = state([])
+      const reviews = state<Array<{ id: number, title: string, authorName: string, rating: number, body: string, ownerResponse?: string }>>([])
       const loading = state(true)
-      const replies = state({})
+      const replies = state<Record<number, string>>({})
       const replyError = state('')
       const erroredReview = state(0)
 
       const unanswered = derived(() => reviews().filter(review => !review.ownerResponse))
 
-      const NEXT = {
+      const NEXT: Record<string, { to: string, label: string }> = {
         PENDING: { to: 'PROCESSING', label: say('kitchen.start_cooking', 'Start cooking') },
         PROCESSING: { to: 'SHIPPED', label: say('kitchen.ready', 'Ready') },
       }
 
-      function nextStep(order) {
+      function nextStep(order: BoardOrder) {
         if (order.awaitingPayment || order.nextActionAt)
           return null
 
@@ -399,7 +419,7 @@ const canonicalPath = '/kitchen'
         * lowercased and de-underscored - is the fallback, which is what this
         * function used to do for every value.
         */
-      function readable(value) {
+      function readable(value: unknown) {
         return String(value ?? '').toLowerCase().replace(/_/g, ' ')
       }
 
@@ -412,7 +432,7 @@ const canonicalPath = '/kitchen'
        * Under an hour stays in minutes; past it hours lead, and past two days,
        * days. `h` and `d` are the unit symbols in every language served here.
        */
-      function minutesAgo(minutes) {
+      function minutesAgo(minutes: number) {
         const whole = Math.max(0, Math.round(Number(minutes) || 0))
 
         if (whole >= 2880)
@@ -421,17 +441,17 @@ const canonicalPath = '/kitchen'
         if (whole >= 60) {
           const rest = whole % 60
 
-          return Math.floor(whole / 60) + ' h' + (rest ? ' ' + say('kitchen.minutes_ago', '{minutes} min').replace('{minutes}', rest) : '')
+          return Math.floor(whole / 60) + ' h' + (rest ? ' ' + say('kitchen.minutes_ago', '{minutes} min').replace('{minutes}', String(rest)) : '')
         }
 
-        return say('kitchen.minutes_ago', '{minutes} min').replace('{minutes}', whole)
+        return say('kitchen.minutes_ago', '{minutes} min').replace('{minutes}', String(whole))
       }
 
-      function orderTypeLabel(value) {
+      function orderTypeLabel(value: string) {
         return say('order.' + String(value ?? '').toLowerCase(), readable(value))
       }
 
-      function statusLabel(order) {
+      function statusLabel(order: BoardOrder) {
         if (order.status === 'DELIVERED' && order.orderType === 'PICKUP')
           return say('tracking.picked_up', 'Picked up')
 
@@ -441,7 +461,7 @@ const canonicalPath = '/kitchen'
         return say('status.' + String(order.status ?? '').toLowerCase(), readable(order.status))
       }
 
-      function stars(rating) {
+      function stars(rating: number) {
         return '★'.repeat(Number(rating) || 0)
       }
 
@@ -490,11 +510,13 @@ const canonicalPath = '/kitchen'
           const response = await apiGet(`/api/merchant/${encodeURIComponent(asked)}/board`)
           if (!isCurrent())
             return
-          const data = response.ok ? (await response.json().catch(() => ({}))).data ?? null : null
+          const data: MerchantBoard | null = response.ok ? (await response.json().catch(() => ({}))).data ?? null : null
           if (!isCurrent())
             return
 
           denied.set(response.status === 401 || response.status === 403)
+          const activePins = data?.active.filter(needsPin).map(order => order.id) || []
+          pins.set(Object.fromEntries(Object.entries(pins()).filter(([id]) => activePins.includes(Number(id)))))
           board.set(data)
           loading.set(false)
 
@@ -516,7 +538,7 @@ const canonicalPath = '/kitchen'
         }
       }
 
-      async function loadReviews(businessSlug) {
+      async function loadReviews(businessSlug: string) {
         try {
           const response = await fetch(`/api/businesses/${encodeURIComponent(businessSlug)}/reviews`)
           if (!disposed && response.ok)
@@ -525,13 +547,13 @@ const canonicalPath = '/kitchen'
         catch {}
       }
 
-      function askCancellation(order) {
+      function askCancellation(order: BoardOrder) {
         cancelOrderId.set(order.id)
         cancelError.set('')
         cancelDialog.current?.showModal()
       }
 
-      function onCancelDialog(event) {
+      function onCancelDialog(event: Event) {
         if (cancelling())
           event.preventDefault()
       }
@@ -556,17 +578,28 @@ const canonicalPath = '/kitchen'
         }
       }
 
-      async function advance(orderId, status, errorSignal = boardError) {
-        if (advancingOrders.has(orderId))
+      async function advance(orderId: number, status: string | undefined, errorSignal = boardError) {
+        if (!status || advancingOrders.has(orderId))
           return false
+        const required = status === 'DELIVERED' && needsPin(board()?.active.find(order => order.id === orderId))
+        if (required && !pinReady(orderId))
+          return false
+        const body = required ? { status, pin: pins()[orderId] } : { status }
+        pins.set({ ...pins(), [orderId]: '' })
+        pinErrors.set({ ...pinErrors(), [orderId]: '' })
         advancingOrders.add(orderId)
         errorSignal.set('')
 
         try {
-          const response = await send(`/api/merchant/orders/${orderId}/status`, { status })
+          const response = await send(`/api/merchant/orders/${orderId}/status`, body)
 
           if (!response.ok) {
             const data = await response.json().catch(() => ({}))
+            if (data.code === 'handover_pin_invalid' || data.code === 'handover_pin_locked') {
+              const key = data.code === 'handover_pin_locked' ? 'courier.pin_locked' : 'courier.pin_invalid'
+              pinErrors.set({ ...pinErrors(), [orderId]: say(key, data.message) })
+              return false
+            }
             errorSignal.set(data.message || say('kitchen.update_failed', 'Could not update the order. Try again.'))
             return false
           }
@@ -583,7 +616,7 @@ const canonicalPath = '/kitchen'
         }
       }
 
-      async function reply(reviewId) {
+      async function reply(reviewId: number) {
         if (replyingReviews.has(reviewId))
           return
         replyingReviews.add(reviewId)

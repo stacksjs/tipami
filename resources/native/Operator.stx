@@ -71,6 +71,14 @@ const isFarm = derived(() => biz()?.type === 'farm')
 const isHomeKitchen = derived(() => biz()?.type === 'home_kitchen')
 const activeItems = derived(() => (manage()?.items ?? []).filter(item => !item.archived))
 const openDays = derived(() => (manage()?.hours ?? []).filter(day => !day.isClosed).map(day => day.dayOfWeek))
+const pins = state<Record<number, string>>({})
+const pinErrors = state<Record<number, string>>({})
+const needsPin = (order: BoardOrder) => order.status === 'OUT_FOR_DELIVERY' && Boolean(order.deliveryHandoff?.pinRequired)
+function enterPin(id: number, value: string | { text?: string }) {
+  pins.set({ ...pins(), [id]: typeof value === 'string' ? value : value.text ?? '' })
+}
+
+const pinReady = (id: number) => /^[0-9]{4}$/.test(pins()[id] || '')
 const activeOrders = derived(() => board()?.active ?? [])
 
 const roleBadge = derived(() => {
@@ -178,8 +186,10 @@ function nextOrderAction(order: BoardOrder): { status: string, label: string } |
     if (order.orderType === 'DINE_IN')
       return { status: 'DELIVERED', label: copy.t('studio.served') }
     if (order.selfDelivery)
-      return { status: 'DELIVERED', label: copy.t('studio.delivered') }
+      return { status: 'OUT_FOR_DELIVERY', label: copy.t('kitchen.send_delivery') }
   }
+  if (order.selfDelivery && order.status === 'OUT_FOR_DELIVERY')
+    return { status: 'DELIVERED', label: copy.t('studio.delivered') }
   return null
 }
 
@@ -475,14 +485,24 @@ async function invitePartnerRestaurant() {
 async function advanceBoardOrder(order: BoardOrder) {
   const action = nextOrderAction(order)
   const session = operatorSession
-  if (!action || !session || working())
+  if (!action || !session || working() || (needsPin(order) && !pinReady(order.id)))
     return
+  const body = needsPin(order) ? { status: action.status, pin: pins()[order.id] } : { status: action.status }
+  pins.set({ ...pins(), [order.id]: '' })
+  pinErrors.set({ ...pinErrors(), [order.id]: '' })
   working.set(true)
   error.set('')
   notice.set('')
   try {
-    const res = await session.send(`/api/merchant/orders/${order.id}/status`, 'POST', { status: action.status })
+    const res = await session.send(`/api/merchant/orders/${order.id}/status`, 'POST', body)
+    if (session !== operatorSession)
+      return
     if (!res.ok) {
+      if (res.body?.code === 'handover_pin_invalid' || res.body?.code === 'handover_pin_locked') {
+        const key = res.body.code === 'handover_pin_locked' ? 'courier.pin_locked' : 'courier.pin_invalid'
+        pinErrors.set({ ...pinErrors(), [order.id]: copy.t(key) })
+        return
+      }
       error.set(String(res.body?.message || 'Could not update order status.'))
       return
     }
@@ -702,12 +722,21 @@ onMount(() => {
   const unsubParams = craft.route.onParams((params) => {
     const next = String(params?.slug ?? '')
     if (next && next !== activeSlug()) {
+      pins.set({})
+      pinErrors.set({})
       activeSlug.set(next)
       void load()
     }
   })
   const unsubAppear = craft.navigation.onAppear(() => { void load(true) })
+  const unsubDisappear = craft.navigation.onDisappear(() => pins.set({}))
+  const unsubState = craft.lifecycle.onStateChange((state) => {
+    if (state !== 'active')
+      pins.set({})
+  })
   const unsubSession = onNativeSessionChange(craft, () => {
+    pins.set({})
+    pinErrors.set({})
     loadVersion++
     operatorSession = null
     manage.set(null)
@@ -720,6 +749,8 @@ onMount(() => {
     active = false
     unsubParams()
     unsubAppear()
+    unsubDisappear()
+    unsubState()
     unsubSession()
   }
 })
@@ -874,9 +905,14 @@ onMount(() => {
           <Text :show="order.note" :class="ui.subtitle" :text="'Note: ' + order.note" />
           <Text :class="ui.caption" :text="order.status + ' · ' + order.minutesAgo + ' min ago'" />
           <Text :show="order.awaitingPayment" :class="ui.subtitle" :text="copy.t(order.awaitingSettlement ? 'kitchen.waiting_settlement' : 'kitchen.waiting_payment')" />
+          <View :if="needsPin(order)" class="gap-2">
+            <Text :class="ui.subtitle" :text="copy.t('courier.pin_hint')" />
+            <TextInput :class="ui.input" :accessibilityLabel="copy.t('track_support.handover_pin')" keyboardType="number-pad" maxLength="4" :value="pins()[order.id] || ''" @input="enterPin(order.id, $event)" :testID="'native-operator-pin-' + order.id" />
+            <Text :show="pinErrors()[order.id]" :class="ui.body" :text="pinErrors()[order.id] || ''" />
+          </View>
           <Button
             :show="Boolean(nextOrderAction(order))"
-            :disabled="working()"
+            :disabled="working() || (needsPin(order) && !pinReady(order.id))"
             :testID="'native-operator-advance-' + order.id"
             :class="ui.action"
             :title="nextOrderAction(order)?.label || ''"

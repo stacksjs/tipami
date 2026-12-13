@@ -2141,6 +2141,7 @@ describe('native buyer changes', () => {
         if (body.promoCode && refusePromo)
           return status(422, { message: 'That code has been used up.', code: 'promo_invalid' })
         return { data: {
+          dropoffPinRequired: true,
           subtotalCents: 2000, discountCents: body.promoCode ? 200 : 0, undiscountedTotalCents: 2500, deliveryFeeCents: 300,
           priorityFeeCents: body.deliverySpeed === 'priority' ? 299 : 0, tipCents: body.tipCents ?? 0, storeTipCents: body.storeTipCents ?? 0,
           totalCents: 2399 + (body.tipCents ?? 0) + (body.storeTipCents ?? 0),
@@ -2177,6 +2178,8 @@ describe('native buyer changes', () => {
       expect(screen.byTestID('native-checkout-was')?.children).toContain('$25.00')
       expect(screen.byTestID('native-checkout-was')?.style.display).not.toBe('none')
       expect(screen.byTestID('native-checkout-pay-row')).toBeTruthy()
+      expect(screen.byTestID('native-checkout-pin')).toBeDefined()
+      expect(screen.texts()).toContain('Meet your courier in person. You’ll find a 4-digit PIN in order tracking when your order is on the way.')
       // The order summary starts folded and opens to the lines.
       expect(screen.byTestID('native-checkout-summary-lines')?.style.display).toBe('none')
       expect(screen.texts()).toContain('2 items · Fixture Kitchen')
@@ -2802,7 +2805,15 @@ describe('live native order tracking', () => {
         if (module === 'SecureStorage' && method === 'get' && args[0] === 'tipami.visitor')
           return 'nativetrackingfixture'
       },
-      api: () => ({ data: { status: orderStatus, orderType: 'DELIVERY', business: { name: 'Fixture Kitchen' } } }),
+      api: path => path.startsWith('/api/orders/track/')
+        ? { data: {
+            status: orderStatus,
+            orderType: 'DELIVERY',
+            business: { name: 'Fixture Kitchen' },
+            handoff: { mine: true },
+            dropoffPinCode: orderStatus === 'OUT_FOR_DELIVERY' ? '0428' : undefined,
+          } }
+        : { data: [] },
     })
     const snapshotPath = `GET /api/orders/track/${firstCode}`
     const snapshotCount = () => screen.requests.filter(request => request === snapshotPath).length
@@ -2825,8 +2836,10 @@ describe('live native order tracking', () => {
       orderStatus = 'OUT_FOR_DELIVERY'
       current.end()
       await screen.waitFor(() => screen.streams.length === 2 && screen.texts().includes('On the way'), 'reconnect reads through a missed change')
+      expect(screen.texts()).toContain('0428')
       screen.background()
       await screen.waitFor(() => !screen.streams.some(stream => stream.open), 'backgrounding tracking closes its stream')
+      expect(screen.texts()).not.toContain('0428')
       screen.resume()
       await screen.waitFor(() => screen.streams.length === 3 && screen.streams[2]!.open, 'foregrounding tracking reconnects once')
 
@@ -2837,6 +2850,7 @@ describe('live native order tracking', () => {
       orderStatus = 'DELIVERED'
       screen.streams[3]!.write(changed)
       await screen.waitFor(() => screen.texts().includes('Delivered') && !screen.streams.some(stream => stream.open), 'delivery ends the subscription')
+      expect(screen.texts()).not.toContain('0428')
       expect(announced).toEqual(['Being prepared', 'On the way', 'Delivered'])
       expect(screen.mutationErrors).toEqual([])
     }

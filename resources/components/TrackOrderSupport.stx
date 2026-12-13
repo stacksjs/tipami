@@ -269,8 +269,8 @@ effect(() => {
 <template>
   <div id="order-help" class="mt-6 space-y-4">
     {{-- 4-digit dropoff PIN when order requires handover verification --}}
-    <section :if="order()?.dropoffPinCode" class="p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
-      <div class="flex gap-3 items-center justify-between">
+    <section :if="mine() && order()?.dropoffPinCode" class="p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
+      <div class="flex flex-wrap gap-3 items-center justify-between">
         <div>
           <p class="font-medium text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('track_support.handover_pin') }}</p>
           <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('track_support.handover_pin_hint') }}</p>

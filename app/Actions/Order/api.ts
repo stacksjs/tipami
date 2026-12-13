@@ -3,6 +3,7 @@ import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { NO_CHANGES, trackingChangesFor } from './adjustments'
 import { arrivalWindow } from './arrival-window'
 import { cancellationRefundTenders } from './cancel'
+import { isMerchantDelivery } from './merchant-delivery'
 import { orderHandoff, publicHandoff } from './handoff'
 import { scheduledHandoff } from './order-times'
 import { placeOrder, previewOrder } from './place'
@@ -184,7 +185,8 @@ export async function trackOrder(token: string, buyer?: { visitorToken: unknown,
   const cancellationRefund = own && tracked.cancellationId
     ? await cancellationRefundTenders(tracked.orderId, tracked.cancellationId)
     : null
-  const seen = { ...snapshot, cancellationRefund, ...changeDetails, rateable, ratePath: own && rateable ? ratePathFor(token) : null }
+  const dropoffPinCode = own ? tracked.dropoffPinCode : undefined
+  const seen = { ...snapshot, dropoffPinCode, cancellationRefund, ...changeDetails, rateable, ratePath: own && rateable ? ratePathFor(token) : null }
   if (own)
     return seen
 
@@ -234,7 +236,7 @@ async function readTrackedOrder(token: string) {
 
   const [business] = await db.unsafe(`
     SELECT businesses.name, businesses.slug, businesses.address, businesses.city,
-      businesses.latitude, businesses.longitude, businesses.is_partner, markets.timezone
+      businesses.latitude, businesses.longitude, businesses.is_partner, businesses.self_delivery, markets.timezone
     FROM orders
     JOIN businesses ON businesses.id = orders.business_id
     LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
@@ -313,6 +315,9 @@ async function readTrackedOrder(token: string) {
   const leg = engine && from && to && openStop ? { id: openStop.id, from, to, ...engine } : null
 
   const delivered = order.order_type === 'DELIVERY'
+  const handingOver = isMerchantDelivery(order, business?.self_delivery)
+    ? isActive && order.status === 'OUT_FOR_DELIVERY'
+    : delivered && openStop?.type === 'dropoff'
   const items = await db.selectFrom('order_items')
     .leftJoin('products', 'products.id', '=', 'order_items.product_id')
     .where('order_items.order_id', '=', Number(order.id))
@@ -329,7 +334,8 @@ async function readTrackedOrder(token: string) {
     priority: order.delivery_speed === 'priority',
     delivery: delivered
       ? {
-          dropoffOption: order.dropoff_option === 'hand' ? 'hand' : 'door',
+          ...(order.dropoff_pin_code ? { pinRequired: true } : {}),
+          dropoffOption: order.dropoff_pin_code || order.dropoff_option === 'hand' ? 'hand' : 'door',
           instructions: String(order.delivery_instructions ?? ''),
           phone: String(order.contact_phone ?? ''),
           // Until it is in somebody's hands, the buyer can still say which door.
@@ -399,6 +405,10 @@ async function readTrackedOrder(token: string) {
   }
   return {
     snapshot,
+    // Keep the code out of shared snapshots, notifications and completed orders.
+    dropoffPinCode: handingOver && order.dropoff_pin_code
+      ? String(order.dropoff_pin_code)
+      : undefined,
     leg,
     customerId: order.customer_id == null ? null : Number(order.customer_id),
     orderId: Number(order.id),
@@ -432,7 +442,7 @@ export async function updateTrackedDelivery(token: string, buyer: { visitorToken
     const order = await db.selectFrom('orders').where('tracking_token', '=', token).select(['id']).executeTakeFirst() as { id: number }
 
     await db.updateTable('orders').set({
-      dropoff_option: details.dropoffOption,
+      dropoff_option: tracked.delivery.pinRequired ? 'hand' : details.dropoffOption,
       delivery_instructions: details.deliveryInstructions,
       contact_phone: details.contactPhone,
     } as never).where('id', '=', Number(order.id)).execute()

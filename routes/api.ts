@@ -828,10 +828,10 @@ route.post('/merchant/orders/{id}/status', async (request: any) => {
     return refuse(viewer)
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const result = await advanceOrder(orderId, String(body?.status ?? ''), viewer.id)
+  const result = await advanceOrder(orderId, String(body?.status ?? ''), viewer.id, undefined, body?.pin)
 
   if (!result.ok)
-    return response.json({ message: result.code === 'tab_closed' ? t('kitchen.cancel_tab_closed') : result.reason }, 422)
+    return response.json({ code: result.code, message: result.code === 'tab_closed' ? t('kitchen.cancel_tab_closed') : result.reason }, 422)
 
   await publishTrackingChange(orderId)
   return response.json({ data: { orderId, status: result.status } })
@@ -1064,7 +1064,7 @@ route.post('/courier/stops/{id}/{action}', async (request: any) => {
       if (current.type === 'dropoff' && current.order_id != null) {
         const pinCheck = await verifyDropoffPin(Number(current.order_id), body?.pin ?? body?.dropoffPin)
         if (!pinCheck.ok)
-          return { reply: response.json({ message: pinCheck.reason ?? 'Invalid dropoff PIN.' }, 422), dispatch: false }
+          return { reply: response.json({ code: pinCheck.locked ? 'handover_pin_locked' : 'handover_pin_invalid', message: pinCheck.reason ?? 'Invalid dropoff PIN.' }, 422), dispatch: false }
       }
 
       const stop = await tracking.completeStop(stopId, String(body?.notes ?? '') || undefined)

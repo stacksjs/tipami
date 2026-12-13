@@ -8,6 +8,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import type { CourierFix } from '../../resources/functions/courier-recording'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
 import { acceptanceCopy } from './android-checkout'
+import { fixturePin, requireHandoverPin } from './handover-fixture'
 import { openIosDestination } from './ios-navigation'
 
 const foreground = [34.0257, -118.4917] as const
@@ -116,8 +117,18 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
   ]
   const selectLanguage: SimulatorStep[] = locale === 'en' ? [] : [
     { command: 'tapid', text: `native-language-${locale}` },
+    { command: 'expectexact', text: copy.t('native.account.language_selected', { language: language.label }), seconds: 20 },
     { command: 'labelid', id: `native-language-${locale}`, text: copy.t('native.account.language_selected', { language: language.label }) },
   ]
+  const handover: SimulatorStep[] = []
+  if (locale === 'de') {
+    requireHandoverPin(code)
+    handover.push(
+      { command: 'scrollto', text: 'native-courier-pin' },
+      { command: 'typeid', id: 'native-courier-pin', text: fixturePin },
+      { command: 'scrollto', text: handedOver },
+    )
+  }
   const steps: SimulatorStep[] = [
     ...openIosDestination(acceptanceCopy('en').t('nav.account'), fromHome),
     { command: 'expectid', text: 'native-account-scroll' },
@@ -163,6 +174,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
     { command: 'expectexact', text: onMyWay, seconds: 35 },
     { command: 'tapexact', text: onMyWay },
     { command: 'expectexact', text: handedOver, seconds: 35 },
+    ...handover,
     { command: 'tapexact', text: handedOver },
     { command: 'exec', name: 'courier-handoff' },
     { command: 'openurl', url: `tipami://track?code=${code}` },

@@ -13,6 +13,7 @@ import { placeViewModel } from '../../app/Actions/Business/place-view'
 import { translateFor } from '../../app/Actions/Locale/translate'
 import { demoKitchenRoster, seedDemoKitchenAccess } from '../../app/Actions/Merchant/demo-kitchen-access'
 import type { CourierVehicleType } from '../../app/Actions/Courier/vehicle-type'
+import { resetDropoffPinAttemptsForTests } from '../../app/Actions/Delivery/phone-mask'
 import { farmDate } from '../../app/Actions/Csa/calendar'
 import { viewerFor } from '../../app/Actions/Account/access'
 import type { MerchantConnectProvider } from '../../app/Actions/Payment/merchant-connect'
@@ -2235,14 +2236,66 @@ describe('what a signed-in stranger still may not do', () => {
     }
   }, 30_000)
 
+  test('PIN handover is private to the buyer during the active drop-off', async () => {
+    const { orderId, headers, pickup, dropoff, courierPath, trackingPath } = await deliveryWithCourier()
+    const guest = { 'x-visitor': 'pinbuyer123456789012345' }
+    const [buyer] = database.seed('customers', [{ name: 'Buyer', email: `visitor-${guest['x-visitor']}@demo.tipami.invalid`, avatar: '' }])
+    database.connection().run("UPDATE orders SET customer_id = ?, dropoff_pin_code = '0123' WHERE id = ?", [buyer!, orderId])
+    const read = async (identity = {}) => (await get(trackingPath, identity)).body.data
+    expect((await read(guest)).dropoffPinCode).toBeUndefined()
+    for (const step of [`${pickup}/start`, `${pickup}/complete`, `${dropoff}/start`])
+      expect((await post(step, {}, headers)).status).toBe(200)
+    expect((await read(guest)).dropoffPinCode).toBe('0123')
+    for (const identity of [{}, headers, { 'x-visitor': 'anotherbuyer1234567890' }])
+      expect((await read(identity)).dropoffPinCode).toBeUndefined()
+    const email = 'pinowner@example.invalid'
+    const account = { authorization: `Bearer ${await signIn([], email)}` }
+    database.connection().run('UPDATE customers SET user_id = (SELECT id FROM users WHERE email = ?) WHERE id = ?', [email, buyer!])
+    expect((await read(guest)).dropoffPinCode).toBeUndefined()
+    expect((await read(account)).dropoffPinCode).toBe('0123')
+    const run = (await get(courierPath, headers)).body.data.current
+    expect(run).toMatchObject({ dropoffPinRequired: true, dropoffOption: 'hand' })
+    expect(run.dropoffPinCode).toBeUndefined()
+    for (const pin of ['01a23', '9999']) {
+      const rejected = await post(`${dropoff}/complete`, { pin }, headers)
+      expect(rejected.status).toBe(422)
+      expect(rejected.body.code).toBe('handover_pin_invalid')
+    }
+    expect((await post(`${dropoff}/complete`, { pin: '0123' }, headers)).status).toBe(200)
+    expect((await read(account)).dropoffPinCode).toBeUndefined()
+  })
+
+  test('PIN handover locks on the fifth mismatch and never completes or pays the courier', async () => {
+    const { headers, orderId, pickup, dropoff, courierPath } = await deliveryWithCourier()
+    database.connection().run("UPDATE orders SET dropoff_pin_code = '0791' WHERE id = ?", [orderId])
+    try {
+      for (const step of [`${pickup}/start`, `${pickup}/complete`, `${dropoff}/start`])
+        expect((await post(step, {}, headers)).status).toBe(200)
+      for (let attempt = 1; attempt <= 6; attempt++) {
+        const result = await post(`${dropoff}/complete`, { pin: attempt === 6 ? '0791' : '0000' }, headers)
+        expect(result.status).toBe(422)
+        expect(result.body.code).toBe(attempt < 5 ? 'handover_pin_invalid' : 'handover_pin_locked')
+      }
+      expect((await get(courierPath, headers)).body.data).toMatchObject({
+        current: { type: 'dropoff', dropoffPinRequired: true },
+        earnings: { deliveries: 0 },
+      })
+    }
+    finally {
+      resetDropoffPinAttemptsForTests()
+    }
+  })
+
   test('native courier goes online, accepts an offer, and completes both stops through the router', async () => {
-    const { courierId, trackingToken, token } = await courierDeliveryFixture('offline')
+    const { courierId, trackingToken, token, orderId } = await courierDeliveryFixture('offline')
+    database.connection().run("UPDATE orders SET dropoff_pin_code = '0428' WHERE id = ?", [orderId!])
     const origin = 'https://tipami.example.invalid'
     const sessionKey = `tipami.session:${origin}`
     const credentials: Record<string, string> = { [sessionKey]: token, 'tipami.visitor': 'nativecouriertest1289' }
     let locationJournal: unknown = null
     let locationAllowed = false
     let offersJournal: unknown = null
+    const announced: string[] = []
     let consoleReads = 0
     let tickConsole: (() => void) | undefined
     const pollHandle = -5_000
@@ -2258,6 +2311,7 @@ describe('what a signed-in stranger still may not do', () => {
       platform: 'android',
       sessionTokenKey: sessionKey,
       secureStorage: credentials,
+      craft: { accessibility: { async announce(text: string) { announced.push(text) } } },
       globals: {
         setInterval(callback: () => void, delay: number) {
           if (delay !== 5_000)
@@ -2409,9 +2463,28 @@ describe('what a signed-in stranger still may not do', () => {
       await tap('native-courier-advance', 'On my way')
       await tap('native-courier-advance', 'Picked it up')
       await tap('native-courier-advance', 'On my way')
+      const input = () => screen.byTestID('native-courier-pin')
+      await screen.waitFor(() => Boolean(input()), 'PIN required at handover')
+      await screen.settle()
+      screen.type(input()!, '042')
+      expect(screen.byTestID('native-courier-advance')?.props.disabled).toBe(true)
+      screen.type(input()!, '0429')
+      await tap('native-courier-advance', 'Handed it over')
+      await screen.waitFor(() => screen.texts().includes(translateFor('courier.pin_invalid', 'en')), 'incorrect PIN')
+      await screen.settle()
+      screen.type(input()!, '0428')
+      screen.disappear()
+      screen.appear()
+      await screen.settle()
+      expect(screen.byTestID('native-courier-advance')?.props.disabled).toBe(true)
+      screen.type(input()!, '0428')
       await tap('native-courier-advance', 'Handed it over')
       await screen.waitFor(() => screen.texts().includes('1 completed delivery'), 'completed courier run', 4_000)
 
+      expect(announced.filter(text => text === translateFor('courier.pin_hint', 'en'))).toHaveLength(1)
+      expect(announced).toContain(translateFor('courier.pin_invalid', 'en'))
+      expect(announced).toContain('Delivered')
+      expect(announced.join(' ')).not.toContain('0428')
       expect((await get(`/orders/track/${trackingToken}`)).body.data.status).toBe('DELIVERED')
       const console = (await get(`/courier/${courierId}/console`, { authorization: `Bearer ${token}` })).body.data
       expect(console).toMatchObject({ current: null, remaining: [], earnings: { deliveries: 1 } })

@@ -103,7 +103,7 @@ export interface PlaceOrderInput {
 
 type CheckoutPricing = ReturnType<typeof priceOrder> & { walletCreditAppliedCents?: number, cashDueCents?: number, loyaltyRewardAppliedCents?: number, autonomousDelivery?: boolean }
 
-export type CheckoutQuotePricing = CheckoutPricing & { walletCreditAvailableCents?: number, walletCreditUsableCents?: number, loyaltyRewardAvailableCents?: number }
+export type CheckoutQuotePricing = CheckoutPricing & { dropoffPinRequired?: boolean, walletCreditAvailableCents?: number, walletCreditUsableCents?: number, loyaltyRewardAvailableCents?: number }
 
 export interface PlacedOrder {
   ok: true
@@ -172,6 +172,7 @@ export async function previewOrder(input: PlaceOrderInput, now?: Date): Promise<
     return { ok: false, reason: t('checkout.wallet_credit_amount'), code: 'wallet_credit_amount' }
 
   const totalCents = prepared.pricing.totalCents
+  const dropoffPinRequired = input.fulfilment === 'delivery' && await requiresDropoffPin(totalCents, customers)
   const walletUsable = available > 0 && cardCheckout
   if (credit > 0 && !walletUsable)
     return { ok: false, reason: t('checkout.wallet_checkout_unavailable'), code: 'wallet_checkout_unavailable' }
@@ -187,6 +188,7 @@ export async function previewOrder(input: PlaceOrderInput, now?: Date): Promise<
     ok: true,
     pricing: {
       ...pricing,
+      ...(dropoffPinRequired ? { dropoffPinRequired } : {}),
       ...(available > 0 ? { walletCreditAvailableCents: available, walletCreditUsableCents: usableCents } : {}),
       ...(credit > 0 ? { walletCreditAppliedCents: credit, cashDueCents } : {}),
     },
@@ -284,7 +286,9 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
 
     const walletExpiresAt = credit > 0 && cashDueCents > 0 ? Date.now() + walletCheckoutSeconds * 1000 : null
     const customerId = await customerForBuyer(input.visitorToken, input.userId, input.customerName)
-    if ((key || requiresPayment) && customerId === null)
+    const pinRequired = input.fulfilment === 'delivery'
+      && await requiresDropoffPin(pricing.totalCents, await customerIdsForBuyer(input.visitorToken, input.userId))
+    if ((key || requiresPayment || pinRequired) && customerId === null)
       return { ok: false, reason: t('checkout.buyer_session_required') }
 
     // The last use of a code can be taken between the quote and the order.
@@ -319,7 +323,7 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
       delivery_longitude: deliveryAddress?.longitude ?? null,
       special_instructions: input.notes ?? '',
       // The courier's half of the order. Blank on anything nobody carries.
-      dropoff_option: delivered && input.dropoffOption === 'hand' ? 'hand' : 'door',
+      dropoff_option: pinRequired || (delivered && input.dropoffOption === 'hand') ? 'hand' : 'door',
       delivery_instructions: delivered
         ? [input.autonomousDelivery ? '[Autonomous delivery]' : '', input.deliveryInstructions ?? ''].filter(Boolean).join(' ').slice(0, 500)
         : '',
@@ -347,7 +351,7 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
     const order = await db.selectFrom('orders').where('uuid', '=', uuid).select(['id']).executeTakeFirst() as { id: number }
     const orderId = Number(order.id)
 
-    if (delivered && await requiresDropoffPin(pricing.totalCents, customerId)) {
+    if (pinRequired) {
       await db.updateTable('orders')
         .set({ dropoff_pin_code: generateDropoffPin(orderId) } as never)
         .where('id', '=', orderId)

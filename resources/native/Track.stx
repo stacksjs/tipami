@@ -100,7 +100,7 @@ function stopTracking() {
   savingDelivery.set(false)
   const snapshot = order()
   if (snapshot)
-    order.set({ ...snapshot, pendingChanges: [], delivery: snapshot.delivery ? { ...snapshot.delivery, instructions: '', phone: '', editable: false } : null })
+    order.set({ ...snapshot, dropoffPinCode: undefined, pendingChanges: [], delivery: snapshot.delivery ? { ...snapshot.delivery, instructions: '', phone: '', editable: false } : null })
   loading.set(false)
   pullRefreshing.set(false)
 }
@@ -1095,6 +1095,11 @@ onMount(() => {
         </View>
       </View>
 
+      <View :if="handoff()?.mine && order()?.dropoffPinCode" :class="ui.card" class="gap-2">
+        <Text :class="ui.subtitle" :text="copy.t('track_support.handover_pin')" />
+        <Text :class="ui.titleStrong" :text="order()?.dropoffPinCode" testID="native-track-pin" />
+        <Text :class="ui.body" :text="copy.t('track_support.handover_pin_hint')" />
+      </View>
       <View :if="delivery() || handoffAddress()" :class="ui.card" class="gap-2 border border-line">
         <Text :text="copy.t(delivery() ? 'tracking.delivery_details' : 'tracking.pickup_address')" :class="ui.titleStrong" />
         <Text :show="handoffAddress()" :text="handoffAddress()" :class="ui.body" />
@@ -1138,7 +1143,7 @@ onMount(() => {
         <View :if="editingDelivery()" class="gap-2 mt-1">
           <View :if="delivery()?.editable" class="gap-2">
             <Text :text="copy.t('checkout.handoff')" :class="ui.caption" />
-            <Pressable :class="dropoff() === 'door' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: dropoff() === 'door' }" :disabled="savingDelivery()" @click="dropoff.set('door')">
+            <Pressable :show="!delivery()?.pinRequired" :class="dropoff() === 'door' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: dropoff() === 'door' }" :disabled="savingDelivery()" @click="dropoff.set('door')">
               <Text :class="dropoff() === 'door' ? ui.chipActiveText : ui.chipText" :text="copy.t('checkout.dropoff_door')" />
             </Pressable>
             <Pressable :class="dropoff() === 'hand' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: dropoff() === 'hand' }" :disabled="savingDelivery()" @click="dropoff.set('hand')" testID="native-track-dropoff-hand">

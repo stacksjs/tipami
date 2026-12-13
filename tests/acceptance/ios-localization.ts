@@ -32,6 +32,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
         { command: 'expectid', text: 'native-account-scroll' },
         { command: 'scrollto', text: `native-language-${language}` },
         { command: 'tapexact', text: option.label },
+        { command: 'expectexact', text: copy.t('native.account.language_selected', { language: option.label }), seconds: 20 },
         { command: 'labelid', id: `native-language-${language}`, text: copy.t('native.account.language_selected', { language: option.label }) },
       )
     }
@@ -105,6 +106,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
       { command: 'expectid', text: 'native-account-scroll' },
       { command: 'scrollto', text: 'native-language-en' },
       { command: 'tapexact', text: 'English' },
+      { command: 'expectexact', text: acceptanceCopy('en').t('native.account.language_selected', { language: 'English' }), seconds: 20 },
       { command: 'labelid', id: 'native-language-en', text: acceptanceCopy('en').t('native.account.language_selected', { language: 'English' }) },
     )
   }

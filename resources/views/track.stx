@@ -266,7 +266,7 @@ const canonicalPath = '/track'
       <div class="place-drawer-content checkout-sheet">
         <p class="checkout-sheet-title">{{ t('checkout.instructions_title') }}</p>
         <div class="mt-4 segmented" role="group" aria-label="{{ t('checkout.handoff') }}">
-          <button type="button" @click="setDeliveryDraft('dropoffOption', 'door')" :aria-pressed="deliveryDraft().dropoffOption === 'door'">{{ t('checkout.dropoff_door') }}</button>
+          <button :if="!order()?.delivery?.pinRequired" type="button" @click="setDeliveryDraft('dropoffOption', 'door')" :aria-pressed="deliveryDraft().dropoffOption === 'door'">{{ t('checkout.dropoff_door') }}</button>
           <button type="button" @click="setDeliveryDraft('dropoffOption', 'hand')" :aria-pressed="deliveryDraft().dropoffOption === 'hand'">{{ t('checkout.dropoff_hand') }}</button>
         </div>
         <label class="block mt-4 text-[13px]" for="tracked-instructions">{{ t('checkout.instructions_label') }}
@@ -314,7 +314,7 @@ const canonicalPath = '/track'
       import { finishOrderActivity, orderActivity, orderActivityEnd, syncOrderActivity } from '../lib/order-activity'
       import { orderProgress } from '../lib/order-progress'
       import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
-      import { apiGet, money, send } from '../functions/session'
+      import { ACCOUNT_CHANGED, apiGet, money, send } from '../functions/session'
       import { setupTrackingMap } from '../lib/tracking-map'
 
       /*
@@ -411,6 +411,7 @@ const canonicalPath = '/track'
       }
 
       async function saveDelivery() {
+        const version = buyerVersion
         const draft = deliveryDraft()
         if (draft.saving)
           return
@@ -420,6 +421,8 @@ const canonicalPath = '/track'
             dropoffOption: draft.dropoffOption, deliveryInstructions: draft.instructions, contactPhone: draft.phone,
           })
           const payload = await response.json()
+          if (version !== buyerVersion)
+            return
           if (!response.ok)
             throw new Error(payload.message || '')
           order.set(payload.data)
@@ -488,6 +491,15 @@ const canonicalPath = '/track'
         return data?.handoff?.mine && data.cancellationPayment === 'refunded'
       }
 
+      let buyerVersion = 0
+      useEventListener(ACCOUNT_CHANGED, () => {
+        buyerVersion++
+        order.set(null)
+        deliveryDraft.set({ ...deliveryDraft(), open: false, saving: false })
+        loading.set(true)
+        refreshTracking()
+      })
+
       watch(visibility, () => {
         if (visibility() !== 'visible') {
           stopTrackingTimers()
@@ -505,6 +517,7 @@ const canonicalPath = '/track'
       }
 
       async function readTracking() {
+        const version = buyerVersion
         refreshing.set(true)
         let missing = false
         let failed = false
@@ -513,7 +526,7 @@ const canonicalPath = '/track'
           // With the buyer's own tokens: the order's owner is also shown, and
           // may correct, what they told the courier.
           const response = await apiGet(`/api/orders/track/${encodeURIComponent(code())}`, 'no-store', trackingRequest.signal)
-          if (trackingRequest.signal.aborted)
+          if (trackingRequest.signal.aborted || version !== buyerVersion)
             return
           if (response.status === 404) {
             missing = true
@@ -524,7 +537,7 @@ const canonicalPath = '/track'
           }
           else if (response.ok) {
             const { data } = await response.json()
-            if (trackingRequest.signal.aborted)
+            if (trackingRequest.signal.aborted || version !== buyerVersion)
               return
             order.set(data)
             unavailable.set(false)
@@ -562,9 +575,13 @@ const canonicalPath = '/track'
         }
         finally {
           refreshing.set(false)
+          if (version !== buyerVersion) {
+            refreshQueued = false
+            refreshTracking()
+          }
         }
 
-        if (trackingRequest.signal.aborted)
+        if (trackingRequest.signal.aborted || version !== buyerVersion)
           return
         const data = order()
         if (failed && !data) {
