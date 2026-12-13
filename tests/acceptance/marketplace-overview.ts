@@ -6,7 +6,7 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
   const panel = 'section[aria-labelledby=marketplace-overview]'
   const ready = (label: string) => waitFor(() => cdp.evaluate(`document.querySelector('#marketplace-overview')?.innerText === ${JSON.stringify(label)}
     && document.querySelector('[data-work=deliveryIssues] strong')?.innerText.trim()
-    && document.querySelector('${panel} [role=status] span')?.innerText.trim()`), 20_000, { label })
+    && document.querySelector('${panel} [data-overview-updated]')?.innerText.trim()`), 20_000, { label })
 
   await cdp.send('Page.navigate', { url: origin + '/marketplace' })
   await ready('Open work')
@@ -56,6 +56,9 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
     && document.querySelectorAll('[data-work] strong').length === 5
     && [...document.querySelectorAll('[data-work] strong')].every(el => el.innerText === '0')
     && !document.querySelector('${panel} > a')`), 10_000, { label: 'Refresh clears completed work and processing refunds' })
+  await verifyOverviewRefresh(cdp)
+  await cdp.send('Page.navigate', { url: origin + '/marketplace' })
+  await ready('Open work')
   const issues = 'section[aria-labelledby=marketplace-delivery-issues]'
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
@@ -89,10 +92,16 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 700, deviceScaleFactor: 1, mobile: width === 320 })
     await cdp.send('Page.navigate', { url: origin + '/marketplace?section=overview&orderId=123&locale=' + locale })
     await ready(label)
+    assert.ok(await cdp.evaluate(`(() => {
+      const label = document.querySelector('#marketplace-auto-refresh')?.closest('label')
+      const rect = label?.getBoundingClientRect()
+      return rect?.height >= 44 && rect.left >= 0 && rect.right <= innerWidth && label.innerText.includes('30')
+    })()`), locale + ' refresh toggle fits and states the cadence')
     assert.ok(await cdp.evaluate(`[...document.querySelectorAll('[data-work]')].every(link => {
       const rect = link.getBoundingClientRect();
+      const name = link.querySelector('span');
       return rect.left >= 0 && rect.right <= innerWidth && rect.height >= 44
-        && link.search === '?section=' + link.dataset.work + '&locale=${locale}';
+        && name.scrollWidth <= name.clientWidth && link.search === '?section=' + link.dataset.work + '&locale=${locale}';
     })`), locale + ' links open unfiltered queues and fit the viewport')
   }
   await click(cdp, '[data-work=orderSupport]')
@@ -101,4 +110,63 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
     && document.querySelector('#marketplace-order-support')?.closest('[lang]')?.lang === 'de'
     && document.querySelector('#marketplace-work-queue')?.value === 'orderSupport'
     && document.querySelector('#marketplace-order-support')?.innerText.trim()`), 20_000)
+}
+
+async function verifyOverviewRefresh(cdp: Cdp) {
+  const toggle = '#marketplace-auto-refresh'
+  const count = '[data-work=deliveryIssues] strong'
+  assert.equal(await cdp.evaluate(`document.querySelector('${toggle}')?.checked`), true)
+  await cdp.evaluate(`(() => {
+    const fetch = window.fetch.bind(window)
+    window.overviewReads = []
+    window.setOverviewVisibility = value => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value })
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    }
+    window.fetch = async (resource, options) => {
+      const request = new Request(resource, options)
+      if (new URL(request.url).pathname !== '/api/admin/marketplace-overview')
+        return fetch(resource, options)
+      const reads = window.overviewReads
+      reads.push(request.signal)
+      if (reads.length === 1)
+        return new Promise(resolve => { window.releaseOverview = () => resolve(Response.json({ data: { ...window.liveCounts, deliveryIssues: 99 } })) })
+      return Response.json({ data: { ...window.liveCounts, deliveryIssues: reads.length } })
+    }
+    document.querySelector('[data-work=deliveryIssues]').focus()
+  })()`)
+  await waitFor(() => cdp.evaluate('typeof window.releaseOverview === "function"'), 40_000, { label: 'Visible overview checks for new work without a click' })
+  assert.equal(await cdp.evaluate(`document.querySelector('${count}')?.innerText`), '0')
+  assert.equal(await cdp.evaluate('document.activeElement.dataset.work'), 'deliveryIssues')
+  await cdp.evaluate('window.setOverviewVisibility("hidden")')
+  await waitFor(() => cdp.evaluate('window.overviewReads[0].aborted'), 5000, { label: 'Hiding the overview cancels a pending count request' })
+  await cdp.evaluate('window.setOverviewVisibility("visible")')
+  await waitFor(() => cdp.evaluate(`document.querySelector('${count}')?.innerText === '2'`), 5000)
+  await cdp.evaluate('window.releaseOverview()')
+  await click(cdp, toggle)
+  await cdp.evaluate('window.setOverviewVisibility("hidden")')
+  await cdp.evaluate('window.setOverviewVisibility("visible")')
+  assert.equal(await cdp.evaluate('window.overviewReads.length'), 2)
+  assert.equal(await cdp.evaluate(`document.querySelector('${count}')?.innerText`), '2')
+  await click(cdp, toggle)
+  await waitFor(() => cdp.evaluate(`document.querySelector('${count}')?.innerText === '3'`), 5000)
+  await cdp.evaluate(`(() => {
+    const fetch = window.fetch.bind(window)
+    window.expiredReads = 0
+    window.fetch = (resource, options) => {
+      if (new URL(resource instanceof Request ? resource.url : resource, location.href).pathname !== '/api/admin/marketplace-overview')
+        return fetch(resource, options)
+      window.expiredReads++
+      return Promise.resolve(Response.json({ message: 'Session expired' }, { status: 401 }))
+    }
+    window.setOverviewVisibility('hidden')
+  })()`)
+  await cdp.evaluate('window.setOverviewVisibility("visible")')
+  const signIn = '.marketplace-shell [role=alert] a[href^="/login"]'
+  await waitFor(() => cdp.evaluate(`!!document.querySelector('${signIn}')?.offsetWidth && !document.querySelector('[data-work]')`),
+    5000, { label: 'Session expiry removes all counts and offers sign-in' })
+  await cdp.evaluate('window.setOverviewVisibility("hidden")')
+  await cdp.evaluate('window.setOverviewVisibility("visible")')
+  assert.equal(await cdp.evaluate('window.expiredReads'), 1)
+  console.log('Marketplace updates open work, preserves focus, cancels hidden reads and stops on pause or access loss.')
 }

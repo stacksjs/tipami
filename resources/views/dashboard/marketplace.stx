@@ -277,17 +277,21 @@ defineClientPayload({ operationLabels, showListingConnect })
     <div class="flex flex-wrap gap-3 items-center justify-between mb-4">
       <div>
         <h2 id="marketplace-overview" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.summary.open_work') }}</h2>
-        <p class="text-gray-600 text-sm dark:text-gray-400" role="status">{{ t('marketplace.summary.updated') }} <span :text="overviewTime()"></span></p>
+        <p class="text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.summary.updated') }} <span data-overview-updated :text="overviewTime()"></span></p>
       </div>
       <Button type="button" variant="secondary" @click="load">{{ t('support_queue.refresh') }}</Button>
     </div>
+    <label class="inline-flex gap-2 items-center mb-2 min-h-11 text-gray-700 text-sm dark:text-gray-200 cursor-pointer">
+      <input id="marketplace-auto-refresh" type="checkbox" :checked="autoRefresh()" @change="autoRefresh.set($event.target.checked)" class="shrink-0 size-4">
+      {{ t('marketplace.summary.auto_refresh') }}
+    </label>
     <p :if="overviewEmpty()" class="mb-3 text-gray-600 text-sm dark:text-gray-300">{{ t('marketplace.summary.empty') }}</p>
     <div class="overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 divide-gray-200 divide-y rounded-2xl dark:border-gray-800 dark:divide-gray-800">
       @foreach (overviewRows as row)
-        <a href="/marketplace?section={{ row.section }}&locale={{ marketplaceLanguage }}" data-stx-no-router data-work="{{ row.section }}" class="flex gap-3 items-center p-3 sm:p-4 hover:bg-gray-50 dark:hover:bg-gray-800 focus-visible:outline-2 focus-visible:-outline-offset-2">
+        <a href="/marketplace?section={{ row.section }}&locale={{ marketplaceLanguage }}" data-stx-no-router data-work="{{ row.section }}" class="flex gap-2 items-center sm:gap-3 px-2 py-3 sm:p-4 hover:bg-gray-50 dark:hover:bg-gray-800 focus-visible:outline-2 focus-visible:-outline-offset-2">
           <i class="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400 {{ row.icon }}" aria-hidden="true"></i>
-          <span class="flex-1 min-w-0 font-medium text-gray-900 text-sm dark:text-gray-100">{{ row.label }}</span>
-          <strong class="inline-flex items-center justify-center px-2 min-h-8 min-w-8 tabular-nums rounded-lg" :class="overviewBadge('{{ row.section }}')" :text="overviewCount('{{ row.section }}')"></strong>
+          <span class="flex-1 min-w-0 break-words font-medium text-gray-900 text-sm dark:text-gray-100">{{ row.label }}</span>
+          <strong class="inline-flex items-center justify-center shrink-0 px-2 min-h-8 min-w-8 tabular-nums rounded-lg" :class="overviewBadge('{{ row.section }}')" :text="overviewCount('{{ row.section }}')"></strong>
           <i class="shrink-0 h-4 w-4 text-gray-500 dark:text-gray-400 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
         </a>
       @endforeach
@@ -1499,14 +1503,46 @@ function orderQueueUrl(section: 'orderSupport' | 'paymentReview', orderId?: numb
   return `/marketplace?${query}`
 }
 
-async function load() {
+const autoRefresh = state(true)
+const overviewVisibility = useDocumentVisibility()
+const overviewTimer = useTimeout(refreshOverview, 30_000)
+overviewTimer.stop()
+let backgroundRead: AbortController | undefined
+
+function canRefreshOverview() {
+  return active() === 'overview' && overviewVisibility() === 'visible' && autoRefresh() && !failure()
+}
+
+function refreshOverview() {
+  if (canRefreshOverview() && !loading() && !backgroundRead)
+    void loadQueue(true)
+}
+
+watch([overviewVisibility, autoRefresh], () => {
+  overviewTimer.stop()
+  if (!canRefreshOverview()) {
+    backgroundRead?.abort()
+    backgroundRead = undefined
+    return
+  }
+  refreshOverview()
+})
+
+function load() {
+  return loadQueue(false)
+}
+
+async function loadQueue(background: boolean) {
+  overviewTimer.stop()
   const section = active()
   const request = ++requestNumber
   queueRequest?.abort()
   const controller = new AbortController()
   queueRequest = controller
+  backgroundRead = background ? controller : undefined
   settlementChecks.set({})
-  loading.set(true)
+  // Keep the existing links mounted while checking counts so focus stays put.
+  loading.set(!background)
   loadingOlder.set(false)
   olderFailed.set(false)
   failure.set(null)
@@ -1524,7 +1560,7 @@ async function load() {
   try {
     switch (section) {
       case 'overview':
-        await receive(read<Data<WorkCounts>>('/api/admin/marketplace-overview'), ({ data }) => {
+        await receive(dashboardApi<Data<WorkCounts>>('/api/admin/marketplace-overview', { signal: controller.signal, timeoutMs: 20_000 }), ({ data }) => {
           overview.set(data)
           overviewTime.set(new Date().toLocaleTimeString(labels.numberLocale))
         })
@@ -1628,20 +1664,28 @@ async function load() {
   }
   catch (error) {
     if (request === requestNumber && !controller.signal.aborted) {
-      if (error instanceof DashboardApiError && (error.status === 401 || error.status === 403))
+      if (error instanceof DashboardApiError && (error.status === 401 || error.status === 403)) {
         reimbursementReferences.set({})
+        overview.set(null)
+        overviewTime.set('')
+      }
       failure.set(error instanceof DashboardApiError
         ? { message: error.message, status: error.status }
         : { message: labels.failed, status: 0 })
     }
   }
   finally {
-    if (request === requestNumber)
+    if (request === requestNumber) {
+      backgroundRead = undefined
       loading.set(false)
+      if (section === 'overview' && !controller.signal.aborted && canRefreshOverview())
+        overviewTimer.start()
+    }
   }
 }
 
 onDestroy(() => {
+  overviewTimer.stop()
   queueRequest?.abort()
   cancellationLookupRequest?.abort()
   cancellationRefundRequest?.abort()

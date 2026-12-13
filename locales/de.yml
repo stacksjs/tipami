@@ -1193,6 +1193,7 @@ marketplace:
     overview: Übersicht
     open_work: Offene Aufgaben
     updated: Aktualisiert
+    auto_refresh: Alle 30 Sekunden automatisch aktualisieren
     deliveryIssues: Unterbrochene Lieferungen
     orderSupport: Kundenmeldungen zur Prüfung
     farmBoxHolds: Zurückgestellte Hofkisten
