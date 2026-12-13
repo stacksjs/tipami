@@ -1678,6 +1678,36 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
+  test('order history offers a localized retry after an outage and restores the receipt', async () => {
+    let reads = 0
+    const screen = mountNativeScreen(await screens(), 'Orders', {
+      appURL: origin,
+      apiBase: origin,
+      snapshots: { 'tipami-language': 'de' },
+      secureStorage: { 'tipami.visitor': 'nativebuyerfixture' },
+      api(path) {
+        if (path !== '/api/orders/mine')
+          return { data: [] }
+        if (++reads === 1)
+          return status(503)
+        return { data: [{ id: 72, businessName: 'Fixture Kitchen', status: 'PENDING', orderType: 'PICKUP', totalCents: 1399, currency: 'eur', trackingToken: 'receipt-fixture' }] }
+      },
+    })
+    try {
+      await screen.waitFor(() => screen.texts().includes('Deine Bestellungen konnten nicht geladen werden.'), 'history failed')
+      const retry = screen.byTestID('native-orders-retry')
+      expect(retry).toBeDefined()
+      expectReadableAction(screen.all(), retry!, 'Erneut versuchen')
+      screen.press(retry!)
+      await screen.waitFor(() => screen.texts().includes('Fixture Kitchen'), 'same screen recovered')
+      expect(screen.byTestID('native-orders-retry')).toBeUndefined()
+      expect(reads).toBe(2)
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
   test('order history clears at a buyer change and ignores a delayed refresh', async () => {
     const oldOrder = { id: 1, businessName: 'First fixture kitchen', status: 'PENDING', orderType: 'PICKUP', totalCents: 1999, currency: 'usd', trackingToken: 'first-tracking-fixture' }
     const newOrder = { ...oldOrder, id: 2, businessName: 'Second fixture kitchen', trackingToken: 'second-tracking-fixture' }
@@ -1697,6 +1727,10 @@ describe('native buyer changes', () => {
           return screen.secureStorage[String(args[0])] ?? null
       },
       api(path, request) {
+        if (path === '/api/reservations/mine')
+          return { data: request.headers?.Authorization === 'Bearer first-fixture'
+            ? [{ id: 5, businessName: 'First table', confirmationCode: 'PRIVATE-TABLE', reservedDate: '2099-01-01', partySize: 2, timeLabel: '18:00' }]
+            : [] }
         expect(path).toBe('/api/orders/mine')
         if (request.headers?.Authorization === 'Bearer first-fixture')
           return ++oldRequests === 1 ? { data: [oldOrder], surplusReservations: [reservation] } : previousRefresh.promise
@@ -1707,6 +1741,7 @@ describe('native buyer changes', () => {
     })
     try {
       await screen.waitFor(() => screen.texts().includes(oldOrder.businessName), 'first buyer sees their order')
+      await screen.waitFor(() => screen.texts().includes('PRIVATE-TABLE'), 'first buyer sees their table')
       expect(screen.texts()).toContain('Pickup code RES-ABC123')
       screen.press(screen.byTestID('native-orders-scroll')!, 'onRefresh')
       await screen.waitFor(() => oldRequests === 2, 'first buyer refresh is pending')
@@ -1716,6 +1751,7 @@ describe('native buyer changes', () => {
       await screen.waitFor(() => newRequests === 1, 'second buyer history starts loading')
       expect(screen.texts()).not.toContain(oldOrder.businessName)
       expect(screen.texts()).not.toContain('Pickup code RES-ABC123')
+      expect(screen.texts()).not.toContain('PRIVATE-TABLE')
 
       currentHistory.resolve({ data: [newOrder] })
       await screen.waitFor(() => screen.texts().includes(newOrder.businessName), 'second buyer sees their order')
@@ -1724,6 +1760,7 @@ describe('native buyer changes', () => {
       expect(screen.texts()).toContain(newOrder.businessName)
       expect(screen.texts()).not.toContain(oldOrder.businessName)
       expect(screen.texts()).not.toContain('Pickup code RES-ABC123')
+      expect(screen.texts()).not.toContain('PRIVATE-TABLE')
 
       const track = screen.ofType('Pressable').find(node => node.style.display !== 'none' && node.children.some(
         child => typeof child !== 'string' && child.type === 'Text' && child.children.includes('Track order'),

@@ -97,6 +97,9 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     }
   }
 
+  let historyOffline = false
+  let refusedHistory = false
+  let retryStart = -1
   const guestOrders = (fromHome: boolean): SimulatorStep[] => [
     ...openIosDestination('Orders', fromHome),
     { command: 'expectid', text: 'native-orders-scroll', seconds: 40 },
@@ -109,9 +112,18 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     ...guestOrders(true),
     { command: 'shot', name: 'guest-receipt' },
     { command: 'terminate' },
+    { command: 'exec', name: 'buyer-history-outage' },
     { command: 'launch' },
     { command: 'expectid', text: 'native-home-scroll', seconds: 60 },
-    ...guestOrders(true),
+    ...openIosDestination('Orders', true),
+    { command: 'expectid', text: 'native-orders-scroll', seconds: 40 },
+    { command: 'expectexact', text: 'Could not load your orders.', seconds: 35 },
+    { command: 'labelid', id: 'native-orders-retry', text: 'Try again' },
+    { command: 'exec', name: 'buyer-history-recovery' },
+    { command: 'tapid', text: 'native-orders-retry' },
+    { command: 'scrollto', text: restaurant },
+    { command: 'expectexact', text: restaurant, seconds: 35 },
+    { command: 'absentid', text: 'native-orders-retry' },
     { command: 'shot', name: 'guest-relaunched' },
     { command: 'exec', name: 'buyer-prepare-referral' },
     { command: 'scrollto', text: 'native-referrals-toggle' },
@@ -153,6 +165,12 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
 
   return {
     steps,
+    refuse(path: string) {
+      if (!historyOffline || path !== historyPath)
+        return false
+      refusedHistory = true
+      return true
+    },
     async observe(path: string, headers: Headers, response: Response) {
       if (path === '/api/referrals/redeem' && response.ok)
         referralRedeemed = headers.get('x-visitor') === original?.visitor && (await response.clone().json()).data.rewardCents === 1000
@@ -172,6 +190,16 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
       }
     },
     async exec(name: string) {
+      if (name === 'buyer-history-outage') {
+        historyOffline = true
+        return true
+      }
+      if (name === 'buyer-history-recovery') {
+        assert(refusedHistory, 'The simulator saw an intentional history outage')
+        historyOffline = false
+        retryStart = history.length
+        return true
+      }
       if (name === 'buyer-prepare-referral') {
         await createReferralReceipt()
         return true
@@ -201,7 +229,7 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
       if (name === 'guest-receipt.png')
         guestBeforeRelaunch = history.at(-1)
       if (name === 'guest-relaunched.png')
-        guestAfterRelaunch = history.at(-1)
+        guestAfterRelaunch = history.slice(retryStart).at(-1)
       if (name === 'account-linked-receipt.png') {
         accountHistory = history.at(-1)
         holdNext = true

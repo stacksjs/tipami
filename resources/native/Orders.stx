@@ -88,15 +88,18 @@ async function quickReorder(order: BuyerOrder) {
   const buyer = historyBuyer
   if (!buyer || reorderingId() !== null)
     return
+  const version = sessionVersion
   reorderingId.set(order.id)
   try {
     const res = await buyer.send(`/api/orders/${order.id}/reorder`, 'POST', {})
+    if (!active || version !== sessionVersion || !await buyer.current())
+      return
     if (!res.ok || !res.body?.data?.lines?.length) {
       await craft.navigation.open('/places/' + encodeURIComponent(order.businessSlug))
       return
     }
     const cart = res.body.data
-    const co = nativeCheckout(api, craft, String(cart.businessSlug))
+    const co = nativeCheckout({ origin: api.origin, bindSession: async () => buyer }, craft, String(cart.businessSlug))
     await co.saveBasket(cart.lines.map((line: any) => ({
       key: JSON.stringify([line.productId, line.modifierIds || [], line.notes || '']),
       productId: Number(line.productId),
@@ -107,13 +110,15 @@ async function quickReorder(order: BuyerOrder) {
       labels: Array.isArray(line.modifierNames) ? line.modifierNames : [],
       notes: String(line.notes || ''),
     })))
-    await craft.navigation.open('/checkout/' + encodeURIComponent(String(cart.businessSlug)))
+    if (active && version === sessionVersion)
+      await craft.navigation.open('/checkout/' + encodeURIComponent(String(cart.businessSlug)))
   }
   catch {
-    await craft.navigation.open('/places/' + encodeURIComponent(order.businessSlug))
+    if (active && version === sessionVersion)
+      await craft.navigation.open('/places/' + encodeURIComponent(order.businessSlug))
   }
   finally {
-    if (active)
+    if (active && version === sessionVersion)
       reorderingId.set(null)
   }
 }
@@ -122,15 +127,16 @@ async function submitQuickRating(order: BuyerOrder, stars: number) {
   const buyer = historyBuyer
   if (!buyer || ratingId() !== null || order.ratedStars)
     return
+  const version = sessionVersion
   ratingId.set(order.id)
   void craft.haptics?.selection?.()
   try {
     const res = await buyer.send(`/api/orders/${order.id}/quick-rate`, 'POST', { stars })
-    if (active && res.ok)
+    if (active && version === sessionVersion && res.ok)
       orders.set(orders().map(o => o.id === order.id ? { ...o, ratedStars: stars, canQuickRate: false, ratePath: null } : o))
   }
   finally {
-    if (active)
+    if (active && version === sessionVersion)
       ratingId.set(null)
   }
 }
@@ -185,14 +191,15 @@ async function cancelTableBooking(id: number) {
   const buyer = historyBuyer
   if (!buyer || cancellingBookingId() !== null)
     return
+  const version = sessionVersion
   cancellingBookingId.set(id)
   try {
     const res = await buyer.send(`/api/reservations/${id}`, 'DELETE')
-    if (active && res.ok)
+    if (active && version === sessionVersion && res.ok)
       tableBookings.set(tableBookings().filter(b => b.id !== id))
   }
   finally {
-    if (active)
+    if (active && version === sessionVersion)
       cancellingBookingId.set(null)
   }
 }
@@ -213,6 +220,22 @@ async function track(code: string) {
   }
 }
 
+function clearHistory() {
+  historyBuyer = null
+  orders.set([])
+  reservations.set([])
+  tableBookings.set([])
+  pickupQrMap.set({})
+  searchQuery.set('')
+  filterTab.set('all')
+  primaryTab.set('all')
+  paying.set(null)
+  cancellingBookingId.set(null)
+  ratingId.set(null)
+  reorderingId.set(null)
+  updateDesktopDockBadge(craft, 0)
+}
+
 async function load() {
   const version = ++loadVersion
   loading.set(true)
@@ -226,9 +249,7 @@ async function load() {
     if (!active || version !== loadVersion)
       return
     if (!current) {
-      historyBuyer = null
-      orders.set([])
-      reservations.set([])
+      clearHistory()
       return
     }
     if (!res.ok)
@@ -247,7 +268,7 @@ async function load() {
       for (const item of loadedReservations) {
         if (!item.collectedAt && item.pickupCode && !pickupQrMap()[item.pickupCode]) {
           void craft.desktop.qrCode(item.pickupCode).then((uri) => {
-            if (active && uri)
+            if (active && version === loadVersion && uri)
               pickupQrMap.set({ ...pickupQrMap(), [item.pickupCode]: uri })
           }).catch(() => {})
         }
@@ -269,10 +290,7 @@ onMount(() => {
   const unsubAppear = craft.navigation.onAppear(() => { syncCartTab(); void load() })
   const unsubSession = onNativeSessionChange(craft, () => {
     sessionVersion++
-    historyBuyer = null
-    orders.set([])
-    reservations.set([])
-    paying.set(null)
+    clearHistory()
     syncCartTab()
     void load()
   })
@@ -292,7 +310,14 @@ onMount(() => {
   <NativeDesktopChrome active="orders" @refresh="load()" />
   <ScrollView class="flex-1 pb-8" :refreshing="refreshing" @refresh="pullRefresh()" testID="native-orders-scroll">
     <View :class="ui.desktopNarrow">
-    <Text :show="error" :text="error() && copy.t(error())" :class="ui.danger" class="m-4" />
+    <View :if="error()" class="gap-3 m-4">
+      <Text :text="copy.t(error())" :class="ui.danger" accessibilityLiveRegion="polite" />
+      <Pressable :if="error() === 'native.orders.load_failed'" :class="ui.secondary"
+        accessibilityRole="button" :accessibilityLabel="copy.t('common.retry')" testID="native-orders-retry"
+        :disabled="loading()" @click="!loading() && load()">
+        <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
+      </Pressable>
+    </View>
     <View :if="loading() && !orders().length && !reservations().length">
       <LoadingScreen variant="list" />
     </View>

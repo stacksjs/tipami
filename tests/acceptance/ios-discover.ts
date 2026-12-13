@@ -179,7 +179,7 @@ const transport = Bun.serve({
   port: 47229,
   async fetch(request, server) {
     const incoming = new URL(request.url)
-    if (courier?.refuse(incoming.pathname))
+    if (courier?.refuse(incoming.pathname) || buyer?.refuse(incoming.pathname))
       return new Response(null, { status: 503 })
     const catalogAttempt = offline?.matchingRequest(incoming, request)
     if (catalogAttempt?.unavailable) {
