@@ -171,6 +171,9 @@ jobs:
       - name: Migrate the database
         run: bun buddy migrate
 
+      - name: Verify migration ledger and schema
+        run: bun buddy migrate:status --require-applied
+
       - name: Start private OSRM for route integration tests
         run: |
           source scripts/road-graph-runtime.sh
