@@ -21,6 +21,10 @@ on:
       - resources/components/SocialAuthButton.stx
       - resources/components/SocialProofPill.stx
       - resources/functions/native-*.ts
+      - resources/lib/commerce-extensions.ts
+      - resources/lib/native-*.ts
+      - resources/lib/order-*.ts
+      - resources/lib/rescue-reservation.ts
       - resources/mobile-app.ts
       - resources/native/**
   pull_request:
@@ -43,6 +47,10 @@ on:
       - resources/components/SocialAuthButton.stx
       - resources/components/SocialProofPill.stx
       - resources/functions/native-*.ts
+      - resources/lib/commerce-extensions.ts
+      - resources/lib/native-*.ts
+      - resources/lib/order-*.ts
+      - resources/lib/rescue-reservation.ts
       - resources/mobile-app.ts
       - resources/native/**
   workflow_dispatch:

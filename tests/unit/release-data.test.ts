@@ -364,3 +364,17 @@ function readMarketplace(path: string) {
     hidden: database.query('SELECT id, deleted_at FROM businesses WHERE deleted_at IS NOT NULL ORDER BY id').all(),
   }
 }
+
+test.each(['mobile', 'desktop'])('%s native build triggers cover shared buyer libraries on main and pull requests', async (target) => {
+  const yaml = await Bun.file(`.github/workflows/${target}-build.yml`).text()
+  const workflow = Bun.YAML.parse(yaml) as { on: Record<'push' | 'pull_request', { branches: string[], paths: string[] }> }
+  for (const event of ['push', 'pull_request'] as const) {
+    const trigger = workflow.on[event]
+    expect(trigger.branches).toContain('main')
+    const patterns = trigger.paths.map(path => new Bun.Glob(path))
+    for (const name of ['order-support', 'order-progress', 'order-payment', 'order-offers', 'order-time', 'commerce-extensions', 'native-checkout', 'native-payment-return', 'rescue-reservation']) {
+      const file = `resources/lib/${name}.ts`
+      expect(patterns.some(pattern => pattern.match(file)), `${target} ${event} should include ${file}`).toBe(true)
+    }
+  }
+})

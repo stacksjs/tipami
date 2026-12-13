@@ -39,10 +39,10 @@ on:
       - resources/functions/courier-recording.ts
       - resources/functions/session.ts
       - resources/functions/native-*.ts
-      - resources/lib/native-checkout.ts
-      - resources/lib/native-payment-return.ts
-      - resources/lib/order-payment.ts
-      - resources/lib/order-time.ts
+      - resources/lib/commerce-extensions.ts
+      - resources/lib/native-*.ts
+      - resources/lib/order-*.ts
+      - resources/lib/rescue-reservation.ts
       - resources/mobile-app.ts
       - resources/native/**
       - resources/views/payment/native.stx
@@ -91,10 +91,10 @@ on:
       - resources/functions/courier-recording.ts
       - resources/functions/session.ts
       - resources/functions/native-*.ts
-      - resources/lib/native-checkout.ts
-      - resources/lib/native-payment-return.ts
-      - resources/lib/order-payment.ts
-      - resources/lib/order-time.ts
+      - resources/lib/commerce-extensions.ts
+      - resources/lib/native-*.ts
+      - resources/lib/order-*.ts
+      - resources/lib/rescue-reservation.ts
       - resources/mobile-app.ts
       - resources/native/**
       - resources/views/payment/native.stx
