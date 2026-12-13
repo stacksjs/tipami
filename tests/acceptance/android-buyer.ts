@@ -312,6 +312,12 @@ async function verifyBuyerJourney() {
   assert(launcher?.startsWith(`${packageName}/`), 'Android resolved the installed app’s launcher activity')
   await device.adb('shell', 'am', 'start', '-W', ...launcherIntent, '-n', launcher)
   await device.visible('native-home-scroll')
+  await device.press('native-home-active-add-items', 'up')
+  await device.visible('native-track-scroll')
+  await device.visible('Added to this order, as long as the kitchen has not started on it.', 'down')
+  assert.equal(trackingReads.at(-1), delivery.tracking_token, 'Add items opens the same scheduled delivery')
+  await device.press('Back', 'up')
+  await device.visible('native-home-scroll')
   const previousTrackingReads = trackingReads.length
   await device.press('native-home-active-order', 'up')
   await device.visible('native-track-scroll')
