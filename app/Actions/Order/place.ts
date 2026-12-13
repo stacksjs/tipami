@@ -28,6 +28,7 @@ import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlac
 import type { Promo } from './promo'
 import { firstEstimateMinutes } from './arrival-window'
 import { readPins, storedPins } from './pins'
+import type { GroupForOrder } from './group'
 import { groupOrderLines, markGroupOrdered } from './group'
 import { redeemPromo, resolvePromo } from './promo'
 import { lineTotalCents, platformFeePercent, priceOrder, promoDiscount } from './pricing'
@@ -141,6 +142,8 @@ interface PreparedOrder {
   requested: OrderRequestLine[]
   /** The group this order checks out, or null for an order of one. */
   groupId: number | null
+  groupMembers: Map<string, { name: string, subtotalCents: number }>
+  inclusiveTax: boolean
 }
 
 export async function previewOrder(input: PlaceOrderInput, now?: Date): Promise<{
@@ -403,6 +406,15 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
   })
 }
 
+/** Internal only. Member identities never form part of the public quote. */
+export async function priceGroupSplit(input: PlaceOrderInput) {
+  const prepared = await prepareOrder(input, true)
+  if (!prepared.ok)
+    return prepared
+  const { groupMembers, pricing, currency, inclusiveTax } = prepared
+  return { ok: true as const, groupMembers, pricing, currency, inclusiveTax }
+}
+
 /** One validation and pricing path for the checkout preview and the saved order. */
 async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: Date, includeLoyaltyReward = false): Promise<PreparedOrder | RejectedOrder> {
   const business = await db.selectFrom('businesses')
@@ -439,7 +451,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
    * sends, and only the person who started the group can check it out.
    */
   let requested = input.lines ?? []
-  let groupId: number | null = null
+  let group: GroupForOrder | null = null
   if (input.groupCode) {
     if (input.fulfilment === 'dine_in')
       return { ok: false, reason: t('group_order.not_here'), code: 'group_unavailable' }
@@ -449,7 +461,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
       return { ok: false, reason: answer.reason, code: 'group_unavailable' }
 
     requested = answer.group.lines
-    groupId = answer.group.groupId
+    group = answer.group
   }
 
   if (!requested.length)
@@ -581,6 +593,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   }
 
   const itemOffers = parseMerchantItemOffers(business.features_json, currency === 'eur' ? '€' : '$')
+  const groupMembers: PreparedOrder['groupMembers'] = new Map()
   let itemDealsDiscountCents = 0
   for (let i = 0; i < priced.lines.length; i++) {
     const line = priced.lines[i]
@@ -588,12 +601,18 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     if (!line || !req)
       continue
     const offer = itemOffers.get(Number(req.productId))
-    if (!offer)
-      continue
-    if (offer.memberExclusive && !activePass)
-      continue
-    const unitCents = Math.round(lineTotalCents(line) / Math.max(1, line.quantity))
-    itemDealsDiscountCents += evaluateLineOffer(unitCents, line.quantity, offer).savingsCents
+    const total = lineTotalCents(line)
+    const unitCents = Math.round(total / Math.max(1, line.quantity))
+    const savings = offer && (!offer.memberExclusive || activePass)
+      ? evaluateLineOffer(unitCents, line.quantity, offer).savingsCents
+      : 0
+    itemDealsDiscountCents += savings
+    if (group) {
+      const key = group.memberKeys[i]!
+      const member = groupMembers.get(key) ?? { name: group.names[i]!, subtotalCents: 0 }
+      member.subtotalCents += total - savings
+      groupMembers.set(key, member)
+    }
   }
 
   const autonomousRequested = Boolean(input.autonomousDelivery && input.fulfilment === 'delivery' && marketplaceConfig.autonomousDelivery.enabled)
@@ -639,7 +658,11 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   if (cardCheckout && pricing.totalCents > 0 && pricing.totalCents < MIN_STRIPE_CHARGE_CENTS)
     return { ok: false, reason: t('checkout.card_minimum') }
 
-  return { ok: true, business, marketId: market ? Number(market.id) : null, lines: priced.lines, pricing, currency, tableId, deliveryAddress, scheduledFor, timeZone, promo: promoAnswer.promo, loyaltyReward, requested, groupId }
+  return {
+    ok: true, business, marketId: market ? Number(market.id) : null, lines: priced.lines,
+    pricing, currency, tableId, deliveryAddress, scheduledFor, timeZone, promo: promoAnswer.promo,
+    loyaltyReward, requested, groupId: group?.groupId ?? null, groupMembers, inclusiveTax: market?.tax_mode === 'inclusive',
+  }
 }
 
 

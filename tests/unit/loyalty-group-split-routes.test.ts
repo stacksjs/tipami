@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { activateMembershipPass, activeMembershipBenefits, buyerLoyaltyOverview, cancelMembershipPass, configureLoyaltyProgram, getOrCreateReferralCode, linkBundleAddOnOrder, recordLoyaltyStamp, redeemLoyaltyCard, redeemReferralCode, referralOverview, walletCreditBalance } from '../../app/Actions/Loyalty/rewards'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
 import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid } from '../../app/Actions/Order/group-split'
+import { previewOrder } from '../../app/Actions/Order/place'
 import { customerForVisitor } from '../../app/Actions/Visitor/identity'
 import { factory, refreshDatabase } from '../support/database'
 
@@ -10,7 +11,7 @@ const database = refreshDatabase()
 
 describe('split-pay group delivery', () => {
   test('allocates food, fees, tax, and tip proportionally to the exact cent and tracks per-member payment', async () => {
-    const [marketId] = database.seed('markets', [factory.market()])
+    const [marketId] = database.seed('markets', [factory.market({ slug: 'lunch-market', default_tax_rate: 9.5 })])
     const [bizId] = database.seed('businesses', [factory.business({
       slug: 'office-lunch',
       name: 'Office Lunch Deli',
@@ -36,29 +37,38 @@ describe('split-pay group delivery', () => {
     await putGroupLines(code, host, { name: 'Sam', lines: [{ productId: p1!, quantity: 1 }] })
     await putGroupLines(code, guest, { name: 'Alex', lines: [{ productId: p2!, quantity: 1 }] })
 
-    const split = await enableGroupSplitPay(code, host, {
-      deliveryFeeCents: 400,
-      serviceFeeCents: 150,
-      taxCents: 243,
-      tipCents: 500,
-    })
-    expect(split.ok).toBe(true)
+    const customerId = await customerForVisitor(host.visitorToken)
+    const [deliveryAddressId] = database.seed('addresses', [{
+      customer_id: customerId, line: '10 Near Avenue', city: 'Santa Monica', postal_code: '90401',
+      latitude: 34.0245, longitude: -118.4912, verified_market: 'lunch-market',
+    }])
+    const options = { fulfilment: 'delivery' as const, deliveryAddressId, tipCents: 501 }
+    const quote = await previewOrder({ ...options, ...host, groupCode: code, businessSlug: 'office-lunch', lines: [] })
+    if (!quote.ok)
+      throw new Error(quote.reason)
+    const split = await enableGroupSplitPay(code, host, options)
     if (!split.ok)
-      return
-
-    // Exact cent conservation: 1500 + 1200 + 400 + 150 + 243 + 500 = 3993
-    expect(split.summary.totalCents).toBe(3993)
-    expect(split.summary.shares).toHaveLength(2)
-    expect(split.summary.shares.reduce((s, sh) => s + sh.amountCents, 0)).toBe(3993)
+      throw new Error(split.reason)
+    const { shares } = split.summary
+    expect(shares).toHaveLength(2)
+    expect(shares.map(share => share.subtotalCents)).toEqual([1500, 1200])
+    expect(shares.reduce((s, sh) => s + sh.taxShareCents, 0)).toBe(quote.pricing.taxCents)
+    expect(shares.reduce((s, sh) => s + sh.feeShareCents, 0)).toBe(quote.pricing.deliveryFeeCents + quote.pricing.serviceFeeCents)
+    expect(shares.map(share => share.tipShareCents)).toEqual([278, 223])
+    expect(split.summary.totalCents).toBe(quote.pricing.totalCents)
     expect(split.summary.allPaid).toBe(false)
-
-    // Pay each member's share independently
-    const pay1 = await markGroupSharePaid(code, split.summary.shares[0]!.uuid, 'pi_share_1')
+    const group = database.connection().query('SELECT id FROM group_orders WHERE code = ?').get(code) as { id: number }
+    const verify = (share: typeof shares[number]) => async (id: string) => ({
+      id, livemode: false, amount: share.amountCents, amountReceived: share.amountCents, currency: share.currency,
+      status: 'succeeded', metadata: { groupShareUuid: share.uuid, groupOrderId: String(group.id) },
+    })
+    const pay1 = await markGroupSharePaid(code, shares[0]!.uuid, 'pi_share_1', host, verify(shares[0]!))
     expect(pay1.ok).toBe(true)
     if (pay1.ok)
       expect(pay1.summary.allPaid).toBe(false)
 
-    const pay2 = await markGroupSharePaid(code, split.summary.shares[1]!.uuid, 'pi_share_2')
+    expect(await markGroupSharePaid(code, shares[1]!.uuid, 'pi_share_1', guest, verify(shares[1]!))).toMatchObject({ ok: false, status: 409 })
+    const pay2 = await markGroupSharePaid(code, shares[1]!.uuid, 'pi_share_2', guest, verify(shares[1]!))
     expect(pay2.ok).toBe(true)
     if (pay2.ok) {
       expect(pay2.summary.allPaid).toBe(true)

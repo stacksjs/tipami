@@ -32,7 +32,7 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 
 const FULFILMENTS = new Set(['delivery', 'pickup', 'dine_in'])
 
-function readInput(body: any): PlaceOrderInput | { reason: string, code?: 'order_time_unavailable' | 'wallet_credit_amount' } {
+export function readOrderInput(body: any): PlaceOrderInput | { reason: string, code?: 'order_time_unavailable' | 'wallet_credit_amount' } {
   const businessSlug = String(body?.businessSlug ?? '').trim()
 
   if (!businessSlug)
@@ -127,7 +127,7 @@ export async function createOrder(body: any, userId: number | null = null) {
   const placementKey = normalizePlacementKey(body?.placementKey)
   if (body?.placementKey !== undefined && !placementKey)
     return { ok: false as const, reason: t('checkout.invalid_attempt') }
-  const input = readInput(body)
+  const input = readOrderInput(body)
 
   if ('reason' in input)
     return { ok: false as const, ...input }
@@ -145,7 +145,7 @@ export async function createOrder(body: any, userId: number | null = null) {
  * Shares the menu, fulfilment and price validation used by placement.
  */
 export async function quoteOrder(body: any, userId: number | null = null) {
-  const input = readInput(body)
+  const input = readOrderInput(body)
 
   if ('reason' in input)
     return { ok: false as const, ...input }

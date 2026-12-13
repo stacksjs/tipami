@@ -90,6 +90,36 @@ describe('a group order, request by request', () => {
     expect((await get(`/groups/${code}?business=a-shop`, ANA)).body.data.trackingToken).toBe(null)
   })
 
+  test('the group splits the checkout quote, freezes its dishes and returns to host payment only before settlement', async () => {
+    const { dish, side } = shop()
+    const code = (await post('/groups', { businessSlug: 'a-shop', name: 'Chris' }, HOST)).body.data.code
+    const group = '/groups/' + code
+    const lines = { name: 'Chris', lines: [{ productId: dish, quantity: 1 }] }
+    const added = await post(group + '/lines', lines, HOST)
+    const id = added.body.data.members[0].lines[0].id
+    await post(group + '/lines', { name: 'Ana', lines: [{ productId: side, quantity: 2 }] }, ANA)
+    const input = { businessSlug: 'a-shop', fulfilment: 'pickup', groupCode: code, storeTipCents: 125 }
+    const quote = (await post('/orders/quote', input, HOST)).body.data
+    expect((await post(group + '/split', input, ANA)).status).toBe(403)
+    expect((await post(group + '/split', { ...input, taxCents: 500 }, HOST)).status).toBe(422)
+    expect((await post(group + '/split', { ...input, expectedTotalCents: quote.totalCents + 1 }, HOST)).status).toBe(409)
+    const split = await post(group + '/split', { ...input, expectedTotalCents: quote.totalCents }, HOST)
+    expect(split.status).toBe(200)
+    expect(split.body.data.totalCents).toBe(quote.totalCents)
+    expect(split.body.data.shares).toHaveLength(2)
+    const share = split.body.data.shares[0]
+    expect((await post(group + '/split/' + share.uuid + '/paid', {}, HOST)).status).toBe(422)
+    expect((await get(group + '/split', HOST)).body.data.paidCents).toBe(0)
+    expect((await post(group + '/lines', lines, HOST)).status).toBe(409)
+    expect((await post(group + '/lines/' + id + '/remove', {}, HOST)).status).toBe(409)
+    expect((await post('/orders', input, HOST)).body.code).toBe('group_unavailable')
+    assertDatabaseCount('orders', 0)
+    expect((await post(group + '/status', { status: 'open' }, HOST)).status).toBe(200)
+    expect((await get(group + '/split', HOST)).body.data).toMatchObject({ paymentMode: 'host', shares: [] })
+    expect((await post('/orders', input, HOST)).status).toBe(201)
+    assertDatabaseCount('orders', 1)
+  })
+
   test('a host takes a guest\'s line out, and a browser with no identity starts nothing', async () => {
     const { dish } = shop()
     const code = (await post('/groups', { businessSlug: 'a-shop', name: 'Chris' }, HOST)).body.data.code as string

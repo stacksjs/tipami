@@ -142,7 +142,7 @@ describe('Round 2 security, financial, maps, and ops regressions', () => {
   })
 
   test('markGroupSharePaid verifies Stripe PaymentIntent and blocks unlocking/cancelling after payment', async () => {
-    const bizId = seedBiz('split-r2')
+    const bizId = seedBiz('split-r2', { offers_pickup: 1 })
     const [prodId] = database.seed('products', [factory.product({ business_id: bizId, name: 'Bowl', price: 1400 })])
     const hostUser = await seedUser('split-host@tipami.test', 'Host')
     const hostCustomer = await seedCustomer('split-host@tipami.test', hostUser, 'Host')
@@ -177,21 +177,29 @@ describe('Round 2 security, financial, maps, and ops regressions', () => {
       share.uuid,
       'pi_unpaid_1',
       { visitorToken: null, userId: hostUser },
-      async id => ({ id, status: 'requires_payment_method', amount: share.amountCents, amountReceived: 0, currency: 'usd' }),
+      async id => ({ id, livemode: false, status: 'requires_payment_method', amount: share.amountCents, amountReceived: 0, currency: 'usd' }),
     )
     expect(unpaid).toMatchObject({ ok: false, status: 422 })
 
-    const paid = await markGroupSharePaid(
-      'splitr2code1234567890123',
-      share.uuid,
-      'pi_paid_1',
-      { visitorToken: null, userId: hostUser },
-      async id => ({ id, status: 'succeeded', amount: share.amountCents, amountReceived: share.amountCents, currency: 'usd', metadata: { groupShareUuid: share.uuid } }),
-    )
+    const metadata = { groupShareUuid: share.uuid, groupOrderId: String(groupId) }
+    const intent = { livemode: false, status: 'succeeded', amount: share.amountCents, amountReceived: share.amountCents, currency: 'usd', metadata }
+    const actor = { visitorToken: null, userId: hostUser }
+    const code = 'splitr2code1234567890123'
+    for (const patch of [
+      { livemode: true }, { currency: 'eur' }, { amountReceived: share.amountCents - 1 },
+      { amountReceived: share.amountCents + 1 }, { amount: share.amountCents + 1 },
+      { metadata: {} }, { metadata: { ...metadata, groupShareUuid: 'another-share' } },
+      { metadata: { ...metadata, groupOrderId: 'another-group' } },
+    ]) {
+      expect(await markGroupSharePaid(code, share.uuid, 'pi_wrong', actor, async id => ({ ...intent, ...patch, id })))
+        .toMatchObject({ ok: false, status: 422 })
+    }
+    const paid = await markGroupSharePaid(code, share.uuid, 'pi_paid_1', actor, async id => ({ ...intent, id }))
     expect(paid.ok).toBe(true)
 
     const unlockAfterPaid = await setGroupStatus('splitr2code1234567890123', { visitorToken: null, userId: hostUser }, 'open')
     expect(unlockAfterPaid).toMatchObject({ ok: false, status: 409 })
+    expect(await setGroupStatus(code, actor, 'cancelled')).toMatchObject({ ok: false, status: 409 })
   })
 
   test('blocks self-serve issue credits and free substitution credits on unpaid orders', async () => {

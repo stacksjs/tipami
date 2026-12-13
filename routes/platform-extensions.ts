@@ -1021,12 +1021,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const code = String(request?.getParam?.('code') ?? '')
     const host = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
     const body = await readJsonBody(request)
-    const res = await enableGroupSplitPay(code, host, {
-      deliveryFeeCents: Number(body.deliveryFeeCents ?? 0),
-      serviceFeeCents: Number(body.serviceFeeCents ?? 0),
-      taxCents: Number(body.taxCents ?? 0),
-      tipCents: Number(body.tipCents ?? 0),
-    })
+    const res = await enableGroupSplitPay(code, host, body)
     if (!res.ok)
       return response.json({ message: res.reason }, res.status)
     return response.json({ data: res.summary })

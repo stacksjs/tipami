@@ -2109,6 +2109,7 @@ group_order:
   closed_ordered: "This group order was already placed."
   closed_cancelled: "This group order was called off."
   closed_expired: "This group order is closed. It was open for a day."
+  split_locked: "This order has a split bill. Reopen the group before changing dishes or paying for everyone. Paid shares must be resolved first."
   closed_locked: "Additions are closed: the order is being checked out."
   not_yours: "That line is somebody else's."
   host_only: "Only the person who started the group order can do that."

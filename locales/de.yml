@@ -2107,6 +2107,7 @@ group_order:
   closed_ordered: "Diese Gruppenbestellung wurde bereits aufgegeben."
   closed_cancelled: "Diese Gruppenbestellung wurde abgesagt."
   closed_expired: "Diese Gruppenbestellung ist geschlossen. Sie war einen Tag lang offen."
+  split_locked: "Die Rechnung ist aufgeteilt. Öffne die Gruppe erneut, bevor du Gerichte änderst oder für alle zahlst. Bereits bezahlte Anteile müssen zuerst geklärt werden."
   closed_locked: "Es werden keine Bestellungen mehr angenommen: Die Bestellung wird gerade bezahlt."
   not_yours: "Diese Position gehört jemand anderem."
   host_only: "Das kann nur, wer die Gruppenbestellung gestartet hat."

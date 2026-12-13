@@ -124,6 +124,7 @@ interface GroupRow {
   code: string
   host_name: string
   status: 'open' | 'locked' | 'ordered' | 'cancelled'
+  payment_mode: 'host' | 'split'
   business_id: number
   customer_id: number | null
   created_at: string
@@ -194,6 +195,11 @@ async function groupByCode(code: unknown): Promise<GroupRow | null> {
 
   const group = await db.selectFrom('group_orders').where('code', '=', wanted).selectAll().executeTakeFirst() as GroupRow | undefined
   return group ?? null
+}
+
+export async function groupPaymentOpen(code: string): Promise<boolean> {
+  const group = await groupByCode(code)
+  return group?.payment_mode === 'split' && statusOf(group, Date.now()) === 'locked'
 }
 
 async function businessOf(group: GroupRow): Promise<{ id: number, slug: string, name: string, currency: string } | null> {
@@ -392,6 +398,8 @@ async function writable(code: unknown, viewer: GroupViewer, now: number): Promis
   const host = await isHost(group, viewer)
   if (status === 'ordered' || status === 'cancelled' || status === 'expired')
     return { ok: false, status: 409, reason: t(`group_order.closed_${status}`) }
+  if (group.payment_mode === 'split')
+    return { ok: false, status: 409, reason: t('group_order.split_locked') }
   // The host locks it to check out, and may still tidy their own lines.
   if (status === 'locked' && !host)
     return { ok: false, status: 409, reason: t('group_order.closed_locked') }
@@ -446,8 +454,10 @@ export async function putGroupLines(code: unknown, viewer: GroupViewer, body: an
   const refused = await db.transaction(async () => {
     const liveGroup = await db.selectFrom('group_orders')
       .where('id', '=', Number(group.id))
-      .select(['status'])
-      .executeTakeFirst() as { status: string } | undefined
+      .select(['status', 'payment_mode'])
+      .executeTakeFirst() as { status: string, payment_mode: string } | undefined
+    if (liveGroup?.payment_mode === 'split')
+      return t('group_order.split_locked')
     const liveStatus = liveGroup
       ? statusOf({ ...group, status: liveGroup.status as typeof group.status }, now)
       : 'expired'
@@ -500,68 +510,77 @@ export async function putGroupLines(code: unknown, viewer: GroupViewer, body: an
 
 /** Change the name this member's lines carry. */
 export async function renameGroupMember(code: unknown, viewer: GroupViewer, body: any, now = Date.now()): Promise<GroupAnswer> {
-  const found = await writable(code, viewer, now)
-  if (!found.ok)
-    return found
+  return db.transaction(async (): Promise<GroupAnswer> => {
+    const found = await writable(code, viewer, now)
+    if (!found.ok)
+      return found
 
-  const name = groupMemberName(body?.name)
-  if (!name)
-    return { ok: false, status: 422, reason: t('group_order.name_needed') }
+    const name = groupMemberName(body?.name)
+    if (!name)
+      return { ok: false, status: 422, reason: t('group_order.name_needed') }
 
-  const keys = [...await viewerKeys(viewer)]
-  if (keys.length > 0) {
-    await db.updateTable('group_order_lines').set({ member_name: name } as never)
-      .where('group_order_id', '=', Number(found.group.id)).where('member_key', 'in', keys).execute()
-  }
-  if (found.host)
-    await db.updateTable('group_orders').set({ host_name: name } as never).where('id', '=', Number(found.group.id)).execute()
+    const keys = [...await viewerKeys(viewer)]
+    if (keys.length > 0) {
+      await db.updateTable('group_order_lines').set({ member_name: name } as never)
+        .where('group_order_id', '=', Number(found.group.id)).where('member_key', 'in', keys).execute()
+    }
+    if (found.host)
+      await db.updateTable('group_orders').set({ host_name: name } as never).where('id', '=', Number(found.group.id)).execute()
 
-  return { ok: true, data: (await shape({ ...found.group, host_name: found.host ? name : found.group.host_name }, viewer, now))! }
+    return { ok: true, data: (await shape({ ...found.group, host_name: found.host ? name : found.group.host_name }, viewer, now))! }
+  }, sqliteWriteOptions())
 }
 
 /** Take one line out: your own, or anybody's when the group is yours. */
 export async function removeGroupLine(code: unknown, lineId: number, viewer: GroupViewer, now = Date.now()): Promise<GroupAnswer> {
-  const found = await writable(code, viewer, now)
-  if (!found.ok)
-    return found
+  return db.transaction(async (): Promise<GroupAnswer> => {
+    const found = await writable(code, viewer, now)
+    if (!found.ok)
+      return found
 
-  const line = Number.isSafeInteger(lineId)
-    ? await db.selectFrom('group_order_lines').where('id', '=', lineId).where('group_order_id', '=', Number(found.group.id))
-        .select(['id', 'member_key']).executeTakeFirst() as { id: number, member_key: string } | undefined
-    : undefined
-  if (!line)
-    return missing()
-  if (!found.host && !(await viewerKeys(viewer)).has(line.member_key))
-    return { ok: false, status: 403, reason: t('group_order.not_yours') }
+    const line = Number.isSafeInteger(lineId)
+      ? await db.selectFrom('group_order_lines').where('id', '=', lineId).where('group_order_id', '=', Number(found.group.id))
+          .select(['id', 'member_key']).executeTakeFirst() as { id: number, member_key: string } | undefined
+      : undefined
+    if (!line)
+      return missing()
+    if (!found.host && !(await viewerKeys(viewer)).has(line.member_key))
+      return { ok: false, status: 403, reason: t('group_order.not_yours') }
 
-  await db.deleteFrom('group_order_lines').where('id', '=', Number(line.id)).execute()
-  return { ok: true, data: (await shape(found.group, viewer, now))! }
+    await db.deleteFrom('group_order_lines').where('id', '=', Number(line.id)).execute()
+    return { ok: true, data: (await shape(found.group, viewer, now))! }
+  }, sqliteWriteOptions())
 }
 
 /** The host stops additions before checking out, opens it again, or calls it off. */
 export async function setGroupStatus(code: unknown, viewer: GroupViewer, wanted: 'open' | 'locked' | 'cancelled', now = Date.now()): Promise<GroupAnswer> {
-  const group = await groupByCode(code)
-  if (!group)
-    return missing()
-  if (!await isHost(group, viewer))
-    return { ok: false, status: 403, reason: t('group_order.host_only') }
+  return db.transaction(async (): Promise<GroupAnswer> => {
+    const group = await groupByCode(code)
+    if (!group)
+      return missing()
+    if (!await isHost(group, viewer))
+      return { ok: false, status: 403, reason: t('group_order.host_only') }
 
-  const status = statusOf(group, now)
-  if (status !== 'open' && status !== 'locked')
-    return { ok: false, status: 409, reason: t(`group_order.closed_${status}`) }
+    const status = statusOf(group, now)
+    if (status !== 'open' && status !== 'locked')
+      return { ok: false, status: 409, reason: t(`group_order.closed_${status}`) }
 
-  if (wanted === 'open' || wanted === 'cancelled') {
-    const paidShare = await db.selectFrom('group_order_shares')
-      .where('group_order_id', '=', Number(group.id))
-      .where('status', '=', 'paid')
-      .select(['id'])
-      .executeTakeFirst()
-    if (paidShare)
-      return { ok: false, status: 409, reason: 'Cannot unlock or cancel a group order after split-pay shares have been paid.' }
-  }
+    if (wanted === 'open' || wanted === 'cancelled') {
+      const paidShare = await db.selectFrom('group_order_shares')
+        .where('group_order_id', '=', Number(group.id))
+        .where('status', '=', 'paid')
+        .select(['id'])
+        .executeTakeFirst()
+      if (paidShare)
+        return { ok: false, status: 409, reason: 'Cannot unlock or cancel a group order after split-pay shares have been paid.' }
+    }
 
-  await db.updateTable('group_orders').set({ status: wanted } as never).where('id', '=', Number(group.id)).execute()
-  return { ok: true, data: (await shape({ ...group, status: wanted }, viewer, now))! }
+    const endSplit = group.payment_mode === 'split' && wanted !== 'locked'
+    if (endSplit)
+      await db.deleteFrom('group_order_shares').where('group_order_id', '=', Number(group.id)).execute()
+    await db.updateTable('group_orders').set({ status: wanted, ...(endSplit ? { payment_mode: 'host' } : {}) } as never).where('id', '=', Number(group.id)).execute()
+    return { ok: true, data: (await shape({ ...group, status: wanted }, viewer, now))! }
+  }, sqliteWriteOptions())
 }
 
 export interface GroupForOrder {
@@ -570,6 +589,8 @@ export interface GroupForOrder {
   lines: OrderRequestLine[]
   /** Who each of those lines is for, by position. */
   names: string[]
+  /** Internal buyer identities for allocating the priced lines. */
+  memberKeys: string[]
 }
 
 /**
@@ -590,6 +611,9 @@ export async function groupOrderLines(code: unknown, businessId: number, viewer:
   if (status !== 'open' && status !== 'locked')
     return { ok: false, reason: t(`group_order.closed_${status}`) }
 
+  if (group.payment_mode === 'split')
+    return { ok: false, reason: t('group_order.split_locked') }
+
   const rows = await linesOf(Number(group.id))
   return {
     ok: true,
@@ -597,6 +621,7 @@ export async function groupOrderLines(code: unknown, businessId: number, viewer:
       groupId: Number(group.id),
       lines: rows.map(row => ({ productId: Number(row.product_id), quantity: Number(row.quantity), modifierIds: parseIds(row.modifier_ids), notes: String(row.notes ?? '') })),
       names: rows.map(row => row.member_name),
+      memberKeys: rows.map(row => row.member_key),
     },
   }
 }

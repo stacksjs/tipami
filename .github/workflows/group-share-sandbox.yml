@@ -1,0 +1,32 @@
+name: Verify group shares in Stripe sandbox
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Tipami's deployment environment owns the sandbox pair. This test creates
+    # no deployment and connects only to a disposable local SQLite database.
+    environment:
+      name: production
+      deployment: false
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Collect and refund two test card shares in USD and EUR
+        env:
+          TIPAMI_GROUP_SANDBOX: '1'
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
+        run: bun test ./tests/acceptance/group-split-sandbox.ts

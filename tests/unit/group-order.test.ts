@@ -12,6 +12,7 @@ import {
   setGroupStatus,
   startGroupOrder,
 } from '../../app/Actions/Order/group'
+import { enableGroupSplitPay, markGroupSharePaid } from '../../app/Actions/Order/group-split'
 import { boardFor } from '../../app/Actions/Merchant/board'
 import { placementFingerprint } from '../../app/Actions/Order/placement-attempt'
 import { placeOrder, previewOrder } from '../../app/Actions/Order/place'
@@ -329,6 +330,43 @@ describe('checking a group out', () => {
     await put(code, BEN, 'Ben', [{ productId: shop.side, quantity: 3 }])
     return { ...shop, code }
   }
+
+  test('allocates inclusive VAT once and gives a dish discount to the diner who chose it', async () => {
+    const { code, businessId, marketId, sized } = await filled()
+    database.connection().query("UPDATE markets SET currency = 'eur', tax_mode = 'inclusive', default_tax_rate = 19 WHERE id = ?").run(marketId)
+    const offers = { itemOffers: { [sized]: { kind: 'bogo' } } }
+    database.connection().query('UPDATE businesses SET features_json = ? WHERE id = ?').run(JSON.stringify(offers), businessId)
+    const quote = await previewOrder(checkout(code))
+    if (!quote.ok)
+      throw new Error(quote.reason)
+    expect(quote.pricing.itemDealsDiscountCents).toBe(1700)
+    expect(quote.pricing.taxCents).toBeGreaterThan(0)
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup' })
+    if (!split.ok)
+      throw new Error(split.reason)
+    expect(split.summary.currency).toBe('eur')
+    expect(split.summary.totalCents).toBe(quote.pricing.totalCents)
+    expect(split.summary.shares.map(s => [s.memberName, s.subtotalCents, s.taxShareCents]))
+      .toEqual([['Chris', 1000, 0], ['Ana', 1700, 0], ['Ben', 1200, 0]])
+  })
+
+  test('a delayed provider response cannot settle a reopened group', async () => {
+    const { code } = await filled()
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup' })
+    if (!split.ok)
+      throw new Error(split.reason)
+    const share = split.summary.shares[0]!
+    const row = database.connection().query('SELECT id FROM group_orders WHERE code = ?').get(code) as { id: number }
+    const result = await markGroupSharePaid(code, share.uuid, 'pi_delayed', HOST, async (id) => {
+      expect((await setGroupStatus(code, HOST, 'open')).ok).toBe(true)
+      return {
+        id, livemode: false, status: 'succeeded', amount: share.amountCents, amountReceived: share.amountCents,
+        currency: share.currency, metadata: { groupShareUuid: share.uuid, groupOrderId: String(row.id) },
+      }
+    })
+    expect(result).toMatchObject({ ok: false, status: 409 })
+    assertDatabaseCount('group_order_shares', 0)
+  })
 
   test('costs exactly what the same lines cost one person', async () => {
     const { code, dish, sized, large, side } = await filled()

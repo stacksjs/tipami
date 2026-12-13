@@ -2107,6 +2107,7 @@ group_order:
   closed_ordered: "Deze groepsbestelling is al geplaatst."
   closed_cancelled: "Deze groepsbestelling is afgeblazen."
   closed_expired: "Deze groepsbestelling is gesloten. Ze stond een dag open."
+  split_locked: "De rekening is gesplitst. Open de groep opnieuw voordat je gerechten wijzigt of voor iedereen betaalt. Al betaalde delen moeten eerst worden afgehandeld."
   closed_locked: "Toevoegen kan niet meer: de bestelling wordt afgerekend."
   not_yours: "Die regel is van iemand anders."
   host_only: "Dat kan alleen wie de groepsbestelling is gestart."

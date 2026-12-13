@@ -49,13 +49,13 @@ describe('audit improvements regression suite', () => {
   })
 
   test('group split blocks negative fees, hides memberKey, and prevents double-pay or re-split after payment', async () => {
-    const { businessId } = seedMarketAndBiz('split-bistro')
+    const { businessId } = seedMarketAndBiz('split-bistro', { offers_pickup: 1 })
     const [prodId] = database.seed('products', [factory.product({ business_id: businessId, name: 'Pasta', price: 1500 })])
     const hostUserId = await seedUser('Alice', 'alice-split@tipami.test')
     const hostCustId = await seedCustomer('Alice', 'alice-split@tipami.test', hostUserId)
 
     const group = await db.insertInto('group_orders').values({
-      uuid: crypto.randomUUID(), code: 'SPLIT01', host_name: 'Alice', status: 'open', business_id: businessId, customer_id: Number(hostCustId),
+      uuid: crypto.randomUUID(), code: 'splitbistro0012345678901', host_name: 'Alice', status: 'open', business_id: businessId, customer_id: Number(hostCustId),
     } as never).returning('id').executeTakeFirstOrThrow()
 
     await db.insertInto('group_order_lines').values([
@@ -65,10 +65,10 @@ describe('audit improvements regression suite', () => {
 
     const host = { visitorToken: null, userId: Number(hostUserId) }
 
-    const bad = await enableGroupSplitPay('SPLIT01', host, { deliveryFeeCents: -500 })
+    const bad = await enableGroupSplitPay('splitbistro0012345678901', host, { deliveryFeeCents: -500 })
     expect(bad.ok).toBe(false)
 
-    const ok = await enableGroupSplitPay('SPLIT01', host, { deliveryFeeCents: 400, serviceFeeCents: 200, taxCents: 300, tipCents: 500 })
+    const ok = await enableGroupSplitPay('splitbistro0012345678901', host, { fulfilment: 'pickup', storeTipCents: 500 })
     expect(ok.ok).toBe(true)
     if (!ok.ok)
       throw new Error(ok.reason)
@@ -76,12 +76,16 @@ describe('audit improvements regression suite', () => {
     expect('memberKey' in (ok.summary.shares[0] as unknown as Record<string, unknown>)).toBe(false)
 
     const firstShare = ok.summary.shares[0]!
-    const paid1 = await markGroupSharePaid('SPLIT01', firstShare.uuid, undefined, { visitorToken: null, userId: Number(hostUserId) })
+    const confirm = () => markGroupSharePaid('splitbistro0012345678901', firstShare.uuid, 'pi_first', host, async id => ({
+      id, livemode: false, status: 'succeeded', amount: firstShare.amountCents, amountReceived: firstShare.amountCents,
+      currency: firstShare.currency, metadata: { groupOrderId: String(group.id), groupShareUuid: firstShare.uuid },
+    }))
+    const paid1 = await confirm()
     expect(paid1.ok).toBe(true)
-    const paid2 = await markGroupSharePaid('SPLIT01', firstShare.uuid, undefined, { visitorToken: null, userId: Number(hostUserId) })
+    const paid2 = await confirm()
     expect(paid2.ok).toBe(false)
 
-    const resplit = await enableGroupSplitPay('SPLIT01', host, { deliveryFeeCents: 0 })
+    const resplit = await enableGroupSplitPay('splitbistro0012345678901', host, { fulfilment: 'pickup' })
     expect(resplit.ok).toBe(false)
   })
 
