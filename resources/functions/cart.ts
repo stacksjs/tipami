@@ -134,6 +134,8 @@ export interface BasketStore {
   active: () => boolean
   /** Whether this person adds to somebody else's order, and so never checks out. */
   guest: () => boolean
+  /** The server has yet to confirm a group change. */
+  pending: () => boolean
   /** Keep these lines. Called wherever the basket would be written to storage. */
   save: (lines: any[]) => void
   /** How many lines the whole order holds, for deciding whether there is anything to price. */
@@ -1404,7 +1406,7 @@ export function cartHandlers(page: CartSignals) {
   async function placeOrder(): Promise<void> {
     const draft = page.checkout()
     const reviewedQuote = page.quote()
-    if (draft.placing || page.placed() || (!draft.attemptPending && (draft.quoting || draft.timingLoading || !reviewedQuote)))
+    if (draft.placing || page.placed() || (!draft.attemptPending && (basketStore?.pending() || basketStore?.guest() || draft.quoting || draft.timingLoading || !reviewedQuote)))
       return
 
     patch(page.checkout, 'placing', true)
@@ -1548,7 +1550,7 @@ export function cartHandlers(page: CartSignals) {
   /** From the basket towards paying: past the add-ons once, then to the checkout. */
   function startCheckout(): void {
     // Group seam: whoever adds to somebody else's order does not check it out.
-    if (basketSize() === 0 || basketStore?.guest() || page.checkout().attemptPending || page.checkout().placing)
+    if (basketSize() === 0 || basketStore?.pending() || basketStore?.guest() || page.checkout().attemptPending || page.checkout().placing)
       return
 
     if (!page.flow().addonsSeen) {
@@ -1569,7 +1571,7 @@ export function cartHandlers(page: CartSignals) {
 
   function checkoutReady(): boolean {
     const draft = page.checkout()
-    return Boolean(page.quote()) && !draft.quoting && !draft.placing && !draft.timingLoading
+    return !basketStore?.pending() && Boolean(page.quote()) && !draft.quoting && !draft.placing && !draft.timingLoading
   }
 
   /** From the checkout: a tip is asked for when somebody will carry it, otherwise straight to the review. */

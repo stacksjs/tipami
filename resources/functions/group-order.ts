@@ -31,6 +31,8 @@ export function newGroupFlow() {
     name: '',
     error: '',
     busy: false,
+    saving: false,
+    unconfirmed: false,
     copied: false,
   }
 }
@@ -151,7 +153,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
   // signal as `myName`, which is what the page's bindings read.
   let myName = ''
   let lastSent = ''
-  let saving = false
+  let reading: AbortController | undefined
   let queued: any[] | null = null
   let pollTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -182,6 +184,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
   const store: BasketStore = {
     active: joined,
     guest: isGuest,
+    pending: () => joined() && (page.groupFlow().saving || page.groupFlow().unconfirmed),
     save: lines => void save(lines),
     size: () => page.group()?.lineCount ?? 0,
     // The host's request names the group. The lines are the group's own rows.
@@ -223,7 +226,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
       return
     }
 
-    if (joined() && !saving && !queued)
+    if (joined() && !queued)
       adopt(group)
     // What anybody added or changed moves what the host is about to pay.
     if (isHost() && before && (before.lineCount !== group.lineCount || before.subtotalCents !== group.subtotalCents))
@@ -232,70 +235,92 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
 
   async function refresh(): Promise<void> {
     const code = page.group()?.code || codeInAddress()
-    if (!code)
+    if (!code || stopped || page.groupFlow().saving)
       return
 
+    reading?.abort()
+    const controller = new AbortController()
+    reading = controller
+    const timeout = setTimeout(() => controller.abort(), 20_000)
     try {
-      const response = await apiGet(`/api/groups/${encodeURIComponent(code)}?business=${encodeURIComponent(slug)}`, 'no-store')
+      const response = await apiGet(`/api/groups/${encodeURIComponent(code)}?business=${encodeURIComponent(slug)}`, 'no-store', controller.signal)
+      if (controller.signal.aborted)
+        return
       if (response.status === 404) {
         leave()
         return
       }
-      if (response.ok)
-        accept((await response.json()).data)
+      if (response.ok) {
+        const { data } = await response.json()
+        if (!controller.signal.aborted) {
+          accept(data)
+          if (page.groupFlow().unconfirmed)
+            setFlow({ unconfirmed: false })
+        }
+      }
     }
     catch {
       // Offline for a moment: the last answer stays on the screen.
     }
+    finally {
+      clearTimeout(timeout)
+      if (reading === controller)
+        reading = undefined
+    }
   }
 
-  /**
-   * Write my lines to the group, one request at a time.
-   *
-   * The newest basket wins. A second change made while the first is on its
-   * way is sent after it, and anything in between is skipped, since each
-   * request carries the whole basket.
-   */
+  // A write supersedes every older snapshot. Serialize the host controls and
+  // basket saves so the final response includes all preceding changes.
+  async function write(path: string, body: Record<string, unknown>): Promise<boolean> {
+    reading?.abort()
+    setFlow({ saving: true, error: '' })
+    let failure = ''
+    let confirmed = false
+    try {
+      const response = await send(`/api/groups/${encodeURIComponent(page.group().code)}/${path}`, body, AbortSignal.timeout(20_000))
+      const payload = await response.json()
+      if (stopped)
+        return false
+      if (response.ok && payload.data) {
+        accept(payload.data)
+        confirmed = true
+      }
+      else {
+        failure = payload.message || say('group_order.failed', 'That could not be added to the group order.')
+      }
+    }
+    catch {
+      // The server may have applied the change even if its answer was lost.
+    }
+
+    if (stopped)
+      return false
+    setFlow({ saving: false, unconfirmed: !confirmed })
+    const next = queued
+    queued = null
+    if (!confirmed) {
+      lastSent = ''
+      setFlow({ error: failure || say('group_order.unconfirmed', 'We lost the connection. Check the basket before continuing.') })
+    }
+    if (next && joined())
+      await save(next)
+    else if (!confirmed)
+      await refresh()
+    return confirmed
+  }
+
+  /** Each save replaces this member's whole basket. Keep only the newest edit. */
   async function save(lines: any[]): Promise<void> {
-    const body = JSON.stringify(wire(lines))
-    if (body === lastSent && !saving)
-      return
-    if (saving) {
+    if (page.groupFlow().saving) {
       queued = lines
       return
     }
-
-    saving = true
+    const items = wire(lines)
+    const body = JSON.stringify(items)
+    if (body === lastSent)
+      return
     lastSent = body
-    try {
-      const response = await send(`/api/groups/${encodeURIComponent(page.group().code)}/lines`, { name: myName, lines: wire(lines) })
-      const payload = await response.json().catch(() => ({}))
-      if (response.ok) {
-        saving = false
-        setFlow({ error: '' })
-        if (queued) {
-          const next = queued
-          queued = null
-          await save(next)
-          return
-        }
-        accept(payload.data)
-        return
-      }
-
-      // Refused: closed while they were choosing, or full. Say why, and show
-      // what the group actually holds for them.
-      saving = false
-      queued = null
-      lastSent = ''
-      setFlow({ error: payload.message || say('group_order.failed', 'That could not be added to the group order.') })
-      await refresh()
-    }
-    catch {
-      saving = false
-      lastSent = ''
-      setFlow({ error: say('group_order.failed', 'That could not be added to the group order.') })
-    }
+    await write('lines', { name: myName, lines: items })
   }
 
   let stopped = false
@@ -319,12 +344,13 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
   /** This page stops being a group's page. The basket is this browser's again. */
   function leave(): void {
     clearTimeout(pollTimer)
+    reading?.abort()
     myName = ''
     lastSent = ''
     queued = null
     page.group.set(null)
     setAddress('')
-    setFlow({ sheet: '', error: '' })
+    setFlow({ sheet: '', error: '', unconfirmed: false })
   }
 
   /** Become a member: the basket on this page is now my part of the group. */
@@ -470,24 +496,9 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
 
   async function hostAction(path: string, body: Record<string, unknown>): Promise<boolean> {
     const group = page.group()
-    if (!group?.isHost)
+    if (!group?.isHost || page.groupFlow().saving || page.groupFlow().unconfirmed)
       return false
-
-    try {
-      const response = await send(`/api/groups/${encodeURIComponent(group.code)}/${path}`, body)
-      const payload = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        setFlow({ error: payload.message || say('group_order.failed', 'That could not be added to the group order.') })
-        await refresh()
-        return false
-      }
-      setFlow({ error: '' })
-      accept(payload.data)
-      return true
-    }
-    catch {
-      return false
-    }
+    return write(path, body)
   }
 
   /** Take somebody's line out. Only the person who started the group is offered this. */
@@ -502,11 +513,10 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
 
   /** Call the group off. My own lines stay in my basket, as an order of one. */
   async function cancelGroup(): Promise<void> {
-    const mine = page.cart()
     if (await hostAction('status', { status: 'cancelled' })) {
       leave()
       // Kept by this browser again, now that no group is keeping it.
-      cart.keepBasket(mine)
+      cart.keepBasket(page.cart())
       void cart.refreshQuote()
     }
   }
@@ -602,6 +612,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
 
   function stop(): void {
     stopped = true
+    reading?.abort()
     clearTimeout(pollTimer)
   }
 

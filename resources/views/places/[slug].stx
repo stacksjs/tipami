@@ -401,6 +401,7 @@ defineClientPayload({ galleryPhotos })
        */
       const group = state(null)
       const groupFlow = state(newGroupFlow())
+      const groupPending = derived(() => groupFlow().saving || groupFlow().unconfirmed)
       const groupSheetOpen = derived(() => groupFlow().sheet !== '')
 
       // Where in the checkout the buyer is: the step, the sheet over it, and
@@ -540,7 +541,7 @@ defineClientPayload({ galleryPhotos })
         startGroup, joinGroup, askGroupName, groupShareLink, canShareGroup, shareGroup, copyGroupLink,
         removeGroupLine, setGroupLocked, cancelGroup, groupOthers, groupCheckoutLines, groupPrice, groupLineLabel, groupSummary,
         groupBanner, groupTrackingUrl,
-        load: loadGroup, stop: stopGroup,
+        load: loadGroup, refresh: refreshGroup, stop: stopGroup,
       } = groupHandlers(
         { slug: placePoint.slug, group, groupFlow, cart, menu, cartOpen },
         { useBasketStore, basketFrom, keepBasket, forgetBasket, refreshQuote },

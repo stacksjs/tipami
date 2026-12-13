@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
 import jsQR from 'jsqr'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
+import { verifyGroupPickup } from './storefront-group-order'
 
 const origin = new URL(Bun.argv[2] ?? 'http://127.0.0.1:47247').origin
 assert.equal(new URL(origin).hostname, '127.0.0.1', 'The pickup journey mutates only a disposable local demo')
@@ -134,6 +135,13 @@ try {
   finally {
     await buyer.close()
   }
+
+  const existing = new Set((await board()).active.map(order => order.id))
+  await verifyGroupPickup(origin)
+  const shared = (await board()).active.filter(order => !existing.has(order.id))
+  assert.equal(shared.length, 1, 'The group sends one ticket to the kitchen')
+  assert.equal(shared[0]!.items.filter(item => item.name === dish).reduce((sum, item) => sum + item.quantity, 0), 2,
+    'The kitchen receives one dish from each diner')
 }
 finally {
   await merchant.close()

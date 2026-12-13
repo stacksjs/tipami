@@ -48,7 +48,7 @@ const featureItems: Array<{ key: FeatureKey, labelKey: string, fallback: string 
   { key: 'rescueBags', labelKey: 'tipami_features.admin_feat_rescue', fallback: 'Rescue Bags (surplus drops)' },
   { key: 'localsSeal', labelKey: 'tipami_features.admin_feat_locals', fallback: 'Recommended by locals seal' },
   { key: 'merchantReferrals', labelKey: 'tipami_features.admin_feat_referrals', fallback: 'Restaurant referral bonuses' },
-  { key: 'groupOrdering', labelKey: 'tipami_features.admin_feat_group', fallback: 'Group ordering and split pay' },
+  { key: 'groupOrdering', labelKey: 'tipami_features.admin_feat_group', fallback: 'Group ordering' },
   { key: 'restaurantStory', labelKey: 'tipami_features.admin_feat_story', fallback: 'Restaurant stories and team profiles' },
   { key: 'tastePreferences', labelKey: 'tipami_features.admin_feat_taste', fallback: 'Personal dietary and taste profiles' },
 ]

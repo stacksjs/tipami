@@ -10,6 +10,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
 const groupStrings = JSON.stringify({
   'group_order.name_needed': t('group_order.name_needed'),
+  'group_order.unconfirmed': t('group_order.unconfirmed'),
   'group_order.failed': t('group_order.failed'),
   'group_order.failed_start': t('group_order.failed_start'),
   'group_order.share_title': t('group_order.share_title', { name: '{name}' }),

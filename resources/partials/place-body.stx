@@ -1732,7 +1732,7 @@ function menuAnchor(name: string): string {
                 <p class="text-[12.5px] opacity-90">{{ savingSubtext() }}</p>
               </div>
             </div>
-            <button type="button" @click="startCheckout()" :disabled="menu()?.business.ordersPaused" class="w-full storefront-cta">{{ t('cart.go_to_checkout') }}</button>
+            <button type="button" @click="startCheckout()" :disabled="groupPending() || menu()?.business.ordersPaused" class="w-full storefront-cta">{{ t('cart.go_to_checkout') }}</button>
           </div>
         </div>
 
@@ -2119,7 +2119,7 @@ function menuAnchor(name: string): string {
           <p :if="!quote() && !checkout().quoting && checkout().fulfilment === 'delivery' && !checkout().address" class="mt-4 text-[13px] web-text-ink-soft">{{ t('checkout.needs_address') }}</p>
 
           <div class="checkout-foot">
-            <button type="button" @click="continueCheckout()" :disabled="!quote() || checkout().quoting || checkout().placing || checkout().timingLoading" class="justify-between w-full storefront-cta">
+            <button type="button" @click="continueCheckout()" :disabled="groupPending() || !quote() || checkout().quoting || checkout().placing || checkout().timingLoading" class="justify-between w-full storefront-cta">
               <span>{{ t('checkout.next') }}</span>
               <span :if="quote()" class="tabular-nums">{{ price(quote().cashDueCents ?? quote().totalCents) }}</span>
             </button>
@@ -2155,7 +2155,7 @@ function menuAnchor(name: string): string {
           <p :if="checkout().quoting" role="status" class="mt-4 text-[13px] web-text-ink-soft">{{ t('checkout.updating_total') }}</p>
 
           <div class="checkout-foot">
-            <button type="button" @click="startReview()" :disabled="!quote() || checkout().quoting || checkout().placing" class="justify-between w-full storefront-cta">
+            <button type="button" @click="startReview()" :disabled="groupPending() || !quote() || checkout().quoting || checkout().placing" class="justify-between w-full storefront-cta">
               <span>{{ t('order.place_order') }}</span>
               <span :if="quote()" class="tabular-nums">{{ price(quote().cashDueCents ?? quote().totalCents) }}</span>
             </button>
@@ -2226,7 +2226,7 @@ function menuAnchor(name: string): string {
           <p :if="cartError()" role="alert" class="mt-5 px-4 py-3 text-[13px] rounded-2xl web-bg-accent-soft web-text-accent">{{ cartError() }}</p>
 
           <div class="checkout-foot">
-            <button type="button" @click="confirmReview()" :disabled="checkout().placing" class="w-full review-confirm storefront-cta" :style="'--left: ' + flow().countdown">
+            <button type="button" @click="confirmReview()" :disabled="groupPending() || checkout().placing" class="w-full review-confirm storefront-cta" :style="'--left: ' + flow().countdown">
               <span :if="checkout().placing">{{ t('checkout.placing_order') }}</span>
               <span :if="!checkout().placing">{{ t('checkout.looks_good') }} <span class="tabular-nums">({{ countdownLabel() }})</span></span>
             </button>

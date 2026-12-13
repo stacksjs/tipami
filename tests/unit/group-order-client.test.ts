@@ -401,6 +401,114 @@ describe('the host checks out for everybody', () => {
     return { server, ...built }
   }
 
+  function holdResponse(server: ReturnType<typeof groupServer>, path: string) {
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    globalThis.fetch = (async (url: string, request?: RequestInit) => {
+      const response = await server.fetch(url, request)
+      if (url.startsWith('/api/groups/' + CODE + path)) {
+        started.resolve()
+        await release.promise
+      }
+      return response
+    }) as typeof fetch
+    return { started: started.promise, release: release.resolve }
+  }
+
+  test('an older poll cannot reopen a locked group or restore removed dishes', async () => {
+    const { server, groupPage, group } = await hosting()
+    const heldRead = holdResponse(server, '?')
+    const reading = group.refresh()
+    await heldRead.started
+    await group.removeGroupLine(group.groupOthers()[0].lines[0].id)
+    await group.setGroupLocked(true)
+    heldRead.release()
+    await reading
+    group.stop()
+    expect(groupPage.group().status).toBe('locked')
+    expect(group.groupOthers()).toEqual([])
+  })
+
+  test('a delayed snapshot cannot rejoin a cancelled group', async () => {
+    const { server, groupPage, group } = await hosting()
+    const heldRead = holdResponse(server, '?')
+    const reading = group.refresh()
+    await heldRead.started
+    await group.cancelGroup()
+    heldRead.release()
+    await reading
+    group.stop()
+    expect(groupPage.group()).toBeNull()
+    expect(group.groupJoined()).toBe(false)
+  })
+
+  test('the host cannot check out while their newest dishes are still being saved', async () => {
+    const { server, cartPage, cart, group } = await hosting()
+    cart.openCart()
+    await settle()
+    const writing = holdResponse(server, '/lines')
+    cart.addOne(OLIVES.id)
+    await writing.started
+    cart.addOne(OLIVES.id)
+    cart.startCheckout()
+    const pendingStep = cartPage.flow().step
+    await cart.placeOrder()
+    writing.release()
+    await settle()
+    group.stop()
+    expect(pendingStep).toBe('cart')
+    expect(server.state.requests.some(request => request.url === '/api/orders')).toBe(false)
+    expect(group.groupCheckoutLines().find(line => line.memberName === 'Chris' && line.name === 'Olives')?.quantity).toBe(2)
+    cart.startCheckout()
+    expect(cartPage.flow().step).not.toBe('cart')
+  })
+
+  test('a lost save response blocks checkout until the group can be read again', async () => {
+    const { server, groupPage, group, cart, cartPage } = await hosting()
+    cart.openCart()
+    await settle()
+    globalThis.fetch = (async (url: string, request?: RequestInit) => {
+      const response = await server.fetch(url, request)
+      if (url.includes('/api/groups/'))
+        throw new TypeError('Connection lost after saving')
+      return response
+    }) as typeof fetch
+    cart.addOne(OLIVES.id)
+    await settle()
+    cart.startCheckout()
+    expect(cartPage.flow().step).toBe('cart')
+    expect(groupPage.groupFlow().unconfirmed).toBe(true)
+    expect(groupPage.groupFlow().error).toContain('Check the basket')
+    ;(globalThis as any).fetch = server.fetch
+    await group.refresh()
+    group.stop()
+    expect(groupPage.groupFlow().unconfirmed).toBe(false)
+    expect(server.state.writes).toHaveLength(1)
+    expect(group.groupCheckoutLines().some(line => line.name === 'Olives' && line.memberName === 'Chris')).toBe(true)
+    cart.startCheckout()
+    expect(cartPage.flow().step).not.toBe('cart')
+  })
+
+  test('a pending host action holds checkout and serializes new dishes', async () => {
+    const { server, group, cart, cartPage } = await hosting()
+    cart.openCart()
+    await settle()
+    const updating = holdResponse(server, '/status')
+    const locking = group.setGroupLocked(true)
+    await updating.started
+    cart.startCheckout()
+    const step = cartPage.flow().step
+    cart.addOne(OLIVES.id)
+    const sent = server.state.writes.length
+    updating.release()
+    await locking
+    group.stop()
+    expect(step).toBe('cart')
+    expect(sent).toBe(0)
+    expect(server.state.writes).toHaveLength(1)
+    expect(group.groupCheckoutLines().some(line => line.name === 'Olives' && line.memberName === 'Chris')).toBe(true)
+  })
+
   test('reviews each member’s dishes, quantities and instructions together', async () => {
     const { server, group } = await hosting()
     server.others('Ana', [{ productId: 2, quantity: 3, notes: 'Pack separately' }])

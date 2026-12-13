@@ -174,7 +174,7 @@ export async function clearAuthToken(): Promise<void> {
 }
 
 /** POST JSON with every token this request could need. */
-export async function send(url: string, body?: unknown): Promise<Response> {
+export async function send(url: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const headers = await writeHeaders()
   headers['Content-Type'] = 'application/json'
 
@@ -183,6 +183,7 @@ export async function send(url: string, body?: unknown): Promise<Response> {
     headers,
     credentials: 'same-origin',
     body: JSON.stringify(body ?? {}),
+    signal,
   })
 }
 
