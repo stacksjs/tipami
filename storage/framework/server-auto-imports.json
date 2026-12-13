@@ -96,6 +96,7 @@
     "GiftCard": true,
     "GroupOrder": true,
     "GroupOrderLine": true,
+    "HandoverRecovery": true,
     "Health": true,
     "Http": true,
     "HttpError": true,

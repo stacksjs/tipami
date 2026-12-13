@@ -1,5 +1,6 @@
 import { db } from '@stacksjs/database/runtime'
 import { marketplacePackingHolds } from '../Csa/boxes'
+import { lockedHandoverRows } from '../Delivery/handovers'
 import { openDeliveryRows } from '../Delivery/issues'
 import { supportNeedsAttention, supportProcessing } from '../Order/issues'
 import { pendingFlagRows } from '../Review/moderation'
@@ -9,7 +10,7 @@ import { pendingFlagRows } from '../Review/moderation'
 export async function marketplaceOverview() {
   const [counts] = await db.unsafe(`
     SELECT
-      (SELECT COUNT(*) ${openDeliveryRows}) AS deliveryIssues,
+      (SELECT COUNT(*) ${openDeliveryRows}) + (SELECT COUNT(*) ${lockedHandoverRows}) AS deliveryIssues,
       (SELECT COUNT(*) FROM order_issues WHERE ${supportNeedsAttention}) AS orderSupport,
       (SELECT COUNT(*) FROM order_issues WHERE ${supportProcessing}) AS processing,
       (SELECT COUNT(*) FROM claims WHERE status = 'pending') AS claims,

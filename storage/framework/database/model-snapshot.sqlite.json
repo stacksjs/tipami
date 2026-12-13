@@ -23428,10 +23428,95 @@
             "type": "unique"
           }
         ]
+      },
+      {
+        "table": "handover_recoveries",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "order_id",
+            "type": "bigint",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "references": {
+              "table": "orders",
+              "column": "id",
+              "onDelete": "restrict"
+            }
+          },
+          {
+            "name": "user_id",
+            "type": "bigint",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "references": {
+              "table": "users",
+              "column": "id",
+              "onDelete": "restrict"
+            }
+          },
+          {
+            "name": "round",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "confirmation",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "enumValues": [
+              "buyer_and_restaurant_verified"
+            ]
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "UTC_TIMESTAMP"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "handover_recoveries_order_round_unique",
+            "columns": [
+              "order_id",
+              "round"
+            ],
+            "type": "unique"
+          }
+        ]
       }
     ]
   },
-  "hash": "518ea151ac2707e03c7108baf79dea56fb3878d009f45ce1053a527eb99753db",
+  "hash": "3e5b142833f913cbbbbbd0afaaa35bfe49865f63d80234905f91b422c286630d",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-13T02:34:47.280Z"
+  "updatedAt": "2026-12-13T02:43:22.503Z"
 }

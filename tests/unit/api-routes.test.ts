@@ -838,6 +838,7 @@ describe('what is closed to a stranger', () => {
     ['POST', '/admin/listings/a-shop/details'],
     ['GET', '/admin/courier-coverage'],
     ['GET', '/admin/delivery-issues'],
+    ['POST', '/admin/restaurant-handovers/1/recover'],
     ['POST', '/admin/delivery-issues/1/retry'],
     ['POST', '/admin/delivery-issues/1/cancel'],
     ['POST', '/admin/delivery-issues/1/retry-refund'],
@@ -2262,6 +2263,57 @@ describe('what a signed-in stranger still may not do', () => {
     }
     expect((await post(`${dropoff}/complete`, { pin: '0123' }, headers)).status).toBe(200)
     expect((await read(account)).dropoffPinCode).toBeUndefined()
+  })
+
+  test('only verified support can rotate a locked restaurant handover once per incident', async () => {
+    const { businessId } = seedShop({ self_delivery: 1 })
+    const admin = { authorization: `Bearer ${await signIn(['admin'], 'recovery@tipami.test')}` }
+    const guest = { 'x-visitor': 'restaurantpinbuyer1234' }
+    const [buyer] = database.seed('customers', [{ name: 'Buyer', email: `visitor-${guest['x-visitor']}@demo.tipami.invalid`, avatar: '' }])
+    const code = '1234567890abcdef12345678'
+    const [orderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(), tracking_token: code, business_id: businessId, customer_id: buyer,
+      status: 'OUT_FOR_DELIVERY', order_type: 'DELIVERY', currency: 'eur', total_amount: 9000,
+      dropoff_pin_code: '0345', dropoff_pin_failures: 5,
+    }])
+    const path = `/admin/restaurant-handovers/${orderId}/recover`
+    const decision = { confirmation: 'buyer_and_restaurant_verified', round: 1 }
+    const queue = async () => (await get('/admin/delivery-issues', admin)).body.handovers
+    const count = async () => (await get('/admin/marketplace-overview', admin)).body.data.deliveryIssues
+    expect(await count()).toBe(1)
+    expect(await queue()).toEqual([{ orderId, businessName: expect.any(String), round: 1 }])
+    const demo = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    expect((await get('/admin/delivery-issues', demo)).body.canRecover).toBe(false)
+    expect((await post(path, decision, demo)).status).toBe(403)
+    for (const role of ['customer', 'merchant', 'courier']) {
+      const credentials = { authorization: `Bearer ${await signIn([role])}` }
+      expect((await post(path, decision, credentials)).status).toBe(403)
+    }
+    expect((await post(path, { round: 1 }, admin)).status).toBe(422)
+    expect((await post(path, { ...decision, round: 2 }, admin)).status).toBe(409)
+    const attempts = await Promise.all([post(path, decision, admin), post(path, decision, admin)])
+    expect(attempts.map(result => result.status).sort()).toEqual([200, 409])
+    expect(attempts.find(result => result.status === 200)?.body.data).toEqual({ ok: true })
+    expect(await queue()).toEqual([])
+    expect(await count()).toBe(0)
+    const receipt = `/orders/track/${code}`
+    expect((await get(receipt)).body.data.dropoffPinCode).toBeUndefined()
+    const replacement = (await get(receipt, guest)).body.data.dropoffPinCode
+    expect(replacement).toMatch(/^\d{4}$/)
+    expect(replacement).not.toBe('0345')
+    assertDatabaseHas('orders', { id: orderId, status: 'OUT_FOR_DELIVERY', dropoff_pin_failures: 0 })
+    const connection = database.connection()
+    expect(connection.query('SELECT users.email, r.round, r.confirmation, r.created_at FROM handover_recoveries r JOIN users ON users.id = r.user_id WHERE r.order_id = ?').get(orderId!))
+      .toEqual({ email: 'recovery@tipami.test', round: 1, confirmation: decision.confirmation, created_at: expect.any(String) })
+    connection.run('UPDATE orders SET dropoff_pin_failures = 5 WHERE id = ?', [orderId!])
+    expect(await queue()).toMatchObject([{ orderId, round: 2 }])
+    expect((await post(path, decision, admin)).status).toBe(409)
+    connection.run('UPDATE orders SET merchant_delivery = 0 WHERE id = ?', [orderId!])
+    expect((await post(path, { ...decision, round: 2 }, admin)).status).toBe(409)
+    connection.run("UPDATE orders SET merchant_delivery = 1, status = 'DELIVERED' WHERE id = ?", [orderId!])
+    expect((await post(path, { ...decision, round: 2 }, admin)).status).toBe(409)
+    expect(await queue()).toEqual([])
+    assertDatabaseCount('handover_recoveries', 1)
   })
 
   test('PIN handover locks on the fifth mismatch and never completes or pays the courier', async () => {

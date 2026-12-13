@@ -39,6 +39,7 @@ export type Permission =
   | 'couriers.invite'
   | 'deliveries.read.issues'
   | 'deliveries.retry'
+  | 'deliveries.recover'
   | 'deliveries.cancel'
   | 'payments.review'
   | 'shares.review_holds'
@@ -87,7 +88,7 @@ const RUNS_MARKETPLACE = [
 ] as const
 
 export const permissions = defineRolePermissions<Role, Permission>({
-  admin: [...RUNS_MARKETPLACE, 'couriers.invite', 'listings.merge', 'markets.manage', ...EVERYONE],
+  admin: [...RUNS_MARKETPLACE, 'deliveries.recover', 'couriers.invite', 'listings.merge', 'markets.manage', ...EVERYONE],
   // The published demo identity exercises the marketplace without holding the
   // framework's admin role, which can administer the application itself.
   'demo-operator': [...RUNS_MARKETPLACE, ...EVERYONE],
@@ -133,6 +134,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'deliveries.cancel': 'Cancel an undeliverable order and reconcile its payment.',
   'payments.review': 'Review order settlements and refunds with the payment provider.',
   'shares.review_holds': 'See grouped packing holds across farms and markets.',
+  'deliveries.recover': 'Issue a new PIN after independently verifying the buyer and restaurant for a locked delivery.',
   'deliveries.retry': 'Release an unstarted assignment or authorize a new pickup after an interrupted delivery.',
   'deliveries.read.issues': 'Read failed delivery attempts and the courier’s report.',
   'couriers.manage': 'Manage which markets a courier can serve.',

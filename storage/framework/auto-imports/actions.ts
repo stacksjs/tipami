@@ -54,6 +54,7 @@ export const actions = {
   'Actions/Customer/delivery-destination': '../../../app/Actions/Customer/delivery-destination.ts',
   'Actions/Delivery/cancel': '../../../app/Actions/Delivery/cancel.ts',
   'Actions/Delivery/dispatch': '../../../app/Actions/Delivery/dispatch.ts',
+  'Actions/Delivery/handovers': '../../../app/Actions/Delivery/handovers.ts',
   'Actions/Delivery/issues': '../../../app/Actions/Delivery/issues.ts',
   'Actions/Delivery/phone-mask': '../../../app/Actions/Delivery/phone-mask.ts',
   'Actions/Delivery/predictive-dispatch': '../../../app/Actions/Delivery/predictive-dispatch.ts',

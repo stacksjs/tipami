@@ -39,6 +39,7 @@ import { acceptCourierInvitation, courierInvitationLink, courierInvitations, cre
 import { isCourierVehicleType } from '../app/Actions/Courier/vehicle-type'
 import { courierPingBatchLimit, recordBatch, recordPing } from '../app/Actions/Courier/pings'
 import { dispatchReadyDeliveries, respondToDeliveryOffer } from '../app/Actions/Delivery/dispatch'
+import { lockedHandovers, recoverHandover } from '../app/Actions/Delivery/handovers'
 import { openDeliveryIssues } from '../app/Actions/Delivery/issues'
 import { releaseAssignment } from '../app/Actions/Delivery/release'
 import { retryDelivery } from '../app/Actions/Delivery/retry'
@@ -2236,7 +2237,28 @@ route.get('/admin/delivery-issues', async (request: any) => {
   if (!can(viewer, 'deliveries.read.issues'))
     return refuse(viewer)
 
-  return Response.json({ data: await openDeliveryIssues() }, { headers: { 'Cache-Control': 'private, no-store' } })
+  return Response.json({
+    data: await openDeliveryIssues(),
+    handovers: await lockedHandovers(),
+    canRecover: can(viewer, 'deliveries.recover'),
+  }, { headers: { 'Cache-Control': 'private, no-store' } })
+})
+
+route.post('/admin/restaurant-handovers/{id}/recover', async (request: any) => {
+  const viewer = await viewerOf(request)
+  if (!viewer || !can(viewer, 'deliveries.recover'))
+    return refuse(viewer)
+
+  const orderId = Number(request?.getParam?.('id'))
+  const body = typeof request?.all === 'function' ? await request.all() : request?.body
+  if (!Number.isSafeInteger(orderId) || orderId < 1 || !Number.isSafeInteger(body?.round) || body.round < 1 || body.confirmation !== 'buyer_and_restaurant_verified')
+    return response.json({ message: t('marketplace.handover_verify') }, 422)
+
+  if (!await recoverHandover(orderId, viewer.id, body.round, body.confirmation))
+    return response.json({ message: t('marketplace.handover_changed') }, 409)
+
+  await publishTrackingChange(orderId)
+  return response.json({ data: { ok: true } })
 })
 
 route.post('/admin/delivery-issues/{stop}/retry', async (request: any) => {

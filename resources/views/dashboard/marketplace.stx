@@ -109,6 +109,8 @@ export const operationLabels = {
   reopenDispatch: t('marketplace.reopen_dispatch'),
   reopenPickupConfirm: t('marketplace.reopen_pickup_confirm'),
   reopenReplacementConfirm: t('marketplace.reopen_replacement_confirm'),
+  handoverVerify: t('marketplace.handover_verify'),
+  handoverReplace: t('marketplace.handover_replace'),
   retryPickupConfirm: t('marketplace.retry_pickup_confirm'),
   dispatchReplacement: t('marketplace.dispatch_replacement'),
   dispatchReplacementConfirm: t('marketplace.dispatch_replacement_confirm'),
@@ -453,7 +455,17 @@ defineClientPayload({ operationLabels, showListingConnect })
 
   <section :if="active() === 'deliveryIssues' && !failure() && !loading()" class="mt-7" aria-labelledby="marketplace-delivery-issues">
     <h2 id="marketplace-delivery-issues" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.delivery_issues') }}</h2>
-    <p :if="!deliveryIssues().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.no_delivery_issues') }}</p>
+    <div :if="handovers().length" class="mt-3 border-amber-200 border rounded-xl divide-amber-200 divide-y dark:border-amber-900 dark:divide-amber-900">
+      <article :for="handover in handovers()" x-cloak class="p-4">
+        <h3 class="font-medium text-gray-900 dark:text-white">{{ handover.businessName }} · {{ labels.orderReference.replace('{id}', String(handover.orderId)) }}</h3>
+        <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.handover_locked') }}</p>
+        <div class="flex flex-wrap gap-2 items-center mt-3">
+          <Button :if="canRecover()" variant="secondary" @click="askHandover(handover)">{{ t('marketplace.handover_replace') }}</Button>
+          <a :href="orderQueueUrl('orderSupport', handover.orderId)" data-stx-no-router class="{{ orderQueueLink }}">{{ t('marketplace.view_order_support') }}</a>
+        </div>
+      </article>
+    </div>
+    <p :if="!deliveryIssues().length && !handovers().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.no_delivery_issues') }}</p>
     <div :if="deliveryIssues().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
       <article :for="issue in deliveryIssues()" x-cloak class="py-4">
         <div class="flex flex-wrap gap-x-4 gap-y-1 justify-between">
@@ -1213,6 +1225,7 @@ import type { mergeCandidates } from '../../../app/Actions/Admin/listing-merge'
 import type { ClaimRow } from '../../../app/Actions/Claim/claims'
 import type { marketplacePackingHolds } from '../../../app/Actions/Csa/boxes'
 import type { courierInvitationLink, courierInvitations } from '../../../app/Actions/Courier/invitations'
+import type { LockedHandover } from '../../../app/Actions/Delivery/handovers'
 import type { DeliveryIssue } from '../../../app/Actions/Delivery/issues'
 import type { marketplaceDineRefunds } from '../../../app/Actions/Dine/refunds'
 import type { Balance, Statement } from '../../../app/Actions/Money/statements'
@@ -1301,6 +1314,8 @@ const report = state<GuardReport | null>(null)
 const coverage = state<Coverage | null>(null)
 const markets = state<MarketStatus[]>([])
 const canManageMarket = state(false)
+const handovers = state<LockedHandover[]>([])
+const canRecover = state(false)
 const deliveryIssues = state<DeliveryIssue[]>([])
 const paymentReview = state<PaymentCheck[]>([])
 const cancellationOrderParam = derived(() => active() === 'paymentReview' ? searchParams.get('orderId') : undefined)
@@ -1552,7 +1567,11 @@ async function load() {
         await receive(read<Data<Coverage>>('/api/admin/courier-coverage'), ({ data }) => coverage.set(data))
         break
       case 'deliveryIssues':
-        await receive(read<Data<DeliveryIssue[]>>('/api/admin/delivery-issues'), ({ data }) => deliveryIssues.set(data))
+        await receive(read<Data<DeliveryIssue[]> & { handovers: LockedHandover[], canRecover: boolean }>('/api/admin/delivery-issues'), (result) => {
+          deliveryIssues.set(result.data)
+          handovers.set(result.handovers)
+          canRecover.set(result.canRecover)
+        })
         break
       case 'farmBoxHolds':
         await receive(read<Data<Awaited<ReturnType<typeof marketplacePackingHolds>>>>('/api/admin/farm-box-holds'), ({ data }) => farmBoxHolds.set(data))
@@ -2237,6 +2256,19 @@ function ask(...[action, item]: ['hide' | 'restore', CurationRow] | ['approved' 
     : `/api/claims/${item.id}/${action}`
   mutationError.set('')
   task.set({ path, label, title: label + '?', description: 'businessName' in item ? item.businessName : item.name, danger: action === 'hide' || action === 'rejected' })
+}
+
+function askHandover(handover: LockedHandover) {
+  if (!canRecover())
+    return
+  mutationError.set('')
+  task.set({
+    path: `/api/admin/restaurant-handovers/${handover.orderId}/recover`,
+    body: { confirmation: 'buyer_and_restaurant_verified', round: handover.round },
+    title: labels.handoverReplace + ' · ' + labels.orderReference.replace('{id}', String(handover.orderId)),
+    label: labels.handoverReplace,
+    description: labels.handoverVerify,
+  })
 }
 
 function retryLabel(issue: DeliveryIssue) {

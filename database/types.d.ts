@@ -1274,6 +1274,16 @@ declare module '@stacksjs/database' {
       customer_id: number
       payment_mode: string
     }
+    handover_recoveries: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      order_id: number
+      user_id: number
+      round: number
+      confirmation: "buyer_and_restaurant_verified"
+    }
     jobs: {
       // columns
       id: number

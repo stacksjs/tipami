@@ -56,6 +56,35 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
     && document.querySelectorAll('[data-work] strong').length === 5
     && [...document.querySelectorAll('[data-work] strong')].every(el => el.innerText === '0')
     && !document.querySelector('${panel} > a')`), 10_000, { label: 'Refresh clears completed work and processing refunds' })
+  const issues = 'section[aria-labelledby=marketplace-delivery-issues]'
+  await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      if (new URLSearchParams(location.search).get('section') !== 'deliveryIssues') return;
+      const fetch = window.fetch.bind(window);
+      window.recoveries = [];
+      window.fetch = async (resource, options) => {
+        const request = new Request(resource, options);
+        const path = new URL(request.url).pathname;
+        if (path === '/api/admin/delivery-issues')
+          return Response.json({ data: [], canRecover: true, handovers: window.recoveries.length ? [] : [{ orderId: 72, businessName: 'Harbor Kitchen', round: 2 }] });
+        if (path.startsWith('/api/admin/restaurant-handovers/')) {
+          window.recoveries.push({ path, method: request.method, body: await request.json() });
+          return Response.json({ data: { ok: true } });
+        }
+        return fetch(resource, options);
+      };
+    })()`,
+  })
+  await click(cdp, '[data-work=deliveryIssues]')
+  await waitFor(() => cdp.evaluate(`document.querySelector('${issues}')?.innerText.includes('Harbor Kitchen')`), 10_000, { label: 'Locked restaurant delivery' })
+  await click(cdp, { selector: issues + ' button', text: 'Issue a new PIN' })
+  await waitFor(() => cdp.evaluate(`[...document.querySelectorAll('[role=alertdialog]')].some(el => el.innerText.includes('Verify the buyer and restaurant independently') && el.innerText.includes('72'))`), 10_000, { label: 'Confirm both parties and the affected order' })
+  assert.deepEqual(await cdp.evaluate('window.recoveries'), [])
+  await click(cdp, { selector: '[role=alertdialog] button', text: 'Issue a new PIN' })
+  await waitFor(() => cdp.evaluate(`document.querySelector('${issues}')?.innerText.includes('No unresolved delivery issues.')`), 10_000, { label: 'Refresh locked deliveries after confirmation' })
+  assert.deepEqual(await cdp.evaluate('window.recoveries'), [{
+    path: '/api/admin/restaurant-handovers/72/recover', method: 'POST', body: { confirmation: 'buyer_and_restaurant_verified', round: 2 },
+  }])
   for (const [locale, label, width] of [['nl', 'Openstaande taken', 1280], ['de', 'Offene Aufgaben', 320]] as const) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 700, deviceScaleFactor: 1, mobile: width === 320 })
     await cdp.send('Page.navigate', { url: origin + '/marketplace?section=overview&orderId=123&locale=' + locale })

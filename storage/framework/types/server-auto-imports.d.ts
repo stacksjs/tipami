@@ -123,6 +123,7 @@ declare global {
   const Favorite: typeof import('../../../app/Models/Favorite')['default']
   const GroupOrder: typeof import('../../../app/Models/GroupOrder')['default']
   const GroupOrderLine: typeof import('../../../app/Models/GroupOrderLine')['default']
+  const HandoverRecovery: typeof import('../../../app/Models/HandoverRecovery')['default']
   const LedgerEntry: typeof import('../../../app/Models/LedgerEntry')['default']
   const ListingMerge: typeof import('../../../app/Models/ListingMerge')['default']
   const Market: typeof import('../../../app/Models/Market')['default']

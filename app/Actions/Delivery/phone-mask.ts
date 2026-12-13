@@ -71,9 +71,9 @@ export async function requiresDropoffPin(orderTotalCents: number, customerIds: n
   return prior.length > 0
 }
 
-const MAX_PIN_ATTEMPTS = 5
+export const MAX_PIN_ATTEMPTS = 5
 
-/** Only called in the transaction recording a new, verified replacement delivery. */
+/** Only called in a transaction recording a verified replacement or support decision. */
 export async function rotateDropoffPin(orderId: number): Promise<void> {
   const order = await db.selectFrom('orders').where('id', '=', orderId).select('dropoff_pin_code').executeTakeFirst()
   if (!order?.dropoff_pin_code)
