@@ -1,5 +1,7 @@
+import type { Cdp } from '@stacksjs/testing/browser'
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
+import jsQR from 'jsqr'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 
 const origin = new URL(Bun.argv[2] ?? 'http://127.0.0.1:47247').origin
@@ -126,7 +128,8 @@ try {
     const completed = await board()
     assert.equal(completed.active.some(order => order.id === orderId), false)
     assert.equal(completed.completed.find(order => order.id === orderId)?.status, 'DELIVERED')
-    console.log('A browser pickup survived a lost checkout response, reached the kitchen once, and tracked the same order through handoff.')
+    await verifyReceiptReviews(cdp, trackingToken)
+    console.log('A browser pickup survived a lost checkout response, reached the kitchen once, and tracked the same order through handoff. The receipt QR led to separate guest and verified buyer reviews.')
   }
   finally {
     await buyer.close()
@@ -134,4 +137,64 @@ try {
 }
 finally {
   await merchant.close()
+}
+
+async function verifyReceiptReviews(buyer: Cdp, token: string) {
+  await click(buyer, 'details:has(img[src$="/review-code"]) summary')
+  await waitFor(() => buyer.evaluate(`document.querySelector('details[open] img[src$="/review-code"]')?.naturalWidth > 0`), 15_000)
+  // Scan the loaded receipt at its displayed size, independently of the encoder.
+  const image = await buyer.evaluate<{ width: number, height: number, pixels: number[] }>(`(() => {
+    const img = document.querySelector('details[open] img[src$="/review-code"]')
+    const canvas = document.createElement('canvas')
+    const width = canvas.width = img.width
+    const height = canvas.height = img.height
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 0, width, height)
+    ctx.drawImage(img, 0, 0, width, height)
+    return { width, height, pixels: Array.from(ctx.getImageData(0, 0, width, height).data) }
+  })()`)
+  const code = jsQR(Uint8ClampedArray.from(image.pixels), image.width, image.height)
+  assert(code, 'Receipt QR must scan at phone size')
+  assert.equal(code.data, origin + '/places/' + slug + '#reviews')
+
+  const guest = await launch(options)
+  try {
+    const reader = guest.cdp
+    const publicBody = 'The bread was warm and the olive oil was fruity.'
+    const buyerBody = 'My pickup was ready on time and both portions were fresh.'
+    await reader.send('Page.navigate', { url: code.data })
+    await click(reader, '#reviews a[href="#write-review"]')
+    await waitFor(() => reader.evaluate(`location.hash === '#write-review' && document.querySelector('#write-review').getBoundingClientRect().top < innerHeight`), 5000)
+    assert.equal(await reader.evaluate(`Array.from(document.querySelectorAll('#write-review [role="group"] button'))
+      .filter(button => button.offsetWidth >= 44 && button.offsetHeight >= 44).length`), 5)
+    await click(reader, '#write-review [role="group"] button:nth-of-type(4)')
+    assert.equal(await reader.evaluate(`document.querySelectorAll('#reviews a[href^="/rate?"]').length`), 0)
+    await click(reader, '#review-body')
+    await reader.send('Input.insertText', { text: publicBody })
+    await click(reader, { selector: '#write-review button.storefront-cta', text: 'Post it' })
+    await expectReview(reader, publicBody, false, '★★★★☆')
+
+    await buyer.send('Page.navigate', { url: code.data })
+    await click(buyer, `#reviews a[href="/rate?code=${encodeURIComponent(token)}"]`)
+    await click(buyer, 'label.rate-star:nth-of-type(5)')
+    await click(buyer, '#rate-body')
+    await buyer.send('Input.insertText', { text: buyerBody })
+    await click(buyer, '.rate-foot button[type=submit]:not([disabled])')
+    await waitFor(() => buyer.evaluate(`!!document.querySelector('[data-rate-done]')?.offsetWidth`), 15_000)
+    await reader.send('Page.reload')
+    await expectReview(reader, buyerBody, true, '★★★★★')
+    await expectReview(reader, publicBody, false, '★★★★☆')
+  }
+  finally {
+    await guest.close()
+  }
+}
+
+async function expectReview(reader: Cdp, body: string, verified: boolean, stars: string) {
+  await waitFor(() => reader.evaluate(`(() => {
+    const matches = Array.from(document.querySelectorAll('#reviews article')).filter(article => article.innerText.includes(${JSON.stringify(body)}))
+    return matches.length === 1 && matches[0].innerText.includes(${JSON.stringify(stars)})
+      && matches[0].innerText.includes('ordered through Tipami') === ${verified}
+  })()`), 15_000, { label: verified ? 'verified pickup review' : 'public guest review' })
 }

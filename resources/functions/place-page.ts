@@ -53,7 +53,6 @@ export function placeHandlers(page: PlaceSignals) {
   const setClaim = (field: string, value: unknown) => patch(page.claim, field, value)
 
   let savingBookmark = false
-  let postingReview = false
   const votingReviewIds = new Set<number>()
 
   async function loadSaved(): Promise<void> {
@@ -109,8 +108,7 @@ export function placeHandlers(page: PlaceSignals) {
       page.canReview.set(data.canReview)
       // An order from here that is waiting to be rated: the composer steps aside
       // for it, since rating the order writes the same review with more in it.
-      if (data.ratePath)
-        setComposer('ratePath', data.ratePath)
+      setComposer('ratePath', data.ratePath || '')
     }
     catch {}
     finally {
@@ -119,9 +117,9 @@ export function placeHandlers(page: PlaceSignals) {
   }
 
   async function postReview(): Promise<void> {
-    if (postingReview)
+    if (page.composer().posting)
       return
-    postingReview = true
+    setComposer('posting', true)
     const draft = page.composer()
 
     try {
@@ -140,13 +138,13 @@ export function placeHandlers(page: PlaceSignals) {
       }
 
       setComposer('error', '')
-      void loadReviews()
+      await loadReviews()
     }
     catch {
       setComposer('error', say('review.submit_failed', 'Could not post your review.'))
     }
     finally {
-      postingReview = false
+      setComposer('posting', false)
     }
   }
 

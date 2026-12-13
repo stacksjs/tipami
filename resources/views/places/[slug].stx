@@ -346,7 +346,7 @@ defineClientPayload({ galleryPhotos })
         }
         return normTags.includes(normDiet(diet)) || normDiet(hay).includes(normDiet(diet))
       }
-      const composer = state({ rating: 0, authorName: '', title: '', body: '', dishes: '', error: '' })
+      const composer = state({ posting: false, ratePath: '', rating: 0, authorName: '', title: '', body: '', dishes: '', error: '' })
       const plans = state([])
       const share = state({ plan: null, name: '', fulfilment: 'pickup', address: '', error: '', joined: null })
       const autoOpenClaim = new URLSearchParams(globalThis.location?.search || '').get('claim') === '1'
