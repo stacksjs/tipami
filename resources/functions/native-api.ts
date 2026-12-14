@@ -181,7 +181,7 @@ export interface NativeApi {
   browseBusinesses: (query: string) => Promise<NativeResponse>
   /** Read something anybody may read, as nobody: no token, and no guest session started for it. */
   readPublic: (path: string) => Promise<NativeResponse>
-  send: (path: string, method?: string, body?: unknown) => Promise<NativeResponse>
+  send: (path: string, method?: string, body?: unknown, extraHeaders?: Record<string, string>) => Promise<NativeResponse>
   /** Capture the current buyer. The bound send validates that identity before sending each request. */
   bindSession: () => Promise<NativeBuyerSession>
   /** Check for a buyer with history without creating a guest session. */
@@ -273,9 +273,9 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
   const readPublic = (path: string) => request(path, { headers: readHeaders() })
   const browseBusinesses = (query: string) => readPublic(`/api/businesses?${query}`)
 
-  const sendWithBuyer = async (token: string, visitor: string, path: string, method = 'GET', body?: unknown): Promise<NativeResponse> => {
+  const sendWithBuyer = async (token: string, visitor: string, path: string, method = 'GET', body?: unknown, extraHeaders?: Record<string, string>): Promise<NativeResponse> => {
     const upper = method.toUpperCase()
-    const headers: Record<string, string> = readHeaders()
+    const headers: Record<string, string> = { ...extraHeaders, ...readHeaders() }
     if (visitor)
       headers['X-Visitor'] = visitor
     if (token)
@@ -296,9 +296,9 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
     })
   }
 
-  const send: NativeApi['send'] = async (path, method, body) => {
+  const send: NativeApi['send'] = async (path, method, body, extraHeaders) => {
     const [token, visitor] = await Promise.all([readToken(), readVisitor()])
-    return await sendWithBuyer(token, visitor, path, method, body)
+    return await sendWithBuyer(token, visitor, path, method, body, extraHeaders)
   }
 
   function bindBuyer(token: string, visitor: string): NativeBuyerSession {
@@ -309,10 +309,10 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
       : token && `sha256:${bytesToHex(sha256(utf8ToBytes(token)))}`
     const scope = sessionId ? `session:${sessionId}` : `guest:${visitor}`
     const current = async () => await readToken() === token && (Boolean(token) || await readStoredVisitor() === visitor)
-    const boundSend: NativeApi['send'] = async (path, method, body) => {
+    const boundSend: NativeApi['send'] = async (path, method, body, extraHeaders) => {
       if (!await current())
         throw new Error('Your session changed. Open this screen again.')
-      return await sendWithBuyer(token, visitor, path, method, body)
+      return await sendWithBuyer(token, visitor, path, method, body, extraHeaders)
     }
     return { scope, current, send: boundSend }
   }

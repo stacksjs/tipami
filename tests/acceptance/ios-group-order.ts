@@ -1,7 +1,9 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { GroupView } from '../../app/Actions/Order/group'
+import type { GroupResumeTrace } from '../../resources/lib/native-group-resume'
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
+import { GROUP_RESUME_TRACE_HEADER, parseGroupResumeTrace, summarizeGroupResumeStages } from '../../resources/lib/native-group-resume'
 import { dish, slug } from './android-checkout'
 import { createGroupOrderVisitor, guestTotal, prepareGroupOrderFixture } from './group-order-fixture'
 
@@ -11,7 +13,7 @@ export async function prepareIosGroupOrder(origin: string) {
   const participant = createGroupOrderVisitor(origin)
   const held = Promise.withResolvers<void>()
   const checkedOldRead = Promise.withResolvers<void>()
-  const reads: { startedAt: number, respondedAt?: number }[] = []
+  const reads: { startedAt: number, receivedAtEpoch: number, respondedAt?: number, clientTrace?: GroupResumeTrace | null }[] = []
   const groupPollMs = 5_000
   const participantName = 'Background Guest'
   let hostPath = ''
@@ -20,15 +22,17 @@ export async function prepareIosGroupOrder(origin: string) {
   let oldReadReleased = false
   let checkingOldRead = false
   let resumedAt = 0
+  let resumedAtEpoch = 0
   let activationReturnedAt = 0
   let backgroundReads = -1
 
   // Count starts even if a background request fails or returns after activation.
-  // Never retain the invitation path or the group's code in timing evidence.
-  function beginHostRead(path: string, method: string, startedAt: number) {
+  // Never retain the invitation path, group code, tokens, or URLs in timing evidence.
+  function beginHostRead(path: string, method: string, startedAt: number, headers?: Headers) {
     if (method !== 'GET' || path !== hostPath)
       return undefined
-    const read: typeof reads[number] = { startedAt }
+    const clientTrace = parseGroupResumeTrace(headers?.get(GROUP_RESUME_TRACE_HEADER))
+    const read: typeof reads[number] = { startedAt, receivedAtEpoch: Date.now(), clientTrace }
     reads.push(read)
     return read
   }
@@ -37,13 +41,16 @@ export async function prepareIosGroupOrder(origin: string) {
     if (!resumedAt)
       return { backgroundReads }
     const afterResume = reads.filter(read => read.startedAt >= resumedAt)
+    const firstRead = afterResume[0]
     const responses = afterResume.flatMap(read => read.respondedAt === undefined ? [] : [read.respondedAt])
+    const stages = summarizeGroupResumeStages(resumedAtEpoch, firstRead?.receivedAtEpoch, firstRead?.clientTrace)
     return {
       backgroundReads,
       // XCTest can return from activate() after the app starts its first read.
       activationCheckpointMs: activationReturnedAt ? Math.round(activationReturnedAt - resumedAt) : null,
-      firstRequestMs: afterResume.length ? Math.round(afterResume[0]!.startedAt - resumedAt) : null,
+      firstRequestMs: firstRead ? Math.round(firstRead.startedAt - resumedAt) : null,
       resumeMs: responses.length ? Math.round(Math.min(...responses) - resumedAt) : null,
+      ...stages,
     }
   }
 
@@ -90,6 +97,7 @@ export async function prepareIosGroupOrder(origin: string) {
         backgroundReads = reads.length - startReads
         assert.equal(backgroundReads, 0, 'The suspended host must not poll during a full refresh interval')
         resumedAt = performance.now()
+        resumedAtEpoch = Date.now()
         return true
       }
       case 'host-activated':

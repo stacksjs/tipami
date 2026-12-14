@@ -11,6 +11,8 @@ import { agoLabel } from '../functions/activity'
 import { placeFacts, popularDishIds, ratingBars, REVIEW_FLAG_REASONS, REVIEW_SORTS, reviewComposerState, shownReviews } from '../functions/place-details'
 import { matchDishDietary } from '../functions/place-ux'
 import { scheduledTimeLabel } from '../lib/order-time'
+import type { GroupResumeLifecycleState, GroupResumeSkipReason, GroupResumeTrigger } from '../lib/native-group-resume'
+import { encodeGroupResumeTrace, GROUP_RESUME_TRACE_HEADER, normalizeLifecycleState } from '../lib/native-group-resume'
 import { nativeCheckout } from '../lib/native-checkout'
 import { basketLine, basketLineCents, configuredCents, defaultChoices, toggledChoices, unansweredGroup } from '../functions/cart'
 import { applyModifierPreset, modifierGroupProgress, parseReservationQuery, selectCrossSellGroups } from '../lib/commerce-extensions'
@@ -388,7 +390,14 @@ let groupRead = 0
 let groupReadInFlight: number | undefined
 let groupLinkRequest = 0
 let openingGroup = false
-const refreshGroupLater = useDebounce(refreshVisibleGroup, GROUP_POLL_MS)
+let pendingGroupResume: {
+  foregroundAt: number
+  activeFocused: boolean
+  activeState: GroupResumeLifecycleState
+  activeGroupLive: boolean
+  skipReason: GroupResumeSkipReason
+} | null = null
+const refreshGroupLater = useDebounce(() => refreshVisibleGroup('poll'), GROUP_POLL_MS)
 const groupJoined = derived(() => groupLive(group()) && Boolean(group()?.myName))
 const groupHost = derived(() => groupJoined() && Boolean(group()?.isHost))
 const groupGuest = derived(() => groupJoined() && !group()?.isHost)
@@ -1419,20 +1428,62 @@ function acceptGroup(next: GroupView, remembered = false) {
     adoptGroup(next)
 }
 
-function fetchGroup(buyer: typeof checkout, code: string) {
-  return buyer.send(`/api/groups/${encodeURIComponent(code)}?business=${encodeURIComponent(slug)}`)
+function fetchGroup(buyer: typeof checkout, code: string, extraHeaders?: Record<string, string>) {
+  return buyer.send(`/api/groups/${encodeURIComponent(code)}?business=${encodeURIComponent(slug)}`, 'GET', undefined, extraHeaders)
 }
 
-async function refreshGroup(): Promise<void> {
+function groupRefreshSkipReason(assumingActive = false): GroupResumeSkipReason {
+  if (!active)
+    return 'not-active'
+  if (!craft.navigation.isFocused())
+    return 'not-focused'
+  if (!assumingActive && craft.lifecycle.getState() !== 'active')
+    return 'state-not-active'
+  if (!groupLive(group()))
+    return 'group-not-live'
+  if (!checkoutReady())
+    return 'not-ready'
+  if (openingGroup)
+    return 'opening'
+  if (groupSaving())
+    return 'saving'
+  if (groupBusy())
+    return 'busy'
+  if (groupReadInFlight === groupRead)
+    return 'in-flight'
+  return 'none'
+}
+
+async function refreshGroup(trigger: GroupResumeTrigger = 'poll', refreshAt = Date.now(), assumingActive = false): Promise<void> {
   const code = group()?.code
-  if (!groupIsVisible() || !code || !checkoutReady() || openingGroup || groupSaving() || groupBusy() || groupReadInFlight === groupRead)
+  const skip = groupRefreshSkipReason(assumingActive)
+  if (!code || skip !== 'none') {
+    if (pendingGroupResume && trigger === 'lifecycle' && pendingGroupResume.skipReason === 'none')
+      pendingGroupResume.skipReason = skip
     return
+  }
+  const resume = pendingGroupResume
+  pendingGroupResume = null
+  const extraHeaders = resume
+    ? {
+        [GROUP_RESUME_TRACE_HEADER]: encodeGroupResumeTrace({
+          trigger,
+          activeFocused: resume.activeFocused,
+          activeState: resume.activeState,
+          activeGroupLive: resume.activeGroupLive,
+          skipReason: resume.skipReason,
+          foregroundAt: resume.foregroundAt,
+          refreshAt,
+          dispatchAt: Date.now(),
+        }),
+      }
+    : undefined
   const buyer = checkout
   const membership = groupMembership
   const read = ++groupRead
   groupReadInFlight = read
   try {
-    const res = await fetchGroup(buyer, code)
+    const res = await fetchGroup(buyer, code, extraHeaders)
     if (!groupIsVisible() || buyer !== checkout || membership !== groupMembership || read !== groupRead)
       return
     if (res.status === 404) {
@@ -1452,8 +1503,8 @@ async function refreshGroup(): Promise<void> {
   }
 }
 
-function groupIsVisible(): boolean {
-  return active && craft.navigation.isFocused() && craft.lifecycle.getState() === 'active'
+function groupIsVisible(assumingActive = false): boolean {
+  return active && craft.navigation.isFocused() && (assumingActive || craft.lifecycle.getState() === 'active')
 }
 
 function stopGroupPoll() {
@@ -1466,21 +1517,25 @@ function watchGroup() {
     && (!bill() || bill()?.diners.some(diner => diner.status === 'paid')))
 }
 
-function pollGroup() {
-  if (groupIsVisible() && watchGroup())
+function pollGroup(assumingActive = false) {
+  if (groupIsVisible(assumingActive) && watchGroup())
     refreshGroupLater()
 }
 
 /** Ask what the others have added, while somebody is looking at this screen. */
-function refreshVisibleGroup() {
-  if (!groupIsVisible() || !watchGroup())
+function refreshVisibleGroup(trigger: GroupResumeTrigger = 'poll', assumingActive = false) {
+  const refreshAt = Date.now()
+  if (!groupIsVisible(assumingActive) || !watchGroup()) {
+    if (pendingGroupResume && trigger === 'lifecycle' && pendingGroupResume.skipReason === 'none')
+      pendingGroupResume.skipReason = groupRefreshSkipReason(assumingActive)
     return
+  }
   const current = group()
   if (current?.split && !groupLive(current))
     void loadBill(current.code)
   else
-    void refreshGroup()
-  pollGroup()
+    void refreshGroup(trigger, refreshAt, assumingActive)
+  pollGroup(assumingActive)
 }
 
 /**
@@ -1882,7 +1937,7 @@ async function load() {
     const linkedGroup = groupCodeFrom(craft.route.params?.group)
     const groupCode = linkedGroup || group()?.code || stored.group?.code || ''
     if (groupCode && groupJoined() && group()?.code === groupCode) {
-      refreshVisibleGroup()
+      refreshVisibleGroup('load')
     }
     else if (groupCode && !pendingOrder() && !openingGroup && !groupSheet()) {
       void openGroup(groupCode, stored.group ?? null)
@@ -2014,15 +2069,28 @@ function applyDishLink(params: Record<string, unknown>) {
 }
 
 onMount(() => {
-  const unsubscribe = craft.navigation.onAppear(() => { void load() })
+  const unsubscribe = craft.navigation.onAppear(() => {
+    if (groupJoined() && group()?.code)
+      refreshVisibleGroup('appear')
+    void load()
+  })
   const unsubscribeDisappear = craft.navigation.onDisappear(stopGroupPoll)
   const unsubscribeState = craft.lifecycle.onStateChange((appState) => {
     if (appState === 'active') {
       checkedShare = ''
-      refreshVisibleGroup()
+      pendingGroupResume = {
+        foregroundAt: Date.now(),
+        activeFocused: craft.navigation.isFocused(),
+        activeState: normalizeLifecycleState(craft.lifecycle.getState()),
+        activeGroupLive: groupLive(group()),
+        skipReason: 'none',
+      }
+      refreshVisibleGroup('lifecycle', true)
     }
-    else
+    else {
+      pendingGroupResume = null
       stopGroupPoll()
+    }
   })
   const unsubscribeSession = onNativeSessionChange(craft, () => {
     loadVersion++

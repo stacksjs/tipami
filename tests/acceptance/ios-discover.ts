@@ -7,6 +7,7 @@ import { generateXcodeProject, resolveXcodegen } from '@stacksjs/actions/build/i
 import { prepareIosSimulatorDriver, serializeSimulatorSteps } from '@stacksjs/mobile/testing'
 import mobile from '../../config/mobile'
 import { NATIVE_REGIONS } from '../../resources/functions/native-api'
+import { GROUP_RESUME_TRACE_HEADER } from '../../resources/lib/native-group-resume'
 import { acceptanceLocales, slug as localizationPlace } from './android-checkout'
 import { communityPlace } from './community-fixture'
 import { prepareBuyerSessionJourney } from './ios-buyer-session'
@@ -200,7 +201,8 @@ const transport = Bun.serve({
     const finishAccessRequest = courier?.observeAccessRequest(incoming.pathname, request.method, headers)
     const finishStopRequest = courier?.observeStopRequest(incoming.pathname, request.method, headers)
     const startedAt = performance.now()
-    const hostRead = groupOrder?.beginHostRead(incoming.pathname, request.method, startedAt)
+    const hostRead = groupOrder?.beginHostRead(incoming.pathname, request.method, startedAt, headers)
+    headers.delete(GROUP_RESUME_TRACE_HEADER)
     const trackingRead = request.method === 'GET' && /^\/api\/orders\/track\/[^/]+$/.test(incoming.pathname)
     const receiptRead = request.method === 'GET' && incoming.pathname.startsWith('/api/orders/attempts/')
     const route = restaurantTrafficRoutes.get(`${request.method} ${incoming.pathname}`)
