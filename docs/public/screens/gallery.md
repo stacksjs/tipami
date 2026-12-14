@@ -1,6 +1,6 @@
 # Screen captures
 
-Generated from the explicit screen inventory with @stacksjs/docs 0.75.837. Review the images before publishing.
+Generated from the explicit screen inventory with @stacksjs/docs 0.75.838. Review the images before publishing.
 
 ## Home (guest, desktop)
 
@@ -85,6 +85,12 @@ The Order screen, served at /order.
 Zero-commission merchant onboarding overview for restaurants, farms, and home kitchens.
 
 ![For businesses](partner/guest-desktop.png)
+
+## Payment / group (guest, desktop)
+
+The Payment / group screen, served at /payment/group.
+
+**skipped:** Private split bill requires a diner in a locked group.
 
 ## Payment / native (guest, desktop)
 
@@ -236,6 +242,12 @@ Zero-commission merchant onboarding overview for restaurants, farms, and home ki
 
 ![For businesses](partner/guest-tablet.png)
 
+## Payment / group (guest, tablet)
+
+The Payment / group screen, served at /payment/group.
+
+**skipped:** Private split bill requires a diner in a locked group.
+
 ## Payment / native (guest, tablet)
 
 The Payment / native screen, served at /payment/native.
@@ -385,6 +397,12 @@ The Order screen, served at /order.
 Zero-commission merchant onboarding overview for restaurants, farms, and home kitchens.
 
 ![For businesses](partner/guest-mobile.png)
+
+## Payment / group (guest, mobile)
+
+The Payment / group screen, served at /payment/group.
+
+**skipped:** Private split bill requires a diner in a locked group.
 
 ## Payment / native (guest, mobile)
 
@@ -536,6 +554,12 @@ Zero-commission merchant onboarding overview for restaurants, farms, and home ki
 
 ![For businesses](partner/guest-desktop-dark.png)
 
+## Payment / group (guest, desktop-dark)
+
+The Payment / group screen, served at /payment/group.
+
+**skipped:** Private split bill requires a diner in a locked group.
+
 ## Payment / native (guest, desktop-dark)
 
 The Payment / native screen, served at /payment/native.
@@ -685,6 +709,12 @@ The Order screen, served at /order.
 Zero-commission merchant onboarding overview for restaurants, farms, and home kitchens.
 
 ![For businesses](partner/guest-mobile-dark.png)
+
+## Payment / group (guest, mobile-dark)
+
+The Payment / group screen, served at /payment/group.
+
+**skipped:** Private split bill requires a diner in a locked group.
 
 ## Payment / native (guest, mobile-dark)
 
