@@ -513,10 +513,14 @@ onMount(() => {
         <View :if="needsPin() && !reporting()" class="gap-2">
           <Text :class="ui.subtitle" :text="copy.t('track_support.handover_pin')" />
           <Text :class="ui.body" :text="copy.t('courier.pin_hint')" />
-          <TextInput :if="pinError() !== 'courier.pin_locked'" :class="ui.input" :accessibilityLabel="copy.t('track_support.handover_pin')" keyboardType="number-pad" maxLength="4" x-model="pin" testID="native-courier-pin" />
-          <Text :show="pinError()" :class="ui.body" :text="pinError() ? copy.t(pinError()) : ''" />
+          <Text :show="pinError()" :class="ui.body" :text="pinError() ? copy.t(pinError()) : ''" accessibilityLiveRegion="polite" />
         </View>
-        <Button :show="!reporting()" :class="ui.action" :disabled="working() || loading() || !pinReady()" :title="stopAction(current())" @click="advance()" testID="native-courier-advance" />
+        <View :show="!reporting()" class="flex-row gap-2 items-center">
+          <TextInput :if="needsPin() && !reporting() && pinError() !== 'courier.pin_locked'" :class="ui.input" class="w-24 h-[52px] text-center" :accessibilityLabel="copy.t('track_support.handover_pin')" keyboardType="number-pad" maxLength="4" x-model="pin" testID="native-courier-pin" />
+          <View class="flex-1">
+            <Button :class="ui.action" :disabled="working() || loading() || !pinReady()" :title="stopAction(current())" @click="advance()" testID="native-courier-advance" />
+          </View>
+        </View>
         <Pressable :show="!reporting() && current()?.latitude != null && current()?.longitude != null" @click="openDirections()" :class="ui.secondary">
           <Text :class="ui.secondaryText" :text="copy.t('native.courier.directions')" />
         </Pressable>
