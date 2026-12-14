@@ -59,7 +59,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
   {{-- A guest adds and is done. Paying is the host's. --}}
   <div :if="groupGuest()" class="checkout-foot">
-    <p class="mb-2 text-[13px] text-center web-text-ink-soft">{{ t('group_order.guest_hint') }}</p>
+    <p class="mb-2 text-[13px] text-center web-text-ink-soft">{{ t('group_order.web_guest_hint') }}</p>
     <button type="button" @click="closeCart()" class="w-full storefront-cta">{{ t('group_order.done') }}</button>
   </div>
 </section>

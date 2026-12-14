@@ -1,3 +1,4 @@
+import { groupBillUrl } from '../lib/order-payment'
 import type { GroupLineView, GroupView } from '../../app/Actions/Order/group'
 import type { BasketStore } from './cart'
 import { hasNativeMobileHost, share as nativeShare } from '@stacksjs/mobile'
@@ -183,8 +184,9 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
 
   const store: BasketStore = {
     active: joined,
+    frozen: () => joined() && Boolean(page.group().split),
     guest: isGuest,
-    pending: () => joined() && (page.groupFlow().saving || page.groupFlow().unconfirmed),
+    pending: () => joined() && (page.group().split || page.groupFlow().saving || page.groupFlow().unconfirmed),
     save: lines => void save(lines),
     size: () => page.group()?.lineCount ?? 0,
     // The host's request names the group. The lines are the group's own rows.
@@ -570,6 +572,8 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
       return say('group_order.cancelled', 'This group order was called off.')
     if (group.status === 'expired')
       return say('group_order.expired', 'This group order is closed. It was open for a day.')
+    if (group.split)
+      return say('group_order.split_banner', 'The bill is split. Review your share.')
     if (group.isHost)
       return say('group_order.banner_host', 'Your group order. Share the link and everybody adds their own.')
     if (group.status === 'locked')
@@ -643,6 +647,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
     groupLineLabel,
     groupSummary,
     groupBanner,
+    groupBillLink: () => groupBillUrl(page.group()?.code ?? ''),
     groupTrackingUrl,
   }
 }

@@ -23,7 +23,9 @@ import { applyMenuImport, previewMenuImport } from '../app/Actions/Merchant/menu
 import { inviteReferredRestaurant, merchantReferralSummary } from '../app/Actions/Merchant/referrals'
 import { saveBusinessStory } from '../app/Actions/Merchant/story'
 import { courierOfferPushConfigured, registerPushDevice, unregisterPushDevice } from '../app/Actions/Notify/dispatch'
-import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout } from '../app/Actions/Order/group-split'
+import { sandboxKeys } from '../app/Actions/Payment/sandbox'
+import { placePaidGroupOrder } from '../app/Actions/Order/place'
+import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, prepareGroupCard } from '../app/Actions/Order/group-split'
 import { recheckOrderIssueRefund } from '../app/Actions/Order/issue-refund'
 import { decideAdminOrderIssue, listOrderIssues, openAdminOrderIssues, reportOrderIssue } from '../app/Actions/Order/issues'
 import { buyerKitchenThread, merchantKitchenThread, sendBuyerKitchenMessage, sendMerchantKitchenMessage } from '../app/Actions/Order/merchant-messages'
@@ -1029,10 +1031,12 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
 
   route.get('/groups/{code}/split', async (request: any) => {
     const code = String(request?.getParam?.('code') ?? '')
-    const summary = await groupSplitSummary(code)
-    if (!summary)
-      return response.json({ message: 'Group order not found.' }, 404)
-    return response.json({ data: summary })
+    const host = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+    const summary = await groupSplitSummary(code, host)
+    const headers = { 'Cache-Control': 'private, no-store' }
+    return summary
+      ? Response.json({ data: summary }, { headers })
+      : Response.json({ message: 'Group order not found.' }, { status: 404, headers })
   })
 
   route.get('/groups/{code}/split/mine', async (request: any) => {
@@ -1045,6 +1049,32 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       : Response.json({ message: result.reason }, { status: result.status, headers })
   })
 
+  route.post('/groups/{code}/split/{uuid}/card', async (request: any) => {
+    const code = String(request.getParam('code'))
+    const uuid = String(request.getParam('uuid'))
+    const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+    const body = await readJsonBody(request)
+    const headers = { 'Cache-Control': 'private, no-store' }
+    const card = await prepareGroupCard(code, uuid, actor, undefined, body?.cancel === true ? 'cancel' : 'resume')
+    if (!card.ok)
+      return Response.json({ message: card.reason }, { status: card.status, headers })
+    if (card.state !== 'ready')
+      return Response.json({ data: { configured: false, paid: card.state === 'paid', processing: card.state === 'processing', canceled: card.state === 'canceled' } }, { headers })
+    const keys = sandboxKeys()
+    if ('reason' in keys)
+      return Response.json({ message: keys.reason }, { status: 503, headers })
+    return Response.json({ data: { configured: true, publishableKey: keys.publishable, clientSecret: card.clientSecret } }, { headers })
+  }).rateLimit(20, 'minute')
+
+  route.post('/groups/{code}/split/place', async (request: any) => {
+    const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+    const result = await placePaidGroupOrder(String(request.getParam('code')), actor)
+    const headers = { 'Cache-Control': 'private, no-store' }
+    return result.ok
+      ? Response.json({ data: { trackingToken: result.trackingToken } }, { headers })
+      : Response.json({ message: result.reason }, { status: 409, headers })
+  }).rateLimit(10, 'minute')
+
   route.post('/groups/{code}/split/{uuid}/paid', async (request: any) => {
     const code = String(request?.getParam?.('code') ?? '')
     const uuid = String(request?.getParam?.('uuid') ?? '')
@@ -1053,7 +1083,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const res = await markGroupSharePaid(code, uuid, body.paymentIntentId ? String(body.paymentIntentId) : undefined, actor)
     if (!res.ok)
       return response.json({ message: res.reason }, res.status)
-    return response.json({ data: res.summary })
+    return Response.json({ data: { paid: true } }, { headers: { 'Cache-Control': 'private, no-store' } })
   }).rateLimit(20, 'minute')
 
   // ── Loyalty Punch Cards, Store Credit Wallet, Co-op Pass, Referrals, Bundles ──

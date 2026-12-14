@@ -177,12 +177,15 @@ export async function enableGroupSplitPay(
   }, sqliteWriteOptions())
 }
 
-export async function groupSplitSummary(code: string): Promise<GroupSplitSummary | null> {
+export async function groupSplitSummary(code: string, host?: GroupViewer): Promise<GroupSplitSummary | null> {
   const group = await db.selectFrom('group_orders')
     .where('code', '=', code)
-    .select(['id', 'code', 'payment_mode', 'status'])
-    .executeTakeFirst() as { id: number, code: string, status: string, payment_mode?: string } | undefined
+    .select(['id', 'customer_id', 'code', 'payment_mode', 'status'])
+    .executeTakeFirst() as { id: number, customer_id: number, code: string, status: string, payment_mode?: string } | undefined
   if (!group)
+    return null
+
+  if (host && !(await customerIdsForBuyer(host.visitorToken, host.userId)).includes(Number(group.customer_id)))
     return null
 
   const rows = await db.selectFrom('group_order_shares')
@@ -221,7 +224,7 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
   const snapshot = await db.transaction(async () => {
     const group = await db.selectFrom('group_orders')
       .where('code', '=', code).where('payment_mode', '=', 'split')
-      .select(['id', 'customer_id']).executeTakeFirst()
+      .select(['id', 'customer_id', 'status']).executeTakeFirst()
     if (!group)
       return null
     const host = ids.includes(Number(group.customer_id))
@@ -236,12 +239,33 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
       .select(['checkout', 'items']).executeTakeFirst()
     if (!saved)
       return null
-    const own = shares[index]
-    const payment = own?.stripe_payment_intent_id
-      ? await db.selectFrom('payments').where('transaction_id', '=', String(own.stripe_payment_intent_id))
-        .where('reference_number', '=', String(own.uuid)).select(['refund_amount']).executeTakeFirst()
-      : undefined
-    return { host, shares, index, saved, refundedCents: own?.status === 'refunded' ? Number(own.amount_cents) : Number(payment?.refund_amount ?? 0) }
+    const intents = shares.flatMap(row => row.stripe_payment_intent_id ? [String(row.stripe_payment_intent_id)] : [])
+    const payments = intents.length
+      ? await db.selectFrom('payments').where('transaction_id', 'in', intents)
+        .select(['transaction_id', 'reference_number', 'refund_amount']).execute()
+      : []
+    const refunds = shares.map(row => {
+      if (row.status === 'refunded')
+        return Number(row.amount_cents)
+      const payment = payments.find(item => item.transaction_id === row.stripe_payment_intent_id && item.reference_number === row.uuid)
+      return Number(payment?.refund_amount ?? 0)
+    })
+    const order = group.status === 'ordered'
+      ? await db.selectFrom('orders').where('group_order_id', '=', Number(group.id))
+        .select(['status', 'tracking_token']).executeTakeFirst()
+      : null
+    const status = order && ['CANCELLED', 'REFUNDED'].includes(String(order.status))
+      ? 'cancelled' : group.status === 'locked' && !await groupPaymentOpen(code) ? 'expired' : String(group.status)
+    const diners = shares.map((row, i) => ({
+      name: String(row.member_name),
+      mine: i === index,
+      status: refunds[i]! > 0 && refunds[i]! >= Number(row.amount_cents) ? 'refunded' : shapeShare(row).status,
+    }))
+    return {
+      host, shares, index, saved, status, diners,
+      trackingToken: host ? order?.tracking_token ?? null : null,
+      refundedCents: refunds[index] ?? 0,
+    }
   })
   if (snapshot === 'denied')
     return denied
@@ -252,9 +276,9 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
   const own = shares[index]
   const { checkout } = savedGroupCheckout(String(saved.checkout))
   const lines = JSON.parse(String(saved.items)) as SplitQuote['items']
-  const items = own ? lines.filter(line => line.memberKey === own.member_key).map(line => line.item) : []
+  const items = own ? lines.filter(line => line.memberKey === own.member_key).map(({ item }) => ({ ...item, totalCents: lineTotalCents(item) })) : []
   const share = own ? shapeShare(own) : null
-  const discountCents = share ? items.reduce((sum, line) => sum + lineTotalCents(line), 0) - share.subtotalCents : 0
+  const discountCents = share ? items.reduce((sum, line) => sum + line.totalCents, 0) - share.subtotalCents : 0
   const includedTaxCents = checkout.inclusiveTax && share
     ? allocateProportionally(shares.map(row => Number(row.subtotal_cents)), checkout.pricing.taxCents)[index]!
     : 0
@@ -264,6 +288,10 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
   return {
     ok: true as const,
     data: {
+      isHost: host, businessSlug: checkout.businessSlug, status: snapshot.status, trackingToken: snapshot.trackingToken,
+      hasCard: Boolean(own?.stripe_payment_intent_id),
+      canReopen: host && snapshot.status === 'locked' && shares.every(row => row.status === 'pending' && !row.stripe_payment_intent_id),
+      diners: snapshot.diners,
       businessName: checkout.businessName, fulfilment: checkout.fulfilment, scheduledFor: checkout.scheduledFor,
       timeZone: checkout.timeZone, inclusiveTax: checkout.inclusiveTax,
       items, discountCents, includedTaxCents, share, receipt, ...(host ? { checkout } : {}),

@@ -208,6 +208,7 @@ defineClientPayload({ galleryPhotos })
       import type { PinMap } from '../../lib/pin-map'
       import { personPath } from '../../functions/activity'
       import { cartHandlers, newFlow } from '../../functions/cart'
+      import type { GroupView } from '../../../app/Actions/Order/group'
       import { groupHandlers, newGroupFlow, othersInGroup } from '../../functions/group-order'
       import { placeHandlers, placeMap } from '../../functions/place-page'
       import { bindLightboxKeyboard, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
@@ -399,9 +400,9 @@ defineClientPayload({ galleryPhotos })
        * A group order, when this page is one: the group as the server last
        * described it, and what its sheet is doing. See functions/group-order.ts.
        */
-      const group = state(null)
+      const group = state<GroupView | null>(null)
       const groupFlow = state(newGroupFlow())
-      const groupPending = derived(() => groupFlow().saving || groupFlow().unconfirmed)
+      const groupPending = derived(() => groupFlow().saving || groupFlow().unconfirmed || Boolean(group()?.split))
       const groupSheetOpen = derived(() => groupFlow().sheet !== '')
 
       // Where in the checkout the buyer is: the step, the sheet over it, and
@@ -444,7 +445,7 @@ defineClientPayload({ galleryPhotos })
         setCheckout, setFulfilment, setOrderDay, setOrderTime, orderDays, orderSlots, reloadCheckoutTimes,
         setTip, chooseAddress, saveAddress, placeOrder,
         price, allergenLine, groupRule, optionPrice, placedBody, fulfilmentChoices,
-        cartSubtotal, startCheckout, continueCheckout, goToStep, backStep, addonItems, addonsTaken, setSummaryOpen,
+        cartSubtotal, startCheckout, continueCheckout, startGroupSplit, goToStep, backStep, addonItems, addonsTaken, setSummaryOpen,
         startReview, confirmReview, cancelReview, countdownLabel,
         openSheet, closeSheet, setDraft, saveSheet,
         scheduleDays, scheduleWindows, pickScheduleDay, scheduleSummary, timeCards, orderFacts, chooseTime, timeLabel,
@@ -537,7 +538,7 @@ defineClientPayload({ galleryPhotos })
       }
 
       const {
-        groupJoined, groupHost, groupGuest, canStartGroup, openGroupStart, setGroupName, closeGroupSheet,
+        groupBillLink, groupJoined, groupHost, groupGuest, canStartGroup, openGroupStart, setGroupName, closeGroupSheet,
         startGroup, joinGroup, askGroupName, groupShareLink, canShareGroup, shareGroup, copyGroupLink,
         removeGroupLine, setGroupLocked, cancelGroup, groupOthers, groupCheckoutLines, groupPrice, groupLineLabel, groupSummary,
         groupBanner, groupTrackingUrl,

@@ -1,0 +1,192 @@
+<script server>
+import { currentLocale, t } from '../../../app/Actions/Locale/translate'
+
+const pageTitle = t('group_order.progress')
+const pageDescription = t('group_order.wait')
+const canonicalPath = '/payment/group'
+</script>
+
+@nolayout
+<!doctype html>
+<html lang="{{ currentLocale() }}">
+  <head>
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex,nofollow">
+    @include('head')
+  </head>
+  <body>
+    <main id="main-content" tabindex="-1" class="mx-auto pb-16 pt-8 px-4 sm:px-8 max-w-lg" data-stx-content>
+      <div class="flex gap-3 items-center">
+        <img src="/images/logos/tipami.svg" alt="Tipami" width="36" height="36">
+        <span class="font-medium text-sm">{{ t('group_order.start') }}</span>
+      </div>
+      <p :if="!bill() && !failed()" role="status" class="mt-6">{{ t('group_order.checking') }}</p>
+      <section :if="failed()" role="alert" class="mt-5">
+        <p>{{ t('group_order.unavailable') }}</p>
+        <button type="button" class="mt-3 storefront-secondary" @click="refresh()">{{ t('group_order.again') }}</button>
+      </section>
+      <div :if="bill()" data-group-bill>
+        <h1 class="mt-5 storefront-heading">{{ bill()?.businessName }}</h1>
+        <p class="mt-1 text-sm web-text-ink-soft">
+          <span :if="bill()?.fulfilment === 'pickup'">{{ t('group_order.collect') }}</span>
+          <span :if="bill()?.fulfilment === 'delivery'">{{ t('group_order.deliver') }}</span>
+          {{ schedule() }}
+        </p>
+        <section :if="share()" class="mt-5 p-4 rounded-2xl web-bg-paper-raised web-bordered-panel">
+          <div class="flex gap-3 items-baseline justify-between">
+            <h2 class="font-semibold">{{ t('group_order.my_bill') }}</h2>
+            <strong class="tabular-nums text-2xl">{{ price(share()?.amountCents) }}</strong>
+          </div>
+          <ul class="mt-3 text-sm border-t web-border-line">
+            <li :for="item in bill()?.items || []" class="flex gap-3 justify-between mt-3">
+              <span>{{ item.quantity }} × {{ item.name }}</span><span class="tabular-nums">{{ price(item.totalCents) }}</span>
+            </li>
+          </ul>
+          <dl class="mt-3 space-y-2 text-sm web-text-ink-soft">
+            <div :if="(bill()?.discountCents ?? 0) > 0" class="flex gap-3 justify-between"><dt>{{ t('group_order.savings') }}</dt><dd class="tabular-nums">{{ price(-(bill()?.discountCents ?? 0)) }}</dd></div>
+            <div :if="(share()?.feeShareCents ?? 0) > 0" class="flex gap-3 justify-between"><dt>{{ t('group_order.fees') }}</dt><dd class="tabular-nums">{{ price(share()?.feeShareCents) }}</dd></div>
+            <div :if="(share()?.taxShareCents ?? 0) > 0" class="flex gap-3 justify-between"><dt>{{ t('group_order.share_tax') }}</dt><dd class="tabular-nums">{{ price(share()?.taxShareCents) }}</dd></div>
+            <div :if="(bill()?.includedTaxCents ?? 0) > 0" class="flex gap-3 justify-between"><dt>{{ t('group_order.included') }}</dt><dd class="tabular-nums">{{ price(bill()?.includedTaxCents) }}</dd></div>
+            <div :if="(share()?.tipShareCents ?? 0) > 0" class="flex gap-3 justify-between"><dt>{{ t('group_order.share_tip') }}</dt><dd class="tabular-nums">{{ price(share()?.tipShareCents) }}</dd></div>
+            <div :if="(bill()?.receipt?.refundedCents ?? 0) > 0" class="flex gap-3 justify-between"><dt>{{ t('group_order.returned') }}</dt><dd class="tabular-nums">{{ price(bill()?.receipt?.refundedCents) }}</dd></div>
+          </dl>
+          <p :if="bill()?.receipt" class="mt-4 font-medium text-sm" data-share-receipt>
+            <i class="inline-block h-4 w-4 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+            <span :if="!refunded()">{{ t('group_order.paid') }}</span>
+            <span :if="refunded()">{{ t('group_order.returned') }}</span> · {{ bill()?.receipt?.reference?.slice(0, 8) }}
+          </p>
+        </section>
+        <div :if="canPay()">
+          <button type="button" :if="!editing()" class="mt-4 w-full storefront-cta" @click="editing.set(true)" :disabled="busy() || failed()" data-share-pay>{{ t('group_order.pay_share') }}</button>
+          <div :if="editing()">
+            <BuyerOrderPayment :groupCode="code()" :shareUuid="share()?.uuid" @paid="refresh()" />
+            <button type="button" class="mt-3 w-full storefront-secondary" @click="act('cancel')" :disabled="busy()">{{ t('group_order.stop_card') }}</button>
+          </div>
+        </div>
+        <section class="mt-6">
+          <h2 class="font-semibold">{{ t('group_order.progress') }}</h2>
+          <ul class="mt-2 text-sm">
+            <li :for="diner in bill()?.diners || []" class="flex gap-2 justify-between py-3 border-b web-border-line">
+              <span class="break-all">{{ diner.name }} <span :if="diner.mine">({{ t('group_order.you') }})</span></span>
+              <span :if="diner.status === 'paid'" class="font-medium">{{ t('group_order.paid') }}</span>
+              <span :if="diner.status === 'pending'" class="web-text-ink-soft">{{ t('group_order.pending') }}</span>
+              <span :if="diner.status === 'refunded'">{{ t('group_order.returned') }}</span>
+              <span :if="diner.status === 'cancelled'">{{ t('group_order.cancelled') }}</span>
+            </li>
+          </ul>
+          <p :if="bill()?.isHost" class="flex justify-between mt-3 font-semibold">{{ t('group_order.whole') }} <span>{{ price(bill()?.checkout?.pricing?.totalCents) }}</span></p>
+          <div role="status" class="mt-4 text-sm">
+            <p :if="open() && !bill()?.isHost">{{ t('group_order.wait') }}</p>
+            <p :if="open() && bill()?.isHost && !ready()">{{ t('group_order.host_wait') }}</p>
+            <p :if="bill()?.status === 'ordered'" data-group-ordered>{{ t('group_order.placed') }}</p>
+            <p :if="bill()?.status === 'cancelled'">{{ t('group_order.cancelled') }}</p>
+            <p :if="bill()?.status === 'expired'">{{ t('group_order.expired') }}</p>
+          </div>
+          <p :if="error()" role="alert" class="mt-3 text-sm web-text-accent">{{ error() }}</p>
+          <button :if="ready()" type="button" class="mt-4 w-full storefront-cta" :disabled="busy() || failed()" @click="act('place')" data-place-group>{{ t('group_order.send_order') }}</button>
+          <button :if="bill()?.canReopen && !editing()" type="button" class="mt-4 w-full storefront-secondary" :disabled="busy() || failed()" @click="act('open')">{{ t('group_order.reopen_bill') }}</button>
+          <a :if="bill()?.trackingToken" :href="'/track?code=' + bill()?.trackingToken" class="mt-4 storefront-cta">{{ t('checkout.track_it') }}</a>
+        </section>
+        <a :href="menuLink()" class="block mt-6 text-center text-sm underline underline-offset-4">{{ t('group_order.back_menu') }}</a>
+      </div>
+    </main>
+  </body>
+</html>
+
+<script client>
+import type { myGroupCheckout } from '../../../app/Actions/Order/group-split'
+import { apiGet, money, send } from '../../functions/session'
+import { groupCardPath, takeGroupCode } from '../../lib/order-payment'
+
+const code = state('')
+type Bill = Extract<Awaited<ReturnType<typeof myGroupCheckout>>, { ok: true }>['data']
+const bill = state<Bill | null>(null)
+const busy = state(false)
+const failed = state(false)
+const editing = state(false)
+const error = state('')
+const share = derived(() => bill()?.share)
+const refunded = derived(() => Boolean(bill()?.receipt) && (bill()?.receipt?.refundedCents ?? 0) >= (share()?.amountCents ?? 0))
+const open = derived(() => bill()?.status === 'locked')
+const canPay = derived(() => open() && share()?.status === 'pending')
+const ready = derived(() => open() && bill()?.isHost && Boolean(bill()?.diners.length) && bill()?.diners.every(diner => diner.status === 'paid'))
+const menuLink = derived(() => '/places/' + bill()?.businessSlug + '?group=' + code())
+let revision = 0
+
+function schedule() {
+  const current = bill()
+  return current?.scheduledFor ? new Date(current.scheduledFor).toLocaleString(undefined, { timeZone: current.timeZone ?? undefined, dateStyle: 'medium', timeStyle: 'short' }) : ''
+}
+
+function price(amount: number | undefined) {
+  return money(amount ?? 0, share()?.currency ?? bill()?.checkout?.currency)
+}
+
+async function refresh() {
+  const current = ++revision
+  try {
+    if (!code())
+      throw new Error()
+    const response = await apiGet('/api/groups/' + code() + '/split/mine', 'no-store')
+    const payload = await response.json()
+    if (current !== revision)
+      return
+    if (!response.ok || !payload.data) {
+      bill.set(null)
+      throw new Error()
+    }
+    bill.set(payload.data)
+    if (payload.data.hasCard || !canPay())
+      editing.set(canPay())
+    failed.set(false)
+  }
+  catch {
+    if (current === revision)
+      failed.set(true)
+  }
+}
+
+async function act(action: 'cancel' | 'place' | 'open') {
+  if (busy())
+    return
+  busy.set(true)
+  revision++
+  error.set('')
+  const base = '/api/groups/' + code()
+  try {
+    const result = action === 'cancel'
+      ? await send(groupCardPath({ groupCode: code(), shareUuid: share()?.uuid ?? '' }), { cancel: true })
+      : action === 'open' ? await send(base + '/status', { status: 'open' }) : await send(base + '/split/place', {})
+    const payload = await result.json()
+    if (!result.ok)
+      error.set(payload.message)
+    else if (action === 'open') {
+      navigate(menuLink(), { reload: true })
+      return
+    }
+    else if (payload.data?.canceled)
+      editing.set(false)
+  }
+  catch {
+    failed.set(true)
+    return
+  }
+  finally {
+    busy.set(false)
+  }
+  await refresh()
+}
+
+onMount(() => {
+  code.set(takeGroupCode())
+  void refresh()
+})
+const poll = useInterval(() => {
+  if (!busy() && bill() && (open() || bill()?.status === 'ordered' || (bill()?.status === 'cancelled' && bill()?.diners.some(diner => diner.status === 'paid'))))
+    void refresh()
+}, 5000)
+onDestroy(() => {
+  revision++
+  poll.pause()
+})
+</script>

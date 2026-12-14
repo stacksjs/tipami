@@ -1,3 +1,4 @@
+import { groupBillUrl } from '../lib/order-payment'
 import type { CheckoutPromo } from '../../app/Actions/Merchant/promos'
 import type { OrderTimes } from '../../app/Actions/Order/order-times'
 import { arrivalWindow, firstEstimateMinutes } from '@stacksjs/commerce/arrival'
@@ -132,6 +133,7 @@ export const MAX_DOOR_PHOTOS = 4
 export interface BasketStore {
   /** Whether the basket is being kept elsewhere right now. */
   active: () => boolean
+  frozen?: () => boolean
   /** Whether this person adds to somebody else's order, and so never checks out. */
   guest: () => boolean
   /** The server has yet to confirm a group change. */
@@ -341,7 +343,7 @@ export function cartHandlers(page: CartSignals) {
   function itemCanBeAdded(id: number): boolean {
     const item = itemById(id)
     const draft = page.checkout()
-    return Boolean(item && item.availableAtMenuTime !== false
+    return Boolean(!basketStore?.frozen?.() && item && item.availableAtMenuTime !== false
       && (!item.timed || (!draft.menuTimingLoading && !draft.menuTimingFailed)))
   }
 
@@ -495,7 +497,7 @@ export function cartHandlers(page: CartSignals) {
   }
 
   function editCart(lines: any[]): void {
-    if (page.checkout().placing || page.checkout().attemptPending)
+    if (basketStore?.frozen?.() || page.checkout().placing || page.checkout().attemptPending)
       return
 
     setCart(lines)
@@ -1574,6 +1576,30 @@ export function cartHandlers(page: CartSignals) {
     return !basketStore?.pending() && Boolean(page.quote()) && !draft.quoting && !draft.placing && !draft.timingLoading
   }
 
+  async function startGroupSplit(): Promise<void> {
+    const draft = page.checkout()
+    const request = checkoutRequest()
+    if (!request.groupCode || !checkoutReady() || draft.attemptPending || draft.walletCreditCents || draft.payment === 'wallet' || draft.useLoyaltyReward)
+      return
+    patch(page.checkout, 'placing', true)
+    page.cartError.set('')
+    try {
+      const code = String(request.groupCode)
+      const response = await send('/api/groups/' + encodeURIComponent(code) + '/split', { ...request, expectedTotalCents: page.quote().totalCents })
+      if (response.ok) {
+        globalThis.location.assign(groupBillUrl(code))
+        return
+      }
+      reportCheckoutError(await response.json(), say('group_order.failed_split', 'Could not split this bill.'))
+    }
+    catch {
+      page.cartError.set(say('group_order.failed_split', 'Could not split this bill.'))
+    }
+    finally {
+      patch(page.checkout, 'placing', false)
+    }
+  }
+
   /** From the checkout: a tip is asked for when somebody will carry it, otherwise straight to the review. */
   function continueCheckout(): void {
     if (!checkoutReady())
@@ -2303,6 +2329,7 @@ export function cartHandlers(page: CartSignals) {
     cartSubtotal,
     startCheckout,
     continueCheckout,
+    startGroupSplit,
     goToStep,
     backStep,
     addonItems,

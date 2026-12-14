@@ -647,7 +647,10 @@ describe('checking a group out', () => {
     for (const share of shares)
       assertDatabaseHas('payments', { transaction_id: 'pi_' + share.id, status: 'refunded', refund_amount: share.amountCents })
     const guest = await myGroupCheckout(code, ANA)
-    expect(guest).toMatchObject({ ok: true, data: { receipt: { refundedCents: shares[1]!.amountCents } } })
+    expect(guest).toMatchObject({ ok: true, data: {
+      status: 'cancelled', trackingToken: null, receipt: { refundedCents: shares[1]!.amountCents },
+      diners: shares.map(() => ({ status: 'refunded' })),
+    } })
   })
 
   test('writes one order with every line, closes the group, and tells the kitchen whose dish is whose', async () => {

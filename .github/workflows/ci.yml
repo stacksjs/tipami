@@ -96,7 +96,7 @@ jobs:
           bun x --bun stx typecheck resources/native/Home.stx resources/native/Place.stx
           resources/native/Discover.stx resources/native/Search.stx resources/native/Admin.stx
           resources/native/Account.stx resources/native/Courier.stx resources/native/Operator.stx resources/native/HomeKitchens.stx
-          resources/native/Checkout.stx resources/native/Track.stx resources/views/payment/native.stx resources/components/BuyerOrderPayment.stx
+          resources/native/Checkout.stx resources/native/Track.stx resources/views/payment/native.stx resources/views/payment/group.stx resources/components/BuyerOrderPayment.stx
           resources/components/BuyerLoyaltyStrip.stx resources/components/KitchenBusyBar.stx
           resources/components/MerchantGrowthTools.stx resources/components/TrackOrderSupport.stx
           resources/components/LocationPicker.stx resources/components/AdminMarketplaceConfig.stx

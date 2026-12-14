@@ -32,3 +32,25 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
         run: bun test ./tests/acceptance/group-split-sandbox.ts
+      - name: Verify two diners in separate browsers with Stripe Elements
+        env:
+          TIPAMI_GROUP_SANDBOX: '1'
+          APP_ENV: development
+          APP_URL: http://127.0.0.1:17247
+          PORT_API: '17248'
+          DB_CONNECTION: sqlite
+          DB_DATABASE_PATH: ${{ runner.temp }}/group-browser.sqlite
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
+          STRIPE_ORDER_WEBHOOK_SECRET: ${{ secrets.STRIPE_ORDER_WEBHOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          ./buddy migrate
+          ./buddy seed:demo
+          ./buddy dev api --no-schedule > "$RUNNER_TEMP/group-api.log" 2>&1 &
+          api_pid=$!
+          ./buddy serve --port 17247 > "$RUNNER_TEMP/group-web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 "$APP_URL/api/businesses?partners_only=1" -o /dev/null
+          bun tests/acceptance/storefront-group-split.ts "$APP_URL"

@@ -32,10 +32,10 @@ Returning buyers see their recent favorite orders in a dedicated **Order again i
 
 ## Split-Pay Group Delivery Orders
 
-Group ordering (`app/Actions/Order/group.ts`, `routes/platform-extensions.ts`) lets offices, families, and friend groups build a single delivery together:
+Group ordering (`app/Actions/Order/group.ts`, `routes/platform-extensions.ts`) lets offices, families, and friend groups share one pickup or delivery order.
 
 - **Host-managed or split-pay:** The host starts a group on `/places/{slug}` and shares `/places/{slug}?group={code}`. Each participant adds dishes under their own name.
-- **Per-member settlement (`POST /api/groups/{code}/split-summary`, `POST /api/groups/{code}/member-pay`):** Groups can either check out as one host payment or calculate exact per-participant shares (including proportional delivery fee, service fee, tax, and tip) so each diner settles their own portion.
+- On the web, **Split by dishes** divides the server quote across diners. Each pays for their dishes and a proportional share of extras. The [group checkout guide](./ordering-and-checkout.md#group-orders) covers reopening, payment recovery and placement.
 - **Kitchen ticket labeling:** Once placed, every item on the kitchen board and printed thermal ticket displays the participant's name so bags can be labeled accurately.
 
 ## Substitutions, Kitchen Chat, and Order Support

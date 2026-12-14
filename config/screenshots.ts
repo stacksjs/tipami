@@ -388,6 +388,7 @@ export default defineScreenshotConfig({
         expectedStatus: 500,
         waitFor: 'main .console-hero h1',
       },
+      '/payment/group': 'Private split bill requires a diner in a locked group.',
       '/payment/native': 'Native iOS/Android Stripe browser handoff screen; opened only with a live native checkout handoff token.',
       '/t': 'Legacy query-parameter redirect that forwards to /t/[code], captured above.',
       '/order': 'Single-order tokenized receipt view reached from an order confirmation link or /orders.',

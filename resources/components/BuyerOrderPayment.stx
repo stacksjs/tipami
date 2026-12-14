@@ -14,7 +14,8 @@ defineClientPayload({ paymentLocale })
   <p :if="loading() || (payment()?.configured && !payment()?.paid && !ready() && !failed())" role="status" class="mt-3 text-sm web-text-ink-soft">{{ t('checkout.setting_up') }}</p>
   <p :if="payment()?.reason" class="mt-3 text-sm web-text-ink-soft">{{ payment()?.reason }}</p>
   <p :if="payment()?.paid" role="status" class="mt-3 text-sm">{{ t('checkout.paid_test_mode') }}</p>
-  <p :if="payment()?.processing && !payment()?.reason" role="status" class="mt-3 text-sm">{{ t('checkout.sepa_processing') }}</p>
+  <p :if="payment()?.processing && !payment()?.reason && !groupCode()" role="status" class="mt-3 text-sm">{{ t('checkout.sepa_processing') }}</p>
+  <p :if="payment()?.processing && groupCode()" role="status" class="mt-3 text-sm">{{ t('group_order.checking') }}</p>
   <p :if="bankDeclined() && !failed()" role="alert" class="mt-3 text-sm web-text-ink">{{ t('checkout.stripe_bank_declined') }}</p>
   <p :if="bankFailed() && !failed()" role="alert" class="mt-3 text-sm web-text-ink">{{ t('checkout.stripe_sepa_failed') }}</p>
 
@@ -47,6 +48,8 @@ const orderId = useReactiveProp('orderId', 0)
  * is a second, smaller charge, taken with this same form. It is named by the
  * order's tracking code and the change's id instead of by the order's id.
  */
+const groupCode = useReactiveProp('groupCode', '')
+const shareUuid = useReactiveProp('shareUuid', '')
 const trackingCode = useReactiveProp('trackingCode', '')
 const changeId = useReactiveProp('changeId', '')
 const nativeToken = useReactiveProp('nativeToken', '')
@@ -54,6 +57,8 @@ const nativeAttempt = useReactiveProp('nativeAttempt', '')
 const emit = defineEmits(['paid'])
 
 function subject() {
+  if (groupCode())
+    return { groupCode: groupCode(), shareUuid: shareUuid() }
   if (nativeToken())
     return { nativeToken: nativeToken(), nativeAttempt: nativeAttempt() }
   return changeId() ? { trackingCode: trackingCode(), changeId: changeId() } : orderId()

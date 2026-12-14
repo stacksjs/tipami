@@ -47,6 +47,12 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts`). Every endpoint calls 
 | `POST /api/groups`, `GET /api/groups/{code}` | Visitor / User | Start or read a shared group order at a restaurant (rate-limited 10/min on create) |
 | `POST /api/groups/{code}/lines`, `POST .../lines/{id}/remove` | Visitor / User | Add, update, or remove lines in a group order |
 | `POST /api/groups/{code}/name`, `POST .../status` | Visitor / User | Rename a group member or change group status (`open`, `locked`, `cancelled`) |
+| `POST /api/groups/{code}/split` | Host | Lock dishes and checkout choices against the reviewed total |
+| `GET /api/groups/{code}/split` | Host | Read all shares and the outstanding balance |
+| `GET /api/groups/{code}/split/mine` | Participant | Read personal items, amount, receipt and group progress. Only the host sees checkout details and tracking |
+| `POST /api/groups/{code}/split/{uuid}/card` | Share owner | Start or resume the bound sandbox payment. Send `{"cancel":true}` to cancel an unused setup |
+| `POST /api/groups/{code}/split/{uuid}/paid` | Share owner | Verify a submitted `paymentIntentId` with Stripe. Success returns `data.paid` |
+| `POST /api/groups/{code}/split/place` | Host | Place one fully paid order and receive its tracking token |
 | `GET /api/payment/notice` | Public | Reports whether Stripe sandbox checkout is configured |
 | `POST /api/payment/{orderId}/intent` | Visitor / User | Create a Stripe sandbox PaymentIntent for an order |
 | `POST /api/payment/confirm` | Visitor / User | Confirm a Stripe sandbox transaction |

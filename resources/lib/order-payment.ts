@@ -49,8 +49,31 @@ export interface OrderChangePayment {
   changeId: string
 }
 
-/** What a payment form is for: an order, by its id, or a change to one. */
-export type PaymentSubject = number | OrderChangePayment | NativeOrderPayment
+export interface GroupPayment {
+  groupCode: string
+  shareUuid: string
+}
+
+export function groupCardPath(subject: GroupPayment): string {
+  return `/api/groups/${encodeURIComponent(subject.groupCode)}/split/${encodeURIComponent(subject.shareUuid)}/card`
+}
+
+export function groupBillUrl(code: string): string {
+  const prefix = globalThis.location.pathname.match(/^\/(de|nl)(?:\/|$)/)?.[1]
+  return (prefix ? '/' + prefix : '') + '/payment/group?group=' + encodeURIComponent(code)
+}
+
+export function takeGroupCode(): string {
+  const url = new URL(globalThis.location.href)
+  const code = url.searchParams.get('group') ?? ''
+  for (const key of PROVIDER_RETURN_KEYS)
+    url.searchParams.delete(key)
+  if (url.href !== globalThis.location.href)
+    globalThis.history.replaceState(globalThis.history.state, '', url.href)
+  return /^[a-z0-9]{20,40}$/i.test(code) ? code.toLowerCase() : ''
+}
+
+export type PaymentSubject = number | OrderChangePayment | NativeOrderPayment | GroupPayment
 
 export interface NativeOrderPayment {
   nativeToken: string
@@ -86,14 +109,16 @@ export async function loadOrderPayment(subject: PaymentSubject): Promise<Payment
     ? await sendPayment(`/api/payment/${subject}/intent`)
     : 'nativeToken' in subject
       ? await sendPayment('/api/payment/native/intent', { token: subject.nativeToken })
-      : await sendPayment(`${changePath(subject)}/pay`)
+      : 'groupCode' in subject
+        ? await sendPayment(groupCardPath(subject), {})
+        : await sendPayment(`${changePath(subject)}/pay`)
   const payload = await response.json().catch(() => null) as { data?: PaymentSetup } | null
   if (!response.ok || !payload?.data)
     throw new Error('Order payment is unavailable')
   return payload.data
 }
 
-async function recheckNativePayment(subject: NativeOrderPayment): Promise<OrderPaymentConfirmation> {
+async function recheckBoundPayment(subject: NativeOrderPayment | GroupPayment): Promise<OrderPaymentConfirmation> {
   // The scoped setup route verifies the original intent and can reconcile a
   // payment accepted before either confirmation response reached the browser.
   const setup = await loadOrderPayment(subject).catch(() => null)
@@ -103,6 +128,8 @@ async function recheckNativePayment(subject: NativeOrderPayment): Promise<OrderP
 }
 
 function returnUrl(subject: PaymentSubject): string {
+  if (typeof subject !== 'number' && 'groupCode' in subject)
+    return new URL(groupBillUrl(subject.groupCode), globalThis.location.origin).href
   const match = globalThis.location.pathname.match(/^\/(de|nl)(?:\/|$)/)
   const prefix = match ? `/${match[1]}` : ''
   // A change comes back to the page it was made on, which is the tracking page.
@@ -259,29 +286,31 @@ export async function mountOrderPayment(
   return {
     destroy: () => element.destroy(),
     async confirm(): Promise<OrderPaymentConfirmation> {
-      const native = typeof subject !== 'number' && 'nativeToken' in subject ? subject : null
+      const bound = typeof subject !== 'number' && ('nativeToken' in subject || 'groupCode' in subject) ? subject : null
       let result: Awaited<ReturnType<StripeClient['confirmPayment']>>
       try {
         result = await stripe.confirmPayment({ elements, redirect: 'if_required', confirmParams: { return_url: returnUrl(subject) } })
       }
       catch (error) {
-        if (native)
-          return recheckNativePayment(native)
+        if (bound)
+          return recheckBoundPayment(bound)
         throw error
       }
       if (result.error) {
-        if (native && (result.error.type === 'api_connection_error' || result.error.type === 'api_error'))
-          return recheckNativePayment(native)
+        if (bound && (result.error.type === 'api_connection_error' || result.error.type === 'api_error'))
+          return recheckBoundPayment(bound)
         return { paid: false, providerError: result.error.message, refresh: false }
       }
       if (!result.paymentIntent)
-        return native ? recheckNativePayment(native) : { paid: false, refresh: true }
+        return bound ? recheckBoundPayment(bound) : { paid: false, refresh: true }
 
+      if (typeof subject !== 'number' && 'groupCode' in subject)
+        return recheckBoundPayment(subject)
       const transactionId = result.paymentIntent.id
       if (typeof subject !== 'number' && 'nativeToken' in subject) {
         const confirmation = await sendPayment('/api/payment/native/confirm', { token: subject.nativeToken, transactionId }).catch(() => null)
         if (!confirmation || confirmation.status >= 500 || confirmation.status === 409 || confirmation.status === 429)
-          return recheckNativePayment(subject)
+          return recheckBoundPayment(subject)
         const body = confirmation.ok ? await confirmation.json().catch(() => null) : null
         const processing = body?.data?.processing === true
         return {

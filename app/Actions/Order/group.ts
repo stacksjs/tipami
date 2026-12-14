@@ -1,5 +1,6 @@
 import type { OrderRequestLine } from './place'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { sandboxKeys } from '../Payment/sandbox'
 import { t } from '../Locale/translate'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
@@ -103,6 +104,8 @@ export interface GroupView {
   status: 'open' | 'locked' | 'ordered' | 'cancelled' | 'expired'
   hostName: string
   isHost: boolean
+  split: boolean
+  splitAvailable: boolean
   /** The name this viewer's lines carry, or empty when they have none yet. */
   myName: string
   business: { slug: string, name: string, currency: string }
@@ -317,6 +320,8 @@ async function shape(group: GroupRow, viewer: GroupViewer, now = Date.now()): Pr
     status,
     hostName: group.host_name,
     isHost: viewerIsHost,
+    split: group.payment_mode === 'split',
+    splitAvailable: viewerIsHost && !('reason' in sandboxKeys()),
     myName: list.find(member => member.mine)?.name ?? (viewerIsHost ? group.host_name : ''),
     business: { slug: business.slug, name: business.name, currency: business.currency },
     expiresAt: new Date(expiresAt(group)).toISOString(),

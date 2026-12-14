@@ -1,0 +1,5 @@
+<button type="button" @click="startGroupSplit()" data-group-split class="mt-3 w-full storefront-secondary" :disabled="groupPending() || !quote() || checkout().quoting || checkout().placing || checkout().timingLoading || checkout().payment === 'wallet' || checkout().walletCreditCents > 0 || checkout().useLoyaltyReward">
+  <i class="mr-2 h-5 w-5 i-hugeicons-user-group" aria-hidden="true"></i>{{ t('group_order.split') }}
+</button>
+<p :if="checkout().payment === 'wallet' || checkout().walletCreditCents > 0 || checkout().useLoyaltyReward" class="mt-2 text-center text-sm">{{ t('group_order.cards_only') }}</p>
+<p class="mt-2 text-center text-xs web-text-ink-soft">{{ t('group_order.freeze') }}</p>
