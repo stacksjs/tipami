@@ -65,7 +65,8 @@ import { claims, decideClaim, searchClaimableBusinesses, submitClaim, submitNewB
 import { confirmDeliveryAddress } from '../app/Actions/Customer/address-confirmation'
 import { addressesFor, removeAddress, saveAddress } from '../app/Actions/Customer/addresses'
 import { confirmPayment, nativeOrderPayment, paymentNotice, preparePayment } from '../app/Actions/Payment/checkout'
-import { readNativePayment, signNativePayment } from '../app/Actions/Payment/native-handoff'
+import { markGroupSharePaid, nativeGroupCardSetup } from '../app/Actions/Order/group-split'
+import { readNativeGroupSharePayment, readNativePayment, signNativePayment } from '../app/Actions/Payment/native-handoff'
 import { receiveOrderPaymentWebhook } from '../app/Actions/Payment/order-webhook'
 import { connectTransferBalance } from '../app/Actions/Payment/connect-transfer-balance'
 import { pendingDestinationSettlements, recheckDestinationSettlement } from '../app/Actions/Payment/destination-settlement'
@@ -1466,7 +1467,15 @@ route.post('/payment/{orderId}/native', async (request) => {
 })
 
 route.post('/payment/native/intent', async (request) => {
-  const grant = readNativePayment((await request.all())?.token)
+  const token = (await request.all())?.token
+  const groupGrant = readNativeGroupSharePayment(token)
+  if (groupGrant) {
+    const setup = await nativeGroupCardSetup(groupGrant)
+    return setup
+      ? Response.json({ data: setup }, { headers: privatePaymentHeaders })
+      : Response.json({ message: 'Open payment from the Tipami app again.' }, { status: 404, headers: privatePaymentHeaders })
+  }
+  const grant = readNativePayment(token)
   const setup = grant && (grant.changeId && grant.trackingToken
     ? await payAdjustment(grant.trackingToken, grant, grant.changeId)
     : await preparePayment(grant.orderId, grant))
@@ -1477,6 +1486,18 @@ route.post('/payment/native/intent', async (request) => {
 
 route.post('/payment/native/confirm', async (request) => {
   const body = await request.all()
+  const groupGrant = readNativeGroupSharePayment(body?.token)
+  if (groupGrant) {
+    const result = await markGroupSharePaid(
+      groupGrant.groupCode,
+      groupGrant.shareUuid,
+      typeof body?.transactionId === 'string' ? body.transactionId : undefined,
+      { customerId: groupGrant.customerId },
+    )
+    return result.ok
+      ? Response.json({ data: { ok: true } }, { headers: privatePaymentHeaders })
+      : Response.json({ message: result.reason }, { status: result.status, headers: privatePaymentHeaders })
+  }
   const grant = readNativePayment(body?.token)
   if (!grant)
     return Response.json({ message: 'Open payment from the Tipami app again.' }, { status: 404, headers: privatePaymentHeaders })

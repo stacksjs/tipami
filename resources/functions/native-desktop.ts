@@ -19,6 +19,7 @@ export const DESKTOP_ROUTES: Record<string, string> = {
   '/people/:handle': 'Person',
   '/lists/:slug': 'List',
   '/checkout/:slug': 'Checkout',
+  '/group/:code': 'GroupBill',
   '/payment-return': 'PaymentReturn',
   '/t/:token': 'Table',
   '/saved': 'Saved',

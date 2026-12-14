@@ -1,0 +1,534 @@
+<script client lang="ts">
+import type { NativeCraft } from '@stacksjs/stx/native'
+import type { myGroupCheckout } from '../../app/Actions/Order/group-split'
+import { useDebounce } from '@stacksjs/stx/composables/use-timer'
+import { createNativeApi, nativeMoney, onNativeSessionChange } from '../functions/native-api'
+import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
+import { nativeUi as ui } from '../functions/native-ui'
+import { nativeGroupPaymentFor, openNativeGroupPayment } from '../lib/native-checkout'
+import { acknowledgeNativeBrowserGroup, nativePaymentBrowserPath, rememberNativePaymentReturn } from '../lib/native-payment-return'
+import { scheduledTimeLabel } from '../lib/order-time'
+
+type GroupBillData = Extract<Awaited<ReturnType<typeof myGroupCheckout>>, { ok: true }>['data']
+type BoundBuyer = Awaited<ReturnType<ReturnType<typeof createNativeApi>['bindSession']>>
+
+const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
+const api = createNativeApi(craft)
+const { copy } = useNativeCopy(craft, 'group_order.progress', false)
+
+function readCode(value: unknown): string {
+  const code = typeof value === 'string' ? value.trim() : ''
+  return /^[a-z0-9]{20,40}$/i.test(code) ? code.toLowerCase() : ''
+}
+
+const code = state(readCode(craft.route.params?.code ?? craft.route.params?.group))
+const bill = state<GroupBillData | null>(null)
+const loading = state(true)
+const failed = state(false)
+const busy = state(false)
+const processing = state(false)
+const error = state('')
+
+const POLL_MS = 5_000
+let active = true
+let revision = 0
+let reconciledPending = false
+let bound: Promise<BoundBuyer> | undefined
+
+const share = derived(() => bill()?.share ?? null)
+const currency = derived(() => (share()?.currency ?? bill()?.checkout?.currency) === 'eur' ? '€' : '$')
+const open = derived(() => bill()?.status === 'locked')
+const canPay = derived(() => Boolean(open() && share()?.status === 'pending'))
+const canCancelCard = derived(() => Boolean(canPay() && bill()?.hasCard))
+const ready = derived(() => Boolean(open() && bill()?.isHost && bill()?.diners.length && bill()?.diners.every(diner => diner.status === 'paid')))
+const refunded = derived(() => Boolean(bill()?.receipt && (bill()?.receipt?.refundedCents ?? 0) >= (share()?.amountCents ?? 0)))
+const scheduleText = derived(() => {
+  const current = bill()
+  return current?.scheduledFor && current.timeZone
+    ? scheduledTimeLabel(current.scheduledFor, current.timeZone, copy.locale)
+    : ''
+})
+const subtitle = derived(() => {
+  const current = bill()
+  if (!current)
+    return ''
+  const handoff = current.fulfilment === 'pickup' ? copy.t('group_order.collect') : copy.t('group_order.deliver')
+  return scheduleText() ? `${handoff} · ${scheduleText()}` : handoff
+})
+const statusText = derived(() => {
+  const current = bill()
+  if (!current)
+    return ''
+  if (open() && !current.isHost)
+    return copy.t('group_order.wait')
+  if (open() && current.isHost && !ready())
+    return copy.t('group_order.host_wait')
+  if (current.status === 'ordered')
+    return copy.t('group_order.placed')
+  if (current.status === 'cancelled')
+    return copy.t('group_order.cancelled')
+  if (current.status === 'expired')
+    return copy.t('group_order.expired')
+  return ''
+})
+
+function dinerStatusLabel(status: string): string {
+  if (status === 'paid')
+    return copy.t('group_order.paid')
+  if (status === 'refunded')
+    return copy.t('group_order.returned')
+  if (status === 'cancelled')
+    return copy.t('group_order.cancelled')
+  return copy.t('group_order.pending')
+}
+
+function price(cents: number | undefined): string {
+  return nativeMoney(cents ?? 0, currency(), copy.locale)
+}
+
+function isVisible(): boolean {
+  return active && craft.navigation.isFocused() && craft.lifecycle.getState() === 'active'
+}
+
+function session(): Promise<BoundBuyer> {
+  return (bound ??= api.bindSession().catch((cause) => {
+    bound = undefined
+    throw cause
+  }))
+}
+
+async function buyer(): Promise<BoundBuyer> {
+  const owner = await session()
+  if (!await owner.current()) {
+    bound = undefined
+    throw new Error('Your session changed. Open checkout again.')
+  }
+  return owner
+}
+
+function shouldPoll(current: GroupBillData | null): boolean {
+  if (!current)
+    return false
+  return current.status === 'locked'
+    || current.status === 'ordered'
+    || (current.status === 'cancelled' && current.diners.some(diner => diner.status === 'paid'))
+}
+
+const pollLater = useDebounce(() => {
+  if (isVisible() && !busy() && shouldPoll(bill()))
+    void refresh(false)
+}, POLL_MS)
+
+function schedulePoll() {
+  if (isVisible() && shouldPoll(bill()))
+    pollLater()
+}
+
+async function refresh(allowReconcile = false): Promise<void> {
+  const groupCode = code()
+  const current = ++revision
+  if (!groupCode) {
+    bill.set(null)
+    failed.set(true)
+    loading.set(false)
+    return
+  }
+  try {
+    const owner = await buyer()
+    const res = await owner.send(`/api/groups/${encodeURIComponent(groupCode)}/split/mine`)
+    if (!active || current !== revision || !await owner.current())
+      return
+    const data = res.ok ? (res.body?.data as GroupBillData | undefined) : undefined
+    if (!data) {
+      bill.set(null)
+      failed.set(true)
+      return
+    }
+    if (allowReconcile && !reconciledPending && data.status === 'locked' && data.share?.status === 'pending' && data.hasCard) {
+      reconciledPending = true
+      const status = await nativeGroupPaymentFor(owner, groupCode).catch(() => null)
+      if (!active || current !== revision || !await owner.current())
+        return
+      if (status?.state === 'processing')
+        processing.set(true)
+      if (status?.state === 'complete' || status?.state === 'closed') {
+        if (status.state === 'complete')
+          void acknowledgeNativeBrowserGroup(api.origin, craft, owner, groupCode).catch(() => {})
+        await refresh(false)
+        return
+      }
+    }
+    if (data.share?.status === 'paid' || data.share?.status === 'refunded') {
+      processing.set(false)
+      void acknowledgeNativeBrowserGroup(api.origin, craft, owner, groupCode).catch(() => {})
+    }
+    bill.set(data)
+    failed.set(false)
+    schedulePoll()
+  }
+  catch {
+    if (active && current === revision)
+      failed.set(true)
+  }
+  finally {
+    if (active && current === revision)
+      loading.set(false)
+  }
+}
+
+async function payShare() {
+  const groupCode = code()
+  if (busy() || !groupCode || !canPay())
+    return
+  busy.set(true)
+  error.set('')
+  processing.set(false)
+  pollLater.cancel()
+  revision++
+  try {
+    const owner = await buyer()
+    const outcome = await openNativeGroupPayment(
+      { origin: api.origin, send: owner.send, current: owner.current },
+      craft.browser,
+      groupCode,
+      copy.locale,
+      async (path) => {
+        const ref = await rememberNativePaymentReturn(api.origin, craft, owner, `/group/${groupCode}`)
+        return nativePaymentBrowserPath(path, ref)
+      },
+    )
+    if (!active || !await owner.current())
+      return
+    if (outcome.state === 'complete')
+      void acknowledgeNativeBrowserGroup(api.origin, craft, owner, groupCode).catch(() => {})
+    if (outcome.state === 'processing')
+      processing.set(true)
+    reconciledPending = false
+    await refresh(false)
+  }
+  catch (cause) {
+    if (active) {
+      const message = cause instanceof Error && cause.message ? cause.message : copy.t('group_order.unavailable')
+      error.set(message)
+      announceNativeCopy(craft, message)
+      reconciledPending = false
+      await refresh(false)
+    }
+  }
+  finally {
+    if (active)
+      busy.set(false)
+  }
+}
+
+async function cancelCard() {
+  const groupCode = code()
+  const currentShare = share()
+  if (busy() || !groupCode || !currentShare?.uuid || !canCancelCard())
+    return
+  busy.set(true)
+  error.set('')
+  processing.set(false)
+  pollLater.cancel()
+  revision++
+  try {
+    const owner = await buyer()
+    const res = await owner.send(
+      `/api/groups/${encodeURIComponent(groupCode)}/split/${encodeURIComponent(currentShare.uuid)}/card`,
+      'POST',
+      { cancel: true },
+    )
+    if (!active || !await owner.current())
+      return
+    if (!res.ok)
+      error.set(String(res.body?.message || copy.t('group_order.unavailable')))
+    reconciledPending = false
+    await refresh(false)
+  }
+  catch {
+    if (active)
+      error.set(copy.t('group_order.unavailable'))
+  }
+  finally {
+    if (active)
+      busy.set(false)
+  }
+}
+
+async function placeGroupOrder() {
+  const groupCode = code()
+  if (busy() || !groupCode || !ready())
+    return
+  busy.set(true)
+  error.set('')
+  pollLater.cancel()
+  revision++
+  try {
+    const owner = await buyer()
+    const res = await owner.send(`/api/groups/${encodeURIComponent(groupCode)}/split/place`, 'POST', {})
+    if (!active || !await owner.current())
+      return
+    if (!res.ok)
+      error.set(String(res.body?.message || copy.t('group_order.failed_split')))
+    await refresh(false)
+  }
+  catch {
+    if (active)
+      error.set(copy.t('group_order.failed_split'))
+  }
+  finally {
+    if (active)
+      busy.set(false)
+  }
+}
+
+async function reopenGroup() {
+  const groupCode = code()
+  const slug = bill()?.businessSlug
+  if (busy() || !groupCode || !slug || !bill()?.canReopen)
+    return
+  busy.set(true)
+  error.set('')
+  pollLater.cancel()
+  revision++
+  try {
+    const owner = await buyer()
+    const res = await owner.send(`/api/groups/${encodeURIComponent(groupCode)}/status`, 'POST', { status: 'open' })
+    if (!active || !await owner.current())
+      return
+    if (!res.ok) {
+      error.set(String(res.body?.message || copy.t('group_order.failed_split')))
+      await refresh(false)
+      return
+    }
+    await craft.navigation.replace(`/places/${encodeURIComponent(slug)}?group=${encodeURIComponent(groupCode)}`)
+  }
+  catch {
+    if (active)
+      error.set(copy.t('group_order.failed_split'))
+  }
+  finally {
+    if (active)
+      busy.set(false)
+  }
+}
+
+function openTracking() {
+  const token = bill()?.trackingToken
+  if (!token)
+    return
+  void craft.navigation.open(`/track?code=${encodeURIComponent(token)}`).catch(() => {})
+}
+
+function backToMenu() {
+  const slug = bill()?.businessSlug
+  const groupCode = code()
+  if (!slug)
+    return
+  void craft.navigation.open(`/places/${encodeURIComponent(slug)}?group=${encodeURIComponent(groupCode)}`).catch(() => {})
+}
+
+onMount(() => {
+  const stopParams = craft.route.onParams((params) => {
+    const next = readCode(params.code ?? params.group)
+    if (next && next !== code()) {
+      code.set(next)
+      reconciledPending = false
+      loading.set(true)
+      failed.set(false)
+      error.set('')
+      void refresh(true)
+    }
+  })
+  const stopSession = onNativeSessionChange(craft, () => {
+    bound = undefined
+    reconciledPending = false
+    bill.set(null)
+    loading.set(true)
+    error.set('')
+    void refresh(true)
+  })
+  const stopAppear = craft.navigation.onAppear(() => {
+    if (isVisible() && !busy()) {
+      reconciledPending = false
+      void refresh(true)
+    }
+  })
+  const stopDisappear = craft.navigation.onDisappear(() => {
+    pollLater.cancel()
+  })
+  const stopLifecycle = craft.lifecycle.onStateChange((state) => {
+    if (state === 'active') {
+      if (isVisible() && !busy()) {
+        reconciledPending = false
+        void refresh(true)
+      }
+    }
+    else {
+      pollLater.cancel()
+    }
+  })
+  void refresh(true)
+  return () => {
+    active = false
+    revision++
+    pollLater.cancel()
+    stopParams()
+    stopSession()
+    stopAppear()
+    stopDisappear()
+    stopLifecycle()
+  }
+})
+</script>
+
+<View :class="ui.screen" testID="native-group-bill">
+  <NativeDesktopChrome />
+  <ScrollView class="flex-1" contentInsetAdjustmentBehavior="automatic" testID="native-group-bill-scroll">
+    <View :class="ui.desktopNarrow" class="gap-4 pb-10 pt-4">
+      <View :show="loading() && !bill() && !failed()" :class="ui.card" class="gap-2" testID="native-group-bill-loading">
+        <Text :text="copy.t('group_order.checking')" :class="ui.body" />
+      </View>
+
+      <View :show="failed()" :class="ui.card" class="gap-3" testID="native-group-bill-unavailable">
+        <Text :text="copy.t('group_order.unavailable')" :class="ui.body" />
+        <Pressable :class="ui.secondary" testID="native-group-bill-retry" @click="refresh(true)">
+          <Text :class="ui.secondaryText" :text="copy.t('group_order.again')" />
+        </Pressable>
+      </View>
+
+      <View :show="Boolean(bill())" class="gap-4" testID="native-group-bill-content">
+        <View class="gap-1 px-4">
+          <Text :text="copy.t('group_order.start')" :class="ui.caption" />
+          <Text :text="bill()?.businessName || ''" :class="ui.heading" testID="native-group-bill-business" />
+          <Text :show="Boolean(subtitle())" :text="subtitle()" :class="ui.caption" testID="native-group-bill-subtitle" />
+        </View>
+
+        <View :show="Boolean(share())" :class="ui.card" class="gap-3" testID="native-group-bill-share">
+          <View class="flex-row gap-3 items-baseline justify-between">
+            <Text :text="copy.t('group_order.my_bill')" :class="ui.titleStrong" />
+            <Text :text="price(share()?.amountCents)" :class="ui.figure" testID="native-group-bill-amount" />
+          </View>
+
+          <View class="gap-2 pt-3 border-line border-t">
+            <View :for="item in bill()?.items || []" :key="item.productId + ':' + item.name + ':' + item.totalCents" class="flex-row gap-3 justify-between">
+              <Text :text="item.quantity + ' × ' + item.name" :class="ui.body" class="flex-1" />
+              <Text :text="price(item.totalCents)" :class="ui.body" />
+            </View>
+          </View>
+
+          <View class="gap-1.5 pt-2 border-line border-t">
+            <View :show="(bill()?.discountCents ?? 0) > 0" class="flex-row gap-3 justify-between" testID="native-group-bill-discount">
+              <Text :text="copy.t('group_order.savings')" :class="ui.caption" />
+              <Text :text="price(-(bill()?.discountCents ?? 0))" :class="ui.caption" />
+            </View>
+            <View :show="(share()?.feeShareCents ?? 0) > 0" class="flex-row gap-3 justify-between" testID="native-group-bill-fees">
+              <Text :text="copy.t('group_order.fees')" :class="ui.caption" />
+              <Text :text="price(share()?.feeShareCents)" :class="ui.caption" />
+            </View>
+            <View :show="(share()?.taxShareCents ?? 0) > 0" class="flex-row gap-3 justify-between" testID="native-group-bill-tax">
+              <Text :text="copy.t('group_order.share_tax')" :class="ui.caption" />
+              <Text :text="price(share()?.taxShareCents)" :class="ui.caption" />
+            </View>
+            <View :show="(bill()?.includedTaxCents ?? 0) > 0" class="flex-row gap-3 justify-between" testID="native-group-bill-vat">
+              <Text :text="copy.t('group_order.included')" :class="ui.caption" />
+              <Text :text="price(bill()?.includedTaxCents)" :class="ui.caption" />
+            </View>
+            <View :show="(share()?.tipShareCents ?? 0) > 0" class="flex-row gap-3 justify-between" testID="native-group-bill-tip">
+              <Text :text="copy.t('group_order.share_tip')" :class="ui.caption" />
+              <Text :text="price(share()?.tipShareCents)" :class="ui.caption" />
+            </View>
+            <View :show="(bill()?.receipt?.refundedCents ?? 0) > 0" class="flex-row gap-3 justify-between" testID="native-group-bill-refunded">
+              <Text :text="copy.t('group_order.returned')" :class="ui.caption" />
+              <Text :text="price(bill()?.receipt?.refundedCents)" :class="ui.caption" />
+            </View>
+          </View>
+
+          <Text
+            :show="Boolean(bill()?.receipt)"
+            :text="(refunded() ? copy.t('group_order.returned') : copy.t('group_order.paid')) + ' · ' + (bill()?.receipt?.reference?.slice(0, 8) || '')"
+            :class="ui.openBadge"
+            testID="native-group-bill-receipt"
+          />
+
+          <Text :show="processing()" :text="copy.t('group_order.checking')" :class="ui.caption" testID="native-group-bill-processing" />
+
+          <Button
+            :show="canPay()"
+            :class="ui.action"
+            :disabled="busy()"
+            :title="copy.t('group_order.pay_share')"
+            testID="native-group-bill-pay"
+            @click="payShare()"
+          />
+
+          <Pressable
+            :show="canCancelCard()"
+            :class="ui.secondary"
+            :disabled="busy()"
+            testID="native-group-bill-cancel-card"
+            @click="cancelCard()"
+          >
+            <Text :class="ui.secondaryText" :text="copy.t('group_order.stop_card')" />
+          </Pressable>
+        </View>
+
+        <View :class="ui.card" class="gap-3" testID="native-group-bill-progress">
+          <Text :text="copy.t('group_order.progress')" :class="ui.titleStrong" />
+
+          <View class="gap-2">
+            <View
+              :for="diner in bill()?.diners || []"
+              :key="diner.name + ':' + (diner.mine ? '1' : '0')"
+              class="flex-row gap-3 items-center justify-between py-2 border-line border-t"
+            >
+              <Text :text="diner.mine ? diner.name + ' (' + copy.t('group_order.you') + ')' : diner.name" :class="ui.body" class="flex-1" />
+              <Text :text="dinerStatusLabel(diner.status)" :class="diner.status === 'paid' ? ui.openBadge : ui.caption" />
+            </View>
+          </View>
+
+          <View :show="Boolean(bill()?.isHost)" class="flex-row gap-3 justify-between pt-2 border-line border-t" testID="native-group-bill-total">
+            <Text :text="copy.t('group_order.whole')" :class="ui.titleStrong" />
+            <Text :text="price(bill()?.checkout?.pricing?.totalCents)" :class="ui.titleStrong" />
+          </View>
+
+          <Text :show="Boolean(statusText())" :text="statusText()" :class="ui.caption" testID="native-group-bill-status" />
+          <Text :show="Boolean(error())" :text="error()" :class="ui.danger" accessibilityLiveRegion="polite" testID="native-group-bill-error" />
+
+          <Button
+            :show="ready()"
+            :class="ui.action"
+            :disabled="busy()"
+            :title="copy.t('group_order.send_order')"
+            testID="native-group-bill-place"
+            @click="placeGroupOrder()"
+          />
+
+          <Pressable
+            :show="Boolean(bill()?.canReopen)"
+            :class="ui.secondary"
+            :disabled="busy()"
+            testID="native-group-bill-reopen"
+            @click="reopenGroup()"
+          >
+            <Text :class="ui.secondaryText" :text="copy.t('group_order.reopen_bill')" />
+          </Pressable>
+
+          <Button
+            :show="Boolean(bill()?.trackingToken)"
+            :class="ui.action"
+            :title="copy.t('checkout.track_it')"
+            testID="native-group-bill-track"
+            @click="openTracking()"
+          />
+        </View>
+
+        <View class="px-4">
+          <Pressable :show="Boolean(bill()?.businessSlug)" :class="ui.secondary" testID="native-group-bill-back" @click="backToMenu()">
+            <Text :class="ui.secondaryText" :text="copy.t('group_order.back_menu')" />
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  </ScrollView>
+</View>

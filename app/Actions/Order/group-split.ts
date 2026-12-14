@@ -1,4 +1,6 @@
 import type { GroupViewer } from './group'
+import type { PaymentSetup } from '../Payment/checkout'
+import type { NativeGroupShareGrant } from '../Payment/native-handoff'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import type { VerifiedGroupPaymentIntent } from '../Payment/group-card'
 import { fullyCaptured, retrieveStripePaymentIntent } from '../Payment/group-card'
@@ -336,9 +338,17 @@ const stripeGroupCard: GroupCardProvider = async ({ intentId, amount, currency, 
   }
 }
 
+type SplitActor = { visitorToken: unknown, userId: number | null } | { customerId: number }
+
+async function actorCustomerIds(actor: SplitActor): Promise<number[]> {
+  if ('customerId' in actor)
+    return Number.isSafeInteger(actor.customerId) && actor.customerId > 0 ? [actor.customerId] : []
+  return customerIdsForBuyer(actor.visitorToken, actor.userId)
+}
+
 type CardResult =
-  | { ok: true, state: 'ready', clientSecret: string, intentId: string }
-  | { ok: true, state: 'paid', summary: GroupSplitSummary }
+  | { ok: true, state: 'ready', clientSecret: string, intentId: string, amountCents: number, currency: string }
+  | { ok: true, state: 'paid', summary: GroupSplitSummary, amountCents: number, currency: string }
   | { ok: true, state: 'processing' }
   | { ok: true, state: 'canceled', summary: GroupSplitSummary }
   | { ok: false, status: 403 | 404 | 409 | 422 | 503, reason: string }
@@ -348,7 +358,7 @@ type CardResult =
 export async function prepareGroupCard(
   code: string,
   shareUuid: string,
-  actor: { visitorToken: unknown, userId: number | null },
+  actor: SplitActor,
   provider: GroupCardProvider = stripeGroupCard,
   operation: 'resume' | 'cancel' = 'resume',
   checkDestination = destinationIsReady,
@@ -366,13 +376,15 @@ export async function prepareGroupCard(
     } | undefined
   if (!share)
     return { ok: false, status: 404, reason: 'Group share not found.' }
-  const ids = await customerIdsForBuyer(actor.visitorToken, actor.userId)
+  const ids = await actorCustomerIds(actor)
   if (!ids.some(id => `c${id}` === share.member_key))
     return { ok: false, status: 403, reason: 'Only the diner can start this payment.' }
   if (share.group_status === 'cancelled')
     return { ok: false, status: 409, reason: 'This payment is no longer available.' }
+  const amount = Number(share.amount_cents)
+  const currency = share.currency.toLowerCase()
   if (share.status === 'paid')
-    return { ok: true, state: 'paid', summary: (await groupSplitSummary(code))! }
+    return { ok: true, state: 'paid', summary: (await groupSplitSummary(code))!, amountCents: amount, currency }
 
   const closed = { ok: false, status: 409, reason: 'This payment is no longer available.' } as const
   if (share.status !== 'pending')
@@ -388,8 +400,6 @@ export async function prepareGroupCard(
   }
   if (!intentId && (cancel || !await groupPaymentOpen(code) || !await merchantReady()))
     return closed
-  const amount = Number(share.amount_cents)
-  const currency = share.currency.toLowerCase()
   const metadata = { groupOrderId: String(share.group_order_id), groupShareUuid: shareUuid }
   const intent = await provider({ intentId, amount, currency, metadata, cancel }).catch(() => null)
   if (!intent)
@@ -401,7 +411,7 @@ export async function prepareGroupCard(
   if (intent.status === 'succeeded' && intentId) {
     const result = await markGroupSharePaid(code, shareUuid, intentId, actor, async () => intent)
     if (result.ok)
-      return { ...result, state: 'paid' }
+      return { ...result, state: 'paid', amountCents: amount, currency }
     // A concurrent recovery may have committed while the provider was answering.
     // Only resume the identical receipt. Duplicate settlement still returns 409.
     if (result.status === 409) {
@@ -409,7 +419,7 @@ export async function prepareGroupCard(
         .where('uuid', '=', shareUuid).where('status', '=', 'paid')
         .where('stripe_payment_intent_id', '=', intentId).select(['id']).executeTakeFirst()
       if (receipt)
-        return { ok: true, state: 'paid', summary: (await groupSplitSummary(code))! }
+        return { ok: true, state: 'paid', summary: (await groupSplitSummary(code))!, amountCents: amount, currency }
     }
     return result
   }
@@ -451,15 +461,118 @@ export async function prepareGroupCard(
         .set({ stripe_payment_intent_id: intent.id, updated_at: new Date().toISOString() } as never)
         .where('uuid', '=', shareUuid).execute()
     }
-    return { ok: true, state: 'ready', clientSecret: secret, intentId: intent.id }
+    return { ok: true, state: 'ready', clientSecret: secret, intentId: intent.id, amountCents: amount, currency }
   }, sqliteWriteOptions())
+}
+
+/**
+ * Describe a native diner's own split-bill share, reconciling an existing
+ * Stripe intent before issuing a scoped browser handoff grant.
+ */
+export async function nativeGroupSharePayment(
+  code: string,
+  actor: SplitActor,
+  provider: GroupCardProvider = stripeGroupCard,
+  checkDestination = destinationIsReady,
+): Promise<{ state: 'complete' | 'closed' | 'processing' } | { state: 'payment', grant: NativeGroupShareGrant } | null> {
+  const ids = await actorCustomerIds(actor)
+  if (!ids.length)
+    return null
+  const group = await db.selectFrom('group_orders')
+    .where('code', '=', code)
+    .where('payment_mode', '=', 'split')
+    .select(['id', 'status'])
+    .executeTakeFirst() as { id: number, status: string } | undefined
+  if (!group)
+    return null
+  const shares = await db.selectFrom('group_order_shares')
+    .where('group_order_id', '=', Number(group.id))
+    .select(['id', 'uuid', 'member_key', 'status', 'stripe_payment_intent_id'])
+    .execute() as Array<{ id: number, uuid: string, member_key: string, status: string, stripe_payment_intent_id: string | null }>
+  const share = shares.find(row => ids.some(id => row.member_key === `c${id}`))
+  if (!share)
+    return null
+  const customerId = Number(String(share.member_key).slice(1))
+  if (!Number.isSafeInteger(customerId) || customerId < 1)
+    return null
+
+  if (group.status === 'cancelled' || share.status === 'cancelled' || share.status === 'refunded')
+    return { state: 'closed' }
+  if (share.status === 'paid')
+    return { state: 'complete' }
+  if (share.status !== 'pending' || group.status !== 'locked')
+    return { state: 'closed' }
+
+  let shareUuid = String(share.uuid)
+  if (share.stripe_payment_intent_id) {
+    const reconciled = await prepareGroupCard(code, shareUuid, { customerId }, provider, 'resume', checkDestination)
+    if (reconciled.ok) {
+      if (reconciled.state === 'paid')
+        return { state: 'complete' }
+      if (reconciled.state === 'processing')
+        return { state: 'processing' }
+      if (reconciled.state === 'canceled') {
+        const refreshed = await db.selectFrom('group_order_shares')
+          .where('id', '=', Number(share.id))
+          .select(['uuid', 'status'])
+          .executeTakeFirst() as { uuid: string, status: string } | undefined
+        if (!refreshed || refreshed.status !== 'pending')
+          return { state: 'closed' }
+        shareUuid = String(refreshed.uuid)
+      }
+    }
+    else if (reconciled.status === 409) {
+      return { state: 'closed' }
+    }
+  }
+  if (!await groupPaymentOpen(code))
+    return { state: 'closed' }
+
+  return {
+    state: 'payment',
+    grant: { kind: 'group_share', groupCode: code, shareUuid, customerId },
+  }
+}
+
+/**
+ * Prepare Stripe Elements setup for a scoped native group-share handoff grant
+ * using the existing group card settlement service.
+ */
+export async function nativeGroupCardSetup(
+  grant: NativeGroupShareGrant,
+  provider: GroupCardProvider = stripeGroupCard,
+  checkDestination = destinationIsReady,
+): Promise<PaymentSetup | null> {
+  const card = await prepareGroupCard(grant.groupCode, grant.shareUuid, { customerId: grant.customerId }, provider, 'resume', checkDestination)
+  if (!card.ok) {
+    if (card.status === 403 || card.status === 404)
+      return null
+    return { configured: false, publishableKey: '', reason: card.reason }
+  }
+  if (card.state === 'paid')
+    return { configured: false, publishableKey: '', paid: true, amountCents: card.amountCents, currency: card.currency }
+  if (card.state === 'processing')
+    return { configured: false, publishableKey: '', processing: true }
+  if (card.state === 'canceled')
+    return { configured: false, publishableKey: '', reason: 'This payment is no longer available.' }
+
+  const keys = sandboxKeys()
+  if ('reason' in keys)
+    return { configured: false, publishableKey: '', reason: keys.reason, amountCents: card.amountCents, currency: card.currency }
+  return {
+    configured: true,
+    publishableKey: keys.publishable,
+    clientSecret: card.clientSecret,
+    amountCents: card.amountCents,
+    currency: card.currency,
+  }
 }
 
 export async function markGroupSharePaid(
   code: string,
   shareUuid: string,
   paymentIntentId: string | undefined,
-  actor: { visitorToken: unknown, userId: number | null },
+  actor: SplitActor,
   verifyPaymentIntent?: (intentId: string) => Promise<VerifiedGroupPaymentIntent | null>,
 ): Promise<SplitResult> {
   const group = await db.selectFrom('group_orders')
@@ -478,7 +591,7 @@ export async function markGroupSharePaid(
   if (!sharePreview)
     return { ok: false, status: 404, reason: 'Group share not found.' }
 
-  const actorIds = await customerIdsForBuyer(actor.visitorToken, actor.userId)
+  const actorIds = await actorCustomerIds(actor)
   const isHost = actorIds.includes(Number(group.customer_id))
   const isShareMember = actorIds.some(id => `c${id}` === sharePreview.member_key)
   if (!isHost && !isShareMember)

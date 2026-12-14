@@ -192,6 +192,8 @@ async function loadCheckoutGroup(owner: typeof checkout, code: string): Promise<
     throw new Error('native.group.checkout_unavailable')
   if (!shared.isHost)
     throw new Error('group_order.host_only')
+  if (shared.split)
+    throw new Error('group_order.split_locked')
   if (shared.status !== 'open' && shared.status !== 'locked')
     throw new Error('group_order.closed_' + shared.status)
   return shared

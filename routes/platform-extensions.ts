@@ -23,9 +23,10 @@ import { applyMenuImport, previewMenuImport } from '../app/Actions/Merchant/menu
 import { inviteReferredRestaurant, merchantReferralSummary } from '../app/Actions/Merchant/referrals'
 import { saveBusinessStory } from '../app/Actions/Merchant/story'
 import { courierOfferPushConfigured, registerPushDevice, unregisterPushDevice } from '../app/Actions/Notify/dispatch'
+import { signNativePayment } from '../app/Actions/Payment/native-handoff'
 import { sandboxKeys } from '../app/Actions/Payment/sandbox'
 import { placePaidGroupOrder } from '../app/Actions/Order/place'
-import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, prepareGroupCard } from '../app/Actions/Order/group-split'
+import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, nativeGroupSharePayment, prepareGroupCard } from '../app/Actions/Order/group-split'
 import { recheckOrderIssueRefund } from '../app/Actions/Order/issue-refund'
 import { decideAdminOrderIssue, listOrderIssues, openAdminOrderIssues, reportOrderIssue } from '../app/Actions/Order/issues'
 import { buyerKitchenThread, merchantKitchenThread, sendBuyerKitchenMessage, sendMerchantKitchenMessage } from '../app/Actions/Order/merchant-messages'
@@ -1048,6 +1049,21 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       ? Response.json({ data: result.data }, { headers })
       : Response.json({ message: result.reason }, { status: result.status, headers })
   })
+
+  route.post('/groups/{code}/split/native', async (request: any) => {
+    const code = String(request?.getParam?.('code') ?? '')
+    const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+    const headers = { 'Cache-Control': 'private, no-store' }
+    const payment = await nativeGroupSharePayment(code, actor)
+    if (!payment)
+      return Response.json({ message: 'No such payment.' }, { status: 404, headers })
+    if (payment.state !== 'payment')
+      return Response.json({ data: { state: payment.state } }, { headers })
+    const token = signNativePayment(payment.grant)
+    return token
+      ? Response.json({ data: { state: 'payment', path: `/payment/native#${token}` } }, { headers })
+      : Response.json({ message: 'Payment is temporarily unavailable.' }, { status: 503, headers })
+  }).rateLimit(20, 'minute')
 
   route.post('/groups/{code}/split/{uuid}/card', async (request: any) => {
     const code = String(request.getParam('code'))

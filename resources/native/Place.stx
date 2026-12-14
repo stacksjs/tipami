@@ -277,7 +277,8 @@ const groupOthers = derived(() => groupJoined() ? group()!.members.filter(member
 const groupOthersCount = derived(() => groupHost()
   ? groupOthers().reduce((total, member) => total + member.lines.reduce((sum, line) => sum + line.quantity, 0), 0)
   : 0)
-const groupClosedForMe = derived(() => groupGuest() && group()?.status === 'locked')
+const groupSplitParticipant = derived(() => Boolean(group()?.split && (group()?.myName || group()?.isHost)))
+const groupClosedForMe = derived(() => (groupGuest() && group()?.status === 'locked') || Boolean(group()?.split && group()?.status === 'locked'))
 const groupBanner = derived(() => {
   const current = group()
   if (!current)
@@ -288,6 +289,8 @@ const groupBanner = derived(() => {
     return copy.t('group_order.cancelled')
   if (current.status === 'expired')
     return copy.t('group_order.expired')
+  if (current.status === 'locked' && current.split)
+    return copy.t('group_order.split_banner')
   if (current.isHost)
     return copy.t('group_order.banner_host')
   if (current.status === 'locked')
@@ -626,7 +629,7 @@ function removeDish(key: string) {
 
 async function openCheckout() {
   const buyer = checkout
-  if (!checkoutReady() || (!orderCount() && !pendingOrder()) || groupGuest() || groupUpdating())
+  if (!checkoutReady() || (!orderCount() && !pendingOrder()) || groupGuest() || groupSplitParticipant() || groupUpdating())
     return
   const table = craft.route.params?.table
   const suffix = typeof table === 'string' && table
@@ -1566,6 +1569,28 @@ function groupLink(): string {
     : ''
 }
 
+async function openGroupBill() {
+  const current = group()
+  const buyer = checkout
+  if (!current?.split || !(current.myName || current.isHost))
+    return
+  try {
+    if (await buyer.current() && active && buyer === checkout)
+      await craft.navigation.open('/group/' + encodeURIComponent(current.code))
+  }
+  catch {
+    if (active && buyer === checkout)
+      groupError.set(copy.t('group_order.unavailable'))
+  }
+}
+
+async function openGroupTracking() {
+  const token = group()?.trackingToken
+  if (!token)
+    return
+  void craft.navigation.open('/track?code=' + encodeURIComponent(token)).catch(() => {})
+}
+
 async function shareGroup() {
   const current = group()
   if (!current)
@@ -2191,7 +2216,7 @@ onMount(() => {
               <Text :text="copy.t('order.pickup')" class="font-semibold text-[15px] text-fg" />
             </Pressable>
           </View>
-          <Pressable :show="(canStartGroup() && !groupLive(group())) || groupHost()" :class="groupJoined() ? ui.chipActive : ui.chip" class="flex-row gap-1.5 items-center"
+          <Pressable :show="(canStartGroup() && !groupLive(group())) || (groupHost() && !group()?.split)" :class="groupJoined() ? ui.chipActive : ui.chip" class="flex-row gap-1.5 items-center"
             :disabled="groupBusy() || groupGuest()" :accessibilityState="{ selected: groupJoined() }" testID="native-place-group" @click="openGroupStart()"
           >
             <Icon :symbol="groupHost() ? 'square.and.arrow.up' : 'person.2'" :class="groupJoined() ? ui.chipActiveText : ui.chipText" />
@@ -2203,10 +2228,18 @@ onMount(() => {
 
         <View :show="group()" :class="ui.card" class="gap-2.5 mt-3 mx-0 border border-line" testID="native-group-banner">
           <Text :text="groupBanner()" :class="ui.titleStrong" testID="native-group-banner-text" />
-          <Text :show="groupJoined()" :text="copy.t('group_order.adding_as') + ' ' + (group()?.myName || '')" :class="ui.caption" />
-          <Text :show="groupGuest()" :text="copy.t('group_order.guest_hint')" :class="ui.caption" />
-          <Text :show="groupHost()" :text="copy.t('group_order.share_body')" :class="ui.caption" />
-          <View :show="groupHost()" class="flex-row flex-wrap gap-2">
+          <Text :show="groupJoined() && !group()?.split" :text="copy.t('group_order.adding_as') + ' ' + (group()?.myName || '')" :class="ui.caption" />
+          <Text :show="groupGuest() && !group()?.split" :text="copy.t('group_order.guest_hint')" :class="ui.caption" />
+          <Text :show="groupHost() && !group()?.split" :text="copy.t('group_order.share_body')" :class="ui.caption" />
+          <View :show="groupSplitParticipant() || Boolean(group()?.trackingToken)" class="flex-row flex-wrap gap-2">
+            <Pressable :show="groupSplitParticipant()" :class="ui.chipActive" testID="native-group-bill-open" @click="openGroupBill()">
+              <Text :class="ui.chipActiveText" :text="copy.t('group_order.bill')" />
+            </Pressable>
+            <Pressable :show="Boolean(group()?.trackingToken)" :class="ui.chip" testID="native-group-track" @click="openGroupTracking()">
+              <Text :class="ui.chipText" :text="copy.t('checkout.track_it')" />
+            </Pressable>
+          </View>
+          <View :show="groupHost() && !group()?.split" class="flex-row flex-wrap gap-2">
             <Pressable :class="ui.chipActive" :disabled="groupBusy()" testID="native-group-share" @click="shareGroup()">
               <Text :class="ui.chipActiveText" :text="copy.t('group_order.share')" />
             </Pressable>
@@ -3001,10 +3034,13 @@ onMount(() => {
       <Icon symbol="tag.fill" class="h-4 w-4 text-inverse-ink" />
       <Text class="flex-1 font-semibold text-[13.5px] text-inverse-ink" :text="copy.t('order_flow.saving_headline', { amount: nativeMoney(nativeCartSavingsCents(), currency(), copy.locale) }) + ' ' + copy.t('order_flow.saving_sub_offers')" />
     </View>
-    <View :show="!groupGuest()">
+    <View :show="groupSplitParticipant()">
+      <Button :class="ui.action" :title="copy.t('group_order.bill')" @click="openGroupBill()" testID="native-group-bill-bar" />
+    </View>
+    <View :show="!groupGuest() && !groupSplitParticipant()">
       <Button :class="ui.action" :disabled="savingBasket() || groupUpdating()" :title="basketAction()" :ariaLabel="basketAction()" @click="reviewBasket()" testID="native-review-checkout" />
     </View>
-    <Text :show="groupGuest()" :text="copy.t('group_order.guest_hint')" :class="ui.caption" class="py-2 text-center" testID="native-group-guest-bar" />
+    <Text :show="groupGuest() && !groupSplitParticipant()" :text="copy.t('group_order.guest_hint')" :class="ui.caption" class="py-2 text-center" testID="native-group-guest-bar" />
   </View>
   <View :show="addonsOpen() && !dish()" class="px-4 py-3 bg-panel border-line border-t">
     <Button :class="ui.action" :disabled="savingBasket()" :title="copy.t(addonsTaken() ? 'checkout.continue' : 'checkout.no_thanks')" testID="native-addons-continue" @click="leaveAddons()" />

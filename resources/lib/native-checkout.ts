@@ -86,6 +86,7 @@ export function tipForPercent(subtotalCents: number, percent: number): number {
 export type NativeReceipt = Pick<PlacedOrder, 'orderId' | 'trackingToken' | 'fulfilment' | 'pricing' | 'scheduledFor' | 'timeZone' | 'currency' | 'walletPaymentExpiresAt'>
 export type NativePlacement = NativeOrderDraft & { placementKey: string, expectedTotalCents: number }
 type NativePayment = { state: 'complete' | 'closed' } | { state: 'payment', path: string }
+type NativeGroupPayment = { state: 'complete' | 'closed' | 'processing' } | { state: 'payment', path: string }
 
 export function nativeTableCode(input: string, origin: string): string {
   const value = input.trim()
@@ -121,6 +122,37 @@ function data<T>(result: NativeResponse, fallback: string): T {
 
 export async function nativePaymentFor(api: Pick<NativeApi, 'send'>, orderId: number): Promise<NativePayment> {
   return data(await api.send(`/api/payment/${orderId}/native`, 'POST'), 'Could not check payment. Try again.')
+}
+
+export async function nativeGroupPaymentFor(api: Pick<NativeApi, 'send'>, code: string): Promise<NativeGroupPayment> {
+  return data(await api.send(`/api/groups/${encodeURIComponent(code)}/split/native`, 'POST'), 'Could not check payment. Try again.')
+}
+
+export async function openNativeGroupPayment(
+  api: Pick<NativeApi, 'origin' | 'send'> & { current: () => Promise<boolean> },
+  browser: { open: (url: string, options: { mode: 'auth', callbackScheme: string }) => Promise<{ cancelled: boolean, error?: string }> } | undefined,
+  code: string,
+  language = 'en',
+  prepareBrowserReturn?: (path: `/${string}`) => Promise<`/${string}`>,
+): Promise<NativeGroupPayment> {
+  const payment = await nativeGroupPaymentFor(api, code)
+  if (payment.state !== 'payment')
+    return payment
+  if (!browser || !/^\/payment\/native#[\w-]+\.[\w-]{43}$/.test(payment.path))
+    throw new Error('Secure payment could not open on this device.')
+  const path = payment.path as `/${string}`
+  const browserPath = prepareBrowserReturn ? await prepareBrowserReturn(path) : path
+  if (!await api.current())
+    throw new Error('Your session changed. Open checkout again.')
+  const result = await browser.open(api.origin + nativeLocalizedPath(browserPath, language), {
+    mode: 'auth', callbackScheme: 'tipami',
+  }).catch(() => ({ error: true }))
+  if (!await api.current())
+    throw new Error('Your session changed. Open checkout again.')
+  const receipt = await nativeGroupPaymentFor(api, code)
+  if (result.error && receipt.state === 'payment')
+    throw new Error('Secure payment could not open. Try again.')
+  return receipt
 }
 
 export async function openNativePayment(
