@@ -610,7 +610,7 @@ export interface GroupForOrder {
  * started the group, at the restaurant it was started at. The lines are these
  * rows: whatever the request said the others ordered was never read.
  */
-export async function groupOrderLines(code: unknown, businessId: number, viewer: GroupViewer, now = Date.now()): Promise<{ ok: true, group: GroupForOrder } | { ok: false, reason: string }> {
+export async function groupOrderLines(code: unknown, businessId: number, viewer: GroupViewer, now = Date.now(), settlingGroupId?: number): Promise<{ ok: true, group: GroupForOrder } | { ok: false, reason: string }> {
   const group = await groupByCode(code)
   if (!group || Number(group.business_id) !== businessId)
     return { ok: false, reason: t('group_order.missing') }
@@ -621,7 +621,8 @@ export async function groupOrderLines(code: unknown, businessId: number, viewer:
   if (status !== 'open' && status !== 'locked')
     return { ok: false, reason: t(`group_order.closed_${status}`) }
 
-  if (group.payment_mode === 'split')
+  if (settlingGroupId === undefined ? group.payment_mode === 'split'
+    : group.payment_mode !== 'split' || status !== 'locked' || Number(group.id) !== settlingGroupId)
     return { ok: false, reason: t('group_order.split_locked') }
 
   const rows = await linesOf(Number(group.id))

@@ -3,7 +3,10 @@ import { describe, expect, test } from 'bun:test'
 import { activateMembershipPass, activeMembershipBenefits, buyerLoyaltyOverview, cancelMembershipPass, configureLoyaltyProgram, getOrCreateReferralCode, linkBundleAddOnOrder, recordLoyaltyStamp, redeemLoyaltyCard, redeemReferralCode, referralOverview, walletCreditBalance } from '../../app/Actions/Loyalty/rewards'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
 import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout } from '../../app/Actions/Order/group-split'
-import { previewOrder } from '../../app/Actions/Order/place'
+import { advanceOrder } from '../../app/Actions/Merchant/board'
+import { findCancellation } from '../../app/Actions/Order/cancel'
+import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
+import { placePaidGroupOrder, previewOrder } from '../../app/Actions/Order/place'
 import { customerForVisitor } from '../../app/Actions/Visitor/identity'
 import { factory, refreshDatabase } from '../support/database'
 
@@ -94,6 +97,29 @@ describe('split-pay group delivery', () => {
       expect(JSON.stringify(guestView.data)).not.toContain(secret)
     const loaded = await groupSplitSummary(code)
     expect(loaded?.allPaid).toBe(true)
+
+    const confirm = (id: string) => verify(shares[id === 'pi_share_1' ? 0 : 1]!)(id)
+    const rename = database.connection().query('UPDATE addresses SET line = ? WHERE id = ?')
+    rename.run('Different door', deliveryAddressId!)
+    expect((await placePaidGroupOrder(code, host, confirm)).ok).toBe(false)
+    rename.run('10 Near Avenue', deliveryAddressId!)
+    const placed = await placePaidGroupOrder(code, host, confirm)
+    if (!placed.ok)
+      throw new Error(placed.reason)
+    const order = database.connection().query('SELECT delivery_instructions, delivery_address, tip_amount FROM orders WHERE id = ?').get(placed.orderId)
+    expect(order).toMatchObject({ delivery_instructions: 'Private door', delivery_address: '10 Near Avenue, Santa Monica, 90401', tip_amount: 501 })
+    expect((await advanceOrder(placed.orderId, 'CANCELLED')).ok).toBe(true)
+    const cancellation = await findCancellation('order_id', placed.orderId)
+    expect(cancellation?.payment_state).toBe('pending')
+    // A lost link on one card blocks the whole batch before contacting Stripe.
+    database.connection().query("UPDATE payments SET reference_number = '' WHERE transaction_id = 'pi_share_2'").run()
+    let called = false
+    await reconcileOrderCancellation(cancellation!.id, 0, async () => {
+      called = true
+      return null
+    })
+    expect(called).toBe(false)
+    expect((await findCancellation('order_id', placed.orderId))?.payment_state).toBe('review')
   })
 })
 

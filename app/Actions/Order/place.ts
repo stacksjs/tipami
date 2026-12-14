@@ -28,7 +28,10 @@ import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlac
 import type { Promo } from './promo'
 import { firstEstimateMinutes } from './arrival-window'
 import { readPins, storedPins } from './pins'
-import type { GroupForOrder } from './group'
+import type { GroupForOrder, GroupViewer } from './group'
+import type { GroupSettlement } from './group-settlement'
+import type { VerifiedGroupPaymentIntent } from '../Payment/group-card'
+import { paidGroupSettlement, recordGroupPayments, settlementMatches } from './group-settlement'
 import { groupOrderLines, markGroupOrdered } from './group'
 import { redeemPromo, resolvePromo } from './promo'
 import { lineTotalCents, platformFeePercent, priceOrder, promoDiscount } from './pricing'
@@ -203,6 +206,19 @@ export async function placeOrder(input: PlaceOrderInput, now?: Date, checkDestin
   return await writeOrder(input, cardCheckoutFor(input), now, checkDestination)
 }
 
+export async function placePaidGroupOrder(
+  code: string,
+  host: GroupViewer,
+  verify?: (id: string) => Promise<VerifiedGroupPaymentIntent | null>,
+): Promise<PlacedOrder | RejectedOrder> {
+  const paid = await paidGroupSettlement(code, host, verify)
+  if (!paid)
+    return { ok: false, reason: t('group_order.split_locked'), code: 'group_unavailable' }
+  if (paid.previous)
+    return paid.previous
+  return writeOrder(paid.input, true, undefined, destinationIsReady, paid.settlement)
+}
+
 function cardCheckoutFor(input: PlaceOrderInput): boolean {
   return input.fulfilment !== 'dine_in' && !('reason' in sandboxKeys())
 }
@@ -219,7 +235,7 @@ export async function placeDemoOrder(input: PlaceOrderInput, now: Date): Promise
   return await writeOrder(input, false, now)
 }
 
-async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: Date, checkDestination = destinationIsReady): Promise<PlacedOrder | RejectedOrder> {
+async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: Date, checkDestination = destinationIsReady, settlement?: GroupSettlement): Promise<PlacedOrder | RejectedOrder> {
   const credit = input.walletCreditCents ?? 0
   if (!Number.isSafeInteger(credit) || credit < 0)
     return { ok: false, reason: t('checkout.wallet_credit_amount'), code: 'wallet_credit_amount' }
@@ -259,7 +275,7 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
     if (credit && !cardCheckout)
       return { ok: false, reason: t('checkout.wallet_checkout_unavailable'), code: 'wallet_checkout_unavailable' }
 
-    const prepared = await prepareOrder(input, cardCheckout && credit === 0, now)
+    const prepared = await prepareOrder(input, cardCheckout && credit === 0, now, false, settlement)
 
     if (!prepared.ok)
       return prepared
@@ -272,6 +288,12 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
 
     const requiresPayment = cardCheckout && pricing.totalCents > 0
     const paymentDestination = requiresPayment ? await orderConnectDestination(input.businessSlug) : undefined
+    // The current group cards are platform charges. Never turn them into
+    // a single-card Connect order or omit a merchant's configured payout.
+    if (settlement && (destination || paymentDestination))
+      return { ok: false, reason: t('checkout.destination_payment_unavailable'), code: 'destination_payment_unavailable' }
+    if (settlement && !await settlementMatches(settlement, groupQuote(input, prepared)))
+      return { ok: false, reason: t('checkout.total_changed'), code: 'order_total_changed' }
     if (requiresPayment && (destination || paymentDestination)
       && (!destinationReady || !destination || !paymentDestination || paymentDestination.id !== destination.id
         || paymentDestination.stripeAccountId !== destination.stripeAccountId
@@ -372,6 +394,8 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
         throw new WalletReservationLost()
     }
 
+    if (settlement)
+      await recordGroupPayments(orderId, settlement)
     await writeLines(orderId, lines, requested)
     // Placed, so the group is closed: nobody adds a dish to an order the
     // kitchen already has, and the link now says so.
@@ -412,6 +436,10 @@ export async function priceGroupSplit(input: PlaceOrderInput) {
   const prepared = await prepareOrder(input, true)
   if (!prepared.ok)
     return prepared
+  return groupQuote(input, prepared)
+}
+
+function groupQuote(input: PlaceOrderInput, prepared: PreparedOrder) {
   const { groupMembers, pricing, currency, inclusiveTax } = prepared
   const { deliveryAddress, scheduledFor, timeZone, business, marketId } = prepared
   // Copy the resolved destination, never the address proof, visitor token or
@@ -456,7 +484,7 @@ export async function priceGroupSplit(input: PlaceOrderInput) {
 }
 
 /** One validation and pricing path for the checkout preview and the saved order. */
-async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: Date, includeLoyaltyReward = false): Promise<PreparedOrder | RejectedOrder> {
+async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: Date, includeLoyaltyReward = false, settlement?: GroupSettlement): Promise<PreparedOrder | RejectedOrder> {
   const business = await db.selectFrom('businesses')
     .where('slug', '=', input.businessSlug)
     // A listing taken down cannot take an order, the same as it cannot be
@@ -496,7 +524,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     if (input.fulfilment === 'dine_in')
       return { ok: false, reason: t('group_order.not_here'), code: 'group_unavailable' }
 
-    const answer = await groupOrderLines(input.groupCode, Number(business.id), { visitorToken: input.visitorToken, userId: input.userId ?? null }, (now ?? new Date()).valueOf())
+    const answer = await groupOrderLines(input.groupCode, Number(business.id), { visitorToken: input.visitorToken, userId: input.userId ?? null }, (now ?? new Date()).valueOf(), settlement?.groupId)
     if (!answer.ok)
       return { ok: false, reason: answer.reason, code: 'group_unavailable' }
 
@@ -570,7 +598,11 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     if (Number(market?.is_active) !== 1 || !marketSlug)
       return { ok: false, reason: t('checkout.address_lookup_unavailable') }
 
-    deliveryAddress = await resolveDeliveryAddress(input, marketSlug)
+    // An address proof is short-lived. The frozen address was verified for
+    // this host and market before collection. Recheck the service area below.
+    deliveryAddress = settlement && !input.deliveryAddressId && settlement.checkout.marketId === Number(market?.id)
+      ? settlement.checkout.address ?? null
+      : await resolveDeliveryAddress(input, marketSlug)
 
     if (!deliveryAddress)
       return { ok: false, reason: t('checkout.address_unconfirmed'), code: 'address_unconfirmed' }

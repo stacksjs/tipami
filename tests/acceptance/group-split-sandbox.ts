@@ -2,7 +2,10 @@ import { strict as assert } from 'node:assert'
 import { test } from 'bun:test'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
 import { enableGroupSplitPay, groupSplitSummary, myGroupCheckout, prepareGroupCard } from '../../app/Actions/Order/group-split'
-import { previewOrder } from '../../app/Actions/Order/place'
+import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
+import { findCancellation } from '../../app/Actions/Order/cancel'
+import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
+import { placePaidGroupOrder, previewOrder } from '../../app/Actions/Order/place'
 import { sandboxKeys } from '../../app/Actions/Payment/sandbox'
 import { factory, refreshDatabase } from '../support/database'
 
@@ -82,9 +85,44 @@ for (const currency of ['usd', 'eur']) {
       assert.equal(charges.size, 2)
       assert.equal(taxOnReceipts, quote.pricing.taxCents)
       assert.equal((await groupSplitSummary(code))?.allPaid, true)
+      const placed = await placePaidGroupOrder(code, host)
+      assert(placed.ok, 'Both verified shares should place the group order')
+      const replay = await placePaidGroupOrder(code, host)
+      assert(replay.ok && replay.replayed && replay.orderId === placed.orderId)
+      const board = await boardFor(businessSlug)
+      assert(board && board.active.length === 1)
+      const ticket = board.active[0]!
+      assert.equal(ticket.id, placed.orderId)
+      assert.equal(ticket.awaitingPayment, false)
+      assert.deepEqual(ticket.items.map(line => line.person).sort(), ['Alex', 'Sam'])
+
+      assert((await advanceOrder(ticket.id, 'CANCELLED')).ok)
+      const cancellation = await findCancellation('order_id', ticket.id)
+      assert(cancellation && cancellation.payment_state === 'pending')
+      await reconcileOrderCancellation(cancellation.id, 0)
+      assert.equal((await findCancellation('order_id', ticket.id))?.payment_state, 'refunded')
+      for (const viewer of [host, guest]) {
+        const mine = await myGroupCheckout(code, viewer)
+        assert(mine.ok && mine.data.receipt)
+        assert.equal(mine.data.receipt.refundedCents, mine.data.receipt.amountCents)
+      }
+      for (const [intent, amount] of charges) {
+        const refunds = await stripe.refunds.list({ payment_intent: intent })
+        assert.equal(refunds.data.length, 1)
+        const refund = refunds.data[0]!
+        assert(refund.metadata?.tipamiCancellationId && refund.status === 'succeeded' && refund.amount === amount)
+        charges.delete(intent)
+      }
     }
     finally {
+      // Cleanup on assertion failure only. Never issue another refund for a
+      // payment the cancellation worker has already started returning.
       const refunds = await Promise.allSettled([...charges].map(async ([intent, amount]) => {
+        const prior = await stripe.refunds.list({ payment_intent: intent })
+        if (prior.data.length) {
+          assert(prior.data.length === 1 && prior.data[0]?.amount === amount && prior.data[0].status === 'succeeded')
+          return
+        }
         const refund = await stripe.refunds.create({ payment_intent: intent }, {
           idempotencyKey: stacksIdempotencyKey('tipami.test.group.refund', intent),
         })
@@ -93,6 +131,6 @@ for (const currency of ['usd', 'eur']) {
       }))
       assert(refunds.every(refund => refund.status === 'fulfilled'), 'Check sandbox refunds for both test charges')
     }
-    console.log(`Verified and refunded two ${currency} sandbox shares totaling ${totalCents} cents.`)
+    console.log(`Verified one kitchen ticket and refunded two ${currency} sandbox shares totaling ${totalCents} cents.`)
   }, 90_000)
 }

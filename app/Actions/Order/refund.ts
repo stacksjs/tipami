@@ -16,7 +16,8 @@ import { publishTrackingChange } from './tracking-stream'
 export type RefundIntent = Pick<Stripe.PaymentIntent, 'id' | 'amount' | 'amount_received' | 'currency' | 'livemode'
   | 'metadata' | 'status' | 'transfer_data' | 'latest_charge' | 'application_fee_amount'> & Partial<Pick<Stripe.PaymentIntent, 'transfer_group'>>
 type Refund = Omit<ConnectRefund, 'payment_intent'> & Partial<Pick<ConnectRefund, 'payment_intent'>> & Partial<Pick<Stripe.Refund, 'failure_reason'>>
-type PaymentRow = { id: number, transaction_id: string | null, payment_provider: string | null, amount: number, currency: string }
+type GroupPayment = { groupId: number, shareUuid: string }
+type PaymentRow = { share?: GroupPayment, id: number, transaction_id: string | null, payment_provider: string | null, amount: number, currency: string }
 type ChargedChange = { id: number, uuid: string, amount_cents: number, payment_reference: string, payload: string }
 type CancellationOrder = { id: number, uuid: string, order_id: number, order_uuid: string, currency: string, total_amount: number }
 type MatchedFunds = Extract<Awaited<ReturnType<typeof verifyConnectFunds>>, { state: 'matched' }>
@@ -68,12 +69,15 @@ async function stripeRefundProvider(readOptions?: Stripe.RequestOptions): Promis
 
 export function matchesOriginalOrderIntent(
   intent: RefundIntent,
-  payment: Pick<PaymentRow, 'transaction_id' | 'amount' | 'currency'>,
+  payment: Pick<PaymentRow, 'transaction_id' | 'amount' | 'currency' | 'share'>,
   order: Pick<CancellationOrder, 'order_id' | 'order_uuid' | 'currency' | 'total_amount'>,
   adjustment?: string,
 ): boolean {
-  return intent.livemode === false && intent.id === payment.transaction_id
-    && intent.metadata.orderId === String(order.order_id) && intent.metadata.orderUuid === order.order_uuid
+  const belongs = payment.share
+    ? !adjustment && !intent.transfer_data && !intent.application_fee_amount
+      && intent.metadata.groupOrderId === String(payment.share.groupId) && intent.metadata.groupShareUuid === payment.share.shareUuid
+    : intent.metadata.orderId === String(order.order_id) && intent.metadata.orderUuid === order.order_uuid
+  return belongs && intent.livemode === false && intent.id === payment.transaction_id
     && intent.amount === order.total_amount && intent.amount === payment.amount
     && intent.currency === order.currency.toLowerCase() && intent.currency === payment.currency.toLowerCase()
     && (intent.metadata.orderAdjustment || undefined) === adjustment
@@ -163,8 +167,12 @@ export async function recordCancellationRefundFailure(event: Stripe.Refund): Pro
   if (!provider)
     return false
   const intent = await provider.intent(intentId)
-  const originalTotal = charge.change_uuid ? charge.amount : charge.total_amount
-  if (!matchesOriginalOrderIntent(intent, { transaction_id: intentId, amount: charge.amount, currency: charge.payment_currency },
+  const charges = await cancellationCharges(charge.order_id, charge.total_amount)
+  if (charges.mismatch)
+    return true
+  const share = charges.payments.find(payment => payment.id === charge.payment_id)?.share
+  const originalTotal = charge.change_uuid || share ? charge.amount : charge.total_amount
+  if (!matchesOriginalOrderIntent(intent, { transaction_id: intentId, amount: charge.amount, currency: charge.payment_currency, share },
     { ...charge, total_amount: originalTotal }, charge.change_uuid ?? undefined)
     || intent.status !== 'succeeded' || intent.amount_received !== charge.amount)
     return true
@@ -432,13 +440,38 @@ async function readCancellationOrder(cancellationId: number, state: 'pending' | 
   return order
 }
 
-async function cancellationCharges(orderId: number) {
+async function cancellationCharges(orderId: number, total: number) {
   const payments = await db.selectFrom('payments').where('order_id', '=', orderId)
     .select(['id', 'transaction_id', 'payment_provider', 'amount', 'currency']).orderBy('id').execute() as PaymentRow[]
   const changes = await db.selectFrom('order_adjustments').where('order_id', '=', orderId)
     .where('status', 'in', ['applied', 'paid']).where('payment_reference', '!=', '')
     .select(['id', 'uuid', 'amount_cents', 'payment_reference', 'payload']).orderBy('id').execute() as ChargedChange[]
-  return { payments, changes }
+  // A split is refundable only when every original card maps to its own
+  // diner and the complete set accounts for the order's original cash.
+  const group = await db.selectFrom('orders')
+    .join('group_orders', 'group_orders.id', '=', 'orders.group_order_id')
+    .where('orders.id', '=', orderId).where('group_orders.payment_mode', '=', 'split')
+    .select(['group_orders.id']).executeTakeFirst()
+  if (!group)
+    return { payments, changes, mismatch: false }
+  const groupId = Number(group.id)
+  const links = await db.unsafe(`
+    SELECT p.id, s.uuid FROM group_order_shares s
+    JOIN payments p ON p.order_id = ? AND p.transaction_id = s.stripe_payment_intent_id
+      AND p.reference_number = s.uuid AND p.amount = s.amount_cents
+      AND lower(p.currency) = lower(s.currency) AND p.payment_provider = 'stripe'
+      AND s.member_key = 'c' || p.customer_id
+    WHERE s.group_order_id = ? AND s.status = 'paid'
+  `, [orderId, groupId]).execute() as { id: number, uuid: string }[]
+  const shares = await db.selectFrom('group_order_shares').where('group_order_id', '=', groupId).select(['id']).execute()
+  const mismatch = payments.length === 0 || payments.length !== links.length || shares.length !== links.length
+    || payments.reduce((sum, payment) => sum + payment.amount, 0) !== total
+    || payments.some(payment => !links.some(link => link.id === payment.id))
+  if (!mismatch) {
+    for (const link of links)
+      payments.find(payment => payment.id === link.id)!.share = { groupId, shareUuid: link.uuid }
+  }
+  return { payments, changes, mismatch }
 }
 
 export type CancellationRefundEvidence = { state: 'unavailable' | 'mismatch' } | {
@@ -462,9 +495,11 @@ export async function readCancellationRefundEvidence(
   if (!order)
     return null
 
-  const { payments, changes } = await cancellationCharges(order.order_id)
+  const { payments, changes, mismatch } = await cancellationCharges(order.order_id, order.total_amount)
+  if (mismatch)
+    return { state: 'mismatch' }
   const charges = [
-    ...payments.map(payment => ({ payment, total: order.total_amount, change: undefined })),
+    ...payments.map(payment => ({ payment, total: payment.share ? payment.amount : order.total_amount, change: undefined })),
     ...changes.map(change => ({
       payment: { id: change.id, transaction_id: change.payment_reference, payment_provider: 'stripe', amount: change.amount_cents, currency: order.currency },
       total: change.amount_cents,
@@ -551,7 +586,13 @@ export async function reconcileOrderCancellation(
     return
   }
 
-  const { payments, changes: chargedChanges } = await cancellationCharges(order.order_id)
+  const { payments, changes: chargedChanges, mismatch } = await cancellationCharges(order.order_id, order.total_amount)
+  if (mismatch) {
+    await db.updateTable('delivery_cancellations')
+      .set({ payment_state: 'review', updated_at: new Date().toISOString() })
+      .where('id', '=', cancellationId).where('payment_state', '=', 'pending').execute()
+    return
+  }
   // Paid changes are owed back even when they were never applied to the order.
   const changes = chargedChanges.filter(change => !refundOf(change.payload))
 
@@ -567,7 +608,8 @@ export async function reconcileOrderCancellation(
   for (const payment of payments) {
     let outcome: PaymentOutcome
     try {
-      outcome = provider ? await reconcilePayment(payment, order, provider, attempt > 0) : { state: 'review' }
+      const charge = payment.share ? { ...order, total_amount: payment.amount } : order
+      outcome = provider ? await reconcilePayment(payment, charge, provider, attempt > 0) : { state: 'review' }
     }
     catch {
       outcome = { state: 'pending' }

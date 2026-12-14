@@ -1,52 +1,14 @@
 import type { GroupViewer } from './group'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
+import type { VerifiedGroupPaymentIntent } from '../Payment/group-card'
+import { fullyCaptured, retrieveStripePaymentIntent } from '../Payment/group-card'
+import { orderConnectDestination } from '../Payment/order-connect'
 import { MIN_STRIPE_CHARGE_CENTS, sandboxKeys } from '../Payment/sandbox'
 import { readOrderInput } from './api'
 import { groupPaymentOpen } from './group'
 import { priceGroupSplit } from './place'
 import { lineTotalCents } from './pricing'
 import { customerIdsForBuyer } from '../Visitor/identity'
-
-export interface VerifiedGroupPaymentIntent {
-  id: string
-  status: string
-  livemode: boolean
-  amount: number
-  amountReceived: number
-  currency: string
-  metadata?: Record<string, string>
-}
-
-function fullyCaptured(intent: { amount: number, latest_charge: string | null | {
-  livemode: boolean, disputed: boolean, amount_refunded: number, amount_captured: number
-} }): boolean {
-  const charge = intent.latest_charge
-  return !!charge && typeof charge !== 'string' && charge.livemode === false && !charge.disputed
-    && charge.amount_refunded === 0 && charge.amount_captured === intent.amount
-}
-
-async function retrieveStripePaymentIntent(id: string): Promise<VerifiedGroupPaymentIntent | null> {
-  if ('reason' in sandboxKeys())
-    return null
-  try {
-    const { stripe } = await import('@stacksjs/payments')
-    const intent = await stripe.paymentIntents.retrieve(id, { expand: ['latest_charge'] })
-    if (!fullyCaptured(intent))
-      return null
-    return {
-      id: intent.id,
-      status: intent.status,
-      livemode: intent.livemode,
-      amount: intent.amount,
-      amountReceived: intent.amount_received,
-      currency: intent.currency,
-      metadata: intent.metadata ?? {},
-    }
-  }
-  catch {
-    return null
-  }
-}
 
 /**
  * Split-pay group delivery (fusing Tipami's group order builder with
@@ -267,7 +229,12 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
       .select(['checkout', 'items']).executeTakeFirst()
     if (!saved)
       return null
-    return { host, shares, index, saved }
+    const own = shares[index]
+    const payment = own?.stripe_payment_intent_id
+      ? await db.selectFrom('payments').where('transaction_id', '=', String(own.stripe_payment_intent_id))
+        .where('reference_number', '=', String(own.uuid)).select(['refund_amount']).executeTakeFirst()
+      : undefined
+    return { host, shares, index, saved, refundedCents: Number(payment?.refund_amount ?? 0) }
   })
   if (snapshot === 'denied')
     return denied
@@ -285,7 +252,7 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
     ? allocateProportionally(shares.map(row => Number(row.subtotal_cents)), checkout.pricing.taxCents)[index]!
     : 0
   const receipt = share?.status === 'paid' && share.paidAt && own?.stripe_payment_intent_id
-    ? { reference: share.uuid, paidAt: share.paidAt, amountCents: share.amountCents, currency: share.currency }
+    ? { reference: share.uuid, refundedCents: snapshot.refundedCents, paidAt: share.paidAt, amountCents: share.amountCents, currency: share.currency }
     : null
   return {
     ok: true as const,
@@ -325,7 +292,7 @@ const stripeGroupCard: GroupCardProvider = async ({ intentId, amount, currency, 
       idempotencyKey: stacksIdempotencyKey('tipami.group.cancel', metadata.groupShareUuid, intentId),
     })
   }
-  if (intent.status === 'succeeded' && !fullyCaptured(intent))
+  if (intent.transfer_data || intent.application_fee_amount || (intent.status === 'succeeded' && !fullyCaptured(intent)))
     return null
   return {
     id: intent.id, status: intent.status, livemode: intent.livemode, amount: intent.amount,
@@ -352,11 +319,13 @@ export async function prepareGroupCard(
 ): Promise<CardResult> {
   const share = await db.selectFrom('group_order_shares')
     .join('group_orders', 'group_orders.id', '=', 'group_order_shares.group_order_id')
+    .join('group_checkouts', 'group_checkouts.group_order_id', '=', 'group_orders.id')
+    .join('businesses', 'businesses.id', '=', 'group_orders.business_id')
     .where('group_orders.code', '=', code)
     .where('group_order_shares.uuid', '=', shareUuid)
-    .select('group_order_shares.*')
+    .select(['group_order_shares.*', 'businesses.slug'])
     .executeTakeFirst() as {
-      group_order_id: number, member_key: string, amount_cents: number, currency: string,
+      slug: string, group_order_id: number, member_key: string, amount_cents: number, currency: string,
       status: string, stripe_payment_intent_id: string | null
     } | undefined
   if (!share)
@@ -370,7 +339,7 @@ export async function prepareGroupCard(
   const closed = { ok: false, status: 409, reason: 'This payment is no longer available.' } as const
   const intentId = share.stripe_payment_intent_id
   const cancel = operation === 'cancel'
-  if (!intentId && (cancel || !await groupPaymentOpen(code)))
+  if (!intentId && (cancel || !await groupPaymentOpen(code) || await orderConnectDestination(share.slug)))
     return closed
   const amount = Number(share.amount_cents)
   const currency = share.currency.toLowerCase()
@@ -419,7 +388,7 @@ export async function prepareGroupCard(
     return closed
 
   return db.transaction(async (): Promise<CardResult> => {
-    if (!await groupPaymentOpen(code))
+    if (!await groupPaymentOpen(code) || await orderConnectDestination(share.slug))
       return closed
     const current = await db.selectFrom('group_order_shares').where('uuid', '=', shareUuid)
       .select(['status', 'stripe_payment_intent_id']).executeTakeFirst()

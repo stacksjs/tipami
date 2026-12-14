@@ -13,9 +13,10 @@ import {
   startGroupOrder,
 } from '../../app/Actions/Order/group'
 import { enableGroupSplitPay, type GroupCardProvider, markGroupSharePaid, myGroupCheckout, prepareGroupCard } from '../../app/Actions/Order/group-split'
-import { boardFor } from '../../app/Actions/Merchant/board'
+import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
+import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
 import { placementFingerprint } from '../../app/Actions/Order/placement-attempt'
-import { placeOrder, previewOrder } from '../../app/Actions/Order/place'
+import { placeOrder, placePaidGroupOrder, previewOrder } from '../../app/Actions/Order/place'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
 /**
@@ -493,6 +494,79 @@ describe('checking a group out', () => {
       const quoted = await previewOrder(checkout(code, { lines })) as any
       expect(quoted.pricing).toEqual(honest.pricing)
     }
+  })
+
+  test('paid diners produce one kitchen ticket and one payment per card across simultaneous host retries', async () => {
+    const { code, dish } = await filled()
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup', storeTipCents: 129 })
+    if (!split.ok)
+      throw new Error(split.reason)
+    const { shares, totalCents } = split.summary
+    const group = database.connection().query('SELECT id FROM group_orders WHERE code = ?').get(code) as { id: number }
+    const verify = async (id: string) => {
+      const share = shares.find(s => id === 'pi_' + s.id)!
+      return {
+        id, livemode: false, status: 'succeeded', amount: share.amountCents, amountReceived: share.amountCents,
+        currency: share.currency, metadata: { groupShareUuid: share.uuid, groupOrderId: String(group.id) },
+      }
+    }
+    for (const share of shares) {
+      expect((await placePaidGroupOrder(code, HOST, verify)).ok).toBe(false)
+      expect((await markGroupSharePaid(code, share.uuid, 'pi_' + share.id, HOST, verify)).ok).toBe(true)
+    }
+    expect((await placePaidGroupOrder(code, ANA, verify)).ok).toBe(false)
+    expect((await placePaidGroupOrder(code, HOST, async id => id === 'pi_' + shares[1]!.id ? null : verify(id))).ok).toBe(false)
+    const changePrice = database.connection().query('UPDATE products SET price = ? WHERE id = ?')
+    changePrice.run(1300, dish)
+    expect((await placePaidGroupOrder(code, HOST, verify)).ok).toBe(false)
+    assertDatabaseCount('orders', 0)
+    assertDatabaseCount('payments', 0)
+    changePrice.run(1000, dish)
+    const [one, two] = await Promise.all([placePaidGroupOrder(code, HOST, verify), placePaidGroupOrder(code, HOST, verify)])
+    if (!one.ok || !two.ok)
+      throw new Error('Both attempts must resolve to the same placed order')
+    expect(two.orderId).toBe(one.orderId)
+    expect(two.trackingToken).toBe(one.trackingToken)
+    expect([one.replayed, two.replayed].filter(Boolean)).toHaveLength(1)
+    expect(await placePaidGroupOrder(code, HOST, async () => null)).toMatchObject({ ok: true, replayed: true, orderId: one.orderId })
+    expect((await placePaidGroupOrder(code, BEN, verify)).ok).toBe(false)
+    assertDatabaseCount('orders', 1)
+    assertDatabaseCount('payments', 3)
+    assertDatabaseHas('group_orders', { code, status: 'ordered' })
+    for (const share of shares)
+      assertDatabaseHas('payments', { order_id: one.orderId, transaction_id: 'pi_' + share.id, status: 'succeeded', amount: share.amountCents })
+    const board = await boardFor('a-shop')
+    const tickets = board!.active.filter(order => order.id === one.orderId)
+    expect(tickets).toHaveLength(1)
+    expect(tickets[0]!.awaitingPayment).toBe(false)
+    expect(tickets[0]!.items.map(line => [line.person, line.quantity])).toEqual([['Chris', 1], ['Ana', 2], ['Ben', 3]])
+    const ledger = database.connection().query('SELECT SUM(amount_cents) AS total FROM ledger_entries WHERE order_id = ?').get(one.orderId)
+    expect(ledger).toEqual({ total: totalCents })
+
+    expect((await advanceOrder(one.orderId, 'CANCELLED')).ok).toBe(true)
+    const cancellation = database.connection().query('SELECT id FROM delivery_cancellations WHERE order_id = ?').get(one.orderId) as { id: number }
+    const refunds = new Map<string, number>()
+    const reconcile = () => reconcileOrderCancellation(cancellation.id, 0, async () => ({
+      intent: async (id) => {
+        const intent = await verify(id)
+        return { ...intent, status: 'succeeded', amount_received: intent.amount, transfer_data: null, latest_charge: null, application_fee_amount: null }
+      },
+      cancel: async () => { throw new Error('Expected a captured payment') },
+      refunds: async () => [],
+      refund: async (intent, amount, cancellationId) => {
+        expect(refunds.has(intent.id)).toBe(false)
+        refunds.set(intent.id, amount)
+        return { id: 're_' + intent.id, amount, currency: intent.currency, status: 'succeeded', metadata: { tipamiCancellationId: cancellationId } }
+      },
+    }))
+    await reconcile()
+    await reconcile()
+    expect([...refunds.values()]).toEqual(shares.map(share => share.amountCents))
+    assertDatabaseHas('delivery_cancellations', { id: cancellation.id, payment_state: 'refunded' })
+    for (const share of shares)
+      assertDatabaseHas('payments', { transaction_id: 'pi_' + share.id, status: 'refunded', refund_amount: share.amountCents })
+    const guest = await myGroupCheckout(code, ANA)
+    expect(guest).toMatchObject({ ok: true, data: { receipt: { refundedCents: shares[1]!.amountCents } } })
   })
 
   test('writes one order with every line, closes the group, and tells the kitchen whose dish is whose', async () => {
