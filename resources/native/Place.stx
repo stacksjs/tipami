@@ -1584,11 +1584,11 @@ async function openGroupBill() {
   }
 }
 
-async function openGroupTracking() {
+function openGroupTracking() {
   const token = group()?.trackingToken
   if (!token)
     return
-  void craft.navigation.open('/track?code=' + encodeURIComponent(token)).catch(() => {})
+  craft.navigation.open('/track?code=' + encodeURIComponent(token))
 }
 
 async function shareGroup() {
@@ -2231,22 +2231,20 @@ onMount(() => {
           <Text :show="groupJoined() && !group()?.split" :text="copy.t('group_order.adding_as') + ' ' + (group()?.myName || '')" :class="ui.caption" />
           <Text :show="groupGuest() && !group()?.split" :text="copy.t('group_order.guest_hint')" :class="ui.caption" />
           <Text :show="groupHost() && !group()?.split" :text="copy.t('group_order.share_body')" :class="ui.caption" />
-          <View :show="groupSplitParticipant() || Boolean(group()?.trackingToken)" class="flex-row flex-wrap gap-2">
+          <View :show="(groupHost() && !group()?.split) || groupSplitParticipant() || Boolean(group()?.trackingToken)" class="flex-row flex-wrap gap-2">
             <Pressable :show="groupSplitParticipant()" :class="ui.chipActive" testID="native-group-bill-open" @click="openGroupBill()">
               <Text :class="ui.chipActiveText" :text="copy.t('group_order.bill')" />
             </Pressable>
             <Pressable :show="Boolean(group()?.trackingToken)" :class="ui.chip" testID="native-group-track" @click="openGroupTracking()">
               <Text :class="ui.chipText" :text="copy.t('checkout.track_it')" />
             </Pressable>
-          </View>
-          <View :show="groupHost() && !group()?.split" class="flex-row flex-wrap gap-2">
-            <Pressable :class="ui.chipActive" :disabled="groupBusy()" testID="native-group-share" @click="shareGroup()">
+            <Pressable :show="groupHost() && !group()?.split" :class="ui.chipActive" :disabled="groupBusy()" testID="native-group-share" @click="shareGroup()">
               <Text :class="ui.chipActiveText" :text="copy.t('group_order.share')" />
             </Pressable>
-            <Pressable :class="ui.chip" :disabled="groupUpdating()" :accessibilityState="{ checked: group()?.status === 'locked' }" testID="native-group-lock" @click="toggleGroupLock()">
+            <Pressable :show="groupHost() && !group()?.split" :class="ui.chip" :disabled="groupUpdating()" :accessibilityState="{ checked: group()?.status === 'locked' }" testID="native-group-lock" @click="toggleGroupLock()">
               <Text :class="ui.chipText" :text="copy.t(group()?.status === 'locked' ? 'group_order.unlock' : 'group_order.lock')" />
             </Pressable>
-            <Pressable :class="ui.chip" :disabled="groupUpdating()" testID="native-group-cancel" @click="cancelGroup()">
+            <Pressable :show="groupHost() && !group()?.split" :class="ui.chip" :disabled="groupUpdating()" testID="native-group-cancel" @click="cancelGroup()">
               <Text :class="ui.chipText" :text="copy.t('group_order.cancel')" />
             </Pressable>
           </View>

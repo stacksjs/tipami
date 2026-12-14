@@ -317,7 +317,7 @@ function openTracking() {
   const token = bill()?.trackingToken
   if (!token)
     return
-  void craft.navigation.open(`/track?code=${encodeURIComponent(token)}`).catch(() => {})
+  craft.navigation.open(`/track?code=${encodeURIComponent(token)}`)
 }
 
 function backToMenu() {
@@ -325,7 +325,7 @@ function backToMenu() {
   const groupCode = code()
   if (!slug)
     return
-  void craft.navigation.open(`/places/${encodeURIComponent(slug)}?group=${encodeURIComponent(groupCode)}`).catch(() => {})
+  craft.navigation.open(`/places/${encodeURIComponent(slug)}?group=${encodeURIComponent(groupCode)}`)
 }
 
 onMount(() => {
