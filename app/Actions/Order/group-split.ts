@@ -30,7 +30,7 @@ export interface GroupShareView {
   tipShareCents: number
   amountCents: number
   currency: string
-  status: 'pending' | 'paid'
+  status: 'pending' | 'paid' | 'refunded' | 'cancelled'
   paidAt: string | null
 }
 
@@ -84,7 +84,7 @@ function shapeShare(row: Record<string, unknown>): GroupShareView {
     tipShareCents: Number(row.tip_share_cents ?? 0),
     amountCents: Number(row.amount_cents ?? 0),
     currency: String(row.currency ?? 'usd'),
-    status: row.status === 'paid' ? 'paid' : 'pending',
+    status: row.status === 'paid' || row.status === 'refunded' || row.status === 'cancelled' ? row.status : 'pending',
     paidAt: row.paid_at ? String(row.paid_at) : null,
   }
 }
@@ -173,8 +173,8 @@ export async function enableGroupSplitPay(
 export async function groupSplitSummary(code: string): Promise<GroupSplitSummary | null> {
   const group = await db.selectFrom('group_orders')
     .where('code', '=', code)
-    .select(['id', 'code', 'payment_mode'])
-    .executeTakeFirst() as { id: number, code: string, payment_mode?: string } | undefined
+    .select(['id', 'code', 'payment_mode', 'status'])
+    .executeTakeFirst() as { id: number, code: string, status: string, payment_mode?: string } | undefined
   if (!group)
     return null
 
@@ -195,8 +195,8 @@ export async function groupSplitSummary(code: string): Promise<GroupSplitSummary
     currency,
     totalCents,
     paidCents,
-    remainingCents: Math.max(0, totalCents - paidCents),
-    allPaid: shares.length > 0 && paidCents >= totalCents,
+    remainingCents: group.status === 'cancelled' ? 0 : Math.max(0, totalCents - paidCents),
+    allPaid: group.status !== 'cancelled' && shares.length > 0 && paidCents >= totalCents,
     shares,
   }
 }
@@ -234,7 +234,7 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
       ? await db.selectFrom('payments').where('transaction_id', '=', String(own.stripe_payment_intent_id))
         .where('reference_number', '=', String(own.uuid)).select(['refund_amount']).executeTakeFirst()
       : undefined
-    return { host, shares, index, saved, refundedCents: Number(payment?.refund_amount ?? 0) }
+    return { host, shares, index, saved, refundedCents: own?.status === 'refunded' ? Number(own.amount_cents) : Number(payment?.refund_amount ?? 0) }
   })
   if (snapshot === 'denied')
     return denied
@@ -251,7 +251,7 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
   const includedTaxCents = checkout.inclusiveTax && share
     ? allocateProportionally(shares.map(row => Number(row.subtotal_cents)), checkout.pricing.taxCents)[index]!
     : 0
-  const receipt = share?.status === 'paid' && share.paidAt && own?.stripe_payment_intent_id
+  const receipt = (share?.status === 'paid' || share?.status === 'refunded') && share.paidAt && own?.stripe_payment_intent_id
     ? { reference: share.uuid, refundedCents: snapshot.refundedCents, paidAt: share.paidAt, amountCents: share.amountCents, currency: share.currency }
     : null
   return {
@@ -323,9 +323,9 @@ export async function prepareGroupCard(
     .join('businesses', 'businesses.id', '=', 'group_orders.business_id')
     .where('group_orders.code', '=', code)
     .where('group_order_shares.uuid', '=', shareUuid)
-    .select(['group_order_shares.*', 'businesses.slug'])
+    .select(['group_order_shares.*', 'businesses.slug', 'group_orders.status as group_status'])
     .executeTakeFirst() as {
-      slug: string, group_order_id: number, member_key: string, amount_cents: number, currency: string,
+      slug: string, group_status: string, group_order_id: number, member_key: string, amount_cents: number, currency: string,
       status: string, stripe_payment_intent_id: string | null
     } | undefined
   if (!share)
@@ -333,10 +333,14 @@ export async function prepareGroupCard(
   const ids = await customerIdsForBuyer(actor.visitorToken, actor.userId)
   if (!ids.some(id => `c${id}` === share.member_key))
     return { ok: false, status: 403, reason: 'Only the diner can start this payment.' }
+  if (share.group_status === 'cancelled')
+    return { ok: false, status: 409, reason: 'This payment is no longer available.' }
   if (share.status === 'paid')
     return { ok: true, state: 'paid', summary: (await groupSplitSummary(code))! }
 
   const closed = { ok: false, status: 409, reason: 'This payment is no longer available.' } as const
+  if (share.status !== 'pending')
+    return closed
   const intentId = share.stripe_payment_intent_id
   const cancel = operation === 'cancel'
   if (!intentId && (cancel || !await groupPaymentOpen(code) || await orderConnectDestination(share.slug)))
@@ -452,7 +456,9 @@ export async function markGroupSharePaid(
 
   return db.transaction(async (): Promise<SplitResult> => {
     // The host may have reopened the basket while Stripe was answering.
-    if (!sharePreview.stripe_payment_intent_id && !await groupPaymentOpen(code))
+    const active = await db.selectFrom('group_orders').where('id', '=', Number(group.id))
+      .where('status', '=', 'locked').where('payment_mode', '=', 'split').select(['id']).executeTakeFirst()
+    if (!active || (!sharePreview.stripe_payment_intent_id && !await groupPaymentOpen(code)))
       return { ok: false, status: 409, reason: 'This split is no longer active.' }
     const share = await db.selectFrom('group_order_shares')
       .where('uuid', '=', shareUuid)
@@ -461,8 +467,8 @@ export async function markGroupSharePaid(
       .executeTakeFirst() as { id: number, status: string, stripe_payment_intent_id: string | null } | undefined
     if (!share)
       return { ok: false, status: 404, reason: 'Group share not found.' }
-    if (share.status === 'paid')
-      return { ok: false, status: 409, reason: 'This share has already been paid.' }
+    if (share.status !== 'pending')
+      return { ok: false, status: 409, reason: 'This share has already been settled.' }
 
     if (share.stripe_payment_intent_id !== sharePreview.stripe_payment_intent_id)
       return { ok: false, status: 409, reason: 'The card payment changed. Refresh this share.' }

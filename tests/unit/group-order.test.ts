@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { reconcileAbandonedGroupCards } from '../../app/Actions/Order/group-abandonment'
+import { runMarketplaceHousekeeping } from '../../app/Actions/Maintenance/housekeeping'
 import {
   GROUP_LIFETIME_MS,
   GROUP_LINE_LIMIT,
@@ -12,7 +14,7 @@ import {
   setGroupStatus,
   startGroupOrder,
 } from '../../app/Actions/Order/group'
-import { enableGroupSplitPay, type GroupCardProvider, markGroupSharePaid, myGroupCheckout, prepareGroupCard } from '../../app/Actions/Order/group-split'
+import { enableGroupSplitPay, type GroupCardProvider, groupSplitSummary, markGroupSharePaid, myGroupCheckout, prepareGroupCard } from '../../app/Actions/Order/group-split'
 import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
 import { placementFingerprint } from '../../app/Actions/Order/placement-attempt'
@@ -404,6 +406,85 @@ describe('checking a group out', () => {
     expect(JSON.stringify(recovered)).not.toContain('private_ana')
     expect(await resume()).toEqual(recovered)
     expect(calls).toEqual([null, 'pi_ana', 'pi_ana', 'pi_ana'])
+  })
+
+  test('housekeeping closes expired splits before returning cards, even after a missed confirmation', async () => {
+    const { code } = await filled()
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup' })
+    if (!split.ok)
+      throw new Error(split.reason)
+    const share = split.summary.shares.find(s => s.memberName === 'Ana')!
+    const provider: GroupCardProvider = async request => ({
+      id: 'pi_interrupted', status: 'requires_payment_method', livemode: false,
+      amount: request.amount, amountReceived: 0, currency: request.currency,
+      metadata: request.metadata, clientSecret: 'private',
+    })
+    expect(await prepareGroupCard(code, share.uuid, ANA, provider)).toMatchObject({ state: 'ready' })
+    expect((await runMarketplaceHousekeeping()).expiredGroupOrders).toBe(0)
+    database.connection().query("UPDATE group_orders SET created_at = '2020-01-01' WHERE code = ?").run(code)
+    expect((await runMarketplaceHousekeeping()).expiredGroupOrders).toBe(1)
+    expect((await readGroupOrder(code, 'a-shop', ANA) as any).data.status).toBe('cancelled')
+    expect(await placePaidGroupOrder(code, HOST)).toMatchObject({ ok: false })
+    const group = database.connection().query('SELECT id FROM group_orders WHERE code = ?').get(code) as { id: number }
+    const metadata = { groupOrderId: String(group.id), groupShareUuid: share.uuid }
+    const intent = {
+      id: 'pi_interrupted', status: 'succeeded', livemode: false, amount: share.amountCents,
+      amount_received: share.amountCents, currency: share.currency, metadata, created: 1700000000,
+      latest_charge: { created: 1700000000, livemode: false, disputed: false, amount_refunded: 0, amount_captured: share.amountCents },
+    }
+    let refunds = 0
+    const cards = {
+      retrieve: async () => intent,
+      cancel: async () => { throw new Error('Captured cards cannot be cancelled') },
+      list: async () => [],
+      refund: async () => {
+        refunds++
+        return { id: 're_interrupted', payment_intent: intent.id, livemode: false, status: 'succeeded', amount: intent.amount, currency: intent.currency, metadata }
+      },
+    }
+    expect(await reconcileAbandonedGroupCards({ ...cards, retrieve: async () => ({ ...intent, metadata: {} }) })).toMatchObject({ unresolved: 1 })
+    expect(refunds).toBe(0)
+    expect(await reconcileAbandonedGroupCards(cards)).toEqual({ cancelled: 0, refunded: 1, unresolved: 0 })
+    expect(await reconcileAbandonedGroupCards(cards)).toEqual({ cancelled: 0, refunded: 0, unresolved: 0 })
+    expect(refunds).toBe(1)
+    expect(await myGroupCheckout(code, ANA)).toMatchObject({ data: { receipt: { refundedCents: share.amountCents } } })
+    expect(await markGroupSharePaid(code, share.uuid, intent.id, ANA, async () => ({ ...intent, amountReceived: intent.amount }))).toMatchObject({ ok: false, status: 409 })
+  })
+
+  test('expired groups owe nothing and only verified refunds survive a worker restart', async () => {
+    const { code } = await filled()
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup' })
+    if (!split.ok)
+      throw new Error(split.reason)
+    const share = split.summary.shares.find(s => s.memberName === 'Ana')!
+    const sql = database.connection()
+    const group = sql.query('SELECT id FROM group_orders WHERE code = ?').get(code) as { id: number }
+    const metadata = { groupOrderId: String(group.id), groupShareUuid: share.uuid }
+    const intent = {
+      id: 'pi_returned', status: 'succeeded', livemode: false, amount: share.amountCents,
+      amount_received: share.amountCents, currency: share.currency, metadata,
+      latest_charge: { created: 1700000000, livemode: false, disputed: false, amount_refunded: share.amountCents, amount_captured: share.amountCents },
+    }
+    expect((await markGroupSharePaid(code, share.uuid, intent.id, ANA, async () => ({ ...intent, amountReceived: intent.amount }))).ok).toBe(true)
+    sql.query("UPDATE group_orders SET created_at = '2020-01-01' WHERE code = ?").run(code)
+    await runMarketplaceHousekeeping()
+    const refund = { id: 're_existing', payment_intent: intent.id, amount: intent.amount, currency: intent.currency, status: 'succeeded', metadata }
+    let writes = 0
+    const cards = {
+      retrieve: async () => intent,
+      list: async () => [refund],
+      cancel: async () => { writes++; return intent },
+      refund: async () => { writes++; return refund },
+    }
+    for (const change of [{ status: 'pending' }, { amount: 1 }, { payment_intent: 'pi_other' }, { metadata: {} }]) {
+      expect(await reconcileAbandonedGroupCards({ ...cards, list: async () => [{ ...refund, ...change }] })).toMatchObject({ unresolved: 1 })
+      expect(await myGroupCheckout(code, ANA)).toMatchObject({ data: { receipt: { refundedCents: 0 } } })
+    }
+    expect(await reconcileAbandonedGroupCards(cards)).toMatchObject({ refunded: 1 })
+    expect(writes).toBe(0)
+    const summary = await groupSplitSummary(code)
+    expect(summary).toMatchObject({ remainingCents: 0, allPaid: false, paidCents: 0 })
+    expect(summary?.shares.every(s => s.status === 'refunded' || s.status === 'cancelled')).toBe(true)
   })
 
   test('reopening during card creation never hands out a secret for a stale share', async () => {

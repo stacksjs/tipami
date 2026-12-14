@@ -1,6 +1,7 @@
 import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { runMarketplaceHousekeeping } from '../Actions/Maintenance/housekeeping'
+import { reconcileAbandonedGroupCards } from '../Actions/Order/group-abandonment'
 
 export default new Job({
   name: 'RunMarketplaceHousekeeping',
@@ -11,8 +12,11 @@ export default new Job({
 
   async handle() {
     const summary = await runMarketplaceHousekeeping()
-    const total = summary.waitlistNoShows + summary.expiredGroupOrders + summary.expiredSurplusReservations + summary.expiredMembershipPasses
+    const cards = await reconcileAbandonedGroupCards()
+    if (cards.unresolved)
+      log.warn('[job] Abandoned group cards still require reconciliation', cards)
+    const total = cards.cancelled + cards.refunded + summary.waitlistNoShows + summary.expiredGroupOrders + summary.expiredSurplusReservations + summary.expiredMembershipPasses
     if (total > 0)
-      log.info('[job] RunMarketplaceHousekeeping completed', summary)
+      log.info('[job] RunMarketplaceHousekeeping completed', { ...summary, cards })
   },
 })

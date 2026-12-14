@@ -10,7 +10,7 @@ export interface HousekeepingSummary {
 /**
  * Periodic marketplace housekeeping:
  * 1. Mark walk-in waitlist parties notified >10 minutes ago without seating as `no_show`.
- * 2. Cancel abandoned `open` group orders older than 24 hours.
+ * 2. Cancel abandoned open and locked group orders older than 24 hours.
  * 3. Expire uncollected surplus bag reservations whose bag is no longer active (>24h old).
  * 4. Mark active membership passes whose `current_period_end` has elapsed as `expired`.
  */
@@ -38,8 +38,9 @@ export async function runMarketplaceHousekeeping(now = new Date()): Promise<Hous
 
     const groupRows = await db.unsafe(`
       SELECT id FROM group_orders
-      WHERE status = 'open'
-        AND julianday(created_at) <= julianday(?)
+      WHERE status IN ('open', 'locked')
+        AND julianday(created_at) < julianday(?)
+        AND NOT EXISTS (SELECT 1 FROM orders WHERE orders.group_order_id = group_orders.id)
       LIMIT 100
     `, [dayCutoff]).execute() as Array<{ id: number }>
 
@@ -47,6 +48,13 @@ export async function runMarketplaceHousekeeping(now = new Date()): Promise<Hous
       const placeholders = groupRows.map(() => '?').join(', ')
       await db.unsafe(
         `UPDATE group_orders SET status = 'cancelled', updated_at = ? WHERE id IN (${placeholders})`,
+        [nowIso, ...groupRows.map(r => Number(r.id))],
+      ).execute()
+      // Cards already handed to a diner must be resolved with Stripe after
+      // this transaction commits. Unstarted shares have nothing to return.
+      await db.unsafe(
+        `UPDATE group_order_shares SET status = 'cancelled', updated_at = ?
+         WHERE group_order_id IN (${placeholders}) AND status = 'pending' AND stripe_payment_intent_id IS NULL`,
         [nowIso, ...groupRows.map(r => Number(r.id))],
       ).execute()
     }

@@ -111,6 +111,7 @@ export const actions = {
   'Actions/Order/arrival-window': '../../../app/Actions/Order/arrival-window.ts',
   'Actions/Order/cancel': '../../../app/Actions/Order/cancel.ts',
   'Actions/Order/example-receipt': '../../../app/Actions/Order/example-receipt.ts',
+  'Actions/Order/group-abandonment': '../../../app/Actions/Order/group-abandonment.ts',
   'Actions/Order/group-settlement': '../../../app/Actions/Order/group-settlement.ts',
   'Actions/Order/group-split': '../../../app/Actions/Order/group-split.ts',
   'Actions/Order/group': '../../../app/Actions/Order/group.ts',

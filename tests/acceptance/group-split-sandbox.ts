@@ -1,5 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'bun:test'
+import { runMarketplaceHousekeeping } from '../../app/Actions/Maintenance/housekeeping'
+import { reconcileAbandonedGroupCards } from '../../app/Actions/Order/group-abandonment'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
 import { enableGroupSplitPay, groupSplitSummary, myGroupCheckout, prepareGroupCard } from '../../app/Actions/Order/group-split'
 import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
@@ -113,6 +115,41 @@ for (const currency of ['usd', 'eur']) {
         assert(refund.metadata?.tipamiCancellationId && refund.status === 'succeeded' && refund.amount === amount)
         charges.delete(intent)
       }
+
+      // A second basket expires after one confirmation, with no callback and
+      // the other diner's unconfirmed card still open in a browser.
+      const abandoned = await startGroupOrder(host, { businessSlug, name: 'Sam' })
+      assert(abandoned.ok)
+      const expired = abandoned.data.code
+      for (const [viewer, name] of [[host, 'Sam'], [guest, 'Alex']] as const)
+        assert((await putGroupLines(expired, viewer, { name, lines: [{ productId: dish, quantity: 1 }] })).ok)
+      const abandonedSplit = await enableGroupSplitPay(expired, host, { fulfilment: 'pickup' })
+      assert(abandonedSplit.ok)
+      const unused = abandonedSplit.summary.shares.find(s => s.memberName === 'Sam')!
+      const paid = abandonedSplit.summary.shares.find(s => s.memberName === 'Alex')!
+      const pendingCard = await prepareGroupCard(expired, unused.uuid, host)
+      const guestCard = await prepareGroupCard(expired, paid.uuid, guest)
+      assert(pendingCard.ok && pendingCard.state === 'ready' && guestCard.ok && guestCard.state === 'ready')
+      const captured = await stripe.paymentIntents.confirm(guestCard.intentId, { payment_method: 'pm_card_visa' }, {
+        idempotencyKey: stacksIdempotencyKey('tipami.test.group.confirm', paid.uuid),
+      })
+      assert.equal(captured.status, 'succeeded')
+      charges.set(captured.id, paid.amountCents)
+      database.connection().query("UPDATE group_orders SET created_at = '2020-01-01' WHERE code = ?").run(expired)
+      assert.equal((await runMarketplaceHousekeeping()).expiredGroupOrders, 1)
+      assert.deepEqual(await reconcileAbandonedGroupCards(), { cancelled: 1, refunded: 1, unresolved: 0 })
+      assert.deepEqual(await reconcileAbandonedGroupCards(), { cancelled: 0, refunded: 0, unresolved: 0 })
+      assert.equal((await stripe.paymentIntents.retrieve(pendingCard.intentId)).status, 'canceled')
+      const returned = await stripe.refunds.list({ payment_intent: captured.id })
+      assert.equal(returned.data.length, 1)
+      assert.equal(returned.data[0]?.metadata?.groupShareUuid, paid.uuid)
+      assert.equal(returned.data[0]?.amount, paid.amountCents)
+      assert.equal(returned.data[0]?.status, 'succeeded')
+      charges.delete(captured.id)
+      const receipt = await myGroupCheckout(expired, guest)
+      assert(receipt.ok && receipt.data.receipt?.refundedCents === paid.amountCents)
+      assert.equal((await placePaidGroupOrder(expired, host)).ok, false)
+      console.log(`Verified one abandoned ${currency} checkout, one unused card cancelled and one captured share returned.`)
     }
     finally {
       // Cleanup on assertion failure only. Never issue another refund for a
