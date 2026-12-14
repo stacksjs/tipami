@@ -288,6 +288,7 @@ finally {
       Bun.write(resolve(artifacts, 'offline-catalog-scroll-gestures.json'), JSON.stringify(device.scrollGestures, null, 2)),
       Bun.write(resolve(artifacts, 'offline-catalog-horizontal-scroll.json'), JSON.stringify(device.horizontalScrollAttempts, null, 2)),
       Bun.write(resolve(artifacts, 'narrow-card-trace.json'), JSON.stringify(narrowTrace, null, 2)),
+      Bun.write(resolve(artifacts, 'offline-catalog-adb-commands.json'), JSON.stringify(device.recentAdbCommands, null, 2)),
     ])
   }
   finally {
