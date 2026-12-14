@@ -98,9 +98,10 @@ const fillCard: SimulatorStep[] = [
   { command: 'scrollto', text: 'ZIP code' },
   { command: 'tap', text: 'ZIP code' },
   { command: 'type', text: '10001' },
-  // A tap outside the Stripe frame dismisses the software keyboard before submission.
-  { command: 'scrollto', text: 'Pay for your Tipami order' },
-  { command: 'tapexact', text: 'Pay for your Tipami order' },
+  // Return to the top of Safari's payment sheet. Offscreen headings can
+  // disappear from the accessibility tree while the ZIP keyboard is open.
+  { command: 'swipe', direction: 'down' },
+  { command: 'tapexact', text: 'Amount due' },
   { command: 'scrollto', text: 'Pay in test mode' },
   { command: 'tapexact', text: 'Pay in test mode' },
   // Decline Wallet's optional prompt so the payment return can reach Tipami.
