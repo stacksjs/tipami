@@ -21,7 +21,18 @@ const marketplaceLabels = {
   nl: ['Reddingspakketten', 'Partneraanvragen', 'Aanbevelingen van ondernemers'],
 }
 
+interface SignInTraceStep {
+  step: string
+  readyState: string
+  focusedField: string | null
+  emailPopulated: boolean
+  passwordPopulated: boolean
+  emailModelBound: boolean
+  emailParentBound: boolean
+}
+
 const signIns = new Map<string, { sameOrigin: boolean, status?: number, transportError?: string }>()
+const signInTrace: SignInTraceStep[] = []
 
 async function toggleSearch() {
   for (const type of ['keyDown', 'keyUp'])
@@ -43,12 +54,41 @@ async function verifyQueueSearch(label: string) {
     5000, { label: 'Command palette closes on the second shortcut' })
 }
 
+async function recordSignInStep(step: string) {
+  const snapshot = await cdp.evaluate<SignInTraceStep>(`(() => {
+    const email = document.querySelector('form input[type=email]');
+    const password = document.querySelector('form input[type=password]');
+    const wrapper = email?.closest('[data-stx-scope]');
+    const active = document.activeElement;
+    const focusedField = active === email
+      ? 'email'
+      : active === password
+        ? 'password'
+        : active?.tagName ?? null;
+    return {
+      step: ${JSON.stringify(step)},
+      readyState: document.readyState,
+      focusedField,
+      emailPopulated: Boolean(email?.value),
+      passwordPopulated: Boolean(password?.value),
+      emailModelBound: Boolean(email?.__stx_model_bound),
+      emailParentBound: Boolean(wrapper?.__stx_parent_scope),
+    };
+  })()`)
+  signInTrace.push(snapshot)
+}
+
 async function signIn() {
+  signInTrace.length = 0
   await waitFor(() => cdp.evaluate('Boolean(document.querySelector("form input[type=email]"))'), 15_000, { label: 'Operations sign-in form' })
+  await recordSignInStep('form-visible')
   for (const [type, value] of [['email', DEMO_OPERATOR_EMAIL], ['password', DEMO_PASSWORD]] as const) {
     await click(cdp, { selector: `form input[type=${type}]` })
+    await recordSignInStep(`${type}-focused`)
     await cdp.send('Input.insertText', { text: value })
+    await recordSignInStep(`${type}-entered`)
   }
+  await recordSignInStep('before-submit')
   await click(cdp, { selector: 'form button[type=submit]:not([disabled])' })
   await waitFor(() => cdp.evaluate('location.pathname !== "/login"'), 15_000, { label: 'Demo operator signed in' })
 }
@@ -452,8 +492,10 @@ catch (error) {
   const signInState = await cdp.evaluate(`({
     alerts: Array.from(document.querySelectorAll('[data-auth-surface] [role="alert"]')).map(alert => alert.textContent.trim()),
     submitting: Boolean(document.querySelector('form button[type=submit]:disabled')),
+    emailPopulated: Boolean(document.querySelector('form input[type=email]')?.value),
+    passwordPopulated: Boolean(document.querySelector('form input[type=password]')?.value),
   })`).catch(() => null)
-  console.error('Payment Review state on failure', JSON.stringify({ ...state, signIns: [...signIns.values()], signInState }))
+  console.error('Payment Review state on failure', JSON.stringify({ ...state, signIns: [...signIns.values()], signInState: { ...signInState, trace: signInTrace } }))
   throw error
 }
 finally {
