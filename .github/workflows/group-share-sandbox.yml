@@ -24,9 +24,11 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Collect and refund two test card shares in USD and EUR
+      - name: Verify group payments, merchant transfers and reversals in USD and EUR
         env:
           TIPAMI_GROUP_SANDBOX: '1'
+          TIPAMI_STRIPE_CONNECT_ENABLED: 'true'
+          STRIPE_ORDER_WEBHOOK_SECRET: ${{ secrets.STRIPE_ORDER_WEBHOOK_SECRET }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
         run: bun test ./tests/acceptance/group-split-sandbox.ts

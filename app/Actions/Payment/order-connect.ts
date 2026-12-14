@@ -57,7 +57,7 @@ export async function orderConnectDestination(businessSlug: string) {
     return { id: account.id, businessId: account.business_id, stripeAccountId: account.stripe_account_id, country: account.country }
 }
 
-type OrderConnectDestination = NonNullable<Awaited<ReturnType<typeof orderConnectDestination>>>
+export type OrderConnectDestination = NonNullable<Awaited<ReturnType<typeof orderConnectDestination>>>
 
 /** The settlement shares and tenders of one authoritative checkout price. */
 export function connectAllocation(pricing: Pricing, walletCreditCents: number) {
@@ -102,19 +102,41 @@ export async function saveOrderConnectPayment(orderId: number, account: OrderCon
 
 export async function orderConnectPayment(orderId: number) {
   const plan = await db.selectFrom('order_connect_payments').where('order_id', '=', orderId).selectAll().executeTakeFirst()
+  if (plan && plan.wallet_credit_cents === 0) {
+    const group = await db.selectFrom('orders')
+      .join('group_orders', 'group_orders.id', '=', 'orders.group_order_id')
+      .where('orders.id', '=', orderId).where('group_orders.payment_mode', '=', 'split')
+      .select(['group_orders.id']).executeTakeFirst()
+    if (group)
+      return { ...plan, splitGroupId: Number(group.id) }
+  }
   if (plan && plan.cash_cents === null && plan.wallet_credit_cents === null)
     return { ...plan, cash_cents: plan.total_cents, wallet_credit_cents: 0 }
   return plan
 }
 
 export function isDestinationChargePlan(plan: OrderConnectPayment): boolean {
-  return plan.wallet_credit_cents === 0 && plan.cash_cents === plan.total_cents
+  return !('splitGroupId' in plan) && plan.wallet_credit_cents === 0 && plan.cash_cents === plan.total_cents
 }
 
 export function isWalletTransferPlan(plan: OrderConnectPayment): boolean {
   const { cash_cents: cash, wallet_credit_cents: credit } = plan
   return cash !== null && credit !== null && Number.isSafeInteger(cash) && Number.isSafeInteger(credit)
     && cash >= 0 && credit > 0 && cash + credit === plan.total_cents
+}
+
+export function isSplitTransferPlan(plan: OrderConnectPayment): boolean {
+  return 'splitGroupId' in plan && plan.wallet_credit_cents === 0 && plan.cash_cents === plan.total_cents
+}
+
+export function isSeparateTransferPlan(plan: OrderConnectPayment): boolean {
+  return isWalletTransferPlan(plan) || isSplitTransferPlan(plan)
+}
+
+export function merchantTransferGroup(plan: OrderConnectPayment): string {
+  if (!plan.uuid)
+    throw new Error('Missing transfer reference.')
+  return isSplitTransferPlan(plan) ? `tipami.group.${plan.uuid}` : walletTransferGroup(plan.uuid)
 }
 
 export function walletTransferGroup(order: string): string {

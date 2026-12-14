@@ -2,9 +2,10 @@ import type { OrderConnectPayment } from './order-connect'
 import type { TransferFunding, WalletTransfer, WalletTransferProvider } from './wallet-transfer-provider'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { storeJob } from '@stacksjs/queue/utils'
+import { groupPaymentLinks } from '../Order/group-settlement'
 import { orderWalletCents } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
-import { isWalletTransferPlan, orderConnectPayment, walletTransferGroup } from './order-connect'
+import { isSeparateTransferPlan, orderConnectPayment, merchantTransferGroup } from './order-connect'
 import { readConnectRecipient, stripeWalletTransfers, walletTransferObjectId } from './wallet-transfer-provider'
 
 export { walletTransferObjectId } from './wallet-transfer-provider'
@@ -39,13 +40,25 @@ export function walletTransferFunding(plan: OrderConnectPayment): TransferFundin
   return { currency, cents, fxQuote, fxExpiresAt }
 }
 
-async function paidWalletOrder(plan: ActivePlan): Promise<number | null> {
+async function paidTransferOrder(plan: ActivePlan): Promise<number | null> {
   const order = await db.selectFrom('orders').where('id', '=', plan.order_id)
     .select(['business_id', 'currency', 'status', 'checkout_wallet_cents']).executeTakeFirst()
   if (!order?.business_id || ['CANCELLED', 'REFUNDED'].includes(String(order.status))
     || String(order.currency).toLowerCase() !== plan.currency || order.checkout_wallet_cents !== plan.wallet_credit_cents
     || await orderWalletCents(plan.order_id, true) !== plan.wallet_credit_cents)
     return null
+
+  if ('splitGroupId' in plan) {
+    const links = await groupPaymentLinks(plan.order_id, plan.splitGroupId)
+    const cards = await db.selectFrom('payments').where('order_id', '=', plan.order_id)
+      .select(['id', 'status', 'amount', 'currency', 'transaction_id', 'refund_amount']).execute()
+    if (!links.length || cards.length !== links.length || new Set(cards.map(card => card.transaction_id)).size !== cards.length
+      || cards.some(card => !links.some(link => link.id === card.id) || card.status !== 'succeeded'
+        || card.currency !== plan.currency || Number(card.refund_amount ?? 0) !== 0)
+      || cards.reduce((total, card) => total + Number(card.amount), 0) !== plan.cash_cents)
+      return null
+    return order.business_id
+  }
 
   const payment = await db.selectFrom('payments').where('order_id', '=', plan.order_id)
     .select(['amount', 'currency', 'payment_provider', 'status', 'transaction_id']).limit(2).execute()
@@ -58,7 +71,7 @@ async function paidWalletOrder(plan: ActivePlan): Promise<number | null> {
 }
 
 function samePlan(current: OrderConnectPayment | undefined, saved: ActivePlan): current is ActivePlan {
-  return Boolean(current && current.uuid === saved.uuid && current.currency === saved.currency && current.cash_cents === saved.cash_cents
+  return Boolean(current && current.uuid === saved.uuid && merchantTransferGroup(current) === merchantTransferGroup(saved) && current.currency === saved.currency && current.cash_cents === saved.cash_cents
     && current.wallet_credit_cents === saved.wallet_credit_cents && current.merchant_cents === saved.merchant_cents
     && current.stripe_account_id === saved.stripe_account_id && current.business_connect_account_id === saved.business_connect_account_id)
 }
@@ -66,7 +79,7 @@ function samePlan(current: OrderConnectPayment | undefined, saved: ActivePlan): 
 async function startAttempt(plan: ActivePlan, funding: TransferFunding, now: number): Promise<OrderConnectPayment | null> {
   return await db.transaction(async () => {
     const current = await orderConnectPayment(plan.order_id)
-    if (!samePlan(current, plan) || current.stripe_transfer_id || !await paidWalletOrder(current))
+    if (!samePlan(current, plan) || current.stripe_transfer_id || !await paidTransferOrder(current))
       return null
     if (current.transfer_started_at)
       return current
@@ -107,7 +120,7 @@ async function confirmTransfer(transfer: WalletTransfer, plan: ActivePlan, group
       return 'review'
     if (current.stripe_transfer_id)
       return current.stripe_transfer_id === transfer.id ? 'settled' : 'review'
-    const businessId = await paidWalletOrder(current)
+    const businessId = await paidTransferOrder(current)
     if (!businessId)
       return 'review'
 
@@ -124,7 +137,7 @@ async function confirmTransfer(transfer: WalletTransfer, plan: ActivePlan, group
 }
 
 async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvider, now: () => number): Promise<WalletTransferState> {
-  const group = walletTransferGroup(plan.uuid)
+  const group = merchantTransferGroup(plan)
   const previous = await provider.list(group)
   const latest = await orderConnectPayment(plan.order_id)
   if (!samePlan(latest, plan))
@@ -137,7 +150,7 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
   if (previous.data[0])
     return funding ? await confirmTransfer(previous.data[0], plan, group, funding, provider) : 'review'
 
-  const businessId = await paidWalletOrder(plan)
+  const businessId = await paidTransferOrder(plan)
   if (!businessId || !await provider.destinationReady(businessId, plan.business_connect_account_id, plan.stripe_account_id))
     return 'review'
 
@@ -159,7 +172,7 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
   const sendAt = now()
   if (sendAt < started || sendAt - started >= replaySeconds || (funding.fxExpiresAt !== null && funding.fxExpiresAt - sendAt <= 15))
     return 'review'
-  if (!await paidWalletOrder(plan))
+  if (!await paidTransferOrder(plan))
     return 'review'
 
   const transfer = await provider.create(plan.stripe_account_id, group, plan.uuid, funding)
@@ -172,7 +185,7 @@ export async function reconcileWalletTransfer(
   now = () => Math.floor(Date.now() / 1000),
 ): Promise<WalletTransferState | null> {
   const plan = await orderConnectPayment(orderId)
-  if (!plan?.uuid || !isWalletTransferPlan(plan) || plan.wallet_credit_cents === null || plan.cash_cents === null)
+  if (!plan?.uuid || !isSeparateTransferPlan(plan) || plan.wallet_credit_cents === null || plan.cash_cents === null)
     return null
   if (plan.stripe_transfer_id)
     return 'settled'
@@ -204,7 +217,6 @@ export async function pendingWalletTransfers() {
   return await db.selectFrom('order_connect_payments as plan')
     .innerJoin('orders', 'orders.id', '=', 'plan.order_id')
     .leftJoin('businesses as merchant', 'merchant.id', '=', 'orders.business_id')
-    .where('plan.wallet_credit_cents', '>', 0)
     .where('plan.stripe_transfer_id', 'is', null)
     .where('orders.status', 'not in', ['CANCELLED', 'REFUNDED'])
     .where('plan.transfer_state', 'in', ['awaiting_balance', 'awaiting_confirmation', 'review'])
@@ -216,11 +228,11 @@ export async function pendingWalletTransfers() {
 export async function recheckWalletTransfer(orderId: number): Promise<boolean> {
   return await db.transaction(async () => {
     const plan = await orderConnectPayment(orderId)
-    if (!plan?.uuid || !isWalletTransferPlan(plan) || plan.stripe_transfer_id
+    if (!plan?.uuid || !isSeparateTransferPlan(plan) || plan.stripe_transfer_id
       || plan.wallet_credit_cents === null || plan.cash_cents === null
       || !['review', 'awaiting_confirmation'].includes(plan.transfer_state ?? ''))
       return false
-    if (!await paidWalletOrder({ ...plan, uuid: plan.uuid, wallet_credit_cents: plan.wallet_credit_cents, cash_cents: plan.cash_cents }))
+    if (!await paidTransferOrder({ ...plan, uuid: plan.uuid, wallet_credit_cents: plan.wallet_credit_cents, cash_cents: plan.cash_cents }))
       return false
     if (plan.transfer_state === 'review') {
       await db.updateTable('order_connect_payments').set({ transfer_state: 'awaiting_confirmation' })

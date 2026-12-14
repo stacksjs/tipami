@@ -1,6 +1,7 @@
 import type { GroupViewer } from './group'
 import type { VerifiedGroupPaymentIntent } from '../Payment/group-card'
 import type { PlaceOrderInput, priceGroupSplit } from './place'
+import type { OrderConnectDestination } from '../Payment/order-connect'
 import { db } from '@stacksjs/database'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { retrieveStripePaymentIntent } from '../Payment/group-card'
@@ -24,7 +25,18 @@ async function sharesFor(groupId: number) {
     .execute() as unknown as PaidShare[]
 }
 
+export function savedGroupCheckout(raw: string) {
+  const { merchantDestination, ...checkout } = JSON.parse(raw) as Quote['checkout'] & { merchantDestination?: OrderConnectDestination }
+  return { merchantDestination, checkout }
+}
+
+export function sameGroupMerchant(saved?: OrderConnectDestination, current?: OrderConnectDestination) {
+  return saved === undefined ? current === undefined : !!current && saved.id === current.id
+    && saved.businessId === current.businessId && saved.stripeAccountId === current.stripeAccountId && saved.country === current.country
+}
+
 export interface GroupSettlement {
+  merchantDestination?: OrderConnectDestination
   groupId: number
   checkout: Quote['checkout']
   items: Quote['items']
@@ -47,7 +59,7 @@ export async function paidGroupSettlement(
   if (!group || !key || !(await customerIdsForBuyer(host.visitorToken, host.userId)).includes(Number(group.customer_id)))
     return null
   const groupId = Number(group.id)
-  const checkout = JSON.parse(String(group.checkout)) as Quote['checkout']
+  const { checkout, merchantDestination } = savedGroupCheckout(String(group.checkout))
   const input: PlaceOrderInput = {
     ...checkout, userId: host.userId, visitorToken: host.visitorToken, lines: [], groupCode: code, placementKey: key, expectedTotalCents: checkout.pricing.totalCents,
   }
@@ -73,7 +85,7 @@ export async function paidGroupSettlement(
       return null
   }
   const items = JSON.parse(String(group.items)) as Quote['items']
-  return { input, settlement: { groupId, checkout, items, shares } }
+  return { input, settlement: { groupId, checkout, items, shares, merchantDestination } }
 }
 
 /** Run with the order's write lock, after repricing and before redeeming any offer. */
@@ -98,4 +110,21 @@ export async function recordGroupPayments(orderId: number, settlement: GroupSett
       notes: 'Stripe test mode. No money moved.',
     } as never).execute()
   }
+}
+
+/** A transfer and a cancellation must both account for every original diner. */
+export async function groupPaymentLinks(orderId: number, groupId: number) {
+  const links = await db.unsafe(`
+    SELECT p.id, s.uuid FROM group_order_shares s
+    JOIN payments p ON p.order_id = ? AND p.transaction_id = s.stripe_payment_intent_id
+      AND p.reference_number = s.uuid AND p.amount = s.amount_cents
+      AND lower(p.currency) = lower(s.currency) AND p.payment_provider = 'stripe'
+      AND s.member_key = 'c' || p.customer_id
+    WHERE s.group_order_id = ? AND s.status = 'paid'
+  `, [orderId, groupId]).execute() as { id: number, uuid: string }[]
+  const shares = await db.selectFrom('group_order_shares').where('group_order_id', '=', groupId).select(['id']).execute()
+  if (!links.length || shares.length !== links.length || new Set(links.map(link => link.uuid)).size !== links.length
+    || new Set(links.map(link => link.id)).size !== links.length)
+    return []
+  return links
 }

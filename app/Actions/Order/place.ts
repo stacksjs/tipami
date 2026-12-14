@@ -31,7 +31,7 @@ import { readPins, storedPins } from './pins'
 import type { GroupForOrder, GroupViewer } from './group'
 import type { GroupSettlement } from './group-settlement'
 import type { VerifiedGroupPaymentIntent } from '../Payment/group-card'
-import { paidGroupSettlement, recordGroupPayments, settlementMatches } from './group-settlement'
+import { paidGroupSettlement, recordGroupPayments, sameGroupMerchant, settlementMatches } from './group-settlement'
 import { groupOrderLines, markGroupOrdered } from './group'
 import { redeemPromo, resolvePromo } from './promo'
 import { lineTotalCents, platformFeePercent, priceOrder, promoDiscount } from './pricing'
@@ -210,13 +210,14 @@ export async function placePaidGroupOrder(
   code: string,
   host: GroupViewer,
   verify?: (id: string) => Promise<VerifiedGroupPaymentIntent | null>,
+  checkDestination = destinationIsReady,
 ): Promise<PlacedOrder | RejectedOrder> {
   const paid = await paidGroupSettlement(code, host, verify)
   if (!paid)
     return { ok: false, reason: t('group_order.split_locked'), code: 'group_unavailable' }
   if (paid.previous)
     return paid.previous
-  return writeOrder(paid.input, true, undefined, destinationIsReady, paid.settlement)
+  return writeOrder(paid.input, true, undefined, checkDestination, paid.settlement)
 }
 
 function cardCheckoutFor(input: PlaceOrderInput): boolean {
@@ -288,9 +289,8 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
 
     const requiresPayment = cardCheckout && pricing.totalCents > 0
     const paymentDestination = requiresPayment ? await orderConnectDestination(input.businessSlug) : undefined
-    // The current group cards are platform charges. Never turn them into
-    // a single-card Connect order or omit a merchant's configured payout.
-    if (settlement && (destination || paymentDestination))
+    // All diners agreed to the same merchant before any cards were issued.
+    if (settlement && !sameGroupMerchant(settlement.merchantDestination, paymentDestination))
       return { ok: false, reason: t('checkout.destination_payment_unavailable'), code: 'destination_payment_unavailable' }
     if (settlement && !await settlementMatches(settlement, groupQuote(input, prepared)))
       return { ok: false, reason: t('checkout.total_changed'), code: 'order_total_changed' }
@@ -404,7 +404,7 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
     await writeLedger(orderId, Number(business.id), pricing, currency, credit)
     if (paymentDestination) {
       const plan = await saveOrderConnectPayment(orderId, paymentDestination, currency, pricing, credit)
-      if (credit > 0 && cashDueCents === 0)
+      if (settlement || (credit > 0 && cashDueCents === 0))
         await queueWalletTransfer(plan)
     }
     if (walletExpiresAt !== null)

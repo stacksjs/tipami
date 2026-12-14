@@ -1,10 +1,11 @@
+import { groupPaymentLinks } from './group-settlement'
 import type { Stripe } from '@stacksjs/payments'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { paymentNotice } from '../Payment/checkout'
 import type { ConnectRefund, ReadTransferReversal } from '../Payment/connect-support-refund'
 import { verifyLinkedTransferReversals } from '../Payment/connect-support-refund'
 import type { ReadConnectFunds } from '../Payment/order-connect'
-import { connectFee, connectIntentMatches, isWalletTransferPlan, orderConnectPayment, readStripeConnectFunds, recordConnectFunds, verifyConnectFunds } from '../Payment/order-connect'
+import { connectFee, connectIntentMatches, isSeparateTransferPlan, orderConnectPayment, readStripeConnectFunds, recordConnectFunds, verifyConnectFunds } from '../Payment/order-connect'
 import type { WalletCancellationOutcome } from '../Payment/wallet-transfer-cancellation'
 import { reconcileWalletCancellation, recordWalletCancellation } from '../Payment/wallet-transfer-cancellation'
 import type { WalletReversalProvider } from '../Payment/wallet-transfer-provider'
@@ -288,8 +289,13 @@ async function reconcilePayment(
   if (!matchesOriginalOrderIntent(intent, payment, order, adjustment))
     return { state: 'review' }
 
-  const plan = adjustment ? undefined : await orderConnectPayment(order.order_id)
-  const destination = plan && !isWalletTransferPlan(plan) ? plan : undefined
+  const saved = adjustment ? undefined : await orderConnectPayment(order.order_id)
+  // The merchant's separate transfer is reversed once per order. Each
+  // original diner payment is a platform charge with its own share metadata.
+  if (payment.share && saved && (!('splitGroupId' in saved) || saved.splitGroupId !== payment.share.groupId))
+    return { state: 'review' }
+  const plan = payment.share ? undefined : saved
+  const destination = plan && !isSeparateTransferPlan(plan) ? plan : undefined
   if (!connectIntentMatches(intent, plan) || (plan && (plan.uuid !== intent.metadata.tipamiConnectOrder
     || plan.cash_cents !== payment.amount || plan.currency !== intent.currency)))
     return { state: 'review' }
@@ -455,16 +461,8 @@ async function cancellationCharges(orderId: number, total: number) {
   if (!group)
     return { payments, changes, mismatch: false }
   const groupId = Number(group.id)
-  const links = await db.unsafe(`
-    SELECT p.id, s.uuid FROM group_order_shares s
-    JOIN payments p ON p.order_id = ? AND p.transaction_id = s.stripe_payment_intent_id
-      AND p.reference_number = s.uuid AND p.amount = s.amount_cents
-      AND lower(p.currency) = lower(s.currency) AND p.payment_provider = 'stripe'
-      AND s.member_key = 'c' || p.customer_id
-    WHERE s.group_order_id = ? AND s.status = 'paid'
-  `, [orderId, groupId]).execute() as { id: number, uuid: string }[]
-  const shares = await db.selectFrom('group_order_shares').where('group_order_id', '=', groupId).select(['id']).execute()
-  const mismatch = payments.length === 0 || payments.length !== links.length || shares.length !== links.length
+  const links = await groupPaymentLinks(orderId, groupId)
+  const mismatch = payments.length === 0 || payments.length !== links.length
     || payments.reduce((sum, payment) => sum + payment.amount, 0) !== total
     || payments.some(payment => !links.some(link => link.id === payment.id))
   if (!mismatch) {
@@ -601,7 +599,7 @@ export async function reconcileOrderCancellation(
   const provider = payments.length || changes.length ? await loadProvider() : null
   const plan = await orderConnectPayment(order.order_id)
   let merchant: WalletCancellationOutcome = { state: 'none' }
-  if (plan && isWalletTransferPlan(plan)) {
+  if (plan && isSeparateTransferPlan(plan)) {
     merchant = await reconcileWalletCancellation(plan, order.uuid, loadReversals)
       .catch(() => ({ state: 'pending' as const }))
   }

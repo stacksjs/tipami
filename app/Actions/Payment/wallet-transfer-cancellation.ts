@@ -2,7 +2,7 @@ import type { OrderConnectPayment } from './order-connect'
 import type { WalletReversalProvider } from './wallet-transfer-provider'
 import { db } from '@stacksjs/database/runtime'
 import { ledgerDescription } from '../Money/entry-description'
-import { isWalletTransferPlan, orderConnectPayment, supportConnectPayoutReversals, walletTransferGroup } from './order-connect'
+import { isSeparateTransferPlan, orderConnectPayment, supportConnectPayoutReversals, merchantTransferGroup } from './order-connect'
 import { inspectWalletReversals } from './wallet-support-refund'
 import { verifyWalletRecipient, walletTransferFunding, walletTransferMatches } from './wallet-transfer'
 import { stripeWalletTransfers } from './wallet-transfer-provider'
@@ -15,7 +15,7 @@ export async function reconcileWalletCancellation(
   cancellation: string,
   loadProvider: () => Promise<WalletReversalProvider | null> = stripeWalletTransfers,
 ): Promise<WalletCancellationOutcome> {
-  if (!plan.uuid || !isWalletTransferPlan(plan))
+  if (!plan.uuid || !isSeparateTransferPlan(plan))
     return { state: 'review' }
   if (plan.reversed_at && plan.stripe_transfer_id)
     return { state: 'reversed', transferId: plan.stripe_transfer_id }
@@ -26,7 +26,7 @@ export async function reconcileWalletCancellation(
   const provider = await loadProvider()
   if (!provider)
     return { state: 'review' }
-  const group = walletTransferGroup(plan.uuid)
+  const group = merchantTransferGroup(plan)
   const list = await provider.list(group)
   if (list.has_more || list.data.length > 1)
     return { state: 'review' }

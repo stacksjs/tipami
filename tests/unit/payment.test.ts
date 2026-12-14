@@ -13,7 +13,10 @@ import { recordOrderCancellation, retryCancellationPayment } from '../../app/Act
 import { listOrderIssues, openAdminOrderIssues } from '../../app/Actions/Order/issues'
 import { reconcileOrderIssueRefund, recordSupportRefundFailure } from '../../app/Actions/Order/issue-refund'
 import type { IssueRefundProvider } from '../../app/Actions/Order/issue-refund'
-import { placeDemoOrder, placeOrder, previewOrder } from '../../app/Actions/Order/place'
+import type { VerifiedGroupPaymentIntent } from '../../app/Actions/Payment/group-card'
+import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
+import { enableGroupSplitPay, type GroupCardProvider, markGroupSharePaid, myGroupCheckout, prepareGroupCard } from '../../app/Actions/Order/group-split'
+import { placeDemoOrder, placeOrder, placePaidGroupOrder, previewOrder } from '../../app/Actions/Order/place'
 import { readCancellationRefundEvidence, reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { readSupportRefundSettlement, resolveSupportRefundSettlement } from '../../app/Actions/Order/support-refund-settlement'
 import { expireWalletCheckout } from '../../app/Actions/Order/wallet-checkout'
@@ -447,6 +450,8 @@ describe('recording the buyer’s sandbox payment', () => {
       intent.status = 'succeeded'
       intent.amount_received = intent.amount
       const cancellation = await db.selectFrom('delivery_cancellations').where('id', '=', cancellationId).select('uuid').executeTakeFirstOrThrow()
+      if (typeof cancellation.uuid !== 'string')
+        throw new Error('Missing cancellation UUID')
       const failure = {
         id: 're_cannotretry', payment_intent: intent.id, currency: intent.currency, amount: intent.amount,
         status: 'failed', failure_reason: failureReason, metadata: { tipamiCancellationId: cancellation.uuid },
@@ -725,6 +730,138 @@ describe('Stripe destination checkout', () => {
       process.env.STRIPE_ORDER_WEBHOOK_SECRET = oldWebhookSecret
   })
 
+  test('a split group funds one verified merchant transfer, then reverses it and refunds both diners', async () => {
+    const [marketId] = database.seed('markets', [factory.market({ slug: 'los-angeles', country_code: 'US', currency: 'usd' })])
+    const [businessId] = database.seed('businesses', [factory.business({
+      uuid: crypto.randomUUID(), market_id: marketId, slug: 'group-shop', is_partner: 1, offers_pickup: 1,
+    })])
+    const [association] = database.seed('business_connect_accounts', [{
+      uuid: crypto.randomUUID(), business_id: businessId, country: 'US', stripe_account_id: destination,
+    }])
+    const [productId] = database.seed('products', [factory.product({ business_id: businessId, price: 800 })])
+    if (!association || !businessId)
+      throw new Error('Missing merchant association')
+    const guest = { visitorToken: 'guestconnectedpaybrowser123', userId: null }
+    const group = await startGroupOrder(buyer, { businessSlug: 'group-shop', name: 'Sam' })
+    if (!group.ok)
+      throw new Error(group.reason)
+    const { code } = group.data
+    for (const [actor, name, quantity] of [[buyer, 'Sam', 1], [guest, 'Alex', 2]] as const)
+      expect((await putGroupLines(code, actor, { name, lines: [{ productId, quantity }] })).ok).toBe(true)
+    const split = await enableGroupSplitPay(code, buyer, { fulfilment: 'pickup' })
+    if (!split.ok)
+      throw new Error(split.reason)
+    expect(JSON.stringify(await myGroupCheckout(code, buyer))).not.toContain(destination)
+    const ready = async (business: number, link: number, account: string) =>
+      business === businessId && link === association && account === destination
+    const intents = new Map<string, VerifiedGroupPaymentIntent>()
+    const verify = async (id: string) => intents.get(id) ?? null
+    for (const share of split.summary.shares) {
+      const actor = share.memberName === 'Sam' ? buyer : guest
+      const provider: GroupCardProvider = async request => {
+        const id = 'pi_group' + share.id
+        const intent = { id, livemode: false, amount: request.amount, currency: request.currency, metadata: request.metadata }
+        intents.set(id, { ...intent, status: 'succeeded', amountReceived: request.amount })
+        return { ...intent, status: 'requires_payment_method', amountReceived: 0, clientSecret: 'private' }
+      }
+      expect((await prepareGroupCard(code, share.uuid, actor, provider, 'resume', async () => false)).ok).toBe(false)
+      const card = await prepareGroupCard(code, share.uuid, actor, provider, 'resume', ready)
+      if (!card.ok || card.state !== 'ready')
+        throw new Error('A ready merchant should accept a diner card')
+      expect((await markGroupSharePaid(code, share.uuid, card.intentId, actor, verify)).ok).toBe(true)
+    }
+    expect((await placePaidGroupOrder(code, buyer, verify, async () => false)).ok).toBe(false)
+    const replace = database.connection().query('UPDATE business_connect_accounts SET stripe_account_id = ? WHERE id = ?')
+    replace.run('acct_different', association)
+    expect((await placePaidGroupOrder(code, buyer, verify, async () => true)).ok).toBe(false)
+    replace.run(destination, association)
+    const placed = await placePaidGroupOrder(code, buyer, verify, ready)
+    if (!placed.ok)
+      throw new Error(placed.reason)
+    const { orderId } = placed
+    expect(await placePaidGroupOrder(code, buyer, verify, ready)).toMatchObject({ orderId, replayed: true })
+    const plan = await orderConnectPayment(orderId)
+    if (!plan?.uuid)
+      throw new Error('Missing group transfer')
+    expect(plan.cash_cents).toBe(split.summary.totalCents)
+    expect(plan.wallet_credit_cents).toBe(0)
+    assertDatabaseHas('jobs', { queue: 'merchant-transfers' })
+    expect(await pendingWalletTransfers()).toMatchObject([{ orderId, merchantCents: plan.merchant_cents }])
+    const ticket = async () => (await boardFor('group-shop'))?.active.find(row => row.id === orderId)
+    expect(await ticket()).toMatchObject({ awaitingPayment: true, awaitingSettlement: true })
+    expect((await advanceOrder(orderId, 'PROCESSING')).ok).toBe(false)
+    expect(await recheckDestinationSettlement(orderId)).toBeNull()
+    const transfers: WalletTransfer[] = []
+    const reversals: WalletReversal[] = []
+    const cents = plan.merchant_cents
+    expect(cents).toBe(2400)
+    const merchant: WalletTransferProvider & WalletReversalProvider = {
+      destinationReady: ready,
+      funding: async () => ({ currency: 'usd', cents, fxQuote: null, fxExpiresAt: null }),
+      available: async () => 5000,
+      list: async () => ({ data: transfers, has_more: false }),
+      create: async (account, reference, uuid, funding) => {
+        transfers.push({
+          id: transferId, livemode: false, destination: account, destination_payment: 'py_group',
+          amount: funding.cents, amount_reversed: 0, reversed: false, currency: funding.currency,
+          transfer_group: reference, metadata: { tipamiConnectOrder: uuid }, source_transaction: null, source_type: 'card',
+        })
+        throw new Error('The transfer response was lost')
+      },
+      recipientPayment: async () => ({ id: 'py_group', livemode: false, paid: true, amount: cents, currency: 'usd',
+        source_transfer: transferId, balance_transaction: { source: 'py_group', currency: 'usd', net: cents } }),
+      reversals: async () => ({ data: reversals, has_more: false }),
+      reverse: async (id, amount, reference) => {
+        transfers[0]!.reversed = true
+        transfers[0]!.amount_reversed = amount
+        reversals.push({ id: 'trr_group', amount, currency: 'usd', source_refund: null, transfer: id,
+          destination_payment_refund: 'pyr_group', metadata: { tipamiCancellationId: reference },
+          balance_transaction: { source: id, currency: 'usd', amount, net: amount } })
+      },
+      recipientRefund: async (account, id) => ({ id, amount: cents, currency: 'usd', charge: 'py_group', status: 'succeeded',
+        balance_transaction: { source: id, currency: 'usd', net: -cents } }),
+    }
+    const pay = () => reconcileWalletTransfer(orderId, async () => merchant)
+    const cardId = [...intents.keys()][0]!
+    const link = database.connection().query('UPDATE payments SET reference_number = ? WHERE transaction_id = ?')
+    link.run('other', cardId)
+    expect(await pay()).toBe('review')
+    expect(transfers).toHaveLength(0)
+    link.run(intents.get(cardId)!.metadata!.groupShareUuid!, cardId)
+    expect(await pay()).toBe('awaiting_confirmation')
+    expect(await pay()).toBe('settled')
+    expect(await pay()).toBe('settled')
+    expect(await ticket()).toMatchObject({ awaitingPayment: false, awaitingSettlement: false })
+    expect(transfers).toMatchObject([{ destination, amount: cents, transfer_group: 'tipami.group.' + plan.uuid }])
+    assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'payout', amount_cents: -cents, external_reference: transferId })
+    expect(await pendingWalletTransfers()).toEqual([])
+    expect((await advanceOrder(orderId, 'CANCELLED')).ok).toBe(true)
+    const cancellation = await db.selectFrom('delivery_cancellations').where('order_id', '=', orderId).selectAll().executeTakeFirstOrThrow()
+    const returned = new Map<string, Awaited<ReturnType<OrderRefundProvider['refund']>>>()
+    const cards: OrderRefundProvider = {
+      intent: async id => {
+        const card = intents.get(id)!
+        return { ...card, status: 'succeeded', metadata: card.metadata!, amount_received: card.amount, transfer_data: null,
+          latest_charge: null, application_fee_amount: null }
+      },
+      cancel: async () => { throw new Error('Already paid') },
+      refunds: async id => returned.has(id) ? [returned.get(id)!] : [],
+      refund: async (intent, amount, reference) => {
+        expect(returned.has(intent.id)).toBe(false)
+        const refund = { id: 're_' + intent.id, payment_intent: intent.id, currency: intent.currency,
+          amount, status: 'succeeded', metadata: { tipamiCancellationId: reference } }
+        returned.set(intent.id, refund)
+        return refund
+      },
+    }
+    for (const attempt of [0, 1, 2])
+      await reconcileOrderCancellation(cancellation.id, attempt, async () => cards, async () => merchant)
+    expect(reversals).toMatchObject([{ amount: cents, transfer: transferId }])
+    expect([...returned.values()].map(r => r.amount)).toEqual(split.summary.shares.map(s => s.amountCents))
+    assertDatabaseHas('delivery_cancellations', { id: cancellation.id, payment_state: 'refunded' })
+    assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'payout', amount_cents: cents, external_reference: transferId })
+  })
+
   async function connectedOrder(currency: 'usd' | 'eur', checkPlacement = false) {
     const inclusive = currency === 'eur'
     const [marketId] = database.seed('markets', [factory.market({
@@ -775,6 +912,8 @@ describe('Stripe destination checkout', () => {
       expect(await placeOrder(input, undefined, async () => false)).toMatchObject({
         ok: false, code: 'destination_payment_unavailable',
       })
+      if (!associationId)
+        throw new Error('Missing destination association')
       const replaceDestination = database.connection().query('UPDATE business_connect_accounts SET stripe_account_id = ? WHERE id = ?')
       expect(await placeOrder(input, undefined, async () => {
         replaceDestination.run('acct_othermerchant', associationId)
@@ -817,7 +956,7 @@ describe('Stripe destination checkout', () => {
     const intent: Awaited<ReturnType<CheckoutProvider['retrieve']>> = {
       id: 'pi_connected123', livemode: false, amount, amount_received: 0, currency,
       metadata: { orderId: String(orderId), orderUuid: uuid, tipamiConnectOrder: plan!.uuid! },
-      transfer_data: { destination, amount: null },
+      transfer_data: { destination },
       application_fee_amount: applicationFee,
       status: 'requires_payment_method', client_secret: 'connected-fixture',
     }
@@ -1152,6 +1291,8 @@ describe('Stripe destination checkout', () => {
       expect(payouts.map(row => row.amount_cents)).toEqual([-plan.merchant_cents, merchantPart, plan.merchant_cents - merchantPart])
       if (!walletOnly) {
         const [refund] = refunds
+        if (!refund?.metadata?.tipamiOrderIssue)
+          throw new Error('Missing support refund reference')
         const returned = { id: 'txn_returned', type: 'refund_failure' as const, amount: cash, fee: 0, net: cash,
           currency, exchange_rate: null, status: 'available' as const, source: refund.id }
         const failed = { ...refund, status: 'failed' as const,
@@ -1170,7 +1311,7 @@ describe('Stripe destination checkout', () => {
         })
         assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'review' })
         assertDatabaseHas('order_wallet_restorations', { order_issue_id: issueId, amount_cents: approved - cash })
-        const walletEntry = `support-refund:${failed.metadata.tipamiOrderIssue}:wallet`
+        const walletEntry = `support-refund:${refund.metadata.tipamiOrderIssue}:wallet`
         await db.updateTable('ledger_entries').set({ amount_cents: approved - cash + 1 })
           .where('external_reference', '=', walletEntry).execute()
         expect(await checkSettlement()).toMatchObject({ ledger: 'mismatch' })
@@ -2482,6 +2623,8 @@ describe('Stripe destination checkout', () => {
       uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, status: 'CANCELLED', order_type: 'PICKUP',
       total_amount: 1200, currency: 'EUR', tracking_token: 'settled-wh',
     }])
+    if (!orderId)
+      throw new Error('Missing settled order')
     database.seed('payments', [{
       uuid: crypto.randomUUID(), order_id: orderId, transaction_id: intentId, payment_provider: 'stripe',
       method: 'creditCard', amount: 1200, currency: 'EUR', status: 'succeeded',

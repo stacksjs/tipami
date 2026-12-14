@@ -17,6 +17,7 @@ const capturedDestinationPayments = `
   WHERE p.payment_provider = 'stripe' AND p.provider_captured_at IS NOT NULL
     AND p.transaction_id IS NOT NULL AND o.status IN ('PENDING', 'PROCESSING', 'SHIPPED')
     AND COALESCE(o.checkout_wallet_cents, 0) = 0
+    AND NOT EXISTS (SELECT 1 FROM group_orders g WHERE g.id = o.group_order_id AND g.payment_mode = 'split')
     AND ((destination.wallet_credit_cents = 0 AND destination.cash_cents = destination.total_cents)
       OR (destination.wallet_credit_cents IS NULL AND destination.cash_cents IS NULL))
 `

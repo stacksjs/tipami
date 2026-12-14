@@ -1246,7 +1246,7 @@ marketplace:
   destination_settlement_pending: "Stripe heeft de afrekening met de zaak nog niet bevestigd."
   destination_settlement_recheck_unavailable: "De afrekening kon niet worden gecontroleerd. Vernieuw de lijst en probeer het opnieuw."
   wallet_transfers_empty: "Alle overboekingen aan zaken zijn bijgewerkt."
-  wallet_transfers_unavailable: "Overboekingen uit tegoed zijn niet beschikbaar. Vernieuw de pagina om het opnieuw te proberen."
+  wallet_transfers_unavailable: "Overboekingen aan zaken zijn niet beschikbaar. Vernieuw de pagina om het opnieuw te proberen."
   wallet_transfer_proceeds: "Opbrengst voor de zaak"
   wallet_transfer_balance: "Wacht op beschikbaar Stripe-saldo."
   wallet_transfer_confirmation: "Wacht op bevestiging van Stripe."

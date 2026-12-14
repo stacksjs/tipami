@@ -2,7 +2,9 @@ import type { GroupViewer } from './group'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import type { VerifiedGroupPaymentIntent } from '../Payment/group-card'
 import { fullyCaptured, retrieveStripePaymentIntent } from '../Payment/group-card'
-import { orderConnectDestination } from '../Payment/order-connect'
+import { sameGroupMerchant, savedGroupCheckout } from './group-settlement'
+import { destinationIsReady } from '../Payment/merchant-connect'
+import { connectAllocation, orderConnectDestination } from '../Payment/order-connect'
 import { MIN_STRIPE_CHARGE_CENTS, sandboxKeys } from '../Payment/sandbox'
 import { readOrderInput } from './api'
 import { groupPaymentOpen } from './group'
@@ -126,6 +128,11 @@ export async function enableGroupSplitPay(
     if (choices.expectedTotalCents !== undefined && choices.expectedTotalCents !== pricing.totalCents)
       return { ok: false, status: 409, reason: 'The total changed. Review the order before splitting it.' }
 
+    const merchantDestination = await orderConnectDestination(group.slug)
+    if (merchantDestination && (!connectAllocation(pricing, 0)
+      || merchantDestination.country !== (currency === 'usd' ? 'US' : currency === 'eur' ? 'DE' : null)))
+      return { ok: false, status: 409, reason: 'The restaurant cannot receive this payment.' }
+
     // Dish offers belong to the diner who chose the dish. Allocate the remaining
     // order-wide discount, fees and tips without charging inclusive VAT twice.
     const members = [...groupMembers.entries()]
@@ -147,7 +154,7 @@ export async function enableGroupSplitPay(
 
     await db.insertInto('group_checkouts').values({
       group_order_id: Number(group.id),
-      checkout: JSON.stringify(quote.checkout),
+      checkout: JSON.stringify({ ...quote.checkout, merchantDestination }),
       items: JSON.stringify(quote.items),
     } as never).execute()
 
@@ -243,7 +250,7 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
 
   const { host, shares, index, saved } = snapshot
   const own = shares[index]
-  const checkout = JSON.parse(String(saved.checkout)) as SplitQuote['checkout']
+  const { checkout } = savedGroupCheckout(String(saved.checkout))
   const lines = JSON.parse(String(saved.items)) as SplitQuote['items']
   const items = own ? lines.filter(line => line.memberKey === own.member_key).map(line => line.item) : []
   const share = own ? shapeShare(own) : null
@@ -316,6 +323,7 @@ export async function prepareGroupCard(
   actor: { visitorToken: unknown, userId: number | null },
   provider: GroupCardProvider = stripeGroupCard,
   operation: 'resume' | 'cancel' = 'resume',
+  checkDestination = destinationIsReady,
 ): Promise<CardResult> {
   const share = await db.selectFrom('group_order_shares')
     .join('group_orders', 'group_orders.id', '=', 'group_order_shares.group_order_id')
@@ -323,9 +331,9 @@ export async function prepareGroupCard(
     .join('businesses', 'businesses.id', '=', 'group_orders.business_id')
     .where('group_orders.code', '=', code)
     .where('group_order_shares.uuid', '=', shareUuid)
-    .select(['group_order_shares.*', 'businesses.slug', 'group_orders.status as group_status'])
+    .select(['group_order_shares.*', 'businesses.slug', 'group_orders.status as group_status', 'group_checkouts.checkout'])
     .executeTakeFirst() as {
-      slug: string, group_status: string, group_order_id: number, member_key: string, amount_cents: number, currency: string,
+      slug: string, checkout: string, group_status: string, group_order_id: number, member_key: string, amount_cents: number, currency: string,
       status: string, stripe_payment_intent_id: string | null
     } | undefined
   if (!share)
@@ -343,7 +351,14 @@ export async function prepareGroupCard(
     return closed
   const intentId = share.stripe_payment_intent_id
   const cancel = operation === 'cancel'
-  if (!intentId && (cancel || !await groupPaymentOpen(code) || await orderConnectDestination(share.slug)))
+  const { merchantDestination } = savedGroupCheckout(share.checkout)
+  async function merchantReady() {
+    if (!sameGroupMerchant(merchantDestination, await orderConnectDestination(share!.slug)))
+      return false
+    return !merchantDestination || checkDestination(merchantDestination.businessId, merchantDestination.id,
+      merchantDestination.stripeAccountId).catch(() => false)
+  }
+  if (!intentId && (cancel || !await groupPaymentOpen(code) || !await merchantReady()))
     return closed
   const amount = Number(share.amount_cents)
   const currency = share.currency.toLowerCase()
@@ -391,8 +406,10 @@ export async function prepareGroupCard(
   if (cancel || !secret || !['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status))
     return closed
 
+  if (intentId && !await merchantReady())
+    return closed
   return db.transaction(async (): Promise<CardResult> => {
-    if (!await groupPaymentOpen(code) || await orderConnectDestination(share.slug))
+    if (!await groupPaymentOpen(code) || !sameGroupMerchant(merchantDestination, await orderConnectDestination(share.slug)))
       return closed
     const current = await db.selectFrom('group_order_shares').where('uuid', '=', shareUuid)
       .select(['status', 'stripe_payment_intent_id']).executeTakeFirst()

@@ -453,7 +453,7 @@ export async function reconcileOrderIssueRefund(
   attempt: number,
   readOnly = false,
   loadProvider = stripeIssueRefundProvider,
-  loadWalletProvider = stripeWalletTransfers,
+  loadWalletProvider: () => Promise<WalletReversalProvider | null> = stripeWalletTransfers,
 ): Promise<void> {
   const issue = await db.transaction(async () => {
     const current = await findIssue(id)

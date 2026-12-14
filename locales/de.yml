@@ -1246,7 +1246,7 @@ marketplace:
   destination_settlement_pending: "Stripe hat die Abrechnung mit dem Betrieb noch nicht bestätigt."
   destination_settlement_recheck_unavailable: "Die Abrechnung konnte nicht geprüft werden. Aktualisiere die Liste und versuche es erneut."
   wallet_transfers_empty: "Alle Auszahlungen an Betriebe sind auf dem aktuellen Stand."
-  wallet_transfers_unavailable: "Überweisungen aus Guthaben sind nicht verfügbar. Lade die Ansicht erneut."
+  wallet_transfers_unavailable: "Auszahlungen an Betriebe sind nicht verfügbar. Lade die Ansicht erneut."
   wallet_transfer_proceeds: "Erlös für den Betrieb"
   wallet_transfer_balance: "Wartet auf verfügbares Stripe-Guthaben."
   wallet_transfer_confirmation: "Wartet auf Bestätigung durch Stripe."

@@ -125,7 +125,8 @@ export async function boardFor(slug: string, now = new Date()): Promise<Merchant
         ${AWAITING_PAYMENT} AS awaiting_payment,
         destination.id IS NOT NULL AND COALESCE(orders.checkout_wallet_cents, 0) = 0 AND EXISTS (
           SELECT 1 FROM payments p WHERE p.order_id = orders.id AND p.payment_provider = 'stripe'
-            AND p.status = 'processing' AND p.provider_captured_at IS NOT NULL
+            AND p.provider_captured_at IS NOT NULL
+            AND (p.status = 'processing' OR (p.status = 'succeeded' AND destination.transfer_state IS NOT NULL))
         ) AS captured_card_payment,
         box.plan_name AS csa_plan_name, box.feeds AS csa_feeds, box.packing_date AS csa_packing_date
       FROM visible JOIN orders ON orders.id = visible.id

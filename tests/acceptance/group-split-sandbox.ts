@@ -8,6 +8,9 @@ import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
 import { findCancellation } from '../../app/Actions/Order/cancel'
 import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { placePaidGroupOrder, previewOrder } from '../../app/Actions/Order/place'
+import { destinationIsReady } from '../../app/Actions/Payment/merchant-connect'
+import { merchantTransferGroup, orderConnectPayment } from '../../app/Actions/Payment/order-connect'
+import { reconcileWalletTransfer } from '../../app/Actions/Payment/wallet-transfer'
 import { sandboxKeys } from '../../app/Actions/Payment/sandbox'
 import { factory, refreshDatabase } from '../support/database'
 
@@ -170,4 +173,126 @@ for (const currency of ['usd', 'eur']) {
     }
     console.log(`Verified one kitchen ticket and refunded two ${currency} sandbox shares totaling ${totalCents} cents.`)
   }, 90_000)
+}
+
+// Exercise the same two onboarded test restaurants as hosted checkout. Only
+// their sandbox ownership metadata is copied into the disposable database.
+for (const currency of ['usd', 'eur'] as const) {
+  test(`settle and reverse one ${currency} Connect transfer for two separate cards`, async () => {
+    const keys = sandboxKeys()
+    assert(!('reason' in keys) && keys.secret === process.env.STRIPE_SECRET_KEY && process.env.TIPAMI_GROUP_SANDBOX === '1')
+    const { stripe, stacksIdempotencyKey } = await import('@stacksjs/payments')
+    const country = currency === 'usd' ? 'US' : 'DE'
+    const businessSlug = currency === 'usd' ? 'nonna-pia' : 'zur-schwebenden-laterne'
+    const accounts = await stripe.accounts.list({ limit: 100 })
+    const account = accounts.data.find((candidate) => {
+      if (candidate.country !== country || !candidate.payouts_enabled || !candidate.business_profile?.url
+        || !candidate.metadata?.tipamiBusiness || !candidate.metadata.tipamiConnect)
+        return false
+      const site = new URL(candidate.business_profile.url)
+      return (site.hostname === 'tipami.org' || site.hostname.endsWith('.tipami.org')) && site.pathname.split('/').includes(businessSlug)
+    })
+    assert(account?.metadata?.tipamiBusiness && account.metadata.tipamiConnect, 'Missing onboarded Tipami sandbox merchant')
+    const [marketId] = database.seed('markets', [factory.market({
+      slug: country === 'US' ? 'los-angeles' : 'nordrhein-westfalen',
+      currency, country_code: country, tax_mode: country === 'US' ? 'exclusive' : 'inclusive',
+      default_tax_rate: country === 'US' ? 9.5 : 19,
+    })])
+    const [businessId] = database.seed('businesses', [factory.business({
+      uuid: account.metadata.tipamiBusiness, slug: businessSlug, market_id: marketId, is_partner: 1, offers_pickup: 1,
+    })])
+    const [associationId] = database.seed('business_connect_accounts', [{
+      uuid: account.metadata.tipamiConnect, business_id: businessId, country, stripe_account_id: account.id,
+    }])
+    assert(businessId && associationId)
+    assert(await destinationIsReady(businessId, associationId, account.id), 'Verify ownership and capabilities before charging')
+    const [productId] = database.seed('products', [factory.product({ name: 'Dinner', price: 3200, business_id: businessId })])
+    const host = { visitorToken: crypto.randomUUID().replaceAll('-', ''), userId: null }
+    const guest = { visitorToken: crypto.randomUUID().replaceAll('-', ''), userId: null }
+    const started = await startGroupOrder(host, { businessSlug, name: 'Sam' })
+    assert(started.ok)
+    const { code } = started.data
+    for (const [actor, name, quantity] of [[host, 'Sam', 1], [guest, 'Alex', 2]] as const)
+      assert((await putGroupLines(code, actor, { name, lines: [{ productId, quantity }] })).ok)
+    const split = await enableGroupSplitPay(code, host, { fulfilment: 'pickup' })
+    assert(split.ok && split.summary.shares.length === 2)
+    const charges = new Map<string, number>()
+    let transferGroup: string | undefined
+    try {
+      for (const share of split.summary.shares) {
+        const actor = share.memberName === 'Sam' ? host : guest
+        const card = await prepareGroupCard(code, share.uuid, actor)
+        assert(card.ok && card.state === 'ready')
+        // Stripe's immediate-availability sandbox cards fund a real test
+        // balance. The production transfer worker still checks available funds.
+        const intent = await stripe.paymentIntents.confirm(card.intentId, {
+          payment_method: actor === host ? 'pm_card_bypassPending' : 'pm_card_bypassPendingInternational',
+        }, { idempotencyKey: stacksIdempotencyKey('tipami.test.group.confirm', share.uuid) })
+        assert.equal(intent.livemode, false)
+        assert.equal(intent.status, 'succeeded')
+        charges.set(intent.id, share.amountCents)
+        const recovered = await prepareGroupCard(code, share.uuid, actor)
+        assert(recovered.ok && recovered.state === 'paid')
+      }
+      const placed = await placePaidGroupOrder(code, host)
+      assert(placed.ok)
+      const orderId = placed.orderId
+      const plan = await orderConnectPayment(orderId)
+      assert(plan?.uuid && plan.stripe_account_id === account.id && 'splitGroupId' in plan)
+      transferGroup = merchantTransferGroup(plan)
+      assert.equal(plan.merchant_cents, 9600 - (country === 'DE' ? plan.tax_cents : 0))
+      assert.equal((await boardFor(businessSlug))?.active[0]?.awaitingSettlement, true)
+      let state = await reconcileWalletTransfer(orderId)
+      for (let attempt = 0; attempt < 5 && (state === 'awaiting_balance' || state === 'awaiting_confirmation'); attempt++) {
+        await Bun.sleep(2000)
+        state = await reconcileWalletTransfer(orderId)
+      }
+      assert.equal(state, 'settled')
+      assert.equal(await reconcileWalletTransfer(orderId), 'settled')
+      assert.equal((await boardFor(businessSlug))?.active[0]?.awaitingPayment, false)
+      const transfers = await stripe.transfers.list({ transfer_group: transferGroup, limit: 2 })
+      assert.equal(transfers.data.length, 1)
+      const transfer = transfers.data[0]!
+      assert(transfer.livemode === false && transfer.destination === account.id && transfer.metadata.tipamiConnectOrder === plan.uuid)
+      assert((await advanceOrder(orderId, 'CANCELLED')).ok)
+      const cancellation = await findCancellation('order_id', orderId)
+      assert(cancellation)
+      const record = database.connection().query<{ uuid: string }, [number]>('SELECT uuid FROM delivery_cancellations WHERE id = ?').get(cancellation.id)
+      assert(record?.uuid)
+      for (let attempt = 0; attempt < 6; attempt++) {
+        await reconcileOrderCancellation(cancellation.id, attempt)
+        if ((await findCancellation('order_id', orderId))?.payment_state !== 'pending')
+          break
+        await Bun.sleep(2000)
+      }
+      assert.equal((await findCancellation('order_id', orderId))?.payment_state, 'refunded')
+      const reversed = await stripe.transfers.retrieve(transfer.id)
+      assert(reversed.reversed && reversed.amount_reversed === transfer.amount)
+      assert.equal((await stripe.transfers.listReversals(transfer.id)).data.length, 1)
+      for (const [id, amount] of charges) {
+        const refunds = await stripe.refunds.list({ payment_intent: id })
+        assert.equal(refunds.data.length, 1)
+        const refund = refunds.data[0]!
+        assert(refund.metadata?.tipamiCancellationId === record.uuid && refund.amount === amount && refund.status === 'succeeded')
+        charges.delete(id)
+      }
+      console.log(`Verified ${currency} group transfer of ${plan.merchant_cents} merchant cents, one full reversal and two diner refunds.`)
+      transferGroup = undefined
+    }
+    finally {
+      // If an assertion interrupted the journey, return only this run's
+      // remaining sandbox funds. Never let cleanup satisfy a test assertion.
+      if (transferGroup) {
+        const transfers = await stripe.transfers.list({ transfer_group: transferGroup, limit: 2 })
+        for (const transfer of transfers.data) {
+          if (!transfer.livemode && transfer.destination === account.id && !transfer.reversed)
+            await stripe.transfers.createReversal(transfer.id, {}, { idempotencyKey: stacksIdempotencyKey('tipami.test.group.reverse', transfer.id) })
+        }
+      }
+      for (const id of charges.keys()) {
+        if (!(await stripe.refunds.list({ payment_intent: id })).data.length)
+          await stripe.refunds.create({ payment_intent: id }, { idempotencyKey: stacksIdempotencyKey('tipami.test.group.refund', id) })
+      }
+    }
+  }, 150_000)
 }

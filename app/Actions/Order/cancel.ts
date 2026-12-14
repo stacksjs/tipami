@@ -3,7 +3,7 @@ import { storeJob } from '@stacksjs/queue/utils'
 import { restoreOrderLoyaltyReward } from '../Loyalty/order-redemptions'
 import { releaseOrderWalletCredit } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
-import { isWalletTransferPlan, orderConnectPayment } from '../Payment/order-connect'
+import { isSeparateTransferPlan, orderConnectPayment } from '../Payment/order-connect'
 import { publishTrackingChange } from './tracking-stream'
 
 export type CancellationPaymentState = 'none' | 'pending' | 'refunded' | 'review'
@@ -76,7 +76,7 @@ export async function recordOrderCancellation(
 
   const payment = await db.selectFrom('payments').where('order_id', '=', orderId).select('id').executeTakeFirst()
   const plan = await orderConnectPayment(orderId)
-  const merchantTransfer = plan && isWalletTransferPlan(plan) && (plan.transfer_started_at || plan.stripe_transfer_id)
+  const merchantTransfer = plan && isSeparateTransferPlan(plan) && (plan.transfer_started_at || plan.stripe_transfer_id)
   const paymentState = payment || merchantTransfer ? 'pending' : 'none'
   const cancellation = await db.insertInto('delivery_cancellations').values({
     uuid: crypto.randomUUID(),
