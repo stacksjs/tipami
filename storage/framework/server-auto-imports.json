@@ -94,6 +94,7 @@
     "GdprRequest": true,
     "GenerateStoragePreviewJob": true,
     "GiftCard": true,
+    "GroupCheckout": true,
     "GroupOrder": true,
     "GroupOrderLine": true,
     "HandoverRecovery": true,

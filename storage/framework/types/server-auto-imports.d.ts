@@ -121,6 +121,7 @@ declare global {
   const DineShareRefund: typeof import('../../../app/Models/DineShareRefund')['default']
   const DineTabShare: typeof import('../../../app/Models/DineTabShare')['default']
   const Favorite: typeof import('../../../app/Models/Favorite')['default']
+  const GroupCheckout: typeof import('../../../app/Models/GroupCheckout')['default']
   const GroupOrder: typeof import('../../../app/Models/GroupOrder')['default']
   const GroupOrderLine: typeof import('../../../app/Models/GroupOrderLine')['default']
   const HandoverRecovery: typeof import('../../../app/Models/HandoverRecovery')['default']

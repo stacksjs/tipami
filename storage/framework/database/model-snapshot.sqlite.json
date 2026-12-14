@@ -16245,14 +16245,6 @@
         ],
         "indexes": [
           {
-            "name": "categorizables_type_slug_unique",
-            "columns": [
-              "categorizable_type",
-              "slug"
-            ],
-            "type": "unique"
-          },
-          {
             "name": "categorizables_owner_slug_unique",
             "columns": [
               "categorizable_type",
@@ -23513,10 +23505,78 @@
             "type": "unique"
           }
         ]
+      },
+      {
+        "table": "group_checkouts",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "group_order_id",
+            "type": "bigint",
+            "isPrimaryKey": false,
+            "isUnique": true,
+            "isNullable": false,
+            "hasDefault": false,
+            "references": {
+              "table": "group_orders",
+              "column": "id",
+              "onDelete": "restrict"
+            }
+          },
+          {
+            "name": "checkout",
+            "type": "text",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "items",
+            "type": "text",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "UTC_TIMESTAMP"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "group_checkouts_group_order_id_unique",
+            "columns": [
+              "group_order_id"
+            ],
+            "type": "unique"
+          }
+        ]
       }
     ]
   },
-  "hash": "3e5b142833f913cbbbbbd0afaaa35bfe49865f63d80234905f91b422c286630d",
+  "hash": "aabf8f4f7d415229969f668b8b74d7892779527f2af20e57e76796b3b46a712f",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-13T02:43:22.503Z"
+  "updatedAt": "2026-12-14T01:35:42.237Z"
 }
