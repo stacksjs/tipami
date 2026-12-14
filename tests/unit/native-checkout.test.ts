@@ -34,6 +34,20 @@ function hostFixture() {
   }
 }
 
+test('a group placed while offline clears its basket on restart and leaves a newer invitation intact', async () => {
+  const host = hostFixture()
+  const reopen = () => nativeCheckout(createNativeApi(host, 'https://tipami.example'), host, 'a-shop')
+  const checkout = reopen()
+  const group = { code: 'my-group', name: 'Sam' }
+  const basket = [{ ...draft.lines[0]!, key: 'pizza', name: 'Pizza', labels: [], unitCents: 900 }]
+  await checkout.saveGroup(group)
+  await checkout.saveBasket(basket)
+  await reopen().completeGroup('earlier-group')
+  expect(await reopen().read()).toMatchObject({ group, basket })
+  await reopen().completeGroup(group.code)
+  expect(await reopen().read()).toMatchObject({ group: null, basket: [] })
+})
+
 test('a lost rescue response reuses the saved attempt after reopening the native place', async () => {
   const host = hostFixture()
   const keys: string[] = []

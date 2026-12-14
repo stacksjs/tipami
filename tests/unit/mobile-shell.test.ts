@@ -5021,6 +5021,7 @@ describe('native group orders', () => {
     const host = { secureStorage: { get: (key: string) => stored[key] ?? null } }
     expect((await nativeCheckout(createNativeApi(host, origin), host, slug).read()).group).toEqual({ code, name: 'Ada' })
     const quotes: any[] = []
+    const splits: any[] = []
     let groupResponse: 'unavailable' | 'guest' | 'expired' | 'locked' = 'unavailable'
     const checkout = mountNativeScreen(await screens(), 'Checkout', {
       appURL: origin,
@@ -5038,8 +5039,14 @@ describe('native group orders', () => {
         if (path.startsWith(`/api/groups/${code}?`)) {
           if (groupResponse === 'unavailable')
             return status(503)
-          return { data: view({ viewer: groupResponse === 'guest' ? 'Ben' : 'Ada', ada: 1, ben: 2, status: groupResponse === 'expired' ? 'expired' : 'locked' }) }
+          return { data: { splitAvailable: true, ...view({ viewer: groupResponse === 'guest' ? 'Ben' : 'Ada', ada: 1, ben: 2, status: groupResponse === 'expired' ? 'expired' : 'locked' }) } }
         }
+        if (path === '/api/groups/' + code + '/split') {
+          splits.push(JSON.parse(String(request.body)))
+          return status(503)
+        }
+        if (path === '/api/groups/' + code + '/split/mine')
+          return { data: { isHost: true, businessSlug: slug, status: 'locked' } }
         if (path === '/api/orders/quote') {
           quotes.push(JSON.parse(String(request.body)))
           return { data: { subtotalCents: 2700, totalCents: 2700, discountCents: 0 } }
@@ -5070,11 +5077,99 @@ describe('native group orders', () => {
       checkout.press(checkout.byTestID('native-quote-order')!)
       await checkout.waitFor(() => quotes.length === 1, 'the group is quoted')
       expect(quotes[0]).toMatchObject({ businessSlug: slug, fulfilment: 'pickup', groupCode: code, lines: [] })
+      await checkout.waitFor(() => shown(checkout, 'native-group-split'), 'the host can choose separate payments')
+      checkout.press(checkout.byTestID('native-group-split')!)
+      await checkout.waitFor(() => splits.length === 1, 'the host freezes the reviewed basket')
+      await checkout.waitFor(() => checkout.replaced.includes('/places/' + slug + '?group=' + code), 'recover the saved bill after a lost lock response')
+      expect(splits).toHaveLength(1)
+      expect(splits[0]).toMatchObject({ groupCode: code, fulfilment: 'pickup', expectedTotalCents: 2700, lines: [] })
     }
     finally {
       checkout.unmount()
     }
   }, 45_000)
+
+  for (const [viewer, locale, included] of [
+    ['Ben', 'en', 'Tax included'],
+    ['Ben', 'de', 'Enthaltene Steuer'],
+    ['Ben', 'nl', 'Inclusief belasting'],
+    ['Ada', 'en', 'Tax included'],
+  ] as const) {
+    test(`a locked bill resumes only ${viewer}'s share in ${locale} and reserves placement for the host`, async () => {
+      const host = viewer === 'Ada'
+      let paid = host
+      let placed = false
+      let opened = ''
+      const base = '/api/groups/' + code
+      const screen = mountNativeScreen(await screens(), 'Place', {
+        appURL: origin, apiBase: origin, params: { slug, group: code }, sessionTokenKey: sessionKey, capabilities: ['browser', 'crypto'],
+        snapshots: { 'tipami-language': locale },
+        secureStorage: { [sessionKey]: 'group-share-fixture', 'tipami.visitor': 'groupsharefixture' },
+        native(module, method, args) {
+          if (module === 'SecureStorage' && method === 'get')
+            return screen.secureStorage[String(args[0])] ?? null
+          if (module === 'Crypto' && method === 'randomUUID')
+            return '12345678-1234-1234-1234-123456789abc'
+          if (module === 'Browser' && method === 'open') {
+            opened = String(args[0])
+            return { cancelled: false }
+          }
+        },
+        api(path, request) {
+          if (path.endsWith('/menu'))
+            return menu
+          if (path === '/api/businesses/' + slug)
+            return detail
+          if (path.startsWith(base + '?'))
+            return { data: { ...view({ viewer, status: placed ? 'ordered' : 'locked', ada: 1, ben: 1, myName: viewer }), split: true } }
+          if (path === base + '/split/mine') {
+            const status = paid ? 'paid' : 'pending'
+            return { data: {
+              isHost: host, businessSlug: slug, status: placed ? 'ordered' : 'locked', hasCard: Boolean(opened),
+              share: { status, uuid: 'own', amountCents: 950, feeShareCents: 50, currency: 'eur' },
+              placeBy: '2026-12-17T12:00:00.000Z', timeZone: 'Europe/Berlin', includedTaxCents: 65, items: [{ name: 'Pizza', quantity: 1, totalCents: 900 }],
+              diners: [{ name: viewer, mine: true, status }, { name: host ? 'Ben' : 'Ada', mine: false, status: 'paid' }],
+              receipt: paid ? { reference: 'own-receipt' } : null,
+              checkout: host ? { currency: 'eur', pricing: { totalCents: 1900 } } : undefined,
+            } }
+          }
+          if (path === base + '/split/own/native')
+            return { data: { state: 'payment', path: '/payment/native#own.' + 'a'.repeat(43) } }
+          if (path === base + '/split/own/card') {
+            paid = JSON.parse(String(request.body)).verify === true
+            return { data: { paid } }
+          }
+          if (path === base + '/split/place') {
+            placed = true
+            return { data: { trackingToken: 'host-track' } }
+          }
+          return { data: [] }
+        },
+      })
+      try {
+        await screen.waitFor(() => shown(screen, 'native-group-bill'), 'the private bill loads')
+        expect(screen.texts().some(text => text.includes(included))).toBe(true)
+        expect(screen.byTestID('native-share-deadline')?.children.join('')).toContain(locale === 'en' ? '1:00' : '13:00')
+        expect(hiddenWithin(screen, screen.byTestID('native-review-checkout')!)).toBe(true)
+        expect(hiddenWithin(screen, screen.byTestID('native-group-lock')!)).toBe(true)
+        if (!host) {
+          screen.press(screen.byTestID('native-share-pay')!)
+          await screen.waitFor(() => !hiddenWithin(screen, screen.byTestID('native-share-receipt')!), 'the server confirms after browser return')
+          expect(opened).toBe(origin + (locale === 'en' ? '' : '/' + locale) + '/payment/native?return=12345678123412341234123456789abc#own.' + 'a'.repeat(43))
+          expect(!hiddenWithin(screen, screen.byTestID('native-share-place')!)).toBe(false)
+          expect(!hiddenWithin(screen, screen.byTestID('native-share-track')!)).toBe(false)
+        }
+        else {
+          expect(!hiddenWithin(screen, screen.byTestID('native-share-place')!)).toBe(true)
+          screen.press(screen.byTestID('native-share-place')!)
+          await screen.waitFor(() => placed && screen.opened.includes('/track?code=host-track'), 'the host sends one ticket and opens tracking')
+        }
+      }
+      finally {
+        screen.unmount()
+      }
+    }, 45_000)
+  }
 
   test('a tipami:// group link joins the group as a guest, whose basket becomes their part of it', async () => {
     const sentLines: any[] = []

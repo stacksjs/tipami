@@ -408,6 +408,25 @@ describe('checking a group out', () => {
     expect(calls).toEqual([null, 'pi_ana', 'pi_ana', 'pi_ana'])
   })
 
+  test('a scheduled split expires at the preparation cutoff even when the invitation has hours left', async () => {
+    const { code, businessId } = await filled()
+    database.connection().query('UPDATE businesses SET prep_time_minutes = 25, busy_prep_bump_minutes = 5 WHERE id = ?').run(businessId)
+    database.seed('business_hours', Array.from({ length: 7 }, (_, day) => ({
+      uuid: crypto.randomUUID(), business_id: businessId, day_of_week: day, opens_at: 0, closes_at: 1440, is_closed: 0,
+    })))
+    const quarterHour = 15 * 60_000
+    const slot = (Math.ceil(Date.now() / quarterHour) + 4) * quarterHour
+    const cutoff = slot - 30 * 60_000
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup', scheduledFor: new Date(slot).toISOString() })
+    expect(split.ok).toBe(true)
+    expect(await myGroupCheckout(code, ANA)).toMatchObject({ data: { placeBy: new Date(cutoff).toISOString() } })
+    expect(await readGroupOrder(code, 'a-shop', ANA, cutoff - 1)).toMatchObject({ data: { status: 'locked' } })
+    expect(await readGroupOrder(code, 'a-shop', ANA, cutoff + 1)).toMatchObject({ data: { status: 'expired' } })
+    expect((await runMarketplaceHousekeeping(new Date(cutoff - 1))).expiredGroupOrders).toBe(0)
+    expect((await runMarketplaceHousekeeping(new Date(cutoff + 1))).expiredGroupOrders).toBe(1)
+    expect(await myGroupCheckout(code, ANA)).toMatchObject({ data: { status: 'cancelled', share: { status: 'cancelled' } } })
+  })
+
   test('housekeeping closes expired splits before returning cards, even after a missed confirmation', async () => {
     const { code } = await filled()
     const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup' })

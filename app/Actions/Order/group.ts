@@ -100,7 +100,7 @@ export interface GroupMemberView {
 
 export interface GroupView {
   code: string
-  /** 'expired' is an open or locked group whose day has passed. */
+  /** 'expired' means the invitation or the scheduled preparation window has closed. */
   status: 'open' | 'locked' | 'ordered' | 'cancelled' | 'expired'
   hostName: string
   isHost: boolean
@@ -123,6 +123,7 @@ export interface GroupRefusal { ok: false, status: 401 | 403 | 404 | 409 | 422 |
 export type GroupAnswer<T = GroupView> = { ok: true, data: T } | GroupRefusal
 
 interface GroupRow {
+  placeBy?: string | null
   id: number
   code: string
   host_name: string
@@ -172,8 +173,13 @@ function instant(value: unknown): number {
   return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(text) ? text : `${text.replace(' ', 'T')}Z`)
 }
 
+export function groupDeadline(createdAt: string, placeBy: number | null): number {
+  const expires = instant(createdAt) + GROUP_LIFETIME_MS
+  return placeBy === null ? expires : Math.min(expires, placeBy)
+}
+
 function expiresAt(group: GroupRow): number {
-  return instant(group.created_at) + GROUP_LIFETIME_MS
+  return groupDeadline(group.created_at, group.placeBy ? instant(group.placeBy) : null)
 }
 
 function statusOf(group: GroupRow, now: number): GroupView['status'] {
@@ -197,6 +203,12 @@ async function groupByCode(code: unknown): Promise<GroupRow | null> {
     return null
 
   const group = await db.selectFrom('group_orders').where('code', '=', wanted).selectAll().executeTakeFirst() as GroupRow | undefined
+  if (group?.payment_mode === 'split' && group.status === 'locked') {
+    const saved = await db.selectFrom('group_checkouts').where('group_order_id', '=', Number(group.id))
+      .select(['checkout']).executeTakeFirst()
+    if (saved)
+      group.placeBy = JSON.parse(String(saved.checkout)).placeBy
+  }
   return group ?? null
 }
 

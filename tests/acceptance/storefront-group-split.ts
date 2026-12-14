@@ -4,6 +4,9 @@ import { advanceOrder } from '../../app/Actions/Merchant/board'
 import { findCancellation } from '../../app/Actions/Order/cancel'
 import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { sandboxKeys } from '../../app/Actions/Payment/sandbox'
+import { createNativeApi } from '../../resources/functions/native-api'
+import { nativeCheckout } from '../../resources/lib/native-checkout'
+import { nativePaymentReturnPath } from '../../resources/lib/native-payment-return'
 import { Cdp, click, launch, waitFor, type LaunchedChrome } from '@stacksjs/testing/browser'
 
 assert.equal(process.env.TIPAMI_GROUP_SANDBOX, '1')
@@ -17,7 +20,7 @@ assert.equal(site.hostname, '127.0.0.1')
 
 // Stripe owns the cross-origin frame. Use the accessible labels Chrome exposes
 // and keyboard input so Stripe validates, tokenizes and confirms both cards.
-async function fillCard(browser: LaunchedChrome) {
+async function fillCard(browser: LaunchedChrome, receipt = '[data-share-receipt]') {
   const page = browser.cdp
   await waitFor(() => page.evaluate("!!document.querySelector('[data-payment-order] button.storefront-cta:enabled')"), 30_000)
   const { root } = await page.send('DOM.getDocument')
@@ -57,7 +60,7 @@ async function fillCard(browser: LaunchedChrome) {
   }
   console.log('Card fields validated')
   await click(page, '[data-payment-order] button.storefront-cta')
-  await waitFor(() => page.evaluate("!!document.querySelector('[data-share-receipt]')"), 30_000)
+  await waitFor(() => page.evaluate(`!!document.querySelector('${receipt}')`), 30_000)
 }
 
 async function cancelAndVerify(database: Database, groupId: number) {
@@ -85,7 +88,23 @@ async function cancelAndVerify(database: Database, groupId: number) {
   console.log('Verified one ticket and two full sandbox refunds.')
 }
 
-async function verifySplit(origin: string) {
+async function verifySplit(origin: string, native = false) {
+  const storage = new Map<string, string>()
+  const device = {
+    crypto: { randomUUID: async () => crypto.randomUUID() },
+    secureStorage: {
+      get: (key: string) => storage.get(key),
+      set: (key: string, value: string) => storage.set(key, value),
+      setIfAbsent(key: string, value: string) {
+        if (storage.has(key))
+          return false
+        storage.set(key, value)
+        return true
+      },
+    },
+  }
+  const restart = () => createNativeApi(device, origin)
+  const app = nativeCheckout(restart(), device, 'nonna-pia')
   let groupId = 0
 
   const options = { shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 720, mobile: true } }
@@ -109,11 +128,23 @@ async function verifySplit(origin: string) {
     await waitFor(() => cdp.evaluate(`document.querySelector('${checkout}')?.disabled === false`), 10_000)
     guest = await launch(options)
     const visitor = guest.cdp
-    await visitor.send('Page.navigate', { url: invitation })
-    await click(visitor, '#group-member-name')
-    await visitor.send('Input.insertText', { text: 'Sam' })
-    await click(visitor, '[data-group-sheet] form button[type=submit]')
-    await click(visitor, 'button[aria-label="Add Bread and Oil"]')
+    const groupCode = new URL(invitation).searchParams.get('group')
+    assert(groupCode)
+    const api = '/api/groups/' + groupCode
+    const mine = async () => (await restart().send(api + '/split/mine')).body.data
+    if (native) {
+      const group = await app.send(api + '?business=nonna-pia')
+      const productId = group.body.data.members[0].lines[0].productId
+      const joined = await app.send(api + '/lines', 'POST', { name: 'Sam', lines: [{ productId, quantity: 1 }] })
+      assert.equal(joined.status, 200)
+    }
+    else {
+      await visitor.send('Page.navigate', { url: invitation })
+      await click(visitor, '#group-member-name')
+      await visitor.send('Input.insertText', { text: 'Sam' })
+      await click(visitor, '[data-group-sheet] form button[type=submit]')
+      await click(visitor, 'button[aria-label="Add Bread and Oil"]')
+    }
     await waitFor(() => cdp.evaluate(`document.querySelector('[data-group-lines]')?.innerText.includes('Sam')`),
       15_000, { label: 'The host receives the guest’s dish' })
     await click(cdp, checkout)
@@ -121,20 +152,44 @@ async function verifySplit(origin: string) {
     await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-checkout-step=checkout]')?.offsetWidth)`), 10_000)
     await click(cdp, { selector: '[data-checkout-step=checkout] .segmented button > span', text: 'Pickup' })
     await click(cdp, { selector: '.time-card-title', text: 'Schedule' })
+    // Both diners need time to enter a card before the kitchen starts preparation.
+    await click(cdp, '.day-chips .day-chip:nth-of-type(2)')
+    await waitFor(() => cdp.evaluate(`document.querySelector('.day-chip:nth-of-type(2)')?.getAttribute('aria-pressed') === 'true'`), 10_000)
     await click(cdp, '.schedule-window:first-of-type')
     await click(cdp, '.schedule-windows ~ button.storefront-cta')
     await click(cdp, '[data-group-split]:enabled')
-    await waitFor(() => visitor.evaluate("!!document.querySelector('[data-group-banner] a[href*=payment]')"), 15_000)
-    await click(visitor, '[data-group-banner] a[href*=payment]')
-    const groupCode = new URL(invitation).searchParams.get('group')
-    assert(groupCode)
+    if (!native) {
+      await waitFor(() => visitor.evaluate("!!document.querySelector('[data-group-banner] a[href*=payment]')"), 15_000)
+      await click(visitor, '[data-group-banner] a[href*=payment]')
+    }
     const group = database.query<{ id: number }, [string]>('SELECT id FROM group_orders WHERE code = ?').get(groupCode)
     assert(group)
     groupId = group.id
-    for (const page of [cdp, visitor]) {
+    const web = native ? [cdp] : [cdp, visitor]
+    for (const page of web) {
+      await waitFor(() => page.evaluate("!!document.querySelector('[data-group-deadline]')?.innerText.includes('place the order by')"), 10_000)
       await click(page, '[data-share-pay]')
       await waitFor(() => page.evaluate("!!document.querySelector('[data-card-element] iframe')"), 30_000)
       assert.equal(await page.evaluate('document.documentElement.scrollWidth'), 320)
+    }
+    async function openShare() {
+      const bill = await mine()
+      assert(!bill.isHost && !bill.checkout && !bill.trackingToken)
+      const path = api + '/split/' + bill.share.uuid
+      const link = await app.send(path + '/native', 'POST')
+      assert.equal(link.status, 200)
+      const target = await app.groupPaymentBrowserPath(link.body.data.path, groupCode!)
+      await visitor.send('Page.navigate', { url: origin + target })
+      await waitFor(() => visitor.evaluate("!!document.querySelector('[data-card-element] iframe')"), 30_000)
+      assert.equal(await visitor.evaluate('location.hash'), '')
+      return path
+    }
+    if (native) {
+      const first = await openShare()
+      await visitor.send('Page.navigate', { url: 'about:blank' })
+      const stopped = await app.send(first + '/card', 'POST', { cancel: true })
+      assert.equal(stopped.body.data.canceled, true)
+      assert.notEqual(await openShare(), first)
     }
     await fillCard(browser)
     assert.equal(await cdp.evaluate("!!document.querySelector('[data-place-group]')"), false)
@@ -142,26 +197,44 @@ async function verifySplit(origin: string) {
     const intents = () => database.query<{ stripe_payment_intent_id: string }, [number]>('SELECT stripe_payment_intent_id FROM group_order_shares WHERE group_order_id = ? ORDER BY id').all(groupId).map(row => row.stripe_payment_intent_id)
     const initial = intents()
     assert(initial.length === 2 && initial.every(Boolean) && new Set(initial).size === 2)
-    const previous = (await visitor.send('Page.getFrameTree')).frameTree.frame.loaderId
-    await visitor.send('Page.reload', { loaderId: previous })
-    await waitFor(async () => {
-      const current = (await visitor.send('Page.getFrameTree')).frameTree.frame.loaderId
-      return Boolean(current && current !== previous)
-    }, 30_000, { label: 'Guest committed the new document' })
-    await waitFor(() => visitor.evaluate("document.readyState === 'complete' && !!document.querySelector('[data-card-element] iframe')"), 30_000)
-    await fillCard(guest)
+    if (native) {
+      await visitor.send('Page.navigate', { url: 'about:blank' })
+      await openShare()
+      await fillCard(guest, 'a.storefront-cta[href^="tipami://payment-return"]')
+      const callback = await visitor.evaluate<string>('document.querySelector("a.storefront-cta").href')
+      const ref = new URL(callback).searchParams.get('ref')!
+      assert.equal(await nativePaymentReturnPath(restart(), device, ref), '/places/nonna-pia?group=' + groupCode)
+      assert.equal((await mine()).share.status, 'paid')
+      assert.equal((await app.send(api + '/split/place', 'POST')).ok, false)
+    }
+    else {
+      const previous = (await visitor.send('Page.getFrameTree')).frameTree.frame.loaderId
+      await visitor.send('Page.reload', { loaderId: previous })
+      await waitFor(async () => {
+        const current = (await visitor.send('Page.getFrameTree')).frameTree.frame.loaderId
+        return Boolean(current && current !== previous)
+      }, 30_000, { label: 'Guest committed the new document' })
+      await waitFor(() => visitor.evaluate("document.readyState === 'complete' && !!document.querySelector('[data-card-element] iframe')"), 30_000)
+      await fillCard(guest)
+    }
     assert(initial.every((id, i) => id === intents()[i]))
     assert.equal(await visitor.evaluate("!!document.querySelector('[data-place-group]')"), false)
     await click(cdp, '[data-place-group]', { timeoutMs: 20_000 })
-    for (const page of [cdp, visitor]) {
+    for (const page of web) {
       await waitFor(() => page.evaluate("!!document.querySelector('[data-group-ordered]')"), 20_000)
       assert.equal(await page.evaluate("!!document.querySelector('a[href^=\"/track?\"]')"), page === cdp)
     }
     await cancelAndVerify(database, groupId)
-    for (const page of [cdp, visitor]) {
+    for (const page of web) {
       await waitFor(() => page.evaluate(`document.querySelector('[data-share-receipt]')?.innerText.includes('Refunded')
         && document.querySelectorAll('[data-group-bill] section:last-of-type li').length === 2
         && [...document.querySelectorAll('[data-group-bill] section:last-of-type li')].every(row => row.innerText.includes('Refunded'))`), 20_000)
+    }
+    if (native) {
+      const bill = await mine()
+      assert.equal(bill.receipt.refundedCents, bill.share.amountCents)
+      assert.equal(bill.trackingToken, null)
+      console.log('Native guest canceled, resumed, paid and recovered the refunded receipt.')
     }
     console.log('Both diners recovered receipts at 320px. Only the host placed and tracked the order.')
   }
@@ -194,3 +267,4 @@ async function cleanUpCards(groupId: number) {
 }
 
 await verifySplit(site.origin)
+await verifySplit(site.origin, true)

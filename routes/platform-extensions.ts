@@ -25,7 +25,7 @@ import { saveBusinessStory } from '../app/Actions/Merchant/story'
 import { courierOfferPushConfigured, registerPushDevice, unregisterPushDevice } from '../app/Actions/Notify/dispatch'
 import { sandboxKeys } from '../app/Actions/Payment/sandbox'
 import { placePaidGroupOrder } from '../app/Actions/Order/place'
-import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, prepareGroupCard } from '../app/Actions/Order/group-split'
+import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, nativeGroupCard, prepareGroupCard } from '../app/Actions/Order/group-split'
 import { recheckOrderIssueRefund } from '../app/Actions/Order/issue-refund'
 import { decideAdminOrderIssue, listOrderIssues, openAdminOrderIssues, reportOrderIssue } from '../app/Actions/Order/issues'
 import { buyerKitchenThread, merchantKitchenThread, sendBuyerKitchenMessage, sendMerchantKitchenMessage } from '../app/Actions/Order/merchant-messages'
@@ -1049,16 +1049,22 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       : Response.json({ message: result.reason }, { status: result.status, headers })
   })
 
+  route.post('/groups/{code}/split/{uuid}/native', async (request: any) => {
+    const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+    const { status, ...result } = await nativeGroupCard(String(request.getParam('code')), String(request.getParam('uuid')), actor)
+    return Response.json(result, { status, headers: { 'Cache-Control': 'private, no-store' } })
+  }).rateLimit(20, 'minute')
+
   route.post('/groups/{code}/split/{uuid}/card', async (request: any) => {
     const code = String(request.getParam('code'))
     const uuid = String(request.getParam('uuid'))
     const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
     const body = await readJsonBody(request)
     const headers = { 'Cache-Control': 'private, no-store' }
-    const card = await prepareGroupCard(code, uuid, actor, undefined, body?.cancel === true ? 'cancel' : 'resume')
+    const card = await prepareGroupCard(code, uuid, actor, undefined, body?.cancel === true ? 'cancel' : body?.verify === true ? 'verify' : 'resume')
     if (!card.ok)
       return Response.json({ message: card.reason }, { status: card.status, headers })
-    if (card.state !== 'ready')
+    if (card.state !== 'ready' || body?.verify === true)
       return Response.json({ data: { configured: false, paid: card.state === 'paid', processing: card.state === 'processing', canceled: card.state === 'canceled' } }, { headers })
     const keys = sandboxKeys()
     if ('reason' in keys)

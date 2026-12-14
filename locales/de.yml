@@ -2051,6 +2051,8 @@ rating:
   tag_poor_packaging: "Schlecht verpackt"
   tag_long_wait: "Lange Wartezeit"
 group_order:
+  place_by: "Die Bestellung muss bis zu diesem Zeitpunkt aufgegeben werden"
+  payment_closed: "Die Zahlungsfrist ist abgelaufen. Bereits bezahlte Anteile werden erstattet."
   split: "Nach Gerichten aufteilen"
   freeze: "Der Warenkorb wird gesperrt. Alle zahlen ihre Gerichte und anteilige Extras. Sobald alle bezahlt haben, bestellst du."
   cards_only: "Wähle Karte und entferne Guthaben und Prämien zum Aufteilen."

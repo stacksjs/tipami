@@ -26,7 +26,7 @@ for (const currency of ['usd', 'eur']) {
     })])
     const businessSlug = 'group-lunch'
     const [businessId] = database.seed('businesses', [factory.business({
-      slug: businessSlug, is_partner: 1, offers_pickup: 1, market_id: marketId,
+      slug: businessSlug, is_partner: 1, offers_pickup: 1, market_id: marketId, prep_time_minutes: 25,
     })])
     const [dish] = database.seed('products', [factory.product({ name: 'Soup', price: 701, business_id: businessId })])
     const host = { visitorToken: crypto.randomUUID().replaceAll('-', ''), userId: null }
@@ -126,7 +126,19 @@ for (const currency of ['usd', 'eur']) {
       const expired = abandoned.data.code
       for (const [viewer, name] of [[host, 'Sam'], [guest, 'Alex']] as const)
         assert((await putGroupLines(expired, viewer, { name, lines: [{ productId: dish, quantity: 1 }] })).ok)
-      const abandonedSplit = await enableGroupSplitPay(expired, host, { fulfilment: 'pickup' })
+      // Exercise both exit paths with real Stripe test cards. The scheduled
+      // pickup expires at prep time, long before the invitation's day ends.
+      const interval = 15 * 60_000
+      const slot = (Math.ceil(Date.now() / interval) + 4) * interval
+      const scheduled = currency === 'usd'
+      if (scheduled) {
+        database.seed('business_hours', Array.from({ length: 7 }, (_, day) => ({
+          uuid: crypto.randomUUID(), business_id: businessId, day_of_week: day, opens_at: 0, closes_at: 1440, is_closed: 0,
+        })))
+      }
+      const abandonedSplit = await enableGroupSplitPay(expired, host, {
+        fulfilment: 'pickup', scheduledFor: scheduled ? new Date(slot).toISOString() : null,
+      })
       assert(abandonedSplit.ok)
       const unused = abandonedSplit.summary.shares.find(s => s.memberName === 'Sam')!
       const paid = abandonedSplit.summary.shares.find(s => s.memberName === 'Alex')!
@@ -138,8 +150,9 @@ for (const currency of ['usd', 'eur']) {
       })
       assert.equal(captured.status, 'succeeded')
       charges.set(captured.id, paid.amountCents)
-      database.connection().query("UPDATE group_orders SET created_at = '2020-01-01' WHERE code = ?").run(expired)
-      assert.equal((await runMarketplaceHousekeeping()).expiredGroupOrders, 1)
+      const expiry = scheduled ? slot - 25 * 60_000 : Date.parse(abandoned.data.expiresAt)
+      assert.equal((await runMarketplaceHousekeeping(new Date(expiry - 1000))).expiredGroupOrders, 0)
+      assert.equal((await runMarketplaceHousekeeping(new Date(expiry + 1000))).expiredGroupOrders, 1)
       assert.deepEqual(await reconcileAbandonedGroupCards(), { cancelled: 1, refunded: 1, unresolved: 0 })
       assert.deepEqual(await reconcileAbandonedGroupCards(), { cancelled: 0, refunded: 0, unresolved: 0 })
       assert.equal((await stripe.paymentIntents.retrieve(pendingCard.intentId)).status, 'canceled')

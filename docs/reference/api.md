@@ -50,7 +50,8 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts`). Every endpoint calls 
 | `POST /api/groups/{code}/split` | Host | Lock dishes and checkout choices against the reviewed total |
 | `GET /api/groups/{code}/split` | Host | Read all shares and the outstanding balance |
 | `GET /api/groups/{code}/split/mine` | Participant | Read personal items, amount, receipt and group progress. Only the host sees checkout details and tracking |
-| `POST /api/groups/{code}/split/{uuid}/card` | Share owner | Start or resume the bound sandbox payment. Send `{"cancel":true}` to cancel an unused setup |
+| `POST /api/groups/{code}/split/{uuid}/card` | Share owner | Start or resume the bound sandbox payment. Send `{"cancel":true}` to cancel an unused setup or `{"verify":true}` to check an existing payment without starting one |
+| `POST /api/groups/{code}/split/{uuid}/native` | Share owner | Open this share in the system browser using a signed link valid for 30 minutes. Canceling a card setup retires the link |
 | `POST /api/groups/{code}/split/{uuid}/paid` | Share owner | Verify a submitted `paymentIntentId` with Stripe. Success returns `data.paid` |
 | `POST /api/groups/{code}/split/place` | Host | Place one fully paid order and receive its tracking token |
 | `GET /api/payment/notice` | Public | Reports whether Stripe sandbox checkout is configured |

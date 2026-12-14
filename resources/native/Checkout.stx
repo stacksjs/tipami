@@ -190,6 +190,8 @@ async function loadCheckoutGroup(owner: typeof checkout, code: string): Promise<
   const shared: GroupView | undefined = response?.ok ? response.body?.data : undefined
   if (!shared || shared.code !== code || shared.business?.slug !== slug)
     throw new Error('native.group.checkout_unavailable')
+  if (shared.split)
+    throw new Error('group_order.split_locked')
   if (!shared.isHost)
     throw new Error('group_order.host_only')
   if (shared.status !== 'open' && shared.status !== 'locked')
@@ -698,6 +700,51 @@ function stopCountdown() {
 
 function canPlaceFromReview(): boolean {
   return active && craft.navigation.isFocused() && craft.lifecycle.getState() === 'active' && !busy() && !tipEditing() && reviewing()
+}
+
+const canSplit = derived(() => group()?.splitAvailable && (group()?.memberCount ?? 0) > 1)
+const splitCredit = derived(() => Boolean(pricing()?.walletCreditAppliedCents || pricing()?.loyaltyRewardAppliedCents))
+
+async function splitCheckout() {
+  const owner = checkout
+  const code = group()?.code
+  const review = accepted()
+  const quote = pricing()
+  if (!code || !review || !quote || !canSplit() || splitCredit() || reviewLocked() || !canPlaceFromReview())
+    return
+  busy.set(true)
+  error.set('')
+  try {
+    const path = '/api/groups/' + encodeURIComponent(code) + '/split'
+    const result = await owner.send(path, 'POST', {
+      ...review.draft, expectedTotalCents: quote.totalCents,
+    }).catch(() => null)
+    if (!isCurrent(owner) || !await owner.current())
+      return
+    // A lost response can leave the group locked. Reopen the actual bill
+    // without posting the quote twice or attempting a host-paid order.
+    if (!result?.ok) {
+      const saved = await owner.send(path + '/mine')
+      const bill = saved.body?.data
+      if (!saved.ok || !bill?.isHost || bill.businessSlug !== slug || bill.status !== 'locked')
+        throw new Error('group_order.failed_split')
+    }
+    if (!await owner.current() || !isCurrent(owner) || !craft.navigation.isFocused())
+      return
+    await craft.navigation.replace('/places/' + encodeURIComponent(slug) + '?group=' + encodeURIComponent(code))
+    accepted.set(null)
+    pricing.set(null)
+    group.set(null)
+    basket.set([])
+  }
+  catch {
+    if (isCurrent(owner))
+      error.set('group_order.failed_split')
+  }
+  finally {
+    if (isCurrent(owner))
+      busy.set(false)
+  }
 }
 
 function startPlace() {
@@ -1300,6 +1347,12 @@ onMount(() => {
         </View>
         <View :show="!reviewLeft()" class="gap-3">
           <Button :class="ui.action" :disabled="busy() || tipEditing()" :title="copy.t('order.place_order')" @click="startPlace()" testID="native-place-order" />
+          <View :show="canSplit()" class="gap-2">
+            <Text :class="ui.caption" :text="copy.t(splitCredit() ? 'group_order.cards_only' : 'group_order.freeze')" />
+            <Pressable :class="ui.secondary" :disabled="busy() || tipEditing() || splitCredit()" @click="splitCheckout()" testID="native-group-split">
+              <Text :class="ui.secondaryText" :text="copy.t('group_order.split')" />
+            </Pressable>
+          </View>
           <Pressable :class="ui.secondary" :disabled="busy()" @click="edit()">
             <Text :class="ui.secondaryText" :text="copy.t('native.checkout.edit')" />
           </Pressable>

@@ -10,7 +10,7 @@ export interface HousekeepingSummary {
 /**
  * Periodic marketplace housekeeping:
  * 1. Mark walk-in waitlist parties notified >10 minutes ago without seating as `no_show`.
- * 2. Cancel abandoned open and locked group orders older than 24 hours.
+ * 2. Cancel abandoned open and locked group orders after a day or at the scheduled preparation cutoff.
  * 3. Expire uncollected surplus bag reservations whose bag is no longer active (>24h old).
  * 4. Mark active membership passes whose `current_period_end` has elapsed as `expired`.
  */
@@ -39,10 +39,13 @@ export async function runMarketplaceHousekeeping(now = new Date()): Promise<Hous
     const groupRows = await db.unsafe(`
       SELECT id FROM group_orders
       WHERE status IN ('open', 'locked')
-        AND julianday(created_at) < julianday(?)
+        AND (julianday(created_at) < julianday(?) OR (payment_mode = 'split' AND EXISTS (
+          SELECT 1 FROM group_checkouts c WHERE c.group_order_id = group_orders.id
+            AND julianday(json_extract(c.checkout, '$.placeBy')) < julianday(?)
+        )))
         AND NOT EXISTS (SELECT 1 FROM orders WHERE orders.group_order_id = group_orders.id)
       LIMIT 100
-    `, [dayCutoff]).execute() as Array<{ id: number }>
+    `, [dayCutoff, nowIso]).execute() as Array<{ id: number }>
 
     if (groupRows.length > 0) {
       const placeholders = groupRows.map(() => '?').join(', ')

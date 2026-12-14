@@ -2,6 +2,7 @@
 import type { CommunityAnswer, CommunityQuestion } from '../../app/Actions/Social/community'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import type { Menu, MenuGroup, MenuItem } from '../../app/Actions/Order/menu'
+import type { GroupBill } from '../../app/Actions/Order/group-split'
 import type { GroupLineView, GroupView } from '../../app/Actions/Order/group'
 import type { NativeBasketLine, NativeGroupMembership } from '../lib/native-checkout'
 import type { ReviewSort, ReviewStats } from '../functions/place-details'
@@ -9,6 +10,7 @@ import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import { agoLabel } from '../functions/activity'
 import { placeFacts, popularDishIds, ratingBars, REVIEW_FLAG_REASONS, REVIEW_SORTS, reviewComposerState, shownReviews } from '../functions/place-details'
 import { matchDishDietary } from '../functions/place-ux'
+import { scheduledTimeLabel } from '../lib/order-time'
 import { nativeCheckout } from '../lib/native-checkout'
 import { basketLine, basketLineCents, configuredCents, defaultChoices, toggledChoices, unansweredGroup } from '../functions/cart'
 import { applyModifierPreset, modifierGroupProgress, parseReservationQuery, selectCrossSellGroups } from '../lib/commerce-extensions'
@@ -254,6 +256,125 @@ const cartCount = derived(() => cart().reduce((sum, line) => sum + line.quantity
  */
 const GROUP_POLL_MS = 5000
 const group = state<(GroupView & { myName: string }) | null>(null)
+const bill = state<GroupBill | null>(null)
+const share = derived(() => bill()?.share)
+const billOpen = derived(() => bill()?.status === 'locked')
+const billDeadline = derived(() => {
+  const current = bill()
+  return current?.placeBy ? scheduledTimeLabel(current.placeBy, current.timeZone || 'UTC', copy.locale) : ''
+})
+const processingShare = state(false)
+const sharePending = derived(() => !processingShare() && billOpen() && share()?.status === 'pending')
+const readyToPlace = derived(() => billOpen() && bill()?.isHost && bill()?.diners.length && bill()?.diners.every(diner => diner.status === 'paid'))
+let billRead = 0
+let checkedShare = ''
+
+function billMoney(cents = 0) {
+  return nativeMoney(cents, nativeCurrencySymbol(share()?.currency ?? bill()?.checkout?.currency), copy.locale)
+}
+
+function clearBill() {
+  billRead++
+  bill.set(null)
+  processingShare.set(false)
+  checkedShare = ''
+}
+
+async function loadBill(code: string) {
+  const owner = checkout
+  const request = ++billRead
+  const valid = () => active && owner === checkout && request === billRead && group()?.code === code && group()?.split
+  const path = '/api/groups/' + encodeURIComponent(code) + '/split'
+  try {
+    const res = await owner.send(path + '/mine')
+    if (!valid())
+      return
+    const next: GroupBill = res.body?.data
+    if (!res.ok || next?.businessSlug !== slug) {
+      bill.set(null)
+      throw new Error()
+    }
+    // Reconcile the existing Stripe intent on cold start and browser return.
+    // Loading a bill alone must never create an intent.
+    let processing = false
+    if (next.status === 'locked' && next.hasCard && next.share?.status === 'pending' && checkedShare !== next.share.uuid) {
+      const verified = await owner.send(path + '/' + encodeURIComponent(next.share.uuid) + '/card', 'POST', { verify: true })
+      if (!valid())
+        return
+      if (!verified.ok)
+        throw new Error()
+      processing = verified.body?.data?.processing === true
+      if (!processing)
+        checkedShare = next.share.uuid
+      if (verified.body?.data?.paid || verified.body?.data?.canceled)
+        return void loadBill(code)
+    }
+    processingShare.set(processing)
+    bill.set(next)
+    if (groupError() === copy.t('group_order.unavailable'))
+      groupError.set('')
+  }
+  catch {
+    if (valid())
+      groupError.set(copy.t('group_order.unavailable'))
+  }
+}
+
+async function billAction(action: 'pay' | 'cancel' | 'place') {
+  const code = group()?.code
+  const uuid = share()?.uuid
+  if (!code || groupUpdating() || (action === 'place' ? !readyToPlace() : !uuid || !sharePending()))
+    return
+  const owner = checkout
+  const membership = groupMembership
+  const valid = () => active && owner === checkout && membership === groupMembership && group()?.code === code
+  const path = '/api/groups/' + encodeURIComponent(code) + '/split/'
+  groupRead++
+  billRead++
+  groupBusy.set(true)
+  groupError.set('')
+  try {
+    const suffix = action === 'place' ? 'place' : encodeURIComponent(uuid!) + (action === 'pay' ? '/native' : '/card')
+    const res = await owner.send(path + suffix, 'POST', action === 'cancel' ? { cancel: true } : {})
+    if (!valid())
+      return
+    if (!res.ok)
+      throw new Error()
+    if (action === 'pay') {
+      if (!craft.browser)
+        throw new Error()
+      const url = await owner.groupPaymentBrowserPath(res.body.data.path, code)
+      if (!await owner.current() || !valid() || !groupIsVisible())
+        return
+      const result = await craft.browser.open(api.origin + nativeLocalizedPath(url, copy.locale), { mode: 'auth', callbackScheme: 'tipami' })
+      if (result?.error)
+        throw new Error()
+    }
+    else if (action === 'place' && res.body.data.trackingToken) {
+      await refreshPlacedGroup(owner, code)
+      if (valid() && await owner.current())
+        await craft.navigation.open('/track?code=' + encodeURIComponent(res.body.data.trackingToken))
+    }
+  }
+  catch {
+    if (valid())
+      groupError.set(copy.t('group_order.failed'))
+  }
+  finally {
+    if (valid()) {
+      checkedShare = ''
+      groupBusy.set(false)
+      void refreshGroup()
+    }
+  }
+}
+
+async function refreshPlacedGroup(owner: typeof checkout, code: string) {
+  const result = await fetchGroup(owner, code)
+  if (active && checkout === owner && group()?.code === code && result.ok && result.body?.data?.status === 'ordered')
+    acceptGroup(result.body.data)
+}
+
 const groupSheet = state<'' | 'start' | 'join'>('')
 const groupName = state('')
 const groupError = state('')
@@ -277,17 +398,21 @@ const groupOthers = derived(() => groupJoined() ? group()!.members.filter(member
 const groupOthersCount = derived(() => groupHost()
   ? groupOthers().reduce((total, member) => total + member.lines.reduce((sum, line) => sum + line.quantity, 0), 0)
   : 0)
-const groupClosedForMe = derived(() => groupGuest() && group()?.status === 'locked')
+const groupClosedForMe = derived(() => (groupGuest() || group()?.split === true) && group()?.status === 'locked')
 const groupBanner = derived(() => {
   const current = group()
   if (!current)
     return ''
+  if (current.split && (current.status === 'expired' || current.status === 'cancelled'))
+    return copy.t('group_order.payment_closed')
   if (current.status === 'ordered')
-    return copy.t('group_order.placed')
+    return copy.t(bill()?.status === 'cancelled' ? 'group_order.cancelled' : 'group_order.placed')
   if (current.status === 'cancelled')
     return copy.t('group_order.cancelled')
   if (current.status === 'expired')
     return copy.t('group_order.expired')
+  if (current.split)
+    return copy.t('group_order.split_banner')
   if (current.isHost)
     return copy.t('group_order.banner_host')
   if (current.status === 'locked')
@@ -403,7 +528,7 @@ function qtyOf(itemId: number): number {
 }
 
 function openDish(item: MenuItem) {
-  if (!checkoutReady())
+  if (!checkoutReady() || groupClosedForMe())
     return
   choices.set(defaultChoices(item))
   dishQty.set(1)
@@ -626,7 +751,7 @@ function removeDish(key: string) {
 
 async function openCheckout() {
   const buyer = checkout
-  if (!checkoutReady() || (!orderCount() && !pendingOrder()) || groupGuest() || groupUpdating())
+  if (!checkoutReady() || (!orderCount() && !pendingOrder()) || groupGuest() || groupClosedForMe() || groupUpdating())
     return
   const table = craft.route.params?.table
   const suffix = typeof table === 'string' && table
@@ -1268,19 +1393,25 @@ function adoptGroup(current: GroupView) {
  * nothing of mine is on its way there, so a poll landing between a tap and its
  * save cannot put back the dish that was just taken out.
  */
-function acceptGroup(next: GroupView) {
-  const wasJoined = groupJoined()
+function acceptGroup(next: GroupView, remembered = false) {
+  const wasJoined = groupJoined() || remembered
   if (next.myName)
     groupMyName = next.myName
   group.set({ ...next, myName: next.myName || groupMyName })
+  if (next.split)
+    void loadBill(next.code)
+  else
+    clearBill()
   if (!groupLive(next)) {
     stopGroupPoll()
-    rememberGroup(null)
-    // Placed: these lines are on the host's order now, not in a basket.
-    // Called off or run out: they stay mine, to order alone if I like.
+    if (next.split)
+      pollGroup()
     if (wasJoined && next.status === 'ordered') {
       cart.set([])
-      void checkout.saveBasket([]).catch(() => {})
+      void checkout.completeGroup(next.code).catch(() => {})
+    }
+    else if (wasJoined) {
+      rememberGroup(null)
     }
     return
   }
@@ -1330,16 +1461,25 @@ function stopGroupPoll() {
   refreshGroupLater.cancel()
 }
 
+function watchGroup() {
+  return groupLive(group()) || (group()?.split && !groupLive(group())
+    && (!bill() || bill()?.diners.some(diner => diner.status === 'paid')))
+}
+
 function pollGroup() {
-  if (groupIsVisible() && groupLive(group()))
+  if (groupIsVisible() && watchGroup())
     refreshGroupLater()
 }
 
 /** Ask what the others have added, while somebody is looking at this screen. */
 function refreshVisibleGroup() {
-  if (!groupIsVisible() || !groupLive(group()))
+  if (!groupIsVisible() || !watchGroup())
     return
-  void refreshGroup()
+  const current = group()
+  if (current?.split && !groupLive(current))
+    void loadBill(current.code)
+  else
+    void refreshGroup()
   pollGroup()
 }
 
@@ -1408,7 +1548,7 @@ function enterGroup(name: string) {
   group.set({ ...current, myName: name })
   rememberGroup({ code: current.code, name })
   // What I had already picked before joining comes with me, once.
-  if (myGroupLines(current).length === 0 && cart().length > 0)
+  if (!current.split && myGroupLines(current).length === 0 && cart().length > 0)
     void saveGroupLines(cart())
   else
     adoptGroup(current)
@@ -1425,6 +1565,7 @@ function resetGroup() {
   groupQueued = null
   groupSaving.set(false)
   groupBusy.set(false)
+  clearBill()
   group.set(null)
   groupSheet.set('')
   groupName.set('')
@@ -1465,7 +1606,7 @@ async function openGroup(code: string, remembered?: NativeGroupMembership | null
     if (switching)
       resetGroup()
     const current: GroupView = res.body.data
-    acceptGroup(current)
+    acceptGroup(current, stored?.code === code)
     if (!groupLive(current))
       return
     const name = current.myName || (stored?.code === code ? stored.name : '')
@@ -1876,8 +2017,10 @@ onMount(() => {
   const unsubscribe = craft.navigation.onAppear(() => { void load() })
   const unsubscribeDisappear = craft.navigation.onDisappear(stopGroupPoll)
   const unsubscribeState = craft.lifecycle.onStateChange((appState) => {
-    if (appState === 'active')
+    if (appState === 'active') {
+      checkedShare = ''
       refreshVisibleGroup()
+    }
     else
       stopGroupPoll()
   })
@@ -2191,7 +2334,7 @@ onMount(() => {
               <Text :text="copy.t('order.pickup')" class="font-semibold text-[15px] text-fg" />
             </Pressable>
           </View>
-          <Pressable :show="(canStartGroup() && !groupLive(group())) || groupHost()" :class="groupJoined() ? ui.chipActive : ui.chip" class="flex-row gap-1.5 items-center"
+          <Pressable :show="(canStartGroup() && !groupLive(group())) || (groupHost() && !group()?.split)" :class="groupJoined() ? ui.chipActive : ui.chip" class="flex-row gap-1.5 items-center"
             :disabled="groupBusy() || groupGuest()" :accessibilityState="{ selected: groupJoined() }" testID="native-place-group" @click="openGroupStart()"
           >
             <Icon :symbol="groupHost() ? 'square.and.arrow.up' : 'person.2'" :class="groupJoined() ? ui.chipActiveText : ui.chipText" />
@@ -2203,10 +2346,44 @@ onMount(() => {
 
         <View :show="group()" :class="ui.card" class="gap-2.5 mt-3 mx-0 border border-line" testID="native-group-banner">
           <Text :text="groupBanner()" :class="ui.titleStrong" testID="native-group-banner-text" />
+          <View :show="bill()" class="gap-2" testID="native-group-bill">
+            <Text :show="billOpen() && bill()?.placeBy" :class="ui.caption" :text="copy.t('group_order.place_by') + ' ' + billDeadline()" testID="native-share-deadline" />
+            <View :show="share()" class="gap-1">
+              <Text :class="ui.titleStrong" :text="copy.t('group_order.my_bill') + ' · ' + billMoney(share()?.amountCents)" testID="native-share-total" />
+              <Text :for="item in bill()?.items || []" :class="ui.body" :text="item.quantity + ' × ' + item.name + ' · ' + billMoney(item.totalCents)" />
+              <Text :show="bill()?.discountCents" :class="ui.caption" :text="copy.t('group_order.savings') + ' · ' + billMoney(-(bill()?.discountCents ?? 0))" />
+              <Text :show="share()?.feeShareCents" :class="ui.caption" :text="copy.t('group_order.fees') + ' · ' + billMoney((share()?.feeShareCents ?? 0))" />
+              <Text :show="share()?.taxShareCents" :class="ui.caption" :text="copy.t('group_order.share_tax') + ' · ' + billMoney((share()?.taxShareCents ?? 0))" />
+              <Text :show="bill()?.includedTaxCents" :class="ui.caption" :text="copy.t('group_order.included') + ' · ' + billMoney((bill()?.includedTaxCents ?? 0))" />
+              <Text :show="share()?.tipShareCents" :class="ui.caption" :text="copy.t('group_order.share_tip') + ' · ' + billMoney((share()?.tipShareCents ?? 0))" />
+              <Text :show="bill()?.receipt?.refundedCents" :class="ui.caption" :text="copy.t('group_order.returned') + ' · ' + billMoney((bill()?.receipt?.refundedCents ?? 0))" />
+              <Text :show="bill()?.receipt" :class="ui.titleStrong" :text="copy.t(share()?.status === 'refunded' ? 'group_order.returned' : 'group_order.paid') + ' · ' + bill()?.receipt?.reference.slice(0, 8)" testID="native-share-receipt" />
+            </View>
+            <Text :show="processingShare()" :class="ui.caption" :text="copy.t('group_order.checking')" accessibilityLiveRegion="polite" />
+            <View :show="sharePending()">
+              <Button :class="ui.action" :disabled="groupUpdating()" :title="copy.t('group_order.pay_share')" @click="billAction('pay')" testID="native-share-pay" />
+            </View>
+            <View :show="sharePending() && bill()?.hasCard">
+              <Button :class="ui.secondary" :disabled="groupUpdating()" :title="copy.t('group_order.stop_card')" @click="billAction('cancel')" testID="native-share-cancel" />
+            </View>
+            <Text :class="ui.titleStrong" :text="copy.t('group_order.progress')" />
+            <Text :for="diner in bill()?.diners || []" :class="ui.body" :text="diner.name + (diner.mine ? ' (' + copy.t('group_order.you') + ')' : '') + ' · ' + copy.t(diner.status === 'refunded' ? 'group_order.returned' : 'group_order.' + diner.status)" />
+            <Text :show="bill()?.isHost" :class="ui.titleStrong" :text="copy.t('group_order.whole') + ' · ' + billMoney(bill()?.checkout?.pricing.totalCents)" />
+            <Text :show="billOpen() && !readyToPlace()" :class="ui.caption" :text="copy.t(bill()?.isHost ? 'group_order.host_wait' : 'group_order.wait')" />
+            <View :show="bill()?.canReopen">
+              <Button :class="ui.secondary" :disabled="groupUpdating()" :title="copy.t('group_order.reopen_bill')" @click="toggleGroupLock()" testID="native-share-reopen" />
+            </View>
+            <View :show="readyToPlace()">
+              <Button :class="ui.action" :disabled="groupUpdating()" :title="copy.t('group_order.send_order')" @click="billAction('place')" testID="native-share-place" />
+            </View>
+            <View :show="bill()?.isHost && bill()?.trackingToken">
+              <Button :class="ui.action" :title="copy.t('checkout.track_it')" @click="craft.navigation.open('/track?code=' + encodeURIComponent(bill()?.trackingToken || ''))" testID="native-share-track" />
+            </View>
+          </View>
           <Text :show="groupJoined()" :text="copy.t('group_order.adding_as') + ' ' + (group()?.myName || '')" :class="ui.caption" />
-          <Text :show="groupGuest()" :text="copy.t('group_order.guest_hint')" :class="ui.caption" />
-          <Text :show="groupHost()" :text="copy.t('group_order.share_body')" :class="ui.caption" />
-          <View :show="groupHost()" class="flex-row flex-wrap gap-2">
+          <Text :show="groupGuest() && !group()?.split" :text="copy.t('group_order.guest_hint')" :class="ui.caption" />
+          <Text :show="groupHost() && !group()?.split" :text="copy.t('group_order.share_body')" :class="ui.caption" />
+          <View :show="groupHost() && !group()?.split" class="flex-row flex-wrap gap-2">
             <Pressable :class="ui.chipActive" :disabled="groupBusy()" testID="native-group-share" @click="shareGroup()">
               <Text :class="ui.chipActiveText" :text="copy.t('group_order.share')" />
             </Pressable>
@@ -2291,7 +2468,7 @@ onMount(() => {
               :for="item in popularItems()"
               :key="item.id"
               class="gap-1.5 w-[148px]"
-              :disabled="!canOrder() || pendingOrder() || !checkoutReady()"
+              :disabled="!canOrder() || pendingOrder() || !checkoutReady() || groupClosedForMe()"
               :testID="'native-place-popular-' + item.id"
               @click="openDish(item)"
             >
@@ -2361,7 +2538,7 @@ onMount(() => {
             </View>
             <View :show="canOrder() && !pendingOrder()" class="flex-row gap-1.5 items-center">
               <Text :show="qtyOf(item.id) > 0" :text="String(qtyOf(item.id))" class="px-1.5 font-semibold text-[15px] text-fg" />
-              <Pressable :class="ui.pillAccent" :disabled="!checkoutReady()" accessibilityRole="button"
+              <Pressable :class="ui.pillAccent" :disabled="!checkoutReady() || groupClosedForMe()" accessibilityRole="button"
                 :accessibilityLabel="copy.t(item.groups.length ? 'native.basket.options' : 'cart.add')"
                 :testID="'native-menu-item-action-' + item.id" @click="openDish(item)">
                 <Text :class="ui.pillAccentText" :text="copy.t(item.groups.length ? 'native.basket.options' : 'cart.add')" />
@@ -2381,11 +2558,11 @@ onMount(() => {
           </View>
           <Text :text="nativeMoney(line.unitCents * line.quantity, currency(), copy.locale)" :class="ui.titleStrong" />
           <View :show="!pendingOrder()" class="flex-row gap-1 items-center px-1 py-1 bg-surface-sunken rounded-full">
-            <Pressable :disabled="savingBasket()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t(line.quantity > 1 ? 'cart.remove_one' : 'checkout.remove') + ' ' + line.name" :testID="'native-basket-less-' + line.productId" @click="removeDish(line.key)">
+            <Pressable :disabled="savingBasket() || groupClosedForMe()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t(line.quantity > 1 ? 'cart.remove_one' : 'checkout.remove') + ' ' + line.name" :testID="'native-basket-less-' + line.productId" @click="removeDish(line.key)">
               <Icon :symbol="line.quantity > 1 ? 'minus' : 'trash'" class="text-[16px] text-fg" />
             </Pressable>
             <Text :text="String(line.quantity)" class="min-w-5 font-semibold text-[15px] text-center text-fg" :testID="'native-basket-qty-' + line.productId" />
-            <Pressable :disabled="savingBasket() || line.quantity >= 50" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t('cart.add_one') + ' ' + line.name" :testID="'native-basket-more-' + line.productId" @click="addOne(line.key)">
+            <Pressable :disabled="savingBasket() || groupClosedForMe() || line.quantity >= 50" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t('cart.add_one') + ' ' + line.name" :testID="'native-basket-more-' + line.productId" @click="addOne(line.key)">
               <Icon symbol="plus" class="text-[16px] text-fg" />
             </Pressable>
           </View>
@@ -2407,12 +2584,12 @@ onMount(() => {
                 <Text :text="line.quantity + ' × ' + line.name" :class="ui.body" :testID="'native-group-line-' + line.id" />
                 <Text :show="line.labels.length" :text="line.labels.join(', ')" :class="ui.caption" />
               </View>
-              <Pressable :show="groupHost()" :disabled="groupUpdating()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t('group_order.remove_line') + ' ' + line.name" :testID="'native-group-remove-' + line.id" @click="removeGroupLine(line.id)">
+              <Pressable :show="groupHost() && !group()?.split" :disabled="groupUpdating()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t('group_order.remove_line') + ' ' + line.name" :testID="'native-group-remove-' + line.id" @click="removeGroupLine(line.id)">
                 <Icon symbol="trash" class="text-[16px] text-fg" />
               </Pressable>
             </View>
           </View>
-          <View :show="groupHost()" class="flex-row items-center justify-between">
+          <View :show="groupHost() && !group()?.split" class="flex-row items-center justify-between">
             <Text :text="copy.t('group_order.everyone_subtotal')" class="font-semibold text-[16px] text-fg" />
             <Text :text="nativeMoney(group()?.subtotalCents ?? 0, currency(), copy.locale)" class="font-semibold text-[16px] text-fg" testID="native-group-subtotal" />
           </View>
@@ -2996,15 +3173,15 @@ onMount(() => {
     </View>
   </ScrollView>
 
-  <View :show="!dish() && !joiningPlan() && !addonsOpen() && !groupSheet() && (orderCount() > 0 || pendingOrder())" class="gap-2 px-4 py-3 bg-panel border-line border-t">
+  <View :show="!groupClosedForMe() && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet() && (orderCount() > 0 || pendingOrder())" class="gap-2 px-4 py-3 bg-panel border-line border-t">
     <View :show="nativeCartSavingsCents() > 0" class="flex-row gap-2 items-center px-3.5 py-2.5 bg-success rounded-control" testID="native-place-savings-bar">
       <Icon symbol="tag.fill" class="h-4 w-4 text-inverse-ink" />
       <Text class="flex-1 font-semibold text-[13.5px] text-inverse-ink" :text="copy.t('order_flow.saving_headline', { amount: nativeMoney(nativeCartSavingsCents(), currency(), copy.locale) }) + ' ' + copy.t('order_flow.saving_sub_offers')" />
     </View>
-    <View :show="!groupGuest()">
+    <View :show="!groupGuest() && !groupClosedForMe()">
       <Button :class="ui.action" :disabled="savingBasket() || groupUpdating()" :title="basketAction()" :ariaLabel="basketAction()" @click="reviewBasket()" testID="native-review-checkout" />
     </View>
-    <Text :show="groupGuest()" :text="copy.t('group_order.guest_hint')" :class="ui.caption" class="py-2 text-center" testID="native-group-guest-bar" />
+    <Text :show="groupGuest() && !group()?.split" :text="copy.t('group_order.guest_hint')" :class="ui.caption" class="py-2 text-center" testID="native-group-guest-bar" />
   </View>
   <View :show="addonsOpen() && !dish()" class="px-4 py-3 bg-panel border-line border-t">
     <Button :class="ui.action" :disabled="savingBasket()" :title="copy.t(addonsTaken() ? 'checkout.continue' : 'checkout.no_thanks')" testID="native-addons-continue" @click="leaveAddons()" />

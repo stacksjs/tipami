@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { route } from '@stacksjs/router'
+import { readNativeGroupPayment, readNativePayment } from '../../app/Actions/Payment/native-handoff'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
 /**
@@ -117,6 +118,16 @@ describe('a group order, request by request', () => {
     expect(guest.diners).toEqual([{ name: 'Same name', mine: false, status: 'pending' }, { name: 'Same name', mine: true, status: 'pending' }])
     const invitation = await get(group + '?business=a-shop', ANA)
     expect(invitation.body.data.split).toBe(true)
+    const native = group + '/split/' + guest.share.uuid + '/native'
+    expect((await post(native, { visitorToken: ANA['x-visitor'] }, HOST)).status).toBe(403)
+    const handoff = await post(native, {}, ANA)
+    expect(handoff.status).toBe(200)
+    const token = handoff.body.data.path.split('#')[1]
+    expect(readNativePayment(token)).toBeNull()
+    expect(readNativeGroupPayment(token)).toMatchObject({ code, shareUuid: guest.share.uuid })
+    expect(readNativeGroupPayment(token, Date.now() + 1800001)).toBeNull()
+    expect(readNativeGroupPayment('x' + token)).toBeNull()
+    expect((await post('/payment/native/confirm', { token, transactionId: 'pi_unbound' }, HOST)).status).toBe(409)
     const cardPath = group + '/split/' + guest.share.uuid + '/card'
     expect((await post(cardPath, { visitorToken: ANA['x-visitor'] }, HOST)).status).toBe(403)
     expect((await post(cardPath, { cancel: true }, HOST)).status).toBe(403)

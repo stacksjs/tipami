@@ -108,9 +108,11 @@ Wallet reservations reference the individual grants. A reservation reduces avail
 
 ## Group Orders
 
-One order that several people fill. Somebody starts it on a restaurant's page (`Group order` beside the basket button, or the person icon in the basket), shares the link `/places/{slug}?group={code}`, and everybody who opens it adds what they want under their own name. The host places one order. They can pay for everyone or choose **Split by dishes** at web checkout when at least two diners have added food and Stripe sandbox is configured.
+One order that several people fill. Somebody starts it on a restaurant's page (`Group order` beside the basket button, or the person icon in the basket), shares the link `/places/{slug}?group={code}`, and everybody who opens it adds what they want under their own name. The host places one order. They can pay for everyone or choose **Split by dishes** at checkout on the web or in the app when at least two diners have added food and Stripe sandbox is configured.
 
-For separate payments, choose pickup or delivery and a time. For delivery, choose the tip first. Use a card and remove wallet credit and loyalty rewards. Splitting locks the basket and saves the agreed total. Each diner opens **View bill** from the original invitation in the browser they used to join. They can review their dishes, discounts, fees, tax and tip before choosing **Pay my share**. Reloading opens the same payment.
+For separate payments, choose pickup or delivery and a time. For delivery, choose the tip first. Use a card and remove wallet credit and loyalty rewards. Splitting locks the basket and saves the agreed total. Open the original invitation in the app or browser you used to join. On the web, select **View bill**. In the app, your bill appears on the restaurant page. Review your dishes, discounts, fees, tax and tip before choosing **Pay my share**. The app opens a secure payment page in the system browser. If you close it, open the invitation again on the same device. Tipami checks the existing payment before you continue.
+
+The bill shows the deadline in the restaurant’s time zone. Everyone must pay and the host must place the order before preparation starts or the invitation expires, whichever comes first. If the deadline passes without an order, Tipami closes the bill and returns paid shares through its scheduled refund process.
 
 The host can reopen the basket while all shares are unpaid and no card is attached. Each diner can cancel an unused card setup on their own bill. Once everyone has paid, the host must select **Place group order**. The kitchen receives one ticket. Return to the bill for a receipt and any refunds.
 

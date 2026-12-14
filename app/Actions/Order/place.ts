@@ -23,7 +23,7 @@ import { MIN_STRIPE_CHARGE_CENTS, sandboxKeys } from '../Payment/sandbox'
 import { customerForBuyer, customerIdsForBuyer, isVisitorToken } from '../Visitor/identity'
 import { orderLedgerShares } from './ledger-shares'
 import { menuAvailability } from './menu-availability'
-import { ADVANCE_BOOKING_DAYS, isOrderTimeAvailable, orderSchedule, preparationMinutes, sepaAdvanceBookingEnabled } from './order-times'
+import { ADVANCE_BOOKING_DAYS, isOrderTimeAvailable, MINUTE_MS, orderSchedule, preparationMinutes, sepaAdvanceBookingEnabled } from './order-times'
 import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlacementAttempt } from './placement-attempt'
 import type { Promo } from './promo'
 import { firstEstimateMinutes } from './arrival-window'
@@ -480,7 +480,15 @@ function groupQuote(input: PlaceOrderInput, prepared: PreparedOrder) {
     memberKey: prepared.groupMemberKeys[i]!,
     item: { ...line, notes: prepared.requested[i]?.notes ?? '' },
   }))
-  return { ok: true as const, groupMembers, pricing, currency, inclusiveTax, checkout, items }
+  const placeBy = scheduledFor
+    ? Date.parse(scheduledFor) - Math.max(1, kitchenPrepMinutes(business) * MINUTE_MS)
+    : null
+  return { ok: true as const, groupMembers, pricing, currency, inclusiveTax, checkout, items, placeBy }
+}
+
+function kitchenPrepMinutes(business: Record<string, unknown>) {
+  const bump = Math.max(0, Number(business.busy_prep_bump_minutes ?? 0) || 0)
+  return preparationMinutes(preparationMinutes(business.prep_time_minutes) + bump)
 }
 
 /** One validation and pricing path for the checkout preview and the saved order. */
@@ -568,8 +576,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
       return { ok: false, reason: t('checkout.kitchen_paused', { business: String(business.name) }), code: 'kitchen_paused' }
   }
 
-  const busyBump = Math.max(0, Number(business.busy_prep_bump_minutes ?? 0) || 0)
-  const effectivePrep = preparationMinutes(business.prep_time_minutes) + busyBump
+  const effectivePrep = kitchenPrepMinutes(business)
   let timeZone: string | null = null
   if (input.fulfilment !== 'dine_in') {
     const maxBookingDays = sepaAdvanceBookingEnabled(market?.currency) ? ADVANCE_BOOKING_DAYS : undefined

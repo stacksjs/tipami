@@ -2053,6 +2053,8 @@ rating:
   tag_poor_packaging: "Poor packaging"
   tag_long_wait: "Long wait"
 group_order:
+  place_by: "The host must place the order by"
+  payment_closed: "The payment window has closed. Any paid shares will be refunded."
   split: "Split by dishes"
   freeze: "This locks the basket. Everyone pays for their dishes and a share of extras. You place the order once everyone has paid."
   cards_only: "Choose card and remove credit and rewards to split."

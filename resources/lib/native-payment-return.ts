@@ -2,10 +2,10 @@ import type { NativeCraft } from '@stacksjs/stx/native'
 import type { NativeApi, NativeApiHost } from '../functions/native-api'
 
 type Buyer = NonNullable<Awaited<ReturnType<NativeApi['bindExistingSession']>>>
-type Destination = `/checkout/${string}` | `/track?${string}`
+type Destination = `/checkout/${string}` | `/track?${string}` | `/places/${string}?group=${string}`
 
 const RETURN_REF = /^[\da-f]{32}$/
-const RETURN_DESTINATION = /^(?:\/checkout\/[\w%.-]+\?receipt=[1-9]\d*|\/track\?code=[\w%.-]+)$/
+const RETURN_DESTINATION = /^(?:\/checkout\/[\w%.-]+\?receipt=[1-9]\d*|\/places\/[\w%.-]+\?group=[a-z0-9]{20,40}|\/track\?code=[\w%.-]+)$/
 const RETURN_LIFETIME = 30 * 60_000
 
 interface BrowserReturn {

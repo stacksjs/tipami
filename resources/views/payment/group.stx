@@ -32,6 +32,9 @@ const canonicalPath = '/payment/group'
           <span :if="bill()?.fulfilment === 'delivery'">{{ t('group_order.deliver') }}</span>
           {{ schedule() }}
         </p>
+        <p :if="open() && bill()?.placeBy" class="mt-2 font-medium text-sm" data-group-deadline>
+          {{ t('group_order.place_by') }} {{ deadline() }}
+        </p>
         <section :if="share()" class="mt-5 p-4 rounded-2xl web-bg-paper-raised web-bordered-panel">
           <div class="flex gap-3 items-baseline justify-between">
             <h2 class="font-semibold">{{ t('group_order.my_bill') }}</h2>
@@ -80,7 +83,7 @@ const canonicalPath = '/payment/group'
             <p :if="open() && bill()?.isHost && !ready()">{{ t('group_order.host_wait') }}</p>
             <p :if="bill()?.status === 'ordered'" data-group-ordered>{{ t('group_order.placed') }}</p>
             <p :if="bill()?.status === 'cancelled'">{{ t('group_order.cancelled') }}</p>
-            <p :if="bill()?.status === 'expired'">{{ t('group_order.expired') }}</p>
+            <p :if="bill()?.status === 'expired'">{{ t('group_order.payment_closed') }}</p>
           </div>
           <p :if="error()" role="alert" class="mt-3 text-sm web-text-accent">{{ error() }}</p>
           <button :if="ready()" type="button" class="mt-4 w-full storefront-cta" :disabled="busy() || failed()" @click="act('place')" data-place-group>{{ t('group_order.send_order') }}</button>
@@ -96,6 +99,7 @@ const canonicalPath = '/payment/group'
 <script client>
 import type { myGroupCheckout } from '../../../app/Actions/Order/group-split'
 import { apiGet, money, send } from '../../functions/session'
+import { scheduledTimeLabel } from '../../lib/order-time'
 import { groupCardPath, takeGroupCode } from '../../lib/order-payment'
 
 const code = state('')
@@ -112,6 +116,11 @@ const canPay = derived(() => open() && share()?.status === 'pending')
 const ready = derived(() => open() && bill()?.isHost && Boolean(bill()?.diners.length) && bill()?.diners.every(diner => diner.status === 'paid'))
 const menuLink = derived(() => '/places/' + bill()?.businessSlug + '?group=' + code())
 let revision = 0
+
+function deadline() {
+  const current = bill()
+  return current?.placeBy ? scheduledTimeLabel(current.placeBy, current.timeZone || 'UTC') : ''
+}
 
 function schedule() {
   const current = bill()
@@ -182,7 +191,7 @@ onMount(() => {
   void refresh()
 })
 const poll = useInterval(() => {
-  if (!busy() && bill() && (open() || bill()?.status === 'ordered' || (bill()?.status === 'cancelled' && bill()?.diners.some(diner => diner.status === 'paid'))))
+  if (!busy() && bill() && (open() || bill()?.status === 'ordered' || ((bill()?.status === 'cancelled' || bill()?.status === 'expired') && bill()?.diners.some(diner => diner.status === 'paid'))))
     void refresh()
 }, 5000)
 onDestroy(() => {

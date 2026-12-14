@@ -26,8 +26,8 @@ async function sharesFor(groupId: number) {
 }
 
 export function savedGroupCheckout(raw: string) {
-  const { merchantDestination, ...checkout } = JSON.parse(raw) as Quote['checkout'] & { merchantDestination?: OrderConnectDestination }
-  return { merchantDestination, checkout }
+  const { merchantDestination, placeBy, ...checkout } = JSON.parse(raw) as Quote['checkout'] & { merchantDestination?: OrderConnectDestination, placeBy?: string }
+  return { merchantDestination, checkout, placeBy }
 }
 
 export function sameGroupMerchant(saved?: OrderConnectDestination, current?: OrderConnectDestination) {

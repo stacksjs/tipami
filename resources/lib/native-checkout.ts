@@ -335,6 +335,19 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     await updateBasketOrGroup(stored => ({ ...stored, group }))
   }
 
+  /** An old invitation must not empty a newer basket at the same restaurant. */
+  async function completeGroup(code: string) {
+    let cleared = false
+    await updateBasketOrGroup((stored) => {
+      if (stored.group?.code !== code || stored.placement)
+        return stored
+      cleared = true
+      return { ...stored, basket: [], group: null }
+    })
+    if (cleared)
+      await syncCartIndex([])
+  }
+
   async function quote(draft: NativeOrderDraft): Promise<CheckoutQuotePricing> {
     return data(await send('/api/orders/quote', 'POST', draft), 'Could not review this order.')
   }
@@ -433,9 +446,16 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     return nativePaymentBrowserPath(path, ref)
   }
 
+  async function groupPaymentBrowserPath(path: `/${string}`, code: string) {
+    if (!/^\/payment\/native#[\w-]+\.[\w-]{43}$/.test(path) || !/^[a-z0-9]{20,40}$/.test(code))
+      throw new Error('Invalid group payment link.')
+    const ref = await rememberNativePaymentReturn(api.origin, host, await buyer(), `/places/${encodeURIComponent(slug)}?group=${code}`)
+    return nativePaymentBrowserPath(path, ref)
+  }
+
   async function acknowledgeBrowserPayment(orderId: number): Promise<void> {
     await acknowledgeNativeBrowserCheckout(api.origin, host, await buyer(), orderId)
   }
 
-  return { origin: api.origin, send, current, read, saveBasket, saveGroup, quote, reserveRescueBag, place, acknowledgeTrackedReceipt, paymentBrowserPath, acknowledgeBrowserPayment }
+  return { origin: api.origin, send, current, read, saveBasket, saveGroup, completeGroup, quote, reserveRescueBag, place, acknowledgeTrackedReceipt, paymentBrowserPath, groupPaymentBrowserPath, acknowledgeBrowserPayment }
 }

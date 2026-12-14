@@ -2051,6 +2051,8 @@ rating:
   tag_poor_packaging: "Slecht verpakt"
   tag_long_wait: "Lang wachten"
 group_order:
+  place_by: "De organisator moet de bestelling plaatsen vóór"
+  payment_closed: "De betaaltermijn is verstreken. Betaalde delen worden terugbetaald."
   split: "Per gerecht splitsen"
   freeze: "Hiermee zet je het mandje vast. Iedereen betaalt de eigen gerechten en een deel van de extra kosten. Jij bestelt zodra iedereen betaald heeft."
   cards_only: "Kies kaart en verwijder tegoed en beloningen om te splitsen."

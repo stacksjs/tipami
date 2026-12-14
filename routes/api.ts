@@ -65,7 +65,9 @@ import { claims, decideClaim, searchClaimableBusinesses, submitClaim, submitNewB
 import { confirmDeliveryAddress } from '../app/Actions/Customer/address-confirmation'
 import { addressesFor, removeAddress, saveAddress } from '../app/Actions/Customer/addresses'
 import { confirmPayment, nativeOrderPayment, paymentNotice, preparePayment } from '../app/Actions/Payment/checkout'
-import { readNativePayment, signNativePayment } from '../app/Actions/Payment/native-handoff'
+import { prepareGroupCard } from '../app/Actions/Order/group-split'
+import { sandboxKeys } from '../app/Actions/Payment/sandbox'
+import { readNativeGroupPayment, readNativePayment, signNativePayment } from '../app/Actions/Payment/native-handoff'
 import { receiveOrderPaymentWebhook } from '../app/Actions/Payment/order-webhook'
 import { connectTransferBalance } from '../app/Actions/Payment/connect-transfer-balance'
 import { pendingDestinationSettlements, recheckDestinationSettlement } from '../app/Actions/Payment/destination-settlement'
@@ -1465,8 +1467,30 @@ route.post('/payment/{orderId}/native', async (request) => {
     : Response.json({ message: 'Payment is temporarily unavailable.' }, { status: 503, headers: privatePaymentHeaders })
 })
 
+async function nativeSharePayment(grant: NonNullable<ReturnType<typeof readNativeGroupPayment>>, confirm: boolean) {
+  const headers = privatePaymentHeaders
+  const card = await prepareGroupCard(grant.code, grant.shareUuid, grant, undefined, confirm ? 'verify' : 'resume')
+  if (!card.ok)
+    return Response.json({ message: card.reason }, { status: card.status, headers })
+  if (card.state === 'paid' || card.state === 'processing')
+    return Response.json({ data: { ok: true, configured: false, paid: card.state === 'paid', processing: card.state === 'processing' } }, { headers })
+  if (confirm || card.state !== 'ready')
+    return Response.json({ message: 'Payment has not completed.' }, { status: 409, headers })
+  const keys = sandboxKeys()
+  if ('reason' in keys)
+    return Response.json({ message: keys.reason }, { status: 503, headers })
+  return Response.json({ data: {
+    configured: true, publishableKey: keys.publishable, clientSecret: card.clientSecret,
+    amountCents: card.amountCents, currency: card.currency,
+  } }, { headers })
+}
+
 route.post('/payment/native/intent', async (request) => {
-  const grant = readNativePayment((await request.all())?.token)
+  const token = (await request.all())?.token
+  const share = readNativeGroupPayment(token)
+  if (share)
+    return nativeSharePayment(share, false)
+  const grant = readNativePayment(token)
   const setup = grant && (grant.changeId && grant.trackingToken
     ? await payAdjustment(grant.trackingToken, grant, grant.changeId)
     : await preparePayment(grant.orderId, grant))
@@ -1477,6 +1501,9 @@ route.post('/payment/native/intent', async (request) => {
 
 route.post('/payment/native/confirm', async (request) => {
   const body = await request.all()
+  const share = readNativeGroupPayment(body?.token)
+  if (share)
+    return nativeSharePayment(share, true)
   const grant = readNativePayment(body?.token)
   if (!grant)
     return Response.json({ message: 'Open payment from the Tipami app again.' }, { status: 404, headers: privatePaymentHeaders })
