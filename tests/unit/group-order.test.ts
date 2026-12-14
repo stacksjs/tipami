@@ -12,7 +12,7 @@ import {
   setGroupStatus,
   startGroupOrder,
 } from '../../app/Actions/Order/group'
-import { enableGroupSplitPay, type GroupCardProvider, markGroupSharePaid, prepareGroupCard } from '../../app/Actions/Order/group-split'
+import { enableGroupSplitPay, type GroupCardProvider, markGroupSharePaid, myGroupCheckout, prepareGroupCard } from '../../app/Actions/Order/group-split'
 import { boardFor } from '../../app/Actions/Merchant/board'
 import { placementFingerprint } from '../../app/Actions/Order/placement-attempt'
 import { placeOrder, previewOrder } from '../../app/Actions/Order/place'
@@ -348,6 +348,23 @@ describe('checking a group out', () => {
     expect(split.summary.totalCents).toBe(quote.pricing.totalCents)
     expect(split.summary.shares.map(s => [s.memberName, s.subtotalCents, s.taxShareCents]))
       .toEqual([['Chris', 1000, 0], ['Ana', 1700, 0], ['Ben', 1200, 0]])
+  })
+
+  test('an organizing host without a dish recovers only the checkout choices', async () => {
+    const shop = seedShop()
+    const { code } = await start()
+    await put(code, ANA, 'Ana', [{ productId: shop.dish, quantity: 1, notes: 'Separate sauce' }])
+    await put(code, BEN, 'Ben', [{ productId: shop.side, quantity: 1 }])
+    const split = await enableGroupSplitPay(code, HOST, { fulfilment: 'pickup' })
+    if (!split.ok)
+      throw new Error(split.reason)
+    expect(await myGroupCheckout(code, STRANGER)).toMatchObject({ ok: false, status: 403 })
+    const view = await myGroupCheckout(code, HOST)
+    expect(view).toMatchObject({ ok: true, data: { share: null, receipt: null, items: [], checkout: { fulfilment: 'pickup' } } })
+    expect(JSON.stringify(view)).not.toContain('Separate sauce')
+    expect(await myGroupCheckout(code, ANA)).toMatchObject({ ok: true, data: { items: [{ notes: 'Separate sauce' }] } })
+    expect((await setGroupStatus(code, HOST, 'cancelled')).ok).toBe(true)
+    assertDatabaseCount('group_checkouts', 0)
   })
 
   test('only the diner can resume a reserved card payment and recover a lost confirmation', async () => {

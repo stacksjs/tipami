@@ -584,8 +584,10 @@ export async function setGroupStatus(code: unknown, viewer: GroupViewer, wanted:
     }
 
     const endSplit = group.payment_mode === 'split' && wanted !== 'locked'
-    if (endSplit)
+    if (endSplit) {
       await db.deleteFrom('group_order_shares').where('group_order_id', '=', Number(group.id)).execute()
+      await db.deleteFrom('group_checkouts').where('group_order_id', '=', Number(group.id)).execute()
+    }
     await db.updateTable('group_orders').set({ status: wanted, ...(endSplit ? { payment_mode: 'host' } : {}) } as never).where('id', '=', Number(group.id)).execute()
     return { ok: true, data: (await shape({ ...group, status: wanted }, viewer, now))! }
   }, sqliteWriteOptions())

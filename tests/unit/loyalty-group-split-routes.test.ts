@@ -2,7 +2,7 @@ import { reserveOrderWalletCredit } from '../../app/Actions/Loyalty/wallet-credi
 import { describe, expect, test } from 'bun:test'
 import { activateMembershipPass, activeMembershipBenefits, buyerLoyaltyOverview, cancelMembershipPass, configureLoyaltyProgram, getOrCreateReferralCode, linkBundleAddOnOrder, recordLoyaltyStamp, redeemLoyaltyCard, redeemReferralCode, referralOverview, walletCreditBalance } from '../../app/Actions/Loyalty/rewards'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
-import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid } from '../../app/Actions/Order/group-split'
+import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout } from '../../app/Actions/Order/group-split'
 import { previewOrder } from '../../app/Actions/Order/place'
 import { customerForVisitor } from '../../app/Actions/Visitor/identity'
 import { factory, refreshDatabase } from '../support/database'
@@ -42,7 +42,10 @@ describe('split-pay group delivery', () => {
       customer_id: customerId, line: '10 Near Avenue', city: 'Santa Monica', postal_code: '90401',
       latitude: 34.0245, longitude: -118.4912, verified_market: 'lunch-market',
     }])
-    const options = { fulfilment: 'delivery' as const, deliveryAddressId, tipCents: 501 }
+    const options = {
+      fulfilment: 'delivery' as const, deliveryAddressId, tipCents: 501, deliveryInstructions: 'Private door',
+      pins: { entrance: { latitude: 34.0245, longitude: -118.4912, extra: 'discard' } },
+    }
     const quote = await previewOrder({ ...options, ...host, groupCode: code, businessSlug: 'office-lunch', lines: [] })
     if (!quote.ok)
       throw new Error(quote.reason)
@@ -75,6 +78,20 @@ describe('split-pay group delivery', () => {
       expect(pay2.summary.remainingCents).toBe(0)
     }
 
+    const hostView = await myGroupCheckout(code, host)
+    const guestView = await myGroupCheckout(code, guest)
+    if (!hostView.ok || !guestView.ok)
+      throw new Error('Both diners must have a receipt')
+    expect(hostView.data.checkout).toMatchObject({
+      address: { line: '10 Near Avenue' }, deliveryInstructions: 'Private door',
+      pins: { entrance: { latitude: 34.0245, longitude: -118.4912 } },
+    })
+    expect(JSON.stringify(hostView.data)).not.toContain('discard')
+    expect(hostView.data.receipt?.reference).toBe(shares[0]!.uuid)
+    expect(guestView.data.receipt?.reference).toBe(shares[1]!.uuid)
+    expect(guestView.data.receipt!.amountCents + hostView.data.receipt!.amountCents).toBe(split.summary.totalCents)
+    for (const secret of ['pi_share_', '10 Near Avenue', 'Private door', 'Turkey Club', 'memberKey'])
+      expect(JSON.stringify(guestView.data)).not.toContain(secret)
     const loaded = await groupSplitSummary(code)
     expect(loaded?.allPaid).toBe(true)
   })

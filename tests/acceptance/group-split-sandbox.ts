@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'bun:test'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
-import { enableGroupSplitPay, groupSplitSummary, prepareGroupCard } from '../../app/Actions/Order/group-split'
+import { enableGroupSplitPay, groupSplitSummary, myGroupCheckout, prepareGroupCard } from '../../app/Actions/Order/group-split'
 import { previewOrder } from '../../app/Actions/Order/place'
 import { sandboxKeys } from '../../app/Actions/Payment/sandbox'
 import { factory, refreshDatabase } from '../support/database'
@@ -44,6 +44,7 @@ for (const currency of ['usd', 'eur']) {
       'Group share verification requires explicit sandbox mode and a Stripe test key pair')
     const { stripe, stacksIdempotencyKey } = await import('@stacksjs/payments')
     const charges = new Map<string, number>()
+    let taxOnReceipts = 0
     try {
       const original = shares.find(share => share.memberName === 'Sam')!
       const started = await prepareGroupCard(code, original.uuid, host)
@@ -69,9 +70,17 @@ for (const currency of ['usd', 'eur']) {
         const result = await resume()
         assert(result.ok && result.state === 'paid')
         assert.deepEqual(await resume(), result)
+        const mine = await myGroupCheckout(code, viewer)
+        assert(mine.ok && mine.data.receipt && mine.data.share)
+        assert.equal(mine.data.receipt.reference, share.uuid)
+        assert.equal(mine.data.receipt.amountCents, share.amountCents)
+        assert.equal(mine.data.receipt.currency, currency)
+        assert.equal(mine.data.items.length, 1)
+        taxOnReceipts += mine.data.includedTaxCents + mine.data.share.taxShareCents
         assert.equal(result.summary.remainingCents, totalCents - [...charges.values()].reduce((sum, cents) => sum + cents, 0))
       }
       assert.equal(charges.size, 2)
+      assert.equal(taxOnReceipts, quote.pricing.taxCents)
       assert.equal((await groupSplitSummary(code))?.allPaid, true)
     }
     finally {

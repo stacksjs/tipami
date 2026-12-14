@@ -90,6 +90,40 @@ describe('a group order, request by request', () => {
     expect((await get(`/groups/${code}?business=a-shop`, ANA)).body.data.trackingToken).toBe(null)
   })
 
+  test('a returning diner gets their agreed dishes and the host alone gets checkout choices', async () => {
+    const { dish, side } = shop()
+    const code = (await post('/groups', { businessSlug: 'a-shop', name: 'Chris' }, HOST)).body.data.code
+    const group = '/groups/' + code
+    for (const [viewer, productId] of [[HOST, dish], [ANA, side]] as const)
+      expect((await post(group + '/lines', { name: 'Same name', lines: [{ productId, quantity: 2 }] }, viewer)).status).toBe(200)
+    const split = await post(group + '/split', {
+      fulfilment: 'pickup', storeTipCents: 125, notes: 'Private pickup note',
+      deliveryAddressToken: 'secret-address', pins: { other: 'untrusted-pin' },
+    }, HOST)
+    expect(split.status).toBe(200)
+    expect(JSON.stringify(split.body)).not.toContain('Private pickup note')
+    database.connection().query('UPDATE products SET name = ?, price = ? WHERE id = ?').run('New menu', 1900, side)
+    const path = group + '/split/mine'
+    expect((await get(path)).status).toBe(403)
+    const res = await route.handleRequest(new Request('http://localhost' + path, { headers: ANA }))
+    expect(res.headers.get('cache-control')).toContain('no-store')
+    const guest = (await read(res)).body.data
+    expect(guest.share).toMatchObject({ status: 'pending', subtotalCents: 800 })
+    expect(guest.items).toMatchObject([{ name: 'A Side', quantity: 2, unitPriceCents: 400 }])
+    expect(guest.receipt).toBeNull()
+    expect(guest).not.toHaveProperty('checkout')
+    expect(JSON.stringify(guest)).not.toContain('Private pickup note')
+    const host = (await get(path, HOST)).body.data
+    expect(host.checkout).toMatchObject({ fulfilment: 'pickup', storeTipCents: 125, notes: 'Private pickup note' })
+    expect(host.items).toMatchObject([{ name: 'A Dish' }])
+    const saved = JSON.stringify(database.connection().query('SELECT * FROM group_checkouts').all())
+    for (const secret of [HOST['x-visitor'], ANA['x-visitor'], 'secret-address', 'untrusted-pin'])
+      expect(saved).not.toContain(secret)
+    expect((await post(group + '/status', { status: 'open' }, HOST)).status).toBe(200)
+    assertDatabaseCount('group_checkouts', 0)
+    expect((await get(path, ANA)).status).toBe(404)
+  })
+
   test('the group splits the checkout quote, freezes its dishes and returns to host payment only before settlement', async () => {
     const { dish, side } = shop()
     const code = (await post('/groups', { businessSlug: 'a-shop', name: 'Chris' }, HOST)).body.data.code

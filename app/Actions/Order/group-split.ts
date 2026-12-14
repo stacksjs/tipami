@@ -1,8 +1,10 @@
+import type { GroupViewer } from './group'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { MIN_STRIPE_CHARGE_CENTS, sandboxKeys } from '../Payment/sandbox'
 import { readOrderInput } from './api'
 import { groupPaymentOpen } from './group'
 import { priceGroupSplit } from './place'
+import { lineTotalCents } from './pricing'
 import { customerIdsForBuyer } from '../Visitor/identity'
 
 export interface VerifiedGroupPaymentIntent {
@@ -181,6 +183,12 @@ export async function enableGroupSplitPay(
       .where('id', '=', Number(group.id))
       .execute()
 
+    await db.insertInto('group_checkouts').values({
+      group_order_id: Number(group.id),
+      checkout: JSON.stringify(quote.checkout),
+      items: JSON.stringify(quote.items),
+    } as never).execute()
+
     for (const [i, [memberKey, member]] of members.entries()) {
       await db.insertInto('group_order_shares').values({
         uuid: crypto.randomUUID(),
@@ -228,6 +236,64 @@ export async function groupSplitSummary(code: string): Promise<GroupSplitSummary
     remainingCents: Math.max(0, totalCents - paidCents),
     allPaid: shares.length > 0 && paidCents >= totalCents,
     shares,
+  }
+}
+
+type SplitQuote = Extract<Awaited<ReturnType<typeof priceGroupSplit>>, { ok: true }>
+
+/** A group invitation is not a receipt. Resolve the viewer independently of
+ * display names and the publicly visible share UUIDs. */
+export async function myGroupCheckout(code: string, viewer: GroupViewer) {
+  const ids = await customerIdsForBuyer(viewer.visitorToken, viewer.userId)
+  const denied = { ok: false, status: 403, reason: 'Only participants can view this checkout.' } as const
+  if (!ids.length)
+    return denied
+  // Keep the share and quote in one read transaction across host edits.
+  const snapshot = await db.transaction(async () => {
+    const group = await db.selectFrom('group_orders')
+      .where('code', '=', code).where('payment_mode', '=', 'split')
+      .select(['id', 'customer_id']).executeTakeFirst()
+    if (!group)
+      return null
+    const host = ids.includes(Number(group.customer_id))
+    const shares = await db.selectFrom('group_order_shares')
+      .where('group_order_id', '=', Number(group.id)).orderBy('id', 'asc')
+      .selectAll().execute() as unknown as Record<string, unknown>[]
+    const index = shares.findIndex(row => ids.some(id => row.member_key === `c${id}`))
+    if (!host && index === -1)
+      return 'denied' as const
+    const saved = await db.selectFrom('group_checkouts')
+      .where('group_order_id', '=', Number(group.id))
+      .select(['checkout', 'items']).executeTakeFirst()
+    if (!saved)
+      return null
+    return { host, shares, index, saved }
+  })
+  if (snapshot === 'denied')
+    return denied
+  if (!snapshot)
+    return { ok: false, status: 404, reason: 'No saved split checkout for this group.' } as const
+
+  const { host, shares, index, saved } = snapshot
+  const own = shares[index]
+  const checkout = JSON.parse(String(saved.checkout)) as SplitQuote['checkout']
+  const lines = JSON.parse(String(saved.items)) as SplitQuote['items']
+  const items = own ? lines.filter(line => line.memberKey === own.member_key).map(line => line.item) : []
+  const share = own ? shapeShare(own) : null
+  const discountCents = share ? items.reduce((sum, line) => sum + lineTotalCents(line), 0) - share.subtotalCents : 0
+  const includedTaxCents = checkout.inclusiveTax && share
+    ? allocateProportionally(shares.map(row => Number(row.subtotal_cents)), checkout.pricing.taxCents)[index]!
+    : 0
+  const receipt = share?.status === 'paid' && share.paidAt && own?.stripe_payment_intent_id
+    ? { reference: share.uuid, paidAt: share.paidAt, amountCents: share.amountCents, currency: share.currency }
+    : null
+  return {
+    ok: true as const,
+    data: {
+      businessName: checkout.businessName, fulfilment: checkout.fulfilment, scheduledFor: checkout.scheduledFor,
+      timeZone: checkout.timeZone, inclusiveTax: checkout.inclusiveTax,
+      items, discountCents, includedTaxCents, share, receipt, ...(host ? { checkout } : {}),
+    },
   }
 }
 

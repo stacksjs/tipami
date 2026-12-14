@@ -130,7 +130,7 @@ interface PreparedOrder {
   business: Record<string, unknown>
   marketId: number | null
   lines: PricedLine[]
-  pricing: ReturnType<typeof priceOrder>
+  pricing: ReturnType<typeof priceOrder> & { autonomousDelivery: boolean }
   currency: string
   tableId: number | null
   deliveryAddress: DeliveryAddress | null
@@ -143,6 +143,7 @@ interface PreparedOrder {
   /** The group this order checks out, or null for an order of one. */
   groupId: number | null
   groupMembers: Map<string, { name: string, subtotalCents: number }>
+  groupMemberKeys: string[]
   inclusiveTax: boolean
 }
 
@@ -412,7 +413,46 @@ export async function priceGroupSplit(input: PlaceOrderInput) {
   if (!prepared.ok)
     return prepared
   const { groupMembers, pricing, currency, inclusiveTax } = prepared
-  return { ok: true as const, groupMembers, pricing, currency, inclusiveTax }
+  const { deliveryAddress, scheduledFor, timeZone, business, marketId } = prepared
+  // Copy the resolved destination, never the address proof, visitor token or
+  // raw pin input. Only the host can recover these choices from the split.
+  const checkout = {
+    businessSlug: input.businessSlug,
+    businessName: String(business.name),
+    marketId,
+    currency,
+    pricing,
+    inclusiveTax,
+    fulfilment: input.fulfilment,
+    scheduledFor,
+    timeZone,
+    notes: input.notes,
+    customerName: input.customerName,
+    giftMessage: input.giftMessage,
+    storeTipCents: pricing.storeTipCents,
+    tipCents: pricing.tipCents,
+    promoCode: input.promoCode,
+    useLoyaltyReward: input.useLoyaltyReward,
+    ...(deliveryAddress ? {
+      address: {
+        line: deliveryAddress.line, city: deliveryAddress.city, postalCode: deliveryAddress.postalCode,
+        latitude: deliveryAddress.latitude, longitude: deliveryAddress.longitude,
+      },
+      deliveryAddressId: input.deliveryAddressId,
+      pins: readPins(input.pins, deliveryAddress),
+      deliverySpeed: input.deliverySpeed,
+      autonomousDelivery: pricing.autonomousDelivery,
+      dropoffOption: input.dropoffOption,
+      deliveryInstructions: input.deliveryInstructions,
+      contactPhone: input.contactPhone,
+      giftRecipient: input.giftRecipient,
+    } : {}),
+  }
+  const items = prepared.lines.map((line, i) => ({
+    memberKey: prepared.groupMemberKeys[i]!,
+    item: { ...line, notes: prepared.requested[i]?.notes ?? '' },
+  }))
+  return { ok: true as const, groupMembers, pricing, currency, inclusiveTax, checkout, items }
 }
 
 /** One validation and pricing path for the checkout preview and the saved order. */
@@ -661,7 +701,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   return {
     ok: true, business, marketId: market ? Number(market.id) : null, lines: priced.lines,
     pricing, currency, tableId, deliveryAddress, scheduledFor, timeZone, promo: promoAnswer.promo,
-    loyaltyReward, requested, groupId: group?.groupId ?? null, groupMembers, inclusiveTax: market?.tax_mode === 'inclusive',
+    loyaltyReward, requested, groupId: group?.groupId ?? null, groupMembers, groupMemberKeys: group?.memberKeys ?? [], inclusiveTax: market?.tax_mode === 'inclusive',
   }
 }
 

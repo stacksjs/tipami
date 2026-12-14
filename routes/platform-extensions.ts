@@ -23,7 +23,7 @@ import { applyMenuImport, previewMenuImport } from '../app/Actions/Merchant/menu
 import { inviteReferredRestaurant, merchantReferralSummary } from '../app/Actions/Merchant/referrals'
 import { saveBusinessStory } from '../app/Actions/Merchant/story'
 import { courierOfferPushConfigured, registerPushDevice, unregisterPushDevice } from '../app/Actions/Notify/dispatch'
-import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid } from '../app/Actions/Order/group-split'
+import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout } from '../app/Actions/Order/group-split'
 import { recheckOrderIssueRefund } from '../app/Actions/Order/issue-refund'
 import { decideAdminOrderIssue, listOrderIssues, openAdminOrderIssues, reportOrderIssue } from '../app/Actions/Order/issues'
 import { buyerKitchenThread, merchantKitchenThread, sendBuyerKitchenMessage, sendMerchantKitchenMessage } from '../app/Actions/Order/merchant-messages'
@@ -1033,6 +1033,16 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!summary)
       return response.json({ message: 'Group order not found.' }, 404)
     return response.json({ data: summary })
+  })
+
+  route.get('/groups/{code}/split/mine', async (request: any) => {
+    const code = String(request?.getParam?.('code') ?? '')
+    const viewer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+    const result = await myGroupCheckout(code, viewer)
+    const headers = { 'Cache-Control': 'private, no-store' }
+    return result.ok
+      ? Response.json({ data: result.data }, { headers })
+      : Response.json({ message: result.reason }, { status: result.status, headers })
   })
 
   route.post('/groups/{code}/split/{uuid}/paid', async (request: any) => {
