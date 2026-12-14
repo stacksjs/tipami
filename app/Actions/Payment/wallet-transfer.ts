@@ -175,7 +175,16 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
   if (!await paidTransferOrder(plan))
     return 'review'
 
-  const transfer = await provider.create(plan.stripe_account_id, group, plan.uuid, funding)
+  let transfer: WalletTransfer
+  try {
+    transfer = await provider.create(plan.stripe_account_id, group, plan.uuid, funding)
+  }
+  catch (error) {
+    // The balance can change between the last read and Stripe's decision.
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'balance_insufficient')
+      return 'awaiting_balance'
+    throw error
+  }
   return await confirmTransfer(transfer, plan, group, funding, provider)
 }
 

@@ -240,7 +240,9 @@ for (const currency of ['usd', 'eur'] as const) {
       const plan = await orderConnectPayment(orderId)
       assert(plan?.uuid && plan.stripe_account_id === account.id && 'splitGroupId' in plan)
       transferGroup = merchantTransferGroup(plan)
-      assert.equal(plan.merchant_cents, 9600 - (country === 'DE' ? plan.tax_cents : 0))
+      // The German ticket includes 1686 cents VAT. Of this, 153 cents
+      // are attributable to the 960-cent service fee and 1533 to food.
+      assert.equal(plan.merchant_cents, country === 'DE' ? 8067 : 9600)
       assert.equal((await boardFor(businessSlug))?.active[0]?.awaitingSettlement, true)
       let state = await reconcileWalletTransfer(orderId)
       for (let attempt = 0; attempt < 5 && (state === 'awaiting_balance' || state === 'awaiting_confirmation'); attempt++) {

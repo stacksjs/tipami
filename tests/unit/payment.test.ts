@@ -828,6 +828,11 @@ describe('Stripe destination checkout', () => {
     expect(await pay()).toBe('review')
     expect(transfers).toHaveLength(0)
     link.run(intents.get(cardId)!.metadata!.groupShareUuid!, cardId)
+    expect(await reconcileWalletTransfer(orderId, async () => ({
+      ...merchant,
+      create: async () => { throw Object.assign(new Error('Available funds changed'), { code: 'balance_insufficient' }) },
+    }))).toBe('awaiting_balance')
+    expect(transfers).toHaveLength(0)
     expect(await pay()).toBe('awaiting_confirmation')
     expect(await pay()).toBe('settled')
     expect(await pay()).toBe('settled')
