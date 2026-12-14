@@ -180,8 +180,9 @@ const steps: SimulatorStep[] = [
   ...fillCard,
   { command: 'expectid', text: 'native-track-scroll', seconds: 35 },
   { command: 'expectexact', text: 'Your order was updated.', seconds: 35 },
-  { command: 'expectexact', text: nativeMoney(total + tip, '€', 'en'), seconds: 20 },
   { command: 'exec', name: 'verify-paid-tip' },
+  { command: 'scrollto', text: nativeMoney(total + tip, '€', 'en') },
+  { command: 'expectexact', text: nativeMoney(total + tip, '€', 'en'), seconds: 20 },
 ]
 
 async function pendingChanges() {
