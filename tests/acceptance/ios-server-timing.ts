@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { availableParallelism, loadavg } from 'node:os'
 import { basename } from 'node:path'
+import { isMainThread, parentPort, Worker } from 'node:worker_threads'
 
 const storefront = new URL(Bun.env.APP_URL ?? '')
 const apiPort = Number(Bun.env.PORT_API)
@@ -54,22 +55,49 @@ async function sampleProcesses() {
   }
 }
 
-// The XCTest controller can be stalled while the runner still executes other processes.
-// Keep the sample clock and socket work out of the controller to distinguish the two.
-let due = performance.now()
-let lastProcessSampleAt = -Infinity
-while (true) {
-  const startedAt = Date.now()
-  const schedulingDelayMs = Math.max(0, Math.round(performance.now() - due))
-  const [api, storefront] = await Promise.all([probe(targets.api), probe(targets.storefront)])
-  const load = loadavg()[0]
-  const stalled = schedulingDelayMs >= timeoutMs || api.elapsedMs >= timeoutMs || storefront.elapsedMs >= timeoutMs
-  const sampleDue = stalled && performance.now() - lastProcessSampleAt >= 30_000
-  if (sampleDue)
-    lastProcessSampleAt = performance.now()
-  const processes = sampleDue ? await sampleProcesses().catch(() => ({ unavailable: true } as const)) : undefined
-  console.log(JSON.stringify({ startedAt, schedulingDelayMs, oneMinuteLoad: load, api, storefront, processes }))
+// Spawning ps can itself stall on a busy simulator host, before its timeout
+// can run. Keep it off the probe thread and never queue overlapping snapshots.
+if (!isMainThread) {
+  const sampledAt = Date.now()
+  const start = performance.now()
+  const processes = await sampleProcesses().catch(() => ({ unavailable: true } as const))
+  parentPort!.postMessage({ sampledAt, elapsedMs: Math.round(performance.now() - start), processes })
+}
+else {
+  let due = performance.now()
+  let previous: number | undefined
+  let lastProcessSampleAt = -Infinity
+  let collecting = false
+  while (true) {
+    const startedAt = Date.now()
+    const start = performance.now()
+    const schedulingDelayMs = Math.max(0, Math.round(start - due))
+    const elapsed = previous === undefined ? null : Math.round(start - previous)
+    previous = start
+    const [api, storefront] = await Promise.all([probe(targets.api), probe(targets.storefront)])
+    console.log(JSON.stringify({ startedAt, intervalMs: elapsed, schedulingDelayMs, oneMinuteLoad: loadavg()[0], api, storefront }))
 
-  due = Math.max(due + intervalMs, performance.now())
-  await Bun.sleep(Math.max(0, due - performance.now()))
+    const stalled = schedulingDelayMs >= timeoutMs || api.elapsedMs >= timeoutMs || storefront.elapsedMs >= timeoutMs
+    if (stalled && !collecting && start - lastProcessSampleAt >= 30_000) {
+      lastProcessSampleAt = start
+      collecting = true
+      const requestedAt = Date.now()
+      const unavailable = () => console.log(JSON.stringify({
+        probeStartedAt: startedAt, sampledAt: requestedAt, elapsedMs: Date.now() - requestedAt, processes: { unavailable: true },
+      }))
+      try {
+        const worker = new Worker(import.meta.filename)
+        worker.once('message', snapshot => console.log(JSON.stringify({ probeStartedAt: startedAt, ...snapshot })))
+        worker.once('error', unavailable)
+        worker.once('exit', () => { collecting = false })
+      }
+      catch {
+        collecting = false
+        unavailable()
+      }
+    }
+
+    due = start + intervalMs
+    await Bun.sleep(Math.max(0, due - performance.now()))
+  }
 }

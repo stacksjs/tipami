@@ -264,10 +264,8 @@ jobs:
             fi
             sleep 2
           done
-          if [ "$TIPAMI_IOS_TEST_JOURNEY" = community ]; then
-            bun tests/acceptance/ios-community-server-timing.ts > "$logs/ios-community-server-timing.jsonl" &
-            processes+=("$!")
-          fi
+          bun tests/acceptance/ios-server-timing.ts > "$logs/ios-server-timing.jsonl" &
+          processes+=("$!")
           tar -xzf "$RUNNER_TEMP/tipami-ios-acceptance-app.tar.gz" -C "$RUNNER_TEMP"
           bun tests/acceptance/ios-discover.ts \
             "$RUNNER_TEMP/Tipami.app" \
@@ -283,7 +281,7 @@ jobs:
             ${{ runner.temp }}/tipami-ios-acceptance/failed-assertion-tree.txt
             ${{ runner.temp }}/tipami-ios-acceptance/ios-test-summary.json
             ${{ runner.temp }}/tipami-ios-acceptance/ios-controller-timing.json
-            ${{ runner.temp }}/tipami-ios-acceptance/ios-community-server-timing.jsonl
+            ${{ runner.temp }}/tipami-ios-acceptance/ios-server-timing.jsonl
             ${{ runner.temp }}/tipami-ios-acceptance/discover-requests.json
             ${{ runner.temp }}/tipami-ios-acceptance/tracking-stream.json
             ${{ runner.temp }}/tipami-ios-acceptance/buyer-session.json
