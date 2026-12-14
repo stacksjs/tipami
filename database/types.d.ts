@@ -1227,6 +1227,15 @@ declare module '@stacksjs/database' {
       template_id: string
       customer_id: number
     }
+    group_checkouts: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      group_order_id: number
+      checkout: string
+      items: string
+    }
     group_order_lines: {
       // columns
       id: number
