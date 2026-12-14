@@ -35,9 +35,11 @@ async function fillCard(browser: LaunchedChrome) {
   })
   const frame = new Cdp(socket)
   try {
-    const { nodes } = await frame.send('Accessibility.getFullAXTree')
     for (const [label, text] of [['Card number', '4242424242424242'], ['Expiration date', '1234'], ['Security code', '123'], ['ZIP code', '90401']] as const) {
-      const field = nodes.find((n: any) => n.role.value === 'textbox' && n.name.value === label)
+      // Stripe can replace the remaining fields after identifying the card.
+      const { nodes } = await frame.send('Accessibility.getFullAXTree')
+      const field = nodes.find((n: any) => n.role.value === 'textbox' && (n.name.value === label
+        || (label === 'Expiration date' && n.name.value === 'Expiration (MM/YY)')))
       if (!field && label === 'ZIP code')
         continue
       assert(field, label)
@@ -140,7 +142,12 @@ async function verifySplit(origin: string) {
     const intents = () => database.query<{ stripe_payment_intent_id: string }, [number]>('SELECT stripe_payment_intent_id FROM group_order_shares WHERE group_order_id = ? ORDER BY id').all(groupId).map(row => row.stripe_payment_intent_id)
     const initial = intents()
     assert(initial.length === 2 && initial.every(Boolean) && new Set(initial).size === 2)
-    await visitor.send('Page.reload')
+    const previous = (await visitor.send('Page.getFrameTree')).frameTree.frame.loaderId
+    await visitor.send('Page.reload', { loaderId: previous })
+    await waitFor(async () => {
+      const current = (await visitor.send('Page.getFrameTree')).frameTree.frame.loaderId
+      return Boolean(current && current !== previous)
+    }, 30_000, { label: 'Guest committed the new document' })
     await waitFor(() => visitor.evaluate("document.readyState === 'complete' && !!document.querySelector('[data-card-element] iframe')"), 30_000)
     await fillCard(guest)
     assert(initial.every((id, i) => id === intents()[i]))
