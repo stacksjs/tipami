@@ -3,6 +3,11 @@ name: Hosted iOS payment acceptance
 on:
   workflow_dispatch:
     inputs:
+      journey:
+        description: Hosted sandbox payment journey
+        type: choice
+        options: [checkout, group]
+        default: checkout
       ios_version:
         description: Exact installed iOS runtime version, or latest
         type: string
@@ -17,11 +22,12 @@ permissions:
 jobs:
   ios-hosted-payment:
     if: github.ref == 'refs/heads/main'
-    name: Verify checkout and tip resume in the installed iOS app
+    name: Verify ${{ inputs.journey }} payments in the installed iOS app
     runs-on: macos-15
     timeout-minutes: 40
     env:
       APP_URL: https://tipami.org
+      TIPAMI_IOS_PAYMENT_JOURNEY: ${{ inputs.journey }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: oven-sh/setup-bun@v2
@@ -40,7 +46,7 @@ jobs:
           -scheme Tipami -destination 'generic/platform=iOS Simulator'
           -configuration Debug -derivedDataPath "$RUNNER_TEMP/tipami-hosted-ios"
           CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
-      - name: Verify Stripe sandbox payment and tip resume
+      - name: Verify Stripe sandbox payment and return
         env:
           REQUESTED_IOS_VERSION: ${{ inputs.ios_version }}
         run: |

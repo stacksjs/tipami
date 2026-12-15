@@ -10,6 +10,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import mobile from '../../config/mobile'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } from './android-checkout'
+import { hostedGroup } from './ios-hosted-group'
 import { openIosDestination } from './ios-navigation'
 import type { ScrollFailureDiagnostic } from './ios-payment-accessibility'
 import {
@@ -114,7 +115,10 @@ const fillCard: SimulatorStep[] = [
   // Decline Wallet's optional prompt so the payment return can reach Tipami.
   { command: 'dismiss', text: 'Not Now' },
 ]
-const steps: SimulatorStep[] = [
+const group = Bun.env.TIPAMI_IOS_PAYMENT_JOURNEY === 'group'
+  ? await hostedGroup(origin, schedule.slot, note, fillCard)
+  : null
+const steps: SimulatorStep[] = group?.steps ?? [
   { command: 'launch' },
   { command: 'expectid', text: 'native-home-scroll', seconds: 60 },
   ...openIosDestination('Account', true),
@@ -205,6 +209,21 @@ async function pendingChanges() {
 }
 
 async function verify(name: string) {
+  if (group) {
+    if (name === 'place-group')
+      submitted = true
+    await group.verify(name)
+    if (name === 'place-group') {
+      const order = await waitFor(fixtureOrder, 30_000, { label: 'One split pickup reached the kitchen' })
+      orderId = order.id
+      assert.equal(order.totalCents, 2577)
+      assert.equal(order.orderType, 'PICKUP')
+      assert.equal(Date.parse(order.scheduledFor ?? ''), Date.parse(schedule.slot))
+      assert.equal(order.items.reduce((n, line) => n + line.quantity, 0), 3)
+    }
+    verified.push(name)
+    return
+  }
   switch (name) {
     case 'verify-unpaid-order':
     case 'verify-dismissed-order': {
@@ -377,6 +396,10 @@ finally {
         return current
     }, 90_000, { label: 'The sandbox fixture was cancelled and its payment resolved' })
     cleanup = settled.cancellationPayment
+    if (group) {
+      assert.equal(cleanup, 'refunded')
+      await group.refunded()
+    }
   }
   await Bun.write(join(artifacts, 'payment-evidence.json'), JSON.stringify({ orderId: order?.id, verified, cleanup }, null, 2))
 }
