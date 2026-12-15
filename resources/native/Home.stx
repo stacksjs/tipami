@@ -49,6 +49,7 @@ const rescueBags = state<Array<{ id: number, businessSlug: string, businessName:
 let orderBuyer: Awaited<ReturnType<typeof api.bindSession>> | null = null
 let active = true
 let loadVersion = 0
+let loadInFlight = false
 
 const region = derived(() => regionBySlug(regionSlug()))
 const currencyFor = (place: { currency?: string }) => nativeCurrencySymbol(place.currency ?? region().currency)
@@ -237,6 +238,7 @@ async function loadRescueBags(slug: string, version: number) {
 
 async function load() {
   const version = ++loadVersion
+  loadInFlight = true
   loading.set(true)
   error.set('')
   const current = region()
@@ -257,8 +259,10 @@ async function load() {
       catalogFailed.set(true)
   }
   finally {
-    if (active && version === loadVersion)
+    if (active && version === loadVersion) {
+      loadInFlight = false
       loading.set(false)
+    }
     await otherSections
   }
 }
@@ -290,25 +294,36 @@ const homeDockTrailing = derived(() => ({
   badge: cartBadgeCount(),
 }))
 
+let lastTabAccessoryKey = ''
 effect(() => {
   const trailing = homeDockTrailing()
   const tabAccessory = craft.platform === 'android'
     ? floatingActions([trailing], 'horizontal')
     : floatingSearchBar({ leading: homeDockLeading(), search: homeDockSearch(), trailing, replacesTabBar: true })
+  const nextKey = JSON.stringify(tabAccessory)
+  if (nextKey === lastTabAccessoryKey)
+    return
+  lastTabAccessoryKey = nextKey
   craft.navigation.setOptions({ tabAccessory })
 })
 
 async function syncCartBadge() {
   const count = await readNativeCartCount(craft, api)
-  if (active)
+  if (active && count !== cartBadgeCount())
     cartBadgeCount.set(count)
 }
 
 onMount(() => {
   craft.navigation.setOptions({ title: 'Tipami', largeTitle: true })
-  const unsubAppear = craft.navigation.onAppear(() => { void syncCartBadge(); void load() })
+  const unsubAppear = craft.navigation.onAppear(() => {
+    if (loadInFlight)
+      return
+    void syncCartBadge()
+    void load()
+  })
   const unsubSession = onNativeSessionChange(craft, () => {
     loadVersion++
+    loadInFlight = false
     showOrder(null)
     loading.set(true)
     if (craft.navigation.isFocused()) {

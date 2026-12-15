@@ -4,6 +4,7 @@ export function openIosDestination(label: string, fromHome: boolean): SimulatorS
   if (fromHome) {
     return [
       { command: 'tapid', text: 'craft-search-dock-leading' },
+      { command: 'expectexact', text: label, seconds: 15 },
       { command: 'tapexact', text: label },
     ]
   }

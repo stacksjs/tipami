@@ -1,4 +1,5 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
+import type { HomeMenuRuntimeDiagnostic, HomeMenuStageTiming } from './ios-home-menu-diagnostics'
 import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { readFile, mkdir } from 'node:fs/promises'
@@ -15,6 +16,11 @@ import { prepareBuyerSessionJourney } from './ios-buyer-session'
 import { prepareIosCommunity } from './ios-community'
 import { prepareCourierJourney } from './ios-courier'
 import { prepareIosGroupOrder } from './ios-group-order'
+import {
+  instrumentHomeMenuDiagnostics,
+  parseHomeMenuAccessibility,
+  parseHomeMenuRuntimeDiagnostic,
+} from './ios-home-menu-diagnostics'
 import type { IosLaunchDriverEvent } from './ios-launch-diagnostics'
 import {
   buildIosLaunchDiagnosis,
@@ -106,6 +112,10 @@ if (groupOrder || community) {
 }
 if (localization || groupOrder || community) {
   restaurantTrafficRoutes.set('GET /api/csrf', 'guest-session')
+}
+if (tracking && buyer) {
+  restaurantTrafficRoutes.set('GET /api/businesses', 'home-catalog')
+  restaurantTrafficRoutes.set('GET /api/orders/mine', 'home-orders')
 }
 if (community) {
   restaurantTrafficRoutes.set(`GET /api/businesses/${communityPlace}/questions`, 'questions')
@@ -362,6 +372,42 @@ function sampleApi(trigger: 'failure' | 'complete') {
   })).then(() => { pendingProbes = undefined })
 }
 
+let lastHomeMenuDiagnostic: HomeMenuRuntimeDiagnostic | null = null
+const homeMenuTimestamps = {
+  homeVisibleAt: 0,
+  menuTappedAt: 0,
+  ordersVisibleAt: 0,
+  ordersTappedAt: 0,
+  ordersScreenAt: 0,
+  discoverScreenAt: 0,
+}
+function observeHomeMenuNote(note: string) {
+  const now = performance.now()
+  if (note === 'PASS expectid native-home-scroll' && !homeMenuTimestamps.homeVisibleAt)
+    homeMenuTimestamps.homeVisibleAt = now
+  else if (note === 'tapid craft-search-dock-leading: ok' && !homeMenuTimestamps.menuTappedAt)
+    homeMenuTimestamps.menuTappedAt = now
+  else if (note === 'PASS expectexact Orders' && !homeMenuTimestamps.ordersVisibleAt)
+    homeMenuTimestamps.ordersVisibleAt = now
+  else if (note === 'tapexact Orders: ok' && !homeMenuTimestamps.ordersTappedAt)
+    homeMenuTimestamps.ordersTappedAt = now
+  else if (note === 'PASS expectid native-orders-scroll' && !homeMenuTimestamps.ordersScreenAt)
+    homeMenuTimestamps.ordersScreenAt = now
+  else if (note === 'PASS expectid native-discover-scroll' && !homeMenuTimestamps.discoverScreenAt)
+    homeMenuTimestamps.discoverScreenAt = now
+}
+function homeMenuTiming(): HomeMenuStageTiming {
+  const delta = (start: number, end: number) => (start && end ? Math.round(end - start) : null)
+  return {
+    homeToMenuTapMs: delta(homeMenuTimestamps.homeVisibleAt, homeMenuTimestamps.menuTappedAt),
+    menuTapToOrdersVisibleMs: delta(homeMenuTimestamps.menuTappedAt, homeMenuTimestamps.ordersVisibleAt),
+    ordersVisibleToTapMs: delta(homeMenuTimestamps.ordersVisibleAt, homeMenuTimestamps.ordersTappedAt),
+    menuTapToOrdersTapMs: delta(homeMenuTimestamps.menuTappedAt, homeMenuTimestamps.ordersTappedAt),
+    ordersTapToOrdersScreenMs: delta(homeMenuTimestamps.ordersTappedAt, homeMenuTimestamps.ordersScreenAt),
+    ordersScreenToDiscoverMs: delta(homeMenuTimestamps.ordersScreenAt, homeMenuTimestamps.discoverScreenAt),
+  }
+}
+
 const controller = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
@@ -386,6 +432,12 @@ const controller = Bun.serve({
         else
           journeyNoteCount++
         tracking?.note(note)
+        if (tracking && buyer) {
+          observeHomeMenuNote(note)
+          const menuDiag = parseHomeMenuRuntimeDiagnostic(note)
+          if (menuDiag)
+            lastHomeMenuDiagnostic = menuDiag
+        }
         // XCTest already prints each note. A second stdout write can block the acknowledgement.
         const response = new Response('ok')
         timing.responseReadyMs = Math.round(performance.now() - start)
@@ -431,7 +483,15 @@ const controller = Bun.serve({
     if (url.pathname === '/save') {
       const name = url.searchParams.get('name') ?? ''
       if (name === 'failed-assertion-tree.txt') {
-        await Bun.write(join(artifacts, name), await request.text())
+        const tree = await request.text()
+        await Bun.write(join(artifacts, name), tree)
+        if (tracking && buyer) {
+          await Bun.write(join(artifacts, 'home-menu-diagnostics.json'), JSON.stringify({
+            hierarchy: parseHomeMenuAccessibility(tree, 'Orders'),
+            runtimeProbe: lastHomeMenuDiagnostic,
+            timing: homeMenuTiming(),
+          }, null, 2))
+        }
         return new Response('ok')
       }
       if (!/^[\w-]+\.png$/.test(name))
@@ -526,6 +586,8 @@ try {
     simulator: { output: join(artifacts, 'driver'), controlUrl: controller.url.origin },
   })
   instrumentLaunchDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
+  if (tracking && buyer)
+    instrumentHomeMenuDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
   generateXcodeProject(await resolveXcodegen(process.cwd()), output)
   const driverArguments = [
     '-project', join(output, projectName + '.xcodeproj'),
@@ -577,6 +639,7 @@ finally {
   await Bun.write(join(artifacts, 'discover-requests.json'), JSON.stringify({
     ...catalogCounts, traffic, verified: [...verified],
     ...(orderSupport || groupOrder ? { accountTraffic: restaurantTraffic } : {}),
+    ...(tracking && buyer ? { homeTraffic: restaurantTraffic, homeMenu: homeMenuTiming() } : {}),
     ...(offline ? { restaurantTraffic } : {}),
     ...(groupOrder ? { hostResume: groupOrder.resumeTiming() } : {}),
     ...(community ? { communityTraffic: restaurantTraffic } : {}),

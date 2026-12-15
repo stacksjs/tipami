@@ -41,9 +41,14 @@ export function announceNativeCopy(host: NativeCraft, text: string): void {
 
 export function useNativeCopy(host: NativeCraft, titleKey?: string, largeTitle = true) {
   const copy = useI18n({ locale: nativeLanguage(host), messages })
+  let appliedLocale = ''
 
   function refresh() {
-    copy.setLocale(nativeLanguage(host))
+    const nextLocale = nativeLanguage(host)
+    copy.setLocale(nextLocale)
+    if (nextLocale === appliedLocale)
+      return
+    appliedLocale = nextLocale
     if (titleKey)
       host.navigation.setOptions({ title: copy.t(titleKey), largeTitle })
     host.navigation.setChrome({
