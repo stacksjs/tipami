@@ -119,6 +119,12 @@ manifest and restore-test receipt in the backups directory (`backupDir`),
 | `cloud-cis-alarms` | (`--cloud` only) all 14 CIS AWS Foundations metric filters and alarms (CloudWatch.1 to CloudWatch.14) watch the trail's log group and notify a KMS-encrypted alert topic | CC7.2, CC7.3 | 164.308(a)(1)(ii)(D), 164.312(b) |
 | `cloud-guardduty` | (`--cloud` only) enabled `AWS::GuardDuty::Detector` with an EventBridge rule routing findings to a KMS-encrypted alert topic (with an EventBridge `sns:Publish` topic policy when in-stack) | CC7.2, CC7.3 | 164.308(a)(1)(ii)(D), 164.312(b) |
 | `cloud-aws-config` | (`--cloud` only) `AWS::Config::ConfigurationRecorder` (all supported + global resources), `AWS::Config::DeliveryChannel` with `S3KmsKeyArn` to a retained/versioned/KMS/TLS-only S3 bucket with SSE-S3 access logging, and an EventBridge rule routing `aws.config` findings to alerts | CC7.1, CC7.2 | 164.308(a)(1)(ii)(D), 164.312(b) |
+| `cloud-vpc-flow-logs` | (`--cloud` only) VPC has an `AWS::EC2::FlowLog` (`ALL`/`REJECT`) delivering to KMS-encrypted retained CloudWatch Logs (`>= 365`d SOC 2, `>= 2192`d HIPAA) | CC6.6, CC7.2 | 164.312(b), 164.316(b)(2)(i) |
+| `cloud-private-subnets` | (`--cloud` only) at least 2 private subnets; ECS services (`AssignPublicIp: DISABLED`), RDS databases and ElastiCache clusters run in private subnets | CC6.6 | 164.312(a)(1), 164.312(e)(1) |
+| `cloud-ssh-restricted` | (`--cloud` only) no security group opens SSH port 22 to `0.0.0.0/0` or `::/0` | CC6.1, CC6.6 | 164.312(a)(1) |
+| `cloud-alb-waf` | (`--cloud` only) every ALB has a `REGIONAL` `AWS::WAFv2::WebACL` with `AWSManagedRulesCommonRuleSet` via `AWS::WAFv2::WebACLAssociation` | CC6.6 | 164.312(a)(1), 164.312(e)(1) |
+| `cloud-alb-access-logs` | (`--cloud` only) every ALB sets `access_logs.s3.enabled = true` to a retained, TLS-only SSE-S3 (`AES256`) bucket with ELB `s3:PutObject` policy | CC7.2 | 164.312(b), 164.316(b)(2)(i) |
+| `cloud-alb-deletion-protection` | (`--cloud` only) every ALB sets `deletion_protection.enabled = true` | A1.2, CC6.1 | 164.308(a)(7)(ii)(C) |
 
 `DB_SSL` is read from the raw env as `'true'` or `'1'`, the way
 bun-query-builder reads it. The `@stacksjs/env` proxy coerces it to a boolean.
@@ -246,9 +252,12 @@ page CSP, a strict CSP on JSON responses, security headers that
 and, in the AWS stack via `withComplianceDefaults()` from `@stacksjs/cloud`,
 CloudTrail to CloudWatch Logs with all 14 CIS alarms (`cloudTrail`,
 `cloudTrailLogRetentionDays`: 365d under `soc2`, 2192d under `hipaa`),
-GuardDuty threat detection (`guardDuty`) and AWS Config recording (`awsConfig`)
-with findings routed to alerts, and, under `hipaa` only, a Multi-AZ standby for
-each RDS database (`multiAzDatabases`).
+GuardDuty threat detection (`guardDuty`), AWS Config recording (`awsConfig`),
+VPC flow logs (`vpcFlowLogs`, `vpcFlowLogRetentionDays`: 365d/2192d), private
+app subnets (`privateAppSubnets`), closed Hetzner SSH until `sshCidrs` is set,
+ALB WAFv2, access logs and deletion protection (`albWaf`, `albAccessLogs`,
+`albDeletionProtection`), and, under `hipaa` only, a Multi-AZ standby for each
+RDS database (`multiAzDatabases`).
 Its database TLS does not check the server's certificate.
 
 `buddy deploy` sets IMDSv2, buckets that refuse plain HTTP, roles scoped to
@@ -258,3 +267,10 @@ or explicit `infrastructure.security.cloudtrail`) CloudTrail to CloudWatch Logs
 with the 14 CIS alarms (`buddy compliance:check --cloud` audits the synthesized
 template). `buddy cloud:harden` sets the account's IAM password policy and an
 alarm on use of the root user, once for each account, showing every change first.
+
+## Gotchas
+
+- `complianceProfile()` throws on an unknown profile name instead of silently falling back to unset; valid values are `'soc2'` and `'hipaa'`.
+- Explicit app settings (`false` or `0` included) override `complianceDefault(...)`; turning `scrub.enabled: false` in `config/logging.ts` fails the `log-redaction` check.
+- GuardDuty, AWS Config, and CloudTrail with 14 CIS alarms are enabled automatically under `soc2` and `hipaa` via `withComplianceDefaults()` and verified by `buddy compliance:check --cloud`.
+- Database TLS under the current driver does not verify the server's certificate; document compensating controls where required by your audit scope.

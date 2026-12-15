@@ -208,14 +208,14 @@ Credit: adapted from Matt Pocock's `resolving-merge-conflicts` skill (MIT),
 
 ### Setting up pre-commit checks
 
-The current Matt Pocock `setup-pre-commit` workflow maps to Stacks' existing
+The retired Matt Pocock `setup-pre-commit` workflow maps to Stacks' existing
 hooks, rather than adding Husky, lint-staged, or Prettier. Inspect `package.json`,
 the installed `better-dx` tooling, `config/git.ts`, and CI. Keep staged formatting
 on pickier and run the repository's actual typecheck and test commands at the
 appropriate gate. Preserve existing hook actions. Prove a deliberate temporary
 violation fails, restore it, and prove the valid state passes. Do not create a
 commit merely to exercise a hook. See [NOTICE.md](NOTICE.md) and
-[the Stacks adaptation rules](../stacks-flow/ENGINEERING.md).
+the Stacks adaptation rules in `stacks-flow` (`ENGINEERING.md`).
 - **`@stacksjs/git` is mostly re-exports** - actual functionality in `@stacksjs/gitlint`, `@stacksjs/gitit`, `bun-git-hooks`
 - **Pre-commit runs lint-staged** - the only default hook
 - **Emoji disabled by default** - `useEmoji: false` but emoji mappings exist for each type
@@ -224,3 +224,4 @@ commit merely to exercise a hook. See [NOTICE.md](NOTICE.md) and
 - **Breaking changes only for feat/fix** - `allowBreakingChanges: ['feat', 'fix']`
 - **No max header length** - `maxHeaderLength: Infinity`
 - **Git hooks config re-exports** - `git-hooks.config.ts` just re-exports from `config/git.ts`
+- **GitHub REST API client** - use `stacks-github` (`@stacksjs/github`) for org CI dashboards, workflow failure alerts, runner pressure detection, and programmatic multi-file PRs

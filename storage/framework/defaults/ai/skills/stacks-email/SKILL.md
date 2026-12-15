@@ -390,4 +390,4 @@ see `stacks-mail` for make:mail and mail:preview.
 
 ## Related Skills
 
-- [stacks-mail](../stacks-mail/SKILL.md) - `app/Mail/` Mailable classes, stx templates, and mail previews.
+- `stacks-mail` - `app/Mail/` Mailable classes, stx templates, and mail previews.

@@ -393,4 +393,4 @@ process; always call `restore()` in teardown.
 
 ## Related Skills
 
-- [stacks-jobs](../stacks-jobs/SKILL.md) - `app/Jobs/` job class structure, `handle()`, and dispatch helpers.
+- `stacks-jobs` - `app/Jobs/` job class structure, `handle()`, and dispatch helpers.

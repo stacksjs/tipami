@@ -211,6 +211,18 @@ read budget before calling the driver.
 
 ## Authorization and operational limits
 
+For isolated browser-session integrations (for example, desktop apps driving a
+network's web UI on Craft `>= 0.0.548`), use the network-neutral
+`SocialBrowserSessionDriver` capability (`isBrowserSessionDriver`) and
+`openWebviewSession` / `WebviewSession` (`browser-session.ts`,
+`webview-automation.ts`). `createCraftWebviewHost(windowManager)` always sets
+`untrustedContent: true` and a validated named `dataStore`, and
+`removeWebviewProfile(host, profile, holdStore)` destroys tracked windows before
+calling `removeDataStore`. Challenge detection (`DEFAULT_CHALLENGE_RULES` plus
+`extraChallengeRules`) only ever stops automation, persists a
+`BrowserSessionHold`, reveals/focuses the window for a person, and throws
+`BrowserSessionChallengeError` - never attempt to bypass or solve challenges.
+
 For X messaging, request `dm.read` and `dm.write` only when the user enables
 that feature. `TwitterPublishingDriver.listDirectMessageEvents(identity,
 { limit, cursor, conversationId })` reads one page for the account or a
@@ -231,6 +243,13 @@ Drafting or reviewing a post does not itself authorize publishAs, deletion,
 credential writes or a consent flow. Use the task's explicit authorization for
 those actions. Local driver/request tests establish behavior, not live platform
 conformance or successful publication for arbitrary accounts.
+
+## Gotchas
+
+- Social OAuth state (`issueOAuthFlow` / `consumeOAuthFlow`) is single-use, browser-bound, and stored as a digest; callbacks hand over a one-use `createSessionHandoff` code, never tokens in a URL.
+- Never log or return raw OAuth access/refresh tokens in API responses or diagnostic payloads.
+- Drafting or reviewing social copy never authorizes `publishAs`, post deletion, or credential writes; wait for explicit task authorization.
+- Local driver tests verify request framing and error mapping, not live third-party API approval or rate-limit quotas.
 
 ## Source and evidence
 

@@ -491,4 +491,4 @@ with the protocol; `readJsonBody` additionally requires application/json.
 
 ## Related Skills
 
-- [stacks-routes](../stacks-routes/SKILL.md) - route file organization under `routes/` and `app/Routes.ts`.
+- `stacks-routes` - route file organization under `routes/` and `app/Routes.ts`.

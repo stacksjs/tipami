@@ -463,4 +463,4 @@ Source: `storage/framework/core/scheduler/src/schedule.ts` and
 
 ## Related Skills
 
-- [stacks-cron](../stacks-cron/SKILL.md) - low-level cron syntax and OS-level cron registration.
+- `stacks-cron` - low-level cron syntax and OS-level cron registration.

@@ -322,8 +322,12 @@ origin change, and the body and duration capped. It throws `OutboundUrlError`
 with a `reason`.
 
 `outboundUrlProblem(url, opts)` is the cheap check for when the URL is saved,
-and `assertPublicOutboundUrl(url, opts)` the check alone. **Checking is not
-fetching.** A caller that validates and then calls `fetch` has given the
+and `assertPublicOutboundUrl(url, opts)` the check alone. For non-HTTP outbound
+probes (TCP, TLS, ICMP ping, port checks), use `outboundHostProblem(host, opts)`
+and `assertPublicOutboundHost(host, opts)`: they reject empty or flag-injected
+(`-foo`) hosts, private literals, local suffixes, and names resolving to any
+private/reserved IP, returning `{ host, addresses }`.
+**Checking is not fetching.** A caller that validates and then calls `fetch` has given the
 guarantee back: `fetch` defaults to `redirect: 'follow'`, so a validated host
 answering `302 Location: http://169.254.169.254/...` is followed unchecked,
 and `fetch` resolves the name a second time, so the address that was approved
@@ -389,3 +393,5 @@ hooks in events or app-owned actions rather than copying these files.
   offboarding: a disabled account is refused on every sign-in path.
 - SMS STOP is never bypassed by `ignorePreferences`; only an explicit
   `ignoreOptOut` for legally required messages (`stacks-notifications`).
+- For the in-process `zig-waf` OWASP CRS engine, SecLang rule rendering, bypass
+  paths, and exclusions, see `stacks-waf` (`@stacksjs/waf`).

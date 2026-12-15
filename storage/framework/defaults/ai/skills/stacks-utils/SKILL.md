@@ -113,5 +113,5 @@ Load these reference files only when the task touches their scope:
 ## Related Skills
 
 Load the dedicated utility skill when working directly on one of these modules:
-- [stacks-arrays](../stacks-arrays/SKILL.md), [stacks-collections](../stacks-collections/SKILL.md), [stacks-objects](../stacks-objects/SKILL.md), [stacks-strings](../stacks-strings/SKILL.md), [stacks-slug](../stacks-slug/SKILL.md)
-- [stacks-datetime](../stacks-datetime/SKILL.md), [stacks-path](../stacks-path/SKILL.md), [stacks-shell](../stacks-shell/SKILL.md), [stacks-enums](../stacks-enums/SKILL.md), [stacks-faker](../stacks-faker/SKILL.md), [stacks-calendar](../stacks-calendar/SKILL.md), [stacks-whois](../stacks-whois/SKILL.md)
+- `stacks-arrays`, `stacks-collections`, `stacks-objects`, `stacks-strings`, `stacks-slug`
+- `stacks-datetime`, `stacks-path`, `stacks-shell`, `stacks-enums`, `stacks-faker`, `stacks-calendar`, `stacks-whois`

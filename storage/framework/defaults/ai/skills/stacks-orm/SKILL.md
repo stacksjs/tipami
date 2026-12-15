@@ -180,7 +180,7 @@ with a fluent builder's `update` terminator.
 hatches. They do not mean "disable encryption and validation". Scoped
 `withoutValidation` is for deliberate imports/backfills; `withoutEvents` and
 quiet helpers suppress events rather than rules. Read
-[model capabilities](../stacks-models/references/model-capabilities.md) for
+`stacks-models` (`references/model-capabilities.md`) for
 source-backed details.
 
 ## Relationships and model instance methods
@@ -259,6 +259,14 @@ an ORM paginator to a search driver and expect identical wire shapes.
   results bypass the model projection.
 - No chain should interpolate unchecked identifiers or operators from a request.
   Use allowlists and the query-builder validation helpers.
+
+## Gotchas
+
+- `app/Models/` shadows framework defaults by file name; use `extendModel` when you want additive customization without losing future framework fixes.
+- Raw `db.selectFrom(...)` queries bypass model casts, encryption, hidden fields, and lifecycle hooks; prefer the model API unless you intentionally drop down to SQL.
+- Import `db` from `@stacksjs/database/runtime` in request handlers instead of `@stacksjs/database` (the root pulls in migration tooling).
+- `withLockedRow` rejects empty or non-unique scopes and operates at the query-builder seam (no model casts/hooks); pass `tx` to reuse an enclosing transaction.
+- `paginate(perPage, page)` takes page size first (reverse of upstream `bun-query-builder`); see `stacks-pagination`.
 
 ## Source and retained evidence
 
