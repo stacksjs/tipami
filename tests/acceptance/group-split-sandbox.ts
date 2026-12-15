@@ -13,6 +13,7 @@ import { merchantTransferGroup, orderConnectPayment } from '../../app/Actions/Pa
 import { reconcileWalletTransfer } from '../../app/Actions/Payment/wallet-transfer'
 import { sandboxKeys } from '../../app/Actions/Payment/sandbox'
 import { factory, refreshDatabase } from '../support/database'
+import { reconcileSandboxTransfer } from '../support/sandbox-transfer'
 
 // Run explicitly from the main-only group payment workflow. This exercises the
 // provider boundary with disposable orders, never a hosted customer's basket.
@@ -257,12 +258,14 @@ for (const currency of ['usd', 'eur'] as const) {
       // are attributable to the 960-cent service fee and 1533 to food.
       assert.equal(plan.merchant_cents, country === 'DE' ? 8067 : 9600)
       assert.equal((await boardFor(businessSlug))?.active[0]?.awaitingSettlement, true)
-      let state = await reconcileWalletTransfer(orderId)
-      for (let attempt = 0; attempt < 5 && (state === 'awaiting_balance' || state === 'awaiting_confirmation'); attempt++) {
+      let result = await reconcileSandboxTransfer(orderId)
+      for (let attempt = 0; attempt < 5 && (result.state === 'awaiting_balance' || result.state === 'awaiting_confirmation'); attempt++) {
         await Bun.sleep(2000)
-        state = await reconcileWalletTransfer(orderId)
+        result = await reconcileSandboxTransfer(orderId)
       }
-      assert.equal(state, 'settled')
+      assert.equal(result.state, 'settled', result.reason
+        ? `Stripe sandbox ${currency} transfer blocked (${result.reason}). Check test funds, pending refunds and reserves before retrying.`
+        : undefined)
       assert.equal(await reconcileWalletTransfer(orderId), 'settled')
       assert.equal((await boardFor(businessSlug))?.active[0]?.awaitingPayment, false)
       const transfers = await stripe.transfers.list({ transfer_group: transferGroup, limit: 2 })

@@ -29,6 +29,7 @@ import { pendingWalletTransfers, recheckWalletTransfer, reconcileWalletTransfer 
 import type { WalletReversal, WalletReversalProvider, WalletTransfer, WalletTransferProvider } from '../../app/Actions/Payment/wallet-transfer-provider'
 import { verifyWalletTransferReversal } from '../../app/Actions/Payment/wallet-transfer-reversal'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
+import { reconcileSandboxTransfer } from '../support/sandbox-transfer'
 
 const database = refreshDatabase()
 
@@ -828,13 +829,20 @@ describe('Stripe destination checkout', () => {
     expect(await pay()).toBe('review')
     expect(transfers).toHaveLength(0)
     link.run(intents.get(cardId)!.metadata!.groupShareUuid!, cardId)
-    expect(await reconcileWalletTransfer(orderId, async () => ({
-      ...merchant,
-      create: async () => { throw Object.assign(new Error('Available funds changed'), { code: 'balance_insufficient' }) },
-    }))).toBe('awaiting_balance')
+    const checkBalance = (changes: Partial<WalletTransferProvider>) =>
+      reconcileSandboxTransfer(orderId, async () => ({ ...merchant, ...changes }))
+    expect(await checkBalance({ funding: async () => null })).toEqual({
+      state: 'awaiting_balance', reason: 'no_funding_candidate',
+    })
+    expect(await checkBalance({ available: async () => 0 })).toEqual({
+      state: 'awaiting_balance', reason: 'available_below_required',
+    })
+    expect(await checkBalance({
+      create: async () => { throw Object.assign(new Error('Sensitive provider detail'), { code: 'balance_insufficient' }) },
+    })).toEqual({ state: 'awaiting_balance', reason: 'stripe_balance_insufficient' })
     expect(transfers).toHaveLength(0)
-    expect(await pay()).toBe('awaiting_confirmation')
-    expect(await pay()).toBe('settled')
+    expect(await checkBalance({})).toEqual({ state: 'awaiting_confirmation', reason: undefined })
+    expect(await checkBalance({})).toEqual({ state: 'settled', reason: undefined })
     expect(await pay()).toBe('settled')
     expect(await ticket()).toMatchObject({ awaitingPayment: false, awaitingSettlement: false })
     expect(transfers).toMatchObject([{ destination, amount: cents, transfer_group: 'tipami.group.' + plan.uuid }])
