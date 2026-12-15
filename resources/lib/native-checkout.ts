@@ -2,7 +2,7 @@ import type { CheckoutQuotePricing, OrderRequestLine, PlaceOrderInput, PlacedOrd
 import type { NativeApi, NativeApiHost, NativeResponse } from '../functions/native-api'
 import { nativeLanguageOptions, nativeLocalizedPath } from '../functions/native-language'
 import { summarizeCartLines } from './commerce-extensions'
-import { acknowledgeNativeBrowserCheckout, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
+import { acknowledgeNativeBrowserCheckout, acknowledgeNativeGroupPayment, nativeBasketKey, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
 import { readRescueConfirmation, rescueAttemptRejected } from './rescue-reservation'
 
 export interface NativeBasketLine extends Required<OrderRequestLine> {
@@ -279,7 +279,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
   }
   const send: NativeApi['send'] = async (path, method, body, extraHeaders) => (await session()).send(path, method, body, extraHeaders)
   const current = async () => (await session()).current()
-  const key = async () => `tipami.checkout:${api.origin}:${(await buyer()).scope}:${slug}`
+  const key = async () => nativeBasketKey(api.origin, await buyer(), slug)
   const trackedReceiptKey = (checkoutKey: string, orderId: number) => `${checkoutKey}:tracked:${orderId}`
   const storage = host.secureStorage
   const read = async (): Promise<Storage> => {
@@ -446,16 +446,20 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     return nativePaymentBrowserPath(path, ref)
   }
 
-  async function groupPaymentBrowserPath(path: `/${string}`, code: string) {
+  async function groupPaymentBrowserPath(path: `/${string}`, code: string, shareUuid: string) {
     if (!/^\/payment\/native#[\w-]+\.[\w-]{43}$/.test(path) || !/^[a-z0-9]{20,40}$/.test(code))
       throw new Error('Invalid group payment link.')
-    const ref = await rememberNativePaymentReturn(api.origin, host, await buyer(), `/places/${encodeURIComponent(slug)}?group=${code}`)
+    const ref = await rememberNativePaymentReturn(api.origin, host, await buyer(), `/places/${encodeURIComponent(slug)}?group=${code}`, shareUuid)
     return nativePaymentBrowserPath(path, ref)
+  }
+
+  async function acknowledgeGroupPayment(code: string, uuid: string) {
+    await acknowledgeNativeGroupPayment(api.origin, host, await buyer(), code, uuid)
   }
 
   async function acknowledgeBrowserPayment(orderId: number): Promise<void> {
     await acknowledgeNativeBrowserCheckout(api.origin, host, await buyer(), orderId)
   }
 
-  return { origin: api.origin, send, current, read, saveBasket, saveGroup, completeGroup, quote, reserveRescueBag, place, acknowledgeTrackedReceipt, paymentBrowserPath, groupPaymentBrowserPath, acknowledgeBrowserPayment }
+  return { origin: api.origin, send, current, read, saveBasket, saveGroup, completeGroup, quote, reserveRescueBag, place, acknowledgeTrackedReceipt, paymentBrowserPath, groupPaymentBrowserPath, acknowledgeGroupPayment, acknowledgeBrowserPayment }
 }

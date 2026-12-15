@@ -314,7 +314,10 @@ async function loadBill(code: string) {
         return void loadBill(code)
     }
     processingShare.set(processing)
+    const previousReceipt = bill()?.receipt?.reference
     bill.set(next)
+    if (next.receipt && next.share && next.receipt.reference === next.share.uuid && previousReceipt !== next.receipt.reference)
+      void owner.acknowledgeGroupPayment(code, next.share.uuid).catch(() => {})
     if (groupError() === copy.t('group_order.unavailable'))
       groupError.set('')
   }
@@ -351,7 +354,7 @@ async function billAction(action: 'pay' | 'cancel' | 'place') {
     if (action === 'pay') {
       if (!craft.browser)
         throw new Error()
-      const url = await owner.groupPaymentBrowserPath(res.body.data.path, code)
+      const url = await owner.groupPaymentBrowserPath(res.body.data.path, code, uuid!)
       if (!await owner.current() || !valid() || !groupIsVisible())
         return
       const result = await craft.browser.open(api.origin + nativeLocalizedPath(url, copy.locale), { mode: 'auth', callbackScheme: 'tipami' })

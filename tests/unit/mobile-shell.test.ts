@@ -108,6 +108,75 @@ test('Android restores the current buyer’s verified browser payment after a co
   expect(reads).toEqual(['POST /api/payment/7/native', 'POST /api/payment/7/native'])
 })
 
+test('Android restores only the current guest’s confirmed split receipt after losing the callback', async () => {
+  const origin = 'https://tipami.example.invalid'
+  const code = 'groupfixture0000000000ab'
+  const path = `/places/a-shop?group=${code}` as const
+  const values = new Map<string, string>()
+  const opened: string[] = []
+  const reads: string[] = []
+  let current = true
+  let confirmed = false
+  let uuid = 'share-one'
+  let received = false
+  const buyer = {
+    scope: 'visitor:guest',
+    current: async () => current,
+    async send(route: string, method = 'GET', body?: unknown) {
+      reads.push(method + ' ' + route)
+      if (method === 'POST') {
+        expect(body).toEqual({ verify: true })
+        return { ok: true, status: 200, body: { data: { paid: confirmed } } }
+      }
+      return { ok: true, status: 200, body: { data: {
+        businessSlug: 'a-shop', status: 'locked', hasCard: true, share: { uuid, status: received ? 'paid' : 'pending' },
+        receipt: received ? { reference: uuid } : null,
+      } } }
+    },
+  }
+  const host = {
+    platform: 'android',
+    crypto: { randomUUID: async () => '60be8a2e-d2bf-4b2a-a409-2bb088c81116' },
+    secureStorage: { get: key => values.get(key), set: (key, value) => values.set(key, value) },
+    navigation: { open: (route: string) => { opened.push(route); return route } },
+  } as NativeCraft
+  const api = { origin, bindExistingSession: async () => buyer, bindSession: async () => buyer }
+  const checkout = nativeCheckout(api, host, 'a-shop')
+  async function launch() {
+    const dispose = restoreNativeBrowserCheckout(host, api)
+    await Bun.sleep(0)
+    dispose()
+  }
+  await checkout.saveGroup({ code, name: 'Ben' })
+  await checkout.groupPaymentBrowserPath(`/payment/native#own.${'a'.repeat(43)}`, code, uuid)
+  await launch()
+  expect(opened).toEqual([])
+  expect(reads).toEqual([`GET /api/groups/${code}/split/mine`, `POST /api/groups/${code}/split/share-one/card`])
+  confirmed = true
+  uuid = 'rotated'
+  await launch()
+  expect(reads).toHaveLength(3)
+  uuid = 'share-one'
+  await checkout.saveGroup({ code: code + 'c', name: 'Ben' })
+  await launch()
+  expect(reads).toHaveLength(3)
+  await checkout.saveGroup({ code, name: 'Ben' })
+  current = false
+  await launch()
+  expect(opened).toEqual([])
+  current = true
+  await launch()
+  expect(opened).toEqual([path])
+  received = true
+  const previousReads = reads.length
+  await launch()
+  expect(reads.slice(previousReads)).toEqual([`GET /api/groups/${code}/split/mine`])
+  expect(opened).toEqual([path, path])
+  await checkout.acknowledgeGroupPayment(code, uuid)
+  await launch()
+  expect(opened).toEqual([path, path])
+})
+
 test('every Android tab has a distinct packaged vector', () => {
   expect(mobile.android.nativeIcons?.collection).toBe('hugeicons')
   const table = androidIconTable(process.cwd(), {}, mobile.android.nativeIcons)

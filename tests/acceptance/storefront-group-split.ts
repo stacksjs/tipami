@@ -6,7 +6,7 @@ import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { sandboxKeys } from '../../app/Actions/Payment/sandbox'
 import { createNativeApi } from '../../resources/functions/native-api'
 import { nativeCheckout } from '../../resources/lib/native-checkout'
-import { nativePaymentReturnPath } from '../../resources/lib/native-payment-return'
+import { nativePaymentReturnPath, restoreNativeBrowserCheckout } from '../../resources/lib/native-payment-return'
 import { Cdp, click, launch, waitFor, type LaunchedChrome } from '@stacksjs/testing/browser'
 
 assert.equal(process.env.TIPAMI_GROUP_SANDBOX, '1')
@@ -137,6 +137,7 @@ async function verifySplit(origin: string, native = false) {
       const productId = group.body.data.members[0].lines[0].productId
       const joined = await app.send(api + '/lines', 'POST', { name: 'Sam', lines: [{ productId, quantity: 1 }] })
       assert.equal(joined.status, 200)
+      await app.saveGroup({ code: groupCode, name: 'Sam' })
     }
     else {
       await visitor.send('Page.navigate', { url: invitation })
@@ -178,7 +179,7 @@ async function verifySplit(origin: string, native = false) {
       const path = api + '/split/' + bill.share.uuid
       const link = await app.send(path + '/native', 'POST')
       assert.equal(link.status, 200)
-      const target = await app.groupPaymentBrowserPath(link.body.data.path, groupCode!)
+      const target = await app.groupPaymentBrowserPath(link.body.data.path, groupCode!, bill.share.uuid)
       await visitor.send('Page.navigate', { url: origin + target })
       await waitFor(() => visitor.evaluate("!!document.querySelector('[data-card-element] iframe')"), 30_000)
       assert.equal(await visitor.evaluate('location.hash'), '')
@@ -204,6 +205,19 @@ async function verifySplit(origin: string, native = false) {
       const callback = await visitor.evaluate<string>('document.querySelector("a.storefront-cta").href')
       const ref = new URL(callback).searchParams.get('ref')!
       assert.equal(await nativePaymentReturnPath(restart(), device, ref), '/places/nonna-pia?group=' + groupCode)
+      // A killed Android task can restart without receiving Safari or Chrome's callback.
+      // The fresh client must recover solely from secure storage and the server receipt.
+      const restored: string[] = []
+      const stop = restoreNativeBrowserCheckout({
+        ...device, platform: 'android', navigation: { open: path => restored.push(path) },
+      }, restart())
+      try {
+        await waitFor(() => restored.length > 0, 10_000, { label: 'The paid group reopens without a callback' })
+        assert.deepEqual(restored, ['/places/nonna-pia?group=' + groupCode])
+      }
+      finally {
+        stop()
+      }
       assert.equal((await mine()).share.status, 'paid')
       assert.equal((await app.send(api + '/split/place', 'POST')).ok, false)
     }
