@@ -11,7 +11,14 @@ import mobile from '../../config/mobile'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } from './android-checkout'
 import { openIosDestination } from './ios-navigation'
-import { reportPaymentAccessibility, reportPaymentConsent } from './ios-payment-accessibility'
+import type { ScrollFailureDiagnostic } from './ios-payment-accessibility'
+import {
+  instrumentScrollFailureDiagnostics,
+  parseScrollFailureDiagnostic,
+  reportPaymentAccessibility,
+  reportPaymentConsent,
+  reportScheduleAccessibility,
+} from './ios-payment-accessibility'
 
 const [appPath, artifactPath] = Bun.argv.slice(2)
 const simulator = Bun.env.TIPAMI_IOS_TEST_DEVICE
@@ -137,9 +144,14 @@ const steps: SimulatorStep[] = [
   { command: 'scrollto', text: 'native-checkout-time-schedule' },
   { command: 'expect', text: 'Schedule, ' },
   { command: 'tapid', text: 'native-checkout-time-schedule' },
+  { command: 'expectid', text: 'native-schedule-sheet', seconds: 15 },
   ...press(`native-schedule-day-${schedule.date}`),
+  { command: 'expectid', text: `native-schedule-slot-${schedule.slot}`, seconds: 10 },
   ...press(`native-schedule-slot-${schedule.slot}`),
   { command: 'tapid', text: 'native-schedule-save' },
+  { command: 'expectid', text: 'native-checkout-scroll', seconds: 20 },
+  { command: 'scrollto', text: confirmation },
+  { command: 'expectexact', text: confirmation, seconds: 15 },
   ...enter('native-order-note', note),
   ...press('native-quote-order'),
   { command: 'expectexact', text: 'Review your order', seconds: 35 },
@@ -248,8 +260,14 @@ async function verify(name: string) {
 }
 
 const script = serializeSimulatorSteps(steps)
-type PaymentSnapshot = ReturnType<typeof reportPaymentAccessibility> & { consent: ReturnType<typeof reportPaymentConsent> }
+const targetScheduleSlotId = `native-schedule-slot-${schedule.slot}`
+type PaymentSnapshot = ReturnType<typeof reportPaymentAccessibility> & {
+  consent: ReturnType<typeof reportPaymentConsent>
+  schedule: ReturnType<typeof reportScheduleAccessibility>
+  scrollFailure: ScrollFailureDiagnostic | null
+}
 const paymentSnapshots = new Map<string, PaymentSnapshot>()
+let lastScrollFailure: ScrollFailureDiagnostic | null = null
 const snapshotNames = new Set([
   'initial-payment-tree.txt',
   'resumed-tip-tree.txt',
@@ -268,6 +286,9 @@ const controller = Bun.serve({
       const line = (await request.text()).trim()
       if (line === 'tapid native-place-order: ok')
         submitted = true
+      const scrollDiag = parseScrollFailureDiagnostic(line)
+      if (scrollDiag)
+        lastScrollFailure = scrollDiag
       console.log(line)
       return new Response('ok')
     }
@@ -285,7 +306,12 @@ const controller = Bun.serve({
     if (url.pathname === '/save' && snapshot && snapshotNames.has(snapshot)) {
       // The raw tree can include account values or a signed payment URL.
       const raw = await request.text()
-      paymentSnapshots.set(snapshot, { ...reportPaymentAccessibility(raw), consent: reportPaymentConsent(raw) })
+      paymentSnapshots.set(snapshot, {
+        ...reportPaymentAccessibility(raw),
+        consent: reportPaymentConsent(raw),
+        schedule: reportScheduleAccessibility(raw, targetScheduleSlotId),
+        scrollFailure: snapshot === 'failed-assertion-tree.txt' ? lastScrollFailure : null,
+      })
       await Bun.write(join(artifacts, 'payment-accessibility.json'), JSON.stringify({
         runtime: Bun.env.TIPAMI_IOS_TEST_RUNTIME,
         snapshots: Object.fromEntries(paymentSnapshots),
@@ -307,6 +333,7 @@ try {
     ...mobile.ios,
     simulator: { output: join(artifacts, 'driver'), controlUrl: controller.url.origin },
   })
+  instrumentScrollFailureDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
   generateXcodeProject(await resolveXcodegen(process.cwd()), output)
   const driver = [
     '-project', join(output, projectName + '.xcodeproj'), '-scheme', projectName,
