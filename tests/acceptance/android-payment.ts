@@ -9,12 +9,16 @@ import { createNativeApi, nativeMoney } from '../../resources/functions/native-a
 import { buyerSchedule, confirmation, dish, restaurant, reviewBuyerCheckout, slug } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
 import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePageKind, chromeProcessKills, redactCheckoutAlert } from './android-payment-diagnostics'
+import { guestTotal } from './group-order-fixture'
+import { createHostedGroup } from './hosted-group'
 
 const [apk, artifactsDirectory, method = 'card', returnMode = 'retained'] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
 assert(apk && artifactsDirectory && sdk, 'Supply the hosted APK, artifact directory, and Android SDK')
 assert(method === 'card' || method === 'ideal', 'Use card or ideal for the hosted checkout')
 assert(returnMode === 'retained' || returnMode === 'restart', 'Use retained or restart for the native payment return')
+const journey = Bun.env.TIPAMI_ANDROID_PAYMENT_JOURNEY ?? 'checkout'
+assert(journey === 'checkout' || (journey === 'group' && method === 'card'), 'Choose checkout or group with card')
 const artifacts = resolve(artifactsDirectory)
 
 const origin = 'https://tipami.org'
@@ -55,6 +59,7 @@ async function fixtureOrder(): Promise<BoardOrder | undefined> {
 }
 
 assert.equal(await fixtureOrder(), undefined, 'This acceptance order does not already exist')
+const group = journey === 'group' ? await createHostedGroup(origin, schedule.slot, note) : undefined
 const imageArch = process.arch === 'arm64' ? 'arm64-v8a' : 'x86_64'
 const device = await startAndroidDevice(sdk, artifacts, `system-images;android-35;google_apis_playstore;${imageArch}`)
 let browserOpenedAt: number | undefined
@@ -63,6 +68,7 @@ let appStoppedAt: number | undefined
 let chromeDebuggerPort: number | undefined
 let inspectChromeTargets: (() => Promise<Target[]>) | undefined
 const chrome = {
+  journey,
   method,
   stage: 'chrome-startup',
   version: undefined as string | undefined,
@@ -264,7 +270,7 @@ try {
   const paidInTestMode = `/paid, in test mode/i.test(document.querySelector('section[data-payment-order] [role="status"]')?.textContent || '')`
   const cardField = `Boolean(document.querySelector('input[name="number"]'))`
   const returnLabel = 'Return to Tipami'
-  const receiptAction = 'native-checkout-track-order'
+  const receiptAction = group ? 'native-share-receipt' : 'native-checkout-track-order'
 
   async function returnFromPayment(destination: 'receipt' | 'tracking'): Promise<number | undefined> {
     // The confirmation page opens Tipami automatically when Chrome allows
@@ -415,27 +421,43 @@ try {
 
   chrome.stage = 'native-checkout'
   await device.adb('install', apk)
-  await reviewBuyerCheckout(device, 'delivery', schedule, note)
-  await device.visible(`Total · ${amount}`, 'down')
-  console.log(`Submitting sandbox fixture with note "${note}".`)
-  submitted = true
-  await device.press('native-place-order', 'down')
-  await device.visible('Payment due')
-  await device.visible(amount)
+  if (group) {
+    await device.open('places/' + slug + '?group=' + group.code)
+    await device.visible('Join the group order')
+    await device.enterText('native-group-name', group.guest)
+    await device.press('native-group-submit')
+    await device.visible('Adding as ' + group.guest, 'down', false, undefined, undefined, 'native-place-scroll')
+    await device.press('native-menu-item-action-' + group.productId, 'down', 'native-place-scroll')
+    await device.press('native-dish-add-cta')
+    await group.verify('lock-group')
+    await device.visible(guestTotal, 'up', false, undefined, undefined, 'native-place-scroll')
+  }
+  else {
+    await reviewBuyerCheckout(device, 'delivery', schedule, note)
+    await device.visible(`Total · ${amount}`, 'down')
+    console.log(`Submitting sandbox fixture with note "${note}".`)
+    submitted = true
+    await device.press('native-place-order', 'down')
+    await device.visible('Payment due')
+    await device.visible(amount)
 
-  const order = await waitFor(fixtureOrder, 25_000, { label: 'The scheduled delivery appears in the demo kitchen' })
-  orderId = order.id
-  assert(order.awaitingPayment && order.status === 'PENDING' && order.orderType === 'DELIVERY' && order.canCancel)
-  assert.equal(order.totalCents, total)
-  assert.equal(Date.parse(order.scheduledFor ?? ''), Date.parse(schedule.slot))
-  assert.deepEqual(order.items.map(({ name, quantity }) => ({ name, quantity })), [{ name: dish, quantity: 1 }])
-  console.log(`Android placed one scheduled delivery, order ${orderId}, for ${amount}. The kitchen is waiting for payment.`)
+    const order = await waitFor(fixtureOrder, 25_000, { label: 'The scheduled delivery appears in the demo kitchen' })
+    orderId = order.id
+    assert(order.awaitingPayment && order.status === 'PENDING' && order.orderType === 'DELIVERY' && order.canCancel)
+    assert.equal(order.totalCents, total)
+    assert.equal(Date.parse(order.scheduledFor ?? ''), Date.parse(schedule.slot))
+    assert.deepEqual(order.items.map(({ name, quantity }) => ({ name, quantity })), [{ name: dish, quantity: 1 }])
+    console.log(`Android placed one scheduled delivery, order ${orderId}, for ${amount}. The kitchen is waiting for payment.`)
+  }
 
   chrome.stage = 'browser-handoff'
   await targets()
   await recordChromeTransport('before-pay')
   browserOpenedAt = Date.now()
-  await device.press('native-pay-order')
+  if (group)
+    await device.press('native-share-pay', 'down', 'native-place-scroll')
+  else
+    await device.press('native-pay-order')
   const target = await waitFor(async () => (await targets()).find((tab) => {
     if (tab.type !== 'page' || !URL.canParse(tab.url))
       return false
@@ -508,7 +530,7 @@ try {
       chromeOnScreen: nodes.some(node => node.package === 'com.android.chrome'),
       returnLinkExposed: nodes.some(node => node.package === 'com.android.chrome'
         && (node.text === returnLabel || node['content-desc'] === returnLabel)),
-      paidReceiptOnScreen: nativeIds.has('native-checkout-scroll') && nativeIds.has(receiptAction),
+      paidReceiptOnScreen: nativeIds.has(group ? 'native-place-scroll' : 'native-checkout-scroll') && nativeIds.has(receiptAction),
       homeOrderCardOnScreen: nativeIds.has('native-home-active-order'),
     }
   }
@@ -535,7 +557,11 @@ try {
       if (url.hash || !/^[a-f0-9]{32}$/.test(attempt ?? '')) return false
       const stored = JSON.parse(sessionStorage.getItem('tipami.native-payment-attempts') ?? '{}')
       const encoded = stored[attempt]?.token?.split('.')[0]
-      return Boolean(encoded && JSON.parse(atob(encoded.replaceAll('-', '+').replaceAll('_', '/'))).orderId === ${orderId})
+      if (!encoded) return false
+      const grant = JSON.parse(atob(encoded.replaceAll('-', '+').replaceAll('_', '/')))
+      return ${group
+        ? `grant.code === ${JSON.stringify(group.code)} && grant.shareUuid === ${JSON.stringify(group.shareUuid)}`
+        : `grant.orderId === ${orderId}`}
     })()`), 'The hosted form belongs to the native receipt')
 
     chrome.stage = method === 'card' ? 'stripe-card-frame' : 'stripe-bank-choice'
@@ -686,10 +712,17 @@ try {
         })()`).catch(() => false), 35_000, { label: 'The verified bank refusal appears before the payment form' })
         await read(page, observeInput)
       }
-      const pending = await fixtureOrder()
-      assert(pending?.id === orderId && pending.awaitingPayment, 'A failed payment keeps the original kitchen order unpaid')
-      console.log(frame ? 'Stripe declined the first test card and kept the same order payable.'
-        : 'The test bank refused payment and returned to the same payable order.')
+      if (group) {
+        await group.verify('verify-declined-share')
+        assert.equal(await fixtureOrder(), undefined)
+        console.log('Stripe declined the guest card. The same share remains payable and the kitchen has no order.')
+      }
+      else {
+        const pending = await fixtureOrder()
+        assert(pending?.id === orderId && pending.awaitingPayment, 'A failed payment keeps the original kitchen order unpaid')
+        console.log(frame ? 'Stripe declined the first test card and kept the same order payable.'
+          : 'The test bank refused payment and returned to the same payable order.')
+      }
 
       if (frame)
         await submitCard(frame, '4242424242424242', 'the replacement card')
@@ -765,24 +798,48 @@ try {
     page.disconnect()
   }
 
-  await device.visible(receiptAction)
-  await device.visible(amount)
-  await device.press(receiptAction, 'down')
-  await device.visible('native-track-scroll')
-  await device.visible('Order received')
-  await device.visible(restaurant)
-  await device.visible(confirmation, 'down')
-  await device.visible(`1 × ${dish}`, 'down')
-  await device.visible(amount, 'down')
+  if (group) {
+    await device.visible('Paid · ' + group.shareUuid.slice(0, 8), 'down', false, undefined, undefined, 'native-place-scroll')
+    await group.verify('verify-guest-receipt')
+    assert.equal(await fixtureOrder(), undefined)
+    await group.verify('pay-web-host')
+    assert.equal(await fixtureOrder(), undefined)
+    submitted = true
+    await group.verify('place-group')
+    const order = await waitFor(fixtureOrder, 30_000, { label: 'One split pickup reached the kitchen' })
+    orderId = order.id
+    assert.equal(order.orderType, 'PICKUP')
+    assert.equal(order.totalCents, 2577)
+    assert.equal(Date.parse(order.scheduledFor ?? ''), Date.parse(schedule.slot))
+    assert.equal(order.items.reduce((n, line) => n + line.quantity, 0), 3)
+    await waitFor(async () => {
+      const paid = await fixtureOrder()
+      return paid?.id === order.id && !paid.awaitingPayment && paid.status === 'PENDING'
+    }, 40_000, { label: 'The split pickup cleared merchant settlement' })
+    await device.visible(receiptAction)
+    assert(!(await device.uiNodes()).some(node => node['resource-id'] === 'native-share-track'))
+    console.log(`Android resumed the private guest receipt. The host placed split pickup ${orderId}.`)
+  }
+  else {
+    await device.visible(receiptAction)
+    await device.visible(amount)
+    await device.press(receiptAction, 'down')
+    await device.visible('native-track-scroll')
+    await device.visible('Order received')
+    await device.visible(restaurant)
+    await device.visible(confirmation, 'down')
+    await device.visible(`1 × ${dish}`, 'down')
+    await device.visible(amount, 'down')
 
-  await waitFor(async () => {
-    const paid = await fixtureOrder()
-    return paid && paid.id === orderId && !paid.awaitingPayment && paid.status === 'PENDING'
-  }, 40_000, { label: 'The same paid order reached the kitchen after merchant settlement' })
-  console.log(`The native app resumed the paid receipt and opened tracking for order ${orderId}.`)
+    await waitFor(async () => {
+      const paid = await fixtureOrder()
+      return paid && paid.id === orderId && !paid.awaitingPayment && paid.status === 'PENDING'
+    }, 40_000, { label: 'The same paid order reached the kitchen after merchant settlement' })
+    console.log(`The native app resumed the paid receipt and opened tracking for order ${orderId}.`)
+  }
   chrome.stage = 'paid-receipt'
 
-  if (method === 'card') {
+  if (!group && method === 'card') {
     chrome.stage = 'order-change-first-payment'
     const tipCents = 200
     const tipAmount = nativeMoney(tipCents, '€', 'en')
@@ -853,7 +910,7 @@ catch (error) {
     }
     const snapshot = nodes
       .filter(node => node.package === packageName && node.class !== 'android.widget.EditText')
-      .map(node => ({ id: node['resource-id'], text: node.text, label: node['content-desc'], bounds: node.bounds, enabled: node.enabled === 'true' }))
+      .map(node => ({ id: node['resource-id'], text: group ? undefined : node.text, label: group ? undefined : node['content-desc'], bounds: node.bounds, enabled: node.enabled === 'true' }))
     await Bun.write(resolve(artifacts, 'native-screen.json'), JSON.stringify(snapshot, null, 2))
   }
   catch {
@@ -877,7 +934,7 @@ finally {
       assert(!orderId || order?.id === orderId, `The demo kitchen must still contain acceptance order ${orderId}`)
       if (order) {
         assert(order.canCancel || order.status === 'CANCELLED', `The demo kitchen cannot cancel acceptance order ${order.id}`)
-        assert.equal(order.orderType, 'DELIVERY')
+        assert.equal(order.orderType, group ? 'PICKUP' : 'DELIVERY')
         if (order.canCancel) {
           console.log(`Cancelling sandbox fixture order ${order.id} through the demo kitchen.`)
           const cancelled = await merchant.send(`/api/merchant/orders/${order.id}/status`, 'POST', { status: 'CANCELLED' })
@@ -889,6 +946,7 @@ finally {
             && (current.cancellationPayment === 'refunded' || (!confirmedPayment && current.cancellationPayment === 'none')))
             return current
         }, 35_000, { label: `sandbox fixture order ${order.id} to be cancelled and refunded if paid` })
+        await group?.refunded()
         console.log(`Sandbox fixture order ${settled.id} is cancelled. Test payment outcome ${settled.cancellationPayment ?? 'none'}.`)
       }
     }

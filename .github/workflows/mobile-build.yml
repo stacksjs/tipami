@@ -111,6 +111,11 @@ on:
         description: Run an Android checkout against the hosted Stripe sandbox
         type: boolean
         default: false
+      hosted_android_payment_journey:
+        description: Individual delivery or split pickup (card only)
+        type: choice
+        options: [checkout, group]
+        default: checkout
       hosted_android_payment_method:
         description: Payment method for the hosted checkout
         type: choice
@@ -502,8 +507,9 @@ jobs:
         with:
           name: tipami-android-debug
           path: ${{ runner.temp }}/tipami-hosted-android-apk
-      - name: Pay and track a sandbox delivery in the installed app
+      - name: Verify sandbox payment and return to the installed app
         env:
+          TIPAMI_ANDROID_PAYMENT_JOURNEY: ${{ inputs.hosted_android_payment_journey }}
           PAYMENT_METHOD: ${{ inputs.hosted_android_payment_method }}
           PAYMENT_RETURN: ${{ inputs.hosted_android_payment_return }}
         run: |
