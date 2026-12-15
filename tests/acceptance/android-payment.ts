@@ -8,7 +8,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { buyerSchedule, confirmation, dish, restaurant, reviewBuyerCheckout, slug } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
-import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePageKind, chromeProcessKills, redactCheckoutAlert } from './android-payment-diagnostics'
+import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePackageSnapshot, chromePageKind, chromeProcessKills, redactCheckoutAlert } from './android-payment-diagnostics'
 import { guestTotal } from './group-order-fixture'
 import { createHostedGroup } from './hosted-group'
 
@@ -72,6 +72,7 @@ const chrome = {
   method,
   stage: 'chrome-startup',
   version: undefined as string | undefined,
+  packageAtLaunch: undefined as ReturnType<typeof chromePackageSnapshot> | undefined,
   preflight: undefined as { atExpectedOrigin: boolean, statuses: Array<number | null> } | undefined,
   preflightDocuments: [] as string[],
   preflightFailures: [] as Array<{ path: string, reason: string }>,
@@ -112,10 +113,16 @@ async function recordChromeTransport(stage: 'preflight' | 'before-pay' | 'failur
   })
 }
 
+async function readChromePackage() {
+  const details = await device.adb('shell', 'dumpsys', 'package', chromePackage).catch(() => '')
+  return chromePackageSnapshot(details)
+}
+
 async function recordChromeDiagnostics() {
+  const packageAtExit = await readChromePackage()
   const exits = await device.adb('shell', 'dumpsys', 'activity', 'exit-info', chromePackage).catch(() => undefined)
   await Bun.write(resolve(artifacts, 'payment-chrome.json'),
-    JSON.stringify({ ...chrome, exits: exits === undefined ? undefined : chromeExitReasons(exits) }, null, 2))
+    JSON.stringify({ ...chrome, packageAtExit, exits: exits === undefined ? undefined : chromeExitReasons(exits) }, null, 2))
 }
 
 async function recordPaymentHandoff() {
@@ -215,8 +222,8 @@ let orderId: number | undefined
 let confirmedPayment = false
 try {
   assert.match(await device.adb('shell', 'pm', 'path', chromePackage), /^package:/)
-  const packageDetails = await device.adb('shell', 'dumpsys', 'package', chromePackage).catch(() => '')
-  chrome.version = /^\s*versionName=(\d+(?:\.\d+)+)\s*$/m.exec(packageDetails)?.[1]
+  chrome.packageAtLaunch = await readChromePackage()
+  chrome.version = chrome.packageAtLaunch.version
   await device.adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW',
     '-d', `${origin}/api/payment/notice`, '-p', chromePackage)
   const port = Number(await device.adb('forward', 'tcp:0', 'localabstract:chrome_devtools_remote'))

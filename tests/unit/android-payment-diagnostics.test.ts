@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePageKind, chromeProcessKills, redactCheckoutAlert } from '../acceptance/android-payment-diagnostics'
+import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePageKind, chromePackageSnapshot, chromeProcessKills, redactCheckoutAlert } from '../acceptance/android-payment-diagnostics'
 
 test('keeps the sandbox payment alert actionable and redacts fixture and provider values', () => {
   expect(redactCheckoutAlert('  Your bank did not approve the payment.\n Try again. ')).toBe('Your bank did not approve the payment. Try again.')
@@ -90,4 +90,17 @@ test('correlates Android process-kill records without exposing their raw descrip
     { at: 1770000001240, pid: 4812, process: 'com.android.chrome', source: 'low-memory-killer', oomScoreAdj: 0 },
     { at: 1770000001320, pid: 4813, process: 'com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0', source: 'activity-manager', oomScoreAdj: 950 },
   ])
+})
+
+test('identifies browser updates without retaining paths, intent details or install identifiers', () => {
+  const snapshot = chromePackageSnapshot(`
+    versionCode=636721933 minSdk=29 targetSdk=34
+    versionName=124.0.6367.219
+    codePath=/private/installation
+    lastUpdateTime=2026-12-15 23:23:05
+    installerPackageName=com.android.vending
+    versionName=older
+  `)
+  expect(snapshot).toEqual({ version: '124.0.6367.219', versionCode: 636721933, updatedAt: '2026-12-15 23:23:05' })
+  expect(chromePackageSnapshot('versionName=123.4#private\nlastUpdateTime=invalid')).toEqual({})
 })

@@ -105,3 +105,15 @@ export function chromeExitReasons(dump: string) {
     return [{ pid: Number(pid), process, reason, subreason, ...(status === undefined ? {} : { status: Number(status) }) }]
   }).slice(0, 12)
 }
+
+/** Only retain the active Chrome build and package update time from dumpsys. */
+export function chromePackageSnapshot(details: string) {
+  const version = /^[ \t]*versionName=(\d+(?:\.\d+)+)[ \t]*$/m.exec(details)?.[1]
+  const code = /^[ \t]*versionCode=(\d+)(?=[ \t]|$)/m.exec(details)?.[1]
+  const updatedAt = /^[ \t]*lastUpdateTime=(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})[ \t]*$/m.exec(details)?.[1]
+  return {
+    ...(version && { version }),
+    ...(code && { versionCode: Number(code) }),
+    ...(updatedAt && { updatedAt }),
+  }
+}
