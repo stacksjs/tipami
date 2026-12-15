@@ -5253,6 +5253,7 @@ describe('native group orders', () => {
             return { data: {
               isHost: host, businessSlug: slug, status: placed ? 'ordered' : 'locked', hasCard: Boolean(opened),
               share: { status, uuid: 'own', amountCents: 950, feeShareCents: 50, currency: 'eur' },
+              fulfilment: host ? 'pickup' : 'delivery', scheduledFor: '2026-12-17T13:30:00.000Z',
               placeBy: '2026-12-17T12:00:00.000Z', timeZone: 'Europe/Berlin', includedTaxCents: 65, items: [{ name: 'Pizza', quantity: 1, totalCents: 900 }],
               diners: [{ name: viewer, mine: true, status }, { name: host ? 'Ben' : 'Ada', mine: false, status: 'paid' }],
               receipt: paid ? { reference: 'own-receipt' } : null,
@@ -5275,6 +5276,11 @@ describe('native group orders', () => {
       try {
         await screen.waitFor(() => shown(screen, 'native-group-bill'), 'the private bill loads')
         expect(screen.texts().some(text => text.includes(included))).toBe(true)
+        expect(hiddenWithin(screen, screen.byTestID('native-place-handoff-pickup')!)).toBe(true)
+        expect(hiddenWithin(screen, screen.byTestID('native-place-handoff-delivery')!)).toBe(true)
+        const handoff = screen.byTestID('native-share-handoff')?.children.join('')
+        expect(handoff).toContain(host ? 'Pickup' : locale === 'de' ? 'Lieferung' : locale === 'nl' ? 'Bezorgen' : 'Delivery')
+        expect(handoff).toContain(locale === 'en' ? '2:30' : '14:30')
         expect(screen.byTestID('native-share-deadline')?.children.join('')).toContain(locale === 'en' ? '1:00' : '13:00')
         expect(hiddenWithin(screen, screen.byTestID('native-review-checkout')!)).toBe(true)
         expect(hiddenWithin(screen, screen.byTestID('native-group-lock')!)).toBe(true)

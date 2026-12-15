@@ -262,6 +262,15 @@ const group = state<(GroupView & { myName: string }) | null>(null)
 const bill = state<GroupBill | null>(null)
 const share = derived(() => bill()?.share)
 const billOpen = derived(() => bill()?.status === 'locked')
+const billHandoff = derived(() => {
+  const current = bill()
+  if (!current || (current.fulfilment !== 'delivery' && current.fulfilment !== 'pickup'))
+    return ''
+  const method = copy.t(current.fulfilment === 'delivery' ? 'order.delivery' : 'order.pickup')
+  return current.scheduledFor
+    ? method + ' · ' + scheduledTimeLabel(current.scheduledFor, current.timeZone || 'UTC', copy.locale)
+    : method
+})
 const billDeadline = derived(() => {
   const current = bill()
   return current?.placeBy ? scheduledTimeLabel(current.placeBy, current.timeZone || 'UTC', copy.locale) : ''
@@ -2406,7 +2415,7 @@ onMount(() => {
           </View>
         </ScrollView>
 
-        <View :show="offersBothHandoffs() || canStartGroup() || groupHost()" class="gap-1 mt-3" testID="native-place-handoff">
+        <View :show="!(group()?.split && group()?.status === 'locked') && (offersBothHandoffs() || canStartGroup() || groupHost())" class="gap-1 mt-3" testID="native-place-handoff">
           <View class="flex-row gap-2 items-center">
           <View :show="offersBothHandoffs()" class="flex-1 flex-row p-1 bg-surface-sunken rounded-full">
             <Pressable class="flex-1 items-center py-2 rounded-full" :class="handoffMode() === 'delivery' ? 'bg-panel' : ''"
@@ -2433,6 +2442,8 @@ onMount(() => {
         <View :show="group()" :class="ui.card" class="gap-2.5 mt-3 mx-0 border border-line" testID="native-group-banner">
           <Text :text="groupBanner()" :class="ui.titleStrong" testID="native-group-banner-text" />
           <View :show="bill()" class="gap-2" testID="native-group-bill">
+            <Text :show="billHandoff()" :class="ui.body" :text="billHandoff()" testID="native-share-handoff" />
+            <Text :show="bill()?.fulfilment === 'pickup' && place()?.address" :text="copy.t('tracking.pickup_address') + ' · ' + (place()?.address ?? '')" :class="ui.caption" />
             <Text :show="billOpen() && bill()?.placeBy" :class="ui.caption" :text="copy.t('group_order.place_by') + ' ' + billDeadline()" testID="native-share-deadline" />
             <View :show="share()" class="gap-1">
               <Text :class="ui.titleStrong" :text="copy.t('group_order.my_bill') + ' · ' + billMoney(share()?.amountCents)" testID="native-share-total" />
@@ -2466,7 +2477,7 @@ onMount(() => {
               <Button :class="ui.action" :title="copy.t('checkout.track_it')" @click="craft.navigation.open('/track?code=' + encodeURIComponent(bill()?.trackingToken || ''))" testID="native-share-track" />
             </View>
           </View>
-          <Text :show="groupJoined()" :text="copy.t('group_order.adding_as') + ' ' + (group()?.myName || '')" :class="ui.caption" />
+          <Text :show="groupJoined() && !group()?.split" :text="copy.t('group_order.adding_as') + ' ' + (group()?.myName || '')" :class="ui.caption" />
           <Text :show="groupGuest() && !group()?.split" :text="copy.t('group_order.guest_hint')" :class="ui.caption" />
           <Text :show="groupHost() && !group()?.split" :text="copy.t('group_order.share_body')" :class="ui.caption" />
           <View :show="groupHost() && !group()?.split" class="flex-row flex-wrap gap-2">
