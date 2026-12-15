@@ -269,6 +269,7 @@ const processingShare = state(false)
 const sharePending = derived(() => !processingShare() && billOpen() && share()?.status === 'pending')
 const readyToPlace = derived(() => billOpen() && bill()?.isHost && bill()?.diners.length && bill()?.diners.every(diner => diner.status === 'paid'))
 let billRead = 0
+let billReadInFlight: number | undefined
 let checkedShare = ''
 
 function billMoney(cents = 0) {
@@ -285,6 +286,7 @@ function clearBill() {
 async function loadBill(code: string) {
   const owner = checkout
   const request = ++billRead
+  billReadInFlight = request
   const valid = () => active && owner === checkout && request === billRead && group()?.code === code && group()?.split
   const path = '/api/groups/' + encodeURIComponent(code) + '/split'
   try {
@@ -319,6 +321,10 @@ async function loadBill(code: string) {
   catch {
     if (valid())
       groupError.set(copy.t('group_order.unavailable'))
+  }
+  finally {
+    if (billReadInFlight === request)
+      billReadInFlight = undefined
   }
 }
 
@@ -1528,6 +1534,12 @@ function refreshVisibleGroup(trigger: GroupResumeTrigger = 'poll', assumingActiv
   if (!groupIsVisible(assumingActive) || !watchGroup()) {
     if (pendingGroupResume && trigger === 'lifecycle' && pendingGroupResume.skipReason === 'none')
       pendingGroupResume.skipReason = groupRefreshSkipReason(assumingActive)
+    return
+  }
+  // A slow bill or card verification must be allowed to finish between polls.
+  // Foreground refreshes and explicit actions can still supersede it.
+  if (trigger === 'poll' && billReadInFlight === billRead) {
+    pollGroup()
     return
   }
   const current = group()

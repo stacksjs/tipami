@@ -4781,6 +4781,27 @@ describe('unified Craft desktop and native social screens', () => {
 })
 
 describe('native group orders', () => {
+  function groupClock(schedule: (callback?: () => void) => void) {
+    const groupTimerId = -1
+    return {
+      setTimeout(callback: () => void, delay: number) {
+        if (delay !== 5_000)
+          return setTimeout(callback, delay)
+        schedule(() => {
+          schedule()
+          callback()
+        })
+        return groupTimerId
+      },
+      clearTimeout(timer: ReturnType<typeof setTimeout> | typeof groupTimerId) {
+        if (timer === groupTimerId)
+          schedule()
+        else
+          clearTimeout(timer)
+      },
+    }
+  }
+
   const origin = 'https://tipami.example.invalid'
   const slug = 'fixture-kitchen'
   const code = 'groupfixture0000000000ab'
@@ -4856,7 +4877,6 @@ describe('native group orders', () => {
     const statuses: unknown[] = []
     const previousAppearance = Promise.withResolvers<void>()
     const stalePoll = Promise.withResolvers<void>()
-    const groupTimerId = -1
     let pollGroup: (() => void) | undefined
     let guestQuantity = 2
     let holdPoll: Promise<void> | undefined
@@ -4869,23 +4889,7 @@ describe('native group orders', () => {
       apiBase: origin,
       params: { slug },
       capabilities: ['share'],
-      globals: {
-        setTimeout(callback: () => void, delay: number) {
-          if (delay !== 5_000)
-            return setTimeout(callback, delay)
-          pollGroup = () => {
-            pollGroup = undefined
-            callback()
-          }
-          return groupTimerId
-        },
-        clearTimeout(timer: ReturnType<typeof setTimeout> | typeof groupTimerId) {
-          if (timer === groupTimerId)
-            pollGroup = undefined
-          else
-            clearTimeout(timer)
-        },
-      },
+      globals: groupClock(callback => pollGroup = callback),
       sessionTokenKey: sessionKey,
       secureStorage: { [sessionKey]: 'group-host-fixture', 'tipami.visitor': 'grouphostfixture' },
       native(module, method, args) {
@@ -5086,6 +5090,50 @@ describe('native group orders', () => {
     }
     finally {
       checkout.unmount()
+    }
+  }, 45_000)
+
+  test('a slow private bill survives the next group poll and later refreshes', async () => {
+    let poll: (() => void) | undefined
+    let reads = 0
+    const held = Promise.withResolvers<void>()
+    const base = '/api/groups/' + code
+    const screen = mountNativeScreen(await screens(), 'Place', {
+      appURL: origin, apiBase: origin, params: { slug, group: code },
+      globals: groupClock(callback => poll = callback),
+      sessionTokenKey: sessionKey,
+      secureStorage: { 'tipami.visitor': 'groupslowbillfixture' },
+      async api(path) {
+        if (path.endsWith('/menu'))
+          return menu
+        if (path === '/api/businesses/' + slug)
+          return detail
+        if (path.startsWith(base + '?'))
+          return { data: { ...view({ viewer: 'Ben', status: 'locked', ada: 1, ben: 1, myName: 'Ben' }), split: true } }
+        if (path === base + '/split/mine') {
+          reads++
+          await held.promise
+          return { data: {
+            businessSlug: slug, status: 'locked', items: [], diners: [],
+            share: { status: 'pending', uuid: 'own', amountCents: 950, currency: 'eur' },
+          } }
+        }
+        return { data: [] }
+      },
+    })
+    try {
+      await screen.waitFor(() => reads === 1 && Boolean(poll), 'the private bill is in flight')
+      poll!()
+      await screen.settle()
+      expect(reads).toBe(1)
+      held.resolve()
+      await screen.waitFor(() => shown(screen, 'native-group-bill') && !hiddenWithin(screen, screen.byTestID('native-share-pay')!) && Boolean(poll), 'the first bill becomes payable')
+      poll!()
+      await screen.waitFor(() => reads === 2, 'later polls still refresh the bill')
+    }
+    finally {
+      held.resolve()
+      screen.unmount()
     }
   }, 45_000)
 
