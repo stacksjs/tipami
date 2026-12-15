@@ -1,8 +1,10 @@
+import type { AdbCommandResult, RedactedAdbCommand, ScreenshotFailureDiagnostic } from './android-screenshot'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { waitFor } from '@stacksjs/testing/browser'
 import { createAndroidEmulator } from 'craft-native/android'
+import { byteLength, captureVerifiedAndroidScreenshot, redactAdbArgs, redactAndroidDiagnosticText } from './android-screenshot'
 
 export const packageName = 'org.tipami.app'
 type AndroidNode = Record<string, string>
@@ -63,21 +65,48 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     outcome: 'missing row' | 'found' | 'swipe start' | 'swipe end' | 'waiting'
   }[] = []
 
-  async function adb(...args: string[]): Promise<string> {
+  const MAX_ADB_HISTORY = 40
+  const recentAdbCommands: RedactedAdbCommand[] = []
+  const screenshotFailures: ScreenshotFailureDiagnostic[] = []
+
+  async function runAdb(args: string[], timeoutMs = 60_000): Promise<AdbCommandResult> {
+    const started = performance.now()
     const child = Bun.spawn([emulator.adb, '-s', emulator.serial, ...args], {
       env: emulator.env,
       stdout: 'pipe',
       stderr: 'pipe',
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(timeoutMs),
     })
-    const [code, stdout, stderr] = await Promise.all([
+    const [exitCode, stdout, stderr] = await Promise.all([
       child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
+      new Response(child.stdout).text().catch(() => ''),
+      new Response(child.stderr).text().catch(() => ''),
     ])
-    const failure = args.includes('text') ? 'shell input text failed' : `${args.join(' ')}: ${stderr || stdout}`
-    assert.equal(code, 0, `adb ${failure}`)
-    return stdout.trim()
+    const durationMs = Math.round(performance.now() - started)
+    const signal = child.signalCode ? String(child.signalCode) : null
+    const timedOut = signal === 'SIGTERM' && durationMs >= timeoutMs - 50
+    const entry: RedactedAdbCommand = {
+      at: Date.now(),
+      args: redactAdbArgs(args, artifactsDirectory),
+      exitCode,
+      durationMs,
+      stdoutBytes: byteLength(stdout),
+      stderrBytes: byteLength(stderr),
+      ...(exitCode !== 0 ? { errorSnippet: redactAndroidDiagnosticText(stderr || stdout, artifactsDirectory) } : {}),
+    }
+    if (recentAdbCommands.length >= MAX_ADB_HISTORY)
+      recentAdbCommands.shift()
+    recentAdbCommands.push(entry)
+    return { exitCode, signal, durationMs, stdout, stderr, timedOut }
+  }
+
+  async function adb(...args: string[]): Promise<string> {
+    const result = await runAdb(args)
+    const failure = args.includes('text')
+      ? 'shell input text failed'
+      : `${redactAdbArgs(args, artifactsDirectory).join(' ')}: ${redactAndroidDiagnosticText(result.stderr || result.stdout, artifactsDirectory)}`
+    assert.equal(result.exitCode, 0, `adb ${failure}`)
+    return result.stdout.trim()
   }
 
   async function uiNodes(): Promise<AndroidNode[]> {
@@ -382,10 +411,14 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
   }
 
   async function screenshot(name: string) {
-    const deviceImage = '/data/local/tmp/tipami-acceptance.png'
-    await adb('shell', 'screencap', '-p', deviceImage)
-    await adb('pull', deviceImage, resolve(artifactsDirectory, `${name}.png`))
+    return captureVerifiedAndroidScreenshot({
+      name,
+      artifactsDirectory,
+      runAdb,
+      recentCommands: recentAdbCommands,
+      failures: screenshotFailures,
+    })
   }
 
-  return { adb, uiNodes, tapNode, visible: findNode, press, visibleInHorizontalRow, pressInHorizontalRow, enterText, dismissKeyboard, open, screenshot, scrollGestures, horizontalScrollAttempts, dispose: emulator.dispose }
+  return { adb, uiNodes, tapNode, visible: findNode, press, visibleInHorizontalRow, pressInHorizontalRow, enterText, dismissKeyboard, open, screenshot, scrollGestures, horizontalScrollAttempts, recentAdbCommands, dispose: emulator.dispose }
 }
