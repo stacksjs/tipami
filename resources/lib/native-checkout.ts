@@ -277,7 +277,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       throw new Error('Your session changed. Open checkout again.')
     return owner
   }
-  const send: NativeApi['send'] = async (path, method, body) => (await session()).send(path, method, body)
+  const send: NativeApi['send'] = async (path, method, body, extraHeaders) => (await session()).send(path, method, body, extraHeaders)
   const current = async () => (await session()).current()
   const key = async () => `tipami.checkout:${api.origin}:${(await buyer()).scope}:${slug}`
   const trackedReceiptKey = (checkoutKey: string, orderId: number) => `${checkoutKey}:tracked:${orderId}`
