@@ -1,8 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import process from 'node:process'
-import { startAndroidDevice } from './android-device'
-import { prepareGroupOrderFixture } from './group-order-fixture'
+import { slug } from './android-checkout'
+import { packageName, startAndroidDevice } from './android-device'
+import { guestTotal, prepareGroupOrderFixture } from './group-order-fixture'
 
 const [apk, , artifacts] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
@@ -60,8 +61,16 @@ try {
   await device.visible(incoming(fixture.second.host))
   await device.press(fixture.menuAction, 'down', 'native-place-scroll')
   await device.press('native-dish-add-cta')
-  const evidence = await fixture.verify()
   await device.screenshot('second-group-order')
+  await fixture.splitBill()
+  await device.visible(guestTotal, 'up', false, undefined, undefined, 'native-place-scroll')
+  await device.visible('Pay my share', 'down', false, undefined, undefined, 'native-place-scroll')
+  await device.adb('shell', 'am', 'force-stop', packageName)
+  await device.open('places/' + slug)
+  await device.visible(guestTotal, 'down', false, undefined, undefined, 'native-place-scroll')
+  await device.visible('Pay my share', 'down', true, undefined, undefined, 'native-place-scroll')
+  const evidence = await fixture.verify()
+  await device.screenshot('private-guest-bill')
   await Bun.write(resolve(artifacts, 'group-order.json'), JSON.stringify(evidence, null, 2))
   console.log('Android joined a second group during an earlier refresh and added one dish to the second group only.')
 }

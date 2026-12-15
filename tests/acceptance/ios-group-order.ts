@@ -3,7 +3,7 @@ import type { GroupView } from '../../app/Actions/Order/group'
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
 import { dish, slug } from './android-checkout'
-import { createGroupOrderVisitor, prepareGroupOrderFixture } from './group-order-fixture'
+import { createGroupOrderVisitor, guestTotal, prepareGroupOrderFixture } from './group-order-fixture'
 
 export async function prepareIosGroupOrder(origin: string) {
   const fixture = await prepareGroupOrderFixture(origin)
@@ -104,6 +104,9 @@ export async function prepareIosGroupOrder(origin: string) {
         checkingOldRead = false
         checkedOldRead.resolve()
         return true
+      case 'split-second-group':
+        await fixture.splitBill()
+        return true
       case 'hold-first-group-refresh':
         await fixture.holdFirstRefresh()
         return true
@@ -172,6 +175,20 @@ export async function prepareIosGroupOrder(origin: string) {
       { command: 'tapid', text: fixture.menuAction },
       { command: 'tapid', text: 'native-dish-add-cta' },
       { command: 'shot', name: 'second-group-order' },
+      { command: 'exec', name: 'split-second-group' },
+      { command: 'expectid', text: 'native-share-total', seconds: 25 },
+      { command: 'labelid', id: 'native-share-total', text: guestTotal },
+      { command: 'scrollto', text: 'native-share-pay' },
+      { command: 'labelid', id: 'native-share-pay', text: 'Pay my share' },
+      { command: 'terminate' },
+      { command: 'launch' },
+      { command: 'expectid', text: 'native-home-scroll', seconds: 60 },
+      { command: 'openurl', url: `tipami://places/${slug}` },
+      { command: 'expectid', text: 'native-share-total', seconds: 35 },
+      { command: 'labelid', id: 'native-share-total', text: guestTotal },
+      { command: 'scrollto', text: 'native-share-pay' },
+      { command: 'labelid', id: 'native-share-pay', text: 'Pay my share' },
+      { command: 'shot', name: 'private-guest-bill' },
     ] satisfies SimulatorStep[],
     beginHostRead,
     observe,

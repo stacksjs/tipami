@@ -1,7 +1,11 @@
+import type { GroupBill, GroupSplitSummary } from '../../app/Actions/Order/group-split'
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
 import { createNativeApi } from '../../resources/functions/native-api'
-import { dish, slug } from './android-checkout'
+import { buyerSchedule, dish, slug } from './android-checkout'
+
+// One of three equal portions, with a third of the service fee and €3 tip.
+export const guestTotal = 'Your share · €8.59'
 
 type GroupMember = { name: string, lines: { productId: number, quantity: number }[] }
 
@@ -33,6 +37,8 @@ export async function prepareGroupOrderFixture(origin: string) {
   assert(item, 'The group order fixture needs a dish in the seeded menu')
   const productId = item.id
 
+  let guestBill: GroupBill | undefined
+  let summary: GroupSplitSummary | undefined
   const held = Promise.withResolvers<void>()
   let holdNext = false
   let waiting = false
@@ -50,12 +56,23 @@ export async function prepareGroupOrderFixture(origin: string) {
     return lines.filter(line => line.productId === productId).reduce((total, line) => total + line.quantity, 0)
   }
 
+  async function verifyBasket() {
+    assert(released && originalMembers, 'Capture the original group and release its old response during the second invitation')
+    const expectedQuantity = dishQuantity(originalMembers, first.guest) + 1
+    await waitFor(async () => dishQuantity(await readMembers(second), second.guest) === expectedQuantity,
+      20_000, { label: 'one additional dish for the new guest in Clara’s group' })
+    assert.deepEqual(await readMembers(first), originalMembers, 'The first group must keep its original basket')
+    return { firstGroupUnchanged: true, addedProduct: productId, quantity: expectedQuantity, guest: second.guest }
+  }
+
   return {
     first: { link: first.link, host: first.host, guest: first.guest },
     second: { link: second.link, host: second.host, guest: second.guest },
     productId,
     menuAction: `native-menu-item-action-${productId}`,
     async observe(path: string, method: string, response: Response, extendRelayTimeout: () => void) {
+      if (path === second.path + '/split/mine' && method === 'GET' && response.ok)
+        guestBill = (await response.clone().json()).data
       if (holdNext && path === first.path && method === 'GET' && response.ok) {
         extendRelayTimeout()
         holdNext = false
@@ -73,13 +90,37 @@ export async function prepareGroupOrderFixture(origin: string) {
       held.resolve()
       await waitFor(() => released, 5_000, { label: 'the first invitation’s released refresh' })
     },
+    async splitBill() {
+      await verifyBasket()
+      const host = await second.api.send(second.path + '/lines', 'POST', {
+        name: second.host, lines: [{ productId, quantity: 2 }],
+      })
+      assert.equal(host.status, 200)
+      const schedule = await buyerSchedule(origin)
+      const locked = await second.api.send(second.path + '/split', 'POST', {
+        fulfilment: 'pickup', scheduledFor: schedule.slot, tipCents: 300,
+      })
+      assert.equal(locked.status, 200, 'Lock the scheduled order for separate payments')
+      summary = locked.body.data
+      assert.equal(summary?.shares.length, 2)
+    },
     async verify() {
-      assert(released && originalMembers, 'Capture the original group and release its old response during the second invitation')
-      const expectedQuantity = dishQuantity(originalMembers, first.guest) + 1
-      await waitFor(async () => dishQuantity(await readMembers(second), second.guest) === expectedQuantity,
-        20_000, { label: 'one additional dish for the new guest in Clara’s group' })
-      assert.deepEqual(await readMembers(first), originalMembers, 'The first group must keep its original basket')
-      return { firstGroupUnchanged: true, addedProduct: productId, quantity: expectedQuantity, guest: second.guest }
+      const basket = await verifyBasket()
+      const expected = summary?.shares.find(share => share.memberName === second.guest)
+      assert(summary && expected && guestBill?.share, 'The installed guest fetched their private bill')
+      assert.equal(guestBill.isHost, false)
+      assert.equal(guestBill.checkout, undefined)
+      assert.equal(guestBill.trackingToken, null)
+      assert.equal(guestBill.share.uuid, expected.uuid)
+      assert.equal(guestBill.items.length, 1)
+      assert.equal(guestBill.items[0]?.quantity, basket.quantity)
+      assert.equal(guestBill.share.amountCents, expected.amountCents)
+      assert(expected.amountCents > 0 && expected.amountCents < summary.totalCents)
+      assert.equal(guestBill.share.amountCents, 859)
+      assert.equal(guestBill.includedTaxCents, 121)
+      assert.equal(guestBill.share.tipShareCents, 100)
+      assert.equal(summary.totalCents, 2577)
+      return { ...basket, guestCents: expected.amountCents, totalCents: summary.totalCents }
     },
     close() { held.resolve() },
   }
