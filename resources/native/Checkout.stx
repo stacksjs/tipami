@@ -1387,7 +1387,7 @@ onMount(() => {
         </Pressable>
       </View>
     </ScrollView>
-    <ScrollView class="flex-1" :scrollTarget="scheduleScrollTarget()" testID="native-schedule-slots">
+    <ScrollView class="flex-1 pb-8" :scrollTarget="scheduleScrollTarget()" testID="native-schedule-slots">
       <Pressable :for="slot in slots()" :key="slot" :class="ui.row" class="border-b border-line"
         :testID="`native-schedule-slot-${slot}`"
         :accessibilityLabel="scheduleLabel(slot, orderSlotLabel)"

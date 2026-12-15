@@ -1,5 +1,14 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { expect, test } from 'bun:test'
-import { reportPaymentAccessibility, reportPaymentConsent } from '../acceptance/ios-payment-accessibility'
+import {
+  instrumentScrollFailureDiagnostics,
+  parseScrollFailureDiagnostic,
+  reportPaymentAccessibility,
+  reportPaymentConsent,
+  reportScheduleAccessibility,
+} from '../acceptance/ios-payment-accessibility'
 
 test('iOS payment diagnostics report only the consent prompt and button in the inspected hierarchy', () => {
   const report = reportPaymentConsent(`
@@ -52,4 +61,118 @@ test('iOS payment diagnostics can represent a rendered checkout whose editable f
   expect(report.labels['Card number']).toBe(false)
   expect(report.editableRolesInWebViews).toEqual({})
   expect(report.fieldAttributes).toEqual({})
+})
+
+test('iOS schedule diagnostics capture target row identifier, frame, scroll bounds, and footer clearance without leaking address or credentials', () => {
+  const targetId = 'native-schedule-slot-2026-12-15T21:45:00.000Z'
+  const flushTree = `
+    Window (Main), 0x1, {{0.0, 0.0}, {393.0, 852.0}}
+      Other, 0x2, {{0.0, 98.0}, {393.0, 610.0}}, identifier: 'native-schedule-sheet'
+        StaticText, 0x3, {{16.0, 114.0}, {361.0, 24.0}}, label: 'Neumarkt 10, Wuppertal'
+        ScrollView, 0x4, {{16.0, 204.7}, {361.0, 503.3}}, identifier: 'native-schedule-slots'
+          Button, 0x5, {{16.0, 615.3}, {361.0, 46.3}}, identifier: 'native-schedule-slot-2026-12-15T21:30:00.000Z', label: '10:30 PM GMT+1'
+          Button, 0x6, {{16.0, 661.7}, {361.0, 46.6}}, identifier: '${targetId}', label: '10:45 PM GMT+1'
+      Other, 0x7, {{0.0, 708.0}, {393.0, 144.0}}, identifier: 'native-schedule-actions'
+        Button, 0x8, {{16.0, 720.0}, {176.5, 48.0}}, identifier: 'native-schedule-cancel', label: 'Cancel'
+        Button, 0x9, {{200.5, 720.0}, {176.5, 52.0}}, identifier: 'native-schedule-save', label: 'Schedule', Disabled
+  `
+
+  const flushReport = reportScheduleAccessibility(flushTree, targetId)
+  expect(flushReport.sheetPresent).toBe(true)
+  expect(flushReport.slotCount).toBe(2)
+  expect(flushReport.scrollBounds).toEqual({ x: 16, y: 204.7, width: 361, height: 503.3, minY: 204.7, maxY: 708 })
+  expect(flushReport.footerBounds).toEqual({ x: 0, y: 708, width: 393, height: 144, minY: 708, maxY: 852 })
+  expect(flushReport.saveButton).toEqual({
+    frame: { x: 200.5, y: 720, width: 176.5, height: 52, minY: 720, maxY: 772 },
+    enabled: false,
+  })
+  expect(flushReport.targetRow).toEqual({
+    identifier: targetId,
+    frame: { x: 16, y: 661.7, width: 361, height: 46.6, minY: 661.7, maxY: 708.3 },
+    selected: false,
+    enabled: true,
+    withinScrollBounds: false,
+    bottomOverflow: 0.3,
+    clearanceAboveFooter: -0.3,
+  })
+  expect(flushReport.lastRow).toEqual(flushReport.targetRow)
+  expect(JSON.stringify(flushReport)).not.toContain('Neumarkt')
+  expect(JSON.stringify(flushReport)).not.toContain('Wuppertal')
+
+  const clearedTree = `
+    Window (Main), 0x1, {{0.0, 0.0}, {393.0, 852.0}}
+      Other, 0x2, {{0.0, 98.0}, {393.0, 610.0}}, identifier: 'native-schedule-sheet'
+        ScrollView, 0x4, {{16.0, 204.7}, {361.0, 503.3}}, identifier: 'native-schedule-slots'
+          Button, 0x6, {{16.0, 629.7}, {361.0, 46.3}}, identifier: '${targetId}', label: '10:45 PM GMT+1', Selected
+      Other, 0x7, {{0.0, 708.0}, {393.0, 144.0}}, identifier: 'native-schedule-actions'
+        Button, 0x9, {{200.5, 720.0}, {176.5, 52.0}}, identifier: 'native-schedule-save', label: 'Schedule'
+  `
+  const clearedReport = reportScheduleAccessibility(clearedTree, targetId)
+  expect(clearedReport.targetRow).toMatchObject({
+    identifier: targetId,
+    selected: true,
+    enabled: true,
+    withinScrollBounds: true,
+    bottomOverflow: -32,
+    clearanceAboveFooter: 32,
+  })
+  expect(clearedReport.saveButton?.enabled).toBe(true)
+})
+
+test('scrollto failure diagnostic parser captures hittability and bounds while redacting non-native strings', () => {
+  const parsed = parseScrollFailureDiagnostic(`scrollto-diag ${JSON.stringify({
+    identifier: 'native-schedule-slot-2026-12-15T21:45:00.000Z',
+    exists: true,
+    hittable: true,
+    frame: { x: 16, y: 661.7, width: 361, height: 46.6 },
+    scrollIdentifier: 'native-schedule-slots',
+    scrollBounds: { x: 16, y: 204.7, width: 361, height: 503.3 },
+    footerBounds: { x: 0, y: 708, width: 393, height: 144 },
+    viewport: { x: 0, y: 98, width: 393, height: 754 },
+  })}`)
+
+  expect(parsed).toEqual({
+    identifier: 'native-schedule-slot-2026-12-15T21:45:00.000Z',
+    exists: true,
+    hittable: true,
+    frame: { x: 16, y: 661.7, width: 361, height: 46.6, minY: 661.7, maxY: 708.3 },
+    scrollIdentifier: 'native-schedule-slots',
+    scrollBounds: { x: 16, y: 204.7, width: 361, height: 503.3, minY: 204.7, maxY: 708 },
+    footerBounds: { x: 0, y: 708, width: 393, height: 144, minY: 708, maxY: 852 },
+    viewport: { x: 0, y: 98, width: 393, height: 754, minY: 98, maxY: 852 },
+    withinScrollBounds: false,
+    bottomOverflow: 0.3,
+    clearanceAboveFooter: -0.3,
+  })
+
+  const redacted = parseScrollFailureDiagnostic(`scrollto-diag ${JSON.stringify({
+    identifier: 'Neumarkt 10, Wuppertal',
+    exists: true,
+    hittable: false,
+    scrollIdentifier: 'https://tipami.org/secret?token=abc',
+  })}`)
+  expect(redacted?.identifier).toBeNull()
+  expect(redacted?.scrollIdentifier).toBeNull()
+  expect(redacted?.hittable).toBe(false)
+})
+
+test('scroll failure diagnostics instrument the generated DriverTests.swift template idempotently', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tipami-driver-diag-'))
+  try {
+    const templatePath = resolve(process.cwd(), 'node_modules/craft-native/dist/ios/templates/testing/DriverTests.swift.template')
+    const driverPath = join(dir, 'DriverTests.swift')
+    writeFileSync(driverPath, readFileSync(templatePath, 'utf8'))
+
+    expect(instrumentScrollFailureDiagnostics(driverPath)).toBe(true)
+    const instrumented = readFileSync(driverPath, 'utf8')
+    expect(instrumented).toContain('note("scrollto-diag \\(json)")')
+    expect(instrumented).toContain('diagTarget?.isHittable')
+    expect(instrumented).toContain('check(false, "scrollto \\(arg)")')
+
+    expect(instrumentScrollFailureDiagnostics(driverPath)).toBe(true)
+    expect(readFileSync(driverPath, 'utf8')).toBe(instrumented)
+  }
+  finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
