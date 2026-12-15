@@ -1,4 +1,5 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
+import type { ShareSheetProcessDiagnostic } from './ios-share-sheet-diagnostics'
 import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
@@ -19,6 +20,11 @@ import { openIosDestination } from './ios-navigation'
 import { prepareIosLocalization } from './ios-localization'
 import { prepareIosOfflineCatalog } from './ios-offline-catalog'
 import { prepareIosOrderSupport } from './ios-order-support'
+import {
+  instrumentShareSheetDiagnostics,
+  parseShareSheetAccessibility,
+  parseShareSheetProcessDiagnostic,
+} from './ios-share-sheet-diagnostics'
 import { prepareTrackingJourney } from './native-tracking'
 
 const [appPath, databasePath, artifactPath] = Bun.argv.slice(2)
@@ -99,6 +105,8 @@ if (groupOrder || community) {
 if (localization || groupOrder || community) {
   restaurantTrafficRoutes.set('GET /api/csrf', 'guest-session')
 }
+if (groupOrder)
+  restaurantTrafficRoutes.set('POST /api/groups', 'group-create')
 if (community) {
   restaurantTrafficRoutes.set(`GET /api/businesses/${communityPlace}/questions`, 'questions')
   restaurantTrafficRoutes.set('POST /login', 'sign-in')
@@ -350,6 +358,7 @@ function sampleApi(trigger: 'failure' | 'complete') {
   })).then(() => { pendingProbes = undefined })
 }
 
+let lastShareSheetDiagnostic: ShareSheetProcessDiagnostic | null = null
 const controller = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
@@ -367,6 +376,10 @@ const controller = Bun.serve({
         const note = (await request.text()).trim()
         timing.bodyReadMs = Math.round(performance.now() - start)
         tracking?.note(note)
+        groupOrder?.observeNote(note)
+        const shareDiag = parseShareSheetProcessDiagnostic(note)
+        if (shareDiag)
+          lastShareSheetDiagnostic = shareDiag
         // XCTest already prints each note. A second stdout write can block the acknowledgement.
         const response = new Response('ok')
         timing.responseReadyMs = Math.round(performance.now() - start)
@@ -411,7 +424,15 @@ const controller = Bun.serve({
     if (url.pathname === '/save') {
       const name = url.searchParams.get('name') ?? ''
       if (name === 'failed-assertion-tree.txt') {
-        await Bun.write(join(artifacts, name), await request.text())
+        const tree = await request.text()
+        await Bun.write(join(artifacts, name), tree)
+        if (groupOrder) {
+          await Bun.write(join(artifacts, 'share-sheet-diagnostics.json'), JSON.stringify({
+            hierarchy: parseShareSheetAccessibility(tree),
+            processProbe: lastShareSheetDiagnostic,
+            timing: groupOrder.shareSheetTiming(),
+          }, null, 2))
+        }
         return new Response('ok')
       }
       if (!/^[\w-]+\.png$/.test(name))
@@ -448,6 +469,7 @@ async function captureFailedRun(simulator: string) {
   // Keep launch and idle evidence even when XCTest fails before a driver assertion.
   const predicate = [
     `(process IN {"SpringBoard", "runningboardd", "launchd_sim"} AND eventMessage CONTAINS "${bundleId}")`,
+    '(process IN {"SpringBoard", "runningboardd", "launchd_sim", "SharingViewService"} AND (eventMessage CONTAINS[c] "SharingViewService" OR eventMessage CONTAINS[c] "ShareSheet"))',
     '(process == "Tipami" AND (eventMessage CONTAINS[c] "animations are idle" OR eventMessage CONTAINS[c] "main run loop idle" OR eventMessage BEGINSWITH "[craft animations]"))',
     '(process == "Tipami" AND (eventMessage BEGINSWITH "[craft hybrid] app script " OR eventMessage BEGINSWITH "[craft hybrid] nativeApp "))',
     '(subsystem == "craft.native" AND (eventMessage BEGINSWITH "[checkout tracking]" OR eventMessage BEGINSWITH "Uncaught "))',
@@ -488,6 +510,8 @@ try {
     ...mobile.ios,
     simulator: { output: join(artifacts, 'driver'), controlUrl: controller.url.origin },
   })
+  if (groupOrder)
+    instrumentShareSheetDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
   generateXcodeProject(await resolveXcodegen(process.cwd()), output)
   const driverArguments = [
     '-project', join(output, projectName + '.xcodeproj'),
@@ -529,7 +553,7 @@ finally {
     ...catalogCounts, traffic, verified: [...verified],
     ...(orderSupport || groupOrder ? { accountTraffic: restaurantTraffic } : {}),
     ...(offline ? { restaurantTraffic } : {}),
-    ...(groupOrder ? { hostResume: groupOrder.resumeTiming() } : {}),
+    ...(groupOrder ? { hostResume: groupOrder.resumeTiming(), shareSheet: groupOrder.shareSheetTiming() } : {}),
     ...(community ? { communityTraffic: restaurantTraffic } : {}),
     ...(localization ? { localizationTraffic: restaurantTraffic } : {}),
   }, null, 2))
