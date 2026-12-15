@@ -179,6 +179,7 @@ const replyPageSize = 20
 let communityVersion = 0
 let communityRequest = 0
 const saved = state(false)
+const favoriteReady = state(false)
 const proofLabel = state('')
 const viewerDietary = state<{ dietaryTags: string[], allergenExclusions: string[] }>({ dietaryTags: [], allergenExclusions: [] })
 const checkedIn = state(false)
@@ -786,7 +787,7 @@ async function openCheckout() {
 }
 
 async function toggleSave() {
-  if (!slug || !checkoutReady())
+  if (!slug || !checkoutReady() || !favoriteReady())
     return
   const buyer = checkout
   const version = ++favoriteVersion
@@ -1860,16 +1861,7 @@ async function load() {
   loading.set(true)
   error.set('')
   try {
-    const shopper = Promise.all([
-      buyer.send('/api/saved').catch(() => null),
-      buyer.read().catch(() => null),
-    ])
-    // Supplemental sections can finish after the restaurant and menu are usable.
-    void loadReviews(true)
-    void api.send(`/api/csa/${encodeURIComponent(slug)}/plans`).catch(() => null).then((plans) => {
-      if (active && version === loadVersion && buyer === checkout)
-        sharePlans.set(plans?.ok && Array.isArray(plans.body?.data) ? plans.body.data : [])
-    })
+    const basketRead = buyer.read().catch(() => null)
     const [placeRes, menuRes] = await Promise.all([
       api.send(`/api/businesses/${encodeURIComponent(slug)}`).catch((cause) => {
         const secure = cause instanceof Error && 'code' in cause && cause.code === 'SECURE_SESSION_UNAVAILABLE'
@@ -1923,12 +1915,7 @@ async function load() {
       menu.set(catalogue)
     })
     craft.navigation.setOptions({ title: p.name, largeTitle: false })
-    if (catalogue?.passConfig)
-      void loadNativeCoopPass(buyer, version)
-    if (p.isPartner && !communityBusy())
-      void loadQuestions()
-
-    const [savedRes, stored] = await shopper
+    const stored = await basketRead
     const current = await buyer.current().catch(() => {
       throw new Error('native.account.secure_session_unavailable')
     })
@@ -1957,10 +1944,25 @@ async function load() {
     else if (groupCode && !pendingOrder() && !openingGroup && !groupSheet()) {
       void openGroup(groupCode, stored.group ?? null)
     }
-    if (favorite === favoriteVersion) {
-      const savedList = Array.isArray(savedRes?.body?.data) ? savedRes.body.data : []
-      saved.set(savedList.some((entry: { slug: string }) => entry.slug === slug))
-    }
+    // Supplemental sections can finish after the restaurant and menu are usable.
+    void loadReviews(true)
+    void api.send(`/api/csa/${encodeURIComponent(slug)}/plans`).catch(() => null).then((plans) => {
+      if (active && version === loadVersion && buyer === checkout)
+        sharePlans.set(plans?.ok && Array.isArray(plans.body?.data) ? plans.body.data : [])
+    })
+    if (catalogue?.passConfig)
+      void loadNativeCoopPass(buyer, version)
+    if (p.isPartner && !communityBusy())
+      void loadQuestions()
+
+    // Keep Save disabled until this buyer’s first favorites request settles.
+    void buyer.send('/api/saved').catch(() => null).then((res) => {
+      if (!active || version !== loadVersion || buyer !== checkout || favorite !== favoriteVersion)
+        return
+      if (res?.ok && Array.isArray(res.body?.data))
+        saved.set(res.body.data.some((entry: { slug: string }) => entry.slug === slug))
+      favoriteReady.set(true)
+    })
     void buyer.send(`/api/social/proof?slugs=${encodeURIComponent(slug)}`).then((res) => {
       if (active && buyer === checkout && res?.ok)
         proofLabel.set(formatNativeProof(res.body?.data?.[slug]))
@@ -2049,6 +2051,7 @@ function clearShopper() {
   surplusNotice.set(null)
   checkoutReady.set(false)
   saved.set(false)
+  favoriteReady.set(false)
   cart.set([])
   pendingOrder.set(false)
   resetAddons()
@@ -2236,7 +2239,7 @@ onMount(() => {
         </View>
 
         <View class="flex-row flex-wrap gap-2 mt-2">
-          <Pressable :class="saved() ? ui.chipActive : ui.chip" :disabled="!checkoutReady()" @click="toggleSave()">
+          <Pressable :class="saved() ? ui.chipActive : ui.chip" :disabled="!checkoutReady() || !favoriteReady()" @click="toggleSave()">
             <Text :class="saved() ? ui.chipActiveText : ui.chipText" :text="copy.t(saved() ? 'business.saved' : 'business.save')" />
           </Pressable>
           <Pressable :class="checkedIn() ? ui.chipActive : ui.chip" :disabled="!checkoutReady() || checkinBusy()" testID="native-place-checkin" @click="checkInHere()">

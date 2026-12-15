@@ -1206,14 +1206,14 @@ describe('native buyer changes', () => {
       apiBase: origin,
       params: { slug },
       native(module, method, args) {
-        if (module === 'SecureStorage' && method === 'get')
+        if (module === 'SecureStorage' && method === 'get') {
+          readPreviousGuest ||= args[0] === `tipami.checkout:${origin}:guest:${previousGuest}:${slug}`
           return secureStorage.get(String(args[0]))
-      },
-      api(path, request) {
-        if (path === '/api/saved') {
-          readPreviousGuest ||= request.headers?.['X-Visitor'] === previousGuest
-          return { data: [] }
         }
+      },
+      api(path) {
+        if (path === '/api/saved')
+          return { data: [] }
         if (path.endsWith('/menu'))
           return { data: { business: { currency: 'usd', offersPickup: true }, sections: [] } }
         if (path === `/api/businesses/${slug}`)
@@ -1303,9 +1303,11 @@ describe('native buyer changes', () => {
       expect(screen.texts()).not.toContain('Saved')
       expect(screen.texts()).not.toContain('1 × first-fixture')
       expect(visibleButton(screen, 'Save')?.props.disabled).toBe(true)
-      currentFavorites.resolve({ data: [] })
       await screen.waitFor(() => screen.texts().includes('1 × second-fixture')
-        && screen.byTestID('native-place-addons')?.style.display === 'none', 'the second buyer returns to their own basket')
+        && screen.byTestID('native-place-addons')?.style.display === 'none', 'the second buyer gets their basket before favorites arrive')
+      expect(visibleButton(screen, 'Save')?.props.disabled).toBe(true)
+      currentFavorites.resolve({ data: [] })
+      await screen.waitFor(() => visibleButton(screen, 'Save')?.props.disabled === false, 'Save enables after the current favorites arrive')
       await screen.waitFor(() => screen.texts().includes(currentReview.title), 'second buyer sees their review response')
       previousFavorites.resolve({ data: [{ slug }] })
       previousReviews.resolve({ data: { reviews: [previousReview] } })
@@ -4257,6 +4259,7 @@ describe('the native community and own profile', () => {
     const review = (id: number, rating: number, title: string) => ({ id, rating, title, body: '', authorName: 'Guest', authorHandle: null, helpfulCount: 0, photos: [] })
     const pendingReviews = Promise.withResolvers<{ data: { reviews: ReturnType<typeof review>[] } }>()
     const pendingPlans = Promise.withResolvers<{ data: unknown[] }>()
+    const pendingBasket = Promise.withResolvers<null>()
     const pendingSaved = Promise.withResolvers<{ data: { slug: string }[] }>()
     const screen = mountNativeScreen(await placeBundle(), 'Place', {
       appURL: origin,
@@ -4264,6 +4267,8 @@ describe('the native community and own profile', () => {
       params: { slug: 'nonna-pia' },
       secureStorage: { 'tipami.visitor': 'placedetailsfixture' },
       native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get' && String(args[0]).startsWith('tipami.checkout:'))
+          return pendingBasket.promise
         if (module === 'SecureStorage' && method === 'get')
           return screen.secureStorage[String(args[0])] ?? null
       },
@@ -4295,6 +4300,9 @@ describe('the native community and own profile', () => {
       await screen.waitFor(() => screen.texts().includes('Nonna Pia') && screen.texts().includes('Ragu'), 'the restaurant and menu appear with optional requests pending')
       expect(screen.texts()).not.toContain('Great pasta')
       expect(screen.byTestID('native-menu-item-action-1')?.props.disabled).toBe(true)
+      pendingBasket.resolve(null)
+      await screen.waitFor(() => screen.byTestID('native-menu-item-action-1')?.props.disabled === false,
+        'ordering starts once the basket is ready, even while favorites are pending')
       pendingSaved.resolve({ data: [{ slug: 'nonna-pia' }] })
       await screen.waitFor(() => screen.texts().includes('Saved') && screen.byTestID('native-menu-item-action-1')?.props.disabled === false,
         'the current buyer can start ordering while plans and reviews are still pending')
@@ -4325,6 +4333,7 @@ describe('the native community and own profile', () => {
       expect(order()).toEqual(['Cold'])
     }
     finally {
+      pendingBasket.resolve(null)
       pendingSaved.resolve({ data: [] })
       pendingPlans.resolve({ data: [] })
       pendingReviews.resolve({ data: { reviews: [] } })
@@ -5289,6 +5298,7 @@ describe('native group orders', () => {
   }
 
   test('a tipami:// group link joins the group as a guest, whose basket becomes their part of it', async () => {
+    const favorites = Promise.withResolvers<{ data: never[] }>()
     const sentLines: any[] = []
     let ben = 0
     const screen = mountNativeScreen(await screens(), 'Place', {
@@ -5304,6 +5314,8 @@ describe('native group orders', () => {
           return screen.secureStorage[String(args[0])] ?? null
       },
       api(path, request) {
+        if (path === '/api/saved')
+          return favorites.promise
         if (path.endsWith('/menu'))
           return menu
         if (path === `/api/businesses/${slug}`)
@@ -5344,6 +5356,7 @@ describe('native group orders', () => {
       expect(screen.texts()).toContain('Ada · Host')
     }
     finally {
+      favorites.resolve({ data: [] })
       screen.unmount()
     }
   }, 45_000)
