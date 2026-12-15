@@ -799,7 +799,9 @@ try {
   }
 
   if (group) {
-    await device.visible('Paid · ' + group.shareUuid.slice(0, 8), 'down', false, undefined, undefined, 'native-place-scroll')
+    const guestReceipt = () => device.visible('Paid · ' + group.shareUuid.slice(0, 8), 'down', false, undefined,
+      node => node['resource-id'] === receiptAction, 'native-place-scroll')
+    await guestReceipt()
     await group.verify('verify-guest-receipt')
     assert.equal(await fixtureOrder(), undefined)
     await group.verify('pay-web-host')
@@ -816,7 +818,12 @@ try {
       const paid = await fixtureOrder()
       return paid?.id === order.id && !paid.awaitingPayment && paid.status === 'PENDING'
     }, 40_000, { label: 'The split pickup cleared merchant settlement' })
-    await device.visible(receiptAction)
+    // Placement restores the restaurant controls above the bill. The receipt
+    // can move below the viewport even while the same guest remains signed in.
+    await device.visible('native-group-banner-text', 'up', false, undefined, undefined, 'native-place-scroll')
+    await device.visible('This group order was placed.')
+    await guestReceipt()
+    await device.visible(group.guest + ' (You) · Paid', 'down', false, undefined, undefined, 'native-place-scroll')
     assert(!(await device.uiNodes()).some(node => node['resource-id'] === 'native-share-track'))
     console.log(`Android resumed the private guest receipt. The host placed split pickup ${orderId}.`)
   }
