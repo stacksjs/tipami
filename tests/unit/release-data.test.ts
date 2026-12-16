@@ -9,6 +9,7 @@ import { withDisposableDatabase } from '@stacksjs/testing'
 import type { OpeningInterval } from '../../app/Actions/Business/hours'
 import { openStatus } from '../../app/Actions/Business/hours'
 import { downloadEnvironment } from '../../.github/scripts/write-download-env'
+import { eurCheckoutEnvironment } from '../../.github/scripts/write-eur-checkout-env'
 import { socialEnvironment } from '../../.github/scripts/write-social-env'
 import { tsCloud } from '../../config/cloud'
 import { appDownloadUrl } from '../../config/downloads'
@@ -80,6 +81,24 @@ test('public app links are optional, platform specific, and survive the deployme
   for (const value of ['javascript:alert(1)', 'http://example.com/app', 'https://tester:password@example.com/app', 'https://example.com/app\nAPP_ENV=local']) {
     expect(appDownloadUrl(value)).toBeUndefined()
     expect(() => downloadEnvironment({ DESKTOP_DOWNLOAD_URL: value })).toThrow('DESKTOP_DOWNLOAD_URL must be a public HTTPS URL')
+  }
+})
+
+test('advance SEPA checkout requires a dedicated Connect configuration and order settlement', () => {
+  const regular = 'TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION'
+  const advance = 'TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION'
+  const connect = { TIPAMI_STRIPE_CONNECT_ENABLED: 'true', [regular]: 'pmc_regular' }
+  const enabled = { ...connect, [advance]: 'pmc_advance', STRIPE_ORDER_WEBHOOK_SECRET: 'whsec_fixture' }
+
+  expect(eurCheckoutEnvironment({})).toEqual([])
+  expect(eurCheckoutEnvironment(connect)).toEqual([`${regular}=pmc_regular`])
+  expect(eurCheckoutEnvironment(enabled)).toEqual([`${regular}=pmc_regular`, `${advance}=pmc_advance`])
+  expect(() => eurCheckoutEnvironment({ ...connect, [advance]: 'pmc_advance' })).toThrow('webhook')
+  expect(() => eurCheckoutEnvironment({ ...enabled, [advance]: 'pmc_regular' })).toThrow('separate')
+  expect(() => eurCheckoutEnvironment({ ...enabled, TIPAMI_STRIPE_CONNECT_ENABLED: 'false' })).toThrow('Connect')
+  for (const key of [regular, advance]) {
+    for (const invalid of ['other', 'pmc_', 'pmc_test\nAPP_ENV=local'])
+      expect(() => eurCheckoutEnvironment({ ...enabled, [key]: invalid })).toThrow('configuration ID')
   }
 })
 
