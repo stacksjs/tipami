@@ -1196,6 +1196,7 @@ marketplace:
     auto_refresh: Elke 30 seconden automatisch vernieuwen
     deliveryIssues: Onderbroken bezorgingen
     orderSupport: Te beoordelen klantmeldingen
+    paymentReview: Openstaande betalingen bij annuleringen
     farmBoxHolds: Boerderijboxen in de wacht
     claims: Openstaande bedrijfsclaims
     reviewFlags: Gemelde reviews

@@ -1197,6 +1197,7 @@ marketplace:
     auto_refresh: Refresh automatically every 30 seconds
     deliveryIssues: Interrupted deliveries
     orderSupport: Buyer reports needing review
+    paymentReview: Unresolved cancellation payments
     farmBoxHolds: Farm boxes on hold
     claims: Business claims awaiting approval
     reviewFlags: Flagged reviews

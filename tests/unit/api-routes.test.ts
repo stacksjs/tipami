@@ -1762,6 +1762,7 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await get(`${lookup}/${orders[1]}`, buyer)).status).toBe(403)
     expect((await get(`${lookup}/0`, operations)).status).toBe(404)
     expect((await get(cancellationQueue, operations)).body.data).toEqual([])
+    expect((await get('/admin/marketplace-overview', operations)).body.data.paymentReview).toBe(0)
     for (const [index, orderId] of orders.entries()) {
       const response = await route.handleRequest(new Request(`http://localhost${lookup}/${orderId}`, { headers: operations }))
       expect(response.status).toBe(200)
@@ -1831,9 +1832,11 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post('/admin/wallet-transfers/1/recheck', {}, admin)).status).toBe(409)
     expect((await post(`${queuePath}/${id}/retry`, {}, merchant)).status).toBe(403)
     expect((await get(queuePath, admin)).body.data).toMatchObject([{ id, orderId, source: 'kitchen', paymentState: 'pending', businessName: 'A Shop' }])
+    expect((await get('/admin/marketplace-overview', admin)).body.data.paymentReview).toBe(1)
     const { reconcileOrderCancellation } = await import('../../app/Actions/Order/refund')
     await reconcileOrderCancellation(id, 0, async () => null)
     expect((await get(queuePath, admin)).body.data).toMatchObject([{ id, paymentState: 'review' }])
+    expect((await get('/admin/marketplace-overview', admin)).body.data.paymentReview).toBe(1)
     const evidence = await get(evidencePath, admin)
     expect(evidence.status).toBe(200)
     expect(evidence.body.data).toEqual({ state: 'unavailable' })
@@ -3400,7 +3403,7 @@ describe('what a signed-in stranger still may not do', () => {
     const summary = await route.handleRequest(new Request(`http://localhost${overview}`, { headers: operator }))
     expect(summary?.headers.get('cache-control')).toBe('private, no-store')
     expect((await read(summary)).body.data).toEqual({
-      deliveryIssues: 0, orderSupport: 3, processing: 0, farmBoxHolds: 0, claims: 0, reviewFlags: 0,
+      deliveryIssues: 0, orderSupport: 3, paymentReview: 0, processing: 0, farmBoxHolds: 0, claims: 0, reviewFlags: 0,
     })
     expect((await get(queue)).status).toBe(401)
     expect((await get(queue, merchant)).status).toBe(403)

@@ -217,25 +217,29 @@ type CancellationPaymentRow<State extends CancellationPaymentState> = {
   currency: string
 }
 
-const cancelledOrderPayments = `
-    SELECT cancellation.id, orders.id AS orderId, businesses.name AS businessName,
-      cancellation.source, cancellation.payment_state AS paymentState,
-      orders.total_amount AS totalCents, lower(orders.currency) AS currency
+const cancelledOrderRows = `
     FROM delivery_cancellations AS cancellation
     JOIN orders ON orders.id = cancellation.order_id
     LEFT JOIN businesses ON businesses.id = orders.business_id
     WHERE orders.status IN ('CANCELLED', 'REFUNDED')
 `
 
+export const openCancellationPaymentRows = `${cancelledOrderRows} AND cancellation.payment_state IN ('pending', 'review')`
+
+const cancellationPaymentFields = `
+    SELECT cancellation.id, orders.id AS orderId, businesses.name AS businessName,
+      cancellation.source, cancellation.payment_state AS paymentState,
+      orders.total_amount AS totalCents, lower(orders.currency) AS currency
+`
+
 export async function cancellationPayments() {
-  return await db.unsafe(`${cancelledOrderPayments}
-    AND cancellation.payment_state IN ('pending', 'review')
+  return await db.unsafe(`${cancellationPaymentFields} ${openCancellationPaymentRows}
     ORDER BY CASE cancellation.payment_state WHEN 'review' THEN 0 ELSE 1 END, cancellation.id
   `).execute() as CancellationPaymentRow<'pending' | 'review'>[]
 }
 
 export async function cancellationPaymentForOrder(orderId: number) {
-  const [payment] = await db.unsafe(`${cancelledOrderPayments}
+  const [payment] = await db.unsafe(`${cancellationPaymentFields} ${cancelledOrderRows}
     AND orders.id = ?
   `, [orderId]).execute() as CancellationPaymentRow<CancellationPaymentState>[]
   if (!payment)

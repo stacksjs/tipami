@@ -202,6 +202,7 @@ const queues = [
 const overviewRows = [
   { section: 'deliveryIssues', label: t('marketplace.summary.deliveryIssues'), icon: 'i-hugeicons-bicycle-01' },
   { section: 'orderSupport', label: t('marketplace.summary.orderSupport'), icon: 'i-hugeicons-customer-support' },
+  { section: 'paymentReview', label: t('marketplace.summary.paymentReview'), icon: 'i-hugeicons-credit-card' },
   { section: 'farmBoxHolds', label: t('marketplace.summary.farmBoxHolds'), icon: 'i-hugeicons-plant-01' },
   { section: 'claims', label: t('marketplace.summary.claims'), icon: 'i-hugeicons-store-01' },
   { section: 'reviewFlags', label: t('marketplace.summary.reviewFlags'), icon: 'i-hugeicons-flag-01' },
@@ -1281,7 +1282,7 @@ const overview = state<WorkCounts | null>(null)
 const overviewTime = state('')
 const overviewEmpty = derived(() => {
   const counts = overview()
-  return counts && !counts.deliveryIssues && !counts.orderSupport && !counts.farmBoxHolds && !counts.claims && !counts.reviewFlags
+  return counts && !counts.deliveryIssues && !counts.orderSupport && !counts.paymentReview && !counts.farmBoxHolds && !counts.claims && !counts.reviewFlags
 })
 
 function overviewCount(key: keyof WorkCounts) {

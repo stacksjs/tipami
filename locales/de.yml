@@ -1196,6 +1196,7 @@ marketplace:
     auto_refresh: Alle 30 Sekunden automatisch aktualisieren
     deliveryIssues: Unterbrochene Lieferungen
     orderSupport: Kundenmeldungen zur Prüfung
+    paymentReview: Offene Zahlungen bei Stornierungen
     farmBoxHolds: Zurückgestellte Hofkisten
     claims: Anträge auf Inhaberschaft
     reviewFlags: Gemeldete Bewertungen
