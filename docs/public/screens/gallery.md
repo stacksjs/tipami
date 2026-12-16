@@ -1,6 +1,6 @@
 # Screen captures
 
-Generated from the explicit screen inventory with @stacksjs/docs 0.75.850. Review the images before publishing.
+Generated from the explicit screen inventory with @stacksjs/docs 0.75.852. Review the images before publishing.
 
 ## Home (guest, desktop)
 
