@@ -1452,6 +1452,14 @@ route.get('/payment/notice', async () => {
 
 const privatePaymentHeaders = { 'Cache-Control': 'private, no-store' }
 
+function paymentConfirmed(result: { ok: true, processing?: true, sepaDebit?: true }): Response {
+  const data = result.processing
+    ? { ok: true, processing: true, ...(result.sepaDebit ? { sepaDebit: true } : {}) }
+    : { ok: true }
+  return Response.json({ data }, { headers: privatePaymentHeaders })
+}
+
+
 route.post('/payment/{orderId}/native', async (request) => {
   const payment = await nativeOrderPayment(Number(request.getParam('orderId')), {
     visitorToken: visitorOf(request),
@@ -1512,7 +1520,7 @@ route.post('/payment/native/confirm', async (request) => {
     ? await confirmAdjustment(grant.trackingToken, grant, grant.changeId)
     : await confirmPayment(typeof body?.transactionId === 'string' ? body.transactionId : '', grant)
   return result.ok
-    ? Response.json({ data: { ok: true, ...('processing' in result && result.processing ? { processing: true } : {}) } }, { headers: privatePaymentHeaders })
+    ? paymentConfirmed(result)
     : Response.json({ message: result.reason }, { status: result.status, headers: privatePaymentHeaders })
 })
 
@@ -1535,7 +1543,7 @@ route.post('/payment/confirm', async (request: any) => {
   })
 
   return result.ok
-    ? Response.json({ data: { ok: true, ...('processing' in result && result.processing ? { processing: true } : {}) } }, { headers: privatePaymentHeaders })
+    ? paymentConfirmed(result)
     : Response.json({ message: result.reason }, { status: result.status, headers: privatePaymentHeaders })
 })
 

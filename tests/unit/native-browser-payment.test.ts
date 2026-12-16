@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test'
-import { loadOrderPayment, mountOrderPayment, nativePaymentReturnLink, takeNativePayment } from '../../resources/lib/order-payment'
+import { confirmOrderChange, loadOrderPayment, mountOrderPayment, nativePaymentReturnLink, takeNativePayment } from '../../resources/lib/order-payment'
 
 test('navigating back to an earlier native payment restores that order grant', () => {
   const origin = 'https://native-payment.example.invalid'
@@ -79,6 +79,10 @@ test('navigating back to an earlier native payment restores that order grant', (
 
 test.each([
   { name: 'Tipami confirms the payment', provider: 'intent', status: 200, verified: false, paid: true, recheck: false },
+  { name: 'SEPA is pending', provider: 'intent', status: 200, pending: true, verified: false, paid: false, recheck: false },
+  { name: 'SEPA is pending after a lost response', provider: 'intent', status: null, pending: true, verified: false, paid: false, recheck: true },
+  { name: 'an empty 200 cannot prove payment', provider: 'intent', status: 200, empty: true, verified: false, paid: false, recheck: true },
+  { name: 'an empty 200 follows webhook settlement', provider: 'intent', status: 200, empty: true, verified: true, paid: true, recheck: true },
   { name: 'Tipami’s response is lost after payment', provider: 'intent', status: null, verified: true, paid: true, recheck: true },
   { name: 'Tipami returns a temporary error while payment is pending', provider: 'intent', status: 503, verified: false, paid: false, recheck: true },
   { name: 'Tipami returns a conflict after webhook settlement', provider: 'intent', status: 409, verified: true, paid: true, recheck: true },
@@ -87,7 +91,8 @@ test.each([
   { name: 'Stripe.js reports a connection error after payment', provider: 'offline', status: null, verified: true, paid: true, recheck: true },
   { name: 'Stripe.js returns no intent while payment is pending', provider: 'missing', status: null, verified: false, paid: false, recheck: true },
   { name: 'Stripe.js reports a card decline', provider: 'decline', status: null, verified: false, paid: false, recheck: false },
-])('verifies the existing native browser payment when $name', async ({ provider, status, verified, paid, recheck }) => {
+])('verifies the existing native browser payment when $name', async ({ provider, status, verified, paid, recheck, empty, pending }) => {
+  const state = pending ? { processing: true, sepaDebit: true } : {}
   const origin = 'https://native-payment.example.invalid'
   const token = 'scoped-payment-fixture'
   const nativeAttempt = '1234567890abcdef1234567890abcdef'
@@ -107,10 +112,10 @@ test.each([
     if (path === '/api/payment/native/confirm') {
       if (status === null)
         throw new TypeError('Connection closed')
-      return new Response(null, { status })
+      return status === 200 && !empty ? Response.json({ data: { ok: true, ...state } }) : new Response(null, { status })
     }
 
-    return Response.json({ data: { configured: false, publishableKey: '', paid: verified, amountCents: 1103, currency: 'eur' } })
+    return Response.json({ data: { configured: false, publishableKey: '', paid: verified, ...state, amountCents: 1103, currency: 'eur' } })
   })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const element = { on() {}, mount() {}, destroy() {} }
@@ -132,7 +137,7 @@ test.each([
 
     expect(await form?.confirm()).toEqual(provider === 'decline'
       ? { paid: false, providerError: decline, refresh: false }
-      : { paid, refresh: !paid })
+      : { paid, ...state, refresh: !paid && !pending })
     expect(confirmPayment).toHaveBeenCalledTimes(1)
     expect(confirmPayment).toHaveBeenCalledWith(expect.objectContaining({
       confirmParams: { return_url: `${origin}/de/payment/native?attempt=${nativeAttempt}` },
@@ -152,10 +157,16 @@ test.each([
   }
 })
 
-test('treats a processing SEPA Direct Debit confirmation as pending settlement rather than paid or failed', async () => {
+test.each([
+  { name: 'SEPA debit', reply: { ok: true, processing: true, sepaDebit: true }, expected: { paid: false, processing: true, sepaDebit: true, refresh: false } },
+  { name: 'other processing method', reply: { ok: true, processing: true }, expected: { paid: false, processing: true, refresh: false } },
+  { name: 'empty confirmation', reply: null, expected: { paid: false, refresh: true } },
+  { name: 'unconfirmed payment', reply: { ok: false }, expected: { paid: false, refresh: true } },
+  { name: 'invalid processing state', reply: { ok: true, processing: 'true' }, expected: { paid: false, refresh: true } },
+])('reports the verified checkout state for $name when SEPA is offered', async ({ reply, expected }) => {
   const origin = 'https://native-payment.example.invalid'
   const confirmPayment = mock(async () => ({ paymentIntent: { id: 'pi_sepaprocessing' } }))
-  const request = mock(async () => Response.json({ data: { ok: true, processing: true } }, { status: 200 }))
+  const request = mock(async () => reply ? Response.json({ data: reply }) : new Response(null))
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const element = { on() {}, mount() {}, destroy() {} }
   const globals = {
@@ -174,7 +185,7 @@ test('treats a processing SEPA Direct Debit confirmation as pending settlement r
       sepaDebit: true, amountCents: 1490, currency: 'eur',
     }, { isConnected: true } as HTMLElement, () => true, () => {}, () => {})
 
-    expect(await form?.confirm()).toEqual({ paid: false, processing: true, refresh: false })
+    expect(await form?.confirm()).toEqual(expected)
   }
   finally {
     for (const name of Object.keys(globals)) {
@@ -248,6 +259,30 @@ test('refreshes a missing or stale CSRF cookie on native browser payment confirm
         Object.defineProperty(globalThis, name, previous[name]!)
       else
         Reflect.deleteProperty(globalThis, name)
+    }
+  }
+})
+
+test('an order change requires an explicit settled confirmation', async () => {
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const change = { trackingCode: 'fixture', changeId: 'adjustment' }
+  try {
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'X-CSRF-Token=fixture' } })
+    for (const [response, paid] of [
+      [new Response(null), false],
+      [Response.json({ data: { ok: true, processing: true } }), false],
+      [Response.json({ data: { ok: true } }), true],
+    ] as const) {
+      Object.defineProperty(globalThis, 'fetch', { configurable: true, value: async () => response })
+      expect(await confirmOrderChange(change)).toBe(paid)
+    }
+  }
+  finally {
+    for (const key of ['document', 'fetch']) {
+      if (previous[key])
+        Object.defineProperty(globalThis, key, previous[key])
+      else
+        Reflect.deleteProperty(globalThis, key)
     }
   }
 })

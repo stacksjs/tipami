@@ -84,6 +84,7 @@ export interface NativeOrderPayment {
 interface OrderPaymentConfirmation {
   paid: boolean
   processing?: boolean
+  sepaDebit?: boolean
   refresh: boolean
   providerError?: string
 }
@@ -118,13 +119,32 @@ export async function loadOrderPayment(subject: PaymentSubject): Promise<Payment
   return payload.data
 }
 
+function pendingPayment(sepaDebit: unknown): OrderPaymentConfirmation {
+  return { paid: false, processing: true, ...(sepaDebit === true ? { sepaDebit: true } : {}), refresh: false }
+}
+
+async function readConfirmation(response: Response): Promise<OrderPaymentConfirmation | null> {
+  if (!response.ok)
+    return null
+  const body = await response.json().catch(() => null)
+  const data = body?.data
+  if (data?.ok !== true)
+    return null
+  if (data.processing === true)
+    return pendingPayment(data.sepaDebit)
+  if ((data.processing !== undefined && data.processing !== false) || data.paid === false)
+    return null
+  return { paid: true, refresh: false }
+}
+
 async function recheckBoundPayment(subject: NativeOrderPayment | GroupPayment): Promise<OrderPaymentConfirmation> {
   // The scoped setup route verifies the original intent and can reconcile a
   // payment accepted before either confirmation response reached the browser.
   const setup = await loadOrderPayment(subject).catch(() => null)
+  if (setup?.processing === true)
+    return pendingPayment(setup.sepaDebit)
   const paid = setup?.paid === true
-  const processing = setup?.processing === true
-  return { paid, ...(processing ? { processing: true } : {}), refresh: !paid && !processing }
+  return { paid, refresh: !paid }
 }
 
 function returnUrl(subject: PaymentSubject): string {
@@ -233,7 +253,8 @@ export function takeChangeReturn(): string | null {
  * the provider before it changes anything.
  */
 export async function confirmOrderChange(change: OrderChangePayment): Promise<boolean> {
-  return (await sendPayment(`${changePath(change)}/confirm`)).ok
+  const confirmation = await readConfirmation(await sendPayment(`${changePath(change)}/confirm`))
+  return confirmation?.paid === true
 }
 
 /** Recover the owner’s order from history after a provider redirect. */
@@ -311,24 +332,14 @@ export async function mountOrderPayment(
         const confirmation = await sendPayment('/api/payment/native/confirm', { token: subject.nativeToken, transactionId }).catch(() => null)
         if (!confirmation || confirmation.status >= 500 || confirmation.status === 409 || confirmation.status === 429)
           return recheckBoundPayment(subject)
-        const body = confirmation.ok ? await confirmation.json().catch(() => null) : null
-        const processing = body?.data?.processing === true
-        return {
-          paid: confirmation.ok && !processing,
-          ...(processing ? { processing: true } : {}),
-          refresh: !confirmation.ok,
-        }
+        if (!confirmation.ok)
+          return { paid: false, refresh: true }
+        return await readConfirmation(confirmation) ?? recheckBoundPayment(subject)
       }
 
       if (typeof subject === 'number') {
         const confirmation = await sendPayment('/api/payment/confirm', { transactionId })
-        const body = confirmation.ok ? await confirmation.json().catch(() => null) : null
-        const processing = body?.data?.processing === true
-        return {
-          paid: confirmation.ok && !processing,
-          ...(processing ? { processing: true } : {}),
-          refresh: !confirmation.ok,
-        }
+        return await readConfirmation(confirmation) ?? { paid: false, refresh: true }
       }
 
       const paid = await confirmOrderChange(subject)

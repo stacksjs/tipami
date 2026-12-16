@@ -2468,7 +2468,17 @@ describe('Stripe destination checkout', () => {
 
       // 2. Processing phase: buyer submits SEPA mandate -> intent moves to processing
       intent.status = 'processing'
-      expect(await confirmPayment(intentId, buyer, load)).toEqual({ ok: true, processing: true })
+      // An offered method does not tell us which method the buyer actually used.
+      for (const method of [null, 'pm_unexpanded', { type: 'card' }, { type: 'ideal' }]) {
+        intent.payment_method = method
+        expect(await confirmPayment(intentId, buyer, load)).toEqual({ ok: true, processing: true })
+        const pending = await preparePayment(orderId!, buyer, load)
+        expect(pending).toMatchObject({ configured: false, processing: true })
+        expect(pending?.sepaDebit).toBeUndefined()
+        expect(pending?.reason).not.toContain('SEPA')
+      }
+      intent.payment_method = { type: 'sepa_debit' }
+      expect(await confirmPayment(intentId, buyer, load)).toEqual({ ok: true, processing: true, sepaDebit: true })
       assertDatabaseHas('payments', { order_id: orderId, status: 'processing', transaction_id: intentId, provider_captured_at: null })
 
       // Reopening checkout while SEPA is processing shows processing state and blocks double-pay

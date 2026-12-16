@@ -12,10 +12,10 @@ defineClientPayload({ paymentLocale })
     <dd class="font-semibold tabular-nums text-2xl">{{ nativeAmount() }}</dd>
   </dl>
   <p :if="loading() || (payment()?.configured && !payment()?.paid && !ready() && !failed())" role="status" class="mt-3 text-sm web-text-ink-soft">{{ t('checkout.setting_up') }}</p>
-  <p :if="payment()?.reason" class="mt-3 text-sm web-text-ink-soft">{{ payment()?.reason }}</p>
+  <p :if="payment()?.reason && !payment()?.processing" class="mt-3 text-sm web-text-ink-soft">{{ payment()?.reason }}</p>
   <p :if="payment()?.paid" role="status" class="mt-3 text-sm">{{ t('checkout.paid_test_mode') }}</p>
-  <p :if="payment()?.processing && !payment()?.reason && payment()?.sepaDebit" role="status" class="mt-3 text-sm">{{ t('checkout.sepa_processing') }}</p>
-  <p :if="payment()?.processing && !payment()?.reason && !payment()?.sepaDebit" role="status" class="mt-3 text-sm">{{ t('group_order.checking') }}</p>
+  <p :if="payment()?.processing && payment()?.sepaDebit" role="status" class="mt-3 text-sm">{{ t('checkout.sepa_processing') }}</p>
+  <p :if="payment()?.processing && !payment()?.sepaDebit" role="status" class="mt-3 text-sm">{{ t('checkout.payment_processing') }}</p>
   <p :if="bankDeclined() && !failed()" role="alert" class="mt-3 text-sm web-text-ink">{{ t('checkout.stripe_bank_declined') }}</p>
   <p :if="bankFailed() && !failed()" role="alert" class="mt-3 text-sm web-text-ink">{{ t('checkout.stripe_sepa_failed') }}</p>
 
@@ -95,9 +95,9 @@ function markPaid(setup: PaymentSetup) {
   emit('paid')
 }
 
-function markProcessing(setup: PaymentSetup) {
+function markProcessing(setup: PaymentSetup, sepaDebit: boolean) {
   releaseForm()
-  payment.set({ ...setup, configured: false, paid: false, processing: true, reason: '' })
+  payment.set({ ...setup, configured: false, paid: false, processing: true, sepaDebit, reason: '' })
 }
 
 async function load() {
@@ -163,7 +163,7 @@ async function pay() {
     if (result.paid)
       markPaid(setup)
     else if (result.processing)
-      markProcessing(setup)
+      markProcessing(setup, result.sepaDebit === true)
     else if (result.refresh || !result.providerError)
       failed.set(true)
     else
