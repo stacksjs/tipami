@@ -249,6 +249,7 @@ jobs:
           bun tests/acceptance/storefront-theme.ts "$APP_URL"
           bun tests/acceptance/storefront-language-switch.ts "$APP_URL"
           bun tests/acceptance/storefront-pickup.ts "$APP_URL"
+          bun tests/acceptance/storefront-payment-status.ts "$APP_URL"
           bun tests/acceptance/storefront-dine-in.ts "$APP_URL"
           bun tests/acceptance/storefront-reorder.ts "$APP_URL"
           bun tests/acceptance/storefront-home-active-order.ts "$APP_URL"

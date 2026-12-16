@@ -16,6 +16,9 @@ defineClientPayload({ paymentLocale })
   <p :if="payment()?.paid" role="status" class="mt-3 text-sm">{{ t('checkout.paid_test_mode') }}</p>
   <p :if="payment()?.processing && payment()?.sepaDebit" role="status" class="mt-3 text-sm">{{ t('checkout.sepa_processing') }}</p>
   <p :if="payment()?.processing && !payment()?.sepaDebit" role="status" class="mt-3 text-sm">{{ t('checkout.payment_processing') }}</p>
+  <button :if="payment()?.processing" type="button" data-check-payment class="mt-3 storefront-secondary" :disabled="loading() || paying()" @click="load()">
+    {{ t('native.checkout.check_payment') }}
+  </button>
   <p :if="bankDeclined() && !failed()" role="alert" class="mt-3 text-sm web-text-ink">{{ t('checkout.stripe_bank_declined') }}</p>
   <p :if="bankFailed() && !failed()" role="alert" class="mt-3 text-sm web-text-ink">{{ t('checkout.stripe_sepa_failed') }}</p>
 
