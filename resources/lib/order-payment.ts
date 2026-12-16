@@ -81,11 +81,28 @@ export interface NativeOrderPayment {
   nativeReturn?: string
 }
 
-interface OrderPaymentConfirmation {
+export interface OrderPaymentConfirmation {
   paid: boolean
   processing?: boolean
+  sepaDebit?: boolean
   refresh: boolean
   providerError?: string
+}
+
+type ParsedConfirmation =
+  | { kind: 'paid' }
+  | { kind: 'processing', sepaDebit: boolean }
+  | { kind: 'uncertain' }
+
+async function parseConfirmationResponse(response: Response): Promise<ParsedConfirmation> {
+  const body = await response.json().catch(() => null) as {
+    data?: { ok?: unknown, processing?: unknown, sepaDebit?: unknown }
+  } | null
+  if (body?.data?.ok !== true)
+    return { kind: 'uncertain' }
+  if (body.data.processing === true)
+    return { kind: 'processing', sepaDebit: body.data.sepaDebit === true }
+  return { kind: 'paid' }
 }
 
 function changePath(change: OrderChangePayment): string {
@@ -123,8 +140,14 @@ async function recheckBoundPayment(subject: NativeOrderPayment | GroupPayment): 
   // payment accepted before either confirmation response reached the browser.
   const setup = await loadOrderPayment(subject).catch(() => null)
   const paid = setup?.paid === true
-  const processing = setup?.processing === true
-  return { paid, ...(processing ? { processing: true } : {}), refresh: !paid && !processing }
+  const processing = !paid && setup?.processing === true
+  const sepaDebit = processing && setup?.sepaDebit === true
+  return {
+    paid,
+    ...(processing ? { processing: true } : {}),
+    ...(sepaDebit ? { sepaDebit: true } : {}),
+    refresh: !paid && !processing,
+  }
 }
 
 function returnUrl(subject: PaymentSubject): string {
@@ -233,7 +256,11 @@ export function takeChangeReturn(): string | null {
  * the provider before it changes anything.
  */
 export async function confirmOrderChange(change: OrderChangePayment): Promise<boolean> {
-  return (await sendPayment(`${changePath(change)}/confirm`)).ok
+  const response = await sendPayment(`${changePath(change)}/confirm`)
+  if (!response.ok)
+    return false
+  const body = await response.json().catch(() => null) as { data?: { ok?: unknown } } | null
+  return body?.data?.ok === true
 }
 
 /** Recover the owner’s order from history after a provider redirect. */
@@ -311,24 +338,26 @@ export async function mountOrderPayment(
         const confirmation = await sendPayment('/api/payment/native/confirm', { token: subject.nativeToken, transactionId }).catch(() => null)
         if (!confirmation || confirmation.status >= 500 || confirmation.status === 409 || confirmation.status === 429)
           return recheckBoundPayment(subject)
-        const body = confirmation.ok ? await confirmation.json().catch(() => null) : null
-        const processing = body?.data?.processing === true
-        return {
-          paid: confirmation.ok && !processing,
-          ...(processing ? { processing: true } : {}),
-          refresh: !confirmation.ok,
-        }
+        if (!confirmation.ok)
+          return { paid: false, refresh: true }
+        const parsed = await parseConfirmationResponse(confirmation)
+        if (parsed.kind === 'uncertain')
+          return recheckBoundPayment(subject)
+        if (parsed.kind === 'processing')
+          return { paid: false, processing: true, ...(parsed.sepaDebit ? { sepaDebit: true } : {}), refresh: false }
+        return { paid: true, refresh: false }
       }
 
       if (typeof subject === 'number') {
         const confirmation = await sendPayment('/api/payment/confirm', { transactionId })
-        const body = confirmation.ok ? await confirmation.json().catch(() => null) : null
-        const processing = body?.data?.processing === true
-        return {
-          paid: confirmation.ok && !processing,
-          ...(processing ? { processing: true } : {}),
-          refresh: !confirmation.ok,
-        }
+        if (!confirmation.ok)
+          return { paid: false, refresh: true }
+        const parsed = await parseConfirmationResponse(confirmation)
+        if (parsed.kind === 'uncertain')
+          return { paid: false, refresh: true }
+        if (parsed.kind === 'processing')
+          return { paid: false, processing: true, ...(parsed.sepaDebit ? { sepaDebit: true } : {}), refresh: false }
+        return { paid: true, refresh: false }
       }
 
       const paid = await confirmOrderChange(subject)

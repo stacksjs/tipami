@@ -2466,13 +2466,33 @@ describe('Stripe destination checkout', () => {
       expect(createOpts).toEqual([{ sepaEligible: true }])
       expect(excludedCalls).toEqual([])
 
-      // 2. Processing phase: buyer submits SEPA mandate -> intent moves to processing
+      // 2. Processing phase: distinguish a processing card / unverified method from a verified selected SEPA debit (#309)
       intent.status = 'processing'
+      intent.payment_method = { id: 'pm_card_processing', type: 'card' }
       expect(await confirmPayment(intentId, buyer, load)).toEqual({ ok: true, processing: true })
+      const processingCardSetup = await preparePayment(orderId!, buyer, load)
+      expect(processingCardSetup).toMatchObject({ configured: false, processing: true, reason: 'The payment is still processing.' })
+      expect(processingCardSetup?.sepaDebit).toBeUndefined()
+
+      intent.payment_method = 'pm_unexpanded'
+      expect(await confirmPayment(intentId, buyer, load)).toEqual({ ok: true, processing: true })
+      const unverifiedProcessingSetup = await preparePayment(orderId!, buyer, load)
+      expect(unverifiedProcessingSetup).toMatchObject({ configured: false, processing: true, reason: 'The payment is still processing.' })
+      expect(unverifiedProcessingSetup?.sepaDebit).toBeUndefined()
+
+      // Verified selected SEPA Direct Debit (expanded payment_method or latest_charge payment_method_details)
+      intent.payment_method = { id: 'pm_sepa_processing', type: 'sepa_debit' }
+      expect(await confirmPayment(intentId, buyer, load)).toEqual({ ok: true, processing: true, sepaDebit: true })
       assertDatabaseHas('payments', { order_id: orderId, status: 'processing', transaction_id: intentId, provider_captured_at: null })
 
-      // Reopening checkout while SEPA is processing shows processing state and blocks double-pay
+      // Reopening checkout while verified SEPA is processing shows SEPA processing state and blocks double-pay
       expect(await preparePayment(orderId!, buyer, load)).toMatchObject({ configured: false, processing: true, sepaDebit: true })
+      intent.payment_method = null
+      intent.latest_charge = { id: chargeId, payment_method_details: { type: 'sepa_debit' } }
+      expect(await confirmPayment(intentId, buyer, load)).toEqual({ ok: true, processing: true, sepaDebit: true })
+      expect(await preparePayment(orderId!, buyer, load)).toMatchObject({ configured: false, processing: true, sepaDebit: true })
+      intent.latest_charge = chargeId
+      intent.payment_method = { id: 'pm_sepa_processing', type: 'sepa_debit' }
       const orderRow = await db.selectFrom('orders').where('id', '=', orderId!).selectAll().executeTakeFirstOrThrow()
       expect((await resumableOrderPayments([orderRow as Record<string, unknown>])).has(orderId!)).toBe(true)
 

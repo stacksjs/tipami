@@ -67,11 +67,11 @@ type CheckoutOrder = {
   revision?: number
 }
 type CheckoutIntent = Pick<Stripe.PaymentIntent, 'id' | 'livemode' | 'amount' | 'amount_received' | 'currency' | 'metadata' | 'status' | 'client_secret'>
-  & Partial<Pick<Stripe.PaymentIntent, 'transfer_data' | 'application_fee_amount' | 'latest_charge' | 'transfer_group' | 'payment_method_types'>>
+  & Partial<Pick<Stripe.PaymentIntent, 'transfer_data' | 'application_fee_amount' | 'latest_charge' | 'payment_method' | 'transfer_group' | 'payment_method_types'>>
   & { last_payment_error?: { code?: string, payment_method?: { type: string } | null } | null }
 type CheckedFunds = Awaited<ReturnType<typeof verifyConnectFunds>>
 type CheckoutPayment = { transaction_id: string | null, status: string, amount: number, currency: string }
-type Confirmation = { ok: true, processing?: true } | { ok: false, status: 404 | 409 | 422 | 502, reason: string, walletPending?: true }
+type Confirmation = { ok: true, processing?: true, sepaDebit?: true } | { ok: false, status: 404 | 409 | 422 | 502, reason: string, walletPending?: true }
 
 export interface CheckoutProvider {
   publishableKey: string
@@ -116,6 +116,19 @@ export function connectCheckoutMethods(
     return { payment_method_configuration: euroConfiguration }
 
   return { allowed_payment_method_types: ['card'] }
+}
+
+function selectedPaymentMethodType(intent: CheckoutIntent): string | null {
+  if (intent.payment_method && typeof intent.payment_method === 'object' && typeof intent.payment_method.type === 'string')
+    return intent.payment_method.type
+  if (intent.latest_charge && typeof intent.latest_charge === 'object'
+    && typeof intent.latest_charge.payment_method_details?.type === 'string')
+    return intent.latest_charge.payment_method_details.type
+  return null
+}
+
+function isVerifiedSepaProcessing(intent: CheckoutIntent): boolean {
+  return intent.status === 'processing' && selectedPaymentMethodType(intent) === 'sepa_debit'
 }
 
 function unsupportedCheckoutMethods(intent: CheckoutIntent, allowSepa = false): string[] {
@@ -170,7 +183,7 @@ async function stripeSandbox(): Promise<CheckoutProvider | { reason: string }> {
       // One key per total. An order changed before it was paid is not the
       // order an earlier key was used for, and must not be handed its intent.
     }, { idempotencyKey: stacksIdempotencyKey('tipami.order.intent', order.uuid, ...(order.revision ? [`r${order.revision}`] : [])) }),
-    retrieve: id => stripe.paymentIntents.retrieve(id),
+    retrieve: id => stripe.paymentIntents.retrieve(id, { expand: ['payment_method', 'latest_charge'] }),
     excludeMethods: (id, methods) => stripe.paymentIntents.update(id, {
       excluded_payment_method_types: methods as Stripe.PaymentIntentUpdateParams.ExcludedPaymentMethodType[],
     }),
@@ -453,7 +466,7 @@ export async function preparePayment(
     return unavailable('This payment was already recorded.', current)
 
   if (intent.status === 'processing') {
-    const sepaDebit = Boolean(intent.payment_method_types?.includes('sepa_debit'))
+    const sepaDebit = isVerifiedSepaProcessing(intent)
     return {
       configured: false,
       publishableKey: '',
@@ -461,7 +474,7 @@ export async function preparePayment(
       ...(sepaDebit ? { sepaDebit: true } : {}),
       amountCents: order.total_amount,
       currency: order.currency,
-      reason: sepaDebit ? t('checkout.sepa_processing') : 'The payment is still processing.',
+      reason: sepaDebit ? t('checkout.sepa_processing') : t('checkout.payment_processing'),
     }
   }
 
@@ -639,8 +652,11 @@ export async function confirmPayment(
     const status = await savePayment(current, intent, plan, funds)
     if (current.checkout_wallet_cents && status === 'processing')
       return { ok: false, status: 409, reason: 'The wallet credit on this order is still being verified.', walletPending: true }
-    if (intent.status === 'processing')
-      return status === 'processing' ? { ok: true, processing: true } : status === 'succeeded' || status === 'completed' ? { ok: true } : closed
+    if (intent.status === 'processing') {
+      if (status === 'processing')
+        return isVerifiedSepaProcessing(intent) ? { ok: true, processing: true, sepaDebit: true } : { ok: true, processing: true }
+      return status === 'succeeded' || status === 'completed' ? { ok: true } : closed
+    }
     // The buyer has paid even if Stripe has yet to expose the merchant's transfer and fee.
     return status === 'succeeded' || status === 'completed' || status === 'processing' ? { ok: true } : closed
   }, sqliteWriteOptions())

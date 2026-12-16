@@ -1795,6 +1795,7 @@ checkout:
   stripe_bank_declined: Your bank did not approve the payment. Try again or choose another payment method.
   stripe_sepa_mandate: SEPA Direct Debit is available for this advance order. By confirming, you authorize the mandate shown below. Confirmation takes up to 6 business days, and the kitchen begins preparing your order after payment clears.
   sepa_processing: Your SEPA Direct Debit mandate was received and is awaiting bank confirmation. Fulfilment remains on hold until payment settles.
+  payment_processing: The payment is still processing.
   stripe_sepa_failed: Your SEPA Direct Debit could not be collected. Your order has not been prepared. Try again or choose another payment method.
   pay_test_mode: Pay in test mode
   placed_body: "Your order went to {name}. You can follow its status here."
