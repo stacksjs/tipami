@@ -79,7 +79,10 @@ test('a native request started by the previous buyer after sign-out never reache
 
   const network = spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ data: [] }))
   try {
-    await expect(previous.send('/api/orders/mine')).rejects.toThrow('Your session changed')
+    await expect(previous.send('/api/orders/mine')).rejects.toMatchObject({
+      message: expect.stringContaining('Your session changed'),
+      code: 'SESSION_CHANGED',
+    })
     expect(network).not.toHaveBeenCalled()
     expect(await replacement.send('/api/orders/mine')).toMatchObject({ ok: true, body: { data: [] } })
     expect(network.mock.calls.map(([url, options]) => ({ url, headers: options?.headers }))).toEqual([{
@@ -87,6 +90,39 @@ test('a native request started by the previous buyer after sign-out never reache
       headers: expect.objectContaining({ 'X-Visitor': replacement.scope.slice('guest:'.length) }),
     }])
     expect(new Headers(network.mock.calls[0]?.[1]?.headers).has('Authorization')).toBe(false)
+  }
+  finally {
+    network.mockRestore()
+  }
+})
+
+test('a transient secureStorage read failure during boundSend refuses to touch the network and reports SECURE_SESSION_UNAVAILABLE', async () => {
+  const origin = 'https://native-storage.example.invalid'
+  const store = new Map([
+    [`tipami.session:${origin}`, 'fixture:courier-token'],
+    ['tipami.visitor', 'originalguestfixture'],
+  ])
+  let failRead = false
+  const host = {
+    secureStorage: {
+      get(key: string) {
+        if (failRead)
+          throw new Error('Keychain temporarily unavailable')
+        return store.get(key) ?? null
+      },
+    },
+  }
+  const bound = await createNativeApi(host, origin).bindSession()
+  const network = spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ ok: true }))
+  try {
+    failRead = true
+    await expect(bound.send('/api/courier/stops/775/start', 'POST', {})).rejects.toMatchObject({
+      code: 'SECURE_SESSION_UNAVAILABLE',
+    })
+    expect(network).not.toHaveBeenCalled()
+    failRead = false
+    expect(await bound.send('/api/courier/stops/775/start', 'POST', {})).toMatchObject({ ok: true })
+    expect(network).toHaveBeenCalledTimes(1)
   }
   finally {
     network.mockRestore()

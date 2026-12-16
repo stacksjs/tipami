@@ -193,10 +193,14 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
   const visitorKey = 'tipami.visitor'
   let visitorRead: Promise<string> | undefined
 
+  const readTokenStrict = async (): Promise<string> => {
+    const stored = await Promise.resolve(host.secureStorage?.get(sessionKey))
+    return typeof stored === 'string' ? stored : ''
+  }
+
   const readToken = async (): Promise<string> => {
     try {
-      const stored = await Promise.resolve(host.secureStorage?.get(sessionKey))
-      return typeof stored === 'string' ? stored : ''
+      return await readTokenStrict()
     }
     catch {
       return ''
@@ -311,10 +315,26 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
       ? token.slice(separator + 1)
       : token && `sha256:${bytesToHex(sha256(utf8ToBytes(token)))}`
     const scope = sessionId ? `session:${sessionId}` : `guest:${visitor}`
-    const current = async () => await readToken() === token && (Boolean(token) || await readStoredVisitor() === visitor)
+    const verifyCurrent = async (): Promise<'ok' | 'changed' | 'unavailable'> => {
+      try {
+        const storedToken = await readTokenStrict()
+        if (storedToken !== token)
+          return 'changed'
+        if (token)
+          return 'ok'
+        return await readStoredVisitor() === visitor ? 'ok' : 'changed'
+      }
+      catch {
+        return 'unavailable'
+      }
+    }
+    const current = async () => await verifyCurrent() === 'ok'
     const boundSend: NativeApi['send'] = async (path, method, body, extraHeaders) => {
-      if (!await current())
-        throw new Error('Your session changed. Open this screen again.')
+      const state = await verifyCurrent()
+      if (state === 'unavailable')
+        throw Object.assign(new Error('Could not verify your secure session. Try again.'), { code: 'SECURE_SESSION_UNAVAILABLE' })
+      if (state !== 'ok')
+        throw Object.assign(new Error('Your session changed. Open this screen again.'), { code: 'SESSION_CHANGED' })
       return await sendWithBuyer(token, visitor, path, method, body, extraHeaders)
     }
     return { scope, current, send: boundSend }

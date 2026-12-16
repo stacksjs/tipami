@@ -10,6 +10,8 @@ import { nativeCourierLocation } from '../functions/native-courier-location'
 import { nativeCourierOffers } from '../functions/native-courier-offers'
 import { nativeUi as ui } from '../functions/native-ui'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
+import type { CourierStopAction, CourierStopTrace } from '../lib/native-courier-stop'
+import { classifyNativeSendError, COURIER_STOP_TRACE_HEADER, encodeCourierStopTrace } from '../lib/native-courier-stop'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)
@@ -73,6 +75,13 @@ let active = true
 let revision = 0
 let reading = false
 let courierSession: Awaited<ReturnType<typeof api.bindSession>> | null = null
+let pendingStopTrace: CourierStopTrace | null = null
+
+function recordStopTrace(trace: CourierStopTrace) {
+  pendingStopTrace = trace
+  if (trace.stage !== 'ok')
+    console.warn('[courier stop]', encodeCourierStopTrace(trace))
+}
 
 async function load(clearError = true, refresh = false) {
   const version = ++revision
@@ -97,7 +106,11 @@ async function load(clearError = true, refresh = false) {
     if (!me.ok)
       throw new Error('Could not load your courier account.')
 
-    const result = await session.send(`/api/courier/${me.body.data.courier.id}/console`)
+    const traceToSend = pendingStopTrace
+    const traceHeaders = traceToSend ? { [COURIER_STOP_TRACE_HEADER]: encodeCourierStopTrace(traceToSend) } : undefined
+    const result = await session.send(`/api/courier/${me.body.data.courier.id}/console`, 'GET', undefined, traceHeaders)
+    if (traceToSend && pendingStopTrace === traceToSend)
+      pendingStopTrace = null
     if (!active || version !== revision)
       return
 
@@ -277,20 +290,55 @@ async function toggleLocation() {
   }
 }
 
-async function update(path: string, data: unknown, retry: string) {
-  if (!courierSession || working() || loading())
+async function update(
+  path: string,
+  data: unknown,
+  retry: string,
+  stopMeta?: { stopId: number, action: CourierStopAction, pinRequired: boolean },
+) {
+  if (!courierSession || working() || loading()) {
+    if (stopMeta) {
+      recordStopTrace({
+        ...stopMeta,
+        stage: 'skipped',
+        reason: !courierSession ? 'no_session' : working() ? 'working' : 'loading',
+        status: 0,
+        elapsedMs: 0,
+      })
+    }
     return
+  }
   const session = courierSession
+  const startedAt = Date.now()
   revision += 1
   reading = false
   working.set(true)
   error.set('')
   try {
     const response = await session.send(path, 'POST', data)
-    if (!active || courierSession !== session)
+    if (!active || courierSession !== session) {
+      if (stopMeta) {
+        recordStopTrace({
+          ...stopMeta,
+          stage: 'session',
+          reason: 'session_replaced',
+          status: response.status,
+          elapsedMs: Date.now() - startedAt,
+        })
+      }
       return
+    }
     if (!response.ok) {
       const code = response.body?.code
+      if (stopMeta) {
+        recordStopTrace({
+          ...stopMeta,
+          stage: 'http',
+          reason: code === 'handover_pin_locked' ? 'pin_locked' : code === 'handover_pin_invalid' ? 'pin_invalid' : 'http_error',
+          status: response.status,
+          elapsedMs: Date.now() - startedAt,
+        })
+      }
       if (code === 'handover_pin_invalid' || code === 'handover_pin_locked') {
         pinError.set(code === 'handover_pin_locked' ? 'courier.pin_locked' : 'courier.pin_invalid')
         if (consoleIsVisible())
@@ -302,12 +350,25 @@ async function update(path: string, data: unknown, retry: string) {
       await load(false)
       return
     }
+    if (stopMeta)
+      pendingStopTrace = null
     reportStopId.set(null)
     reason.set('')
     void craft.haptics?.notification?.('success')
     await load()
   }
-  catch {
+  catch (cause) {
+    if (stopMeta) {
+      const classified = classifyNativeSendError(cause)
+      const replaced = active && courierSession !== session
+      recordStopTrace({
+        ...stopMeta,
+        stage: replaced ? 'session' : classified.stage,
+        reason: replaced ? 'session_replaced' : classified.reason,
+        status: 0,
+        elapsedMs: Date.now() - startedAt,
+      })
+    }
     if (active && courierSession === session)
       error.set(retry)
   }
@@ -336,13 +397,35 @@ function respond(accept: boolean) {
 
 function advance() {
   const stop = current()
-  if (stop && !reporting() && pinReady() && !working() && !loading()) {
-    const data = needsPin() ? { pin: pin() } : {}
-    pin.set('')
-    pinError.set('')
-    const action = stop.status === 'pending' ? 'start' : 'complete'
-    return update(`/api/courier/stops/${stop.stopId}/${action}`, data, 'courier.stop_retry')
+  const action: CourierStopAction = stop?.status === 'pending' ? 'start' : 'complete'
+  const pinRequired = needsPin()
+  const skipReason = !stop ? 'no_stop'
+    : reporting() ? 'reporting'
+      : !pinReady() ? 'pin_not_ready'
+        : working() ? 'working'
+          : loading() ? 'loading'
+            : !courierSession ? 'no_session'
+              : null
+  if (skipReason || !stop) {
+    recordStopTrace({
+      stopId: stop?.stopId ?? 0,
+      action,
+      stage: 'skipped',
+      reason: skipReason ?? 'no_stop',
+      pinRequired,
+      status: 0,
+      elapsedMs: 0,
+    })
+    return
   }
+  const data = pinRequired ? { pin: pin() } : {}
+  pin.set('')
+  pinError.set('')
+  return update(`/api/courier/stops/${stop.stopId}/${action}`, data, 'courier.stop_retry', {
+    stopId: stop.stopId,
+    action,
+    pinRequired,
+  })
 }
 
 function beginReport() {
@@ -355,7 +438,11 @@ function submitReport() {
   const stop = current()
   const detail = reason().trim()
   if (stop && reportStopId() === stop.stopId && detail && detail.length <= 240)
-    return update(`/api/courier/stops/${stop.stopId}/fail`, { reason: detail }, 'native.courier.report_failed')
+    return update(`/api/courier/stops/${stop.stopId}/fail`, { reason: detail }, 'native.courier.report_failed', {
+      stopId: stop.stopId,
+      action: 'fail',
+      pinRequired: false,
+    })
 }
 
 function stopAction(stop: CourierRun | null) {
@@ -423,7 +510,9 @@ onMount(() => {
   const stopSession = onNativeSessionChange(craft, () => {
     revision++
     reading = false
+    loading.set(false)
     courierSession = null
+    pendingStopTrace = null
     setConsole(null)
     payoutStatus.set(null)
     payoutTransfers.set([])
