@@ -31,7 +31,16 @@ interface SignInTraceStep {
   emailParentBound: boolean
 }
 
-const signIns = new Map<string, { sameOrigin: boolean, status?: number, transportError?: string }>()
+interface LoginRequest {
+  sameOrigin: boolean
+  status?: number
+  html?: boolean
+  completed?: boolean
+  transportError?: string
+}
+
+const signIns = new Map<string, LoginRequest>()
+const loginDocuments = new Map<string, LoginRequest>()
 const signInTrace: SignInTraceStep[] = []
 
 async function toggleSearch() {
@@ -95,20 +104,29 @@ async function signIn() {
 
 try {
   await cdp.send('Network.enable')
-  cdp.on('Network.requestWillBeSent', ({ requestId, request }) => {
+  cdp.on('Network.requestWillBeSent', ({ requestId, request, type }) => {
     const url = new URL(request.url)
+    if (type === 'Document' && request.method === 'GET' && url.pathname === '/login')
+      loginDocuments.set(requestId, { sameOrigin: url.origin === origin })
     if (request.method === 'POST' && url.pathname === '/login')
       signIns.set(requestId, { sameOrigin: url.origin === origin })
   })
   cdp.on('Network.responseReceived', ({ requestId, response }) => {
-    const attempt = signIns.get(requestId)
-    if (attempt)
+    const attempt = signIns.get(requestId) ?? loginDocuments.get(requestId)
+    if (attempt) {
       attempt.status = response.status
+      attempt.html = response.mimeType === 'text/html'
+    }
+  })
+  cdp.on('Network.loadingFinished', ({ requestId }) => {
+    const document = loginDocuments.get(requestId)
+    if (document)
+      document.completed = true
   })
   cdp.on('Network.loadingFailed', ({ requestId, errorText }) => {
-    const attempt = signIns.get(requestId)
+    const attempt = signIns.get(requestId) ?? loginDocuments.get(requestId)
     if (attempt)
-      attempt.transportError = errorText
+      attempt.transportError = /^net::ERR_[A-Z0-9_]+$/.test(errorText) ? errorText : 'unknown'
   })
   // Inject isolated payment failures while other requests use the live dashboard.
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -489,13 +507,21 @@ catch (error) {
       inputEmpty: document.querySelector('#marketplace-cancellation-order')?.value === '',
       resultVisible: Boolean(document.querySelector('#marketplace-cancellation-result')?.getClientRects().length),
   })`).catch(() => null)
+  // Keep only form presence. Never attach the response body, headers, or user input.
+  const lastDocument = [...loginDocuments.entries()].at(-1)
+  const formInResponse = lastDocument?.[1].completed && lastDocument[1].html && lastDocument[1].sameOrigin
+    ? await cdp.send('Network.getResponseBody', { requestId: lastDocument[0] })
+        .then(({ body, base64Encoded }) => base64Encoded ? null : /<input\b[^>]*\btype=["']email["']/i.test(body))
+        .catch(() => null)
+    : null
   const signInState = await cdp.evaluate(`({
-    alerts: Array.from(document.querySelectorAll('[data-auth-surface] [role="alert"]')).map(alert => alert.textContent.trim()),
+    emailPresent: Boolean(document.querySelector('form input[type=email]')),
+    hasAlert: Boolean(document.querySelector('[data-auth-surface] [role="alert"]')?.textContent.trim()),
     submitting: Boolean(document.querySelector('form button[type=submit]:disabled')),
     emailPopulated: Boolean(document.querySelector('form input[type=email]')?.value),
     passwordPopulated: Boolean(document.querySelector('form input[type=password]')?.value),
   })`).catch(() => null)
-  console.error('Payment Review state on failure', JSON.stringify({ ...state, signIns: [...signIns.values()], signInState: { ...signInState, trace: signInTrace } }))
+  console.error('Payment Review state on failure', JSON.stringify({ ...state, signIns: [...signIns.values()], signInState: { ...signInState, documents: [...loginDocuments.values()], formInResponse, trace: signInTrace } }))
   throw error
 }
 finally {
