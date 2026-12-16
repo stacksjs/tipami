@@ -1199,7 +1199,7 @@ describe('native buyer changes', () => {
     }
     const initialRestaurant = Promise.withResolvers<{ data: object }>()
     const restaurant = { data: { business: { name: 'Fixture Kitchen', is_partner: true } } }
-    let connected = false
+    let restaurantRequests = 0
     let readPreviousGuest = false
     const screen = mountNativeScreen(await screens(), 'Place', {
       appURL: origin,
@@ -1216,19 +1216,22 @@ describe('native buyer changes', () => {
           return { data: [] }
         if (path.endsWith('/menu'))
           return { data: { business: { currency: 'usd', offersPickup: true }, sections: [] } }
-        if (path === `/api/businesses/${slug}`)
-          return connected ? restaurant : initialRestaurant.promise
+        if (path === `/api/businesses/${slug}`) {
+          restaurantRequests++
+          return restaurantRequests === 1 ? initialRestaurant.promise : restaurant
+        }
         return { data: { reviews: [] } }
       },
     })
     try {
-      await screen.waitFor(() => readPreviousGuest, 'the restaurant load bound its original guest')
+      // Basket storage and the restaurant request start independently.
+      await screen.waitFor(() => readPreviousGuest && restaurantRequests === 1, 'the original guest’s restaurant request is in flight')
       stored['tipami.visitor'] = currentGuest
-      connected = true
       initialRestaurant.reject(new Error('Connection interrupted'))
       await screen.waitFor(() => Boolean(visibleButton(screen, 'Try again')), 'the interrupted load offers Retry')
       screen.press(visibleButton(screen, 'Try again')!)
       await screen.waitFor(() => screen.texts().includes(`1 × ${currentGuest}`), 'Retry loads the current guest’s basket')
+      expect(restaurantRequests).toBe(2)
       expect(screen.texts()).not.toContain(`1 × ${previousGuest}`)
     }
     finally {
