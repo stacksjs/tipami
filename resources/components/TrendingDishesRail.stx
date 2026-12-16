@@ -91,7 +91,7 @@ void load()
     <div class="trending-dishes-grid">
       <a :for="dish in dishes()" :key="dish.businessSlug + '-' + dish.dishName" :href="placePath(dish.businessSlug) + '#menu'" class="group trending-dish-card">
         <div class="cover trending-dish-cover" :data-blur="dish.photoBlur" :data-hue="dish.hue" :data-hue-end="dish.hueEnd">
-          <img class="cover-photo" :src="dish.photo" :srcset="dish.photoSrcset" sizes="240px" alt="" loading="lazy" decoding="async" width="320" height="220">
+          <img :if="dish.photo" class="cover-photo" :src="dish.photo" :srcset="dish.photoSrcset" sizes="240px" alt="" loading="lazy" decoding="async" width="320" height="220">
           <span class="cover-scrim"></span>
           <span class="tabular-nums trending-dish-price">{{ money(dish.priceCents, dish.currency) }}</span>
         </div>

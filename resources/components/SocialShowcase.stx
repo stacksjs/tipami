@@ -296,7 +296,7 @@ void load()
         <a :for="list in lists()" :key="list.slug" :href="listPath(list.slug)" class="group social-list-card">
           <div class="social-list-collage">
             <div :for="place in list.previewPlaces" :key="place.slug" class="cover social-list-tile" :data-blur="place.photoBlur" :data-hue="place.hue" :data-hue-end="place.hueEnd">
-              <img class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="180px" alt="" loading="lazy" decoding="async" width="240" height="180">
+              <img :if="place.photo" class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="180px" alt="" loading="lazy" decoding="async" width="240" height="180">
             </div>
           </div>
           <div class="social-list-copy">

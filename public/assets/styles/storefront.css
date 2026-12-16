@@ -1510,7 +1510,12 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
 
   .place-cart-float > span:first-of-type { margin-inline-end: auto; }
 }
-.place-drawer-content { padding: .5rem clamp(1rem, 4vw, 1.5rem) max(2rem, env(safe-area-inset-bottom)); }
+.place-drawer-content {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: .5rem clamp(1rem, 4vw, 1.5rem) max(2rem, env(safe-area-inset-bottom));
+}
 
 /*
  * The checkout, in steps.
@@ -6743,6 +6748,9 @@ select.checkout-input,
   display: flex;
   gap: .75rem;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: .7rem .9rem;
   margin-top: .85rem;
   border-radius: .95rem;
@@ -6750,9 +6758,15 @@ select.checkout-input,
   border: 1px solid var(--line);
   color: var(--ink);
 }
+.photo-reward-card > p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .popular-preset-rail {
   display: flex;
   gap: .65rem;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   padding-bottom: .35rem;
   scrollbar-width: none;

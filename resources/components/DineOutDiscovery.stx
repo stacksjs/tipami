@@ -223,7 +223,7 @@ void load()
           class="most-booked-card"
         >
           <div class="cover most-booked-media" :data-blur="place.photoBlur" :data-hue="place.hue" :data-hue-end="place.hueEnd">
-            <img class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="260px" alt="" loading="lazy" decoding="async" width="400" height="260">
+            <img :if="place.photo" class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="260px" alt="" loading="lazy" decoding="async" width="400" height="260">
             <span :if="place.cashbackPercent > 0" class="cashback-ribbon">
               <i class="h-3.5 w-3.5 i-hugeicons-calendar-03" aria-hidden="true"></i>
               <span>{{ place.cashbackPercent }}% {{ t('dine_out.back_in_cash') }}</span>

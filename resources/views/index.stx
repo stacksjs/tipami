@@ -472,7 +472,9 @@ function typeIcon(type: string) {
             <a href="{{ homePathPrefix }}/places/{{ heroPlace.slug }}" class="group hero-card hero-card-place">
               <div class="flex items-center justify-center cover" data-blur="{{ heroPlace.photoBlur }}" data-hue="{{ heroPlace.hue }}" data-hue-end="{{ heroPlace.hueEnd }}">
                 <i class="cover-mark w-8 h-8 i-hugeicons-{{ heroPlace.icon }}" aria-hidden="true"></i>
-                <img class="cover-photo" src="{{ heroPlace.photo }}" srcset="{{ heroPlace.photoSrcset }}" sizes="320px" alt="" loading="lazy" decoding="async" width="800" height="560">
+                @if (heroPlace.photo)
+                  <img class="cover-photo" src="{{ heroPlace.photo }}" srcset="{{ heroPlace.photoSrcset }}" sizes="320px" alt="" loading="lazy" decoding="async" width="800" height="560">
+                @endif
               </div>
               <div class="hero-card-place-copy">
                 <div class="flex gap-2 items-start justify-between">
@@ -561,7 +563,9 @@ function typeIcon(type: string) {
                 <a href="{{ homePathPrefix }}/places/{{ place.slug }}" class="group storefront-listing">
                   <div class="flex aspect-[16/10] items-center justify-center cover" data-blur="{{ place.photoBlur }}" data-hue="{{ place.hue }}" data-hue-end="{{ place.hueEnd }}">
                     <i class="cover-mark w-9 h-9 i-hugeicons-{{ place.icon }}" aria-hidden="true"></i>
-                    <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 390px, (min-width: 640px) 45vw, 75vw" alt="" loading="lazy" decoding="async" width="800" height="560">
+                    @if (place.photo)
+                      <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 390px, (min-width: 640px) 45vw, 75vw" alt="" loading="lazy" decoding="async" width="800" height="560">
+                    @endif
                     <span class="cover-scrim"></span>
                     @if (place.eta)
                       <span class="tabular-nums cover-eta"><i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>{{ place.eta }}</span>
@@ -628,7 +632,9 @@ function typeIcon(type: string) {
                 <a href="{{ homePathPrefix }}/places/{{ place.slug }}" class="home-open-place">
                   <div class="flex items-center justify-center cover" data-blur="{{ place.photoBlur }}" data-hue="{{ place.hue }}" data-hue-end="{{ place.hueEnd }}">
                     <i class="cover-mark w-6 h-6 i-hugeicons-{{ place.icon }}" aria-hidden="true"></i>
-                    <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="76px" alt="" loading="lazy" decoding="async" width="76" height="76">
+                    @if (place.photo)
+                      <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="76px" alt="" loading="lazy" decoding="async" width="76" height="76">
+                    @endif
                   </div>
                   <div class="min-w-0">
                     <h3>{{ place.name }}</h3>
@@ -660,7 +666,9 @@ function typeIcon(type: string) {
                 <a href="{{ homePathPrefix }}/places/{{ place.slug }}" class="group storefront-listing">
                   <div class="flex aspect-[16/10] items-center justify-center cover" data-blur="{{ place.photoBlur }}" data-hue="{{ place.hue }}" data-hue-end="{{ place.hueEnd }}">
                     <i class="cover-mark w-9 h-9 i-hugeicons-{{ place.icon }}" aria-hidden="true"></i>
-                    <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 390px, (min-width: 640px) 45vw, 75vw" alt="" loading="lazy" decoding="async" width="800" height="560">
+                    @if (place.photo)
+                      <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 390px, (min-width: 640px) 45vw, 75vw" alt="" loading="lazy" decoding="async" width="800" height="560">
+                    @endif
                     <span class="cover-scrim"></span>
                   </div>
                   <div class="storefront-listing-copy">
@@ -824,7 +832,9 @@ function typeIcon(type: string) {
                     <a href="{{ homePathPrefix }}/places/{{ place.slug }}" class="group home-farm-card">
                       <div class="flex items-center justify-center cover" data-blur="{{ place.photoBlur }}" data-hue="{{ place.hue }}" data-hue-end="{{ place.hueEnd }}">
                         <i class="cover-mark w-7 h-7 i-hugeicons-{{ place.icon }}" aria-hidden="true"></i>
-                        <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 25vw, (min-width: 640px) 45vw, 92vw" alt="" loading="lazy" decoding="async" width="800" height="560">
+                        @if (place.photo)
+                          <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 25vw, (min-width: 640px) 45vw, 92vw" alt="" loading="lazy" decoding="async" width="800" height="560">
+                        @endif
                         <span class="cover-scrim"></span>
                       </div>
                       <div>
