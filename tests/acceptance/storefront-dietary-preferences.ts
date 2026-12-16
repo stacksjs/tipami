@@ -7,7 +7,7 @@ assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'This tes
 const { cdp, close } = await launch({ shared: false, headless: true, viewport: { width: 320, height: 720, mobile: true }, startTimeoutMs: 60_000 })
 const section = 'section[aria-labelledby=dietary-profile-heading]'
 const chip = (text: string) => ({ selector: `${section} button.dietary-chip`, text })
-const pressed = (text: string) => cdp.evaluate(`Array.from(document.querySelectorAll('${section} button.dietary-chip'))
+const pressed = (text: string, panel = section) => cdp.evaluate(`Array.from(document.querySelectorAll('${panel} button.dietary-chip'))
   .find(button => button.textContent.trim() === ${JSON.stringify(text)})?.getAttribute('aria-pressed') === 'true'`)
 
 async function signIn(email: string) {
@@ -46,9 +46,108 @@ async function profile(preferences?: Record<string, string[]>) {
   })()`)
 }
 
-try {
+const welcome = 'section[aria-labelledby=onboarding-heading]'
+const quickChoice = (text: string) => ({ selector: welcome + ' button.dietary-chip', text })
+
+async function registerBuyer(prefix: string, label: string) {
+  await cdp.send('Page.navigate', { url: site.origin + prefix + '/account' })
+  await click(cdp, { selector: 'main button[role=tab]', text: label })
+  for (const [field, value] of [
+    ['autocomplete=name', 'Sam Tester'],
+    ['type=email', 'first-order-' + crypto.randomUUID() + '@tipami.test'],
+    ['type=password', 'Fresh!' + crypto.randomUUID()],
+  ] as const) {
+    await click(cdp, `main form input[${field}]`)
+    await cdp.send('Input.insertText', { text: value })
+  }
+  await click(cdp, 'main form button[type=submit]')
+  await waitFor(() => cdp.evaluate(`!!document.querySelector('#onboarding-heading')?.offsetWidth`), 15_000, { label: 'the new buyer sees onboarding' })
+}
+
+async function signOut() {
+  await click(cdp, { selector: 'main button', text: 'Sign out' })
+  await waitFor(() => cdp.evaluate("!!document.querySelector('main form input[type=email]')?.offsetWidth"), 10_000)
+}
+
+async function verifyOnboarding() {
+  await registerBuyer('', 'Create account')
+  await cdp.evaluate(`(() => {
+    const original = window.fetch.bind(window)
+    window.fetch = (resource, options) => {
+      if (new URL(resource instanceof Request ? resource.url : resource, location.href).pathname === '/api/profile' && options?.method === 'POST') {
+        window.fetch = original
+        return Promise.resolve(Response.json({}, { status: 503 }))
+      }
+      return original(resource, options)
+    }
+  })()`)
+  await click(cdp, quickChoice('Vegetarian'))
+  await waitFor(() => cdp.evaluate(`!!document.querySelector('${welcome} [role=alert]')?.offsetWidth`), 5000,
+    { label: 'a failed onboarding save offers recovery' })
+  assert.equal(await pressed('Vegetarian', welcome), false)
+  assert.equal(await pressed('Vegetarian'), false)
+  assert.deepEqual((await profile()).data.dietaryTags, [])
+  await click(cdp, quickChoice('Vegetarian'))
+  await waitFor(() => pressed('Vegetarian'), 5000, { label: 'Account reflects the confirmed onboarding choice' })
+  await click(cdp, chip('Vegan'))
+  await waitFor(() => pressed('Vegan', welcome), 5000, { label: 'onboarding reflects edits from Account' })
+  await click(cdp, quickChoice('Ramen & Japanese'))
+  await waitFor(() => pressed('Ramen & Japanese'), 5000, { label: 'Account reflects onboarding cuisines' })
+  assert.equal(await pressed('Vegetarian', welcome), true)
+  assert.equal(await pressed('Vegan'), true)
+  const firstFollow = welcome + ' .space-y-2 > div:first-child .taster-follow-btn'
+  await click(cdp, firstFollow)
+  await waitFor(() => cdp.evaluate(`document.querySelector('${firstFollow}')?.getAttribute('aria-pressed') === 'true'`), 10_000,
+    { label: 'follow a suggested taster after registration' })
+  await click(cdp, firstFollow)
+  await waitFor(() => cdp.evaluate(`document.querySelector('${firstFollow}')?.getAttribute('aria-pressed') === 'false'`), 10_000,
+    { label: 'the suggested taster can be unfollowed' })
+  assert.equal(await cdp.evaluate(`document.querySelector('${welcome}').scrollWidth <= document.querySelector('${welcome}').clientWidth`), true)
+  await click(cdp, { selector: welcome + ' button', text: 'Skip for now' })
+  await waitFor(() => cdp.evaluate(`!document.querySelector('#onboarding-heading')?.offsetWidth`), 5000)
+  assert.deepEqual((await profile()).data.dietaryTags, ['vegetarian', 'vegan'])
+  await cdp.send('Page.navigate', { url: site.origin + '/de/account' })
+  await waitFor(async () => await pressed('Vegetarisch') && await pressed('Vegan') && await pressed('Ramen & japanische Küche'), 15_000,
+    { label: 'new buyer choices survive a fresh page in German' })
+  assert.equal(await cdp.evaluate(`Boolean(document.querySelector('#onboarding-heading'))`), false)
   await cdp.send('Page.navigate', { url: site.origin + '/account' })
+  await waitFor(() => pressed('Vegetarian'), 15_000)
+  await signOut()
+  console.log('Registration saved confirmed onboarding choices, synchronized Account, followed a taster and restored preferences in German.')
+}
+
+async function verifyDiscoverAfterRegistration() {
+  await registerBuyer('/nl', 'Account aanmaken')
+  await cdp.evaluate(`(() => {
+    const original = window.fetch.bind(window)
+    window.fetch = (resource, options) => {
+      if (new URL(resource instanceof Request ? resource.url : resource, location.href).pathname !== '/api/profile' || options?.method !== 'POST')
+        return original(resource, options)
+      window.fetch = original
+      return new Promise(resolve => { window.savePreference = () => resolve(original(resource, options)) })
+    }
+  })()`)
+  await click(cdp, quickChoice('Vegetarisch'))
+  await waitFor(() => cdp.evaluate(`Boolean(window.savePreference)
+    && ['Nu overslaan', 'Klaar, ga naar Ontdekken', 'Vegetarisch'].every(label =>
+      [...document.querySelectorAll('${welcome} button')].some(button => button.textContent.trim() === label && button.disabled))`),
+    5000, { label: 'the welcome card waits for the save before navigating' })
+  assert.equal(await pressed('Vegetarisch', welcome), false)
+  await cdp.evaluate('window.savePreference()')
+  await waitFor(() => pressed('Vegetarisch', welcome), 5000)
+  await click(cdp, { selector: welcome + ' button', text: 'Klaar, ga naar Ontdekken' })
+  await waitFor(() => cdp.evaluate(`location.pathname === '/nl/discover' && !!document.querySelector('#discover-filters')`),
+    15_000, { label: 'finish opens Discover in the buyer’s language' })
+  await cdp.send('Page.navigate', { url: site.origin + '/account' })
+  await waitFor(() => pressed('Vegetarian'), 15_000)
+  await signOut()
+}
+
+try {
+  await verifyOnboarding()
+  await verifyDiscoverAfterRegistration()
   await signIn('customer@tipami.test')
+  assert.equal(await cdp.evaluate(`Boolean(document.querySelector('#onboarding-heading'))`), false)
   assert.equal((await profile({ dietaryTags: ['vegetarian'], allergenExclusions: ['nuts'], favoriteCuisines: ['ramen'] })).status, 200)
 
   for (const [language, nuts, ramen] of [['de', 'Nüsse', 'Ramen & japanische Küche'], ['nl', 'Noten', 'Ramen & Japans']] as const) {
@@ -119,7 +218,7 @@ try {
   await cdp.evaluate("window.dietaryFixture.mode = 'hold'")
   await click(cdp, chip('Halal'))
   await waitFor(() => cdp.evaluate('Boolean(window.dietaryFixture.release)'), 10_000)
-  await click(cdp, { selector: 'main button', text: 'Sign out' })
+  await signOut()
   await signIn('nonna@tipami.test')
   await waitFor(() => cdp.evaluate(`document.querySelector('${section} .dietary-chip:not([disabled])')`), 15_000)
   const newBuyerShellfish = await pressed('Shellfish')

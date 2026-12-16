@@ -25,6 +25,8 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
  */
 const clientStrings = JSON.stringify({
   ...foodPreferenceMessages(t),
+  'profile.follow': t('profile.follow'),
+  'profile.following': t('profile.following'),
   'account.title': t('account.title'),
   'common.error': t('common.error'),
   'courier_invitation.wrong_account': t('courier_invitation.wrong_account'),
@@ -116,7 +118,7 @@ const canonicalPath = '/account'
           <p class="mt-2 text-[15px] web-text-ink-soft">{{ user().email }}</p>
 
           <div :if="showOnboarding()" x-cloak>
-            <NewUserOnboarding @done="showOnboarding.set(false)" />
+            @include('account-onboarding')
           </div>
 
           <section :if="invitationChallenge" aria-labelledby="courier-invitation" class="mt-7 p-5 rounded-[1.25rem] web-bg-paper-raised">
@@ -477,6 +479,7 @@ const canonicalPath = '/account'
     </main>
 
     <script client>
+      import type { FeaturedTaster } from '../../app/Actions/Social/discovery'
       import type { AccountState, SocialButton } from '../../app/Actions/Account/session'
       import type { previewCourierInvitation } from '../../app/Actions/Courier/invitations'
       import type { AddressRow } from '../../app/Actions/Customer/addresses'
@@ -486,7 +489,7 @@ const canonicalPath = '/account'
       import { say } from '../functions/i18n'
       import { foodPreferences } from '../lib/food-preferences'
       import {
-        ACCOUNT_CHANGED, apiGet, authToken, clearAuthToken, courierInvitationChallenge, forgetMe, loadAuthToken, me,
+        ACCOUNT_CHANGED, apiGet, authToken, clearAuthToken, courierInvitationChallenge, discard, forgetMe, loadAuthToken, me,
         rememberSocialInvitation, safeNextPath, send, setAuthToken, socialSignInUrl, takeSocialSignInReturn, visitorToken,
       } from '../functions/session'
 
@@ -508,7 +511,62 @@ const canonicalPath = '/account'
       })
 
       const user = state<AccountState['user']>(null)
+      const DIETARY_QUICK = foodPreferences.dietaryTags.filter(tag => !['kosher', 'nut_free'].includes(tag.value))
+      const CUISINE_QUICK = foodPreferences.favoriteCuisines.filter(item => ['italian', 'ramen', 'tacos', 'bakery', 'coffee', 'regional'].includes(item.value))
       const showOnboarding = state(false)
+      const tasters = state<FeaturedTaster[]>([])
+      const busyHandle = state('')
+      const followFailed = state(false)
+
+      function dismissOnboarding() {
+        showOnboarding.set(false)
+        tasters.set([])
+        followFailed.set(false)
+        busyHandle.set('')
+      }
+
+      function exploreAfterOnboarding() {
+        dismissOnboarding()
+        navigate(accountPrefix + '/discover')
+      }
+
+      async function welcomeBuyer(token: string) {
+        showOnboarding.set(true)
+        try {
+          const response = await apiGet('/api/social/people?limit=4', 'no-store')
+          const items = response.ok ? (await response.json())?.data : null
+          if (Array.isArray(items) && showOnboarding() && token === authToken())
+            tasters.set(items.filter((person: FeaturedTaster) => !person.isMe).slice(0, 3))
+        }
+        catch {
+          // Suggestions are optional. Preference editing works independently.
+        }
+      }
+
+      async function toggleFollow(taster: FeaturedTaster) {
+        const token = authToken()
+        if (!token || token !== dietaryOwner || busyHandle())
+          return
+        const current = () => showOnboarding() && token === authToken()
+        busyHandle.set(taster.handle)
+        followFailed.set(false)
+        try {
+          const url = '/api/people/' + encodeURIComponent(taster.handle) + '/follow'
+          const response = await (taster.isFollowing ? discard(url) : send(url, {}))
+          if (!response.ok)
+            throw new Error('Could not change follow status')
+          if (current())
+            tasters.update(list => list.map(item => item.handle === taster.handle ? { ...item, isFollowing: !item.isFollowing } : item))
+        }
+        catch {
+          if (current())
+            followFailed.set(true)
+        }
+        finally {
+          if (current())
+            busyHandle.set('')
+        }
+      }
       const accountLoading = state(true)
       const showPassword = state(false)
       const invitation = state<InvitationPreview | null>(null)
@@ -979,8 +1037,8 @@ const canonicalPath = '/account'
 
           const registeredNow = mode() === 'register'
           await establishAccount(payload.access_token)
-          if (registeredNow)
-            showOnboarding.set(true)
+          if (registeredNow && !nextPath)
+            void welcomeBuyer(payload.access_token)
           if (nextPath && !registeredNow) {
             navigate(nextPath, { reload: true })
             return
@@ -1053,6 +1111,7 @@ const canonicalPath = '/account'
       }
 
       function clearAccountView() {
+        dismissOnboarding()
         user.set(null)
         account.set(null)
         publicHandle.set('')

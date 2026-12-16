@@ -1,0 +1,89 @@
+<section class="mt-8 p-6 rounded-[1.5rem] web-bg-market-surface web-bordered-panel" aria-labelledby="onboarding-heading">
+  <div class="flex flex-wrap gap-3 items-start justify-between">
+    <div class="max-w-xl">
+      <h2 id="onboarding-heading" class="font-semibold text-[19px] tracking-[-0.025em]">{{ t('story.onboarding_title') }}</h2>
+      <p class="mt-1.5 leading-relaxed text-[14px] web-text-ink-soft">{{ t('story.onboarding_body') }}</p>
+    </div>
+    <button type="button" class="min-h-11 text-[13px] underline underline-offset-4 web-text-ink-soft" @click="dismissOnboarding()" :disabled="dietaryBusy() || Boolean(busyHandle())">
+      {{ t('story.onboarding_skip') }}
+    </button>
+  </div>
+
+  <div :if="dietaryStatus() === 'unavailable'" class="mt-3">
+    <p role="alert" class="text-sm">{{ t('social.dietary_load_failed') }}</p>
+    <button type="button" class="mt-2 storefront-secondary" @click="loadPublicHandle()">{{ t('common.retry') }}</button>
+  </div>
+  <p :if="dietarySaveFailed()" role="alert" class="mt-3 text-sm web-text-accent">{{ t('social.dietary_save_failed') }}</p>
+  <p :if="dietaryBusy()" role="status" class="mt-3 text-sm">{{ t('common.saving') }}</p>
+  <p :if="dietarySaved()" role="status" class="mt-3 text-sm web-text-mint-ink">{{ t('common.saved') }}</p>
+
+  <div class="mt-5">
+    <p class="font-semibold text-[12px] tracking-[0.12em] uppercase web-text-ink-soft">{{ t('story.onboarding_step_tastes') }}</p>
+    <div class="flex flex-wrap gap-2 mt-2.5">
+      <button
+        :for="tag in DIETARY_QUICK"
+        :key="tag.value"
+        type="button"
+        class="dietary-chip"
+        :aria-pressed="dietaryTags().includes(tag.value) ? 'true' : 'false'"
+        :disabled="dietaryStatus() !== 'ready' || dietaryBusy()"
+        @click="toggleDietary(tag.value)"
+      >
+        <span>{{ say('food_choices.dietaryTags.' + tag.value) }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="mt-5">
+    <p class="font-semibold text-[12px] tracking-[0.12em] uppercase web-text-ink-soft">{{ t('tipami_features.prefs_cuisines_title') }}</p>
+    <div class="flex flex-wrap gap-2 mt-2.5">
+      <button
+        :for="cuisine in CUISINE_QUICK"
+        :key="cuisine.value"
+        type="button"
+        class="dietary-chip"
+        :aria-pressed="favoriteCuisines().includes(cuisine.value) ? 'true' : 'false'"
+        :disabled="dietaryStatus() !== 'ready' || dietaryBusy()"
+        @click="toggleFavoriteCuisine(cuisine.value)"
+      >
+        <span>{{ say('food_choices.favoriteCuisines.' + cuisine.value) }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div :if="tasters().length > 0" class="mt-6">
+    <p class="font-semibold text-[12px] tracking-[0.12em] uppercase web-text-ink-soft">{{ t('story.onboarding_step_follow') }}</p>
+    <p :if="followFailed()" role="alert" class="mt-2 text-sm web-text-accent">{{ t('common.error') }}</p>
+    <div class="mt-2.5 space-y-2">
+      <div
+        :for="taster in tasters()"
+        :key="taster.handle"
+        class="flex gap-3 items-center justify-between p-3 rounded-xl web-bg-paper-raised web-bordered-panel"
+      >
+        <div class="flex gap-3 items-center min-w-0">
+          <span class="flex-none person-mark person-mark-small" :data-hue="taster.hue" aria-hidden="true">{{ taster.initials }}</span>
+          <div class="min-w-0">
+            <p class="font-semibold text-[14px] truncate">{{ taster.name }}</p>
+            <p :if="taster.city" class="text-[12px] truncate web-text-ink-soft">{{ taster.city }}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="taster-follow-btn"
+          :data-following="taster.isFollowing ? 'true' : 'false'"
+          :aria-pressed="taster.isFollowing ? 'true' : 'false'"
+          :disabled="Boolean(busyHandle())"
+          @click="toggleFollow(taster)"
+        >
+          <span>{{ taster.isFollowing ? say('profile.following', 'Following') : say('profile.follow', 'Follow') }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap gap-3 items-center mt-6">
+    <button type="button" class="storefront-cta storefront-cta-small" :disabled="dietaryBusy() || Boolean(busyHandle())" @click="exploreAfterOnboarding()">
+      {{ t('story.onboarding_done') }}
+    </button>
+  </div>
+</section>
