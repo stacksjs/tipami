@@ -51,6 +51,21 @@ try {
   await signIn('customer@tipami.test')
   assert.equal((await profile({ dietaryTags: ['vegetarian'], allergenExclusions: ['nuts'], favoriteCuisines: ['ramen'] })).status, 200)
 
+  for (const [language, nuts, ramen] of [['de', 'Nüsse', 'Ramen & japanische Küche'], ['nl', 'Noten', 'Ramen & Japans']] as const) {
+    await cdp.send('Page.navigate', { url: site.origin + '/' + language + '/account' })
+    await waitFor(async () => await pressed('Vegetarisch') && await pressed(nuts) && await pressed(ramen), 15_000,
+      { label: language + ' keeps saved choices selected across languages' })
+    const options = await cdp.evaluate<string[]>(`Array.from(document.querySelectorAll('${section} button.dietary-chip'), button => {
+      const rect = button.getBoundingClientRect()
+      if (rect.width <= 0 || rect.left < 0 || rect.right > innerWidth || button.scrollWidth > button.clientWidth)
+        throw new Error('Preference does not fit at phone width: ' + button.textContent)
+      return button.textContent.trim()
+    })`)
+    assert.equal(options.length, 27)
+    assert.ok(options.every(option => option && !option.includes('food_choices.')))
+    assert.ok(options.includes(language === 'de' ? 'Schalen- und Krustentiere' : 'Schaal- en schelpdieren'))
+  }
+
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const fetchFromServer = window.fetch.bind(window);

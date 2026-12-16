@@ -1,5 +1,6 @@
 <script client lang="ts">
 import type { NativeCraft } from '@stacksjs/stx/native'
+import { foodPreferences } from '../lib/food-preferences'
 import { createNativeApi, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { stopNativeCourierLocationBeforeSignOut } from '../functions/native-courier-location'
@@ -23,33 +24,11 @@ const unreadNotifs = state(0)
 const suggestedTasters = state<Array<{ handle: string, name: string, city: string, isFollowing: boolean }>>([])
 const followBusyHandle = state('')
 const onboardingDismissed = state(false)
-const DIETARY_OPTIONS = [
-  { value: 'vegetarian', label: 'Vegetarian' },
-  { value: 'vegan', label: 'Vegan' },
-  { value: 'gluten_free', label: 'Gluten-free' },
-  { value: 'halal', label: 'Halal' },
-  { value: 'kosher', label: 'Kosher' },
-  { value: 'dairy_free', label: 'Dairy-free' },
-  { value: 'nut_free', label: 'Nut-free' },
-  { value: 'spicy', label: 'Loves spice' },
-]
-const ALLERGEN_OPTIONS = [
-  { value: 'nuts', label: 'Nuts' },
-  { value: 'dairy', label: 'Dairy' },
-  { value: 'gluten', label: 'Gluten' },
-  { value: 'shellfish', label: 'Shellfish' },
-  { value: 'soy', label: 'Soy' },
-  { value: 'eggs', label: 'Eggs' },
-  { value: 'sesame', label: 'Sesame' },
-]
-const CUISINE_OPTIONS = [
-  { value: 'italian', label: 'Italian & Pasta' },
-  { value: 'ramen', label: 'Ramen' },
-  { value: 'tacos', label: 'Tacos' },
-  { value: 'bakery', label: 'Bakery' },
-  { value: 'coffee', label: 'Coffee' },
-  { value: 'regional', label: 'Regional' },
-]
+const dietaryStatus = state<'loading' | 'failed' | 'ready'>('loading')
+const dietarySaveFailed = state(false)
+const DIETARY_OPTIONS = foodPreferences.dietaryTags
+const ALLERGEN_OPTIONS = foodPreferences.allergens
+const CUISINE_OPTIONS = foodPreferences.favoriteCuisines
 const email = state('')
 const password = state('')
 const busy = state(false)
@@ -232,6 +211,15 @@ async function signOut() {
   }
 }
 
+function applyPreferences(profile: { dietaryTags?: string[], allergenExclusions?: string[], favoriteCuisines?: string[] } | null) {
+  if (!Array.isArray(profile?.dietaryTags) || !Array.isArray(profile.allergenExclusions) || !Array.isArray(profile.favoriteCuisines))
+    return false
+  dietaryTags.set(profile.dietaryTags)
+  allergenExclusions.set(profile.allergenExclusions)
+  favoriteCuisines.set(profile.favoriteCuisines)
+  return true
+}
+
 async function loadPublicProfile(buyer: NonNullable<typeof accountBuyer>, version: number) {
   const [profile, notifs, people] = await Promise.all([
     buyer.send('/api/profile').catch(() => null),
@@ -243,9 +231,7 @@ async function loadPublicProfile(buyer: NonNullable<typeof accountBuyer>, versio
     return
 
   publicHandle.set(profile?.ok ? String(profile.body?.data?.handle ?? '') : '')
-  dietaryTags.set(Array.isArray(profile?.body?.data?.dietaryTags) ? profile.body.data.dietaryTags : [])
-  allergenExclusions.set(Array.isArray(profile?.body?.data?.allergenExclusions) ? profile.body.data.allergenExclusions : [])
-  favoriteCuisines.set(Array.isArray(profile?.body?.data?.favoriteCuisines) ? profile.body.data.favoriteCuisines : [])
+  dietaryStatus.set(profile?.ok && applyPreferences(profile.body?.data) ? 'ready' : 'failed')
   unreadNotifs.set(Number(notifs?.body?.data?.unreadCount || 0))
   const followingCount = Number(profile?.body?.data?.counts?.following ?? 0)
   const rawPeople = Array.isArray(people?.body?.data) ? people.body.data : []
@@ -281,50 +267,39 @@ async function toggleSuggestedFollow(handle: string, currentlyFollowing: boolean
   }
 }
 
-async function saveDietary(nextTags: string[], nextAllergens: string[], nextCuisines: string[]) {
+async function togglePreference(group: 'dietaryTags' | 'allergenExclusions' | 'favoriteCuisines', value: string) {
   const buyer = accountBuyer
-  if (!buyer || dietaryBusy())
+  if (!buyer || dietaryBusy() || dietaryStatus() !== 'ready' || loading())
     return
+  const current = { dietaryTags, allergenExclusions, favoriteCuisines }[group]()
+  const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value]
+  const version = loadVersion
+  const ownsSave = () => active && version === loadVersion && accountBuyer === buyer
   dietaryBusy.set(true)
+  dietarySaveFailed.set(false)
   try {
-    const res = await buyer.send('/api/profile', 'POST', {
-      dietaryTags: nextTags,
-      allergenExclusions: nextAllergens,
-      favoriteCuisines: nextCuisines,
-    })
-    if (active && res?.ok) {
-      dietaryTags.set(Array.isArray(res.body?.data?.dietaryTags) ? res.body.data.dietaryTags : nextTags)
-      allergenExclusions.set(Array.isArray(res.body?.data?.allergenExclusions) ? res.body.data.allergenExclusions : nextAllergens)
-      favoriteCuisines.set(Array.isArray(res.body?.data?.favoriteCuisines) ? res.body.data.favoriteCuisines : nextCuisines)
-      void craft.haptics?.selection?.()
+    const res = await buyer.send('/api/profile', 'POST', { [group]: next })
+    if (!await buyer.current() || !ownsSave())
+      return
+    if (!res.ok || !applyPreferences(res.body?.data)) {
+      dietarySaveFailed.set(true)
+      return
     }
+    void craft.haptics?.selection?.()
   }
-  catch {}
+  catch {
+    if (ownsSave())
+      dietarySaveFailed.set(true)
+  }
   finally {
-    if (active)
+    if (ownsSave())
       dietaryBusy.set(false)
   }
 }
 
-function toggleDietary(value: string) {
-  const current = dietaryTags()
-  const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value]
-  void saveDietary(next, allergenExclusions(), favoriteCuisines())
-}
-
-function toggleAllergen(value: string) {
-  const current = allergenExclusions()
-  const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value]
-  void saveDietary(dietaryTags(), next, favoriteCuisines())
-}
-
-function toggleFavoriteCuisine(value: string) {
-  const current = favoriteCuisines()
-  const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value]
-  void saveDietary(dietaryTags(), allergenExclusions(), next)
-}
-
 async function load() {
+  if (dietaryBusy())
+    return
   const version = ++loadVersion
   loading.set(true)
   loadFailed.set(false)
@@ -347,8 +322,11 @@ async function load() {
     account.set(current && accRes?.ok ? accRes.body?.data ?? null : null)
     surfaces.set(current && meRes.ok ? meRes.body?.data ?? null : null)
     accountBuyer = surfaces()?.user ? buyer : null
-    if (accountBuyer)
+    if (accountBuyer) {
+      dietaryStatus.set('loading')
+      dietarySaveFailed.set(false)
       void loadPublicProfile(accountBuyer, version)
+    }
     else
       publicHandle.set('')
   }
@@ -367,6 +345,12 @@ onMount(() => {
   const unsubSession = onNativeSessionChange(craft, () => {
     loadVersion++
     accountBuyer = null
+    dietaryBusy.set(false)
+    dietaryStatus.set('loading')
+    dietarySaveFailed.set(false)
+    dietaryTags.set([])
+    allergenExclusions.set([])
+    favoriteCuisines.set([])
     account.set(null)
     surfaces.set(null)
     publicHandle.set('')
@@ -600,7 +584,15 @@ onMount(() => {
 
     <View :show="surfaces()?.user" testID="native-account-dietary">
       <Text :class="ui.header" :text="copy.t('social.dietary_title')" />
-      <View :class="ui.card" class="gap-3 border border-line">
+      <Text :if="dietaryStatus() === 'loading'" :class="ui.caption" :text="copy.t('common.loading')" />
+      <View :if="dietaryStatus() === 'failed'" :class="ui.card" class="gap-3">
+        <Text :class="ui.danger" :text="copy.t('social.dietary_load_failed')" />
+        <Pressable testID="native-preferences-retry" :class="ui.secondary" :disabled="loading()" @click="load()">
+          <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
+        </Pressable>
+      </View>
+      <View :if="dietaryStatus() === 'ready'" :class="ui.card" class="gap-3">
+        <Text :if="dietarySaveFailed()" :class="ui.danger" :text="copy.t('social.dietary_save_failed')" />
         <Text :text="copy.t('social.dietary_hint')" :class="ui.caption" />
         <Text :text="copy.t('social.dietary_tags_label')" :class="ui.titleStrong" />
         <View class="flex-row flex-wrap gap-2">
@@ -608,10 +600,12 @@ onMount(() => {
             :for="tag in DIETARY_OPTIONS"
             :key="tag.value"
             :class="dietaryTags().includes(tag.value) ? ui.chipActive : ui.chip"
-            :disabled="dietaryBusy()"
-            @click="toggleDietary(tag.value)"
+            :testID="'native-preference-dietaryTags-' + tag.value"
+            :accessibilityState="{ selected: dietaryTags().includes(tag.value) }"
+            :disabled="dietaryBusy() || loading()"
+            @click="togglePreference('dietaryTags', tag.value)"
           >
-            <Text :class="dietaryTags().includes(tag.value) ? ui.chipActiveText : ui.chipText" :text="tag.label" />
+            <Text :class="dietaryTags().includes(tag.value) ? ui.chipActiveText : ui.chipText" :text="copy.t('food_choices.dietaryTags.' + tag.value)" />
           </Pressable>
         </View>
         <Text :text="copy.t('social.allergens_label')" :class="ui.titleStrong" />
@@ -620,10 +614,12 @@ onMount(() => {
             :for="item in ALLERGEN_OPTIONS"
             :key="item.value"
             :class="allergenExclusions().includes(item.value) ? ui.chipActive : ui.chip"
-            :disabled="dietaryBusy()"
-            @click="toggleAllergen(item.value)"
+            :testID="'native-preference-allergens-' + item.value"
+            :accessibilityState="{ selected: allergenExclusions().includes(item.value) }"
+            :disabled="dietaryBusy() || loading()"
+            @click="togglePreference('allergenExclusions', item.value)"
           >
-            <Text :class="allergenExclusions().includes(item.value) ? ui.chipActiveText : ui.chipText" :text="item.label" />
+            <Text :class="allergenExclusions().includes(item.value) ? ui.chipActiveText : ui.chipText" :text="copy.t('food_choices.allergens.' + item.value)" />
           </Pressable>
         </View>
         <Text :text="copy.t('tipami_features.prefs_cuisines_title')" :class="ui.titleStrong" />
@@ -632,10 +628,12 @@ onMount(() => {
             :for="cuisine in CUISINE_OPTIONS"
             :key="cuisine.value"
             :class="favoriteCuisines().includes(cuisine.value) ? ui.chipActive : ui.chip"
-            :disabled="dietaryBusy()"
-            @click="toggleFavoriteCuisine(cuisine.value)"
+            :testID="'native-preference-favoriteCuisines-' + cuisine.value"
+            :accessibilityState="{ selected: favoriteCuisines().includes(cuisine.value) }"
+            :disabled="dietaryBusy() || loading()"
+            @click="togglePreference('favoriteCuisines', cuisine.value)"
           >
-            <Text :class="favoriteCuisines().includes(cuisine.value) ? ui.chipActiveText : ui.chipText" :text="cuisine.label" />
+            <Text :class="favoriteCuisines().includes(cuisine.value) ? ui.chipActiveText : ui.chipText" :text="copy.t('food_choices.favoriteCuisines.' + cuisine.value)" />
           </Pressable>
         </View>
       </View>

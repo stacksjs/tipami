@@ -1798,6 +1798,38 @@ checkout:
   pay_test_mode: Im Testmodus bezahlen
   placed_body: "Deine Bestellung ist bei {name} eingegangen. Den Status siehst du hier."
 
+food_choices:
+  dietaryTags:
+    vegetarian: "Vegetarisch"
+    vegan: "Vegan"
+    gluten_free: "Glutenfrei"
+    halal: "Halal"
+    kosher: "Koscher"
+    dairy_free: "Milchfrei"
+    nut_free: "Nussfrei"
+    spicy: "Gerne scharf"
+  allergens:
+    nuts: "Nüsse"
+    dairy: "Milchprodukte"
+    gluten: "Gluten"
+    shellfish: "Schalen- und Krustentiere"
+    soy: "Soja"
+    eggs: "Eier"
+    sesame: "Sesam"
+  favoriteCuisines:
+    italian: "Italienisch & Pasta"
+    ramen: "Ramen & japanische Küche"
+    tacos: "Tacos & mexikanische Küche"
+    bakery: "Bäckerei & Sauerteig"
+    coffee: "Kaffee & Cafés"
+    mediterranean: "Mediterran"
+    farm_fresh: "Frisch vom Hof"
+    regional: "Regional & lokal"
+    burgers: "Burger & Grill"
+    asian: "Asiatisch"
+    spicy: "Scharf & würzig"
+    desserts: "Gebäck & Desserts"
+
 allergen:
   gluten: Gluten
   dairy: Milch

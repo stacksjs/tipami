@@ -1,4 +1,5 @@
 <script server>
+import { foodPreferenceMessages } from '../lib/food-preferences'
 /*
  * Sign in, or make an account.
  *
@@ -23,6 +24,7 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
  * silently falls back to English. The shared strings are in partials/head.stx.
  */
 const clientStrings = JSON.stringify({
+  ...foodPreferenceMessages(t),
   'account.title': t('account.title'),
   'common.error': t('common.error'),
   'courier_invitation.wrong_account': t('courier_invitation.wrong_account'),
@@ -184,7 +186,7 @@ const canonicalPath = '/account'
                   :disabled="dietaryStatus() !== 'ready' || dietaryBusy()"
                   @click="toggleDietary(tag.value)"
                 >
-                  <span>{{ tag.label }}</span>
+                  <span>{{ say('food_choices.dietaryTags.' + tag.value) }}</span>
                 </button>
               </div>
             </div>
@@ -201,7 +203,7 @@ const canonicalPath = '/account'
                   :disabled="dietaryStatus() !== 'ready' || dietaryBusy()"
                   @click="toggleAllergen(item.value)"
                 >
-                  <span>{{ item.label }}</span>
+                  <span>{{ say('food_choices.allergens.' + item.value) }}</span>
                 </button>
               </div>
             </div>
@@ -219,7 +221,7 @@ const canonicalPath = '/account'
                   :disabled="dietaryStatus() !== 'ready' || dietaryBusy()"
                   @click="toggleFavoriteCuisine(cuisine.value)"
                 >
-                  <span>{{ cuisine.label }}</span>
+                  <span>{{ say('food_choices.favoriteCuisines.' + cuisine.value) }}</span>
                 </button>
               </div>
             </div>
@@ -482,6 +484,7 @@ const canonicalPath = '/account'
       import type { MeState } from '../functions/session'
       import { personPath } from '../functions/activity'
       import { say } from '../functions/i18n'
+      import { foodPreferences } from '../lib/food-preferences'
       import {
         ACCOUNT_CHANGED, apiGet, authToken, clearAuthToken, courierInvitationChallenge, forgetMe, loadAuthToken, me,
         rememberSocialInvitation, safeNextPath, send, setAuthToken, socialSignInUrl, takeSocialSignInReturn, visitorToken,
@@ -622,40 +625,9 @@ const canonicalPath = '/account'
       let dietaryOwner = authToken()
       let dietaryVersion = 0
 
-      const DIETARY_OPTIONS = [
-        { value: 'vegetarian', label: 'Vegetarian' },
-        { value: 'vegan', label: 'Vegan' },
-        { value: 'gluten_free', label: 'Gluten-free' },
-        { value: 'halal', label: 'Halal' },
-        { value: 'kosher', label: 'Kosher' },
-        { value: 'dairy_free', label: 'Dairy-free' },
-        { value: 'nut_free', label: 'Nut-free' },
-        { value: 'spicy', label: 'Loves spice' },
-      ]
-
-      const ALLERGEN_OPTIONS = [
-        { value: 'nuts', label: 'Nuts' },
-        { value: 'dairy', label: 'Dairy' },
-        { value: 'gluten', label: 'Gluten' },
-        { value: 'shellfish', label: 'Shellfish' },
-        { value: 'soy', label: 'Soy' },
-        { value: 'eggs', label: 'Eggs' },
-        { value: 'sesame', label: 'Sesame' },
-      ]
-
-      const CUISINE_OPTIONS = [
-        { value: 'italian', label: 'Italian & Pasta' },
-        { value: 'ramen', label: 'Ramen & Japanese' },
-        { value: 'tacos', label: 'Tacos & Mexican' },
-        { value: 'bakery', label: 'Bakery & Sourdough' },
-        { value: 'coffee', label: 'Coffee & Cafe' },
-        { value: 'mediterranean', label: 'Mediterranean' },
-        { value: 'farm_fresh', label: 'Farm Fresh' },
-        { value: 'regional', label: 'Regional & Local' },
-        { value: 'burgers', label: 'Burgers & Grill' },
-        { value: 'asian', label: 'Asian' },
-        { value: 'desserts', label: 'Pastry & Desserts' },
-      ]
+      const DIETARY_OPTIONS = foodPreferences.dietaryTags
+      const ALLERGEN_OPTIONS = foodPreferences.allergens
+      const CUISINE_OPTIONS = foodPreferences.favoriteCuisines
 
       function resetDietary(token: string) {
         dietaryOwner = token

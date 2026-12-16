@@ -782,6 +782,82 @@ describe('native buyer changes', () => {
     }
   }, 45_000)
 
+  test('native food preferences require a complete profile and isolate changes by group and buyer', async () => {
+    const profile = { dietaryTags: ['vegetarian'], allergenExclusions: ['nuts'], favoriteCuisines: ['ramen'] }
+    const writes: unknown[] = []
+    let reads = 0
+    const late = Promise.withResolvers<{ data: typeof profile }>()
+    const screen = mountNativeScreen(await screens(), 'Account', {
+      appURL: origin,
+      apiBase: origin,
+      sessionTokenKey: sessionKey,
+      secureStorage: { [sessionKey]: 'first-fixture', 'tipami.visitor': 'nativebuyerfixture' },
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get')
+          return screen.secureStorage[String(args[0])] ?? null
+      },
+      api(path, request) {
+        const first = request.headers?.Authorization === 'Bearer first-fixture'
+        if (path === '/api/me')
+          return { data: { user: { name: first ? 'First buyer' : 'Second buyer' } } }
+        if (path !== '/api/profile')
+          return { data: {} }
+        if (request.method === 'POST') {
+          const update = JSON.parse(String(request.body))
+          writes.push(update)
+          if (writes.length === 1)
+            return status(503)
+          if (writes.length === 3)
+            return late.promise
+          return { data: { ...profile, ...update } }
+        }
+        reads++
+        if (reads === 1)
+          return status(503)
+        if (reads === 2)
+          return { data: { dietaryTags: [] } }
+        return { data: first ? profile : { ...profile, allergenExclusions: ['soy'] } }
+      },
+    })
+    const retry = () => screen.byTestID('native-preferences-retry')
+    const chip = (value: string) => screen.byTestID('native-preference-' + value)
+    const selected = (value: string) => chip(value)?.props.accessibilityState?.selected
+    try {
+      await screen.waitFor(() => Boolean(retry()), 'failed preferences can be retried')
+      expect(chip('allergens-nuts')).toBeUndefined()
+      screen.press(retry()!)
+      await screen.waitFor(() => reads === 2 && Boolean(retry()), 'incomplete preferences are unavailable')
+      expect(writes).toEqual([])
+      screen.press(retry()!)
+      await screen.waitFor(() => selected('allergens-nuts') === true, 'saved exclusions return')
+      screen.press(chip('favoriteCuisines-coffee')!)
+      await screen.waitFor(() => screen.texts().includes('Could not save that change. Tap the preference again to retry.'), 'failed write is visible')
+      expect(selected('favoriteCuisines-coffee')).toBe(false)
+      screen.press(chip('favoriteCuisines-coffee')!)
+      await screen.waitFor(() => selected('favoriteCuisines-coffee') === true, 'retry confirms the change')
+      expect(writes).toEqual(Array.from({ length: 2 }, () => ({ favoriteCuisines: ['ramen', 'coffee'] })))
+      expect(selected('allergens-nuts')).toBe(true)
+      screen.press(screen.byTestID('native-language-de')!)
+      await screen.waitFor(() => screen.texts().includes('Nüsse'), 'German allergen choices')
+      screen.press(screen.byTestID('native-language-nl')!)
+      await screen.waitFor(() => screen.texts().includes('Noten'), 'Dutch allergen choices')
+      screen.press(chip('dietaryTags-vegan')!)
+      await screen.waitFor(() => writes.length === 3, 'save started for the original buyer')
+      screen.setSessionToken('second-fixture')
+      screen.keepSnapshot(SESSION_SNAPSHOT, { signedIn: true })
+      await screen.waitFor(() => selected('allergens-soy') === true, 'the second buyer sees their own choices')
+      late.resolve({ data: profile })
+      await screen.settle()
+      expect(selected('allergens-nuts')).toBe(false)
+      expect(selected('allergens-soy')).toBe(true)
+      expect(chip('allergens-soy')?.props.disabled).toBe(false)
+    }
+    finally {
+      late.resolve({ data: profile })
+      screen.unmount()
+    }
+  }, 45_000)
+
   test('native Account stays usable while its public profile is loading', async () => {
     const previousProfile = Promise.withResolvers<{ data: { handle: string } }>()
     const screen = mountNativeScreen(await screens(), 'Account', {

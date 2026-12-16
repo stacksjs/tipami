@@ -1,4 +1,5 @@
 <script server>
+import { foodPreferenceMessages } from '../lib/food-preferences'
 import { t } from '../../app/Actions/Locale/translate'
 
 const strTitle = t('story.onboarding_title')
@@ -9,6 +10,7 @@ const strStepFollow = t('story.onboarding_step_follow')
 const strDone = t('story.onboarding_done')
 const strSkip = t('story.onboarding_skip')
 const clientStrings = JSON.stringify({
+  ...foodPreferenceMessages(t),
   'profile.follow': t('profile.follow'),
   'profile.following': t('profile.following'),
 })
@@ -18,27 +20,13 @@ const clientStrings = JSON.stringify({
 import type { FeaturedTaster } from '../../app/Actions/Social/discovery'
 import { localePrefix } from '../functions/activity'
 import { say } from '../functions/i18n'
+import { foodPreferences } from '../lib/food-preferences'
 import { apiGet, authToken, discard, send } from '../functions/session'
 
 const emit = defineEmits(['done'])
 
-const DIETARY_QUICK = [
-  { value: 'vegetarian', label: 'Vegetarian' },
-  { value: 'vegan', label: 'Vegan' },
-  { value: 'gluten_free', label: 'Gluten-free' },
-  { value: 'halal', label: 'Halal' },
-  { value: 'dairy_free', label: 'Dairy-free' },
-  { value: 'spicy', label: 'Loves spice' },
-]
-
-const CUISINE_QUICK = [
-  { value: 'italian', label: 'Italian & Pasta' },
-  { value: 'ramen', label: 'Ramen' },
-  { value: 'tacos', label: 'Tacos' },
-  { value: 'bakery', label: 'Bakery' },
-  { value: 'coffee', label: 'Coffee' },
-  { value: 'regional', label: 'Regional' },
-]
+const DIETARY_QUICK = foodPreferences.dietaryTags.filter(tag => !['kosher', 'nut_free'].includes(tag.value))
+const CUISINE_QUICK = foodPreferences.favoriteCuisines.filter(item => ['italian', 'ramen', 'tacos', 'bakery', 'coffee', 'regional'].includes(item.value))
 
 const selectedTags = state<string[]>([])
 const selectedCuisines = state<string[]>([])
@@ -143,7 +131,7 @@ void loadSuggestions()
           :disabled="busy()"
           @click="toggleTag(tag.value)"
         >
-          <span>{{ tag.label }}</span>
+          <span>{{ say('food_choices.dietaryTags.' + tag.value) }}</span>
         </button>
       </div>
     </div>
@@ -160,7 +148,7 @@ void loadSuggestions()
           :disabled="busy()"
           @click="toggleCuisine(cuisine.value)"
         >
-          <span>{{ cuisine.label }}</span>
+          <span>{{ say('food_choices.favoriteCuisines.' + cuisine.value) }}</span>
         </button>
       </div>
     </div>

@@ -1798,6 +1798,38 @@ checkout:
   pay_test_mode: Betalen in testmodus
   placed_body: "Je bestelling is bij {name} binnen. Je kunt de status hier volgen."
 
+food_choices:
+  dietaryTags:
+    vegetarian: "Vegetarisch"
+    vegan: "Veganistisch"
+    gluten_free: "Glutenvrij"
+    halal: "Halal"
+    kosher: "Koosjer"
+    dairy_free: "Zuivelvrij"
+    nut_free: "Notenvrij"
+    spicy: "Ik hou van pittig"
+  allergens:
+    nuts: "Noten"
+    dairy: "Zuivel"
+    gluten: "Gluten"
+    shellfish: "Schaal- en schelpdieren"
+    soy: "Soja"
+    eggs: "Eieren"
+    sesame: "Sesam"
+  favoriteCuisines:
+    italian: "Italiaans & pasta"
+    ramen: "Ramen & Japans"
+    tacos: "Taco’s & Mexicaans"
+    bakery: "Bakkerij & zuurdesem"
+    coffee: "Koffie & cafés"
+    mediterranean: "Mediterraan"
+    farm_fresh: "Vers van de boerderij"
+    regional: "Regionaal & lokaal"
+    burgers: "Burgers & grill"
+    asian: "Aziatisch"
+    spicy: "Pittig & kruidig"
+    desserts: "Gebak & desserts"
+
 allergen:
   gluten: gluten
   dairy: zuivel

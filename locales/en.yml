@@ -1799,6 +1799,38 @@ checkout:
   pay_test_mode: Pay in test mode
   placed_body: "Your order went to {name}. You can follow its status here."
 
+food_choices:
+  dietaryTags:
+    vegetarian: "Vegetarian"
+    vegan: "Vegan"
+    gluten_free: "Gluten-free"
+    halal: "Halal"
+    kosher: "Kosher"
+    dairy_free: "Dairy-free"
+    nut_free: "Nut-free"
+    spicy: "Loves spice"
+  allergens:
+    nuts: "Nuts"
+    dairy: "Dairy"
+    gluten: "Gluten"
+    shellfish: "Shellfish"
+    soy: "Soy"
+    eggs: "Eggs"
+    sesame: "Sesame"
+  favoriteCuisines:
+    italian: "Italian & Pasta"
+    ramen: "Ramen & Japanese"
+    tacos: "Tacos & Mexican"
+    bakery: "Bakery & Sourdough"
+    coffee: "Coffee & Cafe"
+    mediterranean: "Mediterranean"
+    farm_fresh: "Farm Fresh"
+    regional: "Regional & Local"
+    burgers: "Burgers & Grill"
+    asian: "Asian"
+    spicy: "Spicy & Bold"
+    desserts: "Pastry & Desserts"
+
 allergen:
   gluten: gluten
   dairy: dairy
