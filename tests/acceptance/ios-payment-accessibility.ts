@@ -23,6 +23,51 @@ const identifierPattern = /, identifier: '([^']*)'/
 const nativeIdPattern = /^native-[a-zA-Z0-9:._-]+$/
 const scrollFailureAnchor = '            check(false, "scrollto \\(arg)")'
 const scrollFailureMarker = 'scrollto-diag '
+const systemConsentAnchor = [
+  '        case "systemexpect":',
+  '            let (text, seconds) = split(arg)',
+  '            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")',
+  '            check(poll(seconds, { element(containing: text, in: springboard) }) != nil, "systemexpect \\(text)")',
+].join('\n')
+const systemConsentMarker = 'system-consent-diag '
+
+const systemConsentHostBundleIds = [
+  'com.apple.springboard',
+  'org.tipami.app',
+  'com.apple.SafariViewService',
+  'com.apple.AuthenticationServicesCore',
+  'com.apple.AuthenticationServicesUI',
+  'com.apple.CoreAuthUI',
+  'com.apple.UserNotificationsUI',
+] as const
+
+export type SystemConsentHostBundleId = (typeof systemConsentHostBundleIds)[number]
+const allowedConsentHosts = new Set<string>(systemConsentHostBundleIds)
+
+const systemConsentStates = [
+  'unknown',
+  'notRunning',
+  'runningBackgroundSuspended',
+  'runningBackground',
+  'runningForeground',
+] as const
+
+export type SystemConsentProcessState = (typeof systemConsentStates)[number]
+const allowedConsentStates = new Set<string>(systemConsentStates)
+
+export interface SystemConsentHostProbe {
+  state: SystemConsentProcessState
+  alertCount: number
+  textPresent: boolean
+  continueExists: boolean
+  continueHittable: boolean
+}
+
+export interface SystemConsentFailureDiagnostic {
+  pollSeconds: number
+  elapsedMs: number
+  hosts: Partial<Record<SystemConsentHostBundleId, SystemConsentHostProbe>>
+}
 
 export interface AccessibilityRect {
   x: number
@@ -348,5 +393,139 @@ export function instrumentScrollFailureDiagnostics(driverSourcePath: string): bo
   ].join('\n')
 
   writeFileSync(driverSourcePath, source.replace(scrollFailureAnchor, snippet))
+  return true
+}
+
+function parseNonNegativeInteger(value: unknown, max: number): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value))
+    return null
+  const rounded = Math.round(value)
+  return rounded >= 0 && rounded <= max ? rounded : null
+}
+
+/**
+ * Parse a redacted `systemexpect` failure diagnostic emitted by the iOS
+ * simulator driver. Retains only allowlisted Apple/app bundle IDs, fixed
+ * XCUIApplication states, counts, booleans, and millisecond timing.
+ */
+export function parseSystemConsentDiagnostic(line: string): SystemConsentFailureDiagnostic | null {
+  if (!line.startsWith(systemConsentMarker))
+    return null
+  let raw: unknown
+  try {
+    raw = JSON.parse(line.slice(systemConsentMarker.length))
+  }
+  catch {
+    return null
+  }
+  if (!raw || typeof raw !== 'object')
+    return null
+  const record = raw as Record<string, unknown>
+  const pollSeconds = parseNonNegativeInteger(record.pollSeconds, 300)
+  const elapsedMs = parseNonNegativeInteger(record.elapsedMs, 600_000)
+  if (pollSeconds === null || elapsedMs === null)
+    return null
+
+  const hosts: Partial<Record<SystemConsentHostBundleId, SystemConsentHostProbe>> = {}
+  const rawHosts = record.hosts
+  if (rawHosts && typeof rawHosts === 'object') {
+    for (const [bundleId, value] of Object.entries(rawHosts as Record<string, unknown>)) {
+      if (!allowedConsentHosts.has(bundleId) || !value || typeof value !== 'object')
+        continue
+      const entry = value as Record<string, unknown>
+      const state = typeof entry.state === 'string' && allowedConsentStates.has(entry.state)
+        ? entry.state as SystemConsentProcessState
+        : 'unknown'
+      const alertCount = parseNonNegativeInteger(entry.alertCount, 100) ?? 0
+      hosts[bundleId as SystemConsentHostBundleId] = {
+        state,
+        alertCount,
+        textPresent: entry.textPresent === true,
+        continueExists: entry.continueExists === true,
+        continueHittable: entry.continueHittable === true,
+      }
+    }
+  }
+
+  return { pollSeconds, elapsedMs, hosts }
+}
+
+/**
+ * Instrument a generated temporary DriverTests.swift so a failed `systemexpect`
+ * captures a failure-time screenshot, SpringBoard hierarchy, and read-only
+ * probes across candidate iOS consent host processes without relaxing the
+ * original `systemexpect` assertion or timeout (#163).
+ */
+export function instrumentSystemConsentDiagnostics(driverSourcePath: string): boolean {
+  const source = readFileSync(driverSourcePath, 'utf8')
+  if (source.includes(systemConsentMarker))
+    return true
+  if (!source.includes(systemConsentAnchor))
+    return false
+
+  const replacement = [
+    '        case "systemexpect":',
+    '            let (text, seconds) = split(arg)',
+    '            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")',
+    '            let consentPollStart = Date()',
+    '            let consentFound = poll(seconds, { element(containing: text, in: springboard) }) != nil',
+    '            if !consentFound {',
+    '                post("/save?name=failed-system-consent.png", XCUIScreen.main.screenshot().pngRepresentation)',
+    '                post("/save?name=failed-system-tree.txt", Data(springboard.debugDescription.utf8))',
+    '                func stateName(_ state: XCUIApplication.State) -> String {',
+    '                    switch state {',
+    '                    case .notRunning: return "notRunning"',
+    '                    case .runningBackgroundSuspended: return "runningBackgroundSuspended"',
+    '                    case .runningBackground: return "runningBackground"',
+    '                    case .runningForeground: return "runningForeground"',
+    '                    default: return "unknown"',
+    '                    }',
+    '                }',
+    '                let candidateHosts: [(String, XCUIApplication)] = [',
+    '                    ("com.apple.springboard", springboard),',
+    '                    ("org.tipami.app", app),',
+    '                    ("com.apple.SafariViewService", XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")),',
+    '                    ("com.apple.AuthenticationServicesCore", XCUIApplication(bundleIdentifier: "com.apple.AuthenticationServicesCore")),',
+    '                    ("com.apple.AuthenticationServicesUI", XCUIApplication(bundleIdentifier: "com.apple.AuthenticationServicesUI")),',
+    '                    ("com.apple.CoreAuthUI", XCUIApplication(bundleIdentifier: "com.apple.CoreAuthUI")),',
+    '                    ("com.apple.UserNotificationsUI", XCUIApplication(bundleIdentifier: "com.apple.UserNotificationsUI")),',
+    '                ]',
+    '                var hostReports: [String: Any] = [:]',
+    '                for (bundleId, host) in candidateHosts {',
+    '                    let state = host.state',
+    '                    let activeHost = state == .runningForeground || state == .runningBackground || state == .runningBackgroundSuspended',
+    '                    var alertCount = 0',
+    '                    var textPresent = false',
+    '                    var continueExists = false',
+    '                    var continueHittable = false',
+    '                    if activeHost {',
+    '                        alertCount = host.alerts.count',
+    '                        textPresent = element(containing: text, in: host) != nil',
+    '                        let cont = host.buttons["Continue"].firstMatch',
+    '                        continueExists = cont.exists',
+    '                        continueHittable = continueExists && cont.isHittable',
+    '                    }',
+    '                    hostReports[bundleId] = [',
+    '                        "state": stateName(state),',
+    '                        "alertCount": alertCount,',
+    '                        "textPresent": textPresent,',
+    '                        "continueExists": continueExists,',
+    '                        "continueHittable": continueHittable,',
+    '                    ]',
+    '                }',
+    '                let payload: [String: Any] = [',
+    '                    "pollSeconds": Int(seconds.rounded()),',
+    '                    "elapsedMs": Int(Date().timeIntervalSince(consentPollStart) * 1000.0),',
+    '                    "hosts": hostReports,',
+    '                ]',
+    '                if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),',
+    '                   let json = String(data: data, encoding: .utf8) {',
+    '                    note("system-consent-diag \\(json)")',
+    '                }',
+    '            }',
+    '            check(consentFound, "systemexpect \\(text)")',
+  ].join('\n')
+
+  writeFileSync(driverSourcePath, source.replace(systemConsentAnchor, replacement))
   return true
 }

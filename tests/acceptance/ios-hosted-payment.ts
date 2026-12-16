@@ -12,10 +12,12 @@ import { createNativeApi, nativeMoney } from '../../resources/functions/native-a
 import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } from './android-checkout'
 import { hostedGroup } from './ios-hosted-group'
 import { openIosDestination } from './ios-navigation'
-import type { ScrollFailureDiagnostic } from './ios-payment-accessibility'
+import type { ScrollFailureDiagnostic, SystemConsentFailureDiagnostic } from './ios-payment-accessibility'
 import {
   instrumentScrollFailureDiagnostics,
+  instrumentSystemConsentDiagnostics,
   parseScrollFailureDiagnostic,
+  parseSystemConsentDiagnostic,
   reportPaymentAccessibility,
   reportPaymentConsent,
   reportScheduleAccessibility,
@@ -287,12 +289,21 @@ type PaymentSnapshot = ReturnType<typeof reportPaymentAccessibility> & {
 }
 const paymentSnapshots = new Map<string, PaymentSnapshot>()
 let lastScrollFailure: ScrollFailureDiagnostic | null = null
+let lastConsentFailure: SystemConsentFailureDiagnostic | null = null
 const snapshotNames = new Set([
   'initial-payment-tree.txt',
   'resumed-tip-tree.txt',
   'failed-assertion-tree.txt',
+  'failed-system-tree.txt',
   ...consentStages.flatMap(stage => [stage + '-consent-app.txt', stage + '-consent-springboard.txt']),
 ])
+async function writePaymentAccessibilityReport() {
+  await Bun.write(join(artifacts, 'payment-accessibility.json'), JSON.stringify({
+    runtime: Bun.env.TIPAMI_IOS_TEST_RUNTIME,
+    ...(lastConsentFailure ? { consentFailure: lastConsentFailure } : {}),
+    snapshots: Object.fromEntries(paymentSnapshots),
+  }, null, 2))
+}
 const controller = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
@@ -308,6 +319,11 @@ const controller = Bun.serve({
       const scrollDiag = parseScrollFailureDiagnostic(line)
       if (scrollDiag)
         lastScrollFailure = scrollDiag
+      const consentDiag = parseSystemConsentDiagnostic(line)
+      if (consentDiag) {
+        lastConsentFailure = consentDiag
+        await writePaymentAccessibilityReport()
+      }
       console.log(line)
       return new Response('ok')
     }
@@ -322,6 +338,10 @@ const controller = Bun.serve({
       }
     }
     const snapshot = url.searchParams.get('name')
+    if (url.pathname === '/save' && snapshot === 'failed-system-consent.png') {
+      await Bun.write(join(artifacts, 'failed-system-consent.png'), await request.arrayBuffer())
+      return new Response('ok')
+    }
     if (url.pathname === '/save' && snapshot && snapshotNames.has(snapshot)) {
       // The raw tree can include account values or a signed payment URL.
       const raw = await request.text()
@@ -331,10 +351,7 @@ const controller = Bun.serve({
         schedule: reportScheduleAccessibility(raw, targetScheduleSlotId),
         scrollFailure: snapshot === 'failed-assertion-tree.txt' ? lastScrollFailure : null,
       })
-      await Bun.write(join(artifacts, 'payment-accessibility.json'), JSON.stringify({
-        runtime: Bun.env.TIPAMI_IOS_TEST_RUNTIME,
-        snapshots: Object.fromEntries(paymentSnapshots),
-      }, null, 2))
+      await writePaymentAccessibilityReport()
       return new Response('ok')
     }
     return new Response(null, { status: 404 })
@@ -353,6 +370,7 @@ try {
     simulator: { output: join(artifacts, 'driver'), controlUrl: controller.url.origin },
   })
   instrumentScrollFailureDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
+  instrumentSystemConsentDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
   generateXcodeProject(await resolveXcodegen(process.cwd()), output)
   const driver = [
     '-project', join(output, projectName + '.xcodeproj'), '-scheme', projectName,

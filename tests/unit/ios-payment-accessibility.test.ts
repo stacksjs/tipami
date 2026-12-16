@@ -4,7 +4,9 @@ import { join, resolve } from 'node:path'
 import { expect, test } from 'bun:test'
 import {
   instrumentScrollFailureDiagnostics,
+  instrumentSystemConsentDiagnostics,
   parseScrollFailureDiagnostic,
+  parseSystemConsentDiagnostic,
   reportPaymentAccessibility,
   reportPaymentConsent,
   reportScheduleAccessibility,
@@ -170,6 +172,91 @@ test('scroll failure diagnostics instrument the generated DriverTests.swift temp
     expect(instrumented).toContain('check(false, "scrollto \\(arg)")')
 
     expect(instrumentScrollFailureDiagnostics(driverPath)).toBe(true)
+    expect(readFileSync(driverPath, 'utf8')).toBe(instrumented)
+  }
+  finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('system consent failure diagnostic parser allowlists host probes and drops unexpected keys or secrets', () => {
+  const parsed = parseSystemConsentDiagnostic(`system-consent-diag ${JSON.stringify({
+    pollSeconds: 25,
+    elapsedMs: 25140,
+    secretToken: 'should-be-dropped',
+    hosts: {
+      'com.apple.springboard': {
+        state: 'runningBackground',
+        alertCount: 0,
+        textPresent: false,
+        continueExists: false,
+        continueHittable: false,
+      },
+      'com.apple.SafariViewService': {
+        state: 'runningForeground',
+        alertCount: 1,
+        textPresent: true,
+        continueExists: true,
+        continueHittable: true,
+        rawLabel: 'https://tipami.org/secret?attempt=123',
+      },
+      'com.evil.unlisted': {
+        state: 'runningForeground',
+        alertCount: 1,
+        textPresent: true,
+        continueExists: true,
+        continueHittable: true,
+      },
+    },
+  })}`)
+
+  expect(parsed).toEqual({
+    pollSeconds: 25,
+    elapsedMs: 25140,
+    hosts: {
+      'com.apple.springboard': {
+        state: 'runningBackground',
+        alertCount: 0,
+        textPresent: false,
+        continueExists: false,
+        continueHittable: false,
+      },
+      'com.apple.SafariViewService': {
+        state: 'runningForeground',
+        alertCount: 1,
+        textPresent: true,
+        continueExists: true,
+        continueHittable: true,
+      },
+    },
+  })
+  const serialized = JSON.stringify(parsed)
+  expect(serialized).not.toContain('should-be-dropped')
+  expect(serialized).not.toContain('attempt=123')
+  expect(serialized).not.toContain('com.evil.unlisted')
+
+  expect(parseSystemConsentDiagnostic('unrelated line')).toBeNull()
+  expect(parseSystemConsentDiagnostic('system-consent-diag {invalid')).toBeNull()
+  expect(parseSystemConsentDiagnostic(`system-consent-diag ${JSON.stringify({ pollSeconds: -1, elapsedMs: 100 })}`)).toBeNull()
+})
+
+test('system consent failure diagnostics instrument the generated DriverTests.swift template idempotently', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tipami-consent-diag-'))
+  try {
+    const templatePath = resolve(process.cwd(), 'node_modules/craft-native/dist/ios/templates/testing/DriverTests.swift.template')
+    const driverPath = join(dir, 'DriverTests.swift')
+    writeFileSync(driverPath, readFileSync(templatePath, 'utf8'))
+
+    expect(instrumentScrollFailureDiagnostics(driverPath)).toBe(true)
+    expect(instrumentSystemConsentDiagnostics(driverPath)).toBe(true)
+    const instrumented = readFileSync(driverPath, 'utf8')
+    expect(instrumented).toContain('post("/save?name=failed-system-consent.png", XCUIScreen.main.screenshot().pngRepresentation)')
+    expect(instrumented).toContain('post("/save?name=failed-system-tree.txt", Data(springboard.debugDescription.utf8))')
+    expect(instrumented).toContain('note("system-consent-diag \\(json)")')
+    expect(instrumented).toContain('check(consentFound, "systemexpect \\(text)")')
+
+    // Idempotent second call leaves the file untouched.
+    expect(instrumentSystemConsentDiagnostics(driverPath)).toBe(true)
     expect(readFileSync(driverPath, 'utf8')).toBe(instrumented)
   }
   finally {
