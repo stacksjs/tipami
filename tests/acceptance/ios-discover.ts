@@ -94,6 +94,8 @@ if (orderSupport) {
 }
 if (groupOrder || community) {
   restaurantTrafficRoutes.set('GET /api/businesses', 'discover')
+}
+if (localization || groupOrder || community) {
   restaurantTrafficRoutes.set('GET /api/csrf', 'guest-session')
 }
 if (community) {

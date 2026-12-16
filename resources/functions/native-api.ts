@@ -246,21 +246,24 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
     host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: false, user: null, at: Date.now() })
   }
 
+  const requestOptions = (options: RequestInit): RequestInit => {
+    const base: RequestInit = options.cache ? options : { ...options, cache: 'no-store' }
+    return base.signal || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function'
+      ? base
+      : { ...base, signal: AbortSignal.timeout(20_000) }
+  }
+
   const guestCsrfHeaders = async (): Promise<Record<string, string>> => {
-    const res = await fetch(`${origin}/api/csrf`, { headers: { Accept: 'application/json' } }).catch(() => null)
+    const res = await fetch(`${origin}/api/csrf`, requestOptions({ headers: { Accept: 'application/json' } })).catch(() => null)
     const cookie = res?.headers.get('set-cookie') ?? ''
     const match = /(?:^|,\s*)X-CSRF-Token=([a-f0-9]{32,128})(?:;|$)/i.exec(cookie)
     if (!res?.ok || !match?.[1])
-      throw Object.assign(new Error('Could not start a secure session. Try again.'), { code: 'SECURE_SESSION_UNAVAILABLE' })
+      throw Object.assign(new Error('Could not start a secure session. Try again.'), { code: 'SECURE_SESSION_UNAVAILABLE', requestSent: false })
     return { 'X-CSRF-Token': match[1], 'Cookie': `X-CSRF-Token=${match[1]}` }
   }
 
   const request = async (path: string, options: RequestInit): Promise<NativeResponse> => {
-    const base: RequestInit = options.cache ? options : { ...options, cache: 'no-store' }
-    const withTimeout: RequestInit = base.signal || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function'
-      ? base
-      : { ...base, signal: AbortSignal.timeout(20_000) }
-    const res = await fetch(`${origin}${path}`, withTimeout)
+    const res = await fetch(`${origin}${path}`, requestOptions(options))
     const payload = await res.json().catch(() => null)
     return { ok: res.ok, status: res.status, body: payload }
   }

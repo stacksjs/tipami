@@ -412,6 +412,13 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       receipt = data<NativeReceipt>(result, 'Could not check whether your order was placed. Try again.')
     }
     catch (error) {
+      // Guest security failed before the order POST. Only this new attempt
+      // is known to be unsent. A previous submission may still be committing.
+      if (error instanceof Error && 'requestSent' in error && error.requestSent === false) {
+        if (!stored.placement)
+          await write(stored)
+        throw error
+      }
       if (result && !result.ok && result.status !== 408 && result.status < 500)
         throw error
 

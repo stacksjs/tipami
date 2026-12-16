@@ -34,6 +34,52 @@ function hostFixture() {
   }
 }
 
+test('a failed guest security request leaves an unsent order editable and preserves any earlier uncertain attempt', async () => {
+  const host = hostFixture()
+  const reopen = () => nativeCheckout(createNativeApi(host, 'https://tipami.example'), host, 'a-shop')
+  const basket = [{ ...draft.lines[0]!, key: 'pizza', name: 'Pizza', labels: [], unitCents: 900 }]
+  const checkout = reopen()
+  await checkout.saveBasket(basket)
+  const originalFetch = globalThis.fetch
+  const calls: string[] = []
+  let securityAvailable = false
+  let bounded = false
+  let attemptedKey = ''
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname
+    calls.push(path)
+    if (path === '/api/csrf') {
+      bounded = Boolean(init?.signal)
+      return securityAvailable
+        ? new Response(null, { headers: { 'Set-Cookie': 'X-CSRF-Token=' + 'a'.repeat(64) } })
+        : new Response(null, { status: 503 })
+    }
+    if (path === '/api/orders') {
+      attemptedKey = JSON.parse(String(init?.body)).placementKey
+      throw new Error('Lost response')
+    }
+    return new Response(null, { status: securityAvailable ? 503 : 404 })
+  }) as typeof fetch
+  try {
+    await expect(checkout.place(draft, 2600)).rejects.toMatchObject({ code: 'SECURE_SESSION_UNAVAILABLE' })
+    expect(calls).toEqual(['/api/csrf'])
+    expect(bounded).toBe(true)
+    expect(await reopen().read()).toMatchObject({ basket, placement: null, receipt: null })
+
+    securityAvailable = true
+    await expect(reopen().place(draft, 2600)).rejects.toThrow('Lost response')
+    expect(attemptedKey).toBeTruthy()
+    securityAvailable = false
+    calls.length = 0
+    await expect(reopen().place()).rejects.toMatchObject({ code: 'SECURE_SESSION_UNAVAILABLE' })
+    expect(calls).toEqual([`/api/orders/attempts/${attemptedKey}`, '/api/csrf'])
+    expect(await reopen().read()).toMatchObject({ basket, placement: { placementKey: attemptedKey }, receipt: null })
+  }
+  finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('a group placed while offline clears its basket on restart and leaves a newer invitation intact', async () => {
   const host = hostFixture()
   const reopen = () => nativeCheckout(createNativeApi(host, 'https://tipami.example'), host, 'a-shop')
