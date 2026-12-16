@@ -10,6 +10,7 @@ import { nativeLanguageOptions } from '../../resources/functions/native-language
 import { acceptanceCopy } from './android-checkout'
 import { fixturePin, requireHandoverPin } from './handover-fixture'
 import { openIosDestination } from './ios-navigation'
+import { inspectRecording } from './ios-recording'
 
 const foreground = [34.0257, -118.4917] as const
 // A short move reflects the few seconds between the two simulated fixes.
@@ -90,20 +91,55 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ])
-    assert.equal(status, 0, `simctl ${action} ${args.join(' ')} failed${stderr ? ': ' + stderr.trim() : ''}`)
+    assert.equal(status, 0, action === 'location' ? 'simctl location failed' : `simctl ${action} failed${stderr ? ': ' + stderr.trim() : ''}`)
     return stdout.trim()
   }
 
-  async function record(target: readonly [number, number]) {
-    await simctl('location', 'set', target.join(','))
+  const recordingChecks: Array<{
+    phase: 'foreground' | 'background'
+    stage: 'before' | 'saved' | 'failure' | 'afterFailure'
+    elapsedMs: number
+    observations: number
+    archive: ReturnType<typeof inspectRecording>['evidence']
+  }> = []
+  let afterFailure: (() => Promise<void>) | undefined
+
+  async function record(phase: 'foreground' | 'background') {
+    const target = phase === 'foreground' ? foreground : background
     const container = await simctl('get_app_container', bundleId, 'data')
-    const archive = Bun.file(join(container, 'Library/Application Support/craft-location-recording.jsonl'))
-    return await waitFor(async () => {
-      const data = await archive.text().catch(() => '')
-      // The recorder can be appending the last line while we read it.
-      return data.split('\n').slice(0, -1).filter(Boolean).map(line => JSON.parse(line) as CourierFix)
-        .find(fix => Math.abs(fix.latitude - target[0]) < 0.00002 && Math.abs(fix.longitude - target[1]) < 0.00002)
-    }, 7_000, { label: 'Core Location saved the simulated position in the native recording' })
+    const dir = join(container, 'Library/Application Support')
+    const started = performance.now()
+    let observations = 0
+    async function sample() {
+      const [state, archive] = await Promise.all([
+        Bun.file(join(dir, 'craft-location-recording-state.json')).text().catch(() => null),
+        Bun.file(join(dir, 'craft-location-recording.jsonl')).text().catch(() => null),
+      ])
+      return inspectRecording(state, archive, target)
+    }
+    function note(stage: typeof recordingChecks[number]['stage'], result: Awaited<ReturnType<typeof sample>>) {
+      recordingChecks.push({ phase, stage, elapsedMs: Math.round(performance.now() - started), observations, archive: result.evidence })
+    }
+    const before = await sample()
+    note('before', before)
+    await simctl('location', 'set', target.join(','))
+    let latest = before
+    try {
+      const fix = await waitFor(async () => {
+        observations++
+        latest = await sample()
+        return latest.fix
+      }, 7_000, { label: 'Core Location saved the simulated position in the native recording' })
+      note('saved', latest)
+      return fix
+    }
+    catch (error) {
+      note('failure', latest)
+      // The driver captures the failed screen before exporting diagnostics.
+      // A later write is evidence only and cannot satisfy the original deadline.
+      afterFailure = async () => note('afterFailure', await sample())
+      throw error
+    }
   }
 
   function stored(fix: CourierFix) {
@@ -185,7 +221,8 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
 
   return {
     steps,
-    consoleDiagnostics() {
+    async consoleDiagnostics() {
+      await afterFailure?.().catch(() => {})
       const foregroundRecorded = foregroundFix !== undefined
       const foregroundStoredRoutes = foregroundFix
         ? matchingFixRoutes.all(courierId, new Date(Math.floor(foregroundFix.timestamp)).toISOString(), foregroundFix.latitude, foregroundFix.longitude)
@@ -198,6 +235,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         requests: accessRequests,
         stopRequests,
         positionRequests,
+        recordingChecks,
         foregroundRecorded,
         foregroundStoredRoutes,
         backgroundRecorded: Boolean(backgroundFix),
@@ -285,7 +323,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
           break
         case 'courier-foreground-fix': {
           assert(sessionRestored, 'Courier restored the bearer from the installed app’s secure store after relaunch')
-          const fix = await record(foreground)
+          const fix = await record('foreground')
           foregroundFix = fix
           await waitFor(() => stored(fix) === 1, 12_000, { label: 'Foreground position reached the active delivery route' })
           break
@@ -293,7 +331,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         case 'courier-background-fix':
           assert(foregroundFix)
           outage = true
-          backgroundFix = await record(background)
+          backgroundFix = await record('background')
           assert.equal(stored(backgroundFix), 0, 'The background fix has not been uploaded during the outage')
           break
         case 'courier-reconnect': {

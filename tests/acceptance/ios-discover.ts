@@ -507,7 +507,7 @@ finally {
   if (offline)
     await Bun.write(join(artifacts, 'restaurant-menu-recovery.json'), JSON.stringify(offline.menuEvidence, null, 2))
   if (courier)
-    await Bun.write(join(artifacts, 'courier-console-requests.json'), JSON.stringify(courier.consoleDiagnostics(), null, 2))
+    await Bun.write(join(artifacts, 'courier-console-requests.json'), JSON.stringify(await courier.consoleDiagnostics(), null, 2))
   await Bun.write(join(artifacts, 'ios-controller-timing.json'), JSON.stringify({ journey: requestedJourney, noteRequests, screenshotRequests, eventLoopDelays, apiProbes }, null, 2))
   await Bun.write(join(artifacts, 'discover-requests.json'), JSON.stringify({
     ...catalogCounts, traffic, verified: [...verified],
