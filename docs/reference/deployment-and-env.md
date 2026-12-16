@@ -68,7 +68,9 @@ On release startup (`preStart`), `main` runs:
 | `STRIPE_SECRET_KEY` | Optional | Stripe test secret key (`sk_test_...`). Live keys are rejected. |
 | `STRIPE_PUBLISHABLE_KEY` | Optional | Stripe test publishable key (`pk_test_...`) from the same sandbox |
 | `TIPAMI_STRIPE_CONNECT_ENABLED` | Optional | `true` to enable merchant Stripe Connect onboarding and destination charges |
-| `STRIPE_ORDER_WEBHOOK_SECRET` | Required for hosted card checkout | Sandbox platform signing secret (`whsec_...`) for `POST /api/payment/order-webhook` (`payment_intent.succeeded`, `payment_intent.canceled`, `charge.updated`, `refund.failed`) |
+| `TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION` | Optional | Stripe sandbox payment method configuration ID (`pmc_…`) for card and iDEAL on EUR destination charges. Requires Connect. |
+| `TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION` | Optional | Separate sandbox configuration ID (`pmc_…`) with card, iDEAL and SEPA Direct Debit for advance EUR orders. Requires Connect and the order webhook. Leave unset to keep the standard booking window. |
+| `STRIPE_ORDER_WEBHOOK_SECRET` | Required for hosted checkout | Sandbox platform signing secret (`whsec_...`) for `POST /api/payment/order-webhook`. Subscribe to `payment_intent.processing`, `payment_intent.payment_failed`, `payment_intent.succeeded`, `payment_intent.canceled`, `charge.updated`, `refund.updated` and `refund.failed`. |
 | `STRIPE_CSA_WEBHOOK_SECRET` | Optional | Signing secret (`whsec_...`) for `POST /api/csa/billing/webhook` |
 | `STRIPE_DINE_WEBHOOK_SECRET` | Optional | Signing secret (`whsec_...`) for `POST /api/dine/billing/webhook` |
 
