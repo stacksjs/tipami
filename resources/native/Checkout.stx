@@ -921,9 +921,13 @@ async function openTableBill() {
 }
 
 async function track() {
+  // Never log the receipt, tracking path, session data or bridge errors.
+  console.log('[checkout tracking] receipt button pressed')
   const order = receipt()
-  if (!order || openingTracking() || !craft.navigation.isFocused() || (payment() !== 'complete' && payment() !== 'closed'))
+  if (!order || openingTracking() || !craft.navigation.isFocused() || (payment() !== 'complete' && payment() !== 'closed')) {
+    console.log('[checkout tracking] receipt unavailable, busy or unfocused')
     return
+  }
   const owner = checkout
   const attempt = ++trackingAttempt
   const isCurrentAttempt = () => attempt === trackingAttempt && isCurrent(owner) && receipt() === order && craft.navigation.isFocused()
@@ -932,14 +936,22 @@ async function track() {
   try {
     const result = await openReceiptTracking({
       order,
-      currentSession: () => owner.current(),
+      currentSession: () => {
+        console.log('[checkout tracking] checking buyer session')
+        return owner.current()
+      },
       isCurrentOrder: isCurrentAttempt,
-      open: path => craft.navigation.open(path),
+      open: (path) => {
+        console.log('[checkout tracking] opening tracking screen')
+        return craft.navigation.open(path)
+      },
     })
+    console.log('[checkout tracking] handoff result', result.ok ? 'navigation returned' : result.reason)
     if (!result.ok && result.reason !== 'stale' && isCurrentAttempt())
       error.set(checkoutError(result.cause, 'native.tracking.load_failed'))
   }
   catch (cause) {
+    console.log('[checkout tracking] receipt handoff threw')
     if (isCurrentAttempt())
       error.set(checkoutError(cause, 'native.tracking.load_failed'))
   }
