@@ -1105,6 +1105,87 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
+  for (const first of ['listing', 'menu', 'offline', 'missing', 'late menu']) {
+    test(`Place previews public details without enabling ordering before verification (${first})`, async () => {
+      const slug = 'fixture-kitchen'
+      const listing = { data: { business: { slug, name: 'Fixture Kitchen', is_partner: true } } }
+      const menu = { data: {
+        business: { slug, name: 'Fixture Kitchen', currency: 'usd', offersPickup: true },
+        sections: [{ name: 'Lunch', items: [{ id: 1, name: 'Tomato soup', priceCents: 850, groups: [], allergens: [] }] }],
+      } }
+      const details = Promise.withResolvers<typeof listing | ReturnType<typeof status>>()
+      const dishes = Promise.withResolvers<typeof menu>()
+      let retry = false
+      let removed = false
+      const screen = mountNativeScreen(await screens(), 'Place', {
+        appURL: origin,
+        apiBase: origin,
+        params: { slug },
+        native(module, method, args) {
+          if (module === 'SecureStorage' && method === 'get' && args[0] === 'tipami.visitor')
+            return 'nativebuyerfixture'
+        },
+        api(path) {
+          if (path.endsWith('/menu'))
+            return retry ? menu : dishes.promise
+          if (path === `/api/businesses/${slug}`)
+            return removed ? status(410) : retry ? listing : details.promise
+          return { data: [] }
+        },
+      })
+      try {
+        const retryVisible = () => {
+          const button = screen.byTestID('native-retry-place')
+          return Boolean(button && button.style.display !== 'none')
+        }
+        const preview = () => screen.byTestID('native-place-preview')
+        if (first === 'late menu') {
+          details.resolve(status(404))
+          await screen.waitFor(retryVisible, 'missing listing reported immediately')
+          dishes.resolve(menu)
+          await screen.settle()
+          expect(preview()).toBeUndefined()
+          return
+        }
+        if (first === 'listing')
+          details.resolve(listing)
+        else
+          dishes.resolve(menu)
+        await screen.waitFor(() => Boolean(preview()) && screen.texts().includes('Fixture Kitchen'), 'first response shows restaurant')
+        expect(screen.texts().includes('Tomato soup')).toBe(first !== 'listing')
+        expect(screen.byTestID('native-menu-item-action-1')).toBeUndefined()
+        if (first === 'offline' || first === 'missing') {
+          if (first === 'missing')
+            details.resolve(status(404))
+          else
+            details.reject(new Error('Connection interrupted'))
+          await screen.waitFor(retryVisible, 'listing retry is available')
+          expect(Boolean(preview())).toBe(first === 'offline')
+          expect(screen.byTestID('native-menu-item-action-1')).toBeUndefined()
+          retry = true
+          screen.press(screen.byTestID('native-retry-place')!)
+        }
+        details.resolve(listing)
+        dishes.resolve(menu)
+        await screen.waitFor(() => Boolean(screen.byTestID('native-menu-item-action-1')), 'verified menu replaces preview')
+        expect(preview()).toBeUndefined()
+        expect(screen.texts().filter(text => text === 'Fixture Kitchen')).toHaveLength(1)
+        if (first === 'listing') {
+          removed = true
+          screen.appear()
+          await screen.waitFor(retryVisible, 'a removed listing is reported on refresh')
+          expect(screen.byTestID('native-menu-item-action-1')).toBeUndefined()
+          expect(preview()).toBeUndefined()
+        }
+      }
+      finally {
+        details.resolve(listing)
+        dishes.resolve(menu)
+        screen.unmount()
+      }
+    }, 30_000)
+  }
+
   test('Place searches dish names and names the basket action in the selected language', async () => {
     const slug = 'fixture-kitchen'
     let placeUnavailable = false

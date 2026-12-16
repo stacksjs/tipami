@@ -42,6 +42,8 @@ const slug = String(craft.route.params?.slug || '')
 let checkout = nativeCheckout(api, craft, slug)
 const checkoutReady = state(false)
 const place = state<any>(null)
+// Keep public preview data separate from partner eligibility and cart actions.
+const preview = state<{ name: string, photo?: string, dishes: string[] } | null>(null)
 const menu = state<Menu | null>(null)
 // Delivery or pickup, chosen on the store page the way the reference flow
 // does and carried into checkout, which still lets the buyer change it.
@@ -1871,21 +1873,52 @@ async function load() {
   error.set('')
   try {
     const basketRead = buyer.read().catch(() => null)
-    const [placeRes, menuRes] = await Promise.all([
-      api.send(`/api/businesses/${encodeURIComponent(slug)}`).catch((cause) => {
-        const secure = cause instanceof Error && 'code' in cause && cause.code === 'SECURE_SESSION_UNAVAILABLE'
-        throw new Error(secure ? 'native.account.secure_session_unavailable' : 'native.basket.place_connection_failed', { cause })
-      }),
-      api.send(`/api/businesses/${encodeURIComponent(slug)}/menu`).catch(() => ({ ok: false, status: 0, body: null })),
-    ])
-    if (!active || version !== loadVersion || buyer !== checkout)
+    let denied = false
+    const currentLoad = () => active && version === loadVersion && buyer === checkout
+    const path = `/api/businesses/${encodeURIComponent(slug)}`
+    async function readListing() {
+      const response = await api.send(path).catch((cause) => {
+        denied = cause instanceof Error && 'code' in cause && cause.code === 'SECURE_SESSION_UNAVAILABLE'
+        throw new Error(denied ? 'native.account.secure_session_unavailable' : 'native.basket.place_connection_failed', { cause })
+      })
+      const detail = response.body?.data
+      const business = detail?.business
+      if (!response.ok || !business || (business.slug && business.slug !== slug)) {
+        denied = response.ok || (response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status))
+        throw new Error('Place is unavailable')
+      }
+      if (currentLoad() && !place() && !preview() && business.slug === slug && business.name)
+        preview.set({ name: business.name, photo: business.hero_image, dishes: [] })
+      return detail
+    }
+    async function readMenu() {
+      const response = await api.send(`${path}/menu`).catch(() => null)
+      const data: Menu | undefined = response?.ok ? response.body?.data : undefined
+      if (!data?.business || !Array.isArray(data.sections) || (data.business.slug && data.business.slug !== slug))
+        return null
+      const business = data.business
+      if (!denied && currentLoad() && !place() && business.slug === slug && business.name) {
+        const dishes = data.sections.flatMap(section => section.items || []).slice(0, 3).map(item => item.name)
+        preview.set({ name: business.name, photo: business.photo, dishes })
+      }
+      return data
+    }
+    const [detail, catalogue] = await Promise.all([readListing(), readMenu()]).catch((cause) => {
+      if (denied && currentLoad()) {
+        // A removed or restricted listing invalidates even a previously loaded
+        // menu. Reset the visible checkout without deleting the stored basket.
+        batch(() => {
+          preview.set(null)
+          place.set(null)
+          menu.set(null)
+          clearShopper()
+        })
+      }
+      throw cause
+    })
+    if (!currentLoad())
       return
-    const detail = placeRes.body?.data
-    if (!placeRes.ok || !detail?.business)
-      throw new Error('Place is unavailable')
     const business = detail.business
-    const menuData: Menu | undefined = menuRes.ok ? menuRes.body?.data : undefined
-    const catalogue = menuData?.business && Array.isArray(menuData.sections) ? menuData : null
     const p = {
       ...business,
       photo: catalogue?.business.photo || business.hero_image,
@@ -1920,6 +1953,7 @@ async function load() {
         surplusBags.set(res.body.data)
     }).catch(() => {})
     batch(() => {
+      preview.set(null)
       place.set(p)
       menu.set(catalogue)
     })
@@ -2121,6 +2155,7 @@ onMount(() => {
   })
   const unsubscribeSession = onNativeSessionChange(craft, () => {
     loadVersion++
+    preview.set(null)
     communityVersion++
     signedIn.set(false)
     questions.set([])
@@ -2171,7 +2206,15 @@ onMount(() => {
   </View>
   <ScrollView :show="!dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="flex-1 pb-10" keyboardDismissMode="on-drag" :refreshing="refreshing" @refresh="pullRefresh()" :scrollTarget="placeScrollTarget()" testID="native-place-scroll">
     <View :class="ui.desktopWrap">
-    <View :if="loading() && !place()">
+    <View :if="preview()" testID="native-place-preview">
+      <Image :show="photo(preview()?.photo)" :source="{ uri: photo(preview()?.photo) }" class="h-56 w-full" objectFit="cover" />
+      <View class="gap-2 p-4">
+        <Text :text="preview()?.name" class="font-semibold text-[26px] text-fg" />
+        <Text :for="name in preview()?.dishes || []" :text="name" :class="ui.body" />
+        <Text :show="loading" :text="copy.t('common.loading')" :class="ui.caption" />
+      </View>
+    </View>
+    <View :if="loading() && !place() && !preview()">
       <LoadingScreen variant="cards" />
     </View>
     <Text :show="error" :text="error() && copy.t(error())" :class="ui.danger" class="m-4" />
