@@ -161,6 +161,21 @@ describe('available order times', () => {
     })
   })
 
+  test('SEPA submission observes the bank cutoff and TARGET closing days', () => {
+    const berlin = 'Europe/Berlin'
+    expect(earliestSepaEligibleDate(utc('2026-12-16T09:29:59Z'), berlin)).toBe('2026-12-24')
+    const cutoff = utc('2026-12-16T09:30:00Z')
+    expect(earliestSepaEligibleDate(cutoff, berlin)).toBe('2026-12-28')
+    expect(isSepaAdvanceEligible('2026-12-27T23:59:59.000Z', cutoff)).toBe(false)
+    expect(isSepaAdvanceEligible('2026-12-28T00:00:00.000Z', cutoff)).toBe(true)
+    expect(earliestSepaEligibleDate(utc('2026-12-19T08:00:00Z'), berlin)).toBe('2026-12-30')
+    expect(earliestSepaEligibleDate(utc('2026-12-25T08:00:00Z'), berlin)).toBe('2027-01-06')
+    expect(earliestSepaEligibleDate(utc('2027-03-25T08:00:00Z'), berlin)).toBe('2027-04-06')
+    expect(businessDaysBetween('2026-04-02', '2026-04-07')).toBe(1)
+    expect(businessDaysBetween('2026-04-30', '2026-05-04')).toBe(1)
+    expect(businessDaysBetween('2028-12-22', '2028-12-27')).toBe(1)
+  })
+
   test('computes the six-business-day SEPA advance window and exposes advance slots when enabled', () => {
     const berlin = 'Europe/Berlin'
     expect(businessDaysBetween('2026-12-07', '2026-12-07')).toBe(0)
@@ -169,11 +184,11 @@ describe('available order times', () => {
     expect(businessDaysBetween('2026-12-04', '2026-12-11')).toBe(5)
     expect(businessDaysBetween('2026-12-04', '2026-12-14')).toBe(6)
 
-    const monday = utc('2026-12-07T10:00:00Z')
+    const monday = utc('2026-12-07T09:00:00Z')
     expect(earliestSepaEligibleDate(monday, berlin)).toBe('2026-12-15')
-    expect(isSepaAdvanceEligible('2026-12-14T11:00:00.000Z', berlin, monday)).toBe(false)
-    expect(isSepaAdvanceEligible('2026-12-15T11:00:00.000Z', berlin, monday)).toBe(true)
-    expect(isSepaAdvanceEligible('2026-12-06T11:00:00.000Z', berlin, monday)).toBe(false)
+    expect(isSepaAdvanceEligible('2026-12-14T11:00:00.000Z', monday)).toBe(false)
+    expect(isSepaAdvanceEligible('2026-12-15T11:00:00.000Z', monday)).toBe(true)
+    expect(isSepaAdvanceEligible('2026-12-06T11:00:00.000Z', monday)).toBe(false)
 
     const schedule = { hours: [hours(2, 660, 690)], timeZone: berlin, prepMinutes: 20, maxBookingDays: ADVANCE_BOOKING_DAYS }
     const times = availableOrderTimes(schedule, monday)

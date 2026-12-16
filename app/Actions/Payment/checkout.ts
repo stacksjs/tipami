@@ -1,7 +1,6 @@
 import type { Stripe } from '@stacksjs/payments'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
-import { marketTimezone } from '../Business/business-hours'
 import { t } from '../Locale/translate'
 import { captureOrderWalletCredit, orderWalletCents } from '../Loyalty/wallet-credit'
 import { separatelyChargedCents, unpaidRevision } from '../Order/adjustment-charges'
@@ -85,7 +84,6 @@ export interface CheckoutProvider {
 export function isOrderSepaEligible(
   order: Pick<CheckoutOrder, 'currency' | 'checkout_wallet_cents' | 'order_type' | 'scheduled_for'>,
   plan: OrderConnectPayment | undefined,
-  timeZone: string,
   now = new Date(),
   sepaConfiguration = env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION,
 ): boolean {
@@ -95,7 +93,7 @@ export function isOrderSepaEligible(
     return false
   if (plan && !isDestinationChargePlan(plan))
     return false
-  return isSepaAdvanceEligible(order.scheduled_for, timeZone, now)
+  return isSepaAdvanceEligible(order.scheduled_for, now)
 }
 
 export function connectCheckoutMethods(
@@ -131,17 +129,6 @@ function unsupportedCheckoutMethods(intent: CheckoutIntent, allowSepa = false): 
     ? (allowSepa ? ['card', 'link', 'ideal', 'sepa_debit'] : ['card', 'link', 'ideal'])
     : ['card', 'link']
   return intent.payment_method_types?.filter(method => !supported.includes(method)) ?? []
-}
-
-async function orderMarketTimezone(businessId: number | null): Promise<string> {
-  if (!businessId)
-    return marketTimezone(null)
-  const row = await db.selectFrom('businesses')
-    .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
-    .where('businesses.id', '=', businessId)
-    .select('markets.timezone')
-    .executeTakeFirst()
-  return marketTimezone(row?.timezone)
 }
 
 async function stripeSandbox(): Promise<CheckoutProvider | { reason: string }> {
@@ -390,8 +377,7 @@ export async function preparePayment(
   if ('reason' in provider)
     return unavailable(provider.reason, order)
 
-  const timeZone = await orderMarketTimezone(order.business_id)
-  const allowSepa = isOrderSepaEligible(order, plan, timeZone)
+  const allowSepa = isOrderSepaEligible(order, plan)
 
   let intent: CheckoutIntent
   try {

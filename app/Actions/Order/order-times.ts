@@ -26,7 +26,31 @@ export interface OrderTimes {
   sepaEligibleFromDate?: string
 }
 
-/** Count weekday (Mon-Fri) business days strictly after `startDate` up to `endDate` (YYYY-MM-DD). */
+// Gregorian computus (Meeus/Jones/Butcher). TARGET closes on Good Friday
+// and Easter Monday in addition to its four fixed holidays.
+function easterSunday(year: number): string {
+  const cycle = year % 19
+  const century = Math.floor(year / 100)
+  const withinCentury = year % 100
+  const correction = Math.floor((century - Math.floor((century + 8) / 25) + 1) / 3)
+  const epact = (19 * cycle + century - Math.floor(century / 4) - correction + 15) % 30
+  const offset = (32 + 2 * (century % 4) + 2 * Math.floor(withinCentury / 4) - epact - (withinCentury % 4)) % 7
+  const leap = Math.floor((cycle + 11 * epact + 22 * offset) / 451)
+  return new Date(Date.UTC(year, 2, 22 + epact + offset - 7 * leap)).toISOString().slice(0, 10)
+}
+
+// https://www.ecb.europa.eu/ecb/contacts/working-hours/html/index.en.html
+function isTargetBusinessDay(date: string): boolean {
+  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay()
+  if (weekday === 0 || weekday === 6 || ['01-01', '05-01', '12-25', '12-26'].includes(date.slice(5)))
+    return false
+  if (date.slice(5) < '03-20' || date.slice(5) > '04-26')
+    return true
+  const easter = easterSunday(Number(date.slice(0, 4)))
+  return date !== addDays(easter, -2) && date !== addDays(easter, 1)
+}
+
+/** Count TARGET business days after the start through the end of a booking window. */
 export function businessDaysBetween(startDate: string, endDate: string): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate <= startDate)
     return 0
@@ -35,29 +59,34 @@ export function businessDaysBetween(startDate: string, endDate: string): number 
   let cursor = startDate
   for (let i = 0; i < 60 && cursor < endDate; i++) {
     cursor = addDays(cursor, 1)
-    const day = new Date(`${cursor}T12:00:00Z`).getUTCDay()
-    if (day >= 1 && day <= 5)
+    if (isTargetBusinessDay(cursor))
       count += 1
   }
   return count
 }
 
-/** First market-local YYYY-MM-DD date at least `SEPA_MIN_BUSINESS_DAYS` business days ahead. */
-export function earliestSepaEligibleDate(now: Date, timeZone: string): string {
-  const start = localTime(now, timeZone).date
-  let cursor = start
-  let businessDays = 0
-  while (businessDays < SEPA_MIN_BUSINESS_DAYS) {
+// Stripe standard settlement is T+6 at midnight UTC. T is the submission
+// day in Central Europe, even when the restaurant operates in another zone.
+// https://docs.stripe.com/payments/sepa-debit#timing
+function sepaSettlement(now: Date): Date {
+  const bank = localTime(now, 'Europe/Berlin')
+  let cursor = bank.minuteOfDay >= 10 * 60 + 30 ? addDays(bank.date, 1) : bank.date
+  while (!isTargetBusinessDay(cursor))
     cursor = addDays(cursor, 1)
-    const day = new Date(`${cursor}T12:00:00Z`).getUTCDay()
-    if (day >= 1 && day <= 5)
-      businessDays += 1
+  for (let remaining = SEPA_MIN_BUSINESS_DAYS; remaining > 0;) {
+    cursor = addDays(cursor, 1)
+    if (isTargetBusinessDay(cursor))
+      remaining--
   }
-  return cursor
+  return new Date(`${cursor}T00:00:00Z`)
+}
+
+export function earliestSepaEligibleDate(now: Date, timeZone: string): string {
+  return localTime(sepaSettlement(now), timeZone).date
 }
 
 /** Whether a scheduled fulfilment instant leaves enough business days for SEPA Direct Debit settlement. */
-export function isSepaAdvanceEligible(scheduledFor: unknown, timeZone: string, now = new Date()): boolean {
+export function isSepaAdvanceEligible(scheduledFor: unknown, now = new Date()): boolean {
   if (scheduledFor == null)
     return false
   const instant = typeof scheduledFor === 'string' && scheduledFor.endsWith('Z')
@@ -66,9 +95,7 @@ export function isSepaAdvanceEligible(scheduledFor: unknown, timeZone: string, n
   if (!instant || instant.valueOf() <= now.valueOf())
     return false
 
-  const start = localTime(now, timeZone).date
-  const target = localTime(instant, timeZone).date
-  return businessDaysBetween(start, target) >= SEPA_MIN_BUSINESS_DAYS
+  return instant.valueOf() >= sepaSettlement(now).valueOf()
 }
 
 export function sepaAdvanceBookingEnabled(currency: unknown): boolean {

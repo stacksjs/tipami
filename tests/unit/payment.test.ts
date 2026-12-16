@@ -2379,8 +2379,8 @@ describe('Stripe destination checkout', () => {
       database.connection().query('UPDATE customers SET user_id = ? WHERE id = ?').run(userId!, customerId!)
       const buyer = { visitorToken: '', userId: userId! }
 
-      // Advance slot 11 calendar days ahead (>= 6 business days in Europe/Berlin)
-      const advanceSlot = new Date(Date.now() + 11 * 86_400_000)
+      // Use the full advance window so the fixture also spans bank holidays.
+      const advanceSlot = new Date(Date.now() + 14 * 86_400_000)
       advanceSlot.setUTCMinutes(0, 0, 0)
       const shortSlot = new Date(Date.now() + 2 * 86_400_000)
       shortSlot.setUTCMinutes(0, 0, 0)
@@ -2407,10 +2407,10 @@ describe('Stripe destination checkout', () => {
       }
 
       // Eligibility guard: advance EUR passes, short-lead EUR fails, mixed-wallet fails, USD fails
-      expect(isOrderSepaEligible({ currency: 'EUR', checkout_wallet_cents: 0, order_type: 'PICKUP', scheduled_for: advanceSlot.toISOString() }, undefined, 'Europe/Berlin')).toBe(true)
-      expect(isOrderSepaEligible({ currency: 'EUR', checkout_wallet_cents: 0, order_type: 'PICKUP', scheduled_for: shortSlot.toISOString() }, undefined, 'Europe/Berlin')).toBe(false)
-      expect(isOrderSepaEligible({ currency: 'EUR', checkout_wallet_cents: 200, order_type: 'PICKUP', scheduled_for: advanceSlot.toISOString() }, undefined, 'Europe/Berlin')).toBe(false)
-      expect(isOrderSepaEligible({ currency: 'USD', checkout_wallet_cents: 0, order_type: 'PICKUP', scheduled_for: advanceSlot.toISOString() }, undefined, 'Europe/Berlin')).toBe(false)
+      expect(isOrderSepaEligible({ currency: 'EUR', checkout_wallet_cents: 0, order_type: 'PICKUP', scheduled_for: advanceSlot.toISOString() }, undefined)).toBe(true)
+      expect(isOrderSepaEligible({ currency: 'EUR', checkout_wallet_cents: 0, order_type: 'PICKUP', scheduled_for: shortSlot.toISOString() }, undefined)).toBe(false)
+      expect(isOrderSepaEligible({ currency: 'EUR', checkout_wallet_cents: 200, order_type: 'PICKUP', scheduled_for: advanceSlot.toISOString() }, undefined)).toBe(false)
+      expect(isOrderSepaEligible({ currency: 'USD', checkout_wallet_cents: 0, order_type: 'PICKUP', scheduled_for: advanceSlot.toISOString() }, undefined)).toBe(false)
 
       const intentId = `pi_sepa${mode}123`
       const chargeId = `ch_sepa${mode}123`
