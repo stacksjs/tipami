@@ -50,6 +50,32 @@ void load()
 </script>
 
 <template>
+  <div :if="loading()" x-no-cloak role="status" aria-busy="true" aria-label="{{ t('common.loading') }}" class="{{ hideHeading ? '' : 'home-section' }}">
+    <div class="trending-dishes-grid" aria-hidden="true">
+      <div class="overflow-hidden rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
+        <div class="h-36 rounded-none skeleton"></div>
+        <div class="p-3.5 space-y-2">
+          <div class="h-4 w-3/4 skeleton skeleton-line"></div>
+          <div class="h-3 w-1/2 skeleton skeleton-line"></div>
+        </div>
+      </div>
+      <div class="overflow-hidden rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
+        <div class="h-36 rounded-none skeleton"></div>
+        <div class="p-3.5 space-y-2">
+          <div class="h-4 w-2/3 skeleton skeleton-line"></div>
+          <div class="h-3 w-1/2 skeleton skeleton-line"></div>
+        </div>
+      </div>
+      <div class="overflow-hidden rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
+        <div class="h-36 rounded-none skeleton"></div>
+        <div class="p-3.5 space-y-2">
+          <div class="h-4 w-4/5 skeleton skeleton-line"></div>
+          <div class="h-3 w-2/5 skeleton skeleton-line"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <section :if="!loading() && dishes().length > 0" x-cloak class="{{ hideHeading ? '' : 'home-section' }}" aria-labelledby="trending-dishes-heading">
     <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 

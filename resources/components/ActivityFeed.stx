@@ -240,7 +240,7 @@ void load()
         <div class="activity-body">
           <span class="w-[62%] skeleton skeleton-line"></span>
           <span class="mt-2 w-[24%] skeleton skeleton-line"></span>
-          <span class="mt-4 h-[5.5rem] skeleton"></span>
+          <span class="mt-4 h-[5.5rem] w-full skeleton"></span>
         </div>
       </li>
       <li class="activity-item">
@@ -248,7 +248,7 @@ void load()
         <div class="activity-body">
           <span class="w-[54%] skeleton skeleton-line"></span>
           <span class="mt-2 w-[20%] skeleton skeleton-line"></span>
-          <span class="mt-4 h-[5.5rem] skeleton"></span>
+          <span class="mt-4 h-[5.5rem] w-full skeleton"></span>
         </div>
       </li>
       <li class="activity-item">
@@ -256,14 +256,14 @@ void load()
         <div class="activity-body">
           <span class="w-[58%] skeleton skeleton-line"></span>
           <span class="mt-2 w-[22%] skeleton skeleton-line"></span>
-          <span class="mt-4 h-[5.5rem] skeleton"></span>
+          <span class="mt-4 h-[5.5rem] w-full skeleton"></span>
         </div>
       </li>
     </ol>
 
     <ol :if="!loading() && entries().length > 0" x-cloak class="activity-feed">
       <li :for="item in entries()" :key="item.id" class="activity-item">
-        <a :if="item.person.handle" :href="personPath(item.person.handle)" class="person-mark" :data-hue="item.person.hue" :aria-label="item.person.name">{{ item.person.initials }}</a>
+        <a :if="item.person.handle" :href="personPath(item.person.handle)" class="person-mark" :data-hue="item.person.hue" tabindex="-1" aria-hidden="true">{{ item.person.initials }}</a>
         <span :if="!item.person.handle" class="person-mark" :data-hue="item.person.hue" aria-hidden="true">{{ item.person.initials }}</span>
 
         <div class="activity-body">

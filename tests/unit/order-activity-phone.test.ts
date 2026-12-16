@@ -39,14 +39,14 @@ const bridge = {
 // Capture the real function values BEFORE mock.module replaces the live ESM
 // namespace bindings, then restore delegation once this file finishes so later
 // tests (e.g. native-session.test.ts) read window.craft normally.
-const mobile = await import('@stacksjs/mobile')
-const realCraftRoot = mobile.craftRoot
-const realHasNativeMobileHost = mobile.hasNativeMobileHost
-const realWhenBridgeReady = mobile.whenBridgeReady
+const nativeBridge = await import('../../resources/lib/native-bridge')
+const realCraftRoot = nativeBridge.craftRoot
+const realHasNativeMobileHost = nativeBridge.hasNativeMobileHost
+const realWhenBridgeReady = nativeBridge.whenBridgeReady
 let mockActive = true
 
-mock.module('@stacksjs/mobile', () => ({
-  ...mobile,
+mock.module('../../resources/lib/native-bridge', () => ({
+  ...nativeBridge,
   craftRoot: () => mockActive ? ({ platform: 'ios', liveActivity: bridge }) : realCraftRoot(),
   hasNativeMobileHost: () => mockActive ? true : realHasNativeMobileHost(),
   whenBridgeReady: (timeoutMs?: number) => mockActive ? Promise.resolve(true) : realWhenBridgeReady(timeoutMs),

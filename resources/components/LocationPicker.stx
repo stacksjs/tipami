@@ -3,6 +3,7 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
 
 export const currentCity = String($props.currentCity || 'Los Angeles')
 export const currentCountry = String($props.currentCountry || '')
+export const initialSelectedLabel = currentCountry ? `${currentCity}, ${currentCountry}` : currentCity
 export const targetPath = String($props.targetPath || '/discover')
 export const compact = $props.compact === true || $props.compact === 'true'
 const locale = currentLocale()
@@ -28,7 +29,7 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
     @click="toggleOpen()"
   >
     <i class="flex-none h-4 w-4 i-hugeicons-location-01 web-text-action" aria-hidden="true"></i>
-    <span class="max-w-[140px] truncate">{{ selectedLabel() }}</span>
+    <span class="max-w-[140px] truncate" :text="selectedLabel()">{{ initialSelectedLabel }}</span>
     <i class="flex-none h-3.5 w-3.5 i-hugeicons-arrow-down-01 web-text-ink-soft" aria-hidden="true"></i>
   </button>
 

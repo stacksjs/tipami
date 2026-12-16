@@ -1492,7 +1492,7 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
 
   .place-cart-float > span:first-of-type { margin-inline-end: auto; }
 }
-.place-drawer-content { padding: .5rem clamp(1rem, 4vw, 1.5rem) max(1.25rem, env(safe-area-inset-bottom)); }
+.place-drawer-content { padding: .5rem clamp(1rem, 4vw, 1.5rem) max(2rem, env(safe-area-inset-bottom)); }
 
 /*
  * The checkout, in steps.
@@ -2163,6 +2163,8 @@ html::view-transition-group(stx-content) {
    rows will be, so the answer replaces them in place instead of pushing the
    page down. `.settle` is for the answer: a short fade, no movement. */
 .skeleton {
+  display: block;
+  min-height: .75rem;
   position: relative;
   overflow: hidden;
   border-radius: var(--surface-radius);
@@ -2738,8 +2740,12 @@ html::view-transition-group(stx-content) {
   display: none;
 }
 
+@media (max-width: 1023px) {
+  body { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+}
+
 @media (max-width: 767px) {
-  body { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+  body { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
   .storefront-nav-links { display: none; }
   .storefront-nav { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'brand account'; min-height: 3.75rem; }
   .storefront-mobile-tabs {
@@ -4891,6 +4897,7 @@ html::view-transition-group(stx-content) {
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--paper-sunken);
+  max-width: 100%;
 }
 
 .tonight-tabs button {
@@ -4900,8 +4907,24 @@ html::view-transition-group(stx-content) {
   color: var(--ink-soft);
   font-size: .8125rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out), box-shadow 220ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+@media (max-width: 639px) {
+  .tonight-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tonight-tabs::-webkit-scrollbar { display: none; }
+  .tonight-tabs button {
+    flex-shrink: 0;
+    min-height: 2.75rem;
+  }
 }
 
 .tonight-tabs button:hover:not([aria-selected='true']) {

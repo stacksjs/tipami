@@ -250,7 +250,7 @@ void load()
 
         <ul :if="answersOf(question).length > 0" class="community-answers">
           <li :for="reply in answersOf(question)" :key="reply.id" class="community-answer">
-            <a :if="reply.person.handle" :href="personPath(reply.person.handle)" class="person-mark person-mark-small" :data-hue="reply.person.hue" :aria-label="reply.person.name">{{ reply.person.initials }}</a>
+            <a :if="reply.person.handle" :href="personPath(reply.person.handle)" class="person-mark person-mark-small" :data-hue="reply.person.hue" tabindex="-1" aria-hidden="true">{{ reply.person.initials }}</a>
             <span :if="!reply.person.handle" class="person-mark person-mark-small" :data-hue="reply.person.hue" aria-hidden="true">{{ reply.person.initials }}</span>
             <div class="min-w-0">
               <p class="community-meta">

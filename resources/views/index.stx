@@ -292,7 +292,7 @@ function typeIcon(type: string) {
       <div class="mt-3 space-y-3" data-testid="home-quick-hub">
         <div class="flex flex-wrap gap-2 items-center justify-between">
           <LocationPicker currentCity="{{ region.name }}" currentCountry="{{ region.countryCode }}" targetPath="/" />
-          <a href="{{ homePathPrefix }}/partner#claim" class="inline-flex gap-1.5 items-center px-3 py-1.5 font-semibold text-[12.5px] rounded-full hover:opacity-80 transition-opacity web-bg-paper-sunken web-text-ink-soft web-bordered-panel">
+          <a href="{{ homePathPrefix }}/partner#claim" class="inline-flex gap-1.5 items-center px-3 py-1.5 font-semibold text-[12.5px] rounded-full hover:opacity-80 transition-opacity web-bg-paper-sunken web-bordered-panel web-text-ink-soft">
             <i class="h-3.5 w-3.5 i-hugeicons-store-01" aria-hidden="true"></i>
             <span>{{ t('claim_funnel.own_a_restaurant') }}</span>
           </a>
@@ -322,7 +322,7 @@ function typeIcon(type: string) {
 
         <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" data-testid="home-quick-categories">
           <a href="{{ homePathPrefix }}/shares" class="hover:opacity-80 home-cat-tile">
-            <span class="home-cat-icon [background:color-mix(in_srgb,_var(--mint)_16%,_var(--paper-raised))] web-text-mint-ink"><i class="h-6 w-6 i-hugeicons-leaf-01" aria-hidden="true"></i></span>
+            <span class="[background:color-mix(in_srgb,_var(--mint)_16%,_var(--paper-raised))] home-cat-icon web-text-mint-ink"><i class="h-6 w-6 i-hugeicons-leaf-01" aria-hidden="true"></i></span>
             <span>{{ t('order_flow.home_cat_grocery') }}</span>
           </a>
           <a href="{{ discoverHref }}&amp;rescue=1" class="hover:opacity-80 home-cat-tile">
@@ -443,11 +443,23 @@ function typeIcon(type: string) {
 
         <div class="home-hero-stage">
           <figure class="hero-card hero-card-photo">
-            <img
-              src="/images/editorial/hero-feast.jpg"
-              alt="{{ t('home.hero_alt') }}"
-              width="1279" height="714" fetchpriority="high" decoding="async"
-            >
+            <picture>
+              <source
+                type="image/avif"
+                srcset="/images/editorial/hero-feast-md.avif 960w, /images/editorial/hero-feast.avif 1279w"
+                sizes="(min-width: 1024px) 620px, calc(100vw - 32px)"
+              >
+              <source
+                type="image/webp"
+                srcset="/images/editorial/hero-feast-md.webp 960w, /images/editorial/hero-feast.webp 1279w"
+                sizes="(min-width: 1024px) 620px, calc(100vw - 32px)"
+              >
+              <img
+                src="/images/editorial/hero-feast.jpg"
+                alt="{{ t('home.hero_alt') }}"
+                width="1279" height="714" decoding="async"
+              >
+            </picture>
           </figure>
 
           <a href="{{ openHref }}" class="hero-card hero-card-open">
@@ -460,7 +472,7 @@ function typeIcon(type: string) {
             <a href="{{ homePathPrefix }}/places/{{ heroPlace.slug }}" class="group hero-card hero-card-place">
               <div class="flex items-center justify-center cover" data-blur="{{ heroPlace.photoBlur }}" data-hue="{{ heroPlace.hue }}" data-hue-end="{{ heroPlace.hueEnd }}">
                 <i class="cover-mark w-8 h-8 i-hugeicons-{{ heroPlace.icon }}" aria-hidden="true"></i>
-                <img class="cover-photo" src="{{ heroPlace.photo }}" srcset="{{ heroPlace.photoSrcset }}" sizes="320px" alt="" decoding="async" width="800" height="560">
+                <img class="cover-photo" src="{{ heroPlace.photo }}" srcset="{{ heroPlace.photoSrcset }}" sizes="320px" alt="" loading="lazy" decoding="async" width="800" height="560">
               </div>
               <div class="hero-card-place-copy">
                 <div class="flex gap-2 items-start justify-between">
@@ -688,10 +700,10 @@ function typeIcon(type: string) {
                   <p class="mt-1.5 font-semibold tabular-nums text-[22px] web-text-ink-soft">70%</p>
                   <p class="text-[12.5px] web-text-ink-soft">{{ t('story.receipt_kitchen_keeps') }}</p>
                 </div>
-                <div class="p-4 rounded-2xl web-bg-accent-soft [border:1px_solid_color-mix(in_srgb,_var(--action)_28%,_var(--line))]">
+                <div class="p-4 rounded-2xl [border:1px_solid_color-mix(in_srgb,_var(--action)_28%,_var(--line))] web-bg-accent-soft">
                   <p class="font-semibold text-[11.5px] tracking-[0.1em] uppercase web-text-action">{{ t('story.receipt_tipami') }}</p>
                   <p class="mt-1.5 font-semibold tabular-nums text-[22px] web-text-ink">100%</p>
-                  <p class="text-[12.5px] web-text-ink-soft">{{ t('story.receipt_kitchen_keeps') }}</p>
+                  <p class="text-[12.5px] web-text-ink">{{ t('story.receipt_kitchen_keeps') }}</p>
                 </div>
               </div>
 
@@ -924,7 +936,7 @@ function typeIcon(type: string) {
                 </button>
               </form>
 
-              <p :if="subscribed()" role="status" class="inline-flex gap-2.5 items-center mt-5 px-4 py-3 font-medium text-[15px] rounded-[1rem] web-bg-paper web-text-ink web-bordered-panel">
+              <p :if="subscribed()" role="status" class="inline-flex gap-2.5 items-center mt-5 px-4 py-3 font-medium text-[15px] rounded-[1rem] web-bg-paper web-bordered-panel web-text-ink">
                 <i class="h-5 w-5 i-hugeicons-checkmark-circle-02 web-text-info-fill" aria-hidden="true"></i>
                 {{ t('home.subscribe_done') }}
               </p>
@@ -939,21 +951,22 @@ function typeIcon(type: string) {
         </div>
       </section>
 
-      {{-- Dismissible Co-op Pass toast sitting cleanly above the global Liquid Glass FloatingSearchBar --}}
-      <div class="sm:hidden" data-testid="home-mobile-quick-dock">
+      {{-- Dismissible Co-op Pass strip rendered in document flow on mobile so it
+        never occludes the hero search input or bottom cards above the floating dock. --}}
+      <div class="sm:hidden mt-6" data-testid="home-mobile-quick-dock">
         <div
           :if="!passToastDismissed()"
           x-cloak
-          class="flex bottom-[5.25rem] fixed left-3 right-3 z-40 gap-3 items-center px-4 py-3 rounded-2xl shadow-lg web-bg-paper-raised web-bordered-panel"
+          class="flex gap-3 items-center px-4 py-3 rounded-2xl web-bg-paper-raised web-bordered-panel"
           data-testid="home-pass-toast"
         >
           <span class="flex items-center justify-center shrink-0 h-8 w-8 rounded-lg web-bg-accent-soft web-text-accent">
             <i class="h-4 w-4 i-hugeicons-discount-tag-01" aria-hidden="true"></i>
           </span>
-          <a href="{{ homePathPrefix }}/account?tab=pass" class="flex-1 font-semibold leading-snug text-[13.5px] web-text-ink" :text="passToastLabel()">
+          <a href="{{ homePathPrefix }}/account?tab=pass" class="flex-1 min-w-0 font-semibold leading-snug text-[13.5px] web-text-ink" :text="passToastLabel()">
             {{ t('order_flow.home_pass_toast', { percent: 40 }) }}
           </a>
-          <button type="button" class="flex items-center justify-center shrink-0 h-7 w-7 rounded-full web-text-ink-soft" aria-label="Dismiss" @click="passToastDismissed.set(true)">
+          <button type="button" class="flex items-center justify-center shrink-0 -mr-1 h-11 w-11 rounded-full web-text-ink-soft" aria-label="Dismiss" @click="passToastDismissed.set(true)">
             <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
           </button>
         </div>
