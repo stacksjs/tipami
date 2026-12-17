@@ -1,13 +1,20 @@
+import type { AndroidNode, HorizontalScrollAttempt } from './android-horizontal-scroll'
 import type { AdbCommandResult, RedactedAdbCommand, ScreenshotFailureDiagnostic } from './android-screenshot'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { waitFor } from '@stacksjs/testing/browser'
 import { createAndroidEmulator } from 'craft-native/android'
+import {
+  createHorizontalScrollController,
+  isValidUiAutomatorDump,
+  parseAndroidUiNodes,
+  shouldRecordAdbErrorSnippet,
+  visibleBounds,
+} from './android-horizontal-scroll'
 import { byteLength, captureVerifiedAndroidScreenshot, redactAdbArgs, redactAndroidDiagnosticText } from './android-screenshot'
 
 export const packageName = 'org.tipami.app'
-type AndroidNode = Record<string, string>
 
 function normalized(text: string) {
   return text.replace(/\s+/g, ' ').trim()
@@ -20,16 +27,6 @@ function matching(label: string | RegExp) {
   return (node: AndroidNode) => normalized(node.text ?? '') === expected
     || normalized(node['content-desc'] ?? '') === expected
     || node['resource-id'] === label
-}
-
-function visibleBounds(node: AndroidNode): [number, number, number, number] | undefined {
-  const points = node.bounds?.match(/-?\d+/g)?.map(Number)
-  if (points?.length !== 4)
-    return
-
-  const [left, top, right, bottom] = points as [number, number, number, number]
-  if (left < right && top < bottom)
-    return [left, top, right, bottom]
 }
 
 export async function startAndroidDevice(sdk: string, artifactsDirectory: string, image = process.arch === 'arm64'
@@ -56,14 +53,7 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     endTargets: string[]
     screensAfter?: string[]
   }[] = []
-  const horizontalScrollAttempts: {
-    at: number
-    target: string
-    row: string
-    bounds?: string
-    visibleControls: string[]
-    outcome: 'missing row' | 'found' | 'swipe start' | 'swipe end' | 'waiting'
-  }[] = []
+  const horizontalScrollAttempts: HorizontalScrollAttempt[] = []
 
   const MAX_ADB_HISTORY = 40
   const recentAdbCommands: RedactedAdbCommand[] = []
@@ -92,7 +82,9 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
       durationMs,
       stdoutBytes: byteLength(stdout),
       stderrBytes: byteLength(stderr),
-      ...(exitCode !== 0 ? { errorSnippet: redactAndroidDiagnosticText(stderr || stdout, artifactsDirectory) } : {}),
+      ...(shouldRecordAdbErrorSnippet(args, { exitCode, stderr })
+        ? { errorSnippet: redactAndroidDiagnosticText(stderr || stdout, artifactsDirectory) }
+        : {}),
     }
     if (recentAdbCommands.length >= MAX_ADB_HISTORY)
       recentAdbCommands.shift()
@@ -109,18 +101,24 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     return result.stdout.trim()
   }
 
-  async function uiNodes(): Promise<AndroidNode[]> {
+  async function readUiSnapshot(): Promise<{ nodes: AndroidNode[], dumpError: string | null }> {
     const deviceUi = '/data/local/tmp/tipami-acceptance.xml'
     try {
-      await adb('shell', 'uiautomator', 'dump', deviceUi)
+      const dump = await runAdb(['shell', 'uiautomator', 'dump', deviceUi])
+      const check = isValidUiAutomatorDump(dump, deviceUi, artifactsDirectory)
+      if (!check.ok)
+        return { nodes: [], dumpError: check.reason }
       const xml = await adb('exec-out', 'cat', deviceUi)
-      return Array.from(xml.matchAll(/<node\s+([^>]+)>/g), ([, attributes]) =>
-        Object.fromEntries(Array.from(attributes!.matchAll(/([\w:-]+)="([^"]*)"/g), match => [match[1]!, match[2]!])),
-      )
+      return { nodes: parseAndroidUiNodes(xml), dumpError: null }
     }
-    catch {
-      return []
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { nodes: [], dumpError: redactAndroidDiagnosticText(message, artifactsDirectory) }
     }
+  }
+
+  async function uiNodes(): Promise<AndroidNode[]> {
+    return (await readUiSnapshot()).nodes
   }
 
   async function tapNode(node: AndroidNode) {
@@ -199,60 +197,24 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
 
   async function visibleInHorizontalRow(label: string, rowId: string, toward: 'start' | 'end') {
     const matches = matching(label)
-    let direction: 'start' | 'end' = toward
-    let remaining = 5
-    let reversed = false
-    let lastSignature = ''
+    const controller = createHorizontalScrollController(label, rowId, toward)
     return waitFor(async () => {
-      const nodes = await uiNodes()
-      const row = nodes.find(node => node['resource-id'] === rowId)
-      const bounds = row && visibleBounds(row)
-      const attempt: typeof horizontalScrollAttempts[number] = {
-        at: Date.now(), target: label, row: rowId, bounds: row?.bounds, visibleControls: [], outcome: 'missing row',
-      }
+      const { nodes, dumpError } = await readUiSnapshot()
+      const { found, swipe, attempt } = controller.step({ nodes, matches, dumpError })
       horizontalScrollAttempts.push(attempt)
-      if (!bounds)
-        return undefined
-      const [left, top, right, bottom] = bounds
-      const inRow = nodes.filter((node) => {
-        const frame = visibleBounds(node)
-        return Boolean(frame && frame[0] >= left && frame[2] <= right && frame[1] >= top && frame[3] <= bottom && node.enabled === 'true')
-      })
-      attempt.visibleControls = inRow.flatMap(node => node['resource-id'] ? [node['resource-id']] : [])
-      const button = inRow.find(matches)
-      if (button) {
-        attempt.outcome = 'found'
-        return button
+      if (found)
+        return found
+      if (swipe) {
+        const swipeArgs = ['shell', 'input', 'swipe', String(swipe.from), String(swipe.y), String(swipe.to), String(swipe.y), '350']
+        const result = await runAdb(swipeArgs)
+        attempt.gestureDurationMs = result.durationMs
+        assert.equal(
+          result.exitCode,
+          0,
+          `adb ${redactAdbArgs(swipeArgs, artifactsDirectory).join(' ')}: ${redactAndroidDiagnosticText(result.stderr || result.stdout, artifactsDirectory)}`,
+        )
       }
-      const signature = inRow.map(node => `${node['resource-id'] ?? ''}|${node.text ?? ''}|${node['content-desc'] ?? ''}|${node.bounds ?? ''}`).join(';')
-      if (lastSignature && signature === lastSignature) {
-        if (!reversed) {
-          direction = direction === 'end' ? 'start' : 'end'
-          reversed = true
-          remaining = 8
-          lastSignature = ''
-        }
-        else {
-          remaining = 0
-        }
-      }
-      else if (remaining === 0 && !reversed) {
-        direction = direction === 'end' ? 'start' : 'end'
-        reversed = true
-        remaining = 8
-        lastSignature = ''
-      }
-      attempt.outcome = 'waiting'
-      if (remaining > 0) {
-        attempt.outcome = direction === 'end' ? 'swipe end' : 'swipe start'
-        remaining--
-        lastSignature = signature
-        const leading = Math.round(left + (right - left) * 0.2)
-        const trailing = Math.round(right - (right - left) * 0.2)
-        const [from, to] = direction === 'end' ? [trailing, leading] : [leading, trailing]
-        const y = String(Math.round((top + bottom) / 2))
-        await adb('shell', 'input', 'swipe', String(from), y, String(to), y, '350')
-      }
+      return undefined
     }, 35_000, { label: `${label} in ${rowId}` })
   }
 
