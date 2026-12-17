@@ -31,23 +31,35 @@ try {
     const layout = await waitFor(() => cdp.evaluate<{
       viewport: number
       document: number
-      filters: number
-      filterContents: number
+      controls: { left: number, right: number, top: number, bottom: number, width: number, height: number, clipped: boolean, visible: boolean }[]
     } | null>(`(() => {
       const root = document.documentElement;
-      const filters = document.querySelector('#dine-out-showcase .overflow-x-auto:has(select)');
+      const filters = document.querySelector('#dine-out-showcase select')?.closest('label')?.parentElement;
       if (root?.lang !== ${JSON.stringify(locale)} || !filters || document.readyState !== 'complete' || document.fonts.status !== 'loaded')
         return null;
       return {
         viewport: root.clientWidth,
         document: root.scrollWidth,
-        filters: filters.clientWidth,
-        filterContents: filters.scrollWidth,
+        controls: Array.from(filters.querySelectorAll(':scope > button[aria-expanded], :scope > label:has(select)'), control => ({
+          ...control.getBoundingClientRect().toJSON(),
+          clipped: control.scrollWidth > control.clientWidth || control.scrollHeight > control.clientHeight,
+          visible: control.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        })),
       };
     })()`), 20_000, { label: `${locale} storefront and Dine out filters` })
     assert.equal(layout.viewport, width, `${locale} storefront uses the phone viewport`)
     assert.equal(layout.document, width, `${locale} storefront fits the phone viewport`)
-    assert.ok(layout.filterContents > layout.filters, `${locale} filters can still scroll within their own row`)
+    assert.equal(layout.controls.length, 3, `${locale} offers party, sort and cuisine controls`)
+    const rows = new Set(layout.controls.map(control => Math.round(control.top)))
+    assert.ok(rows.size > 1, `${locale} filters wrap onto separate lines`)
+    for (const [index, box] of layout.controls.entries()) {
+      assert.ok(box.visible && !box.clipped && box.left >= 0 && box.right <= width, `${locale} filter ${index} fits without clipping`)
+      assert.ok(box.width >= 44 && box.height >= 44, `${locale} filter ${index} has a 44px touch target`)
+      for (const other of layout.controls.slice(0, index)) {
+        assert.ok(box.left >= other.right || box.right <= other.left || box.top >= other.bottom || box.bottom <= other.top,
+          `${locale} filters do not overlap`)
+      }
+    }
     await waitFor(() => cdp.evaluate(`document.querySelector('.tonight-tabs [role=tab]')?.getAttribute('aria-selected') === 'true'`), 10_000, { label: `${locale} Home selects its first available Tonight tab` })
     await click(cdp, { selector: 'footer button.lang-option', text: theme })
     const toastClose = '.tipami-toast-stack .tipami-toast-close'
@@ -55,7 +67,7 @@ try {
     assert.equal(dismissLabel, close, `${locale} toast has a localized dismiss control`)
     await click(cdp, toastClose)
     await waitFor(() => cdp.evaluate(`!document.querySelector('${toastClose}')`), 3_000, { label: `${locale} toast was dismissed` })
-    console.log(`${locale} storefront fits ${width}px with independently scrollable Dine out filters.`)
+    console.log(`${locale} storefront fits ${width}px with wrapped Dine out filters.`)
   }
 
   const picker = '[data-testid="global-location-picker"]'

@@ -247,6 +247,7 @@ jobs:
           done
           bun tests/acceptance/storefront-discover-extended-search.ts
           bun tests/acceptance/storefront-cover-recovery.ts "$APP_URL"
+          bun tests/acceptance/storefront-narrow-layout.ts "$APP_URL"
           bun tests/acceptance/storefront-theme.ts "$APP_URL"
           bun tests/acceptance/storefront-language-switch.ts "$APP_URL"
           bun tests/acceptance/storefront-pickup.ts "$APP_URL"
