@@ -11,6 +11,7 @@ interface Attempt {
 }
 
 interface CatalogVisit {
+  coldStart?: boolean
   locale: AcceptanceLocale
   screen: CatalogScreen
   attempts: Attempt[]
@@ -29,6 +30,11 @@ export function createOfflineCatalogProbe() {
 
   return {
     evidence,
+    beginColdRecovery() {
+      assert.equal(evidence.length, 0, 'Cold launch must precede every connected visit')
+      active = { coldStart: true, locale: 'en', screen: 'home', attempts: [{ expectedStatus: 200, requests: [] }] }
+      evidence.push(active)
+    },
     begin(locale: AcceptanceLocale, screen: CatalogScreen) {
       assert.equal(active, undefined)
       active = { locale, screen, attempts: [{ expectedStatus: 503, requests: [] }] }
@@ -42,15 +48,17 @@ export function createOfflineCatalogProbe() {
     },
     async finish() {
       assert(active)
-      const { locale, screen, attempts } = active
+      const { locale, screen, attempts, coldStart } = active
       const final = attempts.at(-1)!
       await waitFor(() => final.requests.some(request => request.status === 200), 20_000, { label: 'Retry reaches the recovered catalog' })
-      assert.deepEqual(attempts.map(attempt => attempt.expectedStatus), [503, 503, 200])
+      assert.deepEqual(attempts.map(attempt => attempt.expectedStatus), coldStart ? [200] : [503, 503, 200])
       assert(attempts.every(attempt => attempt.requests.every(request => request.status === attempt.expectedStatus && request.language === locale)))
       const queries = [...new Set(attempts.flatMap(attempt => attempt.requests.map(request => request.query)))]
       assert.equal(queries.length, 1, 'Every retry preserves the original catalog query')
       if (screen === 'discover')
         assert(filteredPickup(new URLSearchParams(queries[0])), 'Discover keeps Wuppertal, pickup, and orderable-only')
+      if (coldStart)
+        console.log('Cold launch recovered the Home catalog via Retry after the app connection was restored.')
       active = undefined
     },
     matchingRequest(url: URL, request: Request) {
@@ -74,8 +82,10 @@ export function createOfflineCatalogProbe() {
     },
     verify(locales: readonly AcceptanceLocale[]) {
       assert.equal(active, undefined)
-      assert.deepEqual(evidence.map(({ locale, screen }) => [locale, screen]), locales.flatMap(locale => [[locale, 'home'], [locale, 'discover']]))
-      assert(evidence.every(visit => visit.attempts.length === 3))
+      assert(evidence[0]?.coldStart, 'Missing recovery from a disconnected launch')
+      const localized = evidence.slice(1)
+      assert.deepEqual(localized.map(({ locale, screen }) => [locale, screen]), locales.flatMap(locale => [[locale, 'home'], [locale, 'discover']]))
+      assert(localized.every(visit => visit.attempts.length === 3))
       return evidence
     },
   }

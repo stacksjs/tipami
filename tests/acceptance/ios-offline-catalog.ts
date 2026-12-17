@@ -11,6 +11,19 @@ export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
   const steps: SimulatorStep[] = []
   const checkpoints = new Map<string, () => void | Promise<void>>()
   const probe = createOfflineCatalogProbe()
+  // The app relay stays unbound until the first launch has shown its error.
+  const initial = acceptanceCopy('en')
+  steps.push(
+    { command: 'expectexact', text: initial.t('native.browse.load_failed'), seconds: 35 },
+    { command: 'labelid', id: 'native-home-retry', text: initial.t('common.retry') },
+    { command: 'shot', name: 'disconnected-launch' },
+    { command: 'exec', name: 'connect-catalog' },
+    { command: 'tapid', text: 'native-home-retry' },
+    { command: 'exec', name: 'cold-catalog-restored' },
+    { command: 'expectid', text: 'native-home-partner-card', seconds: 35 },
+    { command: 'absentid', text: 'native-home-retry' },
+  )
+  checkpoints.set('cold-catalog-restored', probe.finish)
   let previousLocale: AcceptanceLocale = 'en'
 
   for (const [index, locale] of locales.entries()) {
@@ -137,6 +150,7 @@ export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {
   return {
     steps,
     evidence: probe.evidence,
+    beginColdRecovery: probe.beginColdRecovery,
     menuEvidence: menuAttempts,
     async checkpoint(name: string) {
       const checkpoint = checkpoints.get(name)

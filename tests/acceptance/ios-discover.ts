@@ -177,10 +177,10 @@ const script = serializeSimulatorSteps([
 ])
 
 const upstreamTimeoutMs = 20_000
-const transport = Bun.serve({
+const transportOptions = {
   hostname: '127.0.0.1',
   port: 47229,
-  async fetch(request, server) {
+  async fetch(request: Request, server: Bun.Server<undefined>) {
     const incoming = new URL(request.url)
     if (courier?.refuse(incoming.pathname) || buyer?.refuse(incoming.pathname))
       return new Response(null, { status: 503 })
@@ -283,7 +283,8 @@ const transport = Bun.serve({
     }
     return result
   },
-})
+}
+let transport = offline ? undefined : Bun.serve(transportOptions)
 interface ControllerTiming {
   receivedAt: number
   bodyReadMs?: number
@@ -372,6 +373,12 @@ const controller = Bun.serve({
     if (url.pathname === '/exec') {
       const name = url.searchParams.get('name') ?? ''
       try {
+        if (name === 'connect-catalog' && offline) {
+          assert(!transport)
+          offline.beginColdRecovery()
+          transport = Bun.serve(transportOptions)
+          return new Response('ok')
+        }
         const journey = journeys.find(entry => entry.name === name)
         if (journey) {
           assert(!verified.has(name), 'Each journey must be verified once')
@@ -522,7 +529,7 @@ finally {
   buyer?.close()
   groupOrder?.close()
   controller.stop(true)
-  transport.stop(true)
+  transport?.stop(true)
   if (device)
     await Bun.spawn(['xcrun', 'simctl', 'shutdown', device], { signal: AbortSignal.timeout(20_000) }).exited
 }

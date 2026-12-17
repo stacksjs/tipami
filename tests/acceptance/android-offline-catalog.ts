@@ -236,8 +236,21 @@ async function verifyNarrowCards() {
 }
 
 try {
-  await device.adb('reverse', 'tcp:47227', `tcp:${transport.port}`)
   await device.adb('install', apk)
+  // No host listener is forwarded to the emulator on the initial launch.
+  assert.doesNotMatch(await device.adb('reverse', '--list'), /\btcp:47227\b/)
+  await device.adb('shell', 'am', 'start', '-W', '-n', `${packageName}/.MainActivity`)
+  const initial = acceptanceCopy('en')
+  await device.visible(initial.t('native.browse.load_failed'))
+  await device.visible(initial.t('common.retry'))
+  await device.screenshot('disconnected-launch')
+  probe.beginColdRecovery()
+  await device.adb('reverse', 'tcp:47227', `tcp:${transport.port}`)
+  await device.press('native-home-retry')
+  await probe.finish()
+  await device.visible('native-home-partner-card', 'down', false, undefined, undefined, 'native-home-scroll')
+  assert(!(await device.uiNodes()).some(node => node['resource-id'] === 'native-home-retry'))
+
   for (const locale of acceptanceLocales) {
     const copy = acceptanceCopy(locale)
     await selectLanguage(locale)
