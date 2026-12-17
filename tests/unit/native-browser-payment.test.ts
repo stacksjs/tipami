@@ -162,6 +162,10 @@ test.each([
   { name: 'other processing method', reply: { ok: true, processing: true }, expected: { paid: false, processing: true, refresh: false } },
   { name: 'empty confirmation', reply: null, expected: { paid: false, refresh: true } },
   { name: 'unconfirmed payment', reply: { ok: false }, expected: { paid: false, refresh: true } },
+  { name: 'canceled confirmation', reply: { ok: true, canceled: true }, expected: { paid: false, refresh: true } },
+  { name: 'payment form still open', reply: { ok: true, configured: true }, expected: { paid: false, refresh: true } },
+  { name: 'string paid flag', reply: { ok: true, paid: 'false' }, expected: { paid: false, refresh: true } },
+  { name: 'conflicting payment state', reply: { ok: true, paid: true, processing: true }, expected: { paid: false, refresh: true } },
   { name: 'invalid processing state', reply: { ok: true, processing: 'true' }, expected: { paid: false, refresh: true } },
 ])('reports the verified checkout state for $name when SEPA is offered', async ({ reply, expected }) => {
   const origin = 'https://native-payment.example.invalid'
@@ -275,6 +279,41 @@ test('an order change requires an explicit settled confirmation', async () => {
     ] as const) {
       Object.defineProperty(globalThis, 'fetch', { configurable: true, value: async () => response })
       expect(await confirmOrderChange(change)).toBe(paid)
+    }
+  }
+  finally {
+    for (const key of ['document', 'fetch']) {
+      if (previous[key])
+        Object.defineProperty(globalThis, key, previous[key])
+      else
+        Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
+
+test('payment setup rejects malformed and conflicting states for every checkout subject', async () => {
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  try {
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'X-CSRF-Token=fixture' } })
+    for (const subject of [12, { trackingCode: 'fixture', changeId: 'change' }, { nativeToken: 'fixture', nativeAttempt: 'attempt' }, { groupCode: 'fixture', shareUuid: 'share' }]) {
+      for (const data of [
+        'paid', {}, { configured: false }, { configured: false, reason: ' ' }, { paid: true }, { configured: 'false', paid: true },
+        { configured: false, paid: 'false' }, { configured: false, processing: 'true' },
+        { configured: true, paid: true }, { configured: true, processing: true },
+        { configured: false, paid: true, processing: true },
+        { configured: false, paid: true, canceled: true }, { configured: false, paid: true, ok: false },
+      ]) {
+        Object.defineProperty(globalThis, 'fetch', { configurable: true, value: async () => Response.json({ data }) })
+        await expect(loadOrderPayment(subject)).rejects.toThrow('Order payment is unavailable')
+      }
+      for (const data of [
+        { configured: false, paid: true, processing: false, canceled: false },
+        { configured: false, processing: true, sepaDebit: true },
+        { configured: false, reason: 'Payment unavailable' },
+      ]) {
+        Object.defineProperty(globalThis, 'fetch', { configurable: true, value: async () => Response.json({ data }) })
+        expect(await loadOrderPayment(subject)).toEqual(data)
+      }
     }
   }
   finally {

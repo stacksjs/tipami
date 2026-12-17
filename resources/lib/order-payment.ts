@@ -105,6 +105,16 @@ async function sendPayment(url: string, body?: unknown): Promise<Response> {
   return await send(url, body)
 }
 
+// Both setup and confirmation can return group-share state. A response
+// must describe at most one active state before it can drive a receipt.
+function validPaymentState(data: { configured?: unknown, paid?: unknown, processing?: unknown, canceled?: unknown, ok?: unknown }): boolean {
+  if (data.ok !== undefined && data.ok !== true)
+    return false
+  const states = [data.configured, data.paid, data.processing, data.canceled]
+  return states.every(flag => flag === undefined || typeof flag === 'boolean')
+    && states.filter(flag => flag === true).length <= 1
+}
+
 export async function loadOrderPayment(subject: PaymentSubject): Promise<PaymentSetup> {
   const response = typeof subject === 'number'
     ? await sendPayment(`/api/payment/${subject}/intent`)
@@ -114,9 +124,12 @@ export async function loadOrderPayment(subject: PaymentSubject): Promise<Payment
         ? await sendPayment(groupCardPath(subject), {})
         : await sendPayment(`${changePath(subject)}/pay`)
   const payload = await response.json().catch(() => null) as { data?: PaymentSetup } | null
-  if (!response.ok || !payload?.data)
+  const setup = payload?.data
+  if (!response.ok || typeof setup?.configured !== 'boolean' || !validPaymentState(setup))
     throw new Error('Order payment is unavailable')
-  return payload.data
+  if (!setup.configured && !setup.paid && !setup.processing && !(typeof setup.reason === 'string' && setup.reason.trim()))
+    throw new Error('Order payment is unavailable')
+  return setup
 }
 
 function pendingPayment(sepaDebit: unknown): OrderPaymentConfirmation {
@@ -128,11 +141,11 @@ async function readConfirmation(response: Response): Promise<OrderPaymentConfirm
     return null
   const body = await response.json().catch(() => null)
   const data = body?.data
-  if (data?.ok !== true)
+  if (data?.ok !== true || !validPaymentState(data) || data.configured === true || data.canceled === true)
     return null
   if (data.processing === true)
     return pendingPayment(data.sepaDebit)
-  if ((data.processing !== undefined && data.processing !== false) || data.paid === false)
+  if (data.paid === false)
     return null
   return { paid: true, refresh: false }
 }
