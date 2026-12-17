@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { reconcileAbandonedGroupCards } from '../../app/Actions/Order/group-abandonment'
+import { reconcileAbandonedGroupCards, unplacedGroupPayments } from '../../app/Actions/Order/group-abandonment'
 import { runMarketplaceHousekeeping } from '../../app/Actions/Maintenance/housekeeping'
 import {
   GROUP_LIFETIME_MS,
@@ -439,6 +439,9 @@ describe('checking a group out', () => {
       metadata: request.metadata, clientSecret: 'private',
     })
     expect(await prepareGroupCard(code, share.uuid, ANA, provider)).toMatchObject({ state: 'ready' })
+    const [started] = await unplacedGroupPayments()
+    expect(started).toMatchObject({ paidCents: 0, pendingCards: 1, state: 'waiting' })
+    expect(Object.keys(started!).sort()).toEqual(['businessName', 'currency', 'groupId', 'paidCents', 'pendingCards', 'placeBy', 'state'])
     expect((await runMarketplaceHousekeeping()).expiredGroupOrders).toBe(0)
     database.connection().query("UPDATE group_orders SET created_at = '2020-01-01' WHERE code = ?").run(code)
     expect((await runMarketplaceHousekeeping()).expiredGroupOrders).toBe(1)
@@ -463,9 +466,11 @@ describe('checking a group out', () => {
     }
     expect(await reconcileAbandonedGroupCards({ ...cards, retrieve: async () => ({ ...intent, metadata: {} }) })).toMatchObject({ unresolved: 1 })
     expect(refunds).toBe(0)
+    expect(await unplacedGroupPayments()).toEqual([{ ...started, state: 'cancelled' }])
     expect(await reconcileAbandonedGroupCards(cards)).toEqual({ cancelled: 0, refunded: 1, unresolved: 0 })
     expect(await reconcileAbandonedGroupCards(cards)).toEqual({ cancelled: 0, refunded: 0, unresolved: 0 })
     expect(refunds).toBe(1)
+    expect(await unplacedGroupPayments()).toEqual([])
     expect(await myGroupCheckout(code, ANA)).toMatchObject({ data: { receipt: { refundedCents: share.amountCents } } })
     expect(await markGroupSharePaid(code, share.uuid, intent.id, ANA, async () => ({ ...intent, amountReceived: intent.amount }))).toMatchObject({ ok: false, status: 409 })
   })
@@ -485,8 +490,11 @@ describe('checking a group out', () => {
       latest_charge: { created: 1700000000, livemode: false, disputed: false, amount_refunded: share.amountCents, amount_captured: share.amountCents },
     }
     expect((await markGroupSharePaid(code, share.uuid, intent.id, ANA, async () => ({ ...intent, amountReceived: intent.amount }))).ok).toBe(true)
-    sql.query("UPDATE group_orders SET created_at = '2020-01-01' WHERE code = ?").run(code)
+    expect(await unplacedGroupPayments()).toMatchObject([{ groupId: group.id, paidCents: share.amountCents, state: 'waiting' }])
+    sql.query("UPDATE group_checkouts SET checkout = json_set(checkout, '$.placeBy', '2020-01-01T00:00:00.000Z') WHERE group_order_id = ?").run(group.id)
+    expect(await unplacedGroupPayments()).toMatchObject([{ groupId: group.id, paidCents: share.amountCents, state: 'expired' }])
     await runMarketplaceHousekeeping()
+    expect(await unplacedGroupPayments()).toMatchObject([{ groupId: group.id, paidCents: share.amountCents, state: 'cancelled' }])
     const refund = { id: 're_existing', payment_intent: intent.id, amount: intent.amount, currency: intent.currency, status: 'succeeded', metadata }
     let writes = 0
     const cards = {
@@ -602,6 +610,7 @@ describe('checking a group out', () => {
     if (!split.ok)
       throw new Error(split.reason)
     const { shares, totalCents } = split.summary
+    expect(await unplacedGroupPayments()).toEqual([])
     const group = database.connection().query('SELECT id FROM group_orders WHERE code = ?').get(code) as { id: number }
     const verify = async (id: string) => {
       const share = shares.find(s => id === 'pi_' + s.id)!
@@ -616,6 +625,7 @@ describe('checking a group out', () => {
     }
     expect((await placePaidGroupOrder(code, ANA, verify)).ok).toBe(false)
     expect((await placePaidGroupOrder(code, HOST, async id => id === 'pi_' + shares[1]!.id ? null : verify(id))).ok).toBe(false)
+    expect(await unplacedGroupPayments()).toMatchObject([{ groupId: group.id, paidCents: totalCents, state: 'ready', pendingCards: 0 }])
     const changePrice = database.connection().query('UPDATE products SET price = ? WHERE id = ?')
     changePrice.run(1300, dish)
     expect((await placePaidGroupOrder(code, HOST, verify)).ok).toBe(false)
@@ -625,6 +635,7 @@ describe('checking a group out', () => {
     const [one, two] = await Promise.all([placePaidGroupOrder(code, HOST, verify), placePaidGroupOrder(code, HOST, verify)])
     if (!one.ok || !two.ok)
       throw new Error('Both attempts must resolve to the same placed order')
+    expect(await unplacedGroupPayments()).toEqual([])
     expect(two.orderId).toBe(one.orderId)
     expect(two.trackingToken).toBe(one.trackingToken)
     expect([one.replayed, two.replayed].filter(Boolean)).toHaveLength(1)

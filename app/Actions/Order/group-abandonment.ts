@@ -135,3 +135,35 @@ export async function reconcileAbandonedGroupCards(provider?: Cards) {
   }
   return summary
 }
+
+// A paid group can have no order number yet. Never return the invitation,
+// checkout JSON, diner identities or provider references to the dashboard.
+export async function unplacedGroupPayments() {
+  return await db.unsafe(`
+    SELECT g.id AS groupId, b.name AS businessName, s.currency,
+      json_extract(c.checkout, '$.placeBy') AS placeBy,
+      SUM(CASE WHEN s.status = 'paid' THEN s.amount_cents ELSE 0 END) AS paidCents,
+      COUNT(*) FILTER (WHERE s.status = 'pending' AND s.stripe_payment_intent_id IS NOT NULL) AS pendingCards,
+      CASE WHEN g.status = 'cancelled' THEN 'cancelled'
+           WHEN julianday(json_extract(c.checkout, '$.placeBy')) < julianday('now') THEN 'expired'
+           WHEN COUNT(*) FILTER (WHERE s.status != 'paid') = 0 THEN 'ready'
+           ELSE 'waiting' END AS state
+    FROM group_orders g
+    JOIN businesses b ON b.id = g.business_id
+    JOIN group_checkouts c ON c.group_order_id = g.id
+    JOIN group_order_shares s ON s.group_order_id = g.id
+    WHERE g.payment_mode = 'split' AND g.status IN ('locked', 'cancelled')
+      AND NOT EXISTS (SELECT 1 FROM orders WHERE group_order_id = g.id)
+    GROUP BY g.id, s.currency
+    HAVING paidCents > 0 OR pendingCards > 0
+    ORDER BY g.status = 'cancelled' DESC, placeBy, g.id
+  `).execute() as Array<{
+    groupId: number
+    businessName: string
+    currency: string
+    placeBy: string
+    paidCents: number
+    pendingCards: number
+    state: 'cancelled' | 'expired' | 'ready' | 'waiting'
+  }>
+}

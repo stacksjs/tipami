@@ -65,6 +65,7 @@ import { claims, decideClaim, searchClaimableBusinesses, submitClaim, submitNewB
 import { confirmDeliveryAddress } from '../app/Actions/Customer/address-confirmation'
 import { addressesFor, removeAddress, saveAddress } from '../app/Actions/Customer/addresses'
 import { confirmPayment, nativeOrderPayment, paymentNotice, preparePayment } from '../app/Actions/Payment/checkout'
+import { unplacedGroupPayments } from '../app/Actions/Order/group-abandonment'
 import { prepareGroupCard } from '../app/Actions/Order/group-split'
 import { sandboxKeys } from '../app/Actions/Payment/sandbox'
 import { readNativeGroupPayment, readNativePayment, signNativePayment } from '../app/Actions/Payment/native-handoff'
@@ -2360,6 +2361,14 @@ route.get('/admin/farm-box-holds', async (request) => {
     return refuse(viewer)
 
   return Response.json({ data: await marketplacePackingHolds() }, { headers: { 'Cache-Control': 'private, no-store' } })
+})
+
+route.get('/admin/unplaced-group-payments', async (request: any) => {
+  const viewer = await viewerOf(request)
+  if (!can(viewer, 'payments.review'))
+    return refuse(viewer)
+
+  return Response.json({ data: await unplacedGroupPayments() }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 route.get('/admin/cancellation-payments', async (request: any) => {

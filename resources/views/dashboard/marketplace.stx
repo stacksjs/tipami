@@ -460,7 +460,7 @@ defineClientPayload({ operationLabels, showListingConnect })
 
   <section :if="active() === 'deliveryIssues' && !failure() && !loading()" class="mt-7" aria-labelledby="marketplace-delivery-issues">
     <h2 id="marketplace-delivery-issues" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.delivery_issues') }}</h2>
-    <div :if="handovers().length" class="mt-3 border-amber-200 border rounded-xl divide-amber-200 divide-y dark:border-amber-900 dark:divide-amber-900">
+    <div :if="handovers().length" class="mt-3 border border-amber-200 divide-amber-200 divide-y rounded-xl dark:border-amber-900 dark:divide-amber-900">
       <article :for="handover in handovers()" x-cloak class="p-4">
         <h3 class="font-medium text-gray-900 dark:text-white">{{ handover.businessName }} · {{ labels.orderReference.replace('{id}', String(handover.orderId)) }}</h3>
         <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.handover_locked') }}</p>
@@ -665,6 +665,30 @@ defineClientPayload({ operationLabels, showListingConnect })
         </div>
       </article>
     </div>
+    <section aria-labelledby="marketplace-group-payments" class="mt-6">
+      <h3 id="marketplace-group-payments" class="font-semibold text-gray-900 dark:text-white">{{ t('marketplace.groups_title') }}</h3>
+      <p :if="paymentPanels().groups === 'loading'" role="status" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
+      <div :if="paymentPanels().groups === 'unavailable'" class="flex flex-wrap gap-2 items-center mt-3">
+        <p id="marketplace-groups-error" role="alert" class="text-red-800 text-sm dark:text-red-200">{{ t('marketplace.groups_error') }}</p>
+        <button type="button" class="{{ secondaryActionButton }}" aria-describedby="marketplace-groups-error" @click="retryPaymentPanel('groups')">{{ t('common.retry') }}</button>
+      </div>
+      <p :if="paymentPanels().groups === 'ready' && !groupPayments().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.groups_empty') }}</p>
+      <div :if="paymentPanels().groups === 'ready' && groupPayments().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
+        <article :for="group in groupPayments()" :key="group.groupId" :data-group-payment="group.groupId" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
+          <div class="min-w-0">
+            <h4 class="break-words font-medium text-gray-900 dark:text-white">{{ group.businessName }} · {{ t('marketplace.groups_number') }} #{{ group.groupId }}</h4>
+            <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.groups_deadline') }} <time :datetime="group.placeBy">{{ issueTime(group.placeBy) }}</time></p>
+            <p :if="group.state === 'waiting'" class="mt-1 text-sm">{{ t('marketplace.groups_waiting') }}</p>
+            <p :if="group.state === 'ready'" class="mt-1 text-sm">{{ t('marketplace.groups_ready') }}</p>
+            <p :if="group.state === 'expired' || group.state === 'cancelled'" class="mt-1 font-medium text-amber-900 text-sm dark:text-amber-200">{{ t('marketplace.groups_checking') }}</p>
+          </div>
+          <div class="tabular-nums text-sm">
+            <p :if="group.paidCents > 0" class="font-semibold text-gray-900 dark:text-white">{{ t('marketplace.groups_paid') }} {{ amount(group.paidCents, group.currency) }}</p>
+            <p :if="group.pendingCards > 0" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.groups_pending') }} {{ group.pendingCards }}</p>
+          </div>
+        </article>
+      </div>
+    </section>
     <h3 class="mt-6 font-semibold text-gray-900 dark:text-white">{{ t('dine_refunds.operations_title') }}</h3>
     <p :if="paymentPanels().dineIn === 'loading'" role="status" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
     <div :if="paymentPanels().dineIn === 'unavailable'" class="flex flex-wrap gap-2 items-center mt-3">
@@ -1235,6 +1259,7 @@ import type { DeliveryIssue } from '../../../app/Actions/Delivery/issues'
 import type { marketplaceDineRefunds } from '../../../app/Actions/Dine/refunds'
 import type { Balance, Statement } from '../../../app/Actions/Money/statements'
 import type { openAdminOrderIssues } from '../../../app/Actions/Order/issues'
+import type { unplacedGroupPayments } from '../../../app/Actions/Order/group-abandonment'
 import type { cancellationPaymentForOrder, cancellationPayments } from '../../../app/Actions/Order/cancel'
 import type { CancellationRefundEvidence } from '../../../app/Actions/Order/refund'
 import type { SupportRefundSettlement } from '../../../app/Actions/Order/support-refund-settlement'
@@ -1258,6 +1283,7 @@ type MergePreview = NonNullable<Awaited<ReturnType<typeof mergeCandidates>>['dat
 type MergeCard = MergePreview['source']
 type InvitationLink = NonNullable<Awaited<ReturnType<typeof courierInvitationLink>>>
 type SupportIssue = Awaited<ReturnType<typeof openAdminOrderIssues>>[number]
+type GroupPayment = Awaited<ReturnType<typeof unplacedGroupPayments>>[number]
 type PaymentCheck = Awaited<ReturnType<typeof cancellationPayments>>[number]
 type CancellationLookup = NonNullable<Awaited<ReturnType<typeof cancellationPaymentForOrder>>>
 type TransferBalance = Awaited<ReturnType<typeof connectTransferBalance>>
@@ -1322,6 +1348,7 @@ const canManageMarket = state(false)
 const handovers = state<LockedHandover[]>([])
 const canRecover = state(false)
 const deliveryIssues = state<DeliveryIssue[]>([])
+const groupPayments = state<GroupPayment[]>([])
 const paymentReview = state<PaymentCheck[]>([])
 const cancellationOrderParam = derived(() => active() === 'paymentReview' ? searchParams.get('orderId') : undefined)
 const cancellationOrderEdit = state<string | null>(null)
@@ -1329,7 +1356,7 @@ const cancellationOrderDraft = derived(() => cancellationOrderEdit() ?? cancella
 const cancellationLookup = state<{ state: 'loading' | 'invalid' | 'missing' | 'unavailable' | 'ready', data?: CancellationLookup } | null>(null)
 const foundCancellation = derived(() => cancellationLookup()?.data ?? null)
 let cancellationLookupRequest: AbortController | undefined
-const loadingPaymentPanels = { cancellations: 'loading', dineIn: 'loading', wallet: 'loading', destination: 'loading', balance: 'loading' } as const
+const loadingPaymentPanels = { groups: 'loading', cancellations: 'loading', dineIn: 'loading', wallet: 'loading', destination: 'loading', balance: 'loading' } as const
 type PaymentPanel = keyof typeof loadingPaymentPanels
 const paymentPanelNames = Object.keys(loadingPaymentPanels) as PaymentPanel[]
 const paymentPanels = state<Record<PaymentPanel, 'loading' | 'ready' | 'unavailable'>>(loadingPaymentPanels)
@@ -1791,6 +1818,9 @@ async function loadPaymentPanel(panel: PaymentPanel, controller: AbortController
           if (openEvidence && !data.some(check => check.id === openEvidence.id && check.paymentState === 'review'))
             clearCancellationRefund()
         })
+        break
+      case 'groups':
+        await read<GroupPayment[]>('/api/admin/unplaced-group-payments', data => groupPayments.set(data))
         break
       case 'dineIn':
         await read<DineRefund[]>('/api/admin/dine-refunds', data => dineRefunds.set(data))

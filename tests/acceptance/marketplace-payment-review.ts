@@ -193,6 +193,23 @@ try {
             return Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }));
           return Promise.resolve(Response.json({ data: [{ orderId: 456, businessName: 'Fixture Cafe', amountCents: 1950, currency: 'usd' }] }));
         }
+        if (url.pathname === '/api/admin/unplaced-group-payments') {
+          lookup.groupReads = (lookup.groupReads || 0) + 1;
+          if (lookup.groupReads === 1)
+            return Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }));
+          if (lookup.groupReads > 2) {
+            return request(resource, options).then(response => {
+              lookup.groupStatus = response.status;
+              lookup.groupCache = response.headers.get('cache-control');
+              return response;
+            });
+          }
+          const shared = { businessName: 'Fixture Bistro', placeBy: '2026-12-18T12:37:46.000Z', currency: 'eur' };
+          return Promise.resolve(Response.json({ data: [
+            { ...shared, groupId: 12, state: 'ready', paidCents: 2577, pendingCards: 0 },
+            { ...shared, groupId: 13, state: 'cancelled', paidCents: 0, pendingCards: 1 },
+          ] }));
+        }
         if (url.pathname === '/api/admin/cancellation-payments') {
           return Promise.resolve(Response.json({ data: [{ id: 321, orderId: 654, businessName: 'Fixture Cafe', source: 'kitchen', paymentState: 'review', totalCents: 1950, currency: 'usd' }] }));
         }
@@ -262,6 +279,18 @@ try {
   const hasText = (selector: string, text: string) => cdp.evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent.includes(${JSON.stringify(text)})`)
   await waitFor(() => hasText(`${destination} [role=alert]`, 'Card settlements could not be loaded'), 10_000)
   await waitFor(() => hasText(wallet, 'All merchant transfers are up to date'), 10_000)
+  const groups = 'section[aria-labelledby=marketplace-group-payments]'
+  await waitFor(() => hasText(`${groups} [role=alert]`, 'Could not load group payments'), 10_000)
+  await click(cdp, { selector: `${groups} button`, text: 'Try again' })
+  await waitFor(() => cdp.evaluate(`(() => {
+    const paid = document.querySelector('[data-group-payment="12"]');
+    const pending = document.querySelector('[data-group-payment="13"]');
+    return paid?.innerText.includes('All shares paid') && paid.innerText.includes('25.77')
+      && paid.querySelector('time')?.dateTime === '2026-12-18T12:37:46.000Z'
+      && pending?.innerText.includes('Unconfirmed cards 1') && pending.innerText.includes('Group closed')
+      && !pending.innerText.includes('Paid') && paid.getBoundingClientRect().right <= innerWidth;
+  })()`), 10_000, { label: 'Narrow Payment Review distinguishes paid groups from unsettled cards' })
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.calls'), 1, 'Group retry preserves the order lookup')
   const walletReads = await cdp.evaluate<number>('window.paymentReviewFixture.walletReads')
   const retryFits = await waitFor(() => cdp.evaluate(`(() => {
     const control = document.querySelector('${destination} button');
@@ -291,6 +320,12 @@ try {
 
   await click(cdp, { selector: `${review} button`, text: 'Refresh' })
   await waitFor(() => cdp.evaluate('window.paymentReviewFixture.calls === 2'), 10_000, { label: 'Refresh retries the unavailable lookup' })
+  await waitFor(() => cdp.evaluate(`(() => {
+    const panel = document.querySelector('${groups}');
+    return window.paymentReviewFixture.groupStatus === 200 &&
+      window.paymentReviewFixture.groupCache === 'private, no-store' &&
+      (panel?.querySelector('article')?.getClientRects().length || panel?.innerText.includes('No payments awaiting a group order.'));
+  })()`), 15_000, { label: 'Refresh loads the private group queue from the authorized dashboard API' })
   await click(cdp, { selector: `${review} form button`, text: 'Clear search' })
   await waitFor(() => cdp.evaluate(`
     window.paymentReviewFixture.aborted === 1 &&
@@ -417,6 +452,8 @@ try {
     assert.deepEqual(actualLabels, labels, `Marketplace labels in ${locale}`)
     await verifyQueueSearch(locale === 'de' ? 'Zahlungsprüfung' : locale === 'nl' ? 'Betalingscontrole' : 'Payment review')
     await verifyQueueSearch(locale === 'de' ? 'Kurierabdeckung' : locale === 'nl' ? 'Koeriersdekking' : 'Courier coverage')
+    await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=paymentReview&locale=${locale}` })
+    await waitFor(() => hasText('#marketplace-group-payments', locale === 'de' ? 'Gruppenzahlungen vor der Bestellung' : locale === 'nl' ? 'Groepsbetalingen vóór het bestellen' : 'Group payments before placement'), 10_000)
   }
   assert.deepEqual(recordSearches, [], 'Operator navigation does not query admin-only records')
   console.log('Marketplace sidebar labels match the operator’s English, German, or Dutch locale.')

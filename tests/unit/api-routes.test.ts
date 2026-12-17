@@ -868,6 +868,7 @@ describe('what is closed to a stranger', () => {
     ['POST', '/admin/delivery-issues/1/retry'],
     ['POST', '/admin/delivery-issues/1/cancel'],
     ['POST', '/admin/delivery-issues/1/retry-refund'],
+    ['GET', '/admin/unplaced-group-payments'],
     ['GET', '/admin/cancellation-payments'],
     ['GET', '/admin/cancellation-payments/by-order/1'],
     ['GET', '/admin/cancellation-payments/1/refund-evidence'],
@@ -1784,6 +1785,12 @@ describe('what a signed-in stranger still may not do', () => {
 
     const operations = { authorization: `Bearer ${await signIn(['admin'])}` }
     const cancellationQueue = '/admin/cancellation-payments'
+    const groups = '/admin/unplaced-group-payments'
+    expect((await get(groups, buyer)).status).toBe(403)
+    const groupResponse = await route.handleRequest(new Request(`http://localhost${groups}`, { headers: operations }))
+    expect(groupResponse.status).toBe(200)
+    expect(groupResponse.headers.get('cache-control')).toBe('private, no-store')
+    expect((await groupResponse.json()).data).toEqual([])
     const lookup = `${cancellationQueue}/by-order`
     expect((await get(`${lookup}/${orders[1]}`, buyer)).status).toBe(403)
     expect((await get(`${lookup}/0`, operations)).status).toBe(404)
