@@ -104,3 +104,18 @@ test('identifies browser updates without retaining paths, intent details or inst
   expect(snapshot).toEqual({ version: '124.0.6367.219', versionCode: 636721933, updatedAt: '2026-12-15 23:23:05' })
   expect(chromePackageSnapshot('versionName=123.4#private\nlastUpdateTime=invalid')).toEqual({})
 })
+
+test('returning to the restaurant requires the paid share receipt before continuing', async () => {
+  const { verifyNativePaymentReturn } = await import('../acceptance/android-payment-diagnostics')
+  const restaurant = { chromeOnScreen: false, placeOnScreen: true, paidReceiptOnScreen: false }
+  let reads = 0
+  const receipt = async () => { reads++ }
+  expect(await verifyNativePaymentReturn(restaurant)).toBe(false)
+  expect(await verifyNativePaymentReturn({ ...restaurant, chromeOnScreen: true }, receipt)).toBe(false)
+  expect(await verifyNativePaymentReturn({ ...restaurant, placeOnScreen: false }, receipt)).toBe(false)
+  expect(reads).toBe(0)
+  await expect(verifyNativePaymentReturn(restaurant, async () => { throw new Error('Wrong share') })).rejects.toThrow('Wrong share')
+  expect(await verifyNativePaymentReturn(restaurant, receipt)).toBe(true)
+  expect(reads).toBe(1)
+  expect(await verifyNativePaymentReturn({ ...restaurant, placeOnScreen: false, paidReceiptOnScreen: true })).toBe(true)
+})

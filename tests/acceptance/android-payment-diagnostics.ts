@@ -117,3 +117,18 @@ export function chromePackageSnapshot(details: string) {
     ...(updatedAt && { updatedAt }),
   }
 }
+
+/** A restored restaurant can open above the bill. Only its own paid receipt proves the return. */
+export async function verifyNativePaymentReturn(
+  state: { chromeOnScreen: boolean, placeOnScreen: boolean, paidReceiptOnScreen: boolean },
+  guestReceipt?: () => Promise<unknown>,
+): Promise<boolean> {
+  if (state.chromeOnScreen)
+    return false
+  if (!guestReceipt)
+    return state.paidReceiptOnScreen
+  if (!state.placeOnScreen)
+    return false
+  await guestReceipt()
+  return true
+}

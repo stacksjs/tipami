@@ -8,7 +8,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { buyerSchedule, confirmation, dish, restaurant, reviewBuyerCheckout, slug } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
-import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePackageSnapshot, chromePageKind, chromeProcessKills, redactCheckoutAlert } from './android-payment-diagnostics'
+import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePackageSnapshot, chromePageKind, chromeProcessKills, redactCheckoutAlert, verifyNativePaymentReturn } from './android-payment-diagnostics'
 import { guestTotal } from './group-order-fixture'
 import { createHostedGroup, groupFundingCard, waitForGroupSettlement } from './hosted-group'
 
@@ -279,6 +279,11 @@ try {
   const returnLabel = 'Return to Tipami'
   const receiptAction = group ? 'native-share-receipt' : 'native-checkout-track-order'
 
+  const guestReceipt = group
+    ? () => device.visible('Paid · ' + group.shareUuid.slice(0, 8), 'down', false, undefined,
+        node => node.package === packageName && node['resource-id'] === receiptAction, 'native-place-scroll')
+    : undefined
+
   async function returnFromPayment(destination: 'receipt' | 'tracking'): Promise<number | undefined> {
     // The confirmation page opens Tipami automatically when Chrome allows
     // the navigation. Some browser builds leave the manual link on screen.
@@ -537,6 +542,7 @@ try {
       chromeOnScreen: nodes.some(node => node.package === 'com.android.chrome'),
       returnLinkExposed: nodes.some(node => node.package === 'com.android.chrome'
         && (node.text === returnLabel || node['content-desc'] === returnLabel)),
+      placeOnScreen: nativeIds.has('native-place-scroll'),
       paidReceiptOnScreen: nativeIds.has(group ? 'native-place-scroll' : 'native-checkout-scroll') && nativeIds.has(receiptAction),
       homeOrderCardOnScreen: nativeIds.has('native-home-active-order'),
     }
@@ -736,13 +742,13 @@ try {
       else
         await submitBank(true)
       await waitFor(async () => {
-        if (await read<boolean>(page, paidInTestMode).catch(() => false))
+        const paid = await read<boolean>(page, paidInTestMode).catch(() => undefined)
+        if (paid)
           return true
-        if (!frame) {
-          // The app can reopen before Chrome exposes the bank's return page.
-          const state = await returnState()
-          return state.paidReceiptOnScreen
-        }
+        // A bank redirect or a closed card tab can return to the app before
+        // the debugger observes the confirmation page.
+        if (!frame || paid === undefined)
+          return verifyNativePaymentReturn(await returnState(), guestReceipt)
         return false
       }, 70_000, { label: 'The sandbox payment reaches the browser confirmation or the native receipt' })
       confirmedPayment = true
@@ -806,8 +812,7 @@ try {
   }
 
   if (group) {
-    const guestReceipt = () => device.visible('Paid · ' + group.shareUuid.slice(0, 8), 'down', false, undefined,
-      node => node['resource-id'] === receiptAction, 'native-place-scroll')
+    assert(guestReceipt)
     await guestReceipt()
     await group.verify('verify-guest-receipt')
     assert.equal(await fixtureOrder(), undefined)
