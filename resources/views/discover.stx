@@ -693,7 +693,7 @@ const discoverClientStrings = JSON.stringify({
                     </div>
                     <div :if="card.hasActivePromo || card.localsRecommended || card.activeSurplusCount > 0 || matchesTaste(card)" class="flex flex-wrap gap-1.5 mt-2">
                       <span :if="card.hasActivePromo" class="inline-flex gap-1 items-center px-2 py-0.5 font-semibold text-[11.5px] rounded-full web-bg-mint-soft web-text-mint-ink">
-                        <i class="h-3 w-3 i-hugeicons-discount-tag-02" aria-hidden="true"></i>
+                        <i class="h-3 w-3 i-hugeicons-discount-tag-01" aria-hidden="true"></i>
                         <span>{{ t('filters_ux.deal_badge') }}</span>
                       </span>
                       <span :if="card.localsRecommended" class="locals-seal">

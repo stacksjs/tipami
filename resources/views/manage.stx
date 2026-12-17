@@ -241,7 +241,7 @@ const canonicalPath = '/manage'
                 {{ t('studio.home_kitchen_studio') }}
               </a>
               <a :if="season()" href="#farm-season" class="storefront-cta-small storefront-secondary">
-                <i class="h-4 w-4 i-hugeicons-leaf-01" aria-hidden="true"></i>
+                <i class="h-4 w-4 i-hugeicons-plant-01" aria-hidden="true"></i>
                 {{ t('season.title') }}
               </a>
               <a :if="view()?.business?.offersDineIn" href="#table-setup" class="storefront-cta-small storefront-secondary">

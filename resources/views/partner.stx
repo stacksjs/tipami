@@ -47,7 +47,7 @@ const acts = [
       },
       {
         name: t('season.title'),
-        icon: 'i-hugeicons-leaf-01',
+        icon: 'i-hugeicons-plant-01',
         detail: t('shares.lede'),
         href: `${partnerPrefix}/shares`,
       },

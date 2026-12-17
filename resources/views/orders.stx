@@ -232,7 +232,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                       :aria-label="star + ' stars'"
                       @mouseenter="setStarHover(order.id, star)"
                       @click="submitQuickRating(order, star)"
-                    >★</button>
+                    ><i class="h-5 w-5 i-hugeicons-star" aria-hidden="true"></i></button>
                   </div>
                 </div>
 

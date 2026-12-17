@@ -46,7 +46,7 @@ const isFarm = derived(() => kind() === 'farm')
 const isHomeKitchen = derived(() => kind() === 'home_kitchen')
 const webRoleIcon = derived(() => {
   if (isFarm())
-    return 'i-hugeicons-leaf-01'
+    return 'i-hugeicons-plant-01'
   if (isHomeKitchen())
     return 'i-hugeicons-pot-01'
   return 'i-hugeicons-store-01'

@@ -2301,7 +2301,7 @@ html::view-transition-group(stx-content) {
   border-radius: .75rem;
   font-size: 2.25rem;
   line-height: 1;
-  color: var(--line-strong, color-mix(in srgb, var(--ink) 22%, transparent));
+  color: color-mix(in srgb, var(--ink-soft) 55%, transparent);
   cursor: pointer;
   transition: color 150ms ease, transform 120ms ease;
 }
@@ -6758,7 +6758,7 @@ select.checkout-input,
   border-radius: .5rem;
   font-size: 1.55rem;
   line-height: 1;
-  color: var(--line-strong);
+  color: color-mix(in srgb, var(--ink-soft) 55%, transparent);
   cursor: pointer;
   transition: transform 160ms var(--ease-out), color 160ms var(--ease-out);
 }
@@ -7464,11 +7464,22 @@ body {
   border: 0;
 }
 
+select.account-input,
+select.checkout-input,
+.storefront-select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+}
+
 .storefront-header-select::picker-icon,
 .discover-select select::picker-icon,
 .discover-sort select::picker-icon,
 .home-market select::picker-icon,
-.pill select::picker-icon {
+.pill select::picker-icon,
+select.account-input::picker-icon,
+select.checkout-input::picker-icon,
+.storefront-select::picker-icon {
   display: none;
 }
 

@@ -627,14 +627,14 @@ function menuAnchor(name: string): string {
 
                             <div
                               :if="qtyOf({{ item.id }}) > 0"
-                              class="flex gap-1 items-center p-1 rounded-full web-bg-paper-sunken web-bordered-panel"
+                              class="flex gap-1 items-center p-1 rounded-full web-bg-paper-sunken web-bordered-control"
                             >
                               <button
                                 @click="removeOne({{ item.id }})"
-                                class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-paper web-bordered-panel web-text-ink"
+                                class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-paper web-bordered-control web-shadow-rest web-text-ink"
                                 aria-label="{{ t('cart.remove_one') }} {{ item.name }}"
                               >
-                                <i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i>
+                                <i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i>
                               </button>
 
                               <span class="w-6 font-semibold tabular-nums text-[14px] text-center web-text-ink" :text="qtyOf({{ item.id }})"></span>
@@ -645,7 +645,7 @@ function menuAnchor(name: string): string {
                                 class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-ink web-text-paper"
                                 aria-label="{{ t('cart.add_one') }} {{ item.name }}"
                               >
-                                <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
+                                <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
                               </button>
                             </div>
                           </div>
@@ -1036,9 +1036,9 @@ function menuAnchor(name: string): string {
                     @click="setComposer('rating', star)"
                     :aria-label="starLabel(star)"
                     :aria-pressed="star <= composer().rating ? 'true' : 'false'"
-                    class="h-11 w-11 leading-none text-[22px] duration-500 transition-transform hover:scale-110"
-                    :class="star <= composer().rating ? 'web-text-accent' : 'web-text-line'"
-                  >★</button>
+                    class="inline-flex items-center justify-center h-11 w-11 duration-500 transition-transform hover:scale-110"
+                    :class="star <= composer().rating ? 'web-text-action' : 'opacity-45 web-text-ink-soft'"
+                  ><i class="h-6 w-6 i-hugeicons-star" aria-hidden="true"></i></button>
                 </div>
 
                 <label for="review-name" class="block mt-4 font-medium text-sm">{{ t('place.form_name') }}</label>
@@ -2182,7 +2182,7 @@ function menuAnchor(name: string): string {
               </span>
             </li>
             <li :if="checkout().fulfilment !== 'delivery'" class="flex gap-3 items-start py-4">
-              <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-store-01" aria-hidden="true"></i>
+              <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
               <span>
                 <span class="block font-medium">{{ t('order.pickup') }}</span>
                 <span class="block text-[14px] web-text-ink-soft">{{ vm.name }}</span>
@@ -2193,7 +2193,7 @@ function menuAnchor(name: string): string {
               <span class="font-medium tabular-nums">{{ timeLabel() }}</span>
             </li>
             <li class="flex gap-3 items-start py-4">
-              <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-shopping-bag-01" aria-hidden="true"></i>
+              <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-shopping-basket-01" aria-hidden="true"></i>
               <span class="flex-1 min-w-0">
                 <span class="block font-medium">{{ vm.name }}</span>
                 <span :for="line in checkoutLines()" x-cloak class="flex gap-3 mt-1 text-[14px] web-text-ink-soft">

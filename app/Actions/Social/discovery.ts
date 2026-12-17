@@ -700,7 +700,7 @@ export async function searchHubData(options: {
     { id: 'bakery', label: 'Bakery and Pastries', query: '', type: 'bakery', icon: 'bread-01', count: countByType.get('bakery') ?? 0 },
     { id: 'grocery', label: 'Grocery and Market', query: '', type: 'grocery', icon: 'shopping-basket-01', count: countByType.get('grocery') ?? 0 },
     { id: 'farm', label: 'Farms and Produce', query: '', type: 'farm', icon: 'plant-01', count: countByType.get('farm') ?? 0 },
-    { id: 'home_kitchen', label: 'Home Kitchens', query: '', type: 'home_kitchen', icon: 'dish-01', count: countByType.get('home_kitchen') ?? 0 },
+    { id: 'home_kitchen', label: 'Home Kitchens', query: '', type: 'home_kitchen', icon: 'pot-01', count: countByType.get('home_kitchen') ?? 0 },
     { id: 'bars', label: 'Wine and Bars', query: '', type: 'bar', icon: 'drink', count: countByType.get('bar') ?? 0 },
   ]
 
