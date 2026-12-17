@@ -107,10 +107,18 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
   }> = []
   let afterFailure: (() => Promise<void>) | undefined
 
+  // Both samples belong to the same installation after relaunch. Locate it
+  // while foregrounded so the background interval only measures recording.
+  let recordingDirectory: string | undefined
   async function record(phase: 'foreground' | 'background') {
     const target = phase === 'foreground' ? foreground : background
-    const container = await simctl('get_app_container', bundleId, 'data')
-    const dir = join(container, 'Library/Application Support')
+    if (phase === 'foreground') {
+      const container = await simctl('get_app_container', bundleId, 'data')
+      assert(container.startsWith('/'), 'Expected the installed app data directory')
+      recordingDirectory = join(container, 'Library/Application Support')
+    }
+    const dir = recordingDirectory
+    assert(dir, 'The foreground check must locate the recording before backgrounding')
     const started = performance.now()
     let observations = 0
     async function sample() {
