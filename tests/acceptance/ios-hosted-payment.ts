@@ -187,6 +187,7 @@ const steps: SimulatorStep[] = group?.steps ?? [
   ...press('native-track-change-confirm'),
   ...openSheet('first-tip'),
   { command: 'expect', text: 'Card number', seconds: 35 },
+  { command: 'tree', name: 'first-tip-tree' },
   { command: 'tapid', text: 'Close' },
   { command: 'expectexact', text: `Tip for your courier · ${tipAmount}`, seconds: 30 },
   { command: 'exec', name: 'verify-unpaid-tip' },
@@ -292,6 +293,8 @@ let lastScrollFailure: ScrollFailureDiagnostic | null = null
 let lastConsentFailure: SystemConsentFailureDiagnostic | null = null
 const snapshotNames = new Set([
   'initial-payment-tree.txt',
+  'first-tip-tree.txt',
+  'group-payment-tree.txt',
   'resumed-tip-tree.txt',
   'failed-assertion-tree.txt',
   'failed-system-tree.txt',

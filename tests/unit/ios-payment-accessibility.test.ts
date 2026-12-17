@@ -50,6 +50,45 @@ test('iOS payment diagnostics distinguish exposed Stripe inputs from the surroun
     expect(serialized).not.toContain(secret)
 })
 
+test('payment dismissal reports exact Close identifiers in tree order without exposing browser content', () => {
+  const report = reportPaymentAccessibility(`
+    Window (Main), 0x0
+      Button, 0x1, {{12, 56}, {44, 44}}, identifier: 'Close', label: 'Dismiss sheet'
+      Button, 0x2, label: 'Close'
+      WebView, 0x3, value: 'https://tipami.org/payment/native#private'
+        WebView, 0x4
+          Button, 0x5, {{280, 300}, {36, 36}}, identifier: 'Close', value: 'secret'
+        Other, 0x6, identifier: 'Close', label: 'private widget'
+      Button, 0x7, identifier: 'CloseOrder'
+      Button, 0x8, identifier: 'Close', label: 'secret'
+  `)
+  expect(report.closeTargets).toEqual([
+    { inWebView: false, button: true, frame: { x: 12, y: 56, width: 44, height: 44, minY: 56, maxY: 100 } },
+    { inWebView: true, button: true, frame: { x: 280, y: 300, width: 36, height: 36, minY: 300, maxY: 336 } },
+    { inWebView: true, button: false, frame: null },
+    { inWebView: false, button: true, frame: null },
+  ])
+  expect(JSON.stringify(report)).not.toMatch(/private|secret|Dismiss sheet|0x5/)
+  expect(reportPaymentAccessibility('Button, 0x1, label: \'Close\'').closeTargets).toEqual([])
+})
+
+test('browser loading indicators stay distinct from payment form progress', () => {
+  const report = reportPaymentAccessibility(`
+    Other, 0x0
+      ProgressIndicator, 0x1, label: 'https://tipami.org/payment/native#private'
+      WebView, 0x2
+        ProgressIndicator, 0x3, value: 'secret'
+      Button, 0x4, label: 'Stop loading'
+  `)
+  expect(report.outsideWebView).toEqual({ progressIndicator: true, stopButton: true })
+  expect(JSON.stringify(report)).not.toMatch(/private|secret/)
+  expect(reportPaymentAccessibility(`
+    WebView, 0x2
+      ProgressIndicator, 0x3
+      Button, 0x4, label: 'Stop loading'
+  `).outsideWebView).toEqual({ progressIndicator: false, stopButton: false })
+})
+
 test('iOS payment diagnostics can represent a rendered checkout whose editable fields are missing', () => {
   const report = reportPaymentAccessibility(`
     WebView, 0x1

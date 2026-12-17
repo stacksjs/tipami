@@ -29,6 +29,7 @@ export async function hostedGroup(origin: string, slot: string, note: string, fi
     { command: 'expectid', text: 'native-share-total', seconds: 35 },
     { command: 'labelid', id: 'native-share-total', text: guestTotal },
     ...pay,
+    { command: 'tree', name: 'group-payment-tree' },
     { command: 'tapid', text: 'Close' },
     { command: 'expectid', text: 'native-share-cancel', seconds: 35 },
     { command: 'scrollto', text: 'native-share-cancel' },

@@ -199,6 +199,10 @@ export function reportPaymentAccessibility(snapshot: string) {
   const labels: Record<string, boolean> = Object.fromEntries(paymentLabels.map(label => [label, false]))
   const fieldAttributes: Partial<Record<keyof typeof fieldNames, Set<string>>> = {}
   const editableRolesInWebViews: Record<string, number> = {}
+  // Craft tapid resolves the first exact identifier in the app hierarchy.
+  // Preserve candidate order, including native controls outside the web view.
+  const closeTargets: Array<{ inWebView: boolean, button: boolean, frame: AccessibilityRect | null }> = []
+  const outsideWebView = { progressIndicator: false, stopButton: false }
   let webViewCount = 0
   let webViewIndent: number | undefined
 
@@ -214,8 +218,15 @@ export function reportPaymentAccessibility(snapshot: string) {
       webViewCount++
       webViewIndent ??= indent
     }
-    if (webViewIndent === undefined)
+    if (identifierPattern.exec(line)?.[1] === 'Close')
+      closeTargets.push({ inWebView: webViewIndent !== undefined, button: role === 'Button', frame: parseFrameFromLine(line) })
+    if (webViewIndent === undefined) {
+      if (role === 'ProgressIndicator')
+        outsideWebView.progressIndicator = true
+      if (role === 'Button' && /, label: 'Stop loading'(?=,|$)/i.test(line))
+        outsideWebView.stopButton = true
       continue
+    }
     if (editableRoles.includes(role))
       editableRolesInWebViews[role] = (editableRolesInWebViews[role] ?? 0) + 1
     for (const attribute of line.matchAll(/, (label|identifier|placeholderValue|value): '([^']*)'/g)) {
@@ -235,6 +246,8 @@ export function reportPaymentAccessibility(snapshot: string) {
 
   return {
     webViewCount,
+    closeTargets,
+    outsideWebView,
     labels,
     editableRolesInWebViews,
     fieldAttributes: Object.fromEntries(Object.entries(fieldAttributes).map(([field, attributes]) => [field, [...attributes].sort()])),
