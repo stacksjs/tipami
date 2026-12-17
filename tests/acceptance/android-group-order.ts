@@ -1,8 +1,20 @@
+import type {
+  AndroidGroupOrderDiagnostics,
+  AndroidGroupOrderPhase,
+  AndroidGroupOrderStage,
+  GroupRefreshObservation,
+} from './android-group-order-diagnostics'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { slug } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
+import {
+  buildAndroidGroupOrderDiagnostics,
+  sanitizeScrollGestures,
+  summarizeAndroidPlaceScreenPosition,
+  summarizeGroupRefreshPayload,
+} from './android-group-order-diagnostics'
 import { guestTotal, prepareGroupOrderFixture } from './group-order-fixture'
 
 const [apk, , artifacts] = Bun.argv.slice(2)
@@ -11,6 +23,15 @@ assert(apk && artifacts && sdk, 'Supply the QA APK, seeded database, artifact di
 const origin = Bun.env.APP_URL ?? 'http://localhost:47227'
 const fixture = await prepareGroupOrderFixture(origin)
 const device = await startAndroidDevice(sdk, artifacts)
+
+const startedAt = performance.now()
+let phase: AndroidGroupOrderPhase = 'before-split'
+let stage: AndroidGroupOrderStage = 'first-invitation'
+let initialBillVerified = false
+let postRestartVerified = false
+let pidBeforeRestart = ''
+const groupRefreshes: GroupRefreshObservation[] = []
+const checkpoints: AndroidGroupOrderDiagnostics['checkpoints'] = {}
 
 const relay = Bun.serve({
   hostname: '127.0.0.1',
@@ -22,6 +43,10 @@ const relay = Bun.serve({
       headers.delete(name)
     headers.set('accept-encoding', 'identity')
     server.timeout(request, 21)
+    const endpoint = fixture.classifyEndpoint(pathname)
+    const requestStarted = performance.now()
+    const requestPhase = phase
+    const requestStage = stage
     const response = await fetch(new URL(pathname + search, origin), {
       method: request.method,
       headers,
@@ -29,6 +54,25 @@ const relay = Bun.serve({
       redirect: 'manual',
       signal: AbortSignal.timeout(20_000),
     })
+    if (endpoint) {
+      let summary = {}
+      try {
+        const body = await response.clone().json()
+        summary = summarizeGroupRefreshPayload(endpoint, body)
+      }
+      catch {}
+      groupRefreshes.push({
+        atMs: Math.round(performance.now() - startedAt),
+        phase: requestPhase,
+        stage: requestStage,
+        endpoint,
+        method: request.method,
+        status: response.status,
+        ok: response.ok,
+        elapsedMs: Math.round(performance.now() - requestStarted),
+        ...summary,
+      })
+    }
     await fixture.observe(pathname, request.method, response, () => server.timeout(request, 90))
     return response
   },
@@ -49,35 +93,105 @@ async function join(guest: string) {
   await device.visible(`Adding as ${guest}`, 'down', false, undefined, undefined, 'native-place-scroll')
 }
 
+async function currentProcessState(): Promise<AndroidGroupOrderDiagnostics['process']> {
+  if (!pidBeforeRestart)
+    return 'unknown'
+  const after = await device.adb('shell', 'pidof', packageName).catch(() => '')
+  if (!after)
+    return 'stopped'
+  return after === pidBeforeRestart ? 'same' : 'restarted'
+}
+
 try {
   await device.adb('reverse', 'tcp:47227', `tcp:${relay.port}`)
   await device.adb('install', apk)
+  stage = 'first-invitation'
   await openInvitation(fixture.first)
   await join(fixture.first.guest)
   await fixture.holdFirstRefresh()
+  stage = 'second-invitation'
   await openInvitation(fixture.second)
   await fixture.releaseFirstRefresh()
   await join(fixture.second.guest)
   await device.visible(incoming(fixture.second.host))
+  stage = 'add-dish'
   await device.press(fixture.menuAction, 'down', 'native-place-scroll')
   await device.press('native-dish-add-cta')
   await device.screenshot('second-group-order')
+  stage = 'split-bill'
   await fixture.splitBill()
+  checkpoints.afterSplit = summarizeAndroidPlaceScreenPosition(await device.uiNodes(), guestTotal)
+
+  // Initial guest-share check before force-stopping the installed app.
+  phase = 'initial-bill'
+  stage = 'initial-guest-share'
   await device.visible(guestTotal, 'up', false, undefined, undefined, 'native-place-scroll')
+  stage = 'initial-pay-my-share'
   await device.visible('Pay my share', 'down', false, undefined, undefined, 'native-place-scroll')
+  initialBillVerified = true
+  checkpoints.afterInitialBill = summarizeAndroidPlaceScreenPosition(await device.uiNodes(), guestTotal)
+
+  // Post-restart check: verify the exact guest amount survives process termination.
+  phase = 'post-restart'
+  stage = 'restart-reopen'
+  pidBeforeRestart = await device.adb('shell', 'pidof', packageName).catch(() => '')
   await device.adb('shell', 'am', 'force-stop', packageName)
   await device.open('places/' + slug)
+  checkpoints.afterRestartOpen = summarizeAndroidPlaceScreenPosition(await device.uiNodes(), guestTotal)
+  stage = 'post-restart-guest-share'
   await device.visible(guestTotal, 'down', false, undefined, undefined, 'native-place-scroll')
+  stage = 'post-restart-pay-my-share'
   await device.visible('Pay my share', 'down', true, undefined, undefined, 'native-place-scroll')
+  postRestartVerified = true
+
+  phase = 'verify'
+  stage = 'verify'
   const evidence = await fixture.verify()
+  const diagnostics = buildAndroidGroupOrderDiagnostics({
+    phase,
+    stage,
+    initialBillVerified,
+    postRestartVerified,
+    process: await currentProcessState(),
+    checkpoints,
+    groupRefreshes,
+    scrollGestures: sanitizeScrollGestures(device.scrollGestures, guestTotal),
+  })
   await device.screenshot('private-guest-bill')
-  await Bun.write(resolve(artifacts, 'group-order.json'), JSON.stringify(evidence, null, 2))
+  await Bun.write(resolve(artifacts, 'group-order.json'), JSON.stringify({ ...evidence, diagnostics }, null, 2))
   console.log('Android joined a second group during an earlier refresh and added one dish to the second group only.')
 }
 catch (error) {
   await device.screenshot('failed-group-order').catch(() => {})
-  await Bun.write(resolve(artifacts, 'failed-group-order-ui.json'), JSON.stringify(await device.uiNodes(), null, 2))
-  throw error
+  const failureNodes = await device.uiNodes().catch(() => [])
+  checkpoints.onFailure = summarizeAndroidPlaceScreenPosition(failureNodes, guestTotal)
+  const diagnostics = buildAndroidGroupOrderDiagnostics({
+    phase,
+    stage,
+    initialBillVerified,
+    postRestartVerified,
+    process: await currentProcessState(),
+    checkpoints,
+    groupRefreshes,
+    scrollGestures: sanitizeScrollGestures(device.scrollGestures, guestTotal),
+  })
+  await Bun.write(resolve(artifacts, 'failed-group-order-ui.json'), JSON.stringify(failureNodes, null, 2))
+  await Bun.write(resolve(artifacts, 'failed-group-order-diagnostics.json'), JSON.stringify(diagnostics, null, 2))
+  console.error('Android group order failed', {
+    phase,
+    stage,
+    initialBillVerified,
+    postRestartVerified,
+    process: diagnostics.process,
+    positionBand: checkpoints.onFailure.positionBand,
+    groupBannerVisible: checkpoints.onFailure.groupBannerVisible,
+    shareTotalVisible: checkpoints.onFailure.shareTotalVisible,
+    shareTotalMatchesExpected: checkpoints.onFailure.shareTotalMatchesExpected,
+    payMyShareVisible: checkpoints.onFailure.payMyShareVisible,
+    recentGroupRefreshes: diagnostics.groupRefreshes.slice(-5),
+  })
+  const message = error instanceof Error ? error.message : String(error)
+  throw new Error(`[${phase}/${stage}] ${message}`, { cause: error })
 }
 finally {
   fixture.close()

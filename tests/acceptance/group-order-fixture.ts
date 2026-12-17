@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
 import { createNativeApi } from '../../resources/functions/native-api'
 import { buyerSchedule, dish, slug } from './android-checkout'
+import { classifyGroupRefreshEndpoint } from './android-group-order-diagnostics'
 
 // One of three equal portions, with a third of the service fee and €3 tip.
 export const guestTotal = 'Your share · €8.59'
@@ -70,6 +71,9 @@ export async function prepareGroupOrderFixture(origin: string) {
     second: { link: second.link, host: second.host, guest: second.guest },
     productId,
     menuAction: `native-menu-item-action-${productId}`,
+    classifyEndpoint(pathname: string) {
+      return classifyGroupRefreshEndpoint(pathname, first.path, second.path)
+    },
     async observe(path: string, method: string, response: Response, extendRelayTimeout: () => void) {
       if (path === second.path + '/split/mine' && method === 'GET' && response.ok)
         guestBill = (await response.clone().json()).data
