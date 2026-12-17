@@ -656,17 +656,9 @@ async function seedAccounts(businessIds: Record<string, number>): Promise<{ acco
       await syncTeamMemberCount(teamId)
     }
 
-    /* And a customer carries the orders this browser has already placed. */
-    if (account.role === 'customer') {
-      const customer = await db.selectFrom('customers').select(['id']).executeTakeFirst() as { id: number } | undefined
-
-      if (customer) {
-        await db.updateTable('customers')
-          .set({ user_id: userId } as never)
-          .where('id', '=', Number(customer.id))
-          .execute()
-      }
-    }
+    // Guest orders belong to their visitor until that browser signs in.
+    if (account.role === 'customer' && !await customerForBuyer(undefined, userId, account.name))
+      throw new Error('Could not create the demo buyer profile.')
   }
 
   return { accounts, teams }

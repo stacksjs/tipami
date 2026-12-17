@@ -10,6 +10,15 @@ assert.equal(site.hostname, '127.0.0.1')
 assert.equal(process.env.APP_ENV, 'development')
 assert(process.env.RUNNER_TEMP && process.env.DB_DATABASE_PATH?.startsWith(process.env.RUNNER_TEMP + '/'))
 using database = new Database(process.env.DB_DATABASE_PATH, { readonly: true })
+// Signing in as the demo buyer must never claim a seeded visitor's delivery.
+const account = database.query(`
+  SELECT c.id FROM users u JOIN customers c ON c.user_id = u.id
+  WHERE u.email = 'customer@tipami.test' AND c.email = 'account-' || u.id || '@demo.tipami.invalid'
+`).get()
+assert(account, 'The demo buyer has a dedicated customer profile')
+assert.equal(database.query(`
+  SELECT 1 FROM customers WHERE email LIKE 'visitor-%@demo.tipami.invalid' AND user_id IS NOT NULL
+`).get(), null, 'Seeded guest profiles stay independent of signed-in accounts')
 const order = database.query<{ id: number, email: string, code: string, buyer: string }, []>(`
   SELECT o.id, u.email, o.tracking_token AS code, b.email AS buyer
   FROM couriers c JOIN users u ON u.id = c.user_id
