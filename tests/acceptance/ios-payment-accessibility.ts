@@ -18,6 +18,26 @@ const fieldNames = {
 }
 
 const editableRoles = ['TextField', 'SecureTextField', 'TextView']
+const safariErrorPatterns = {
+  cannotOpenPage: /Safari can['’]t open the page/i,
+  serverStoppedResponding: /server (?:where this page is located )?(?:is not|stopped) responding/i,
+  serverNotFound: /server cannot be found/i,
+  networkConnectionLost: /network connection was lost/i,
+  timedOut: /request timed out/i,
+  secureConnectionFailed: /secure connection to the server/i,
+} as const
+
+export type SafariErrorIndicators = Record<keyof typeof safariErrorPatterns, boolean>
+
+export type HostedPaymentSurfaceState =
+  | 'safari-server-error'
+  | 'card-fields-ready'
+  | 'card-fields-missing'
+  | 'webview-loading-before-labels'
+  | 'webview-empty-before-labels'
+  | 'payment-shell-loading'
+  | 'no-webview'
+
 const framePattern = /\{\{(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\},\s*\{(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\}\}/
 const identifierPattern = /, identifier: '([^']*)'/
 const nativeIdPattern = /^native-[a-zA-Z0-9:._-]+$/
@@ -203,6 +223,14 @@ export function reportPaymentAccessibility(snapshot: string) {
   // Preserve candidate order, including native controls outside the web view.
   const closeTargets: Array<{ inWebView: boolean, button: boolean, frame: AccessibilityRect | null }> = []
   const outsideWebView = { progressIndicator: false, stopButton: false }
+  const safariErrorIndicators: SafariErrorIndicators = {
+    cannotOpenPage: false,
+    serverStoppedResponding: false,
+    serverNotFound: false,
+    networkConnectionLost: false,
+    timedOut: false,
+    secureConnectionFailed: false,
+  }
   let webViewCount = 0
   let webViewIndent: number | undefined
 
@@ -225,6 +253,15 @@ export function reportPaymentAccessibility(snapshot: string) {
         outsideWebView.progressIndicator = true
       if (role === 'Button' && /, label: 'Stop loading'(?=,|$)/i.test(line))
         outsideWebView.stopButton = true
+      if (role === 'StaticText') {
+        for (const attribute of line.matchAll(/, (label|value): '([^']*)'/g)) {
+          const text = attribute[2]!
+          for (const [key, pattern] of Object.entries(safariErrorPatterns) as Array<[keyof SafariErrorIndicators, RegExp]>) {
+            if (pattern.test(text))
+              safariErrorIndicators[key] = true
+          }
+        }
+      }
       continue
     }
     if (editableRoles.includes(role))
@@ -232,6 +269,12 @@ export function reportPaymentAccessibility(snapshot: string) {
     for (const attribute of line.matchAll(/, (label|identifier|placeholderValue|value): '([^']*)'/g)) {
       const name = attribute[1]!
       const value = attribute[2]!
+      if (name === 'label' || name === 'value') {
+        for (const [key, pattern] of Object.entries(safariErrorPatterns) as Array<[keyof SafariErrorIndicators, RegExp]>) {
+          if (pattern.test(value))
+            safariErrorIndicators[key] = true
+        }
+      }
       if (name === 'label' && Object.hasOwn(labels, value))
         labels[value] = true
       if (!editableRoles.includes(role))
@@ -244,8 +287,27 @@ export function reportPaymentAccessibility(snapshot: string) {
     }
   }
 
+  const hasSafariError = Object.values(safariErrorIndicators).some(Boolean)
+  const hasAnyPaymentLabel = Object.values(labels).some(Boolean)
+  const hasCardField = Boolean(labels['Card number'] || fieldAttributes.cardNumber?.size)
+  const surfaceState: HostedPaymentSurfaceState = hasSafariError
+    ? 'safari-server-error'
+    : labels['Stripe test mode'] && hasCardField
+      ? 'card-fields-ready'
+      : labels['Stripe test mode']
+        ? 'card-fields-missing'
+        : labels['Setting up payment…']
+          ? 'payment-shell-loading'
+          : webViewCount === 0
+            ? 'no-webview'
+            : !hasAnyPaymentLabel && (outsideWebView.progressIndicator || outsideWebView.stopButton)
+              ? 'webview-loading-before-labels'
+              : 'webview-empty-before-labels'
+
   return {
     webViewCount,
+    surfaceState,
+    safariErrorIndicators,
     closeTargets,
     outsideWebView,
     labels,
