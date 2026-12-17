@@ -87,18 +87,29 @@ test('public app links are optional, platform specific, and survive the deployme
 test('advance SEPA checkout requires a dedicated Connect configuration and order settlement', () => {
   const regular = 'TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION'
   const advance = 'TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION'
+  const wero = 'TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION'
   const connect = { TIPAMI_STRIPE_CONNECT_ENABLED: 'true', [regular]: 'pmc_regular' }
   const enabled = { ...connect, [advance]: 'pmc_advance', STRIPE_ORDER_WEBHOOK_SECRET: 'whsec_fixture' }
+  const withWero = { ...enabled, [wero]: 'pmc_wero' }
 
   expect(eurCheckoutEnvironment({})).toEqual([])
   expect(eurCheckoutEnvironment(connect)).toEqual([`${regular}=pmc_regular`])
   expect(eurCheckoutEnvironment(enabled)).toEqual([`${regular}=pmc_regular`, `${advance}=pmc_advance`])
+  expect(eurCheckoutEnvironment(withWero)).toEqual([`${regular}=pmc_regular`, `${advance}=pmc_advance`, `${wero}=pmc_wero`])
+  expect(eurCheckoutEnvironment({ ...connect, [wero]: 'pmc_wero', STRIPE_ORDER_WEBHOOK_SECRET: 'whsec_fixture' })).toEqual([
+    `${regular}=pmc_regular`,
+    `${wero}=pmc_wero`,
+  ])
   expect(() => eurCheckoutEnvironment({ ...connect, [advance]: 'pmc_advance' })).toThrow('webhook')
+  expect(() => eurCheckoutEnvironment({ ...connect, [wero]: 'pmc_wero' })).toThrow('webhook')
   expect(() => eurCheckoutEnvironment({ ...enabled, [advance]: 'pmc_regular' })).toThrow('separate')
+  expect(() => eurCheckoutEnvironment({ ...withWero, [wero]: 'pmc_regular' })).toThrow('separate')
+  expect(() => eurCheckoutEnvironment({ ...withWero, [wero]: 'pmc_advance' })).toThrow('separate')
   expect(() => eurCheckoutEnvironment({ ...enabled, TIPAMI_STRIPE_CONNECT_ENABLED: 'false' })).toThrow('Connect')
-  for (const key of [regular, advance]) {
+  expect(() => eurCheckoutEnvironment({ ...withWero, TIPAMI_STRIPE_CONNECT_ENABLED: 'false' })).toThrow('Connect')
+  for (const key of [regular, advance, wero]) {
     for (const invalid of ['other', 'pmc_', 'pmc_test\nAPP_ENV=local'])
-      expect(() => eurCheckoutEnvironment({ ...enabled, [key]: invalid })).toThrow('configuration ID')
+      expect(() => eurCheckoutEnvironment({ ...withWero, [key]: invalid })).toThrow('configuration ID')
   }
 })
 

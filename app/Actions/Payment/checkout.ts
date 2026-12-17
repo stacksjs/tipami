@@ -8,9 +8,9 @@ import { reconcileLateCancellationPayment } from '../Order/cancel'
 import { isSepaAdvanceEligible } from '../Order/order-times'
 import { publishTrackingChange } from '../Order/tracking-stream'
 import { customerIdsForBuyer } from '../Visitor/identity'
-import { destinationIsReady } from './merchant-connect'
-import type { OrderConnectPayment, ReadConnectFunds } from './order-connect'
-import { claimConnectIntent, connectFee, connectIntentMatches, isDestinationChargePlan, isWalletTransferPlan, orderConnectPayment, readStripeConnectFunds, recordConnectFunds, verifyConnectFunds, walletTransferGroup } from './order-connect'
+import { destinationEligibility, destinationIsReady } from './merchant-connect'
+import type { OrderConnectPayment, ReadConnectFunds, SettlementMerchant } from './order-connect'
+import { claimConnectIntent, connectFee, connectIntentMatches, isDestinationChargePlan, isWalletTransferPlan, orderConnectPayment, readStripeConnectFunds, recordConnectFunds, usesConnectedSettlement, verifyConnectFunds, walletTransferGroup } from './order-connect'
 import { sandboxKeys } from './sandbox'
 import { queueWalletTransfer } from './wallet-transfer'
 
@@ -38,6 +38,7 @@ export interface PaymentSetup {
   paymentPreference?: 'card' | 'wallet'
   bankRedirect?: boolean
   bankDeclined?: boolean
+  wero?: boolean
   sepaDebit?: boolean
   bankFailed?: boolean
   processing?: boolean
@@ -66,7 +67,7 @@ type CheckoutOrder = {
   revision?: number
 }
 type CheckoutIntent = Pick<Stripe.PaymentIntent, 'id' | 'livemode' | 'amount' | 'amount_received' | 'currency' | 'metadata' | 'status' | 'client_secret'>
-  & Partial<Pick<Stripe.PaymentIntent, 'transfer_data' | 'application_fee_amount' | 'latest_charge' | 'transfer_group' | 'payment_method_types' | 'payment_method'>>
+  & Partial<Pick<Stripe.PaymentIntent, 'transfer_data' | 'application_fee_amount' | 'latest_charge' | 'transfer_group' | 'payment_method_types' | 'payment_method' | 'on_behalf_of'>>
   & { last_payment_error?: { code?: string, payment_method?: { type: string } | null } | null }
 type CheckedFunds = Awaited<ReturnType<typeof verifyConnectFunds>>
 type CheckoutPayment = { transaction_id: string | null, status: string, amount: number, currency: string }
@@ -74,11 +75,30 @@ type Confirmation = { ok: true, processing?: true, sepaDebit?: true } | { ok: fa
 
 export interface CheckoutProvider {
   publishableKey: string
-  create: (order: CheckoutOrder, plan?: OrderConnectPayment, options?: { sepaEligible?: boolean }) => Promise<CheckoutIntent>
+  create: (order: CheckoutOrder, plan?: OrderConnectPayment, options?: { sepaEligible?: boolean, weroEligible?: boolean }) => Promise<CheckoutIntent>
   retrieve: (id: string) => Promise<CheckoutIntent>
   excludeMethods?: (id: string, methods: string[]) => Promise<CheckoutIntent>
   destinationReady?: typeof destinationIsReady
+  destinationEligibility?: typeof destinationEligibility
   connectFunds?: ReadConnectFunds
+}
+
+export function isOrderWeroEligible(
+  order: Pick<CheckoutOrder, 'currency' | 'checkout_wallet_cents' | 'order_type'>,
+  plan: OrderConnectPayment | undefined,
+  merchantWeroEligible = false,
+  weroConfiguration = env.TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION,
+): boolean {
+  if (order.currency.toLowerCase() !== 'eur' || order.checkout_wallet_cents > 0)
+    return false
+  if (order.order_type !== 'PICKUP' && order.order_type !== 'DELIVERY')
+    return false
+  if (!plan || !isDestinationChargePlan(plan))
+    return false
+  // Once an intent was started, retries must preserve the persisted settlement choice.
+  if (plan.settlement_merchant)
+    return plan.settlement_merchant === 'connected'
+  return Boolean(weroConfiguration) && merchantWeroEligible
 }
 
 export function isOrderSepaEligible(
@@ -93,6 +113,8 @@ export function isOrderSepaEligible(
     return false
   if (plan && !isDestinationChargePlan(plan))
     return false
+  if (usesConnectedSettlement(plan))
+    return false
   return isSepaAdvanceEligible(order.scheduled_for, now)
 }
 
@@ -102,7 +124,15 @@ export function connectCheckoutMethods(
   euroConfiguration?: string,
   sepaConfiguration?: string,
   sepaEligible = false,
+  weroConfiguration?: string,
+  weroEligible = false,
 ): Pick<Stripe.PaymentIntentCreateParams, 'allowed_payment_method_types' | 'payment_method_configuration'> {
+  // Standalone Wero settles on behalf of an eligible connected EUR merchant and
+  // uses its dedicated payment method configuration so platform-settled orders
+  // never advertise Wero implicitly.
+  if (destinationCharge && currency.toLowerCase() === 'eur' && weroEligible && weroConfiguration)
+    return { payment_method_configuration: weroConfiguration }
+
   // SEPA Direct Debit requires an advance fulfilment slot (>= 6 business days)
   // and its own payment method configuration so short-lead checkouts never expose it.
   if (destinationCharge && currency.toLowerCase() === 'eur' && sepaEligible && sepaConfiguration)
@@ -122,11 +152,17 @@ function processingSepaDebit(intent: CheckoutIntent): boolean {
   return intent.status === 'processing' && typeof method === 'object' && method?.type === 'sepa_debit'
 }
 
-function unsupportedCheckoutMethods(intent: CheckoutIntent, allowSepa = false): string[] {
+function unsupportedCheckoutMethods(intent: CheckoutIntent, allowSepa = false, allowWero = false): string[] {
   if (intent.status !== 'requires_payment_method' && intent.status !== 'requires_confirmation')
     return []
   const supported = intent.currency === 'eur'
-    ? (allowSepa ? ['card', 'link', 'ideal', 'sepa_debit'] : ['card', 'link', 'ideal'])
+    ? [
+        'card',
+        'link',
+        'ideal',
+        ...(allowSepa ? ['sepa_debit'] : []),
+        ...(allowWero ? ['wero'] : []),
+      ]
     : ['card', 'link']
   return intent.payment_method_types?.filter(method => !supported.includes(method)) ?? []
 }
@@ -154,9 +190,15 @@ async function stripeSandbox(): Promise<CheckoutProvider | { reason: string }> {
               env.TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION,
               env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION,
               options?.sepaEligible === true,
+              env.TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION,
+              options?.weroEligible === true,
             ),
             ...(isDestinationChargePlan(plan)
-              ? destinationPaymentIntentParams(plan.total_cents, { destination: plan.stripe_account_id, feeCents: connectFee(plan) })
+              ? destinationPaymentIntentParams(plan.total_cents, {
+                  destination: plan.stripe_account_id,
+                  feeCents: connectFee(plan),
+                  onBehalfOf: usesConnectedSettlement(plan),
+                })
               : { transfer_group: walletTransferGroup(plan.uuid!) }),
           }
         : { automatic_payment_methods: { enabled: true } }),
@@ -168,6 +210,7 @@ async function stripeSandbox(): Promise<CheckoutProvider | { reason: string }> {
       excluded_payment_method_types: methods as Stripe.PaymentIntentUpdateParams.ExcludedPaymentMethodType[],
     }),
     destinationReady: destinationIsReady,
+    destinationEligibility,
     connectFunds: readStripeConnectFunds,
   }
 }
@@ -377,7 +420,9 @@ export async function preparePayment(
   if ('reason' in provider)
     return unavailable(provider.reason, order)
 
-  const allowSepa = isOrderSepaEligible(order, plan)
+  let activePlan = plan
+  let allowSepa = isOrderSepaEligible(order, activePlan)
+  let allowWero = isOrderWeroEligible(order, activePlan, false)
 
   let intent: CheckoutIntent
   try {
@@ -385,13 +430,30 @@ export async function preparePayment(
       intent = await provider.retrieve(payment.transaction_id)
     }
     else {
-      if (plan) {
-        if (!order.business_id || !await provider.destinationReady?.(order.business_id, plan.business_connect_account_id, plan.stripe_account_id))
+      if (activePlan) {
+        if (!order.business_id)
           return unavailable('This merchant cannot receive Stripe test payments right now.', order)
-        if (!await claimConnectIntent(plan))
+        const eligibility = provider.destinationEligibility
+          ? await provider.destinationEligibility(order.business_id, activePlan.business_connect_account_id, activePlan.stripe_account_id)
+          : { ready: Boolean(await provider.destinationReady?.(order.business_id, activePlan.business_connect_account_id, activePlan.stripe_account_id)), weroEligible: false }
+        if (!eligibility.ready)
+          return unavailable('This merchant cannot receive Stripe test payments right now.', order)
+        // Preserve advance SEPA orders on platform settlement; use connected settlement
+        // only for explicitly eligible EUR destination orders that are not using SEPA.
+        const desiredSettlement: SettlementMerchant = !allowSepa && isOrderWeroEligible(order, activePlan, eligibility.weroEligible)
+          ? 'connected'
+          : 'platform'
+        if (!await claimConnectIntent(activePlan, desiredSettlement))
           return unavailable('The Stripe checkout attempt needs review before it can be retried.', order)
+        // Re-read after claim so retries always honor the originally persisted settlement choice.
+        activePlan = await orderConnectPayment(order.id) ?? activePlan
+        allowSepa = isOrderSepaEligible(order, activePlan)
+        allowWero = isOrderWeroEligible(order, activePlan, eligibility.weroEligible)
       }
-      intent = await provider.create(order, plan, { sepaEligible: allowSepa })
+      intent = await provider.create(order, activePlan, {
+        sepaEligible: allowSepa,
+        ...(allowWero ? { weroEligible: true } : {}),
+      })
     }
   }
   catch {
@@ -399,22 +461,22 @@ export async function preparePayment(
   }
 
   if ((payment && (intent.id !== payment.transaction_id || payment.amount !== order.total_amount
-    || payment.currency.toLowerCase() !== order.currency.toLowerCase())) || !intentMatches(intent, order, plan))
+    || payment.currency.toLowerCase() !== order.currency.toLowerCase())) || !intentMatches(intent, order, activePlan))
     return unavailable('The payment does not match this order.', order)
 
   // Stripe can advertise additional methods through its dashboard settings.
   // Narrow the same unstarted intent before handing its secret to the buyer.
   // Keep creation parameters stable so Stripe can replay older requests.
   if (provider.excludeMethods) {
-    const unsupported = unsupportedCheckoutMethods(intent, allowSepa)
+    const unsupported = unsupportedCheckoutMethods(intent, allowSepa, allowWero)
     if (unsupported.length) {
       const revised = await provider.excludeMethods(intent.id, unsupported).catch(() => null)
-      if (revised?.id === intent.id && intentMatches(revised, order, plan))
+      if (revised?.id === intent.id && intentMatches(revised, order, activePlan))
         intent = revised
     }
   }
 
-  const funds = await checkedFunds(plan, intent, provider)
+  const funds = await checkedFunds(activePlan, intent, provider)
   const { current, paymentStatus, changed } = await db.transaction(async () => {
     const current = await buyerOrder(order.id, buyer)
     if (current && (current.total_amount !== order.total_amount || current.currency !== order.currency || current.revision !== order.revision))
@@ -422,7 +484,7 @@ export async function preparePayment(
 
     // Retain the provider reference when cancellation wins the race so
     // operations can cancel the intent or refund a late capture.
-    return { current, paymentStatus: await savePayment(order, intent, plan, funds) }
+    return { current, paymentStatus: await savePayment(order, intent, activePlan, funds) }
   }, sqliteWriteOptions())
 
   if (!current)
@@ -460,21 +522,28 @@ export async function preparePayment(
   if (!intent.client_secret || !['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status))
     return unavailable('This payment is closed.', order)
 
-  if (unsupportedCheckoutMethods(intent, allowSepa).length)
+  if (unsupportedCheckoutMethods(intent, allowSepa, allowWero).length)
     return unavailable('The payment provider could not prepare checkout. Please try again.', current)
 
+  const lastMethodType = intent.last_payment_error?.payment_method?.type
+  const lastErrorCode = intent.last_payment_error?.code
   const bankDeclined = intent.status === 'requires_payment_method'
-    && intent.last_payment_error?.code === 'payment_method_customer_decline'
-    && intent.last_payment_error.payment_method?.type === 'ideal'
+    && (
+      (lastMethodType === 'ideal' && lastErrorCode === 'payment_method_customer_decline')
+      || (lastMethodType === 'wero' && (lastErrorCode === 'payment_method_customer_decline' || lastErrorCode === 'payment_intent_authentication_failure' || lastErrorCode === 'payment_method_provider_decline' || lastErrorCode === 'payment_method_provider_timeout'))
+    )
   const bankFailed = intent.status === 'requires_payment_method'
     && Boolean(intent.last_payment_error)
-    && intent.last_payment_error?.payment_method?.type === 'sepa_debit'
+    && lastMethodType === 'sepa_debit'
+  const hasBankRedirect = Boolean(intent.payment_method_types?.includes('ideal') || intent.payment_method_types?.includes('wero'))
+  const hasWero = Boolean(intent.payment_method_types?.includes('wero'))
   return {
     configured: true,
     publishableKey: provider.publishableKey,
     clientSecret: intent.client_secret,
     paymentPreference: current.payment_preference === 'wallet' ? 'wallet' : 'card',
-    ...(intent.payment_method_types?.includes('ideal') ? { bankRedirect: true } : {}),
+    ...(hasBankRedirect ? { bankRedirect: true } : {}),
+    ...(hasWero ? { wero: true } : {}),
     ...(intent.payment_method_types?.includes('sepa_debit') ? { sepaDebit: true } : {}),
     ...(bankDeclined ? { bankDeclined: true } : {}),
     ...(bankFailed ? { bankFailed: true } : {}),

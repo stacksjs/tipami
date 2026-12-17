@@ -8,8 +8,9 @@ import { orderLedgerShares } from '../Order/ledger-shares'
 import { sandboxKeys } from './sandbox'
 
 export type OrderConnectPayment = NonNullable<Awaited<ReturnType<typeof orderConnectPayment>>>
+export type SettlementMerchant = 'platform' | 'connected'
 
-type IntentFields = Partial<Pick<Stripe.PaymentIntent, 'transfer_data' | 'application_fee_amount' | 'transfer_group'>>
+type IntentFields = Partial<Pick<Stripe.PaymentIntent, 'transfer_data' | 'application_fee_amount' | 'transfer_group' | 'on_behalf_of'>>
 type MatchedFunds = {
   state: 'matched'
   chargeId: string
@@ -29,7 +30,7 @@ type ChargeBalanceTransaction = Pick<Stripe.BalanceTransaction, 'amount' | 'curr
 export type ReadConnectFunds = (chargeId: string) => Promise<{
   charge: Pick<Stripe.Charge, 'id' | 'livemode' | 'payment_intent' | 'currency' | 'amount' | 'amount_captured' | 'amount_refunded'
     | 'paid' | 'captured' | 'transfer_data' | 'transfer' | 'application_fee' | 'application_fee_amount'>
-    & { balance_transaction?: ChargeBalanceTransaction | string | null }
+    & { balance_transaction?: ChargeBalanceTransaction | string | null, on_behalf_of?: Stripe.Charge['on_behalf_of'] }
   transfer: Pick<Stripe.Transfer, 'id' | 'livemode' | 'destination' | 'source_transaction' | 'currency' | 'amount' | 'reversed' | 'amount_reversed'> | null
   fee: Pick<Stripe.ApplicationFee, 'id' | 'livemode' | 'account' | 'currency' | 'amount' | 'amount_refunded'
     | 'originating_transaction' | 'charge' | 'refunded'> | null
@@ -147,22 +148,34 @@ export function connectFee(plan: OrderConnectPayment): number {
   return plan.platform_cents + plan.courier_cents + plan.tax_cents
 }
 
+export function usesConnectedSettlement(plan: Pick<OrderConnectPayment, 'settlement_merchant'> | undefined): boolean {
+  return plan?.settlement_merchant === 'connected'
+}
+
 export function connectIntentMatches(intent: IntentFields, plan: OrderConnectPayment | undefined): boolean {
+  const onBehalfOf = objectId(intent.on_behalf_of)
   if (!plan)
-    return !intent.transfer_data?.destination && !intent.application_fee_amount
+    return !intent.transfer_data?.destination && !intent.application_fee_amount && !onBehalfOf
 
   if (plan.uuid && isWalletTransferPlan(plan))
-    return !intent.transfer_data && !intent.application_fee_amount && intent.transfer_group === walletTransferGroup(plan.uuid)
+    return !intent.transfer_data && !intent.application_fee_amount && !onBehalfOf && intent.transfer_group === walletTransferGroup(plan.uuid)
 
+  const settlementMatches = usesConnectedSettlement(plan)
+    ? onBehalfOf === plan.stripe_account_id
+    : !onBehalfOf
   return isDestinationChargePlan(plan) && intent.transfer_data?.destination === plan.stripe_account_id
     && (intent.application_fee_amount ?? 0) === connectFee(plan)
     && (intent.transfer_data.amount == null || intent.transfer_data.amount === plan.total_cents)
+    && settlementMatches
 }
 
 /** Stripe keeps intent idempotency keys for at least 24 hours. */
-export async function claimConnectIntent(plan: OrderConnectPayment): Promise<boolean> {
+export async function claimConnectIntent(plan: OrderConnectPayment, settlementMerchant: SettlementMerchant = 'platform'): Promise<boolean> {
   const now = Math.floor(Date.now() / 1000)
-  await db.updateTable('order_connect_payments').set({ intent_started_at: now })
+  await db.updateTable('order_connect_payments').set({
+    intent_started_at: now,
+    settlement_merchant: settlementMerchant,
+  })
     .where('id', '=', plan.id).where('intent_started_at', 'is', null).execute()
 
   const current = await orderConnectPayment(plan.order_id)
@@ -200,9 +213,14 @@ export async function verifyConnectFunds(
 
   const { charge, transfer, fee } = await read(chargeId)
   const feeCents = connectFee(plan)
+  const chargeOnBehalfOf = objectId(charge.on_behalf_of)
+  const settlementMatches = usesConnectedSettlement(plan)
+    ? chargeOnBehalfOf === plan.stripe_account_id
+    : !chargeOnBehalfOf
   if (charge.id !== chargeId || charge.livemode !== false || objectId(charge.payment_intent) !== intent.id || !charge.paid || !charge.captured
     || charge.currency !== plan.currency || charge.amount !== plan.total_cents || charge.amount_captured !== plan.total_cents
-    || charge.transfer_data?.destination !== plan.stripe_account_id || (charge.application_fee_amount ?? 0) !== feeCents)
+    || charge.transfer_data?.destination !== plan.stripe_account_id || (charge.application_fee_amount ?? 0) !== feeCents
+    || !settlementMatches)
     return { state: 'review' }
 
   if (!transfer || (feeCents > 0 && !fee))
