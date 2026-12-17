@@ -74,12 +74,22 @@ export interface SanitizedScrollGesture {
   screensAfter?: string[]
 }
 
+export interface InvitationTiming {
+  openReturnedMs?: number
+  requestMs?: number
+  responseMs?: number
+  sheetVisibleMs?: number
+  hostVerifiedMs?: number
+  load?: { basketMs: number, restaurantMs: number, readyMs: number }
+}
+
 export interface AndroidGroupOrderDiagnostics {
   phase: AndroidGroupOrderPhase
   stage: AndroidGroupOrderStage
   initialBillVerified: boolean
   postRestartVerified: boolean
   process: 'stopped' | 'same' | 'restarted' | 'unknown'
+  invitations?: { first: InvitationTiming, second: InvitationTiming }
   checkpoints: {
     afterSplit?: AndroidPlaceScreenPosition
     afterInitialBill?: AndroidPlaceScreenPosition
@@ -325,6 +335,7 @@ export function buildAndroidGroupOrderDiagnostics(input: {
   initialBillVerified: boolean
   postRestartVerified: boolean
   process: AndroidGroupOrderDiagnostics['process']
+  invitations?: AndroidGroupOrderDiagnostics['invitations']
   checkpoints: AndroidGroupOrderDiagnostics['checkpoints']
   groupRefreshes: GroupRefreshObservation[]
   scrollGestures: SanitizedScrollGesture[]
@@ -335,6 +346,7 @@ export function buildAndroidGroupOrderDiagnostics(input: {
     initialBillVerified: input.initialBillVerified,
     postRestartVerified: input.postRestartVerified,
     process: input.process,
+    invitations: input.invitations,
     checkpoints: input.checkpoints,
     groupRefreshes: input.groupRefreshes.slice(-40),
     scrollGestures: input.scrollGestures.slice(-30),

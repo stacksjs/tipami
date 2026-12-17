@@ -12,7 +12,7 @@ import { placeFacts, popularDishIds, ratingBars, REVIEW_FLAG_REASONS, REVIEW_SOR
 import { matchDishDietary } from '../functions/place-ux'
 import { scheduledTimeLabel } from '../lib/order-time'
 import type { GroupResumeLifecycleState, GroupResumeSkipReason, GroupResumeTrigger } from '../lib/native-group-resume'
-import { encodeGroupResumeTrace, GROUP_RESUME_TRACE_HEADER, normalizeLifecycleState } from '../lib/native-group-resume'
+import { encodeGroupResumeTrace, GROUP_RESUME_TRACE_HEADER, groupLoadHeaders, normalizeLifecycleState } from '../lib/native-group-resume'
 import { nativeCheckout } from '../lib/native-checkout'
 import { basketLine, basketLineCents, configuredCents, defaultChoices, toggledChoices, unansweredGroup } from '../functions/cart'
 import { applyModifierPreset, modifierGroupProgress, parseReservationQuery, selectCrossSellGroups } from '../lib/commerce-extensions'
@@ -1682,7 +1682,7 @@ function retryGroupLink() {
  * by my lines or as the host, and this device remembers the name it gave the
  * group. Failing both, the screen asks once.
  */
-async function openGroup(code: string, remembered?: NativeGroupMembership | null) {
+async function openGroup(code: string, remembered?: NativeGroupMembership | null, loadHeaders?: Record<string, string>) {
   const buyer = checkout
   const link = ++groupLinkRequest
   clearGroupLinkError()
@@ -1690,7 +1690,7 @@ async function openGroup(code: string, remembered?: NativeGroupMembership | null
   groupRead++
   try {
     const [res, stored] = await Promise.all([
-      fetchGroup(buyer, code),
+      fetchGroup(buyer, code, loadHeaders),
       remembered === undefined ? buyer.read().then(stored => stored.group) : remembered,
     ])
     if (!active || buyer !== checkout || link !== groupLinkRequest)
@@ -1899,7 +1899,12 @@ async function load() {
   loading.set(true)
   error.set('')
   try {
-    const basketRead = buyer.read().catch(() => null)
+    const loadStarted = Date.now()
+    let basketMs = 0
+    const basketRead = buyer.read().then((stored) => {
+      basketMs = Date.now() - loadStarted
+      return stored
+    }).catch(() => null)
     let denied = false
     const currentLoad = () => active && version === loadVersion && buyer === checkout
     const path = `/api/businesses/${encodeURIComponent(slug)}`
@@ -1945,6 +1950,7 @@ async function load() {
     })
     if (!currentLoad())
       return
+    const restaurantMs = Date.now() - loadStarted
     const business = detail.business
     const p = {
       ...business,
@@ -2012,7 +2018,7 @@ async function load() {
       refreshVisibleGroup('load')
     }
     else if (groupCode && !pendingOrder() && !openingGroup && !groupSheet()) {
-      void openGroup(groupCode, stored.group ?? null)
+      void openGroup(groupCode, stored.group ?? null, groupLoadHeaders(buyer.origin, basketMs, restaurantMs, Date.now() - loadStarted))
     }
     // Supplemental sections can finish after the restaurant and menu are usable.
     void loadReviews(true)

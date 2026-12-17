@@ -12,6 +12,7 @@ import mobile from '../../config/mobile'
 import site from '../../config/site'
 import { SESSION_SNAPSHOT, createNativeApi } from '../../resources/functions/native-api'
 import { nativeCheckout } from '../../resources/lib/native-checkout'
+import { GROUP_LOAD_HEADER, parseGroupLoad } from '../../resources/lib/native-group-resume'
 import { acknowledgeNativeBrowserCheckout, rememberNativePaymentReturn, restoreNativeBrowserCheckout } from '../../resources/lib/native-payment-return'
 import launchTipami from '../../resources/mobile-app'
 import { browserFallbackPage, mobileAppIcon, mobileFallbackPage, renderMobileAppIcon, renderMobileFallback, touchIcon } from '../../scripts/build-mobile-assets'
@@ -5567,24 +5568,43 @@ describe('native group orders', () => {
     }
   }, 45_000)
 
-  async function invitationScreen(read: (path: string) => unknown) {
+  async function invitationScreen(read: (path: string, headers: Headers) => unknown, appOrigin = origin) {
     return mountNativeScreen(await screens(), 'Place', {
-      appURL: origin,
-      apiBase: origin,
+      appURL: appOrigin,
+      apiBase: appOrigin,
       params: { slug, group: code },
       sessionTokenKey: sessionKey,
       secureStorage: { [sessionKey]: 'group-host-fixture', 'tipami.visitor': 'grouphostfixture' },
-      async api(path) {
+      async api(path, request) {
         if (path.endsWith('/menu'))
           return menu
         if (path === `/api/businesses/${slug}`)
           return detail
         if (path.startsWith('/api/groups/'))
-          return read(path)
+          return read(path, new Headers(request.headers))
         return { data: [] }
       },
     })
   }
+
+  test('the compiled invitation screen reports load timing only to the local relay', async () => {
+    for (const appOrigin of ['http://localhost:47227', origin]) {
+      const readings: (string | null)[] = []
+      const screen = await invitationScreen((path, headers) => {
+        expect(path.startsWith(`/api/groups/${code}?`)).toBe(true)
+        readings.push(headers.get(GROUP_LOAD_HEADER))
+        return status(404)
+      }, appOrigin)
+      try {
+        await screen.waitFor(() => shown(screen, 'native-group-link-error'), 'the invitation request finished')
+        if (appOrigin === origin)
+          expect(readings).toEqual([null])
+        else
+          expect(parseGroupLoad(readings[0])).not.toBeNull()
+      }
+      finally { screen.unmount() }
+    }
+  }, 45_000)
 
   test('a missing invitation is visible even without a group banner', async () => {
     const screen = await invitationScreen(() => status(404))

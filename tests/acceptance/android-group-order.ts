@@ -3,10 +3,12 @@ import type {
   AndroidGroupOrderPhase,
   AndroidGroupOrderStage,
   GroupRefreshObservation,
+  InvitationTiming,
 } from './android-group-order-diagnostics'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import process from 'node:process'
+import { GROUP_LOAD_HEADER, parseGroupLoad } from '../../resources/lib/native-group-resume'
 import { slug } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
 import {
@@ -25,6 +27,9 @@ const fixture = await prepareGroupOrderFixture(origin)
 const device = await startAndroidDevice(sdk, artifacts)
 
 const startedAt = performance.now()
+const invitations: Record<'first' | 'second', InvitationTiming> = { first: {}, second: {} }
+let invitationStarted = 0
+const invitationElapsed = () => Math.round(performance.now() - invitationStarted)
 let phase: AndroidGroupOrderPhase = 'before-split'
 let stage: AndroidGroupOrderStage = 'first-invitation'
 let initialBillVerified = false
@@ -47,6 +52,17 @@ const relay = Bun.serve({
     const requestStarted = performance.now()
     const requestPhase = phase
     const requestStage = stage
+    const invitation = stage === 'first-invitation' && endpoint === 'first-group' ? invitations.first
+      : stage === 'second-invitation' && endpoint === 'second-group' ? invitations.second : undefined
+    const openedAt = invitationStarted
+    const firstRead = request.method === 'GET' && invitation && invitation.requestMs === undefined
+    if (firstRead && invitation) {
+      invitation.requestMs = invitationElapsed()
+      const load = parseGroupLoad(headers.get(GROUP_LOAD_HEADER))
+      if (load)
+        invitation.load = load
+    }
+    headers.delete(GROUP_LOAD_HEADER)
     const response = await fetch(new URL(pathname + search, origin), {
       method: request.method,
       headers,
@@ -54,6 +70,8 @@ const relay = Bun.serve({
       redirect: 'manual',
       signal: AbortSignal.timeout(20_000),
     })
+    if (firstRead && invitation)
+      invitation.responseMs = Math.round(performance.now() - openedAt)
     if (endpoint) {
       let summary = {}
       try {
@@ -82,9 +100,14 @@ const relay = Bun.serve({
 const incoming = (host: string) => new RegExp(`${host}.* group order\\.$`)
 
 async function openInvitation({ link, host }: typeof fixture.first) {
+  const timing = stage === 'first-invitation' ? invitations.first : invitations.second
+  invitationStarted = performance.now()
   await device.open(link)
+  timing.openReturnedMs = invitationElapsed()
   await device.visible('Join the group order')
+  timing.sheetVisibleMs = invitationElapsed()
   await device.visible(incoming(host))
+  timing.hostVerifiedMs = invitationElapsed()
 }
 
 async function join(guest: string) {
@@ -147,12 +170,18 @@ try {
   phase = 'verify'
   stage = 'verify'
   const evidence = await fixture.verify()
+  assert(invitations.first.load, 'Cold launch must report restaurant and basket readiness')
+  for (const timing of Object.values(invitations)) {
+    assert(timing.requestMs !== undefined && timing.responseMs !== undefined, 'Missing invitation request timing')
+    assert(timing.sheetVisibleMs !== undefined && timing.hostVerifiedMs !== undefined, 'Missing invitation visibility timing')
+  }
   const diagnostics = buildAndroidGroupOrderDiagnostics({
     phase,
     stage,
     initialBillVerified,
     postRestartVerified,
     process: await currentProcessState(),
+    invitations,
     checkpoints,
     groupRefreshes,
     scrollGestures: sanitizeScrollGestures(device.scrollGestures, guestTotal),
@@ -171,6 +200,7 @@ catch (error) {
     initialBillVerified,
     postRestartVerified,
     process: await currentProcessState(),
+    invitations,
     checkpoints,
     groupRefreshes,
     scrollGestures: sanitizeScrollGestures(device.scrollGestures, guestTotal),

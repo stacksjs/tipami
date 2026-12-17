@@ -1,5 +1,6 @@
 import type { AndroidNode } from '../acceptance/android-horizontal-scroll'
 import { describe, expect, it } from 'bun:test'
+import { GROUP_LOAD_HEADER, groupLoadHeaders, parseGroupLoad } from '../../resources/lib/native-group-resume'
 import {
   buildAndroidGroupOrderDiagnostics,
   classifyGroupRefreshEndpoint,
@@ -191,5 +192,22 @@ describe('Android group order diagnostics (#325)', () => {
     expect(postRestartFailure.phase).toBe('post-restart')
     expect(postRestartFailure.initialBillVerified).toBe(true)
     expect(postRestartFailure.postRestartVerified).toBe(false)
+  })
+})
+
+describe('Android invitation timing (#314)', () => {
+  it('only sends relative load times to a local acceptance relay', () => {
+    for (const origin of ['http://localhost:47227', 'http://127.0.0.1:47227']) {
+      const headers = groupLoadHeaders(origin, 7, 34, 42)
+      expect(parseGroupLoad(headers?.[GROUP_LOAD_HEADER])).toEqual({ basketMs: 7, restaurantMs: 34, readyMs: 42 })
+    }
+    for (const origin of ['https://tipami.org', 'http://localhost.example.org', 'http://127.0.0.1@outside.test'])
+      expect(groupLoadHeaders(origin, 7, 34, 42)).toBeUndefined()
+  })
+
+  it('never copies untrusted timing text or impossible phase order into evidence', () => {
+    expect(parseGroupLoad('0,5,5')).toEqual({ basketMs: 0, restaurantMs: 5, readyMs: 5 })
+    for (const value of [null, undefined, '', '0,5,4', '6,1,3', '1,2,4,secret', 'secret,2,3', '-1,3,4', '1,3,1234567890123'])
+      expect(parseGroupLoad(value)).toBeNull()
   })
 })

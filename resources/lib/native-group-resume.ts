@@ -166,3 +166,22 @@ export function summarizeGroupResumeStages(
     dispatchToRelayMs: relayReceivedAtEpoch !== undefined ? Math.round(relayReceivedAtEpoch - trace.dispatchAt) : null,
   }
 }
+
+// The test relay runs on the device's loopback interface via adb reverse.
+// Durations share the start of Place.load, independent of the runner clock.
+export const GROUP_LOAD_HEADER = 'x-tipami-group-load'
+
+export function groupLoadHeaders(origin: string, basketMs: number, restaurantMs: number, readyMs: number) {
+  if (!/^http:\/\/(?:localhost|127\.0\.0\.1):47227$/.test(origin))
+    return undefined
+  return { [GROUP_LOAD_HEADER]: [basketMs, restaurantMs, readyMs].join(',') }
+}
+
+export function parseGroupLoad(header: string | null | undefined) {
+  if (!header || !/^\d{1,6},\d{1,6},\d{1,6}$/.test(header))
+    return null
+  const [basketMs, restaurantMs, readyMs] = header.split(',').map(Number)
+  if (basketMs === undefined || restaurantMs === undefined || readyMs === undefined || readyMs < basketMs || readyMs < restaurantMs)
+    return null
+  return { basketMs, restaurantMs, readyMs }
+}
