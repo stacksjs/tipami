@@ -361,7 +361,7 @@ const chromeStrings = JSON.stringify({
 </div>
 
 <script client>
-import { deepLinks, followDeepLinks, hasNativeMobileHost } from '@stacksjs/mobile'
+import { followNativeDeepLinks, hasNativeMobileHost } from '../lib/native-bridge'
 import { agoLabel, communityPath, listPath, localePrefix, personPath, placePath } from '../functions/activity'
 import {
   bindEscapeOrOutsideClose,
@@ -727,5 +727,5 @@ function openDeepLink(path) {
 }
 
 if (hasNativeMobileHost())
-  onDestroy(followDeepLinks(openDeepLink, deepLinks))
+  onDestroy(followNativeDeepLinks(openDeepLink))
 </script>

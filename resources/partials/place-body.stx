@@ -466,7 +466,7 @@ function menuAnchor(name: string): string {
                         <img :if="deal.photo" :src="deal.photo" alt="" loading="lazy" decoding="async" class="object-cover h-full w-full">
                         <button
                           type="button"
-                          class="flex absolute bottom-1.5 right-1.5 items-center justify-center h-8 w-8 font-bold text-[13px] rounded-full shadow web-bg-paper-raised web-text-ink web-bordered-panel"
+                          class="flex absolute bottom-1.5 right-1.5 items-center justify-center h-8 w-8 font-bold text-[13px] rounded-full shadow web-bg-paper-raised web-bordered-panel web-text-ink"
                           @click.stop="quickAddCrossSell(deal.id)"
                         >
                           <span :if="qtyOf(deal.id) > 0">{{ qtyOf(deal.id) }}</span>
@@ -631,7 +631,7 @@ function menuAnchor(name: string): string {
                             >
                               <button
                                 @click="removeOne({{ item.id }})"
-                                class="flex items-center justify-center h-7 w-7 rounded-full duration-500 transition-all active:scale-90 web-text-accent"
+                                class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-text-accent"
                                 aria-label="{{ t('cart.remove_one') }} {{ item.name }}"
                               >
                                 <i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i>
@@ -642,7 +642,7 @@ function menuAnchor(name: string): string {
                               <button
                                 @click="addOne({{ item.id }})"
                               :disabled="!itemCanBeAdded({{ item.id }})"
-                                class="flex items-center justify-center h-7 w-7 rounded-full duration-500 transition-all active:scale-90 web-bg-accent text-white"
+                                class="flex items-center justify-center h-9 w-9 text-white rounded-full duration-500 transition-all active:scale-90 web-bg-accent"
                                 aria-label="{{ t('cart.add_one') }} {{ item.name }}"
                               >
                                 <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
@@ -681,7 +681,7 @@ function menuAnchor(name: string): string {
                     data-testid="open-claim-form-btn"
                   >
                     <span>{{ t('place.claim_mine') }}</span>
-                    <span class="flex items-center justify-center h-7 w-7 rounded-full duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-px [background:rgba(255,255,255,0.14)]">
+                    <span class="flex items-center justify-center h-7 w-7 rounded-full duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-transform group-hover:translate-x-0.5 [background:rgba(255,255,255,0.14)] group-hover:-translate-y-px">
                       <i class="h-3.5 w-3.5 i-hugeicons-arrow-up-right-01" aria-hidden="true"></i>
                     </span>
                   </button>
@@ -935,7 +935,7 @@ function menuAnchor(name: string): string {
               <label class="discover-sort">
                 <i class="h-4 w-4 i-hugeicons-sort-by-down-01" aria-hidden="true"></i>
                 <span class="sr-only">{{ t('reviews_tools.sort_label') }}</span>
-                <select :value="reviewSort()" @change="reviewSort.set($event.target.value)" class="appearance-none [-webkit-appearance:none] [background:transparent] bg-none">
+                <select :value="reviewSort()" @change="reviewSort.set($event.target.value)" class="bg-none appearance-none [-webkit-appearance:none] [background:transparent]">
                   <option value="newest">{{ t('reviews_tools.sort_newest') }}</option>
                   <option value="highest">{{ t('reviews_tools.sort_highest') }}</option>
                   <option value="lowest">{{ t('reviews_tools.sort_lowest') }}</option>
@@ -1239,7 +1239,7 @@ function menuAnchor(name: string): string {
       <div :if="config()" class="place-drawer-content pb-6">
         <div class="flex overflow-hidden relative items-center justify-center h-52 rounded-[1.25rem] cover" :data-blur="config().item.photoBlur" data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}">
           <i class="h-10 w-10 cover-mark" :class="config().item.iconClass"></i>
-          <img class="cover-photo" :src="config().item.photo" alt="" decoding="async" width="600" height="400">
+          <img :if="config().item.photo" class="cover-photo" :src="config().item.photo" alt="" decoding="async" width="600" height="400">
         </div>
 
         <h2 class="mt-5 font-bold text-[24px] tracking-[-0.025em]">{{ config().item.name }}</h2>
@@ -1253,10 +1253,10 @@ function menuAnchor(name: string): string {
           <span class="inline-flex items-center justify-center shrink-0 h-9 w-9 rounded-xl web-bg-paper-raised web-text-action">
             <i class="h-5 w-5 i-hugeicons-camera-02" aria-hidden="true"></i>
           </span>
-          <p class="flex-1 leading-snug text-[13px] web-text-ink-soft">
+          <p class="flex-1 min-w-0 leading-snug text-[13px] web-text-ink-soft">
             <strong class="web-text-ink">{{ t('dish_drawer.photo_reward_prefix') }} {{ price(config().item.photoRewardCents) }}</strong> {{ t('dish_drawer.photo_reward_body') }}
           </p>
-          <button type="button" class="inline-flex items-center justify-center shrink-0 h-8 w-8 rounded-full opacity-70 hover:opacity-100" aria-label="{{ t('common.info') }}" @click="photoRewardInfoOpen.set(!photoRewardInfoOpen())">
+          <button type="button" class="inline-flex items-center justify-center shrink-0 h-11 w-11 rounded-full opacity-70 hover:opacity-100" aria-label="{{ t('common.info') }}" @click="photoRewardInfoOpen.set(!photoRewardInfoOpen())">
             <i class="h-4 w-4 i-hugeicons-information-circle" aria-hidden="true"></i>
           </button>
         </div>
@@ -1434,11 +1434,11 @@ function menuAnchor(name: string): string {
                 <span :if="side.popular" class="mt-1 popular-green-badge">{{ t('checkout.popular') }}</span>
               </div>
               <div :if="qtyOf(side.id) > 0" class="inline-flex gap-1 items-center p-1 rounded-full web-bg-paper-sunken web-bordered-panel">
-                <button type="button" class="inline-flex items-center justify-center h-7 w-7 rounded-full" :aria-label="'Remove ' + side.name" @click="quickRemoveCrossSell(side.id)">
+                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="'Remove ' + side.name" @click="quickRemoveCrossSell(side.id)">
                   <i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i>
                 </button>
                 <span class="min-w-5 font-bold tabular-nums text-[13px] text-center">{{ qtyOf(side.id) }}</span>
-                <button type="button" class="inline-flex items-center justify-center h-7 w-7 rounded-full" :aria-label="'Add ' + side.name" @click="quickAddCrossSell(side.id)">
+                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="'Add ' + side.name" @click="quickAddCrossSell(side.id)">
                   <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
                 </button>
               </div>
@@ -1463,11 +1463,11 @@ function menuAnchor(name: string): string {
                 <span :if="dessert.popular" class="mt-1 popular-green-badge">{{ t('checkout.popular') }}</span>
               </div>
               <div :if="qtyOf(dessert.id) > 0" class="inline-flex gap-1 items-center p-1 rounded-full web-bg-paper-sunken web-bordered-panel">
-                <button type="button" class="inline-flex items-center justify-center h-7 w-7 rounded-full" :aria-label="'Remove ' + dessert.name" @click="quickRemoveCrossSell(dessert.id)">
+                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="'Remove ' + dessert.name" @click="quickRemoveCrossSell(dessert.id)">
                   <i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i>
                 </button>
                 <span class="min-w-5 font-bold tabular-nums text-[13px] text-center">{{ qtyOf(dessert.id) }}</span>
-                <button type="button" class="inline-flex items-center justify-center h-7 w-7 rounded-full" :aria-label="'Add ' + dessert.name" @click="quickAddCrossSell(dessert.id)">
+                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="'Add ' + dessert.name" @click="quickAddCrossSell(dessert.id)">
                   <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
                 </button>
               </div>

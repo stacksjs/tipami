@@ -107,6 +107,33 @@ void loadBags()
       </div>
     @endif
 
+    <div :if="!loaded()" x-no-cloak role="status" aria-busy="true" aria-label="{{ t('common.loading') }}" class="rescue-grid">
+      <div class="overflow-hidden rounded-[1.35rem] web-bg-paper-raised web-bordered-panel" aria-hidden="true">
+        <div class="h-36 rounded-none skeleton"></div>
+        <div class="p-4 space-y-2.5">
+          <div class="h-3 w-1/2 skeleton skeleton-line"></div>
+          <div class="h-4 w-3/4 skeleton skeleton-line"></div>
+          <div class="h-9 w-28 rounded-full skeleton"></div>
+        </div>
+      </div>
+      <div class="overflow-hidden rounded-[1.35rem] web-bg-paper-raised web-bordered-panel" aria-hidden="true">
+        <div class="h-36 rounded-none skeleton"></div>
+        <div class="p-4 space-y-2.5">
+          <div class="h-3 w-2/5 skeleton skeleton-line"></div>
+          <div class="h-4 w-2/3 skeleton skeleton-line"></div>
+          <div class="h-9 w-28 rounded-full skeleton"></div>
+        </div>
+      </div>
+      <div class="overflow-hidden rounded-[1.35rem] web-bg-paper-raised web-bordered-panel" aria-hidden="true">
+        <div class="h-36 rounded-none skeleton"></div>
+        <div class="p-4 space-y-2.5">
+          <div class="h-3 w-1/2 skeleton skeleton-line"></div>
+          <div class="h-4 w-4/5 skeleton skeleton-line"></div>
+          <div class="h-9 w-28 rounded-full skeleton"></div>
+        </div>
+      </div>
+    </div>
+
     <p :if="loaded() && bags().length === 0" x-cloak class="py-6 text-[14px] web-text-ink-soft">{{ emptyText }}</p>
 
     <div :if="bags().length > 0" x-cloak class="rescue-grid">

@@ -1,5 +1,5 @@
 import type { SecureStorageApi } from '@stacksjs/mobile'
-import { craftRoot, hasNativeMobileHost, whenBridgeReady } from '@stacksjs/mobile'
+import { craftRoot, hasNativeMobileHost, whenBridgeReady } from '../lib/native-bridge'
 import { readSessionHandoffCode, stripSessionHandoff } from '@stacksjs/composables/session-handoff'
 import { adoptLegacyStorage } from '../lib/storage-keys'
 

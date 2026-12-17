@@ -52,6 +52,7 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="{{ pageDescription }}">
 <title>{{ pageTitle }}</title>
+<link rel="preload" as="font" href="/fonts/geist-latin.woff2" type="font/woff2" crossorigin fetchpriority="high">
 <link rel="canonical" href="{{ headCanonicalUrl }}">
 <link rel="alternate" hreflang="en" href="{{ headHrefEn }}">
 <link rel="alternate" hreflang="de" href="{{ headHrefDe }}">
@@ -107,13 +108,9 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
   },
 })
 
-{{-- Geist for everything. Preconnect so the first paint is not waiting on
-  a font handshake. --}}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-{{-- Self-hosted cover photography and vector tiles load from this origin. --}}
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap">
+{{-- Self-hosted Geist variable webfont: preloaded at the top of <head> and
+  declared via @font-face in storefront.css so first paint never blocks on an
+  external font request. --}}
 
 {{-- The package stylesheet positions map panes and tiles. `sync:map-css`
   copies it into the standard STX static assets for this release. Only load it

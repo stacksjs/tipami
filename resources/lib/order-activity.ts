@@ -1,6 +1,6 @@
 import type { OrderActivityFarewell, OrderActivityOptions } from './order-activity-state'
 import type { NativeLiveActivities, NativeLiveActivityController, NativeLiveActivityFinalState } from '@stacksjs/stx/native/live-activity'
-import { craftRoot, hasNativeMobileHost, whenBridgeReady } from '@stacksjs/mobile'
+import { craftRoot, hasNativeMobileHost, whenBridgeReady } from './native-bridge'
 import { createLiveActivity } from '@stacksjs/stx/native/live-activity'
 import { send } from '../functions/session'
 import { orderActivityId } from './order-activity-state'
@@ -49,7 +49,9 @@ async function phoneActivities(): Promise<PhoneActivities | null> {
     return phone = null
 
   const root = craftRoot()
-  const bridge: NativeLiveActivities | null = root?.platform === 'ios' ? root.liveActivity : null
+  const bridge: NativeLiveActivities | null = root?.platform === 'ios'
+    ? (root.liveActivity as NativeLiveActivities | null | undefined) ?? null
+    : null
   if (!bridge || !await bridge.isAvailable().catch(() => false))
     return phone = null
 

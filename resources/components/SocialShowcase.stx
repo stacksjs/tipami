@@ -161,6 +161,51 @@ void load()
   <div class="social-showcase">
     <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
+    <div :if="loading()" x-no-cloak role="status" aria-busy="true" aria-label="{{ t('common.loading') }}" class="social-block">
+      <div class="taster-grid" aria-hidden="true">
+        <div class="taster-card">
+          <div class="taster-card-top">
+            <span class="person-mark skeleton"></span>
+            <div class="flex-1 space-y-2 min-w-0">
+              <span class="w-3/4 skeleton skeleton-line"></span>
+              <span class="w-1/2 skeleton skeleton-line"></span>
+            </div>
+          </div>
+          <span class="h-10 w-full skeleton"></span>
+        </div>
+        <div class="taster-card">
+          <div class="taster-card-top">
+            <span class="person-mark skeleton"></span>
+            <div class="flex-1 space-y-2 min-w-0">
+              <span class="w-2/3 skeleton skeleton-line"></span>
+              <span class="w-1/2 skeleton skeleton-line"></span>
+            </div>
+          </div>
+          <span class="h-10 w-full skeleton"></span>
+        </div>
+        <div class="taster-card">
+          <div class="taster-card-top">
+            <span class="person-mark skeleton"></span>
+            <div class="flex-1 space-y-2 min-w-0">
+              <span class="w-4/5 skeleton skeleton-line"></span>
+              <span class="w-2/5 skeleton skeleton-line"></span>
+            </div>
+          </div>
+          <span class="h-10 w-full skeleton"></span>
+        </div>
+        <div class="taster-card">
+          <div class="taster-card-top">
+            <span class="person-mark skeleton"></span>
+            <div class="flex-1 space-y-2 min-w-0">
+              <span class="w-3/5 skeleton skeleton-line"></span>
+              <span class="w-1/2 skeleton skeleton-line"></span>
+            </div>
+          </div>
+          <span class="h-10 w-full skeleton"></span>
+        </div>
+      </div>
+    </div>
+
     <div :if="!loading() && (tasters().length > 0 || searchQuery().trim().length > 0)" x-cloak class="social-block">
       <div class="home-section-heading">
         <div>
@@ -192,7 +237,7 @@ void load()
       <div class="taster-grid">
         <article :for="taster in tasters()" :key="taster.handle" class="taster-card">
           <div class="taster-card-top">
-            <a :href="personPath(taster.handle)" class="person-mark" :data-hue="taster.hue" :aria-label="taster.name">
+            <a :href="personPath(taster.handle)" class="person-mark" :data-hue="taster.hue" tabindex="-1" aria-hidden="true">
               {{ taster.initials }}
             </a>
             <div class="flex-1 min-w-0">
@@ -251,7 +296,7 @@ void load()
         <a :for="list in lists()" :key="list.slug" :href="listPath(list.slug)" class="group social-list-card">
           <div class="social-list-collage">
             <div :for="place in list.previewPlaces" :key="place.slug" class="cover social-list-tile" :data-blur="place.photoBlur" :data-hue="place.hue" :data-hue-end="place.hueEnd">
-              <img class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="180px" alt="" loading="lazy" decoding="async" width="240" height="180">
+              <img :if="place.photo" class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="180px" alt="" loading="lazy" decoding="async" width="240" height="180">
             </div>
           </div>
           <div class="social-list-copy">

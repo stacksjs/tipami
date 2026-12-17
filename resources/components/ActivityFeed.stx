@@ -240,7 +240,7 @@ void load()
         <div class="activity-body">
           <span class="w-[62%] skeleton skeleton-line"></span>
           <span class="mt-2 w-[24%] skeleton skeleton-line"></span>
-          <span class="mt-4 h-[5.5rem] skeleton"></span>
+          <span class="mt-4 h-[5.5rem] w-full skeleton"></span>
         </div>
       </li>
       <li class="activity-item">
@@ -248,7 +248,7 @@ void load()
         <div class="activity-body">
           <span class="w-[54%] skeleton skeleton-line"></span>
           <span class="mt-2 w-[20%] skeleton skeleton-line"></span>
-          <span class="mt-4 h-[5.5rem] skeleton"></span>
+          <span class="mt-4 h-[5.5rem] w-full skeleton"></span>
         </div>
       </li>
       <li class="activity-item">
@@ -256,14 +256,14 @@ void load()
         <div class="activity-body">
           <span class="w-[58%] skeleton skeleton-line"></span>
           <span class="mt-2 w-[22%] skeleton skeleton-line"></span>
-          <span class="mt-4 h-[5.5rem] skeleton"></span>
+          <span class="mt-4 h-[5.5rem] w-full skeleton"></span>
         </div>
       </li>
     </ol>
 
     <ol :if="!loading() && entries().length > 0" x-cloak class="activity-feed">
       <li :for="item in entries()" :key="item.id" class="activity-item">
-        <a :if="item.person.handle" :href="personPath(item.person.handle)" class="person-mark" :data-hue="item.person.hue" :aria-label="item.person.name">{{ item.person.initials }}</a>
+        <a :if="item.person.handle" :href="personPath(item.person.handle)" class="person-mark" :data-hue="item.person.hue" tabindex="-1" aria-hidden="true">{{ item.person.initials }}</a>
         <span :if="!item.person.handle" class="person-mark" :data-hue="item.person.hue" aria-hidden="true">{{ item.person.initials }}</span>
 
         <div class="activity-body">
@@ -299,7 +299,7 @@ void load()
 
           <div :if="item.kind === 'review'" class="activity-quote">
             <a :href="placePath(item.place.slug)" class="flex-none activity-thumb cover" :data-blur="item.place.photoBlur" :data-hue="item.place.hue" :data-hue-end="item.place.hueEnd" tabindex="-1" aria-hidden="true">
-              <img class="cover-photo" :src="item.place.photo" :srcset="item.place.photoSrcset" sizes="96px" alt="" loading="lazy" decoding="async" width="160" height="160">
+              <img :if="item.place.photo" class="cover-photo" :src="item.place.photo" :srcset="item.place.photoSrcset" sizes="96px" alt="" loading="lazy" decoding="async" width="160" height="160">
             </a>
             <blockquote>
               <p :if="item.excerpt">{{ item.excerpt }}</p>
@@ -333,7 +333,7 @@ void load()
 
           <div :if="item.kind === 'checkin'" class="activity-quote">
             <a :href="placePath(item.place.slug)" class="flex-none activity-thumb cover" :data-blur="item.place.photoBlur" :data-hue="item.place.hue" :data-hue-end="item.place.hueEnd" tabindex="-1" aria-hidden="true">
-              <img class="cover-photo" :src="item.place.photo" :srcset="item.place.photoSrcset" sizes="96px" alt="" loading="lazy" decoding="async" width="160" height="160">
+              <img :if="item.place.photo" class="cover-photo" :src="item.place.photo" :srcset="item.place.photoSrcset" sizes="96px" alt="" loading="lazy" decoding="async" width="160" height="160">
             </a>
             <blockquote>
               <p :if="item.dishName" class="inline-flex gap-1.5 items-center mb-1.5 px-2.5 py-0.5 font-semibold text-[12px] rounded-full web-bg-accent-soft web-text-action">
@@ -352,7 +352,7 @@ void load()
 
           <ul :if="item.photos.length > 0" class="activity-photos">
             <li :for="photo in shownPhotos(item)" :key="photo.url">
-              <img :src="photo.url" :alt="photo.alt || '{{ strPhotoAlt }}'" loading="lazy" decoding="async" width="240" height="240">
+              <img :if="photo.url" :src="photo.url" :alt="photo.alt || '{{ strPhotoAlt }}'" loading="lazy" decoding="async" width="240" height="240">
             </li>
             <li :if="hiddenPhotos(item)" class="activity-photos-more">{{ hiddenPhotos(item) }}</li>
           </ul>
