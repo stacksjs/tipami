@@ -107,7 +107,7 @@ const canonicalPath = '/kitchen'
                     :if="board()?.business?.isFarm"
                     class="inline-flex gap-1.5 items-center px-2.5 py-1 font-semibold text-[11px] tracking-[0.06em] uppercase rounded-full web-bg-mint-soft web-text-mint-ink"
                   >
-                    <i class="h-3.5 w-3.5 i-hugeicons-leaf-01" aria-hidden="true"></i>
+                    <i class="h-3.5 w-3.5 i-hugeicons-plant-01" aria-hidden="true"></i>
                     {{ t('studio.local_farm') }}
                   </span>
                 </div>
@@ -134,7 +134,7 @@ const canonicalPath = '/kitchen'
                   {{ t('studio.cooking_days_and_prep') }}
                 </a>
                 <a :if="board()?.business?.isFarm" :href="'/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#farm-season'" class="storefront-cta-small storefront-secondary">
-                  <i class="h-4 w-4 i-hugeicons-leaf-01" aria-hidden="true"></i>
+                  <i class="h-4 w-4 i-hugeicons-plant-01" aria-hidden="true"></i>
                   {{ t('studio.farm_season') }}
                 </a>
                 <a :href="'/manage?business=' + encodeURIComponent(board()?.business?.slug || '')" class="storefront-cta-small storefront-secondary">

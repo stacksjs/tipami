@@ -41,7 +41,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         <div class="flex gap-3 items-center justify-between">
           <h1 class="storefront-heading">{{ t('orders.title') }}</h1>
           <a href="{{ ordersPrefix }}/carts" class="!px-4 !min-h-10 font-semibold text-[13.5px] pill">
-            <i class="h-4 w-4 i-hugeicons-shopping-cart-01" aria-hidden="true"></i>
+            <i class="h-4 w-4 i-hugeicons-shopping-basket-01" aria-hidden="true"></i>
             <span>{{ t('carts_screen.title') }}</span>
           </a>
         </div>
@@ -232,7 +232,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                       :aria-label="star + ' stars'"
                       @mouseenter="setStarHover(order.id, star)"
                       @click="submitQuickRating(order, star)"
-                    >★</button>
+                    ><i class="h-5 w-5 i-hugeicons-star" aria-hidden="true"></i></button>
                   </div>
                 </div>
 

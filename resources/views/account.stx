@@ -653,7 +653,7 @@ const canonicalPath = '/account'
           const place = surface.businessSlug ? placesBySlug[surface.businessSlug] : undefined
           const typeLabel = place?.type === 'home_kitchen' ? say('studio.home_kitchen', 'Home kitchen') : place?.type === 'farm' ? say('studio.local_farm', 'Local farm') : ''
           const icon = place?.type === 'farm' && (surface.key === 'kitchen' || surface.key === 'manage')
-            ? 'i-hugeicons-leaf-01'
+            ? 'i-hugeicons-plant-01'
             : place?.type === 'home_kitchen' && (surface.key === 'kitchen' || surface.key === 'manage')
               ? 'i-hugeicons-pot-01'
               : SURFACE_ICONS[surface.key] || 'i-hugeicons-link-square-02'

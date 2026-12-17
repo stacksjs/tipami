@@ -306,6 +306,17 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
 .pill { font-size: .8125rem; font-weight: 500; }
 .pill > i { color: var(--ink-soft); transition: color 300ms var(--ease-out); }
 
+.pill select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  background-image: none;
+  color: inherit;
+  font: inherit;
+  outline: none;
+  cursor: pointer;
+}
+
 .pill[aria-pressed='true'],
 .pill[aria-expanded='true'],
 .storefront-secondary[aria-current='page'] {
@@ -2290,7 +2301,7 @@ html::view-transition-group(stx-content) {
   border-radius: .75rem;
   font-size: 2.25rem;
   line-height: 1;
-  color: var(--line-strong, color-mix(in srgb, var(--ink) 22%, transparent));
+  color: color-mix(in srgb, var(--ink-soft) 55%, transparent);
   cursor: pointer;
   transition: color 150ms ease, transform 120ms ease;
 }
@@ -3255,7 +3266,11 @@ html::view-transition-group(stx-content) {
 }
 
 .social-auth-btn-disabled {
-  opacity: .68;
+  background: var(--paper-raised);
+  color: var(--ink-soft);
+  border-color: var(--line);
+  box-shadow: none;
+  opacity: .78;
   cursor: not-allowed;
 }
 
@@ -3697,16 +3712,22 @@ html::view-transition-group(stx-content) {
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
+  border: 1px solid var(--control-rim);
   border-radius: .95rem;
-  background: var(--sel);
-  color: var(--sel-ink);
-  transition: transform 500ms var(--ease-out);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-rest);
+  transition: transform 500ms var(--ease-out), background-color 200ms ease, border-color 200ms ease;
 }
 
 .activity-more:disabled { opacity: .55; cursor: default; }
 
 @media (hover: hover) {
-  .activity-more:hover:not(:disabled) .activity-more-mark { transform: rotate(90deg); }
+  .activity-more:hover:not(:disabled) .activity-more-mark {
+    border-color: var(--line-strong);
+    background: var(--paper-sunken);
+    transform: rotate(90deg);
+  }
 }
 
 /* The home page's activity section: what it is on the left, the feed beside it. */
@@ -4290,9 +4311,10 @@ html::view-transition-group(stx-content) {
 .taster-name:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .taster-city {
-  display: inline-flex;
+  display: flex;
   gap: .25rem;
   align-items: center;
+  max-width: 100%;
   margin-top: .15rem;
   color: var(--ink-soft);
   font-size: .8125rem;
@@ -6736,7 +6758,7 @@ select.checkout-input,
   border-radius: .5rem;
   font-size: 1.55rem;
   line-height: 1;
-  color: var(--line-strong);
+  color: color-mix(in srgb, var(--ink-soft) 55%, transparent);
   cursor: pointer;
   transition: transform 160ms var(--ease-out), color 160ms var(--ease-out);
 }
@@ -7433,7 +7455,8 @@ body {
 .storefront-header-select,
 .discover-select select,
 .discover-sort select,
-.home-market select {
+.home-market select,
+.pill select {
   appearance: none !important;
   -webkit-appearance: none !important;
   -moz-appearance: none !important;
@@ -7441,10 +7464,22 @@ body {
   border: 0;
 }
 
+select.account-input,
+select.checkout-input,
+.storefront-select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+}
+
 .storefront-header-select::picker-icon,
 .discover-select select::picker-icon,
 .discover-sort select::picker-icon,
-.home-market select::picker-icon {
+.home-market select::picker-icon,
+.pill select::picker-icon,
+select.account-input::picker-icon,
+select.checkout-input::picker-icon,
+.storefront-select::picker-icon {
   display: none;
 }
 
@@ -7632,12 +7667,18 @@ input[type='search']::-webkit-search-results-decoration {
   color: var(--sel-ink);
 }
 
-/* The tick is a character rather than an icon: the set has no bare
-   checkmark, only ones already inside a circle or a square, and this one is
-   already in a square of its own. */
-.check {
-  font-size: 14px;
-  line-height: 1;
+/* The checkbox mark uses Hugeicons `tick-02`, sized cleanly inside its
+   rounded square so every toggle matches the rest of the icon stroke weight. */
+.check > i,
+.modifier-checkbox-box > i {
+  flex: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.check[aria-pressed='true'] > i,
+.modifier-check-row[aria-pressed='true'] .modifier-checkbox-box > i {
+  opacity: 1;
 }
 
 /* The map's follow toggle carries an accent check rather than an ink one -

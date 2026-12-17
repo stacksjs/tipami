@@ -117,7 +117,7 @@ const canonicalPath = '/rate'
             <div class="rate-stars" role="radiogroup" aria-labelledby="rate-store-question">
               <label :for="star in starChoices()" x-cloak class="rate-star" :data-on="star.on">
                 <input type="radio" name="stars" class="sr-only" :value="star.value" :checked="star.checked" @change="setStars(star.value)">
-                <span aria-hidden="true">★</span>
+                <i class="h-7 w-7 i-hugeicons-star" aria-hidden="true"></i>
                 <span class="sr-only">{{ star.label }}</span>
               </label>
             </div>

@@ -164,7 +164,7 @@ defineClientPayload({
               <div class="order-again-avatar-wrap">
                 <img :if="place.photo" :src="place.photo" :alt="place.name" class="order-again-avatar" loading="lazy" decoding="async" width="96" height="96">
                 <span :if="hasCart(place.slug)" class="order-again-cart-badge" title="{{ t('carts_screen.in_cart') }}">
-                  <i class="h-3.5 w-3.5 i-hugeicons-shopping-cart-01" aria-hidden="true"></i>
+                  <i class="h-3.5 w-3.5 i-hugeicons-shopping-basket-01" aria-hidden="true"></i>
                 </span>
               </div>
               <span class="w-full font-semibold text-[13px] truncate">{{ place.name }}</span>

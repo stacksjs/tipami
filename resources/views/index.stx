@@ -241,7 +241,7 @@ function typeIcon(type: string) {
   if (type === 'grocery')
     return 'shopping-basket-01'
   if (type === 'home_kitchen')
-    return 'dish-01'
+    return 'pot-01'
   if (type === 'bar')
     return 'drink'
 
@@ -311,22 +311,22 @@ function typeIcon(type: string) {
             <span>{{ t('order_flow.home_mode_dine_out') }}</span>
           </a>
           <a href="{{ homePathPrefix }}/shares" class="home-mode-tab">
-            <i class="h-4 w-4 i-hugeicons-leaf-01" aria-hidden="true"></i>
+            <i class="h-4 w-4 i-hugeicons-plant-01" aria-hidden="true"></i>
             <span>{{ t('order_flow.home_mode_farms') }}</span>
           </a>
           <a href="{{ homePathPrefix }}/home-kitchens" class="home-mode-tab">
-            <i class="h-4 w-4 i-hugeicons-dish-01" aria-hidden="true"></i>
+            <i class="h-4 w-4 i-hugeicons-pot-01" aria-hidden="true"></i>
             <span>{{ t('order_flow.home_mode_kitchens') }}</span>
           </a>
         </nav>
 
         <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" data-testid="home-quick-categories">
           <a href="{{ homePathPrefix }}/shares" class="hover:opacity-80 home-cat-tile">
-            <span class="[background:color-mix(in_srgb,_var(--mint)_16%,_var(--paper-raised))] home-cat-icon web-text-mint-ink"><i class="h-6 w-6 i-hugeicons-leaf-01" aria-hidden="true"></i></span>
+            <span class="[background:color-mix(in_srgb,_var(--mint)_16%,_var(--paper-raised))] home-cat-icon web-text-mint-ink"><i class="h-6 w-6 i-hugeicons-plant-01" aria-hidden="true"></i></span>
             <span>{{ t('order_flow.home_cat_grocery') }}</span>
           </a>
           <a href="{{ discoverHref }}&amp;rescue=1" class="hover:opacity-80 home-cat-tile">
-            <span class="home-cat-icon web-bg-accent-soft web-text-action"><i class="h-6 w-6 i-hugeicons-shopping-bag-01" aria-hidden="true"></i></span>
+            <span class="home-cat-icon web-bg-accent-soft web-text-action"><i class="h-6 w-6 i-hugeicons-shopping-bag-02" aria-hidden="true"></i></span>
             <span>{{ t('order_flow.home_cat_deals') }}</span>
           </a>
           <a href="{{ discoverHref }}&amp;partners=1" class="hover:opacity-80 home-cat-tile">
@@ -344,10 +344,10 @@ function typeIcon(type: string) {
         </div>
 
         <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" data-testid="home-quick-filters">
-          <a href="{{ homePathPrefix }}/account?tab=pass" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-award-01 web-text-mint-ink" aria-hidden="true"></i>{{ t('order_flow.home_filter_pass') }}</a>
+          <a href="{{ homePathPrefix }}/account?tab=pass" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-ticket-02 web-text-mint-ink" aria-hidden="true"></i>{{ t('order_flow.home_filter_pass') }}</a>
           <a href="{{ discoverHref }}&amp;rescue=1" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-discount-tag-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_offers') }}</a>
           <a href="{{ discoverHref }}&amp;when=open" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-clock-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_fast') }}</a>
-          <a href="{{ discoverHref }}&amp;locals=1" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-medal-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_best') }}</a>
+          <a href="{{ discoverHref }}&amp;locals=1" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-award-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_best') }}</a>
         </div>
       </div>
 
@@ -403,7 +403,7 @@ function typeIcon(type: string) {
                 {{ t('order.delivery') }}
               </button>
               <button type="submit" name="fulfilment" value="pickup" class="home-mode-chip">
-                <i class="h-4 w-4 i-hugeicons-store-01" aria-hidden="true"></i>
+                <i class="h-4 w-4 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
                 {{ t('order.pickup') }}
               </button>
               <button type="submit" name="fulfilment" value="dinein" class="home-mode-chip">
@@ -416,7 +416,7 @@ function typeIcon(type: string) {
               </button>
               @if (farmCards.length > 0)
                 <button type="submit" name="type" value="farm" class="home-mode-chip home-mode-chip-farm">
-                  <i class="h-4 w-4 i-hugeicons-leaf-01" aria-hidden="true"></i>
+                  <i class="h-4 w-4 i-hugeicons-plant-01" aria-hidden="true"></i>
                   {{ t('home.from_farm') }}
                 </button>
               @endif
@@ -800,7 +800,7 @@ function typeIcon(type: string) {
             <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center">
               <div>
                 <p class="mb-4 storefront-eyebrow">
-                  <i class="h-3.5 w-3.5 i-hugeicons-leaf-01" aria-hidden="true"></i>
+                  <i class="h-3.5 w-3.5 i-hugeicons-plant-01" aria-hidden="true"></i>
                   <span>{{ t('story.beyond_eyebrow') }}</span>
                 </p>
                 <h2 id="home-beyond" class="text-[clamp(1.6rem,2.7vw,2.125rem)] storefront-heading">{{ t('story.beyond_lead') }} <span>{{ t('story.beyond_rest') }}</span></h2>

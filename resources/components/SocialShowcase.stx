@@ -243,8 +243,8 @@ void load()
             <div class="flex-1 min-w-0">
               <a :href="personPath(taster.handle)" class="taster-name">{{ taster.name }}</a>
               <p :if="taster.city" class="taster-city">
-                <i class="h-3.5 w-3.5 i-hugeicons-location-01" aria-hidden="true"></i>
-                <span>{{ taster.city }}</span>
+                <i class="shrink-0 h-3.5 w-3.5 i-hugeicons-location-01" aria-hidden="true"></i>
+                <span class="truncate">{{ taster.city }}</span>
               </p>
             </div>
             <button

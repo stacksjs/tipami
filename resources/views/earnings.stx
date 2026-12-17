@@ -134,7 +134,7 @@ const canonicalPath = '/earnings'
         <div :if="!loading() && party() && statement()">
           <div class="console-hero">
             {{-- Only operations has a list of every balance to go back to. --}}
-            <StxLink :if="canSeeAll()" to="/earnings" class="inline-flex gap-1.5 items-center font-medium text-[13px] hover:opacity-70 duration-500 transition-opacity web-text-ink-soft">← {{ t('earnings.all_balances') }}</StxLink>
+            <StxLink :if="canSeeAll()" to="/earnings" class="inline-flex gap-1.5 items-center font-medium text-[13px] hover:opacity-70 duration-500 transition-opacity web-text-ink-soft"><i class="h-4 w-4 i-hugeicons-arrow-left-01" aria-hidden="true"></i><span>{{ t('earnings.all_balances') }}</span></StxLink>
 
             <div class="flex flex-wrap gap-4 items-end justify-between mt-2">
               <div>

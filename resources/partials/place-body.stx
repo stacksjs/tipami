@@ -457,7 +457,7 @@ function menuAnchor(name: string): string {
                           <s :if="deal.offer.kind === 'bogo'" class="web-text-ink-soft">{{ price(deal.priceCents * 2) }}</s>
                           <span :if="deal.offer.kind === 'percent_off'" class="font-semibold web-text-mint-ink">{{ price(Math.round(deal.priceCents * (100 - (deal.offer.percent || 20)) / 100)) }}</span>
                           <s :if="deal.offer.kind === 'percent_off'" class="web-text-ink-soft">{{ price(deal.priceCents) }}</s>
-                          <span :if="deal.approvalPercent" class="text-[12.5px] web-text-ink-soft">· 👍 {{ deal.approvalPercent }}% ({{ deal.approvalCount }})</span>
+                          <span :if="deal.approvalPercent" class="inline-flex gap-1 items-center text-[12.5px] web-text-ink-soft">· <i class="h-3.5 w-3.5 i-hugeicons-thumbs-up" aria-hidden="true"></i>{{ deal.approvalPercent }}% ({{ deal.approvalCount }})</span>
                         </p>
                         <span class="mt-1.5 offer-pill-green">{{ deal.offer.label }}</span>
                         <p :if="deal.description" class="mt-1.5 line-clamp-2 text-[13px] web-text-ink-soft">{{ deal.description }}</p>
@@ -532,7 +532,7 @@ function menuAnchor(name: string): string {
                 <div class="flex flex-wrap gap-1.5 mt-2 w-full" role="group" aria-label="{{ t('tipami_features.menu_filter_label') }}">
                   <button type="button" class="discover-mood-chip" :aria-pressed="menuDietFilter() === '' ? 'true' : 'false'" @click="menuDietFilter.set('')">{{ t('search.all_types') }}</button>
                   <button :if="hasViewerDietary()" x-cloak type="button" class="discover-mood-chip" :aria-pressed="menuDietFilter() === 'my_diet' ? 'true' : 'false'" @click="menuDietFilter.set(menuDietFilter() === 'my_diet' ? '' : 'my_diet')">
-                    <i class="h-3.5 w-3.5 i-hugeicons-sparkles" aria-hidden="true"></i>{{ t('tipami_features.menu_matches_diet') }}
+                    <i class="h-3.5 w-3.5 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>{{ t('tipami_features.menu_matches_diet') }}
                   </button>
                   <button :if="hasViewerAllergens()" x-cloak type="button" class="discover-mood-chip" :aria-pressed="menuDietFilter() === 'hide_allergens' ? 'true' : 'false'" @click="menuDietFilter.set(menuDietFilter() === 'hide_allergens' ? '' : 'hide_allergens')">
                     <i class="h-3.5 w-3.5 i-hugeicons-shield-01" aria-hidden="true"></i>{{ t('tipami_features.menu_hide_allergens') }}
@@ -627,25 +627,25 @@ function menuAnchor(name: string): string {
 
                             <div
                               :if="qtyOf({{ item.id }}) > 0"
-                              class="flex gap-1 items-center p-1 rounded-full web-bg-accent-soft"
+                              class="flex gap-1 items-center p-1 rounded-full web-bg-paper-sunken web-bordered-control"
                             >
                               <button
                                 @click="removeOne({{ item.id }})"
-                                class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-text-accent"
+                                class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-paper web-bordered-control web-shadow-rest web-text-ink"
                                 aria-label="{{ t('cart.remove_one') }} {{ item.name }}"
                               >
-                                <i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i>
+                                <i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i>
                               </button>
 
-                              <span class="w-6 font-medium tabular-nums text-[14px] text-center web-text-accent" :text="qtyOf({{ item.id }})"></span>
+                              <span class="w-6 font-semibold tabular-nums text-[14px] text-center web-text-ink" :text="qtyOf({{ item.id }})"></span>
 
                               <button
                                 @click="addOne({{ item.id }})"
-                              :disabled="!itemCanBeAdded({{ item.id }})"
-                                class="flex items-center justify-center h-9 w-9 text-white rounded-full duration-500 transition-all active:scale-90 web-bg-accent"
+                                :disabled="!itemCanBeAdded({{ item.id }})"
+                                class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-ink web-text-paper"
                                 aria-label="{{ t('cart.add_one') }} {{ item.name }}"
                               >
-                                <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
+                                <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
                               </button>
                             </div>
                           </div>
@@ -1036,9 +1036,9 @@ function menuAnchor(name: string): string {
                     @click="setComposer('rating', star)"
                     :aria-label="starLabel(star)"
                     :aria-pressed="star <= composer().rating ? 'true' : 'false'"
-                    class="h-11 w-11 leading-none text-[22px] duration-500 transition-transform hover:scale-110"
-                    :class="star <= composer().rating ? 'web-text-accent' : 'web-text-line'"
-                  >★</button>
+                    class="inline-flex items-center justify-center h-11 w-11 duration-500 transition-transform hover:scale-110"
+                    :class="star <= composer().rating ? 'web-text-action' : 'opacity-45 web-text-ink-soft'"
+                  ><i class="h-6 w-6 i-hugeicons-star" aria-hidden="true"></i></button>
                 </div>
 
                 <label for="review-name" class="block mt-4 font-medium text-sm">{{ t('place.form_name') }}</label>
@@ -1298,7 +1298,7 @@ function menuAnchor(name: string): string {
             <span
               :if="group.min > 0 && groupProgress(group).satisfied"
               class="inline-flex gap-1 items-center px-2.5 py-1 font-semibold text-[12px] rounded-full web-bg-mint-soft web-text-mint-ink"
-            >✓ {{ t('common.done') }}</span>
+            ><i class="h-3.5 w-3.5 i-hugeicons-tick-02" aria-hidden="true"></i>{{ t('common.done') }}</span>
             <span
               :if="group.min > 0 && !groupProgress(group).satisfied"
               class="px-2.5 py-1 font-semibold text-[12px] rounded-full"
@@ -1346,7 +1346,7 @@ function menuAnchor(name: string): string {
                   <p :if="option.priceDeltaCents !== 0" class="tabular-nums text-[13px] web-text-ink-soft">{{ optionPrice(option) }}</p>
                 </div>
               </div>
-              <span class="modifier-checkbox-box" aria-hidden="true">✓</span>
+              <span class="modifier-checkbox-box" aria-hidden="true"><i class="h-3.5 w-3.5 i-hugeicons-tick-02" aria-hidden="true"></i></span>
             </button>
           </div>
 
@@ -2182,7 +2182,7 @@ function menuAnchor(name: string): string {
               </span>
             </li>
             <li :if="checkout().fulfilment !== 'delivery'" class="flex gap-3 items-start py-4">
-              <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-store-01" aria-hidden="true"></i>
+              <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
               <span>
                 <span class="block font-medium">{{ t('order.pickup') }}</span>
                 <span class="block text-[14px] web-text-ink-soft">{{ vm.name }}</span>
@@ -2193,7 +2193,7 @@ function menuAnchor(name: string): string {
               <span class="font-medium tabular-nums">{{ timeLabel() }}</span>
             </li>
             <li class="flex gap-3 items-start py-4">
-              <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-shopping-bag-01" aria-hidden="true"></i>
+              <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-shopping-basket-01" aria-hidden="true"></i>
               <span class="flex-1 min-w-0">
                 <span class="block font-medium">{{ vm.name }}</span>
                 <span :for="line in checkoutLines()" x-cloak class="flex gap-3 mt-1 text-[14px] web-text-ink-soft">
@@ -2415,7 +2415,7 @@ function menuAnchor(name: string): string {
         data-testid="place-floating-view-cart"
       >
         <span :if="checkout().attemptPending">{{ t('checkout.attempt_heading') }}</span>
-        <i :if="!checkout().attemptPending" class="h-5 w-5 i-hugeicons-shopping-cart-01" aria-hidden="true"></i>
+        <i :if="!checkout().attemptPending" class="h-5 w-5 i-hugeicons-shopping-basket-01" aria-hidden="true"></i>
         <span :if="!checkout().attemptPending">{{ t('cart.view_cart') }}</span>
         <span :if="!checkout().attemptPending" class="opacity-65">·</span>
         <span :if="!checkout().attemptPending" class="font-bold tabular-nums" :text="cartCount()"></span>

@@ -296,7 +296,7 @@ function onTogglePlan(plan: any) {
     <div class="flex flex-wrap gap-4 items-start justify-between">
       <div>
         <span class="inline-flex gap-1.5 items-center px-2.5 py-1 font-semibold text-[11px] tracking-[0.08em] uppercase rounded-full web-bg-mint-soft web-text-mint-ink">
-          <i class="h-3.5 w-3.5 i-hugeicons-leaf-01" aria-hidden="true"></i>
+          <i class="h-3.5 w-3.5 i-hugeicons-plant-01" aria-hidden="true"></i>
           {{ L('farm_season_studio', 'Farm season & CSA studio') }}
         </span>
         <h2 id="farm-season-heading" class="mt-2 font-semibold text-[22px] tracking-[-0.02em]">{{ L('harvest_shares_heading', 'Harvest shares & box packing') }}</h2>

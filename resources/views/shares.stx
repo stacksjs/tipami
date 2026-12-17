@@ -51,7 +51,7 @@ const farmSteps = [
   },
   {
     num: '02',
-    icon: 'i-hugeicons-leaf-01',
+    icon: 'i-hugeicons-plant-01',
     title: t('farms_page.step2_title'),
     body: t('farms_page.step2_body'),
   },
@@ -116,7 +116,7 @@ const structuredDataJson = JSON.stringify({
 
       <section class="mt-8 story-hero story-hero-farm">
         <span class="storefront-eyebrow">
-          <i class="h-3.5 w-3.5 i-hugeicons-leaf-01 web-text-field" aria-hidden="true"></i>
+          <i class="h-3.5 w-3.5 i-hugeicons-plant-01 web-text-field" aria-hidden="true"></i>
           <span>{{ t('nav.farms') }}</span>
         </span>
 
@@ -295,7 +295,7 @@ const structuredDataJson = JSON.stringify({
                 class="group storefront-listing"
               >
                 <div class="flex aspect-[16/10] items-center justify-center cover" data-blur="{{ plan.photoBlur }}" data-hue="{{ plan.hue }}" data-hue-end="{{ plan.hueEnd }}">
-                  <i class="h-8 w-8 cover-mark i-hugeicons-leaf-01" aria-hidden="true"></i>
+                  <i class="h-8 w-8 cover-mark i-hugeicons-plant-01" aria-hidden="true"></i>
                   <img class="cover-photo" src="{{ plan.photo }}" srcset="{{ plan.photoSrcset }}" sizes="(min-width: 1024px) 320px, 92vw" alt="" loading="lazy" decoding="async" width="600" height="380">
                   <span class="cover-scrim"></span>
                   <span class="tabular-nums trending-dish-price">{{ plan.priceLabel }}</span>
@@ -350,7 +350,7 @@ const structuredDataJson = JSON.stringify({
                 class="group storefront-listing"
               >
                 <div class="flex aspect-[16/10] items-center justify-center cover" data-blur="{{ farm.photoBlur }}" data-hue="{{ farm.hue }}" data-hue-end="{{ farm.hueEnd }}">
-                  <i class="h-8 w-8 cover-mark i-hugeicons-leaf-01" aria-hidden="true"></i>
+                  <i class="h-8 w-8 cover-mark i-hugeicons-plant-01" aria-hidden="true"></i>
                   <img class="cover-photo" src="{{ farm.photo }}" srcset="{{ farm.photoSrcset }}" sizes="(min-width: 1024px) 320px, 92vw" alt="" loading="lazy" decoding="async" width="800" height="560">
                   <span class="cover-scrim"></span>
                 </div>
