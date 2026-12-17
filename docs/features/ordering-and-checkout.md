@@ -71,6 +71,11 @@ Network drops or mobile navigation during checkout can leave a buyer unsure whet
 3. Submitting the same `placementKey` with a different basket returns `409 Conflict` (`order_attempt_conflict`).
 4. If the browser lost the response, `GET /api/orders/attempts/{key}` recovers the placed receipt for that buyer without charging or creating a second order.
 
+The native checkout offers two recovery actions depending on whether the buyer has a receipt.
+
+- **Check submitted order** looks up the saved placement key. If the server has no record yet, the app submits the original order with the same key.
+- **Check payment** appears once the order has a receipt. If the payment check fails, the app keeps the receipt and total visible, even after a restart. Tapping the button checks that order’s payment status without submitting another order.
+
 ## Stripe Sandbox and Stripe Connect Payments
 
 Tipami supports two sandbox payment flows (never live keys):

@@ -2031,7 +2031,7 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
-  test('native buyers can toggle a stamp discount and place the reviewed wallet-only order', async () => {
+  test.each([false, true])('native buyers can toggle a stamp discount and place the reviewed wallet-only order (first payment check interrupted: %s)', async (interrupted) => {
     const stored: Record<string, string> = { 'tipami.visitor': 'nativewalletfixture' }
     const secureStorage = {
       get: (key: string) => stored[key] ?? null,
@@ -2066,6 +2066,8 @@ describe('native buyer changes', () => {
           return { data: { state: 'open', days: [] } }
         if (path === '/api/payment/7/native') {
           paymentChecks++
+          if (interrupted && paymentChecks === 1)
+            return { error: 'unavailable' }
           return { data: { state: 'complete' } }
         }
 
@@ -2121,7 +2123,13 @@ describe('native buyer changes', () => {
       screen.press(screen.byTestID('native-place-order')!)
       await screen.waitFor(() => Boolean(screen.byTestID('native-place-confirm')), 'the order waits for a last look')
       screen.press(screen.byTestID('native-place-confirm')!)
-      await screen.waitFor(() => paymentChecks === 1 && Boolean(enabled('Track order')), 'the wallet-only receipt is ready to track')
+      if (interrupted) {
+        await screen.waitFor(() => paymentChecks === 1 && Boolean(enabled('Check payment')), 'a placed order can retry payment verification')
+        expect(screen.texts()).toContain('Payment could not be verified. Try again.')
+        expect(screen.texts()).not.toContain('That order could not be placed.')
+        screen.press(screen.byTestID('native-check-payment')!)
+      }
+      await screen.waitFor(() => paymentChecks === (interrupted ? 2 : 1) && Boolean(enabled('Track order')), 'the wallet-only receipt is ready to track')
       expect(screen.texts()).toContain('Card amount · $0.00')
       expect(screen.texts()).toContain('$1.00 stamp reward applied')
       expect(visibleButton(screen, 'Pay securely')).toBeUndefined()
@@ -2135,6 +2143,38 @@ describe('native buyer changes', () => {
         { reward: true, credit: 500 },
       ])
       expect(placed).toMatchObject([{ expectedTotalCents: 500, walletCreditCents: 500, useLoyaltyReward: true }])
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
+  test('a restored receipt retries only the payment check after an interruption', async () => {
+    const requests: string[] = []
+    const screen = mountNativeScreen(await screens(), 'Checkout', {
+      appURL: origin,
+      apiBase: origin,
+      params: { slug: 'a-shop' },
+      secureStorage: {
+        'tipami.visitor': 'nativepaymentfixture',
+        [`tipami.session:${origin}`]: 'token:receipt-buyer',
+        [`tipami.checkout:${origin}:session:receipt-buyer:a-shop`]: JSON.stringify({
+          basket: [], placement: null,
+          receipt: { orderId: 7, trackingToken: 'same-paid-order', fulfilment: 'pickup', currency: 'usd', pricing: { totalCents: 600 } },
+        }),
+      },
+      api(path) {
+        requests.push(path)
+        return requests.length === 1 ? { error: 'unavailable' } : { data: { state: 'complete' } }
+      },
+    })
+    try {
+      await screen.waitFor(() => screen.byTestID('native-check-payment')?.props.disabled === false, 'saved receipt can retry')
+      expect(screen.texts()).toContain('Payment could not be verified. Try again.')
+      screen.press(screen.byTestID('native-check-payment')!)
+      await screen.waitFor(() => Boolean(visibleButton(screen, 'Track order')), 'verified receipt can be tracked')
+      expect(screen.texts()).not.toContain('Payment could not be verified. Try again.')
+      expect(requests).toEqual(['/api/payment/7/native', '/api/payment/7/native'])
     }
     finally {
       screen.unmount()

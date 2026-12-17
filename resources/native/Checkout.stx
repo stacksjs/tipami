@@ -216,12 +216,7 @@ async function load() {
     receipt.set(stored.receipt)
     paymentPending.set(Boolean(stored.placement))
     if (stored.receipt) {
-      const status = await nativePaymentFor(owner, stored.receipt.orderId)
-      if (isCurrent(owner)) {
-        payment.set(status.state)
-        if (status.state !== 'payment')
-          void owner.acknowledgeBrowserPayment(stored.receipt.orderId).catch(() => {})
-      }
+      await checkReceiptPayment(owner, stored.receipt)
       return
     }
     if (stored.placement)
@@ -789,9 +784,7 @@ async function place() {
     basket.set([])
     group.set(null)
     paymentPending.set(false)
-    const status = await nativePaymentFor(owner, order.orderId)
-    if (isCurrent(owner))
-      payment.set(status.state)
+    await checkReceiptPayment(owner, order)
   }
   catch (cause) {
     if (!isCurrent(owner))
@@ -847,6 +840,22 @@ async function pay() {
   }
 }
 
+// Once a receipt exists, a failed payment lookup must never report a failed placement.
+async function checkReceiptPayment(owner: typeof checkout, order: NativeReceipt) {
+  try {
+    const status = await nativePaymentFor(owner, order.orderId)
+    if (!await owner.current() || !isCurrent(owner) || receipt()?.orderId !== order.orderId)
+      return
+    payment.set(status.state)
+    if (status.state !== 'payment')
+      void owner.acknowledgeBrowserPayment(order.orderId).catch(() => {})
+  }
+  catch (cause) {
+    if (isCurrent(owner) && receipt()?.orderId === order.orderId)
+      error.set(checkoutError(cause, 'checkout.payment_retry_message'))
+  }
+}
+
 async function recheckPayment() {
   const order = receipt()
   if (!order || busy())
@@ -855,13 +864,7 @@ async function recheckPayment() {
   busy.set(true)
   error.set('')
   try {
-    const status = await nativePaymentFor(owner, order.orderId)
-    if (await owner.current() && isCurrent(owner) && receipt() === order)
-      payment.set(status.state)
-  }
-  catch (cause) {
-    if (isCurrent(owner))
-      error.set(checkoutError(cause, 'checkout.payment_retry_message'))
+    await checkReceiptPayment(owner, order)
   }
   finally {
     if (isCurrent(owner))
