@@ -10,6 +10,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import mobile from '../../config/mobile'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } from './android-checkout'
+import { groupFundingCard, waitForGroupSettlement } from './hosted-group'
 import { hostedGroup } from './ios-hosted-group'
 import { openIosDestination } from './ios-navigation'
 import type { ScrollFailureDiagnostic, SystemConsentFailureDiagnostic } from './ios-payment-accessibility'
@@ -97,10 +98,11 @@ const openSheet = (stage: typeof consentStages[number]): SimulatorStep[] => [
   { command: 'systemtap', text: 'Continue' },
   { command: 'expect', text: 'Stripe test mode', seconds: 40 },
 ]
+const isGroup = Bun.env.TIPAMI_IOS_PAYMENT_JOURNEY === 'group'
 const fillCard: SimulatorStep[] = [
   { command: 'expect', text: 'Card number', seconds: 40 },
   { command: 'tap', text: 'Card number' },
-  { command: 'type', text: '4242424242424242' },
+  { command: 'type', text: isGroup ? groupFundingCard : '4242424242424242' },
   { command: 'tap', text: 'Expiration' },
   { command: 'type', text: `12${String(new Date().getUTCFullYear() + 3).slice(-2)}` },
   { command: 'tap', text: 'Security code' },
@@ -117,7 +119,7 @@ const fillCard: SimulatorStep[] = [
   // Decline Wallet's optional prompt so the payment return can reach Tipami.
   { command: 'dismiss', text: 'Not Now' },
 ]
-const group = Bun.env.TIPAMI_IOS_PAYMENT_JOURNEY === 'group'
+const group = isGroup
   ? await hostedGroup(origin, schedule.slot, note, fillCard)
   : null
 const steps: SimulatorStep[] = group?.steps ?? [
@@ -223,6 +225,7 @@ async function verify(name: string) {
       assert.equal(order.orderType, 'PICKUP')
       assert.equal(Date.parse(order.scheduledFor ?? ''), Date.parse(schedule.slot))
       assert.equal(order.items.reduce((n, line) => n + line.quantity, 0), 3)
+      await waitForGroupSettlement(order.id, fixtureOrder)
     }
     verified.push(name)
     return

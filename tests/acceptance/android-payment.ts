@@ -10,7 +10,7 @@ import { buyerSchedule, confirmation, dish, restaurant, reviewBuyerCheckout, slu
 import { packageName, startAndroidDevice } from './android-device'
 import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePackageSnapshot, chromePageKind, chromeProcessKills, redactCheckoutAlert } from './android-payment-diagnostics'
 import { guestTotal } from './group-order-fixture'
-import { createHostedGroup } from './hosted-group'
+import { createHostedGroup, groupFundingCard, waitForGroupSettlement } from './hosted-group'
 
 const [apk, artifactsDirectory, method = 'card', returnMode = 'retained'] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
@@ -732,7 +732,7 @@ try {
       }
 
       if (frame)
-        await submitCard(frame, '4242424242424242', 'the replacement card')
+        await submitCard(frame, group ? groupFundingCard : '4242424242424242', 'the replacement card')
       else
         await submitBank(true)
       await waitFor(async () => {
@@ -821,10 +821,7 @@ try {
     assert.equal(order.totalCents, 2577)
     assert.equal(Date.parse(order.scheduledFor ?? ''), Date.parse(schedule.slot))
     assert.equal(order.items.reduce((n, line) => n + line.quantity, 0), 3)
-    await waitFor(async () => {
-      const paid = await fixtureOrder()
-      return paid?.id === order.id && !paid.awaitingPayment && paid.status === 'PENDING'
-    }, 40_000, { label: 'The split pickup cleared merchant settlement' })
+    await waitForGroupSettlement(order.id, fixtureOrder)
     // Placement restores the restaurant controls above the bill. The receipt
     // can move below the viewport even while the same guest remains signed in.
     await device.visible('native-group-banner-text', 'up', false, undefined, undefined, 'native-place-scroll')

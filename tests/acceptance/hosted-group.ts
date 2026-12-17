@@ -5,6 +5,19 @@ import { slug } from './android-checkout'
 import { createGroupOrderVisitor } from './group-order-fixture'
 import { fillCard } from './stripe-elements'
 
+// Stripe's immediate-availability test card funds the separate Connect transfer
+// from the diners' own payments. https://docs.stripe.com/testing#available-balance
+export const groupFundingCard = '4000000000000077'
+
+type SettlementTicket = { id: number, status: string, awaitingPayment: boolean }
+
+export async function waitForGroupSettlement(orderId: number, fixtureOrder: () => Promise<SettlementTicket | undefined>) {
+  await waitFor(async () => {
+    const paid = await fixtureOrder()
+    return paid?.id === orderId && paid.awaitingPayment === false && paid.status === 'PENDING'
+  }, 40_000, { label: 'The split pickup cleared merchant settlement' })
+}
+
 /** The guest owns the simulator. Only the host client knows the group checkout. */
 export async function createHostedGroup(origin: string, slot: string, note: string) {
   assert.equal(origin, 'https://tipami.org')
@@ -77,7 +90,7 @@ export async function createHostedGroup(origin: string, slot: string, note: stri
         const browser = await launch({ shared: false, headless: true, startTimeoutMs: 30_000 })
         try {
           await browser.cdp.send('Page.navigate', { url: origin + link.body.data.path })
-          await fillCard(browser, 'a.storefront-cta[href^="tipami://payment-return"]')
+          await fillCard(browser, 'a.storefront-cta[href^="tipami://payment-return"]', groupFundingCard)
         }
         finally {
           await browser.close()

@@ -3,7 +3,7 @@ import { Cdp, click, waitFor, type LaunchedChrome } from '@stacksjs/testing/brow
 
 // Stripe owns the cross-origin frame. Use the accessible labels Chrome exposes
 // and keyboard input so Stripe validates, tokenizes and confirms both cards.
-export async function fillCard(browser: LaunchedChrome, receipt = '[data-share-receipt]') {
+export async function fillCard(browser: LaunchedChrome, receipt = '[data-share-receipt]', cardNumber = '4242424242424242') {
   const page = browser.cdp
   await waitFor(() => page.evaluate("!!document.querySelector('[data-payment-order] button.storefront-cta:enabled')"), 30_000)
   const { root } = await page.send('DOM.getDocument')
@@ -21,7 +21,7 @@ export async function fillCard(browser: LaunchedChrome, receipt = '[data-share-r
   })
   const frame = new Cdp(socket)
   try {
-    for (const [label, text] of [['Card number', '4242424242424242'], ['Expiration date', '1234'], ['Security code', '123'], ['ZIP code', '90401']] as const) {
+    for (const [label, text] of [['Card number', cardNumber], ['Expiration date', '1234'], ['Security code', '123'], ['ZIP code', '90401']] as const) {
       // Stripe can replace the remaining fields after identifying the card.
       const { nodes } = await frame.send('Accessibility.getFullAXTree')
       const field = nodes.find((n: any) => n.role.value === 'textbox' && (n.name.value === label

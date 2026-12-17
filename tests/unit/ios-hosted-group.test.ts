@@ -28,3 +28,15 @@ test('a failed host payment blocks placement even if the guest sees paid', async
   await expect(host.verify('place-group')).rejects.toThrow('host payment')
   await host.drain()
 })
+
+test('split checkout waits for explicit kitchen release on the original pending ticket', async () => {
+  const { waitForGroupSettlement } = await import('../acceptance/hosted-group')
+  const orders = [
+    { id: 1, status: 'PENDING', awaitingPayment: true },
+    { id: 2, status: 'PENDING', awaitingPayment: false },
+    { id: 1, status: 'CANCELLED', awaitingPayment: false },
+    { id: 1, status: 'PENDING', awaitingPayment: false },
+  ]
+  await waitForGroupSettlement(1, async () => orders.shift())
+  expect(orders).toHaveLength(0)
+})
