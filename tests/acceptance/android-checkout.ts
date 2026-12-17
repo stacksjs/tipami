@@ -73,6 +73,9 @@ export async function reviewBuyerCheckout(
   const card = await device.visible(scheduleId, 'down', true)
   assert.ok(card['content-desc']?.startsWith(copy.t('checkout.schedule') + ', '), 'Schedule announces its time on the card')
   const before = await device.adb('shell', 'pidof', card.package!)
+  let stage = 'day'
+  let saveBounds: string | undefined
+  let saveTap: Awaited<ReturnType<typeof device.tapNode>> | undefined
   const tap = await device.tapNode(card)
   try {
     await device.visible('native-schedule-sheet')
@@ -80,6 +83,20 @@ export async function reviewBuyerCheckout(
     assert.equal(day['content-desc'], orderDayLabel(slot, timeZone, locale))
     await device.tapNode(day)
     await device.visible(dayId, undefined, true, undefined, selected)
+    stage = 'slot'
+    const choice = await device.visible(slotId, 'down', true, undefined, undefined, 'native-schedule-slots')
+    assert.equal(choice['content-desc']?.replace(/\s+/g, ' ').trim(), orderSlotLabel(slot, timeZone, locale).replace(/\s+/g, ' ').trim())
+    await device.tapNode(choice)
+    await device.visible(slotId, undefined, true, undefined, selected)
+    stage = 'save'
+    const save = await device.visible('native-schedule-save', 'down', true)
+    saveBounds = save.bounds
+    saveTap = await device.tapNode(save)
+    stage = 'selected card'
+    await device.visible(scheduleId, 'up', true, undefined, selected)
+    stage = 'address confirmation'
+    if (fulfilment === 'delivery')
+      await device.visible(confirmation, 'up')
   }
   catch (error) {
     const after = await device.adb('shell', 'pidof', card.package!).catch(() => '')
@@ -87,7 +104,10 @@ export async function reviewBuyerCheckout(
     const ids = nodes.map(node => node['resource-id'])
     console.error('Schedule selection failed', {
       process: !after ? 'stopped' : before === after ? 'same' : 'restarted',
-      cardBounds: card.bounds, tap,
+      stage, cardBounds: card.bounds, tap, saveBounds, saveTap,
+      saveEnabled: nodes.find(node => node['resource-id'] === 'native-schedule-save')?.enabled,
+      slotSelected: nodes.some(node => node['resource-id'] === slotId && selected(node)),
+      cardSelected: nodes.some(node => node['resource-id'] === scheduleId && selected(node)),
       checkoutVisible: ids.includes('native-checkout-scroll'),
       sheetVisible: ids.includes('native-schedule-sheet'),
       dayVisible: ids.includes(dayId),
@@ -95,14 +115,6 @@ export async function reviewBuyerCheckout(
     })
     throw error
   }
-  const choice = await device.visible(slotId, 'down', true, undefined, undefined, 'native-schedule-slots')
-  assert.equal(choice['content-desc']?.replace(/\s+/g, ' ').trim(), orderSlotLabel(slot, timeZone, locale).replace(/\s+/g, ' ').trim())
-  await device.tapNode(choice)
-  await device.visible(slotId, undefined, true, undefined, selected)
-  await device.press('native-schedule-save', 'down')
-  await device.visible(scheduleId, 'up', true, undefined, selected)
-  if (fulfilment === 'delivery')
-    await device.visible(confirmation, 'up')
   if (note) {
     await device.visible('native-order-note', 'down')
     await device.enterText('native-order-note', note)
