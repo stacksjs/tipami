@@ -223,7 +223,7 @@ export async function runWalletTransferJob(orderId: number, attempt: number): Pr
 }
 
 export async function pendingWalletTransfers() {
-  return await db.selectFrom('order_connect_payments as plan')
+  const rows = await db.selectFrom('order_connect_payments as plan')
     .innerJoin('orders', 'orders.id', '=', 'plan.order_id')
     .leftJoin('businesses as merchant', 'merchant.id', '=', 'orders.business_id')
     .where('plan.stripe_transfer_id', 'is', null)
@@ -232,6 +232,15 @@ export async function pendingWalletTransfers() {
     .select(['plan.order_id as orderId', 'merchant.name as businessName', 'plan.currency',
       'plan.merchant_cents as merchantCents', 'plan.transfer_state as state'])
     .orderBy('plan.order_id', 'asc').execute()
+
+  return rows.map(({ orderId, businessName, currency, merchantCents, state }) => {
+    if (typeof orderId !== 'number' || !Number.isSafeInteger(orderId) || orderId < 1
+      || typeof merchantCents !== 'number' || !Number.isSafeInteger(merchantCents) || merchantCents < 1
+      || (currency !== 'usd' && currency !== 'eur')
+      || (state !== 'awaiting_balance' && state !== 'awaiting_confirmation' && state !== 'review'))
+      throw new Error('Invalid pending merchant transfer')
+    return { orderId, businessName: typeof businessName === 'string' ? businessName : null, currency, merchantCents, state }
+  })
 }
 
 export async function recheckWalletTransfer(orderId: number): Promise<boolean> {

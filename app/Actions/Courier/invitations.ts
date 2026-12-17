@@ -59,7 +59,7 @@ export async function courierInvitations() {
   const now = Date.now()
   return rows.map(row => ({
     ...row,
-    status: row.status === 'pending' && Date.parse(row.expiresAt) <= now ? 'expired' : row.status,
+    status: row.status === 'pending' && Date.parse(row.expiresAt) <= now ? 'expired' as const : row.status,
   }))
 }
 

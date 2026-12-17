@@ -1007,7 +1007,7 @@ defineClientPayload({ operationLabels, showListingConnect })
   <Modal
     :isOpen="task()?.kind === 'wallet-transfer'"
     title="{{ t('marketplace.transfer_recheck') }}"
-    description="{{ t('marketplace.transfer_recheck_confirm') }}"
+    :description="task()?.description ?? ''"
     :closable="!working()"
     size="md"
     @close="task.set(null)"
@@ -2430,13 +2430,17 @@ function askDineRefundCheck(check: DineRefund) {
 }
 
 function askWalletTransfer(transfer: WalletTransfer) {
+  if (transfer.state !== 'review')
+    return
+  const reference = labels.orderReference.replace('{id}', String(transfer.orderId))
+  const details = [reference, transfer.businessName, amount(transfer.merchantCents, transfer.currency)].filter(Boolean).join(' · ')
   mutationError.set('')
   task.set({
     path: `/api/admin/wallet-transfers/${transfer.orderId}/recheck`,
     kind: 'wallet-transfer',
     title: labels.recheckTransfer + '?',
     label: labels.recheckTransfer,
-    description: labels.recheckTransferConfirm,
+    description: `${details}. ${labels.recheckTransferConfirm}`,
   })
 }
 

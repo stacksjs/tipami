@@ -132,7 +132,7 @@ try {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const request = window.fetch.bind(window);
-      const lookup = window.paymentReviewFixture = { calls: 0, aborted: 0, destinationReads: 0, walletReads: 0, balanceReads: 0, evidenceReads: 0, evidenceAborted: 0 };
+      const lookup = window.paymentReviewFixture = { calls: 0, aborted: 0, destinationReads: 0, walletReads: 0, walletWrites: 0, balanceReads: 0, evidenceReads: 0, evidenceAborted: 0 };
       window.fetch = (resource, options) => {
         const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
         if (window.expiredMarketplaceSession && ['/api/admin/issues', '/api/admin/destination-settlements'].includes(url.pathname)) {
@@ -171,7 +171,14 @@ try {
         }
         if (url.pathname === '/api/admin/wallet-transfers') {
           lookup.walletReads++;
-          return Promise.resolve(Response.json({ data: [] }));
+          return Promise.resolve(Response.json({ data: lookup.walletReads === 1 ? [] : [
+            { orderId: 870, businessName: 'Waiting Cafe', merchantCents: 700, currency: 'usd', state: 'awaiting_balance' },
+            { orderId: 871, businessName: 'River Bakery', merchantCents: 1285, currency: 'eur', state: 'review' },
+          ] }));
+        }
+        if (url.pathname.startsWith('/api/admin/wallet-transfers/')) {
+          lookup.walletWrites++;
+          return Promise.resolve(Response.json({ message: 'Synthetic transfer writes are isolated' }, { status: 409 }));
         }
         if (url.pathname === '/api/admin/connect-transfer-balance') {
           lookup.balanceReads++;
@@ -292,6 +299,20 @@ try {
       !document.querySelector('#marketplace-cancellation-result')?.getClientRects().length
   `), 10_000, { label: 'Clear search cancels and clears the pending lookup' })
   console.log('Marketplace Payment Review retried and canceled a failed order lookup.')
+
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 740, deviceScaleFactor: 1, mobile: true })
+  await waitFor(() => hasText(wallet, 'River Bakery'), 10_000, { label: 'Refresh shows a transfer requiring review' })
+  assert.equal(await cdp.evaluate(`document.querySelectorAll('${wallet} article button').length`), 1, 'Only a transfer in review can be rechecked')
+  await click(cdp, { selector: `${wallet} article button`, text: 'Recheck transfer' })
+  await waitFor(() => hasText('dialog[open]', 'Check Stripe for the original transfer'), 10_000)
+  const confirmation = await cdp.evaluate<string>(`document.querySelector('dialog[open]')?.innerText`)
+  assert.ok(confirmation.includes('Order #871') && confirmation.includes('River Bakery') && confirmation.includes('€12.85'), 'The operator can verify the selected order, merchant and exact proceeds before retrying')
+  assert.ok(!confirmation.includes('Waiting Cafe'))
+  assert.ok(await cdp.evaluate(`document.querySelector('dialog[open]').scrollWidth <= innerWidth`))
+  await click(cdp, { selector: 'dialog[open] button', text: 'Cancel' })
+  await waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 5000)
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.walletWrites'), 0)
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
 
   const cancellation = '[data-cancellation-id="321"]'
   const openEvidence = () => click(cdp, { selector: `${cancellation} button`, text: 'View Stripe refund' })

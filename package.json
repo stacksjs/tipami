@@ -86,11 +86,11 @@
   "dependencies": {
     "@expo-google-fonts/geist": "0.4.2",
     "@noble/hashes": "^2.4.0",
-    "@stacksjs/components": "^0.2.1039",
+    "@stacksjs/components": "^0.2.1043",
     "@stacksjs/composables": "^0.75.852",
     "@stacksjs/mobile": "0.75.852",
-    "@stacksjs/stx": "^0.2.1039",
-    "bun-plugin-stx": "^0.2.1039",
+    "@stacksjs/stx": "^0.2.1043",
+    "bun-plugin-stx": "^0.2.1043",
     "stacks": "^0.75.852",
     "ts-images": "^0.2.41",
     "ts-maps": "^0.5.18",
@@ -105,7 +105,7 @@
     "commit-msg": "bun x gitlint --edit \"$1\""
   },
   "devDependencies": {
-    "@iconify-json/hugeicons": "^1.2.36",
+    "@iconify-json/hugeicons": "^1.2.37",
     "@stacksjs/ts-css": "0.3.31",
     "@stacksjs/ts-svg": "^0.1.8",
     "better-dx": "^0.2.47",
