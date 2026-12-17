@@ -3,6 +3,37 @@ import { slug } from './android-checkout'
 import { guestTotal } from './group-order-fixture'
 import { createHostedGroup } from './hosted-group'
 
+// Chrome pays as a second diner. A single XCTest control request must not
+// own the lifetime of that browser or report success before its receipt.
+export function coordinateHostPayment(checkpoint: (name: string) => Promise<void>) {
+  let payment: Promise<{ ok: true } | { ok: false, error: unknown }> | undefined
+  let confirmed = false
+  async function verify(name: string) {
+    if (name === 'start-web-host') {
+      if (payment)
+        throw new Error('Host payment already started')
+      payment = checkpoint('pay-web-host').then(
+        () => ({ ok: true as const }),
+        (error: unknown) => ({ ok: false as const, error }),
+      )
+      return
+    }
+    if (name === 'pay-web-host') {
+      if (!payment)
+        throw new Error('Missing host payment')
+      const result = await payment
+      if (!result.ok)
+        throw result.error
+      confirmed = true
+      return
+    }
+    if (name === 'place-group' && !confirmed)
+      throw new Error('Verify the host payment before placement')
+    await checkpoint(name)
+  }
+  return { verify, drain: async () => { await payment } }
+}
+
 export async function hostedGroup(origin: string, slot: string, note: string, fillGuest: SimulatorStep[]) {
   const { code, guest, productId, verify, refunded } = await createHostedGroup(origin, slot, note)
   const pay: SimulatorStep[] = [
@@ -45,9 +76,11 @@ export async function hostedGroup(origin: string, slot: string, note: string, fi
     ...fillGuest,
     { command: 'expectid', text: 'native-share-receipt', seconds: 75 },
     { command: 'exec', name: 'verify-guest-receipt' },
+    { command: 'exec', name: 'start-web-host' },
+    { command: 'expectexact', text: 'Clara · Paid', seconds: 75 },
     { command: 'exec', name: 'pay-web-host' },
     { command: 'exec', name: 'place-group' },
     { command: 'absentid', text: 'native-share-track' },
   ]
-  return { steps, verify, refunded }
+  return { steps, ...coordinateHostPayment(verify), refunded }
 }

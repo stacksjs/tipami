@@ -400,6 +400,7 @@ finally {
   controller.stop(true)
   if (booted)
     await run(['xcrun', 'simctl', 'shutdown', simulator], 25_000).catch(console.error)
+  await group?.drain()
   let order = await fixtureOrder()
   if (submitted && !order && !orderId)
     order = await waitFor(fixtureOrder, 15_000, { label: 'Possible submission reached the kitchen' }).catch(() => undefined)
