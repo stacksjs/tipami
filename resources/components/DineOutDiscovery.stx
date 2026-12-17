@@ -132,19 +132,21 @@ void load()
 
         <label class="shrink-0 !px-3.5 !min-h-11 font-semibold text-[13px] pill">
           <span class="sr-only">{{ t('discover.order_results') }}</span>
-          <select :value="sortBy()" @change="setSort($event.target.value)" class="bg-transparent outline-none cursor-pointer">
+          <select :value="sortBy()" @change="setSort($event.target.value)" class="pr-0.5">
             <option value="booked">{{ t('dine_out.most_booked') }}</option>
             <option value="rating">{{ t('search.sort_rating') }}</option>
             <option value="distance">{{ t('search.sort_distance') }}</option>
           </select>
+          <i class="h-3.5 w-3.5 pointer-events-none i-hugeicons-arrow-down-01" aria-hidden="true"></i>
         </label>
 
         <label class="shrink-0 !px-3.5 !min-h-11 font-semibold text-[13px] pill">
           <span class="sr-only">{{ t('discover.cuisine') }}</span>
-          <select :value="cuisineFilter()" @change="setCuisine($event.target.value)" class="bg-transparent outline-none cursor-pointer">
+          <select :value="cuisineFilter()" @change="setCuisine($event.target.value)" class="pr-0.5">
             <option value="">{{ t('discover.cuisine') }}</option>
             <option :for="c in cuisines()" :key="c" :value="c">{{ c }}</option>
           </select>
+          <i class="h-3.5 w-3.5 pointer-events-none i-hugeicons-arrow-down-01" aria-hidden="true"></i>
         </label>
       </div>
 
@@ -156,9 +158,9 @@ void load()
         <div class="flex items-center justify-between">
           <span class="font-semibold text-[13px]">{{ t('dine_out.party_size') }}</span>
           <div class="flex gap-2 items-center">
-            <button type="button" class="inline-flex items-center justify-center h-8 w-8 rounded-full web-bordered-panel" @click="partySize.set(Math.max(1, partySize() - 1))">-</button>
+            <button type="button" class="inline-flex items-center justify-center h-8 w-8 rounded-full web-bordered-panel web-text-ink" aria-label="{{ t('cart.remove_one') }}" @click="partySize.set(Math.max(1, partySize() - 1))"><i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
             <span class="w-5 font-semibold tabular-nums text-center">{{ partySize() }}</span>
-            <button type="button" class="inline-flex items-center justify-center h-8 w-8 rounded-full web-bordered-panel" @click="partySize.set(Math.min(12, partySize() + 1))">+</button>
+            <button type="button" class="inline-flex items-center justify-center h-8 w-8 rounded-full web-bordered-panel web-text-ink" aria-label="{{ t('cart.add_one') }}" @click="partySize.set(Math.min(12, partySize() + 1))"><i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
           </div>
         </div>
         <div class="flex gap-1.5">
@@ -231,8 +233,10 @@ void load()
           </div>
           <div class="p-3">
             <h3 class="font-semibold text-[15px] truncate">{{ place.name }}</h3>
-            <p class="mt-0.5 tabular-nums text-[12.5px] truncate web-text-ink-soft">
-              <strong class="web-text-ink">{{ place.ratingAverage }}</strong> ★ ({{ ratingCountShort(place.ratingCount) }}) · {{ priceMarks(place.priceTier, place.currency) }} · {{ place.distanceLabel }}
+            <p class="flex gap-1 items-center mt-0.5 tabular-nums text-[12.5px] truncate web-text-ink-soft">
+              <strong class="shrink-0 web-text-ink">{{ place.ratingAverage }}</strong>
+              <i class="shrink-0 h-3 w-3 i-hugeicons-star web-text-accent" aria-hidden="true"></i>
+              <span class="truncate">({{ ratingCountShort(place.ratingCount) }}) · {{ priceMarks(place.priceTier, place.currency) }} · {{ place.distanceLabel }}</span>
             </p>
           </div>
         </a>
@@ -242,7 +246,7 @@ void load()
     {{-- Dismissible Tipami Pass Promo Ticket Banner (Screenshot 3) --}}
     <div :if="!passDismissed()" x-cloak class="mb-6 pass-ticket-banner" data-testid="membership-pass-ticket">
       <span class="inline-flex items-center justify-center shrink-0 h-10 w-10 rounded-xl web-bg-accent-soft web-text-accent">
-        <i class="h-5 w-5 i-hugeicons-discount-tag-02" aria-hidden="true"></i>
+        <i class="h-5 w-5 i-hugeicons-ticket-02" aria-hidden="true"></i>
       </span>
       <a :href="dineOutPrefix + '/account'" class="flex-1 min-w-0 font-semibold text-[15px] hover:underline">
         {{ t('dine_out.pass_promo_banner') }}

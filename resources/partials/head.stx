@@ -152,6 +152,8 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
   <i class="i-hugeicons-minus-sign" aria-hidden="true"></i><i class="i-hugeicons-target-02" aria-hidden="true"></i>
   <i class="i-hugeicons-arrow-expand-01" aria-hidden="true"></i><i class="i-hugeicons-cancel-01" aria-hidden="true"></i>
   <i class="i-hugeicons-maps-location-01" aria-hidden="true"></i><i class="i-hugeicons-dish-01" aria-hidden="true"></i>
+  <i class="i-hugeicons-pot-01" aria-hidden="true"></i><i class="i-hugeicons-tick-02" aria-hidden="true"></i>
+  <i class="i-hugeicons-thumbs-up" aria-hidden="true"></i><i class="i-hugeicons-arrow-down-01" aria-hidden="true"></i>
   <i class="i-hugeicons-money-03" aria-hidden="true"></i><i class="i-hugeicons-time-04" aria-hidden="true"></i>
   <i class="i-hugeicons-sort-by-down-01" aria-hidden="true"></i><i class="i-hugeicons-leaf-01" aria-hidden="true"></i>
   <i class="i-hugeicons-store-01" aria-hidden="true"></i><i class="i-hugeicons-flash" aria-hidden="true"></i>

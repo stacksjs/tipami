@@ -641,8 +641,8 @@ const chromeDockLeading = derived(() => {
     { path: `${prefix}/discover${regionSuffix}`, title: say('nav.discover', 'Discover'), symbol: 'magnifyingglass', icon: 'i-hugeicons-compass-01' },
     { path: `${prefix}/discover${region ? `?region=${encodeURIComponent(region)}&rescue=1` : '?rescue=1'}`, title: say('tipami_features.rescue_tab', 'Rescue bags'), symbol: 'bag.badge.plus', icon: 'i-hugeicons-shopping-bag-02' },
     { path: `${prefix}/community${regionSuffix}`, title: say('social.community_title', 'Community'), symbol: 'person.2', icon: 'i-hugeicons-user-add-01' },
-    { path: `${prefix}/shares`, title: say('nav.farms', 'Farms'), symbol: 'leaf', icon: 'i-hugeicons-leaf-01' },
-    { path: `${prefix}/home-kitchens`, title: say('types.home_kitchen', 'Home kitchens'), symbol: 'flame', icon: 'i-hugeicons-fire' },
+    { path: `${prefix}/shares`, title: say('nav.farms', 'Farms'), symbol: 'leaf', icon: 'i-hugeicons-plant-01' },
+    { path: `${prefix}/home-kitchens`, title: say('types.home_kitchen', 'Home kitchens'), symbol: 'flame', icon: 'i-hugeicons-pot-01' },
     { path: `${prefix}/saved`, title: say('nav.favorites', 'Saved'), symbol: 'heart', icon: 'i-hugeicons-favourite' },
     { path: `${prefix}/orders`, title: say('nav.orders', 'Orders'), symbol: 'bag', icon: 'i-hugeicons-package' },
     { path: `${prefix}/account`, title: say('nav.account', 'Account'), symbol: 'person.crop.circle', icon: 'i-hugeicons-user-circle' },
@@ -673,7 +673,7 @@ const chromeDockTrailing = derived(() => {
     path: `${prefix}/carts`,
     label: say('carts_screen.title', 'Carts'),
     symbol: 'bag',
-    icon: 'i-hugeicons-shopping-bag-02',
+    icon: 'i-hugeicons-shopping-basket-01',
     badge: cartBadge()?.count ?? 0,
   }
 })
