@@ -119,7 +119,10 @@ export async function tableTabForCode(
  * data model. An existing open tab is reused, so the second person at the table
  * joins the first person's bill rather than starting a rival one.
  */
-export async function sessionForToken(token: string): Promise<TableSession | null> {
+export async function sessionForToken(token: string, billReference?: string): Promise<TableSession | null> {
+  if (billReference !== undefined && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(billReference))
+    return null
+
   const context = await db.transaction(async () => {
     const table = await tableForCode(token)
 
@@ -136,6 +139,18 @@ export async function sessionForToken(token: string): Promise<TableSession | nul
 
     if (!business)
       return null
+
+    // A receipt can outlive the party. Only a fresh scan may join or open a tab.
+    if (billReference !== undefined) {
+      const tab = await db.selectFrom('tabs')
+        .where('table_id', '=', Number(table.id))
+        .where('business_id', '=', Number(business.id))
+        .where('uuid', '=', billReference)
+        .where('status', 'in', ['awaiting_payment', 'closed'])
+        .selectAll()
+        .executeTakeFirst() as Record<string, unknown> | undefined
+      return tab ? { table, business, tab } : null
+    }
 
     let current = await db.selectFrom('tabs')
       .where('table_id', '=', Number(table.id))

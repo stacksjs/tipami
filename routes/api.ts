@@ -643,12 +643,13 @@ route.get('/orders/track/{token}/review-code', async (request: any) => {
  */
 route.get('/table-sessions/{token}', async (request: any) => {
   const token = String(request?.getParam?.('token') ?? request?.params?.token ?? '')
-  const session = await sessionForToken(token)
+  const reference = new URL(request.url).searchParams.get('bill') ?? undefined
+  const session = await sessionForToken(token, reference)
+  const bill = session && session.tab.status !== 'open' ? await tableBill(token, session.tab.id) : null
 
-  if (!session)
-    return response.json({ message: 'That code does not match a table.' }, 404)
+  if (!session || (reference !== undefined && bill?.reference !== reference))
+    return Response.json({ message: 'That code does not match a table.' }, { status: 404, headers: privatePaymentHeaders })
 
-  const bill = session.tab.status === 'awaiting_payment' ? await tableBill(token, session.tab.id) : null
   return Response.json({ data: { ...session, bill, testCheckout: dineBillingConfigured() } }, { headers: privatePaymentHeaders })
 })
 

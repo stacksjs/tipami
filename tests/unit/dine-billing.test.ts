@@ -170,7 +170,7 @@ describe('dine-in bill settlement', () => {
   })
 
   test('a paid share leaves the remainder owing until the last diner pays', async () => {
-    const { code, tabId, orderId, businessId } = await seedTable()
+    const { code, otherCode, tabId, orderId, businessId } = await seedTable()
     database.seed('ledger_entries', [{
       uuid: crypto.randomUUID(), order_id: orderId, party_type: 'courier', party_id: 0,
       kind: 'tip', amount_cents: 200, currency: 'usd', description: 'Tip', external_reference: '',
@@ -185,14 +185,29 @@ describe('dine-in bill settlement', () => {
     assertDatabaseHas('tabs', { id: tabId, paid_cents: 1001, status: 'awaiting_payment' })
     assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'tip', party_type: 'courier', party_id: 0 })
     expect(await dinePaymentStatus('cs_test_tab1', otherBuyer)).toBeNull()
-    expect(await dinePaymentStatus('cs_test_tab1', buyer)).toMatchObject({ status: 'paid', reviewPath: null })
+    const receipt = await dinePaymentStatus('cs_test_tab1', buyer)
+    expect(receipt).toMatchObject({ status: 'paid', reviewPath: null })
+    const reference = receipt!.bill.reference
+    expect(receipt!.tablePath).toBe(`/t/${code}?bill=${reference}`)
+    expect(await sessionForToken(otherCode, reference)).toBeNull()
+    expect((await sessionForToken(code, reference))?.tab.id).toBe(tabId)
 
     await recordDinePayment(second.paid())
     await recordDinePayment(second.paid())
     assertDatabaseHas('tabs', { id: tabId, paid_cents: 2001, status: 'closed' })
     assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'tip', party_type: 'business', party_id: businessId, amount_cents: 200, description_key: 'dine_staff_tip' })
     assertDatabaseCount('ledger_entries', 1)
-    expect(await dinePaymentStatus('cs_test_tab1', buyer)).toMatchObject({ status: 'paid', reviewPath: '/places/bills-test-kitchen#reviews' })
+    expect(await dinePaymentStatus('cs_test_tab1', buyer)).toMatchObject({ status: 'paid', reviewPath: '/places/bills-test-kitchen#reviews', tablePath: null })
+
+    // A stale return link must never open a tab or join the next party.
+    expect((await sessionForToken(code, reference))?.tab).toMatchObject({ id: tabId, status: 'closed' })
+    assertDatabaseCount('tabs', 1)
+    const next = await sessionForToken(code)
+    expect(next?.tab.id).not.toBe(tabId)
+    expect((await sessionForToken(code, reference))?.tab.id).toBe(tabId)
+    expect(await sessionForToken(code, '')).toBeNull()
+    expect(await sessionForToken(code, crypto.randomUUID())).toBeNull()
+    assertDatabaseCount('tabs', 2)
   })
 
   test('allocates a served round including tax, fees and tip to the assigned dishes', async () => {

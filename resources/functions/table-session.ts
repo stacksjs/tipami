@@ -9,17 +9,20 @@ interface Signal<T> {
   set: (value: T) => void
 }
 
-type Session = TableSession & { bill: DineBill | null, testCheckout: boolean }
-type Receipt = Awaited<ReturnType<typeof dinePaymentStatus>>
+export type { DineBill, DineSplit }
+
+export type DineSession = TableSession & { bill: DineBill | null, testCheckout: boolean }
+export type DineReceipt = Awaited<ReturnType<typeof dinePaymentStatus>>
 
 interface TableSignals {
-  session: Signal<Session | null>
+  session: Signal<DineSession | null>
   bill: Signal<DineBill | null>
-  receipt: Signal<Receipt>
+  receipt: Signal<DineReceipt>
   receiptReference: Signal<string>
   splitMode: Signal<DineSplit['mode']>
   diners: Signal<number>
   assignments: Signal<Record<number, number>>
+  retryLoad: Signal<boolean>
   loading: Signal<boolean>
   token: Signal<string>
   billError: Signal<string>
@@ -27,7 +30,7 @@ interface TableSignals {
 }
 
 export function tableSessionHandlers(signals: TableSignals) {
-  const { session, bill, receipt, receiptReference, splitMode, diners, assignments, loading, token, billError, busy } = signals
+  const { session, bill, receipt, receiptReference, splitMode, diners, assignments, retryLoad, loading, token, billError, busy } = signals
 
   function menuLink(): string {
     const current = session()
@@ -51,10 +54,11 @@ export function tableSessionHandlers(signals: TableSignals) {
   }
 
   function reportError(reason: unknown): void {
+    retryLoad.set(reason === 'provider_unavailable' && !receipt() && !session())
     billError.set(say(`table.error_${reason}`, say('table.bill_error', 'That bill could not be loaded. Try again.')))
   }
 
-  async function refreshReceipt(): Promise<void> {
+  async function refreshReceipt(signal?: AbortSignal): Promise<void> {
     if (!receiptReference() || busy())
       return
     busy.set(true)
@@ -62,12 +66,22 @@ export function tableSessionHandlers(signals: TableSignals) {
     try {
       const reference = receiptReference()
       for (let attempt = 0; attempt < 8 && receiptReference() === reference; attempt++) {
-        const response = await apiGet(`/api/dine-checkout/${encodeURIComponent(reference)}`)
+        const response = await apiGet(`/api/dine-checkout/${encodeURIComponent(reference)}`, 'no-store', signal)
+        if (signal?.aborted || receiptReference() !== reference)
+          return
         if (!response.ok) {
-          reportError('share_unavailable')
+          if ([401, 403, 404].includes(response.status)) {
+            receipt.set(null)
+            reportError('share_unavailable')
+          }
+          else {
+            reportError('provider_unavailable')
+          }
           return
         }
         const { data } = await response.json()
+        if (signal?.aborted || receiptReference() !== reference)
+          return
         receipt.set(data)
         if (data.status !== 'pending')
           break
@@ -75,7 +89,8 @@ export function tableSessionHandlers(signals: TableSignals) {
       }
     }
     catch {
-      reportError('provider_unavailable')
+      if (!signal?.aborted)
+        reportError('provider_unavailable')
     }
     finally {
       busy.set(false)
@@ -83,6 +98,10 @@ export function tableSessionHandlers(signals: TableSignals) {
   }
 
   async function load(): Promise<void> {
+    if (busy())
+      return
+    retryLoad.set(false)
+    billError.set('')
     const { pathname, search } = location
     const parameters = new URLSearchParams(search)
     const reference = parameters.get('checkout') ?? parameters.get('checkoutAttempt') ?? ''
@@ -94,7 +113,10 @@ export function tableSessionHandlers(signals: TableSignals) {
       if (reference)
         await refreshReceipt()
       else if (code) {
-        const response = await fetch(`/api/table-sessions/${encodeURIComponent(code)}`)
+        busy.set(true)
+        const billReference = parameters.get('bill')
+        const query = billReference === null ? '' : `?bill=${encodeURIComponent(billReference)}`
+        const response = await fetch(`/api/table-sessions/${encodeURIComponent(code)}${query}`, { cache: 'no-store' })
         if (response.ok) {
           const { data } = await response.json()
           session.set(data)
@@ -102,8 +124,12 @@ export function tableSessionHandlers(signals: TableSignals) {
           if (loading())
             changeDiners(data.table.seats)
         }
-        else {
+        else if (response.status === 404) {
           session.set(null)
+          bill.set(null)
+        }
+        else {
+          reportError('provider_unavailable')
         }
       }
     }
@@ -111,6 +137,7 @@ export function tableSessionHandlers(signals: TableSignals) {
       reportError('provider_unavailable')
     }
     finally {
+      busy.set(false)
       loading.set(false)
     }
   }

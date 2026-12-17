@@ -1,14 +1,16 @@
-<script client>
+<script client lang="ts">
+import type { DineBill, DineReceipt, DineSession, DineSplit } from '../../functions/table-session'
 import { money } from '../../functions/session'
 import { tableSessionHandlers } from '../../functions/table-session'
 
-const session = state(null)
-const bill = state(null)
-const receipt = state(null)
+const session = state<DineSession | null>(null)
+const bill = state<DineBill | null>(null)
+const receipt = state<DineReceipt>(null)
 const receiptReference = state('')
-const splitMode = state('single_payer')
+const splitMode = state<DineSplit['mode']>('single_payer')
 const diners = state(2)
-const assignments = state({})
+const assignments = state<Record<number, number>>({})
+const retryLoad = state(false)
 const loading = state(true)
 const token = state('')
 const billError = state('')
@@ -18,7 +20,7 @@ const billHeading = useRef('billHeading')
 const {
   load, prepareBill, refreshBill, pay, refreshReceipt, menuLink, say, currency, numberedRounds, orderedItems,
   seatOptions, due, served, itemsForShare, assignItem, changeDiners,
-} = tableSessionHandlers({ session, bill, receipt, receiptReference, splitMode, diners, assignments, loading, token, billError, busy })
+} = tableSessionHandlers({ session, bill, receipt, receiptReference, splitMode, diners, assignments, retryLoad, loading, token, billError, busy })
 
 async function prepare() {
   await prepareBill()

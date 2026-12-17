@@ -697,6 +697,29 @@ describe('placing an order over HTTP', () => {
     expect(placed.body.message).toBe(quote.body.message)
   })
 
+  test('a returned diner sees the closed bill without joining a new party', async () => {
+    const { businessId } = shopWithADish({ offers_dine_in: 1 })
+    const code = crypto.randomUUID().replaceAll('-', '')
+    const [tableId] = database.seed('tables', [
+      { uuid: crypto.randomUUID(), business_id: businessId, label: '3', seats: 2, qr_token: code, is_active: 1 },
+    ])
+    const reference = crypto.randomUUID()
+    const [tabId] = database.seed('tabs', [{
+      uuid: reference, business_id: businessId, table_id: tableId, status: 'closed', total_cents: 1200, paid_cents: 1200,
+    }])
+    database.seed('dine_tab_shares', [{ tab_id: tabId, share_number: 1, amount_cents: 1200, currency: 'eur', paid_at: Date.now() }])
+    const path = `/table-sessions/${code}`
+    const read = () => get(`${path}?bill=${reference}`)
+    const result = await read()
+    expect(result.status).toBe(200)
+    expect(result.body.data.bill).toMatchObject({ tabId, reference, paidCents: 1200, totalCents: 1200 })
+    assertDatabaseCount('tabs', 1)
+    const next = await get(path)
+    expect(next.body.data.tab.id).not.toBe(tabId)
+    expect((await read()).body.data.tab.id).toBe(tabId)
+    assertDatabaseCount('tabs', 2)
+  })
+
   test('a scanned table only takes rounds from its own code', async () => {
     const { businessId, productId } = shopWithADish({ offers_dine_in: 1 })
     database.seed('business_hours', [{ uuid: crypto.randomUUID(), business_id: businessId, day_of_week: 0, opens_at: 0, closes_at: 0, is_closed: 1 }])
@@ -707,6 +730,9 @@ describe('placing an order over HTTP', () => {
       { uuid: crypto.randomUUID(), business_id: businessId, label: '8', seats: 2, qr_token: otherCode, is_active: 1 },
     ])
 
+    expect((await get(`/table-sessions/${code}?bill=`)).status).toBe(404)
+    expect((await get(`/table-sessions/${code}?bill=${crypto.randomUUID()}`)).status).toBe(404)
+    assertDatabaseCount('tabs', 0)
     const scan = await get(`/table-sessions/${code}`)
     expect(scan.status).toBe(200)
     const tabId = scan.body.data.tab.id

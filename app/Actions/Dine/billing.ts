@@ -312,7 +312,7 @@ export async function dinePaymentStatus(reference: string, buyer: Buyer) {
     name: String(context.name ?? ''),
     amountCents: share.amount_cents,
     shareNumber: share.share_number,
-    tablePath: !settled && context.is_active && qrToken ? `/t/${encodeURIComponent(qrToken)}` : null,
+    tablePath: !settled && context.is_active && qrToken ? `/t/${encodeURIComponent(qrToken)}?bill=${encodeURIComponent(bill.reference)}` : null,
     reviewPath: settled && status === 'paid' && context.is_partner && slug ? `/places/${encodeURIComponent(slug)}#reviews` : null,
   }
 }
