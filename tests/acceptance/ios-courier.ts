@@ -7,6 +7,8 @@ import { waitFor } from '@stacksjs/testing/browser'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import type { CourierFix } from '../../resources/functions/courier-recording'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
+import type { CourierStopTrace } from '../../resources/lib/native-courier-stop'
+import { COURIER_STOP_TRACE_HEADER, parseCourierStopTrace } from '../../resources/lib/native-courier-stop'
 import { acceptanceCopy } from './android-checkout'
 import { fixturePin, requireHandoverPin } from './handover-fixture'
 import { openIosDestination } from './ios-navigation'
@@ -70,6 +72,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
     status?: number | null
     elapsedMs?: number
   }[] = []
+  const stopAttempts: Array<CourierStopTrace & { observedAt: number }> = []
   const positionRequests: { status: number | null, accepted?: number, rejected?: number }[] = []
   let outage = false
   let failedUploads = 0
@@ -234,6 +237,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         sessionRestored,
         requests: accessRequests,
         stopRequests,
+        stopAttempts,
         positionRequests,
         recordingChecks,
         foregroundRecorded,
@@ -282,6 +286,11 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         request.status = status
         request.elapsedMs = Math.round(performance.now() - started)
       }
+    },
+    observeStopTrace(headers: Headers) {
+      const parsed = parseCourierStopTrace(headers.get(COURIER_STOP_TRACE_HEADER))
+      if (parsed)
+        stopAttempts.push({ ...parsed, observedAt: Date.now() })
     },
     refuse(path: string) {
       if (path !== pingsPath || !outage)

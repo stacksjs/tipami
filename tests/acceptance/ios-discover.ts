@@ -7,6 +7,7 @@ import { generateXcodeProject, resolveXcodegen } from '@stacksjs/actions/build/i
 import { prepareIosSimulatorDriver, serializeSimulatorSteps } from '@stacksjs/mobile/testing'
 import mobile from '../../config/mobile'
 import { NATIVE_REGIONS } from '../../resources/functions/native-api'
+import { COURIER_STOP_TRACE_HEADER } from '../../resources/lib/native-courier-stop'
 import { GROUP_RESUME_TRACE_HEADER } from '../../resources/lib/native-group-resume'
 import { acceptanceLocales, slug as localizationPlace } from './android-checkout'
 import { communityPlace } from './community-fixture'
@@ -180,6 +181,10 @@ const upstreamTimeoutMs = 20_000
 const transportOptions = {
   hostname: '127.0.0.1',
   port: 47229,
+  // Keep pooled HTTP/1.1 connections alive past Bun's 10s default so iOS
+  // URLSession does not send non-idempotent POST stop updates onto a socket
+  // the test relay just closed (#206).
+  idleTimeout: 90,
   async fetch(request: Request, server: Bun.Server<undefined>) {
     const incoming = new URL(request.url)
     if (courier?.refuse(incoming.pathname) || buyer?.refuse(incoming.pathname))
@@ -202,6 +207,8 @@ const transportOptions = {
     headers.set('accept-encoding', 'identity')
     const finishAccessRequest = courier?.observeAccessRequest(incoming.pathname, request.method, headers)
     const finishStopRequest = courier?.observeStopRequest(incoming.pathname, request.method, headers)
+    courier?.observeStopTrace(headers)
+    headers.delete(COURIER_STOP_TRACE_HEADER)
     const startedAt = performance.now()
     const hostRead = groupOrder?.beginHostRead(incoming.pathname, request.method, startedAt, headers)
     headers.delete(GROUP_RESUME_TRACE_HEADER)
