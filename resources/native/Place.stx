@@ -401,6 +401,8 @@ async function refreshPlacedGroup(owner: typeof checkout, code: string) {
 const groupSheet = state<'' | 'start' | 'join'>('')
 const groupName = state('')
 const groupError = state('')
+const groupLinkError = state<'' | 'missing' | 'unavailable'>('')
+let retryGroupCode = ''
 const groupBusy = state(false)
 const groupSaving = state(false)
 let groupMyName = ''
@@ -1659,6 +1661,22 @@ function leaveGroup() {
   rememberGroup(null)
 }
 
+function clearGroupLinkError() {
+  retryGroupCode = ''
+  groupLinkError.set('')
+}
+
+function invalidateGroupLink() {
+  groupLinkRequest++
+  openingGroup = false
+  clearGroupLinkError()
+}
+
+function retryGroupLink() {
+  if (retryGroupCode && !openingGroup && checkoutReady())
+    void openGroup(retryGroupCode)
+}
+
 /**
  * Open the group a link or this buyer's last visit named. The server knows me
  * by my lines or as the host, and this device remembers the name it gave the
@@ -1667,6 +1685,7 @@ function leaveGroup() {
 async function openGroup(code: string, remembered?: NativeGroupMembership | null) {
   const buyer = checkout
   const link = ++groupLinkRequest
+  clearGroupLinkError()
   openingGroup = true
   groupRead++
   try {
@@ -1679,11 +1698,14 @@ async function openGroup(code: string, remembered?: NativeGroupMembership | null
     if (res.status === 404) {
       if (group()?.code === code || (!group() && stored?.code === code))
         leaveGroup()
-      groupError.set(copy.t('group_order.missing'))
+      groupLinkError.set('missing')
       return
     }
-    if (!res.ok || !res.body?.data)
+    if (!res.ok || res.body?.data?.code !== code) {
+      retryGroupCode = code
+      groupLinkError.set('unavailable')
       return
+    }
     const switching = group()?.code !== code
     if (switching)
       resetGroup()
@@ -1702,7 +1724,11 @@ async function openGroup(code: string, remembered?: NativeGroupMembership | null
     }
   }
   catch {
-    // Keep the selected group when a new link cannot be loaded offline.
+    // A later invitation or account change owns the screen now.
+    if (active && buyer === checkout && link === groupLinkRequest) {
+      retryGroupCode = code
+      groupLinkError.set('unavailable')
+    }
   }
   finally {
     if (link === groupLinkRequest)
@@ -1720,6 +1746,7 @@ function openGroupStart() {
   if (!canStartGroup())
     return
   groupError.set('')
+  invalidateGroupLink()
   groupSheet.set('start')
   void craft.haptics?.selection?.()
 }
@@ -2107,8 +2134,7 @@ function clearShopper() {
   savingBasket.set(false)
   orderError.set('')
   // Invalidate pending invitations when the shopper changes or reloads.
-  groupLinkRequest++
-  openingGroup = false
+  invalidateGroupLink()
   resetGroup()
 }
 
@@ -2178,7 +2204,11 @@ onMount(() => {
       return
     applyDishLink(params)
     const code = groupCodeFrom(params.group)
-    if (code && code !== group()?.code && checkoutReady())
+    if (!code || !checkoutReady())
+      return
+    if (code === group()?.code)
+      invalidateGroupLink()
+    else
       void openGroup(code)
   })
   applyDishLink(craft.route.params ?? {})
@@ -2203,6 +2233,17 @@ onMount(() => {
       :disabled="loading()" @click="!loading() && load()" testID="native-retry-menu">
       <Text :class="ui.secondaryText" :text="copy.t(loading() ? 'common.loading' : 'common.retry')" />
     </Pressable>
+  </View>
+  <View :show="Boolean(groupLinkError()) && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="gap-2 mt-2 mx-4 p-4 bg-panel border border-line rounded-panel" testID="native-group-link-error">
+    <Text :text="copy.t(groupLinkError() === 'missing' ? 'group_order.missing' : 'native.group.checkout_unavailable')" :class="ui.danger" accessibilityLiveRegion="polite" />
+    <View class="flex-row gap-2">
+      <Pressable :show="groupLinkError() === 'unavailable'" :class="ui.secondary" class="flex-1" :disabled="!checkoutReady()" @click="retryGroupLink()" testID="native-group-link-retry">
+        <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
+      </Pressable>
+      <Pressable :class="ui.secondary" class="flex-1" @click="clearGroupLinkError()" testID="native-group-link-close">
+        <Text :class="ui.secondaryText" :text="copy.t('common.close')" />
+      </Pressable>
+    </View>
   </View>
   <ScrollView :show="!dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="flex-1 pb-10" keyboardDismissMode="on-drag" :refreshing="refreshing" @refresh="pullRefresh()" :scrollTarget="placeScrollTarget()" testID="native-place-scroll">
     <View :class="ui.desktopWrap">

@@ -5567,6 +5567,102 @@ describe('native group orders', () => {
     }
   }, 45_000)
 
+  async function invitationScreen(read: (path: string) => unknown) {
+    return mountNativeScreen(await screens(), 'Place', {
+      appURL: origin,
+      apiBase: origin,
+      params: { slug, group: code },
+      sessionTokenKey: sessionKey,
+      secureStorage: { [sessionKey]: 'group-host-fixture', 'tipami.visitor': 'grouphostfixture' },
+      async api(path) {
+        if (path.endsWith('/menu'))
+          return menu
+        if (path === `/api/businesses/${slug}`)
+          return detail
+        if (path.startsWith('/api/groups/'))
+          return read(path)
+        return { data: [] }
+      },
+    })
+  }
+
+  test('a missing invitation is visible even without a group banner', async () => {
+    const screen = await invitationScreen(() => status(404))
+    try {
+      await screen.waitFor(() => shown(screen, 'native-group-link-error'), 'a missing link has a standalone message')
+      expect(screen.texts()).toContain('No group order with that link.')
+      expect(shown(screen, 'native-group-banner')).toBe(false)
+      expect(shown(screen, 'native-group-link-retry')).toBe(false)
+      screen.press(screen.byTestID('native-group-link-close')!)
+      await screen.waitFor(() => !shown(screen, 'native-group-link-error'), 'the diner dismissed the missing link')
+    }
+    finally { screen.unmount() }
+  }, 45_000)
+
+  test('retrying a failed invitation preserves the current host basket until the new group loads', async () => {
+    const other = 'groupfixture0000000000bc'
+    let attempts = 0
+    const screen = await invitationScreen(async (path) => {
+      if (path.startsWith(`/api/groups/${code}?`))
+        return { data: view({ viewer: 'Ada', ada: 2, ben: 0 }) }
+      if (path.startsWith(`/api/groups/${other}?`)) {
+        attempts++
+        if (attempts === 1)
+          throw new Error('Connection interrupted')
+        if (attempts === 2)
+          return status(503)
+        return { data: { ...view({ viewer: 'Ben', ada: 1, ben: 0 }), code: other, hostName: 'Clara' } }
+      }
+      return { data: [] }
+    })
+    try {
+      await screen.waitFor(() => shown(screen, 'native-group-banner'), 'the original basket loaded')
+      screen.newParams({ slug, group: other })
+      for (const attempt of [1, 2]) {
+        await screen.waitFor(() => attempts === attempt && shown(screen, 'native-group-link-retry'), 'the requested group can be retried')
+        expect(screen.texts()).toContain('Could not load the group order. Try again.')
+        expect(screen.texts()).toContain('Adding as Ada')
+        expect(screen.texts().join(' ')).not.toContain(other)
+        screen.press(screen.byTestID('native-group-link-retry')!)
+      }
+      await screen.waitFor(() => shown(screen, 'native-group-sheet'), 'retry opens the requested invitation')
+      expect(screen.texts()).toContain("You're adding to Clara's group order.")
+      expect(shown(screen, 'native-group-link-error')).toBe(false)
+      expect(attempts).toBe(3)
+    }
+    finally { screen.unmount() }
+  }, 45_000)
+
+  test('returning to the current group invalidates an unfinished invitation', async () => {
+    const other = 'groupfixture0000000000bc'
+    const reply = Promise.withResolvers<void>()
+    let opening = false
+    const screen = await invitationScreen(async (path) => {
+      if (path.startsWith(`/api/groups/${code}?`))
+        return { data: view({ viewer: 'Ada', ada: 2, ben: 0 }) }
+      if (path.startsWith(`/api/groups/${other}?`)) {
+        opening = true
+        await reply.promise
+        throw new Error('Stale invitation')
+      }
+      return { data: [] }
+    })
+    try {
+      await screen.waitFor(() => shown(screen, 'native-group-banner'), 'the host group loaded')
+      screen.newParams({ slug, group: other })
+      await screen.waitFor(() => opening, 'the invitation request started')
+      screen.newParams({ slug, group: code })
+      reply.resolve()
+      await screen.settle()
+      expect(screen.texts()).toContain('Adding as Ada')
+      expect(shown(screen, 'native-group-link-error')).toBe(false)
+    }
+    finally {
+      reply.resolve()
+      screen.unmount()
+    }
+  }, 45_000)
+
   for (const first of ['cancellation', 'invitation']) {
     test(`opening a group while cancelling the previous one keeps the invitation when ${first} finishes first`, async () => {
       const nextCode = 'groupfixture0000000000bc'
