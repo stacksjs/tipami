@@ -9,7 +9,7 @@ import { isSepaAdvanceEligible } from '../Order/order-times'
 import { publishTrackingChange } from '../Order/tracking-stream'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { destinationEligibility, destinationIsReady } from './merchant-connect'
-import type { OrderConnectPayment, ReadConnectFunds, SettlementMerchant } from './order-connect'
+import type { OrderConnectPayment, ReadConnectFunds } from './order-connect'
 import { claimConnectIntent, connectFee, connectIntentMatches, isDestinationChargePlan, isWalletTransferPlan, orderConnectPayment, readStripeConnectFunds, recordConnectFunds, usesConnectedSettlement, verifyConnectFunds, walletTransferGroup } from './order-connect'
 import { sandboxKeys } from './sandbox'
 import { queueWalletTransfer } from './wallet-transfer'
@@ -74,7 +74,17 @@ type CheckedFunds = Awaited<ReturnType<typeof verifyConnectFunds>>
 type CheckoutPayment = { transaction_id: string | null, status: string, amount: number, currency: string }
 type Confirmation = { ok: true, processing?: true, sepaDebit?: true } | { ok: false, status: 404 | 409 | 422 | 502, reason: string, walletPending?: true }
 
+interface CheckoutConfiguration {
+  active: boolean
+  livemode: boolean
+  parent: string | null
+  card?: { available: boolean }
+  ideal?: { available: boolean }
+  wero?: { available: boolean }
+}
+
 export interface CheckoutProvider {
+  paymentConfigurations?: (account: string) => AsyncIterable<CheckoutConfiguration>
   publishableKey: string
   create: (order: CheckoutOrder, plan?: OrderConnectPayment, options?: { sepaEligible?: boolean, weroEligible?: boolean }) => Promise<CheckoutIntent>
   retrieve: (id: string) => Promise<CheckoutIntent>
@@ -82,6 +92,17 @@ export interface CheckoutProvider {
   destinationReady?: typeof destinationIsReady
   destinationEligibility?: typeof destinationEligibility
   connectFunds?: ReadConnectFunds
+}
+
+async function supportsWeroCheckout(provider: CheckoutProvider, account: string, parent: string): Promise<boolean> {
+  if (!provider.paymentConfigurations)
+    return false
+  for await (const child of provider.paymentConfigurations(account)) {
+    if (child.parent === parent && child.active === true && child.livemode === false
+      && child.wero?.available === true && child.card?.available === true && child.ideal?.available === true)
+      return true
+  }
+  return false
 }
 
 export function isOrderWeroEligible(
@@ -177,6 +198,10 @@ async function stripeSandbox(): Promise<CheckoutProvider | { reason: string }> {
   const { stripe, stacksIdempotencyKey, destinationPaymentIntentParams } = await import('@stacksjs/payments')
   return {
     publishableKey: keys.publishable,
+    paymentConfigurations: account => stripe.paymentMethodConfigurations.list(
+      { active: true, limit: 100 },
+      { stripeAccount: account, timeout: 4500, maxNetworkRetries: 0 },
+    ),
     create: (order, plan, options) => stripe.paymentIntents.create({
       amount: order.total_amount,
       currency: order.currency.toLowerCase(),
@@ -442,12 +467,11 @@ export async function preparePayment(
           : { ready: Boolean(await provider.destinationReady?.(order.business_id, activePlan.business_connect_account_id, activePlan.stripe_account_id)), weroEligible: false }
         if (!eligibility.ready)
           return unavailable('This merchant cannot receive Stripe test payments right now.', order)
-        // Preserve advance SEPA orders on platform settlement; use connected settlement
-        // only for explicitly eligible EUR destination orders that are not using SEPA.
-        const desiredSettlement: SettlementMerchant = !allowSepa && isOrderWeroEligible(order, activePlan, eligibility.weroEligible)
-          ? 'connected'
-          : 'platform'
-        if (!await claimConnectIntent(activePlan, desiredSettlement))
+        const parent = env.TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION
+        const useWero = !activePlan.intent_started_at && !allowSepa && parent
+          && isOrderWeroEligible(order, activePlan, eligibility.weroEligible, parent)
+          && await supportsWeroCheckout(provider, activePlan.stripe_account_id, parent)
+        if (!await claimConnectIntent(activePlan, useWero ? parent : undefined))
           return unavailable('The Stripe checkout attempt needs review before it can be retried.', order)
         // Re-read after claim so retries always honor the originally persisted settlement choice.
         activePlan = await orderConnectPayment(order.id)

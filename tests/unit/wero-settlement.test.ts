@@ -260,6 +260,60 @@ describe('Wero connected-settlement checkout, retry, reconciliation, and cancell
     return { orderId, orderUuid: String(savedOrder.uuid), totalCents: Number(savedOrder.total_amount), plan, buyer: { visitorToken, userId: null } }
   }
 
+  const available = { available: true }
+  const disabled = { available: false }
+  const configuration = {
+    parent: 'pmc_weroSandboxFixture', active: true, livemode: false,
+    card: available, ideal: available, wero: available,
+  }
+
+  for (const [reason, override] of [
+    ['other-parent', { parent: 'pmc_other' }],
+    ['inactive', { active: false }],
+    ['live', { livemode: true }],
+    ['missing-wero', { wero: undefined }],
+    ['disabled-wero', { wero: disabled }],
+    ['disabled-card', { card: disabled }],
+    ['disabled-ideal', { ideal: disabled }],
+  ] as const) {
+    test(`keeps platform checkout for a merchant configuration with ${reason}`, async () => {
+      const { orderId, buyer } = await seedGermanPartnerOrder(`wero-${reason}`, true)
+      const attempts: boolean[] = []
+      await preparePayment(orderId, buyer, async () => ({
+        publishableKey: 'pk_test_weroFixture',
+        destinationEligibility: async () => ({ ready: true, weroEligible: true }),
+        paymentConfigurations: async function* () {
+          yield { ...configuration, ...override }
+        },
+        create: async (order, plan, options) => {
+          attempts.push(options?.weroEligible === true)
+          throw new Error('Simulated create timeout')
+        },
+        retrieve: async () => { throw new Error('No stored intent') },
+      }))
+      expect(attempts).toEqual([false])
+      expect(await orderConnectPayment(orderId)).toMatchObject({ settlement_merchant: 'platform', wero_configuration: null })
+    })
+  }
+
+  test('leaves settlement unclaimed when Stripe cannot report merchant availability', async () => {
+    const { orderId, buyer } = await seedGermanPartnerOrder('wero-timeout', true)
+    let creates = 0
+    const setup = await preparePayment(orderId, buyer, async () => ({
+      publishableKey: 'pk_test_weroFixture',
+      destinationEligibility: async () => ({ ready: true, weroEligible: true }),
+      paymentConfigurations: () => { throw new Error('Stripe unavailable') },
+      create: async () => {
+        creates++
+        throw new Error('Unexpected create')
+      },
+      retrieve: async () => { throw new Error('No stored intent') },
+    }))
+    expect(setup).toMatchObject({ configured: false })
+    expect(creates).toBe(0)
+    expect(await orderConnectPayment(orderId)).toMatchObject({ intent_started_at: null, settlement_merchant: null })
+  })
+
   test('does not recreate a connected intent with a different configuration when the original ID is unknown', async () => {
     const { orderId, buyer } = await seedGermanPartnerOrder('legacy-wero', true)
     await db.updateTable('order_connect_payments')
@@ -353,7 +407,13 @@ describe('Wero connected-settlement checkout, retry, reconciliation, and cancell
     })
 
     // 1. Simulate a transient provider failure after claimConnectIntent; settlement_merchant must stay locked to 'connected' on retry.
+    const accounts: string[] = []
     const failingProvider: CheckoutProvider = {
+      paymentConfigurations: async function* (account) {
+        accounts.push(account)
+        yield { ...configuration, parent: 'pmc_other' }
+        yield configuration
+      },
       publishableKey: 'pk_test_weroFixture',
       destinationEligibility: async () => ({ ready: true, weroEligible: true }),
       create: async (_order, activePlan, options) => {
@@ -365,10 +425,15 @@ describe('Wero connected-settlement checkout, retry, reconciliation, and cancell
 
     const firstAttempt = await preparePayment(orderId, buyer, async () => failingProvider)
     expect(firstAttempt?.configured).toBe(false)
+    expect(accounts).toEqual([destination])
     expect(createdOptions).toEqual([{ weroEligible: true, settlementMerchant: 'connected' }])
     expect(await orderConnectPayment(orderId)).toMatchObject({
       settlement_merchant: 'connected', wero_configuration: 'pmc_weroSandboxFixture',
     })
+
+    await preparePayment(orderId, buyer, async () => failingProvider)
+    expect(accounts).toEqual([destination])
+    expect(createdOptions[1]).toEqual({ weroEligible: true, settlementMerchant: 'connected' })
 
     // Even if the merchant opt-in or env config is later disabled, retrying the claimed order MUST keep settlement_merchant = 'connected' and NEVER flip on_behalf_of.
     env.TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION = ''
@@ -399,7 +464,7 @@ describe('Wero connected-settlement checkout, retry, reconciliation, and cancell
       wero: true,
     })
     expect(createdCount).toBe(1)
-    expect(createdOptions[1]).toEqual({ weroEligible: true, settlementMerchant: 'connected' })
+    expect(createdOptions[2]).toEqual({ weroEligible: true, settlementMerchant: 'connected' })
     expect(excludedCalls).toEqual([])
     assertDatabaseHas('payments', { order_id: orderId, transaction_id: intentId, status: 'pending' })
 
@@ -574,7 +639,7 @@ describe('Wero connected-settlement checkout, retry, reconciliation, and cancell
     // Connected plan MUST reject an intent or charge missing on_behalf_of or pointing at a different account.
     const connectedDestination = 'acct_deWeroSettlement2'
     const connectedOrder = await seedGermanPartnerOrder('berlin-connected-mismatch', true, connectedDestination)
-    await claimConnectIntent(connectedOrder.plan, 'connected')
+    await claimConnectIntent(connectedOrder.plan, configuration.parent)
     const connectedPlan = (await orderConnectPayment(connectedOrder.orderId))!
     const connectedFee = connectFee(connectedPlan)
 

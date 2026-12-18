@@ -170,12 +170,12 @@ export function connectIntentMatches(intent: IntentFields, plan: OrderConnectPay
 }
 
 /** Stripe keeps intent idempotency keys for at least 24 hours. */
-export async function claimConnectIntent(plan: OrderConnectPayment, settlementMerchant: SettlementMerchant = 'platform'): Promise<boolean> {
+export async function claimConnectIntent(plan: OrderConnectPayment, verifiedWeroConfiguration?: string): Promise<boolean> {
   const now = Math.floor(Date.now() / 1000)
   await db.updateTable('order_connect_payments').set({
     intent_started_at: now,
-    settlement_merchant: settlementMerchant,
-    wero_configuration: settlementMerchant === 'connected' ? env.TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION : null,
+    settlement_merchant: verifiedWeroConfiguration ? 'connected' : 'platform',
+    wero_configuration: verifiedWeroConfiguration || null,
   })
     .where('id', '=', plan.id).where('intent_started_at', 'is', null).execute()
 
