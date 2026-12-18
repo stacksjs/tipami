@@ -179,7 +179,7 @@ async function verifyReceiptReviews(buyer: Cdp, token: string) {
       await waitFor(() => reader.evaluate(`(() => {
         const heading = document.querySelector('#reviews-heading')
         const action = document.querySelector('#reviews a[href="#write-review"]')
-        if (location.hash !== '#reviews' || document.documentElement.lang !== '${language}' || action?.innerText !== '${label}')
+        if (!heading || !action || location.hash !== '#reviews' || document.documentElement?.lang !== '${language}' || action.innerText !== '${label}')
           return false
         return [heading, action].every(element => {
           const box = element.getBoundingClientRect()
