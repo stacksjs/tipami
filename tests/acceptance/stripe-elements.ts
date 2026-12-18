@@ -21,22 +21,8 @@ export async function fillCard(browser: LaunchedChrome, receipt = '[data-share-r
   })
   const frame = new Cdp(socket)
   try {
-    for (const [label, text] of [['Card number', cardNumber], ['Expiration date', '1234'], ['Security code', '123'], ['ZIP code', '90401']] as const) {
-      // Stripe can replace the remaining fields after identifying the card.
-      const { nodes } = await frame.send('Accessibility.getFullAXTree')
-      const field = nodes.find((n: any) => n.role.value === 'textbox' && (n.name.value === label
-        || (label === 'Expiration date' && n.name.value === 'Expiration (MM/YY)')))
-      if (!field && label === 'ZIP code')
-        continue
-      assert(field, label)
-      await frame.send('DOM.focus', { backendNodeId: field.backendDOMNodeId })
-      await page.send('Input.insertText', { text })
-      await waitFor(async () => {
-        const tree = await frame.send('Accessibility.getFullAXTree')
-        const input = tree.nodes.find((n: any) => n.backendDOMNodeId === field.backendDOMNodeId)
-        return input?.value?.value?.replace(/\D/g, '') === text
-      }, 3000, { label })
-    }
+    for (const [label, text] of [['Card number', cardNumber], ['Expiration date', '1234'], ['Security code', '123'], ['ZIP code', '90401']] as const)
+      await enterStripeField(frame, label, text)
   }
   finally {
     frame.disconnect()
@@ -44,4 +30,24 @@ export async function fillCard(browser: LaunchedChrome, receipt = '[data-share-r
   console.log('Card fields validated')
   await click(page, '[data-payment-order] button.storefront-cta')
   await waitFor(() => page.evaluate(`!!document.querySelector('${receipt}')`), 30_000)
+}
+
+export async function enterStripeField(frame: Pick<Cdp, 'send'>, label: string, text: string) {
+  // Stripe can remount fields after identifying the card. Resolve the current
+  // textbox on every read, and never repeat the input or log its contents.
+  async function readField() {
+    const { nodes } = await frame.send('Accessibility.getFullAXTree')
+    return nodes.find((n: any) => n.role.value === 'textbox' && (n.name.value === label
+      || (label === 'Expiration date' && n.name.value === 'Expiration (MM/YY)')))
+  }
+  const field = await readField()
+  if (!field && label === 'ZIP code')
+    return
+  assert(field, label)
+  await frame.send('DOM.focus', { backendNodeId: field.backendDOMNodeId })
+  await frame.send('Input.insertText', { text })
+  await waitFor(async () => {
+    const input = await readField()
+    return input?.value?.value?.replace(/\D/g, '') === text
+  }, 3000, { label })
 }
