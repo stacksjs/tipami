@@ -27,6 +27,8 @@ import {
 import { openIosDestination } from './ios-navigation'
 import { prepareIosLocalization } from './ios-localization'
 import { prepareIosOfflineCatalog } from './ios-offline-catalog'
+import type { ShareSheetProcessDiagnostic } from './ios-share-sheet-diagnostics'
+import { instrumentShareSheetDiagnostics, parseShareSheetAccessibility, parseShareSheetProcessDiagnostic } from './ios-share-sheet-diagnostics'
 import { prepareIosOrderSupport } from './ios-order-support'
 import { prepareTrackingJourney } from './native-tracking'
 
@@ -108,6 +110,8 @@ if (groupOrder || community) {
 if (localization || groupOrder || community) {
   restaurantTrafficRoutes.set('GET /api/csrf', 'guest-session')
 }
+if (groupOrder)
+  restaurantTrafficRoutes.set('POST /api/groups', 'group-create')
 if (community) {
   restaurantTrafficRoutes.set(`GET /api/businesses/${communityPlace}/questions`, 'questions')
   restaurantTrafficRoutes.set('POST /login', 'sign-in')
@@ -363,6 +367,8 @@ function sampleApi(trigger: 'failure' | 'complete') {
   })).then(() => { pendingProbes = undefined })
 }
 
+let shareProbe: ShareSheetProcessDiagnostic | null = null
+let shareHierarchy: ReturnType<typeof parseShareSheetAccessibility> | undefined
 const controller = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
@@ -382,6 +388,10 @@ const controller = Bun.serve({
         else
           journeyNoteCount++
         tracking?.note(line)
+        if (groupOrder) {
+          groupOrder.observeNote(line)
+          shareProbe = parseShareSheetProcessDiagnostic(line) ?? shareProbe
+        }
       })
     }
     if (url.pathname === '/exec') {
@@ -419,7 +429,10 @@ const controller = Bun.serve({
     if (url.pathname === '/save') {
       const name = url.searchParams.get('name') ?? ''
       if (name === 'failed-assertion-tree.txt') {
-        await Bun.write(join(artifacts, name), await request.text())
+        const tree = await request.text()
+        await Bun.write(join(artifacts, name), tree)
+        if (groupOrder)
+          shareHierarchy = parseShareSheetAccessibility(tree)
         return new Response('ok')
       }
       if (!/^[\w-]+\.png$/.test(name))
@@ -514,7 +527,10 @@ try {
     ...mobile.ios,
     simulator: { output: join(artifacts, 'driver'), controlUrl: controller.url.origin },
   })
-  instrumentLaunchDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
+  const driverPath = join(output, 'UITests', 'DriverTests.swift')
+  instrumentLaunchDiagnostics(driverPath)
+  if (groupOrder)
+    assert(instrumentShareSheetDiagnostics(driverPath), 'Craft driver must support share sheet diagnostics')
   generateXcodeProject(await resolveXcodegen(process.cwd()), output)
   const driverArguments = [
     '-project', join(output, projectName + '.xcodeproj'),
@@ -567,10 +583,17 @@ finally {
     ...catalogCounts, traffic, verified: [...verified],
     ...(orderSupport || groupOrder ? { accountTraffic: restaurantTraffic } : {}),
     ...(offline ? { restaurantTraffic } : {}),
-    ...(groupOrder ? { hostResume: groupOrder.resumeTiming() } : {}),
+    ...(groupOrder ? { hostResume: groupOrder.resumeTiming(), shareSheet: groupOrder.shareSheetTiming() } : {}),
     ...(community ? { communityTraffic: restaurantTraffic } : {}),
     ...(localization ? { localizationTraffic: restaurantTraffic } : {}),
   }, null, 2))
+  if (groupOrder && (shareHierarchy || shareProbe)) {
+    await Bun.write(join(artifacts, 'share-sheet-diagnostics.json'), JSON.stringify({
+      hierarchy: shareHierarchy,
+      processProbe: shareProbe,
+      timing: groupOrder.shareSheetTiming(),
+    }, null, 2))
+  }
   buyer?.close()
   groupOrder?.close()
   controller.stop(true)

@@ -1,6 +1,7 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { GroupView } from '../../app/Actions/Order/group'
 import type { GroupResumeTrace } from '../../resources/lib/native-group-resume'
+import type { ShareSheetStageTiming } from './ios-share-sheet-diagnostics'
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
 import { GROUP_RESUME_TRACE_HEADER, parseGroupResumeTrace, summarizeGroupResumeStages } from '../../resources/lib/native-group-resume'
@@ -25,16 +26,43 @@ export async function prepareIosGroupOrder(origin: string) {
   let resumedAtEpoch = 0
   let activationReturnedAt = 0
   let backgroundReads = -1
+  let groupCreateStartedAt = 0
+  let groupCreateCompletedAt = 0
+  let sheetAttachedAt = 0
+  let copyVisibleAt = 0
+  let copyTappedAt = 0
 
   // Count starts even if a background request fails or returns after activation.
   // Never retain the invitation path, group code, tokens, or URLs in timing evidence.
   function beginHostRead(path: string, method: string, startedAt: number, headers?: Headers) {
+    if (method === 'POST' && path === '/api/groups' && !groupCreateStartedAt)
+      groupCreateStartedAt = startedAt
     if (method !== 'GET' || path !== hostPath)
       return undefined
     const clientTrace = parseGroupResumeTrace(headers?.get(GROUP_RESUME_TRACE_HEADER))
     const read: typeof reads[number] = { startedAt, receivedAtEpoch: Date.now(), clientTrace }
     reads.push(read)
     return read
+  }
+
+  function observeNote(note: string) {
+    const now = performance.now()
+    if (note === 'PASS expectid ShareSheet.RemoteContainerView' && !sheetAttachedAt)
+      sheetAttachedAt = now
+    else if (note === 'PASS expectexact Copy' && !copyVisibleAt)
+      copyVisibleAt = now
+    else if (note === 'tapexact Copy: ok' && !copyTappedAt)
+      copyTappedAt = now
+  }
+
+  function shareSheetTiming(): ShareSheetStageTiming {
+    const delta = (start: number, end: number) => (start && end ? Math.round(end - start) : null)
+    return {
+      groupCreateMs: delta(groupCreateStartedAt, groupCreateCompletedAt),
+      groupCreatedToSheetAttachedMs: delta(groupCreateCompletedAt, sheetAttachedAt),
+      sheetAttachedToCopyMs: delta(sheetAttachedAt, copyVisibleAt),
+      copyToTappedMs: delta(copyVisibleAt, copyTappedAt),
+    }
   }
 
   function resumeTiming() {
@@ -56,6 +84,8 @@ export async function prepareIosGroupOrder(origin: string) {
 
   async function observe(path: string, method: string, response: Response, extendRelayTimeout: () => void, hostRead?: typeof reads[number]) {
     if (path === '/api/groups' && method === 'POST' && response.status === 201) {
+      if (!groupCreateCompletedAt)
+        groupCreateCompletedAt = performance.now()
       const { data } = await response.clone().json() as { data: GroupView }
       assert.match(data.code, /^[a-z0-9]{20,40}$/)
       hostPath = `/api/groups/${data.code}`
@@ -149,6 +179,9 @@ export async function prepareIosGroupOrder(origin: string) {
       { command: 'typeid', id: 'native-group-name', text: 'Resume Host' },
       { command: 'return' },
       { command: 'tapid', text: 'native-group-submit' },
+      // Separate guest-session + POST /api/groups + UIKit sheet presentation
+      // from the 15 s window for the out-of-process ShareSheet Copy action.
+      { command: 'expectid', text: 'ShareSheet.RemoteContainerView', seconds: 25 },
       { command: 'expectexact', text: 'Copy', seconds: 15 },
       { command: 'tapexact', text: 'Copy' },
       // Copy dismisses the system sheet asynchronously. Verify the host can
@@ -200,14 +233,16 @@ export async function prepareIosGroupOrder(origin: string) {
     ] satisfies SimulatorStep[],
     beginHostRead,
     observe,
+    observeNote,
     checkpoint,
     resumeTiming,
+    shareSheetTiming,
     async verify() {
       const timing = resumeTiming()
       assert(resumedAt > 0 && activationReturnedAt >= resumedAt && oldReadReleased)
       assert(timing.resumeMs != null && timing.firstRequestMs != null, 'A fresh basket request succeeded on resume')
       assert(timing.resumeMs < groupPollMs, `The host must refresh before the usual five-second poll (observed ${timing.resumeMs} ms)`)
-      return { ...await fixture.verify(), hostResume: { ...timing, guestQuantity: 2 } }
+      return { ...await fixture.verify(), shareSheet: shareSheetTiming(), hostResume: { ...timing, guestQuantity: 2 } }
     },
     close() {
       held.resolve()
