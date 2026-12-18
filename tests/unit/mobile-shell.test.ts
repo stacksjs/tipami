@@ -400,15 +400,25 @@ describe('prepared native tabs', () => {
       },
       api: () => ({ data: [] }),
     })
-    const badge = () => screen.bars.filter(options => options.tabAccessory).at(-1)?.tabAccessory?.badge
+    const cart = () => screen.bars.filter(options => options.tabAccessory).at(-1)?.tabAccessory
     try {
       await screen.waitFor(() => reading, 'first buyer cart read starts')
       screen.setSessionToken('fixture:second')
       screen.keepSnapshot(SESSION_SNAPSHOT, { signedIn: true })
-      await screen.waitFor(() => badge() === '2', 'second buyer has two items')
+      await screen.waitFor(() => cart()?.badge === '2', 'second buyer has two items')
       oldCart.resolve(JSON.stringify([{ itemCount: 9 }]))
       await screen.settle()
-      expect(badge()).toBe('2')
+      expect(cart()).toMatchObject({ badge: '2', accessibilityLabel: 'Carts, 2' })
+      for (const [locale, title] of [['nl', 'Winkelwagens'], ['de', 'Warenkörbe']] as const) {
+        screen.keepSnapshot('tipami-language', locale)
+        await screen.settle()
+        expect(cart()?.accessibilityLabel).toBe(`${title}, 2`)
+      }
+      screen.setSessionToken(null)
+      screen.keepSnapshot(SESSION_SNAPSHOT, { signedIn: false })
+      await screen.settle()
+      expect(cart()?.badge).toBeFalsy()
+      expect(cart()?.accessibilityLabel).toBe('Warenkörbe')
     }
     finally {
       oldCart.resolve('[]')

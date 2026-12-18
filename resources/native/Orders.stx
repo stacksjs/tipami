@@ -309,7 +309,7 @@ onMount(() => {
   <ScrollView class="flex-1 pb-8" :refreshing="refreshing" @refresh="pullRefresh()" testID="native-orders-scroll">
     <View :class="ui.desktopNarrow">
     <View :if="error()" class="gap-3 m-4">
-      <Text :text="copy.t(error())" :class="ui.danger" accessibilityLiveRegion="polite" />
+      <Text :text="error() && copy.t(error())" :class="ui.danger" accessibilityLiveRegion="polite" />
       <Pressable :if="error() === 'native.orders.load_failed'" :class="ui.secondary"
         accessibilityRole="button" :accessibilityLabel="copy.t('common.retry')" testID="native-orders-retry"
         :disabled="loading()" @click="!loading() && load()">

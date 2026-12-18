@@ -2,6 +2,7 @@ import type { NativeCraft } from '@stacksjs/stx/native'
 import { floatingActions } from '@stacksjs/stx/native/floating-actions'
 import type { NativeApi } from './native-api'
 import { onNativeSessionChange } from './native-api'
+import { onNativeLanguageChange } from './native-language'
 
 /**
  * Reads the total item count across every active store cart in native secure
@@ -80,7 +81,8 @@ export function watchNativeCartCount(craft: NativeCraft, api: NativeApi, render:
  * the tab touch targets; on iOS it sits beside the floating bottom bar.
  */
 export function watchNativeCartAccessory(craft: NativeCraft, api: NativeApi, label: () => string): () => void {
-  return watchNativeCartCount(craft, api, (totalCount) => {
+  let totalCount = 0
+  function render() {
     const title = label()
     craft.navigation.setOptions({
       tabAccessory: floatingActions([{
@@ -91,7 +93,16 @@ export function watchNativeCartAccessory(craft: NativeCraft, api: NativeApi, lab
         accessibilityLabel: totalCount > 0 ? `${title}, ${totalCount}` : title,
       }], craft.platform === 'android' ? 'horizontal' : 'beside'),
     })
+  }
+  const stopCount = watchNativeCartCount(craft, api, (count) => {
+    totalCount = count
+    render()
   })
+  const stopLanguage = onNativeLanguageChange(craft, render)
+  return () => {
+    stopLanguage()
+    stopCount()
+  }
 }
 
 /** Clears the trailing cart accessory on screens where the user is already viewing carts. */

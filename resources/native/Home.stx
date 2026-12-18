@@ -286,6 +286,7 @@ const homeDockSearch = derived(() => ({
 const homeDockTrailing = derived(() => ({
   path: '/carts',
   label: copy.t('carts_screen.title'),
+  accessibilityLabel: cartBadgeCount() > 0 ? `${copy.t('carts_screen.title')}, ${cartBadgeCount()}` : copy.t('carts_screen.title'),
   symbol: craft.platform === 'android' ? 'cart.fill' : 'bag',
   badge: cartBadgeCount(),
 }))
