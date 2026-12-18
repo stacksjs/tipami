@@ -88,6 +88,9 @@ describe('Wero settlement merchant eligibility & configuration (#318)', () => {
     expect(isOrderWeroEligible({ ...baseOrder, order_type: 'DINE_IN' }, basePlan, true, 'pmc_weroFixture')).toBe(false)
     expect(isOrderWeroEligible(baseOrder, undefined, true, 'pmc_weroFixture')).toBe(false)
 
+    // Pre-migration claims always used the platform, even if the merchant opts in later.
+    expect(isOrderWeroEligible(baseOrder, { ...basePlan, intent_started_at: 1_790_000_000 }, true, 'pmc_new')).toBe(false)
+
     // Once settlement_merchant is persisted, retries honor the persisted decision even if flags/config change.
     expect(isOrderWeroEligible(baseOrder, { ...basePlan, settlement_merchant: 'connected' }, false, '')).toBe(true)
     expect(isOrderWeroEligible(baseOrder, { ...basePlan, settlement_merchant: 'platform' }, true, 'pmc_weroFixture')).toBe(false)
@@ -257,6 +260,26 @@ describe('Wero connected-settlement checkout, retry, reconciliation, and cancell
     return { orderId, orderUuid: String(savedOrder.uuid), totalCents: Number(savedOrder.total_amount), plan, buyer: { visitorToken, userId: null } }
   }
 
+  test('does not recreate a connected intent with a different configuration when the original ID is unknown', async () => {
+    const { orderId, buyer } = await seedGermanPartnerOrder('legacy-wero', true)
+    await db.updateTable('order_connect_payments')
+      .set({ settlement_merchant: 'connected', intent_started_at: Math.floor(Date.now() / 1000) - 60 })
+      .where('order_id', '=', orderId).execute()
+    let creates = 0
+    const setup = await preparePayment(orderId, buyer, async () => ({
+      publishableKey: 'pk_test_weroFixture',
+      destinationEligibility: async () => ({ ready: true, weroEligible: true }),
+      create: async () => {
+        creates++
+        throw new Error('Unexpected provider create')
+      },
+      retrieve: async () => { throw new Error('No stored intent') },
+    }))
+    expect(setup).toMatchObject({ configured: false })
+    expect(creates).toBe(0)
+    expect(await orderConnectPayment(orderId)).toMatchObject({ settlement_merchant: 'connected', wero_configuration: null })
+  })
+
   test('persists connected settlement through retries, handles Wero bank decline, reconciles on_behalf_of on capture, and reverses on cancellation', async () => {
     const { orderId, orderUuid, totalCents, plan, buyer } = await seedGermanPartnerOrder('berlin-wero-kitchen', true)
     const feeCents = connectFee(plan)
@@ -343,7 +366,9 @@ describe('Wero connected-settlement checkout, retry, reconciliation, and cancell
     const firstAttempt = await preparePayment(orderId, buyer, async () => failingProvider)
     expect(firstAttempt?.configured).toBe(false)
     expect(createdOptions).toEqual([{ weroEligible: true, settlementMerchant: 'connected' }])
-    assertDatabaseHas('order_connect_payments', { order_id: orderId, settlement_merchant: 'connected' })
+    expect(await orderConnectPayment(orderId)).toMatchObject({
+      settlement_merchant: 'connected', wero_configuration: 'pmc_weroSandboxFixture',
+    })
 
     // Even if the merchant opt-in or env config is later disabled, retrying the claimed order MUST keep settlement_merchant = 'connected' and NEVER flip on_behalf_of.
     env.TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION = ''
@@ -354,6 +379,7 @@ describe('Wero connected-settlement checkout, retry, reconciliation, and cancell
         createdCount++
         createdOptions.push({ weroEligible: options?.weroEligible, settlementMerchant: activePlan?.settlement_merchant })
         expect(usesConnectedSettlement(activePlan)).toBe(true)
+        expect(activePlan?.wero_configuration).toBe('pmc_weroSandboxFixture')
         return intent as never
       },
       retrieve: async () => intent as never,

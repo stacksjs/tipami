@@ -99,7 +99,8 @@ export function isOrderWeroEligible(
   // Once an intent was started, retries must preserve the persisted settlement choice.
   if (plan.settlement_merchant)
     return plan.settlement_merchant === 'connected'
-  return Boolean(weroConfiguration) && merchantWeroEligible
+  // Claims made before the settlement column existed always used the platform.
+  return !plan.intent_started_at && Boolean(weroConfiguration) && merchantWeroEligible
 }
 
 export function isOrderSepaEligible(
@@ -191,7 +192,7 @@ async function stripeSandbox(): Promise<CheckoutProvider | { reason: string }> {
               env.TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION,
               env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION,
               options?.sepaEligible === true,
-              env.TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION,
+              plan.wero_configuration ?? undefined,
               options?.weroEligible === true,
             ),
             ...(isDestinationChargePlan(plan)
@@ -449,7 +450,9 @@ export async function preparePayment(
         if (!await claimConnectIntent(activePlan, desiredSettlement))
           return unavailable('The Stripe checkout attempt needs review before it can be retried.', order)
         // Re-read after claim so retries always honor the originally persisted settlement choice.
-        activePlan = await orderConnectPayment(order.id) ?? activePlan
+        activePlan = await orderConnectPayment(order.id)
+        if (!activePlan || (usesConnectedSettlement(activePlan) && !activePlan.wero_configuration))
+          return unavailable('The Stripe checkout attempt needs review before it can be retried.', order)
         allowSepa = isOrderSepaEligible(order, activePlan)
         allowWero = isOrderWeroEligible(order, activePlan, eligibility.weroEligible)
       }

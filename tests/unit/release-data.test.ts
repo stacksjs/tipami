@@ -84,6 +84,16 @@ test('public app links are optional, platform specific, and survive the deployme
   }
 })
 
+test('deployment passes every EUR configuration to the validated runtime writer', async () => {
+  const workflow = Bun.YAML.parse(await Bun.file('.github/workflows/deploy.yml').text()) as {
+    jobs: { deploy: { steps: Array<{ id?: string, env?: Record<string, string>, run?: string }> } }
+  }
+  const runtime = workflow.jobs.deploy.steps.find(step => step.id === 'runtime')
+  expect(runtime?.run).toContain('bun .github/scripts/write-eur-checkout-env.ts')
+  for (const name of ['TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION', 'TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION', 'TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION'])
+    expect(runtime?.env?.[name]).toBe('${{ vars.' + name + ' }}')
+})
+
 test('advance SEPA checkout requires a dedicated Connect configuration and order settlement', () => {
   const regular = 'TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION'
   const advance = 'TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION'

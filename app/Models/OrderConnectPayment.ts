@@ -31,6 +31,7 @@ export default defineModel({
     taxCents: { required: true, validation: { rule: schema.number().min(0) } },
     intentStartedAt: { nullable: true, validation: { rule: schema.number().min(1) } },
     settlementMerchant: { nullable: true, validation: { rule: schema.enum(['platform', 'connected']) } },
+    weroConfiguration: { nullable: true, validation: { rule: schema.string().max(255) } },
     transferFundingCurrency: { nullable: true, validation: { rule: schema.enum(['usd', 'eur']) } },
     transferFundingCents: { nullable: true, validation: { rule: schema.number().min(1) } },
     transferFxQuoteId: { nullable: true, validation: { rule: schema.string().max(255) } },

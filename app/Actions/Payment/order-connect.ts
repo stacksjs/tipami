@@ -175,6 +175,7 @@ export async function claimConnectIntent(plan: OrderConnectPayment, settlementMe
   await db.updateTable('order_connect_payments').set({
     intent_started_at: now,
     settlement_merchant: settlementMerchant,
+    wero_configuration: settlementMerchant === 'connected' ? env.TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION : null,
   })
     .where('id', '=', plan.id).where('intent_started_at', 'is', null).execute()
 

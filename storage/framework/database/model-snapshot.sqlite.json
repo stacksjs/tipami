@@ -20108,6 +20108,15 @@
               "platform",
               "connected"
             ]
+          },
+          {
+            "name": "wero_configuration",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 255
           }
         ],
         "indexes": [
@@ -23597,7 +23606,7 @@
       }
     ]
   },
-  "hash": "b03ce784ca8c3e1620fdace5021da619d11f1a56e219942d042823e1e7a73899",
+  "hash": "6b05d0a3cfecbc0c420b098542014857a1c6e7c03930964bd10a7799f73ebbfd",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-17T19:14:07.613Z"
+  "updatedAt": "2026-12-18T17:44:29.080Z"
 }

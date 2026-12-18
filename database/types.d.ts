@@ -1740,6 +1740,7 @@ declare module '@stacksjs/database' {
       tax_cents: number
       intent_started_at: number | null
       settlement_merchant: "platform" | "connected" | null
+      wero_configuration: string | null
       transfer_funding_currency: "usd" | "eur" | null
       transfer_funding_cents: number | null
       transfer_fx_quote_id: string | null
