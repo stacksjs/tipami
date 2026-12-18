@@ -285,6 +285,7 @@ jobs:
             ${{ runner.temp }}/tipami-ios-acceptance/*.png
             ${{ runner.temp }}/tipami-ios-acceptance/failed-assertion-tree.txt
             ${{ runner.temp }}/tipami-ios-acceptance/ios-test-summary.json
+            ${{ runner.temp }}/tipami-ios-acceptance/ios-launch-diagnosis.json
             ${{ runner.temp }}/tipami-ios-acceptance/ios-controller-timing.json
             ${{ runner.temp }}/tipami-ios-acceptance/ios-server-timing.jsonl
             ${{ runner.temp }}/tipami-ios-acceptance/discover-requests.json
