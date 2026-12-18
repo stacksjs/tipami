@@ -314,6 +314,108 @@ describe('prepared native tabs', () => {
     }
   }, 30_000)
 
+  test('Home keeps one menu and one catalog load per visit, even if the last visit is still loading', async () => {
+    const compiled = await compileNativeBundle({
+      screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },
+      initialScreen: 'Home',
+      root: process.cwd(),
+    })
+    for (const platform of ['ios', 'android'] as const) {
+      const first = Promise.withResolvers<{ data: unknown[] }>()
+      let loads = 0
+      const screen = mountNativeScreen(compiled.code, 'Home', {
+        platform,
+        appURL: 'https://tipami.org',
+        apiBase: 'https://tipami.org',
+        api(path) {
+          if (!path.startsWith('/api/businesses?'))
+            return { data: [] }
+          if (++loads === 1)
+            return first.promise
+          return { data: [{ name: 'Fresh Kitchen', slug: 'fresh', type: 'restaurant', isPartner: true }] }
+        },
+      })
+      const dockWrites = () => screen.bars.filter(options => options.tabAccessory)
+      try {
+        await screen.waitFor(() => loads === 1 && dockWrites().length > 0, 'Home starts the catalog and mounts its dock')
+        await screen.settle()
+        const tabWrites = () => screen.bars.filter(options => options.tabItem).length
+        const initialTabs = tabWrites()
+        expect(initialTabs).toBeGreaterThan(0)
+        expect(dockWrites()).toHaveLength(1)
+        screen.appear()
+        await screen.settle()
+        expect(loads).toBe(1)
+        expect(tabWrites()).toBe(initialTabs)
+        expect(dockWrites()).toHaveLength(1)
+
+        screen.disappear()
+        screen.appear()
+        await screen.waitFor(() => screen.texts().includes('Fresh Kitchen'), 'returning starts a fresh request')
+        first.resolve({ data: [] })
+        await screen.settle()
+        expect(loads).toBe(2)
+        expect(screen.texts()).toContain('Fresh Kitchen')
+        screen.keepSnapshot('tipami-language', 'de')
+        await screen.settle()
+        expect(tabWrites()).toBeGreaterThan(initialTabs)
+        if (platform === 'ios') {
+          const menu = dockWrites().at(-1)?.tabAccessory?.leading?.menu
+          expect(menu).toContainEqual(expect.objectContaining({ path: '/orders', title: 'Bestellungen' }))
+          expect(menu).toContainEqual(expect.objectContaining({ path: '/account', title: 'Konto' }))
+        }
+      }
+      finally {
+        first.resolve({ data: [] })
+        screen.unmount()
+      }
+    }
+  }, 30_000)
+
+  test.each(['Home', 'Discover', 'Saved', 'Orders'] as const)('%s ignores a late cart count after switching buyers', async (name) => {
+    const compiled = await compileNativeBundle({
+      screens: { [name]: join(process.cwd(), `resources/native/${name}.stx`) },
+      initialScreen: name,
+      root: process.cwd(),
+    })
+    const origin = 'https://tipami.org'
+    const sessionTokenKey = `tipami.session:${origin}`
+    const oldCart = Promise.withResolvers<string>()
+    let reading = false
+    const screen = mountNativeScreen(compiled.code, name, {
+      platform: 'ios',
+      appURL: origin,
+      apiBase: origin,
+      sessionTokenKey,
+      secureStorage: { [sessionTokenKey]: 'fixture:first' },
+      native(module, method, args) {
+        if (module !== 'SecureStorage' || method !== 'get')
+          return
+        if (args[0] === `tipami.carts.index:${origin}:session:first`) {
+          reading = true
+          return oldCart.promise
+        }
+        if (args[0] === `tipami.carts.index:${origin}:session:second`)
+          return JSON.stringify([{ itemCount: 2 }])
+      },
+      api: () => ({ data: [] }),
+    })
+    const badge = () => screen.bars.filter(options => options.tabAccessory).at(-1)?.tabAccessory?.badge
+    try {
+      await screen.waitFor(() => reading, 'first buyer cart read starts')
+      screen.setSessionToken('fixture:second')
+      screen.keepSnapshot(SESSION_SNAPSHOT, { signedIn: true })
+      await screen.waitFor(() => badge() === '2', 'second buyer has two items')
+      oldCart.resolve(JSON.stringify([{ itemCount: 9 }]))
+      await screen.settle()
+      expect(badge()).toBe('2')
+    }
+    finally {
+      oldCart.resolve('[]')
+      screen.unmount()
+    }
+  }, 30_000)
+
   test('Home gives Android tabs the full dock width and keeps the iOS search dock', async () => {
     const compiled = await compileNativeBundle({
       screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },

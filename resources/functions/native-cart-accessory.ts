@@ -1,9 +1,11 @@
 import type { NativeCraft } from '@stacksjs/stx/native'
+import { floatingActions } from '@stacksjs/stx/native/floating-actions'
 import type { NativeApi } from './native-api'
+import { onNativeSessionChange } from './native-api'
 
 /**
  * Reads the total item count across every active store cart in native secure
- * storage so both `syncNativeCartAccessory` and `<FloatingSearchBar>` share
+ * storage so both `watchNativeCartAccessory` and `<FloatingSearchBar>` share
  * one source of truth for the cart badge.
  */
 export async function readNativeCartCount(
@@ -30,32 +32,66 @@ export async function readNativeCartCount(
   }
 }
 
+// Each mounted tab owns its pending read. A previous visit or buyer must
+// never publish a late count over a more recent one.
+export function watchNativeCartCount(craft: NativeCraft, api: NativeApi, render: (count: number) => void): () => void {
+  let version = 0
+  let visible = false
+
+  function refresh() {
+    const read = ++version
+    void readNativeCartCount(craft, api).then((count) => {
+      if (read === version)
+        render(count)
+    })
+  }
+
+  function appear() {
+    if (!visible) {
+      visible = true
+      refresh()
+    }
+  }
+
+  const stopAppear = craft.navigation.onAppear(appear)
+  const stopDisappear = craft.navigation.onDisappear(() => {
+    visible = false
+    version++
+  })
+  const stopSession = onNativeSessionChange(craft, () => {
+    version++
+    render(0)
+    if (craft.navigation.isFocused())
+      refresh()
+  })
+  if (craft.navigation.isFocused())
+    appear()
+  return () => {
+    version++
+    stopSession()
+    stopDisappear()
+    stopAppear()
+  }
+}
+
 /**
  * Updates the native Cart button with the count across all carts. On Android
  * it floats above the tabs (`layout: 'horizontal'`) so showing it never moves
  * the tab touch targets; on iOS it sits beside the floating bottom bar.
  */
-export async function syncNativeCartAccessory(
-  craft: NativeCraft,
-  api: NativeApi,
-  title: string,
-): Promise<void> {
-  try {
-    const totalCount = await readNativeCartCount(craft, api)
-    const navOptions = craft.navigation?.setOptions as ((_opts: Record<string, unknown>) => void) | undefined
-    navOptions?.({
-      tabAccessory: {
+export function watchNativeCartAccessory(craft: NativeCraft, api: NativeApi, label: () => string): () => void {
+  return watchNativeCartCount(craft, api, (totalCount) => {
+    const title = label()
+    craft.navigation.setOptions({
+      tabAccessory: floatingActions([{
         path: '/carts',
-        title,
+        label: title,
         symbol: 'cart.fill',
-        iconOnly: true,
-        layout: craft.platform === 'android' ? 'horizontal' : 'beside',
+        badge: totalCount,
         accessibilityLabel: totalCount > 0 ? `${title}, ${totalCount}` : title,
-        ...(totalCount > 0 ? { badge: String(totalCount) } : {}),
-      },
+      }], craft.platform === 'android' ? 'horizontal' : 'beside'),
     })
-  }
-  catch {}
+  })
 }
 
 /** Clears the trailing cart accessory on screens where the user is already viewing carts. */

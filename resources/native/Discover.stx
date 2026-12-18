@@ -19,7 +19,7 @@ import {
 } from '../functions/native-api'
 import { nativeBusinessType, useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
-import { syncNativeCartAccessory } from '../functions/native-cart-accessory'
+import { watchNativeCartAccessory } from '../functions/native-cart-accessory'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -358,7 +358,6 @@ function loadMore() {
 }
 
 function loadOnAppear() {
-  void syncNativeCartAccessory(craft, api, copy.t('carts_screen.title'))
   void loadSaved()
   searchIfNeeded()
 }
@@ -386,6 +385,7 @@ function applyRoute(params: Record<string, unknown>) {
 }
 
 onMount(() => {
+  const stopCart = watchNativeCartAccessory(craft, api, () => copy.t('carts_screen.title'))
   const unsubParams = craft.route.onParams(applyRoute)
   const unsubAppear = craft.navigation.onAppear(loadOnAppear)
   const unsubDisappear = craft.navigation.onDisappear(() => {
@@ -411,6 +411,7 @@ onMount(() => {
     active = false
     scheduleSearch.cancel()
     unsubParams()
+    stopCart()
     unsubAppear()
     unsubDisappear()
     unsubSession()

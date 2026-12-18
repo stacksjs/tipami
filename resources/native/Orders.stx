@@ -32,7 +32,7 @@ interface BuyerOrder {
   scheduledFor?: string | null
   timeZone?: string
 }
-import { syncNativeCartAccessory } from '../functions/native-cart-accessory'
+import { watchNativeCartAccessory } from '../functions/native-cart-accessory'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -286,20 +286,18 @@ async function load() {
 }
 
 onMount(() => {
-  const syncCartTab = () => { void syncNativeCartAccessory(craft, api, copy.t('carts_screen.title')) }
-  const unsubAppear = craft.navigation.onAppear(() => { syncCartTab(); void load() })
+  const stopCart = watchNativeCartAccessory(craft, api, () => copy.t('carts_screen.title'))
+  const unsubAppear = craft.navigation.onAppear(() => { void load() })
   const unsubSession = onNativeSessionChange(craft, () => {
     sessionVersion++
     clearHistory()
-    syncCartTab()
     void load()
   })
-  if (craft.navigation.isFocused()) {
-    syncCartTab()
+  if (craft.navigation.isFocused())
     void load()
-  }
   return () => {
     active = false
+    stopCart()
     unsubAppear()
     unsubSession()
   }

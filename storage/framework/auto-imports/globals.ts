@@ -117,7 +117,8 @@ declare global {
   const NATIVE_CATEGORIES: typeof autoImports.NATIVE_CATEGORIES
   const NATIVE_ACTIVE_ORDER_STATES: typeof autoImports.NATIVE_ACTIVE_ORDER_STATES
   const readNativeCartCount: typeof autoImports.readNativeCartCount
-  const syncNativeCartAccessory: typeof autoImports.syncNativeCartAccessory
+  const watchNativeCartCount: typeof autoImports.watchNativeCartCount
+  const watchNativeCartAccessory: typeof autoImports.watchNativeCartAccessory
   const clearNativeCartAccessory: typeof autoImports.clearNativeCartAccessory
   const nativeOrderStatus: typeof autoImports.nativeOrderStatus
   const nativeBusinessType: typeof autoImports.nativeBusinessType

@@ -24,7 +24,7 @@ import { nativeActivityItems, nativeActivityLine, nativeListPath, nativePersonPa
 import { nativeBusinessType, nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { updateDesktopDockBadge } from '../functions/native-desktop'
 import { nativeUi as ui } from '../functions/native-ui'
-import { readNativeCartCount } from '../functions/native-cart-accessory'
+import { watchNativeCartCount } from '../functions/native-cart-accessory'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -298,31 +298,37 @@ effect(() => {
   craft.navigation.setOptions({ tabAccessory })
 })
 
-async function syncCartBadge() {
-  const count = await readNativeCartCount(craft, api)
-  if (active)
-    cartBadgeCount.set(count)
-}
-
 onMount(() => {
+  const stopCart = watchNativeCartCount(craft, api, (count) => {
+    if (count !== cartBadgeCount())
+      cartBadgeCount.set(count)
+  })
   craft.navigation.setOptions({ title: 'Tipami', largeTitle: true })
-  const unsubAppear = craft.navigation.onAppear(() => { void syncCartBadge(); void load() })
+  // A focused mount and the first native appearance describe the same visit.
+  // A real return must refresh even while the previous catalog is pending.
+  let visible = false
+  function appear() {
+    if (visible)
+      return
+    visible = true
+    void load()
+  }
+  const unsubAppear = craft.navigation.onAppear(appear)
+  const unsubDisappear = craft.navigation.onDisappear(() => { visible = false })
   const unsubSession = onNativeSessionChange(craft, () => {
     loadVersion++
     showOrder(null)
     loading.set(true)
-    if (craft.navigation.isFocused()) {
-      void syncCartBadge()
+    if (craft.navigation.isFocused())
       void load()
-    }
   })
-  if (craft.navigation.isFocused()) {
-    void syncCartBadge()
-    void load()
-  }
+  if (craft.navigation.isFocused())
+    appear()
   return () => {
     active = false
+    stopCart()
     unsubAppear()
+    unsubDisappear()
     unsubSession()
   }
 })
@@ -330,7 +336,7 @@ onMount(() => {
 
 <View :class="ui.screen">
   <NativeDesktopChrome active="home" @refresh="load()" />
-  <SafeAreaView :if="catalogFailed()" :edges="['top']" class="mx-4 mt-4 gap-2 shrink-0">
+  <SafeAreaView :if="catalogFailed()" :edges="['top']" class="gap-2 shrink-0 mt-4 mx-4">
     <Text :text="copy.t('native.browse.load_failed')" :class="ui.danger" />
     <Pressable :class="ui.secondary" :disabled="loading()" @click="!loading() && load()" testID="native-home-retry">
       <Text :class="ui.secondaryText" :text="copy.t(loading() ? 'common.loading' : 'common.retry')" />
