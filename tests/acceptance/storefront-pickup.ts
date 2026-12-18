@@ -172,6 +172,22 @@ async function verifyReceiptReviews(buyer: Cdp, token: string) {
     const publicBody = 'The bread was warm and the olive oil was fruity.'
     const buyerBody = 'My pickup was ready on time and both portions were fresh.'
     await reader.send('Page.navigate', { url: code.data })
+    // Check before click() scrolls the target into view on our behalf.
+    for (const [index, [language, label]] of [['en', 'Write a review'], ['de', 'Bewertung schreiben'], ['nl', 'Review schrijven'], ['en', 'Write a review']].entries()) {
+      if (index > 0)
+        await click(reader, `#lang-switch a[data-lang="${language}"]`)
+      await waitFor(() => reader.evaluate(`(() => {
+        const heading = document.querySelector('#reviews-heading')
+        const action = document.querySelector('#reviews a[href="#write-review"]')
+        if (location.hash !== '#reviews' || document.documentElement.lang !== '${language}' || action?.innerText !== '${label}')
+          return false
+        return [heading, action].every(element => {
+          const box = element.getBoundingClientRect()
+          return box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth && box.left >= 0
+            && element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+        })
+      })()`), 15_000, { label: `Receipt opens at the visible review action in ${language}` })
+    }
     await click(reader, '#reviews a[href="#write-review"]')
     await waitFor(() => reader.evaluate(`location.hash === '#write-review' && document.querySelector('#write-review').getBoundingClientRect().top < innerHeight`), 5000)
     assert.equal(await reader.evaluate(`Array.from(document.querySelectorAll('#write-review [role="group"] button'))

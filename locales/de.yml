@@ -457,7 +457,7 @@ tracking:
   pickup_failed: Der Kurier konnte deine Bestellung nicht abholen.
   dropoff_failed: Der Kurier konnte deine Bestellung nicht zustellen.
   review_code: QR-Code zur Bewertung
-  review_code_alt: Scannen, um das Bewertungsformular zu öffnen
+  review_code_alt: Scannen, um die Bewertungen des Restaurants zu öffnen
   pickup_title: Status der Abholung
   dine_in_title: Status der Tischbestellung
   pickup_ready: Bereit zur Abholung

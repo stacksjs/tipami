@@ -330,10 +330,10 @@ export function placeHandlers(page: PlaceSignals) {
     return ratingBars(stats)
   }
 
-  function load(): void {
+  function load(): Promise<void> {
     loadSaved()
-    loadReviews()
     loadPlans()
+    return loadReviews()
   }
 
   return {

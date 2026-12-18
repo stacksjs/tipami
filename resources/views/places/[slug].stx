@@ -217,6 +217,7 @@ defineClientPayload({ galleryPhotos })
       import { ACCOUNT_CHANGED, WALLET_CHANGED, apiGet, authToken, money, send } from '../../functions/session'
       import { setupPinMap } from '../../lib/pin-map'
       import { scheduledTimeLabel } from '../../lib/order-time'
+      const reviewsSection = useRef('reviewsSection')
       const mapElement = useRef('placeMapElement')
       const saved = state(false)
       const placeUrlParams = new URLSearchParams(globalThis.location?.search ?? '')
@@ -646,9 +647,18 @@ defineClientPayload({ galleryPhotos })
       })
 
       if (placePoint.slug) {
-        load()
+        const reviewsReady = load()
+        const cartReady = loadCart()
         // The group after the basket: joining one moves what the basket holds.
-        loadCart().then(loadGroup)
+        cartReady.then(loadGroup)
+
+        // Receipt scans target the reviews below the asynchronously populated menu.
+        if (globalThis.location?.hash === '#reviews') {
+          void Promise.all([reviewsReady, cartReady]).then(() => nextTick(() => {
+            if (!pageDestroyed && globalThis.location?.hash === '#reviews')
+              reviewsSection.current?.scrollIntoView({ block: 'start' })
+          }))
+        }
       }
     </script>
 

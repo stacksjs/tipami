@@ -457,7 +457,7 @@ tracking:
   pickup_failed: De bezorger kon je bestelling niet ophalen.
   dropoff_failed: De bezorger kon je bestelling niet afleveren.
   review_code: QR-code voor een review
-  review_code_alt: Scan om het reviewformulier te openen
+  review_code_alt: Scan om de reviews van het restaurant te bekijken
   pickup_title: Afhaalstatus
   dine_in_title: Status van je tafelbestelling
   pickup_ready: Klaar om af te halen
