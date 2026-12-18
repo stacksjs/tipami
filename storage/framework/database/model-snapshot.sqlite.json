@@ -19821,6 +19821,15 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "wero_settlement_enabled",
+            "type": "boolean",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": true,
+            "defaultValue": false
           }
         ],
         "indexes": [
@@ -20086,6 +20095,18 @@
               "awaiting_confirmation",
               "review",
               "settled"
+            ]
+          },
+          {
+            "name": "settlement_merchant",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "enumValues": [
+              "platform",
+              "connected"
             ]
           }
         ],
@@ -23576,7 +23597,7 @@
       }
     ]
   },
-  "hash": "aabf8f4f7d415229969f668b8b74d7892779527f2af20e57e76796b3b46a712f",
+  "hash": "b03ce784ca8c3e1620fdace5021da619d11f1a56e219942d042823e1e7a73899",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-14T01:35:42.237Z"
+  "updatedAt": "2026-12-17T19:14:07.613Z"
 }

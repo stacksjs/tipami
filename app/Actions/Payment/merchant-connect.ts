@@ -26,9 +26,17 @@ interface Association {
   country: Country
   id: number
   stripe_account_id: string | null
+  wero_settlement_enabled?: number | boolean | null
   onboarding_contact_email: string | null
   created_at: string
 }
+
+export interface DestinationEligibility {
+  ready: boolean
+  weroEligible: boolean
+}
+
+export const WERO_SETTLEMENT_COUNTRIES = new Set<Country>(['DE'])
 
 export interface MerchantConnectProvider {
   create: (params: Stripe.V2.Core.AccountCreateParams, idempotencyKey: string) => Promise<ConnectAccount>
@@ -83,10 +91,15 @@ function connectCountry(market: string): Country | null {
   return market === 'los-angeles' ? 'US' : market === 'nordrhein-westfalen' ? 'DE' : null
 }
 
-export async function destinationIsReady(businessId: number, associationId: number, accountId: string, loadProvider = stripeMerchantConnect): Promise<boolean> {
+export async function destinationEligibility(
+  businessId: number,
+  associationId: number,
+  accountId: string,
+  loadProvider = stripeMerchantConnect,
+): Promise<DestinationEligibility> {
   const provider = await loadProvider()
   if (!provider)
-    return false
+    return { ready: false, weroEligible: false }
 
   const business = await db.selectFrom('businesses')
     .innerJoin('markets', 'markets.id', '=', 'businesses.market_id')
@@ -98,17 +111,30 @@ export async function destinationIsReady(businessId: number, associationId: numb
   const country = typeof business?.market === 'string' && connectCountry(business.market)
   const association = await associationFor(businessId)
   if (typeof business?.uuid !== 'string' || !business.uuid || !country || association?.id !== associationId || association.stripe_account_id !== accountId)
-    return false
+    return { ready: false, weroEligible: false }
 
   const merchant = { uuid: business.uuid, country }
   const account = await provider.retrieve(accountId)
-  return ownsStripeAccount(account, merchant, association) && stripeAccountState(account) === 'ready'
+  const ready = ownsStripeAccount(account, merchant, association) && stripeAccountState(account) === 'ready'
+  if (!ready)
+    return { ready: false, weroEligible: false }
+
+  const weroOptIn = association.wero_settlement_enabled === true || Number(association.wero_settlement_enabled ?? 0) === 1
+  const merchantCapable = account.configuration?.merchant?.capabilities?.card_payments?.status === 'active'
+  return {
+    ready: true,
+    weroEligible: weroOptIn && WERO_SETTLEMENT_COUNTRIES.has(association.country) && merchantCapable,
+  }
+}
+
+export async function destinationIsReady(businessId: number, associationId: number, accountId: string, loadProvider = stripeMerchantConnect): Promise<boolean> {
+  return (await destinationEligibility(businessId, associationId, accountId, loadProvider)).ready
 }
 
 async function associationFor(businessId: number): Promise<Association | undefined> {
   return await db.selectFrom('business_connect_accounts')
     .where('business_id', '=', businessId)
-    .select(['id', 'uuid', 'country', 'stripe_account_id', 'onboarding_contact_email', 'created_at'])
+    .select(['id', 'uuid', 'country', 'stripe_account_id', 'wero_settlement_enabled', 'onboarding_contact_email', 'created_at'])
     .executeTakeFirst() as Association | undefined
 }
 

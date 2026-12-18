@@ -15,7 +15,7 @@ import { reimbursementsForOrder } from './support-refund-settlement'
 import { publishTrackingChange } from './tracking-stream'
 
 export type RefundIntent = Pick<Stripe.PaymentIntent, 'id' | 'amount' | 'amount_received' | 'currency' | 'livemode'
-  | 'metadata' | 'status' | 'transfer_data' | 'latest_charge' | 'application_fee_amount'> & Partial<Pick<Stripe.PaymentIntent, 'transfer_group'>>
+  | 'metadata' | 'status' | 'transfer_data' | 'latest_charge' | 'application_fee_amount'> & Partial<Pick<Stripe.PaymentIntent, 'transfer_group' | 'on_behalf_of'>>
 type Refund = Omit<ConnectRefund, 'payment_intent'> & Partial<Pick<ConnectRefund, 'payment_intent'>> & Partial<Pick<Stripe.Refund, 'failure_reason'>>
 type GroupPayment = { groupId: number, shareUuid: string }
 type PaymentRow = { share?: GroupPayment, id: number, transaction_id: string | null, payment_provider: string | null, amount: number, currency: string }

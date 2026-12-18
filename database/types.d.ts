@@ -210,6 +210,7 @@ declare module '@stacksjs/database' {
       business_id: number
       country: "US" | "DE"
       stripe_account_id: string | null
+      wero_settlement_enabled: number
       onboarding_contact_email: string | null
     }
     business_hours: {
@@ -1738,6 +1739,7 @@ declare module '@stacksjs/database' {
       courier_cents: number
       tax_cents: number
       intent_started_at: number | null
+      settlement_merchant: "platform" | "connected" | null
       transfer_funding_currency: "usd" | "eur" | null
       transfer_funding_cents: number | null
       transfer_fx_quote_id: string | null
