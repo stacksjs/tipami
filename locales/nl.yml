@@ -1713,6 +1713,7 @@ checkout:
   tip_order_total: "Totaal bestelling:"
   tip_invalid: "Voer een bedrag in, zoals 5 of 4,50."
   review_title: "Bestelling wordt geplaatst…"
+  sending_soon: "Je bestelling wordt zo geplaatst. Kies ‘Terug’ om te annuleren."
   looks_good: "Ziet er goed uit"
   go_back: "Terug"
   attempt_heading: "Controleer je bestelling"

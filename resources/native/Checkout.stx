@@ -1372,8 +1372,8 @@ onMount(() => {
             <Text :class="ui.secondaryText" :text="copy.t('native.checkout.edit')" />
           </Pressable>
         </View>
-        <View :show="reviewLeft()" :class="ui.card" class="gap-2 border border-line" accessibilityLiveRegion="polite" testID="native-place-review">
-          <Text :text="copy.t('checkout.placing_order')" class="font-semibold text-[22px] text-fg" />
+        <View :show="reviewLeft()" :class="ui.card" class="gap-2 border border-line" testID="native-place-review">
+          <Text :text="copy.t('checkout.sending_soon')" accessibilityLiveRegion="polite" testID="native-place-notice" class="font-semibold text-[22px] text-fg" />
           <Text :text="accepted()?.handoff || copy.t('order.pickup')" :class="ui.body" />
           <Text :show="accepted()?.draft.fulfilment !== 'dine_in'" :text="dateLabel()" :class="ui.caption" />
           <Text :text="shop()?.name ?? ''" :class="ui.titleStrong" />

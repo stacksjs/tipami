@@ -1713,6 +1713,7 @@ checkout:
   tip_order_total: "Bestellsumme:"
   tip_invalid: "Gib einen Betrag ein, zum Beispiel 5 oder 4,50."
   review_title: "Bestellung wird aufgegeben…"
+  sending_soon: "Bestellung wird gleich gesendet. Mit „Zurück“ abbrechen."
   looks_good: "Sieht gut aus"
   go_back: "Zurück"
   attempt_heading: "Bestellung prüfen"

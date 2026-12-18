@@ -1714,6 +1714,7 @@ checkout:
   tip_order_total: "Order total:"
   tip_invalid: "Enter an amount, like 5 or 4.50."
   review_title: "Placing order…"
+  sending_soon: "Sending soon. Go back to cancel."
   looks_good: "Looks good"
   go_back: "Go back"
   attempt_heading: "Check your order"
