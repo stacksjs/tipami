@@ -87,9 +87,13 @@ export async function restaurantDinePayments(slug: string, tabId?: number) {
     .limit(tabId === undefined ? 12 : 40).execute()
 }
 
-export async function marketplaceDineRefunds() {
-  return await settledShares().innerJoin('dine_share_refunds', 'dine_share_refunds.dine_tab_share_id', '=', 'dine_tab_shares.id')
+export function marketplaceDineRefundRows() {
+  return settledShares().innerJoin('dine_share_refunds', 'dine_share_refunds.dine_tab_share_id', '=', 'dine_tab_shares.id')
     .where('dine_share_refunds.state', 'in', ['pending', 'review'])
+}
+
+export async function marketplaceDineRefunds() {
+  return await marketplaceDineRefundRows()
     .select([
       'dine_share_refunds.id', 'dine_share_refunds.state', 'dine_share_refunds.review_reason as reason',
       'dine_share_refunds.amount_cents as amountCents', 'dine_share_refunds.currency', 'dine_tab_shares.tab_id as tabId',

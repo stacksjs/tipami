@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { marketplaceOverview } from '../../app/Actions/Admin/marketplace-overview'
 import { config } from '@stacksjs/config'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import type { OrderRefundProvider } from '../../app/Actions/Order/refund'
@@ -850,6 +851,7 @@ describe('Stripe destination checkout', () => {
     expect(transfers).toMatchObject([{ destination, amount: cents, transfer_group: 'tipami.group.' + plan.uuid }])
     assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'payout', amount_cents: -cents, external_reference: transferId })
     expect(await pendingWalletTransfers()).toEqual([])
+    expect((await marketplaceOverview()).wallet).toBe(0)
     expect((await advanceOrder(orderId, 'CANCELLED')).ok).toBe(true)
     const cancellation = await db.selectFrom('delivery_cancellations').where('order_id', '=', orderId).selectAll().executeTakeFirstOrThrow()
     const returned = new Map<string, Awaited<ReturnType<OrderRefundProvider['refund']>>>()
@@ -1188,12 +1190,14 @@ describe('Stripe destination checkout', () => {
     await db.updateTable('order_connect_payments').set({ ...previousAttempt, transfer_state: 'review' })
       .where('id', '=', plan.id).execute()
     expect(await pendingWalletTransfers()).toMatchObject([{ orderId, currency: 'eur', merchantCents: plan.merchant_cents, state: 'review' }])
+    expect((await marketplaceOverview()).wallet).toBe(1)
     expect(await Promise.all([recheckWalletTransfer(orderId), recheckWalletTransfer(orderId)])).toEqual([true, true])
     expect(await orderConnectPayment(orderId)).toMatchObject({ ...previousAttempt, transfer_state: 'awaiting_confirmation' })
     expect(database.connection().query("SELECT count(*) AS count FROM jobs WHERE queue = 'merchant-transfers'").get()).toEqual({ count: 1 })
 
     await db.updateTable('orders').set({ status: 'CANCELLED' }).where('id', '=', orderId).execute()
     expect(await pendingWalletTransfers()).toEqual([])
+    expect((await marketplaceOverview()).wallet).toBe(0)
     expect(await recheckWalletTransfer(orderId)).toBe(false)
   })
 
@@ -1498,6 +1502,7 @@ describe('Stripe destination checkout', () => {
     expect(await nativeOrderPayment(orderId, buyer, load)).toMatchObject({ state: 'payment' })
     expect((await boardFor('linked-merchant'))?.active).toMatchObject([{ id: orderId, awaitingPayment: true, awaitingSettlement: false }])
     expect(await pendingDestinationSettlements()).toEqual([])
+    expect((await marketplaceOverview()).destination).toBe(0)
     expect(await ordersForBuyer(buyer.visitorToken, buyer.userId)).toMatchObject([{ id: orderId, canPay: true }])
     assertDatabaseHas('payments', { order_id: orderId, provider_captured_at: null })
     intent.status = 'succeeded'
@@ -1506,6 +1511,7 @@ describe('Stripe destination checkout', () => {
     expect(await confirmPayment(intent.id, buyer, load)).toEqual({ ok: true })
     assertDatabaseHas('payments', { order_id: orderId, status: 'processing' })
     expect(await pendingDestinationSettlements()).toMatchObject([{ orderId, amountCents: intent.amount, currency: 'usd' }])
+    expect((await marketplaceOverview()).destination).toBe(1)
     const captured = await db.selectFrom('payments').where('order_id', '=', orderId).select('provider_captured_at').executeTakeFirstOrThrow()
     expect(captured.provider_captured_at).toBeGreaterThan(0)
     expect(await nativeOrderPayment(orderId, buyer, async () => { throw new Error('A recorded capture needs no Stripe request') })).toEqual({ state: 'complete' })
@@ -1534,6 +1540,7 @@ describe('Stripe destination checkout', () => {
       .toEqual(['settled', true])
     expect(await recheckDestinationSettlement(orderId, async () => { throw new Error('Settlement was already recorded') })).toBe('settled')
     expect(await pendingDestinationSettlements()).toEqual([])
+    expect((await marketplaceOverview()).destination).toBe(0)
     assertDatabaseHas('order_connect_payments', { order_id: orderId, stripe_charge_id: chargeId, stripe_transfer_id: transferId, stripe_fee_id: feeId })
     assertDatabaseHas('payments', { order_id: orderId, status: 'succeeded' })
     expect((await boardFor('linked-merchant'))?.active).toMatchObject([{ id: orderId, awaitingPayment: false, awaitingSettlement: false }])

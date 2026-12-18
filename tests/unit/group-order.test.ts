@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { marketplaceOverview } from '../../app/Actions/Admin/marketplace-overview'
 import { reconcileAbandonedGroupCards, unplacedGroupPayments } from '../../app/Actions/Order/group-abandonment'
 import { runMarketplaceHousekeeping } from '../../app/Actions/Maintenance/housekeeping'
 import {
@@ -471,6 +472,7 @@ describe('checking a group out', () => {
     expect(await reconcileAbandonedGroupCards(cards)).toEqual({ cancelled: 0, refunded: 0, unresolved: 0 })
     expect(refunds).toBe(1)
     expect(await unplacedGroupPayments()).toEqual([])
+    expect((await marketplaceOverview()).groups).toBe(0)
     expect(await myGroupCheckout(code, ANA)).toMatchObject({ data: { receipt: { refundedCents: share.amountCents } } })
     expect(await markGroupSharePaid(code, share.uuid, intent.id, ANA, async () => ({ ...intent, amountReceived: intent.amount }))).toMatchObject({ ok: false, status: 409 })
   })
@@ -611,6 +613,7 @@ describe('checking a group out', () => {
       throw new Error(split.reason)
     const { shares, totalCents } = split.summary
     expect(await unplacedGroupPayments()).toEqual([])
+    expect((await marketplaceOverview()).groups).toBe(0)
     const group = database.connection().query('SELECT id FROM group_orders WHERE code = ?').get(code) as { id: number }
     const verify = async (id: string) => {
       const share = shares.find(s => id === 'pi_' + s.id)!
@@ -626,6 +629,7 @@ describe('checking a group out', () => {
     expect((await placePaidGroupOrder(code, ANA, verify)).ok).toBe(false)
     expect((await placePaidGroupOrder(code, HOST, async id => id === 'pi_' + shares[1]!.id ? null : verify(id))).ok).toBe(false)
     expect(await unplacedGroupPayments()).toMatchObject([{ groupId: group.id, paidCents: totalCents, state: 'ready', pendingCards: 0 }])
+    expect((await marketplaceOverview()).groups).toBe(1)
     const changePrice = database.connection().query('UPDATE products SET price = ? WHERE id = ?')
     changePrice.run(1300, dish)
     expect((await placePaidGroupOrder(code, HOST, verify)).ok).toBe(false)
@@ -636,6 +640,7 @@ describe('checking a group out', () => {
     if (!one.ok || !two.ok)
       throw new Error('Both attempts must resolve to the same placed order')
     expect(await unplacedGroupPayments()).toEqual([])
+    expect((await marketplaceOverview()).groups).toBe(0)
     expect(two.orderId).toBe(one.orderId)
     expect(two.trackingToken).toBe(one.trackingToken)
     expect([one.replayed, two.replayed].filter(Boolean)).toHaveLength(1)

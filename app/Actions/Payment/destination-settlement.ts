@@ -22,10 +22,12 @@ const capturedDestinationPayments = `
       OR (destination.wallet_credit_cents IS NULL AND destination.cash_cents IS NULL))
 `
 
+export const pendingDestinationRows = `${capturedDestinationPayments} AND p.status = 'processing'`
+
 export async function pendingDestinationSettlements(): Promise<CapturedDestinationPayment[]> {
   return await db.unsafe(`
     SELECT o.id AS orderId, b.name AS businessName, p.amount AS amountCents, destination.currency AS currency
-    ${capturedDestinationPayments} AND p.status = 'processing'
+    ${pendingDestinationRows}
     ORDER BY p.provider_captured_at, o.id
   `).execute() as unknown as CapturedDestinationPayment[]
 }

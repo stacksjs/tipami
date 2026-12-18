@@ -222,13 +222,17 @@ export async function runWalletTransferJob(orderId: number, attempt: number): Pr
   }
 }
 
-export async function pendingWalletTransfers() {
-  const rows = await db.selectFrom('order_connect_payments as plan')
+export function pendingWalletTransferRows() {
+  return db.selectFrom('order_connect_payments as plan')
     .innerJoin('orders', 'orders.id', '=', 'plan.order_id')
     .leftJoin('businesses as merchant', 'merchant.id', '=', 'orders.business_id')
     .where('plan.stripe_transfer_id', 'is', null)
     .where('orders.status', 'not in', ['CANCELLED', 'REFUNDED'])
     .where('plan.transfer_state', 'in', ['awaiting_balance', 'awaiting_confirmation', 'review'])
+}
+
+export async function pendingWalletTransfers() {
+  const rows = await pendingWalletTransferRows()
     .select(['plan.order_id as orderId', 'merchant.name as businessName', 'plan.currency',
       'plan.merchant_cents as merchantCents', 'plan.transfer_state as state'])
     .orderBy('plan.order_id', 'asc').execute()

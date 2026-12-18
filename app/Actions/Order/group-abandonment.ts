@@ -136,6 +136,18 @@ export async function reconcileAbandonedGroupCards(provider?: Cards) {
   return summary
 }
 
+export const unplacedGroupPaymentRows = `
+  FROM group_orders g
+  JOIN businesses b ON b.id = g.business_id
+  JOIN group_checkouts c ON c.group_order_id = g.id
+  JOIN group_order_shares s ON s.group_order_id = g.id
+  WHERE g.payment_mode = 'split' AND g.status IN ('locked', 'cancelled')
+    AND NOT EXISTS (SELECT 1 FROM orders WHERE group_order_id = g.id)
+  GROUP BY g.id, s.currency
+  HAVING SUM(CASE WHEN s.status = 'paid' THEN s.amount_cents ELSE 0 END) > 0
+    OR COUNT(*) FILTER (WHERE s.status = 'pending' AND s.stripe_payment_intent_id IS NOT NULL) > 0
+`
+
 // A paid group can have no order number yet. Never return the invitation,
 // checkout JSON, diner identities or provider references to the dashboard.
 export async function unplacedGroupPayments() {
@@ -148,14 +160,7 @@ export async function unplacedGroupPayments() {
            WHEN julianday(json_extract(c.checkout, '$.placeBy')) < julianday('now') THEN 'expired'
            WHEN COUNT(*) FILTER (WHERE s.status != 'paid') = 0 THEN 'ready'
            ELSE 'waiting' END AS state
-    FROM group_orders g
-    JOIN businesses b ON b.id = g.business_id
-    JOIN group_checkouts c ON c.group_order_id = g.id
-    JOIN group_order_shares s ON s.group_order_id = g.id
-    WHERE g.payment_mode = 'split' AND g.status IN ('locked', 'cancelled')
-      AND NOT EXISTS (SELECT 1 FROM orders WHERE group_order_id = g.id)
-    GROUP BY g.id, s.currency
-    HAVING paidCents > 0 OR pendingCards > 0
+    ${unplacedGroupPaymentRows}
     ORDER BY g.status = 'cancelled' DESC, placeBy, g.id
   `).execute() as Array<{
     groupId: number

@@ -203,6 +203,10 @@ const overviewRows = [
   { section: 'deliveryIssues', label: t('marketplace.summary.deliveryIssues'), icon: 'i-hugeicons-bicycle-01' },
   { section: 'orderSupport', label: t('marketplace.summary.orderSupport'), icon: 'i-hugeicons-customer-support' },
   { section: 'paymentReview', label: t('marketplace.summary.paymentReview'), icon: 'i-hugeicons-credit-card' },
+  { section: 'destination', target: 'paymentReview&panel=destination', label: t('marketplace.destination_settlement_title'), icon: 'i-hugeicons-coins-01' },
+  { section: 'wallet', target: 'paymentReview&panel=wallet', label: t('marketplace.wallet_transfers_title'), icon: 'i-hugeicons-money-03' },
+  { section: 'groups', target: 'paymentReview&panel=groups', label: t('marketplace.groups_title'), icon: 'i-hugeicons-user-group' },
+  { section: 'dineIn', target: 'paymentReview&panel=dineIn', label: t('dine_refunds.operations_title'), icon: 'i-hugeicons-restaurant-01' },
   { section: 'farmBoxHolds', label: t('marketplace.summary.farmBoxHolds'), icon: 'i-hugeicons-plant-01' },
   { section: 'claims', label: t('marketplace.summary.claims'), icon: 'i-hugeicons-store-01' },
   { section: 'reviewFlags', label: t('marketplace.summary.reviewFlags'), icon: 'i-hugeicons-flag-01' },
@@ -289,7 +293,7 @@ defineClientPayload({ operationLabels, showListingConnect })
     <p :if="overviewEmpty()" class="mb-3 text-gray-600 text-sm dark:text-gray-300">{{ t('marketplace.summary.empty') }}</p>
     <div class="overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 divide-gray-200 divide-y rounded-2xl dark:border-gray-800 dark:divide-gray-800">
       @foreach (overviewRows as row)
-        <a href="/marketplace?section={{ row.section }}&locale={{ marketplaceLanguage }}" data-stx-no-router data-work="{{ row.section }}" class="flex gap-2 items-center sm:gap-3 px-2 py-3 sm:p-4 hover:bg-gray-50 dark:hover:bg-gray-800 focus-visible:outline-2 focus-visible:-outline-offset-2">
+        <a href="/marketplace?section={{ row.target || row.section }}&locale={{ marketplaceLanguage }}" data-stx-no-router data-work="{{ row.section }}" class="flex gap-2 items-center sm:gap-3 px-2 py-3 sm:p-4 hover:bg-gray-50 dark:hover:bg-gray-800 focus-visible:outline-2 focus-visible:-outline-offset-2">
           <i class="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400 {{ row.icon }}" aria-hidden="true"></i>
           <span class="flex-1 min-w-0 break-words font-medium text-gray-900 text-sm dark:text-gray-100">{{ row.label }}</span>
           <strong class="inline-flex items-center justify-center shrink-0 px-2 min-h-8 min-w-8 tabular-nums rounded-lg" :class="overviewBadge('{{ row.section }}')" :text="overviewCount('{{ row.section }}')"></strong>
@@ -586,7 +590,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       </table>
     </section>
     <section class="mt-5" aria-labelledby="marketplace-destination-settlements">
-      <h3 id="marketplace-destination-settlements" class="font-semibold text-gray-900 dark:text-white">{{ t('marketplace.destination_settlement_title') }}</h3>
+      <h3 id="marketplace-destination-settlements" ref="destinationHeading" tabindex="-1" class="font-semibold text-gray-900 dark:text-white scroll-mt-28">{{ t('marketplace.destination_settlement_title') }}</h3>
       <p :if="destinationSettlementNotice()" role="status" class="mt-3 text-gray-700 text-sm dark:text-gray-300">{{ destinationSettlementNotice() }}</p>
       <p :if="paymentPanels().destination === 'loading'" role="status" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
       <div :if="paymentPanels().destination === 'unavailable'" class="flex flex-wrap gap-2 items-center mt-3">
@@ -605,7 +609,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       </div>
     </section>
     <section class="mt-5" aria-labelledby="marketplace-wallet-transfers">
-      <h3 id="marketplace-wallet-transfers" class="font-semibold text-gray-900 dark:text-white">{{ t('marketplace.wallet_transfers_title') }}</h3>
+      <h3 id="marketplace-wallet-transfers" ref="walletHeading" tabindex="-1" class="font-semibold text-gray-900 dark:text-white scroll-mt-28">{{ t('marketplace.wallet_transfers_title') }}</h3>
       <p :if="paymentPanels().wallet === 'loading'" role="status" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
       <div :if="paymentPanels().wallet === 'unavailable'" class="flex flex-wrap gap-2 items-center mt-3">
         <p id="marketplace-wallet-error" role="alert" class="text-red-800 text-sm dark:text-red-200">{{ t('marketplace.wallet_transfers_unavailable') }}</p>
@@ -670,7 +674,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       </article>
     </div>
     <section aria-labelledby="marketplace-group-payments" class="mt-6">
-      <h3 id="marketplace-group-payments" class="font-semibold text-gray-900 dark:text-white">{{ t('marketplace.groups_title') }}</h3>
+      <h3 id="marketplace-group-payments" ref="groupsHeading" tabindex="-1" class="font-semibold text-gray-900 dark:text-white scroll-mt-28">{{ t('marketplace.groups_title') }}</h3>
       <p :if="paymentPanels().groups === 'loading'" role="status" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
       <div :if="paymentPanels().groups === 'unavailable'" class="flex flex-wrap gap-2 items-center mt-3">
         <p id="marketplace-groups-error" role="alert" class="text-red-800 text-sm dark:text-red-200">{{ t('marketplace.groups_error') }}</p>
@@ -693,7 +697,7 @@ defineClientPayload({ operationLabels, showListingConnect })
         </article>
       </div>
     </section>
-    <h3 class="mt-6 font-semibold text-gray-900 dark:text-white">{{ t('dine_refunds.operations_title') }}</h3>
+    <h3 id="marketplace-dine-refunds" ref="dineInHeading" tabindex="-1" class="mt-6 font-semibold text-gray-900 dark:text-white scroll-mt-28">{{ t('dine_refunds.operations_title') }}</h3>
     <p :if="paymentPanels().dineIn === 'loading'" role="status" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
     <div :if="paymentPanels().dineIn === 'unavailable'" class="flex flex-wrap gap-2 items-center mt-3">
       <p id="marketplace-dinein-error" role="alert" class="text-red-800 text-sm dark:text-red-200">{{ t('dine_refunds.operations_unavailable') }}</p>
@@ -1312,7 +1316,9 @@ const overview = state<WorkCounts | null>(null)
 const overviewTime = state('')
 const overviewEmpty = derived(() => {
   const counts = overview()
-  return counts && !counts.deliveryIssues && !counts.orderSupport && !counts.paymentReview && !counts.farmBoxHolds && !counts.claims && !counts.reviewFlags
+  return counts && !counts.deliveryIssues && !counts.orderSupport && !counts.paymentReview
+    && !counts.destination && !counts.wallet && !counts.groups && !counts.dineIn
+    && !counts.farmBoxHolds && !counts.claims && !counts.reviewFlags
 })
 
 function overviewCount(key: keyof WorkCounts) {
@@ -1407,6 +1413,12 @@ const canSendCourierTransfer = derived(() => {
     && (statement?.courierTransfer?.eligibleCents ?? 0) > 0
 })
 const ledgerStatement = state<Statement | null>(null)
+const paymentHeadings = {
+  destination: useRef('destinationHeading'),
+  wallet: useRef('walletHeading'),
+  groups: useRef('groupsHeading'),
+  dineIn: useRef('dineInHeading'),
+}
 const ledgerStatementHeading = useRef('ledgerStatementHeading')
 const loadingOlder = state(false)
 const olderFailed = state(false)
@@ -2719,6 +2731,16 @@ watch([active, supportOrderParam, listingSearchParam, listingKitchenMissing, bal
   const loadingQueue = load()
   const request = requestNumber
   await loadingQueue
+  const panel = searchParams.get('panel')
+  if (active() === 'paymentReview' && panel && Object.hasOwn(paymentHeadings, panel)) {
+    void nextTick(() => {
+      if (request !== requestNumber || failure())
+        return
+      const heading = paymentHeadings[panel as keyof typeof paymentHeadings].current
+      heading?.focus({ preventScroll: true })
+      heading?.scrollIntoView({ block: 'start' })
+    })
+  }
   if (statement && request === requestNumber && ledgerStatement()) {
     void nextTick(() => {
       if (request === requestNumber)

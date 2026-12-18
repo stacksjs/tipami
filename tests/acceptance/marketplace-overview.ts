@@ -22,10 +22,10 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
         return response;
       }
       if (window.emptyQueue)
-        return Response.json({ data: { deliveryIssues: 0, orderSupport: 0, paymentReview: window.cancellations ?? 0, claims: 0, farmBoxHolds: 0, reviewFlags: 0, processing: 0 } });
+        return Response.json({ data: { deliveryIssues: 0, orderSupport: 0, paymentReview: window.cancellations ?? 0, destination: 0, wallet: 0, groups: window.groups ?? 0, dineIn: 0, claims: 0, farmBoxHolds: 0, reviewFlags: 0, processing: 0 } });
       if (!window.failRefresh)
         return new Promise(resolve => { window.failRefresh = () => resolve(new Response(null, { status: 503 })); });
-      return Response.json({ data: { deliveryIssues: 2, orderSupport: 3, paymentReview: 8, claims: 4, farmBoxHolds: 5, reviewFlags: 6, processing: 7 } });
+      return Response.json({ data: { deliveryIssues: 2, orderSupport: 3, paymentReview: 8, destination: 9, wallet: 10, groups: 11, dineIn: 12, claims: 4, farmBoxHolds: 5, reviewFlags: 6, processing: 7 } });
     };
   })()`)
   const refresh = () => click(cdp, { selector: panel + ' button', text: 'Refresh' })
@@ -33,7 +33,7 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
   await waitFor(() => cdp.evaluate('Boolean(window.liveCounts)'), 20_000, { label: 'Authenticated overview response' })
   await ready('Open work')
   const counts = await cdp.evaluate<Record<string, number>>('window.liveCounts')
-  const queues = ['deliveryIssues', 'orderSupport', 'paymentReview', 'farmBoxHolds', 'claims', 'reviewFlags']
+  const queues = ['deliveryIssues', 'orderSupport', 'paymentReview', 'destination', 'wallet', 'groups', 'dineIn', 'farmBoxHolds', 'claims', 'reviewFlags']
   assert.deepEqual(Object.keys(counts).sort(), [...queues, 'processing'].sort())
   assert.ok(Object.values(counts).every(count => Number.isSafeInteger(count) && count >= 0))
   assert.deepEqual(await cdp.evaluate(`[...document.querySelectorAll('[data-work]')].map(link =>
@@ -48,16 +48,20 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
   await waitFor(() => cdp.evaluate(`document.querySelector('${retry}')?.innerText.trim() === 'Try again'`), 10_000)
   await click(cdp, retry)
   await ready('Open work')
-  assert.deepEqual(await cdp.evaluate(`[...document.querySelectorAll('[data-work] strong')].map(el => el.innerText)`), ['2', '3', '8', '5', '4', '6'])
+  assert.deepEqual(await cdp.evaluate(`[...document.querySelectorAll('[data-work] strong')].map(el => el.innerText)`), ['2', '3', '8', '9', '10', '11', '12', '5', '4', '6'])
   assert.equal(await cdp.evaluate(`document.querySelector('${panel} > a')?.innerText.replace(/\\s+/g, ' ').trim()`), 'Refunds in progress 7')
   await cdp.evaluate('window.emptyQueue = true; window.cancellations = 1')
   await refresh()
   await waitFor(() => cdp.evaluate(`document.querySelector('[data-work=paymentReview] strong')?.innerText === '1'
     && !document.querySelector('${panel}').innerText.includes('No open items in these queues.')`), 10_000, { label: 'Cancellations alone keep the work queue open' })
-  await cdp.evaluate('window.cancellations = 0')
+  await cdp.evaluate('window.cancellations = 0; window.groups = 1')
+  await refresh()
+  await waitFor(() => cdp.evaluate(`document.querySelector('[data-work=groups] strong')?.innerText === '1'
+    && !document.querySelector('${panel}').innerText.includes('No open items in these queues.')`), 10_000, { label: 'A group alone keeps the work queue open' })
+  await cdp.evaluate('window.groups = 0')
   await refresh()
   await waitFor(() => cdp.evaluate(`document.querySelector('${panel}')?.innerText.includes('No open items in these queues.')
-    && document.querySelectorAll('[data-work] strong').length === 6
+    && document.querySelectorAll('[data-work] strong').length === 10
     && [...document.querySelectorAll('[data-work] strong')].every(el => el.innerText === '0')
     && !document.querySelector('${panel} > a')`), 10_000, { label: 'Refresh clears completed work and processing refunds' })
   await verifyOverviewRefresh(cdp)
@@ -106,9 +110,26 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
     assert.ok(await cdp.evaluate(`[...document.querySelectorAll('[data-work]')].every(link => {
       const rect = link.getBoundingClientRect();
       const name = link.querySelector('span');
+      const target = ['groups', 'dineIn', 'destination', 'wallet'].includes(link.dataset.work)
+        ? 'paymentReview&panel=' + link.dataset.work : link.dataset.work
       return rect.left >= 0 && rect.right <= innerWidth && rect.height >= 44
-        && name.scrollWidth <= name.clientWidth && link.search === '?section=' + link.dataset.work + '&locale=${locale}';
+        && name.scrollWidth <= name.clientWidth && link.search === '?section=' + target + '&locale=${locale}';
     })`), locale + ' links open unfiltered queues and fit the viewport')
+  }
+  for (const [key, heading] of [
+    ['groups', 'marketplace-group-payments'], ['destination', 'marketplace-destination-settlements'],
+    ['wallet', 'marketplace-wallet-transfers'], ['dineIn', 'marketplace-dine-refunds'],
+  ]) {
+    await click(cdp, '[data-work=' + key + ']')
+    await waitFor(() => cdp.evaluate(`(() => {
+      const title = document.getElementById('${heading}')
+      if (!title || document.activeElement !== title || title.closest('[lang]')?.lang !== 'de') return false
+      const rect = title.getBoundingClientRect()
+      return rect.top >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth
+        && title.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+    })()`), 20_000, { label: 'Overview focuses the visible ' + key + ' queue' })
+    await cdp.send('Page.navigate', { url: origin + '/marketplace?section=overview&orderId=123&locale=de' })
+    await ready('Offene Aufgaben')
   }
   await click(cdp, '[data-work=paymentReview]')
   await waitFor(() => cdp.evaluate(`document.querySelector('#marketplace-payment-review')?.closest('[lang]')?.lang === 'de'

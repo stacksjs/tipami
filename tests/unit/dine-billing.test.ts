@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { marketplaceOverview } from '../../app/Actions/Admin/marketplace-overview'
 import { freezeDineBill, tableBill } from '../../app/Actions/Dine/bill'
 import { beginDinePayment, dinePaymentStatus, recordDinePayment } from '../../app/Actions/Dine/billing'
 import type { DinePaymentProvider } from '../../app/Actions/Dine/billing'
@@ -254,6 +255,7 @@ describe('dine-in share refunds', () => {
     assertDatabaseHas('jobs', { queue: 'dine-refunds' })
     const { id: refundId } = database.connection().query<{ id: number }, []>('SELECT id FROM dine_share_refunds').get()!
     expect(await marketplaceDineRefunds()).toMatchObject([{ id: refundId, amountCents: 1001, state: 'pending' }])
+    expect((await marketplaceOverview()).dineIn).toBe(1)
     expect(await dinePaymentStatus(payment!.id, buyer)).toMatchObject({ refund: { status: 'pending' } })
 
     await reconcileDineShareRefund(refundId, 0, 0, false, stripe.load)
@@ -269,6 +271,7 @@ describe('dine-in share refunds', () => {
     expect(await requestDineRefund('bills-test-kitchen', id, userId!)).toBe('refunded')
     expect(await recheckDineRefund(refundId)).toBe(false)
     expect(await marketplaceDineRefunds()).toEqual([])
+    expect((await marketplaceOverview()).dineIn).toBe(0)
     expect(await dinePaymentStatus(payment!.id, buyer)).toMatchObject({
       status: 'paid', refund: { status: 'refunded' }, bill: { totalCents: 2001, paidCents: 2001 },
     })
