@@ -27,6 +27,7 @@ import { pendingDestinationSettlements, recheckDestinationSettlement } from '../
 import { orderConnectPayment, walletTransferGroup } from '../../app/Actions/Payment/order-connect'
 import { receiveOrderPaymentWebhook } from '../../app/Actions/Payment/order-webhook'
 import { pendingWalletTransfers, recheckWalletTransfer, reconcileWalletTransfer } from '../../app/Actions/Payment/wallet-transfer'
+import { reconcileWalletCancellation } from '../../app/Actions/Payment/wallet-transfer-cancellation'
 import type { WalletReversal, WalletReversalProvider, WalletTransfer, WalletTransferProvider } from '../../app/Actions/Payment/wallet-transfer-provider'
 import { verifyWalletTransferReversal } from '../../app/Actions/Payment/wallet-transfer-reversal'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
@@ -1088,6 +1089,39 @@ describe('Stripe destination checkout', () => {
     assertDatabaseHas('order_connect_payments', { order_id: orderId, transfer_state: 'awaiting_confirmation', stripe_transfer_id: null })
     assertDatabaseHas('jobs', { queue: 'merchant-transfers' })
     assertDatabaseCount('jobs', 1)
+  })
+
+  test('a balance drop before dispatch leaves cancellation clear and allows a fresh FX quote', async () => {
+    const { orderId, credit } = await connectedWalletOrder('eur', true)
+    expect(await captureOrderWalletCredit(orderId, credit)).toBe(true)
+    const now = 1_790_000_000
+    let available = 1069
+    let quotes = 0
+    const sent: string[] = []
+    const provider: WalletTransferProvider = {
+      destinationReady: async () => true,
+      list: async () => ({ data: [], has_more: false }),
+      funding: async () => ({ currency: 'usd', cents: 1070, fxQuote: `fxq_test${++quotes}`, fxExpiresAt: now + quotes * 300 }),
+      available: async () => available,
+      create: async (_account, _group, _order, funding) => {
+        sent.push(String(funding.fxQuote))
+        throw Object.assign(new Error('Declined at Stripe'), { code: 'balance_insufficient' })
+      },
+      recipientPayment: async () => { throw new Error('No recipient payment') },
+    }
+    expect(await reconcileWalletTransfer(orderId, async () => provider, () => now)).toBe('awaiting_balance')
+    const unsent = await orderConnectPayment(orderId)
+    expect(unsent).toMatchObject({ transfer_started_at: null, transfer_fx_quote_id: null })
+    expect(await reconcileWalletCancellation(unsent!, 'cancel', async () => null)).toEqual({ state: 'none' })
+    expect(sent).toEqual([])
+
+    available = 1070
+    expect(await reconcileWalletTransfer(orderId, async () => provider, () => now + 320)).toBe('awaiting_balance')
+    expect(sent).toEqual(['fxq_test2'])
+    expect(await orderConnectPayment(orderId)).toMatchObject({ transfer_started_at: now + 320, transfer_fx_quote_id: 'fxq_test2' })
+    expect(await reconcileWalletTransfer(orderId, async () => provider, () => now + 330)).toBe('awaiting_balance')
+    expect(sent).toEqual(['fxq_test2', 'fxq_test2'])
+    expect(quotes).toBe(2)
   })
 
   test('recovers a lost EUR transfer response and posts exactly one verified merchant payout', async () => {

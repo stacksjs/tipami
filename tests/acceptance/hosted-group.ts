@@ -12,9 +12,19 @@ export const groupFundingCard = '4000000000000077'
 type SettlementTicket = { id: number, status: string, awaitingPayment: boolean }
 
 export async function waitForGroupSettlement(orderId: number, fixtureOrder: () => Promise<SettlementTicket | undefined>) {
+  // Report the kitchen gate before cancellation can obscure a settlement timeout.
+  // Keep payment details and the kitchen response out of public workflow logs.
+  let previous = ''
   await waitFor(async () => {
     const paid = await fixtureOrder()
-    return paid?.id === orderId && paid.awaitingPayment === false && paid.status === 'PENDING'
+    const state = paid?.id !== orderId ? 'ticket unavailable'
+      : paid.status !== 'PENDING' ? 'ticket no longer pending'
+        : paid.awaitingPayment === false ? 'released' : 'awaiting payment'
+    if (state !== previous) {
+      console.log(`Split pickup ${orderId} merchant settlement: ${state}.`)
+      previous = state
+    }
+    return state === 'released'
   }, 40_000, { label: 'The split pickup cleared merchant settlement' })
 }
 

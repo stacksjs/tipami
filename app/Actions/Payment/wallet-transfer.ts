@@ -155,10 +155,12 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
     return 'review'
 
   let started = latest.transfer_started_at
+  // Once persisted, cancellation must assume Stripe may have received the request.
+  // Check the balance first so an unsent quote can be replaced on the next run.
+  const candidate = funding ?? await provider.funding(plan.stripe_account_id, plan.currency, plan.merchant_cents)
+  if (!candidate || await provider.available(candidate.currency) < candidate.cents)
+    return 'awaiting_balance'
   if (!funding) {
-    const candidate = await provider.funding(plan.stripe_account_id, plan.currency, plan.merchant_cents)
-    if (!candidate)
-      return 'awaiting_balance'
     const current = await startAttempt(plan, candidate, now())
     if (!current)
       return 'review'
@@ -167,7 +169,9 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
   }
   if (!funding || !started)
     return 'review'
-  if (await provider.available(funding.currency) < funding.cents)
+  // Another worker may have committed different funding while we checked ours.
+  if ((funding.currency !== candidate.currency || funding.cents !== candidate.cents)
+    && await provider.available(funding.currency) < funding.cents)
     return 'awaiting_balance'
   const sendAt = now()
   if (sendAt < started || sendAt - started >= replaySeconds || (funding.fxExpiresAt !== null && funding.fxExpiresAt - sendAt <= 15))
