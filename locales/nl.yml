@@ -1104,9 +1104,9 @@ manage:
 
 admin:
   title: Bedrijfsvoering
-  guards: Controles
-  all_holding: Alles houdt stand
-  something_wrong: Er is iets mis
+  guards: Democontroles
+  all_holding: Alle controles geslaagd
+  something_wrong: Aandacht nodig
   checking: Wordt gecontroleerd…
   listings: Vermeldingen
   find_listing: Vermelding zoeken
@@ -1115,8 +1115,9 @@ admin:
   hidden: Verborgen
   put_back: Terugzetten
   take_down: Weghalen
-  guards_lede: Wat deze site over zichzelf belooft, getoetst aan wat er werkelijk is opgeslagen. Een controle waarvan niemand de stand kan zien, is er een waar je achteraf van hoort.
-  listings_lede: Een vermelding verbergen haalt hem van de ontdekpagina, uit het zoeken, van de kaart en van zijn eigen pagina, en er kan niet meer besteld worden. De regel blijft staan, zodat hij terug kan komen als blijkt dat het verzoek van iemand kwam die de zaak helemaal niet runt.
+  checks_unavailable: De democontroles konden niet worden geladen. Probeer het opnieuw.
+  guards_lede: Controleer sandboxbetalingen, demobestellingen en recensies, contactgegevens en de zichtbaarheid in zoekmachines.
+  listings_lede: Een verborgen vermelding verdwijnt uit Ontdekken, de zoekresultaten en de kaart. De pagina en bestellen zijn pas weer beschikbaar als je de vermelding herstelt.
 
 listing_editor:
   edit: "Vermelding bewerken"
@@ -1884,8 +1885,8 @@ guard:
   robots_matters: "Dubbel gezekerd met de metatag: de een stopt indexering, de ander ontmoedigt het ophalen."
   robots_disallows: robots.txt verbiedt alles en legt uit waarom.
   robots_missing: robots.txt ontbreekt of verbiedt crawlen niet meer.
-  holding: houdt stand
-  broken: gebroken
+  holding: Geslaagd
+  broken: Mislukt
 
 # De schermen voor wie iets runt: zaak, boerderij, koerier, beheer.
 operator:

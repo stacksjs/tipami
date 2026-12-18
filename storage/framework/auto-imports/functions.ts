@@ -18,6 +18,8 @@ export { startTracking, restoreTracking } from '../../../resources/functions/cou
 export type { TrackingHandle } from '../../../resources/functions/courier-tracking'
 export { confirmShareAddress } from '../../../resources/functions/csa-address'
 export { toggleDark, isDark, preferredDark } from '../../../resources/functions/dark'
+export { checkedGuardReport } from '../../../resources/functions/demo-checks'
+export type { GuardReport } from '../../../resources/functions/demo-checks'
 export { newGroupFlow, othersInGroup, groupHandlers, GROUP_POLL_MS } from '../../../resources/functions/group-order'
 export type { GroupSignals, GroupCart } from '../../../resources/functions/group-order'
 export { pageLocale, say } from '../../../resources/functions/i18n'

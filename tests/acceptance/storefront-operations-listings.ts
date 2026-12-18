@@ -29,9 +29,16 @@ try {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const request = window.fetch.bind(window);
-      const fixture = window.operationsListings = { attempts: 0, aborted: false, release: null };
+      const fixture = window.operationsListings = { checks: 0, attempts: 0, aborted: false, release: null };
       window.fetch = (resource, options) => {
         const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
+        if (url.pathname === '/api/admin/guards') {
+          fixture.checks++;
+          if (fixture.checks === 1)
+            return Promise.reject(new TypeError('Connection lost'));
+          if (fixture.checks === 2)
+            return Promise.resolve(Response.json({ data: { allPassed: true, results: [] } }));
+        }
         if (url.pathname !== '/api/admin/listings')
           return request(resource, options);
         const term = url.searchParams.get('q');
@@ -51,6 +58,16 @@ try {
   })
   await cdp.send('Page.navigate', { url: site.origin + '/admin' })
   await waitFor(() => visible(listingLink), 15_000, { label: 'the operator can see real listings' })
+  const retryChecks = '[data-testid="retry-operations-checks"]'
+  for (const attempt of [1, 2]) {
+    await waitFor(() => visible(retryChecks), 5000, { label: 'Unavailable or empty checks offer a retry' })
+    assert.equal(await cdp.evaluate('window.operationsListings.checks'), attempt)
+    assert.equal(await cdp.evaluate('document.querySelector("main").innerText.includes("All checks passed")'), false)
+    await click(cdp, retryChecks)
+  }
+  await waitFor(() => cdp.evaluate('document.querySelector("main").innerText.includes("All checks passed")'), 10_000, { label: 'Real demo checks recover' })
+  assert.equal(await visible(retryChecks), false)
+  assert.equal(await visible(listingLink), true)
   await search('Il Moro')
   await waitFor(() => cdp.evaluate('Boolean(window.operationsListings.release)'), 10_000, { label: 'the previous search is still pending' })
   assert.equal(await visible(listingLink), false, 'Previously loaded listings cannot be moderated while a newer search is pending')

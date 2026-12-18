@@ -1105,9 +1105,9 @@ manage:
 
 admin:
   title: Operations
-  guards: Guards
-  all_holding: All holding
-  something_wrong: Something is wrong
+  guards: Demo checks
+  all_holding: All checks passed
+  something_wrong: Needs attention
   checking: Checking…
   listings: Listings
   find_listing: Find a listing
@@ -1116,8 +1116,9 @@ admin:
   hidden: Hidden
   put_back: Put it back
   take_down: Take it down
-  guards_lede: What this site promises about itself, checked against what is actually stored. A guard nobody can see the state of is one you find out about afterwards.
-  listings_lede: Hiding a listing takes it off the discover page, the search, the map and its own page, and stops it being ordered from. The row stays, so it can come back if the request turns out to have come from somebody who did not run the place after all.
+  checks_unavailable: Could not load demo checks. Please try again.
+  guards_lede: Check sandbox payments, demo orders and reviews, contact details, and search engine visibility.
+  listings_lede: Hiding a listing removes it from Discover, search and the map. Its page and ordering stay unavailable until you restore it.
 
 listing_editor:
   edit: "Edit listing"
@@ -1885,8 +1886,8 @@ guard:
   robots_matters: "Belt and braces with the meta tag: one stops indexing, the other discourages the fetch."
   robots_disallows: robots.txt disallows everything and explains why.
   robots_missing: robots.txt is missing or no longer disallows crawling.
-  holding: holding
-  broken: broken
+  holding: Passed
+  broken: Failed
 
 # The operator screens: the merchant's, the farm's, the courier's, operations'.
 # Shared, because "sign in first" reads the same on all six of them.

@@ -1258,7 +1258,7 @@ defineClientPayload({ operationLabels, showListingConnect })
 import type { courierCoverage } from '../../../app/Actions/Admin/courier-coverage'
 import type { CurationRow, listingDetails } from '../../../app/Actions/Admin/curation'
 import type { marketplaceOverview } from '../../../app/Actions/Admin/marketplace-overview'
-import type { GuardResult } from '../../../app/Actions/Admin/guards'
+import type { GuardReport } from '../../functions/demo-checks'
 import type { mergeCandidates } from '../../../app/Actions/Admin/listing-merge'
 import type { ClaimRow } from '../../../app/Actions/Claim/claims'
 import type { marketplacePackingHolds } from '../../../app/Actions/Csa/boxes'
@@ -1279,11 +1279,11 @@ import type { pendingWalletTransfers } from '../../../app/Actions/Payment/wallet
 import type { ReviewFlagRecord } from '../../../app/Actions/Review/moderation'
 import { dashboardApi, DashboardApiError } from '@stacksjs/defaults/functions/dashboard-api'
 import { useClipboard } from '@stacksjs/stx/composables/use-clipboard'
+import { checkedGuardReport } from '../../functions/demo-checks'
 import { balancesByCurrency, isPayableStatement, ledgerAmount, loadOlderStatement, payoutFor, statementPagePath } from '../../functions/ledger'
 
 type Data<T> = { data: T }
 type Coverage = Awaited<ReturnType<typeof courierCoverage>> & { canInvite: boolean }
-type GuardReport = { allPassed: boolean, results: (GuardResult & { title: string, detail: string })[] }
 type MarketStatus = { id: number, name: string, active: boolean, ordersPaused: boolean }
 type ListingDraft = NonNullable<Awaited<ReturnType<typeof listingDetails>>>
 type ListingField = keyof ListingDraft['details']
@@ -1637,7 +1637,7 @@ async function loadQueue(background: boolean) {
         break
       }
       case 'guards':
-        await receive(read<Data<GuardReport>>(`/api/admin/guards?locale=${encodeURIComponent(labels.numberLocale)}`), ({ data }) => report.set(data))
+        await receive(read<Data<GuardReport>>(`/api/admin/guards?locale=${encodeURIComponent(labels.numberLocale)}`), ({ data }) => report.set(checkedGuardReport(data)))
         break
       case 'markets':
         await receive(read<Data<MarketStatus[]> & { canManage: boolean }>('/api/admin/markets'), ({ data, canManage }) => {

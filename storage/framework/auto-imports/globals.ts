@@ -71,6 +71,7 @@ declare global {
   const toggleDark: typeof autoImports.toggleDark
   const isDark: typeof autoImports.isDark
   const preferredDark: typeof autoImports.preferredDark
+  const checkedGuardReport: typeof autoImports.checkedGuardReport
   const newGroupFlow: typeof autoImports.newGroupFlow
   const othersInGroup: typeof autoImports.othersInGroup
   const groupHandlers: typeof autoImports.groupHandlers

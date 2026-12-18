@@ -1201,6 +1201,14 @@ describe('what a signed-in stranger still may not do', () => {
     const { status, body } = await get('/admin/guards', { authorization: `Bearer ${token}` })
 
     expect(status).toBe(200)
+    const { checkedGuardReport } = await import('../../resources/functions/demo-checks')
+    expect(checkedGuardReport(body.data)).toBe(body.data)
+    const results = body.data.results.slice()
+    results[0] = { ...results[0], ok: false }
+    expect(() => checkedGuardReport({ allPassed: true, results })).toThrow()
+    expect(checkedGuardReport({ allPassed: false, results }).allPassed).toBe(false)
+    results[0] = results[1]
+    expect(() => checkedGuardReport({ ...body.data, results })).toThrow()
     expect(body.data.results).toHaveLength(6)
     expect(body.data.results.find((check: { key: string }) => check.key === 'payments'))
       .toMatchObject({ title: 'Sandbox payments only', detail: expect.any(String) })
