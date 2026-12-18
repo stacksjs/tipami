@@ -40,6 +40,11 @@ export function visibleBounds(node: AndroidNode): [number, number, number, numbe
     return [left, top, right, bottom]
 }
 
+export function visibleHeight(node: AndroidNode): number {
+  const bounds = visibleBounds(node)
+  return bounds ? bounds[3] - bounds[1] : 0
+}
+
 export function parseAndroidUiNodes(xml: string): AndroidNode[] {
   return Array.from(xml.matchAll(/<node\s+([^>]+)>/g), ([, attributes]) =>
     Object.fromEntries(Array.from(attributes!.matchAll(/([\w:-]+)="([^"]*)"/g), match => [match[1]!, match[2]!])),

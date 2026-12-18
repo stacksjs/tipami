@@ -5,7 +5,17 @@ import {
   isValidUiAutomatorDump,
   parseAndroidUiNodes,
   shouldRecordAdbErrorSnippet,
+  visibleHeight,
 } from '../acceptance/android-horizontal-scroll'
+
+test('a clipped Discover input is shorter than the field before scrolling', () => {
+  const full = visibleHeight({ bounds: '[42,392][903,518]' })
+  expect(full).toBe(126)
+  expect(visibleHeight({ bounds: '[42,392][903,393]' })).toBe(1)
+  expect(visibleHeight({ bounds: '[42,392][903,392]' })).toBe(0)
+  expect(visibleHeight({})).toBe(0)
+  expect(visibleHeight({ bounds: '[42,588][903,714]' })).toBe(full)
+})
 
 const ROW_ID = 'native-discover-fulfilment-filters'
 const DEVICE_UI = '/data/local/tmp/tipami-acceptance.xml'

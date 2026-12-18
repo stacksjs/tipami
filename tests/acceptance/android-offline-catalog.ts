@@ -9,6 +9,7 @@ import { nativeLanguageOptions } from '../../resources/functions/native-language
 import { collectAndroidAnr } from './android-anr'
 import { acceptanceCopy, acceptanceLocales } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
+import { visibleHeight } from './android-horizontal-scroll'
 import { createOfflineCatalogProbe } from './offline-catalog'
 
 const [apk, database, artifacts] = Bun.argv.slice(2)
@@ -192,6 +193,9 @@ async function verifyNarrowCards() {
       await device.press(all, 'up', discoverViewport)
       await device.visible(all, 'up', true, undefined, selected, discoverViewport)
 
+      // The selected region is above Search and All is below it, so this
+      // measures the full field at the current device density and font scale.
+      const searchHeight = visibleHeight(await device.visible(discoverSearch, 'up', true, undefined, undefined, discoverViewport))
       traceNarrowStep('photo search')
       await device.enterText(discoverSearch, photoPlace)
       await device.visible(photoPlace, 'down', false, 0.5, node => node.class !== 'android.widget.EditText', discoverViewport)
@@ -208,7 +212,9 @@ async function verifyNarrowCards() {
       traceNarrowStep('reset after photo')
       await device.press(reset, 'up', discoverViewport)
       await device.visible(all, 'up', true, undefined, selected, discoverViewport)
-      await device.visible(discoverSearch, 'up', true, undefined, node => node.text !== photoPlace, discoverViewport)
+      // Reset can leave only a single pixel of the field in the scroll viewport.
+      await device.visible(discoverSearch, 'up', true, undefined,
+        node => node.text !== photoPlace && visibleHeight(node) >= searchHeight, discoverViewport)
       const previousNoPhotoResponses = noPhotoResponses
       traceNarrowStep('no-photo search')
       await device.enterText(discoverSearch, noPhotoPlace.name)
