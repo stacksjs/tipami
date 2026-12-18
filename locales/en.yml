@@ -1224,6 +1224,7 @@ marketplace:
   stripe_card_charged: "Card charged"
   stripe_refund_confirmed: "Refund confirmed"
   stripe_refund_outstanding: "Refund outstanding"
+  transfer_unconfirmed: "Merchant transfer unconfirmed. Check the transfer in Stripe separately from the buyer refund."
   stripe_refund_pending: "Pending at Stripe"
   stripe_refund_alternate: "The original card is unavailable. Arrange another way to reimburse the buyer."
   stripe_refund_disputed: "The buyer disputed this charge. Review the dispute in Stripe."

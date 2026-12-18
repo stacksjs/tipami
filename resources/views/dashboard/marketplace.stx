@@ -668,6 +668,7 @@ defineClientPayload({ operationLabels, showListingConnect })
             <dt :if="verifiedCancellationRefund()?.pendingCents">{{ t('marketplace.stripe_refund_pending') }}</dt>
             <dd :if="verifiedCancellationRefund()?.pendingCents">{{ amount(verifiedCancellationRefund()?.pendingCents, verifiedCancellationRefund()?.currency) }}</dd>
           </dl>
+          <p :if="verifiedCancellationRefund()?.merchantTransferUnconfirmed" class="font-medium">{{ t('marketplace.transfer_unconfirmed') }}</p>
           <p :if="verifiedCancellationRefund()?.cardUnavailable" class="font-medium">{{ t('marketplace.stripe_refund_alternate') }}</p>
           <p :if="verifiedCancellationRefund()?.disputed" class="font-medium">{{ t('marketplace.stripe_refund_disputed') }}</p>
         </div>

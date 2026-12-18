@@ -1223,6 +1223,7 @@ marketplace:
   stripe_card_charged: "Kartenbelastung"
   stripe_refund_confirmed: "Erstattung bestätigt"
   stripe_refund_outstanding: "Ausstehende Erstattung"
+  transfer_unconfirmed: "Überweisung an den Betrieb nicht bestätigt. Prüfe die Überweisung in Stripe getrennt von der Rückerstattung an den Käufer."
   stripe_refund_pending: "Bei Stripe in Bearbeitung"
   stripe_refund_alternate: "Die ursprüngliche Karte ist nicht verfügbar. Erstatte den Betrag auf einem anderen Weg."
   stripe_refund_disputed: "Die Kartenbelastung wurde angefochten. Prüfe den Einspruch in Stripe."

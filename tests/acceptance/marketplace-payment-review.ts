@@ -226,6 +226,7 @@ try {
           }
           const cardUnavailable = lookup.evidenceReads === 1;
           return Promise.resolve(Response.json({ data: { state: 'verified', currency: 'usd', capturedCents: 1950,
+            merchantTransferUnconfirmed: lookup.evidenceReads === 4,
             refundedCents: lookup.evidenceReads === 4 ? 1000 : 500, pendingCents: 0,
             retryableCents: cardUnavailable ? 0 : 950, cardUnavailable, disputed: false } }));
         }
@@ -375,6 +376,7 @@ try {
   await waitFor(() => hasText(cancellation, 'Checking the original card charge'), 10_000)
   await refreshReview()
   await waitFor(() => hasText(cancellation, '$10.00'), 10_000, { label: 'Refresh replaces an in-flight evidence read' })
+  await waitFor(() => hasText(cancellation, 'Merchant transfer unconfirmed'), 10_000)
   assert.deepEqual(await cdp.evaluate('[window.paymentReviewFixture.evidenceReads, window.paymentReviewFixture.evidenceAborted]'), [4, 1])
   console.log('Marketplace refresh rechecks the open refund evidence and cancels its superseded read.')
 

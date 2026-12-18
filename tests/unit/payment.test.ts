@@ -1446,6 +1446,12 @@ describe('Stripe destination checkout', () => {
       const run = (attempt: number) => reconcileOrderCancellation(cancellation.id, attempt, loadCash, async () => provider)
       await run(0)
       expect(reversalWrites).toBe(0)
+      await run(99)
+      expect(await readCancellationRefundEvidence(cancellation.id, loadCash)).toMatchObject({
+        state: 'verified', capturedCents: cash, refundedCents: cash, retryableCents: 0, merchantTransferUnconfirmed: true,
+      })
+      expect(reversalWrites).toBe(0)
+      expect(await retryCancellationPayment(cancellation.id)).toBe(true)
       foundTransfer = true
       await run(1)
       await run(2)

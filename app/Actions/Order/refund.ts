@@ -474,6 +474,7 @@ async function cancellationCharges(orderId: number, total: number) {
 
 export type CancellationRefundEvidence = { state: 'unavailable' | 'mismatch' } | {
   state: 'verified'
+  merchantTransferUnconfirmed?: boolean
   currency: string
   capturedCents: number
   refundedCents: number
@@ -504,7 +505,13 @@ export async function readCancellationRefundEvidence(
       change: change.uuid,
     })),
   ]
+  // Card refunds and the merchant transfer settle independently. A recorded
+  // attempt without an ID cannot establish whether Stripe sent the funds.
+  const plan = await orderConnectPayment(order.order_id)
+  const unconfirmed = plan && isSeparateTransferPlan(plan) && plan.transfer_started_at
+    && !plan.stripe_transfer_id && !plan.reversed_at
   const result = {
+    ...(unconfirmed ? { merchantTransferUnconfirmed: true } : {}),
     state: 'verified' as const, currency: order.currency.toLowerCase(), capturedCents: 0, refundedCents: 0, pendingCents: 0, retryableCents: 0,
     cardUnavailable: false, disputed: false,
   }
