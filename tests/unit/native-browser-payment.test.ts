@@ -158,6 +158,15 @@ test.each([
 })
 
 test.each([
+  { name: 'lost Stripe response', provider: 'lost', reply: { ok: true }, expected: { paid: true, refresh: false } },
+  { name: 'no Stripe intent', provider: 'missing', reply: { ok: true }, expected: { paid: true, refresh: false } },
+  { name: 'lost bank response', provider: 'offline', reply: { ok: true, processing: true, sepaDebit: true }, expected: { paid: false, processing: true, sepaDebit: true, refresh: false } },
+  { name: 'declined card', provider: 'decline', reply: null, expected: { paid: false, refresh: false, providerError: 'Declined' } },
+  { name: 'another intent', provider: 'other', reply: { ok: true }, expected: { paid: false, refresh: true } },
+  { name: 'lost Tipami response', first: 'lost', reply: { ok: true }, expected: { paid: true, refresh: false } },
+  { name: 'provider outage', first: 'temporary', reply: { ok: true }, expected: { paid: true, refresh: false } },
+  { name: 'expired session', first: 'denied', reply: { ok: true }, expected: { paid: false, refresh: true } },
+  { name: 'repeated connection loss', first: 'lost', reply: null, expected: { paid: false, refresh: true } },
   { name: 'SEPA debit', reply: { ok: true, processing: true, sepaDebit: true }, expected: { paid: false, processing: true, sepaDebit: true, refresh: false } },
   { name: 'other processing method', reply: { ok: true, processing: true }, expected: { paid: false, processing: true, refresh: false } },
   { name: 'empty confirmation', reply: null, expected: { paid: false, refresh: true } },
@@ -167,10 +176,30 @@ test.each([
   { name: 'string paid flag', reply: { ok: true, paid: 'false' }, expected: { paid: false, refresh: true } },
   { name: 'conflicting payment state', reply: { ok: true, paid: true, processing: true }, expected: { paid: false, refresh: true } },
   { name: 'invalid processing state', reply: { ok: true, processing: 'true' }, expected: { paid: false, refresh: true } },
-])('reports the verified checkout state for $name when SEPA is offered', async ({ reply, expected }) => {
+])('reports the verified checkout state for $name when SEPA is offered', async ({ reply, expected, provider, first }) => {
   const origin = 'https://native-payment.example.invalid'
-  const confirmPayment = mock(async () => ({ paymentIntent: { id: 'pi_sepaprocessing' } }))
-  const request = mock(async () => reply ? Response.json({ data: reply }) : new Response(null))
+  const transactionId = 'pi_sepaprocessing'
+  const confirmPayment = mock(async () => {
+    if (provider === 'lost')
+      throw new TypeError('Stripe response lost')
+    if (provider === 'missing')
+      return {}
+    if (provider === 'offline')
+      return { error: { type: 'api_connection_error' } }
+    if (provider === 'decline')
+      return { error: { type: 'card_error', message: 'Declined' } }
+    return { paymentIntent: { id: provider === 'other' ? 'pi_other' : transactionId } }
+  })
+  const requests: unknown[] = []
+  const request = mock(async (path: string, init?: RequestInit) => {
+    requests.push({ path, body: JSON.parse(String(init?.body)) })
+    if (first && requests.length === 1) {
+      if (first === 'lost')
+        throw new TypeError('Confirmation response lost')
+      return new Response(null, { status: first === 'denied' ? 404 : 503 })
+    }
+    return reply ? Response.json({ data: reply }) : new Response(null)
+  })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const element = { on() {}, mount() {}, destroy() {} }
   const globals = {
@@ -185,11 +214,16 @@ test.each([
 
   try {
     const form = await mountOrderPayment(42, {
-      configured: true, publishableKey: 'pk_test_fixture', clientSecret: 'pi_sepaprocessing_secret_fixture',
+      configured: true, publishableKey: 'pk_test_fixture', clientSecret: 'pi_sepaprocessing_secret_fixture', transactionId,
       sepaDebit: true, amountCents: 1490, currency: 'eur',
     }, { isConnected: true } as HTMLElement, () => true, () => {}, () => {})
 
     expect(await form?.confirm()).toEqual(expected)
+    expect(confirmPayment).toHaveBeenCalledTimes(1)
+    const checks = provider === 'decline' || provider === 'other' ? 0 : first === 'lost' || first === 'temporary' ? 2 : 1
+    expect(requests).toEqual(Array.from({ length: checks }, () => ({
+      path: '/api/payment/confirm', body: { orderId: 42, transactionId },
+    })))
   }
   finally {
     for (const name of Object.keys(globals)) {
@@ -272,6 +306,16 @@ test('an order change requires an explicit settled confirmation', async () => {
   const change = { trackingCode: 'fixture', changeId: 'adjustment' }
   try {
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'X-CSRF-Token=fixture' } })
+    const checks: string[] = []
+    Object.defineProperty(globalThis, 'fetch', { configurable: true, value: async (path: string) => {
+      checks.push(path)
+      if (checks.length === 1)
+        throw new TypeError('Order change confirmation lost')
+      return Response.json({ data: { ok: true } })
+    } })
+    expect(await confirmOrderChange(change)).toBe(true)
+    expect(checks).toEqual(Array(2).fill('/api/orders/track/fixture/adjustments/adjustment/confirm'))
+
     for (const [response, paid] of [
       [new Response(null), false],
       [Response.json({ data: { ok: true, processing: true } }), false],
@@ -297,6 +341,7 @@ test('payment setup rejects malformed and conflicting states for every checkout 
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'X-CSRF-Token=fixture' } })
     for (const subject of [12, { trackingCode: 'fixture', changeId: 'change' }, { nativeToken: 'fixture', nativeAttempt: 'attempt' }, { groupCode: 'fixture', shareUuid: 'share' }]) {
       for (const data of [
+        ...(typeof subject === 'number' ? [{ configured: true }, { configured: true, transactionId: 1 }, { configured: true, transactionId: ' ' }] : []),
         'paid', {}, { configured: false }, { configured: false, reason: ' ' }, { paid: true }, { configured: 'false', paid: true },
         { configured: false, paid: 'false' }, { configured: false, processing: 'true' },
         { configured: true, paid: true }, { configured: true, processing: true },

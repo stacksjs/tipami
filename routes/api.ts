@@ -1540,6 +1540,7 @@ route.post('/payment/{orderId}/intent', async (request: any) => {
 route.post('/payment/confirm', async (request: any) => {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const result = await confirmPayment(typeof body?.transactionId === 'string' ? body.transactionId : '', {
+    expectedOrderId: body?.orderId,
     visitorToken: visitorOf(request),
     userId: await signedInUserId(request),
   })

@@ -4357,6 +4357,8 @@ describe('what a signed-in stranger still may not do', () => {
     }
 
     expect((await post(intent, {}, guest)).body.data).toMatchObject({ configured: false, publishableKey: '' })
+    expect((await post(confirm, { transactionId, orderId: orderId + 1 }, guest)).status).toBe(404)
+    expect((await post(confirm, { transactionId, orderId }, guest)).status).toBe(409)
     expect((await post(confirm, { transactionId }, guest)).status).toBe(409)
     expect((await post('/account/link', {}, { ...guest, ...buyer })).body.data.linked).toBe(true)
     expect((await post(intent, {}, guest)).status).toBe(404)

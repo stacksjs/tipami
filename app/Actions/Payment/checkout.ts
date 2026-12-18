@@ -35,6 +35,7 @@ export interface PaymentSetup {
   configured: boolean
   publishableKey: string
   clientSecret?: string
+  transactionId?: string
   paymentPreference?: 'card' | 'wallet'
   bankRedirect?: boolean
   bankDeclined?: boolean
@@ -49,7 +50,7 @@ export interface PaymentSetup {
 }
 
 
-type Buyer = { visitorToken: string, userId: number | null }
+type Buyer = { visitorToken: string, userId: number | null, expectedOrderId?: number }
 export interface NativePaymentGrant {
   orderId: number
   customerId: number
@@ -185,6 +186,8 @@ async function buyerOrder(orderId: number, buyer: CheckoutBuyer): Promise<Checko
     return order && await ownCharge(order)
   }
 
+  if (buyer.expectedOrderId !== undefined && buyer.expectedOrderId !== orderId)
+    return
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (customerIds.length === 0)
     return
@@ -473,6 +476,7 @@ export async function preparePayment(
     configured: true,
     publishableKey: provider.publishableKey,
     clientSecret: intent.client_secret,
+    ...('orderId' in buyer ? {} : { transactionId: intent.id }),
     paymentPreference: current.payment_preference === 'wallet' ? 'wallet' : 'card',
     ...(intent.payment_method_types?.includes('ideal') ? { bankRedirect: true } : {}),
     ...(intent.payment_method_types?.includes('sepa_debit') ? { sepaDebit: true } : {}),

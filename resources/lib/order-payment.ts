@@ -127,6 +127,8 @@ export async function loadOrderPayment(subject: PaymentSubject): Promise<Payment
   const setup = payload?.data
   if (!response.ok || typeof setup?.configured !== 'boolean' || !validPaymentState(setup))
     throw new Error('Order payment is unavailable')
+  if (typeof subject === 'number' && setup.configured && (typeof setup.transactionId !== 'string' || !/^pi_[a-z0-9_]+$/i.test(setup.transactionId)))
+    throw new Error('Order payment is unavailable')
   if (!setup.configured && !setup.paid && !setup.processing && !(typeof setup.reason === 'string' && setup.reason.trim()))
     throw new Error('Order payment is unavailable')
   return setup
@@ -148,6 +150,22 @@ async function readConfirmation(response: Response): Promise<OrderPaymentConfirm
   if (data.paid === false)
     return null
   return { paid: true, refresh: false }
+}
+
+// Both confirmation endpoints retrieve an existing intent. Never repeat
+// Stripe.js confirmation or prepare a new payment after losing a response.
+async function verifyWebPayment(subject: number | OrderChangePayment, transactionId: string | undefined, retry: boolean): Promise<OrderPaymentConfirmation> {
+  const unverified = { paid: false, refresh: true }
+  if (typeof subject === 'number' && !transactionId)
+    return unverified
+  const response = await (typeof subject === 'number'
+    ? sendPayment('/api/payment/confirm', { orderId: subject, transactionId })
+    : sendPayment(`${changePath(subject)}/confirm`)).catch(() => null)
+  if (response?.ok)
+    return await readConfirmation(response) ?? unverified
+  if (retry && (!response || response.status >= 500))
+    return verifyWebPayment(subject, transactionId, false)
+  return unverified
 }
 
 async function recheckBoundPayment(subject: NativeOrderPayment | GroupPayment): Promise<OrderPaymentConfirmation> {
@@ -266,7 +284,7 @@ export function takeChangeReturn(): string | null {
  * the provider before it changes anything.
  */
 export async function confirmOrderChange(change: OrderChangePayment): Promise<boolean> {
-  const confirmation = await readConfirmation(await sendPayment(`${changePath(change)}/confirm`))
+  const confirmation = await verifyWebPayment(change, undefined, true)
   return confirmation?.paid === true
 }
 
@@ -320,23 +338,23 @@ export async function mountOrderPayment(
   return {
     destroy: () => element.destroy(),
     async confirm(): Promise<OrderPaymentConfirmation> {
-      const bound = typeof subject !== 'number' && ('nativeToken' in subject || 'groupCode' in subject) ? subject : null
+      const recheck = () => typeof subject !== 'number' && ('nativeToken' in subject || 'groupCode' in subject)
+        ? recheckBoundPayment(subject)
+        : verifyWebPayment(subject, setup.transactionId, false)
       let result: Awaited<ReturnType<StripeClient['confirmPayment']>>
       try {
         result = await stripe.confirmPayment({ elements, redirect: 'if_required', confirmParams: { return_url: returnUrl(subject) } })
       }
-      catch (error) {
-        if (bound)
-          return recheckBoundPayment(bound)
-        throw error
+      catch {
+        return recheck()
       }
       if (result.error) {
-        if (bound && (result.error.type === 'api_connection_error' || result.error.type === 'api_error'))
-          return recheckBoundPayment(bound)
+        if (result.error.type === 'api_connection_error' || result.error.type === 'api_error')
+          return recheck()
         return { paid: false, providerError: result.error.message, refresh: false }
       }
       if (!result.paymentIntent)
-        return bound ? recheckBoundPayment(bound) : { paid: false, refresh: true }
+        return recheck()
 
       if (typeof subject !== 'number' && 'groupCode' in subject)
         return recheckBoundPayment(subject)
@@ -350,13 +368,9 @@ export async function mountOrderPayment(
         return await readConfirmation(confirmation) ?? recheckBoundPayment(subject)
       }
 
-      if (typeof subject === 'number') {
-        const confirmation = await sendPayment('/api/payment/confirm', { transactionId })
-        return await readConfirmation(confirmation) ?? { paid: false, refresh: true }
-      }
-
-      const paid = await confirmOrderChange(subject)
-      return { paid, refresh: !paid }
+      if (typeof subject === 'number' && setup.transactionId !== transactionId)
+        return { paid: false, refresh: true }
+      return verifyWebPayment(subject, transactionId, true)
     },
   }
 }

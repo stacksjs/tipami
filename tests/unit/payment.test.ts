@@ -327,8 +327,8 @@ describe('recording the buyer’s sandbox payment', () => {
     const load = async () => provider
     const starting = await Promise.all([preparePayment(orderId, buyer, load), preparePayment(orderId, buyer, load)])
     expect(starting).toMatchObject([
-      { configured: true, clientSecret: intent.client_secret, paymentPreference: 'card' },
-      { configured: true, clientSecret: intent.client_secret, paymentPreference: 'card' },
+      { configured: true, transactionId: intent.id, clientSecret: intent.client_secret, paymentPreference: 'card' },
+      { configured: true, transactionId: intent.id, clientSecret: intent.client_secret, paymentPreference: 'card' },
     ])
     expect(database.connection().query('SELECT COUNT(*) AS count FROM payments').get()).toEqual({ count: 1 })
     const previousCreations = created
@@ -338,7 +338,9 @@ describe('recording the buyer’s sandbox payment', () => {
 
     intent.status = 'succeeded'
     intent.amount_received = intent.amount
-    expect(await confirmPayment(intent.id, buyer, load)).toEqual({ ok: true })
+    expect(await confirmPayment(intent.id, { ...buyer, expectedOrderId: orderId + 1 }, load)).toMatchObject({ ok: false, status: 404 })
+    assertDatabaseHas('payments', { order_id: orderId, transaction_id: intent.id, status: 'pending' })
+    expect(await confirmPayment(intent.id, { ...buyer, expectedOrderId: orderId }, load)).toEqual({ ok: true })
     expect(await preparePayment(orderId, buyer, load)).toMatchObject({ configured: false, paid: true, publishableKey: '' })
 
     intent.status = 'requires_payment_method'

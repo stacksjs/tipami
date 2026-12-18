@@ -67,3 +67,60 @@ for (const [prefix, outcome, mandate, action, message, retry] of [
     await browser.close()
   }
 }
+
+// Exercise the web Orders drawer with a lost response on either side of
+// confirmation. Only the original payment may be checked again.
+for (const lost of ['stripe', 'tipami']) {
+  const browser = await launch({ shared: false, headless: true, viewport: { width: 320, height: 720, mobile: true } })
+  const { cdp } = browser
+  try {
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        const request = window.fetch.bind(window)
+        const transactionId = 'pi_browserfixture'
+        window.paymentCalls = []
+        window.Stripe = () => ({
+          elements: () => ({ create: () => ({
+            mount() {}, destroy() {},
+            on(event, handler) { if (event === 'ready') queueMicrotask(handler) },
+          }) }),
+          confirmPayment() {
+            window.paymentCalls.push('submit')
+            if ('${lost}' === 'stripe') throw new TypeError('Lost Stripe response')
+            return { paymentIntent: { id: transactionId } }
+          },
+        })
+        window.fetch = async (resource, options) => {
+          const path = new URL(resource instanceof Request ? resource.url : resource, location.href).pathname
+          if (path === '/api/orders/mine')
+            return Response.json({ data: [{
+              id: 42, businessName: 'Nonna Pia', businessSlug: 'nonna-pia', items: ['Bread and Oil'],
+              totalCents: 859, currency: 'usd', status: 'PENDING', orderType: 'PICKUP', canPay: true,
+              placedAt: new Date().toISOString(), timeZone: 'America/Los_Angeles',
+            }] })
+          if (!path.startsWith('/api/payment/')) return request(resource, options)
+          if (path === '/api/payment/42/intent') {
+            window.paymentCalls.push('setup')
+            return Response.json({ data: {
+              configured: true, transactionId, clientSecret: transactionId + '_secret_fixture', publishableKey: 'pk_test_fixture',
+            } })
+          }
+          window.paymentCalls.push([path, JSON.parse(options.body)])
+          if ('${lost}' === 'tipami' && window.paymentCalls.length === 3) throw new TypeError('Lost Tipami response')
+          return Response.json({ data: { ok: true } })
+        }
+      })()`,
+    })
+    await cdp.send('Page.navigate', { url: origin + '/orders?pay=42' })
+    const panel = '[data-order-payment] [data-payment-order="42"]'
+    await click(cdp, panel + ' button.storefront-cta:enabled')
+    await waitFor(() => cdp.evaluate(`document.querySelector('${panel}')?.innerText.includes('Paid, in test mode')`), 10_000)
+    const check = ['/api/payment/confirm', { orderId: 42, transactionId: 'pi_browserfixture' }]
+    assert.deepEqual(await cdp.evaluate('window.paymentCalls'), ['setup', 'submit', check, ...(lost === 'tipami' ? [check] : [])])
+    assert.equal(await cdp.evaluate('document.documentElement.scrollWidth'), 320)
+    console.log('Orders verified one card submission after a lost', lost, 'response')
+  }
+  finally {
+    await browser.close()
+  }
+}
