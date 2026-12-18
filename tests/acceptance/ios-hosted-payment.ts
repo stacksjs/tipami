@@ -12,6 +12,7 @@ import { createNativeApi, nativeMoney } from '../../resources/functions/native-a
 import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } from './android-checkout'
 import { groupFundingCard, waitForGroupSettlement } from './hosted-group'
 import { hostedGroup } from './ios-hosted-group'
+import { createHostedPaymentHandoffTracker } from './ios-hosted-payment-probes'
 import { openIosDestination } from './ios-navigation'
 import type { ScrollFailureDiagnostic, SystemConsentFailureDiagnostic } from './ios-payment-accessibility'
 import {
@@ -292,6 +293,10 @@ type PaymentSnapshot = ReturnType<typeof reportPaymentAccessibility> & {
   scrollFailure: ScrollFailureDiagnostic | null
 }
 const paymentSnapshots = new Map<string, PaymentSnapshot>()
+const handoffTracker = createHostedPaymentHandoffTracker({
+  origin,
+  stages: group ? ['group-initial', 'group-resumed'] : consentStages,
+})
 let lastScrollFailure: ScrollFailureDiagnostic | null = null
 let lastConsentFailure: SystemConsentFailureDiagnostic | null = null
 const snapshotNames = new Set([
@@ -307,6 +312,7 @@ async function writePaymentAccessibilityReport() {
   await Bun.write(join(artifacts, 'payment-accessibility.json'), JSON.stringify({
     runtime: Bun.env.TIPAMI_IOS_TEST_RUNTIME,
     ...(lastConsentFailure ? { consentFailure: lastConsentFailure } : {}),
+    safariHandoffs: handoffTracker.summary(),
     snapshots: Object.fromEntries(paymentSnapshots),
   }, null, 2))
 }
@@ -322,6 +328,7 @@ const controller = Bun.serve({
       const line = (await request.text()).trim()
       if (line === 'tapid native-place-order: ok')
         submitted = true
+      handoffTracker.observeNote(line)
       const scrollDiag = parseScrollFailureDiagnostic(line)
       if (scrollDiag)
         lastScrollFailure = scrollDiag
@@ -351,8 +358,11 @@ const controller = Bun.serve({
     if (url.pathname === '/save' && snapshot && snapshotNames.has(snapshot)) {
       // The raw tree can include account values or a signed payment URL.
       const raw = await request.text()
+      const accessibility = reportPaymentAccessibility(raw)
+      if (snapshot === 'failed-assertion-tree.txt')
+        handoffTracker.attachFailureSurface(accessibility)
       paymentSnapshots.set(snapshot, {
-        ...reportPaymentAccessibility(raw),
+        ...accessibility,
         consent: reportPaymentConsent(raw),
         schedule: reportScheduleAccessibility(raw, targetScheduleSlotId),
         scrollFailure: snapshot === 'failed-assertion-tree.txt' ? lastScrollFailure : null,
@@ -401,6 +411,9 @@ catch (error) {
 }
 finally {
   controller.stop(true)
+  await handoffTracker.drain()
+  if (paymentSnapshots.size > 0 || handoffTracker.summary().length > 0 || lastConsentFailure)
+    await writePaymentAccessibilityReport().catch(console.error)
   if (booted)
     await run(['xcrun', 'simctl', 'shutdown', simulator], 25_000).catch(console.error)
   await group?.drain()
