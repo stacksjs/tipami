@@ -165,10 +165,18 @@ export function instrumentLaunchDiagnostics(driverSourcePath: string): boolean {
     '    }',
     '',
     '    private func emitLaunchDiag(_ payload: [String: Any]) {',
-    '        if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),',
-    '           let json = String(data: data, encoding: .utf8) {',
-    `            note("${IOS_LAUNCH_DIAG_MARKER}\\(json)")`,
-    '        }',
+    '        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),',
+    '              let json = String(data: data, encoding: .utf8) else { return }',
+    `        let text = "${IOS_LAUNCH_DIAG_MARKER}\\(json)"`,
+    '        print("DRIVER \\(text)")',
+    '        if bundledJourney { return }',
+    '        guard let url = URL(string: control + "/note") else { return }',
+    '        var request = URLRequest(url: url)',
+    '        request.httpMethod = "POST"',
+    '        request.httpBody = Data(text.utf8)',
+    '        let done = XCTestExpectation(description: "launch-diag")',
+    '        URLSession.shared.dataTask(with: request) { _, _, _ in done.fulfill() }.resume()',
+    '        _ = XCTWaiter().wait(for: [done], timeout: 3)',
     '    }',
   ].join('\n')
 
@@ -311,7 +319,8 @@ export function parseSimulatorLifecycleLog(
   if (!logText.trim())
     return timeline
 
-  const floorMs = windowStartMs != null ? windowStartMs - 5_000 : null
+  const exitFloorMs = windowStartMs != null ? windowStartMs - 5_000 : null
+  const launchFloorMs = windowStartMs != null ? windowStartMs - 500 : null
 
   for (const rawLine of logText.split('\n')) {
     const match = compactLogLinePattern.exec(rawLine.trim())
@@ -320,37 +329,48 @@ export function parseSimulatorLifecycleLog(
     const timestampMs = parseLogTimestampMs(match[1]!, match[2]!, match[3])
     if (timestampMs === null)
       continue
-    if (floorMs !== null && timestampMs < floorMs)
+    if (exitFloorMs !== null && timestampMs < exitFloorMs)
       continue
 
     const processName = match[4]!
     const message = match[5]!
 
+    if (processName === 'runningboardd' && message.includes(bundleId) && /exited|terminated|invalidat|death/i.test(message)) {
+      if (timeline.springBoardLaunchAtMs === null || timestampMs <= timeline.springBoardLaunchAtMs) {
+        timeline.eventCounts.runningBoard++
+        timeline.previousProcessExitAtMs = timestampMs
+      }
+      continue
+    }
+    if (processName === 'launchd_sim' && message.includes(bundleId) && /exited|terminated/i.test(message)) {
+      if (timeline.springBoardLaunchAtMs === null || timestampMs <= timeline.springBoardLaunchAtMs) {
+        timeline.eventCounts.launchd++
+        timeline.previousProcessExitAtMs = timestampMs
+      }
+      continue
+    }
+
+    if (launchFloorMs !== null && timestampMs < launchFloorMs)
+      continue
+
     if (processName === 'SpringBoard' && message.includes(bundleId)) {
       timeline.eventCounts.springBoard++
-      if (timeline.springBoardLaunchAtMs === null && /launch|open|activate|foreground|bootstrap|request/i.test(message))
-        timeline.springBoardLaunchAtMs = timestampMs
-      else if (timeline.springBoardLaunchAtMs === null)
+      if (timeline.springBoardLaunchAtMs === null)
         timeline.springBoardLaunchAtMs = timestampMs
     }
     else if (processName === 'runningboardd' && message.includes(bundleId)) {
       timeline.eventCounts.runningBoard++
-      if (/exited|terminated|invalidat|death/i.test(message)) {
-        if (timeline.springBoardLaunchAtMs === null || timestampMs <= timeline.springBoardLaunchAtMs)
-          timeline.previousProcessExitAtMs = timestampMs
-      }
-      else if (timeline.runningBoardCreateAtMs === null && /executing launch|launch request|creating|bootstrap|acquiring|calculated state|new process|handshake/i.test(message)) {
-        timeline.runningBoardCreateAtMs = timestampMs
-      }
-      else if (timeline.runningBoardCreateAtMs === null && (timeline.springBoardLaunchAtMs === null || timestampMs >= timeline.springBoardLaunchAtMs)) {
-        timeline.runningBoardCreateAtMs = timestampMs
+      const creationFloor = timeline.springBoardLaunchAtMs ?? launchFloorMs
+      if (timeline.runningBoardCreateAtMs === null && (creationFloor === null || timestampMs >= creationFloor)) {
+        if (/executing launch|launch request|creating|bootstrap|acquiring|calculated state|new process|handshake/i.test(message)
+          || timeline.springBoardLaunchAtMs !== null) {
+          timeline.runningBoardCreateAtMs = timestampMs
+        }
       }
     }
     else if (processName === 'launchd_sim' && message.includes(bundleId)) {
       timeline.eventCounts.launchd++
-      if (/exited|terminated/i.test(message) && (timeline.springBoardLaunchAtMs === null || timestampMs <= timeline.springBoardLaunchAtMs))
-        timeline.previousProcessExitAtMs = timestampMs
-      else if (timeline.launchdSpawnAtMs === null)
+      if (timeline.launchdSpawnAtMs === null)
         timeline.launchdSpawnAtMs = timestampMs
     }
     else if (processName === 'Tipami') {

@@ -27,7 +27,8 @@ describe('iOS launch deadline diagnostics (#212)', () => {
       expect(instrumentLaunchDiagnostics(target)).toBe(true)
       const first = readFileSync(target, 'utf8')
       expect(first).toContain('private var launchAttemptCount = 0')
-      expect(first).toContain('note("launch-diag \\(json)")')
+      expect(first).toContain('let text = "launch-diag \\(json)"')
+      expect(first).toContain('XCTWaiter().wait(for: [done], timeout: 3)')
       expect(first).toContain('app.launch()')
       expect(first).toContain('app.terminate()')
       expect(first).toContain('case "expectid":')
@@ -77,10 +78,11 @@ describe('iOS launch deadline diagnostics (#212)', () => {
 
   test('parseSimulatorLifecycleLog extracts milestone timestamps scoped to the active launch window', () => {
     const log = [
-      // First launch (earlier than relaunch window)
+      // First launch (earlier than relaunch window) + pre-launch chatter 4s before relaunch
       '2026-12-17 10:55:00.100 Df SpringBoard[100:1] Executing launch request for org.tipami.app',
       '2026-12-17 10:55:00.300 Df runningboardd[101:2] Creating process for org.tipami.app',
       '2026-12-17 10:55:01.000 Df Tipami[200:3] [craft hybrid] app script started',
+      '2026-12-17 10:58:04.000 Df runningboardd[101:3] Acquiring assertion for org.tipami.app',
       // Relaunch sequence matching #212 buyer relaunch sample
       '2026-12-17 10:58:07.206 Df runningboardd[101:4] Process exited for org.tipami.app',
       '2026-12-17 10:58:08.368 Df SpringBoard[100:5] Sending launch request for org.tipami.app',
