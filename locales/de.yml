@@ -1269,6 +1269,8 @@ marketplace:
   transfer_balance_currency: "Währung"
   transfer_balance_available: "Verfügbar"
   transfer_balance_pending: "Ausstehend"
+  transfer_balance_negative: "Negativer Saldo"
+  transfer_balance_guidance: "Stripe kann Überweisungen trotz verfügbarem Guthaben zurückhalten. Prüfe ausstehende Rückerstattungen und Rücklagen in Stripe und aktualisiere dann diese Seite."
   transfer_balance_unconfigured: "Die Stripe-Sandbox ist nicht für Marktplatzzahlungen eingerichtet."
   transfer_balance_unavailable: "Das Stripe-Guthaben ist vorübergehend nicht abrufbar. Bitte erneut aktualisieren."
   payment_review_empty: "Keine Zahlungen für stornierte Bestellungen offen."

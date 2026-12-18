@@ -184,7 +184,10 @@ try {
           lookup.balanceReads++;
           const data = lookup.balanceReads === 1
             ? { state: 'unavailable' }
-            : { state: 'current', rows: [{ currency: 'eur', availableCents: 2500, pendingCents: 150 }] };
+            : { state: 'current', rows: [
+                { currency: 'eur', availableCents: 2500, pendingCents: 150 },
+                { currency: 'usd', availableCents: 2501, pendingCents: lookup.balanceReads === 2 ? -11821 : 0 },
+              ] };
           return Promise.resolve(Response.json({ data }));
         }
         if (url.pathname === '/api/admin/destination-settlements') {
@@ -308,17 +311,25 @@ try {
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.walletReads'), walletReads)
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.calls'), 1, 'Panel recovery preserves the cancellation lookup')
   assert.equal(await cdp.evaluate('new URLSearchParams(location.search).get("orderId")'), '123')
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   const balance = 'section[aria-labelledby=marketplace-transfer-balance]'
   await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${balance} [role=alert]'))`), 10_000)
   await click(cdp, { selector: `${balance} button`, text: 'Try again' })
   await waitFor(() => hasText(`${balance} table`, 'EUR'), 10_000, { label: 'A provider-unavailable balance recovers' })
+  const balanceWarning = balance + ' [data-negative-balance]'
+  await waitFor(() => hasText(balanceWarning, 'Negative balance'), 5000, { label: 'Payment Review explains a negative pending balance' })
+  assert.equal(await cdp.evaluate('innerWidth'), 320)
+  assert.equal(await cdp.evaluate(`document.querySelector('${balanceWarning}').getBoundingClientRect().right <= innerWidth`), true)
+  assert.equal(await cdp.evaluate(`document.querySelector('${balance} table').getBoundingClientRect().right <= innerWidth`), true)
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.balanceReads'), 2)
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.destinationReads'), 2)
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.walletReads'), walletReads)
   console.log('Marketplace retried its failed card settlements at 320px and recovered a provider-unavailable balance.')
 
   await click(cdp, { selector: `${review} button`, text: 'Refresh' })
+  await waitFor(() => cdp.evaluate(`window.paymentReviewFixture.balanceReads === 3
+    && document.querySelector('${balance} table')?.innerText.includes('USD')
+    && !document.querySelector('${balanceWarning}')?.getClientRects().length`), 10_000, { label: 'Refresh clears the negative balance warning once funds recover' })
   await waitFor(() => cdp.evaluate('window.paymentReviewFixture.calls === 2'), 10_000, { label: 'Refresh retries the unavailable lookup' })
   await waitFor(() => cdp.evaluate(`(() => {
     const panel = document.querySelector('${groups}');

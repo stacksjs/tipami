@@ -1269,6 +1269,8 @@ marketplace:
   transfer_balance_currency: "Valuta"
   transfer_balance_available: "Beschikbaar"
   transfer_balance_pending: "In afwachting"
+  transfer_balance_negative: "Negatief saldo"
+  transfer_balance_guidance: "Stripe kan overboekingen tegenhouden, ook als er saldo beschikbaar is. Controleer openstaande terugbetalingen en reserves in Stripe en vernieuw deze pagina."
   transfer_balance_unconfigured: "De Stripe-sandbox is niet ingesteld voor marktplaatsbetalingen."
   transfer_balance_unavailable: "Het Stripe-saldo is tijdelijk niet beschikbaar. Vernieuw om het opnieuw te proberen."
   payment_review_empty: "Er zijn geen betalingen voor geannuleerde bestellingen die aandacht vragen."
