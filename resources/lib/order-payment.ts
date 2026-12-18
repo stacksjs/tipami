@@ -115,11 +115,13 @@ function validPaymentState(data: { configured?: unknown, paid?: unknown, process
     && states.filter(flag => flag === true).length <= 1
 }
 
-export async function loadOrderPayment(subject: PaymentSubject): Promise<PaymentSetup> {
+type BrowserConfirmation = 'provider' | 'transport' | number
+
+export async function loadOrderPayment(subject: PaymentSubject, confirmationStatus?: BrowserConfirmation): Promise<PaymentSetup> {
   const response = typeof subject === 'number'
     ? await sendPayment(`/api/payment/${subject}/intent`)
     : 'nativeToken' in subject
-      ? await sendPayment('/api/payment/native/intent', { token: subject.nativeToken })
+      ? await sendPayment('/api/payment/native/intent', { token: subject.nativeToken, confirmationStatus })
       : 'groupCode' in subject
         ? await sendPayment(groupCardPath(subject), {})
         : await sendPayment(`${changePath(subject)}/pay`)
@@ -168,10 +170,10 @@ async function verifyWebPayment(subject: number | OrderChangePayment, transactio
   return unverified
 }
 
-async function recheckBoundPayment(subject: NativeOrderPayment | GroupPayment): Promise<OrderPaymentConfirmation> {
+async function recheckBoundPayment(subject: NativeOrderPayment | GroupPayment, confirmationStatus: BrowserConfirmation = 'provider'): Promise<OrderPaymentConfirmation> {
   // The scoped setup route verifies the original intent and can reconcile a
   // payment accepted before either confirmation response reached the browser.
-  const setup = await loadOrderPayment(subject).catch(() => null)
+  const setup = await loadOrderPayment(subject, confirmationStatus).catch(() => null)
   if (setup?.processing === true)
     return pendingPayment(setup.sepaDebit)
   const paid = setup?.paid === true
@@ -362,10 +364,10 @@ export async function mountOrderPayment(
       if (typeof subject !== 'number' && 'nativeToken' in subject) {
         const confirmation = await sendPayment('/api/payment/native/confirm', { token: subject.nativeToken, transactionId }).catch(() => null)
         if (!confirmation || confirmation.status >= 500 || confirmation.status === 409 || confirmation.status === 429)
-          return recheckBoundPayment(subject)
+          return recheckBoundPayment(subject, confirmation?.status ?? 'transport')
         if (!confirmation.ok)
           return { paid: false, refresh: true }
-        return await readConfirmation(confirmation) ?? recheckBoundPayment(subject)
+        return await readConfirmation(confirmation) ?? recheckBoundPayment(subject, confirmation.status)
       }
 
       if (typeof subject === 'number' && setup.transactionId !== transactionId)

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, setSystemTime, spyOn, test } from 'bun:tes
 import { generateKeyPairSync } from 'node:crypto'
 import { resolve } from 'node:path'
 import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
 import { fcm } from '@stacksjs/push'
 import { route } from '@stacksjs/router'
 import { compileNativeBundle } from '@stacksjs/stx/native'
@@ -4313,6 +4314,7 @@ describe('what a signed-in stranger still may not do', () => {
     const originalKey = config.app.key
     config.payment.stripe = { ...originalStripe, secretKey: 'sk_test_nativefixture', publishableKey: 'pk_test_nativefixture' }
     config.app.key = 'native-payment-test-signing-key'
+    const info = spyOn(log, 'info').mockImplementation(async () => {})
     try {
       const first = (await post('/orders', order, buyer)).body.data.orderId
       const second = (await post('/orders', order, buyer)).body.data.orderId
@@ -4334,10 +4336,24 @@ describe('what a signed-in stranger still may not do', () => {
       database.seed('payments', [{ order_id: second, transaction_id: transactionId, payment_provider: 'stripe', status: 'pending', amount: 1100, method: 'creditCard' }])
       expect(await post('/payment/native/confirm', { token, transactionId })).toMatchObject({ status: 404 })
 
+      for (const confirmationStatus of ['transport', 503, 200, 'provider', token, -1, 700, { token }]) {
+        expect(await post('/payment/native/intent', { token, confirmationStatus })).toMatchObject({
+          status: 200, body: { data: { configured: false } },
+        })
+      }
+      const events = info.mock.calls.filter(([message]) => message === 'Native payment response')
+      const lookup = { orderId: first, subject: 'order', step: 'intent', status: 200, outcome: 'unavailable' }
+      expect(events.map(call => call.slice(1))).toEqual([
+        [lookup],
+        [{ orderId: first, subject: 'order', step: 'confirm', status: 404, outcome: 'rejected' }],
+        ...['transport', 503, 200, 'provider'].map(browserConfirmation => [{ ...lookup, browserConfirmation }]),
+        [lookup], [lookup], [lookup], [lookup],
+      ])
       const demo = (await post('/orders', order, buyer)).body.data.orderId
       expect(await post(`/payment/${demo}/native`, {}, buyer)).toMatchObject({ status: 200, body: { data: { state: 'complete' } } })
     }
     finally {
+      info.mockRestore()
       config.payment.stripe = originalStripe
       config.app.key = originalKey
     }

@@ -1495,8 +1495,30 @@ async function nativeSharePayment(grant: NonNullable<ReturnType<typeof readNativ
   } }, { headers })
 }
 
+// Browser observations are untrusted diagnostics. Never log grants, provider IDs,
+// request bodies or failure messages, and never use a report to settle an order.
+function recordNativePaymentResponse(
+  grant: NonNullable<ReturnType<typeof readNativePayment>>,
+  step: 'intent' | 'confirm',
+  status: number,
+  outcome: 'ready' | 'unavailable' | 'paid' | 'processing' | 'rejected',
+  reported?: unknown,
+) {
+  const valid = reported === 'provider' || reported === 'transport'
+    || (typeof reported === 'number' && Number.isInteger(reported) && reported >= 100 && reported <= 599)
+  log.info('Native payment response', {
+    orderId: grant.orderId,
+    subject: grant.changeId ? 'adjustment' : 'order',
+    step,
+    status,
+    outcome,
+    ...(valid ? { browserConfirmation: reported } : {}),
+  })
+}
+
 route.post('/payment/native/intent', async (request) => {
-  const token = (await request.all())?.token
+  const body = await request.all()
+  const token = body?.token
   const share = readNativeGroupPayment(token)
   if (share)
     return nativeSharePayment(share, false)
@@ -1504,9 +1526,14 @@ route.post('/payment/native/intent', async (request) => {
   const setup = grant && (grant.changeId && grant.trackingToken
     ? await payAdjustment(grant.trackingToken, grant, grant.changeId)
     : await preparePayment(grant.orderId, grant))
-  return setup
+  const response = setup
     ? Response.json({ data: setup }, { headers: privatePaymentHeaders })
     : Response.json({ message: 'Open payment from the Tipami app again.' }, { status: 404, headers: privatePaymentHeaders })
+  if (grant) {
+    const outcome = !setup ? 'rejected' : setup.paid ? 'paid' : setup.processing ? 'processing' : setup.configured ? 'ready' : 'unavailable'
+    recordNativePaymentResponse(grant, 'intent', response.status, outcome, body?.confirmationStatus)
+  }
+  return response
 })
 
 route.post('/payment/native/confirm', async (request) => {
@@ -1521,9 +1548,11 @@ route.post('/payment/native/confirm', async (request) => {
   const result = grant.changeId && grant.trackingToken
     ? await confirmAdjustment(grant.trackingToken, grant, grant.changeId)
     : await confirmPayment(typeof body?.transactionId === 'string' ? body.transactionId : '', grant)
-  return result.ok
+  const response = result.ok
     ? paymentConfirmed(result)
     : Response.json({ message: result.reason }, { status: result.status, headers: privatePaymentHeaders })
+  recordNativePaymentResponse(grant, 'confirm', response.status, !result.ok ? 'rejected' : 'processing' in result && result.processing ? 'processing' : 'paid')
+  return response
 })
 
 route.post('/payment/{orderId}/intent', async (request: any) => {

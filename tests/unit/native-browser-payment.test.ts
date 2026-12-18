@@ -144,7 +144,10 @@ test.each([
     }))
     expect(requests).toEqual([
       ...(provider === 'intent' ? [{ path: '/api/payment/native/confirm', body: { token, transactionId: 'pi_nativefixture' } }] : []),
-      ...(recheck ? [{ path: '/api/payment/native/intent', body: { token } }] : []),
+      ...(recheck ? [{
+        path: '/api/payment/native/intent',
+        body: { token, confirmationStatus: provider === 'intent' ? status ?? 'transport' : 'provider' },
+      }] : []),
     ])
   }
   finally {
