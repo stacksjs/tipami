@@ -8,7 +8,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { buyerSchedule, confirmation, dish, restaurant, reviewBuyerCheckout, slug } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
-import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePackageSnapshot, chromePageKind, chromeProcessKills, redactCheckoutAlert, verifyNativePaymentReturn } from './android-payment-diagnostics'
+import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePackageSnapshot, chromePageKind, chromeProcessKills, chromeProcessTimeline, redactCheckoutAlert, verifyNativePaymentReturn } from './android-payment-diagnostics'
 import { guestTotal } from './group-order-fixture'
 import { createHostedGroup, groupFundingCard, waitForGroupSettlement } from './hosted-group'
 
@@ -62,6 +62,7 @@ assert.equal(await fixtureOrder(), undefined, 'This acceptance order does not al
 const group = journey === 'group' ? await createHostedGroup(origin, schedule.slot, note) : undefined
 const imageArch = process.arch === 'arm64' ? 'arm64-v8a' : 'x86_64'
 const device = await startAndroidDevice(sdk, artifacts, `system-images;android-35;google_apis_playstore;${imageArch}`)
+let chromeLaunchAt: number | undefined
 let browserOpenedAt: number | undefined
 let returnTappedAt: number | undefined
 let appStoppedAt: number | undefined
@@ -126,12 +127,12 @@ async function recordChromeDiagnostics() {
 }
 
 async function recordPaymentHandoff() {
-  if (browserOpenedAt === undefined)
+  if (chromeLaunchAt === undefined)
     return
 
   const events = await device.adb('logcat', '-d', '-b', 'events', '-b', 'system', '-b', 'main', '-v', 'epoch', '-s',
     'wm_new_intent', 'wm_create_activity', 'wm_on_create_called', 'wm_on_paused_called', 'wm_on_resume_called', 'wm_on_stop_called',
-    'wm_finish_activity', 'am_crash', 'am_proc_died', 'am_kill', 'lmkd', 'lowmemorykiller')
+    'wm_finish_activity', 'am_crash', 'am_proc_start', 'am_proc_died', 'am_kill', 'lmkd', 'lowmemorykiller')
   const activities = []
   for (const line of events.split('\n')) {
     const match = line.match(/^[ \t]*(\d+\.\d+)\s+.*?\b((?:wm|am)_\w+)\s*:\s*(.*)$/)
@@ -142,7 +143,7 @@ async function recordPaymentHandoff() {
     const at = Math.round(Number(timestamp) * 1000)
     const isChrome = detail.includes(chromePackage) || detail.includes('org.chromium.chrome.')
     const app = detail.includes(packageName) ? 'tipami' : isChrome ? 'chrome' : null
-    if (app && at >= browserOpenedAt) {
+    if (app && browserOpenedAt !== undefined && at >= browserOpenedAt && event !== 'am_proc_start') {
       // Android's process death event begins with user ID, then process ID.
       const pid = event === 'am_proc_died' ? /^\[\d+,(\d+),/.exec(detail)?.[1] : undefined
       const finishReason = event === 'wm_finish_activity' ? androidActivityFinishReason(detail) : undefined
@@ -152,8 +153,9 @@ async function recordPaymentHandoff() {
   }
 
   // Keep the activity names and timing without exporting raw intents or URLs.
-  const chromeKills = chromeProcessKills(events, browserOpenedAt)
-  await Bun.write(resolve(artifacts, 'payment-handoff.json'), JSON.stringify({ browserOpenedAt, appStoppedAt, returnTappedAt, activities, chromeKills }, null, 2))
+  const chromeKills = chromeProcessKills(events, chromeLaunchAt)
+  const chromeProcesses = chromeProcessTimeline(events, chromeLaunchAt)
+  await Bun.write(resolve(artifacts, 'payment-handoff.json'), JSON.stringify({ chromeLaunchAt, browserOpenedAt, appStoppedAt, returnTappedAt, activities, chromeKills, chromeProcesses }, null, 2))
 }
 
 interface Target {
@@ -224,6 +226,7 @@ try {
   assert.match(await device.adb('shell', 'pm', 'path', chromePackage), /^package:/)
   chrome.packageAtLaunch = await readChromePackage()
   chrome.version = chrome.packageAtLaunch.version
+  chromeLaunchAt = Date.now()
   await device.adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW',
     '-d', `${origin}/api/payment/notice`, '-p', chromePackage)
   const port = Number(await device.adb('forward', 'tcp:0', 'localabstract:chrome_devtools_remote'))

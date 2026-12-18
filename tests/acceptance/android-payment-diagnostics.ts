@@ -64,6 +64,20 @@ export function androidChromeActivity(detail: string): string | undefined {
   return /(?:^\[|,)com\.android\.chrome\/(\.?[a-zA-Z_$][\w.$]*)(?=[,\]])/.exec(detail)?.[1]
 }
 
+// am_proc_start includes a UID before the process name. Never export the
+// remaining fields, which can contain the intent used to launch Chrome.
+export function chromeProcessTimeline(log: string, since: number) {
+  return log.split('\n').flatMap((line) => {
+    const record = /^\s*(\d+\.\d+)\s+.*?\b(am_proc_start|am_proc_died)\s*:\s*\[\d+,(\d+),([^\]]*)\]/.exec(line)
+    if (!record)
+      return []
+    const [, timestamp, event, pid, fields] = record
+    const at = Math.round(Number(timestamp) * 1000)
+    const process = fields.split(',', 2)[event === 'am_proc_start' ? 1 : 0]
+    return at >= since && process === chromePackage ? [{ at, pid: Number(pid), event }] : []
+  })
+}
+
 export function chromeProcessKills(log: string, since: number) {
   return log.split('\n').flatMap((line) => {
     const record = /^\s*(\d+\.\d+)\s+.*?\b(am_kill|lmkd|lowmemorykiller)\s*:\s*(.*)$/.exec(line)

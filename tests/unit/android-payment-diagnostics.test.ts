@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePageKind, chromePackageSnapshot, chromeProcessKills, redactCheckoutAlert } from '../acceptance/android-payment-diagnostics'
+import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePageKind, chromePackageSnapshot, chromeProcessKills, chromeProcessTimeline, redactCheckoutAlert } from '../acceptance/android-payment-diagnostics'
 
 test('keeps the sandbox payment alert actionable and redacts fixture and provider values', () => {
   expect(redactCheckoutAlert('  Your bank did not approve the payment.\n Try again. ')).toBe('Your bank did not approve the payment. Try again.')
@@ -118,4 +118,21 @@ test('returning to the restaurant requires the paid share receipt before continu
   expect(await verifyNativePaymentReturn(restaurant, receipt)).toBe(true)
   expect(reads).toBe(1)
   expect(await verifyNativePaymentReturn({ ...restaurant, placeOnScreen: false, paidReceiptOnScreen: true })).toBe(true)
+})
+
+test('traces the main Chrome process before payment without retaining intents or other applications', () => {
+  const log = `
+1769999999.999  785  920 I am_proc_died : [0,101,com.android.chrome,0,0]
+1770000000.001  785  920 I am_proc_start: [0,2274,10112,com.android.chrome,activity,https://tipami.org/payment/native#secret]
+1770000000.002  785  920 I am_proc_start: [0,1234,10112,com.android.chrome:renderer,service,private]
+1770000000.003  785  920 I am_proc_died : [0,2274,com.android.chrome,900,19]
+1770000000.004  785  920 I am_proc_died : [0,1111,org.tipami.app,900,19]
+1770000000.005  785  920 I am_proc_start: [0,8032,10112,com.android.chrome,service,private]
+1770000000.006  785  920 I am_proc_died : [0,1112,com.android.chrome.other,900,19]
+`
+  expect(chromeProcessTimeline(log, 1770000000000)).toEqual([
+    { at: 1770000000001, pid: 2274, event: 'am_proc_start' },
+    { at: 1770000000003, pid: 2274, event: 'am_proc_died' },
+    { at: 1770000000005, pid: 8032, event: 'am_proc_start' },
+  ])
 })
