@@ -1,7 +1,7 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { MerchantBoard } from '../../app/Actions/Merchant/board'
 import { strict as assert } from 'node:assert'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { generateXcodeProject, resolveXcodegen } from '@stacksjs/actions/build/ios-toolchain'
 import { prepareIosSimulatorDriver, serializeSimulatorSteps } from '@stacksjs/mobile/testing'
@@ -13,6 +13,14 @@ import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } fro
 import { groupFundingCard, waitForGroupSettlement } from './hosted-group'
 import { hostedGroup } from './ios-hosted-group'
 import { createHostedPaymentHandoffTracker } from './ios-hosted-payment-probes'
+import type { IosLaunchDriverEvent } from './ios-launch-diagnostics'
+import {
+  buildIosLaunchDiagnosis,
+  formatLaunchDiagnosisSummary,
+  instrumentLaunchDiagnostics,
+  iosLifecycleLogPredicate,
+  parseLaunchDiagnostic,
+} from './ios-launch-diagnostics'
 import { openIosDestination } from './ios-navigation'
 import type { ScrollFailureDiagnostic, SystemConsentFailureDiagnostic } from './ios-payment-accessibility'
 import {
@@ -316,16 +324,44 @@ async function writePaymentAccessibilityReport() {
     snapshots: Object.fromEntries(paymentSnapshots),
   }, null, 2))
 }
+const scriptRequests: number[] = []
+const execRequests: { name: string, receivedAt: number }[] = []
+const launchEvents: IosLaunchDriverEvent[] = []
+let noteRequestCount = 0
+let journeyNoteCount = 0
+let screenshotRequestCount = 0
+const eventLoopDelays: { observedAt: number, delayMs: number }[] = []
+const heartbeatIntervalMs = 1_000
+let lastHeartbeat = performance.now()
+const heartbeat = setInterval(() => {
+  const now = performance.now()
+  const delayMs = Math.round(now - lastHeartbeat - heartbeatIntervalMs)
+  if (delayMs >= 250)
+    eventLoopDelays.push({ observedAt: Date.now(), delayMs })
+  lastHeartbeat = now
+}, heartbeatIntervalMs)
+heartbeat.unref()
+const paymentResult = join(artifacts, 'payment.xcresult')
+
 const controller = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
   idleTimeout: 90,
   async fetch(request) {
     const url = new URL(request.url)
-    if (url.pathname === '/script')
+    if (url.pathname === '/script') {
+      scriptRequests.push(Date.now())
       return new Response(script)
+    }
     if (url.pathname === '/note') {
+      const receivedAt = Date.now()
+      noteRequestCount++
       const line = (await request.text()).trim()
+      const launchEvent = parseLaunchDiagnostic(line, receivedAt)
+      if (launchEvent)
+        launchEvents.push(launchEvent)
+      else
+        journeyNoteCount++
       if (line === 'tapid native-place-order: ok')
         submitted = true
       handoffTracker.observeNote(line)
@@ -341,8 +377,10 @@ const controller = Bun.serve({
       return new Response('ok')
     }
     if (url.pathname === '/exec') {
+      const name = url.searchParams.get('name') ?? ''
+      execRequests.push({ name, receivedAt: Date.now() })
       try {
-        await verify(url.searchParams.get('name') ?? '')
+        await verify(name)
         return new Response('ok')
       }
       catch (error) {
@@ -352,6 +390,7 @@ const controller = Bun.serve({
     }
     const snapshot = url.searchParams.get('name')
     if (url.pathname === '/save' && snapshot === 'failed-system-consent.png') {
+      screenshotRequestCount++
       await Bun.write(join(artifacts, 'failed-system-consent.png'), await request.arrayBuffer())
       return new Response('ok')
     }
@@ -385,6 +424,7 @@ try {
     ...mobile.ios,
     simulator: { output: join(artifacts, 'driver'), controlUrl: controller.url.origin },
   })
+  instrumentLaunchDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
   instrumentScrollFailureDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
   instrumentSystemConsentDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
   generateXcodeProject(await resolveXcodegen(process.cwd()), output)
@@ -400,16 +440,59 @@ try {
   await run(['xcrun', 'simctl', 'install', simulator, resolve(appPath)])
   await run([
     'xcodebuild', 'test-without-building', ...driver, '-parallel-testing-enabled', 'NO',
-    '-resultBundlePath', join(artifacts, 'payment.xcresult'),
+    '-resultBundlePath', paymentResult,
   ], 1_200_000)
   assert.deepEqual(verified, steps.flatMap(step => step.command === 'exec' ? [step.name] : []))
 }
 catch (error) {
-  if (booted)
-    await run(['xcrun', 'simctl', 'io', simulator, 'screenshot', join(artifacts, 'failed-payment.png')], 15_000).catch(console.error)
+  const failedAtMs = Date.now()
+  if (booted) {
+    const collect = async (file: string, args: string[]) => {
+      const child = Bun.spawn(args, {
+        stdout: Bun.file(join(artifacts, file)),
+        stderr: 'inherit',
+        signal: AbortSignal.timeout(30_000),
+      })
+      assert.equal(await child.exited, 0, `Could not collect ${file}`)
+    }
+    const attempts = await Promise.allSettled([
+      run(['xcrun', 'simctl', 'io', simulator, 'screenshot', join(artifacts, 'failed-payment.png')], 15_000),
+      collect('ios-simulator-lifecycle.log', [
+        'xcrun', 'simctl', 'spawn', simulator, 'log', 'show', '--last', '15m', '--style', 'compact', '--info',
+        '--predicate', iosLifecycleLogPredicate(mobile.ios.bundleId),
+      ]),
+      collect('ios-test-summary.json', ['xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', paymentResult]),
+    ])
+    for (const attempt of attempts) {
+      if (attempt.status === 'rejected')
+        console.error('iOS hosted payment diagnostics incomplete', attempt.reason)
+    }
+    const [lifecycleLogText, testSummaryJsonText] = await Promise.all([
+      readFile(join(artifacts, 'ios-simulator-lifecycle.log'), 'utf8').catch(() => ''),
+      readFile(join(artifacts, 'ios-test-summary.json'), 'utf8').catch(() => ''),
+    ])
+    const diagnosis = buildIosLaunchDiagnosis({
+      journey: group ? 'hosted-group-payment' : 'hosted-payment',
+      bundleId: mobile.ios.bundleId,
+      scriptRequestedAtMs: scriptRequests,
+      launchEvents,
+      noteRequestCount,
+      journeyNoteCount,
+      screenshotRequestCount,
+      execCheckpoints: execRequests,
+      verifiedJourneys: verified,
+      eventLoopDelays,
+      lifecycleLogText,
+      testSummaryJsonText,
+      failedAtMs,
+    })
+    await Bun.write(join(artifacts, 'ios-launch-diagnosis.json'), JSON.stringify(diagnosis, null, 2))
+    console.error(formatLaunchDiagnosisSummary(diagnosis))
+  }
   throw error
 }
 finally {
+  clearInterval(heartbeat)
   controller.stop(true)
   await handoffTracker.drain()
   if (paymentSnapshots.size > 0 || handoffTracker.summary().length > 0 || lastConsentFailure)

@@ -76,5 +76,8 @@ jobs:
           path: |
             ${{ runner.temp }}/tipami-hosted-ios-payment/payment-evidence.json
             ${{ runner.temp }}/tipami-hosted-ios-payment/payment-accessibility.json
+            ${{ runner.temp }}/tipami-hosted-ios-payment/ios-launch-diagnosis.json
+            ${{ runner.temp }}/tipami-hosted-ios-payment/ios-test-summary.json
+            ${{ runner.temp }}/tipami-hosted-ios-payment/ios-simulator-lifecycle.log
             ${{ runner.temp }}/tipami-hosted-ios-payment/failed-payment.png
           retention-days: 7

@@ -1,7 +1,7 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
-import { mkdir } from 'node:fs/promises'
+import { readFile, mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { generateXcodeProject, resolveXcodegen } from '@stacksjs/actions/build/ios-toolchain'
 import { prepareIosSimulatorDriver, serializeSimulatorSteps } from '@stacksjs/mobile/testing'
@@ -15,6 +15,14 @@ import { prepareBuyerSessionJourney } from './ios-buyer-session'
 import { prepareIosCommunity } from './ios-community'
 import { prepareCourierJourney } from './ios-courier'
 import { prepareIosGroupOrder } from './ios-group-order'
+import type { IosLaunchDriverEvent } from './ios-launch-diagnostics'
+import {
+  buildIosLaunchDiagnosis,
+  formatLaunchDiagnosisSummary,
+  instrumentLaunchDiagnostics,
+  iosLifecycleLogPredicate,
+  parseLaunchDiagnostic,
+} from './ios-launch-diagnostics'
 import { openIosDestination } from './ios-navigation'
 import { prepareIosLocalization } from './ios-localization'
 import { prepareIosOfflineCatalog } from './ios-offline-catalog'
@@ -298,6 +306,10 @@ interface ControllerTiming {
   responseReadyMs?: number
   failedMs?: number
 }
+const scriptRequests: number[] = []
+const execRequests: { name: string, receivedAt: number }[] = []
+const launchEvents: IosLaunchDriverEvent[] = []
+let journeyNoteCount = 0
 const noteRequests: ControllerTiming[] = []
 const screenshotRequests: (ControllerTiming & { name: string, savedMs?: number })[] = []
 const eventLoopDelays: { observedAt: number, delayMs: number }[] = []
@@ -357,8 +369,10 @@ const controller = Bun.serve({
   idleTimeout: 90,
   async fetch(request) {
     const url = new URL(request.url)
-    if (url.pathname === '/script')
+    if (url.pathname === '/script') {
+      scriptRequests.push(Date.now())
       return new Response(script)
+    }
     if (url.pathname === '/note') {
       const start = performance.now()
       const timing: typeof noteRequests[number] = { receivedAt: Date.now() }
@@ -366,6 +380,11 @@ const controller = Bun.serve({
       try {
         const note = (await request.text()).trim()
         timing.bodyReadMs = Math.round(performance.now() - start)
+        const launchEvent = parseLaunchDiagnostic(note, timing.receivedAt)
+        if (launchEvent)
+          launchEvents.push(launchEvent)
+        else
+          journeyNoteCount++
         tracking?.note(note)
         // XCTest already prints each note. A second stdout write can block the acknowledgement.
         const response = new Response('ok')
@@ -379,6 +398,7 @@ const controller = Bun.serve({
     }
     if (url.pathname === '/exec') {
       const name = url.searchParams.get('name') ?? ''
+      execRequests.push({ name, receivedAt: Date.now() })
       try {
         if (name === 'connect-catalog' && offline) {
           assert(!transport)
@@ -443,15 +463,10 @@ async function run(args: string[], timeout = 600_000) {
   assert.equal(await child.exited, 0, `${args.slice(0, 3).join(' ')} failed`)
 }
 
-async function captureFailedRun(simulator: string) {
+async function captureFailedRun(simulator: string, failedAtMs: number) {
   const bundleId = mobile.ios.bundleId
   // Keep launch and idle evidence even when XCTest fails before a driver assertion.
-  const predicate = [
-    `(process IN {"SpringBoard", "runningboardd", "launchd_sim"} AND eventMessage CONTAINS "${bundleId}")`,
-    '(process == "Tipami" AND (eventMessage CONTAINS[c] "animations are idle" OR eventMessage CONTAINS[c] "main run loop idle" OR eventMessage BEGINSWITH "[craft animations]"))',
-    '(process == "Tipami" AND (eventMessage BEGINSWITH "[craft hybrid] app script " OR eventMessage BEGINSWITH "[craft hybrid] nativeApp "))',
-    '(subsystem == "craft.native" AND (eventMessage BEGINSWITH "[checkout tracking]" OR eventMessage BEGINSWITH "Uncaught "))',
-  ].join(' OR ')
+  const predicate = iosLifecycleLogPredicate(bundleId)
 
   async function collect(file: string, args: string[]) {
     const child = Bun.spawn(args, {
@@ -471,6 +486,28 @@ async function captureFailedRun(simulator: string) {
     if (attempt.status === 'rejected')
       console.error('iOS diagnostics incomplete', attempt.reason)
   }
+
+  const [lifecycleLogText, testSummaryJsonText] = await Promise.all([
+    readFile(join(artifacts, 'ios-simulator-lifecycle.log'), 'utf8').catch(() => ''),
+    readFile(join(artifacts, 'ios-test-summary.json'), 'utf8').catch(() => ''),
+  ])
+  const diagnosis = buildIosLaunchDiagnosis({
+    journey: requestedJourney,
+    bundleId,
+    scriptRequestedAtMs: scriptRequests,
+    launchEvents,
+    noteRequestCount: noteRequests.length,
+    journeyNoteCount,
+    screenshotRequestCount: screenshotRequests.length,
+    execCheckpoints: execRequests,
+    verifiedJourneys: [...verified],
+    eventLoopDelays,
+    lifecycleLogText,
+    testSummaryJsonText,
+    failedAtMs,
+  })
+  await Bun.write(join(artifacts, 'ios-launch-diagnosis.json'), JSON.stringify(diagnosis, null, 2))
+  console.error(formatLaunchDiagnosisSummary(diagnosis))
 }
 
 try {
@@ -488,6 +525,7 @@ try {
     ...mobile.ios,
     simulator: { output: join(artifacts, 'driver'), controlUrl: controller.url.origin },
   })
+  instrumentLaunchDiagnostics(join(output, 'UITests', 'DriverTests.swift'))
   generateXcodeProject(await resolveXcodegen(process.cwd()), output)
   const driverArguments = [
     '-project', join(output, projectName + '.xcodeproj'),
@@ -510,11 +548,12 @@ try {
   sampleApi('complete')
 }
 catch (error) {
+  const failedAtMs = Date.now()
   sampleApi('failure')
   if (offline)
     await Bun.write(join(artifacts, 'offline-catalog.json'), JSON.stringify(offline.evidence, null, 2))
   if (device)
-    await captureFailedRun(device)
+    await captureFailedRun(device, failedAtMs)
   throw error
 }
 finally {
@@ -524,7 +563,17 @@ finally {
     await Bun.write(join(artifacts, 'restaurant-menu-recovery.json'), JSON.stringify(offline.menuEvidence, null, 2))
   if (courier)
     await Bun.write(join(artifacts, 'courier-console-requests.json'), JSON.stringify(await courier.consoleDiagnostics(), null, 2))
-  await Bun.write(join(artifacts, 'ios-controller-timing.json'), JSON.stringify({ journey: requestedJourney, noteRequests, screenshotRequests, eventLoopDelays, apiProbes }, null, 2))
+  await Bun.write(join(artifacts, 'ios-controller-timing.json'), JSON.stringify({
+    journey: requestedJourney,
+    scriptRequests,
+    execRequests,
+    launchEvents,
+    journeyNoteCount,
+    noteRequests,
+    screenshotRequests,
+    eventLoopDelays,
+    apiProbes,
+  }, null, 2))
   await Bun.write(join(artifacts, 'discover-requests.json'), JSON.stringify({
     ...catalogCounts, traffic, verified: [...verified],
     ...(orderSupport || groupOrder ? { accountTraffic: restaurantTraffic } : {}),
