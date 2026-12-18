@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { IosNoteTiming } from '../acceptance/ios-launch-diagnostics'
 import {
+  acknowledgeIosNote,
   buildIosLaunchDiagnosis,
   formatLaunchDiagnosisSummary,
   instrumentLaunchDiagnostics,
@@ -26,6 +28,11 @@ describe('iOS launch deadline diagnostics (#212)', () => {
 
       expect(instrumentLaunchDiagnostics(target)).toBe(true)
       const first = readFileSync(target, 'utf8')
+      expect(first).toContain('if path == "/note"')
+      expect(first).toContain('forHTTPHeaderField: "X-Tipami-Note-Started"')
+      expect(first).toContain('DRIVER note-completion')
+      expect(first).toContain('DRIVER note-wait')
+      expect(first).toContain('wait(for: [done], timeout: 15)')
       expect(first).toContain('private var launchAttemptCount = 0')
       expect(first).toContain('let text = "launch-diag \\(json)"')
       expect(first).toContain('XCTWaiter().wait(for: [done], timeout: 3)')
@@ -53,6 +60,27 @@ describe('iOS launch deadline diagnostics (#212)', () => {
     finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  test('progress acknowledgements retain only timing and preserve failures', async () => {
+    const started = Date.now() - 17_000
+    const notes: IosNoteTiming[] = []
+    const request = (timestamp: string) => new Request('http://localhost/note', {
+      method: 'POST', headers: { 'X-Tipami-Note-Started': timestamp }, body: ' sensitive note ',
+    })
+    const response = await acknowledgeIosNote(request(String(started)), notes, (line, receivedAt) => {
+      expect(line).toBe('sensitive note')
+      expect(receivedAt - started).toBeGreaterThanOrEqual(17_000)
+    })
+    expect(await response.text()).toBe('ok')
+    expect(notes[0]?.driverStartedAt).toBe(started)
+    expect(notes[0]?.responseReadyMs).toBeGreaterThanOrEqual(notes[0]!.bodyReadMs!)
+    await expect(acknowledgeIosNote(request('invalid timestamp'), notes, () => {
+      throw new Error('failed checkpoint')
+    })).rejects.toThrow('failed checkpoint')
+    expect(notes[1]?.failedMs).toBeDefined()
+    expect(notes[1]?.driverStartedAt).toBeUndefined()
+    expect(JSON.stringify(notes)).not.toMatch(/sensitive|invalid|checkpoint/)
   })
 
   test('parseLaunchDiagnostic keeps only allowlisted fields and rejects malformed input', () => {
@@ -253,13 +281,20 @@ describe('iOS launch deadline diagnostics (#212)', () => {
       screenshotRequestCount: 1,
       execCheckpoints: [],
       verifiedJourneys: [],
-      eventLoopDelays: [],
+      eventLoopDelays: [
+        { observedAt: t0 - 500, delayMs: 60_000 },
+        { observedAt: t0 + 11_000, delayMs: 17_000 },
+        { observedAt: t0 + 45_000, delayMs: 18_000 },
+        { observedAt: t0 + 90_000, delayMs: 35_000 },
+      ],
       testSummaryJsonText: JSON.stringify({
         result: 'Failed',
         testFailures: [{ failureText: 'DriverTests.swift:117: Asynchronous wait failed: Exceeded timeout of 15 seconds, with unfulfilled expectations: "/note".' }],
       }),
       failedAtMs: t0 + 40_000,
     })
+    expect(progressDiagnosis.maxJourneyDelayMs).toBe(13_000)
+    expect(progressDiagnosis.maxEventLoopDelayMs).toBe(60_000)
     expect(progressDiagnosis.failureCategory).toBe('driver-progress-timeout')
     expect(progressDiagnosis.bottleneckStage).toBe('controller-progress-post')
 
@@ -277,6 +312,7 @@ describe('iOS launch deadline diagnostics (#212)', () => {
       eventLoopDelays: [],
       failedAtMs: t0 + 60_000,
     })
+    expect(scriptTimeoutDiagnosis.maxJourneyDelayMs).toBeNull()
     expect(scriptTimeoutDiagnosis.failureCategory).toBe('script-fetch-timeout')
     expect(scriptTimeoutDiagnosis.bottleneckStage).toBe('before-script-fetch')
 

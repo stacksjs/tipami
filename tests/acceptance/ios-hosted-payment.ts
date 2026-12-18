@@ -13,8 +13,9 @@ import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } fro
 import { groupFundingCard, waitForGroupSettlement } from './hosted-group'
 import { hostedGroup } from './ios-hosted-group'
 import { createHostedPaymentHandoffTracker } from './ios-hosted-payment-probes'
-import type { IosLaunchDriverEvent } from './ios-launch-diagnostics'
+import type { IosLaunchDriverEvent, IosNoteTiming } from './ios-launch-diagnostics'
 import {
+  acknowledgeIosNote,
   buildIosLaunchDiagnosis,
   formatLaunchDiagnosisSummary,
   instrumentLaunchDiagnostics,
@@ -327,7 +328,7 @@ async function writePaymentAccessibilityReport() {
 const scriptRequests: number[] = []
 const execRequests: { name: string, receivedAt: number }[] = []
 const launchEvents: IosLaunchDriverEvent[] = []
-let noteRequestCount = 0
+const noteRequests: IosNoteTiming[] = []
 let journeyNoteCount = 0
 let screenshotRequestCount = 0
 const eventLoopDelays: { observedAt: number, delayMs: number }[] = []
@@ -354,27 +355,23 @@ const controller = Bun.serve({
       return new Response(script)
     }
     if (url.pathname === '/note') {
-      const receivedAt = Date.now()
-      noteRequestCount++
-      const line = (await request.text()).trim()
-      const launchEvent = parseLaunchDiagnostic(line, receivedAt)
-      if (launchEvent)
-        launchEvents.push(launchEvent)
-      else
-        journeyNoteCount++
-      if (line === 'tapid native-place-order: ok')
-        submitted = true
-      handoffTracker.observeNote(line)
-      const scrollDiag = parseScrollFailureDiagnostic(line)
-      if (scrollDiag)
-        lastScrollFailure = scrollDiag
-      const consentDiag = parseSystemConsentDiagnostic(line)
-      if (consentDiag) {
-        lastConsentFailure = consentDiag
-        await writePaymentAccessibilityReport()
-      }
-      console.log(line)
-      return new Response('ok')
+      return acknowledgeIosNote(request, noteRequests, (line, receivedAt) => {
+        const launchEvent = parseLaunchDiagnostic(line, receivedAt)
+        if (launchEvent)
+          launchEvents.push(launchEvent)
+        else
+          journeyNoteCount++
+        if (line === 'tapid native-place-order: ok')
+          submitted = true
+        handoffTracker.observeNote(line)
+        const scrollDiag = parseScrollFailureDiagnostic(line)
+        if (scrollDiag)
+          lastScrollFailure = scrollDiag
+        const consentDiag = parseSystemConsentDiagnostic(line)
+        if (consentDiag)
+          lastConsentFailure = consentDiag
+        // The final accessibility report includes consent failures even without a snapshot.
+      })
     }
     if (url.pathname === '/exec') {
       const name = url.searchParams.get('name') ?? ''
@@ -476,7 +473,8 @@ catch (error) {
       bundleId: mobile.ios.bundleId,
       scriptRequestedAtMs: scriptRequests,
       launchEvents,
-      noteRequestCount,
+      noteRequestCount: noteRequests.length,
+      noteTimings: noteRequests,
       journeyNoteCount,
       screenshotRequestCount,
       execCheckpoints: execRequests,

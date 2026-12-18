@@ -58,12 +58,46 @@ export type IosLaunchBottleneckStage
     | 'controller-progress-post'
     | 'none'
 
+export interface IosNoteTiming {
+  receivedAt: number
+  driverStartedAt?: number
+  bodyReadMs?: number
+  responseReadyMs?: number
+  failedMs?: number
+}
+
+export async function acknowledgeIosNote(
+  request: Request,
+  timings: IosNoteTiming[],
+  observe: (line: string, receivedAt: number) => void,
+): Promise<Response> {
+  const start = performance.now()
+  const timing: IosNoteTiming = { receivedAt: Date.now() }
+  timings.push(timing)
+  const timestamp = request.headers.get('X-Tipami-Note-Started')
+  if (timestamp && /^\d{13}$/.test(timestamp))
+    timing.driverStartedAt = Number(timestamp)
+  try {
+    const line = (await request.text()).trim()
+    timing.bodyReadMs = Math.round(performance.now() - start)
+    observe(line, timing.receivedAt)
+    const response = new Response('ok')
+    timing.responseReadyMs = Math.round(performance.now() - start)
+    return response
+  }
+  catch (error) {
+    timing.failedMs = Math.round(performance.now() - start)
+    throw error
+  }
+}
+
 export interface IosLaunchDiagnosisInput {
   journey: string
   bundleId: string
   scriptRequestedAtMs: number[]
   launchEvents: IosLaunchDriverEvent[]
   noteRequestCount: number
+  noteTimings?: IosNoteTiming[]
   journeyNoteCount: number
   screenshotRequestCount: number
   execCheckpoints: Array<{ name: string, receivedAt: number }>
@@ -87,12 +121,14 @@ export interface IosLaunchDiagnosis {
   scriptRequestCount: number
   firstScriptRequestedAtMs: number | null
   noteRequestCount: number
+  noteTimings?: IosNoteTiming[]
   journeyNoteCount: number
   screenshotRequestCount: number
   execCheckpointCount: number
   lastExecCheckpoint: string | null
   verifiedJourneys: string[]
   maxEventLoopDelayMs: number
+  maxJourneyDelayMs: number | null
   eventLoopDelayCount: number
   peakEventLoopDelayAtMs: number | null
   xctest: IosXcresultFailure
@@ -217,7 +253,30 @@ export function instrumentLaunchDiagnostics(driverSourcePath: string): boolean {
     '            ])',
   ].join('\n')
 
+  // Timestamp only progress posts. Report the client result after fulfilling
+  // the expectation so diagnostic output cannot delay the acknowledgement.
+  const wait = '        wait(for: [done], timeout: 15)'
+  const postAnchor = ['        URLSession.shared.dataTask(with: request) { _, _, _ in done.fulfill() }.resume()', wait].join('\n')
+  const postReplacement = [
+    '        let started = Int64((Date().timeIntervalSince1970 * 1000).rounded())',
+    '        if path == "/note" { request.setValue(String(started), forHTTPHeaderField: "X-Tipami-Note-Started") }',
+    '        URLSession.shared.dataTask(with: request) { _, response, error in',
+    '            let ended = Int64((Date().timeIntervalSince1970 * 1000).rounded())',
+    '            done.fulfill()',
+    '            if path == "/note" {',
+    '                let status = (response as? HTTPURLResponse)?.statusCode ?? 0',
+    '                let code = (error as NSError?)?.code ?? 0',
+    '                print("DRIVER note-completion started=\\(started) ended=\\(ended) status=\\(status) error=\\(code)")',
+    '            }',
+    '        }.resume()',
+    wait,
+    '        let returned = Int64((Date().timeIntervalSince1970 * 1000).rounded())',
+    '        if path == "/note" && returned - started >= 15000 {',
+    '            print("DRIVER note-wait started=\\(started) returned=\\(returned)")',
+    '        }',
+  ].join('\n')
   const updated = source
+    .replace(postAnchor, postReplacement)
     .replace(propertyAnchor, propertyAddition)
     .replace(launchAnchor, launchReplacement)
     .replace(terminateAnchor, terminateReplacement)
@@ -503,16 +562,23 @@ export function buildIosLaunchDiagnosis(input: IosLaunchDiagnosisInput): IosLaun
 
   const lifecycle = parseSimulatorLifecycleLog(input.lifecycleLogText ?? '', input.bundleId, windowStartMs)
 
+  const firstScriptRequestedAtMs = input.scriptRequestedAtMs[0] ?? null
+  let maxJourneyDelayMs = firstScriptRequestedAtMs === null ? null : 0
   let maxEventLoopDelayMs = 0
   let peakEventLoopDelayAtMs: number | null = null
   for (const sample of input.eventLoopDelays) {
+    // A delayed heartbeat may straddle script fetch or diagnostic collection.
+    if (firstScriptRequestedAtMs !== null) {
+      const start = Math.max(firstScriptRequestedAtMs, sample.observedAt - sample.delayMs)
+      const end = Math.min(sample.observedAt, input.failedAtMs)
+      maxJourneyDelayMs = Math.max(maxJourneyDelayMs ?? 0, end - start)
+    }
     if (sample.delayMs > maxEventLoopDelayMs) {
       maxEventLoopDelayMs = sample.delayMs
       peakEventLoopDelayAtMs = sample.observedAt
     }
   }
 
-  const firstScriptRequestedAtMs = input.scriptRequestedAtMs[0] ?? null
   const hasInFlightLaunch = inFlightBefore !== null
   const isLaunchFailure = xctest.isLaunchTimeout || hasInFlightLaunch
 
@@ -589,12 +655,14 @@ export function buildIosLaunchDiagnosis(input: IosLaunchDiagnosisInput): IosLaun
     scriptRequestCount: input.scriptRequestedAtMs.length,
     firstScriptRequestedAtMs,
     noteRequestCount: input.noteRequestCount,
+    noteTimings: input.noteTimings,
     journeyNoteCount: input.journeyNoteCount,
     screenshotRequestCount: input.screenshotRequestCount,
     execCheckpointCount: input.execCheckpoints.length,
     lastExecCheckpoint: input.execCheckpoints.at(-1)?.name ?? null,
     verifiedJourneys: [...input.verifiedJourneys],
     maxEventLoopDelayMs,
+    maxJourneyDelayMs,
     eventLoopDelayCount: input.eventLoopDelays.length,
     peakEventLoopDelayAtMs,
     xctest,
@@ -621,6 +689,7 @@ export function formatLaunchDiagnosisSummary(diagnosis: IosLaunchDiagnosis): str
     `attempt=${diagnosis.launchAttempt}`,
     `completedLaunches=${diagnosis.completedLaunchCount}`,
     `journeyNotes=${diagnosis.journeyNoteCount}`,
+    `maxJourneyDelayMs=${diagnosis.maxJourneyDelayMs ?? 'unknown'}`,
     `maxEventLoopDelayMs=${diagnosis.maxEventLoopDelayMs}`,
   ]
   if (diagnosis.stagesMs.springBoardToRunningBoardMs !== null)

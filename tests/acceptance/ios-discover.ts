@@ -15,8 +15,9 @@ import { prepareBuyerSessionJourney } from './ios-buyer-session'
 import { prepareIosCommunity } from './ios-community'
 import { prepareCourierJourney } from './ios-courier'
 import { prepareIosGroupOrder } from './ios-group-order'
-import type { IosLaunchDriverEvent } from './ios-launch-diagnostics'
+import type { IosLaunchDriverEvent, IosNoteTiming } from './ios-launch-diagnostics'
 import {
+  acknowledgeIosNote,
   buildIosLaunchDiagnosis,
   formatLaunchDiagnosisSummary,
   instrumentLaunchDiagnostics,
@@ -310,7 +311,7 @@ const scriptRequests: number[] = []
 const execRequests: { name: string, receivedAt: number }[] = []
 const launchEvents: IosLaunchDriverEvent[] = []
 let journeyNoteCount = 0
-const noteRequests: ControllerTiming[] = []
+const noteRequests: IosNoteTiming[] = []
 const screenshotRequests: (ControllerTiming & { name: string, savedMs?: number })[] = []
 const eventLoopDelays: { observedAt: number, delayMs: number }[] = []
 const heartbeatIntervalMs = 1_000
@@ -374,27 +375,14 @@ const controller = Bun.serve({
       return new Response(script)
     }
     if (url.pathname === '/note') {
-      const start = performance.now()
-      const timing: typeof noteRequests[number] = { receivedAt: Date.now() }
-      noteRequests.push(timing)
-      try {
-        const note = (await request.text()).trim()
-        timing.bodyReadMs = Math.round(performance.now() - start)
-        const launchEvent = parseLaunchDiagnostic(note, timing.receivedAt)
+      return acknowledgeIosNote(request, noteRequests, (line, receivedAt) => {
+        const launchEvent = parseLaunchDiagnostic(line, receivedAt)
         if (launchEvent)
           launchEvents.push(launchEvent)
         else
           journeyNoteCount++
-        tracking?.note(note)
-        // XCTest already prints each note. A second stdout write can block the acknowledgement.
-        const response = new Response('ok')
-        timing.responseReadyMs = Math.round(performance.now() - start)
-        return response
-      }
-      catch (error) {
-        timing.failedMs = Math.round(performance.now() - start)
-        throw error
-      }
+        tracking?.note(line)
+      })
     }
     if (url.pathname === '/exec') {
       const name = url.searchParams.get('name') ?? ''
@@ -497,6 +485,7 @@ async function captureFailedRun(simulator: string, failedAtMs: number) {
     scriptRequestedAtMs: scriptRequests,
     launchEvents,
     noteRequestCount: noteRequests.length,
+    noteTimings: noteRequests,
     journeyNoteCount,
     screenshotRequestCount: screenshotRequests.length,
     execCheckpoints: execRequests,
