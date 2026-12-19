@@ -180,8 +180,12 @@ async function verifyOverviewRefresh(cdp: Cdp) {
       reads.push(request.signal)
       if (reads.length === 1)
         return new Promise(resolve => { window.releaseOverview = () => resolve(Response.json({ data: { ...window.liveCounts, deliveryIssues: 99 } })) })
-      if (reads.length === 4)
-        return Response.json({ data: { ...Object.fromEntries(Object.keys(window.liveCounts).map(key => [key, 0])), processing: 1 } })
+      if (reads.length === 4) {
+        const counts = Object.fromEntries(Object.keys(window.liveCounts).map(key => [key, 0]))
+        return new Promise(resolve => {
+          window.clearLastItem = () => resolve(Response.json({ data: { ...counts, processing: 1 } }))
+        })
+      }
       return Response.json({ data: { ...window.liveCounts, deliveryIssues: reads.length } })
     }
     document.querySelector('[data-work=deliveryIssues]').focus()
@@ -201,11 +205,15 @@ async function verifyOverviewRefresh(cdp: Cdp) {
   assert.equal(await cdp.evaluate(`document.querySelector('${count}')?.innerText`), '2')
   await click(cdp, toggle)
   await waitFor(() => cdp.evaluate(`document.querySelector('${count}')?.innerText === '3'`), 5000)
+  // Resume automatic updates and hold the response until the operator focuses the link.
+  await click(cdp, toggle)
+  await waitFor(() => cdp.evaluate(`!document.querySelector('${toggle}').checked`), 5000)
   await click(cdp, '#marketplace-hide-empty')
+  await click(cdp, toggle)
+  await waitFor(() => cdp.evaluate('typeof window.clearLastItem === "function"'), 5000, { label: 'Resuming requests new counts' })
   await cdp.evaluate("document.querySelector('[data-work=deliveryIssues]').focus()")
   assert.equal(await cdp.evaluate('document.activeElement.dataset.work'), 'deliveryIssues')
-  await cdp.evaluate('window.setOverviewVisibility("hidden")')
-  await cdp.evaluate('window.setOverviewVisibility("visible")')
+  await cdp.evaluate('window.clearLastItem()')
   await waitFor(() => cdp.evaluate(`document.querySelector('section[aria-labelledby=marketplace-overview] > a span')?.innerText === '1'
     && window.overviewReads.length === 4`), 5000, { label: 'Filtered overview received the next counts' })
   assert.equal(await cdp.evaluate('document.activeElement.dataset.work'), 'deliveryIssues')
