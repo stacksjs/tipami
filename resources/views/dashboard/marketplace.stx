@@ -101,6 +101,9 @@ export const operationLabels = {
   transferUnconfirmed: t('marketplace.transfer_unconfirmed'),
   retryRefund: t('marketplace.retry_refund'),
   retryRefundConfirm: t('marketplace.retry_refund_confirm'),
+  dineBill: t('dine_refunds.bill'),
+  dineTable: t('kitchen.table'),
+  dineShare: t('dine_refunds.share'),
   recheckDineRefund: t('dine_refunds.recheck'),
   recheckDineRefundConfirm: t('dine_refunds.recheck_confirm'),
   dineRefundReasons: {
@@ -911,9 +914,9 @@ defineClientPayload({ operationLabels, showListingConnect })
             <div class="flex flex-wrap gap-3 items-start justify-between">
               <div class="min-w-0">
                 <h4 class="font-semibold text-gray-900 dark:text-white">{{ supportCategory(issue.category) }}</h4>
-                <a :if="supportOrderFilter() === null" :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }} -ml-2 break-words">{{ supportOrder(issue) }}</a>
+                <a :if="supportOrderFilter() === null" :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }} -ml-2 break-words">{{ orderLabel(issue) }}</a>
                 <p :if="supportOrderFilter() !== null || issue.createdAt" class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">
-                  <span :if="supportOrderFilter() !== null">{{ supportOrder(issue) }}</span>
+                  <span :if="supportOrderFilter() !== null">{{ orderLabel(issue) }}</span>
                   <span :if="supportOrderFilter() !== null && issue.createdAt" aria-hidden="true"> · </span>
                   <time :if="issue.createdAt" :datetime="issue.createdAt">{{ issueTime(issue.createdAt) }}</time>
                 </p>
@@ -1004,8 +1007,8 @@ defineClientPayload({ operationLabels, showListingConnect })
       <ul class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
         <li :for="issue in recentSupportResolutions()" :key="issue.id" x-cloak class="flex flex-wrap gap-2 items-start justify-between py-3 text-sm">
           <div class="min-w-0 break-words">
-            <a :if="supportOrderFilter() === null" :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }} -ml-2">{{ supportOrder(issue) }}</a>
-            <p :else class="font-medium text-gray-900 dark:text-white">{{ supportOrder(issue) }}</p>
+            <a :if="supportOrderFilter() === null" :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }} -ml-2">{{ orderLabel(issue) }}</a>
+            <p :else class="font-medium text-gray-900 dark:text-white">{{ orderLabel(issue) }}</p>
             <p class="text-gray-600 dark:text-gray-300">{{ supportCategory(issue.category) }}<time :if="issue.resolvedAt" :datetime="issue.resolvedAt"> · {{ issueTime(issue.resolvedAt) }}</time></p>
             <p :if="issue.status === 'refund_superseded' && issue.description" class="mt-1 text-gray-600 dark:text-gray-300">{{ issue.description }}</p>
           </div>
@@ -1027,8 +1030,8 @@ defineClientPayload({ operationLabels, showListingConnect })
       <ul class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
         <li :for="issue in historicalSupportIssues()" x-cloak class="flex flex-wrap gap-2 items-start justify-between py-3 text-sm">
           <div class="min-w-0 break-words">
-            <a :if="supportOrderFilter() === null" :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }} -ml-2">{{ supportOrder(issue) }}</a>
-            <p :else class="font-medium text-gray-900 dark:text-white">{{ supportOrder(issue) }}</p>
+            <a :if="supportOrderFilter() === null" :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }} -ml-2">{{ orderLabel(issue) }}</a>
+            <p :else class="font-medium text-gray-900 dark:text-white">{{ orderLabel(issue) }}</p>
             <p class="text-gray-600 dark:text-gray-300">{{ supportCategory(issue.category) }}<time :if="issue.createdAt" :datetime="issue.createdAt"> · {{ issueTime(issue.createdAt) }}</time></p>
           </div>
           <p class="font-medium tabular-nums">{{ amount(issue.approvedCents, issue.currency) }}</p>
@@ -1992,7 +1995,7 @@ function askReviewDecision(flag: ReviewFlagRecord, decision: 'dismiss' | 'hide_r
   })
 }
 
-function supportOrder(issue: SupportIssue): string {
+function orderLabel(issue: Pick<PaymentCheck, 'orderId' | 'businessName'>): string {
   const order = labels.orderReference.replace('{id}', String(issue.orderId))
   return issue.businessName ? `${order} · ${issue.businessName}` : order
 }
@@ -2050,7 +2053,7 @@ function askReimburse(issue: SupportIssue, method: 'wallet_credit' | 'external_t
     },
     title: method === 'wallet_credit' ? copy.reimburseWallet : copy.reimburseExternal,
     label: method === 'wallet_credit' ? copy.reimburseWallet : copy.reimburseExternal,
-    description: `${supportOrder(issue)}. ${method === 'wallet_credit'
+    description: `${orderLabel(issue)}. ${method === 'wallet_credit'
       ? copy.reimburseWalletConfirm.replace('{amount}', formattedAmount)
       : copy.reimburseExternalConfirm.replace('{amount}', formattedAmount).replace('{reference}', reference)}`,
   })
@@ -2096,7 +2099,7 @@ function askSupport(issue: SupportIssue, decision: 'approve_refund' | 'approve_c
     body: decision === 'recheck' ? undefined : { decision },
     title: action.title,
     label: action.title,
-    description: `${supportOrder(issue)}. ${action.description}`,
+    description: `${orderLabel(issue)}. ${action.description}`,
     danger: decision === 'reject',
   })
 }
@@ -2405,7 +2408,7 @@ function askRetry(issue: DeliveryIssue) {
     body: issue.canReopen ? { confirmation, priorRetryId: issue.retryId } : { confirmation },
     title: label + '?',
     label,
-    description,
+    description: `${orderLabel(issue)}. ${description}`,
   })
 }
 
@@ -2417,7 +2420,7 @@ function askCancellation(issue: DeliveryIssue, paymentOnly = false) {
     path: `/api/admin/delivery-issues/${issue.stopId}/${action}`,
     title: label + '?',
     label,
-    description: paymentOnly ? labels.retryRefundConfirm : labels.cancelDeliveryConfirm,
+    description: `${orderLabel(issue)}. ${paymentOnly ? labels.retryRefundConfirm : labels.cancelDeliveryConfirm}`,
     danger: !paymentOnly,
   })
 }
@@ -2459,8 +2462,7 @@ function canRecheckCancellation(id: number) {
 }
 
 function askPaymentCheck(check: PaymentCheck) {
-  const reference = labels.orderReference.replace('{id}', String(check.orderId))
-  const details = [reference, check.businessName, `${labels.orderTotal}: ${amount(check.totalCents, check.currency)}`]
+  const details = [orderLabel(check), `${labels.orderTotal}: ${amount(check.totalCents, check.currency)}`]
   const evidence = cancellationRefundCheck()?.id === check.id ? verifiedCancellationRefund() : null
   if (evidence) {
     details.push(`${labels.refundOutstanding}: ${amount(cancellationRefundOutstanding(), evidence.currency)}`)
@@ -2498,20 +2500,26 @@ async function recheckDestinationPayment(orderId: number) {
 }
 
 function askDineRefundCheck(check: DineRefund) {
+  const details = [
+    check.businessName,
+    `${labels.dineBill} #${check.tabId}`,
+    `${labels.dineTable} ${check.tableName}`,
+    `${labels.dineShare} ${check.shareNumber}`,
+    amount(check.amountCents, check.currency),
+  ].join(' · ')
   mutationError.set('')
   task.set({
     path: `/api/admin/dine-refunds/${check.id}/recheck`,
     title: labels.recheckDineRefund + '?',
     label: labels.recheckDineRefund,
-    description: labels.recheckDineRefundConfirm,
+    description: `${details}. ${labels.recheckDineRefundConfirm}`,
   })
 }
 
 function askWalletTransfer(transfer: WalletTransfer) {
   if (transfer.state !== 'review')
     return
-  const reference = labels.orderReference.replace('{id}', String(transfer.orderId))
-  const details = [reference, transfer.businessName, amount(transfer.merchantCents, transfer.currency)].filter(Boolean).join(' · ')
+  const details = `${orderLabel(transfer)} · ${amount(transfer.merchantCents, transfer.currency)}`
   mutationError.set('')
   task.set({
     path: `/api/admin/wallet-transfers/${transfer.orderId}/recheck`,

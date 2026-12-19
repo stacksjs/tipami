@@ -18,7 +18,7 @@ const otherBuyer = { visitorToken: 'dinetestfixturebuyer002', userId: null }
 async function seedTable(roundStatus = 'DELIVERED') {
   const [marketId] = database.seed('markets', [factory.market()])
   const [businessId] = database.seed('businesses', [factory.business({
-    slug: 'bills-test-kitchen', market_id: marketId, is_partner: 1, offers_dine_in: 1,
+    name: 'Pier Kitchen', slug: 'bills-test-kitchen', market_id: marketId, is_partner: 1, offers_dine_in: 1,
   })])
   const code = crypto.randomUUID().replaceAll('-', '')
   const otherCode = crypto.randomUUID().replaceAll('-', '')
@@ -254,7 +254,10 @@ describe('dine-in share refunds', () => {
     assertDatabaseCount('jobs', 1)
     assertDatabaseHas('jobs', { queue: 'dine-refunds' })
     const { id: refundId } = database.connection().query<{ id: number }, []>('SELECT id FROM dine_share_refunds').get()!
-    expect(await marketplaceDineRefunds()).toMatchObject([{ id: refundId, amountCents: 1001, state: 'pending' }])
+    expect(await marketplaceDineRefunds()).toEqual([{
+      id: refundId, state: 'pending', reason: null, amountCents: 1001, currency: 'usd',
+      tabId, shareNumber: 1, businessName: 'Pier Kitchen', tableName: '1',
+    }])
     expect((await marketplaceOverview()).dineIn).toBe(1)
     expect(await dinePaymentStatus(payment!.id, buyer)).toMatchObject({ refund: { status: 'pending' } })
 

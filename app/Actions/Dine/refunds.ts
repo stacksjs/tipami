@@ -92,6 +92,18 @@ export function marketplaceDineRefundRows() {
     .where('dine_share_refunds.state', 'in', ['pending', 'review'])
 }
 
+type MarketplaceDineRefund = {
+  id: number
+  state: 'pending' | 'review'
+  reason: ReviewReason | null
+  amountCents: number
+  currency: string
+  tabId: number
+  shareNumber: number
+  businessName: string
+  tableName: string
+}
+
 export async function marketplaceDineRefunds() {
   return await marketplaceDineRefundRows()
     .select([
@@ -99,7 +111,7 @@ export async function marketplaceDineRefunds() {
       'dine_share_refunds.amount_cents as amountCents', 'dine_share_refunds.currency', 'dine_tab_shares.tab_id as tabId',
       'dine_tab_shares.share_number as shareNumber', 'businesses.name as businessName', 'tables.label as tableName',
     ])
-    .orderBy('dine_share_refunds.state', 'desc').orderBy('dine_share_refunds.id').execute()
+    .orderBy('dine_share_refunds.state', 'desc').orderBy('dine_share_refunds.id').execute() as MarketplaceDineRefund[]
 }
 
 export async function requestDineRefund(slug: string, shareId: number, userId: number) {

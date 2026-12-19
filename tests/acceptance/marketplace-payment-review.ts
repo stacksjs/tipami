@@ -540,6 +540,55 @@ try {
 
   const lookupReturn = '/marketplace?section=paymentReview&locale=nl&orderId=4321'
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: true })
+  const { identifier } = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      const request = window.fetch.bind(window);
+      window.queueWrites = [];
+      window.fetch = async (resource, options) => {
+        const path = new URL(resource instanceof Request ? resource.url : resource, location.href).pathname;
+        if (path === '/api/admin/delivery-issues')
+          return Response.json({ handovers: [], canRecover: false, data: [
+            { stopId: 41, orderId: 704, businessName: 'Pier Kitchen', type: 'pickup', canRetry: true, canCancel: true },
+            { stopId: 42, orderId: 705, businessName: 'Hill Cafe', type: 'dropoff', paymentState: 'review' },
+          ] });
+        if (path === '/api/admin/dine-refunds')
+          return Response.json({ data: [
+            { id: 81, businessName: 'Bay Bistro', tabId: 712, tableName: 'B4', shareNumber: 1, amountCents: 2000, currency: 'eur', state: 'review', reason: 'ledger' },
+            { id: 82, businessName: 'Bay Bistro', tabId: 712, tableName: 'B4', shareNumber: 2, amountCents: 1250, currency: 'eur', state: 'review', reason: 'confirmation' },
+          ] });
+        if (path.startsWith('/api/admin/delivery-issues/') || path.startsWith('/api/admin/dine-refunds/')) {
+          window.queueWrites.push(path);
+          return Response.json({}, { status: 409 });
+        }
+        return request(resource, options);
+      };
+    })()`,
+  })
+  async function dismissConfirmation(selector: string, text: string, details: string[], excluded: RegExp) {
+    await click(cdp, { selector, text })
+    await waitFor(() => hasText('dialog[open]', text), 5000)
+    const prompt = await cdp.evaluate<string>(`document.querySelector('dialog[open]').innerText`)
+    for (const detail of details)
+      assert.ok(prompt.includes(detail), `${text} must identify ${detail}`)
+    assert.doesNotMatch(prompt, excluded)
+    assert.ok(await cdp.evaluate(`document.querySelector('dialog[open]').scrollWidth <= innerWidth`))
+    await click(cdp, { selector: 'dialog[open] button', text: 'Cancel' })
+    await waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 5000)
+    assert.deepEqual(await cdp.evaluate('window.queueWrites'), [])
+  }
+  await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=deliveryIssues&locale=en` })
+  const delivery = 'section[aria-labelledby=marketplace-delivery-issues]'
+  await waitFor(() => hasText(delivery, 'Hill Cafe'), 10_000)
+  for (const action of ['Retry pickup', 'Cancel order'])
+    await dismissConfirmation(delivery + ' button', action, ['Order #704', 'Pier Kitchen'], /Hill Cafe|#705/)
+  await dismissConfirmation(delivery + ' button', 'Check payment again', ['Order #705', 'Hill Cafe'], /Pier Kitchen|#704/)
+
+  await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=paymentReview&locale=en` })
+  await waitFor(() => hasText(review, 'Bay Bistro'), 10_000)
+  await dismissConfirmation(review + ' button', 'Check refund status', ['Bay Bistro', 'Bill #712', 'Table B4', 'Share 2', '€12.50'], /Share 1|€20/)
+  await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+  console.log('Marketplace confirms the selected delivery and the individual diner share at 320px.')
+
   await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=paymentReview&locale=nl` })
   await click(cdp, '#marketplace-cancellation-order')
   await cdp.send('Input.insertText', { text: '4321' })
