@@ -113,6 +113,16 @@ interface Storage {
   group?: NativeGroupMembership | null
 }
 
+// An unsent retry says nothing about a previous submission. Only promise
+// that no order was sent when the saved checkout also rules that out.
+export function nativePlacementFallback(error: unknown, stored: Storage | null): string {
+  if (!stored || stored.placement || stored.receipt)
+    return 'native.checkout.recovery_help'
+  if (error instanceof Error && 'requestSent' in error && error.requestSent === false)
+    return 'native.checkout.not_sent'
+  return 'checkout.could_not_place'
+}
+
 function data<T>(result: NativeResponse, fallback: string): T {
   if (!result.ok || !result.body?.data)
     throw Object.assign(new Error(result.body?.message || fallback), { code: result.body?.code })

@@ -18,7 +18,7 @@ import { createNativeApi, nativeMoney, onNativeSessionChange } from '../function
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { nativeLocalizedPath } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
-import { checkoutExtraFields, nativeCheckout, nativePaymentFor, nativeTableCode, NO_CHECKOUT_EXTRAS, openReceiptTracking, payNativeOrder, tipForPercent } from '../lib/native-checkout'
+import { checkoutExtraFields, nativeCheckout, nativePaymentFor, nativePlacementFallback, nativeTableCode, NO_CHECKOUT_EXTRAS, openReceiptTracking, payNativeOrder, tipForPercent } from '../lib/native-checkout'
 import { clockLabel, orderDayLabel, orderSlotLabel, scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -799,7 +799,7 @@ async function place() {
       && (cause.code === 'order_closed' || cause.code === 'order_time_unavailable'))
       await refreshTimes(owner).catch(() => {})
     if (isCurrent(owner))
-      error.set(checkoutError(cause, unconfirmed ? 'native.checkout.recovery_help' : 'checkout.could_not_place'))
+      error.set(checkoutError(cause, nativePlacementFallback(cause, stored)))
   }
   finally {
     if (isCurrent(owner))

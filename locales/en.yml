@@ -93,6 +93,7 @@ native:
     kitchen_waits: "The kitchen will start after payment is confirmed."
     pay: "Pay securely"
     check_payment: "Check payment"
+    not_sent: "Your order wasn’t sent. Review the total and try again."
     recovery_help: "We haven’t confirmed your order yet. Check its status before placing another."
     check_order: "Check submitted order"
     other_address: "Use another address"

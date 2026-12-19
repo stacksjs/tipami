@@ -92,6 +92,7 @@ native:
     kitchen_waits: "Die Küche beginnt nach der Zahlungsbestätigung."
     pay: "Sicher bezahlen"
     check_payment: "Zahlung prüfen"
+    not_sent: "Deine Bestellung wurde nicht gesendet. Prüfe den Gesamtbetrag und versuche es erneut."
     recovery_help: "Wir konnten deine Bestellung noch nicht bestätigen. Prüfe den Status, bevor du erneut bestellst."
     check_order: "Bestellung prüfen"
     other_address: "Andere Adresse verwenden"

@@ -92,6 +92,7 @@ native:
     kitchen_waits: "De keuken begint zodra de betaling is bevestigd."
     pay: "Veilig betalen"
     check_payment: "Betaling controleren"
+    not_sent: "Je bestelling is niet verstuurd. Controleer het totaal en probeer het opnieuw."
     recovery_help: "We hebben je bestelling nog niet kunnen bevestigen. Controleer de status voordat je opnieuw bestelt."
     check_order: "Verzonden bestelling controleren"
     other_address: "Ander adres gebruiken"

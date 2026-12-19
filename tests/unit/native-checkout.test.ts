@@ -2,7 +2,7 @@ import type { NativeApi } from '../../resources/functions/native-api'
 import type { NativePlacement, NativeReceipt } from '../../resources/lib/native-checkout'
 import { expect, test } from 'bun:test'
 import { createNativeApi } from '../../resources/functions/native-api'
-import { nativeCheckout, openNativePayment, openReceiptTracking, payNativeOrder } from '../../resources/lib/native-checkout'
+import { nativeCheckout, nativePlacementFallback, openNativePayment, openReceiptTracking, payNativeOrder } from '../../resources/lib/native-checkout'
 
 const draft = {
   businessSlug: 'a-shop',
@@ -61,7 +61,10 @@ test('a failed guest security request leaves an unsent order editable and preser
     return new Response(null, { status: securityAvailable ? 503 : 404 })
   }) as typeof fetch
   try {
-    await expect(checkout.place(draft, 2600)).rejects.toMatchObject({ code: 'SECURE_SESSION_UNAVAILABLE' })
+    const unsent = await checkout.place(draft, 2600).catch(error => error)
+    expect(unsent).toMatchObject({ code: 'SECURE_SESSION_UNAVAILABLE', requestSent: false })
+    expect(nativePlacementFallback(unsent, await reopen().read())).toBe('native.checkout.not_sent')
+    expect(nativePlacementFallback(unsent, null)).toBe('native.checkout.recovery_help')
     expect(calls).toEqual(['/api/csrf'])
     expect(bounded).toBe(true)
     expect(await reopen().read()).toMatchObject({ basket, placement: null, receipt: null })
@@ -71,7 +74,9 @@ test('a failed guest security request leaves an unsent order editable and preser
     expect(attemptedKey).toBeTruthy()
     securityAvailable = false
     calls.length = 0
-    await expect(reopen().place()).rejects.toMatchObject({ code: 'SECURE_SESSION_UNAVAILABLE' })
+    const uncertain = await reopen().place().catch(error => error)
+    expect(uncertain).toMatchObject({ code: 'SECURE_SESSION_UNAVAILABLE', requestSent: false })
+    expect(nativePlacementFallback(uncertain, await reopen().read())).toBe('native.checkout.recovery_help')
     expect(calls).toEqual([`/api/orders/attempts/${attemptedKey}`, '/api/csrf'])
     expect(await reopen().read()).toMatchObject({ basket, placement: { placementKey: attemptedKey }, receipt: null })
   }
