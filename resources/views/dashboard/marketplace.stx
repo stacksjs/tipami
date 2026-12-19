@@ -95,6 +95,10 @@ export const operationLabels = {
   retryPickup: t('marketplace.retry_pickup'),
   cancelDelivery: t('marketplace.cancel_delivery'),
   cancelDeliveryConfirm: t('marketplace.cancel_delivery_confirm'),
+  orderTotal: t('marketplace.order_total'),
+  refundOutstanding: t('marketplace.stripe_refund_outstanding'),
+  refundPending: t('marketplace.stripe_refund_pending'),
+  transferUnconfirmed: t('marketplace.transfer_unconfirmed'),
   retryRefund: t('marketplace.retry_refund'),
   retryRefundConfirm: t('marketplace.retry_refund_confirm'),
   recheckDineRefund: t('dine_refunds.recheck'),
@@ -670,6 +674,8 @@ defineClientPayload({ operationLabels, showListingConnect })
             <dd>{{ amount(verifiedCancellationRefund()?.capturedCents, verifiedCancellationRefund()?.currency) }}</dd>
             <dt>{{ t('marketplace.stripe_refund_confirmed') }}</dt>
             <dd>{{ amount(verifiedCancellationRefund()?.refundedCents, verifiedCancellationRefund()?.currency) }}</dd>
+            <dt :if="verifiedCancellationRefund()?.reimbursedCents">{{ t('marketplace.refund_reimbursed') }}</dt>
+            <dd :if="verifiedCancellationRefund()?.reimbursedCents">{{ amount(verifiedCancellationRefund()?.reimbursedCents, verifiedCancellationRefund()?.currency) }}</dd>
             <dt class="font-medium">{{ t('marketplace.stripe_refund_outstanding') }}</dt>
             <dd class="font-medium">{{ amount(cancellationRefundOutstanding(), verifiedCancellationRefund()?.currency) }}</dd>
             <dt :if="verifiedCancellationRefund()?.pendingCents">{{ t('marketplace.stripe_refund_pending') }}</dt>
@@ -1399,7 +1405,7 @@ const verifiedCancellationRefund = derived(() => {
 })
 const cancellationRefundOutstanding = derived(() => {
   const data = verifiedCancellationRefund()
-  return data ? data.capturedCents - data.refundedCents : 0
+  return data ? data.capturedCents - data.refundedCents - (data.reimbursedCents ?? 0) : 0
 })
 const transferBalance = state<TransferBalance | null>(null)
 const destinationSettlements = state<DestinationSettlement[]>([])
@@ -2453,12 +2459,21 @@ function canRecheckCancellation(id: number) {
 }
 
 function askPaymentCheck(check: PaymentCheck) {
+  const reference = labels.orderReference.replace('{id}', String(check.orderId))
+  const details = [reference, check.businessName, `${labels.orderTotal}: ${amount(check.totalCents, check.currency)}`]
+  const evidence = cancellationRefundCheck()?.id === check.id ? verifiedCancellationRefund() : null
+  if (evidence) {
+    details.push(`${labels.refundOutstanding}: ${amount(cancellationRefundOutstanding(), evidence.currency)}`)
+    if (evidence.pendingCents)
+      details.push(`${labels.refundPending}: ${amount(evidence.pendingCents, evidence.currency)}`)
+  }
+  const warning = evidence?.merchantTransferUnconfirmed ? labels.transferUnconfirmed : ''
   mutationError.set('')
   task.set({
     path: `/api/admin/cancellation-payments/${check.id}/retry`,
     title: labels.retryRefund + '?',
     label: labels.retryRefund,
-    description: labels.retryRefundConfirm,
+    description: [details.filter(Boolean).join(' · ') + '.', warning, labels.retryRefundConfirm].filter(Boolean).join(' '),
   })
 }
 

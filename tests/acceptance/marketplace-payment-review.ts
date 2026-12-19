@@ -132,7 +132,7 @@ try {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const request = window.fetch.bind(window);
-      const lookup = window.paymentReviewFixture = { calls: 0, aborted: 0, destinationReads: 0, walletReads: 0, walletWrites: 0, balanceReads: 0, evidenceReads: 0, evidenceAborted: 0 };
+      const lookup = window.paymentReviewFixture = { calls: 0, aborted: 0, destinationReads: 0, walletReads: 0, walletWrites: 0, refundWrites: 0, balanceReads: 0, evidenceReads: 0, evidenceAborted: 0 };
       window.fetch = (resource, options) => {
         const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
         if (window.expiredMarketplaceSession && ['/api/admin/issues', '/api/admin/destination-settlements'].includes(url.pathname)) {
@@ -213,8 +213,15 @@ try {
             { ...shared, groupId: 13, state: 'cancelled', paidCents: 0, pendingCards: 1 },
           ] }));
         }
+        if (['/api/admin/cancellation-payments/321/retry', '/api/admin/cancellation-payments/322/retry'].includes(url.pathname)) {
+          lookup.refundWrites++;
+          return Promise.resolve(Response.json({ data: {} }));
+        }
         if (url.pathname === '/api/admin/cancellation-payments') {
-          return Promise.resolve(Response.json({ data: [{ id: 321, orderId: 654, businessName: 'Fixture Cafe', source: 'kitchen', paymentState: 'review', totalCents: 1950, currency: 'usd' }] }));
+          return Promise.resolve(Response.json({ data: [
+            { id: 321, orderId: 654, businessName: 'Fixture Cafe', source: 'kitchen', paymentState: 'review', totalCents: 1950, currency: 'usd' },
+            { id: 322, orderId: 655, businessName: 'Second Shop', source: 'checkout', paymentState: 'review', totalCents: 800, currency: 'eur' },
+          ] }));
         }
         if (url.pathname === '/api/admin/cancellation-payments/321/refund-evidence') {
           lookup.evidenceReads++;
@@ -227,8 +234,9 @@ try {
           const cardUnavailable = lookup.evidenceReads === 1;
           return Promise.resolve(Response.json({ data: { state: 'verified', currency: 'usd', capturedCents: 1950,
             merchantTransferUnconfirmed: lookup.evidenceReads === 4,
-            refundedCents: lookup.evidenceReads === 4 ? 1000 : 500, pendingCents: 0,
-            retryableCents: cardUnavailable ? 0 : 950, cardUnavailable, disputed: false } }));
+            refundedCents: lookup.evidenceReads === 4 ? 1000 : 500, pendingCents: lookup.evidenceReads === 4 ? 100 : 0,
+            reimbursedCents: lookup.evidenceReads === 4 ? 250 : 0,
+            retryableCents: cardUnavailable ? 0 : lookup.evidenceReads === 4 ? 600 : 1450, cardUnavailable, disputed: false } }));
         }
         if (url.pathname !== '/api/admin/cancellation-payments/by-order/123')
           return request(resource, options);
@@ -379,6 +387,28 @@ try {
   await waitFor(() => hasText(cancellation, 'Merchant transfer unconfirmed'), 10_000)
   assert.deepEqual(await cdp.evaluate('[window.paymentReviewFixture.evidenceReads, window.paymentReviewFixture.evidenceAborted]'), [4, 1])
   console.log('Marketplace refresh rechecks the open refund evidence and cancels its superseded read.')
+
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 740, deviceScaleFactor: 1, mobile: true })
+  await click(cdp, { selector: `${cancellation} button`, text: 'Check payment again' })
+  await waitFor(() => hasText('dialog[open]', 'Check Stripe for existing refunds'), 10_000)
+  const refundDialog = await cdp.evaluate<string>(`document.querySelector('dialog[open]')?.innerText`)
+  for (const detail of ['Order #654', 'Fixture Cafe', 'Order total: $19.50', 'Refund outstanding: $7.00', 'Of that, pending at Stripe: $1.00', 'Merchant transfer unconfirmed'])
+    assert.ok(refundDialog.includes(detail), `Missing refund confirmation detail: ${detail}`)
+  assert.ok(await cdp.evaluate(`document.querySelector('dialog[open]').scrollWidth <= innerWidth`))
+  await click(cdp, { selector: 'dialog[open] button', text: 'Cancel' })
+  await waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 5000)
+  assert.ok(await hasText(cancellation, 'Reimbursed separately'))
+  assert.ok(await hasText(cancellation, '$2.50'))
+  assert.ok(await hasText(cancellation, '$7.00'))
+  await click(cdp, { selector: '[data-cancellation-id="322"] button', text: 'Check payment again' })
+  await waitFor(() => hasText('dialog[open]', 'Order #655'), 5000)
+  const otherDialog = await cdp.evaluate<string>(`document.querySelector('dialog[open]')?.innerText`)
+  assert.ok(otherDialog.includes('Second Shop') && otherDialog.includes('Order total: €8.00'))
+  assert.doesNotMatch(otherDialog, /Refund outstanding|Of that, pending at Stripe|Merchant transfer unconfirmed|Fixture Cafe/)
+  await click(cdp, { selector: 'dialog[open] button', text: 'Cancel' })
+  await waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 5000)
+  assert.equal(await cdp.evaluate('window.paymentReviewFixture.refundWrites'), 0)
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
 
   await cdp.evaluate('window.paymentReviewFixture.failDestination = true')
   await click(cdp, { selector: `${review} button`, text: 'Refresh' })
