@@ -22,7 +22,7 @@
         "@stacksjs/ts-css": "0.3.31",
         "@stacksjs/ts-svg": "^0.1.8",
         "better-dx": "^0.2.47",
-        "craft-native": "0.0.594",
+        "craft-native": "0.0.596",
         "csv-parse": "^7.0.3",
         "jsqr": "^1.4.0",
         "pmtiles": "^4.5.0",
@@ -408,7 +408,7 @@
 
     "clone": ["clone@2.1.2", "", {}, "sha512-3Pe/CF1Nn94hyhIYpjtiLhdCoEoz0DqQ+988E9gmeEdQZlojxnOb74wctFyuwWQHzqyf9X7C7MG8juUpqBJT8w=="],
 
-    "craft-native": ["craft-native@0.0.594", "", { "bin": { "craft-sdk": "dist/cli.js" } }, "sha512-ac1D413KIIItEx+p2n8o9dUWhuVDtja2Iqd8IbxyPXvaBJIzWqlyq9zUCSQ6Qxg+4RlKuBIqKRSGbQNZEIxNMQ=="],
+    "craft-native": ["craft-native@0.0.596", "", { "bin": { "craft-sdk": "dist/cli.js" } }, "sha512-MNFuGJ0m1xLs+kc+AgGUhUR2Ytyx18QAkB+UF6vUKVdSrIXPll5ecviv8/GQAtoO9W/nYX+ECyeZTnIqtSUF7w=="],
 
     "csv-parse": ["csv-parse@7.0.3", "", {}, "sha512-YFd3QM/yo17vH91L1IOZuvl09zM0zEEtdfTcOCKWcMdM++MNaQSyp09slXyFCLaPXvHstQFx/xC8myiFHSMUvw=="],
 
