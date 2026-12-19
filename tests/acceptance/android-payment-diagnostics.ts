@@ -1,5 +1,9 @@
 export const chromePackage = 'com.android.chrome'
 
+export function isChromeSetupPrompt(label: string) {
+  return ['Use without an account', 'No thanks', 'No, thanks'].includes(label)
+}
+
 /** Report only known, visible Chrome landmarks. The raw tree can contain payment details. */
 export function chromeCheckoutSurface(nodes: Array<Record<string, string>>) {
   const visible = nodes.filter((node) => {
@@ -11,6 +15,9 @@ export function chromeCheckoutSurface(nodes: Array<Record<string, string>>) {
   const labels = visible.flatMap(node => [node.text, node['content-desc']]).filter(Boolean)
     .map(label => label.replace(/\s+/g, ' ').trim())
   return {
+    setupPrompt: labels.some(isChromeSetupPrompt),
+    progressBar: visible.some(node => node.class === 'android.widget.ProgressBar'),
+    webView: visible.some(node => node.class === 'android.webkit.WebView'),
     checkoutHeading: labels.includes('Pay for your Tipami order'),
     stripeTestMode: labels.includes('Stripe test mode'),
     returnAction: labels.includes('Return to Tipami'),
@@ -64,8 +71,8 @@ export function androidChromeActivity(detail: string): string | undefined {
   return /(?:^\[|,)com\.android\.chrome\/(\.?[a-zA-Z_$][\w.$]*)(?=[,\]])/.exec(detail)?.[1]
 }
 
-// am_proc_start includes a UID before the process name. Never export the
-// remaining fields, which can contain the intent used to launch Chrome.
+// The start event has UID, process, hosting type, then potentially sensitive intent data.
+const chromeStartTypes = new Set(['activity', 'service', 'broadcast', 'content provider', 'provider', 'cached', 'pre-top-activity'])
 export function chromeProcessTimeline(log: string, since: number) {
   return log.split('\n').flatMap((line) => {
     const record = /^\s*(\d+\.\d+)\s+.*?\b(am_proc_start|am_proc_died)\s*:\s*\[\d+,(\d+),([^\]]*)\]/.exec(line)
@@ -73,8 +80,12 @@ export function chromeProcessTimeline(log: string, since: number) {
       return []
     const [, timestamp, event, pid, fields] = record
     const at = Math.round(Number(timestamp) * 1000)
-    const process = fields.split(',', 2)[event === 'am_proc_start' ? 1 : 0]
-    return at >= since && process === chromePackage ? [{ at, pid: Number(pid), event }] : []
+    const start = event === 'am_proc_start'
+    const parts = fields.split(',', 3)
+    if (at < since || parts[start ? 1 : 0] !== chromePackage)
+      return []
+    const startedBy = chromeStartTypes.has(parts[2]) ? parts[2] : 'unknown'
+    return [{ at, pid: Number(pid), event, ...(start ? { startedBy } : {}) }]
   })
 }
 

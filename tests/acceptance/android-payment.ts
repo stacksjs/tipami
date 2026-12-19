@@ -8,7 +8,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { buyerSchedule, confirmation, dish, restaurant, reviewBuyerCheckout, slug } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
-import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePackageSnapshot, chromePageKind, chromeProcessKills, chromeProcessTimeline, redactCheckoutAlert, verifyNativePaymentReturn } from './android-payment-diagnostics'
+import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePackageSnapshot, chromePageKind, chromeProcessKills, chromeProcessTimeline, isChromeSetupPrompt, redactCheckoutAlert, verifyNativePaymentReturn } from './android-payment-diagnostics'
 import { guestTotal } from './group-order-fixture'
 import { createHostedGroup, groupFundingCard, waitForGroupSettlement } from './hosted-group'
 
@@ -380,7 +380,7 @@ try {
     if (notice)
       return notice
     const prompt = (await device.uiNodes()).find(node => node.package === chromePackage
-      && ['Use without an account', 'No thanks', 'No, thanks'].includes(node.text ?? '') && node.enabled === 'true')
+      && isChromeSetupPrompt(node.text ?? '') && node.enabled === 'true')
     if (prompt)
       await device.tapNode(prompt)
     return undefined

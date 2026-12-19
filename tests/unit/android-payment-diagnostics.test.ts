@@ -32,6 +32,9 @@ test('reports visible Chrome checkout landmarks without retaining fields, hidden
     { ...node, package: 'org.tipami.app', text: 'Return to Tipami' },
     { ...node, text: 'Page unavailable: net::ERR_ADDRESS_UNREACHABLE https://tipami.org/payment/native#private' },
   ])).toEqual({
+    setupPrompt: false,
+    progressBar: false,
+    webView: false,
     checkoutHeading: true,
     stripeTestMode: true,
     returnAction: false,
@@ -39,6 +42,20 @@ test('reports visible Chrome checkout landmarks without retaining fields, hidden
     customTabToolbar: true,
     browserNetworkError: 'net::ERR_ADDRESS_UNREACHABLE',
   })
+})
+
+test('distinguishes Chrome setup, loading and visible web content without exporting the browser tree', () => {
+  const node = { package: 'com.android.chrome', bounds: '[10,20][100,200]', class: 'android.widget.Button' }
+  const setup = chromeCheckoutSurface([{ ...node, text: 'Use without an account' }])
+  expect(setup).toMatchObject({ setupPrompt: true, progressBar: false, webView: false })
+  const loading = chromeCheckoutSurface([
+    { ...node, class: 'android.widget.ProgressBar' },
+    { ...node, class: 'android.webkit.WebView', text: 'private checkout' },
+    { ...node, class: 'android.widget.EditText', text: 'No thanks' },
+    { ...node, bounds: '[0,0][0,0]', text: 'Use without an account' },
+  ])
+  expect(loading).toMatchObject({ setupPrompt: false, progressBar: true, webView: true })
+  expect(JSON.stringify(loading)).not.toContain('private')
 })
 
 test('extracts the Android activity finish reason without preserving unchecked details', () => {
@@ -128,11 +145,13 @@ test('traces the main Chrome process before payment without retaining intents or
 1770000000.003  785  920 I am_proc_died : [0,2274,com.android.chrome,900,19]
 1770000000.004  785  920 I am_proc_died : [0,1111,org.tipami.app,900,19]
 1770000000.005  785  920 I am_proc_start: [0,8032,10112,com.android.chrome,service,private]
+1770000000.007  785  920 I am_proc_start: [0,8033,10112,com.android.chrome,private,secret]
 1770000000.006  785  920 I am_proc_died : [0,1112,com.android.chrome.other,900,19]
 `
   expect(chromeProcessTimeline(log, 1770000000000)).toEqual([
-    { at: 1770000000001, pid: 2274, event: 'am_proc_start' },
+    { at: 1770000000001, pid: 2274, event: 'am_proc_start', startedBy: 'activity' },
     { at: 1770000000003, pid: 2274, event: 'am_proc_died' },
-    { at: 1770000000005, pid: 8032, event: 'am_proc_start' },
+    { at: 1770000000005, pid: 8032, event: 'am_proc_start', startedBy: 'service' },
+    { at: 1770000000007, pid: 8033, event: 'am_proc_start', startedBy: 'unknown' },
   ])
 })
