@@ -36,6 +36,8 @@ describe('iOS launch deadline diagnostics (#212)', () => {
       expect(first).toContain('private var launchAttemptCount = 0')
       expect(first).toContain('let text = "launch-diag \\(json)"')
       expect(first).toContain('XCTWaiter().wait(for: [done], timeout: 3)')
+      expect(first).toContain('override func record(_ issue: XCTIssue)')
+      expect(first).toContain('super.record(issue)')
       expect(first).toContain('app.launch()')
       expect(first).toContain('app.terminate()')
       expect(first).toContain('case "expectid":')
@@ -193,6 +195,38 @@ describe('iOS launch deadline diagnostics (#212)', () => {
       lineNumber: 130,
       failedCommand: 'expectid',
     })
+  })
+
+  test('an iOS launch timeout ends at the XCTest issue, before result collection and process exit', () => {
+    const started = Date.parse('2026-12-19T19:51:56.872Z')
+    const issue = Date.parse('2026-12-19T19:52:31.091Z')
+    const diagnosis = buildIosLaunchDiagnosis({
+      journey: 'buyer',
+      bundleId: 'org.tipami.app',
+      scriptRequestedAtMs: [started - 51_302],
+      launchEvents: [{ attempt: 2, phase: 'before', priorState: 'notRunning', timestampMs: started }],
+      noteRequestCount: 41,
+      journeyNoteCount: 37,
+      screenshotRequestCount: 0,
+      execCheckpoints: [],
+      verifiedJourneys: [],
+      eventLoopDelays: [{ observedAt: issue + 42_500, delayMs: 42_261 }],
+      lifecycleLogText: [
+        '2026-12-19 19:51:56.376 Df SpringBoard[1:2] Launch request for org.tipami.app',
+        '2026-12-19 19:51:56.386 Df runningboardd[2:3] Creating process for org.tipami.app',
+        '2026-12-19 19:52:29.000 Df CraftDriverUITests-Runner[4:5] [tipami xctest] issue attempt=1',
+        '2026-12-19 19:52:31.091 Df CraftDriverUITests-Runner[4:5] [tipami xctest] issue attempt=2',
+        '2026-12-19 19:52:34.007 Df Tipami[3:4] [craft hybrid] app script started',
+        '2026-12-19 19:52:36.000 Df CraftDriverUITests-Runner[4:5] [tipami xctest] issue attempt=2',
+      ].join('\n'),
+      testSummaryJsonText: JSON.stringify({ result: 'Failed', testFailures: [{ failureText: 'Failed to launch org.tipami.app' }] }),
+      failedAtMs: Date.parse('2026-12-19T19:53:15.865Z'),
+    })
+    expect(diagnosis.failedAtMs).toBe(issue)
+    expect(diagnosis.stagesMs.appScriptAfterFailureMs).toBe(2916)
+    expect(diagnosis.bottleneckStage).toBe('runningboard-to-app-script')
+    expect(diagnosis.maxJourneyDelayMs).toBe(0)
+    expect(diagnosis.maxEventLoopDelayMs).toBe(42_261)
   })
 
   test('buildIosLaunchDiagnosis separates initial launch deadlines, relaunch deadlines, #161 progress timeouts, script fetch timeouts, and installed journey failures', () => {

@@ -15,6 +15,7 @@ export interface IosLaunchDriverEvent {
 
 export interface IosLifecycleTimeline {
   windowStartMs: number | null
+  issueAtMs: number | null
   previousProcessExitAtMs: number | null
   springBoardLaunchAtMs: number | null
   runningBoardCreateAtMs: number | null
@@ -170,6 +171,7 @@ export function iosLifecycleLogPredicate(bundleId: string): string {
     `(process IN {"SpringBoard", "runningboardd", "launchd_sim"} AND eventMessage CONTAINS "${bundleId}")`,
     '(process == "Tipami" AND (eventMessage CONTAINS[c] "animations are idle" OR eventMessage CONTAINS[c] "main run loop idle" OR eventMessage BEGINSWITH "[craft animations]"))',
     '(process == "Tipami" AND (eventMessage BEGINSWITH "[craft hybrid] app script " OR eventMessage BEGINSWITH "[craft hybrid] nativeApp "))',
+    '(process == "CraftDriverUITests-Runner" AND eventMessage BEGINSWITH "[tipami xctest] issue attempt=")',
     '(subsystem == "craft.native" AND (eventMessage BEGINSWITH "[checkout tracking]" OR eventMessage BEGINSWITH "Uncaught "))',
   ].join(' OR ')
 }
@@ -189,6 +191,12 @@ export function instrumentLaunchDiagnostics(driverSourcePath: string): boolean {
   const propertyAddition = [
     propertyAnchor,
     '    private var launchAttemptCount = 0',
+    '',
+    // Log only the attempt. Issue descriptions can contain receipt details.
+    '    override func record(_ issue: XCTIssue) {',
+    '        NSLog("[tipami xctest] issue attempt=%ld", launchAttemptCount)',
+    '        super.record(issue)',
+    '    }',
     '',
     '    private func launchStateName(_ state: XCUIApplication.State) -> String {',
     '        switch state {',
@@ -356,9 +364,11 @@ export function parseSimulatorLifecycleLog(
   logText: string,
   bundleId: string,
   windowStartMs?: number | null,
+  launchAttempt?: number,
 ): IosLifecycleTimeline {
   const timeline: IosLifecycleTimeline = {
     windowStartMs: windowStartMs ?? null,
+    issueAtMs: null,
     previousProcessExitAtMs: null,
     springBoardLaunchAtMs: null,
     runningBoardCreateAtMs: null,
@@ -411,6 +421,12 @@ export function parseSimulatorLifecycleLog(
 
     if (launchFloorMs !== null && timestampMs < launchFloorMs)
       continue
+
+    if (processName === 'CraftDriverUITests-Runner' && launchAttempt !== undefined
+      && message === `[tipami xctest] issue attempt=${launchAttempt}` && timestampMs >= (windowStartMs ?? 0)) {
+      timeline.issueAtMs ??= timestampMs
+      continue
+    }
 
     if (processName === 'SpringBoard' && message.includes(bundleId)) {
       timeline.eventCounts.springBoard++
@@ -560,7 +576,10 @@ export function buildIosLaunchDiagnosis(input: IosLaunchDiagnosisInput): IosLaun
     ?? input.scriptRequestedAtMs[0]
     ?? null
 
-  const lifecycle = parseSimulatorLifecycleLog(input.lifecycleLogText ?? '', input.bundleId, windowStartMs)
+  const lifecycle = parseSimulatorLifecycleLog(input.lifecycleLogText ?? '', input.bundleId, windowStartMs, launchAttempt)
+  // xcodebuild can take tens of seconds to finish collecting a failed result.
+  // A launch completed during teardown did not meet the XCTest deadline.
+  const failedAtMs = Math.min(lifecycle.issueAtMs ?? input.failedAtMs, input.failedAtMs)
 
   const firstScriptRequestedAtMs = input.scriptRequestedAtMs[0] ?? null
   let maxJourneyDelayMs = firstScriptRequestedAtMs === null ? null : 0
@@ -570,7 +589,7 @@ export function buildIosLaunchDiagnosis(input: IosLaunchDiagnosisInput): IosLaun
     // A delayed heartbeat may straddle script fetch or diagnostic collection.
     if (firstScriptRequestedAtMs !== null) {
       const start = Math.max(firstScriptRequestedAtMs, sample.observedAt - sample.delayMs)
-      const end = Math.min(sample.observedAt, input.failedAtMs)
+      const end = Math.min(sample.observedAt, failedAtMs)
       maxJourneyDelayMs = Math.max(maxJourneyDelayMs ?? 0, end - start)
     }
     if (sample.delayMs > maxEventLoopDelayMs) {
@@ -606,8 +625,8 @@ export function buildIosLaunchDiagnosis(input: IosLaunchDiagnosisInput): IosLaun
   const springBoardToRunningBoardMs = diffMs(lifecycle.springBoardLaunchAtMs, lifecycle.runningBoardCreateAtMs)
   const runningBoardToAppScriptMs = diffMs(lifecycle.runningBoardCreateAtMs, lifecycle.appScriptStartedAtMs)
   const launchBeforeToAppScriptMs = diffMs(activeLaunchStartMs, lifecycle.appScriptStartedAtMs)
-  const launchBeforeToFailureMs = diffMs(activeLaunchStartMs, input.failedAtMs)
-  const appScriptAfterFailureMs = diffMs(input.failedAtMs, lifecycle.appScriptStartedAtMs)
+  const launchBeforeToFailureMs = diffMs(activeLaunchStartMs, failedAtMs)
+  const appScriptAfterFailureMs = diffMs(failedAtMs, lifecycle.appScriptStartedAtMs)
 
   let bottleneckStage: IosLaunchBottleneckStage = 'none'
   if (failureCategory === 'driver-progress-timeout') {
@@ -640,7 +659,7 @@ export function buildIosLaunchDiagnosis(input: IosLaunchDiagnosisInput): IosLaun
     }
   }
 
-  const clockOriginMs = firstScriptRequestedAtMs ?? activeLaunchStartMs ?? input.failedAtMs
+  const clockOriginMs = firstScriptRequestedAtMs ?? activeLaunchStartMs ?? failedAtMs
 
   return {
     journey: input.journey,
@@ -651,7 +670,7 @@ export function buildIosLaunchDiagnosis(input: IosLaunchDiagnosisInput): IosLaun
     completedLaunchCount: completedAttempts.size,
     inFlightLaunchAttempt: inFlightBefore?.attempt ?? null,
     clockOriginMs,
-    failedAtMs: input.failedAtMs,
+    failedAtMs,
     scriptRequestCount: input.scriptRequestedAtMs.length,
     firstScriptRequestedAtMs,
     noteRequestCount: input.noteRequestCount,
