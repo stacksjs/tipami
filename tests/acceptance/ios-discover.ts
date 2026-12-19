@@ -234,7 +234,7 @@ const transportOptions = {
     const trace: typeof restaurantTraffic[number] | undefined = route ? { route, startedAt: Date.now() } : undefined
     if (trace)
       restaurantTraffic.push(trace)
-    if (buyer?.refuse(incoming.pathname) || orderSupport?.refuse(incoming.pathname, request.method)) {
+    if (buyer?.refuse(incoming.pathname) || localization?.refuse(incoming.pathname, request.method) || orderSupport?.refuse(incoming.pathname, request.method)) {
       if (trace) {
         trace.relayStatus = 503
         trace.returnedMs = Math.round(performance.now() - startedAt)
@@ -399,6 +399,10 @@ const controller = Bun.serve({
       const name = url.searchParams.get('name') ?? ''
       execRequests.push({ name, receivedAt: Date.now() })
       try {
+        if (name === 'interrupt-guest-session' && localization) {
+          localization.interruptGuestSession()
+          return new Response('ok')
+        }
         if (name === 'connect-catalog' && offline) {
           assert(!transport)
           offline.beginColdRecovery()

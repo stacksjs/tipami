@@ -14,6 +14,8 @@ export async function prepareIosLocalization(database: Database, origin: string,
   const slotControl = `native-schedule-slot-${schedule.slot}`
   const orders: Array<{ locale: string, id: number, code: string, totalCents: number, scheduledFor: string }> = []
   let placementRequests = 0
+  let guestSession: 'available' | 'offline' | 'refused' = 'available'
+  let dutchRecoveryReads = 0
   let interruptedOrder: number | undefined
   let recoveredOrder: number | undefined
   const tracked = new Set<number>()
@@ -86,6 +88,19 @@ export async function prepareIosLocalization(database: Database, origin: string,
         { command: 'scrollto', text: copy.t('order.place_order') },
       )
     }
+    if (language === 'nl') {
+      // Lose the security request before dispatch, in contrast to the lost German receipt.
+      steps.push(
+        { command: 'exec', name: 'interrupt-guest-session' },
+        { command: 'tapexact', text: copy.t('order.place_order') },
+        { command: 'expectexact', text: copy.t('native.checkout.not_sent'), seconds: 35 },
+        { command: 'absent', text: copy.t('native.checkout.check_order') },
+        { command: 'scrollto', text: copy.t('native.checkout.review_total') },
+        { command: 'tapexact', text: copy.t('native.checkout.review_total') },
+        { command: 'expectexact', text: copy.t('native.checkout.review_title'), seconds: 35 },
+        { command: 'scrollto', text: copy.t('order.place_order') },
+      )
+    }
     steps.push(
       { command: 'tapexact', text: copy.t('order.place_order') },
       { command: 'expectexact', text: copy.t('status.pending'), seconds: 40 },
@@ -126,7 +141,19 @@ export async function prepareIosLocalization(database: Database, origin: string,
 
   return {
     steps,
+    interruptGuestSession() {
+      assert.equal(guestSession, 'available')
+      guestSession = 'offline'
+    },
+    refuse(path: string, method: string) {
+      if (guestSession !== 'offline' || method !== 'GET' || path !== '/api/csrf')
+        return false
+      guestSession = 'refused'
+      return true
+    },
     async observe(path: string, method: string, headers: Headers, response: Response) {
+      if (path.startsWith('/api/orders/attempts/') && headers.get('accept-language') === 'nl')
+        dutchRecoveryReads++
       const placing = method === 'POST' && path === '/api/orders'
       if (placing)
         placementRequests++
@@ -171,6 +198,10 @@ export async function prepareIosLocalization(database: Database, origin: string,
     verify() {
       assert.equal(placementRequests, languages.length, 'Place exactly one request per selected language, including after backgrounding')
       assert.deepEqual(orders.map(order => order.locale), [...languages], 'Place one installed pickup in each selected language')
+      if (languages.includes('nl')) {
+        assert.equal(guestSession, 'refused', 'The relay refused the guest session before order placement')
+        assert.equal(dutchRecoveryReads, 0, 'An unsent order must not trigger receipt recovery')
+      }
       if (languages.includes('de')) {
         assert(interruptedOrder, 'The relay lost the successful German placement response')
         assert.equal(recoveredOrder, interruptedOrder, 'The German receipt comes from the authorized lookup for the committed order')
