@@ -150,6 +150,7 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     { command: 'tab', text: 'Account' },
     { command: 'tab', text: 'Orders' },
     { command: 'expectid', text: 'native-orders-scroll', seconds: 40 },
+    { command: 'exec', name: 'buyer-history-pending' },
     { command: 'shot', name: 'account-read-pending' },
     { command: 'tab', text: 'Account' },
     { command: 'tapexact', text: 'Sign out' },
@@ -165,6 +166,10 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
 
   return {
     steps,
+    historyRoute(path: string, headers: Headers) {
+      if (path === historyPath)
+        return headers.has('authorization') ? 'signed-in-history' : 'guest-history'
+    },
     refuse(path: string) {
       if (!historyOffline || path !== historyPath)
         return false
@@ -190,6 +195,11 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
       }
     },
     async exec(name: string) {
+      if (name === 'buyer-history-pending') {
+        // Prove the response is held before recording the screen and signing out.
+        await waitFor(() => heldHistory, 8_000, { label: 'The installed app started a second signed-in history request' })
+        return true
+      }
       if (name === 'buyer-history-outage') {
         historyOffline = true
         return true
@@ -234,8 +244,6 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
         accountHistory = history.at(-1)
         holdNext = true
       }
-      if (name === 'account-read-pending.png')
-        await waitFor(() => heldHistory, 8_000, { label: 'The installed app started a second signed-in history request' })
     },
     verify() {
       for (const read of [guestBeforeRelaunch, guestAfterRelaunch])

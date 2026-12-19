@@ -200,7 +200,7 @@ const transportOptions = {
   idleTimeout: 90,
   async fetch(request: Request, server: Bun.Server<undefined>) {
     const incoming = new URL(request.url)
-    if (courier?.refuse(incoming.pathname) || buyer?.refuse(incoming.pathname))
+    if (courier?.refuse(incoming.pathname))
       return new Response(null, { status: 503 })
     const catalogAttempt = offline?.matchingRequest(incoming, request)
     if (catalogAttempt?.unavailable) {
@@ -228,12 +228,13 @@ const transportOptions = {
     const trackingRead = request.method === 'GET' && /^\/api\/orders\/track\/[^/]+$/.test(incoming.pathname)
     const receiptRead = request.method === 'GET' && incoming.pathname.startsWith('/api/orders/attempts/')
     const route = restaurantTrafficRoutes.get(`${request.method} ${incoming.pathname}`)
+      ?? buyer?.historyRoute(incoming.pathname, headers)
       ?? (hostRead ? 'host-basket' : undefined)
       ?? (localization && trackingRead ? 'order-tracking' : localization && receiptRead ? 'order-recovery' : undefined)
     const trace: typeof restaurantTraffic[number] | undefined = route ? { route, startedAt: Date.now() } : undefined
     if (trace)
       restaurantTraffic.push(trace)
-    if (orderSupport?.refuse(incoming.pathname, request.method)) {
+    if (buyer?.refuse(incoming.pathname) || orderSupport?.refuse(incoming.pathname, request.method)) {
       if (trace) {
         trace.relayStatus = 503
         trace.returnedMs = Math.round(performance.now() - startedAt)
@@ -582,6 +583,7 @@ finally {
   await Bun.write(join(artifacts, 'discover-requests.json'), JSON.stringify({
     ...catalogCounts, traffic, verified: [...verified],
     ...(orderSupport || groupOrder ? { accountTraffic: restaurantTraffic } : {}),
+    ...(buyer ? { buyerTraffic: restaurantTraffic } : {}),
     ...(offline ? { restaurantTraffic } : {}),
     ...(groupOrder ? { hostResume: groupOrder.resumeTiming(), shareSheet: groupOrder.shareSheetTiming() } : {}),
     ...(community ? { communityTraffic: restaurantTraffic } : {}),
