@@ -98,11 +98,14 @@ function changePath(change: OrderChangePayment): string {
  * a stale token, for example after 3-D Secure or relaunch.
  */
 async function sendPayment(url: string, body?: unknown): Promise<Response> {
-  const first = await send(url, body)
+  // Bound only Tipami requests. The buyer may still be authenticating with
+  // their bank while Stripe.js is open.
+  const post = () => send(url, body, AbortSignal.timeout(20_000))
+  const first = await post()
   if (first.status !== 403)
     return first
   await refreshCsrfCookie()
-  return await send(url, body)
+  return await post()
 }
 
 // Both setup and confirmation can return group-share state. A response

@@ -124,3 +124,60 @@ for (const lost of ['stripe', 'tipami']) {
     await browser.close()
   }
 }
+
+// A stalled confirmation must release the buyer without repeating Stripe.js.
+// Keep the transport pending until the application's own deadline expires.
+{
+  const browser = await launch({ shared: false, headless: true, viewport: { width: 320, height: 720, mobile: true } })
+  const { cdp } = browser
+  try {
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        const request = window.fetch.bind(window)
+        const transactionId = 'pi_stalledfixture'
+        window.paymentCalls = []
+        window.Stripe = () => ({
+          elements: () => ({ create: () => ({
+            mount() {}, destroy() {},
+            on(event, handler) { if (event === 'ready') queueMicrotask(handler) },
+          }) }),
+          confirmPayment() {
+            window.paymentCalls.push('submit')
+            return { paymentIntent: { id: transactionId } }
+          },
+        })
+        window.fetch = async (resource, options) => {
+          const path = new URL(resource instanceof Request ? resource.url : resource, location.href).pathname
+          if (!path.startsWith('/api/payment/')) return request(resource, options)
+          window.paymentCalls.push([path, JSON.parse(options.body)])
+          if (path === '/api/payment/native/confirm') {
+            return new Promise((resolve, reject) => {
+              options.signal?.addEventListener('abort', () => {
+                window.paymentCalls.push(options.signal.reason.name)
+                reject(options.signal.reason)
+              }, { once: true })
+            })
+          }
+          const state = window.paymentCalls.length === 1
+            ? { configured: true, clientSecret: transactionId + '_secret_fixture', publishableKey: 'pk_test_fixture' }
+            : { configured: false, paid: true, publishableKey: '' }
+          return Response.json({ data: { ...state, amountCents: 1103, currency: 'eur' } })
+        }
+      })()`,
+    })
+    const token = 'stalled.' + 'a'.repeat(43)
+    await cdp.send('Page.navigate', { url: origin + '/payment/native#' + token })
+    await click(cdp, '[data-payment-order] button.storefront-cta:enabled')
+    await waitFor(() => cdp.evaluate("document.body.innerText.includes('Paid, in test mode')"), 25_000, { label: 'Verified the original payment after a stalled confirmation' })
+    assert.deepEqual(await cdp.evaluate('window.paymentCalls'), [
+      ['/api/payment/native/intent', { token }],
+      'submit',
+      ['/api/payment/native/confirm', { token, transactionId: 'pi_stalledfixture' }],
+      'TimeoutError',
+      ['/api/payment/native/intent', { token, confirmationStatus: 'transport' }],
+    ])
+  }
+  finally {
+    await browser.close()
+  }
+}

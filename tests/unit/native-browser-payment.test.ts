@@ -243,12 +243,14 @@ test('refreshes a missing or stale CSRF cookie on native browser payment confirm
   const token = 'scoped-csrf-fixture'
   const nativeAttempt = 'abcdef1234567890abcdef1234567890'
   const calls: Array<{ path: string, csrf: string }> = []
+  const signals: Array<AbortSignal | null | undefined> = []
   const doc = { cookie: 'X-CSRF-Token=stale' }
   const confirmPayment = mock(async () => ({ paymentIntent: { id: 'pi_ioscsrf123' } }))
   const request = mock(async (path: string, init?: RequestInit) => {
     const headers = (init?.headers ?? {}) as Record<string, string>
     const csrf = headers['x-csrf-token'] ?? ''
     calls.push({ path, csrf })
+    signals.push(init?.signal)
     if (path === '/api/csrf') {
       doc.cookie = 'X-CSRF-Token=fresh64token'
       return new Response(null, { status: 204 })
@@ -293,6 +295,9 @@ test('refreshes a missing or stale CSRF cookie on native browser payment confirm
       { path: '/api/csrf', csrf: '' },
       { path: '/api/payment/native/intent', csrf: 'fresh64token' },
     ])
+    expect(signals).toHaveLength(5)
+    for (const signal of signals)
+      expect(signal).toBeInstanceOf(AbortSignal)
   }
   finally {
     for (const name of Object.keys(globals)) {

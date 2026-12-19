@@ -25,7 +25,8 @@ let csrfRefresh: Promise<string> | undefined
 
 /** Shared by simultaneous writes and by payment resuming in a system browser. */
 export function refreshCsrfCookie(): Promise<string> {
-  csrfRefresh ??= fetch('/api/csrf', { credentials: 'same-origin', cache: 'no-store' })
+  // A stalled shared refresh would otherwise block every subsequent write.
+  csrfRefresh ??= fetch('/api/csrf', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(20_000) })
     .then((response) => {
       const token = csrfToken()
       if (!response.ok || !token)
