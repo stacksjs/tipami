@@ -1750,6 +1750,7 @@ checkout:
   attempt_conflict: "Dieser Bestellversuch gehört zu einem anderen Warenkorb oder Konto. Prüfe zuerst deine Bestellungen."
   attempt_not_found: "Für diesen Bestellversuch wurde keine bestätigte Bestellung gefunden."
   view_orders: "Deine Bestellungen ansehen"
+  payment_form_unavailable: "Das Zahlungsformular konnte nicht geladen werden. Versuche es erneut."
   payment_retry_message: "Die Zahlung konnte nicht überprüft werden. Versuche es erneut."
   when: "Wann möchtest du deine Bestellung?"
   checking_times: "Verfügbare Zeiten werden geprüft…"

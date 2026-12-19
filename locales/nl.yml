@@ -1750,6 +1750,7 @@ checkout:
   attempt_conflict: "Deze bestelpoging hoort bij een andere winkelmand of klant. Controleer eerst je bestellingen."
   attempt_not_found: "Er is geen bevestigde bestelling gevonden voor deze poging."
   view_orders: "Bekijk je bestellingen"
+  payment_form_unavailable: "Het betaalformulier kon niet worden geladen. Probeer het opnieuw."
   payment_retry_message: "De betaling kon niet worden gecontroleerd. Probeer het opnieuw."
   when: "Wanneer wil je je bestelling?"
   checking_times: "Beschikbare tijden worden opgehaald…"

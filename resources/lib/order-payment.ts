@@ -17,6 +17,7 @@ type StripeClient = {
 type StripeFactory = (publishableKey: string) => StripeClient
 
 const stripeGlobal = globalThis as typeof globalThis & { Stripe?: StripeFactory }
+const stripeSetupTimeoutMs = 20_000
 let stripeRequest: Promise<StripeFactory> | undefined
 
 function loadStripe(): Promise<StripeFactory> {
@@ -26,8 +27,20 @@ function loadStripe(): Promise<StripeFactory> {
   stripeRequest ??= new Promise<StripeFactory>((resolve, reject) => {
     const script = document.createElement('script')
     script.src = 'https://js.stripe.com/v3/'
-    script.onload = () => stripeGlobal.Stripe ? resolve(stripeGlobal.Stripe) : reject(new Error('Stripe did not initialize'))
-    script.onerror = () => reject(new Error('Stripe could not load'))
+    const timer = setTimeout(() => finish(new Error('Stripe load timed out')), stripeSetupTimeoutMs)
+    function finish(error?: Error) {
+      clearTimeout(timer)
+      script.onload = null
+      script.onerror = null
+      if (error || !stripeGlobal.Stripe) {
+        script.remove()
+        reject(error ?? new Error('Stripe did not initialize'))
+        return
+      }
+      resolve(stripeGlobal.Stripe)
+    }
+    script.onload = () => finish()
+    script.onerror = () => finish(new Error('Stripe could not load'))
     document.head.append(script)
   }).catch((error) => {
     stripeRequest = undefined
@@ -330,18 +343,38 @@ export async function mountOrderPayment(
       ? ['apple_pay', 'google_pay', 'card']
       : ['card', 'apple_pay', 'google_pay'],
   })
-  element.on('ready', () => { if (isCurrent()) onReady() })
-  element.on('loaderror', () => { if (isCurrent()) onLoadError() })
+  let destroyed = false
+  const timer = setTimeout(loadFailed, stripeSetupTimeoutMs)
+  function destroy() {
+    if (destroyed)
+      return
+    destroyed = true
+    clearTimeout(timer)
+    element.destroy()
+  }
+  function loadFailed() {
+    if (destroyed)
+      return
+    destroy()
+    if (isCurrent())
+      onLoadError()
+  }
+  element.on('ready', () => {
+    clearTimeout(timer)
+    if (!destroyed && isCurrent())
+      onReady()
+  })
+  element.on('loaderror', loadFailed)
   try {
     element.mount(target)
   }
   catch (error) {
-    element.destroy()
+    destroy()
     throw error
   }
 
   return {
-    destroy: () => element.destroy(),
+    destroy,
     async confirm(): Promise<OrderPaymentConfirmation> {
       const recheck = () => typeof subject !== 'number' && ('nativeToken' in subject || 'groupCode' in subject)
         ? recheckBoundPayment(subject)

@@ -181,3 +181,70 @@ for (const lost of ['stripe', 'tipami']) {
     await browser.close()
   }
 }
+
+// A stalled Stripe script and a silent Payment Element must each leave the
+// original order retryable. A late ready event cannot enable the next form.
+{
+  const browser = await launch({ shared: false, headless: true, viewport: { width: 320, height: 720, mobile: true } })
+  const { cdp } = browser
+  try {
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        const request = window.fetch.bind(window)
+        const append = document.head?.append ?? Element.prototype.append
+        const fixture = window.setupFixture = { scripts: [], elements: [], calls: [] }
+        HTMLHeadElement.prototype.append = function (...nodes) {
+          const script = nodes[0]
+          if (script?.src !== 'https://js.stripe.com/v3/') return append.apply(this, nodes)
+          script.type = 'application/json'
+          append.apply(this, nodes)
+          fixture.scripts.push(script)
+          if (fixture.scripts.length === 1) return
+          window.Stripe = () => ({
+            elements: () => ({ create() {
+              const element = {
+                on(event, handler) { this[event] = handler },
+                mount() {},
+                destroy() { this.destroyed = true },
+              }
+              fixture.elements.push(element)
+              return element
+            } }),
+            confirmPayment() { fixture.calls.push('unexpected submission') },
+          })
+          script.dispatchEvent(new Event('load'))
+        }
+        window.fetch = async (resource, options) => {
+          const path = new URL(resource instanceof Request ? resource.url : resource, location.href).pathname
+          if (!path.startsWith('/api/payment/')) return request(resource, options)
+          fixture.calls.push([path, JSON.parse(options.body)])
+          return Response.json({ data: { configured: true, clientSecret: 'pi_setup_secret_fixture',
+            publishableKey: 'pk_test_fixture', amountCents: 1103, currency: 'eur' } })
+        }
+      })()`,
+    })
+    const token = 'setup.' + 'b'.repeat(43)
+    const retryButton = '[data-payment-order] [role="alert"] + button'
+    const payButton = '[data-payment-order] button.storefront-cta'
+    await cdp.send('Page.navigate', { url: origin + '/payment/native#' + token })
+    for (const stage of ['script', 'element']) {
+      await waitFor(() => cdp.evaluate(`document.querySelector('${retryButton}')?.getClientRects().length`), 25_000, { label: 'Retry after stalled Stripe ' + stage })
+      assert.ok(await cdp.evaluate(`document.body.innerText.includes('The payment form could not load')`))
+      assert.ok(await cdp.evaluate(`document.querySelector('${payButton}').disabled`))
+      assert.ok(await cdp.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+      await click(cdp, retryButton)
+      await waitFor(() => cdp.evaluate(`window.setupFixture.elements.length === ${stage === 'script' ? 1 : 2}`), 5000)
+    }
+    assert.equal(await cdp.evaluate('window.setupFixture.scripts[0].isConnected'), false)
+    assert.equal(await cdp.evaluate('window.setupFixture.elements[0].destroyed'), true)
+    await cdp.evaluate('window.setupFixture.elements[0].ready()')
+    assert.ok(await cdp.evaluate(`document.querySelector('${payButton}').disabled`))
+    await cdp.evaluate('window.setupFixture.elements[1].ready()')
+    await waitFor(() => cdp.evaluate(`!document.querySelector('${payButton}').disabled`), 5000)
+    const lookup = ['/api/payment/native/intent', { token }]
+    assert.deepEqual(await cdp.evaluate('window.setupFixture.calls'), [lookup, lookup, lookup])
+  }
+  finally {
+    await browser.close()
+  }
+}
