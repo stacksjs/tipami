@@ -1195,6 +1195,7 @@ marketplace:
     overview: Overzicht
     open_work: Openstaande taken
     updated: Bijgewerkt
+    hide_empty: Lege wachtrijen verbergen
     auto_refresh: Elke 30 seconden automatisch vernieuwen
     deliveryIssues: Onderbroken bezorgingen
     orderSupport: Te beoordelen klantmeldingen

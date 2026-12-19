@@ -54,14 +54,24 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
   await refresh()
   await waitFor(() => cdp.evaluate(`document.querySelector('[data-work=paymentReview] strong')?.innerText === '1'
     && !document.querySelector('${panel}').innerText.includes('No open items in these queues.')`), 10_000, { label: 'Cancellations alone keep the work queue open' })
+  const hideEmpty = '#marketplace-hide-empty'
+  const visibleWork = () => cdp.evaluate<string[]>(`[...document.querySelectorAll('[data-work]')].filter(link => link.offsetWidth).map(link => link.dataset.work)`)
+  assert.equal(await cdp.evaluate(`document.querySelector('${hideEmpty}')?.checked`), false)
+  await click(cdp, hideEmpty)
+  await waitFor(async () => (await visibleWork()).length === 1, 5000)
+  assert.deepEqual(await visibleWork(), ['paymentReview'])
   await cdp.evaluate('window.cancellations = 0; window.groups = 1')
   await refresh()
   await waitFor(() => cdp.evaluate(`document.querySelector('[data-work=groups] strong')?.innerText === '1'
     && !document.querySelector('${panel}').innerText.includes('No open items in these queues.')`), 10_000, { label: 'A group alone keeps the work queue open' })
+  assert.deepEqual(await visibleWork(), ['groups'])
   await cdp.evaluate('window.groups = 0')
   await refresh()
   await waitFor(() => cdp.evaluate(`document.querySelector('${panel}')?.innerText.includes('No open items in these queues.')
-    && document.querySelectorAll('[data-work] strong').length === 10
+    && document.querySelector('${hideEmpty}')?.checked`), 10_000, { label: 'Filtered queues show the empty state' })
+  assert.deepEqual(await visibleWork(), [])
+  await click(cdp, hideEmpty)
+  await waitFor(() => cdp.evaluate(`document.querySelectorAll('[data-work] strong').length === 10
     && [...document.querySelectorAll('[data-work] strong')].every(el => el.innerText === '0')
     && !document.querySelector('${panel} > a')`), 10_000, { label: 'Refresh clears completed work and processing refunds' })
   await verifyOverviewRefresh(cdp)
@@ -107,6 +117,12 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
       const rect = label?.getBoundingClientRect()
       return rect?.height >= 44 && rect.left >= 0 && rect.right <= innerWidth && label.innerText.includes('30')
     })()`), locale + ' refresh toggle fits and states the cadence')
+    const filterLabel = locale === 'de' ? 'Leere Warteschlangen ausblenden' : 'Lege wachtrijen verbergen'
+    assert.ok(await cdp.evaluate(`(() => {
+      const label = document.querySelector('#marketplace-hide-empty')?.closest('label')
+      const rect = label?.getBoundingClientRect()
+      return rect?.height >= 44 && rect.left >= 0 && rect.right <= innerWidth && label.innerText.trim() === ${JSON.stringify(filterLabel)}
+    })()`), locale + ' queue filter fits and has a localized label')
     assert.ok(await cdp.evaluate(`[...document.querySelectorAll('[data-work]')].every(link => {
       const rect = link.getBoundingClientRect();
       const name = link.querySelector('span');
@@ -164,6 +180,8 @@ async function verifyOverviewRefresh(cdp: Cdp) {
       reads.push(request.signal)
       if (reads.length === 1)
         return new Promise(resolve => { window.releaseOverview = () => resolve(Response.json({ data: { ...window.liveCounts, deliveryIssues: 99 } })) })
+      if (reads.length === 4)
+        return Response.json({ data: { ...Object.fromEntries(Object.keys(window.liveCounts).map(key => [key, 0])), processing: 1 } })
       return Response.json({ data: { ...window.liveCounts, deliveryIssues: reads.length } })
     }
     document.querySelector('[data-work=deliveryIssues]').focus()
@@ -183,6 +201,19 @@ async function verifyOverviewRefresh(cdp: Cdp) {
   assert.equal(await cdp.evaluate(`document.querySelector('${count}')?.innerText`), '2')
   await click(cdp, toggle)
   await waitFor(() => cdp.evaluate(`document.querySelector('${count}')?.innerText === '3'`), 5000)
+  await click(cdp, '#marketplace-hide-empty')
+  await cdp.evaluate("document.querySelector('[data-work=deliveryIssues]').focus()")
+  assert.equal(await cdp.evaluate('document.activeElement.dataset.work'), 'deliveryIssues')
+  await cdp.evaluate('window.setOverviewVisibility("hidden")')
+  await cdp.evaluate('window.setOverviewVisibility("visible")')
+  await waitFor(() => cdp.evaluate(`document.querySelector('section[aria-labelledby=marketplace-overview] > a span')?.innerText === '1'
+    && window.overviewReads.length === 4`), 5000, { label: 'Filtered overview received the next counts' })
+  assert.equal(await cdp.evaluate('document.activeElement.dataset.work'), 'deliveryIssues')
+  assert.equal(await cdp.evaluate(`document.querySelector('${count}')?.innerText`), '0')
+  await cdp.evaluate("document.querySelector('#marketplace-hide-empty').focus()")
+  await waitFor(() => cdp.evaluate(`!document.querySelector('[data-work]')
+    && document.querySelector('section[aria-labelledby=marketplace-overview] > a span')?.innerText === '1'`),
+    5000, { label: 'Cleared queue disappears on blur and processing refunds remain visible' })
   await cdp.evaluate(`(() => {
     const fetch = window.fetch.bind(window)
     window.expiredReads = 0

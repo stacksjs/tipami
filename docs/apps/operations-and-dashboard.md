@@ -24,6 +24,8 @@ Operators can inspect the live pass/fail status of all six guards on `/admin` an
 
 ## Marketplace Operations Tabs
 
+**Open work** shows all ten queue counts by default. Select **Hide empty queues** to see only queues with work waiting. Refunds in progress stay visible separately. Counts refresh every 30 seconds while the overview is visible, unless you turn off automatic refresh. If a queue empties while its link has keyboard focus, the link stays in place until you move focus.
+
 The native Stacks Dashboard view (`resources/views/dashboard/marketplace.stx`) groups eleven operational work queues under **Marketplace → Operations** (`/marketplace`):
 
 1. **Claims (`claims.read`, `claims.decide`):** Review pending ownership, correction, and removal requests from businesses and approve or reject them (`GET /api/claims`, `POST /api/claims/{id}/{decision}`).

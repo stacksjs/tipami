@@ -1196,6 +1196,7 @@ marketplace:
     overview: Overview
     open_work: Open work
     updated: Updated
+    hide_empty: Hide empty queues
     auto_refresh: Refresh automatically every 30 seconds
     deliveryIssues: Interrupted deliveries
     orderSupport: Buyer reports needing review

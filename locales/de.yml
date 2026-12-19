@@ -1195,6 +1195,7 @@ marketplace:
     overview: Übersicht
     open_work: Offene Aufgaben
     updated: Aktualisiert
+    hide_empty: Leere Warteschlangen ausblenden
     auto_refresh: Alle 30 Sekunden automatisch aktualisieren
     deliveryIssues: Unterbrochene Lieferungen
     orderSupport: Kundenmeldungen zur Prüfung

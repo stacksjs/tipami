@@ -286,14 +286,21 @@ defineClientPayload({ operationLabels, showListingConnect })
       </div>
       <Button type="button" variant="secondary" @click="load">{{ t('support_queue.refresh') }}</Button>
     </div>
-    <label class="inline-flex gap-2 items-center mb-2 min-h-11 text-gray-700 text-sm dark:text-gray-200 cursor-pointer">
-      <input id="marketplace-auto-refresh" type="checkbox" :checked="autoRefresh()" @change="autoRefresh.set($event.target.checked)" class="shrink-0 size-4">
-      {{ t('marketplace.summary.auto_refresh') }}
-    </label>
+    <div class="flex flex-wrap gap-x-6 mb-2">
+      <label class="inline-flex gap-2 items-center min-h-11 text-gray-700 text-sm dark:text-gray-200 cursor-pointer">
+        <input id="marketplace-auto-refresh" type="checkbox" :checked="autoRefresh()" @change="autoRefresh.set($event.target.checked)" class="shrink-0 size-4">
+        {{ t('marketplace.summary.auto_refresh') }}
+      </label>
+      <label class="inline-flex gap-2 items-center min-h-11 text-gray-700 text-sm dark:text-gray-200 cursor-pointer">
+        <input id="marketplace-hide-empty" type="checkbox" :checked="hideEmptyQueues()" @change="hideEmptyQueues.set($event.target.checked)" class="shrink-0 size-4">
+        {{ t('marketplace.summary.hide_empty') }}
+      </label>
+    </div>
     <p :if="overviewEmpty()" class="mb-3 text-gray-600 text-sm dark:text-gray-300">{{ t('marketplace.summary.empty') }}</p>
-    <div class="overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 divide-gray-200 divide-y rounded-2xl dark:border-gray-800 dark:divide-gray-800">
+    <div :if="!hideEmptyQueues() || !overviewEmpty() || focusedQueue()" class="overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 divide-gray-200 divide-y rounded-2xl dark:border-gray-800 dark:divide-gray-800">
       @foreach (overviewRows as row)
-        <a href="/marketplace?section={{ row.target || row.section }}&locale={{ marketplaceLanguage }}" data-stx-no-router data-work="{{ row.section }}" class="flex gap-2 items-center sm:gap-3 px-2 py-3 sm:p-4 hover:bg-gray-50 dark:hover:bg-gray-800 focus-visible:outline-2 focus-visible:-outline-offset-2">
+        <a :if="showQueue('{{ row.section }}')" @focus="focusedQueue.set('{{ row.section }}')" @blur="focusedQueue.set(null)"
+          href="/marketplace?section={{ row.target || row.section }}&locale={{ marketplaceLanguage }}" data-stx-no-router data-work="{{ row.section }}" class="flex gap-2 items-center sm:gap-3 px-2 py-3 sm:p-4 hover:bg-gray-50 dark:hover:bg-gray-800 focus-visible:outline-2 focus-visible:-outline-offset-2">
           <i class="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400 {{ row.icon }}" aria-hidden="true"></i>
           <span class="flex-1 min-w-0 break-words font-medium text-gray-900 text-sm dark:text-gray-100">{{ row.label }}</span>
           <strong class="inline-flex items-center justify-center shrink-0 px-2 min-h-8 min-w-8 tabular-nums rounded-lg" :class="overviewBadge('{{ row.section }}')" :text="overviewCount('{{ row.section }}')"></strong>
@@ -1315,6 +1322,14 @@ const notice = state(false)
 type WorkCounts = Awaited<ReturnType<typeof marketplaceOverview>>
 const overview = state<WorkCounts | null>(null)
 const overviewTime = state('')
+const hideEmptyQueues = state(false)
+const focusedQueue = state<keyof WorkCounts | null>(null)
+
+// A background update can clear the last item while the operator is on its link.
+function showQueue(key: keyof WorkCounts) {
+  return !hideEmptyQueues() || focusedQueue() === key || (overview()?.[key] ?? 0) > 0
+}
+
 const overviewEmpty = derived(() => {
   const counts = overview()
   return counts && !counts.deliveryIssues && !counts.orderSupport && !counts.paymentReview
