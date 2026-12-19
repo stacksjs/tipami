@@ -106,6 +106,23 @@ describe('iOS launch deadline diagnostics (#212)', () => {
     expect(parseLaunchDiagnostic('launch-diag {"attempt":1,"phase":"before","priorState":"bogus","timestampMs":1000}')).toBeNull()
   })
 
+  test('reads Foundation issue markers and separates the app from its runner and Live Activity (#212)', () => {
+    const timeline = parseSimulatorLifecycleLog([
+      '2026-12-19 22:43:11.649 Df runningboardd[4317:4f55] Process exited for org.tipami.app.driver.uitests.xctrunner',
+      '2026-12-19 22:43:12.695 Df runningboardd[4317:4f55] Acquiring assertion targeting [app<org.tipami.app.driver.uitests.xctrunner((null))>:7639]',
+      '2026-12-19 22:43:12.875 Df SpringBoard[4314:41a9] Received request to open "org.tipami.app" from testmanagerd:7356.',
+      '2026-12-19 22:43:12.951 Df runningboardd[4317:55d3] Creating and launching job for: app<org.tipami.app((null))>',
+      '2026-12-19 22:43:42.898 Df CraftDriverUITests-Runner[7639:6fbd] (Foundation) [tipami xctest] issue attempt=1',
+      '2026-12-19 22:44:01.783 Df launchd_sim[4305:92a3] [pid/4378/org.tipami.app.liveactivity:] draining messages from org.tipami.app.liveactivity.xpc-session',
+      '2026-12-19 22:44:03.228 Df Tipami[8034:92f8] (Foundation) [craft hybrid] app script __app is running',
+    ].join('\n'), 'org.tipami.app', Date.parse('2026-12-19T22:43:12.830Z'), 1)
+    expect(timeline.issueAtMs).toBe(Date.parse('2026-12-19T22:43:42.898Z'))
+    expect(timeline.previousProcessExitAtMs).toBeNull()
+    expect(timeline.runningBoardCreateAtMs).toBe(Date.parse('2026-12-19T22:43:12.951Z'))
+    expect(timeline.launchdSpawnAtMs).toBeNull()
+    expect(timeline.appScriptStartedAtMs).toBe(Date.parse('2026-12-19T22:44:03.228Z'))
+  })
+
   test('parseSimulatorLifecycleLog extracts milestone timestamps scoped to the active launch window', () => {
     const log = [
       // First launch (earlier than relaunch window) + pre-launch chatter 4s before relaunch

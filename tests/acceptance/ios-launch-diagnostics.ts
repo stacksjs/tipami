@@ -388,6 +388,8 @@ export function parseSimulatorLifecycleLog(
   if (!logText.trim())
     return timeline
 
+  // The XCTest runner and Live Activity are distinct processes under the same bundle prefix.
+  const appBundle = new RegExp(`(?:^|[^a-zA-Z0-9.-])${RegExp.escape(bundleId)}(?![a-zA-Z0-9.-])`)
   const exitFloorMs = windowStartMs != null ? windowStartMs - 5_000 : null
   const launchFloorMs = windowStartMs != null ? windowStartMs - 500 : null
 
@@ -404,14 +406,14 @@ export function parseSimulatorLifecycleLog(
     const processName = match[4]!
     const message = match[5]!
 
-    if (processName === 'runningboardd' && message.includes(bundleId) && /exited|terminated|invalidat|death/i.test(message)) {
+    if (processName === 'runningboardd' && appBundle.test(message) && /exited|terminated|invalidat|death/i.test(message)) {
       if (timeline.springBoardLaunchAtMs === null || timestampMs <= timeline.springBoardLaunchAtMs) {
         timeline.eventCounts.runningBoard++
         timeline.previousProcessExitAtMs = timestampMs
       }
       continue
     }
-    if (processName === 'launchd_sim' && message.includes(bundleId) && /exited|terminated/i.test(message)) {
+    if (processName === 'launchd_sim' && appBundle.test(message) && /exited|terminated/i.test(message)) {
       if (timeline.springBoardLaunchAtMs === null || timestampMs <= timeline.springBoardLaunchAtMs) {
         timeline.eventCounts.launchd++
         timeline.previousProcessExitAtMs = timestampMs
@@ -423,17 +425,17 @@ export function parseSimulatorLifecycleLog(
       continue
 
     if (processName === 'CraftDriverUITests-Runner' && launchAttempt !== undefined
-      && message === `[tipami xctest] issue attempt=${launchAttempt}` && timestampMs >= (windowStartMs ?? 0)) {
+      && message.replace(/^\(Foundation\)\s+/, '') === `[tipami xctest] issue attempt=${launchAttempt}` && timestampMs >= (windowStartMs ?? 0)) {
       timeline.issueAtMs ??= timestampMs
       continue
     }
 
-    if (processName === 'SpringBoard' && message.includes(bundleId)) {
+    if (processName === 'SpringBoard' && appBundle.test(message)) {
       timeline.eventCounts.springBoard++
       if (timeline.springBoardLaunchAtMs === null)
         timeline.springBoardLaunchAtMs = timestampMs
     }
-    else if (processName === 'runningboardd' && message.includes(bundleId)) {
+    else if (processName === 'runningboardd' && appBundle.test(message)) {
       timeline.eventCounts.runningBoard++
       const creationFloor = timeline.springBoardLaunchAtMs ?? launchFloorMs
       if (timeline.runningBoardCreateAtMs === null && (creationFloor === null || timestampMs >= creationFloor)) {
@@ -443,7 +445,7 @@ export function parseSimulatorLifecycleLog(
         }
       }
     }
-    else if (processName === 'launchd_sim' && message.includes(bundleId)) {
+    else if (processName === 'launchd_sim' && appBundle.test(message)) {
       timeline.eventCounts.launchd++
       if (timeline.launchdSpawnAtMs === null)
         timeline.launchdSpawnAtMs = timestampMs
