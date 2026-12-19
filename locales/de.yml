@@ -54,6 +54,7 @@ native:
     ready_for_handoff: Bereit zur Übergabe
     missing_code: Der Trackingcode fehlt.
     load_failed: Die Bestellverfolgung konnte nicht geladen werden.
+    open_retry: Die Bestellverfolgung wurde nicht geöffnet. Tippe erneut auf Bestellung verfolgen.
     scheduled: "Geplant für {time}"
     assigned_courier: Zugewiesener Kurier
     items: Artikel

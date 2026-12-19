@@ -54,6 +54,7 @@ native:
     ready_for_handoff: Klaar voor overdracht
     missing_code: De volgcode ontbreekt.
     load_failed: De bestelstatus kon niet worden geladen.
+    open_retry: De bestelstatus is niet geopend. Tik opnieuw op Bestelling volgen.
     scheduled: "Gepland voor {time}"
     assigned_courier: Toegewezen bezorger
     items: Artikelen

@@ -944,6 +944,7 @@ async function track() {
         return owner.current()
       },
       isCurrentOrder: isCurrentAttempt,
+      onDisappear: callback => craft.navigation.onDisappear(callback),
       open: (path) => {
         console.log('[checkout tracking] opening tracking screen')
         return craft.navigation.open(path)
@@ -951,7 +952,9 @@ async function track() {
     })
     console.log('[checkout tracking] handoff result', result.ok ? 'navigation returned' : result.reason)
     if (!result.ok && result.reason !== 'stale' && isCurrentAttempt())
-      error.set(checkoutError(result.cause, 'native.tracking.load_failed'))
+      error.set(result.reason === 'receipt_visible'
+        ? 'native.tracking.open_retry'
+        : checkoutError(result.cause, 'native.tracking.load_failed'))
   }
   catch (cause) {
     console.log('[checkout tracking] receipt handoff threw')

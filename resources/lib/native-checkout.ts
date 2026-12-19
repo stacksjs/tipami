@@ -202,7 +202,7 @@ const PLACEMENT_COMMIT_GRACE_MS = 6_000
 
 export type ReceiptTrackingResult
   = | { ok: true, path: string }
-    | { ok: false, reason: 'stale' | 'session_changed' | 'missing_token' | 'timeout' | 'navigation_failed', cause?: unknown }
+    | { ok: false, reason: 'stale' | 'session_changed' | 'missing_token' | 'timeout' | 'receipt_visible' | 'navigation_failed', cause?: unknown }
 
 const DEADLINE_SENTINEL = Symbol('tracking-handoff-timeout')
 
@@ -233,6 +233,7 @@ export async function openReceiptTracking(options: {
   order: Pick<NativeReceipt, 'orderId' | 'trackingToken'>
   currentSession: () => Promise<boolean>
   isCurrentOrder: () => boolean
+  onDisappear: (callback: () => void) => () => void
   open: (path: string) => unknown | Promise<unknown>
   timeoutMs?: number
 }): Promise<ReceiptTrackingResult> {
@@ -259,20 +260,33 @@ export async function openReceiptTracking(options: {
     return { ok: false, reason: 'session_changed' }
 
   const path = `/track?code=${encodeURIComponent(token)}&checkout=1`
-  let outcome: unknown
+  // A native open can return before the screen changes. Subscribe first so a
+  // synchronous transition counts, and share one deadline with the bridge call.
+  let stop: (() => void) | undefined
+  let acknowledged = false
   try {
-    outcome = await settleBeforeDeadline(() => options.open(path), timeoutMs)
+    let confirmDeparture!: () => void
+    const departed = new Promise<void>((resolve) => { confirmDeparture = resolve })
+    stop = options.onDisappear(confirmDeparture)
+    const result = await settleBeforeDeadline<ReceiptTrackingResult>(async () => {
+      const outcome = await options.open(path)
+      if (outcome && typeof outcome === 'object' && 'error' in outcome && typeof outcome.error === 'string' && outcome.error.trim())
+        return { ok: false, reason: 'navigation_failed', cause: new Error(outcome.error) }
+
+      acknowledged = true
+      await departed
+      return { ok: true, path }
+    }, timeoutMs)
+    return result === DEADLINE_SENTINEL
+      ? { ok: false, reason: acknowledged ? 'receipt_visible' : 'timeout' }
+      : result
   }
   catch (cause) {
     return { ok: false, reason: 'navigation_failed', cause }
   }
-
-  if (outcome === DEADLINE_SENTINEL)
-    return { ok: false, reason: 'timeout' }
-  if (outcome && typeof outcome === 'object' && 'error' in outcome && typeof (outcome as { error?: unknown }).error === 'string' && (outcome as { error: string }).error.trim())
-    return { ok: false, reason: 'navigation_failed', cause: new Error((outcome as { error: string }).error) }
-
-  return { ok: true, path }
+  finally {
+    stop?.()
+  }
 }
 
 export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, host: NativeApiHost, slug: string) {

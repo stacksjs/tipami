@@ -427,6 +427,12 @@ test('a browser return cannot refresh an old buyer’s receipt after the active 
 })
 
 test('receipt tracking opens each consecutive pickup order and recovers from stalls, errors, and session changes', async () => {
+  let disappear: (() => void) | undefined
+  function onDisappear(callback: () => void) {
+    expect(disappear).toBeUndefined()
+    disappear = callback
+    return () => { disappear = undefined }
+  }
   const opened: string[] = []
   const orders = [
     { orderId: 101, trackingToken: 'pickup-en-token' },
@@ -436,10 +442,11 @@ test('receipt tracking opens each consecutive pickup order and recovers from sta
 
   for (const order of orders) {
     const res = await openReceiptTracking({
+      onDisappear,
       order,
       currentSession: async () => true,
       isCurrentOrder: () => true,
-      open: async path => { opened.push(path) },
+      open: async path => { opened.push(path); disappear?.() },
       timeoutMs: 100,
     })
     expect(res).toEqual({ ok: true, path: `/track?code=${order.trackingToken}&checkout=1` })
@@ -452,6 +459,7 @@ test('receipt tracking opens each consecutive pickup order and recovers from sta
 
   // Stalled session check times out cleanly instead of hanging forever.
   const stalledSession = await openReceiptTracking({
+    onDisappear,
     order: orders[2],
     currentSession: () => new Promise<boolean>(() => {}),
     isCurrentOrder: () => true,
@@ -463,6 +471,7 @@ test('receipt tracking opens each consecutive pickup order and recovers from sta
   // Stalled navigation call times out cleanly and can be retried.
   let navAttempts = 0
   const stalledNav = await openReceiptTracking({
+    onDisappear,
     order: orders[2],
     currentSession: async () => true,
     isCurrentOrder: () => true,
@@ -477,6 +486,7 @@ test('receipt tracking opens each consecutive pickup order and recovers from sta
 
   // Async rejection or error-object return from navigation is captured for retry.
   const rejectedNav = await openReceiptTracking({
+    onDisappear,
     order: orders[2],
     currentSession: async () => true,
     isCurrentOrder: () => true,
@@ -488,6 +498,7 @@ test('receipt tracking opens each consecutive pickup order and recovers from sta
     expect(rejectedNav.reason).toBe('navigation_failed')
 
   const errorResultNav = await openReceiptTracking({
+    onDisappear,
     order: orders[2],
     currentSession: async () => true,
     isCurrentOrder: () => true,
@@ -500,6 +511,7 @@ test('receipt tracking opens each consecutive pickup order and recovers from sta
 
   // Session change and missing token report actionable reasons instead of silently no-oping.
   expect(await openReceiptTracking({
+    onDisappear,
     order: orders[2],
     currentSession: async () => false,
     isCurrentOrder: () => true,
@@ -508,6 +520,7 @@ test('receipt tracking opens each consecutive pickup order and recovers from sta
   })).toEqual({ ok: false, reason: 'session_changed' })
 
   expect(await openReceiptTracking({
+    onDisappear,
     order: { orderId: 104, trackingToken: '   ' },
     currentSession: async () => true,
     isCurrentOrder: () => true,
@@ -517,6 +530,7 @@ test('receipt tracking opens each consecutive pickup order and recovers from sta
 
   // Stale receipt exits quietly without navigating.
   expect(await openReceiptTracking({
+    onDisappear,
     order: orders[0],
     currentSession: async () => true,
     isCurrentOrder: () => false,
@@ -524,13 +538,25 @@ test('receipt tracking opens each consecutive pickup order and recovers from sta
     timeoutMs: 100,
   })).toEqual({ ok: false, reason: 'stale' })
 
-  // Immediate retry succeeds after earlier failures.
-  const retryPaths: string[] = []
+  expect(disappear).toBeUndefined()
   expect(await openReceiptTracking({
+    onDisappear,
     order: orders[2],
     currentSession: async () => true,
     isCurrentOrder: () => true,
-    open: path => { retryPaths.push(path) },
+    open: async () => '',
+    timeoutMs: 15,
+  })).toEqual({ ok: false, reason: 'receipt_visible' })
+  expect(disappear).toBeUndefined()
+
+  // Immediate retry succeeds after earlier failures.
+  const retryPaths: string[] = []
+  expect(await openReceiptTracking({
+    onDisappear,
+    order: orders[2],
+    currentSession: async () => true,
+    isCurrentOrder: () => true,
+    open: path => { retryPaths.push(path); disappear?.() },
     timeoutMs: 100,
   })).toEqual({ ok: true, path: '/track?code=pickup-nl-token&checkout=1' })
   expect(retryPaths).toEqual(['/track?code=pickup-nl-token&checkout=1'])

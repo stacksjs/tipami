@@ -55,6 +55,7 @@ native:
     ready_for_handoff: Ready for handoff
     missing_code: Missing tracking code.
     load_failed: Could not load tracking details.
+    open_retry: Tracking didn’t open. Tap Track order to try again.
     scheduled: "Scheduled for {time}"
     assigned_courier: Assigned courier
     items: Items

@@ -5993,6 +5993,7 @@ describe('native group orders', () => {
       },
     })
 
+    let orderSubmissions = 0
     let failNextSessionRead = false
     const holdSessionRead = () => ({ started: false, token: Promise.withResolvers<string | null>() })
     const abandoned = holdSessionRead()
@@ -6020,7 +6021,9 @@ describe('native group orders', () => {
           return secureStorage.get(key)
         }
       },
-      api(path) {
+      api(path, request) {
+        if (path === '/api/orders' && request.method === 'POST')
+          orderSubmissions++
         if (path === '/api/payment/77/native')
           return { data: { state: 'complete' } }
         return { data: [] }
@@ -6060,6 +6063,26 @@ describe('native group orders', () => {
       )
       expect(screen.opened).toEqual(['/track?code=nl-pickup-receipt-token&checkout=1'])
       expect(screen.texts()).not.toContain('De bestelstatus kon niet worden geladen.')
+
+      // A bridge acknowledgement alone can leave the same receipt visible.
+      await screen.settle()
+      expect(screen.byTestID('native-checkout-track-order')?.props.disabled).toBe(true)
+      await screen.waitFor(
+        () => screen.texts().includes('De bestelstatus is niet geopend. Tik opnieuw op Bestelling volgen.'),
+        'the receipt offers a retry when navigation returns without a screen change',
+        15_000,
+      )
+      expect(screen.byTestID('native-checkout-track-order')?.props.disabled).toBe(false)
+      expect(screen.opened).toHaveLength(1)
+      screen.press(screen.byTestID('native-checkout-track-order')!)
+      await screen.waitFor(() => screen.opened.length === 2, 'retry opens tracking for the same receipt')
+      screen.disappear()
+      screen.appear()
+      await screen.settle()
+      expect(screen.opened[1]).toBe(screen.opened[0])
+      expect(orderSubmissions).toBe(0)
+      expect(screen.byTestID('native-checkout-track-order')?.props.disabled).toBe(false)
+      expect(screen.texts()).not.toContain('De bestelstatus is niet geopend. Tik opnieuw op Bestelling volgen.')
     }
     finally {
       abandoned.token.resolve(null)
