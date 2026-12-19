@@ -1040,7 +1040,7 @@ onMount(() => {
       <LoadingScreen variant="cards" />
     </View>
     <ActivityIndicator :if="busy() && (shop() || receipt() || paymentPending())" class="my-4" />
-    <Text :show="error() && !paymentPending()" :text="error() && copy.t(error(), { business: shop()?.name ?? '' })" :class="ui.danger" class="mx-4 my-2" />
+    <Text accessibilityLiveRegion="polite" testID="native-checkout-error" :show="error() && !paymentPending()" :text="error() && copy.t(error(), { business: shop()?.name ?? '' })" :class="ui.danger" class="mx-4 my-2" />
     <Pressable :show="!busy() && !shop() && !receipt() && !paymentPending()" :class="ui.secondary" class="mx-4" testID="native-checkout-retry" @click="load()">
       <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
     </Pressable>
@@ -1235,7 +1235,7 @@ onMount(() => {
           <Text :class="ui.titleStrong" :text="copy.t('checkout.promo_add')" />
           <Text :class="ui.caption" :text="copy.t('checkout.promo_body')" />
           <TextInput :class="ui.input" autoCapitalize="characters" :autoCorrect="false" maxLength="40" :accessibilityLabel="copy.t('checkout.promo_add')" x-model="promoCode" testID="native-checkout-promo" />
-          <Text :show="promoError()" :text="promoError()" :class="ui.danger" testID="native-checkout-promo-error" />
+          <Text accessibilityLiveRegion="polite" :show="promoError()" :text="promoError()" :class="ui.danger" testID="native-checkout-promo-error" />
         </View>
         <View :show="promos().length" class="gap-2" testID="native-checkout-promos">
           <Text :class="ui.caption" :text="copy.t('checkout.promotions')" />
@@ -1304,7 +1304,7 @@ onMount(() => {
           <View :show="tipEditing()" class="gap-2">
             <Text :class="ui.caption" :text="copy.t('checkout.tip_sheet_title')" />
             <TextInput :class="ui.input" keyboardType="decimal-pad" maxLength="8" :placeholder="currency() + '0.00'" :accessibilityLabel="copy.t('checkout.tip_sheet_title')" x-model="tipDraft" testID="native-checkout-tip-amount" />
-            <Text :show="tipError()" :text="tipError()" :class="ui.danger" />
+            <Text accessibilityLiveRegion="polite" testID="native-checkout-tip-error" :show="tipError()" :text="tipError()" :class="ui.danger" />
             <Button :class="ui.action" :disabled="reviewLocked()" :title="copy.t('checkout.done')" testID="native-checkout-tip-save" @click="saveTip()" />
             <Pressable :class="ui.secondary" testID="native-checkout-tip-cancel" @click="cancelTip()">
               <Text :class="ui.secondaryText" :text="copy.t('checkout.cancel')" />

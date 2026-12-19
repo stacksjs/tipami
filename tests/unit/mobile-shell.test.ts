@@ -2240,9 +2240,13 @@ describe('native buyer changes', () => {
         await screen.waitFor(() => paymentChecks === 1 && Boolean(enabled('Check payment')), 'a placed order can retry payment verification')
         expect(screen.texts()).toContain('Payment could not be verified. Try again.')
         expect(screen.texts()).not.toContain('That order could not be placed.')
+        const notice = screen.byTestID('native-checkout-error')!
+        expect(notice.props.accessibilityLiveRegion).toBe('polite')
+        expect(notice.children).toContain('Payment could not be verified. Try again.')
         screen.press(screen.byTestID('native-check-payment')!)
       }
       await screen.waitFor(() => paymentChecks === (interrupted ? 2 : 1) && Boolean(enabled('Track order')), 'the wallet-only receipt is ready to track')
+      expect(screen.byTestID('native-checkout-error')?.style.display).toBe('none')
       expect(screen.texts()).toContain('Card amount · $0.00')
       expect(screen.texts()).toContain('$1.00 stamp reward applied')
       expect(visibleButton(screen, 'Pay securely')).toBeUndefined()
@@ -2618,11 +2622,13 @@ describe('native buyer changes', () => {
       await screen.waitFor(() => screen.texts().includes('Applied to this order'), 'the listed code is applied')
       screen.press(screen.byTestID('native-quote-order')!)
       await screen.waitFor(() => screen.texts().includes('That code has been used up.'), 'a refused code says why')
+      expect(screen.byTestID('native-checkout-promo-error')?.props.accessibilityLiveRegion).toBe('polite')
       expect(quotes[0]).toMatchObject({ fulfilment: 'delivery', deliveryAddressId: 4, dropoffOption: 'hand', deliverySpeed: 'priority', deliveryInstructions: 'Gate 4', promoCode: 'SAVE10', tipCents: 0, storeTipCents: 0 })
 
       refusePromo = false
       screen.press(screen.byTestID('native-quote-order')!)
       await screen.waitFor(() => screen.texts().includes('Promo · -$2.00'), 'the code comes off the review')
+      expect(screen.byTestID('native-checkout-promo-error')?.style.display).toBe('none')
       expect(screen.texts()).toContain('You\'re saving $2.00 on this order')
       expect(screen.byTestID('native-checkout-saving')?.style.display).not.toBe('none')
       // What it would have cost is struck through beside the total.
@@ -2657,10 +2663,12 @@ describe('native buyer changes', () => {
       await screen.settle()
       screen.press(screen.byTestID('native-checkout-tip-save')!)
       await screen.waitFor(() => screen.texts().includes('Enter an amount, like 5 or 4.50.'), 'an unreadable tip is refused')
+      expect(screen.byTestID('native-checkout-tip-error')?.props.accessibilityLiveRegion).toBe('polite')
       screen.type(screen.byTestID('native-checkout-tip-amount')!, '4.50')
       await screen.settle()
       screen.press(screen.byTestID('native-checkout-tip-save')!)
       await screen.waitFor(() => screen.texts().includes('Tip · $4.50'), 'the custom tip is quoted')
+      expect(screen.byTestID('native-checkout-tip-error')?.style.display).toBe('none')
       expect(quotes.at(-1)).toMatchObject({ tipCents: 450 })
       expect(screen.texts()).toContain('$4.50 · Edit')
       expect(screen.byTestID('native-place-order')?.props.disabled).toBe(false)
