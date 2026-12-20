@@ -43,6 +43,9 @@ const config: PickierOptions = {
         '1797759071952-add-review-reason-to-order-issues.sql',
         '1797759749904-add-membership-pass-billing.sql',
         '1797760411960-create-promo-redemptions.sql',
+        // Indexes on julianday(column). A model's `indexes` take column names
+        // only, so an expression index cannot come from one yet.
+        '1797760411982-create-time-ordered-indexes.sql',
       ],
     }],
     // Disable regexp rules that cause false positives on route definitions

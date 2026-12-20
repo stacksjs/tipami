@@ -99,7 +99,6 @@ onMount(() => {
       <div data-native="View" class="flex-1 flex-row gap-2 items-center px-3.5 py-1.5 max-w-[440px] bg-page border border-line rounded-full">
         <span data-native="Icon" symbol="magnifyingglass" class="h-4 w-4 text-fg-soft"></span>
         <input
-          :accessibilityLabel="copy.t('desktop_app.search_placeholder')"
           data-native="TextInput"
           class="flex-1 min-h-[28px] text-[14px] text-fg"
           :placeholder="copy.t('desktop_app.search_placeholder')"
