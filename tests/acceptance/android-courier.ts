@@ -8,6 +8,7 @@ import { nativeLanguageOptions } from '../../resources/functions/native-language
 import { collectAndroidAnr } from './android-anr'
 import { acceptanceCopy, acceptanceLocales } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
+import { locationPermissionButton } from './android-permission'
 import { fixturePin, requireHandoverPin } from './handover-fixture'
 
 const [apk, databasePath, artifactsDirectory] = Bun.argv.slice(2)
@@ -47,8 +48,11 @@ if (locale === 'de')
 const courierImage = process.arch === 'arm64' ? 'system-images;android-35;google_apis_playstore;arm64-v8a' : undefined
 const { adb, uiNodes, tapNode, visible, press, enterText, open, screenshot, dispose } = await startAndroidDevice(sdk, artifactsDirectory, courierImage)
 
-async function answerLocationPermission(button: string) {
-  const choice = await visible(new RegExp(`:id/permission_${button}_button$`), undefined, true)
+async function answerLocationPermission(button: 'deny' | 'allow_foreground_only') {
+  const choice = await waitFor(async () => {
+    const displays = await adb('shell', 'dumpsys', 'window', 'displays')
+    return locationPermissionButton(displays, uiNodes, button)
+  }, 35_000, { label: `Focused Android location permission ${button} button` })
   await tapNode(choice)
 }
 
