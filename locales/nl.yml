@@ -139,6 +139,7 @@ native:
     location_checking: "We controleren het delen van je locatie. Je kunt de opname hier stoppen."
     location_saved: "Het delen is gestopt. Opgeslagen locaties worden gesynchroniseerd zodra je in Tipami weer online bent."
     location_intro: "Deel je locatie zodat de klant de bezorging kan volgen."
+    location_off_shift: Begin je dienst om je locatie te delen. Het delen stopt als je dienst eindigt.
     location_unavailable: "Deze appversie kan je locatie niet op de achtergrond vastleggen."
     waiting: "Wachten op een bezorging"
     ready: "Klaar om te beginnen"

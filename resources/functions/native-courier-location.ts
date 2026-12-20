@@ -1,9 +1,10 @@
 import type { NativeCraft } from '@stacksjs/stx/native'
-import { uploadCourierRecording } from './courier-recording'
+import { type CourierBatchReceipt, createCourierClock, uploadCourierRecording } from './courier-recording'
 import type { NativeApi } from './native-api'
 
 type Session = Awaited<ReturnType<NativeApi['bindSession']>>
 type Phase = 'starting' | 'active' | 'stopping' | 'stopped'
+type PowerMode = 'default' | 'saver' | 'auto'
 
 interface Recording {
   id: string
@@ -11,7 +12,30 @@ interface Recording {
   scope: string
   phase: Phase
   cursor: number
+  /** On a delivery leg (a pickup or drop-off to reach): track at full accuracy. */
+  leg?: boolean
 }
+
+/**
+ * Craft's recorder, with `setRecordingPowerMode` where the host has it. The
+ * stx bridge types predate it, so it is optional here and checked at runtime.
+ */
+type RecordingLocation = NonNullable<NativeCraft['location']> & {
+  setRecordingPowerMode?: (options: { expectedId: string, powerMode: PowerMode }) => Promise<unknown>
+}
+
+/**
+ * How hard the recorder works the GPS. On a leg the buyer watches the courier
+ * move, so it records at full accuracy, unless the phone itself is saving
+ * power (`auto`). Between legs, on shift and waiting for an offer, a coarse
+ * fix is enough to offer the nearest courier, so it relaxes (`saver`).
+ */
+export function courierRecordingPower(onLeg: boolean): { enableHighAccuracy: boolean, powerMode: PowerMode } {
+  return { enableHighAccuracy: onLeg, powerMode: onLeg ? 'auto' : 'saver' }
+}
+
+/** Upload at most this often while the app is in the background; live needs a fix under two minutes old. */
+export const BACKGROUND_UPLOAD_INTERVAL_MS = 15_000
 
 function recordingConflict(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'RECORDING_CONFLICT'
@@ -28,7 +52,9 @@ function acknowledgedRecording(error: unknown): boolean {
  */
 export function nativeCourierLocation(host: NativeCraft, origin: string) {
   const key = `tipami.courier.location:${origin}`
-  const location = host.location
+  const location = host.location as RecordingLocation | undefined
+  // Power modes need a host that has them (`auto` is refused by older ones).
+  const powerModes = Boolean(host.capabilities.locationRecordingPowerMode)
   const supported = Boolean(location && host.crypto
     && host.capabilities.locationRecordingOwnership
     && host.capabilities.locationRecordingIntentIdentity
@@ -66,13 +92,20 @@ export function nativeCourierLocation(host: NativeCraft, origin: string) {
     })
   }
 
-  async function start(courierId: number, session: Session) {
+  function recordingOptions(id: string, onLeg: boolean) {
+    const power = courierRecordingPower(onLeg)
+    return powerModes
+      ? { recordingId: id, ...power }
+      : { recordingId: id, enableHighAccuracy: power.enableHighAccuracy }
+  }
+
+  async function start(courierId: number, session: Session, onLeg = false) {
     if (!supported || !location || !host.crypto)
       throw new Error('This app build does not support background location sharing.')
     if (!session.scope.startsWith('session:') || !await session.current())
       throw new Error('Sign in as a courier before sharing your location.')
     const id = await host.crypto.randomUUID()
-    const entry: Recording = { id, courierId, scope: session.scope, phase: 'starting', cursor: 0 }
+    const entry: Recording = { id, courierId, scope: session.scope, phase: 'starting', cursor: 0, leg: onLeg }
     const reserved = await write(list => list.every(recording => recording.phase === 'stopped') ? [...list, entry] : undefined)
     if (!reserved)
       throw new Error('Stop the current location recording before starting another.')
@@ -85,7 +118,7 @@ export function nativeCourierLocation(host: NativeCraft, origin: string) {
       }
       let state
       try {
-        state = await location.startRecording({ recordingId: id, enableHighAccuracy: true })
+        state = await location.startRecording(recordingOptions(id, onLeg))
       }
       catch (cause) {
         if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'PERMISSION_DENIED') {
@@ -155,7 +188,30 @@ export function nativeCourierLocation(host: NativeCraft, origin: string) {
     await replace(recording.id, current => ({ ...current, phase: 'stopped' }))
   }
 
-  return { supported, records, start, stop, replace }
+  /**
+   * Follow the courier onto and off a delivery leg: full accuracy while
+   * there is a stop to reach, relaxed in between. A host without power modes
+   * keeps the accuracy the recording started with.
+   */
+  async function setLeg(courierId: number, onLeg: boolean) {
+    for (const recording of await records()) {
+      if (recording.courierId !== courierId || recording.phase !== 'active' || Boolean(recording.leg) === onLeg)
+        continue
+      if (powerModes && location?.setRecordingPowerMode)
+        await location.setRecordingPowerMode({ expectedId: recording.id, powerMode: courierRecordingPower(onLeg).powerMode })
+      await replace(recording.id, current => current.phase === 'active' ? { ...current, leg: onLeg } : undefined)
+    }
+  }
+
+  /** Stop every recording of this courier: the shift ended, or the server says they are off shift. */
+  async function stopCourier(courierId: number) {
+    for (const recording of await records()) {
+      if (recording.courierId === courierId && recording.phase !== 'stopped')
+        await stop(recording, recording.phase === 'starting')
+    }
+  }
+
+  return { supported, records, start, stop, replace, setLeg, stopCourier }
 }
 
 export async function stopNativeCourierLocationBeforeSignOut(host: NativeCraft, origin: string) {
@@ -178,10 +234,23 @@ export function runNativeCourierLocation(host: NativeCraft, api: Pick<NativeApi,
   let again = false
   let owner: { scope: string, courierId: number | null } | undefined
   let recoverStarts = true
+  let lastBackgroundSync = Number.NEGATIVE_INFINITY
+  const clock = createCourierClock()
 
-  async function sync() {
-    if (disposed || host.lifecycle.getState() !== 'active')
+  // A courier's phone is usually locked in a pocket or a mount on the run, so
+  // uploads go on in the background: Craft keeps the app running while it
+  // records location (background location on iOS, a foreground service on
+  // Android). There they go at most every BACKGROUND_UPLOAD_INTERVAL_MS.
+  const foreground = () => host.lifecycle.getState() === 'active'
+
+  async function sync(fromTimer = false) {
+    if (disposed)
       return
+    if (fromTimer && !foreground()) {
+      if (Date.now() - lastBackgroundSync < BACKGROUND_UPLOAD_INTERVAL_MS)
+        return
+      lastBackgroundSync = Date.now()
+    }
     if (running) {
       again = true
       return
@@ -226,7 +295,7 @@ export function runNativeCourierLocation(host: NativeCraft, api: Pick<NativeApi,
         owner = { scope: session.scope, courierId: result.body?.data?.courier?.id ?? null }
       }
       for (const recording of await journal.records()) {
-        if (disposed || host.lifecycle.getState() !== 'active' || !await session.current())
+        if (disposed || !await session.current())
           return
         if (recording.courierId !== owner?.courierId) {
           if (recording.phase === 'active')
@@ -245,18 +314,21 @@ export function runNativeCourierLocation(host: NativeCraft, api: Pick<NativeApi,
             await journal.replace(recording.id, () => null)
           continue
         }
-        const uploaded = await uploadCourierRecording(fixes, recording.cursor, async (positions) => {
-          if (disposed || host.lifecycle.getState() !== 'active')
-            return false
+        const outcome = await uploadCourierRecording(fixes, recording.cursor, clock, async (positions) => {
+          if (disposed)
+            return null
           const response = await session.send(`/api/courier/${recording.courierId}/pings`, 'POST', { positions })
           if (response.status === 401 || response.status === 403)
             owner = undefined
-          const result = response.body?.data
-          return response.ok && result?.accepted + result?.rejected === positions.length
+          return response.ok ? response.body?.data as CourierBatchReceipt ?? null : null
         }, async (cursor) => {
           await journal.replace(recording.id, entry => ({ ...entry, cursor: Math.max(entry.cursor, cursor) }))
         })
-        if (uploaded && recording.phase === 'stopped' && await location!.acknowledgeRecording({ expectedId: recording.id }))
+        // Off shift, the server keeps nothing new: stop recording rather than
+        // drain the battery for fixes it will refuse.
+        if (outcome === 'off_shift' && recording.phase === 'active')
+          await journal.stop(recording).catch(() => {})
+        if (outcome !== 'failed' && recording.phase === 'stopped' && await location!.acknowledgeRecording({ expectedId: recording.id }))
           await journal.replace(recording.id, () => null)
       }
     }
@@ -277,7 +349,7 @@ export function runNativeCourierLocation(host: NativeCraft, api: Pick<NativeApi,
     if (state === 'active')
       void sync()
   })
-  const timer = setInterval(() => void sync(), 5_000)
+  const timer = setInterval(() => void sync(true), 5_000)
   void sync()
   return () => {
     disposed = true

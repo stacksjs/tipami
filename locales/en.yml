@@ -140,6 +140,7 @@ native:
     location_checking: "Checking location sharing. You can stop the recording here."
     location_saved: "Sharing is off. Saved positions will sync when you reconnect in Tipami."
     location_intro: "Share your position so the customer can follow their delivery."
+    location_off_shift: Start your shift to share your position. It stops when your shift ends.
     location_unavailable: "Background location is unavailable in this app build."
     waiting: "Waiting for a delivery"
     ready: "Ready when you are"

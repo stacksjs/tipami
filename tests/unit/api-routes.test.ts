@@ -2794,7 +2794,9 @@ describe('what a signed-in stranger still may not do', () => {
       expect(stored.all(courierId, routeId)).toHaveLength(0)
       online = true
       activate()
-      await waitForNative(() => attempts.length === 1, 'lost reply after upload')
+      // The runner's launch sync (it uploads in the background too) may still
+      // be running, in which case the retry follows the lost reply at once.
+      await waitForNative(() => attempts.length >= 1, 'lost reply after upload')
       activate()
       await waitForNative(() => attempts.length === 2, 'retry after lost reply')
       expect(stored.all(courierId, routeId)).toEqual([{ recorded_at: new Date(timestamp).toISOString() }])

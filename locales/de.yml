@@ -139,6 +139,7 @@ native:
     location_checking: "Die Standortfreigabe wird geprüft. Du kannst die Aufzeichnung hier beenden."
     location_saved: "Dein Standort wird nicht mehr geteilt. Gespeicherte Positionen werden synchronisiert, sobald du in Tipami wieder online bist."
     location_intro: "Teile deinen Standort, damit der Kunde die Lieferung verfolgen kann."
+    location_off_shift: Starte deine Schicht, um deinen Standort zu teilen. Das Teilen endet mit deiner Schicht.
     location_unavailable: "Diese App-Version kann den Standort im Hintergrund nicht aufzeichnen."
     waiting: "Warte auf eine Lieferung"
     ready: "Bereit, wenn du es bist"

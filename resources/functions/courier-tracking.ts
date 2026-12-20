@@ -1,5 +1,5 @@
 import { getNativeMobileBridge, lifecycle, location, onResume, permissions } from '@stacksjs/mobile'
-import { type CourierFix, courierPing, uploadCourierRecording } from './courier-recording'
+import { type CourierBatchReceipt, type CourierFix, courierPing, createCourierClock, uploadCourierRecording } from './courier-recording'
 import { send } from './session'
 
 export interface TrackingHandle {
@@ -60,6 +60,7 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
   const cursorKey = `tipami.track.cursor.${courierId}`
   const recordingKey = `tipami.track.recording.${courierId}`
   const pendingWebPings: Array<ReturnType<typeof courierPing>> = []
+  const clock = createCourierClock()
   let lastSentAt = -Infinity
   let stopped = false
   let recordingStopped = false
@@ -73,13 +74,13 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
     drainInFlight = (async () => {
       const since = Number(safeGet(cursorKey) || 0)
       const recorded = await location.readRecording({ expectedId, since })
-      return await uploadCourierRecording(recorded, since, async (positions) => {
+      return await uploadCourierRecording(recorded, since, clock, async (positions) => {
         const response = await send(`${url}/pings`, { positions })
         if (!response.ok)
-          return false
+          return null
         const { data } = await response.json().catch(() => ({ data: null }))
-        return data?.accepted + data?.rejected === positions.length
-      }, timestamp => safeSet(cursorKey, String(timestamp)))
+        return data as CourierBatchReceipt | null
+      }, timestamp => safeSet(cursorKey, String(timestamp))) !== 'failed'
     })().catch(() => false).finally(() => { drainInFlight = null })
 
     return drainInFlight

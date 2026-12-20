@@ -126,7 +126,7 @@ async function load(clearError = true, refresh = false) {
     courierSession = session
     setConsole(result.body.data as CourierConsole)
     unavailable.set(false)
-    void refreshLocation()
+    void followLeg(result.body.data as CourierConsole).then(refreshLocation)
     if (!refresh) {
       void updatePayout()
       void refreshOfferAlerts()
@@ -229,6 +229,13 @@ async function updatePayout(open = false) {
   }
 }
 
+/** Full GPS accuracy while there is a stop to reach, relaxed between legs. */
+async function followLeg(next: CourierConsole) {
+  if (!locationSharing.supported)
+    return
+  await locationSharing.setLeg(next.courier.id, Boolean(next.current)).catch(() => {})
+}
+
 async function refreshLocation() {
   const courierId = view()?.courier.id
   if (!locationSharing.supported || !courierId)
@@ -255,7 +262,9 @@ function locationStatus(): string {
     return 'native.courier.location_active'
   if (recording())
     return 'native.courier.location_checking'
-  return waitingToSync() ? 'native.courier.location_saved' : 'native.courier.location_intro'
+  if (waitingToSync())
+    return 'native.courier.location_saved'
+  return online() ? 'native.courier.location_intro' : 'native.courier.location_off_shift'
 }
 
 async function toggleLocation() {
@@ -272,7 +281,7 @@ async function toggleLocation() {
     if (current)
       await locationSharing.stop(current, current.phase === 'starting')
     else
-      await locationSharing.start(courierId, session)
+      await locationSharing.start(courierId, session, Boolean(view()?.current))
   }
   catch (cause) {
     if (active && view()?.courier.id === courierId) {
@@ -383,10 +392,34 @@ function refresh() {
     return load()
 }
 
-function toggleShift() {
+async function toggleShift() {
   const courier = view()?.courier
-  if (courier)
-    return update(`/api/courier/${courier.id}/shift`, { online: !online() }, 'native.courier.shift_failed')
+  if (!courier)
+    return
+  const ending = online()
+  await update(`/api/courier/${courier.id}/shift`, { online: !ending }, 'native.courier.shift_failed')
+  // Off shift nobody is tracking the courier: stop the GPS with the shift.
+  if (ending && active && view()?.courier.id === courier.id && !online())
+    await stopSharingFor(courier.id)
+}
+
+async function stopSharingFor(courierId: number) {
+  if (!locationSharing.supported)
+    return
+  locationPending.set(true)
+  try {
+    await locationSharing.stopCourier(courierId)
+  }
+  catch {
+    if (active && view()?.courier.id === courierId)
+      locationError.set('courier.location_stop_error')
+  }
+  finally {
+    if (active) {
+      await refreshLocation()
+      locationPending.set(false)
+    }
+  }
 }
 
 function respond(accept: boolean) {
@@ -631,7 +664,7 @@ onMount(() => {
         <Text :show="!locationSharing.supported" :class="ui.subtitle" :text="copy.t('native.courier.location_unavailable')" />
         <Pressable
           :show="locationSharing.supported"
-          :disabled="locationPending || loading"
+          :disabled="locationPending() || loading() || (!recording() && !online())"
           :accessibilityLabel="copy.t(recording() ? 'courier.stop_sharing' : 'courier.share_position')"
           @click="toggleLocation()"
           testID="native-courier-location-toggle"
