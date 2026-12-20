@@ -37,7 +37,9 @@ preload = [
   "@stacksjs/env/plugin.js",
   "./tests/setup.ts",
 ]
-coverage = false
+# No `coverage = false` here: Bun lets this key override the --coverage flag,
+# which left `bun test --coverage` writing nothing. Off is the default anyway;
+# scripts/test-coverage.ts turns it on.
 
 [run]
 # equivalent to `bun --bun` for all `bun run` commands

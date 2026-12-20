@@ -204,8 +204,21 @@ jobs:
           docker logs "$container"
           exit 1
 
+      # The whole suite once, with line coverage, held to tests/coverage-baseline.json
+      # for the payment, order and money actions (see scripts/test-coverage.ts).
       - name: Test Suite
-        run: bun run test
+        env:
+          COVERAGE_BASELINE_OUT: ${{ runner.temp }}/coverage-baseline.json
+        run: bun run test:coverage
+
+      - name: Upload the coverage this run measured
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-baseline
+          path: ${{ runner.temp }}/coverage-baseline.json
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Verify offline browser navigation
         run: bun tests/acceptance/storefront-offline-navigation.ts

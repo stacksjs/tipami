@@ -62,7 +62,7 @@
     "bench:routing": "bun bench/routing/run.ts",
     "test": "./buddy test",
     "test:ui": "./buddy test:ui",
-    "test:coverage": "./buddy test:coverage",
+    "test:coverage": "bun scripts/test-coverage.ts",
     "test:types": "./buddy test:types",
     "docs:dev": "./buddy dev:docs",
     "docs:build": "./buddy build:docs",
