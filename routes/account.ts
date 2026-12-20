@@ -51,8 +51,6 @@ route.get('/account', async (request: any) => {
 
 route.get('/me', getMe)
 route.post('/account/link', postAccountLink)
-
-// ── Push notification device registration ──
 route.post('/push/register', postPushRegister).rateLimit(20, 'minute')
 route.post('/push/unregister', postPushUnregister).rateLimit(20, 'minute')
 
@@ -79,6 +77,4 @@ route.post('/referrals/code', async (request: any) => {
 }).rateLimit(10, 'minute')
 
 route.post('/referrals/redeem', postReferralsRedeem).rateLimit(15, 'minute')
-
-// ── Menu Dish Photo Cashback Reward Submission ──
 route.post('/menu-photos/submit', postMenuPhotosSubmit)

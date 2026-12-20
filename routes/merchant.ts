@@ -48,13 +48,9 @@ route.post('/manage/{slug}/items/{id}', postManageItem)
 route.post('/manage/{slug}/hours', postManageHours)
 route.post('/manage/{slug}/fulfilment', postManageFulfilment)
 route.post('/manage/{slug}/profile', postManageProfile)
-
-// ── Kitchen Out-of-Stock Substitutions & Buyer-Kitchen Chat ──
 route.post('/merchant/{slug}/orders/{id}/substitutions', postMerchantOrderSubstitutions)
 route.get('/merchant/{slug}/orders/{id}/kitchen-messages', getMerchantOrderKitchenMessages)
 route.post('/merchant/{slug}/orders/{id}/kitchen-messages', postMerchantOrderKitchenMessages)
-
-// ── Kitchen Busy Mode, Thermal Printer, Analytics, Menu Import ──
 route.get('/merchant/{slug}/kitchen-status', getMerchantKitchenStatus)
 route.post('/merchant/{slug}/busy-mode', postMerchantBusyMode)
 route.post('/merchant/{slug}/printer', postMerchantPrinter)
@@ -62,27 +58,17 @@ route.get('/merchant/{slug}/orders/{id}/ticket', getMerchantOrderTicket)
 route.get('/merchant/{slug}/analytics', getMerchantAnalytics)
 route.post('/merchant/{slug}/menu/import-preview', postMerchantMenuImportPreview)
 route.post('/merchant/{slug}/menu/import-apply', postMerchantMenuImportApply)
-
-// ── Real Merchant & Review Photo Uploads + Serving ──
 route.post('/merchant/{slug}/photos', postMerchantPhotos)
 route.get('/merchant/{slug}/waitlist', getMerchantWaitlist)
 route.post('/merchant/{slug}/waitlist/toggle', postMerchantWaitlistToggle)
 route.post('/merchant/{slug}/waitlist/{uuid}/status', postMerchantWaitlistStatus)
-
-// ── Loyalty Punch Cards, Store Credit Wallet, Co-op Pass, Referrals, Bundles ──
 route.post('/merchant/{slug}/loyalty', postMerchantLoyalty)
 route.post('/partner/inquiries', postPartnerInquiries).rateLimit(5, 'minute')
 route.post('/merchant/{slug}/surplus', postMerchantSurplus)
 route.post('/merchant/{slug}/surplus/pickups/{operation}', postMerchantSurplusPickup)
-
-// ── Restaurant Story & Team Profile ──
 route.post('/merchant/{slug}/story', postMerchantStory)
-
-// ── Restaurant-to-Restaurant Referral Program ──
 route.get('/merchant/{slug}/referrals', getMerchantReferrals)
 route.post('/merchant/{slug}/referrals/invite', postMerchantReferralsInvite).rateLimit(15, 'minute')
-
-// ── Rescue Bag Merchant QR / Pickup Code Redemption ──
 route.get('/merchant/{slug}/surplus/reservations', getMerchantSurplusReservations)
 route.post('/merchant/{slug}/surplus/reservations/redeem', postMerchantSurplusReservationsRedeem)
 route.get('/merchant/{slug}/features', getMerchantFeatures)

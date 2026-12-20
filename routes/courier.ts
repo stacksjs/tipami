@@ -26,7 +26,5 @@ route.get('/courier/{id}/offer-notifications', getCourierOfferNotifications)
 route.post('/courier/{id}/offer-notifications', postCourierOfferNotifications)
 route.post('/courier/{id}/offer-notifications/unsubscribe', postCourierOfferNotificationsUnsubscribe)
 route.post('/offer-devices/{deviceId}/revoke', postOfferDeviceRevoke).rateLimit(20, 'minute')
-
-// ── Courier Stripe Connect onboarding ──
 route.get('/courier/{id}/connect', getCourierConnect)
 route.post('/courier/{id}/connect', postCourierConnect)

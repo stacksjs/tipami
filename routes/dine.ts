@@ -18,12 +18,8 @@ route.post('/tabs/{id}/bill/status', postTabBillStatus)
 route.post('/tabs/{id}/shares/{number}/checkout', postTabShareCheckout)
 route.get('/dine-checkout/{reference}', getDineCheckout)
 route.post('/dine/billing/webhook', receiveDinePaymentWebhook).skipCsrf()
-
-// ── Live Dine-In Waitlist ──
 route.get('/businesses/{slug}/waitlist', getBusinessWaitlist)
 route.post('/businesses/{slug}/waitlist', postBusinessWaitlist).rateLimit(10, 'hour')
-
-// ── Dine-out Table Reservations & Dining Metadata ──
 route.get('/businesses/{slug}/reservations', getBusinessReservations)
 route.post('/businesses/{slug}/reservations', postBusinessReservations).rateLimit(10, 'hour')
 

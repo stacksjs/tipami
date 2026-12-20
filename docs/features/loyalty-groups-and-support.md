@@ -32,7 +32,7 @@ Returning buyers see their recent favorite orders in a dedicated **Order again i
 
 ## Split-Pay Group Delivery Orders
 
-Group ordering (`app/Actions/Order/group.ts`, `routes/platform-extensions.ts`) lets offices, families, and friend groups share one pickup or delivery order.
+Group ordering (`app/Actions/Order/group.ts`, `routes/orders.ts`) lets offices, families, and friend groups share one pickup or delivery order.
 
 - **Host-managed or split-pay:** The host starts a group on `/places/{slug}` and shares `/places/{slug}?group={code}`. Each participant adds dishes under their own name.
 - On the web and in the app, **Split by dishes** divides the server quote across diners. Each pays for their dishes and a proportional share of extras. The [group checkout guide](./ordering-and-checkout.md#group-orders) covers reopening, payment recovery and placement.

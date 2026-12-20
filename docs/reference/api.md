@@ -1,6 +1,6 @@
 # HTTP API Reference
 
-Tipami mounts its JSON API under `/api` (`routes/api.ts`). Every endpoint calls the same action modules as the STX views so web pages, native Craft mobile/desktop apps, and external clients share identical behavior.
+Tipami mounts its JSON API under `/api` (`routes/api.ts` and the per-domain route files `app/Routes.ts` lists, see `routes/README.md`). Every endpoint calls the same action modules as the STX views so web pages, native Craft mobile/desktop apps, and external clients share identical behavior.
 
 ## Conventions
 

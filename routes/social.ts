@@ -18,11 +18,7 @@ route.post('/businesses/{slug}/reviews', postBusinessReviews).rateLimit(10, 'hou
 route.post('/reviews/{id}/helpful', postReviewHelpful).rateLimit(30, 'minute')
 route.post('/reviews/{id}/respond', postReviewRespond)
 route.post('/reviews/{id}/photos', postReviewPhotos)
-
-// ── Review Moderation ──
 route.post('/reviews/{id}/flag', postReviewFlag).rateLimit(20, 'hour')
-
-// ── Local Taster Social Graph & Curated Food Lists ──
 route.post('/tasters/{id}/follow', postTasterFollow)
 route.delete('/tasters/{id}/follow', deleteTasterFollow)
 route.get('/tasters/feed', getTastersFeed)

@@ -64,7 +64,6 @@ route.get('/orders/tracking/events', getOrdersTrackingEvents).rateLimit(30, 'min
 route.get('/orders/track/{token}/review-code', getOrdersTrackReviewCode)
 route.get('/orders/mine', getOrdersMine)
 
-// ── 1-Tap Reorder & Native PaymentSheet ──
 route.get('/orders/reorder-shortcuts', async (request: any) => {
   const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
   return response.json({ data: await recentReorderShortcuts(buyer) })
@@ -72,15 +71,11 @@ route.get('/orders/reorder-shortcuts', async (request: any) => {
 
 route.post('/orders/{id}/reorder', postOrderReorder)
 route.post('/orders/{id}/native-sheet', postOrderNativeSheet)
-
-// ── Self-Serve Partial Refunds & Issue Resolution ──
 route.get('/orders/{token}/issues', getOrderIssues)
 route.post('/orders/{token}/issues', postOrderIssues)
 route.post('/orders/{token}/substitutions/{uuid}/respond', postOrderSubstitutionRespond)
 route.get('/orders/{token}/kitchen-messages', getOrderKitchenMessages)
 route.post('/orders/{token}/kitchen-messages', postOrderKitchenMessages)
-
-// ── Split-Pay Group Delivery ──
 route.post('/groups/{code}/split', postGroupSplit)
 route.get('/groups/{code}/split', getGroupSplit)
 route.get('/groups/{code}/split/mine', getGroupSplitMine)
@@ -95,6 +90,4 @@ route.post('/groups/{code}/split/{uuid}/card', postGroupSplitCard).rateLimit(20,
 route.post('/groups/{code}/split/place', postGroupSplitPlace).rateLimit(10, 'minute')
 route.post('/groups/{code}/split/{uuid}/paid', postGroupSplitPaid).rateLimit(20, 'minute')
 route.post('/orders/{id}/bundle', postOrderBundle)
-
-// ── Inline Quick 5-Star Order Rating ──
 route.post('/orders/{id}/quick-rate', postOrderQuickRate)
