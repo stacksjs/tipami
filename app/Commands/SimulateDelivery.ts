@@ -1,6 +1,7 @@
 import { defineCommand, log } from '@stacksjs/cli'
 import { shippings } from '@stacksjs/commerce'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { dispatchAsync } from '@stacksjs/events'
 import { distanceInMeters } from '../Actions/Business/geo'
 import { recordCsaBoxHandoff } from '../Actions/Csa/boxes'
 import { dispatchOrder } from '../Actions/Delivery/dispatch'
@@ -90,13 +91,20 @@ export default defineCommand((cli) => {
           await sleep(Number(options.interval ?? 900))
         }
 
-        await db.transaction(async () => {
+        const delivered = await db.transaction(async () => {
           const completed = await shippings.tracking.completeStop(Number(stop.id))
           if (completed && stop.type === 'dropoff') {
             await recordCsaBoxHandoff(orderId)
             await stampDelivered(orderId)
+            return true
           }
+          return false
         }, sqliteWriteOptions())
+        if (delivered) {
+          const order = await db.selectFrom('orders').where('id', '=', orderId).select(['business_id', 'subtotal_cents']).executeTakeFirst()
+          if (order?.business_id != null)
+            await dispatchAsync('order:delivered', { orderId, businessId: Number(order.business_id), subtotalCents: Number(order.subtotal_cents ?? 0) })
+        }
         log.success(`${String(stop.type) === 'pickup' ? 'Collected' : 'Delivered'}`)
       }
 

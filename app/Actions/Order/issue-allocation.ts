@@ -1,6 +1,6 @@
 import type { OrderIssueCategory, ReportIssueInput } from './issues'
 
-interface IssueOrderAmounts {
+export interface IssueOrderAmounts {
   subtotalCents: number
   discountCents: number
   taxCents: number
@@ -49,6 +49,50 @@ export function parseAffectedItems(json: string): AffectedLine[] | null {
   return null
 }
 
+/** The order's verified money split, or null when its recorded amounts do not add up. */
+function orderAmounts(order: IssueOrderAmounts) {
+  const paidFoodCents = order.subtotalCents - order.discountCents
+  const taxableCents = paidFoodCents + order.deliveryFeeCents + order.serviceFeeCents
+  // The recorded total discriminates inclusive and exclusive tax, even if a
+  // restaurant moved to another market after the order was placed.
+  const addedTaxCents = order.totalCents - taxableCents - order.tipCents - order.storeTipCents
+  if (Object.values(order).some(value => !Number.isSafeInteger(value) || value < 0)
+    || paidFoodCents < 0 || (addedTaxCents !== 0 && addedTaxCents !== order.taxCents)
+    || (addedTaxCents === 0 && order.taxCents > taxableCents))
+    return null
+  return { paidFoodCents, taxableCents, addedTaxCents }
+}
+
+type Compensation = Pick<PriorIssue, 'approved_cents' | 'tax_refund_cents' | 'fee_refund_cents'>
+
+/** What earlier reports already gave back, and how much of the food is still unpaid-back. */
+function compensated(amounts: NonNullable<ReturnType<typeof orderAmounts>>, issues: Compensation[]) {
+  let priorAmount = 0
+  let priorTax = 0
+  let priorFees = 0
+  for (const issue of issues) {
+    priorAmount += Number(issue.approved_cents)
+    priorTax += Number(issue.tax_refund_cents)
+    priorFees += Number(issue.fee_refund_cents)
+  }
+  const priorTaxable = Math.max(0, priorAmount - (amounts.addedTaxCents > 0 ? priorTax : 0))
+  const remainingFood = Math.max(0, amounts.paidFoodCents - Math.max(0, priorTaxable - priorFees))
+  return { priorAmount, priorTax, priorFees, priorTaxable, remainingFood }
+}
+
+/**
+ * Whether the reports already paid back cover every cent the buyer paid for
+ * the food: the order was, in effect, refunded in full. Counted the same way
+ * `allocateOrderIssue` counts what is left to claim. False for an order whose
+ * amounts do not add up, or that had no food to pay for.
+ */
+export function foodFullyCompensated(order: IssueOrderAmounts, issues: Compensation[]): boolean {
+  const amounts = orderAmounts(order)
+  if (!amounts || amounts.paidFoodCents <= 0)
+    return false
+  return compensated(amounts, issues).remainingFood === 0
+}
+
 export function allocateOrderIssue(
   order: IssueOrderAmounts,
   items: OrderLine[],
@@ -62,20 +106,12 @@ export function allocateOrderIssue(
   affectedItems: AffectedLine[]
 } | { ok: false, status: 409 | 422, reason: string } {
   const { subtotalCents, taxCents, deliveryFeeCents, serviceFeeCents, totalCents } = order
-  const paidFoodCents = subtotalCents - order.discountCents
-  const taxableCents = paidFoodCents + deliveryFeeCents + serviceFeeCents
-  // The recorded total discriminates inclusive and exclusive tax, even if a
-  // restaurant moved to another market after the order was placed.
-  const addedTaxCents = totalCents - taxableCents - order.tipCents - order.storeTipCents
-  if (Object.values(order).some(value => !Number.isSafeInteger(value) || value < 0)
-    || paidFoodCents < 0 || (addedTaxCents !== 0 && addedTaxCents !== taxCents)
-    || (addedTaxCents === 0 && taxCents > taxableCents))
+  const amounts = orderAmounts(order)
+  if (!amounts)
     return { ok: false, status: 409, reason: 'The original order amounts could not be verified.' }
+  const { paidFoodCents, taxableCents, addedTaxCents } = amounts
 
   const reservedQuantities = new Map<number, number>()
-  let priorAmount = 0
-  let priorTax = 0
-  let priorFees = 0
   let priorGoodwill = false
   for (const issue of prior) {
     const lines = parseAffectedItems(issue.affected_items_json)
@@ -83,14 +119,11 @@ export function allocateOrderIssue(
       return { ok: false, status: 409, reason: 'Earlier reports for this order could not be verified.' }
     for (const line of lines)
       reservedQuantities.set(line.orderItemId, (reservedQuantities.get(line.orderItemId) ?? 0) + line.quantity)
-    priorAmount += Number(issue.approved_cents || issue.requested_cents)
-    priorTax += Number(issue.tax_refund_cents)
-    priorFees += Number(issue.fee_refund_cents)
     priorGoodwill ||= issue.category === 'cold_or_late' && lines.length === 0
   }
-
-  const priorTaxable = Math.max(0, priorAmount - (addedTaxCents > 0 ? priorTax : 0))
-  const remainingFood = Math.max(0, paidFoodCents - Math.max(0, priorTaxable - priorFees))
+  const { priorAmount, priorTax, priorFees, priorTaxable, remainingFood } = compensated(amounts, prior.map(issue => ({
+    ...issue, approved_cents: Number(issue.approved_cents || issue.requested_cents),
+  })))
   const affectedItems: AffectedLine[] = []
   let itemRefundCents = 0
   if (input.category === 'never_delivered') {

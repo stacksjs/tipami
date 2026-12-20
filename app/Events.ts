@@ -16,4 +16,5 @@ export default defineEvents({
   // eventName: ['Listener1', 'Listener2'] -> listeners resolve from ./app/Listeners/*, then ./app/Actions/*
   'user:registered': ['SendWelcomeEmail'],
   'user:created': ['NotifyUser'],
+  'order:delivered': ['HandleOrderDelivered'],
 })

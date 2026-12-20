@@ -1,5 +1,6 @@
 import { groupNamesForOrder } from '../Order/group'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { dispatchAsync } from '@stacksjs/events'
 import { marketTimezone } from '../Business/business-hours'
 import { MINUTE_MS, preparationMinutes, scheduledHandoff } from '../Order/order-times'
 import type { DispatchProgress } from '../Delivery/dispatch'
@@ -12,7 +13,6 @@ import { recordCsaBoxHandoff } from '../Csa/boxes'
 import { farmDate } from '../Csa/calendar'
 import { t } from '../Locale/translate'
 import { stampDelivered } from '../Order/handoff'
-import { handleOrderDelivered } from '../../Listeners/HandleOrderDelivered'
 import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 import { isMerchantDelivery, KITCHEN_ACTIVE_STATUSES } from '../Order/merchant-delivery'
 import type { PhotoRef } from '../Order/photos'
@@ -355,7 +355,7 @@ export async function advanceOrder(
   now?: Date,
   pin?: unknown,
 ): Promise<{ ok: boolean, status?: string, reason?: string, code?: BoardError }> {
-  const result = await db.transaction(async (): Promise<{ ok: boolean, status?: string, reason?: string, code?: BoardError, businessId?: number, customerId?: number, subtotalCents?: number }> => {
+  const result = await db.transaction(async (): Promise<{ ok: boolean, status?: string, reason?: string, code?: BoardError, businessId?: number, subtotalCents?: number }> => {
     const [order] = await db.unsafe(`
       SELECT orders.status, orders.order_type, orders.tab_id, orders.scheduled_for,
         orders.business_id, orders.customer_id, orders.subtotal_cents,
@@ -435,19 +435,12 @@ export async function advanceOrder(
       ok: true,
       status: to,
       businessId: Number(order.business_id),
-      customerId: order.customer_id == null ? undefined : Number(order.customer_id),
       subtotalCents: Number(order.subtotal_cents ?? 0),
     }
   }, sqliteWriteOptions())
 
-  if (result.ok && result.status === 'DELIVERED' && result.businessId) {
-    await handleOrderDelivered({
-      orderId,
-      businessId: result.businessId,
-      customerId: result.customerId,
-      subtotalCents: result.subtotalCents ?? 0,
-    })
-  }
+  if (result.ok && result.status === 'DELIVERED' && result.businessId)
+    await dispatchAsync('order:delivered', { orderId, businessId: result.businessId, subtotalCents: result.subtotalCents ?? 0 })
 
   return result.ok
     ? { ok: true, status: result.status }

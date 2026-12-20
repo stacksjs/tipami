@@ -2,6 +2,7 @@ import type { Stripe } from '@stacksjs/payments'
 import type { RefundAllocation } from './refund-allocation'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { storeJob } from '@stacksjs/queue/utils'
+import { reconcileTabLoyaltyStamps } from '../Loyalty/stamps'
 import { ledgerDescription } from '../Money/entry-description'
 import { dineBillingConfigured, verifiedDineRefundPayment } from './billing'
 import { allocateDineRefund } from './refund-allocation'
@@ -208,7 +209,7 @@ export async function recordDineRefundEvent(refund: Refund): Promise<void> {
       return
 
     const share = await db.selectFrom('dine_tab_shares').where('id', '=', request.dine_tab_share_id)
-      .select(['stripe_payment_id', 'amount_cents', 'currency', 'paid_at']).executeTakeFirst()
+      .select(['tab_id', 'stripe_payment_id', 'amount_cents', 'currency', 'paid_at']).executeTakeFirst()
     if (!share?.paid_at || !share.stripe_payment_id || share.amount_cents !== request.amount_cents
       || share.currency !== request.currency || !refundMatches(refund, request, share.stripe_payment_id))
       return
@@ -228,6 +229,7 @@ export async function recordDineRefundEvent(refund: Refund): Promise<void> {
       check_number: request.check_number + 1,
       updated_at: new Date().toISOString(),
     }).where('id', '=', request.id).execute()
+    await reconcileTabLoyaltyStamps(Number(share.tab_id))
   }, sqliteWriteOptions())
 }
 
@@ -307,6 +309,8 @@ export async function reconcileDineShareRefund(
       await db.updateTable('dine_share_refunds').set({
         ...updated, state: 'refunded', refunded_at: Math.floor(Date.now() / 1000), review_reason: null,
       }).where('id', '=', id).execute()
+      if (share)
+        await reconcileTabLoyaltyStamps(Number(share.tab_id))
       return
     }
 

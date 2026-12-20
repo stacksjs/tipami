@@ -1,5 +1,6 @@
 import type { RequestInstance } from '@stacksjs/types'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { dispatchAsync } from '@stacksjs/events'
 import { createCsrfCookie, csrfCookieToken } from '@stacksjs/defaults/app/Middleware/Csrf.ts'
 import { log } from '@stacksjs/logging'
 import { response, route } from '@stacksjs/router'
@@ -46,7 +47,6 @@ import { releaseAssignment } from '../app/Actions/Delivery/release'
 import { retryDelivery } from '../app/Actions/Delivery/retry'
 import { cancelFailedDelivery, retryDeliveryCancellationPayment } from '../app/Actions/Delivery/cancel'
 import { verifyDropoffPin } from '../app/Actions/Delivery/phone-mask'
-import { handleOrderDelivered } from '../app/Listeners/HandleOrderDelivered'
 import { cancellationPaymentForOrder, cancellationPayments, retryCancellationPayment } from '../app/Actions/Order/cancel'
 import { readCancellationRefundEvidence } from '../app/Actions/Order/refund'
 import { accountState } from '../app/Actions/Account/session'
@@ -1097,26 +1097,14 @@ route.post('/courier/stops/{id}/{action}', async (request: any) => {
       if (current.type === 'dropoff' && current.order_id != null) {
         await recordCsaBoxHandoff(Number(current.order_id))
         await stampDelivered(Number(current.order_id))
-        try {
-          const delivered = await db.selectFrom('orders')
-            .where('id', '=', Number(current.order_id))
-            .select(['business_id', 'customer_id', 'subtotal_cents'])
-            .executeTakeFirst() as { business_id?: number, customer_id?: number | null, subtotal_cents?: number } | undefined
-          if (delivered?.business_id) {
-            await handleOrderDelivered({
-              orderId: Number(current.order_id),
-              businessId: Number(delivered.business_id),
-              customerId: delivered.customer_id == null ? undefined : Number(delivered.customer_id),
-              subtotalCents: Number(delivered.subtotal_cents ?? 0),
-            })
-          }
-        }
-        catch (error) {
-          log.error('Failed to run post-delivery loyalty/referral handler', { orderId: current.order_id, error })
-        }
       }
 
-      return { reply: response.json({ data: stop }), orderId: current.order_id, dispatch: current.type === 'dropoff' }
+      return {
+        reply: response.json({ data: stop }),
+        orderId: current.order_id,
+        dispatch: current.type === 'dropoff',
+        delivered: current.type === 'dropoff' && current.order_id != null,
+      }
     }
 
     const reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
@@ -1138,6 +1126,14 @@ route.post('/courier/stops/{id}/{action}', async (request: any) => {
 
     return { reply: response.json({ data: stop }), orderId: current.order_id, dispatch: true }
   }, sqliteWriteOptions())
+
+  // The rewards a delivery earns run once the dropoff has committed.
+  if ('delivered' in result && result.delivered && result.orderId != null) {
+    const delivered = await db.selectFrom('orders').where('id', '=', Number(result.orderId))
+      .select(['business_id', 'subtotal_cents', 'status']).executeTakeFirst()
+    if (delivered?.status === 'DELIVERED' && delivered.business_id != null)
+      await dispatchAsync('order:delivered', { orderId: Number(result.orderId), businessId: Number(delivered.business_id), subtotalCents: Number(delivered.subtotal_cents ?? 0) })
+  }
 
   if (result.dispatch)
     await dispatchReadyDeliveries()

@@ -1,4 +1,5 @@
 import { evaluateBuyerIssueRisk, faultPartyForIssue } from '@stacksjs/commerce/issues'
+import { reconcileLoyaltyStampRefund } from '../Loyalty/stamps'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
@@ -372,6 +373,7 @@ async function writeOrderIssue(
       reason: `Order #${orderId} issue credit (${input.category})`,
       order_id: orderId,
     } as never).executeTakeFirst()
+    await reconcileLoyaltyStampRefund(orderId)
   }
 
   if (resolutionType === 'refund')
@@ -563,6 +565,7 @@ export async function decideAdminOrderIssue(
         reason: `Order #${row.order_id} approved issue credit`,
         order_id: Number(row.order_id),
       } as never).executeTakeFirst()
+      await reconcileLoyaltyStampRefund(Number(row.order_id))
     }
     else if (decision === 'approve_refund')
       await enqueueIssueRefund(issueId)

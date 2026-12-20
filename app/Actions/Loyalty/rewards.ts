@@ -73,65 +73,6 @@ export async function configureLoyaltyProgram(
   return { ok: true, targetStamps, rewardCents, rewardPercent, minOrderCents }
 }
 
-export async function recordLoyaltyStamp(
-  businessId: number,
-  customerId: number,
-  orderSubtotalCents: number,
-): Promise<{ awarded: boolean, stamps: number, targetStamps: number, readyToRedeem: boolean }> {
-  const config = await getMarketplaceConfig()
-  if (!config.features.loyalty)
-    return { awarded: false, stamps: 0, targetStamps: 0, readyToRedeem: false }
-
-  const biz = await db.selectFrom('businesses')
-    .where('id', '=', businessId)
-    .select(['loyalty_target_stamps', 'loyalty_reward_cents', 'loyalty_reward_percent', 'loyalty_min_order_cents', 'features_json'] as never)
-    .executeTakeFirst() as { loyalty_target_stamps?: number, loyalty_reward_cents?: number, loyalty_reward_percent?: number, loyalty_min_order_cents?: number, features_json?: string } | undefined
-
-  if (!parseBusinessFeatures(biz?.features_json).loyaltyEnabled)
-    return { awarded: false, stamps: 0, targetStamps: 0, readyToRedeem: false }
-
-  const target = Number(biz?.loyalty_target_stamps ?? 0)
-  const reward = Number(biz?.loyalty_reward_cents ?? 0)
-  const rewardPercent = Number(biz?.loyalty_reward_percent ?? 0)
-  const minOrder = Number(biz?.loyalty_min_order_cents ?? 0)
-
-  if (target <= 0 || (reward <= 0 && rewardPercent <= 0) || orderSubtotalCents < minOrder)
-    return { awarded: false, stamps: 0, targetStamps: target, readyToRedeem: false }
-
-  return await db.transaction(async () => {
-    const card = await db.selectFrom('loyalty_cards')
-      .where('business_id', '=', businessId)
-      .where('customer_id', '=', customerId)
-      .select(['id', 'stamps'])
-      .executeTakeFirst() as { id: number, stamps: number } | undefined
-
-    let nextStamps = 1
-    if (card) {
-      nextStamps = Number(card.stamps ?? 0) + 1
-      await db.updateTable('loyalty_cards')
-        .set({ stamps: nextStamps, updated_at: new Date().toISOString() } as never)
-        .where('id', '=', Number(card.id))
-        .execute()
-    }
-    else {
-      await db.insertInto('loyalty_cards').values({
-        uuid: crypto.randomUUID(),
-        business_id: businessId,
-        customer_id: customerId,
-        stamps: 1,
-        lifetime_redemptions: 0,
-      } as never).executeTakeFirst()
-    }
-
-    return {
-      awarded: true,
-      stamps: nextStamps,
-      targetStamps: target,
-      readyToRedeem: nextStamps >= target,
-    }
-  }, sqliteWriteOptions())
-}
-
 export async function redeemLoyaltyCard(
   businessSlug: string,
   buyer: { visitorToken: unknown, userId: number | null },

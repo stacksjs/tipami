@@ -1,6 +1,7 @@
 import { reserveOrderWalletCredit } from '../../app/Actions/Loyalty/wallet-credit'
 import { describe, expect, test } from 'bun:test'
-import { buyerLoyaltyOverview, configureLoyaltyProgram, getOrCreateReferralCode, recordLoyaltyStamp, redeemLoyaltyCard, redeemReferralCode, referralOverview, walletCreditBalance } from '../../app/Actions/Loyalty/rewards'
+import { buyerLoyaltyOverview, configureLoyaltyProgram, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview, walletCreditBalance } from '../../app/Actions/Loyalty/rewards'
+import { recordLoyaltyStamp } from '../../app/Actions/Loyalty/stamps'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
 import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout } from '../../app/Actions/Order/group-split'
 import { advanceOrder } from '../../app/Actions/Merchant/board'
@@ -137,14 +138,20 @@ describe('loyalty punch cards, store credits, Co-op Membership Pass, referrals, 
     })
     expect(configured.ok).toBe(true)
 
+    const [smallId, firstId, secondId, thirdId] = database.seed('orders', [500, 1500, 1500, 1500].map(subtotal => ({
+      uuid: crypto.randomUUID(), business_id: bizId, customer_id: customerId, order_type: 'PICKUP', status: 'DELIVERED',
+      currency: 'usd', subtotal_cents: subtotal, total_amount: subtotal,
+    })))
     // Order below minimum earns no stamp
-    const tooSmall = await recordLoyaltyStamp(bizId!, customerId!, 500)
+    const tooSmall = await recordLoyaltyStamp(smallId!)
     expect(tooSmall.awarded).toBe(false)
 
-    await recordLoyaltyStamp(bizId!, customerId!, 1500)
-    await recordLoyaltyStamp(bizId!, customerId!, 1500)
-    const third = await recordLoyaltyStamp(bizId!, customerId!, 1500)
-    expect(third.readyToRedeem).toBe(true)
+    await recordLoyaltyStamp(firstId!)
+    await recordLoyaltyStamp(secondId!)
+    // The same delivery reported twice is one stamp.
+    expect(await recordLoyaltyStamp(secondId!)).toMatchObject({ awarded: false })
+    const third = await recordLoyaltyStamp(thirdId!)
+    expect(third).toMatchObject({ awarded: true, stamps: 3, readyToRedeem: true })
 
     const redeemed = await redeemLoyaltyCard('brew-house', { visitorToken: visitor, userId: null })
     expect(redeemed.ok).toBe(true)

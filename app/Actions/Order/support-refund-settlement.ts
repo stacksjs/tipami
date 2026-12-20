@@ -2,6 +2,7 @@ import type { Stripe } from '@stacksjs/payments'
 import type { FailedDestinationRefundSettlement, SupportConnectProvider } from '../Payment/connect-support-refund'
 import type { WalletReversalProvider } from '../Payment/wallet-transfer-provider'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { reconcileLoyaltyStampRefund } from '../Loyalty/stamps'
 import { paymentNotice } from '../Payment/checkout'
 import { verifyFailedDestinationRefundSettlement } from '../Payment/connect-support-refund'
 import { isDestinationChargePlan, isWalletTransferPlan, orderConnectPayment, readStripeConnectFunds } from '../Payment/order-connect'
@@ -385,6 +386,7 @@ export async function resolveSupportRefundSettlement(
       resolved_at: reimbursedAt,
       updated_at: reimbursedAt,
     }).where('id', '=', issue.id).where('status', '=', 'refund_settlement_review').execute()
+    await reconcileLoyaltyStampRefund(issue.order_id)
 
     return {
       ok: true,

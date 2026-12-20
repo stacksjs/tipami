@@ -1,6 +1,7 @@
 import type { Stripe } from '@stacksjs/payments'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { storeJob } from '@stacksjs/queue/utils'
+import { reconcileLoyaltyStampRefund } from '../Loyalty/stamps'
 import { orderWalletCents, restoreOrderWalletCredit } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
 import { paymentNotice } from '../Payment/checkout'
@@ -525,6 +526,7 @@ export async function reconcileOrderIssueRefund(
       resolved_at: status === 'refunded' ? updatedAt : null,
       updated_at: updatedAt,
     }).where('id', '=', id).execute()
+    await reconcileLoyaltyStampRefund(current.order_id)
     if (pending)
       await enqueueIssueRefund(id, requestedAt, attempt + 1, delay, readOnly)
   }, sqliteWriteOptions())

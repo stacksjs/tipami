@@ -8,7 +8,8 @@ import { businessBySlug, isLocalsRecommended, searchBusinesses } from '../../app
 import { activeSurplusBags, availableSurplusBusinessIds, businessSurplusReservations, createSurplusBag, redeemSurplusReservation, reserveSurplusBag } from '../../app/Actions/Business/surplus'
 import { syncRecurringSurplusBags } from '../../app/Actions/Business/surplus-schedule'
 import { getMarketplaceConfig, invalidateMarketplaceConfigCache, saveBusinessFeatureSettings, saveMarketplaceConfigOverride } from '../../app/Actions/Config/marketplace'
-import { buyerLoyaltyOverview, configureLoyaltyProgram, previewCheckoutLoyaltyDiscount, recordLoyaltyStamp, redeemLoyaltyCard } from '../../app/Actions/Loyalty/rewards'
+import { buyerLoyaltyOverview, configureLoyaltyProgram, previewCheckoutLoyaltyDiscount, redeemLoyaltyCard } from '../../app/Actions/Loyalty/rewards'
+import { recordLoyaltyStamp } from '../../app/Actions/Loyalty/stamps'
 import { submitPartnerInquiry } from '../../app/Actions/Merchant/inquiries'
 import { inviteReferredRestaurant, merchantReferralSummary, qualifyMerchantReferral } from '../../app/Actions/Merchant/referrals'
 import { saveBusinessStory } from '../../app/Actions/Merchant/story'
@@ -17,6 +18,14 @@ import { customerForAccount } from '../../app/Actions/Visitor/identity'
 import { factory, refreshDatabase } from '../support/database'
 
 const database = refreshDatabase()
+
+/** Delivered orders that each earn a punch-card stamp. */
+function deliveredOrders(businessId: number, customerId: number, count: number): number[] {
+  return database.seed('orders', Array.from({ length: count }, () => ({
+    uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, order_type: 'PICKUP',
+    status: 'DELIVERED', currency: 'eur', subtotal_cents: 2400, total_amount: 2400,
+  }))) as number[]
+}
 
 async function seedKitchens() {
   const marketSlug = `nrw-${Math.random().toString(36).slice(2, 8)}`
@@ -255,8 +264,8 @@ describe('Tipami 10 core product features', () => {
     expect(vm.loyaltyRewardPercent).toBe(50)
     expect(vm.loyaltyLabel).toContain('50%')
 
-    for (let i = 0; i < 5; i++) {
-      const res = await recordLoyaltyStamp(world.osteriaId, world.customerId, 2400)
+    for (const orderId of deliveredOrders(world.osteriaId, world.customerId, 5)) {
+      const res = await recordLoyaltyStamp(orderId)
       expect(res.awarded).toBe(true)
     }
 
@@ -380,8 +389,8 @@ describe('Tipami 10 core product features', () => {
 
     // 3. A 50%-off loyalty preview leaves the buyer's stamps available.
     await configureLoyaltyProgram('osteria-wupper', { targetStamps: 5, rewardCents: 0, rewardPercent: 50 })
-    for (let i = 0; i < 5; i++)
-      await recordLoyaltyStamp(world.osteriaId, world.customerId, 2400)
+    for (const orderId of deliveredOrders(world.osteriaId, world.customerId, 5))
+      await recordLoyaltyStamp(orderId)
 
     const preview = await previewCheckoutLoyaltyDiscount('osteria-wupper', { visitorToken: '', userId: world.userId }, 3600)
     expect(preview.eligible).toBe(true)
