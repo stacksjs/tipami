@@ -405,6 +405,7 @@ const operatorNothing = t('courier.not_a_courier')
   import { useInterval } from '@stacksjs/stx/browser-composables'
   import { say } from '../functions/i18n'
   import { restoreTracking, startTracking } from '../functions/courier-tracking'
+  import { createPoller } from '../functions/polling'
   import { ACCOUNT_CHANGED, apiGet, me, money, send } from '../functions/session'
 
   function awayLine(metres: number | null | undefined) {
@@ -682,13 +683,14 @@ const operatorNothing = t('courier.not_a_courier')
     void load()
   })
 
-  async function refreshConsole() {
+  /** One read of the console. Resolves false when the server failed, which the poll backs off from. */
+  async function refreshConsole(): Promise<boolean> {
     const version = ++refreshVersion
     try {
       const response = await apiGet(`/api/courier/${courierId()}/console`)
       const data = response.ok ? (await response.json()).data : null
       if (version !== refreshVersion)
-        return
+        return true
 
       denied.set(response.status === 401 || response.status === 403)
       if (data || response.status === 404 || denied()) {
@@ -698,8 +700,11 @@ const operatorNothing = t('courier.not_a_courier')
         }
         view.set(data)
       }
+      return response.status < 500
     }
-    catch {}
+    catch {
+      return false
+    }
   }
 
   async function toggleShift() {
@@ -874,15 +879,24 @@ const operatorNothing = t('courier.not_a_courier')
     }
   }
 
-  const poll = useInterval((tick) => {
-    now.set(Math.floor(Date.now() / 1000))
-    if (tick % 4 === 0 && courierId() && !denied() && !responding() && !shifting() && !updatingStop())
-      void refreshConsole()
-  }, 1000)
+  // The offer countdowns tick every second; the console itself is re-read
+  // every four, waits while the tab is hidden and backs off while the server
+  // is failing.
+  const clock = useInterval(() => now.set(Math.floor(Date.now() / 1000)), 1000)
+  const poll = createPoller({
+    intervalMs: 4000,
+    run: async () => {
+      if (!courierId() || denied() || responding() || shifting() || updatingStop())
+        return true
+      return refreshConsole()
+    },
+  })
+  poll.start()
 
   onDestroy(() => {
     refreshVersion += 1
-    poll.pause()
+    clock.pause()
+    poll.stop()
     consoleClosed = true
     void tracker?.stop().catch(() => undefined)
   })

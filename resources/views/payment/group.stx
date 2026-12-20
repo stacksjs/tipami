@@ -100,6 +100,7 @@ const canonicalPath = '/payment/group'
 
 <script client>
 import type { myGroupCheckout } from '../../../app/Actions/Order/group-split'
+import { createPoller } from '../../functions/polling'
 import { apiGet, money, send } from '../../functions/session'
 import { scheduledTimeLabel } from '../../lib/order-time'
 import { groupCardPath, takeGroupCode } from '../../lib/order-payment'
@@ -217,15 +218,26 @@ onMount(() => {
   code.set(takeGroupCode())
   void refresh()
 })
-const poll = useInterval(() => {
-  if (activeRead || busy() || visibility() !== 'visible' || !bill())
-    return
-  if (open() || bill()?.status === 'ordered' || ((bill()?.status === 'cancelled' || bill()?.status === 'expired') && bill()?.diners.some(diner => diner.status === 'paid')))
-    void refresh()
-}, 5000)
+// The bill re-reads every five seconds while someone at the table could still
+// change it, waits in a background tab, and backs off while the server fails.
+function stillMoving() {
+  const current = bill()
+  return open() || current?.status === 'ordered' || ((current?.status === 'cancelled' || current?.status === 'expired') && current?.diners.some(diner => diner.status === 'paid'))
+}
+const poll = createPoller({
+  intervalMs: 5000,
+  isVisible: () => visibility() === 'visible',
+  async run() {
+    if (activeRead || busy() || !bill() || !stillMoving())
+      return true
+    await refresh()
+    return !failed()
+  },
+})
+poll.start()
 onDestroy(() => {
   revision++
   activeRead?.abort()
-  poll.pause()
+  poll.stop()
 })
 </script>

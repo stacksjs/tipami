@@ -339,6 +339,7 @@ const canonicalPath = '/kitchen'
       import type { MeState } from '../functions/session'
       import { scheduledTimeLabel } from '../lib/order-time'
       import { ACCOUNT_CHANGED, apiGet, authToken, me, money, send } from '../functions/session'
+      import { createPoller } from '../functions/polling'
 
       const slug = state('')
 
@@ -369,8 +370,9 @@ const canonicalPath = '/kitchen'
       const cancelOrderId = state<number | null>(null)
       const cancelError = state('')
       const cancelling = state(false)
-      const refreshTimer = useTimeout(() => { void load() }, 8000)
-      refreshTimer.stop()
+      // The board re-reads every eight seconds while it is on screen, waits in
+      // a background tab, and backs off while the server is failing.
+      const boardPoll = createPoller({ run: () => load(), intervalMs: 8000 })
       const reviews = state<Array<{ id: number, title: string, authorName: string, rating: number, body: string, ownerResponse?: string }>>([])
       const loading = state(true)
       const replies = state<Record<number, string>>({})
@@ -470,29 +472,33 @@ const canonicalPath = '/kitchen'
       const advancingOrders = new Set<number>()
       const replyingReviews = new Set<number>()
 
+      // Reviews change slowly: read once per business, and again after a reply.
+      let reviewsReadFor = ''
+
       onDestroy(() => {
         disposed = true
-        refreshTimer.stop()
+        boardPoll.stop()
       })
 
-      async function load() {
+      /** One read of the board. Resolves false for a failed read, which the poller backs off from. */
+      async function load(): Promise<boolean> {
         if (disposed)
-          return
-        refreshTimer.stop()
+          return true
         // A status update can start a new load while a background poll is pending.
         const version = ++latestLoad
         const isCurrent = () => !disposed && version === latestLoad
         try {
           const account = await me()
           if (!isCurrent())
-            return
+            return true
 
           signedIn.set(Boolean(account))
           mine.set(account ? account.businesses : [])
 
           if (!authToken()) {
             loading.set(false)
-            return
+            boardPoll.pause()
+            return true
           }
 
           // The URL wins when it names one; otherwise a merchant who runs one
@@ -504,15 +510,16 @@ const canonicalPath = '/kitchen'
 
           if (!asked) {
             loading.set(false)
-            return
+            boardPoll.pause()
+            return true
           }
 
           const response = await apiGet(`/api/merchant/${encodeURIComponent(asked)}/board`)
           if (!isCurrent())
-            return
+            return true
           const data: MerchantBoard | null = response.ok ? (await response.json().catch(() => ({}))).data ?? null : null
           if (!isCurrent())
-            return
+            return true
 
           denied.set(response.status === 401 || response.status === 403)
           const activePins = data?.active.filter(needsPin).map(order => order.id) || []
@@ -520,21 +527,27 @@ const canonicalPath = '/kitchen'
           board.set(data)
           loading.set(false)
 
-          if (response.ok)
+          if (response.ok && reviewsReadFor !== asked) {
+            reviewsReadFor = asked
             void loadReviews(asked)
+          }
 
           // A board left open all service should stay current on its own. Not
           // when it has nothing to show: re-polling a 403 every eight seconds
           // for the rest of the day is a busy loop with a login page in front
-          // of it.
-          if (response.ok)
-            refreshTimer.start()
+          // of it. A server error is different: keep trying, more slowly.
+          if (response.ok || response.status >= 500)
+            boardPoll.start()
+          else
+            boardPoll.pause()
+          return response.ok
         }
         catch {
           if (!isCurrent())
-            return
+            return true
           loading.set(false)
-          refreshTimer.start()
+          boardPoll.start()
+          return false
         }
       }
 
@@ -604,7 +617,7 @@ const canonicalPath = '/kitchen'
             return false
           }
 
-          await load()
+          await boardPoll.poke()
           return true
         }
         catch {
@@ -645,7 +658,7 @@ const canonicalPath = '/kitchen'
         }
       }
 
-      load()
+      void boardPoll.poke()
     </script>
     @include('footer')
   </body>
