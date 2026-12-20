@@ -89,7 +89,7 @@ jobs:
         run: bun buddy key:generate
 
       - name: Typecheck
-        run: bun buddy test:types
+        run: bun run typecheck
 
       - name: Check storefront, payment and Marketplace templates
         run: >-
