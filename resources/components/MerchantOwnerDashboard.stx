@@ -724,7 +724,7 @@ async function sendReferralInvite() {
           <span class="feature-toggle-pill">{{ features().loyaltyEnabled ? 'ON' : 'OFF' }}</span>
         </button>
         <button type="button" class="feature-toggle-row" :aria-pressed="features().rescueBagsEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('rescueBagsEnabled')">
-          <span><strong>Rescue Bags (Too Good To Go)</strong><small>Let diners reserve discounted end-of-day bags</small></span>
+          <span><strong>Rescue Bags</strong><small>Let diners reserve discounted end-of-day bags</small></span>
           <span class="feature-toggle-pill">{{ features().rescueBagsEnabled ? 'ON' : 'OFF' }}</span>
         </button>
         <button type="button" class="feature-toggle-row" :aria-pressed="features().storyEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('storyEnabled')">
