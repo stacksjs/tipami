@@ -69,3 +69,65 @@ describe('hot foreign keys are indexed', () => {
     expectSearch('SELECT id, label FROM tables WHERE business_id = 1', 'tables', 'tables_business_id_index')
   })
 })
+
+/**
+ * Timestamps are compared as instants, through `julianday()`, because the
+ * columns hold more than one spelling of a time. The expression indexes in
+ * `1797760411982-create-time-ordered-indexes.sql` let those comparisons search.
+ */
+describe('time-ordered polls and sweeps search by the instant', () => {
+  const active = `'PENDING', 'PROCESSING', 'SHIPPED'`
+
+  test('the merchant board\'s recent history walks the index instead of sorting the merchant\'s orders', () => {
+    const detail = plan(`
+      SELECT id FROM orders WHERE business_id = 1 AND (status IS NULL OR status NOT IN (${active}))
+      ORDER BY julianday(created_at) DESC, id DESC LIMIT 20
+    `)
+
+    expect(detail).toContain('orders_business_created_instant_index')
+    expect(detail).not.toContain('TEMP B-TREE')
+  })
+
+  test('the merchant board\'s takings search a 26-hour range', () => {
+    expect(plan(`
+      SELECT id FROM orders WHERE business_id = 1
+        AND julianday(created_at) >= julianday('2026-12-19T12:00:00Z') AND julianday(created_at) <= julianday('2026-12-20T14:00:00Z')
+    `)).toContain('orders_business_created_instant_index (business_id=? AND <expr>>? AND <expr><?)')
+  })
+
+  test('the kitchen escalation searches pending orders by age', () => {
+    const detail = plan(`
+      SELECT id FROM orders
+      WHERE status = 'PENDING' AND kitchen_acknowledged_at IS NULL AND kitchen_escalated_at IS NULL
+        AND julianday(created_at) <= julianday('2026-12-20T14:00:00Z')
+      ORDER BY id LIMIT 25
+    `)
+
+    expect(detail).toContain('orders_status_created_instant_index (status=? AND <expr><?)')
+    expect(detail).not.toMatch(/SCAN orders\b/)
+  })
+
+  test('the housekeeping sweep searches by status and age', () => {
+    expect(plan(`
+      SELECT id FROM waitlist_entries
+      WHERE status = 'notified' AND notified_at IS NOT NULL AND julianday(notified_at) <= julianday('2026-12-20T14:00:00Z')
+      LIMIT 100
+    `)).toContain('waitlist_entries_status_notified_instant_index (status=? AND <expr><?)')
+
+    expect(plan(`
+      SELECT id FROM membership_passes
+      WHERE status = 'active' AND current_period_end IS NOT NULL AND current_period_end != ''
+        AND julianday(current_period_end) < julianday('2026-12-20T14:00:00Z')
+      LIMIT 100
+    `)).toContain('membership_passes_status_period_end_instant_index (status=? AND <expr><?)')
+
+    const groups = plan(`
+      SELECT id FROM group_orders
+      WHERE status IN ('open', 'locked') AND julianday(created_at) < julianday('2026-12-19T14:00:00Z')
+        AND NOT EXISTS (SELECT 1 FROM orders WHERE orders.group_order_id = group_orders.id)
+      LIMIT 100
+    `)
+    expect(groups).toContain('group_orders_status_created_instant_index')
+    expect(groups).not.toMatch(/SCAN group_orders\b/)
+  })
+})

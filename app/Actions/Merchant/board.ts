@@ -103,9 +103,11 @@ export async function boardFor(slug: string, now = new Date()): Promise<Merchant
   const statusParams = KITCHEN_ACTIVE_STATUSES.map(() => '?').join(', ')
   // A local day can be 25 hours at the fall timezone change.
   const since = new Date(now.getTime() - 26 * 60 * 60 * 1000).toISOString()
-  // Index-friendly 10-char YYYY-MM-DD prefix that sorts identically for both
-  // SQLite CURRENT_TIMESTAMP ('YYYY-MM-DD HH:MM:SS') and ISO-8601 strings.
-  const sinceDateFloor = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  // Orders are found and ordered by `julianday(created_at)`, the instant,
+  // because the column holds more than one spelling of a time and the texts
+  // do not sort as the instants do. `orders_business_created_instant_index`
+  // indexes exactly that expression, so neither the history nor the takings
+  // below reads the merchant's whole order history.
 
   const [rawMarket, rawOrders, dispatchRows, rawRecent] = await Promise.all([
     db.selectFrom('markets')
@@ -145,9 +147,9 @@ export async function boardFor(slug: string, now = new Date()): Promise<Merchant
             AND (kind IN ('order_revenue', 'tax_withheld')
               OR (orders.merchant_delivery = 1 AND kind IN ('delivery_fee', 'tip')))) AS merchant_net
       FROM orders LEFT JOIN order_connect_payments AS destination ON destination.order_id = orders.id
-      WHERE orders.business_id = ? AND orders.created_at >= ?
+      WHERE orders.business_id = ?
         AND julianday(orders.created_at) >= julianday(?) AND julianday(orders.created_at) <= julianday(?)
-    `, [business.id, sinceDateFloor, since, now.toISOString()]).execute(),
+    `, [business.id, since, now.toISOString()]).execute(),
   ])
 
   const market = rawMarket as { currency?: string, timezone?: string } | undefined

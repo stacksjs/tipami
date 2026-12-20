@@ -180,6 +180,8 @@ export default {
       '1796411200001-alter-taggables-order-column.sql',
       // Removes duplicate helpful votes so the unique index after it can be built: data, which no model describes.
       '1797760411970-dedupe-review-votes.sql',
+      // Indexes on julianday(created_at) and friends: expressions, which a model cannot declare.
+      '1797760411982-create-time-ordered-indexes.sql',
     ],
     /**
      * Prompt for confirmation before `buddy migrate` applies changes.
