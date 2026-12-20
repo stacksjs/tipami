@@ -1,7 +1,7 @@
 import type { OrderConnectPayment } from './order-connect'
 import type { WalletReversal, WalletReversalProvider, WalletTransfer } from './wallet-transfer-provider'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
-import { walletTransferGroup } from './order-connect'
+import { merchantTransferGroup } from './order-connect'
 import { readWalletRecipient, walletTransferFunding, walletTransferMatches, walletTransferObjectId } from './wallet-transfer'
 import { verifyWalletTransferReversal } from './wallet-transfer-reversal'
 
@@ -107,7 +107,8 @@ async function readSettledWalletTransfer(plan: OrderConnectPayment, provider: Re
   const funding = walletTransferFunding(plan)
   if (!funding || !plan.stripe_transfer_id)
     return { state: plan.transfer_state === 'review' ? 'review' : 'pending' } as const
-  const group = walletTransferGroup(plan.uuid)
+  // The group the transfer was sent under, exactly as `attemptTransfer` names it.
+  const group = merchantTransferGroup(plan)
   const list = await provider.list(group)
   if (list.has_more || list.data.length > 1)
     return { state: 'review' } as const
