@@ -2,7 +2,7 @@ import type { RequestInstance } from '@stacksjs/types'
 import { response, route } from '@stacksjs/router'
 import type { Viewer } from '../app/Actions/Account/access'
 import { businessesFor, can, canActOnBusiness, teamRoleCan } from '../app/Actions/Account/access'
-import { mayActOn } from '../app/Actions/Account/demo-scope'
+import { demoOnly, mayActOn } from '../app/Actions/Account/demo-scope'
 import { detectVisitorLocation, locationCookieHeader, searchLocations } from '../app/Actions/Business/locations'
 import { buildCustomRegion, LOCATION_COOKIE, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
 import { buyerReservations, cancelTableReservation, createTableReservation, hydrateCartStores, mostBookedDineOut, reservationSlotsFor } from '../app/Actions/Dine/reservations'
@@ -272,7 +272,9 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (orderId !== null && (!/^[0-9]+$/.test(order ?? '') || !Number.isSafeInteger(orderId) || orderId < 1))
       return Response.json({ message: 'Enter a valid order number.' }, { status: 422, headers })
 
-    return Response.json({ data: await openAdminOrderIssues(query.get('includeResolved') === '1', orderId ?? undefined) }, { headers })
+    // A real buyer's claim names them and their order: the public demo operator sees the demo's own.
+    const issues = await openAdminOrderIssues(query.get('includeResolved') === '1', orderId ?? undefined)
+    return Response.json({ data: await demoOnly(viewer, issues, issue => ({ issue: issue.id })) }, { headers })
   })
 
   route.get('/admin/issues/{id}/settlement', async (request: any) => {
@@ -280,6 +282,8 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!viewer || !can(viewer, 'payments.review'))
       return refuse(viewer)
     const id = Number(request.getParam('id'))
+    if (!await mayActOn(viewer, { issue: id }))
+      return demoRefusal()
     const data = Number.isSafeInteger(id) && id > 0 ? await readSupportRefundSettlement(id) : null
     return Response.json(data ? { data } : { data: null }, {
       status: data ? 200 : 404,
@@ -326,6 +330,8 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!viewer || !can(viewer, 'payments.review'))
       return refuse(viewer)
     const id = Number(request?.getParam?.('id') ?? 0)
+    if (!await mayActOn(viewer, { issue: id, money: true }))
+      return demoRefusal()
     if (!Number.isSafeInteger(id) || id < 1 || !await recheckOrderIssueRefund(id))
       return response.json({ message: 'There is no refund to recheck.' }, 409)
     return Response.json({ data: { ok: true } }, { status: 202, headers: { 'Cache-Control': 'private, no-store' } })

@@ -3919,6 +3919,56 @@ describe('what a signed-in stranger still may not do', () => {
       .toEqual({ currency: 'eur', paidCents: 550 })
   })
 
+  /**
+   * A real kitchen and one the seed invented (`aster-and-ash`), each with a
+   * buyer and an order in the given state, and the demo operator and an
+   * administrator to look at them.
+   */
+  async function realAndDemoKitchens(order: Record<string, unknown> = {}) {
+    const [marketId] = database.seed('markets', [factory.market()])
+    const sides = {} as Record<'real' | 'demo', { businessId: number, customerId: number, orderId: number }>
+    for (const [side, slug] of [['real', 'a-real-kitchen'], ['demo', 'aster-and-ash']] as const) {
+      const [businessId] = database.seed('businesses', [factory.business({ slug, name: slug, is_partner: 1, market_id: marketId })])
+      const [customerId] = database.seed('customers', [{ uuid: crypto.randomUUID(), name: `${side} buyer`, email: `${side}-buyer@example.invalid`, phone: '', avatar: '' }])
+      const [orderId] = database.seed('orders', [{
+        uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, status: 'DELIVERED', order_type: 'DELIVERY',
+        total_amount: 1000, currency: 'eur', tracking_token: crypto.randomUUID().replaceAll('-', ''), ...order,
+      }])
+      sides[side] = { businessId: businessId!, customerId: customerId!, orderId: orderId! }
+    }
+    return {
+      ...sides as Record<'real' | 'demo', { businessId: number, customerId: number, orderId: number }>,
+      marketId: marketId!,
+      demo: { ...sides.demo, headers: { authorization: `Bearer ${await signIn(['demo-operator'])}` } },
+      admin: { authorization: `Bearer ${await signIn(['admin'])}` },
+    }
+  }
+
+  test('the public demo operator sees, reads and rechecks only the demo\'s own order issues', async () => {
+    const kitchens = await realAndDemoKitchens()
+    const issueAt = (side: 'real' | 'demo', status: string) => ({
+      uuid: crypto.randomUUID(), order_id: kitchens[side].orderId, customer_id: kitchens[side].customerId, status, category: 'missing_item',
+      resolution_type: status === 'needs_review' ? 'pending_review' : 'refund', requested_cents: 500, approved_cents: 500, affected_items_json: '[]',
+    })
+    const [realIssue, demoIssue, realRecheck, demoRecheck] = database.seed('order_issues', [
+      issueAt('real', 'needs_review'), issueAt('demo', 'needs_review'), issueAt('real', 'refund_uncertain'), issueAt('demo', 'refund_uncertain'),
+    ])
+    const { demo, admin } = kitchens
+    const ids = (body: any) => body.data.map((issue: { id: number }) => issue.id).sort()
+
+    expect(ids((await get('/admin/issues', demo.headers)).body)).toEqual([demoIssue, demoRecheck].sort())
+    expect(ids((await get(`/admin/issues?orderId=${kitchens.real.orderId}`, demo.headers)).body)).toEqual([])
+    expect(ids((await get('/admin/issues', admin)).body)).toEqual([realIssue, demoIssue, realRecheck, demoRecheck].sort())
+
+    expect(await get(`/admin/issues/${realIssue}/settlement`, demo.headers)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
+    expect((await get(`/admin/issues/${demoIssue}/settlement`, demo.headers)).status).toBe(404)
+    expect((await get(`/admin/issues/${realIssue}/settlement`, admin)).status).toBe(404)
+
+    expect(await post(`/admin/issues/${realRecheck}/recheck`, {}, demo.headers)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
+    expect((await post(`/admin/issues/${demoRecheck}/recheck`, {}, demo.headers)).status).toBe(202)
+    expect((await post(`/admin/issues/${realRecheck}/recheck`, {}, admin)).status).toBe(202)
+  })
+
   test('the public demo operator reads only the demo\'s own statements, balances, couriers and payout accounts', async () => {
     const [marketId] = database.seed('markets', [factory.market({ slug: 'los-angeles' })])
     const [realId, demoId] = database.seed('businesses', [
