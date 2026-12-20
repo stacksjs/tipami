@@ -222,6 +222,7 @@ async function fillCard(frame: Cdp, number: string) {
 let submitted = false
 let orderId: number | undefined
 let confirmedPayment = false
+let guestReceiptVerified = false
 try {
   assert.match(await device.adb('shell', 'pm', 'path', chromePackage), /^package:/)
   chrome.packageAtLaunch = await readChromePackage()
@@ -837,6 +838,9 @@ try {
     await guestReceipt()
     await device.visible(group.guest + ' (You) · Paid', 'down', false, undefined, undefined, 'native-place-scroll')
     assert(!(await device.uiNodes()).some(node => node['resource-id'] === 'native-share-track'))
+    await device.visible('native-group-banner-text', 'up', false, undefined, undefined, 'native-place-scroll')
+    await guestReceipt()
+    guestReceiptVerified = true
     console.log(`Android resumed the private guest receipt. The host placed split pickup ${orderId}.`)
   }
   else {
@@ -966,6 +970,14 @@ finally {
             return current
         }, 35_000, { label: `sandbox fixture order ${order.id} to be cancelled and refunded if paid` })
         await group?.refunded()
+        if (group && guestReceiptVerified) {
+          const label = 'Refunded · ' + group.shareUuid.slice(0, 8)
+          await waitFor(async () => (await device.uiNodes()).some(node =>
+            node.package === packageName && node['resource-id'] === 'native-share-receipt'
+            && (node.text === label || node['content-desc'] === label)),
+          30_000, { label: 'The guest receipt shows the full refund for the same share' })
+          console.log('Android updated the paid guest receipt to Refunded after cancellation.')
+        }
         console.log(`Sandbox fixture order ${settled.id} is cancelled. Test payment outcome ${settled.cancellationPayment ?? 'none'}.`)
       }
     }

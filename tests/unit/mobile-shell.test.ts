@@ -5549,6 +5549,7 @@ describe('native group orders', () => {
     test(`a locked bill resumes only ${viewer}'s share in ${locale} and reserves placement for the host`, async () => {
       const host = viewer === 'Ada'
       let paid = host
+      let refundedCents = 0
       let placed = false
       let opened = ''
       const base = '/api/groups/' + code
@@ -5581,7 +5582,7 @@ describe('native group orders', () => {
               fulfilment: host ? 'pickup' : 'delivery', scheduledFor: '2026-12-17T13:30:00.000Z',
               placeBy: '2026-12-17T12:00:00.000Z', timeZone: 'Europe/Berlin', includedTaxCents: 65, items: [{ name: 'Pizza', quantity: 1, totalCents: 900 }],
               diners: [{ name: viewer, mine: true, status }, { name: host ? 'Ben' : 'Ada', mine: false, status: 'paid' }],
-              receipt: paid ? { reference: 'own' } : null,
+              receipt: paid ? { reference: 'own', refundedCents } : null,
               checkout: host ? { currency: 'eur', pricing: { totalCents: 1900 } } : undefined,
             } }
           }
@@ -5611,12 +5612,28 @@ describe('native group orders', () => {
         expect(hiddenWithin(screen, screen.byTestID('native-group-lock')!)).toBe(true)
         if (!host) {
           expect(screen.byTestID('native-place-scroll')?.props.scrollTarget).toBeNull()
+          const receipt = () => screen.byTestID('native-share-receipt')!
+          expect(hiddenWithin(screen, receipt())).toBe(true)
           screen.press(screen.byTestID('native-share-pay')!)
           await screen.waitFor(() => !hiddenWithin(screen, screen.byTestID('native-share-receipt')!), 'the server confirms after browser return')
           expect(screen.byTestID('native-place-scroll')?.props.scrollTarget).toEqual({ id: 'native-group-banner', key: 1, animated: false })
           expect(opened).toBe(origin + (locale === 'en' ? '' : '/' + locale) + '/payment/native?return=12345678123412341234123456789abc#own.' + 'a'.repeat(43))
           expect(!hiddenWithin(screen, screen.byTestID('native-share-place')!)).toBe(false)
           expect(!hiddenWithin(screen, screen.byTestID('native-share-track')!)).toBe(false)
+          const paidLabel = { en: 'Paid', de: 'Bezahlt', nl: 'Betaald' }[locale] + ' · own'
+          const refundedLabel = { en: 'Refunded', de: 'Erstattet', nl: 'Terugbetaald' }[locale] + ' · own'
+          expect(receipt().children.join('')).toBe(paidLabel)
+          screen.background()
+          placed = true
+          refundedCents = 300
+          screen.resume()
+          await screen.waitFor(() => shown(screen, 'native-share-refund'), 'the bill shows a partial refund')
+          expect(receipt().children.join('')).toBe(paidLabel)
+          screen.background()
+          refundedCents = 950
+          screen.resume()
+          await screen.waitFor(() => receipt().children.join('') === refundedLabel, 'the receipt reflects the full refund even when the original share remains paid')
+          expect(receipt().props.accessibilityLiveRegion).toBe('polite')
         }
         else {
           expect(!hiddenWithin(screen, screen.byTestID('native-share-place')!)).toBe(true)
