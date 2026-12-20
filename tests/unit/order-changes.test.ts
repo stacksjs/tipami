@@ -78,7 +78,8 @@ beforeEach(() => {
     [`GET ${BASE}`]: { data: ACCOUNT },
     [`POST ${BASE}/quote`]: (body: any) => quoteFor(body),
     [`POST ${BASE}`]: (body: any) => ({ status: 201, data: { adjustment: { id: 'change-1', kind: body.kind, amountCents: body.expectedCents, status: 'applied', needsPayment: false }, quote: quoteFor(body).data } }),
-    'GET /api/businesses/a-shop/menu': { data: MENU },
+    // In the page's language, which is English with no <html lang> here.
+    'GET /api/businesses/a-shop/menu?locale=en': { data: MENU },
     'GET /api/addresses': { data: [HOME, OLD, ELSEWHERE] },
   }
   ;(globalThis as any).document = { cookie: 'X-CSRF-Token=order-change-fixture' }
