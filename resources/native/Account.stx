@@ -231,8 +231,12 @@ async function signOut() {
     if (!await buyer.current())
       return
     await stopNativeCourierLocationBeforeSignOut(craft, api.origin).catch(() => {})
-    clearOfferSignOut = await nativeCourierOffers(craft, api.origin).beforeSignOut(buyer).catch(() => null)
-    await buyer.send('/logout', 'POST', {}).catch(() => {})
+    const offers = nativeCourierOffers(craft, api.origin)
+    // Named to /logout as well, which revokes it server-side for this person
+    // even when the unsubscribe below cannot be sent.
+    const offerDevice = await offers.signOutDevice(buyer)
+    clearOfferSignOut = await offers.beforeSignOut(buyer).catch(() => null)
+    await buyer.send('/logout', 'POST', offerDevice ? { offer_device: offerDevice } : {}).catch(() => {})
     if (!await buyer.current())
       return
     await api.clearToken()

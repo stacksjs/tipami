@@ -1,5 +1,7 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 
+export type OfferDevicePlatform = 'android' | 'ios'
+
 interface OfferDevice {
   userId: number
   courierId: number
@@ -12,51 +14,92 @@ export function isOfferDeviceId(value: unknown): value is string {
   return typeof value === 'string' && deviceIdPattern.test(value)
 }
 
-export async function registerCourierOfferDevice(device: OfferDevice, token: string, locale: string): Promise<boolean> {
+/** The platform a courier phone registers from; an old Android build sends none. */
+export function offerDevicePlatform(value: unknown): OfferDevicePlatform | null {
+  if (value === undefined || value === null || value === '' || value === 'android')
+    return 'android'
+  return value === 'ios' ? 'ios' : null
+}
+
+const revokedToken = (deviceId: string) => `revoked:${deviceId}`
+
+/**
+ * Register (or refresh) a courier phone for offer alerts.
+ *
+ * A push token belongs to one installation of the app, so it can only be
+ * registered once per platform. When it arrives under a new device ID (the
+ * phone was signed out without reaching the server, and another courier
+ * signed in), the earlier registration is the same phone's: it is revoked and
+ * the token moves to the new one. Otherwise the phone would go on receiving
+ * the previous courier's offers and could never register for its own.
+ */
+export async function registerCourierOfferDevice(device: OfferDevice, token: string, locale: string, platform: OfferDevicePlatform = 'android'): Promise<boolean> {
   return await db.transaction(async () => {
     const { userId, courierId, deviceId } = device
     const existing = await db.selectFrom('push_devices').where('uuid', '=', deviceId)
       .select(['user_id', 'courier_id', 'platform', 'active', 'token']).executeTakeFirst()
-    if (existing && (existing.user_id !== userId || existing.courier_id !== courierId || existing.platform !== 'android'
-      || existing.token === `revoked:${deviceId}` || (!existing.active && existing.token === token)))
+    if (existing && (existing.user_id !== userId || existing.courier_id !== courierId || existing.platform !== platform
+      || existing.token === revokedToken(deviceId) || (!existing.active && existing.token === token)))
       return false
 
-    const other = await db.selectFrom('push_devices').where('platform', '=', 'android').where('token', '=', token)
-      .where('uuid', '!=', deviceId).select('uuid').executeTakeFirst()
-    if (other)
-      return false
+    const now = new Date().toISOString()
+    const others = await db.selectFrom('push_devices').where('platform', '=', platform).where('token', '=', token)
+      .where('uuid', '!=', deviceId).select(['uuid']).execute()
+    for (const other of others) {
+      await db.updateTable('push_devices').set({ active: 0, token: revokedToken(other.uuid), updated_at: now })
+        .where('uuid', '=', other.uuid).execute()
+    }
 
     if (existing) {
-      await db.updateTable('push_devices').set({ token, locale, active: 1, updated_at: new Date().toISOString() })
+      await db.updateTable('push_devices').set({ token, locale, active: 1, updated_at: now })
         .where('uuid', '=', deviceId).execute()
     }
     else {
       await db.insertInto('push_devices').values({
-        uuid: deviceId, user_id: userId, courier_id: courierId, platform: 'android', token, locale, active: 1,
+        uuid: deviceId, user_id: userId, courier_id: courierId, platform, token, locale, active: 1,
       }).execute()
     }
     return true
   }, sqliteWriteOptions())
 }
 
-export async function revokeCourierOfferDevice({ userId, courierId, deviceId }: OfferDevice): Promise<boolean> {
+export async function revokeCourierOfferDevice({ userId, courierId, deviceId }: OfferDevice, platform: OfferDevicePlatform = 'android'): Promise<boolean> {
   return await db.transaction(async () => {
     const existing = await db.selectFrom('push_devices').where('uuid', '=', deviceId)
       .select(['user_id', 'courier_id', 'platform']).executeTakeFirst()
-    const token = `revoked:${deviceId}`
 
     // Keep an inactive row so a registration already in flight cannot reopen it.
     if (!existing) {
       await db.insertInto('push_devices').values({
-        uuid: deviceId, user_id: userId, courier_id: courierId, platform: 'android', token, active: 0,
+        uuid: deviceId, user_id: userId, courier_id: courierId, platform, token: revokedToken(deviceId), active: 0,
       }).execute()
       return true
     }
-    if (existing.user_id !== userId || existing.courier_id !== courierId || existing.platform !== 'android')
+    if (existing.user_id !== userId || existing.courier_id !== courierId)
       return false
 
-    await db.updateTable('push_devices').set({ active: 0, token, updated_at: new Date().toISOString() })
+    await db.updateTable('push_devices').set({ active: 0, token: revokedToken(deviceId), updated_at: new Date().toISOString() })
       .where('uuid', '=', deviceId).execute()
     return true
   }, sqliteWriteOptions())
+}
+
+/**
+ * Revoke a phone's offer alerts by its device ID alone.
+ *
+ * The ID is a random UUID the phone generated and only it and this server
+ * know, so holding it proves the request comes from that phone. This is how
+ * a phone that was signed out offline (its courier's session is gone) still
+ * turns off the alerts it was left with. Revoking only ever removes access,
+ * and a revoked ID can never register again.
+ */
+export async function revokeOfferDeviceById(deviceId: string): Promise<void> {
+  await db.updateTable('push_devices').set({ active: 0, token: revokedToken(deviceId), updated_at: new Date().toISOString() })
+    .where('uuid', '=', deviceId).where('courier_id', 'is not', null).execute()
+}
+
+/** Revoke the offer alerts of this user's phone on sign-out (`offer_device` on `/logout`). */
+export async function revokeOfferDeviceForUser(userId: number, deviceId: string): Promise<void> {
+  await db.updateTable('push_devices').set({ active: 0, token: revokedToken(deviceId), updated_at: new Date().toISOString() })
+    .where('uuid', '=', deviceId).where('user_id', '=', userId).where('courier_id', 'is not', null).execute()
 }

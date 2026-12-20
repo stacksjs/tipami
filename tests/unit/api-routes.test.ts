@@ -2224,6 +2224,97 @@ describe('what a signed-in stranger still may not do', () => {
     expect(await alerts.read()).toBe(false)
   })
 
+  test('an iOS courier phone signed out offline turns its alerts off and hands its token to the next courier', async () => {
+    const { courierId, token } = await courierDeliveryFixture()
+    const otherEmail = 'next-ios-courier@example.invalid'
+    const otherToken = await signIn(['courier'], otherEmail)
+    const otherUser = database.connection().query<{ id: number }, [string]>('SELECT id FROM users WHERE email = ?').get(otherEmail)!
+    const [otherCourierId] = database.seed('couriers', [factory.courier({ user_id: otherUser.id })])
+    const storage = new Map<string, unknown>()
+    const pushToken = 'a'.repeat(64)
+    const host = {
+      platform: 'ios',
+      capabilities: { storageSetIfAbsent: true, storageCompareAndSet: true },
+      crypto: { randomUUID: async () => crypto.randomUUID() },
+      snapshots: { get: () => 'en' },
+      storage: {
+        get: async (key: string) => storage.get(key) ?? null,
+        async setIfAbsent(key: string, value: unknown) {
+          if (storage.has(key))
+            return false
+          storage.set(key, value)
+          return true
+        },
+        async compareAndSet(key: string, previous: unknown, value: unknown) {
+          if (JSON.stringify(storage.get(key)) !== JSON.stringify(previous))
+            return false
+          storage.set(key, value)
+          return true
+        },
+      },
+      push: {
+        getPermissionStatus: async () => 'granted',
+        requestPermission: async () => 'granted',
+        register: async () => pushToken,
+      },
+    } as unknown as NativeCraft
+    let online = true
+    const as = (scope: string, bearer: string) => ({
+      scope,
+      current: async () => true,
+      async send(path: string, _method?: string, body?: unknown) {
+        if (!online)
+          throw new Error('Offline')
+        const result = await post(path.replace(/^\/api/, ''), body, { authorization: `Bearer ${bearer}` })
+        return { ...result, ok: result.status === 200 }
+      },
+    })
+    const first = as('session:first', token)
+    const next = as('session:next', otherToken)
+    const alerts = nativeCourierOffers(host, 'https://tipami.example.invalid')
+
+    expect(alerts.supported).toBe(true)
+    expect(await alerts.enable(courierId, first)).toBe(true)
+    const entry = await alerts.read()
+    if (!entry || entry.phase === 'signing-out')
+      throw new Error('Missing device enrollment')
+    assertDatabaseHas('push_devices', { uuid: entry.id, courier_id: courierId, platform: 'ios', token: pushToken, active: 1 })
+    expect(await alerts.signOutDevice(first)).toBe(entry.id)
+
+    // Signed out with no signal: the unsubscribe never arrived.
+    online = false
+    await expect(alerts.beforeSignOut(first)).rejects.toThrow()
+    expect(await alerts.read()).toMatchObject({ id: entry.id, phase: 'stopping' })
+    online = true
+
+    // The next courier on this phone: the stale subscription is revoked by its
+    // device ID, and the same push token moves to the new enrollment.
+    expect(await alerts.enable(otherCourierId!, next)).toBe(true)
+    assertDatabaseHas('push_devices', { uuid: entry.id, active: 0, token: `revoked:${entry.id}` })
+    const second = await alerts.read()
+    if (!second || second.phase === 'signing-out')
+      throw new Error('Missing second enrollment')
+    assertDatabaseHas('push_devices', { uuid: second.id, courier_id: otherCourierId, platform: 'ios', token: pushToken, active: 1 })
+
+    // A guest session settles a stopping entry the same way.
+    online = false
+    await expect(alerts.disable(next)).rejects.toThrow()
+    online = true
+    await alerts.settle(as('guest:visitor', otherToken))
+    expect(await alerts.read()).toBe(false)
+    assertDatabaseHas('push_devices', { uuid: second.id, active: 0 })
+
+    // /logout names the device; the server revokes it only for its own user.
+    const { forgetSignedOutDevice } = await import('../../app/Actions/Account/sign-out-device')
+    const third = crypto.randomUUID()
+    expect((await post(`/courier/${courierId}/offer-notifications`, { deviceId: third, token: 'b'.repeat(64), platform: 'ios' }, { authorization: `Bearer ${token}` })).status).toBe(200)
+    await forgetSignedOutDevice(otherUser.id, { get: () => third })
+    assertDatabaseHas('push_devices', { uuid: third, active: 1 })
+    const firstUser = database.connection().query<{ user_id: number }, [string]>('SELECT user_id FROM push_devices WHERE uuid = ?').get(third)!
+    await forgetSignedOutDevice(firstUser.user_id, { get: () => third })
+    assertDatabaseHas('push_devices', { uuid: third, active: 0 })
+  })
+
   test.each(['available', 'not committed yet', 'unavailable', 'kitchen paused'] as const)('German native checkout handles an interrupted or rejected placement: %s', async (lookup) => {
     const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
     const { productId } = shopWithADish({ team_id: teamId })

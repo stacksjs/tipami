@@ -16,19 +16,41 @@ interface SigningOut {
   phase: 'signing-out'
 }
 
+/** Phones that receive courier offers: Android through FCM, iOS through APNs. */
+export function offerAlertPlatform(host: Pick<NativeCraft, 'platform'>): 'android' | 'ios' | null {
+  const platform = host.platform
+  return platform === 'android' ? 'android' : platform === 'ios' ? 'ios' : null
+}
+
 export function nativeCourierOffers(host: NativeCraft, origin: string) {
   const key = `tipami.courier.offers:${origin}`
   const push = host.push
-  const supported = host.platform === 'android' && Boolean(push && host.crypto
+  const platform = offerAlertPlatform(host)
+  const supported = Boolean(platform && push && host.crypto
     && host.capabilities.storageSetIfAbsent && host.capabilities.storageCompareAndSet)
 
   const read = () => host.storage.get<Subscription | SigningOut | false>(key)
   const path = (entry: Subscription) => `/api/courier/${entry.courierId}/offer-notifications`
 
   async function register(session: Session, entry: Subscription, token: string) {
-    const result = await session.send(path(entry), 'POST', { deviceId: entry.id, token, locale: nativeLanguage(host) })
+    const result = await session.send(path(entry), 'POST', { deviceId: entry.id, token, locale: nativeLanguage(host), platform })
     if (!result.ok)
       throw new Error('Could not register this device for courier offers.')
+  }
+
+  /**
+   * Finish turning off a subscription whose courier is no longer signed in
+   * (a sign-out that could not reach the server). The device ID is the
+   * phone's proof, so this needs no session; then the entry is cleared.
+   */
+  async function revokeStale(send: Pick<NativeApi, 'send'>['send'], entry: Subscription | SigningOut) {
+    if (entry.phase === 'stopping') {
+      const result = await send(`/api/offer-devices/${entry.id}/revoke`, 'POST', {})
+      if (!result.ok)
+        throw new Error('Could not turn off the previous offer alerts.')
+    }
+    if (!await host.storage.compareAndSet(key, entry, false))
+      throw new Error('The device subscription changed. Try again.')
   }
 
   async function enable(courierId: number, session: Session) {
@@ -38,7 +60,13 @@ export function nativeCourierOffers(host: NativeCraft, origin: string) {
     if (permission !== 'granted' && await push.requestPermission() !== 'granted')
       return false
 
-    const previous = await read()
+    let previous = await read()
+    // A subscription left stopping by another courier's offline sign-out is
+    // finished first, so it can neither block this one nor keep alerting.
+    if (previous && previous.phase === 'stopping' && previous.scope !== session.scope) {
+      await revokeStale(session.send, previous)
+      previous = await read()
+    }
     const existing = previous && previous.phase !== 'signing-out' ? previous : null
     if ((previous && previous.phase === 'signing-out' && previous.scope === session.scope) || !await session.current())
       throw new Error('Your session changed. Open this screen again.')
@@ -82,7 +110,7 @@ export function nativeCourierOffers(host: NativeCraft, origin: string) {
     const stopping: Subscription = { ...entry, phase: 'stopping' }
     if (entry.phase !== 'stopping' && !await host.storage.compareAndSet(key, entry, stopping))
       throw new Error('The device subscription changed. Try again.')
-    const result = await session.send(path(entry) + '/unsubscribe', 'POST', { deviceId: entry.id })
+    const result = await session.send(path(entry) + '/unsubscribe', 'POST', { deviceId: entry.id, platform })
     if (!result.ok)
       throw new Error('Could not turn off courier offer alerts.')
     if (!await host.storage.compareAndSet(key, stopping, signingOut) && signingOut)
@@ -101,6 +129,28 @@ export function nativeCourierOffers(host: NativeCraft, origin: string) {
     return () => host.storage.compareAndSet(key, signingOut, false)
   }
 
+  /**
+   * The device ID `/logout` revokes server-side for the person signing out,
+   * so the alerts stop even if the unsubscribe above could not be sent.
+   */
+  async function signOutDevice(session: Session): Promise<string | undefined> {
+    const entry = await read().catch(() => null)
+    return entry && entry.phase !== 'signing-out' && entry.scope === session.scope ? entry.id : undefined
+  }
+
+  /** Retry what a previous sign-out left behind, whoever is signed in now. */
+  async function settle(session: Session) {
+    const entry = await read()
+    if (!entry)
+      return
+    if (entry.phase === 'stopping' && entry.scope !== session.scope)
+      await revokeStale(session.send, entry)
+    else if (entry.phase === 'stopping')
+      await stop(session, false)
+    else if (entry.phase === 'signing-out' && entry.scope !== session.scope)
+      await revokeStale(session.send, entry)
+  }
+
   async function refresh(session: Session, token?: string) {
     const entry = await read()
     if (!supported || !entry || entry.scope !== session.scope || entry.phase !== 'enabled' || !push)
@@ -112,7 +162,7 @@ export function nativeCourierOffers(host: NativeCraft, origin: string) {
     await register(session, entry, token || await push.register())
   }
 
-  return { supported, read, enable, disable, beforeSignOut, refresh }
+  return { supported, read, enable, disable, beforeSignOut, signOutDevice, settle, refresh }
 }
 
 export function runNativeCourierOffers(host: NativeCraft, api: Pick<NativeApi, 'origin' | 'bindSession'>): () => void {
@@ -125,8 +175,13 @@ export function runNativeCourierOffers(host: NativeCraft, api: Pick<NativeApi, '
   const sync = (token?: string) => {
     pending = pending.then(async () => {
       const entry = await offers.read()
-      if (!disposed && entry && entry.phase === 'enabled')
-        await offers.refresh(await api.bindSession(), token)
+      if (disposed || !entry)
+        return
+      const session = await api.bindSession()
+      if (entry.phase === 'enabled')
+        await offers.refresh(session, token)
+      else
+        await offers.settle(session)
     }).catch(() => {})
   }
   const stopToken = host.push.onToken(sync)

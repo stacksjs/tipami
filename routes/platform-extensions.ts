@@ -10,7 +10,7 @@ import { submitMenuPhotoReward } from '../app/Actions/Media/dish-photo-rewards'
 import { quickRateOrder } from '../app/Actions/Review/order-rating'
 import { courierConnectStatus, startCourierConnectOnboarding } from '../app/Actions/Courier/connect'
 import { courierStripeTransferTotals } from '../app/Actions/Courier/transfer'
-import { isOfferDeviceId, registerCourierOfferDevice, revokeCourierOfferDevice } from '../app/Actions/Courier/offer-notifications'
+import { isOfferDeviceId, offerDevicePlatform, registerCourierOfferDevice, revokeCourierOfferDevice, revokeOfferDeviceById } from '../app/Actions/Courier/offer-notifications'
 import { publicFarmPlans } from '../app/Actions/Csa/membership'
 import { advanceWaitlistEntry, businessWaitlist, joinWaitlist, publicWaitlistStatus, setWaitlistEnabled } from '../app/Actions/Dine/waitlist'
 import { activateMembershipPass, cancelMembershipPass, confirmMembershipCheckout } from '../app/Actions/Loyalty/membership-pass'
@@ -157,11 +157,12 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!viewer || !await isThisCourier(viewer, courierId))
       return refuse(viewer)
 
-    const { deviceId, token, locale } = await readJsonBody(request)
-    if (!isOfferDeviceId(deviceId) || typeof token !== 'string' || !/^[A-Za-z0-9_-][A-Za-z0-9_:-]{15,511}$/.test(token))
+    const { deviceId, token, locale, platform: requested } = await readJsonBody(request)
+    const platform = offerDevicePlatform(requested)
+    if (!platform || !isOfferDeviceId(deviceId) || typeof token !== 'string' || !/^[A-Za-z0-9_-][A-Za-z0-9_:-]{15,511}$/.test(token))
       return response.json({ message: 'Invalid courier notification device.' }, 422)
     const language = locale === 'de' || locale === 'nl' ? locale : 'en'
-    const registered = await registerCourierOfferDevice({ userId: viewer.id, courierId, deviceId: deviceId.toLowerCase() }, token, language)
+    const registered = await registerCourierOfferDevice({ userId: viewer.id, courierId, deviceId: deviceId.toLowerCase() }, token, language, platform)
     return registered ? response.json({ data: { ok: true } }) : response.json({ message: 'Device registration is unavailable.' }, 409)
   })
 
@@ -171,12 +172,23 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!viewer || !await isThisCourier(viewer, courierId))
       return refuse(viewer)
 
-    const { deviceId } = await readJsonBody(request)
-    if (!isOfferDeviceId(deviceId))
+    const { deviceId, platform: requested } = await readJsonBody(request)
+    const platform = offerDevicePlatform(requested)
+    if (!platform || !isOfferDeviceId(deviceId))
       return response.json({ message: 'Invalid courier notification device.' }, 422)
-    const revoked = await revokeCourierOfferDevice({ userId: viewer.id, courierId, deviceId: deviceId.toLowerCase() })
+    const revoked = await revokeCourierOfferDevice({ userId: viewer.id, courierId, deviceId: deviceId.toLowerCase() }, platform)
     return revoked ? response.json({ data: { ok: true } }) : response.json({ message: 'Device registration is unavailable.' }, 409)
   })
+
+  // A phone turns off the offer alerts it was left with after an offline
+  // sign-out: the random device ID is its proof (revokeOfferDeviceById).
+  route.post('/offer-devices/{deviceId}/revoke', async (request: any) => {
+    const deviceId = String(request.getParam('deviceId') ?? '')
+    if (!isOfferDeviceId(deviceId))
+      return response.json({ message: 'Invalid courier notification device.' }, 422)
+    await revokeOfferDeviceById(deviceId.toLowerCase())
+    return response.json({ data: { ok: true } })
+  }).rateLimit(20, 'minute')
 
   // ── Courier Stripe Connect onboarding ──
   route.get('/courier/{id}/connect', async (request: any) => {
