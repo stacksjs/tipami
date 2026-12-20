@@ -60,6 +60,12 @@ On release startup (`preStart`), `main` runs:
 | `DB_DATABASE`, `DB_DATABASE_PATH` | Production | Path to persistent SQLite file (`/var/lib/smakelo/smakelo.sqlite`) |
 | `STORAGE_ROOT` | Production | Persistent uploads directory outside the release directory (`/var/lib/smakelo/uploads`; local dev defaults to `storage/app`) |
 | `QUEUE_DRIVER` | Production | `database` |
+| `SQLITE_BACKUP_DIR` | Production | Directory for the nightly `VACUUM INTO` snapshot (`/var/lib/smakelo/backups`). Unset, no backup is taken. |
+| `SUPPORT_EMAIL` | Optional | Customer support mailbox linked from tracking and the policies (defaults to `support@tipami.org`) |
+| `DASHBOARD_DOMAIN` | Optional | Host of the operations dashboard (defaults to `smakelo-ops.stacksjs.com`) |
+| `COURIER_PING_RETENTION_DAYS` | Optional | Days a courier's GPS fixes are kept, 1 to 365 (default 30) |
+| `TILE_CACHE_ROOT` | Optional | Cache directory for vector tiles fetched on demand (defaults to `<STORAGE_ROOT>/tiles`) |
+| `TIPAMI_SURPLUS_MAX_HOLDS` and the other `TIPAMI_FEATURE_*`, `TIPAMI_LOYALTY_*`, `TIPAMI_SURPLUS_*`, `TIPAMI_SEAL_*`, `TIPAMI_REFERRAL_*`, `TIPAMI_COOP_PASS_*` | Optional | Marketplace switches and limits read by `config/marketplace.ts`, each listed with its default in `.env.example` (for example, at most 2 rescue bags held per buyer) |
 
 ### Stripe Sandbox and Connect
 
@@ -100,6 +106,10 @@ All four variables must be loopback HTTP/HTTPS origins (`http://127.0.0.1:<port>
 | `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY` | An Apple Push Notifications key (`.p8` contents on one line, `\n` for line breaks), for order Live Activity updates |
 | `APNS_TOPIC` | The iOS bundle ID (`org.tipami.app`, the default). The Live Activity topic suffix is added on send |
 | `APNS_ENVIRONMENT` | `production` (default; TestFlight and App Store builds) or `sandbox` (builds run from Xcode) |
+| `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | Firebase Cloud Messaging service account, for push notifications to Android phones |
+| `EXPO_ACCESS_TOKEN` | Expo push access token |
+| `ANDROID_APP_LINK_CERT_SHA256` | SHA-256 of the Android signing certificate, comma-separated for several. `/.well-known/assetlinks.json` is served only when it is set |
+| `TESTFLIGHT_TESTERS` | Comma-separated tester addresses `buddy release:ios` and `release:testers` add to a build. Set it where the release runs, never in git |
 | `IOS_OUTPUT`, `ANDROID_OUTPUT` | Custom output directories for `./buddy build:ios` and `./buddy build:android` |
 
 ### Order Live Activity updates
