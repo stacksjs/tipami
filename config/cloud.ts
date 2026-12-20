@@ -194,6 +194,13 @@ export const tsCloud: TsCloudConfig = {
          * not go with it.
          */
         STORAGE_ROOT: '/var/lib/smakelo/uploads',
+        /**
+         * Where the nightly MaintainSqliteDatabase job writes its hot backup
+         * (seven kept). Without it the job only optimizes and checkpoints, and
+         * the only copies are the pre-release ones above. The scheduler unit
+         * reads this service's environment, and preStart creates the directory.
+         */
+        SQLITE_BACKUP_DIR: '/var/lib/smakelo/backups',
       },
     },
 

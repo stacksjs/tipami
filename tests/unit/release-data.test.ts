@@ -63,6 +63,16 @@ test('the hosted dashboard keeps framework admin routes on its private API servi
   expect(dashboardApi?.env?.HOST).toBe('127.0.0.1')
 })
 
+test('the scheduler host writes nightly backups into the directory each release creates', () => {
+  const main = tsCloud.sites!.main!
+  expect(main.scheduler).toBe(true)
+  const dir = main.env?.SQLITE_BACKUP_DIR
+  expect(dir).toBe('/var/lib/smakelo/backups')
+  // Beside the database, outside any release directory, and created before the app starts.
+  expect(dir!.startsWith(String(main.env?.DB_DATABASE_PATH).replace(/\/[^/]+$/, ''))).toBe(true)
+  expect(main.preStart?.some(step => step.startsWith('mkdir -p') && step.split(' ').includes(dir!))).toBe(true)
+})
+
 test('public app links are optional, platform specific, and survive the deployment env parser', async () => {
   const ios = 'https://testflight.apple.com/join/fixture'
   const android = 'https://play.google.com/store/apps/details?id=org.tipami.app&ref=$source#install'
