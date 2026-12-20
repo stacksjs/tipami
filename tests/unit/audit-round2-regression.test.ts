@@ -76,6 +76,18 @@ describe('Round 2 security, financial, maps, and ops regressions', () => {
     expect(resolved.roles.get('/payments')).toEqual(['admin'])
   })
 
+  test('the public demo operator signs in to the dashboard but reaches none of its generic data surfaces', () => {
+    const resolved = resolveDashboardAccess(dashboardConfig.access)
+    // Every row of every model, the home feed naming new users, and error reports.
+    for (const prefix of ['/models', '/dashboard', '/api/monitoring'])
+      expect({ prefix, roles: resolved.roles.get(prefix) }).toEqual({ prefix, roles: ['admin'] })
+    // The dashboard server admits anybody holding a role named in `access`.
+    expect([...resolved.roles.values()].flat()).toContain('demo-operator')
+    const sidebar = dashboardConfig.nav.flatMap(group => group.items)
+    for (const item of sidebar.filter(entry => entry.href.startsWith('/models')))
+      expect({ href: item.href, roles: item.roles }).toEqual({ href: item.href, roles: ['admin'] })
+  })
+
   test('core operational models restrict auto-generated useApi routes to role:admin', () => {
     for (const model of [CourierModel, DeliveryRouteModel, CsaPlanModel, BusinessReviewModel, ReviewVoteModel]) {
       const mw = (model as any).traits?.useApi?.middleware ?? []

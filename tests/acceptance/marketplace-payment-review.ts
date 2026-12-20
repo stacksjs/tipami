@@ -14,12 +14,20 @@ const review = 'section[aria-labelledby=marketplace-payment-review]'
 const orderSupport = 'section[aria-labelledby=marketplace-order-support]'
 const orderSupportPath = '/marketplace?section=orderSupport&locale=de&orderId=123'
 const paymentReviewUrl = `${origin}/marketplace?section=paymentReview&orderId=123&locale=en`
-const marketplaceLinks = ['/models/surplus-bag', '/models/partner-inquiry', '/models/merchant-referral']
+// Sidebar entries the demo operator works. The generic model pages are an
+// administrator's alone (config/dashboard.ts), so the demo operator never sees them.
+const marketplaceLinks = ['/marketplace?section=deliveryIssues', '/marketplace?section=coverage', '/marketplace?section=listings']
+const adminOnlyLinks = ['/models/surplus-bag', '/models/partner-inquiry', '/models/merchant-referral']
 const marketplaceLabels = {
-  en: ['Rescue bags', 'Partner inquiries', 'Merchant referrals'],
-  de: ['Retter-Tüten', 'Partneranfragen', 'Händlerempfehlungen'],
-  nl: ['Reddingspakketten', 'Partneraanvragen', 'Aanbevelingen van ondernemers'],
+  en: ['Delivery issues', 'Courier coverage', 'Business listings'],
+  de: ['Lieferprobleme', 'Kurierabdeckung', 'Unternehmenseinträge'],
+  nl: ['Bezorgproblemen', 'Koeriersdekking', 'Bedrijfsvermeldingen'],
 }
+// Whether a sidebar link goes to a path, ignoring query parameters the path does not name.
+const linksTo = `(link, path) => {
+  const href = new URL(link.href), wanted = new URL(path, location.origin);
+  return href.pathname === wanted.pathname && [...wanted.searchParams].every(([key, value]) => href.searchParams.get(key) === value);
+}`
 
 interface SignInTraceStep {
   step: string
@@ -503,17 +511,20 @@ try {
   })
   for (const [locale, labels] of Object.entries(marketplaceLabels)) {
     await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=orderSupport&locale=${locale}` })
-    const actualLabels = await waitFor(() => cdp.evaluate<string[] | null>(`(() => {
+    const actualLabels = await waitFor(() => cdp.evaluate<{ labels: string[], adminOnly: number } | null>(`(() => {
       const queue = document.querySelector('${orderSupport}');
       if (queue?.closest('[lang]')?.lang !== ${JSON.stringify(locale)} || !queue.getClientRects().length
         || !queue.querySelector('#marketplace-support-order')?.getClientRects().length
         || document.readyState !== 'complete')
         return null;
       const anchors = Array.from(document.querySelectorAll('a[href]')).filter(link => link.getClientRects().length);
-      const labels = ${JSON.stringify(marketplaceLinks)}.map(path => anchors.find(link => new URL(link.href).pathname === path)?.textContent.trim());
-      return labels.includes(undefined) ? null : labels;
+      const linksTo = ${linksTo};
+      const labels = ${JSON.stringify(marketplaceLinks)}.map(path => anchors.find(link => linksTo(link, path))?.textContent.trim());
+      if (labels.includes(undefined))
+        return null;
+      return { labels, adminOnly: anchors.filter(link => ${JSON.stringify(adminOnlyLinks)}.includes(new URL(link.href).pathname)).length };
     })()`), 20_000, { label: `Marketplace sidebar for ${locale}` })
-    assert.deepEqual(actualLabels, labels, `Marketplace labels in ${locale}`)
+    assert.deepEqual(actualLabels, { labels, adminOnly: 0 }, `Marketplace labels in ${locale}, and no administrator-only model pages`)
     await verifyQueueSearch(locale === 'de' ? 'Zahlungsprüfung' : locale === 'nl' ? 'Betalingscontrole' : 'Payment review')
     await verifyQueueSearch(locale === 'de' ? 'Kurierabdeckung' : locale === 'nl' ? 'Koeriersdekking' : 'Courier coverage')
     await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=paymentReview&locale=${locale}` })
@@ -674,7 +685,7 @@ catch (error) {
       searchFocused: document.activeElement?.matches('[data-dashboard-global-search-input]'),
       searchEmpty: document.querySelector('[data-dashboard-global-search-input]')?.value === '',
       supportLanguage: document.querySelector('${orderSupport}')?.closest('[lang]')?.lang,
-      marketplaceLinks: Array.from(document.querySelectorAll('a[href]')).filter(link => ${JSON.stringify(marketplaceLinks)}.includes(new URL(link.href).pathname)).map(link => [link.textContent.trim(), link.getClientRects().length]),
+      marketplaceLinks: Array.from(document.querySelectorAll('a[href]')).filter(link => [...${JSON.stringify(marketplaceLinks)}, ...${JSON.stringify(adminOnlyLinks)}].some(path => (${linksTo})(link, path))).map(link => [link.textContent.trim(), link.getClientRects().length]),
       supportVisible: Boolean(document.querySelector('${orderSupport}')?.getClientRects().length),
       reviewVisible: Boolean(document.querySelector('${review}')?.getClientRects().length),
       orderInUrl: new URLSearchParams(location.search).has('orderId'),

@@ -26,6 +26,25 @@ export const dashboardLanguages = [
  *     Data section itself stays — that's where every userland model under
  *     `app/Models/` is auto-listed, and you always want to see those.
  */
+/*
+ * Who reaches which part of the dashboard.
+ *
+ * `demo-operator` is the published demo identity (see app/Permissions.ts and
+ * app/Actions/Account/demo-scope.ts): it may sign in here and work the
+ * marketplace screens, whose routes confine it to the demo's own data. The
+ * framework's generic surfaces cannot do that, so it stays off them:
+ *
+ *   - `/models` reads and writes every row of every model (partner inquiries,
+ *     users, orders, payments), with no notion of which rows are the demo's.
+ *   - `/dashboard` serves the home feed, which names recently registered
+ *     people, and the activity log and settings.
+ *   - `/api/monitoring` holds error reports, which carry request details, and
+ *     lets the caller resolve or delete them.
+ *
+ * `/api/analytics` is aggregate traffic and sales figures with nobody in
+ * them, and it is also what admits the demo operator to the dashboard at all:
+ * the dashboard server lets in anybody holding a role named in `access`.
+ */
 const marketplaceRoles = ['admin', 'demo-operator']
 const frameworkAdminRoles = ['admin']
 
@@ -42,19 +61,19 @@ export default {
     '/api/commerce': frameworkAdminRoles,
     '/api/data': frameworkAdminRoles,
     '/api/marketing': frameworkAdminRoles,
-    '/api/monitoring': marketplaceRoles,
+    '/api/monitoring': frameworkAdminRoles,
     '/api/notifications': frameworkAdminRoles,
     '/api/queries': frameworkAdminRoles,
     '/api/settings': frameworkAdminRoles,
     '/cms': frameworkAdminRoles,
-    '/dashboard': marketplaceRoles,
+    '/dashboard': frameworkAdminRoles,
     '/dashboard/cms': frameworkAdminRoles,
     '/dashboard/commerce': frameworkAdminRoles,
     '/deployments': frameworkAdminRoles,
     '/infrastructure': frameworkAdminRoles,
     '/jobs': frameworkAdminRoles,
     '/library': frameworkAdminRoles,
-    '/models': marketplaceRoles,
+    '/models': frameworkAdminRoles,
     '/payments': frameworkAdminRoles,
     '/queue': frameworkAdminRoles,
     '/queues': frameworkAdminRoles,
@@ -79,9 +98,9 @@ export default {
         { label: 'Markets', labelKey: 'marketplace.markets', href: '/marketplace?section=markets', icon: 'globe', roles: marketplaceRoles },
         { label: 'Couriers', labelKey: 'marketplace.navigation.couriers', href: '/models/courier', icon: 'user', roles: frameworkAdminRoles },
         { label: 'Delivery routes', labelKey: 'marketplace.navigation.delivery_routes', href: '/models/delivery-route', icon: 'truck', roles: frameworkAdminRoles },
-        { label: 'Rescue bags', labelKey: 'tipami_features.dash_tab_rescue', href: '/models/surplus-bag', icon: 'leaf', roles: marketplaceRoles },
-        { label: 'Partner inquiries', labelKey: 'marketplace.navigation.partner_inquiries', href: '/models/partner-inquiry', icon: 'document', roles: marketplaceRoles },
-        { label: 'Merchant referrals', labelKey: 'marketplace.navigation.merchant_referrals', href: '/models/merchant-referral', icon: 'gift', roles: marketplaceRoles },
+        { label: 'Rescue bags', labelKey: 'tipami_features.dash_tab_rescue', href: '/models/surplus-bag', icon: 'leaf', roles: frameworkAdminRoles },
+        { label: 'Partner inquiries', labelKey: 'marketplace.navigation.partner_inquiries', href: '/models/partner-inquiry', icon: 'document', roles: frameworkAdminRoles },
+        { label: 'Merchant referrals', labelKey: 'marketplace.navigation.merchant_referrals', href: '/models/merchant-referral', icon: 'gift', roles: frameworkAdminRoles },
         { label: 'Marketplace settings', labelKey: 'marketplace.navigation.settings', href: '/models/marketplace-setting', icon: 'settings', roles: frameworkAdminRoles },
       ],
     },
