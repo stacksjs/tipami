@@ -232,7 +232,7 @@ async function save() {
     }
     const body = await result.json()
     if (!result.ok) {
-      failure.set(body.reason ?? 'network')
+      failure.set(body.code ?? 'network')
       return
     }
     accept(body.data)

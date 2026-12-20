@@ -9,7 +9,7 @@ import { cancelTableReservation, createTableReservation, reservationSlotsFor } f
 import { joinWaitlist, publicWaitlistStatus } from './waitlist'
 import { readJsonBody } from '../Request/body'
 import { signedInUserId, visitorOf } from '../Request/identity'
-import { privateNoStore } from '../Request/replies'
+import { errorReply, privateNoStore } from '../Request/replies'
 
 /**
  * Resolve a scanned table code.
@@ -82,15 +82,19 @@ export async function postTabBill(request: any) {
     split = { mode: 'by_item', diners: requested.diners, assignments: requested.assignments }
 
   if (!split)
-    return Response.json({ reason: 'invalid_split' }, { status: 422, headers: privateNoStore })
+    return dineFailure(422, 'invalid_split')
   if (!dineBillingConfigured())
-    return Response.json({ reason: 'billing_unavailable' }, { status: 503, headers: privateNoStore })
+    return dineFailure(503, 'billing_unavailable')
 
   const result = await freezeDineBill(String(body?.tableCode ?? ''), tabId, tabSecretOf(request, tabId), split)
-  return Response.json(result.ok ? { data: result.bill } : { reason: result.reason }, {
-    status: result.ok ? 200 : result.reason === 'table_not_found' ? 404 : 422,
-    headers: privateNoStore,
-  })
+  return result.ok
+    ? Response.json({ data: result.bill }, { headers: privateNoStore })
+    : dineFailure(result.reason === 'table_not_found' ? 404 : 422, result.reason)
+}
+
+/** A table's bill or payment could not go ahead; every reason has its sentence under `table.error_*`. */
+function dineFailure(status: number, reason: string) {
+  return errorReply(status, reason, t(`table.error_${reason}`), { headers: privateNoStore })
 }
 
 export async function postTabBillStatus(request: any) {
@@ -98,9 +102,7 @@ export async function postTabBillStatus(request: any) {
   const tabId = Number(request?.getParam?.('id') ?? 0)
   const bill = await tableBill(String(body?.tableCode ?? ''), tabId, tabSecretOf(request, tabId))
   const known = bill && bill.reference === body?.reference
-  return Response.json(known ? { data: bill } : { reason: 'table_not_found' }, {
-    status: known ? 200 : 404, headers: privateNoStore,
-  })
+  return known ? Response.json({ data: bill }, { headers: privateNoStore }) : dineFailure(404, 'table_not_found')
 }
 
 export async function postTabShareCheckout(request: any) {
@@ -114,18 +116,17 @@ export async function postTabShareCheckout(request: any) {
     { visitorToken: visitorOf(request), userId: await signedInUserId(request) },
     currentLocale(),
   )
-  return Response.json(result.checkoutUrl ? { data: { checkoutUrl: result.checkoutUrl } } : { reason: result.reason }, {
-    status: result.status, headers: privateNoStore,
-  })
+  if (result.checkoutUrl)
+    return Response.json({ data: { checkoutUrl: result.checkoutUrl } }, { status: result.status, headers: privateNoStore })
+  // A session Stripe created without a URL cannot be paid: the provider failed.
+  return result.reason ? dineFailure(result.status, result.reason) : dineFailure(502, 'provider_unavailable')
 }
 
 export async function getDineCheckout(request: any) {
   const result = await dinePaymentStatus(String(request?.getParam?.('reference') ?? ''), {
     visitorToken: visitorOf(request), userId: await signedInUserId(request),
   })
-  return Response.json(result ? { data: result } : { reason: 'share_unavailable' }, {
-    status: result ? 200 : 404, headers: privateNoStore,
-  })
+  return result ? Response.json({ data: result }, { headers: privateNoStore }) : dineFailure(404, 'share_unavailable')
 }
 
 export async function getBusinessWaitlist(request: any) {

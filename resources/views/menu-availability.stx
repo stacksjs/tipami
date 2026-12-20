@@ -249,7 +249,7 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
             return
           }
           update(key, { working: false, conflict: response.status === 409 ? result.target : null,
-            error: menuHoursCopy[result.reason] || menuHoursCopy.failed })
+            error: menuHoursCopy[result.code] || menuHoursCopy.failed })
         }
         catch {
           update(key, { working: false, error: menuHoursCopy.failed })

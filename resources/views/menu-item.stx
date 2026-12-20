@@ -225,8 +225,8 @@ async function change(path, body, complete) {
     const reply = await send(path, body)
     const result = await reply.json()
     if (!reply.ok) {
-      const reason = reply.status === 401 || reply.status === 403 ? 'access' : result.reason
-      actionError.set(Object.hasOwn(itemCopy, reason) ? reason : 'network')
+      const code = reply.status === 401 || reply.status === 403 ? 'access' : result.code
+      actionError.set(Object.hasOwn(itemCopy, code) ? code : 'network')
       return
     }
     await complete(result.data)

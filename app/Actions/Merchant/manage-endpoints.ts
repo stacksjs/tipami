@@ -20,7 +20,7 @@ import { merchantConnectAccess, merchantConnectStatus, startMerchantConnect } fr
 import { seasonFor } from '../Csa/membership'
 import { reviewPathFor } from '../Review/link'
 import { viewerOf } from '../Request/identity'
-import { demoRefusal, refuse } from '../Request/replies'
+import { demoRefusal, errorReply, privateNoStore, refuse } from '../Request/replies'
 import type { RouteRequest } from '../Request/route-request'
 
 /**
@@ -363,13 +363,13 @@ export async function postManageMenuAvailability(request: RouteRequest<'/manage/
     return refuse(viewer)
 
   const result = await saveMenuAvailability(slug, await request.all() ?? {})
-  const headers = { 'Cache-Control': 'private, no-store' }
   if ('reason' in result) {
     const status = { missing: 404, conflict: 409, invalid: 422 }[result.reason]
-    return Response.json(result, { status, headers })
+    const message = t(`menu_availability.${result.reason === 'missing' ? 'failed' : result.reason}`)
+    return errorReply(status, result.reason, message, { extra: 'target' in result ? { target: result.target } : {}, headers: privateNoStore })
   }
 
-  return Response.json({ data: result.target }, { headers })
+  return Response.json({ data: result.target }, { headers: privateNoStore })
 }
 
 export async function getManageItemEditor(request: RouteRequest<'/manage/{slug}/item-editor'>) {
@@ -380,20 +380,31 @@ export async function getManageItemEditor(request: RouteRequest<'/manage/{slug}/
 
   const id = request.query?.item === undefined ? undefined : Number(request.query.item)
   if (id !== undefined && (!Number.isSafeInteger(id) || id < 1))
-    return response.json({ reason: 'missing' }, 404)
+    return menuItemFailure('missing')
 
   const data = await menuItemEditor(slug, id)
   return data
-    ? Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
-    : response.json({ reason: 'missing' }, 404)
+    ? Response.json({ data }, { headers: privateNoStore })
+    : menuItemFailure('missing')
+}
+
+/** The editor's words for each way a menu item change can fail. */
+const MENU_ITEM_MESSAGES = {
+  archived: 'menu_item.restore_first',
+  conflict: 'menu_item.conflict',
+  invalid: 'menu_item.invalid',
+  invalid_price: 'menu_options.invalid_price',
+  missing: 'menu_item.missing',
+  section: 'menu_item.invalid_section',
+} as const
+
+function menuItemFailure(reason: keyof typeof MENU_ITEM_MESSAGES) {
+  const status = reason === 'missing' ? 404 : reason === 'archived' || reason === 'conflict' ? 409 : 422
+  return errorReply(status, reason, t(MENU_ITEM_MESSAGES[reason]))
 }
 
 function menuItemMutation(result: Awaited<ReturnType<typeof saveMenuItem>>, successStatus: 200 | 201 = 200) {
-  if ('id' in result)
-    return response.json({ data: result }, successStatus)
-
-  const status = result.reason === 'missing' ? 404 : ['archived', 'conflict'].includes(result.reason) ? 409 : 422
-  return response.json(result, status)
+  return 'id' in result ? response.json({ data: result }, successStatus) : menuItemFailure(result.reason)
 }
 
 export async function postManageItems(request: RouteRequest<'/manage/{slug}/items'>) {
@@ -414,7 +425,7 @@ export async function postManageItemDetails(request: RouteRequest<'/manage/{slug
 
   const id = Number(request?.getParam?.('id'))
   if (!Number.isSafeInteger(id) || id < 1)
-    return response.json({ reason: 'missing' }, 404)
+    return menuItemFailure('missing')
 
   return menuItemMutation(await saveMenuItem(slug, await request.all(), { id }))
 }
@@ -427,7 +438,7 @@ export async function postManageItemArchive(request: RouteRequest<'/manage/{slug
 
   const id = Number(request?.getParam?.('id'))
   if (!Number.isSafeInteger(id) || id < 1)
-    return response.json({ reason: 'missing' }, 404)
+    return menuItemFailure('missing')
 
   const body = await request.all()
   return menuItemMutation(await archiveMenuItem(slug, id, body?.archived))
@@ -441,8 +452,23 @@ export async function getManageItemOptions(request: RouteRequest<'/manage/{slug}
 
   const data = await readMenuOptions(slug, Number(request?.getParam?.('id')))
   return data
-    ? Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
-    : response.json({ reason: 'missing' }, 404)
+    ? Response.json({ data }, { headers: privateNoStore })
+    : menuOptionsFailure('missing')
+}
+
+/** The options editor's words for each way saving the groups can fail. */
+const MENU_OPTIONS_MESSAGES = {
+  choices: 'menu_options.unavailable_choices',
+  conflict: 'menu_options.conflict',
+  defaults: 'menu_options.invalid_defaults',
+  invalid: 'menu_options.invalid',
+  missing: 'menu_options.missing',
+  price: 'menu_options.invalid_price',
+} as const
+
+function menuOptionsFailure(reason: keyof typeof MENU_OPTIONS_MESSAGES) {
+  const status = reason === 'missing' ? 404 : reason === 'conflict' ? 409 : 422
+  return errorReply(status, reason, t(MENU_OPTIONS_MESSAGES[reason]))
 }
 
 export async function postManageItemOptions(request: RouteRequest<'/manage/{slug}/items/{id}/options'>) {
@@ -453,8 +479,8 @@ export async function postManageItemOptions(request: RouteRequest<'/manage/{slug
 
   const body = await request.all()
   const result = await saveMenuOptions(slug, Number(request?.getParam?.('id')), body?.revision, body?.groups)
-  if ('reason' in result)
-    return response.json({ reason: result.reason }, result.reason === 'missing' ? 404 : result.reason === 'conflict' ? 409 : 422)
+  if (result.reason)
+    return menuOptionsFailure(result.reason)
   return response.json(result)
 }
 
@@ -493,14 +519,13 @@ export async function postManageHours(request: RouteRequest<'/manage/{slug}/hour
     return refuse(viewer)
 
   const result = await updateHours(slug, await request.all() ?? {})
-  const headers = { 'Cache-Control': 'private, no-store' }
   if ('reason' in result) {
     const status = { missing: 404, conflict: 409, invalid: 422, overlap: 422 }[result.reason]
-    const reason = result.reason === 'missing' ? 'failed' : result.reason
-    return Response.json({ ...result, message: t(`manage.hours_${reason}`) }, { status, headers })
+    const message = t(`manage.hours_${result.reason === 'missing' ? 'failed' : result.reason}`)
+    return errorReply(status, result.reason, message, { extra: 'day' in result ? { day: result.day } : {}, headers: privateNoStore })
   }
 
-  return Response.json({ data: { ok: true, day: result.day } }, { headers })
+  return Response.json({ data: { ok: true, day: result.day } }, { headers: privateNoStore })
 }
 
 export async function postManageFulfilment(request: any) {

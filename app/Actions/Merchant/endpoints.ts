@@ -19,7 +19,7 @@ import { merchantKitchenThread, sendMerchantKitchenMessage } from '../Order/merc
 import { proposeSubstitution } from '../Order/substitutions'
 import { readJsonBody, readUploadBytes } from '../Request/body'
 import { viewerOf } from '../Request/identity'
-import { privateNoStore, refuse } from '../Request/replies'
+import { errorReply, privateNoStore, refuse } from '../Request/replies'
 
 /** Which business an order was placed at, for gating the board's actions. */
 async function businessSlugForOrder(orderId: number): Promise<string | null> {
@@ -394,15 +394,25 @@ export async function postMerchantSurplusPickup(request: any) {
     return refuse(viewer)
   const operation = request?.getParam?.('operation')
   if (operation !== 'verify' && operation !== 'collect')
-    return response.json({ code: 'pickup_not_found' }, 404)
+    return surplusPickupFailure(404, 'pickup_not_found')
   const body = await readJsonBody(request)
   const result = operation === 'verify'
     ? await verifySurplusPickup(slug, body.pickupCode)
     : await collectSurplusPickup(slug, Number(body.reservationId), body.pickupCode, viewer.id)
-  return Response.json(result.ok ? { data: result.pickup } : { code: result.code }, {
-    status: result.ok ? 200 : result.status,
-    headers: { 'Cache-Control': 'private, no-store' },
-  })
+  return result.ok
+    ? Response.json({ data: result.pickup }, { headers: privateNoStore })
+    : surplusPickupFailure(result.status, result.code)
+}
+
+/** The counter's words for a rescue bag pickup that could not be verified or collected. */
+const SURPLUS_PICKUP_MESSAGES: Record<string, string> = {
+  invalid_pickup_code: 'tipami_features.rescue_invalid_code',
+  pickup_not_found: 'tipami_features.rescue_pickup_not_found',
+  pickup_code_conflict: 'tipami_features.rescue_code_conflict',
+}
+
+function surplusPickupFailure(status: number, code: string) {
+  return errorReply(status, code, t(SURPLUS_PICKUP_MESSAGES[code] ?? 'tipami_features.rescue_collection_error'), { headers: privateNoStore })
 }
 
 export async function postMerchantStory(request: any) {

@@ -798,9 +798,11 @@ describe('placing an order over HTTP', () => {
     expect(round.items[0].name).toBe('A Dish')
 
     expect((await post(`/tabs/${tabId}/bill`, { tableCode: code, split: { mode: 'single_payer' } })).status).toBe(503)
-    expect((await post(`/tabs/${tabId}/bill`, { tableCode: code, split: { mode: 'invalid' } }, party)).status).toBe(422)
+    expect(await post(`/tabs/${tabId}/bill`, { tableCode: code, split: { mode: 'invalid' } }, party))
+      .toMatchObject({ status: 422, body: { code: 'invalid_split', message: expect.stringContaining('50 cents') } })
     expect((await post(`/tabs/${tabId}/bill`, { tableCode: code, split: { mode: 'even', diners: 3 } }, party)).status).toBe(503)
-    expect((await post(`/tabs/${tabId}/bill/status`, { tableCode: otherCode, reference: 'invalid' }, party)).status).toBe(404)
+    expect(await post(`/tabs/${tabId}/bill/status`, { tableCode: otherCode, reference: 'invalid' }, party))
+      .toMatchObject({ status: 404, body: { code: 'table_not_found', message: expect.any(String) } })
 
     const saved = database.connection().query('SELECT table_id, tab_id FROM orders WHERE id = ?').get(round.orderId)
     expect(saved).toEqual({ table_id: tableId, tab_id: tabId })
@@ -1468,7 +1470,7 @@ describe('what a signed-in stranger still may not do', () => {
     expect(await post(editor, { ...section, windows: [sectionWindow] }, outsider)).toMatchObject({ status: 403 })
     expect(await post(editor, { ...item, id: otherProduct, windows: [itemWindow] }, owner)).toMatchObject({ status: 404 })
     expect(await post(editor, { ...section, windows: [{ ...sectionWindow, closesAt: 600 }] }, owner))
-      .toMatchObject({ status: 422, body: { reason: 'invalid' } })
+      .toMatchObject({ status: 422, body: { code: 'invalid' } })
     expect(await post(editor, { ...section, windows: [sectionWindow] }, owner)).toMatchObject({ status: 200 })
     const saved = await post(editor, { ...item, windows: [itemWindow] }, owner)
     expect(saved).toMatchObject({ status: 200, body: { data: { windows: [itemWindow] } } })
@@ -1524,22 +1526,22 @@ describe('what a signed-in stranger still may not do', () => {
     const monday = await readDay(1)
     expect(monday.intervals).toEqual(intervals)
     expect(await write(draft)).toMatchObject({ status: 200, body: { data: { day: monday } } })
-    expect(await write({ ...draft, intervals: [intervals[0]] })).toMatchObject({ status: 409, body: { day: monday, reason: 'conflict' } })
+    expect(await write({ ...draft, intervals: [intervals[0]] })).toMatchObject({ status: 409, body: { day: monday, code: 'conflict' } })
     expect(await write({ dayOfWeek: 1, opensAt: 600, closesAt: 840, isClosed: false })).toMatchObject({ status: 409 })
     expect((await get('/businesses/a-shop')).body.data.hours.filter((hour: { dayOfWeek: number }) => hour.dayOfWeek === 1))
       .toEqual(intervals.map(shift => ({ ...shift, isClosed: false, dayOfWeek: 1 })))
 
     const change = (intervals: unknown, day = monday) => write({ dayOfWeek: day.dayOfWeek, revision: day.revision, isClosed: false, intervals })
-    expect(await change([{ opensAt: 660, closesAt: 840 }, { opensAt: 780, closesAt: 900 }])).toMatchObject({ status: 422, body: { reason: 'overlap' } })
-    expect(await change([{ opensAt: 119, closesAt: 180 }])).toMatchObject({ status: 422, body: { reason: 'overlap' } })
-    expect(await change([{ opensAt: 1320, closesAt: 120 }])).toMatchObject({ status: 422, body: { reason: 'overlap' } })
+    expect(await change([{ opensAt: 660, closesAt: 840 }, { opensAt: 780, closesAt: 900 }])).toMatchObject({ status: 422, body: { code: 'overlap' } })
+    expect(await change([{ opensAt: 119, closesAt: 180 }])).toMatchObject({ status: 422, body: { code: 'overlap' } })
+    expect(await change([{ opensAt: 1320, closesAt: 120 }])).toMatchObject({ status: 422, body: { code: 'overlap' } })
     const saturday = await readDay(6)
     expect(await change([{ opensAt: 1380, closesAt: 120 }], saturday)).toMatchObject({ status: 200 })
     const sunday = await readDay(0)
-    expect(await change([{ opensAt: 119, closesAt: 180 }], sunday)).toMatchObject({ status: 422, body: { reason: 'overlap' } })
-    expect(await change([{ opensAt: 119.5, closesAt: 180 }])).toMatchObject({ status: 422, body: { reason: 'invalid' } })
-    expect(await change([{ opensAt: 780, closesAt: 780 }])).toMatchObject({ status: 422, body: { reason: 'invalid' } })
-    expect(await change([])).toMatchObject({ status: 422, body: { reason: 'invalid' } })
+    expect(await change([{ opensAt: 119, closesAt: 180 }], sunday)).toMatchObject({ status: 422, body: { code: 'overlap' } })
+    expect(await change([{ opensAt: 119.5, closesAt: 180 }])).toMatchObject({ status: 422, body: { code: 'invalid' } })
+    expect(await change([{ opensAt: 780, closesAt: 780 }])).toMatchObject({ status: 422, body: { code: 'invalid' } })
+    expect(await change([])).toMatchObject({ status: 422, body: { code: 'invalid' } })
     expect(await readDay(1)).toEqual(monday)
     expect(sunday.intervals).toEqual([{ opensAt: 1320, closesAt: 1560 }])
     expect((await readDay(2)).intervals).toEqual([{ opensAt: 0, closesAt: 1440 }])
@@ -1594,7 +1596,8 @@ describe('what a signed-in stranger still may not do', () => {
     const draft = { name: 'Charred red pepper', description: 'Slow-roasted peppers', priceCents: 850, prepMinutes: 12, categoryId: null, newSection: 'Small plates', requestId }
     expect((await get(editor)).status).toBe(401)
     expect((await post(items, draft, stranger)).status).toBe(403)
-    expect((await post(items, { ...draft, newSection: '', categoryId: foreignSection }, merchant)).body.reason).toBe('section')
+    expect(await post(items, { ...draft, newSection: '', categoryId: foreignSection }, merchant))
+      .toMatchObject({ status: 422, body: { code: 'section', message: expect.stringContaining('section') } })
     expect((await post(items, { ...draft, priceCents: 0.1 }, merchant)).status).toBe(422)
 
     const attempts = await Promise.all([post(items, draft, merchant), post(items, draft, merchant)])
@@ -1667,7 +1670,7 @@ describe('what a signed-in stranger still may not do', () => {
     }
     expect((await post(path, {
       revision: original.revision, groups: [{ ...draft, options: [{ ...draft.options[0], delta: -1000 }] }],
-    }, merchant)).body.reason).toBe('price')
+    }, merchant)).body.code).toBe('price')
     const save = await post(path, { revision: original.revision, groups: [draft] }, merchant)
     expect(save.status).toBe(200)
     const { data: created } = save.body
@@ -4812,7 +4815,8 @@ describe('what a signed-in stranger still may not do', () => {
       id: reservation.id, title: 'Rescue Box', quantity: 1, totalCents: 400, currency: 'usd',
       pickupStart: '17:30', pickupEnd: '19:00', pickupDate: reservation.pickupDate, collectedAt: null,
     } } })
-    expect((await post(collect, { ...code, reservationId: reservation.id + 1 }, auth(staff))).status).toBe(404)
+    expect(await post(collect, { ...code, reservationId: reservation.id + 1 }, auth(staff)))
+      .toMatchObject({ status: 404, body: { code: 'pickup_not_found', message: expect.any(String) } })
     expect((await get('/orders/mine', guest)).body.surplusReservations[0].collectedAt).toBeNull()
     database.connection().query('DELETE FROM surplus_reservation_details WHERE reservation_id = ?').run(reservation.id)
     const collectBody = { ...code, reservationId: reservation.id }

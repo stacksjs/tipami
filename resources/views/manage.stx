@@ -1521,7 +1521,7 @@ const includeMerchantStyles = true
             overlap: say('manage.hours_overlap', 'Shifts overlap. Check the times on this day and any shifts that run past midnight.'),
           }
           hourState(day, { saving: false, conflict: response.status === 409 ? body.day : null,
-            error: errors[String(body.reason)] ?? say('manage.hours_failed', 'Hours could not be saved. Try again.') })
+            error: errors[String(body.code)] ?? say('manage.hours_failed', 'Hours could not be saved. Try again.') })
         }
         catch {
           hourState(day, { saving: false, error: say('manage.hours_failed', 'Hours could not be saved. Try again.') })

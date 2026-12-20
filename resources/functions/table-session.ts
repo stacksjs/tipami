@@ -203,11 +203,11 @@ export function tableSessionHandlers(signals: TableSignals) {
     busy.set(true)
     try {
       const response = await send(`/api/tabs/${current.tab.id}/bill`, { tableCode: token(), split })
-      const { data, reason } = await response.json()
+      const { data, code } = await response.json()
       if (response.ok)
         bill.set(data)
       else
-        reportError(reason)
+        reportError(code)
     }
     catch {
       reportError('provider_unavailable')
@@ -223,11 +223,11 @@ export function tableSessionHandlers(signals: TableSignals) {
       return
     try {
       const response = await send(`/api/tabs/${current.tabId}/bill/status`, { tableCode: token(), reference: current.reference })
-      const { data, reason } = await response.json()
+      const { data, code } = await response.json()
       if (response.ok)
         bill.set(data)
       else
-        reportError(reason)
+        reportError(code)
     }
     catch {
       reportError('provider_unavailable')
@@ -242,11 +242,11 @@ export function tableSessionHandlers(signals: TableSignals) {
     billError.set('')
     try {
       const response = await send(`/api/tabs/${current.tabId}/shares/${number}/checkout`, { tableCode: token() })
-      const { data, reason } = await response.json()
+      const { data, code } = await response.json()
       if (!response.ok) {
-        if (reason === 'share_paid' || reason === 'payment_pending')
+        if (code === 'share_paid' || code === 'payment_pending')
           await refreshBill()
-        reportError(reason)
+        reportError(code)
         return
       }
       const checkout = new URL(data.checkoutUrl)
