@@ -116,6 +116,7 @@
     "Lottery": true,
     "LoyaltyPoint": true,
     "LoyaltyReward": true,
+    "LoyaltyStamp": true,
     "MagicLinkToken": true,
     "MailPreference": true,
     "MaintainSqliteDatabase": true,

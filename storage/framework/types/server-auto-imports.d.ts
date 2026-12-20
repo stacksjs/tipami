@@ -127,6 +127,7 @@ declare global {
   const HandoverRecovery: typeof import('../../../app/Models/HandoverRecovery')['default']
   const LedgerEntry: typeof import('../../../app/Models/LedgerEntry')['default']
   const ListingMerge: typeof import('../../../app/Models/ListingMerge')['default']
+  const LoyaltyStamp: typeof import('../../../app/Models/LoyaltyStamp')['default']
   const Market: typeof import('../../../app/Models/Market')['default']
   const MarketplaceSetting: typeof import('../../../app/Models/MarketplaceSetting')['default']
   const MenuAvailability: typeof import('../../../app/Models/MenuAvailability')['default']

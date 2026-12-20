@@ -1460,6 +1460,19 @@ declare module '@stacksjs/database' {
       image_url: string
       product_id: number
     }
+    loyalty_stamps: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string
+      uuid: string
+      order_id: number
+      loyalty_card_id: number
+      business_id: number
+      customer_id: number
+      revoked_at: string | null
+      reclaimed: number
+    }
     magic_link_tokens: {
       // columns
       id: number
