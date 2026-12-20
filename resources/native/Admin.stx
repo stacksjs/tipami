@@ -21,8 +21,19 @@ interface ClaimRow {
   claimantName: string
   claimantEmail: string
   role?: string
-  note?: string
+  message?: string
+  /** The claimant opened the confirmation link mailed to them. */
+  emailVerified?: boolean
+  /** A confirmed mailbox on the listing's own website domain. */
+  domainVerified?: boolean
   status: string
+}
+
+/** What the reviewer knows about the claimant's address before deciding. */
+function claimAddressStatus(claim: ClaimRow): string {
+  if (claim.domainVerified)
+    return copy.t('claim_funnel.domain_verified_badge')
+  return copy.t(claim.emailVerified ? 'claims.email_confirmed' : 'claims.email_unconfirmed')
 }
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -329,7 +340,8 @@ onMount(() => {
           >
             <Text :text="claim.businessName || claim.businessSlug" class="font-semibold text-[17px] text-fg" />
             <Text :text="[claim.claimantName, claim.claimantEmail, claim.role].filter(Boolean).join(' · ')" :class="ui.caption" />
-            <Text :show="claim.note" :text="claim.note || ''" :class="ui.subtitle" />
+            <Text :text="claimAddressStatus(claim)" :class="ui.caption" :testID="'native-admin-claim-address-' + claim.id" />
+            <Text :show="claim.message" :text="claim.message || ''" :class="ui.subtitle" />
             <View class="flex-row gap-2 mt-1">
               <Button class="flex-1" :class="ui.action" :disabled="saving()" :title="copy.t('desktop_app.ops_approve')" @click="decide(claim.id, 'approved')" />
               <Pressable class="flex-1" :class="ui.secondary" :disabled="saving()" @click="decide(claim.id, 'rejected')">

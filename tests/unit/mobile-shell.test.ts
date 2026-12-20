@@ -70,6 +70,46 @@ test('the app entrypoint leaves registered deep links with the native shell', as
   expect(calls).toEqual([])
 })
 
+test('the native claim review says whether the claimant confirmed their address', async () => {
+  const compiled = await compileNativeBundle({
+    screens: { Admin: join(process.cwd(), 'resources/native/Admin.stx') },
+    initialScreen: 'Admin',
+    root: process.cwd(),
+  })
+  const claim = { businessSlug: 'a-shop', businessName: 'A Shop', claimantName: 'Ada', claimantEmail: 'ada@a-shop.test', role: 'owner', status: 'pending', domainMatch: false }
+  const screen = mountNativeScreen(compiled.code, 'Admin', {
+    appURL: 'https://tipami.invalid',
+    apiBase: 'https://tipami.invalid',
+    sessionTokenKey: 'tipami.session:https://tipami.invalid',
+    secureStorage: { 'tipami.session:https://tipami.invalid': 'operator-fixture-token', 'tipami.visitor': 'existingguestfixture' },
+    api(path) {
+      const { pathname } = new URL(path, 'https://tipami.invalid')
+      if (pathname === '/api/me')
+        return { data: { admin: true, permissions: ['claims.read', 'claims.decide'] } }
+      if (pathname === '/api/claims')
+        return {
+          data: [
+            { ...claim, id: 1, emailVerified: false, domainVerified: false, message: 'I run the kitchen.' },
+            { ...claim, id: 2, emailVerified: true, domainVerified: false },
+            { ...claim, id: 3, emailVerified: true, domainVerified: true },
+          ],
+        }
+      return { data: {} }
+    },
+  })
+  try {
+    await screen.waitFor(() => Boolean(screen.byTestID('native-admin-claim-address-1')), 'the claims load')
+    screen.press(screen.byTestID('native-admin-tab-claims')!)
+    await screen.waitFor(() => screen.texts().includes('Email not confirmed'), 'the unconfirmed claim says so')
+    expect(screen.texts()).toContain('Email confirmed')
+    expect(screen.texts()).toContain('Domain verified')
+    expect(screen.texts()).toContain('I run the kitchen.')
+  }
+  finally {
+    screen.unmount()
+  }
+}, 30_000)
+
 test('a launch drops the signed-in user an older build kept in the plain session snapshot', async () => {
   const snapshots = new Map<string, unknown>([[SESSION_SNAPSHOT, { signedIn: true, user: { name: 'Ada', email: 'ada@example.test' }, at: 7 }]])
   const host = {

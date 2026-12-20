@@ -2161,6 +2161,8 @@ const claimPhone = state('')
 const claimBusy = state(false)
 const claimError = state('')
 const claimSentRef = state('')
+/** A confirmation link went to the claimant's address: they still have to open it. */
+const claimVerificationSent = state(false)
 
 async function submitNativeClaim() {
   if (claimBusy() || !slug)
@@ -2181,6 +2183,7 @@ async function submitNativeClaim() {
       return
     }
     void craft.haptics?.notification?.('success')
+    claimVerificationSent.set(res.body?.data?.verificationSent === true)
     claimSentRef.set(String(res.body?.data?.referenceCode || 'OK'))
     claimOpen.set(false)
   }
@@ -2979,6 +2982,7 @@ onMount(() => {
         <View :show="Boolean(claimSentRef())" class="gap-1 p-3 bg-surface rounded-xl" testID="native-claim-confirmed">
           <Text :text="copy.t('claim_funnel.confirmed_title') + ' · ' + claimSentRef()" :class="ui.titleStrong" />
           <Text :text="copy.t('place.claim_sent')" :class="ui.caption" />
+          <Text :show="claimVerificationSent()" :text="copy.t('claim_funnel.verification_sent_note')" :class="ui.caption" class="font-semibold" testID="native-claim-verification-sent" />
         </View>
       </View>
 
