@@ -1,6 +1,4 @@
-import type { RequestInstance } from '@stacksjs/types'
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
-import { dispatchAsync } from '@stacksjs/events'
+import { db } from '@stacksjs/database/runtime'
 import { createCsrfCookie, csrfCookieToken } from '@stacksjs/defaults/app/Middleware/Csrf.ts'
 import { log } from '@stacksjs/logging'
 import { response, route } from '@stacksjs/router'
@@ -19,15 +17,14 @@ import { countPromoMiss, promoGuessesExhausted } from '../app/Actions/Order/prom
 import { surplusReservationsForBuyer } from '../app/Actions/Business/surplus'
 import { putGroupLines, readGroupOrder, removeGroupLine, renameGroupMember, setGroupStatus, startGroupOrder } from '../app/Actions/Order/group'
 import { publishTrackingChange, publishTrackingChangeForStop, trackOrderChanges } from '../app/Actions/Order/tracking-stream'
-import { stampDelivered } from '../app/Actions/Order/handoff'
-import { buyerThread, courierThread, sendBuyerMessage, sendCourierMessage } from '../app/Actions/Order/messages'
-import { addBuyerPhoto, addDropoffPhoto, readOrderPhoto, removeBuyerPhoto, setGuidePhoto } from '../app/Actions/Order/photos'
+import { buyerThread, sendBuyerMessage } from '../app/Actions/Order/messages'
+import { addBuyerPhoto, readOrderPhoto, removeBuyerPhoto, setGuidePhoto } from '../app/Actions/Order/photos'
 import type { DineSplit } from '../app/Actions/Dine/bill'
 import { dineBill, freezeDineBill, tableBill } from '../app/Actions/Dine/bill'
 import { beginDinePayment, dineBillingConfigured, dinePaymentStatus, receiveDinePaymentWebhook } from '../app/Actions/Dine/billing'
 import { stripeMode } from '../app/Actions/Payment/stripe-mode'
 import { marketplaceDineRefunds, recheckDineRefund, requestDineRefund, restaurantDinePayments } from '../app/Actions/Dine/refunds'
-import { secretFromCookie, sessionForToken, TAB_SECRET_COOKIE, tabSecretCookie, tableCodesFor } from '../app/Actions/Dine/tables'
+import { TAB_SECRET_COOKIE, secretFromCookie, sessionForToken, tabSecretCookie, tableCodesFor } from '../app/Actions/Dine/tables'
 import { addManagedTable, bulkAddManagedTables, changeManagedTable, managedTables, saveManagedTableLayout } from '../app/Actions/Dine/manage-tables'
 import { closeEmptyMerchantTab, merchantTabs } from '../app/Actions/Dine/merchant-tabs'
 import { advanceOrder, boardFor } from '../app/Actions/Merchant/board'
@@ -37,17 +34,12 @@ import { createCsaPlan, updateCsaPlan } from '../app/Actions/Csa/manage-plans'
 import { manageView, updateFulfilment, updateItem, updateKitchenProfile } from '../app/Actions/Merchant/manage'
 import { archiveMenuItem, menuItemEditor, saveMenuItem } from '../app/Actions/Merchant/menu-item'
 import { readMenuOptions, saveMenuOptions } from '../app/Actions/Merchant/menu-options'
-import { allCouriers, consoleFor, openCourierStops, setCourierVehicleModel, setCourierVehicleType, setShift } from '../app/Actions/Courier/console'
-import { acceptCourierInvitation, courierInvitationLink, courierInvitations, createCourierInvitation, previewCourierInvitation, revokeCourierInvitation } from '../app/Actions/Courier/invitations'
-import { isCourierVehicleType } from '../app/Actions/Courier/vehicle-type'
-import { courierPingBatchLimit, recordBatch, recordPing } from '../app/Actions/Courier/pings'
-import { dispatchReadyDeliveries, respondToDeliveryOffer } from '../app/Actions/Delivery/dispatch'
+import { courierInvitationLink, courierInvitations, createCourierInvitation, revokeCourierInvitation } from '../app/Actions/Courier/invitations'
 import { lockedHandovers, recoverHandover } from '../app/Actions/Delivery/handovers'
 import { openDeliveryIssues } from '../app/Actions/Delivery/issues'
 import { releaseAssignment } from '../app/Actions/Delivery/release'
 import { retryDelivery } from '../app/Actions/Delivery/retry'
 import { cancelFailedDelivery, retryDeliveryCancellationPayment } from '../app/Actions/Delivery/cancel'
-import { verifyDropoffPin } from '../app/Actions/Delivery/phone-mask'
 import { cancellationPaymentForOrder, cancellationPayments, retryCancellationPayment } from '../app/Actions/Order/cancel'
 import { readCancellationRefundEvidence } from '../app/Actions/Order/refund'
 import { accountState } from '../app/Actions/Account/session'
@@ -55,8 +47,7 @@ import { linkVisitorToUser } from '../app/Actions/Visitor/identity'
 import { courierCoverage, setCourierMarket } from '../app/Actions/Admin/courier-coverage'
 import { listingCursor, listingDetails, listings, saveListingDetails, setHidden } from '../app/Actions/Admin/curation'
 import { mergeCandidates, mergeListing } from '../app/Actions/Admin/listing-merge'
-import type { Viewer } from '../app/Actions/Account/access'
-import { can, canActOnBusiness, canReadStatement, courierFor, viewerFor } from '../app/Actions/Account/access'
+import { can, canActOnBusiness, canReadStatement, courierFor } from '../app/Actions/Account/access'
 import { confinedToDemo, demoBusinessIds, demoCourierIds, demoListingSlugs, demoOnly, isReservedAddress, mayActOn, maySeePlatformMoney, partyRef } from '../app/Actions/Account/demo-scope'
 import { meState } from '../app/Actions/Account/surfaces'
 import { catalogLocale, currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
@@ -79,7 +70,7 @@ import { merchantConnectAccess, merchantConnectStatus, startMerchantConnect } fr
 import { pendingWalletTransfers, recheckWalletTransfer } from '../app/Actions/Payment/wallet-transfer'
 import { beginShareCheckout, receiveShareBillingWebhook, shareBillingConfigured, shareCheckoutStatus } from '../app/Actions/Csa/billing'
 import { changeBilledMembership } from '../app/Actions/Csa/billing-state'
-import { marketplacePackingHolds, recordCsaBoxHandoff } from '../app/Actions/Csa/boxes'
+import { marketplacePackingHolds } from '../app/Actions/Csa/boxes'
 import { join, membershipsFor, plansFor, seasonFor, setMembershipState, updateMembershipAddress } from '../app/Actions/Csa/membership'
 import { favoritesFor, toggleFavorite } from '../app/Actions/Favorite/favorites'
 import { subscribe } from '../app/Actions/Subscriber/subscribe'
@@ -89,6 +80,9 @@ import { hasReviewed, respondToReview, reviewsFor, statsFor, submitReview, voteO
 import type { PartyType } from '../app/Actions/Money/statements'
 import { ledgerCurrency, outstandingBalances, recordPayout, statementCursor, statementFor } from '../app/Actions/Money/statements'
 import { settleCourierTransfer } from '../app/Actions/Courier/transfer'
+import { uploadedPhoto } from '../app/Actions/Request/body'
+import { buyerOf, signedInUserId, viewerOf, visitorOf } from '../app/Actions/Request/identity'
+import { demoRefusal, privateNoStore, refuse } from '../app/Actions/Request/replies'
 import { registerPlatformExtensionRoutes } from './platform-extensions'
 
 /**
@@ -254,17 +248,15 @@ route.post('/orders', async (request: any) => {
   if (!result.ok)
     return Response.json({ message: result.reason, code: 'code' in result ? result.code : undefined }, {
       status: 'code' in result && (result.code === 'order_attempt_conflict' || result.code === 'kitchen_paused') ? 409 : 422,
-      headers: privateOrderHeaders,
+      headers: privateNoStore,
     })
 
   return orderReceipt(result)
 }).rateLimit(30, 'minute')
 
-const privateOrderHeaders = { 'Cache-Control': 'private, no-store' }
-
 /** Too many codes that matched nothing: say so, without looking this one up. */
 function promoGuessesRefused(): Response {
-  return Response.json({ message: t('checkout.promo_attempts'), code: 'promo_invalid' }, { status: 429, headers: privateOrderHeaders })
+  return Response.json({ message: t('checkout.promo_attempts'), code: 'promo_invalid' }, { status: 429, headers: privateNoStore })
 }
 
 /**
@@ -282,8 +274,8 @@ function groupViewer(request: any) {
 
 function groupReply(result: Awaited<ReturnType<typeof readGroupOrder>>, created = false): Response {
   return result.ok
-    ? Response.json({ data: result.data }, { status: created ? 201 : 200, headers: privateOrderHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateOrderHeaders })
+    ? Response.json({ data: result.data }, { status: created ? 201 : 200, headers: privateNoStore })
+    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
 }
 
 route.post('/groups', async (request: any) => {
@@ -312,7 +304,7 @@ route.post('/groups/{code}/lines/{id}/remove', async (request: any) => {
 route.post('/groups/{code}/status', async (request: any) => {
   const wanted = (await request.all())?.status
   if (wanted !== 'open' && wanted !== 'locked' && wanted !== 'cancelled')
-    return Response.json({ message: t('group_order.missing') }, { status: 422, headers: privateOrderHeaders })
+    return Response.json({ message: t('group_order.missing') }, { status: 422, headers: privateNoStore })
 
   return groupReply(await setGroupStatus(request.getParam('code'), await groupViewer(request), wanted))
 })
@@ -320,7 +312,7 @@ route.post('/groups/{code}/status', async (request: any) => {
 function orderReceipt({ orderId, trackingToken, fulfilment, scheduledFor, timeZone, pricing, currency, replayed, walletPaymentExpiresAt }: PlacedOrder): Response {
   return Response.json({ data: { orderId, trackingToken, fulfilment, scheduledFor, timeZone, pricing, currency, walletPaymentExpiresAt } }, {
     status: replayed ? 200 : 201,
-    headers: privateOrderHeaders,
+    headers: privateNoStore,
   })
 }
 
@@ -330,7 +322,7 @@ route.get('/orders/attempts/{key}', async (request: any) => {
   const result = key && await placementAttempt(key, { visitorToken: visitorOf(request), userId: await signedInUserId(request) })
 
   if (!result || result === 'conflict')
-    return Response.json({ message: t('checkout.attempt_not_found') }, { status: 404, headers: privateOrderHeaders })
+    return Response.json({ message: t('checkout.attempt_not_found') }, { status: 404, headers: privateNoStore })
 
   return orderReceipt(result)
 })
@@ -354,9 +346,9 @@ route.post('/orders/quote', async (request: any) => {
   if (!quote.ok && 'promoRejection' in quote && quote.promoRejection === 'unknown')
     await countPromoMiss(request, visitor)
   if (!quote.ok)
-    return Response.json({ message: quote.reason, code: 'code' in quote ? quote.code : undefined }, { status: 422, headers: privateOrderHeaders })
+    return Response.json({ message: quote.reason, code: 'code' in quote ? quote.code : undefined }, { status: 422, headers: privateNoStore })
 
-  return Response.json({ data: quote.pricing }, { headers: privateOrderHeaders })
+  return Response.json({ data: quote.pricing }, { headers: privateNoStore })
 }).rateLimit(60, 'minute')
 
 /**
@@ -453,8 +445,8 @@ route.get('/orders/track/{token}/messages', async (request: any) => {
   const result = await buyerThread(String(request.getParam('token') ?? ''), buyerOf(request, await signedInUserId(request)))
 
   return result.ok
-    ? Response.json({ data: result.data }, { headers: privateOrderHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateOrderHeaders })
+    ? Response.json({ data: result.data }, { headers: privateNoStore })
+    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
 })
 
 route.post('/orders/track/{token}/messages', async (request: any) => {
@@ -462,8 +454,8 @@ route.post('/orders/track/{token}/messages', async (request: any) => {
   const result = await sendBuyerMessage(String(request.getParam('token') ?? ''), buyerOf(request, await signedInUserId(request)), body?.body)
 
   return result.ok
-    ? Response.json({ data: result.data }, { status: 201, headers: privateOrderHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateOrderHeaders })
+    ? Response.json({ data: result.data }, { status: 201, headers: privateNoStore })
+    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
 })
 
 /**
@@ -480,8 +472,8 @@ route.post('/orders/track/{token}/photos', async (request: any) => {
   const result = await addBuyerPhoto(String(request.getParam('token') ?? ''), buyerOf(request, await signedInUserId(request)), upload.kind, upload.bytes)
 
   return result.ok
-    ? Response.json({ data: result.data }, { status: 201, headers: privateOrderHeaders })
-    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateOrderHeaders })
+    ? Response.json({ data: result.data }, { status: 201, headers: privateNoStore })
+    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateNoStore })
 })
 
 route.delete('/orders/track/{token}/photos/{uuid}', async (request: any) => {
@@ -492,8 +484,8 @@ route.delete('/orders/track/{token}/photos/{uuid}', async (request: any) => {
   )
 
   return result.ok
-    ? Response.json({ data: result.data }, { headers: privateOrderHeaders })
-    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateOrderHeaders })
+    ? Response.json({ data: result.data }, { headers: privateNoStore })
+    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateNoStore })
 })
 
 /** `POST /api/orders/track/{token}/guide-photo` - keep the courier's photograph to show the next courier the spot. */
@@ -502,8 +494,8 @@ route.post('/orders/track/{token}/guide-photo', async (request: any) => {
   const result = await setGuidePhoto(String(request.getParam('token') ?? ''), buyerOf(request, await signedInUserId(request)), body?.save)
 
   return result.ok
-    ? Response.json({ data: result.data }, { headers: privateOrderHeaders })
-    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateOrderHeaders })
+    ? Response.json({ data: result.data }, { headers: privateNoStore })
+    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateNoStore })
 })
 
 /**
@@ -524,7 +516,7 @@ route.get('/orders/photos/{uuid}', async (request: any) => {
   })
 
   if (!photo.ok)
-    return Response.json({ message: t('order_errors.photo_missing') }, { status: 404, headers: privateOrderHeaders })
+    return Response.json({ message: t('order_errors.photo_missing') }, { status: 404, headers: privateNoStore })
 
   return new Response(photo.bytes as unknown as BodyInit, {
     headers: {
@@ -536,21 +528,6 @@ route.get('/orders/photos/{uuid}', async (request: any) => {
   })
 })
 
-/**
- * Changing an order after it was placed: a larger tip, a switch to priority,
- * something added, another address.
- *
- * `GET  /api/orders/track/{token}/adjustments`               what was changed and what still can be
- * `POST /api/orders/track/{token}/adjustments/quote`         what a change would cost
- * `POST /api/orders/track/{token}/adjustments`               make it
- * `POST /api/orders/track/{token}/adjustments/{id}/pay`      the payment for a change to a paid order
- * `POST /api/orders/track/{token}/adjustments/{id}/confirm`  the provider is asked whether it was paid
- *
- * The tracking code says which order and the buyer's own tokens say whose, as
- * for the delivery details above. Every number in every answer is the server's.
- */
-const orderChangeHeaders = { 'Cache-Control': 'private, no-store' }
-
 async function orderChangeBuyer(request: any) {
   return { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
 }
@@ -558,8 +535,8 @@ async function orderChangeBuyer(request: any) {
 route.get('/orders/track/{token}/adjustments', async (request: any) => {
   const data = await listAdjustments(String(request.getParam('token') ?? ''), await orderChangeBuyer(request))
   return data
-    ? Response.json({ data }, { headers: orderChangeHeaders })
-    : Response.json({ message: t('order_changes.missing') }, { status: 404, headers: orderChangeHeaders })
+    ? Response.json({ data }, { headers: privateNoStore })
+    : Response.json({ message: t('order_changes.missing') }, { status: 404, headers: privateNoStore })
 })
 
 route.post('/orders/track/{token}/adjustments/quote', async (request: any) => {
@@ -569,8 +546,8 @@ route.post('/orders/track/{token}/adjustments/quote', async (request: any) => {
     typeof request?.all === 'function' ? await request.all() : request?.body ?? {},
   )
   return result.ok
-    ? Response.json({ data: result.quote }, { headers: orderChangeHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: orderChangeHeaders })
+    ? Response.json({ data: result.quote }, { headers: privateNoStore })
+    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
 })
 
 route.post('/orders/track/{token}/adjustments', async (request: any) => {
@@ -580,15 +557,15 @@ route.post('/orders/track/{token}/adjustments', async (request: any) => {
     typeof request?.all === 'function' ? await request.all() : request?.body ?? {},
   )
   return result.ok
-    ? Response.json({ data: { adjustment: result.adjustment, quote: result.quote } }, { status: 201, headers: orderChangeHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: orderChangeHeaders })
+    ? Response.json({ data: { adjustment: result.adjustment, quote: result.quote } }, { status: 201, headers: privateNoStore })
+    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
 })
 
 route.post('/orders/track/{token}/adjustments/{id}/pay', async (request: any) => {
   const setup = await payAdjustment(String(request.getParam('token') ?? ''), await orderChangeBuyer(request), String(request.getParam('id') ?? ''))
   return setup
-    ? Response.json({ data: setup }, { headers: orderChangeHeaders })
-    : Response.json({ message: t('order_changes.missing') }, { status: 404, headers: orderChangeHeaders })
+    ? Response.json({ data: setup }, { headers: privateNoStore })
+    : Response.json({ message: t('order_changes.missing') }, { status: 404, headers: privateNoStore })
 })
 
 /**
@@ -598,20 +575,20 @@ route.post('/orders/track/{token}/adjustments/{id}/pay', async (request: any) =>
 route.post('/orders/track/{token}/adjustments/{id}/native', async (request: any) => {
   const result = await nativeAdjustmentGrant(String(request.getParam('token') ?? ''), await orderChangeBuyer(request), String(request.getParam('id') ?? ''))
   if (!result)
-    return Response.json({ message: t('order_changes.missing') }, { status: 404, headers: orderChangeHeaders })
+    return Response.json({ message: t('order_changes.missing') }, { status: 404, headers: privateNoStore })
   if (result.state === 'complete')
-    return Response.json({ data: { state: 'complete' } }, { headers: orderChangeHeaders })
+    return Response.json({ data: { state: 'complete' } }, { headers: privateNoStore })
   const token = signNativePayment(result.grant)
   return token
-    ? Response.json({ data: { state: 'payment', path: `/payment/native#${token}` } }, { headers: orderChangeHeaders })
-    : Response.json({ message: t('order_changes.provider_unavailable') }, { status: 503, headers: orderChangeHeaders })
+    ? Response.json({ data: { state: 'payment', path: `/payment/native#${token}` } }, { headers: privateNoStore })
+    : Response.json({ message: t('order_changes.provider_unavailable') }, { status: 503, headers: privateNoStore })
 })
 
 route.post('/orders/track/{token}/adjustments/{id}/confirm', async (request: any) => {
   const result = await confirmAdjustment(String(request.getParam('token') ?? ''), await orderChangeBuyer(request), String(request.getParam('id') ?? ''))
   return result.ok
-    ? Response.json({ data: { ok: true } }, { headers: orderChangeHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: orderChangeHeaders })
+    ? Response.json({ data: { ok: true } }, { headers: privateNoStore })
+    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
 })
 
 route.get('/orders/track/{token}/route', async (request) => {
@@ -668,9 +645,9 @@ route.get('/table-sessions/{token}', async (request: any) => {
   const result = await sessionForToken(token, { secret: tabSecretOf(request), billReference: reference })
 
   if (!result.ok && result.reason === 'tab_private')
-    return Response.json({ message: t('table.error_tab_private'), code: 'tab_private' }, { status: 403, headers: privatePaymentHeaders })
+    return Response.json({ message: t('table.error_tab_private'), code: 'tab_private' }, { status: 403, headers: privateNoStore })
   if (!result.ok)
-    return Response.json({ message: t('table.code_no_match'), code: 'table_not_found' }, { status: 404, headers: privatePaymentHeaders })
+    return Response.json({ message: t('table.code_no_match'), code: 'table_not_found' }, { status: 404, headers: privateNoStore })
 
   const { session, joinSecret } = result
   // A receipt's bill reference was checked against this tab by sessionForToken.
@@ -679,9 +656,9 @@ route.get('/table-sessions/{token}', async (request: any) => {
     : reference !== undefined ? await dineBill(session.tab.id) : await tableBill(token, session.tab.id, joinSecret ?? '')
 
   if (reference !== undefined && bill?.reference !== reference)
-    return Response.json({ message: t('table.code_no_match'), code: 'table_not_found' }, { status: 404, headers: privatePaymentHeaders })
+    return Response.json({ message: t('table.code_no_match'), code: 'table_not_found' }, { status: 404, headers: privateNoStore })
 
-  const headers: Record<string, string> = { ...privatePaymentHeaders }
+  const headers: Record<string, string> = { ...privateNoStore }
   if (joinSecret)
     headers['Set-Cookie'] = tabSecretCookieHeader(session.tab.id, joinSecret)
 
@@ -722,14 +699,14 @@ route.post('/tabs/{id}/bill', async (request: any) => {
     split = { mode: 'by_item', diners: requested.diners, assignments: requested.assignments }
 
   if (!split)
-    return Response.json({ reason: 'invalid_split' }, { status: 422, headers: privatePaymentHeaders })
+    return Response.json({ reason: 'invalid_split' }, { status: 422, headers: privateNoStore })
   if (!dineBillingConfigured())
-    return Response.json({ reason: 'billing_unavailable' }, { status: 503, headers: privatePaymentHeaders })
+    return Response.json({ reason: 'billing_unavailable' }, { status: 503, headers: privateNoStore })
 
   const result = await freezeDineBill(String(body?.tableCode ?? ''), tabId, tabSecretOf(request, tabId), split)
   return Response.json(result.ok ? { data: result.bill } : { reason: result.reason }, {
     status: result.ok ? 200 : result.reason === 'table_not_found' ? 404 : 422,
-    headers: privatePaymentHeaders,
+    headers: privateNoStore,
   })
 })
 
@@ -739,7 +716,7 @@ route.post('/tabs/{id}/bill/status', async (request: any) => {
   const bill = await tableBill(String(body?.tableCode ?? ''), tabId, tabSecretOf(request, tabId))
   const known = bill && bill.reference === body?.reference
   return Response.json(known ? { data: bill } : { reason: 'table_not_found' }, {
-    status: known ? 200 : 404, headers: privatePaymentHeaders,
+    status: known ? 200 : 404, headers: privateNoStore,
   })
 })
 
@@ -755,7 +732,7 @@ route.post('/tabs/{id}/shares/{number}/checkout', async (request: any) => {
     currentLocale(),
   )
   return Response.json(result.checkoutUrl ? { data: { checkoutUrl: result.checkoutUrl } } : { reason: result.reason }, {
-    status: result.status, headers: privatePaymentHeaders,
+    status: result.status, headers: privateNoStore,
   })
 })
 
@@ -764,76 +741,11 @@ route.get('/dine-checkout/{reference}', async (request: any) => {
     visitorToken: visitorOf(request), userId: await signedInUserId(request),
   })
   return Response.json(result ? { data: result } : { reason: 'share_unavailable' }, {
-    status: result ? 200 : 404, headers: privatePaymentHeaders,
+    status: result ? 200 : 404, headers: privateNoStore,
   })
 })
 
 route.post('/dine/billing/webhook', receiveDinePaymentWebhook).skipCsrf()
-
-/**
- * Who is asking, and whether they may.
- *
- * Every operator route goes through these two. The comment this replaces said
- * the merchant board was "unauthenticated, and that is a demo decision rather
- * than a design one: there are no merchant accounts here... A real deployment
- * puts this behind the team that owns the business." There are accounts now,
- * and this is that team check.
- *
- * A refusal is 401 when nobody is signed in and 403 when somebody is, because
- * those are different problems: one is answered by signing in and the other
- * never is.
- */
-/** Who is asking, as the buyer of an order would be recognised: their browser's token and their account. */
-function buyerOf(request: any, userId: number | null): { visitorToken: string, userId: number | null } {
-  return { visitorToken: visitorOf(request), userId }
-}
-
-/**
- * The one file a photo upload carries, as bytes, with the `kind` beside it.
- *
- * Stacks parses the multipart body before routing. The photo's bytes determine
- * its format in photos.ts.
- */
-async function uploadedPhoto(request: RequestInstance): Promise<{ bytes: Uint8Array | null, kind: string }> {
-  const file = request.file('photo')
-  const field = request.formBody?.kind
-  const kind = String(Array.isArray(field) ? field[0] ?? '' : field ?? '')
-  return { bytes: file ? new Uint8Array(await file.arrayBuffer()) : null, kind }
-}
-
-async function viewerOf(request: Pick<Request, 'headers'>): Promise<Viewer | null> {
-  const authorization = request.headers.get('authorization')
-  if (authorization !== null)
-    return await viewerFor(await userIdFromBearer(authorization))
-
-  const { optionalRequestUser, requestToken } = await import('@stacksjs/auth')
-  const token = requestToken(request)
-  if (token && !await userIdFromAccessToken(token))
-    return null
-
-  const user = await optionalRequestUser(request)
-  if (!user || (typeof user.id === 'string' && !/^[1-9]\d*$/.test(user.id)))
-    return null
-  const userId = Number(user.id)
-  return Number.isSafeInteger(userId) && userId > 0 ? await viewerFor(userId) : null
-}
-
-/**
- * The signed-in user, from a bearer (the native apps) or from the HttpOnly
- * `auth-token` cookie a browser sign-in sets. A request that carries an
- * Authorization header is judged by that header alone.
- */
-async function signedInUserId(request: Pick<Request, 'headers'>): Promise<number | null> {
-  const { requestToken } = await import('@stacksjs/auth')
-  return await userIdFromAccessToken(requestToken(request) ?? '')
-}
-
-/** Whether the courier in the path is the courier this user is. */
-async function isThisCourier(viewer: Viewer | null, courierId: number): Promise<boolean> {
-  const courier = await courierFor(viewer)
-
-  return courier ? courier.id === Number(courierId) : false
-}
 
 /** Which business an order was placed at, for gating the board's actions. */
 async function businessSlugForOrder(orderId: number): Promise<string | null> {
@@ -853,17 +765,6 @@ async function businessSlugForOrder(orderId: number): Promise<string | null> {
     .executeTakeFirst() as { slug: string } | undefined
 
   return business ? String(business.slug) : null
-}
-
-function refuse(viewer: Viewer | null) {
-  return viewer
-    ? response.json({ message: 'That is not yours to do.' }, 403)
-    : response.json({ message: 'Sign in first.' }, 401)
-}
-
-/** The public demo operator reached for something that is not the demo's (see Account/demo-scope.ts). */
-function demoRefusal() {
-  return response.json({ message: t('demo_scope.refused'), code: 'demo_scope' }, 403)
 }
 
 /**
@@ -886,7 +787,7 @@ route.get('/merchant/{slug}/board', async (request: any) => {
   if (!board)
     return response.json({ message: `No business with slug "${slug}".` }, 404)
 
-  return Response.json({ data: board }, { headers: privateOrderHeaders })
+  return Response.json({ data: board }, { headers: privateNoStore })
 })
 
 /**
@@ -911,287 +812,6 @@ route.post('/merchant/orders/{id}/status', async (request: any) => {
   await publishTrackingChange(orderId)
   return response.json({ data: { orderId, status: result.status } })
 })
-
-/**
- * The courier console.
- *
- * `GET /api/courier/{id}/console` and `GET /api/couriers-list`
- *
- * A courier is a person rather than a business, so this resolves through
- * `couriers.user_id` rather than a team: the id in the path must be the
- * courier the caller is. The roster stays available to operations, which is
- * the one caller with a reason to see couriers it is not.
- */
-route.get('/couriers-list', async (request: any) => {
-  const viewer = await viewerOf(request)
-
-  if (!can(viewer, 'earnings.read.all'))
-    return refuse(viewer)
-
-  return response.json({ data: await demoOnly(viewer, await allCouriers(), courier => ({ courier: courier.id })) })
-})
-
-route.get('/courier/{id}/console', async (request: any) => {
-  const id = Number(request?.getParam?.('id') ?? request?.params?.id ?? 0)
-  const viewer = await viewerOf(request)
-
-  if (!await isThisCourier(viewer, id))
-    return refuse(viewer)
-
-  const data = await consoleFor(id)
-
-  if (!data)
-    return response.json({ message: 'No such courier.' }, 404)
-
-  return Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
-})
-
-/**
- * `POST /api/courier/{id}/vehicle` - what kind of vehicle it is, which picks
- * the route a buyer is shown, or `vehicleModel`, the words a buyer will look
- * for at the kerb.
- */
-route.post('/courier/{id}/vehicle', async (request) => {
-  const id = Number(request.getParam('id'))
-  const viewer = await viewerOf(request)
-
-  if (!viewer || !await isThisCourier(viewer, id))
-    return refuse(viewer)
-
-  const body = await request.all()
-  if (typeof body?.vehicleModel === 'string' && body.vehicleType === undefined) {
-    const vehicleModel = await setCourierVehicleModel(id, viewer.id, body.vehicleModel)
-    return vehicleModel === null
-      ? response.json({ message: t('courier.no_such_courier') }, 404)
-      : response.json({ data: { vehicleModel } })
-  }
-
-  if (!isCourierVehicleType(body?.vehicleType))
-    return response.json({ message: t('courier.vehicle_required') }, 422)
-
-  if (!await setCourierVehicleType(id, viewer.id, body.vehicleType))
-    return response.json({ message: t('courier.no_such_courier') }, 404)
-
-  return response.json({ data: { vehicleType: body.vehicleType } })
-})
-
-/**
- * The courier's proof of where they left it.
- *
- * `POST /api/courier/{id}/stops/{stopId}/photo`, one file in the field
- * `photo`, for the drop-off they are serving.
- */
-route.post('/courier/{id}/stops/{stopId}/photo', async (request: any) => {
-  const id = Number(request.getParam('id'))
-  const viewer = await viewerOf(request)
-
-  if (!await isThisCourier(viewer, id))
-    return refuse(viewer)
-
-  const result = await addDropoffPhoto(id, Number(request.getParam('stopId')), (await uploadedPhoto(request)).bytes)
-
-  return result.ok
-    ? Response.json({ data: result.data }, { status: 201, headers: privateOrderHeaders })
-    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateOrderHeaders })
-})
-
-/** The courier's side of the thread with the buyer of an order they are carrying. */
-route.get('/courier/{id}/orders/{orderId}/messages', async (request: any) => {
-  const id = Number(request.getParam('id'))
-  const viewer = await viewerOf(request)
-
-  if (!await isThisCourier(viewer, id))
-    return refuse(viewer)
-
-  const result = await courierThread(id, Number(request.getParam('orderId')))
-  return result.ok
-    ? Response.json({ data: result.data }, { headers: privateOrderHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateOrderHeaders })
-})
-
-route.post('/courier/{id}/orders/{orderId}/messages', async (request: any) => {
-  const id = Number(request.getParam('id'))
-  const viewer = await viewerOf(request)
-
-  if (!await isThisCourier(viewer, id))
-    return refuse(viewer)
-
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const result = await sendCourierMessage(id, Number(request.getParam('orderId')), body?.body)
-  return result.ok
-    ? Response.json({ data: result.data }, { status: 201, headers: privateOrderHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateOrderHeaders })
-})
-
-/** `POST /api/courier/{id}/shift` */
-route.post('/courier/{id}/shift', async (request: any) => {
-  const id = Number(request?.getParam?.('id') ?? request?.params?.id ?? 0)
-  const viewer = await viewerOf(request)
-
-  if (!await isThisCourier(viewer, id))
-    return refuse(viewer)
-
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const result = await setShift(id, Boolean(body?.online))
-
-  if (!result.ok)
-    return response.json({ message: result.reason }, 422)
-
-  return response.json({ data: { status: result.status } })
-})
-
-/** `POST /api/delivery-offers/{id}/respond` */
-route.post('/delivery-offers/{id}/respond', async (request: any) => {
-  const offerId = Number(request?.getParam?.('id') ?? request?.params?.id ?? 0)
-  const viewer = await viewerOf(request)
-  const courier = await courierFor(viewer)
-
-  if (!courier)
-    return refuse(viewer)
-
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  if (typeof body?.accept !== 'boolean')
-    return response.json({ message: 'Choose whether to accept or decline this offer.' }, 422)
-
-  const result = await respondToDeliveryOffer(offerId, courier.id, body.accept)
-  if (!result)
-    return response.json({ message: 'Delivery offer not found.' }, 404)
-
-  if (!result.ok)
-    return response.json({ message: result.reason }, 409)
-
-  await publishTrackingChange(result.orderId)
-  return response.json({ data: { accepted: body.accept } })
-})
-
-/**
- * Advance a stop.
- *
- * `POST /api/courier/stops/{id}/{action}` where action is start, complete or
- * fail. These wrap the framework's own tracking functions, which own the order
- * status, the events and the pickup-versus-dropoff distinction.
- */
-route.post('/courier/stops/{id}/{action}', async (request: any) => {
-  const stopId = Number(request?.getParam?.('id') ?? 0)
-  const action = String(request?.getParam?.('action') ?? '')
-  const viewer = await viewerOf(request)
-  const courier = await courierFor(viewer)
-
-  if (!courier)
-    return refuse(viewer)
-
-  if (!['start', 'complete', 'fail'].includes(action))
-    return response.json({ message: 'Action must be start, complete or fail.' }, 422)
-
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const { shippings } = await import('@stacksjs/commerce')
-  const { tracking } = shippings
-
-  const result = await db.transaction(async () => {
-    if (action !== 'start') {
-      const [previous] = await db.unsafe(`
-        SELECT stop.* FROM delivery_stops AS stop
-        JOIN delivery_routes AS route ON route.id = stop.delivery_route_id
-        WHERE stop.id = ? AND route.courier_id = ? AND stop.status = ?
-      `, [stopId, courier.id, action === 'complete' ? 'completed' : 'failed']).execute() as Array<Record<string, unknown>>
-
-      if (previous)
-        return { reply: response.json({ data: previous }), dispatch: false }
-    }
-
-    const [current] = await openCourierStops(courier.id)
-    if (!current || current.id !== stopId)
-      return { reply: refuse(viewer), dispatch: false }
-
-    const routeId = Number(current.delivery_route_id)
-    if (current.type === 'dropoff' && action !== 'fail' && current.order_id != null) {
-      const incompletePickup = await db.selectFrom('delivery_stops')
-        .where('delivery_route_id', '=', routeId)
-        .where('order_id', '=', Number(current.order_id))
-        .where('type', '=', 'pickup')
-        .where('status', '<>', 'completed')
-        .select('id')
-        .executeTakeFirst()
-
-      if (incompletePickup)
-        return { reply: response.json({ message: t('courier.pickup_required') }, 422), dispatch: false }
-    }
-
-    if (action === 'start') {
-      if (current.status !== 'pending')
-        return { reply: response.json({ message: 'This stop is already underway.' }, 422), dispatch: false }
-
-      const stop = await tracking.startStop(stopId)
-      if (!stop)
-        return { reply: response.json({ message: 'No such stop.' }, 404), dispatch: false }
-
-      // Tracking pings can update the ETA once the courier sets off on the pickup.
-      if (current.type === 'pickup')
-        await tracking.startRoute(routeId)
-
-      return { reply: response.json({ data: stop }), orderId: current.order_id, dispatch: false }
-    }
-
-    if (action === 'complete') {
-      if (current.status === 'pending')
-        return { reply: response.json({ message: 'Start the stop before completing it.' }, 422), dispatch: false }
-
-      if (current.type === 'dropoff' && current.order_id != null) {
-        const pinCheck = await verifyDropoffPin(Number(current.order_id), body?.pin ?? body?.dropoffPin)
-        if (!pinCheck.ok)
-          return { reply: response.json({ code: pinCheck.locked ? 'handover_pin_locked' : 'handover_pin_invalid', message: pinCheck.reason ?? 'Invalid dropoff PIN.' }, 422), dispatch: false }
-      }
-
-      const stop = await tracking.completeStop(stopId, String(body?.notes ?? '') || undefined)
-      if (!stop)
-        return { reply: response.json({ message: 'No such stop.' }, 404), dispatch: false }
-      if (current.type === 'dropoff' && current.order_id != null) {
-        await recordCsaBoxHandoff(Number(current.order_id))
-        await stampDelivered(Number(current.order_id))
-      }
-
-      return {
-        reply: response.json({ data: stop }),
-        orderId: current.order_id,
-        dispatch: current.type === 'dropoff',
-        delivered: current.type === 'dropoff' && current.order_id != null,
-      }
-    }
-
-    const reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
-    if (!reason || reason.length > 240)
-      return { reply: response.json({ message: t('courier.stop_reason_required') }, 422), dispatch: false }
-
-    if (current.type === 'pickup' && current.order_id != null) {
-      await db.updateTable('delivery_stops').set({ status: 'skipped' })
-        .where('delivery_route_id', '=', routeId)
-        .where('order_id', '=', Number(current.order_id))
-        .where('type', '=', 'dropoff')
-        .where('status', '=', 'pending')
-        .execute()
-    }
-
-    const stop = await tracking.failStop(stopId, reason)
-    if (!stop)
-      return { reply: response.json({ message: 'No such stop.' }, 404), dispatch: false }
-
-    return { reply: response.json({ data: stop }), orderId: current.order_id, dispatch: true }
-  }, sqliteWriteOptions())
-
-  // The rewards a delivery earns run once the dropoff has committed.
-  if ('delivered' in result && result.delivered && result.orderId != null) {
-    const delivered = await db.selectFrom('orders').where('id', '=', Number(result.orderId))
-      .select(['business_id', 'subtotal_cents', 'status']).executeTakeFirst()
-    if (delivered?.status === 'DELIVERED' && delivered.business_id != null)
-      await dispatchAsync('order:delivered', { orderId: Number(result.orderId), businessId: Number(delivered.business_id), subtotalCents: Number(delivered.subtotal_cents ?? 0) })
-  }
-
-  if (result.dispatch)
-    await dispatchReadyDeliveries()
-
-  await publishTrackingChange(result.orderId == null ? null : Number(result.orderId))
-  return result.reply
-}).rateLimit(30, 'minute')
 
 /**
  * Statements.
@@ -1282,18 +902,6 @@ route.post('/money/{partyType}/{id}/payout', async (request: any) => {
 
   return response.json({ data: { paidCents: result.paidCents, currency: result.currency } })
 })
-
-/**
- * Reviews, saved places and claims.
- *
- * These carry an `x-visitor` header: a random token the browser mints and
- * keeps, standing in for the account this demo deliberately does not have.
- * It identifies a browser rather than a person and is forgeable, which is
- * fine for what rides on it and is said out loud in `Visitor/identity.ts`.
- */
-function visitorOf(request: any): string {
-  return String(request?.headers?.get?.('x-visitor') ?? request?.headers?.['x-visitor'] ?? '')
-}
 
 /**
  * `GET /api/businesses/{slug}/reviews?page=&sort=&q=`
@@ -1550,7 +1158,7 @@ route.get('/orders/mine', async (request: any) => {
     ordersForBuyer(visitor, userId),
     surplusReservationsForBuyer(visitor, userId),
   ])
-  return Response.json({ data, surplusReservations }, { headers: privateOrderHeaders })
+  return Response.json({ data, surplusReservations }, { headers: privateNoStore })
 })
 
 /**
@@ -1565,15 +1173,12 @@ route.get('/payment/notice', async () => {
   return response.json({ data: paymentNotice() })
 })
 
-const privatePaymentHeaders = { 'Cache-Control': 'private, no-store' }
-
 function paymentConfirmed(result: { ok: true, processing?: true, sepaDebit?: true }): Response {
   const data = result.processing
     ? { ok: true, processing: true, ...(result.sepaDebit ? { sepaDebit: true } : {}) }
     : { ok: true }
-  return Response.json({ data }, { headers: privatePaymentHeaders })
+  return Response.json({ data }, { headers: privateNoStore })
 }
-
 
 route.post('/payment/{orderId}/native', async (request) => {
   const payment = await nativeOrderPayment(Number(request.getParam('orderId')), {
@@ -1581,17 +1186,17 @@ route.post('/payment/{orderId}/native', async (request) => {
     userId: await signedInUserId(request),
   })
   if (!payment)
-    return Response.json({ message: t('payment_errors.missing') }, { status: 404, headers: privatePaymentHeaders })
+    return Response.json({ message: t('payment_errors.missing') }, { status: 404, headers: privateNoStore })
   if (payment.state !== 'payment')
-    return Response.json({ data: { state: payment.state } }, { headers: privatePaymentHeaders })
+    return Response.json({ data: { state: payment.state } }, { headers: privateNoStore })
   const token = signNativePayment(payment.grant)
   return token
-    ? Response.json({ data: { state: 'payment', path: `/payment/native#${token}` } }, { headers: privatePaymentHeaders })
-    : Response.json({ message: t('payment_errors.unavailable') }, { status: 503, headers: privatePaymentHeaders })
+    ? Response.json({ data: { state: 'payment', path: `/payment/native#${token}` } }, { headers: privateNoStore })
+    : Response.json({ message: t('payment_errors.unavailable') }, { status: 503, headers: privateNoStore })
 })
 
 async function nativeSharePayment(grant: NonNullable<ReturnType<typeof readNativeGroupPayment>>, confirm: boolean) {
-  const headers = privatePaymentHeaders
+  const headers = privateNoStore
   const card = await prepareGroupCard(grant.code, grant.shareUuid, grant, undefined, confirm ? 'verify' : 'resume')
   if (!card.ok)
     return Response.json({ message: card.reason }, { status: card.status, headers })
@@ -1640,8 +1245,8 @@ route.post('/payment/native/intent', async (request) => {
     ? await payAdjustment(grant.trackingToken, grant, grant.changeId)
     : await preparePayment(grant.orderId, grant))
   const response = setup
-    ? Response.json({ data: setup }, { headers: privatePaymentHeaders })
-    : Response.json({ message: t('checkout.native_payment_reopen') }, { status: 404, headers: privatePaymentHeaders })
+    ? Response.json({ data: setup }, { headers: privateNoStore })
+    : Response.json({ message: t('checkout.native_payment_reopen') }, { status: 404, headers: privateNoStore })
   if (grant) {
     const outcome = !setup ? 'rejected' : setup.paid ? 'paid' : setup.processing ? 'processing' : setup.configured ? 'ready' : 'unavailable'
     recordNativePaymentResponse(grant, 'intent', response.status, outcome, body?.confirmationStatus)
@@ -1656,14 +1261,14 @@ route.post('/payment/native/confirm', async (request) => {
     return nativeSharePayment(share, true)
   const grant = readNativePayment(body?.token)
   if (!grant)
-    return Response.json({ message: t('checkout.native_payment_reopen') }, { status: 404, headers: privatePaymentHeaders })
+    return Response.json({ message: t('checkout.native_payment_reopen') }, { status: 404, headers: privateNoStore })
 
   const result = grant.changeId && grant.trackingToken
     ? await confirmAdjustment(grant.trackingToken, grant, grant.changeId)
     : await confirmPayment(typeof body?.transactionId === 'string' ? body.transactionId : '', grant)
   const response = result.ok
     ? paymentConfirmed(result)
-    : Response.json({ message: result.reason }, { status: result.status, headers: privatePaymentHeaders })
+    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
   recordNativePaymentResponse(grant, 'confirm', response.status, !result.ok ? 'rejected' : 'processing' in result && result.processing ? 'processing' : 'paid')
   return response
 })
@@ -1675,8 +1280,8 @@ route.post('/payment/{orderId}/intent', async (request: any) => {
   })
 
   return setup
-    ? Response.json({ data: setup }, { headers: privatePaymentHeaders })
-    : Response.json({ message: t('payment_errors.missing') }, { status: 404, headers: privatePaymentHeaders })
+    ? Response.json({ data: setup }, { headers: privateNoStore })
+    : Response.json({ message: t('payment_errors.missing') }, { status: 404, headers: privateNoStore })
 })
 
 route.post('/payment/confirm', async (request: any) => {
@@ -1689,7 +1294,7 @@ route.post('/payment/confirm', async (request: any) => {
 
   return result.ok
     ? paymentConfirmed(result)
-    : Response.json({ message: result.reason }, { status: result.status, headers: privatePaymentHeaders })
+    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
 })
 
 /**
@@ -1727,7 +1332,7 @@ route.post('/csa/join', async (request: any) => {
   if (shareBillingConfigured()) {
     const result = await beginShareCheckout(input, currentLocale())
     return Response.json(result.checkoutUrl ? { data: { checkoutUrl: result.checkoutUrl } } : { message: result.reason }, {
-      status: result.status, headers: privatePaymentHeaders,
+      status: result.status, headers: privateNoStore,
     })
   }
 
@@ -1741,7 +1346,7 @@ route.post('/csa/join', async (request: any) => {
 route.get('/csa/checkout/{checkoutId}', async (request: any) => {
   const status = await shareCheckoutStatus(String(request?.getParam?.('checkoutId') ?? ''), visitorOf(request), await signedInUserId(request))
   return Response.json(status ? { data: status } : { message: t('shares.request_failed') }, {
-    status: status ? 200 : 404, headers: privatePaymentHeaders,
+    status: status ? 200 : 404, headers: privateNoStore,
   })
 })
 
@@ -2614,7 +2219,7 @@ route.get('/admin/destination-settlements', async (request) => {
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
   const settlements = await demoOnly(viewer, await pendingDestinationSettlements(), settlement => ({ order: settlement.orderId }))
-  return Response.json({ data: settlements }, { headers: privatePaymentHeaders })
+  return Response.json({ data: settlements }, { headers: privateNoStore })
 })
 
 route.post('/admin/destination-settlements/{id}/recheck', async (request) => {
@@ -2626,13 +2231,13 @@ route.post('/admin/destination-settlements/{id}/recheck', async (request) => {
   if (!await mayActOn(viewer, { order: orderId, money: true }))
     return demoRefusal()
   if (!Number.isSafeInteger(orderId) || orderId < 1)
-    return Response.json({ data: null }, { status: 404, headers: privatePaymentHeaders })
+    return Response.json({ data: null }, { status: 404, headers: privateNoStore })
   try {
     const state = await recheckDestinationSettlement(orderId)
-    return Response.json({ data: state ? { state } : null }, { status: state ? 200 : 404, headers: privatePaymentHeaders })
+    return Response.json({ data: state ? { state } : null }, { status: state ? 200 : 404, headers: privateNoStore })
   }
   catch {
-    return Response.json({ data: null }, { status: 503, headers: privatePaymentHeaders })
+    return Response.json({ data: null }, { status: 503, headers: privateNoStore })
   }
 })
 
@@ -2688,14 +2293,12 @@ route.get('/admin/courier-coverage', async (request: any) => {
   }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
-const invitationHeaders = { 'Cache-Control': 'private, no-store' }
-
 route.get('/admin/courier-invitations', async (request) => {
   const viewer = await viewerOf(request)
   if (!can(viewer, 'couriers.invite'))
     return refuse(viewer)
 
-  return Response.json({ data: await courierInvitations() }, { headers: invitationHeaders })
+  return Response.json({ data: await courierInvitations() }, { headers: privateNoStore })
 })
 
 route.post('/admin/courier-invitations', async (request) => {
@@ -2706,8 +2309,8 @@ route.post('/admin/courier-invitations', async (request) => {
   const body = await request.all()
   const result = await createCourierInvitation(body?.email, body?.marketId, viewer.id)
   if (result.reason)
-    return Response.json({ message: t(`courier_invitation.${result.reason}`) }, { status: result.reason === 'invalid' ? 422 : 409, headers: invitationHeaders })
-  return Response.json(result, { status: 201, headers: invitationHeaders })
+    return Response.json({ message: t(`courier_invitation.${result.reason}`) }, { status: result.reason === 'invalid' ? 422 : 409, headers: privateNoStore })
+  return Response.json(result, { status: 201, headers: privateNoStore })
 })
 
 route.get('/admin/courier-invitations/{id}/link', async (request) => {
@@ -2717,8 +2320,8 @@ route.get('/admin/courier-invitations/{id}/link', async (request) => {
 
   const data = await courierInvitationLink(Number(request.getParam('id')))
   return data
-    ? Response.json({ data }, { headers: invitationHeaders })
-    : Response.json({ message: t('courier_invitation.unavailable') }, { status: 409, headers: invitationHeaders })
+    ? Response.json({ data }, { headers: privateNoStore })
+    : Response.json({ message: t('courier_invitation.unavailable') }, { status: 409, headers: privateNoStore })
 })
 
 route.post('/admin/courier-invitations/{id}/revoke', async (request) => {
@@ -2726,37 +2329,9 @@ route.post('/admin/courier-invitations/{id}/revoke', async (request) => {
   if (!can(viewer, 'couriers.invite'))
     return refuse(viewer)
   if (!await revokeCourierInvitation(Number(request.getParam('id'))))
-    return Response.json({ message: t('courier_invitation.unavailable') }, { status: 409, headers: invitationHeaders })
+    return Response.json({ message: t('courier_invitation.unavailable') }, { status: 409, headers: privateNoStore })
 
-  return Response.json({ data: { ok: true } }, { headers: invitationHeaders })
-})
-
-function invitationReply(result: { data?: unknown, reason?: string }) {
-  const { reason } = result
-  if (!reason)
-    return Response.json(result, { headers: invitationHeaders })
-
-  const status = reason === 'wrong_account' ? 403 : reason === 'expired' ? 410 : reason === 'market_unavailable' ? 409 : reason === 'vehicle_required' ? 422 : 404
-  const message = reason === 'vehicle_required' ? t('courier.vehicle_required') : t(`courier_invitation.${reason}`)
-  return Response.json({ code: reason, message }, { status, headers: invitationHeaders })
-}
-
-route.post('/courier-invitation/preview', async (request) => {
-  const viewer = await viewerOf(request)
-  if (!viewer)
-    return refuse(viewer)
-
-  const body = await request.all()
-  return invitationReply(await previewCourierInvitation(body?.challenge, viewer))
-})
-
-route.post('/courier-invitation/accept', async (request) => {
-  const viewer = await viewerOf(request)
-  if (!viewer)
-    return refuse(viewer)
-
-  const body = await request.all()
-  return invitationReply(await acceptCourierInvitation(body?.challenge, viewer, body?.vehicleType))
+  return Response.json({ data: { ok: true } }, { headers: privateNoStore })
 })
 
 route.get('/admin/markets', async (request) => {
@@ -2840,63 +2415,6 @@ route.post('/admin/courier-coverage/{courier}/{market}', async (request: any) =>
 
   return response.json({ data: { ok: true } })
 })
-
-/**
- * Courier positions.
- *
- * `POST /api/courier/{id}/ping` for a live fix, `/pings` for a batch recorded
- * while the phone had no signal. The newest fix can advance the route
- * through the framework. Earlier fixes retain their original timestamp.
- *
- * The courier ID must match the account sharing its position.
- */
-route.post('/courier/{id}/ping', async (request: any) => {
-  const id = Number(request?.getParam?.('id') ?? 0)
-  const viewer = await viewerOf(request)
-
-  if (!await isThisCourier(viewer, id))
-    return refuse(viewer)
-
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-
-  const result = await recordPing(id, {
-    latitude: Number(body?.latitude),
-    longitude: Number(body?.longitude),
-    accuracy: body?.accuracy === undefined ? undefined : Number(body.accuracy),
-    speed: body?.speed === undefined ? undefined : Number(body.speed),
-    heading: body?.heading == null ? undefined : Number(body.heading),
-    recordedAt: body?.recordedAt == null ? undefined : Number(body.recordedAt),
-  })
-
-  // `serverTime` (and `clockSkewMs`) on every answer: see the clock contract
-  // in app/Actions/Courier/pings.ts.
-  if (!result.ok)
-    return response.json({ message: t(`courier_ping.${result.code}`), code: result.code, serverTime: result.serverTime }, 422)
-
-  const { ok, ...clock } = result
-  return response.json({ data: { ok, ...clock } })
-}).rateLimit(120, 'minute')
-
-route.post('/courier/{id}/pings', async (request: any) => {
-  const id = Number(request?.getParam?.('id') ?? 0)
-  const viewer = await viewerOf(request)
-
-  if (!await isThisCourier(viewer, id))
-    return refuse(viewer)
-
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const positions = Array.isArray(body?.positions) ? body.positions : []
-
-  if (positions.length === 0)
-    return response.json({ message: t('courier_ping.empty_batch'), code: 'empty_batch' }, 422)
-
-  if (positions.length > courierPingBatchLimit)
-    return response.json({ message: t('courier_ping.batch_too_large', { count: courierPingBatchLimit }), code: 'batch_too_large', limit: courierPingBatchLimit }, 413)
-
-  const result = await recordBatch(id, positions)
-
-  return response.json({ data: result })
-}).rateLimit(120, 'minute')
 
 /** `GET /api/addresses`, `POST /api/addresses`, `POST /api/addresses/{id}/remove` */
 route.get('/addresses', async (request: any) => {
@@ -2990,47 +2508,6 @@ route.post('/account/link', async (request: any) => {
   return response.json({ data: await linkVisitorToUser(userId, visitorOf(request)) })
 })
 
-/**
- * Resolve a bearer token to a user.
- *
- * Handed to the framework's `findToken`, which hashes the plain text before
- * looking it up. The first version of this queried `oauth_access_tokens` by
- * the token as sent and matched nothing, because what is stored is a hash -
- * failing closed, but for the wrong reason and in a way that would have
- * quietly stayed broken.
- */
-function userIdFromBearer(header: string): Promise<number | null> {
-  const match = /^Bearer\s+(\S+)$/i.exec(header.trim())
-  return userIdFromAccessToken(match?.[1] ?? '')
-}
-
-async function userIdFromAccessToken(plain: string): Promise<number | null> {
-  if (!plain)
-    return null
-
-  const { findToken } = await import('@stacksjs/auth')
-  const token = await findToken(plain).catch(() => null)
-
-  if (!token || token.revoked || (token.subjectType && token.subjectType !== 'users'))
-    return null
-
-  if (token.expiresAt && new Date(token.expiresAt).getTime() < Date.now())
-    return null
-
-  // Enforce PAT ability scopes: narrow scoped tokens must not inherit full API privileges.
-  const scopes = token.scopes
-  if (scopes.length > 0 && !scopes.includes('*') && !scopes.includes('api'))
-    return null
-
-  return Number(token.userId)
-}
-
 route.health()
 
-registerPlatformExtensionRoutes({
-  visitorOf,
-  signedInUserId,
-  viewerOf,
-  refuse,
-  isThisCourier,
-})
+registerPlatformExtensionRoutes()

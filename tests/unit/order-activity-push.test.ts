@@ -8,6 +8,7 @@ import { orderProgress } from '../../resources/lib/order-progress'
 import { forgetSignedOutDevice } from '../../app/Actions/Account/sign-out-device'
 import { orderActivitiesForSignOut, signOutBody } from '../../resources/lib/order-activity-sign-out'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
+import { loadApiRoutes } from '../support/api-routes'
 
 /*
  * An order's Live Activity, kept current by the server.
@@ -22,7 +23,7 @@ import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from
 const database = refreshDatabase()
 
 beforeAll(async () => {
-  await import('../../routes/api')
+  await loadApiRoutes()
 })
 
 const CSRF = 'test-csrf-token-0123456789abcdef'

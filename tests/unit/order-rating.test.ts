@@ -6,6 +6,7 @@ import { orderRating, pendingRatePath, rateOrder } from '../../app/Actions/Revie
 import { allowedTags, COURIER_TAGS, courierTagsFor, STORE_TAGS, storedTags, storeTagsFor } from '../../app/Actions/Review/rating-tags'
 import { reviewsFor, submitReview } from '../../app/Actions/Review/write'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
+import { loadApiRoutes } from '../support/api-routes'
 
 /**
  * Rating an order.
@@ -23,7 +24,7 @@ import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from
 const database = refreshDatabase({ auth: true })
 
 beforeAll(async () => {
-  await import('../../routes/api')
+  await loadApiRoutes()
 })
 
 const BUYER = 'ratingbuyerbrowser123456'

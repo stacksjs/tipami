@@ -1,22 +1,20 @@
-import type { RequestInstance } from '@stacksjs/types'
+import { db } from '@stacksjs/database/runtime'
 import { response, route } from '@stacksjs/router'
-import type { Viewer } from '../app/Actions/Account/access'
 import { businessesFor, can, canActOnBusiness, teamRoleCan } from '../app/Actions/Account/access'
 import { demoOnly, mayActOn } from '../app/Actions/Account/demo-scope'
+import { currentLocale, t } from '../app/Actions/Locale/translate'
+import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, nativeGroupCard, prepareGroupCard } from '../app/Actions/Order/group-split'
+import { sandboxKeys } from '../app/Actions/Payment/sandbox'
 import { detectVisitorLocation, locationCookieHeader, searchLocations } from '../app/Actions/Business/locations'
-import { buildCustomRegion, LOCATION_COOKIE, REGIONS, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
+import { LOCATION_COOKIE, REGIONS, buildCustomRegion, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
 import { buyerReservations, cancelTableReservation, createTableReservation, hydrateCartStores, mostBookedDineOut, reservationSlotsFor } from '../app/Actions/Dine/reservations'
 import { submitMenuPhotoReward } from '../app/Actions/Media/dish-photo-rewards'
 import { quickRateOrder } from '../app/Actions/Review/order-rating'
-import { courierConnectStatus, startCourierConnectOnboarding } from '../app/Actions/Courier/connect'
-import { courierStripeTransferTotals } from '../app/Actions/Courier/transfer'
-import { isOfferDeviceId, offerDevicePlatform, registerCourierOfferDevice, revokeCourierOfferDevice, revokeOfferDeviceById } from '../app/Actions/Courier/offer-notifications'
 import { publicFarmPlans } from '../app/Actions/Csa/membership'
 import { advanceWaitlistEntry, businessWaitlist, joinWaitlist, publicWaitlistStatus, setWaitlistEnabled } from '../app/Actions/Dine/waitlist'
 import { activateMembershipPass, cancelMembershipPass, confirmMembershipCheckout } from '../app/Actions/Loyalty/membership-pass'
 import { buyerLoyaltyOverview, configureLoyaltyProgram, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview, sendReferralVerification } from '../app/Actions/Loyalty/rewards'
 import { linkBundleAddOnOrder } from '../app/Actions/Order/bundle'
-import { currentLocale, t } from '../app/Actions/Locale/translate'
 import { renderListOgCard, renderPersonOgCard, renderPlaceOgCard } from '../app/Actions/Media/og-card'
 import { readMediaPhoto, uploadBusinessPhoto, uploadReviewPhoto } from '../app/Actions/Media/photos'
 import { activeSurplusBags, businessSurplusReservations, collectSurplusPickup, createSurplusBag, redeemSurplusReservation, reserveSurplusBag, verifySurplusPickup } from '../app/Actions/Business/surplus'
@@ -26,10 +24,8 @@ import { kitchenStatusFor, kitchenTicketForOrder, merchantAnalytics, saveKitchen
 import { applyMenuImport, previewMenuImport } from '../app/Actions/Merchant/menu-import'
 import { inviteReferredRestaurant, merchantReferralSummary } from '../app/Actions/Merchant/referrals'
 import { saveBusinessStory } from '../app/Actions/Merchant/story'
-import { courierOfferPushConfigured, registerPushDevice, unregisterPushDevice } from '../app/Actions/Notify/dispatch'
-import { sandboxKeys } from '../app/Actions/Payment/sandbox'
+import { registerPushDevice, unregisterPushDevice } from '../app/Actions/Notify/dispatch'
 import { placePaidGroupOrder } from '../app/Actions/Order/place'
-import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, nativeGroupCard, prepareGroupCard } from '../app/Actions/Order/group-split'
 import { recheckOrderIssueRefund } from '../app/Actions/Order/issue-refund'
 import { decideAdminOrderIssue, listOrderIssues, openAdminOrderIssues, reportOrderIssue } from '../app/Actions/Order/issues'
 import { buyerKitchenThread, merchantKitchenThread, sendBuyerKitchenMessage, sendMerchantKitchenMessage } from '../app/Actions/Order/merchant-messages'
@@ -38,7 +34,7 @@ import { proposeSubstitution, respondToSubstitution } from '../app/Actions/Order
 import { readSupportRefundSettlement, resolveSupportRefundSettlement } from '../app/Actions/Order/support-refund-settlement'
 import { prepareNativePaymentSheet } from '../app/Actions/Payment/native-wallet'
 import { decideHeldReview, decideReviewFlag, flagReview, heldReviews, pendingReviewFlags } from '../app/Actions/Review/moderation'
-import { addBusinessToList, cloneCuratedList, createCuratedList, deleteCuratedList, followedTasterRecommendations, followTaster, publicCuratedList, publicListsFeaturingBusiness, removeBusinessFromList, unfollowTaster, updateCuratedList, userCuratedLists } from '../app/Actions/Social/lists'
+import { addBusinessToList, cloneCuratedList, createCuratedList, deleteCuratedList, followTaster, followedTasterRecommendations, publicCuratedList, publicListsFeaturingBusiness, removeBusinessFromList, unfollowTaster, updateCuratedList, userCuratedLists } from '../app/Actions/Social/lists'
 import { recentActivity } from '../app/Actions/Social/activity'
 import { createPlaceCheckin, placeCheckinsFor } from '../app/Actions/Social/checkins'
 import { answerQuestion, answersFor, askQuestion, placeIdBySlug, questionsFor, withdraw } from '../app/Actions/Social/community'
@@ -48,53 +44,11 @@ import { ensureProfile, profileByHandle, publicProfile, updateProfile } from '..
 import { globalTypeahead } from '../app/Actions/Social/typeahead'
 import { parseTileCoords, readVectorTile, tileResponse } from '../app/Actions/Tiles/serve'
 import { customerForBuyer } from '../app/Actions/Visitor/identity'
+import { readJsonBody, readUploadBytes } from '../app/Actions/Request/body'
+import { signedInUserId, viewerOf, visitorOf } from '../app/Actions/Request/identity'
+import { demoRefusal, privateNoStore, refuse } from '../app/Actions/Request/replies'
 
-export interface RouteHelpers {
-  visitorOf: (request: any) => string
-  signedInUserId: (request: Pick<Request, 'headers'>) => Promise<number | null>
-  viewerOf: (request: any) => Promise<Viewer | null>
-  refuse: (viewer: Viewer | null) => Response
-  isThisCourier: (viewer: Viewer | null, courierId: number) => Promise<boolean>
-}
-
-async function readJsonBody(request: any): Promise<Record<string, any>> {
-  if (typeof request?.all === 'function')
-    return (await request.all()) ?? {}
-  if (typeof request?.json === 'function')
-    return (await request.json().catch(() => ({}))) ?? {}
-  return request?.body ?? {}
-}
-
-async function readUploadBytes(request: RequestInstance): Promise<{ bytes: Uint8Array, fields: Record<string, string> } | null> {
-  const contentType = request.headers.get('content-type')?.toLowerCase() ?? ''
-  if (contentType.includes('multipart/form-data')) {
-    const file = request.file('photo') ?? request.file('file')
-    if (!file)
-      return null
-    const fields: Record<string, string> = Object.create(null)
-    for (const [key, value] of Object.entries(request.formBody ?? {})) {
-      const field = Array.isArray(value) ? value.at(-1) : value
-      if (typeof field === 'string')
-        fields[key] = field
-    }
-    return { bytes: new Uint8Array(await file.arrayBuffer()), fields }
-  }
-  if (typeof request?.arrayBuffer === 'function') {
-    const buf = new Uint8Array(await request.arrayBuffer())
-    if (buf.length > 0)
-      return { bytes: buf, fields: {} }
-  }
-  return null
-}
-
-export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
-  const { visitorOf, signedInUserId, viewerOf, refuse, isThisCourier } = helpers
-
-  /** The public demo operator reached for something that is not the demo's (see Account/demo-scope.ts). */
-  function demoRefusal() {
-    return Response.json({ message: t('demo_scope.refused'), code: 'demo_scope' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } })
-  }
-
+export function registerPlatformExtensionRoutes(): void {
   // ── Push notification device registration ──
   route.post('/push/register', async (request: any) => {
     const body = await readJsonBody(request)
@@ -141,80 +95,6 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       return response.json({ message: res.reason }, 422)
     return response.json({ data: { ok: true } })
   }).rateLimit(20, 'minute')
-
-  route.get('/courier/{id}/offer-notifications', async (request: any) => {
-    const courierId = Number(request.getParam('id'))
-    const viewer = await viewerOf(request)
-    if (!viewer || !await isThisCourier(viewer, courierId))
-      return refuse(viewer)
-
-    return Response.json({ data: { configured: await courierOfferPushConfigured() } }, { headers: { 'Cache-Control': 'private, no-store' } })
-  })
-
-  route.post('/courier/{id}/offer-notifications', async (request: any) => {
-    const courierId = Number(request.getParam('id'))
-    const viewer = await viewerOf(request)
-    if (!viewer || !await isThisCourier(viewer, courierId))
-      return refuse(viewer)
-
-    const { deviceId, token, locale, platform: requested } = await readJsonBody(request)
-    const platform = offerDevicePlatform(requested)
-    if (!platform || !isOfferDeviceId(deviceId) || typeof token !== 'string' || !/^[A-Za-z0-9_-][A-Za-z0-9_:-]{15,511}$/.test(token))
-      return response.json({ message: 'Invalid courier notification device.' }, 422)
-    const language = locale === 'de' || locale === 'nl' ? locale : 'en'
-    const registered = await registerCourierOfferDevice({ userId: viewer.id, courierId, deviceId: deviceId.toLowerCase() }, token, language, platform)
-    return registered ? response.json({ data: { ok: true } }) : response.json({ message: 'Device registration is unavailable.' }, 409)
-  })
-
-  route.post('/courier/{id}/offer-notifications/unsubscribe', async (request: any) => {
-    const courierId = Number(request.getParam('id'))
-    const viewer = await viewerOf(request)
-    if (!viewer || !await isThisCourier(viewer, courierId))
-      return refuse(viewer)
-
-    const { deviceId, platform: requested } = await readJsonBody(request)
-    const platform = offerDevicePlatform(requested)
-    if (!platform || !isOfferDeviceId(deviceId))
-      return response.json({ message: 'Invalid courier notification device.' }, 422)
-    const revoked = await revokeCourierOfferDevice({ userId: viewer.id, courierId, deviceId: deviceId.toLowerCase() }, platform)
-    return revoked ? response.json({ data: { ok: true } }) : response.json({ message: 'Device registration is unavailable.' }, 409)
-  })
-
-  // A phone turns off the offer alerts it was left with after an offline
-  // sign-out: the random device ID is its proof (revokeOfferDeviceById).
-  route.post('/offer-devices/{deviceId}/revoke', async (request: any) => {
-    const deviceId = String(request.getParam('deviceId') ?? '')
-    if (!isOfferDeviceId(deviceId))
-      return response.json({ message: 'Invalid courier notification device.' }, 422)
-    await revokeOfferDeviceById(deviceId.toLowerCase())
-    return response.json({ data: { ok: true } })
-  }).rateLimit(20, 'minute')
-
-  // ── Courier Stripe Connect onboarding ──
-  route.get('/courier/{id}/connect', async (request: any) => {
-    const courierId = Number(request?.getParam?.('id') ?? 0)
-    const viewer = await viewerOf(request)
-    const ownAccount = await isThisCourier(viewer, courierId)
-    if (!viewer || !(ownAccount || can(viewer, 'couriers.manage')))
-      return refuse(viewer)
-    // Operations reads any courier's payout account; the public demo operator only a seeded courier's.
-    if (!ownAccount && !await mayActOn(viewer, { courier: courierId }))
-      return demoRefusal()
-    const status = await courierConnectStatus(courierId)
-    const transfers = await courierStripeTransferTotals(courierId)
-    return Response.json({ data: { ...status, transfers } }, { headers: { 'Cache-Control': 'private, no-store' } })
-  })
-
-  route.post('/courier/{id}/connect', async (request: any) => {
-    const courierId = Number(request?.getParam?.('id') ?? 0)
-    const viewer = await viewerOf(request)
-    if (!viewer || !await isThisCourier(viewer, courierId))
-      return refuse(viewer)
-    const { resume } = await readJsonBody(request)
-    const res = await startCourierConnectOnboarding(courierId, viewer.id, undefined, { resume: resume === true })
-    const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' }
-    return res.ok ? Response.json({ data: res }, { headers }) : Response.json({ message: res.reason }, { status: 422, headers })
-  })
 
   // ── 1-Tap Reorder & Native PaymentSheet ──
   route.get('/orders/reorder-shortcuts', async (request: any) => {
@@ -964,10 +844,6 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
   route.post('/people/{handle}/follow', (request: any) => followByHandle(request, true))
   route.delete('/people/{handle}/follow', (request: any) => followByHandle(request, false))
 
-  // ── Ask the community ──
-
-  const communityHeaders = { 'Cache-Control': 'private, no-store' }
-
   /** `GET /api/businesses/{slug}/questions?offset=&limit=`: questions about a place, each with its first answers. Public. */
   route.get('/businesses/{slug}/questions', async (request: any) => {
     const placeId = await placeIdBySlug(String(request?.getParam?.('slug') ?? ''))
@@ -979,7 +855,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
         offset: Number(request?.query?.offset ?? 0),
         limit: Number(request?.query?.limit ?? 5),
       }),
-    }, { headers: communityHeaders })
+    }, { headers: privateNoStore })
   })
 
   /** `POST /api/businesses/{slug}/questions` `{ body }`. */
@@ -999,7 +875,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       offset: Number(request?.query?.offset ?? 0),
       limit: Number(request?.query?.limit ?? 100),
     })
-    return Response.json({ data }, { headers: communityHeaders })
+    return Response.json({ data }, { headers: privateNoStore })
   })
 
   /** `POST /api/questions/{id}/answers` `{ body }`. */
@@ -1016,6 +892,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const result = await withdraw(await signedInUserId(request), 'question', Number(request?.getParam?.('id') ?? 0))
     return result.ok ? response.json({ data: result }) : response.json({ message: 'Not yours to take down.' }, 404)
   })
+
   route.post('/answers/{id}/withdraw', async (request: any) => {
     const result = await withdraw(await signedInUserId(request), 'answer', Number(request?.getParam?.('id') ?? 0))
     return result.ok ? response.json({ data: result }) : response.json({ message: 'Not yours to take down.' }, 404)
@@ -1221,28 +1098,27 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     return response.json({ data: res })
   }).rateLimit(10, 'minute')
 
-  const referralHeaders = { 'Cache-Control': 'private, no-store' }
-
   route.get('/referrals', async (request: any) => {
     const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    return Response.json({ data: await referralOverview(buyer) }, { headers: referralHeaders })
+    return Response.json({ data: await referralOverview(buyer) }, { headers: privateNoStore })
   })
 
   async function referralCode(request: any, currency: string, sendVerification: boolean) {
     const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
     const res = await getOrCreateReferralCode(buyer, currency)
     if (res.ok)
-      return Response.json({ data: res }, { headers: referralHeaders })
+      return Response.json({ data: res }, { headers: privateNoStore })
     // Asking for a code is when an unverified account learns it needs to be
     // verified, so that is when the link goes out (at most once a minute).
     if (res.code === 'email_unverified' && sendVerification && buyer.userId) {
       const sent = await sendReferralVerification(buyer.userId)
-      return Response.json({ message: sent ? t('referrals.verification_sent') : res.reason, code: res.code }, { status: res.status, headers: referralHeaders })
+      return Response.json({ message: sent ? t('referrals.verification_sent') : res.reason, code: res.code }, { status: res.status, headers: privateNoStore })
     }
-    return Response.json({ message: res.reason, code: res.code }, { status: res.status, headers: referralHeaders })
+    return Response.json({ message: res.reason, code: res.code }, { status: res.status, headers: privateNoStore })
   }
 
   route.get('/referrals/code', (request: any) => referralCode(request, String(request?.query?.currency ?? 'usd'), false))
+
   route.post('/referrals/code', async (request: any) => {
     const body = await readJsonBody(request)
     return referralCode(request, String(body.currency ?? 'usd'), true)
@@ -1253,8 +1129,8 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const body = await readJsonBody(request)
     const res = await redeemReferralCode(String(body.code ?? ''), buyer, Number(body.orderId ?? 0))
     return res.ok
-      ? Response.json({ data: res }, { headers: referralHeaders })
-      : Response.json({ message: res.reason }, { status: res.status, headers: referralHeaders })
+      ? Response.json({ data: res }, { headers: privateNoStore })
+      : Response.json({ message: res.reason }, { status: res.status, headers: privateNoStore })
   }).rateLimit(15, 'minute')
 
   route.post('/orders/{id}/bundle', async (request: any) => {

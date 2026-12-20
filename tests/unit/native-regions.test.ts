@@ -7,6 +7,7 @@ import { REGIONS } from '../../app/Actions/Business/regions'
 import { NATIVE_REGIONS, regionBySlug } from '../../resources/functions/native-api'
 import { cachedNativeRegions, readNativeRegions, refreshNativeRegions, REGIONS_SNAPSHOT, watchNativeRegions } from '../../resources/functions/native-regions'
 import { refreshDatabase } from '../support/database'
+import { loadApiRoutes } from '../support/api-routes'
 
 /**
  * The regions the apps offer come from the server, with the last answer kept
@@ -16,7 +17,7 @@ import { refreshDatabase } from '../support/database'
 refreshDatabase()
 
 beforeAll(async () => {
-  await import('../../routes/api')
+  await loadApiRoutes()
 })
 
 async function regionsAnswer() {

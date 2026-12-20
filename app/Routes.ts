@@ -16,5 +16,6 @@ export type { RouteDefinition, RouteRegistry } from '../storage/framework/defaul
 
 export default {
   api: 'api',
+  'courier': { path: 'courier', prefix: 'api' },
   web: 'web',
 } satisfies RouteRegistry

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'bun:test'
 import { route } from '@stacksjs/router'
 import { readNativeGroupPayment, readNativePayment } from '../../app/Actions/Payment/native-handoff'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
+import { loadApiRoutes } from '../support/api-routes'
 
 /**
  * Group orders over HTTP.
@@ -15,7 +16,7 @@ import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from
 const database = refreshDatabase({ auth: true })
 
 beforeAll(async () => {
-  await import('../../routes/api')
+  await loadApiRoutes()
 })
 
 const CSRF = 'group-order-routes-csrf'

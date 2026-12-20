@@ -16,6 +16,7 @@ import { orderConnectPayment } from '../../app/Actions/Payment/order-connect'
 import { receiveOrderPaymentWebhook } from '../../app/Actions/Payment/order-webhook'
 import { readNativePayment, signNativePayment } from '../../app/Actions/Payment/native-handoff'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
+import { loadApiRoutes } from '../support/api-routes'
 
 /**
  * Changing an order after it was placed.
@@ -954,7 +955,7 @@ describe('who may change an order, and until when', () => {
 
 describe('over HTTP', () => {
   beforeAll(async () => {
-    await import('../../routes/api')
+    await loadApiRoutes()
   })
 
   const CSRF = 'test-csrf-token-0123456789abcdef'

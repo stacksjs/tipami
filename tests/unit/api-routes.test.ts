@@ -21,6 +21,7 @@ import type { MerchantConnectProvider } from '../../app/Actions/Payment/merchant
 import { merchantConnectAccess, merchantConnectStatus, startMerchantConnect } from '../../app/Actions/Payment/merchant-connect'
 import SendCourierOfferPush from '../../app/Jobs/SendCourierOfferPush'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
+import { loadApiRoutes } from '../support/api-routes'
 import { mailFake } from '@stacksjs/testing'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { nativeCourierLocation, runNativeCourierLocation, stopNativeCourierLocationBeforeSignOut } from '../../resources/functions/native-courier-location'
@@ -47,8 +48,7 @@ import { nativeCheckout } from '../../resources/lib/native-checkout'
 const database = refreshDatabase({ auth: true })
 
 beforeAll(async () => {
-  // Registers all 53 routes on the shared router.
-  await import('../../routes/api')
+  await loadApiRoutes()
 })
 
 async function get(path: string, headers: Record<string, string> = {}): Promise<{ status: number, body: any }> {

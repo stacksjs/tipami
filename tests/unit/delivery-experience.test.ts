@@ -11,6 +11,7 @@ import { PHOTO_MAX_EDGE, PhotoRefused, PHOTOS_PER_KIND, preparePhoto, sniffImage
 import { advanceOrder } from '../../app/Actions/Merchant/board'
 import { cleanVehicleModel } from '../../app/Actions/Courier/console'
 import { assertDatabaseHas, factory, refreshDatabase } from '../support/database'
+import { loadApiRoutes } from '../support/api-routes'
 
 /**
  * The delivery, as the buyer lives it.
@@ -31,7 +32,7 @@ const database = refreshDatabase({ auth: true })
 const photoRoot = mkdtempSync(join(tmpdir(), 'tipami-photos-'))
 
 beforeAll(async () => {
-  await import('../../routes/api')
+  await loadApiRoutes()
   // Photographs go to a directory of this file's own, never to the checkout.
   Storage.configure('test-photos', { driver: 'local', root: photoRoot } as never)
   Storage.setDefaultDisk('test-photos')
