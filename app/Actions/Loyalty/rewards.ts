@@ -47,7 +47,7 @@ export async function configureLoyaltyProgram(
 ): Promise<{ ok: true, targetStamps: number, rewardCents: number, rewardPercent: number, minOrderCents: number } | { ok: false, status: 403 | 404 | 422, reason: string }> {
   const config = await getMarketplaceConfig()
   if (!config.features.loyalty)
-    return { ok: false, status: 403, reason: 'Loyalty stamp cards are currently disabled in marketplace settings.' }
+    return { ok: false, status: 403, reason: t('loyalty_errors.disabled_platform') }
 
   const maxStamps = Math.max(1, config.loyalty.maxTargetStamps)
   const targetStamps = Math.max(0, Math.min(maxStamps, Math.round(Number(input.targetStamps) || 0)))
@@ -56,11 +56,11 @@ export async function configureLoyaltyProgram(
   const minOrderCents = Math.max(0, Math.min(20000, Math.round(Number(input.minOrderCents ?? 0) || 0)))
 
   if (targetStamps > 0 && rewardCents < 100 && rewardPercent < 5)
-    return { ok: false, status: 422, reason: 'Set either a fixed reward (at least 1.00) or a percentage discount (at least 5%).' }
+    return { ok: false, status: 422, reason: t('loyalty_errors.reward_required') }
 
   const biz = await db.selectFrom('businesses').where('slug', '=', businessSlug).select(['id']).executeTakeFirst() as { id: number } | undefined
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('loyalty_errors.business_missing') }
 
   await db.updateTable('businesses').set({
     loyalty_target_stamps: targetStamps,
@@ -79,11 +79,11 @@ export async function redeemLoyaltyCard(
 ): Promise<{ ok: true, creditCents: number, rewardPercent: number, remainingStamps: number } | { ok: false, status: 403 | 404 | 409, reason: string }> {
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (customerIds.length === 0)
-    return { ok: false, status: 403, reason: 'Sign in to redeem your punch card.' }
+    return { ok: false, status: 403, reason: t('loyalty_errors.sign_in') }
 
   const config = await getMarketplaceConfig()
   if (!config.features.loyalty)
-    return { ok: false, status: 409, reason: 'Loyalty punch cards are currently disabled.' }
+    return { ok: false, status: 409, reason: t('loyalty_errors.disabled') }
 
   const biz = await db.selectFrom('businesses')
     .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
@@ -92,15 +92,15 @@ export async function redeemLoyaltyCard(
     .select(['businesses.id', 'businesses.name', 'businesses.loyalty_target_stamps', 'businesses.loyalty_reward_cents', 'businesses.loyalty_reward_percent', 'businesses.features_json', 'markets.currency'] as never)
     .executeTakeFirst() as Record<string, unknown> | undefined
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('loyalty_errors.business_missing') }
   if (!parseBusinessFeatures(biz.features_json).loyaltyEnabled)
-    return { ok: false, status: 409, reason: 'This business has paused its punch card.' }
+    return { ok: false, status: 409, reason: t('loyalty_errors.paused') }
 
   const target = Number(biz.loyalty_target_stamps ?? 0)
   const rewardCents = Number(biz.loyalty_reward_cents ?? 0)
   const rewardPercent = Number(biz.loyalty_reward_percent ?? 0)
   if (target <= 0 || (rewardCents <= 0 && rewardPercent <= 0))
-    return { ok: false, status: 409, reason: 'This business does not have an active punch card.' }
+    return { ok: false, status: 409, reason: t('loyalty_errors.inactive') }
 
   const basisCents = Math.max(500, config.loyalty.percentageCreditBasisCents)
 
@@ -112,7 +112,7 @@ export async function redeemLoyaltyCard(
       .executeTakeFirst() as Record<string, unknown> | undefined
 
     if (!card || Number(card.stamps ?? 0) < target)
-      return { ok: false as const, status: 409 as const, reason: `Collect ${target} stamps before redeeming.` }
+      return { ok: false as const, status: 409 as const, reason: t('loyalty_errors.collect_more', { target }) }
 
     const creditEval = evaluateConfigurablePunchCard({
       currentStamps: Number(card.stamps ?? 0),
@@ -122,9 +122,9 @@ export async function redeemLoyaltyCard(
       lastStampAt: card.updated_at ? String(card.updated_at) : null,
     }, basisCents, config)
     if (creditEval.expired)
-      return { ok: false as const, status: 409 as const, reason: 'Your punch card stamps have expired.' }
+      return { ok: false as const, status: 409 as const, reason: t('loyalty_errors.expired') }
     if (!creditEval.canRedeem || creditEval.discountCents <= 0)
-      return { ok: false as const, status: 409 as const, reason: `Collect ${target} stamps before redeeming.` }
+      return { ok: false as const, status: 409 as const, reason: t('loyalty_errors.collect_more', { target }) }
     const creditAmount = rewardCents > 0 ? rewardCents : creditEval.discountCents
 
     const remaining = Number(card.stamps) - target

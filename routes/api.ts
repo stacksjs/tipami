@@ -370,7 +370,7 @@ route.get('/orders/track/{token}', async (request: any) => {
   const tracked = await trackOrder(token, { visitorToken: visitorOf(request), userId: await signedInUserId(request) })
 
   if (!tracked)
-    return Response.json({ message: 'No order with that tracking code.' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } })
+    return Response.json({ message: t('order_errors.tracking_missing') }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } })
 
   return Response.json({ data: tracked }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
@@ -522,7 +522,7 @@ route.get('/orders/photos/{uuid}', async (request: any) => {
   })
 
   if (!photo.ok)
-    return Response.json({ message: 'No such photograph.' }, { status: 404, headers: privateOrderHeaders })
+    return Response.json({ message: t('order_errors.photo_missing') }, { status: 404, headers: privateOrderHeaders })
 
   return new Response(photo.bytes as unknown as BodyInit, {
     headers: {
@@ -617,13 +617,13 @@ route.get('/orders/track/{token}/route', async (request) => {
   const headers = { 'Cache-Control': 'private, no-store' }
   return result
     ? Response.json({ data: result.route }, { headers })
-    : Response.json({ message: 'No order with that tracking code.' }, { status: 404, headers })
+    : Response.json({ message: t('order_errors.tracking_missing') }, { status: 404, headers })
 })
 
 route.get('/orders/tracking/events', async (request) => {
   const token = request.header('x-tracking-code') ?? ''
   const stream = await trackOrderChanges(token, request.signal)
-  return stream ?? Response.json({ message: 'No order with that tracking code.' }, {
+  return stream ?? Response.json({ message: t('order_errors.tracking_missing') }, {
     status: 404, headers: { 'Cache-Control': 'private, no-store' },
   })
 }).rateLimit(30, 'minute')
@@ -634,7 +634,7 @@ route.get('/orders/track/{token}/review-code', async (request: any) => {
   const order = await trackOrder(token)
 
   if (!order?.reviewPath)
-    return response.json({ message: 'No review code for that order.' }, 404)
+    return response.json({ message: t('order_errors.review_code_missing') }, 404)
 
   const link = new URL(order.reviewPath, storefrontOrigin())
   const svg = toSvg(link.href, { size: 176, margin: 2 })
@@ -1483,13 +1483,13 @@ route.post('/payment/{orderId}/native', async (request) => {
     userId: await signedInUserId(request),
   })
   if (!payment)
-    return Response.json({ message: 'No such payment.' }, { status: 404, headers: privatePaymentHeaders })
+    return Response.json({ message: t('payment_errors.missing') }, { status: 404, headers: privatePaymentHeaders })
   if (payment.state !== 'payment')
     return Response.json({ data: { state: payment.state } }, { headers: privatePaymentHeaders })
   const token = signNativePayment(payment.grant)
   return token
     ? Response.json({ data: { state: 'payment', path: `/payment/native#${token}` } }, { headers: privatePaymentHeaders })
-    : Response.json({ message: 'Payment is temporarily unavailable.' }, { status: 503, headers: privatePaymentHeaders })
+    : Response.json({ message: t('payment_errors.unavailable') }, { status: 503, headers: privatePaymentHeaders })
 })
 
 async function nativeSharePayment(grant: NonNullable<ReturnType<typeof readNativeGroupPayment>>, confirm: boolean) {
@@ -1500,7 +1500,7 @@ async function nativeSharePayment(grant: NonNullable<ReturnType<typeof readNativ
   if (card.state === 'paid' || card.state === 'processing')
     return Response.json({ data: { ok: true, configured: false, paid: card.state === 'paid', processing: card.state === 'processing' } }, { headers })
   if (confirm || card.state !== 'ready')
-    return Response.json({ message: 'Payment has not completed.' }, { status: 409, headers })
+    return Response.json({ message: t('payment_errors.not_completed') }, { status: 409, headers })
   const keys = sandboxKeys()
   if ('reason' in keys)
     return Response.json({ message: keys.reason }, { status: 503, headers })
@@ -1543,7 +1543,7 @@ route.post('/payment/native/intent', async (request) => {
     : await preparePayment(grant.orderId, grant))
   const response = setup
     ? Response.json({ data: setup }, { headers: privatePaymentHeaders })
-    : Response.json({ message: 'Open payment from the Tipami app again.' }, { status: 404, headers: privatePaymentHeaders })
+    : Response.json({ message: t('checkout.native_payment_reopen') }, { status: 404, headers: privatePaymentHeaders })
   if (grant) {
     const outcome = !setup ? 'rejected' : setup.paid ? 'paid' : setup.processing ? 'processing' : setup.configured ? 'ready' : 'unavailable'
     recordNativePaymentResponse(grant, 'intent', response.status, outcome, body?.confirmationStatus)
@@ -1558,7 +1558,7 @@ route.post('/payment/native/confirm', async (request) => {
     return nativeSharePayment(share, true)
   const grant = readNativePayment(body?.token)
   if (!grant)
-    return Response.json({ message: 'Open payment from the Tipami app again.' }, { status: 404, headers: privatePaymentHeaders })
+    return Response.json({ message: t('checkout.native_payment_reopen') }, { status: 404, headers: privatePaymentHeaders })
 
   const result = grant.changeId && grant.trackingToken
     ? await confirmAdjustment(grant.trackingToken, grant, grant.changeId)
@@ -1578,7 +1578,7 @@ route.post('/payment/{orderId}/intent', async (request: any) => {
 
   return setup
     ? Response.json({ data: setup }, { headers: privatePaymentHeaders })
-    : Response.json({ message: 'No such payment.' }, { status: 404, headers: privatePaymentHeaders })
+    : Response.json({ message: t('payment_errors.missing') }, { status: 404, headers: privatePaymentHeaders })
 })
 
 route.post('/payment/confirm', async (request: any) => {

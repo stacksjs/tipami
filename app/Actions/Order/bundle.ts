@@ -2,6 +2,7 @@ import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/run
 import { distanceInMeters } from '../Business/geo'
 import { ledgerDescription } from '../Money/entry-description'
 import { customerIdsForBuyer } from '../Visitor/identity'
+import { t } from '../Locale/translate'
 import { orderPaymentSettled } from './settled-payment'
 
 /**
@@ -41,12 +42,12 @@ export async function linkBundleAddOnOrder(
 ): Promise<{ ok: true, waivedDeliveryFeeCents: number } | BundleRefusal> {
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (customerIds.length === 0)
-    return { ok: false, status: 403, reason: 'Not authorized.' }
+    return { ok: false, status: 403, reason: t('order_errors.sign_in') }
 
   if (!Number.isSafeInteger(parentOrderId) || !Number.isSafeInteger(addOnOrderId) || parentOrderId < 1 || addOnOrderId < 1)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('order_errors.order_missing') }
   if (parentOrderId === addOnOrderId)
-    return { ok: false, status: 409, reason: 'An order cannot be bundled with itself.' }
+    return { ok: false, status: 409, reason: t('bundle_errors.same_order') }
 
   return await db.transaction(async (): Promise<{ ok: true, waivedDeliveryFeeCents: number } | BundleRefusal> => {
     const columns = [
@@ -59,44 +60,44 @@ export async function linkBundleAddOnOrder(
       .where('orders.id', '=', id).select([...columns]).executeTakeFirst() as Promise<Record<string, unknown> | undefined>))
 
     if (!parent || !addOn)
-      return { ok: false, status: 404, reason: 'Order not found.' }
+      return { ok: false, status: 404, reason: t('order_errors.order_missing') }
     if (!customerIds.includes(Number(parent.customer_id)) || !customerIds.includes(Number(addOn.customer_id)))
-      return { ok: false, status: 403, reason: 'Both orders must belong to the same buyer.' }
+      return { ok: false, status: 403, reason: t('bundle_errors.other_buyer') }
     if (String(parent.order_type) !== 'DELIVERY' || String(addOn.order_type) !== 'DELIVERY')
-      return { ok: false, status: 409, reason: 'Only delivery orders can be bundled together.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.not_delivery') }
     // A courier from the marketplace carries both, so neither may be a
     // restaurant's own delivery.
     if (Number(parent.merchant_delivery ?? parent.self_delivery) !== 0 || Number(addOn.merchant_delivery ?? addOn.self_delivery) !== 0)
-      return { ok: false, status: 409, reason: 'Only marketplace deliveries can share a courier.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.own_courier') }
     if (!(BUNDLE_CARRIER_STATUSES as readonly string[]).includes(String(parent.status)))
-      return { ok: false, status: 409, reason: 'The parent delivery has already left the neighborhood.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.parent_left') }
     if (parent.bundle_parent_order_id != null)
-      return { ok: false, status: 409, reason: 'An add-on cannot carry another add-on.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.nested') }
     if (String(addOn.status) !== 'PENDING')
-      return { ok: false, status: 409, reason: 'Only pending add-on orders can be bundled.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.add_on_not_pending') }
     if (addOn.bundle_parent_order_id != null)
-      return { ok: false, status: 409, reason: 'This add-on order is already bundled.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.already_bundled') }
     if (parent.market_id == null || addOn.market_id == null || Number(parent.market_id) !== Number(addOn.market_id))
-      return { ok: false, status: 409, reason: 'Bundled orders must be in the same delivery market.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.other_market') }
     if (String(parent.currency ?? '').toLowerCase() !== String(addOn.currency ?? '').toLowerCase())
-      return { ok: false, status: 409, reason: 'Bundled orders must share the same currency.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.other_currency') }
 
     const parentDoor = point(parent)
     const addOnDoor = point(addOn)
     if (!parentDoor || !addOnDoor || distanceInMeters(parentDoor, addOnDoor) > BUNDLE_MAX_DISTANCE_METERS)
-      return { ok: false, status: 409, reason: 'Bundled orders must go to the same delivery address.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.other_address') }
 
     const placedAt = parseSqlDateTime(parent.created_at)
     if (!placedAt || now - placedAt.valueOf() > BUNDLE_WINDOW_MINUTES * 60_000)
-      return { ok: false, status: 409, reason: 'The bundle window for the parent delivery has closed.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.window_closed') }
 
     // The trip the add-on joins has to be one that will happen: a parent still
     // waiting for its payment can expire and take the free stop with it.
     if (!await orderPaymentSettled(parentOrderId))
-      return { ok: false, status: 409, reason: 'The parent delivery has not been paid for yet.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.parent_unpaid') }
 
     if (Number(addOn.checkout_wallet_cents ?? 0) > 0)
-      return { ok: false, status: 409, reason: 'Orders with reserved wallet credit cannot have their delivery fee altered.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.wallet_reserved') }
 
     const activePayment = await db.selectFrom('payments')
       .where('order_id', '=', addOnOrderId)
@@ -104,7 +105,7 @@ export async function linkBundleAddOnOrder(
       .select(['id'])
       .executeTakeFirst()
     if (activePayment)
-      return { ok: false, status: 409, reason: 'Orders with an active or paid card checkout cannot have their delivery fee altered.' }
+      return { ok: false, status: 409, reason: t('bundle_errors.card_checkout') }
 
     const waived = Math.max(0, Number(addOn.delivery_fee ?? 0))
     const nextTotal = Math.max(0, Number(addOn.total_amount ?? 0) - waived)

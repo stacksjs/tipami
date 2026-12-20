@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { t } from '../../app/Actions/Locale/translate'
 import { marketplaceOverview } from '../../app/Actions/Admin/marketplace-overview'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
@@ -271,7 +272,7 @@ describe('recording the buyer’s sandbox payment', () => {
     const { orderId, buyer } = checkout(500)
     await db.updateTable('order_wallet_allocations').set({ released_at: 1 }).where('order_id', '=', orderId).execute()
     const setup = await preparePayment(orderId, buyer, async () => { throw new Error('Stripe must not be reached') })
-    expect(setup).toMatchObject({ configured: false, amountCents: 880, reason: 'The wallet credit on this order could not be verified.' })
+    expect(setup).toMatchObject({ configured: false, amountCents: 880, reason: t('payment_errors.wallet_unverified') })
     assertDatabaseCount('payments', 0)
   })
 
@@ -1564,7 +1565,7 @@ describe('Stripe destination checkout', () => {
     expect(pending).toMatchObject({ outstandingCents: 0, pendingCents: 1190 })
     expect((await boardFor('linked-merchant'))?.active).toMatchObject([{ id: orderId, awaitingPayment: true, canCancel: true }])
     expect(await advanceOrder(orderId, 'PROCESSING')).toMatchObject({ ok: false })
-    expect(await preparePayment(orderId, buyer, load)).toMatchObject({ configured: false, reason: 'This merchant cannot receive Stripe test payments right now.' })
+    expect(await preparePayment(orderId, buyer, load)).toMatchObject({ configured: false, reason: t('payment_errors.merchant_unavailable') })
     assertDatabaseCount('payments', 0)
 
     available = true
@@ -1704,7 +1705,7 @@ describe('Stripe destination checkout', () => {
       },
     })
     expect(await preparePayment(orderId, buyer, load)).toMatchObject({
-      configured: false, reason: 'The Stripe checkout attempt needs review before it can be retried.',
+      configured: false, reason: t('payment_errors.attempt_review'),
     })
     expect(created).toBe(false)
     expect((await orderConnectPayment(orderId))?.intent_started_at).toBe(expired)

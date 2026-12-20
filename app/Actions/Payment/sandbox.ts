@@ -1,4 +1,5 @@
 import { config } from '@stacksjs/config'
+import { t } from '../Locale/translate'
 import type { StripeMode } from './stripe-mode'
 import { stripeMode } from './stripe-mode'
 
@@ -22,21 +23,21 @@ type SandboxKeys = { secret: string, publishable: string }
 export function assessKeys(secret: string, publishable: string, mode: StripeMode = stripeMode()): SandboxKeys {
   if (mode === 'live') {
     if (!secret && !publishable)
-      return { detailKey: 'no_provider', reason: 'No payment provider is configured.' }
+      return { detailKey: 'no_provider', reason: t('payment_errors.no_provider') }
     if (!/^sk_live_[A-Za-z0-9_]+$/.test(secret) || !/^pk_live_[A-Za-z0-9_]+$/.test(publishable))
-      return { detailKey: 'invalid_keys', reason: 'Live mode needs a complete pair of Stripe live keys.' }
+      return { detailKey: 'invalid_keys', reason: t('payment_errors.live_keys_incomplete') }
     return { secret, publishable }
   }
 
   const liveKey = /^\s*(?:sk|rk|pk)_live_/
   if (liveKey.test(secret) || liveKey.test(publishable))
-    return { detailKey: 'live_key', reason: 'Tipami refuses live Stripe keys. This is a demonstration and must never take a real payment.' }
+    return { detailKey: 'live_key', reason: t('payment_errors.live_key_refused') }
 
   if (!secret && !publishable)
-    return { detailKey: 'no_provider', reason: 'No payment provider is configured.' }
+    return { detailKey: 'no_provider', reason: t('payment_errors.no_provider') }
 
   if (!/^sk_test_[A-Za-z0-9_]+$/.test(secret) || !/^pk_test_[A-Za-z0-9_]+$/.test(publishable))
-    return { detailKey: 'invalid_keys', reason: 'Those do not look like a complete pair of Stripe test keys.' }
+    return { detailKey: 'invalid_keys', reason: t('payment_errors.test_keys_incomplete') }
 
   return { secret, publishable }
 }

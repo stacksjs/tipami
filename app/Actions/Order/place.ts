@@ -5,7 +5,7 @@ import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { deliveryAddressLine, distanceToDestination, resolveDeliveryAddress } from '../Customer/delivery-destination'
 import { generateDropoffPin, requiresDropoffPin } from '../Delivery/phone-mask'
 import { tableTabForCode } from '../Dine/tables'
-import { t } from '../Locale/translate'
+import { currentLocale, t } from '../Locale/translate'
 import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
 import { getMarketplaceConfig } from '../Config/marketplace'
@@ -128,7 +128,7 @@ export interface PlacedOrder {
 export interface RejectedOrder {
   ok: false
   reason: string
-  code?: 'address_unconfirmed' | 'address_outside_delivery' | 'market_orders_paused' | 'kitchen_paused' | 'order_closed' | 'order_time_unavailable' | 'order_attempt_conflict' | 'order_total_changed' | 'menu_item_time_unavailable' | 'promo_invalid' | 'loyalty_reward_unavailable' | 'group_unavailable' | 'destination_payment_unavailable' | 'wallet_credit_amount' | 'wallet_checkout_unavailable' | 'wallet_card_minimum' | 'line_quantity'
+  code?: 'business_unavailable' | 'order_empty' | 'fulfilment_unavailable' | 'table_unavailable' | 'below_minimum' | 'menu_item_unavailable' | 'option_invalid' | 'address_unconfirmed' | 'address_outside_delivery' | 'market_orders_paused' | 'kitchen_paused' | 'order_closed' | 'order_time_unavailable' | 'order_attempt_conflict' | 'order_total_changed' | 'menu_item_time_unavailable' | 'promo_invalid' | 'loyalty_reward_unavailable' | 'group_unavailable' | 'destination_payment_unavailable' | 'wallet_credit_amount' | 'wallet_checkout_unavailable' | 'wallet_card_minimum' | 'line_quantity'
   /** Why a promo code was refused, when that is the reason. Kept server-side to pace code guessing. */
   promoRejection?: PromoRejection
 }
@@ -509,13 +509,13 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     .executeTakeFirst() as Record<string, unknown> | undefined
 
   if (!business)
-    return { ok: false, reason: 'That business is not listed.' }
+    return { ok: false, reason: t('order_errors.business_unlisted'), code: 'business_unavailable' }
 
   // The listing half of the app cannot sell. A real business copied from open
   // data has agreed to nothing, and this is the last place that can be
   // enforced rather than assumed by a hidden button.
   if (Number(business.is_partner) !== 1)
-    return { ok: false, reason: 'This business does not take orders through Tipami.' }
+    return { ok: false, reason: t('order_errors.business_not_partner'), code: 'business_unavailable' }
 
   const market = await db.selectFrom('markets')
     .where('id', '=', Number(business.market_id))
@@ -548,7 +548,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   }
 
   if (!requested.length)
-    return { ok: false, reason: 'An order needs at least one item.' }
+    return { ok: false, reason: t('order_errors.empty'), code: 'order_empty' }
 
   const capability = {
     delivery: Number(business.offers_delivery) === 1,
@@ -557,7 +557,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   }[input.fulfilment]
 
   if (!capability)
-    return { ok: false, reason: `${business.name} does not offer ${input.fulfilment.replace('_', ' ')}.` }
+    return { ok: false, reason: t(`order_errors.no_${input.fulfilment}`, { business: String(business.name) }), code: 'fulfilment_unavailable' }
 
   const scheduledFor = input.scheduledFor ?? null
   let tableId: number | null = null
@@ -568,7 +568,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     const table = await tableTabForCode(input.tableCode ?? '', Number(input.tabId))
 
     if (!table || table.businessId !== Number(business.id))
-      return { ok: false, reason: 'Scan the table code again to order on its open tab.' }
+      return { ok: false, reason: t('order_errors.table_rescan'), code: 'table_unavailable' }
 
     tableId = table.tableId
   }
@@ -725,10 +725,10 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   }
 
   if (pricing.belowMinimum) {
-    const minimum = new Intl.NumberFormat('en', { style: 'currency', currency })
+    const minimum = new Intl.NumberFormat(currentLocale(), { style: 'currency', currency })
       .format(Number(business.minimum_order_cents) / 100)
 
-    return { ok: false, reason: `Delivery from ${business.name} starts at ${minimum}.` }
+    return { ok: false, reason: t('order_errors.delivery_minimum', { business: String(business.name), minimum }), code: 'below_minimum' }
   }
 
   if (cardCheckout && pricing.totalCents > 0 && pricing.totalCents < MIN_STRIPE_CHARGE_CENTS)
@@ -784,15 +784,15 @@ export async function priceLines(
     const product = productsById.get(Number(line.productId))
 
     if (!product)
-      return { reason: 'One of those items is no longer on the menu.' }
+      return { reason: t('order_errors.item_gone'), code: 'menu_item_unavailable' }
 
     // A product belonging to another business would otherwise let someone
     // order a farm box at a coffee shop's prices.
     if (Number(product.business_id) !== businessId)
-      return { reason: 'One of those items belongs to a different business.' }
+      return { reason: t('order_errors.item_other_business'), code: 'menu_item_unavailable' }
 
     if (product.archived_at != null || Number(product.is_available) !== 1)
-      return { reason: `${product.name} is not available right now.` }
+      return { reason: t('order_errors.item_unavailable', { name: String(product.name) }), code: 'menu_item_unavailable' }
 
     if (!available(Number(product.id), Number(product.category_id)))
       return { reason: t('menu_availability.checkout_issue', { name: String(product.name) }), code: 'menu_item_time_unavailable' }
@@ -803,7 +803,7 @@ export async function priceLines(
     for (const rawId of line.modifierIds ?? []) {
       const id = Number(rawId)
       if (!Number.isSafeInteger(id) || id < 1)
-        return { reason: 'One of those options is not available.' }
+        return { reason: t('order_errors.option_unavailable'), code: 'option_invalid' }
       quantityByOption.set(id, (quantityByOption.get(id) ?? 0) + 1)
     }
 
@@ -812,13 +812,13 @@ export async function priceLines(
     for (const [id, count] of quantityByOption) {
       const modifier = byOptionId.get(id)
       if (!modifier)
-        return { reason: 'One of those options is not available.' }
+        return { reason: t('order_errors.option_unavailable'), code: 'option_invalid' }
 
       const group = byGroupId.get(modifier.modifier_group_id)
       if (!group)
-        return { reason: 'One of those options does not belong to that item.' }
+        return { reason: t('order_errors.option_foreign'), code: 'option_invalid' }
       if (count > 1 && Number(group.allows_quantity) !== 1)
-        return { reason: `Choose each option only once for "${group.name}".` }
+        return { reason: t('order_errors.option_once', { group: group.name }), code: 'option_invalid' }
 
       quantitiesByGroup.set(group.id, (quantitiesByGroup.get(group.id) ?? 0) + count)
       modifiers.push({
@@ -834,15 +834,15 @@ export async function priceLines(
       const chosen = quantitiesByGroup.get(group.id) ?? 0
 
       if (chosen < group.min_selections)
-        return { reason: `${product.name} needs a choice for "${group.name}".` }
+        return { reason: t('order_errors.choice_required', { name: String(product.name), group: group.name }), code: 'option_invalid' }
 
       if (chosen > group.max_selections)
-        return { reason: `Too many choices for "${group.name}".` }
+        return { reason: t('order_errors.too_many_choices', { group: group.name }), code: 'option_invalid' }
     }
 
     const unitPriceCents = Number(product.price ?? 0)
     if (unitPriceCents + modifiers.reduce((sum, option) => sum + option.priceDeltaCents * option.quantity, 0) < 1)
-      return { reason: 'These options no longer have a valid price. Choose again from the current menu.' }
+      return { reason: t('order_errors.option_price'), code: 'option_invalid' }
 
     lines.push({
       productId: Number(product.id),

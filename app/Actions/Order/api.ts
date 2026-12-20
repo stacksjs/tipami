@@ -33,26 +33,26 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 
 const FULFILMENTS = new Set(['delivery', 'pickup', 'dine_in'])
 
-export function readOrderInput(body: any): PlaceOrderInput | { reason: string, code?: 'order_time_unavailable' | 'wallet_credit_amount' | 'line_quantity' } {
+export function readOrderInput(body: any): PlaceOrderInput | { reason: string, code: 'order_invalid' | 'order_empty' | 'too_many_lines' | 'order_time_unavailable' | 'wallet_credit_amount' | 'line_quantity' } {
   const businessSlug = String(body?.businessSlug ?? '').trim()
 
   if (!businessSlug)
-    return { reason: 'An order needs a business.' }
+    return { reason: t('order_errors.business_required'), code: 'order_invalid' }
 
   const fulfilment = String(body?.fulfilment ?? 'pickup')
 
   if (!FULFILMENTS.has(fulfilment))
-    return { reason: 'Fulfilment must be delivery, pickup or dine_in.' }
+    return { reason: t('order_errors.fulfilment_invalid'), code: 'order_invalid' }
 
   const rawLines = Array.isArray(body?.lines) ? body.lines : []
   // A group order names its group; its lines are read from the group's rows.
   const groupCode = normalizeGroupCode(body?.groupCode)
 
   if (rawLines.length === 0 && !groupCode)
-    return { reason: 'An order needs at least one item.' }
+    return { reason: t('order_errors.empty'), code: 'order_empty' }
 
   if (rawLines.length > MAX_ORDER_LINES)
-    return { reason: 'An order can include at most 50 line items.' }
+    return { reason: t('order_errors.too_many_lines', { max: MAX_ORDER_LINES }), code: 'too_many_lines' }
 
   if ((rawLines as any[]).some((line: any) => lineQuantity(line?.quantity ?? 1) === null))
     return { reason: t('checkout.line_quantity', { max: MAX_LINE_QUANTITY }), code: 'line_quantity' }
@@ -65,7 +65,7 @@ export function readOrderInput(body: any): PlaceOrderInput | { reason: string, c
   }))
 
   if (lines.some(line => !Number.isFinite(line.productId)))
-    return { reason: 'One of those items is not a real item.' }
+    return { reason: t('order_errors.item_invalid'), code: 'order_invalid' }
 
   const addressId = Number(body?.deliveryAddressId)
   if (body?.scheduledFor != null && typeof body.scheduledFor !== 'string')
@@ -432,14 +432,14 @@ async function readTrackedOrder(token: string) {
  */
 export async function updateTrackedDelivery(token: string, buyer: { visitorToken: unknown, userId: number | null }, body: any): Promise<{ ok: true, data: NonNullable<Awaited<ReturnType<typeof trackOrder>>> } | { ok: false, status: number, reason: string }> {
   if (!token)
-    return { ok: false, status: 404, reason: 'No order with that tracking code.' }
+    return { ok: false, status: 404, reason: t('order_errors.tracking_missing') }
 
   const details = readDeliveryDetails(body)
   const result = await db.transaction(async () => {
     // Read the buyer policy and the current stop under the same write lock.
     const tracked = await trackOrder(token, buyer)
     if (!tracked)
-      return { ok: false, status: 404, reason: 'No order with that tracking code.' } as const
+      return { ok: false, status: 404, reason: t('order_errors.tracking_missing') } as const
     if (!tracked.delivery?.editable)
       return { ok: false, status: 409, reason: t('tracking.delivery_locked') } as const
 
@@ -467,7 +467,7 @@ export async function updateTrackedDelivery(token: string, buyer: { visitorToken
   const updated = await trackOrder(token, buyer)
   return updated
     ? { ok: true, data: updated }
-    : { ok: false, status: 404, reason: 'No order with that tracking code.' }
+    : { ok: false, status: 404, reason: t('order_errors.tracking_missing') }
 }
 
 /** Orders placed as a guest on this browser or linked to the signed-in buyer. */

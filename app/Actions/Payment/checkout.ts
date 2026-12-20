@@ -322,11 +322,11 @@ function unavailable(reason: string, order: CheckoutOrder): PaymentSetup {
 
 function paymentBlock(order: { tab_id: unknown, status: unknown, total_amount: unknown, uuid: unknown }): string | undefined {
   if (order.tab_id != null)
-    return 'Pay for this round through its table bill.'
+    return t('payment_errors.table_round')
   if (order.status === 'CANCELLED' || order.status === 'REFUNDED' || order.status === 'DELIVERED')
-    return 'This order is closed for payment.'
+    return t('payment_errors.closed')
   if (!order.uuid || typeof order.total_amount !== 'number' || !Number.isSafeInteger(order.total_amount) || order.total_amount < 1)
-    return 'This order has no payable amount.'
+    return t('payment_errors.no_amount')
 }
 
 async function walletPaid(order: CheckoutOrder): Promise<boolean> {
@@ -430,7 +430,7 @@ export async function preparePayment(
   if (block)
     return unavailable(block, order)
   if (order.checkout_wallet_cents && await orderWalletCents(order.id) !== order.checkout_wallet_cents)
-    return unavailable('The wallet credit on this order could not be verified.', order)
+    return unavailable(t('payment_errors.wallet_unverified'), order)
 
   const payments = await db.selectFrom('payments')
     .where('order_id', '=', order.id)
@@ -440,14 +440,14 @@ export async function preparePayment(
     .execute() as CheckoutPayment[]
   const payment = payments[0]
   if (payments.length > 1 || (payment && (refunded(payment.status) || !payment.transaction_id)))
-    return unavailable('This payment needs to be reviewed before checkout can continue.', order)
+    return unavailable(t('payment_errors.review'), order)
   if (!payment && walletExpired(order.checkout_wallet_expires_at))
     return unavailable(t('checkout.wallet_payment_expired'), order)
 
   const plan = await orderConnectPayment(order.id)
   if (plan && (!plan.uuid || (!isDestinationChargePlan(plan) && !isWalletTransferPlan(plan))
     || plan.cash_cents !== order.total_amount || plan.currency !== order.currency.toLowerCase()))
-    return unavailable('The saved payment allocation needs review.', order)
+    return unavailable(t('payment_errors.allocation_review'), order)
 
   const provider = await loadProvider()
   if ('reason' in provider)
@@ -465,22 +465,22 @@ export async function preparePayment(
     else {
       if (activePlan) {
         if (!order.business_id)
-          return unavailable('This merchant cannot receive Stripe test payments right now.', order)
+          return unavailable(t('payment_errors.merchant_unavailable'), order)
         const eligibility = provider.destinationEligibility
           ? await provider.destinationEligibility(order.business_id, activePlan.business_connect_account_id, activePlan.stripe_account_id)
           : { ready: Boolean(await provider.destinationReady?.(order.business_id, activePlan.business_connect_account_id, activePlan.stripe_account_id)), weroEligible: false }
         if (!eligibility.ready)
-          return unavailable('This merchant cannot receive Stripe test payments right now.', order)
+          return unavailable(t('payment_errors.merchant_unavailable'), order)
         const parent = env.TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION
         const useWero = !activePlan.intent_started_at && !allowSepa && parent
           && isOrderWeroEligible(order, activePlan, eligibility.weroEligible, parent)
           && await supportsWeroCheckout(provider, activePlan.stripe_account_id, parent)
         if (!await claimConnectIntent(activePlan, useWero ? parent : undefined))
-          return unavailable('The Stripe checkout attempt needs review before it can be retried.', order)
+          return unavailable(t('payment_errors.attempt_review'), order)
         // Re-read after claim so retries always honor the originally persisted settlement choice.
         activePlan = await orderConnectPayment(order.id)
         if (!activePlan || (usesConnectedSettlement(activePlan) && !activePlan.wero_configuration))
-          return unavailable('The Stripe checkout attempt needs review before it can be retried.', order)
+          return unavailable(t('payment_errors.attempt_review'), order)
         allowSepa = isOrderSepaEligible(order, activePlan)
         allowWero = isOrderWeroEligible(order, activePlan, eligibility.weroEligible)
       }
@@ -492,12 +492,12 @@ export async function preparePayment(
   }
   catch (error) {
     reportProviderFailure('Could not prepare checkout with Stripe', error, { orderId: order.id, intentId: payment?.transaction_id ?? null })
-    return unavailable('The payment provider could not prepare checkout. Please try again.', order)
+    return unavailable(t('payment_errors.prepare_failed'), order)
   }
 
   if ((payment && (intent.id !== payment.transaction_id || payment.amount !== order.total_amount
     || payment.currency.toLowerCase() !== order.currency.toLowerCase())) || !intentMatches(intent, order, activePlan))
-    return unavailable('The payment does not match this order.', order)
+    return unavailable(t('payment_errors.mismatch'), order)
 
   // Stripe can advertise additional methods through its dashboard settings.
   // Narrow the same unstarted intent before handing its secret to the buyer.
@@ -528,21 +528,21 @@ export async function preparePayment(
   if (!current)
     return null
   if (['CANCELLED', 'REFUNDED', 'DELIVERED'].includes(current.status))
-    return unavailable('This order is closed for payment.', current)
+    return unavailable(t('payment_errors.closed'), current)
   if (changed)
-    return unavailable('The order total changed. Open payment again to see the current total.', current)
+    return unavailable(t('payment_errors.total_changed'), current)
   if (!paymentStatus || refunded(paymentStatus))
-    return unavailable('This payment needs to be reviewed before checkout can continue.', current)
+    return unavailable(t('payment_errors.review'), current)
 
   if (intent.status === 'succeeded' && order.checkout_wallet_cents && paymentStatus === 'processing')
-    return unavailable('The wallet credit on this order is still being verified.', current)
+    return unavailable(t('payment_errors.wallet_pending'), current)
   if (intent.status === 'succeeded')
     return { configured: false, publishableKey: '', paid: true, amountCents: order.total_amount, currency: order.currency }
   if (walletExpired(current.checkout_wallet_expires_at))
     return unavailable(t('checkout.wallet_payment_expired'), current)
 
   if (paymentStatus === 'succeeded' || paymentStatus === 'completed')
-    return unavailable('This payment was already recorded.', current)
+    return unavailable(t('payment_errors.already_recorded'), current)
 
   if (intent.status === 'processing') {
     const sepaDebit = processingSepaDebit(intent)
@@ -558,10 +558,10 @@ export async function preparePayment(
   }
 
   if (!intent.client_secret || !['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status))
-    return unavailable('This payment is closed.', order)
+    return unavailable(t('payment_errors.payment_closed'), order)
 
   if (unsupportedCheckoutMethods(intent, allowSepa, allowWero).length)
-    return unavailable('The payment provider could not prepare checkout. Please try again.', current)
+    return unavailable(t('payment_errors.prepare_failed'), current)
 
   const lastMethodType = intent.last_payment_error?.payment_method?.type
   const lastErrorCode = intent.last_payment_error?.code
@@ -605,17 +605,17 @@ export function paymentNotice(): { configured: boolean, sandbox: boolean, messag
     return {
       configured: false,
       sandbox: false,
-      message: 'No payment provider is configured, so this order is recorded without one. Everything else about it is real: the prices, the fee split, and the ledger rows.',
+      message: t('payment_errors.notice_unconfigured'),
     }
   }
 
   if (stripeMode() === 'live')
-    return { configured: true, sandbox: false, message: 'Payments are taken by Stripe. Your card is charged when the order is confirmed.' }
+    return { configured: true, sandbox: false, message: t('payment_errors.notice_live') }
 
   return {
     configured: true,
     sandbox: true,
-    message: 'Stripe test mode. Use card 4242 4242 4242 4242 with any future expiry. No money moves, and nothing here can be bought.',
+    message: t('payment_errors.notice_test'),
   }
 }
 
@@ -709,7 +709,7 @@ export async function confirmPayment(
   buyer: CheckoutBuyer,
   loadProvider = stripeSandbox,
 ): Promise<Confirmation> {
-  const missing: Confirmation = { ok: false, status: 404, reason: 'No such payment.' }
+  const missing: Confirmation = { ok: false, status: 404, reason: t('payment_errors.missing') }
   if (!transactionId)
     return missing
 
@@ -722,7 +722,7 @@ export async function confirmPayment(
   if (!order || !payment)
     return missing
 
-  const closed: Confirmation = { ok: false, status: 409, reason: 'This order is closed for payment.' }
+  const closed: Confirmation = { ok: false, status: 409, reason: t('payment_errors.closed') }
   if (order.status === 'CANCELLED' || order.status === 'REFUNDED' || refunded(payment.status))
     return closed
 
@@ -736,16 +736,16 @@ export async function confirmPayment(
   }
   catch (error) {
     reportProviderFailure('Could not confirm an order payment with Stripe', error, { orderId: order.id, intentId: transactionId })
-    return { ok: false, status: 502, reason: 'The payment provider could not confirm the payment. Please try again.' }
+    return { ok: false, status: 502, reason: t('payment_errors.confirm_failed') }
   }
 
   const plan = await orderConnectPayment(order.id)
   if (intent.id !== transactionId || payment.amount !== order.total_amount
     || payment.currency.toLowerCase() !== order.currency.toLowerCase() || !intentMatches(intent, order, plan))
-    return { ok: false, status: 422, reason: 'The payment does not match this order.' }
+    return { ok: false, status: 422, reason: t('payment_errors.mismatch') }
 
   if (intent.status !== 'succeeded' && !(intent.status === 'processing' && !order.checkout_wallet_cents))
-    return { ok: false, status: 422, reason: 'The payment has not succeeded yet.' }
+    return { ok: false, status: 422, reason: t('payment_errors.not_succeeded') }
 
   const funds = await checkedFunds(plan, intent, provider)
   return await db.transaction(async () => {
@@ -760,10 +760,10 @@ export async function confirmPayment(
       return closed
 
     if (!intentMatches(intent, current, plan))
-      return { ok: false, status: 422, reason: 'The payment does not match this order.' }
+      return { ok: false, status: 422, reason: t('payment_errors.mismatch') }
     const status = await savePayment(current, intent, plan, funds)
     if (current.checkout_wallet_cents && status === 'processing')
-      return { ok: false, status: 409, reason: 'The wallet credit on this order is still being verified.', walletPending: true }
+      return { ok: false, status: 409, reason: t('payment_errors.wallet_pending'), walletPending: true }
     if (intent.status === 'processing') {
       if (status === 'processing')
         return processingSepaDebit(intent) ? { ok: true, processing: true, sepaDebit: true } : { ok: true, processing: true }
