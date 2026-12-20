@@ -379,15 +379,7 @@ async function readTrackedOrder(token: string) {
 
   const csaBox = await db.selectFrom('csa_boxes').where('order_id', '=', Number(order.id))
     .select(['plan_name', 'packing_date']).executeTakeFirst()
-
-  const [business] = await db.unsafe(`
-    SELECT businesses.name, businesses.slug, businesses.address, businesses.city,
-      businesses.latitude, businesses.longitude, businesses.is_partner, businesses.self_delivery, markets.timezone
-    FROM orders
-    JOIN businesses ON businesses.id = orders.business_id
-    LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
-    WHERE orders.id = ?
-  `, [Number(order.id)]).execute() as Array<Record<string, unknown>>
+  const business = await trackedOrderBusiness(Number(order.id))
 
   const { failedStop, openStop, stop, isActive, closed, position, leg } = await deliveryProgress(order)
   const cancellation = closed && await db.selectFrom('delivery_cancellations')
@@ -397,30 +389,16 @@ async function readTrackedOrder(token: string) {
   const handingOver = isMerchantDelivery(order, business?.self_delivery)
     ? isActive && order.status === 'OUT_FOR_DELIVERY'
     : delivered && openStop?.type === 'dropoff'
-  const items = await db.selectFrom('order_items')
-    .leftJoin('products', 'products.id', '=', 'order_items.product_id')
-    .where('order_items.order_id', '=', Number(order.id))
-    .orderBy('order_items.id')
-    .select(['order_items.quantity', 'order_items.product_name', 'products.name as catalog_name'])
-    .execute() as Array<Record<string, unknown>>
+  const items = await trackedOrderItems(Number(order.id))
   const scheduledFor = csaBox ? null : scheduledHandoff(order.scheduled_for, order.order_type)
 
   const snapshot = {
     status: String(order.status),
     // What was ordered, so the page a buyer watches can say what is coming.
-    items: items.map(item => ({ name: String(item.product_name ?? item.catalog_name ?? ''), quantity: Number(item.quantity ?? 1) })),
+    items,
     tipCents: Number(order.tip_amount ?? 0),
     priority: order.delivery_speed === 'priority',
-    delivery: delivered
-      ? {
-          ...(order.dropoff_pin_code ? { pinRequired: true } : {}),
-          dropoffOption: order.dropoff_pin_code || order.dropoff_option === 'hand' ? 'hand' : 'door',
-          instructions: String(order.delivery_instructions ?? ''),
-          phone: String(order.contact_phone ?? ''),
-          // Until it is in somebody's hands, the buyer can still say which door.
-          editable: isActive && openStop?.status !== 'arrived',
-        }
-      : null,
+    delivery: delivered ? trackedDelivery(order, isActive, openStop) : null,
     arrival: trackingArrival(order, Boolean(csaBox), isActive, openStop?.eta_at),
     csaBox: csaBox ? { planName: csaBox.plan_name, packingDate: csaBox.packing_date } : null,
     cancellationPayment: (cancellation && cancellation.payment_state) || null,
@@ -439,9 +417,7 @@ async function readTrackedOrder(token: string) {
     scheduledFor,
     timeZone: marketTimezone(business?.timezone),
     deliveryAddress: String(order.delivery_address ?? ''),
-    destination: (order.dropoff_pin_latitude ?? order.delivery_latitude) != null && (order.dropoff_pin_longitude ?? order.delivery_longitude) != null
-      ? { latitude: Number(order.dropoff_pin_latitude ?? order.delivery_latitude), longitude: Number(order.dropoff_pin_longitude ?? order.delivery_longitude) }
-      : null,
+    destination: trackedDestination(order),
     business: business
       ? {
           name: String(business.name),
@@ -477,6 +453,49 @@ async function readTrackedOrder(token: string) {
     // Delivered, at a place that can be reviewed, and not rated yet.
     rateable: orderIsRateable(order, business, csaBox) && !order.rated_at,
   }
+}
+
+/** The business an order was placed at, with its market's time zone. */
+async function trackedOrderBusiness(orderId: number): Promise<Record<string, unknown> | undefined> {
+  const [business] = await db.unsafe(`
+    SELECT businesses.name, businesses.slug, businesses.address, businesses.city,
+      businesses.latitude, businesses.longitude, businesses.is_partner, businesses.self_delivery, markets.timezone
+    FROM orders
+    JOIN businesses ON businesses.id = orders.business_id
+    LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
+    WHERE orders.id = ?
+  `, [orderId]).execute() as Array<Record<string, unknown>>
+  return business
+}
+
+/** What was ordered, by the name it had when it was ordered. */
+async function trackedOrderItems(orderId: number): Promise<Array<{ name: string, quantity: number }>> {
+  const items = await db.selectFrom('order_items')
+    .leftJoin('products', 'products.id', '=', 'order_items.product_id')
+    .where('order_items.order_id', '=', orderId)
+    .orderBy('order_items.id')
+    .select(['order_items.quantity', 'order_items.product_name', 'products.name as catalog_name'])
+    .execute() as Array<Record<string, unknown>>
+  return items.map(item => ({ name: String(item.product_name ?? item.catalog_name ?? ''), quantity: Number(item.quantity ?? 1) }))
+}
+
+/** A delivery's handover details as the buyer may see and change them. */
+function trackedDelivery(order: Record<string, unknown>, isActive: boolean, openStop: Awaited<ReturnType<typeof deliveryProgress>>['openStop']) {
+  return {
+    ...(order.dropoff_pin_code ? { pinRequired: true } : {}),
+    dropoffOption: order.dropoff_pin_code || order.dropoff_option === 'hand' ? 'hand' : 'door',
+    instructions: String(order.delivery_instructions ?? ''),
+    phone: String(order.contact_phone ?? ''),
+    // Until it is in somebody's hands, the buyer can still say which door.
+    editable: isActive && openStop?.status !== 'arrived',
+  }
+}
+
+/** Where the order goes: the pin the buyer dropped, else the geocoded address. */
+function trackedDestination(order: Record<string, unknown>): { latitude: number, longitude: number } | null {
+  return (order.dropoff_pin_latitude ?? order.delivery_latitude) != null && (order.dropoff_pin_longitude ?? order.delivery_longitude) != null
+    ? { latitude: Number(order.dropoff_pin_latitude ?? order.delivery_latitude), longitude: Number(order.dropoff_pin_longitude ?? order.delivery_longitude) }
+    : null
 }
 
 /**
