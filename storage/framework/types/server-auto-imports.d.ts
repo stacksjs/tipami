@@ -283,6 +283,7 @@ declare global {
   const RollCsaBoxes: typeof import('../../../app/Jobs/RollCsaBoxes')['default']
   const RunMarketplaceHousekeeping: typeof import('../../../app/Jobs/RunMarketplaceHousekeeping')['default']
   const SendCourierOfferPush: typeof import('../../../app/Jobs/SendCourierOfferPush')['default']
+  const SendKitchenEscalation: typeof import('../../../app/Jobs/SendKitchenEscalation')['default']
   const PruneAnalyticsEventsJob: typeof import('@stacksjs/defaults/app/Jobs/Analytics/PruneAnalyticsEventsJob.ts')['default']
   const RollupDailyAnalyticsJob: typeof import('@stacksjs/defaults/app/Jobs/Analytics/RollupDailyAnalyticsJob.ts')['default']
   const DispatchAbandonedCartRecoveryJob: typeof import('@stacksjs/defaults/app/Jobs/Commerce/DispatchAbandonedCartRecoveryJob.ts')['default']

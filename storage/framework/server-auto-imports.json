@@ -214,6 +214,7 @@
     "SendCampaignJob": true,
     "SendCourierOfferPush": true,
     "SendEmailJob": true,
+    "SendKitchenEscalation": true,
     "SendNotificationJob": true,
     "SendPasswordResetEmailJob": true,
     "SenderDomain": true,

@@ -48,7 +48,6 @@ declare global {
   const optionPriceLabel: typeof autoImports.optionPriceLabel
   const cartHandlers: typeof autoImports.cartHandlers
   const MAX_DOOR_PHOTOS: typeof autoImports.MAX_DOOR_PHOTOS
-  const REVIEW_SECONDS: typeof autoImports.REVIEW_SECONDS
   const TIP_PERCENTS: typeof autoImports.TIP_PERCENTS
   const STORE_TIP_CENTS: typeof autoImports.STORE_TIP_CENTS
   const basketLine: typeof autoImports.basketLine
@@ -62,23 +61,29 @@ declare global {
   const coopPassReturnPath: typeof autoImports.coopPassReturnPath
   const openCoopPassCheckout: typeof autoImports.openCoopPassCheckout
   const takeCoopPassReturn: typeof autoImports.takeCoopPassReturn
-  const increment: typeof autoImports.increment
-  const decrement: typeof autoImports.decrement
-  const reset: typeof autoImports.reset
-  const count: typeof autoImports.count
+  const distanceMeters: typeof autoImports.distanceMeters
+  const coalesceFixes: typeof autoImports.coalesceFixes
+  const createLivePings: typeof autoImports.createLivePings
+  const MIN_DISTANCE_M: typeof autoImports.MIN_DISTANCE_M
+  const HEARTBEAT_MS: typeof autoImports.HEARTBEAT_MS
+  const QUEUE_LIMIT: typeof autoImports.QUEUE_LIMIT
+  const RETRY_MIN_MS: typeof autoImports.RETRY_MIN_MS
+  const RETRY_MAX_MS: typeof autoImports.RETRY_MAX_MS
   const uploadCourierRecording: typeof autoImports.uploadCourierRecording
+  const createCourierClock: typeof autoImports.createCourierClock
   const courierPing: typeof autoImports.courierPing
+  const MAX_CLOCK_AHEAD_MS: typeof autoImports.MAX_CLOCK_AHEAD_MS
+  const CLOCK_TOLERANCE_MS: typeof autoImports.CLOCK_TOLERANCE_MS
   const startTracking: typeof autoImports.startTracking
   const restoreTracking: typeof autoImports.restoreTracking
   const confirmShareAddress: typeof autoImports.confirmShareAddress
-  const toggleDark: typeof autoImports.toggleDark
-  const isDark: typeof autoImports.isDark
-  const preferredDark: typeof autoImports.preferredDark
   const checkedGuardReport: typeof autoImports.checkedGuardReport
   const newGroupFlow: typeof autoImports.newGroupFlow
   const othersInGroup: typeof autoImports.othersInGroup
   const groupHandlers: typeof autoImports.groupHandlers
   const GROUP_POLL_MS: typeof autoImports.GROUP_POLL_MS
+  const selectionHaptic: typeof autoImports.selectionHaptic
+  const successHaptic: typeof autoImports.successHaptic
   const pageLocale: typeof autoImports.pageLocale
   const say: typeof autoImports.say
   const loadOlderStatement: typeof autoImports.loadOlderStatement
@@ -114,7 +119,6 @@ declare global {
   const regionBySlug: typeof autoImports.regionBySlug
   const createNativeApi: typeof autoImports.createNativeApi
   const onNativeSessionChange: typeof autoImports.onNativeSessionChange
-  const TIPAMI_ORIGIN: typeof autoImports.TIPAMI_ORIGIN
   const SESSION_SNAPSHOT: typeof autoImports.SESSION_SNAPSHOT
   const NATIVE_REGIONS: typeof autoImports.NATIVE_REGIONS
   const NATIVE_CATEGORIES: typeof autoImports.NATIVE_CATEGORIES
@@ -128,8 +132,11 @@ declare global {
   const announceNativeCopy: typeof autoImports.announceNativeCopy
   const useNativeCopy: typeof autoImports.useNativeCopy
   const stopNativeCourierLocationBeforeSignOut: typeof autoImports.stopNativeCourierLocationBeforeSignOut
+  const courierRecordingPower: typeof autoImports.courierRecordingPower
   const nativeCourierLocation: typeof autoImports.nativeCourierLocation
   const runNativeCourierLocation: typeof autoImports.runNativeCourierLocation
+  const BACKGROUND_UPLOAD_INTERVAL_MS: typeof autoImports.BACKGROUND_UPLOAD_INTERVAL_MS
+  const offerAlertPlatform: typeof autoImports.offerAlertPlatform
   const nativeCourierOffers: typeof autoImports.nativeCourierOffers
   const runNativeCourierOffers: typeof autoImports.runNativeCourierOffers
   const isMacosDesktop: typeof autoImports.isMacosDesktop
@@ -146,6 +153,26 @@ declare global {
   const NATIVE_LANGUAGE_PREFERENCE: typeof autoImports.NATIVE_LANGUAGE_PREFERENCE
   const nativeLanguageOptions: typeof autoImports.nativeLanguageOptions
   const useNativePullRefresh: typeof autoImports.useNativePullRefresh
+  const refreshNativeRegions: typeof autoImports.refreshNativeRegions
+  const readNativeRegions: typeof autoImports.readNativeRegions
+  const cachedNativeRegions: typeof autoImports.cachedNativeRegions
+  const watchNativeRegions: typeof autoImports.watchNativeRegions
+  const REGIONS_SNAPSHOT: typeof autoImports.REGIONS_SNAPSHOT
+  const wipeSecureStorageAfterReinstall: typeof autoImports.wipeSecureStorageAfterReinstall
+  const noteSecureKey: typeof autoImports.noteSecureKey
+  const forgetSecureKey: typeof autoImports.forgetSecureKey
+  const sweepSecureStorage: typeof autoImports.sweepSecureStorage
+  const wipeSecureStorage: typeof autoImports.wipeSecureStorage
+  const SECURE_LIFETIMES: typeof autoImports.SECURE_LIFETIMES
+  const createNativeHandoffPkce: typeof autoImports.createNativeHandoffPkce
+  const nativeSocialSignIn: typeof autoImports.nativeSocialSignIn
+  const verifyNativeTwoFactor: typeof autoImports.verifyNativeTwoFactor
+  const nativeHandoffCode: typeof autoImports.nativeHandoffCode
+  const readNativeSessionAnswer: typeof autoImports.readNativeSessionAnswer
+  const NATIVE_SOCIAL_RETURN: typeof autoImports.NATIVE_SOCIAL_RETURN
+  const readTabSecret: typeof autoImports.readTabSecret
+  const saveTabSecret: typeof autoImports.saveTabSecret
+  const tabSecretHeaders: typeof autoImports.tabSecretHeaders
   const nativeUi: typeof autoImports.nativeUi
   const newChangeSheet: typeof autoImports.newChangeSheet
   const orderChangeHandlers: typeof autoImports.orderChangeHandlers
@@ -161,6 +188,8 @@ declare global {
   const matchDishDietary: typeof autoImports.matchDishDietary
   const observeMenuSections: typeof autoImports.observeMenuSections
   const bindLightboxKeyboard: typeof autoImports.bindLightboxKeyboard
+  const pollDelay: typeof autoImports.pollDelay
+  const createPoller: typeof autoImports.createPoller
   const qrDataUri: typeof autoImports.qrDataUri
   const newRatingForm: typeof autoImports.newRatingForm
   const rateHandlers: typeof autoImports.rateHandlers
@@ -185,6 +214,7 @@ declare global {
   const visitorToken: typeof autoImports.visitorToken
   const resetNativeSessionForTests: typeof autoImports.resetNativeSessionForTests
   const authToken: typeof autoImports.authToken
+  const forgetBrowserBuyer: typeof autoImports.forgetBrowserBuyer
   const courierInvitationChallenge: typeof autoImports.courierInvitationChallenge
   const safeNextPath: typeof autoImports.safeNextPath
   const socialSignInUrl: typeof autoImports.socialSignInUrl
@@ -193,6 +223,7 @@ declare global {
   const money: typeof autoImports.money
   const me: typeof autoImports.me
   const forgetMe: typeof autoImports.forgetMe
+  const walletChanged: typeof autoImports.walletChanged
   const may: typeof autoImports.may
   const ACCOUNT_CHANGED: typeof autoImports.ACCOUNT_CHANGED
   const WALLET_CHANGED: typeof autoImports.WALLET_CHANGED

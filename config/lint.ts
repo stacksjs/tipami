@@ -21,7 +21,6 @@ const config: LintConfig = {
       'resources/partials/data-sources-page.stx',
       'resources/partials/policy-page.stx',
       'resources/partials/table-session.stx',
-      'resources/views/layouts/marketing.stx',
     ],
     baselines: {
       // Held at zero - each of these breaks a page or silently drops content.

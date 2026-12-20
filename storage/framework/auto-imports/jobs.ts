@@ -14,6 +14,7 @@ export { default as ReconcileWalletTransfer } from '../../../app/Jobs/ReconcileW
 export { default as RollCsaBoxes } from '../../../app/Jobs/RollCsaBoxes'
 export { default as RunMarketplaceHousekeeping } from '../../../app/Jobs/RunMarketplaceHousekeeping'
 export { default as SendCourierOfferPush } from '../../../app/Jobs/SendCourierOfferPush'
+export { default as SendKitchenEscalation } from '../../../app/Jobs/SendKitchenEscalation'
 export { default as PruneAnalyticsEventsJob } from '@stacksjs/defaults/app/Jobs/Analytics/PruneAnalyticsEventsJob.ts'
 export { default as RollupDailyAnalyticsJob } from '@stacksjs/defaults/app/Jobs/Analytics/RollupDailyAnalyticsJob.ts'
 export { default as DispatchAbandonedCartRecoveryJob } from '@stacksjs/defaults/app/Jobs/Commerce/DispatchAbandonedCartRecoveryJob.ts'
