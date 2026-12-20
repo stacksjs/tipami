@@ -1300,7 +1300,8 @@ route.post('/reviews/{id}/respond', async (request: any) => {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const slug = String(body?.businessSlug ?? '')
 
-  if (!viewer || !await canActOnBusiness(viewer, slug, 'business.board'))
+  // A public reply speaks for the business, so it is the owner's or a manager's, not staff's.
+  if (!viewer || !await canActOnBusiness(viewer, slug, 'business.manage'))
     return refuse(viewer)
 
   const result = await respondToReview(

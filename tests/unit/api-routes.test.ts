@@ -1737,6 +1737,38 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post(path, { priceCents: 2000, expectedPriceCents: '0' }, merchant)).status).toBe(422)
   })
 
+  test('a merchant added to another business as staff works its board but cannot refund, discount or reprice there', async () => {
+    const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
+    const { businessId, productId } = shopWithADish({ team_id: teamId, offers_dine_in: 1 }, { price: 1000, is_available: 1 })
+    const [ownTeamId] = database.seed('teams', [{ name: 'Own Shop', uuid: crypto.randomUUID() }])
+    database.seed('businesses', [factory.business({ slug: 'own-shop', team_id: ownTeamId, is_partner: 1 })])
+    const staff = { authorization: `Bearer ${await signIn(['merchant'], 'staff-elsewhere@example.invalid')}` }
+    const staffId = database.connection().query<{ id: number }, [string]>('SELECT id FROM users WHERE email = ?').get('staff-elsewhere@example.invalid')!.id
+    database.seed('team_members', [
+      { team_id: ownTeamId, user_id: staffId, role: 'owner', status: 'active' },
+      { team_id: teamId, user_id: staffId, role: 'member', status: 'active' },
+    ])
+    const [tableId] = database.seed('tables', [{ business_id: businessId, label: 'Patio', seats: 2, qr_token: crypto.randomUUID() }])
+    const [tabId] = database.seed('tabs', [{
+      business_id: businessId, table_id: tableId, uuid: crypto.randomUUID(), status: 'closed', total_cents: 900, paid_cents: 900, split_mode: 'even',
+    }])
+    const [shareId] = database.seed('dine_tab_shares', [{
+      uuid: crypto.randomUUID(), tab_id: tabId, currency: 'usd', amount_cents: 900, share_number: 1,
+      paid_at: 1700000000, stripe_checkout_id: 'cs_test_staff', stripe_payment_id: 'pi_staff',
+    }])
+
+    expect((await get('/merchant/a-shop/board', staff)).status).toBe(200)
+    expect((await post(`/manage/a-shop/dine-payments/${shareId}/refund`, { amountCents: 900 }, staff)).status).toBe(403)
+    expect((await post('/manage/a-shop/promos', { code: 'STAFF100', discountType: 'percentage', discountValue: 100 }, staff)).status).toBe(403)
+    expect((await post(`/manage/a-shop/items/${productId}`, { priceCents: 1 }, staff)).status).toBe(403)
+    assertDatabaseCount('dine_share_refunds', 0)
+    assertDatabaseCount('coupons', 0)
+    expect((await get('/businesses/a-shop/menu')).body.data.sections[0].items[0].priceCents).toBe(1000)
+
+    // Their own business is still theirs to run.
+    expect((await get('/manage/own-shop/promos', staff)).status).toBe(200)
+  })
+
   test('only a restaurant manager can request its share refund and operations can see its review', async () => {
     const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
     const { businessId } = seedShop({ team_id: teamId, offers_dine_in: 1 })

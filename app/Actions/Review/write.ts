@@ -298,7 +298,7 @@ export async function voteOnReview(reviewId: number, visitorToken: unknown, help
  * on the team that owns the business, and the shape of the call does not change.
  */
 export async function respondToReview(reviewId: number, businessSlug: string, text: string, viewer?: Viewer): Promise<{ ok: boolean, reason?: string }> {
-  if (viewer && !await canActOnBusiness(viewer, String(businessSlug), 'business.board'))
+  if (viewer && !await canActOnBusiness(viewer, String(businessSlug), 'business.manage'))
     return { ok: false, reason: 'You do not have permission to reply for this business.' }
 
   const review = await db.selectFrom('business_reviews')

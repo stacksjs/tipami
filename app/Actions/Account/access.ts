@@ -94,11 +94,38 @@ export function isAdmin(viewer: Viewer | null): boolean {
 }
 
 /**
+ * What each role *within a business's team* may do there.
+ *
+ * The global role says what kind of account somebody is; this says what they
+ * are at one particular business. A merchant who owns A and was added to B's
+ * team as staff is a merchant everywhere, and still only staff at B: they work
+ * B's board and print its table codes, and cannot touch its prices, promo
+ * codes, refunds, loyalty rewards or money.
+ *
+ * The roles are the framework's team roles (`@stacksjs/auth/team-roles`, no
+ * `config.auth.teams` override): `owner` and `admin` run the business,
+ * `member` is staff, `viewer` sees nothing operational. A role not listed
+ * here grants nothing.
+ */
+export const TEAM_ROLE_GRANTS: Readonly<Record<string, readonly Permission[]>> = {
+  owner: ['business.manage', 'business.board', 'business.codes', 'shares.manage', 'earnings.read.own'],
+  admin: ['business.manage', 'business.board', 'business.codes', 'shares.manage', 'earnings.read.own'],
+  member: ['business.board', 'business.codes'],
+  viewer: [],
+}
+
+/** Whether a role held within a business's team carries the permission there. */
+export function teamRoleCan(teamRole: string, permission: Permission): boolean {
+  return TEAM_ROLE_GRANTS[teamRole]?.includes(permission) ?? false
+}
+
+/**
  * Whether this user may act on this business.
  *
- * Both halves, always: the permission says the verb is theirs, the team says
- * the business is. An admin is not exempt - an operator who needs to edit a
- * menu joins that business's team, which leaves a row saying they did.
+ * Three things, always: the permission says the verb is theirs, the team says
+ * the business is, and their role in that team says the verb is theirs *there*.
+ * An admin is not exempt - an operator who needs to edit a menu joins that
+ * business's team, which leaves a row saying they did.
  */
 export async function canActOnBusiness(
   viewer: Viewer | null,
@@ -108,11 +135,15 @@ export async function canActOnBusiness(
   if (!can(viewer, permission))
     return false
 
-  return await operates(viewer, businessSlug)
+  return await operates(viewer, businessSlug, permission)
 }
 
-/** Whether the business belongs to a team this user is in. */
-export async function operates(viewer: Viewer | null, businessSlug: string): Promise<boolean> {
+/**
+ * Whether the business belongs to a team this user is in, in a team role that
+ * carries `permission`. Callers that only need "is this somebody from the
+ * business" still name what they are about to let them do.
+ */
+export async function operates(viewer: Viewer | null, businessSlug: string, permission: Permission): Promise<boolean> {
   if (!viewer || viewer.teams.length === 0)
     return false
 
@@ -124,7 +155,7 @@ export async function operates(viewer: Viewer | null, businessSlug: string): Pro
   if (!business?.team_id)
     return false
 
-  return viewer.teams.some(team => team.teamId === Number(business.team_id))
+  return viewer.teams.some(team => team.teamId === Number(business.team_id) && teamRoleCan(team.role, permission))
 }
 
 export interface OperatedBusiness {
@@ -221,7 +252,7 @@ export async function canReadStatement(
       .select(['slug'])
       .executeTakeFirst() as { slug: string } | undefined
 
-    return business ? await operates(viewer, String(business.slug)) : false
+    return business ? await operates(viewer, String(business.slug), 'earnings.read.own') : false
   }
 
   return false

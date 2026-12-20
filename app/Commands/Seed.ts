@@ -1032,7 +1032,7 @@ async function seedSocial(businessIds: Record<string, number>): Promise<{ taster
       const authorId = userIdByName.get(answer.author)
       if (!authorId)
         continue
-      if (answer.business && !await operates(await viewerFor(authorId), thread.place))
+      if (answer.business && !await operates(await viewerFor(authorId), thread.place, 'business.manage'))
         continue
       const ago = `-${Math.max(thread.daysAgo - index - 1, 0)} days`
       await db.unsafe(`INSERT INTO place_answers (place_question_id, user_id, body, from_business, created_at, updated_at) VALUES (?, ?, ?, ?, datetime('now', ?), datetime('now', ?))`,

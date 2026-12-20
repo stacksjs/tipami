@@ -1,7 +1,7 @@
 import type { RequestInstance } from '@stacksjs/types'
 import { response, route } from '@stacksjs/router'
 import type { Viewer } from '../app/Actions/Account/access'
-import { businessesFor, can, canActOnBusiness } from '../app/Actions/Account/access'
+import { businessesFor, can, canActOnBusiness, teamRoleCan } from '../app/Actions/Account/access'
 import { detectVisitorLocation, locationCookieHeader, searchLocations } from '../app/Actions/Business/locations'
 import { buildCustomRegion, LOCATION_COOKIE, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
 import { buyerReservations, cancelTableReservation, createTableReservation, hydrateCartStores, mostBookedDineOut, reservationSlotsFor } from '../app/Actions/Dine/reservations'
@@ -100,7 +100,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (businessId !== null) {
       if (!Number.isSafeInteger(businessId) || businessId < 1)
         return response.json({ message: 'Invalid business ID.' }, 422)
-      if (!can(viewer, 'business.board') || !(await businessesFor(viewer)).some(business => business.id === businessId))
+      if (!can(viewer, 'business.board') || !(await businessesFor(viewer)).some(business => business.id === businessId && teamRoleCan(business.role, 'business.board')))
         return refuse(viewer)
     }
     const userId = viewer?.id ?? null

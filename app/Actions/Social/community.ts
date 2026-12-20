@@ -211,7 +211,7 @@ export async function answerQuestion(userId: number | null, questionId: number, 
     if (!question)
       return { ok: false, status: 404, reason: 'That question is no longer there.' } as const
 
-    const fromBusiness = await operates(await viewerFor(userId), String(question.slug))
+    const fromBusiness = await operates(await viewerFor(userId), String(question.slug), 'business.manage')
     const made = await db.insertInto('place_answers').values({ place_question_id: questionId, user_id: userId, body: text, from_business: Number(fromBusiness) })
       .returning('id').executeTakeFirstOrThrow()
     return { ok: true, id: Number(made.id), fromBusiness } as const
