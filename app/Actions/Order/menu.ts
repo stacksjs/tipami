@@ -197,8 +197,6 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
     cuisine: business.cuisine,
   })
 
-  const businessIcon = businessVisual.icon
-
   // What the restaurant sells, for dishes whose own name says nothing a photo
   // library recognises - "Margherita" is a pizza only if you already know.
   const businessCuisine = String(business.cuisine ?? '')
@@ -222,126 +220,50 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
 
   const categories = rawCategories as Array<Record<string, unknown>>
   const categoryById = new Map(categories.map(category => [Number(category.id), category]))
-  const productIds = rows.map(row => Number(row.id))
 
-  // Fetch timed availability and all modifier groups concurrently; skip the
-  // modifier queries altogether when a business has no active menu items.
-  const [availability, rawGroups] = await Promise.all([
+  // Timed availability and the modifier groups concurrently; the modifier
+  // queries are skipped altogether when a business has no active menu items.
+  const [availability, groupsByProduct] = await Promise.all([
     menuAvailability(businessId, localTime(at, marketTimezone(market?.timezone))),
-    productIds.length > 0
-      ? db.selectFrom('modifier_groups')
-          .where('product_id', 'in', productIds)
-          .where('deleted_at', 'is', null)
-          .orderBy('position').orderBy('id')
-          .selectAll()
-          .execute()
-      : Promise.resolve([]),
+    modifierGroupsByProduct(rows.map(row => Number(row.id)), businessCuisine),
   ])
-  const groups = rawGroups as Array<Record<string, unknown>>
-
-  const options = groups.length > 0
-    ? await db.selectFrom('modifiers')
-        .where('modifier_group_id', 'in', groups.map(group => Number(group.id)))
-        .where('is_available', '=', 1)
-        .where('deleted_at', 'is', null)
-        .orderBy('position').orderBy('id')
-        .selectAll()
-        .execute() as Array<Record<string, unknown>>
-    : []
-
-  const optionsByGroup = new Map<number, MenuOption[]>()
-  for (const option of options) {
-    const groupId = Number(option.modifier_group_id)
-    const list = optionsByGroup.get(groupId) ?? []
-    const optionName = String(option.name)
-    list.push({
-      id: Number(option.id),
-      name: optionName,
-      priceDeltaCents: Number(option.price_delta_cents ?? 0),
-      isDefault: Number(option.is_default) === 1,
-      photo: dishPhoto(optionName, businessCuisine).photo,
-    })
-    optionsByGroup.set(groupId, list)
-  }
-
-  const groupsByProduct = new Map<number, MenuGroup[]>()
-  for (const group of groups) {
-    const productId = Number(group.product_id)
-    const list = groupsByProduct.get(productId) ?? []
-    const groupOptions = optionsByGroup.get(Number(group.id)) ?? []
-    const baseGroup = {
-      id: Number(group.id),
-      name: String(group.name),
-      description: String(group.description ?? ''),
-      min: Number(group.min_selections ?? 0),
-      max: Number(group.max_selections ?? 1),
-      options: groupOptions,
-    }
-    list.push({
-      ...baseGroup,
-      layout: classifyModifierGroupLayout(baseGroup),
-    })
-    groupsByProduct.set(productId, list)
-  }
 
   // How each dish has really been ordered, for its "Most popular" presets.
-  const combosByProduct = groups.length > 0
+  const combosByProduct = groupsByProduct.size > 0
     ? await modifierCombos([...groupsByProduct.keys()])
     : new Map<number, ModifierCombo[]>()
   const presetLocale = locale ?? currentLocale()
-  const presetCountLabel = (count: number) => popularPresetCountLabel(count, presetLocale)
 
   const diningProfile = diningProfileFor(business, String(market?.currency ?? 'usd'), locale)
   const marketplaceCfg = await getMarketplaceConfig()
   const currency = String(market?.currency ?? 'usd')
-  const merchantOffers = parseMerchantItemOffers(business.features_json, {
-    translate: (key, values) => translateFor(key, presetLocale, values),
-    money: cents => formatMoney(cents, currency, presetLocale, { trimZeroCents: true }),
-  })
   const businessRatingAvg = Number(business.rating_average ?? 0)
   const businessRatingCount = Number(business.rating_count ?? 0)
-  const defaultApproval = businessRatingCount > 0 && businessRatingAvg > 0
-    ? Math.max(60, Math.min(99, Math.round((businessRatingAvg / 5) * 100)))
-    : null
-  const sections = new Map<string, { order: number, items: MenuItem[] }>()
+  const items: MenuItemContext = {
+    availability,
+    popular,
+    groupsByProduct,
+    combosByProduct,
+    presetCountLabel: (count: number) => popularPresetCountLabel(count, presetLocale),
+    businessIcon: businessVisual.icon,
+    businessCuisine,
+    diningProfile,
+    merchantOffers: parseMerchantItemOffers(business.features_json, {
+      translate: (key, values) => translateFor(key, presetLocale, values),
+      money: cents => formatMoney(cents, currency, presetLocale, { trimZeroCents: true }),
+    }),
+    defaultApproval: businessRatingCount > 0 && businessRatingAvg > 0
+      ? Math.max(60, Math.min(99, Math.round((businessRatingAvg / 5) * 100)))
+      : null,
+    businessRatingCount,
+  }
 
+  const sections = new Map<string, { order: number, items: MenuItem[] }>()
   for (const row of rows) {
-    const productId = Number(row.id)
     const category = categoryById.get(Number(row.category_id))
     const name = String(category?.name ?? 'Menu')
     const section = sections.get(name) ?? { order: Number(category?.display_order ?? 99), items: [] }
-    const itemGroups = groupsByProduct.get(productId) ?? []
-    // A combination with a modifier the dish no longer offers cannot be
-    // ordered again, so it is left out whole rather than shown without it.
-    const offered = new Set(itemGroups.flatMap(group => group.options.map(option => option.id)))
-    const presets = rankPopularModifierPresets(
-      { groups: itemGroups },
-      (combosByProduct.get(productId) ?? []).filter(combo => combo.modifierIds.every(id => offered.has(id))),
-      3,
-      presetCountLabel,
-    )
-
-    section.items.push({
-      id: productId,
-      name: String(row.name),
-      description: String(row.description ?? ''),
-      priceCents: Number(row.price ?? 0),
-      prepMinutes: Number(row.preparation_time ?? 0),
-      availableAtMenuTime: availability.available(productId, Number(row.category_id)),
-      timed: availability.timed(productId, Number(row.category_id)),
-      popular: popular.has(productId),
-      allergens: parseAllergens(row.allergens),
-      iconClass: `i-hugeicons-${dishIcon(row.name, row.description, businessIcon)}`,
-      ...dishPhoto(String(row.name), businessCuisine),
-      groups: itemGroups,
-      popularPresets: presets,
-      photoRewardCents: diningProfile.photoRewardCents,
-      allergyPolicy: diningProfile.allergyPolicy,
-      offer: merchantOffers.get(productId) ?? null,
-      approvalPercent: popular.has(productId) ? defaultApproval : null,
-      approvalCount: popular.has(productId) ? businessRatingCount : 0,
-    })
-
+    section.items.push(menuItem(row, items))
     sections.set(name, section)
   }
 
@@ -379,6 +301,118 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
       annualDiscountPercent: marketplaceCfg.membershipPass.annualDiscountPercent,
       autonomousDeliveryEnabled: marketplaceCfg.autonomousDelivery.enabled,
     },
+  }
+}
+
+/** Each dish's modifier groups, in order, with the options still offered in each. */
+async function modifierGroupsByProduct(productIds: number[], businessCuisine: string): Promise<Map<number, MenuGroup[]>> {
+  const groupsByProduct = new Map<number, MenuGroup[]>()
+  if (productIds.length === 0)
+    return groupsByProduct
+
+  const groups = await db.selectFrom('modifier_groups')
+    .where('product_id', 'in', productIds)
+    .where('deleted_at', 'is', null)
+    .orderBy('position').orderBy('id')
+    .selectAll()
+    .execute() as Array<Record<string, unknown>>
+
+  const options = groups.length > 0
+    ? await db.selectFrom('modifiers')
+        .where('modifier_group_id', 'in', groups.map(group => Number(group.id)))
+        .where('is_available', '=', 1)
+        .where('deleted_at', 'is', null)
+        .orderBy('position').orderBy('id')
+        .selectAll()
+        .execute() as Array<Record<string, unknown>>
+    : []
+
+  const optionsByGroup = new Map<number, MenuOption[]>()
+  for (const option of options) {
+    const groupId = Number(option.modifier_group_id)
+    const list = optionsByGroup.get(groupId) ?? []
+    const optionName = String(option.name)
+    list.push({
+      id: Number(option.id),
+      name: optionName,
+      priceDeltaCents: Number(option.price_delta_cents ?? 0),
+      isDefault: Number(option.is_default) === 1,
+      photo: dishPhoto(optionName, businessCuisine).photo,
+    })
+    optionsByGroup.set(groupId, list)
+  }
+
+  for (const group of groups) {
+    const productId = Number(group.product_id)
+    const list = groupsByProduct.get(productId) ?? []
+    const groupOptions = optionsByGroup.get(Number(group.id)) ?? []
+    const baseGroup = {
+      id: Number(group.id),
+      name: String(group.name),
+      description: String(group.description ?? ''),
+      min: Number(group.min_selections ?? 0),
+      max: Number(group.max_selections ?? 1),
+      options: groupOptions,
+    }
+    list.push({
+      ...baseGroup,
+      layout: classifyModifierGroupLayout(baseGroup),
+    })
+    groupsByProduct.set(productId, list)
+  }
+
+  return groupsByProduct
+}
+
+/** What every dish on one menu is built from. */
+interface MenuItemContext {
+  availability: Awaited<ReturnType<typeof menuAvailability>>
+  popular: Set<number>
+  groupsByProduct: Map<number, MenuGroup[]>
+  combosByProduct: Map<number, ModifierCombo[]>
+  presetCountLabel: (count: number) => string
+  businessIcon: string
+  businessCuisine: string
+  diningProfile: ReturnType<typeof diningProfileFor>
+  merchantOffers: ReturnType<typeof parseMerchantItemOffers>
+  defaultApproval: number | null
+  businessRatingCount: number
+}
+
+/** One dish as the ordering screen shows it. */
+function menuItem(row: Record<string, unknown>, context: MenuItemContext): MenuItem {
+  const productId = Number(row.id)
+  const itemGroups = context.groupsByProduct.get(productId) ?? []
+  // A combination with a modifier the dish no longer offers cannot be
+  // ordered again, so it is left out whole rather than shown without it.
+  const offered = new Set(itemGroups.flatMap(group => group.options.map(option => option.id)))
+  const presets = rankPopularModifierPresets(
+    { groups: itemGroups },
+    (context.combosByProduct.get(productId) ?? []).filter(combo => combo.modifierIds.every(id => offered.has(id))),
+    3,
+    context.presetCountLabel,
+  )
+  const popular = context.popular.has(productId)
+
+  return {
+    id: productId,
+    name: String(row.name),
+    description: String(row.description ?? ''),
+    priceCents: Number(row.price ?? 0),
+    prepMinutes: Number(row.preparation_time ?? 0),
+    availableAtMenuTime: context.availability.available(productId, Number(row.category_id)),
+    timed: context.availability.timed(productId, Number(row.category_id)),
+    popular,
+    allergens: parseAllergens(row.allergens),
+    iconClass: `i-hugeicons-${dishIcon(row.name, row.description, context.businessIcon)}`,
+    ...dishPhoto(String(row.name), context.businessCuisine),
+    groups: itemGroups,
+    popularPresets: presets,
+    photoRewardCents: context.diningProfile.photoRewardCents,
+    allergyPolicy: context.diningProfile.allergyPolicy,
+    offer: context.merchantOffers.get(productId) ?? null,
+    approvalPercent: popular ? context.defaultApproval : null,
+    approvalCount: popular ? context.businessRatingCount : 0,
   }
 }
 
