@@ -8148,7 +8148,7 @@ html:has(dialog[open]) {
   overflow: hidden;
 }
 
-/* A confirmation asked in a native <dialog> (see functions/modal-dialog.ts). */
+/* A confirmation asked in a native <dialog>, such as deleting a list. */
 .app-dialog {
   width: min(28rem, calc(100% - 2rem));
   margin: auto;
