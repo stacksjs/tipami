@@ -1145,3 +1145,25 @@ describe('cancelling an order that was changed', () => {
     assertDatabaseHas('payments', { transaction_id: orderIntent, status: 'succeeded' })
   })
 })
+
+describe('an order priced with a Co-op Pass', () => {
+  test('records the waiver and keeps it when the pass lapses before the order changes', async () => {
+    const fixture = shop()
+    const [userId] = database.seed('users', [{ uuid: crypto.randomUUID(), name: 'Member', email: 'adjust-pass@tipami.test', password: 'unused' }])
+    database.connection().query('UPDATE customers SET user_id = ? WHERE id = ?').run(userId!, fixture.customerId)
+    const [passId] = database.seed('membership_passes', [{
+      uuid: crypto.randomUUID(), user_id: userId, status: 'active', stripe_subscription_id: 'sub_adjustpass',
+      current_period_end: new Date(Date.now() + 86_400_000).toISOString(),
+    }])
+    const placed = await place(fixture, { userId })
+    const before = await whole(placed.orderId)
+    expect(before.membership_waived_cents).toBeGreaterThan(0)
+
+    database.connection().query(`UPDATE membership_passes SET status = 'cancelled' WHERE id = ?`).run(passId!)
+    const result = await requestAdjustment(placed.trackingToken, { ...buyer, userId }, { kind: 'tip', tipCents: 250 }, provider().load) as any
+    expect(result).toMatchObject({ ok: true, adjustment: { kind: 'tip', amountCents: 250, status: 'applied' } })
+    const after = await whole(placed.orderId)
+    expect(after.service_fee_cents).toBe(before.service_fee_cents)
+    expect(after.total_amount).toBe(before.total_amount + 250)
+  })
+})

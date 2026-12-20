@@ -1270,3 +1270,28 @@ describe('the pins a buyer places for the courier', () => {
     assertDatabaseHas('orders', { id: result.orderId, dropoff_pin_latitude: null, delivery_pins: '{}', payment_preference: 'card' })
   })
 })
+
+describe('a Co-op Pass waives fees only while it is current at the order instant', () => {
+  test('the injected clock decides, and an unreadable period end never counts', async () => {
+    const { productId } = seedShop()
+    const [userId] = database.seed('users', [{ uuid: crypto.randomUUID(), name: 'Member', email: 'member-pass@tipami.test', password: 'unused' }])
+    const [passId] = database.seed('membership_passes', [{
+      uuid: crypto.randomUUID(), user_id: userId, status: 'active', current_period_end: '2027-01-20T12:00:00.000Z',
+      stripe_subscription_id: 'sub_placementpass',
+    }])
+    const basket = order({ visitorToken: 'passholderbrowser12345', userId }, [{ productId, quantity: 3 }])
+    const savings = async (at: string) => {
+      const quoted = await previewOrder(basket, new Date(at))
+      expect(quoted.ok).toBe(true)
+      return quoted.ok ? quoted.pricing.membershipSavingsCents : -1
+    }
+
+    expect(await savings('2027-01-10T19:00:00Z')).toBeGreaterThan(0)
+    expect(await savings('2027-01-21T19:00:00Z')).toBe(0)
+
+    database.connection().query('UPDATE membership_passes SET current_period_end = ? WHERE id = ?').run('not a date', passId!)
+    expect(await savings('2027-01-10T19:00:00Z')).toBe(0)
+    database.connection().query('UPDATE membership_passes SET current_period_end = NULL WHERE id = ?').run(passId!)
+    expect(await savings('2027-01-10T19:00:00Z')).toBe(0)
+  })
+})

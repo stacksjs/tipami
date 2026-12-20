@@ -1,5 +1,4 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
-import { evaluateMembershipPass } from '@stacksjs/commerce/loyalty'
 import { evaluateConfigurablePunchCard, getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { t } from '../Locale/translate'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
@@ -277,44 +276,6 @@ export async function previewCheckoutLoyaltyDiscount(
     rewardPercent: evaluated.rewardPercent,
     expired: evaluated.expired,
     allowStackingWithPromos,
-  }
-}
-
-export async function activeMembershipBenefits(
-  userId: number | null,
-  fees: { serviceFeeCents: number, priorityFeeCents?: number },
-): Promise<{ active: boolean, waivedServiceFeeCents: number, waivedPriorityFeeCents: number, totalSavedCents: number }> {
-  if (!userId)
-    return { active: false, waivedServiceFeeCents: 0, waivedPriorityFeeCents: 0, totalSavedCents: 0 }
-
-  const pass = await db.selectFrom('membership_passes')
-    .where('user_id', '=', userId)
-    .where('status', '=', 'active')
-    .select(['waive_service_fee', 'waive_priority_fee', 'current_period_end'])
-    .executeTakeFirst() as { waive_service_fee: number, waive_priority_fee: number, current_period_end: string | null } | undefined
-
-  if (!pass)
-    return { active: false, waivedServiceFeeCents: 0, waivedPriorityFeeCents: 0, totalSavedCents: 0 }
-
-  if (pass.current_period_end && Date.parse(pass.current_period_end) < Date.now())
-    return { active: false, waivedServiceFeeCents: 0, waivedPriorityFeeCents: 0, totalSavedCents: 0 }
-
-  const adjustment = evaluateMembershipPass({
-    subtotalCents: Math.max(0, fees.serviceFeeCents) * 100,
-    platformFeePercent: 1,
-    priorityFeeCents: fees.priorityFeeCents ?? 0,
-    pass: {
-      active: true,
-      waiveServiceFee: Number(pass.waive_service_fee) === 1,
-      waivePriorityFee: Number(pass.waive_priority_fee) === 1,
-    },
-  })
-
-  return {
-    active: true,
-    waivedServiceFeeCents: adjustment.serviceFeeWaivedCents,
-    waivedPriorityFeeCents: adjustment.priorityFeeWaivedCents,
-    totalSavedCents: adjustment.totalSavingsCents,
   }
 }
 

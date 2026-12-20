@@ -2,7 +2,6 @@ import type { DeliveryAddress } from '../Customer/address-registry'
 import type { PricedLine } from './pricing'
 import { isKitchenPaused } from '@stacksjs/commerce/kitchen-status'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
-import { log } from '@stacksjs/logging'
 import { deliveryAddressLine, distanceToDestination, resolveDeliveryAddress } from '../Customer/delivery-destination'
 import { generateDropoffPin, requiresDropoffPin } from '../Delivery/phone-mask'
 import { tableTabForCode } from '../Dine/tables'
@@ -13,6 +12,7 @@ import { getMarketplaceConfig } from '../Config/marketplace'
 import { evaluateLineOffer, parseMerchantItemOffers } from '../../../resources/lib/order-offers'
 import type { OrderLoyaltyReward } from '../Loyalty/order-redemptions'
 import { spendOrderLoyaltyReward } from '../Loyalty/order-redemptions'
+import { activePass } from '../Loyalty/membership-pass'
 import { previewCheckoutLoyaltyDiscount } from '../Loyalty/rewards'
 import { captureOrderWalletCredit, reserveOrderWalletCredit, walletCreditBalance } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
@@ -342,6 +342,7 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
       tax_amount: pricing.taxCents,
       delivery_fee: pricing.deliveryFeeCents,
       service_fee_cents: pricing.serviceFeeCents,
+      membership_waived_cents: pricing.membershipSavingsCents,
       tip_amount: pricing.tipCents,
       total_amount: pricing.totalCents,
       discount_amount: pricing.discountCents,
@@ -649,27 +650,9 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   const marketplaceConfig = await getMarketplaceConfig()
   const currency = String(market?.currency ?? 'usd')
 
-  let activePass: { waiveServiceFee: boolean, waivePriorityFee: boolean } | null = null
-  if (input.userId && marketplaceConfig.features.membershipPass !== false) {
-    try {
-      const passRow = await db.selectFrom('membership_passes')
-        .where('user_id', '=', input.userId)
-        .where('status', '=', 'active')
-        .select(['waive_service_fee', 'waive_priority_fee', 'current_period_end'])
-        .executeTakeFirst() as { waive_service_fee?: number, waive_priority_fee?: number, current_period_end?: string | null } | undefined
-      const unexpired = !passRow?.current_period_end || Date.parse(passRow.current_period_end) > Date.now()
-      if (passRow && unexpired) {
-        activePass = {
-          waiveServiceFee: Number(passRow.waive_service_fee) === 1,
-          waivePriorityFee: Number(passRow.waive_priority_fee) === 1,
-        }
-      }
-    }
-    catch (error) {
-      log.error('Failed to look up membership pass during order pricing', { userId: input.userId, error })
-      throw error
-    }
-  }
+  const pass = input.userId && marketplaceConfig.features.membershipPass !== false
+    ? await activePass(input.userId, at.valueOf())
+    : null
 
   const itemOffers = parseMerchantItemOffers(business.features_json, currency === 'eur' ? '€' : '$')
   const groupMembers: PreparedOrder['groupMembers'] = new Map()
@@ -682,7 +665,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     const offer = itemOffers.get(Number(req.productId))
     const total = lineTotalCents(line)
     const unitCents = Math.round(total / Math.max(1, line.quantity))
-    const savings = offer && (!offer.memberExclusive || activePass)
+    const savings = offer && (!offer.memberExclusive || pass)
       ? evaluateLineOffer(unitCents, line.quantity, offer).savingsCents
       : 0
     itemDealsDiscountCents += savings
@@ -713,13 +696,13 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
       discount: promoAnswer.promo?.discount ?? null,
       loyaltyDiscountCents: input.useLoyaltyReward ? loyaltyReward?.discountCents : undefined,
       itemDealsDiscountCents,
-      passWaiver: activePass
+      passWaiver: pass
         ? {
             active: true,
             minOrderCents: marketplaceConfig.membershipPass.minOrderCents,
-            waiveServiceFee: activePass.waiveServiceFee,
+            waiveServiceFee: pass.waiveServiceFee,
             serviceFeeDiscountPercent: marketplaceConfig.membershipPass.serviceFeeDiscountPercent,
-            waivePriorityFee: activePass.waivePriorityFee,
+            waivePriorityFee: pass.waivePriorityFee,
           }
         : undefined,
       minimumOrderCents: Number(business.minimum_order_cents ?? 0),

@@ -4,13 +4,14 @@ import type { NativePaymentGrant, PaymentSetup } from '../Payment/checkout'
 import type { ArrivalWindow } from './arrival-window'
 import type { OrderRequestLine } from './place'
 import type { Discount, PricedLine, Pricing, PricingInput } from './pricing'
-import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
 import { getMarketplaceConfig } from '../Config/marketplace'
 import { validAddressPoint } from '../Customer/address-registry'
 import { deliveryAddressLine, distanceToDestination, resolveDeliveryAddress } from '../Customer/delivery-destination'
 import { t } from '../Locale/translate'
+import { activePass } from '../Loyalty/membership-pass'
 import { orderLoyaltyDiscount } from '../Loyalty/order-redemptions'
 import { ledgerDescription } from '../Money/entry-description'
 import { stripeAdjustments } from '../Payment/adjustment-charge'
@@ -404,21 +405,18 @@ async function storedInput(subject: Subject): Promise<PricingInput | null> {
       .select(['user_id'])
       .executeTakeFirst() as { user_id?: number | null } | undefined
     const passUserId = customer?.user_id != null ? Number(customer.user_id) : null
-    const pass = passUserId
-      ? await db.selectFrom('membership_passes')
-        .where('user_id', '=', passUserId)
-        .where('status', '=', 'active')
-        .select(['id', 'waive_service_fee', 'waive_priority_fee'])
-        .executeTakeFirst() as { id: number, waive_service_fee?: number, waive_priority_fee?: number } | undefined
-      : undefined
-    if (pass) {
+    // The pass that priced the order is the one current when it was placed.
+    // An order that recorded a waiver keeps it even if the pass has lapsed since.
+    const placedAt = parseSqlDateTime(order.created_at)?.valueOf() ?? Date.now()
+    const pass = passUserId ? await activePass(passUserId, placedAt) : null
+    if (pass || Number(order.membership_waived_cents ?? 0) > 0) {
       const cfg = await getMarketplaceConfig()
       baseInput.passWaiver = {
         active: true,
         minOrderCents: cfg.membershipPass.minOrderCents,
-        waiveServiceFee: Number(pass.waive_service_fee ?? 1) === 1,
+        waiveServiceFee: pass?.waiveServiceFee ?? true,
         serviceFeeDiscountPercent: cfg.membershipPass.serviceFeeDiscountPercent,
-        waivePriorityFee: Number(pass.waive_priority_fee ?? 1) === 1,
+        waivePriorityFee: pass?.waivePriorityFee ?? true,
       }
     }
   }
