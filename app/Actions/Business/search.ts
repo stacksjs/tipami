@@ -628,6 +628,16 @@ function sortResults(results: BusinessSearchMatch[], sort: 'distance' | 'rating'
 
 type MarketContext = { timezone: string, currency: string, ordersPaused: boolean }
 
+/*
+ * Markets, cached for a few seconds in this process.
+ *
+ * Pausing a market's orders calls `invalidateMarketsCache` after it commits,
+ * and is served by the same single web process as discovery (see the note
+ * on stream caps in Order/tracking-stream.ts). A market opened for a new
+ * listing is read on first sight, since the cache does not hold it. The TTL
+ * covers a write from anywhere else, such as the admin model pages or a
+ * console command.
+ */
 const MARKET_CACHE_TTL_MS = 15_000
 let marketsCache: { dbKey: string, expiresAt: number, value: Map<number, MarketContext> } | null = null
 
@@ -635,11 +645,13 @@ export function invalidateMarketsCache(): void {
   marketsCache = null
 }
 
-async function markets(): Promise<Map<number, MarketContext>> {
+async function markets(wanted?: number): Promise<Map<number, MarketContext>> {
   const isTest = process.env.NODE_ENV === 'test' || process.env.APP_ENV === 'testing'
   const dbKey = String(process.env.DB_DATABASE_PATH ?? '')
   const now = Date.now()
-  if (!isTest && marketsCache && marketsCache.dbKey === dbKey && marketsCache.expiresAt > now)
+  // A market the cache has not seen is newer than the cache: read again.
+  if (!isTest && marketsCache && marketsCache.dbKey === dbKey && marketsCache.expiresAt > now
+    && (wanted === undefined || marketsCache.value.has(wanted)))
     return marketsCache.value
 
   const rows = await db.selectFrom('markets')
@@ -665,7 +677,7 @@ async function marketFor(marketId: unknown): Promise<MarketContext> {
   if (!Number.isFinite(id) || id <= 0)
     return { timezone: marketTimezone(), currency: FALLBACK_CURRENCY, ordersPaused: false }
 
-  const all = await markets()
+  const all = await markets(id)
   return all.get(id) ?? { timezone: marketTimezone(), currency: FALLBACK_CURRENCY, ordersPaused: false }
 }
 
@@ -869,9 +881,4 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
     menu,
     diningProfile: diningProfileFor(business, market.currency, locale),
   }
-}
-
-export async function countBusinesses(): Promise<number> {
-  const rows = await db.unsafe('SELECT COUNT(*) AS total FROM businesses WHERE deleted_at IS NULL').execute() as unknown as Array<{ total?: number }>
-  return Number(rows[0]?.total ?? 0)
 }

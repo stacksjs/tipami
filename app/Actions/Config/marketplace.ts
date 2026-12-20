@@ -213,10 +213,6 @@ export async function saveMarketplaceConfigOverride(
   return merged
 }
 
-export function isGlobalFeatureEnabled(config: MarketplaceConfig, key: MarketplaceFeatureKey): boolean {
-  return config.features[key] !== false
-}
-
 export function parseBusinessFeatures(raw: unknown): BusinessFeatureSettings {
   if (!raw)
     return { ...DEFAULT_BUSINESS_FEATURES }

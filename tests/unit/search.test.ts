@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { searchBusinesses, searchBusinessPage } from '../../app/Actions/Business/search'
+import { businessBySlug, invalidateMarketsCache, searchBusinesses, searchBusinessPage } from '../../app/Actions/Business/search'
 import { factory, refreshDatabase } from '../support/database'
 
 /**
@@ -291,6 +291,36 @@ describe('paging through a neighbourhood', () => {
     const found = await searchBusinesses({ partnersOnly: true, sort: 'name' })
 
     expect(found.map(place => place.slug)).toEqual(['pause-over', 'taking-orders'])
+  })
+
+  test('a paused market leaves discovery as soon as the pause is saved, not when the cache expires', async () => {
+    // Outside tests the markets are cached; this is the cache under test.
+    const environment = { NODE_ENV: process.env.NODE_ENV, APP_ENV: process.env.APP_ENV }
+    process.env.NODE_ENV = 'production'
+    process.env.APP_ENV = 'production'
+    try {
+      invalidateMarketsCache()
+      const [market] = database.seed('markets', [factory.market({ slug: 'soon-paused' })])
+      database.seed('businesses', [factory.business({ slug: 'in-soon-paused', is_partner: 1, market_id: market })])
+      expect((await searchBusinesses({ partnersOnly: true })).map(place => place.slug)).toEqual(['in-soon-paused'])
+
+      database.connection().query('UPDATE markets SET orders_paused = 1 WHERE id = ?').run(market)
+      // Cached: the write did not say so.
+      expect((await searchBusinesses({ partnersOnly: true })).map(place => place.slug)).toEqual(['in-soon-paused'])
+      // What the pause route does after saving it.
+      invalidateMarketsCache()
+      expect(await searchBusinesses({ partnersOnly: true })).toEqual([])
+
+      // A market opened after the cache was filled is read on first sight.
+      const [opened] = database.seed('markets', [factory.market({ slug: 'just-opened', currency: 'eur' })])
+      database.seed('businesses', [factory.business({ slug: 'in-just-opened', market_id: opened })])
+      expect((await businessBySlug('in-just-opened'))?.currency).toBe('eur')
+    }
+    finally {
+      process.env.NODE_ENV = environment.NODE_ENV
+      process.env.APP_ENV = environment.APP_ENV
+      invalidateMarketsCache()
+    }
   })
 
   test('a promo filter keeps only places with a live code', async () => {

@@ -5,7 +5,7 @@ import { createCsrfCookie, csrfCookieToken } from '@stacksjs/defaults/app/Middle
 import { log } from '@stacksjs/logging'
 import { response, route } from '@stacksjs/router'
 import { toSvg } from 'ts-qr-codes'
-import { businessBySlug, businessRefBySlug, searchBusinessPage } from '../app/Actions/Business/search'
+import { businessBySlug, businessRefBySlug, invalidateMarketsCache, searchBusinessPage } from '../app/Actions/Business/search'
 import { mergedListingSlug } from '../app/Actions/Business/listing-redirect'
 import { menuAvailabilityEditor, saveMenuAvailability } from '../app/Actions/Merchant/menu-availability'
 import { menuFor } from '../app/Actions/Order/menu'
@@ -2778,6 +2778,9 @@ route.post('/admin/markets/{id}/orders', async (request: any) => {
   const market = await db.updateTable('markets')
     .set({ orders_paused: body.paused ? 1 : 0, updated_at: new Date().toISOString() })
     .where('id', '=', marketId).where('is_active', '=', 1).returning('id').executeTakeFirst()
+  // Discovery shows the pause now, not when its market cache expires.
+  if (market)
+    invalidateMarketsCache()
 
   return market
     ? Response.json({ data: { ordersPaused: body.paused } }, { headers: { 'Cache-Control': 'private, no-store' } })
