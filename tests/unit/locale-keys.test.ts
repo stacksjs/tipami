@@ -96,4 +96,47 @@ describe('locale keys', () => {
     }
     expect(missing).toEqual([])
   })
+
+  /*
+   * Keys built at run time, which the literal scan above cannot see: the
+   * permission prompts the phone apps are built with (config/mobile.ts reads
+   * `permissions.<key>` from each locale), and the refusal codes the API turns
+   * into `<section>.<code>` messages. Each list is read from the code that
+   * defines it, so a new code without a message fails here.
+   */
+  test('permission prompts and refusal codes have a message in every language', async () => {
+    const read = (path: string) => Bun.file(path).text()
+    const quoted = (text: string) => [...text.matchAll(/'([a-z_]+)'/g)].map(match => match[1]!)
+    const union = async (path: string, name: string) => {
+      const declared = new RegExp(`type ${name} = ([^\\n]+)`).exec(await read(path))?.[1]
+      expect({ path, name, declared: Boolean(declared) }).toEqual({ path, name, declared: true })
+      return quoted(declared!)
+    }
+
+    const mobile = await read('config/mobile.ts')
+    const permissionKeys = quoted(/type PermissionCopy = Record<([^,]+),/.exec(mobile)?.[1] ?? '')
+    expect(permissionKeys.length).toBeGreaterThanOrEqual(4)
+
+    const photoCalls = new Set<string>()
+    for (const root of SOURCE_ROOTS) {
+      for await (const file of new Glob(`${root}/**/*.ts`).scan('.')) {
+        for (const match of (await read(file)).matchAll(/new PhotoRefused\(\d+,([^)]*)\)/g))
+          // The code argument, possibly a ternary; a string it is compared with is not a code.
+          [...match[1]!.matchAll(/(?<![=!]==\s*)'([a-z_]+)'/g)].forEach(code => photoCalls.add(code[1]!))
+      }
+    }
+    expect(photoCalls.size).toBeGreaterThan(0)
+
+    const expected = [
+      ...permissionKeys.map(key => `permissions.${key}`),
+      ...(await union('app/Actions/Courier/pings.ts', 'PingRefusal')).map(code => `courier_ping.${code}`),
+      ...(await union('app/Actions/Order/activity-push.ts', 'ActivityRefusal')).map(code => `order_activity.${code}`),
+      ...[...photoCalls].map(code => `order_photos.${code}`),
+    ]
+    const messages = await Promise.all(LOCALES.map(loadLocale))
+    for (const [index, locale] of LOCALES.entries()) {
+      const missing = expected.filter(key => typeof messages[index]!.get(key) !== 'string' || !messages[index]!.get(key))
+      expect({ locale, missing }).toEqual({ locale, missing: [] })
+    }
+  })
 })

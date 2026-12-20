@@ -692,6 +692,8 @@ table:
   refresh_service: Status prüfen
   sandbox_unavailable: Die Testzahlung ist gerade nicht verfügbar.
   stripe_notice: Du zahlst bei Stripe mit einer Testkarte.
+  checkout_unavailable: "Bezahlen am Tisch ist gerade nicht möglich."
+  stripe_notice_live: "Du zahlst bei Stripe."
   payment_status: Zahlungsstatus
   receipt_title: Dein Zahlungsbeleg
   receipt_pending: Deine Testzahlung wird geprüft.
@@ -1428,6 +1430,8 @@ shares:
   ended_prepaid_box: Dein Hofanteil ist beendet. Deine bezahlte Kiste erhältst du noch.
   test_checkout_notice: Dies ist eine Stripe-Testzahlung für einen wiederkehrenden Hofanteil. Verwende eine Testkarte.
   test_checkout_continue: Weiter zur Testzahlung
+  checkout_notice_live: "Du bezahlst diesen wiederkehrenden Hofanteil bei Stripe."
+  checkout_continue_live: "Weiter zur Zahlung"
   billing_pending: Stripe bestätigt gerade deine letzte Änderung. Prüfe den Status gleich noch einmal.
   billing_future_date: Wähle ein zukünftiges Datum, um deinen Hofanteil fortzusetzen.
   checkout_pending: Deine Testzahlung wird noch bestätigt.
@@ -1882,6 +1886,11 @@ checkout:
   sepa_processing: Dein SEPA-Lastschriftmandat ist eingegangen und wartet auf die Bestätigung der Bank. Die Zubereitung bleibt pausiert, bis die Zahlung abgeschlossen ist.
   stripe_sepa_failed: Deine SEPA-Lastschrift konnte nicht eingezogen werden. Deine Bestellung wurde noch nicht zubereitet. Versuche es erneut oder wähle eine andere Zahlungsmethode.
   pay_test_mode: Im Testmodus bezahlen
+  paid_live: "Bezahlt. Danke."
+  pay_live: "Jetzt bezahlen"
+  stripe_live: "Sichere Zahlung über Stripe"
+  stripe_card_live: "Zahle mit Karte. Sie wird belastet, sobald du bestätigst."
+  stripe_bank_redirect_live: "Wähle iDEAL | Wero, um zu deiner Bank zu wechseln und nach der Bestätigung hierher zurückzukehren."
   placed_body: "Deine Bestellung ist bei {name} eingegangen. Den Status siehst du hier."
 
 food_choices:

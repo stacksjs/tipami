@@ -25,6 +25,7 @@ import { addBuyerPhoto, addDropoffPhoto, readOrderPhoto, removeBuyerPhoto, setGu
 import type { DineSplit } from '../app/Actions/Dine/bill'
 import { dineBill, freezeDineBill, tableBill } from '../app/Actions/Dine/bill'
 import { beginDinePayment, dineBillingConfigured, dinePaymentStatus, receiveDinePaymentWebhook } from '../app/Actions/Dine/billing'
+import { stripeMode } from '../app/Actions/Payment/stripe-mode'
 import { marketplaceDineRefunds, recheckDineRefund, requestDineRefund, restaurantDinePayments } from '../app/Actions/Dine/refunds'
 import { secretFromCookie, sessionForToken, TAB_SECRET_COOKIE, tabSecretCookie, tableCodesFor } from '../app/Actions/Dine/tables'
 import { addManagedTable, bulkAddManagedTables, changeManagedTable, managedTables, saveManagedTableLayout } from '../app/Actions/Dine/manage-tables'
@@ -1699,7 +1700,9 @@ route.post('/payment/confirm', async (request: any) => {
 route.get('/csa/{slug}/plans', async (request: any) => {
   const plans = await plansFor(String(request?.getParam?.('slug') ?? ''))
   const testCheckout = shareBillingConfigured()
-  return response.json({ data: plans.map(plan => ({ ...plan, testCheckout })) })
+  // `testCheckout` says Stripe checkout is configured; `paymentMode` says whether it moves real money.
+  const paymentMode = stripeMode()
+  return response.json({ data: plans.map(plan => ({ ...plan, testCheckout, paymentMode })) })
 })
 
 route.get('/csa/mine', async (request: any) => {

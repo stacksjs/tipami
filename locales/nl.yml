@@ -692,6 +692,8 @@ table:
   refresh_service: Status controleren
   sandbox_unavailable: Testbetalingen zijn momenteel niet beschikbaar.
   stripe_notice: Je betaalt bij Stripe met een testkaart.
+  checkout_unavailable: "Betalen aan tafel is nu niet mogelijk."
+  stripe_notice_live: "Je betaalt bij Stripe."
   payment_status: Betaalstatus
   receipt_title: Je betalingsbewijs
   receipt_pending: Je testbetaling wordt gecontroleerd.
@@ -1428,6 +1430,8 @@ shares:
   ended_prepaid_box: Je boerderijaandeel is gestopt. Je krijgt je betaalde box nog.
   test_checkout_notice: Dit is een Stripe-testbetaling voor een doorlopend boerderijaandeel. Gebruik een testkaart.
   test_checkout_continue: Door naar de testbetaling
+  checkout_notice_live: "Je betaalt dit doorlopende boerderijaandeel bij Stripe."
+  checkout_continue_live: "Door naar betalen"
   billing_pending: Stripe bevestigt je laatste wijziging nog. Controleer de status zo opnieuw.
   billing_future_date: Kies een toekomstige datum om je boerderijaandeel te hervatten.
   checkout_pending: Je testbetaling wacht nog op bevestiging.
@@ -1882,6 +1886,11 @@ checkout:
   sepa_processing: Je SEPA-incassomandaat is ontvangen en wacht op bevestiging van de bank. De bereiding blijft in de wacht staan totdat de betaling is afgerond.
   stripe_sepa_failed: Je SEPA-incasso kon niet worden geïncasseerd. Je bestelling is nog niet bereid. Probeer het opnieuw of kies een andere betaalmethode.
   pay_test_mode: Betalen in testmodus
+  paid_live: "Betaald. Bedankt."
+  pay_live: "Nu betalen"
+  stripe_live: "Veilig betalen via Stripe"
+  stripe_card_live: "Betaal met je kaart. Die wordt belast zodra je bevestigt."
+  stripe_bank_redirect_live: "Kies iDEAL | Wero om naar je bank te gaan en na goedkeuring hier terug te keren."
   placed_body: "Je bestelling is bij {name} binnen. Je kunt de status hier volgen."
 
 food_choices:

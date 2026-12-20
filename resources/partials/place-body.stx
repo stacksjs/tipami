@@ -9,10 +9,13 @@
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { Drawer as StorefrontDrawer } from '@stacksjs/components'
 import { localePrefixFor } from '../lib/locale-path'
+import { stripeMode } from '../../app/Actions/Payment/stripe-mode'
 
 const placeLocale = currentLocale()
 const placeDiscoverHref = localePrefixFor(placeLocale) + '/discover'
 const placeOrdersHref = localePrefixFor(placeLocale) + '/orders'
+// Test-mode wording only where no real money moves (TIPAMI_STRIPE_MODE).
+const placeLiveMoney = stripeMode() === 'live'
 
 function menuAnchor(name: string): string {
   return 'menu-section-' + String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -873,11 +876,11 @@ function menuAnchor(name: string): string {
 
               <p :if="share().error" role="alert" class="mt-3 text-[13px] web-text-accent">{{ share().error }}</p>
               <p :if="share().unavailable" role="alert" class="mt-3 text-[13px] web-text-accent">{{ t('shares.request_failed') }}</p>
-              <p :if="share().plan.testCheckout" class="mt-4 text-[13px] web-text-ink-soft">{{ t('shares.test_checkout_notice') }}</p>
+              <p :if="share().plan.testCheckout" class="mt-4 text-[13px] web-text-ink-soft">{{ t(placeLiveMoney ? 'shares.checkout_notice_live' : 'shares.test_checkout_notice') }}</p>
 
               <button type="button" @click="joinShare()" class="mt-4 storefront-cta">
                 <span :if="share().busy">{{ t('common.loading') }}</span>
-                <span :if="!share().busy && share().plan.testCheckout">{{ t('shares.test_checkout_continue') }}</span>
+                <span :if="!share().busy && share().plan.testCheckout">{{ t(placeLiveMoney ? 'shares.checkout_continue_live' : 'shares.test_checkout_continue') }}</span>
                 <span :if="!share().busy && !share().plan.testCheckout">{{ t('place.join_share') }}</span>
               </button>
             </fieldset>
@@ -2145,7 +2148,9 @@ function menuAnchor(name: string): string {
             <div :if="groupHost() && group()?.splitAvailable && group()?.memberCount > 1 && checkout().fulfilment !== 'delivery'">
               @include('place-split-choice')
             </div>
-            <p class="mt-2 text-[11px] text-center web-text-ink-soft">{{ t('checkout.test_mode') }}</p>
+            @if (!placeLiveMoney)
+              <p class="mt-2 text-[11px] text-center web-text-ink-soft">{{ t('checkout.test_mode') }}</p>
+            @endif
           </div>
         </div>
 
@@ -2380,7 +2385,9 @@ function menuAnchor(name: string): string {
               <i :if="(checkout().payment || 'card') === choice.value" class="h-5 w-5 i-hugeicons-tick-02" aria-hidden="true"></i>
             </button>
           </div>
-          <p class="mt-3 text-[12px] web-text-ink-soft">{{ t('checkout.test_mode') }}</p>
+          @if (!placeLiveMoney)
+            <p class="mt-3 text-[12px] web-text-ink-soft">{{ t('checkout.test_mode') }}</p>
+          @endif
         </div>
 
         <div :if="flow().sheet === 'promo'">

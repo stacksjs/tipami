@@ -11,6 +11,7 @@
  * drops awaited values (stacksjs/stacks#2390).
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { stripeMode } from '../../app/Actions/Payment/stripe-mode'
 
 /*
  * The strings this page's own script writes, already translated.
@@ -46,6 +47,8 @@ const clientStrings = JSON.stringify({
 const pageTitle = t('meta.tab_title')
 const pageDescription = t('meta.tab_description')
 const canonicalPath = '/t'
+// Test-mode wording only where no real money moves (TIPAMI_STRIPE_MODE).
+const tableLiveMoney = stripeMode() === 'live'
 </script>
 
 <script client lang="ts">
@@ -221,7 +224,7 @@ load()
                   <span class="tabular-nums">{{ money(session().tab.totalCents, currency()) }}</span>
                 </div>
 
-                <p :if="!session().testCheckout" class="mt-5 text-[14px] web-text-ink-soft">{{ t('table.sandbox_unavailable') }}</p>
+                <p :if="!session().testCheckout" class="mt-5 text-[14px] web-text-ink-soft">{{ t(tableLiveMoney ? 'table.checkout_unavailable' : 'table.sandbox_unavailable') }}</p>
                 <div :if="session().testCheckout && !served()" class="mt-5">
                   <p class="text-[14px] web-text-ink-soft">{{ t('table.waiting_service') }}</p>
                   <button type="button" :disabled="busy()" @click="load()" class="mt-3 font-medium text-[14px] underline underline-offset-4">{{ t('table.refresh_service') }}</button>
@@ -303,7 +306,7 @@ load()
               <button :if="!share.paid" :disabled="busy()" @click="pay(share.number)" class="justify-self-start storefront-cta storefront-cta-small">{{ t('table.pay_amount') }}</button>
             </li>
           </ul>
-          <p :if="due() > 0" class="mt-5 text-[13px] web-text-ink-soft">{{ t('table.stripe_notice') }}</p>
+          <p :if="due() > 0" class="mt-5 text-[13px] web-text-ink-soft">{{ t(tableLiveMoney ? 'table.stripe_notice_live' : 'table.stripe_notice') }}</p>
           <p :if="due() === 0" role="status" class="mt-5 text-[14px]">{{ t('table.receipt_settled') }}</p>
           <button :if="due() > 0" type="button" @click="refreshBill()" class="mt-4 font-medium text-[14px] underline underline-offset-4">{{ t('table.refresh_bill') }}</button>
         </section>

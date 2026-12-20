@@ -2722,7 +2722,7 @@ onMount(() => {
             :show="!plan.ordersPaused"
             :class="ui.action"
             :disabled="!checkoutReady()"
-            :title="plan.testCheckout ? copy.t('shares.test_checkout_continue') : copy.t('place.join_share')"
+            :title="plan.testCheckout ? copy.t(plan.paymentMode === 'live' ? 'shares.checkout_continue_live' : 'shares.test_checkout_continue') : copy.t('place.join_share')"
             @click="openSharePlan(plan)"
             :testID="'native-join-share-' + plan.id"
           />
@@ -3427,7 +3427,7 @@ onMount(() => {
       <TextInput :class="ui.input" :placeholder="copy.t('account.your_name')" x-model="shareName" testID="native-share-name" />
       <TextInput :class="ui.input" :placeholder="copy.t('cart.order_note')" x-model="shareNote" />
       <Text :show="shareError()" :text="shareError()" :class="ui.danger" />
-      <Button :class="ui.action" :disabled="joiningShare()" :title="joiningPlan()?.testCheckout ? copy.t('shares.test_checkout_continue') : copy.t('place.join_share')" @click="submitShareJoin()" testID="native-share-confirm" />
+      <Button :class="ui.action" :disabled="joiningShare()" :title="joiningPlan()?.testCheckout ? copy.t(joiningPlan()?.paymentMode === 'live' ? 'shares.checkout_continue_live' : 'shares.test_checkout_continue') : copy.t('place.join_share')" @click="submitShareJoin()" testID="native-share-confirm" />
       <Pressable :class="ui.secondary" @click="joiningPlan.set(null)">
         <Text :class="ui.secondaryText" :text="copy.t('common.cancel')" />
       </Pressable>

@@ -693,6 +693,8 @@ table:
   refresh_service: Check for updates
   sandbox_unavailable: Test checkout is currently unavailable.
   stripe_notice: You will pay on Stripe with a test card.
+  checkout_unavailable: "Paying at the table is not available right now."
+  stripe_notice_live: "You will pay on Stripe."
   payment_status: Payment status
   receipt_title: Your payment receipt
   receipt_pending: Checking your test payment.
@@ -1430,6 +1432,8 @@ shares:
   ended_prepaid_box: Your share has ended. You can still receive your paid box.
   test_checkout_notice: This is a Stripe test checkout for a recurring farm share. Use a test card.
   test_checkout_continue: Continue to test checkout
+  checkout_notice_live: "You pay for this recurring farm share on Stripe."
+  checkout_continue_live: "Continue to checkout"
   billing_pending: Stripe is still confirming your last change. Check again in a moment.
   billing_future_date: Choose a future date to resume your share.
   checkout_pending: Waiting for your test payment to be confirmed.
@@ -1884,6 +1888,11 @@ checkout:
   sepa_processing: Your SEPA Direct Debit mandate was received and is awaiting bank confirmation. Fulfilment remains on hold until payment settles.
   stripe_sepa_failed: Your SEPA Direct Debit could not be collected. Your order has not been prepared. Try again or choose another payment method.
   pay_test_mode: Pay in test mode
+  paid_live: "Paid. Thank you."
+  pay_live: "Pay now"
+  stripe_live: "Secure payment by Stripe"
+  stripe_card_live: "Pay by card. It is charged when you confirm."
+  stripe_bank_redirect_live: "Choose iDEAL | Wero to continue to your bank and return here after approval."
   placed_body: "Your order went to {name}. You can follow its status here."
 
 food_choices:
