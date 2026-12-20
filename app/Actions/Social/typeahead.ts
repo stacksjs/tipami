@@ -1,6 +1,6 @@
-import { db } from '@stacksjs/database/runtime'
 import { visualFor } from '../Business/identity'
 import { personMark } from './profile'
+import { rows } from './rows'
 
 /**
  * Fast unified typeahead for the header search bar (`/` or `Cmd+K`).
@@ -13,10 +13,6 @@ export interface TypeaheadResult {
   dishes: Array<{ name: string, businessSlug: string, businessName: string, priceCents: number }>
   lists: Array<{ slug: string, title: string, city: string, itemCount: number }>
   tasters: Array<{ handle: string, name: string, city: string, initials: string, hue: number }>
-}
-
-async function rows(sql: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {
-  return await db.unsafe(sql, params).execute() as unknown as Array<Record<string, unknown>>
 }
 
 export async function globalTypeahead(

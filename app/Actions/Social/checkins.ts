@@ -1,5 +1,6 @@
 import { db } from '@stacksjs/database/runtime'
 import { personMark, publicHandles } from './profile'
+import { rows } from './rows'
 
 /**
  * Lightweight 1-tap "Ate here" / dish recommendation check-ins.
@@ -19,10 +20,6 @@ export interface PlaceCheckinView {
     hue: number
     handle: string | null
   }
-}
-
-async function rows(sql: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {
-  return await db.unsafe(sql, params).execute() as unknown as Array<Record<string, unknown>>
 }
 
 export async function createPlaceCheckin(

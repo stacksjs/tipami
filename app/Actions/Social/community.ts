@@ -1,6 +1,7 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { operates, viewerFor } from '../Account/access'
 import { personMark, publicHandles } from './profile'
+import { rows } from './rows'
 
 /**
  * Ask the community: questions about a place, answered by the people who have
@@ -49,10 +50,6 @@ const SHOWN_ANSWERS = 3
 function pageOffset(value = 0): number {
   const offset = Math.trunc(value)
   return Number.isSafeInteger(offset) ? Math.max(offset, 0) : 0
-}
-
-async function rows(sql: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {
-  return await db.unsafe(sql, params).execute() as unknown as Array<Record<string, unknown>>
 }
 
 function person(name: string, userId: number, handles: Map<number, string>): CommunityPerson {

@@ -1,5 +1,6 @@
 import { db } from '@stacksjs/database/runtime'
 import { personMark, publicHandles } from './profile'
+import { rows } from './rows'
 
 /**
  * Derived social notifications inbox.
@@ -23,10 +24,6 @@ export interface SocialNotification {
   placeSlug: string | null
   placeName: string | null
   excerpt: string
-}
-
-async function rows(sql: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {
-  return await db.unsafe(sql, params).execute() as unknown as Array<Record<string, unknown>>
 }
 
 export async function socialNotificationsFor(

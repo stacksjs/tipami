@@ -1,10 +1,10 @@
 import type { Region } from '../Business/regions'
-import { db } from '@stacksjs/database/runtime'
 import { visualFor } from '../Business/identity'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { followedTasterIds } from './lists'
 import { personMark, publicHandles } from './profile'
 import { regionalBusinessCondition, regionalBusinessIds } from './region'
+import { rows } from './rows'
 
 /**
  * What people have been doing, newest first.
@@ -97,10 +97,6 @@ function excerptOf(body: string): { excerpt: string, truncated: boolean } {
   const cut = text.slice(0, EXCERPT)
   const space = cut.lastIndexOf(' ')
   return { excerpt: `${(space > EXCERPT * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`, truncated: true }
-}
-
-async function rows(sql: string, params: unknown[]): Promise<Array<Record<string, unknown>>> {
-  return await db.unsafe(sql, params).execute() as unknown as Array<Record<string, unknown>>
 }
 
 export async function recentActivity(query: ActivityQuery = {}): Promise<{ items: ActivityItem[], nextOffset: number | null }> {

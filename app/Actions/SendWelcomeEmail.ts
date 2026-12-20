@@ -3,20 +3,7 @@ import { mail } from '@stacksjs/email'
 import { log } from '@stacksjs/logging'
 import { schema } from '@stacksjs/validation'
 import { storefrontOrigin } from './Request/context'
-
-function escapeHtml(text: string): string {
-  return String(text ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
-function isDeliverableEmail(address: string): boolean {
-  const clean = address.trim().toLowerCase()
-  return Boolean(clean && clean.includes('@') && !clean.endsWith('.invalid') && !clean.endsWith('.test') && !clean.endsWith('.example'))
-}
+import { escapeHtml, isDeliverableEmail } from './Notify/email'
 
 /**
  * Dispatched to, not requested.

@@ -1,11 +1,11 @@
 import type { Region } from '../Business/regions'
-import { db } from '@stacksjs/database/runtime'
 import { visualFor } from '../Business/identity'
 import { dishPhotoFor } from '../Business/imagery'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { followedTasterIds } from './lists'
 import { personMark, publicHandles } from './profile'
 import { regionalBusinessCondition, regionalBusinessIds } from './region'
+import { rows } from './rows'
 
 /**
  * Social discovery helpers: active local tasters to follow and neighborhood
@@ -84,10 +84,6 @@ export interface FeaturedCuratedList {
     hue: number
   }
   previewPlaces: FeaturedListPlace[]
-}
-
-async function rows(sql: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {
-  return await db.unsafe(sql, params).execute() as unknown as Array<Record<string, unknown>>
 }
 
 /**

@@ -1,4 +1,5 @@
 import { db, parseSqlDateTime } from '@stacksjs/database'
+import { orderCourier } from '../Delivery/order-courier'
 import { unreadMessages } from './messages'
 import type { OrderPhotos } from './photos'
 import { AFTER_DELIVERY_MS, NO_PHOTOS, photosForBuyer } from './photos'
@@ -73,33 +74,12 @@ export async function stampDelivered(orderId: number | null | undefined, at = ne
     .where('id', '=', Number(orderId)).where('status', '=', 'DELIVERED').where('delivered_at', 'is', null).execute()
 }
 
-/** The courier bringing an order, or the one who brought it. */
-async function courierOf(orderId: number): Promise<{ id: number, row: Record<string, unknown>, carrying: boolean } | null> {
-  const [found] = await db.unsafe(`
-    SELECT courier.*, stop.status AS stop_status, route.status AS route_status
-    FROM delivery_stops AS stop
-    JOIN delivery_routes AS route ON route.id = stop.delivery_route_id
-    JOIN couriers AS courier ON courier.id = route.courier_id
-    WHERE stop.order_id = ? AND stop.type = 'dropoff' AND stop.status IN ('pending', 'en_route', 'arrived', 'completed')
-    ORDER BY route.id DESC
-    LIMIT 1
-  `, [orderId]).execute() as Array<Record<string, unknown>>
-  if (!found)
-    return null
-
-  return {
-    id: Number(found.id),
-    row: found,
-    carrying: ['planned', 'active'].includes(String(found.route_status)) && found.stop_status !== 'completed',
-  }
-}
-
 export async function orderHandoff(order: Record<string, unknown>, now = new Date()): Promise<OrderHandoff> {
   const orderId = Number(order.id)
   const delivered = order.status === 'DELIVERED'
   const closed = order.status === 'CANCELLED' || order.status === 'REFUNDED'
   const deliveredAt = parseSqlDateTime(order.delivered_at)?.valueOf() ?? null
-  const found = order.order_type === 'DELIVERY' && !closed ? await courierOf(orderId) : null
+  const found = order.order_type === 'DELIVERY' && !closed ? await orderCourier(orderId) : null
   const carrying = Boolean(found?.carrying) && !delivered
   // Reachable while they are on the way, and for a while after: "I can't find
   // it" is said in the first minutes, not the next day.

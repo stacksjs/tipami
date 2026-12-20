@@ -7,6 +7,7 @@ import { mayActOn } from '../Account/demo-scope'
 import { buildCustomRegion, countryDefaultsFor, regionBySlug, slugifyCityName } from '../Business/regions'
 import { t, translateFor } from '../Locale/translate'
 import { requestLocale, storefrontOrigin } from '../Request/context'
+import { escapeHtml, isDeliverableEmail } from '../Notify/email'
 
 /**
  * Self-serve restaurant claiming and directory onboarding.
@@ -127,20 +128,6 @@ function refusal(code: ClaimRefusalCode, values?: Record<string, string | number
 
 function hashVerificationToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
-}
-
-function isDeliverableEmail(address: string): boolean {
-  const clean = address.trim().toLowerCase()
-  return Boolean(clean && clean.includes('@') && !clean.endsWith('.invalid') && !clean.endsWith('.test') && !clean.endsWith('.example'))
-}
-
-function escapeHtml(text: string): string {
-  return String(text ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 }
 
 /**

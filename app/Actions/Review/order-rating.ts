@@ -3,6 +3,7 @@ import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { marketTimezone } from '../Business/business-hours'
 import { dishIcon, visualFor } from '../Business/identity'
 import { dishPhotoFor } from '../Business/imagery'
+import { orderCourier } from '../Delivery/order-courier'
 import { t } from '../Locale/translate'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { allowedTags, COURIER_TAGS, courierTagsFor, STORE_TAGS, storedTags, storeTagsFor } from './rating-tags'
@@ -156,24 +157,6 @@ async function ownedOrder(token: string, buyer: Buyer): Promise<{ ok: true, owne
   return { ok: true, owned: { order, business, customerId: Number(order.customer_id), customerIds } }
 }
 
-/**
- * Who carried the order: the courier on the drop-off that was completed, or
- * failing that the last courier assigned to one.
- */
-async function courierOf(orderId: number): Promise<{ id: number, name: string } | null> {
-  const rows = await db.unsafe(`
-    SELECT courier.id, courier.name
-    FROM delivery_stops AS stop
-    JOIN delivery_routes AS delivery ON delivery.id = stop.delivery_route_id
-    JOIN couriers AS courier ON courier.id = delivery.courier_id
-    WHERE stop.order_id = ? AND stop.type = 'dropoff'
-    ORDER BY (stop.status = 'completed') DESC, stop.id DESC
-    LIMIT 1
-  `, [orderId]).execute() as Array<{ id: number, name: string }>
-
-  return rows[0] ? { id: Number(rows[0].id), name: String(rows[0].name) } : null
-}
-
 async function itemsOf(orderId: number, business: Record<string, unknown>): Promise<RatedItem[]> {
   const rows = await db.selectFrom('order_items')
     .leftJoin('products', 'products.id', '=', 'order_items.product_id')
@@ -229,7 +212,7 @@ export async function orderRating(token: string, buyer: Buyer): Promise<{ ok: tr
 
   const { order, business } = found.owned
   const visual = visualFor({ name: business.name, slug: business.slug, type: business.type, cuisine: business.cuisine })
-  const courier = order.order_type === 'DELIVERY' ? await courierOf(Number(order.id)) : null
+  const courier = order.order_type === 'DELIVERY' ? await orderCourier(Number(order.id)) : null
 
   return {
     ok: true,
@@ -281,7 +264,7 @@ export async function rateOrder(token: string, buyer: Buyer, body: any): Promise
 
   const orderId = Number(order.id)
   // A thumb is about a person: with nobody who carried it, there is nobody to rate.
-  const courier = thumbs && order.order_type === 'DELIVERY' ? await courierOf(orderId) : null
+  const courier = thumbs && order.order_type === 'DELIVERY' ? await orderCourier(orderId) : null
 
   const thumbsByItem = new Map<number, number>()
   for (const item of Array.isArray(body?.items) ? body.items.slice(0, 200) : []) {

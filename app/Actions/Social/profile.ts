@@ -1,6 +1,7 @@
 import { db } from '@stacksjs/database/runtime'
 import { marketplaceConfigDefaults } from '../../../config/marketplace'
 import { visualFor } from '../Business/identity'
+import { rows } from './rows'
 
 /**
  * A person's public profile.
@@ -155,10 +156,6 @@ function toProfile(row: Record<string, unknown>): ProfileRow {
     favoriteCuisines: parseTagList(row.favorite_cuisines, ALLOWED_FAVORITE_CUISINES),
     createdAt: row.created_at ? String(row.created_at) : null,
   }
-}
-
-async function rows(sql: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {
-  return await db.unsafe(sql, params).execute() as unknown as Array<Record<string, unknown>>
 }
 
 /**

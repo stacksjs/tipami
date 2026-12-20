@@ -5,6 +5,7 @@ import { apns, fcm } from '@stacksjs/push'
 import { storeJob } from '@stacksjs/queue/utils'
 import { translateFor } from '../Locale/translate'
 import { storefrontOrigin } from '../Request/context'
+import { escapeHtml, isDeliverableEmail } from './email'
 
 /**
  * Unified notification pipeline for Tipami (push devices, transactional email
@@ -37,15 +38,6 @@ let customPushTransport: PushTransport | null = null
 
 export function setPushTransportForTests(transport: PushTransport | null): void {
   customPushTransport = transport
-}
-
-function isDeliverableEmail(address: string): boolean {
-  const clean = address.trim().toLowerCase()
-  if (!clean || !clean.includes('@'))
-    return false
-  if (clean.endsWith('.invalid') || clean.endsWith('.test') || clean.endsWith('.example'))
-    return false
-  return true
 }
 
 const MAX_PUSH_DEVICES_PER_OWNER = 10
@@ -142,15 +134,6 @@ export async function unregisterPushDevice(input: {
     query = query.where('customer_id', '=', input.customerId)
   await query.execute()
   return { ok: true }
-}
-
-function escapeHtml(text: string): string {
-  return String(text ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 }
 
 function apnsPushConfigured(): boolean {
