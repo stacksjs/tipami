@@ -4,6 +4,7 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
 import { allocateOrderIssue, parseAffectedItems } from './issue-allocation'
 import { enqueueIssueRefund, supportRefundSettlementReview } from './issue-refund'
+import { orderPaymentSettled } from './settled-payment'
 import type { OrderIssueReimbursementRecord, ReimbursementMethod } from './support-refund-settlement'
 
 export type OrderIssueCategory
@@ -193,24 +194,9 @@ async function writeOrderIssue(
   // Block self-serve credits/refunds on unpaid dine-in tabs or unpaid card-checkout orders.
   const orderType = String(order.order_type ?? '')
   const requiresCheckoutPayment = Number(order.requires_checkout_payment ?? 0) === 1
-  if (orderType === 'DINE_IN' || requiresCheckoutPayment) {
-    const settledPayment = await db.selectFrom('payments')
-      .where('order_id', '=', orderId)
-      .where('status', 'in', ['succeeded', 'completed', 'paid'])
-      .select(['id'])
-      .executeTakeFirst()
-    let tabPaid = false
-    if (!settledPayment && orderType === 'DINE_IN' && order.tab_id != null) {
-      const tab = await db.selectFrom('dine_tabs')
-        .where('id', '=', Number(order.tab_id))
-        .select(['status'])
-        .executeTakeFirst() as { status?: string } | undefined
-      tabPaid = String(tab?.status ?? '') === 'paid'
-    }
-    const walletCovered = Number(order.checkout_wallet_cents ?? 0) > 0
-    if (!settledPayment && !tabPaid && !walletCovered)
-      return { ok: false, status: 409, reason: 'Issues and credits can only be claimed after the order has been paid.' }
-  }
+  if ((orderType === 'DINE_IN' || requiresCheckoutPayment) && !await orderPaymentSettled(orderId))
+    return { ok: false, status: 409, reason: 'Issues and credits can only be claimed after the order has been paid.' }
+
   const items = await db.selectFrom('order_items')
     .where('order_id', '=', orderId)
     .orderBy('id')

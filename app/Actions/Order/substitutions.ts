@@ -2,6 +2,7 @@ import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { publishTrackingChange } from './tracking-stream'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
+import { orderPaymentSettled } from './settled-payment'
 
 /**
  * Kitchen out-of-stock substitution and single-item removal flow.
@@ -221,25 +222,9 @@ export async function respondToSubstitution(
       }
     }
 
-    let isUnpaid = false
     const orderType = String(currentOrder.order_type ?? '')
     const requiresCheckout = Number(currentOrder.requires_checkout_payment ?? 0) === 1
-    if (orderType === 'DINE_IN' || requiresCheckout) {
-      const settledPayment = await db.selectFrom('payments')
-        .where('order_id', '=', order.id)
-        .where('status', 'in', ['succeeded', 'completed', 'paid'])
-        .select(['id'])
-        .executeTakeFirst()
-      let tabPaid = false
-      if (!settledPayment && orderType === 'DINE_IN' && currentOrder.tab_id != null) {
-        const tab = await db.selectFrom('dine_tabs')
-          .where('id', '=', Number(currentOrder.tab_id))
-          .select(['status'])
-          .executeTakeFirst() as { status?: string } | undefined
-        tabPaid = String(tab?.status ?? '') === 'paid'
-      }
-      isUnpaid = !settledPayment && !tabPaid && Number(currentOrder.checkout_wallet_cents ?? 0) <= 0
-    }
+    const isUnpaid = (orderType === 'DINE_IN' || requiresCheckout) && !await orderPaymentSettled(order.id)
 
     let creditIssuedCents = 0
     if (deltaRefundCents > 0) {

@@ -17,7 +17,9 @@ const database = refreshDatabase()
 
 async function seedBuyerOrder(opts: {
   status?: string
-  orderType?: 'DELIVERY' | 'PICKUP'
+  orderType?: 'DELIVERY' | 'PICKUP' | 'DINE_IN'
+  /** A dine-in round's table tab, as the bill left it. */
+  tab?: { status: 'open' | 'awaiting_payment' | 'closed', paidCents: number }
   subtotalCents?: number
   taxCents?: number
   deliveryFee?: number
@@ -80,6 +82,13 @@ async function seedBuyerOrder(opts: {
   const total = subtotal - discount + (opts.taxInclusive ? 0 : tax) + deliveryFee + serviceFee + tipAmount
   const trackingToken = crypto.randomUUID().replace(/-/g, '').slice(0, 24)
   const orderUuid = crypto.randomUUID()
+  let tableId: number | null = null
+  let tabId: number | null = null
+  if (opts.tab) {
+    [tableId] = database.seed('tables', [{ uuid: crypto.randomUUID(), label: 'T1', qr_token: crypto.randomUUID(), business_id: businessId }]) as [number]
+    ;[tabId] = database.seed('tabs', [{ uuid: crypto.randomUUID(), business_id: businessId, table_id: tableId,
+      status: opts.tab.status, total_cents: total, paid_cents: opts.tab.paidCents }]) as [number]
+  }
 
   const [orderId] = database.seed('orders', [{
     uuid: orderUuid,
@@ -97,6 +106,8 @@ async function seedBuyerOrder(opts: {
     currency: 'usd',
     tracking_token: trackingToken,
     delivery_address: '120 Ocean Ave',
+    table_id: tableId,
+    tab_id: tabId,
   }])
 
   const [itemA, itemOut] = database.seed('order_items', [
@@ -131,6 +142,7 @@ async function seedBuyerOrder(opts: {
     prodB: prodB!,
     itemA: itemA!,
     itemOut: itemOut!,
+    tabId,
   }
 }
 
@@ -864,6 +876,40 @@ describe('kitchen out-of-stock substitutions', () => {
 
     expect(accepted.substitution.status).toBe('removed')
     expect(accepted.creditIssuedCents).toBe(1600)
+  })
+})
+
+describe('dine-in rounds settle through their table tab', () => {
+  test('refuses an issue on an unpaid tab and credits one once the tab is paid', async () => {
+    const seeded = await seedBuyerOrder({ orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, tab: { status: 'awaiting_payment', paidCents: 0 } })
+    const report = () => reportOrderIssue(seeded.trackingToken, seeded.buyer, {
+      category: 'missing_item', affectedItems: [{ orderItemId: seeded.itemA, quantity: 1 }], preferCredit: true,
+    })
+
+    expect(await report()).toMatchObject({ ok: false, status: 409 })
+    assertDatabaseMissing('order_issues', { order_id: seeded.orderId })
+
+    database.connection().query(`UPDATE tabs SET status = 'closed', paid_cents = total_cents WHERE id = ?`).run(seeded.tabId)
+    expect(await report()).toMatchObject({ ok: true, issue: { orderId: seeded.orderId } })
+  })
+
+  test('reprices an unpaid round on a substitution and credits a paid one', async () => {
+    const unpaid = await seedBuyerOrder({ status: 'PROCESSING', orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, tab: { status: 'open', paidCents: 0 } })
+    const before = database.connection().query('SELECT subtotal_cents, total_amount FROM orders WHERE id = ?').get(unpaid.orderId) as { subtotal_cents: number, total_amount: number }
+    const proposed = await proposeSubstitution({ businessSlug: unpaid.slug, orderId: unpaid.orderId, orderItemId: unpaid.itemA, replacementProductId: null, note: 'Sold out' })
+    if (!proposed.ok)
+      throw new Error(proposed.reason)
+    expect(await respondToSubstitution(unpaid.trackingToken, unpaid.buyer, proposed.substitution.uuid, true))
+      .toMatchObject({ ok: true, creditIssuedCents: 0 })
+    assertDatabaseHas('orders', { id: unpaid.orderId, subtotal_cents: before.subtotal_cents - 1600, total_amount: before.total_amount - 1600 })
+    assertDatabaseMissing('store_credits', { order_id: unpaid.orderId })
+
+    const paid = await seedBuyerOrder({ status: 'PROCESSING', orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, tab: { status: 'closed', paidCents: 3370 } })
+    const offered = await proposeSubstitution({ businessSlug: paid.slug, orderId: paid.orderId, orderItemId: paid.itemA, replacementProductId: null, note: 'Sold out' })
+    if (!offered.ok)
+      throw new Error(offered.reason)
+    expect(await respondToSubstitution(paid.trackingToken, paid.buyer, offered.substitution.uuid, true))
+      .toMatchObject({ ok: true, creditIssuedCents: 1600 })
   })
 })
 
