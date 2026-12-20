@@ -69,6 +69,8 @@ const operatorNothing = t('operator.not_operations')
 const pageTitle = t('meta.admin_title')
 const pageDescription = t('meta.admin_description')
 const canonicalPath = '/admin'
+// The floor plan, owner figures and menu editors live in merchant.css.
+const includeMerchantStyles = true
 </script>
 
 @nolayout

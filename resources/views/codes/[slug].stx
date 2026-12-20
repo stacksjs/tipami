@@ -30,6 +30,8 @@ const tableMessages = {
   layout_saved: t('table_management.layout_saved'),
 }
 defineClientPayload({ codePageSlug, hasCodeSheet: Boolean(pageBusiness), tableMessages })
+// The floor plan, owner figures and menu editors live in merchant.css.
+const includeMerchantStyles = true
 </script>
 
 @nolayout

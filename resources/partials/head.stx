@@ -35,6 +35,7 @@ const headOgImageType = /\.png(?:\?|$)/i.test(headOgImage)
     : 'image/jpeg'
 const headOgImageAlt = typeof ogImageAlt !== 'undefined' && ogImageAlt ? String(ogImageAlt) : t('meta.social_alt')
 const headNeedsMapStyles = typeof includeMapStyles !== 'undefined' && Boolean(includeMapStyles)
+const headNeedsMerchantStyles = typeof includeMerchantStyles !== 'undefined' && Boolean(includeMerchantStyles)
 const headStructuredData = typeof structuredDataJson !== 'undefined' && structuredDataJson
   ? String(structuredDataJson)
       .replace(/</g, '\\u003c')
@@ -125,6 +126,11 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
   <link rel="stylesheet" href="/assets/styles/ts-maps.css">
 @endif
 <link rel="stylesheet" href="/assets/styles/storefront.css">
+{{-- The floor plan, the owner's figures and the menu editors: only the pages
+  a place's own people use set includeMerchantStyles. --}}
+@if (headNeedsMerchantStyles)
+  <link rel="stylesheet" href="/assets/styles/merchant.css">
+@endif
 
 <script client>
 onMount(() => {

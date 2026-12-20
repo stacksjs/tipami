@@ -27,6 +27,8 @@ const itemCopy = {
   saveChanges: t('menu_item.save_changes'),
 }
 defineClientPayload({ editorLocale, itemCopy })
+// The floor plan, owner figures and menu editors live in merchant.css.
+const includeMerchantStyles = true
 </script>
 
 @nolayout
