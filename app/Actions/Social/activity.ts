@@ -1,7 +1,7 @@
 import type { Region } from '../Business/regions'
 import { db } from '@stacksjs/database/runtime'
 import { visualFor } from '../Business/identity'
-import { customerForBuyer } from '../Visitor/identity'
+import { customerIdsForBuyer } from '../Visitor/identity'
 import { followedTasterIds } from './lists'
 import { personMark, publicHandles } from './profile'
 import { regionalBusinessCondition, regionalBusinessIds } from './region'
@@ -247,11 +247,12 @@ export async function recentActivity(query: ActivityQuery = {}): Promise<{ items
     }
 
     if (query.viewerUserId || query.viewerVisitorToken) {
-      const viewerCustomerId = await customerForBuyer(query.viewerVisitorToken || undefined, query.viewerUserId ?? undefined).catch(() => null)
-      if (viewerCustomerId) {
+      // Reading the feed only looks the reader up: a GET never creates a customer.
+      const viewerCustomerIds = await customerIdsForBuyer(query.viewerVisitorToken || undefined, query.viewerUserId ?? undefined).catch(() => [] as number[])
+      if (viewerCustomerIds.length > 0) {
         const voteRows = await rows(
-          `SELECT business_review_id FROM review_votes WHERE customer_id = ? AND helpful = 1 AND business_review_id IN (${placeholders})`,
-          [viewerCustomerId, ...reviewIds],
+          `SELECT business_review_id FROM review_votes WHERE customer_id IN (${viewerCustomerIds.map(() => '?').join(',')}) AND helpful = 1 AND business_review_id IN (${placeholders})`,
+          [...viewerCustomerIds, ...reviewIds],
         )
         for (const vote of voteRows)
           votedReviewIds.add(Number(vote.business_review_id))

@@ -178,6 +178,24 @@ describe('the activity feed', () => {
     if (removed.ok)
       expect(removed.list.items).toHaveLength(0)
   })
+
+  test('reading it creates nobody: a new browser or account is only looked up', async () => {
+    const scene = await seedScene()
+    const customers = () => Number(database.connection().query('SELECT COUNT(*) AS total FROM customers').get()!.total)
+    const before = customers()
+
+    // Noor has an account and has never voted, ordered or saved: no customer row yet.
+    for (const viewer of [{ viewerVisitorToken: 'activityfirstvisit00001' }, { viewerUserId: scene.noorId }]) {
+      const feed = await recentActivity({ market: scene.marketSlug, limit: 10, ...viewer })
+      expect(feed.items.some(item => item.id === `review-${scene.newer}` && item.voted === false)).toBe(true)
+    }
+    expect(customers()).toBe(before)
+
+    // A guest's vote is still marked for that guest.
+    await voteOnReview(scene.newer, 'activityfirstvisit00001')
+    const feed = await recentActivity({ market: scene.marketSlug, limit: 10, viewerVisitorToken: 'activityfirstvisit00001' })
+    expect(feed.items.find(item => item.id === `review-${scene.newer}`)?.voted).toBe(true)
+  })
 })
 
 describe('a public profile', () => {
