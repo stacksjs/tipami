@@ -630,7 +630,7 @@ describe('placing an order over HTTP', () => {
     assertDatabaseHas('orders', { id: placed.body.data.orderId, scheduled_for: scheduledFor })
   })
 
-  test('quote and placement price the same bounded quantity', async () => {
+  test('quote and placement refuse the same out-of-range quantity', async () => {
     const { productId } = shopWithADish()
     const order = {
       businessSlug: 'a-shop',
@@ -641,10 +641,17 @@ describe('placing an order over HTTP', () => {
     const quote = await post('/orders/quote', order)
     const placed = await post('/orders', order)
 
-    expect(quote.status).toBe(200)
-    expect(placed.status).toBe(201)
-    expect(quote.body.data).toEqual(placed.body.data.pricing)
-    expect(quote.body.data.subtotalCents).toBe(50_000)
+    expect(quote.status).toBe(422)
+    expect(placed.status).toBe(422)
+    expect(quote.body).toMatchObject({ code: 'line_quantity' })
+    expect(placed.body).toMatchObject({ code: 'line_quantity' })
+
+    const most = { ...order, lines: [{ productId, quantity: 50 }] }
+    const mostQuote = await post('/orders/quote', most)
+    const mostPlaced = await post('/orders', most)
+    expect(mostPlaced.status).toBe(201)
+    expect(mostQuote.body.data).toEqual(mostPlaced.body.data.pricing)
+    expect(mostQuote.body.data.subtotalCents).toBe(50_000)
   })
 
   test('quote rejects a dish the kitchen marked unavailable', async () => {
