@@ -157,9 +157,15 @@ const extras = state<{ acceptsWaitlist: boolean, hasLoyalty: boolean, topDishIds
 })
 const questions = state<CommunityQuestion[]>([])
 const communityTitle = derived(() => `${copy.t('community.title_lead')} ${copy.t('community.title_rest')}`)
+// A cold invitation needs the public preview and join sheet first. Mounting
+// the whole restaurant here makes the native host build a hidden menu.
+const coldInvitation = state(Boolean(groupCodeFrom(craft.route.params?.group)))
 type PlaceSection = 'native-place-community' | 'native-menu-search' | 'native-group-banner'
 const placeJump = state<{ id: PlaceSection, key: number, animated: boolean } | null>(null)
 const placeScrollTarget = derived(() => {
+  // Craft consumes each scroll key once. Publish it only with its destination.
+  if (!place() || coldInvitation())
+    return null
   const target = placeJump()
   return target?.id === 'native-menu-search' && !menu()?.sections.length ? null : target
 })
@@ -410,9 +416,6 @@ async function refreshPlacedGroup(owner: typeof checkout, code: string) {
 }
 
 const groupSheet = state<'' | 'start' | 'join'>('')
-// A cold invitation needs the public preview and join sheet first. Mounting
-// the whole restaurant here makes the native host build a hidden menu.
-const coldInvitation = state(Boolean(groupCodeFrom(craft.route.params?.group)))
 effect(() => {
   if (coldInvitation() && !loading() && groupSheet() !== 'join')
     coldInvitation.set(false)

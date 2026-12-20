@@ -40,6 +40,19 @@ export function visibleBounds(node: AndroidNode): [number, number, number, numbe
     return [left, top, right, bottom]
 }
 
+export function verticalScrollBounds(nodes: AndroidNode[], scope?: string | { package: string }) {
+  // Craft identifies the viewport on the refresh wrapper. Android reports
+  // scrollability on its child, so an explicit wrapper needs only bounds.
+  if (typeof scope === 'string')
+    return nodes.filter(node => node['resource-id'] === scope).map(visibleBounds).find(Boolean)
+  return nodes
+    .filter(node => !scope || node.package === scope.package)
+    .filter(node => node.scrollable === 'true' && !/HorizontalScrollView/i.test(node.class ?? ''))
+    .map(visibleBounds)
+    .filter((frame): frame is [number, number, number, number] => Boolean(frame))
+    .sort((a, b) => (b[3] - b[1]) - (a[3] - a[1]))[0]
+}
+
 export function visibleHeight(node: AndroidNode): number {
   const bounds = visibleBounds(node)
   return bounds ? bounds[3] - bounds[1] : 0

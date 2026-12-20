@@ -284,7 +284,7 @@ try {
   const receiptAction = group ? 'native-share-receipt' : 'native-checkout-track-order'
 
   const guestReceipt = group
-    ? () => device.visible('Paid · ' + group.shareUuid.slice(0, 8), 'down', false, undefined,
+    ? (scroll?: 'down') => device.visible('Paid · ' + group.shareUuid.slice(0, 8), scroll, false, undefined,
         node => node.package === packageName && node['resource-id'] === receiptAction, 'native-place-scroll')
     : undefined
 
@@ -293,11 +293,13 @@ try {
     // the navigation. Some browser builds leave the manual link on screen.
     const nativeTarget = destination === 'receipt' ? receiptAction : 'native-track-scroll'
     const label = new RegExp(`^(?:${returnLabel}|${nativeTarget})$`)
+    // Chrome can return automatically while we wait. Never swipe past the
+    // receipt on the newly opened restaurant while looking for a browser link.
     const target = await device.visible(label, 'down', true, undefined, (node) => {
       if (node.package === chromePackage)
         return node.text === returnLabel || node['content-desc'] === returnLabel
       return node.package === packageName && node['resource-id'] === nativeTarget
-    })
+    }, group ? { package: chromePackage } : undefined)
     if (target.package !== chromePackage)
       return
     const tappedAt = Date.now()
@@ -835,11 +837,11 @@ try {
     // can move below the viewport even while the same guest remains signed in.
     await device.visible('native-group-banner-text', 'up', false, undefined, undefined, 'native-place-scroll')
     await device.visible('This group order was placed.')
-    await guestReceipt()
+    await guestReceipt('down')
     await device.visible(group.guest + ' (You) · Paid', 'down', false, undefined, undefined, 'native-place-scroll')
     assert(!(await device.uiNodes()).some(node => node['resource-id'] === 'native-share-track'))
     await device.visible('native-group-banner-text', 'up', false, undefined, undefined, 'native-place-scroll')
-    await guestReceipt()
+    await guestReceipt('down')
     guestReceiptVerified = true
     console.log(`Android resumed the private guest receipt. The host placed split pickup ${orderId}.`)
   }

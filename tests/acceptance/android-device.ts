@@ -10,6 +10,7 @@ import {
   isValidUiAutomatorDump,
   parseAndroidUiNodes,
   shouldRecordAdbErrorSnippet,
+  verticalScrollBounds,
   visibleBounds,
 } from './android-horizontal-scroll'
 import { byteLength, captureVerifiedAndroidScreenshot, redactAdbArgs, redactAndroidDiagnosticText } from './android-screenshot'
@@ -137,7 +138,7 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
     enabled = false,
     swipeFraction = 0.5,
     ready?: (node: AndroidNode) => boolean | Promise<boolean>,
-    scrollWithin?: string,
+    scrollWithin?: string | { package: string },
   ) {
     let remaining = scroll ? 8 : 0
     let previousGesture: typeof scrollGestures[number] | undefined
@@ -154,15 +155,7 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
         if (!ready || await ready(candidate))
           return candidate
       }
-      // Craft identifies the scroll viewport on the refresh wrapper. Android
-      // reports scrollability on the native scrolling child inside it.
-      const scrollBounds = scrollWithin
-        ? nodes.filter(node => node['resource-id'] === scrollWithin).map(visibleBounds).find(Boolean)
-        : nodes
-            .filter(node => node.scrollable === 'true' && !/HorizontalScrollView/i.test(node.class ?? ''))
-            .map(visibleBounds)
-            .filter((frame): frame is [number, number, number, number] => Boolean(frame))
-            .sort((a, b) => (b[3] - b[1]) - (a[3] - a[1]))[0]
+      const scrollBounds = verticalScrollBounds(nodes, scrollWithin)
       if (scrollBounds && remaining > 0) {
         remaining--
         const [left, top, right, bottom] = scrollBounds
@@ -183,7 +176,7 @@ export async function startAndroidDevice(sdk: string, artifactsDirectory: string
             return x >= left && x < right && y >= top && y < bottom ? [id] : []
           })
         }
-        previousGesture = { at: Date.now(), target: String(label), viewport: scrollWithin, from, to, screenIds, startTargets: targetsAt(from), endTargets: targetsAt(to) }
+        previousGesture = { at: Date.now(), target: String(label), viewport: typeof scrollWithin === 'string' ? scrollWithin : scrollWithin?.package, from, to, screenIds, startTargets: targetsAt(from), endTargets: targetsAt(to) }
         scrollGestures.push(previousGesture)
         await adb('shell', 'input', 'swipe', from.x, from.y, to.x, to.y, '350')
       }

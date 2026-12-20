@@ -5,8 +5,19 @@ import {
   isValidUiAutomatorDump,
   parseAndroidUiNodes,
   shouldRecordAdbErrorSnippet,
+  verticalScrollBounds,
   visibleHeight,
 } from '../acceptance/android-horizontal-scroll'
+
+test('searching for a browser return link never swipes the reopened native receipt', () => {
+  const native = { 'resource-id': 'native-place-scroll', package: 'org.tipami.app', scrollable: 'true', bounds: '[0,275][1080,2337]' }
+  const browser = { package: 'com.android.chrome', scrollable: 'true', bounds: '[0,200][1080,1800]' }
+  const scope = { package: browser.package }
+  expect(verticalScrollBounds([native], scope)).toBeUndefined()
+  expect(verticalScrollBounds([native, browser], scope)).toEqual([0, 200, 1080, 1800])
+  expect(verticalScrollBounds([native, browser])).toEqual([0, 275, 1080, 2337])
+  expect(verticalScrollBounds([{ ...native, scrollable: 'false' }], 'native-place-scroll')).toEqual([0, 275, 1080, 2337])
+})
 
 test('a clipped Discover input is shorter than the field before scrolling', () => {
   const full = visibleHeight({ bounds: '[42,392][903,518]' })

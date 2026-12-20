@@ -5766,10 +5766,14 @@ describe('native group orders', () => {
       expect(screen.byTestID('native-place-group')).toBeUndefined()
       invitation.resolve()
       await screen.waitFor(() => shown(screen, 'native-group-sheet'), 'the join sheet opens')
+      screen.newParams({ slug, dish: pizza.name })
+      await screen.settle()
+      expect(screen.byTestID('native-place-scroll')?.props.scrollTarget).toBeNull()
       expect(screen.byTestID('native-menu-item-action-1')).toBeUndefined()
       screen.press(screen.byTestID('native-group-close')!)
       await screen.waitFor(() => shown(screen, 'native-menu-item-action-1'), 'the restaurant is available after declining')
       expect(screen.byTestID('native-place-preview')).toBeUndefined()
+      expect(screen.byTestID('native-place-scroll')?.props.scrollTarget).toEqual({ id: 'native-menu-search', key: 1, animated: false })
       expect(shown(screen, 'native-group-guest-bar')).toBe(false)
     }
     finally {
