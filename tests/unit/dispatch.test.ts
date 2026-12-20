@@ -215,6 +215,34 @@ describe('ready delivery offers', () => {
     assertDatabaseHas('delivery_offers', { order_id: second.orderId, courier_id: courierId, status: 'pending' })
   })
 
+  test('one sweep offers each ready order to a different courier', async () => {
+    const first = seedDelivery({ status: 'SHIPPED' })
+    const second = seedDelivery({ status: 'SHIPPED' })
+    const third = seedDelivery({ status: 'SHIPPED' })
+    const nearest = linkedCourier({ latitude: 34.0200, longitude: -118.4912 })
+    const farther = linkedCourier({ latitude: 34.0645, longitude: -118.4912 })
+
+    await dispatchReadyDeliveries()
+
+    // Oldest first, nearest first, and a courier holds one offer at a time.
+    assertDatabaseHas('delivery_offers', { order_id: first.orderId, courier_id: nearest, status: 'pending' })
+    assertDatabaseHas('delivery_offers', { order_id: second.orderId, courier_id: farther, status: 'pending' })
+    assertDatabaseCount('delivery_offers', 2)
+    expect(database.connection().query('SELECT 1 FROM delivery_offers WHERE order_id = ?').get(third.orderId)).toBeNull()
+  })
+
+  test('an order is not offered again to a courier who already had it', async () => {
+    const { orderId } = seedDelivery({ status: 'SHIPPED' })
+    const declined = linkedCourier({ latitude: 34.0200, longitude: -118.4912 })
+    const next = linkedCourier({ latitude: 34.0645, longitude: -118.4912 })
+    database.seed('delivery_offers', [{ uuid: crypto.randomUUID(), order_id: orderId, courier_id: declined, status: 'declined', expires_at: 0 }])
+
+    await dispatchReadyDeliveries()
+
+    assertDatabaseHas('delivery_offers', { order_id: orderId, courier_id: next, status: 'pending' })
+    assertDatabaseCount('delivery_offers', 2)
+  })
+
   test('decline and expiry pass the same order to the next closest courier', async () => {
     const { orderId } = seedDelivery({ status: 'PROCESSING' })
     const farthest = linkedCourier({ latitude: 34.1195, longitude: -118.4912 })

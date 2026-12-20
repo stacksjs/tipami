@@ -3,7 +3,7 @@ import { storeJob } from '@stacksjs/queue/utils'
 import { distanceInMeters } from '../Business/geo'
 import { isCourierVehicleType } from '../Courier/vehicle-type'
 import { queueCourierOfferPush } from '../Notify/dispatch'
-import { courierEligibleForRetry, currentInterruptedStop, currentRetry, dispatchableOrders, retryRoundExhausted, marketplaceDeliveryOrder, waitingForBundleCarrier } from './issues'
+import { currentInterruptedStop, currentRetry, dispatchableOrders, retryRoundExhausted, marketplaceDeliveryOrder, waitingForBundleCarrier } from './issues'
 import { appendStopsToActiveRoute, richOfferForCourier } from './predictive-dispatch'
 import type { RichCourierOffer } from './predictive-dispatch'
 
@@ -181,28 +181,23 @@ export async function offerReadyDeliveries(firstOrderId?: number): Promise<void>
     longitude: number | null
   }>
 
+  if (orders.length === 0)
+    return
+
+  const candidates = await offerCandidates(orders)
+  // A courier holds one pending offer at a time, the ones made below included.
+  const offeredNow = new Set<number>()
+
   for (const order of orders) {
-    const couriers = await db.unsafe(`
-      SELECT couriers.id, couriers.latitude, couriers.longitude
-      FROM couriers
-      JOIN courier_markets ON courier_markets.courier_id = couriers.id
-      LEFT JOIN delivery_retries AS retry ON retry.id = ?
-      WHERE courier_markets.market_id = ?
-        AND couriers.status = 'active'
-        AND couriers.user_id IS NOT NULL
-        AND ${courierEligibleForRetry}
-        AND NOT EXISTS (
-          SELECT 1 FROM delivery_offers
-          WHERE delivery_offers.courier_id = couriers.id
-            AND (delivery_offers.status = 'pending'
-              OR (delivery_offers.order_id = ? AND delivery_offers.delivery_retry_id IS ?))
-        )
-      ORDER BY couriers.id
-    `, [order.retry_id, order.market_id, order.order_id, order.retry_id]).execute() as Array<{ id: number, latitude: number | null, longitude: number | null }>
+    const couriers = (candidates.byMarket.get(Number(order.market_id)) ?? []).filter(courier =>
+      !offeredNow.has(courier.id)
+      && !candidates.alreadyOffered.has(offerKey(order.order_id, order.retry_id, courier.id))
+      && !(order.retry_id !== null && candidates.releasedBy.get(Number(order.retry_id))?.has(courier.id)))
 
     const courier = nearestCourier(order, couriers)
     if (!courier)
       continue
+    offeredNow.add(courier.id)
 
     const expiresAt = unixSeconds() + OFFER_DURATION_SECONDS
     const offer = await db.insertInto('delivery_offers').values({
@@ -222,6 +217,85 @@ export async function offerReadyDeliveries(firstOrderId?: number): Promise<void>
       backoff: [2, 5, 10, 30],
     })
     await queueCourierOfferPush(Number(offer.id))
+  }
+}
+
+interface OfferCandidates {
+  /** Active, linked couriers with no pending offer, by market, in id order. */
+  byMarket: Map<number, Array<{ id: number, latitude: number | null, longitude: number | null }>>
+  /** `offerKey`s of couriers already offered an order (for that retry round). */
+  alreadyOffered: Set<string>
+  /** Couriers who released the stop a first-round retry is for, by retry. */
+  releasedBy: Map<number, Set<number>>
+}
+
+function offerKey(orderId: number, retryId: number | null, courierId: number): string {
+  return `${orderId}:${retryId ?? ''}:${courierId}`
+}
+
+/**
+ * Who could be offered each of these orders, read in three queries.
+ *
+ * This runs inside every kitchen hand-off and every completed stop, and it
+ * used to ask for couriers once per waiting order. The rules are the same as
+ * that per-order query's: active and linked to an account, in the order's
+ * market, without a pending offer, not offered this order (in this retry
+ * round) before, and not the courier who released the stop a first-round
+ * retry is for (`courierEligibleForRetry`).
+ */
+async function offerCandidates(orders: Array<{ order_id: number, retry_id: number | null, market_id: number }>): Promise<OfferCandidates> {
+  const marketIds = [...new Set(orders.map(order => Number(order.market_id)))]
+  const orderIds = [...new Set(orders.map(order => Number(order.order_id)))]
+  const retryIds = [...new Set(orders.flatMap(order => order.retry_id === null ? [] : [Number(order.retry_id)]))]
+  const marks = (values: unknown[]) => values.map(() => '?').join(', ')
+
+  const [pool, offered, released] = await Promise.all([
+    db.unsafe(`
+      SELECT courier_markets.market_id, couriers.id, couriers.latitude, couriers.longitude
+      FROM couriers
+      JOIN courier_markets ON courier_markets.courier_id = couriers.id
+      WHERE courier_markets.market_id IN (${marks(marketIds)})
+        AND couriers.status = 'active'
+        AND couriers.user_id IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM delivery_offers
+          WHERE delivery_offers.courier_id = couriers.id AND delivery_offers.status = 'pending'
+        )
+      ORDER BY couriers.id
+    `, marketIds).execute() as Promise<Array<{ market_id: number, id: number, latitude: number | null, longitude: number | null }>>,
+    db.unsafe(
+      `SELECT order_id, delivery_retry_id, courier_id FROM delivery_offers WHERE order_id IN (${marks(orderIds)})`,
+      orderIds,
+    ).execute() as Promise<Array<{ order_id: number, delivery_retry_id: number | null, courier_id: number }>>,
+    retryIds.length === 0
+      ? Promise.resolve([] as Array<{ retry_id: number, courier_id: number }>)
+      : db.unsafe(`
+          SELECT retry.id AS retry_id, released_route.courier_id
+          FROM delivery_retries AS retry
+          JOIN delivery_assignment_releases AS release ON release.delivery_stop_id = retry.delivery_stop_id
+          JOIN delivery_routes AS released_route ON released_route.id = release.delivery_route_id
+          WHERE retry.round = 1 AND retry.id IN (${marks(retryIds)})
+        `, retryIds).execute() as Promise<Array<{ retry_id: number, courier_id: number }>>,
+  ])
+
+  const byMarket = new Map<number, Array<{ id: number, latitude: number | null, longitude: number | null }>>()
+  for (const row of pool) {
+    const list = byMarket.get(Number(row.market_id)) ?? []
+    list.push({ id: Number(row.id), latitude: row.latitude, longitude: row.longitude })
+    byMarket.set(Number(row.market_id), list)
+  }
+
+  const releasedBy = new Map<number, Set<number>>()
+  for (const row of released) {
+    const set = releasedBy.get(Number(row.retry_id)) ?? new Set<number>()
+    set.add(Number(row.courier_id))
+    releasedBy.set(Number(row.retry_id), set)
+  }
+
+  return {
+    byMarket,
+    alreadyOffered: new Set(offered.map(row => offerKey(Number(row.order_id), row.delivery_retry_id === null ? null : Number(row.delivery_retry_id), Number(row.courier_id)))),
+    releasedBy,
   }
 }
 
