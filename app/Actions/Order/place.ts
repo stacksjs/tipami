@@ -670,7 +670,8 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     ? await activePass(input.userId, at.valueOf())
     : null
 
-  const itemOffers = parseMerchantItemOffers(business.features_json, currency === 'eur' ? '€' : '$')
+  // Pricing only: the badge text is the menu's business, not the order's.
+  const itemOffers = parseMerchantItemOffers(business.features_json)
   const groupMembers: PreparedOrder['groupMembers'] = new Map()
   let itemDealsDiscountCents = 0
   for (let i = 0; i < priced.lines.length; i++) {

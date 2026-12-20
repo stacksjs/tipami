@@ -1625,6 +1625,11 @@ cart:
   add: Toevoegen
   add_one: Eentje erbij
   remove_one: Eentje eraf
+  add_named: "{name} toevoegen"
+  remove_named: "{name} verwijderen"
+  add_one_named: "{name}: één meer"
+  remove_one_named: "{name}: één minder"
+  open_named: "{name} openen"
   add_to_order: Aan bestelling toevoegen
   how: Hoe
   note_label: Moet de keuken iets weten?
@@ -3329,6 +3334,10 @@ order_flow:
   exclusives_title: Co-op Exclusief & Deals
   bogo_badge: "1 kopen, 1 gratis"
   bogo_add_second: Voeg er 1 toe en krijg hem gratis
+  percent_off_badge: "{percent}% korting"
+  amount_off_badge: "{amount} korting"
+  special_offer_badge: "Speciale aanbieding"
+  two_for_price: "2 voor {price}"
   saving_headline: "{amount} bespaard"
   saving_sub_pass_offers: met Co-op Pass en aanbiedingen
   saving_sub_offers: met acties en stempelkaart

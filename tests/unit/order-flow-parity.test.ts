@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compileScreenSource } from '@stacksjs/stx/native'
 import { priceOrder } from '../../app/Actions/Order/pricing'
+import { translateFor } from '../../app/Actions/Locale/translate'
 import { checkoutExtraFields, NO_CHECKOUT_EXTRAS } from '../../resources/lib/native-checkout'
 import {
   computePassFeeSavings,
@@ -14,9 +15,17 @@ import {
 
 const ROOT = process.cwd()
 
+/** The server's badge wording for one locale and currency. */
+function badgeFormat(locale: string, currency = 'USD') {
+  return {
+    translate: (key: string, values?: Record<string, string | number>) => translateFor(key, locale, values),
+    money: (cents: number) => new Intl.NumberFormat(locale, { style: 'currency', currency }).format(cents / 100),
+  }
+}
+
 describe('End-to-end ordering, cart, checkout, tracking, and home flow parity (Screenshots 1-9)', () => {
   test('evaluateLineOffer prices BOGO pairs, percent off, and fixed amount off accurately', () => {
-    const bogo = { kind: 'bogo' as const, label: formatOfferBadge({ kind: 'bogo' }) }
+    const bogo = { kind: 'bogo' as const, label: formatOfferBadge({ kind: 'bogo' }, badgeFormat('en')) }
     expect(bogo.label).toBe('Buy 1, get 1 free')
 
     // 1 item: prompts to add 1 more for free
@@ -40,7 +49,7 @@ describe('End-to-end ordering, cart, checkout, tracking, and home flow parity (S
     })
 
     // 20% off wrap: $19.99 -> $15.99
-    const pct = { kind: 'percent_off' as const, percent: 20, label: formatOfferBadge({ kind: 'percent_off', percent: 20 }) }
+    const pct = { kind: 'percent_off' as const, percent: 20, label: formatOfferBadge({ kind: 'percent_off', percent: 20 }, badgeFormat('en')) }
     const evaluatedPct = evaluateLineOffer(1999, 1, pct)
     expect(evaluatedPct.savingsCents).toBe(400)
     expect(evaluatedPct.discountedCents).toBe(1599)
@@ -48,6 +57,18 @@ describe('End-to-end ordering, cart, checkout, tracking, and home flow parity (S
     // Fixed $3 off capped safely
     const fixed = { kind: 'amount_off' as const, amountCents: 300, label: '$3 off' }
     expect(evaluateLineOffer(200, 1, fixed).discountedCents).toBe(0)
+  })
+
+  test.each([
+    ['en', 'USD', 'Buy 1, get 1 free', '20% off', '$2.50 off', 'Special offer'],
+    ['de', 'EUR', '1 kaufen, 1 gratis', '20 % Rabatt', '2,50\u00A0€ Rabatt', 'Sonderangebot'],
+    ['nl', 'EUR', '1 kopen, 1 gratis', '20% korting', '€\u00A02,50 korting', 'Speciale aanbieding'],
+  ])('formatOfferBadge words every offer kind in %s', (locale, currency, bogo, percent, amount, other) => {
+    const format = badgeFormat(locale, currency)
+    expect(formatOfferBadge({ kind: 'bogo' }, format)).toBe(bogo)
+    expect(formatOfferBadge({ kind: 'percent_off', percent: 20 }, format)).toBe(percent)
+    expect(formatOfferBadge({ kind: 'amount_off', amountCents: 250 }, format)).toBe(amount)
+    expect(formatOfferBadge({ kind: 'percent_off', percent: 0 }, format)).toBe(other)
   })
 
   test('priceOrder applies item deals, Co-op Pass fee waivers, and reports strikethrough savings cleanly', () => {
@@ -142,9 +163,14 @@ describe('End-to-end ordering, cart, checkout, tracking, and home flow parity (S
         11: { kind: 'bogo', memberExclusive: true },
         12: { kind: 'percent_off', percent: 20 },
       },
-    }))
+    }), badgeFormat('en'))
     expect(offers.get(11)?.label).toBe('Buy 1, get 1 free')
     expect(offers.get(12)?.label).toBe('20% off')
+
+    // Pricing alone needs no wording, and a merchant's own label always wins.
+    const unlabelled = parseMerchantItemOffers({ itemOffers: { 11: { kind: 'bogo' }, 13: { kind: 'bogo', label: 'Two for one' } } })
+    expect(unlabelled.get(11)?.label).toBe('')
+    expect(unlabelled.get(13)?.label).toBe('Two for one')
 
     const rail = selectOffersForYou([
       { id: 1, name: 'Plain Side', priceCents: 400, popular: false, offer: null },

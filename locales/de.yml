@@ -1625,6 +1625,11 @@ cart:
   add: Hinzufügen
   add_one: Eins mehr
   remove_one: Eins weniger
+  add_named: "{name} hinzufügen"
+  remove_named: "{name} entfernen"
+  add_one_named: "{name}: eins mehr"
+  remove_one_named: "{name}: eins weniger"
+  open_named: "{name} öffnen"
   add_to_order: Zur Bestellung
   how: Wie
   note_label: Soll die Küche etwas wissen?
@@ -3329,6 +3334,10 @@ order_flow:
   exclusives_title: Co-op Exklusiv & Angebote
   bogo_badge: "1 kaufen, 1 gratis"
   bogo_add_second: Noch 1 hinzufügen für 1 gratis
+  percent_off_badge: "{percent} % Rabatt"
+  amount_off_badge: "{amount} Rabatt"
+  special_offer_badge: "Sonderangebot"
+  two_for_price: "2 für {price}"
   saving_headline: "{amount} gespart"
   saving_sub_pass_offers: mit Co-op Pass und Angeboten
   saving_sub_offers: mit Angeboten und Stempelkarte

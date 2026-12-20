@@ -14,7 +14,7 @@ export interface ItemOffer {
   percent?: number
   /** Fixed cents off per unit when kind === 'amount_off'. */
   amountCents?: number
-  /** Short badge text such as "Buy 1, get 1 free" or "20% off". */
+  /** Short badge text such as "Buy 1, get 1 free" or "20% off", in the reader's language. */
   label: string
   /** Whether Co-op Pass / member exclusive styling applies. */
   memberExclusive?: boolean
@@ -69,15 +69,27 @@ export interface OfferEligibleItem {
   approvalCount?: number
 }
 
+/**
+ * How a badge is worded and priced in the reader's language.
+ *
+ * The server passes its `translateFor`/`Intl` pair, a page passes `say` and
+ * `money()`, so a German menu never reads "Buy 1, get 1 free" or "$2 off".
+ */
+export interface OfferBadgeFormat {
+  translate: (key: string, values?: Record<string, string | number>) => string
+  /** Cents in the market's currency, formatted for the reader's locale. */
+  money: (cents: number) => string
+}
+
 /** Format a human-readable badge for an item offer. */
-export function formatOfferBadge(offer: Pick<ItemOffer, 'kind' | 'percent' | 'amountCents'>, currencySymbol = '$'): string {
+export function formatOfferBadge(offer: Pick<ItemOffer, 'kind' | 'percent' | 'amountCents'>, format: OfferBadgeFormat): string {
   if (offer.kind === 'bogo')
-    return 'Buy 1, get 1 free'
+    return format.translate('order_flow.bogo_badge')
   if (offer.kind === 'percent_off' && Number(offer.percent) > 0)
-    return `${Math.round(Number(offer.percent))}% off`
+    return format.translate('order_flow.percent_off_badge', { percent: Math.round(Number(offer.percent)) })
   if (offer.kind === 'amount_off' && Number(offer.amountCents) > 0)
-    return `${currencySymbol}${(Math.round(Number(offer.amountCents)) / 100).toFixed(2).replace(/\.00$/, '')} off`
-  return 'Special offer'
+    return format.translate('order_flow.amount_off_badge', { amount: format.money(Math.round(Number(offer.amountCents))) })
+  return format.translate('order_flow.special_offer_badge')
 }
 
 /**
@@ -207,8 +219,11 @@ export function computePassFeeSavings(input: PassFeeWaiverInput): PassFeeWaiverR
 /**
  * Parse merchant-configured item offers from `businesses.features_json` (`itemOffers`),
  * returning a map keyed by product ID.
+ *
+ * `format` words the badge of an offer the merchant did not label. Pricing
+ * alone (order placement) needs no badge and passes none, leaving it empty.
  */
-export function parseMerchantItemOffers(rawFeatures: unknown, currencySymbol = '$'): Map<number, ItemOffer> {
+export function parseMerchantItemOffers(rawFeatures: unknown, format?: OfferBadgeFormat): Map<number, ItemOffer> {
   const result = new Map<number, ItemOffer>()
   if (!rawFeatures)
     return result
@@ -249,7 +264,7 @@ export function parseMerchantItemOffers(rawFeatures: unknown, currencySymbol = '
       ...(amountCents !== undefined ? { amountCents } : {}),
       label: typeof rec.label === 'string' && rec.label.trim()
         ? rec.label.trim().slice(0, 48)
-        : formatOfferBadge({ kind, percent, amountCents }, currencySymbol),
+        : format ? formatOfferBadge({ kind, percent, amountCents }, format) : '',
       memberExclusive: rec.memberExclusive === true,
     }
     result.set(productId, offer)

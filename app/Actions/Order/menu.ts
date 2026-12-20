@@ -293,8 +293,10 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
   const diningProfile = diningProfileFor(business, String(market?.currency ?? 'usd'), locale)
   const marketplaceCfg = await getMarketplaceConfig()
   const currency = String(market?.currency ?? 'usd')
-  const currencySym = currency === 'eur' ? '€' : '$'
-  const merchantOffers = parseMerchantItemOffers(business.features_json, currencySym)
+  const merchantOffers = parseMerchantItemOffers(business.features_json, {
+    translate: (key, values) => translateFor(key, presetLocale, values),
+    money: cents => new Intl.NumberFormat(presetLocale, { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100),
+  })
   const businessRatingAvg = Number(business.rating_average ?? 0)
   const businessRatingCount = Number(business.rating_count ?? 0)
   const defaultApproval = businessRatingCount > 0 && businessRatingAvg > 0

@@ -1627,6 +1627,11 @@ cart:
   add: Add
   add_one: One more
   remove_one: One fewer
+  add_named: "Add {name}"
+  remove_named: "Remove {name}"
+  add_one_named: "One more {name}"
+  remove_one_named: "One fewer {name}"
+  open_named: "Open {name}"
   add_to_order: Add to order
   how: How
   note_label: Anything the kitchen should know?
@@ -3332,6 +3337,10 @@ order_flow:
   exclusives_title: Co-op Exclusives & Deals
   bogo_badge: "Buy 1, get 1 free"
   bogo_add_second: Add 1 more to get it free
+  percent_off_badge: "{percent}% off"
+  amount_off_badge: "{amount} off"
+  special_offer_badge: "Special offer"
+  two_for_price: "2 for {price}"
   saving_headline: "Saving {amount}"
   saving_sub_pass_offers: with Co-op Pass and offers
   saving_sub_offers: with store offers and loyalty
