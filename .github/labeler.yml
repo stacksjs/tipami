@@ -141,7 +141,8 @@ deps:
       - any-glob-to-any-file:
           - 'package.json'
           - 'bun.lock'
-          - 'deps.yml'
+          - 'deps.yaml'
+          - 'config/deps.ts'
           - 'pantry.lock'
 
 ci:

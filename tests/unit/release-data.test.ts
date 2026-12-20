@@ -12,17 +12,22 @@ import { downloadEnvironment } from '../../.github/scripts/write-download-env'
 import { eurCheckoutEnvironment } from '../../.github/scripts/write-eur-checkout-env'
 import { socialEnvironment } from '../../.github/scripts/write-social-env'
 import { tsCloud } from '../../config/cloud'
+import pantryConfig from '../../config/deps'
 import { appDownloadUrl } from '../../config/downloads'
 
 test('Pantry, Docker and GitHub Actions use the same Bun release', async () => {
-  const [pin, config, dockerfile] = await Promise.all([
+  const [pin, generated, dockerfile] = await Promise.all([
     Bun.file('.bun-version').text(),
-    Bun.file('deps.yml').text(),
+    Bun.file('deps.yaml').text(),
     Bun.file('cloud/Dockerfile').text(),
   ])
-  const pantry = Bun.YAML.parse(config) as { dependencies: { bun: string } }
+  const pantry = Bun.YAML.parse(generated) as { dependencies: { bun: string } }
 
+  // config/deps.ts is the one manifest; deps.yaml is what `buddy generate
+  // --pantry` writes from it for Pantry to read.
+  expect(pantryConfig.dependencies?.bun).toBe(pin.trim())
   expect(pantry.dependencies.bun).toBe(pin.trim())
+  expect(await Bun.file('deps.yml').exists()).toBe(false)
   expect(dockerfile.match(/^ARG BUN_VERSION=(\S+)$/m)?.[1]).toBe(pin.trim())
 })
 

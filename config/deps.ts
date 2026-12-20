@@ -1,4 +1,4 @@
-import type { PantryConfig } from "ts-pantry";
+import type { PantryConfig } from 'ts-pantry'
 
 /**
  * Pantry configuration for the Stacks project
@@ -14,7 +14,9 @@ export const config: PantryConfig = {
    * These are binary tools and system packages required for development
    */
   dependencies: {
-    bun: '^1.3.0',
+    // Pinned to .bun-version, which GitHub Actions and the release builds
+    // read too (tests/unit/release-data.test.ts holds them together).
+    bun: '1.4.5',
     git: '^2.47.0',
     // The database engine is swapped for the one DB_CONNECTION names when
     // `buddy setup` regenerates deps.yaml, so only one ever gets installed.
@@ -59,18 +61,18 @@ export const config: PantryConfig = {
      * Automatically provisions and starts the database
      */
     database: {
-      connection: "sqlite",
-      name: "stacks",
-      username: "root",
-      password: "",
-      authMethod: "trust",
+      connection: 'sqlite',
+      name: 'stacks',
+      username: 'root',
+      password: '',
+      authMethod: 'trust',
     },
 
     /**
      * Commands to run after database setup
      * Useful for migrations and seeding
      */
-    postDatabaseSetup: ["./buddy migrate", "./buddy seed"],
+    postDatabaseSetup: ['./buddy migrate', './buddy seed'],
 
     /**
      * Framework-specific service detection
@@ -96,10 +98,10 @@ export const config: PantryConfig = {
     enabled: true,
     commands: [
       {
-        name: "Generate model files",
-        command: "./buddy",
-        args: ["generate:db-types"],
-        description: "Generate TypeScript model files from database schema",
+        name: 'Generate model files',
+        command: './buddy',
+        args: ['generate:db-types'],
+        description: 'Generate TypeScript model files from database schema',
         required: false,
       },
     ],
@@ -149,7 +151,7 @@ export const config: PantryConfig = {
    * Logging configuration
    */
   logging: {
-    level: "info",
+    level: 'info',
     toFile: false,
     timestamps: true,
     json: false,
@@ -163,7 +165,7 @@ export const config: PantryConfig = {
     autoUpdate: false,
     checkFrequency: 24,
     includePrereleases: false,
-    channels: ["stable"],
+    channels: ['stable'],
   },
 
   /**
@@ -178,17 +180,17 @@ export const config: PantryConfig = {
    * Environment profiles for different contexts
    */
   profiles: {
-    active: "development",
+    active: 'development',
     development: {
       verbose: true,
       logging: {
-        level: "debug",
+        level: 'debug',
       },
     },
     production: {
       verbose: false,
       logging: {
-        level: "warn",
+        level: 'warn',
       },
       cache: {
         maxSize: 4096, // 4GB for production
@@ -211,7 +213,7 @@ export const config: PantryConfig = {
   /**
    * Installation path for packages
    */
-  installPath: "/usr/local",
+  installPath: '/usr/local',
 
   /**
    * Auto-install missing dependencies
@@ -227,6 +229,6 @@ export const config: PantryConfig = {
    * Install build-time dependencies
    */
   installBuildDeps: false,
-};
+}
 
-export default config;
+export default config
