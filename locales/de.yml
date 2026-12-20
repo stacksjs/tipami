@@ -1564,7 +1564,6 @@ account:
   continue_apple: Weiter mit Apple
   provider_setup_needed: Einrichtung nötig
   show_password: Passwort anzeigen
-  hide_password: Passwort ausblenden
   benefits_heading: Ein Konto für Web, iPhone und Android
   benefit_sync: Synchronisiere gespeicherte Restaurants, Cafes und Höfe auf allen Geräten.
   benefit_orders: Verfolge Lieferungen, Abholzeiten und Belege an einem Ort.

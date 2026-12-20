@@ -42,8 +42,6 @@ const clientStrings = JSON.stringify({
   'account.continue_google': t('account.continue_google'),
   'account.continue_apple': t('account.continue_apple'),
   'account.provider_setup_needed': t('account.provider_setup_needed'),
-  'account.show_password': t('account.show_password'),
-  'account.hide_password': t('account.hide_password'),
   'account.did_not_work': t('account.did_not_work'),
   'account.social_sign_in_failed': t('account.social_sign_in_failed'),
   'studio.home_kitchen': t('studio.home_kitchen'),
@@ -391,16 +389,22 @@ const canonicalPath = '/account'
                 >
               </label>
 
-              <label class="block">
-                <span class="flex items-center justify-between font-semibold text-[12px] web-text-ink-soft">
-                  <span>{{ t('account.password') }}</span>
+              <div>
+                <div class="flex items-center justify-between font-semibold text-[12px] web-text-ink-soft">
+                  <label for="account-password">{{ t('account.password') }}</label>
                   <button
                     type="button"
+                    aria-controls="account-password"
+                    :aria-pressed="showPassword() ? 'true' : 'false'"
                     @click="showPassword.set(!showPassword())"
-                    class="inline-flex items-center -my-2 px-1 min-h-11 font-medium text-[12px] underline underline-offset-4 web-text-ink-soft"
-                  >{{ showPassword() ? say('account.hide_password', 'Hide password') : say('account.show_password', 'Show password') }}</button>
-                </span>
+                    class="inline-flex gap-1.5 items-center -my-2 px-1 min-h-11 font-medium text-[12px] underline underline-offset-4 web-text-ink-soft"
+                  >
+                    <i class="h-3.5 w-3.5" :class="showPassword() ? 'i-hugeicons-view-off' : 'i-hugeicons-view'" aria-hidden="true"></i>
+                    {{ t('account.show_password') }}
+                  </button>
+                </div>
                 <input
+                  id="account-password"
                   :type="showPassword() ? 'text' : 'password'"
                   :autocomplete="mode() === 'register' ? 'new-password' : 'current-password'"
                   enterkeyhint="go"
@@ -410,7 +414,7 @@ const canonicalPath = '/account'
                   maxlength="200"
                   class="account-input"
                 >
-              </label>
+              </div>
 
               <p :if="error()" role="alert" class="mt-4 font-medium text-[14px] web-text-accent">{{ error() }}</p>
 

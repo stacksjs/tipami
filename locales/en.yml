@@ -1566,7 +1566,6 @@ account:
   continue_apple: Continue with Apple
   provider_setup_needed: Setup needed
   show_password: Show password
-  hide_password: Hide password
   benefits_heading: One account across web, iPhone, and Android
   benefit_sync: Keep saved restaurants, cafes, and farms synced on every device.
   benefit_orders: Track live deliveries, pickup times, and past receipts in one place.
