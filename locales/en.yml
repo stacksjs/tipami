@@ -1872,6 +1872,7 @@ guard:
   payments_name: Sandbox payments only
   payments_matters: The businesses that can be ordered from are invented. A live key would charge a real card on behalf of a restaurant that does not exist.
   payments_live_key: A live Stripe key is configured. Checkout will refuse it, but it should not be here.
+  payments_live_mode: TIPAMI_STRIPE_MODE is set to live. Checkout accepts live keys and real cards would be charged.
   payments_test_keys: Stripe test keys configured. Checkout runs in sandbox.
   payments_invalid_keys: Stripe test keys are incomplete or invalid. Card checkout is unavailable.
   payments_no_provider: No payment provider configured. Checkout says so and records the order unpaid.

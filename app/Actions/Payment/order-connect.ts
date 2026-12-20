@@ -6,6 +6,7 @@ import { env } from '@stacksjs/env'
 import { ledgerDescription } from '../Money/entry-description'
 import { orderLedgerShares } from '../Order/ledger-shares'
 import { sandboxKeys } from './sandbox'
+import { isExpectedStripeMode } from './stripe-mode'
 
 export type OrderConnectPayment = NonNullable<Awaited<ReturnType<typeof orderConnectPayment>>>
 export type SettlementMerchant = 'platform' | 'connected'
@@ -218,7 +219,7 @@ export async function verifyConnectFunds(
   const settlementMatches = usesConnectedSettlement(plan)
     ? chargeOnBehalfOf === plan.stripe_account_id
     : !chargeOnBehalfOf
-  if (charge.id !== chargeId || charge.livemode !== false || objectId(charge.payment_intent) !== intent.id || !charge.paid || !charge.captured
+  if (charge.id !== chargeId || !isExpectedStripeMode(charge) || objectId(charge.payment_intent) !== intent.id || !charge.paid || !charge.captured
     || charge.currency !== plan.currency || charge.amount !== plan.total_cents || charge.amount_captured !== plan.total_cents
     || charge.transfer_data?.destination !== plan.stripe_account_id || (charge.application_fee_amount ?? 0) !== feeCents
     || !settlementMatches)
@@ -227,9 +228,9 @@ export async function verifyConnectFunds(
   if (!transfer || (feeCents > 0 && !fee))
     return { state: 'waiting' }
 
-  if (transfer.id !== objectId(charge.transfer) || transfer.livemode !== false
+  if (transfer.id !== objectId(charge.transfer) || !isExpectedStripeMode(transfer)
     || objectId(transfer.destination) !== plan.stripe_account_id || objectId(transfer.source_transaction) !== chargeId
-    || (fee && (fee.id !== objectId(charge.application_fee) || fee.livemode !== false
+    || (fee && (fee.id !== objectId(charge.application_fee) || !isExpectedStripeMode(fee)
       || objectId(fee.account) !== plan.stripe_account_id || fee.currency !== plan.currency || fee.amount !== feeCents
       || (objectId(fee.originating_transaction) ?? objectId(fee.charge)) !== chargeId)))
     return { state: 'review' }

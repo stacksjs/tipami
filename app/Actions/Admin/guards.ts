@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { db } from '@stacksjs/database'
 import { sandboxKeys } from '../Payment/sandbox'
+import { stripeMode } from '../Payment/stripe-mode'
 
 /**
  * Check the demo's promises against the database, rather than trusting them.
@@ -51,6 +52,11 @@ export async function runGuards(): Promise<{ results: GuardResult[], allPassed: 
 
 /** Report the same payment setup that checkout accepts. */
 function paymentGuard(): GuardResult {
+  // A deliberately live deployment can take real money, which is exactly what
+  // this demo promises it cannot do. Say so rather than reporting its keys.
+  if (stripeMode() === 'live')
+    return { key: 'payments', ok: false, detailKey: 'live_mode' }
+
   const verdict = sandboxKeys()
   const detailKey = 'reason' in verdict ? verdict.detailKey : 'test_keys'
 

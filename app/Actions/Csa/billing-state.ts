@@ -3,6 +3,7 @@ import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { t } from '../Locale/translate'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { shareBillingConfigured } from './billing'
+import { isExpectedStripeMode } from '../Payment/stripe-mode'
 
 type BillingAction = 'pause' | 'resume' | 'cancel'
 type BillingResult = { ok: true, status: string, nextBoxAt?: string | null } | { ok: false, reason: string }
@@ -79,7 +80,7 @@ async function applyBillingChange(operationId: string): Promise<BillingResult | 
 
   try {
     let subscription = await stripe.subscriptions.retrieve(subscriptionId)
-    if (subscription.livemode || subscription.metadata.tipamiCsaEnrollment !== enrollment.uuid)
+    if (!isExpectedStripeMode(subscription) || subscription.metadata.tipamiCsaEnrollment !== enrollment.uuid)
       return null
 
     if (subscription.status !== 'canceled') {

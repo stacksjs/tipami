@@ -1,5 +1,6 @@
 import { db } from '@stacksjs/database/runtime'
 import { sandboxKeys } from '../Payment/sandbox'
+import { isExpectedStripeMode } from '../Payment/stripe-mode'
 
 type Share = {
   id: number
@@ -70,7 +71,7 @@ async function returnCard(share: Share, cards: Cards) {
   if (!/^pi_[a-zA-Z0-9_]+$/.test(id) || !Number.isSafeInteger(amount) || amount <= 0)
     return null
   const metadata = { groupOrderId: String(share.group_order_id), groupShareUuid: share.uuid }
-  const matches = (card: Card) => card.id === id && card.livemode === false && !card.transfer_data && !card.application_fee_amount
+  const matches = (card: Card) => card.id === id && isExpectedStripeMode(card) && !card.transfer_data && !card.application_fee_amount
     && card.amount === amount && card.currency === share.currency
     && card.metadata?.groupOrderId === metadata.groupOrderId && card.metadata.groupShareUuid === share.uuid
   let card = await cards.retrieve(id)
@@ -86,7 +87,7 @@ async function returnCard(share: Share, cards: Cards) {
 
   const charge = card.latest_charge
   if (card.status !== 'succeeded' || card.amount_received !== amount || !charge || typeof charge === 'string'
-    || charge.livemode !== false || charge.disputed || charge.amount_captured !== amount)
+    || !isExpectedStripeMode(charge) || charge.disputed || charge.amount_captured !== amount)
     return null
   // A worker may have stopped after Stripe accepted the refund. Check history
   // even after the provider's idempotency window has elapsed.

@@ -1871,6 +1871,7 @@ guard:
   payments_name: Nur Sandbox-Zahlungen
   payments_matters: Die Betriebe, bei denen bestellt werden kann, sind erfunden. Ein Live-Schlüssel würde eine echte Karte im Namen eines Restaurants belasten, das es nicht gibt.
   payments_live_key: Ein Live-Schlüssel von Stripe ist hinterlegt. Die Kasse weist ihn ab, aber er gehört nicht hierher.
+  payments_live_mode: TIPAMI_STRIPE_MODE steht auf live. Die Kasse akzeptiert Live-Schlüssel und würde echte Karten belasten.
   payments_test_keys: Stripe-Testschlüssel hinterlegt. Die Kasse läuft in der Sandbox.
   payments_invalid_keys: Die Stripe-Testschlüssel sind unvollständig oder ungültig. Kartenzahlungen sind nicht verfügbar.
   payments_no_provider: Kein Zahlungsanbieter hinterlegt. Die Kasse sagt das und verbucht die Bestellung als unbezahlt.

@@ -67,6 +67,7 @@ On release startup (`preStart`), `main` runs:
 | --- | --- | --- |
 | `STRIPE_SECRET_KEY` | Optional | Stripe test secret key (`sk_test_...`). Live keys are rejected. |
 | `STRIPE_PUBLISHABLE_KEY` | Optional | Stripe test publishable key (`pk_test_...`) from the same sandbox |
+| `TIPAMI_STRIPE_MODE` | Optional | `test` (default) or `live`. Every Stripe key, object and webhook event must belong to this mode: test mode refuses live keys, live mode refuses test keys, and webhook events from the other mode or about a connected account are acknowledged, logged and ignored. The demo always runs `test`. |
 | `TIPAMI_STRIPE_CONNECT_ENABLED` | Optional | `true` to enable merchant Stripe Connect onboarding and destination charges |
 | `TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION` | Optional | Stripe sandbox payment method configuration ID (`pmc_…`) for card and iDEAL on EUR destination charges. Requires Connect. |
 | `TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION` | Optional | Separate sandbox configuration ID (`pmc_…`) with card, iDEAL and SEPA Direct Debit for advance EUR orders. Requires Connect and the order webhook. Leave unset to keep the standard booking window. |

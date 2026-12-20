@@ -7,6 +7,7 @@ import { orderWalletCents } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
 import { isSeparateTransferPlan, orderConnectPayment, merchantTransferGroup } from './order-connect'
 import { readConnectRecipient, stripeWalletTransfers, walletTransferObjectId } from './wallet-transfer-provider'
+import { isExpectedStripeMode } from './stripe-mode'
 
 export { walletTransferObjectId } from './wallet-transfer-provider'
 
@@ -93,7 +94,7 @@ async function startAttempt(plan: ActivePlan, funding: TransferFunding, now: num
 }
 
 export function walletTransferMatches(transfer: WalletTransfer, plan: OrderConnectPayment, group: string, funding: TransferFunding): boolean {
-  return transfer.livemode === false && /^tr_[a-z0-9]+$/i.test(transfer.id) && transfer.transfer_group === group
+  return isExpectedStripeMode(transfer) && /^tr_[a-z0-9]+$/i.test(transfer.id) && transfer.transfer_group === group
     && transfer.metadata.tipamiConnectOrder === plan.uuid && walletTransferObjectId(transfer.destination) === plan.stripe_account_id
     && transfer.amount === funding.cents && transfer.currency === funding.currency
     && transfer.source_type === 'card' && transfer.source_transaction === null

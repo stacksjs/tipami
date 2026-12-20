@@ -13,6 +13,7 @@ import { originalOrderCashCents } from './adjustment-charges'
 import { enqueueCancellationPayment, retryCancellationPayment } from './cancel'
 import { reimbursementsForOrder } from './support-refund-settlement'
 import { publishTrackingChange } from './tracking-stream'
+import { isExpectedStripeMode } from '../Payment/stripe-mode'
 
 export type RefundIntent = Pick<Stripe.PaymentIntent, 'id' | 'amount' | 'amount_received' | 'currency' | 'livemode'
   | 'metadata' | 'status' | 'transfer_data' | 'latest_charge' | 'application_fee_amount'> & Partial<Pick<Stripe.PaymentIntent, 'transfer_group' | 'on_behalf_of'>>
@@ -37,7 +38,7 @@ export interface OrderRefundProvider {
 }
 
 async function stripeRefundProvider(readOptions?: Stripe.RequestOptions): Promise<OrderRefundProvider | null> {
-  if (!paymentNotice().sandbox)
+  if (!paymentNotice().configured)
     return null
 
   const { stripe, stacksIdempotencyKey, connectRefundParams } = await import('@stacksjs/payments')
@@ -78,7 +79,7 @@ export function matchesOriginalOrderIntent(
     ? !adjustment && !intent.transfer_data && !intent.application_fee_amount
       && intent.metadata.groupOrderId === String(payment.share.groupId) && intent.metadata.groupShareUuid === payment.share.shareUuid
     : intent.metadata.orderId === String(order.order_id) && intent.metadata.orderUuid === order.order_uuid
-  return belongs && intent.livemode === false && intent.id === payment.transaction_id
+  return belongs && isExpectedStripeMode(intent) && intent.id === payment.transaction_id
     && intent.amount === order.total_amount && intent.amount === payment.amount
     && intent.currency === order.currency.toLowerCase() && intent.currency === payment.currency.toLowerCase()
     && (intent.metadata.orderAdjustment || undefined) === adjustment

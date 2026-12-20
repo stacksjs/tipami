@@ -8,6 +8,7 @@ import { sandboxKeys } from '../Payment/checkout'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { dineBill } from './bill'
 import { tableTabForCode } from './tables'
+import { ignoredStripeEvent, isExpectedStripeMode, isStripeCheckoutSessionId, stripeCheckoutSessionPrefix } from '../Payment/stripe-mode'
 
 type Buyer = { visitorToken: string, userId: number | null }
 type Share = NonNullable<Awaited<ReturnType<typeof findShare>>>
@@ -99,7 +100,7 @@ async function reserveShare(tableCode: string, tabId: number, number: number, bu
 }
 
 function sessionMatches(session: Checkout, share: Share): boolean {
-  return session.id.startsWith('cs_test_') && session.livemode === false && session.mode === 'payment'
+  return session.id.startsWith(stripeCheckoutSessionPrefix()) && isExpectedStripeMode(session) && session.mode === 'payment'
     && session.client_reference_id === share.uuid && Boolean(share.checkout_attempt)
     && session.metadata?.tipamiDineAttempt === share.checkout_attempt
     && session.amount_total === share.amount_cents && session.currency === share.currency
@@ -108,7 +109,7 @@ function sessionMatches(session: Checkout, share: Share): boolean {
 function settledSandboxPayment(session: Checkout) {
   const payment = session.payment_intent
   if (session.status !== 'complete' || session.payment_status !== 'paid' || !payment || typeof payment === 'string'
-    || payment.livemode !== false || !payment.id.startsWith('pi_') || payment.status !== 'succeeded'
+    || !isExpectedStripeMode(payment) || !payment.id.startsWith('pi_') || payment.status !== 'succeeded'
     || payment.amount !== session.amount_total || payment.amount_received !== session.amount_total
     || payment.currency !== session.currency)
     return null
@@ -189,7 +190,7 @@ export async function beginDinePayment(
 
 export async function recordDinePayment(session: Checkout) {
   const payment = settledSandboxPayment(session)
-  if (!session.id.startsWith('cs_test_') || !payment)
+  if (!session.id.startsWith(stripeCheckoutSessionPrefix()) || !payment)
     return null
 
   return await db.transaction(async () => {
@@ -251,7 +252,7 @@ export async function receiveDinePaymentWebhook(request: Request): Promise<Respo
     return Response.json({ ok: false }, { status: 400 })
   }
 
-  if (event.livemode || event.account)
+  if (ignoredStripeEvent(event, 'dine'))
     return Response.json({ ok: true })
 
   try {
@@ -276,7 +277,7 @@ export async function receiveDinePaymentWebhook(request: Request): Promise<Respo
 
 /** A receipt is bound to the browser or signed-in account that claimed the share. */
 export async function dinePaymentStatus(reference: string, buyer: Buyer) {
-  const column = /^cs_test_[a-z0-9]+$/i.test(reference) ? 'stripe_checkout_id' : 'checkout_attempt'
+  const column = isStripeCheckoutSessionId(reference) ? 'stripe_checkout_id' : 'checkout_attempt'
   if (column === 'checkout_attempt' && !/^[0-9a-f-]{36}$/i.test(reference))
     return null
 

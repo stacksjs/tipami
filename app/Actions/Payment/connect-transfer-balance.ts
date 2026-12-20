@@ -1,6 +1,7 @@
 import type { Stripe } from '@stacksjs/payments'
 import { merchantConnectEnabled } from './merchant-connect'
 import { orderStripeWebhookSecret } from './order-connect'
+import { isExpectedStripeMode } from './stripe-mode'
 
 type TransferBalance = Pick<Stripe.Balance, 'livemode' | 'available' | 'pending'>
 
@@ -24,7 +25,7 @@ export async function connectTransferBalance(
     return { state: 'unconfigured' } as const
 
   const balance = await read().catch(() => null)
-  if (balance?.livemode !== false)
+  if (!balance || !isExpectedStripeMode(balance))
     return { state: 'unavailable' } as const
 
   const rows = ['usd', 'eur'].map(currency => ({

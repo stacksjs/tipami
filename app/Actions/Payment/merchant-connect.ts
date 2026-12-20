@@ -5,6 +5,7 @@ import { env } from '@stacksjs/env'
 import { can, viewerFor } from '../Account/access'
 import { storefrontOrigin } from '../Request/context'
 import { sandboxKeys } from './sandbox'
+import { isExpectedStripeMode } from './stripe-mode'
 
 type Country = 'US' | 'DE'
 type ConnectState = 'disabled' | 'new' | 'onboarding' | 'ready' | 'review' | 'unavailable'
@@ -145,7 +146,7 @@ function creationIsRecoverable(association: Association): boolean {
 }
 
 function ownsStripeAccount(account: ConnectAccount, merchant: Pick<Merchant, 'uuid' | 'country'>, association: Association): boolean {
-  return account.livemode === false
+  return isExpectedStripeMode(account)
     && /^acct_[A-Z\d]+$/i.test(account.id)
     && (!association.stripe_account_id || account.id === association.stripe_account_id)
     && account.metadata?.tipamiBusiness === merchant.uuid
@@ -202,7 +203,7 @@ function onboardingReturn(origin: string, slug: string, action: 'return' | 'refr
 
 function trustedAccountLink(link: AccountLink, accountId: string): boolean {
   const url = URL.parse(link.url)
-  return link.livemode === false && link.account === accountId
+  return isExpectedStripeMode(link) && link.account === accountId
     && url?.protocol === 'https:' && (url.hostname === 'accounts.stripe.com' || url.hostname === 'connect.stripe.com')
     && !url.port && !url.username && !url.password
 }

@@ -9,6 +9,7 @@ import { readWalletSupportSettlement } from '../Payment/wallet-support-refund'
 import { stripeWalletTransfers } from '../Payment/wallet-transfer-provider'
 import { supportRefundLedgerMatches } from './support-refund-ledger'
 import { publishTrackingChange } from './tracking-stream'
+import { isExpectedStripeMode } from '../Payment/stripe-mode'
 
 type ProviderReference = string | { id: string } | null
 type RefundBalance = Pick<Stripe.BalanceTransaction, 'amount' | 'currency' | 'exchange_rate' | 'fee' | 'id' | 'net' | 'source' | 'status' | 'type'>
@@ -100,7 +101,7 @@ export interface SupportRefundSettlement {
 }
 
 async function readStripeRefund(id: string): Promise<RefundEvidence | null> {
-  if (!paymentNotice().sandbox)
+  if (!paymentNotice().configured)
     return null
   const { stripe } = await import('@stacksjs/payments')
   return await stripe.refunds.retrieve(id, {
@@ -156,7 +157,7 @@ export async function readSupportRefundSettlement(
   if (refund.id !== issue.stripe_refund_id || refund.status !== 'failed' || refund.amount !== cardCents
     || refund.currency !== currency || refund.metadata?.tipamiOrderIssue !== issue.uuid
     || !intent || !Number.isSafeInteger(cardCents) || cardCents < 1
-    || !charge || typeof charge === 'string' || charge.livemode !== false || charge.paid !== true
+    || !charge || typeof charge === 'string' || !isExpectedStripeMode(charge) || charge.paid !== true
     || reference(charge.payment_intent) !== intent
     || charge.amount_captured < cardCents || charge.currency !== currency || charge.metadata.orderAdjustment
     || charge.metadata.orderId !== String(issue.order_id) || charge.metadata.orderUuid !== issue.order_uuid)

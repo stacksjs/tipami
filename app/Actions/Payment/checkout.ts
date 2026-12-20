@@ -13,17 +13,19 @@ import type { OrderConnectPayment, ReadConnectFunds } from './order-connect'
 import { claimConnectIntent, connectFee, connectIntentMatches, isDestinationChargePlan, isWalletTransferPlan, orderConnectPayment, readStripeConnectFunds, recordConnectFunds, usesConnectedSettlement, verifyConnectFunds, walletTransferGroup } from './order-connect'
 import { sandboxKeys } from './sandbox'
 import { queueWalletTransfer } from './wallet-transfer'
+import { isExpectedStripeMode, stripeMode, stripePaymentNote } from './stripe-mode'
 
 export { assessKeys, sandboxKeys } from './sandbox'
 
 /**
  * Taking the money.
  *
- * Sandbox only, always. Tipami will never process a real payment: the
- * businesses that can be ordered from are invented, so a live key here would
- * charge a real card on behalf of a restaurant that does not exist. The guard
- * below refuses a live secret key outright rather than trusting configuration
- * to stay right.
+ * Sandbox by default. The public demo never processes a real payment: the
+ * businesses that can be ordered from are invented, so a live key there would
+ * charge a real card on behalf of a restaurant that does not exist. The key
+ * guard refuses a live secret key outright unless an operator has explicitly
+ * switched the deployment to live mode (`TIPAMI_STRIPE_MODE`, see
+ * `./stripe-mode`), and every intent read back must belong to that same mode.
  *
  * The intent is created through `@stacksjs/payments`, which wraps the Stripe
  * SDK with the framework's lazy client and idempotency helpers, so this file
@@ -98,7 +100,7 @@ async function supportsWeroCheckout(provider: CheckoutProvider, account: string,
   if (!provider.paymentConfigurations)
     return false
   for await (const child of provider.paymentConfigurations(account)) {
-    if (child.parent === parent && child.active === true && child.livemode === false
+    if (child.parent === parent && child.active === true && isExpectedStripeMode(child)
       && child.wero?.available === true && child.card?.available === true && child.ideal?.available === true)
       return true
   }
@@ -287,7 +289,7 @@ async function ownCharge(order: CheckoutOrder): Promise<CheckoutOrder> {
 const checkoutOrderFields = ['id', 'uuid', 'customer_id', 'business_id', 'total_amount', 'currency', 'status', 'tab_id', 'payment_preference', 'order_type', 'requires_checkout_payment', 'checkout_wallet_cents', 'checkout_wallet_expires_at', 'scheduled_for'] as const
 
 function intentMatches(intent: CheckoutIntent, order: CheckoutOrder, plan: OrderConnectPayment | undefined): boolean {
-  return intent.livemode === false && intent.metadata.orderId === String(order.id) && intent.metadata.orderUuid === order.uuid
+  return isExpectedStripeMode(intent) && intent.metadata.orderId === String(order.id) && intent.metadata.orderUuid === order.uuid
     && intent.currency === order.currency.toLowerCase() && intent.amount === order.total_amount
     && (!plan || (plan.cash_cents === intent.amount && plan.currency === intent.currency && plan.uuid === intent.metadata.tipamiConnectOrder))
     && connectIntentMatches(intent, plan)
@@ -590,17 +592,22 @@ export async function preparePayment(
  * has been created. A checkout that stays silent about being a sandbox until
  * after the button is pressed has told the person nothing useful.
  */
-export function paymentNotice(): { sandbox: boolean, message: string } {
+export function paymentNotice(): { configured: boolean, sandbox: boolean, message: string } {
   const keys = sandboxKeys()
 
   if ('reason' in keys) {
     return {
+      configured: false,
       sandbox: false,
       message: 'No payment provider is configured, so this order is recorded without one. Everything else about it is real: the prices, the fee split, and the ledger rows.',
     }
   }
 
+  if (stripeMode() === 'live')
+    return { configured: true, sandbox: false, message: 'Payments are taken by Stripe. Your card is charged when the order is confirmed.' }
+
   return {
+    configured: true,
     sandbox: true,
     message: 'Stripe test mode. Use card 4242 4242 4242 4242 with any future expiry. No money moves, and nothing here can be bought.',
   }
@@ -660,7 +667,7 @@ async function savePayment(
       transaction_id: intent.id,
       provider_captured_at: capturedAt,
       reference_number: '',
-      notes: 'Stripe test mode. No money moved.',
+      notes: stripePaymentNote(),
     } as never).execute()
 
     await reconcileLateCancellationPayment(order.id)

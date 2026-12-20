@@ -10,6 +10,7 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 import { nextPackingDay } from './calendar'
 import type { JoinInput } from './membership'
 import { prepareEnrollment } from './membership'
+import { ignoredStripeEvent, isExpectedStripeMode, isStripeCheckoutSessionId } from '../Payment/stripe-mode'
 
 const checkoutLifetime = 2 * 60 * 60
 const recurring = {
@@ -102,7 +103,7 @@ export async function beginShareCheckout(input: JoinInput, locale: string) {
             }],
           }, { idempotencyKey: stacksIdempotencyKey('tipami.csa.enrollment', reference) })
 
-      if (session.livemode || session.mode !== 'subscription' || session.client_reference_id !== reference)
+      if (!isExpectedStripeMode(session) || session.mode !== 'subscription' || session.client_reference_id !== reference)
         break
       if (session.status === 'expired') {
         await db.updateTable('csa_enrollments').set({ status: 'expired' })
@@ -128,7 +129,7 @@ export async function beginShareCheckout(input: JoinInput, locale: string) {
 }
 
 export async function shareCheckoutStatus(checkoutId: string, visitorToken: string, userId: number | null) {
-  if (!/^cs_test_[a-z0-9_]{1,230}$/i.test(checkoutId))
+  if (!isStripeCheckoutSessionId(checkoutId))
     return null
   const customerIds = await customerIdsForBuyer(visitorToken, userId)
   if (!customerIds.length)
@@ -143,7 +144,7 @@ export function paidShareInvoice(invoice: Stripe.Invoice, subscriptionId: string
   const subscription = invoice.parent?.subscription_details?.subscription
   const billedSubscription = typeof subscription === 'string' ? subscription : subscription?.id
   const paidAt = invoice.status_transitions.paid_at
-  if (invoice.livemode || invoice.status !== 'paid' || billedSubscription !== subscriptionId
+  if (!isExpectedStripeMode(invoice) || invoice.status !== 'paid' || billedSubscription !== subscriptionId
     || !subscriptionId.startsWith('sub_') || !invoice.id.startsWith('in_')
     || !Number.isSafeInteger(amountCents) || amountCents <= 0 || !paidAt
     || (invoice.billing_reason !== 'subscription_create' && invoice.billing_reason !== 'subscription_cycle')
@@ -200,7 +201,7 @@ async function collectShareInvoice(invoice: Stripe.Invoice): Promise<void> {
   if (enrollment.status === 'pending') {
     const { stripe } = await import('@stacksjs/payments')
     const session = await stripe.checkout.sessions.retrieve(enrollment.stripe_checkout_id)
-    if (session.livemode || session.mode !== 'subscription' || session.client_reference_id !== reference
+    if (!isExpectedStripeMode(session) || session.mode !== 'subscription' || session.client_reference_id !== reference
       || subscriptionReference(session.subscription) !== subscriptionId)
       return
     if (session.status !== 'complete' || session.payment_status !== 'paid' || invoice.billing_reason !== 'subscription_create')
@@ -270,7 +271,7 @@ export async function receiveShareBillingWebhook(request: Request): Promise<Resp
     return Response.json({ ok: false }, { status: 400 })
   }
 
-  if (event.livemode || event.account)
+  if (ignoredStripeEvent(event, 'csa'))
     return Response.json({ ok: true })
 
   try {

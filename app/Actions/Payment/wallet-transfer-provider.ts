@@ -2,6 +2,7 @@ import type { Stripe } from '@stacksjs/payments'
 import { stripeCardBalance } from './connect-transfer-balance'
 import { destinationIsReady } from './merchant-connect'
 import { sandboxKeys } from './sandbox'
+import { isExpectedStripeMode } from './stripe-mode'
 
 type Currency = 'usd' | 'eur'
 export type TransferFunding = { currency: Currency, cents: number, fxQuote: string | null, fxExpiresAt: number | null }
@@ -37,7 +38,7 @@ export async function readConnectRecipient(
   if (!recipientId)
     return { state: 'awaiting_confirmation' } as const
   const recipient = await provider.recipientPayment(destination.account, recipientId)
-  if (recipient.id !== recipientId || recipient.livemode !== false || !recipient.paid || walletTransferObjectId(recipient.source_transfer) !== transfer.id
+  if (recipient.id !== recipientId || !isExpectedStripeMode(recipient) || !recipient.paid || walletTransferObjectId(recipient.source_transfer) !== transfer.id
     || recipient.amount !== funding.cents || recipient.currency !== funding.currency)
     return { state: 'review' } as const
   const balance = recipient.balance_transaction
@@ -81,8 +82,8 @@ export async function stripeWalletTransfers(): Promise<WalletTransferProvider & 
 
   async function balances() {
     const balance = await stripe.balance.retrieve({}, opts)
-    if (balance.livemode !== false)
-      throw new Error('Expected Stripe sandbox transfer funds.')
+    if (!isExpectedStripeMode(balance))
+      throw new Error('Stripe returned a balance from the other mode.')
     return balance.available
   }
 
@@ -110,7 +111,7 @@ export async function stripeWalletTransfers(): Promise<WalletTransferProvider & 
         usage: { type: 'transfer', transfer: { destination: account } },
       }, { ...opts, apiVersion: fxVersion })
       const rate = quote.rates?.usd?.rate_details?.base_rate
-      if (quote.livemode !== false || !/^fxq_[a-z0-9]+$/i.test(quote.id) || quote.to_currency !== 'eur'
+      if (!isExpectedStripeMode(quote) || !/^fxq_[a-z0-9]+$/i.test(quote.id) || quote.to_currency !== 'eur'
         || quote.usage?.type !== 'transfer' || quote.usage.transfer?.destination !== account
         || quote.lock_status !== 'active' || !Number.isSafeInteger(quote.lock_expires_at)
         || quote.lock_expires_at <= Date.now() / 1000 || typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0)

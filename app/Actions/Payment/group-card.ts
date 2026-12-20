@@ -1,4 +1,5 @@
 import { sandboxKeys } from './sandbox'
+import { isExpectedStripeMode } from './stripe-mode'
 
 export interface VerifiedGroupPaymentIntent {
   id: string
@@ -14,7 +15,7 @@ export function fullyCaptured(intent: { amount: number, latest_charge: string | 
   livemode: boolean, disputed: boolean, amount_refunded: number, amount_captured: number
 } }): boolean {
   const charge = intent.latest_charge
-  return !!charge && typeof charge !== 'string' && charge.livemode === false && !charge.disputed
+  return !!charge && typeof charge !== 'string' && isExpectedStripeMode(charge) && !charge.disputed
     && charge.amount_refunded === 0 && charge.amount_captured === intent.amount
 }
 

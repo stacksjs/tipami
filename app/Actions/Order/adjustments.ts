@@ -25,6 +25,7 @@ import { preparationMinutes } from './order-times'
 import { priceLines, writeLines } from './place'
 import { platformFeePercent, priceOrder } from './pricing'
 import { publishTrackingChange } from './tracking-stream'
+import { isExpectedStripeMode } from '../Payment/stripe-mode'
 
 /**
  * Changing an order after it was placed.
@@ -927,7 +928,7 @@ function unavailable(reason: string, row: AdjustmentRow, currency: string): Paym
 
 /** Whether a provider's intent is this change's charge, for this order, for this amount, in the sandbox. */
 function chargeMatches(intent: AdjustmentIntent, row: AdjustmentRow, order: Record<string, unknown>): boolean {
-  return intent.livemode === false
+  return isExpectedStripeMode(intent)
     && intent.metadata.orderAdjustment === row.uuid
     && intent.metadata.orderId === String(order.id)
     && intent.metadata.orderUuid === String(order.uuid)

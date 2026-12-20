@@ -30,6 +30,16 @@ const envSchema = defineEnv({
     default: 'base64:1234567890',
   },
 
+  /**
+   * The Stripe mode every key, object and webhook event must belong to. `test`
+   * unless an operator deliberately runs real payments. See
+   * app/Actions/Payment/stripe-mode.ts.
+   */
+  TIPAMI_STRIPE_MODE: {
+    validation: schema.enum(['test', 'live']),
+    default: 'test',
+  },
+
   TIPAMI_STRIPE_CONNECT_ENABLED: {
     validation: schema.boolean(),
     default: false,

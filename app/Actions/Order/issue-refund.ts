@@ -45,7 +45,7 @@ export async function enqueueIssueRefund(issueId: number, requestedAt = Date.now
 }
 
 async function stripeIssueRefundProvider(): Promise<IssueRefundProvider | null> {
-  if (!paymentNotice().sandbox)
+  if (!paymentNotice().configured)
     return null
   const { stripe, stacksIdempotencyKey, connectRefundParams } = await import('@stacksjs/payments')
   return {

@@ -13,6 +13,7 @@ import { groupDeadline, groupPaymentOpen } from './group'
 import { priceGroupSplit } from './place'
 import { lineTotalCents } from './pricing'
 import { customerIdsForBuyer } from '../Visitor/identity'
+import { isExpectedStripeMode } from '../Payment/stripe-mode'
 
 /**
  * Split-pay group delivery (fusing Tipami's group order builder with
@@ -322,7 +323,7 @@ const stripeGroupCard: GroupCardProvider = async ({ intentId, amount, currency, 
     : await stripe.paymentIntents.create({
         amount, currency, metadata, ...connectCheckoutMethods(currency, false),
       }, { idempotencyKey: stacksIdempotencyKey('tipami.group.share', metadata.groupShareUuid) })
-  if (cancel && intentId && intent.id === intentId && intent.livemode === false
+  if (cancel && intentId && intent.id === intentId && isExpectedStripeMode(intent)
     && intent.metadata?.groupShareUuid === metadata.groupShareUuid && intent.metadata.groupOrderId === metadata.groupOrderId
     && intent.amount === amount && intent.currency === currency && intent.amount_received === 0
     && ['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status)) {
@@ -422,7 +423,7 @@ export async function prepareGroupCard(
   const intent = await provider({ intentId, amount, currency, metadata, cancel }).catch(() => null)
   if (!intent)
     return { ok: false, status: 503, reason: 'Could not check the card payment. Try again.' }
-  if (intent.livemode !== false || !/^pi_[a-zA-Z0-9_]+$/.test(intent.id) || (intentId && intent.id !== intentId)
+  if (!isExpectedStripeMode(intent) || !/^pi_[a-zA-Z0-9_]+$/.test(intent.id) || (intentId && intent.id !== intentId)
     || intent.amount !== amount || intent.currency !== currency || intent.metadata?.groupShareUuid !== shareUuid
     || intent.metadata.groupOrderId !== String(share.group_order_id))
     return closed
@@ -519,7 +520,7 @@ export async function markGroupSharePaid(
     return { ok: false, status: 409, reason: 'This share already has a different card payment.' }
 
   const verified = await (verifyPaymentIntent ?? retrieveStripePaymentIntent)(cleanIntent)
-  if (!verified || verified.id !== cleanIntent || verified.livemode !== false || verified.status !== 'succeeded')
+  if (!verified || verified.id !== cleanIntent || !isExpectedStripeMode(verified) || verified.status !== 'succeeded')
     return { ok: false, status: 422, reason: 'The Stripe sandbox payment has not succeeded.' }
   if (verified.amount !== Number(sharePreview.amount_cents) || verified.amountReceived !== verified.amount
     || verified.currency.toLowerCase() !== sharePreview.currency.toLowerCase())

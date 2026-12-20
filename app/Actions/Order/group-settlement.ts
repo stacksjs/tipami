@@ -6,6 +6,7 @@ import { db } from '@stacksjs/database'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { retrieveStripePaymentIntent } from '../Payment/group-card'
 import { normalizePlacementKey, placementAttempt, placementFingerprint } from './placement-attempt'
+import { isExpectedStripeMode, stripePaymentNote } from '../Payment/stripe-mode'
 
 type Quote = Extract<Awaited<ReturnType<typeof priceGroupSplit>>, { ok: true }>
 type PaidShare = {
@@ -78,7 +79,7 @@ export async function paidGroupSettlement(
 
   for (const share of shares) {
     const intent = await verify(share.stripe_payment_intent_id)
-    if (!intent || intent.livemode !== false || intent.id !== share.stripe_payment_intent_id
+    if (!intent || !isExpectedStripeMode(intent) || intent.id !== share.stripe_payment_intent_id
       || intent.status !== 'succeeded' || intent.currency !== checkout.currency || intent.amount !== share.amount_cents
       || intent.amountReceived !== intent.amount || intent.metadata?.groupOrderId !== String(groupId)
       || intent.metadata.groupShareUuid !== share.uuid)
@@ -107,7 +108,7 @@ export async function recordGroupPayments(orderId: number, settlement: GroupSett
       amount: share.amount_cents, currency: share.currency, method: 'creditCard', status: 'succeeded',
       payment_provider: 'stripe', transaction_id: share.stripe_payment_intent_id,
       provider_captured_at: Date.parse(share.paid_at), reference_number: share.uuid,
-      notes: 'Stripe test mode. No money moved.',
+      notes: stripePaymentNote(),
     } as never).execute()
   }
 }

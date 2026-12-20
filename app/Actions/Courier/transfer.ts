@@ -4,6 +4,7 @@ import { ledgerDescription } from '../Money/entry-description'
 import { ledgerSettlement } from '../Money/settlement'
 import { readConnectRecipient, stripeWalletTransfers, walletTransferObjectId } from '../Payment/wallet-transfer-provider'
 import { courierConnectStatus } from './connect'
+import { isExpectedStripeMode } from '../Payment/stripe-mode'
 
 type Currency = TransferFunding['currency']
 type TransferState = 'awaiting_balance' | 'awaiting_confirmation' | 'review' | 'settled'
@@ -71,7 +72,7 @@ export async function courierStripeTransferTotals(courierId: number) {
 async function confirmTransfer(
   transfer: WalletTransfer, plan: Transfer, funding: TransferFunding, group: string, provider: CourierTransferProvider,
 ): Promise<TransferState> {
-  if (transfer.livemode !== false || !/^tr_[a-z0-9]+$/i.test(transfer.id)
+  if (!isExpectedStripeMode(transfer) || !/^tr_[a-z0-9]+$/i.test(transfer.id)
     || transfer.transfer_group !== group || transfer.metadata.tipamiCourierTransfer !== plan.request_id
     || walletTransferObjectId(transfer.destination) !== plan.stripe_account_id
     || transfer.amount !== funding.cents || transfer.currency !== funding.currency || transfer.source_type !== 'card'

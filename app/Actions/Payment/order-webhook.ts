@@ -5,6 +5,7 @@ import { recheckSupportRefundFromWebhook, recordSupportRefundFailure } from '../
 import { recheckCancellationRefundFromWebhook, recordCancellationRefundFailure } from '../Order/refund'
 import { settleOrderPaymentEvent } from './checkout'
 import { orderStripeWebhookSecret } from './order-connect'
+import { ignoredStripeEvent } from './stripe-mode'
 
 export async function receiveOrderPaymentWebhook(
   request: Request,
@@ -28,7 +29,7 @@ export async function receiveOrderPaymentWebhook(
     return Response.json({ ok: false }, { status: 400 })
   }
 
-  if (event.livemode !== false || event.account)
+  if (ignoredStripeEvent(event, 'order'))
     return Response.json({ ok: true })
 
   /*
