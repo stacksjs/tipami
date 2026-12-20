@@ -390,3 +390,59 @@ export async function notifyBuyerOrderMilestone(input: {
 
   return { pushSent, emailSent }
 }
+
+export interface OperationsAlert {
+  subject: string
+  text: string
+  /** One alert per key: a retried send is not a second email. */
+  idempotencyKey: string
+}
+
+type OperationsMailer = (message: { to: string, subject: string, text: string, html: string, idempotencyKey: string }) => Promise<{ success?: boolean }>
+
+/**
+ * Tell the operations team something needs a person: a failed backup, not a
+ * customer's order. Emailed to every user holding the `admin` role, and always
+ * logged as an error, so an alert nobody could be emailed is still on record.
+ *
+ * Throws nothing: an alert that cannot be sent must not hide the failure it
+ * was about. The caller decides what failed.
+ */
+export async function notifyOperations(alert: OperationsAlert, send: OperationsMailer = message => mail.send(message)): Promise<{ recipients: number, sent: number }> {
+  log.error(`[tipami:ops] ${alert.subject}`, { text: alert.text })
+
+  let recipients: string[] = []
+  try {
+    const rows = await db.unsafe(`
+      SELECT DISTINCT users.email FROM users
+      JOIN user_roles ON user_roles.user_id = users.id
+      JOIN roles ON roles.id = user_roles.role_id
+      WHERE roles.name = 'admin'
+    `).execute() as Array<{ email: string | null }>
+    recipients = rows.map(row => String(row.email ?? '')).filter(isDeliverableEmail)
+  }
+  catch (error) {
+    log.error('[tipami:ops] could not read who to alert', { error: String(error) })
+  }
+
+  let sent = 0
+  for (const to of recipients) {
+    try {
+      const result = await send({
+        to,
+        subject: `[Tipami operations] ${alert.subject}`,
+        text: alert.text,
+        html: `<p>${escapeHtml(alert.text).replace(/\n/g, '<br>')}</p>`,
+        idempotencyKey: `${alert.idempotencyKey}-${to}`,
+      })
+      if (result.success)
+        sent++
+    }
+    catch (error) {
+      log.error('[tipami:ops] alert email failed', { to, error: String(error) })
+    }
+  }
+  if (!sent)
+    log.error('[tipami:ops] no operator could be emailed', { subject: alert.subject, recipients: recipients.length })
+  return { recipients: recipients.length, sent }
+}
