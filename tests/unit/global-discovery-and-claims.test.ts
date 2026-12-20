@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { db } from '@stacksjs/database/runtime'
 import { compileScreenSource } from '@stacksjs/stx/native'
+import { mailFake } from '@stacksjs/testing'
 import { describe, expect, test } from 'bun:test'
 import { detectVisitorLocation, searchLocations } from '../../app/Actions/Business/locations'
 import {
@@ -25,7 +26,7 @@ import {
 import { ALL_BUSINESSES } from '../../database/data/businesses'
 import { factory, refreshDatabase } from '../support/database'
 
-const database = refreshDatabase()
+const database = refreshDatabase({ auth: true })
 
 describe('Global visitor locations, expanded restaurants, Uber Eats filters, and self-serve claiming', () => {
   test('global location engine resolves any city and country via coordinates, cookies, or CDN headers', async () => {
@@ -208,7 +209,9 @@ describe('Global visitor locations, expanded restaurants, Uber Eats filters, and
       name: 'Anna Becker',
       email: 'anna@alte-post-nottuln.de',
       password: 'hash',
+      email_verified_at: '2026-01-01 00:00:00',
     }])
+    mailFake()
 
     const hits = await searchClaimableBusinesses('Alte Post')
     expect(hits.some(h => h.slug === 'nottuln-alte-post' && !h.isClaimed && !h.hasPendingClaim)).toBe(true)
@@ -223,12 +226,14 @@ describe('Global visitor locations, expanded restaurants, Uber Eats filters, and
       message: 'We would love to turn on direct pickup and delivery.',
     })
     expect(submitted.ok).toBe(true)
-    expect(submitted.domainVerified).toBe(true)
+    expect(submitted.verificationSent).toBe(true)
     expect(submitted.referenceCode).toMatch(/^CLM-\d{5}$/)
 
     const queue = await claims('pending')
     const item = queue.find(c => c.id === submitted.claimId)
-    expect(item?.domainVerified).toBe(true)
+    // A matching domain is only a hint until the mailbox confirms the claim.
+    expect(item?.domainMatch).toBe(true)
+    expect(item?.domainVerified).toBe(false)
     expect(item?.intent).toBe('claim_orders')
     expect(item?.role).toBe('owner')
     expect(item?.phone).toBe('+49 2502 12345')
@@ -267,8 +272,14 @@ describe('Global visitor locations, expanded restaurants, Uber Eats filters, and
       intent: 'claim_orders',
     })
     expect(created.ok).toBe(true)
-    expect(created.domainVerified).toBe(true)
-    expect(created.businessSlug).toContain('amsterdam-bistro-jordaan')
+    expect(created.verificationSent).toBe(true)
+    // The place is listed only once an admin approves the claim.
+    expect(created.businessSlug).toBeUndefined()
+    const approvedNew = await decideClaim(created.claimId!, 'approved')
+    expect(approvedNew.ok).toBe(true)
+    const listed = await db.selectFrom('businesses').where('name', '=', 'Bistro Jordaan').select(['slug', 'source']).executeTakeFirst() as { slug: string, source: string } | undefined
+    expect(listed?.slug).toContain('amsterdam-bistro-jordaan')
+    expect(listed?.source).toBe('partner')
   })
 
   test('Web and Native Discover + Place screens expose Uber Eats filters, LocationPicker, and Claim UI', async () => {

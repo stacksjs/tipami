@@ -350,7 +350,7 @@ place:
   not_partner_body: "{name} is listed so people can find it, with its address, hours and neighbourhood. It has not joined Tipami yet, so there is nothing to order from here."
   claim_body: "Tell us how you’re connected to {name} and whether you’d like to correct, claim, or remove the listing. We’ll reply to the email address you provide."
   claim_send: Send it
-  claim_sent: Sent. Somebody on the listings team will read it and reply to the address you gave, usually within two working days.
+  claim_sent: Sent. We emailed a confirmation link to the address you gave. Open it so we know the inbox is yours, then somebody on the listings team will read your request and reply, usually within two working days.
   collect_from_farm: Collect from the farm
   join_share: Take the share
   rating_summary: "{average} average from {count}"
@@ -904,6 +904,9 @@ claims:
   approve: Approve
   reject: Reject
   decided: Decided
+  email_unconfirmed: Email not confirmed
+  email_confirmed: Email confirmed
+  new_listing: New listing, created on approval
   lede: The listings come from open data, so most people writing in are asking to come off it. That is a reasonable thing to want, and it is the first option here.
 
 kitchen:
@@ -3412,7 +3415,11 @@ claim_funnel:
   website_placeholder: Restaurant website (optional, speeds up verification)
   domain_fast_track_hint: Using an email on your restaurant domain fast-tracks verification.
   confirmed_title: Claim received
-  domain_verified_note: Your business email domain matched this listing for fast-track review.
+  verification_sent_note: Check your inbox and open the confirmation link. Until you do, we cannot treat the address as yours.
+  email_confirmed_title: Email confirmed
+  email_confirmed_body: Thanks. Your claim is now with the listings team.
+  email_confirm_failed: That confirmation link has expired or was already used. Send the claim again to get a new one.
+  email_confirming: Confirming your email...
   domain_verified_badge: Domain verified
   hub_title: Claim your restaurant in 60 seconds
   hub_subtitle: Search for your restaurant anywhere in the world to claim your free page, update hours and menu, or turn on 0%-commission direct ordering.
@@ -3428,6 +3435,27 @@ claim_funnel:
   country_code_placeholder: Country code (e.g. US, DE, NL, GB)
   add_and_claim_submit: Add & claim restaurant
   view_listing: Open your listing page
+
+claim_errors:
+  business_missing: That business is not listed.
+  already_partner: "{name} is already an active Tipami partner."
+  already_claimed: "{name} has already been claimed by its owner."
+  name_required: A name, please.
+  email_invalid: That does not look like an email address.
+  claim_pending: Somebody has already asked about this listing and it is being looked at.
+  business_name_required: Please enter your restaurant or business name.
+  city_required: Please enter the city where your business is located.
+  decision_invalid: A claim is approved or rejected.
+  claim_missing: No such claim.
+  claim_decided: "That claim was already {status}."
+  verification_invalid: That confirmation link is not valid, or it was already used.
+  verification_expired: That confirmation link has expired. Send the claim again to get a new one.
+
+claim_mail:
+  subject: "Confirm your Tipami listing claim {reference}"
+  body: "Hi {name}, somebody asked to manage {business} on Tipami with this email address. If that was you, open the link below so we know the inbox is yours. The link works for 7 days."
+  cta: Confirm my email
+  ignore: If you did not ask for this, ignore this email and nothing will change.
 
 kitchen_bar:
   orders_paused: Orders paused

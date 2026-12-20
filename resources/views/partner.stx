@@ -117,6 +117,7 @@ const acts = [
 const clientStrings = JSON.stringify({
   'story.partner_inquiry_sent': t('story.partner_inquiry_sent'),
   'common.error': t('common.error'),
+  'claim_funnel.email_confirm_failed': t('claim_funnel.email_confirm_failed'),
 })
 </script>
 
@@ -158,6 +159,15 @@ const clientStrings = JSON.stringify({
 
       {{-- Self-serve Restaurant Claim & Add-Any-City Onboarding Hub --}}
       <section id="claim" class="mt-8 p-6 sm:p-8 rounded-[1.75rem] scroll-mt-24 web-bg-paper-raised web-bordered-panel web-shadow-card" data-testid="partner-claim-hub">
+        <div :if="claimConfirm() === 'confirming'" x-cloak role="status" class="mb-5 p-4 text-[14px] rounded-2xl web-bg-paper-sunken web-text-ink-soft">{{ t('claim_funnel.email_confirming') }}</div>
+        <div :if="claimConfirm() === 'confirmed'" x-cloak role="status" class="mb-5 p-4 space-y-1 rounded-2xl web-bg-mint-soft web-text-mint-ink" data-testid="partner-claim-email-confirmed">
+          <div class="flex flex-wrap gap-2 items-center justify-between">
+            <strong class="text-[15px]">{{ t('claim_funnel.email_confirmed_title') }}</strong>
+            <span :if="claimConfirmRef()" class="px-2.5 py-0.5 font-mono font-semibold text-[12px] rounded-full web-bg-paper-raised web-text-ink">{{ claimConfirmRef() }}</span>
+          </div>
+          <p class="text-[14px]">{{ t('claim_funnel.email_confirmed_body') }}</p>
+        </div>
+        <p :if="claimConfirm() === 'failed'" x-cloak role="alert" class="mb-5 p-4 text-[14px] rounded-2xl web-bg-accent-soft web-text-accent">{{ claimConfirmError() }}</p>
         <div class="flex flex-wrap gap-4 items-start justify-between">
           <div class="max-w-2xl">
             <span class="inline-flex gap-1.5 items-center px-2.5 py-1 font-semibold text-[11.5px] rounded-full web-bg-accent-soft web-text-accent">
@@ -429,6 +439,35 @@ const clientStrings = JSON.stringify({
       const claimHubRef = state('')
       const claimHubSlug = state('')
       let claimRequest: AbortController | undefined
+
+      // The link mailed to a claimant lands here with `claim_token`; posting it
+      // back proves the inbox is theirs. A POST, so a mail scanner fetching the
+      // link cannot confirm the claim on its own.
+      const claimToken = initParams.get('claim_token') || ''
+      const claimConfirm = state<'idle' | 'confirming' | 'confirmed' | 'failed'>(claimToken ? 'confirming' : 'idle')
+      const claimConfirmRef = state('')
+      const claimConfirmError = state('')
+
+      async function confirmClaimEmail(token: string) {
+        try {
+          const res = await send('/api/claims/verify', { token })
+          const body = await res.json().catch(() => ({}))
+          if (!res.ok) {
+            claimConfirmError.set(String(body?.message || say('claim_funnel.email_confirm_failed', 'That confirmation link has expired or was already used.')))
+            claimConfirm.set('failed')
+            return
+          }
+          claimConfirmRef.set(String(body?.data?.referenceCode || ''))
+          claimConfirm.set('confirmed')
+        }
+        catch {
+          claimConfirmError.set(say('claim_funnel.email_confirm_failed', 'That confirmation link has expired or was already used.'))
+          claimConfirm.set('failed')
+        }
+      }
+
+      if (claimToken)
+        void confirmClaimEmail(claimToken)
 
       function partnerPlaceHref(slug: string) {
         const match = globalThis.location?.pathname?.match(/^\/(de|nl)(?:\/|$)/)

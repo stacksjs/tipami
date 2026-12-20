@@ -340,6 +340,11 @@ defineClientPayload({ operationLabels, showListingConnect })
         <div class="min-w-0">
           <h3 class="font-medium text-gray-900 dark:text-white">{{ claim.businessName }}</h3>
           <p class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">{{ claim.claimantName }} · {{ claim.claimantEmail }}</p>
+          <p class="mt-1 text-gray-700 text-xs dark:text-gray-300">
+            <span :if="claim.emailVerified">{{ t('claims.email_confirmed') }}</span>
+            <span :if="!claim.emailVerified">{{ t('claims.email_unconfirmed') }}</span>
+            <span :if="claim.isNewListing"> · {{ t('claims.new_listing') }}</span>
+          </p>
           <p :if="claim.message" class="mt-2 break-words text-gray-800 text-sm dark:text-gray-200">{{ claim.message }}</p>
         </div>
         <div class="flex flex-wrap gap-2">

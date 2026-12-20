@@ -349,7 +349,7 @@ place:
   not_partner_body: "{name} staat vermeld zodat mensen de zaak kunnen vinden, met adres, openingstijden en buurt. De zaak doet nog niet mee aan Tipami, dus hier valt niets te bestellen."
   claim_body: "Vertel ons wat je relatie is tot {name} en of je de vermelding wilt corrigeren, claimen of verwijderen. We reageren op het e-mailadres dat je opgeeft."
   claim_send: Versturen
-  claim_sent: Verstuurd. Iemand van het team leest het en antwoordt op het adres dat je gaf, meestal binnen twee werkdagen.
+  claim_sent: Verstuurd. We hebben een bevestigingslink naar het opgegeven adres gestuurd. Open hem zodat we weten dat de inbox van jou is. Daarna leest iemand van het team je verzoek en antwoordt, meestal binnen twee werkdagen.
   collect_from_farm: Afhalen bij de boerderij
   join_share: Aandeel nemen
   rating_summary: "{average} gemiddeld uit {count}"
@@ -903,6 +903,9 @@ claims:
   approve: Goedkeuren
   reject: Afwijzen
   decided: Beslist
+  email_unconfirmed: E-mail niet bevestigd
+  email_confirmed: E-mail bevestigd
+  new_listing: Nieuwe vermelding, wordt aangemaakt bij goedkeuring
   lede: De vermeldingen komen uit open data, dus de meesten die schrijven willen eraf. Dat is een redelijke wens, en het is hier de eerste optie.
 
 kitchen:
@@ -3410,7 +3413,11 @@ claim_funnel:
   website_placeholder: Website van het restaurant (optioneel, versnelt verificatie)
   domain_fast_track_hint: Een e-mailadres van je eigen domein versnelt de goedkeuring.
   confirmed_title: Claim ontvangen
-  domain_verified_note: Je zakelijke e-maildomein komt overeen met de website voor snelle goedkeuring.
+  verification_sent_note: Kijk in je inbox en open de bevestigingslink. Tot die tijd kunnen we het adres niet als het jouwe behandelen.
+  email_confirmed_title: E-mail bevestigd
+  email_confirmed_body: Bedankt. Je aanvraag ligt nu bij het team.
+  email_confirm_failed: Deze bevestigingslink is verlopen of al gebruikt. Stuur de aanvraag opnieuw voor een nieuwe link.
+  email_confirming: Je e-mail wordt bevestigd...
   domain_verified_badge: Domein geverifieerd
   hub_title: Claim je restaurant in 60 seconden
   hub_subtitle: Zoek wereldwijd naar je restaurant om je gratis pagina te claimen, tijden en menu bij te werken of direct bestellen zonder commissie te activeren.
@@ -3426,6 +3433,27 @@ claim_funnel:
   country_code_placeholder: Landcode (bijv. NL, DE, US, BE)
   add_and_claim_submit: Toevoegen & claimen
   view_listing: Open je vermelding
+
+claim_errors:
+  business_missing: Deze zaak staat niet in de lijst.
+  already_partner: "{name} is al een actieve Tipami-partner."
+  already_claimed: "{name} is al door de eigenaar geclaimd."
+  name_required: Vul alsjeblieft een naam in.
+  email_invalid: Dat lijkt geen e-mailadres.
+  claim_pending: Er loopt al een aanvraag voor deze vermelding en die wordt bekeken.
+  business_name_required: Vul de naam van je restaurant of zaak in.
+  city_required: Vul de stad in waar je zaak zit.
+  decision_invalid: Een aanvraag wordt goedgekeurd of afgewezen.
+  claim_missing: Deze aanvraag bestaat niet.
+  claim_decided: "Over deze aanvraag is al beslist ({status})."
+  verification_invalid: Deze bevestigingslink is ongeldig of al gebruikt.
+  verification_expired: Deze bevestigingslink is verlopen. Stuur de aanvraag opnieuw voor een nieuwe link.
+
+claim_mail:
+  subject: "Bevestig je Tipami-aanvraag {reference}"
+  body: "Hallo {name}, iemand wil {business} op Tipami beheren met dit e-mailadres. Was jij dat, open dan de link hieronder zodat we weten dat de inbox van jou is. De link werkt 7 dagen."
+  cta: Mijn e-mail bevestigen
+  ignore: Heb je dit niet aangevraagd, negeer deze e-mail dan. Er verandert niets.
 
 kitchen_bar:
   orders_paused: Bestellingen gepauzeerd

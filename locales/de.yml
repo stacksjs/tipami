@@ -349,7 +349,7 @@ place:
   not_partner_body: "{name} ist gelistet, damit man den Ort findet - mit Adresse, Öffnungszeiten und Viertel. Der Betrieb ist noch nicht bei Tipami, hier gibt es also nichts zu bestellen."
   claim_body: "Sag uns, in welcher Beziehung du zu {name} stehst und ob du den Eintrag korrigieren, übernehmen oder entfernen möchtest. Wir antworten an die E-Mail-Adresse, die du angibst."
   claim_send: Absenden
-  claim_sent: Abgeschickt. Jemand aus dem Team liest das und antwortet an die Adresse, die du angegeben hast - meist innerhalb von zwei Werktagen.
+  claim_sent: Abgeschickt. Wir haben dir einen Bestätigungslink an die angegebene Adresse geschickt. Öffne ihn, damit wir wissen, dass das Postfach dir gehört. Danach liest jemand aus dem Team deine Anfrage und antwortet, meist innerhalb von zwei Werktagen.
   collect_from_farm: Am Hof abholen
   join_share: Anteil nehmen
   rating_summary: "{average} im Schnitt aus {count}"
@@ -903,6 +903,9 @@ claims:
   approve: Annehmen
   reject: Ablehnen
   decided: Entschieden
+  email_unconfirmed: E-Mail nicht bestätigt
+  email_confirmed: E-Mail bestätigt
+  new_listing: Neuer Eintrag, wird bei Freigabe angelegt
   lede: Die Einträge stammen aus offenen Daten, deshalb schreiben die meisten, weil sie herauswollen. Das ist ein vernünftiger Wunsch, und er steht hier an erster Stelle.
 
 kitchen:
@@ -3410,7 +3413,11 @@ claim_funnel:
   website_placeholder: Restaurant-Website (optional, beschleunigt die Prüfung)
   domain_fast_track_hint: Eine E-Mail-Adresse deiner Restaurant-Domain beschleunigt die Freischaltung.
   confirmed_title: Anfrage eingegangen
-  domain_verified_note: Deine geschäftliche E-Mail-Domain stimmt mit der Website überein und wird bevorzugt geprüft.
+  verification_sent_note: Schau in dein Postfach und öffne den Bestätigungslink. Bis dahin können wir die Adresse nicht als deine behandeln.
+  email_confirmed_title: E-Mail bestätigt
+  email_confirmed_body: Danke. Dein Antrag liegt jetzt beim Team.
+  email_confirm_failed: Dieser Bestätigungslink ist abgelaufen oder wurde schon benutzt. Schick den Antrag erneut, um einen neuen zu bekommen.
+  email_confirming: Deine E-Mail wird bestätigt...
   domain_verified_badge: Domain bestätigt
   hub_title: Übernimm dein Restaurant in 60 Sekunden
   hub_subtitle: Suche weltweit nach deinem Betrieb, um deinen kostenlosen Eintrag zu beanspruchen, Öffnungszeiten und Speisekarte zu pflegen oder Direktbestellungen ohne Provision zu aktivieren.
@@ -3426,6 +3433,27 @@ claim_funnel:
   country_code_placeholder: Ländercode (z. B. DE, US, NL, AT)
   add_and_claim_submit: Hinzufügen & übernehmen
   view_listing: Zum Eintrag wechseln
+
+claim_errors:
+  business_missing: Dieser Betrieb ist nicht gelistet.
+  already_partner: "{name} ist bereits aktiver Tipami-Partner."
+  already_claimed: "{name} wurde bereits vom Inhaber beansprucht."
+  name_required: Bitte gib einen Namen an.
+  email_invalid: Das sieht nicht nach einer E-Mail-Adresse aus.
+  claim_pending: Zu diesem Eintrag liegt schon eine Anfrage vor, sie wird gerade geprüft.
+  business_name_required: Bitte gib den Namen deines Restaurants oder Betriebs ein.
+  city_required: Bitte gib die Stadt an, in der dein Betrieb liegt.
+  decision_invalid: Ein Antrag wird angenommen oder abgelehnt.
+  claim_missing: Diesen Antrag gibt es nicht.
+  claim_decided: "Über diesen Antrag wurde bereits entschieden ({status})."
+  verification_invalid: Dieser Bestätigungslink ist ungültig oder wurde schon benutzt.
+  verification_expired: Dieser Bestätigungslink ist abgelaufen. Schick den Antrag erneut, um einen neuen zu bekommen.
+
+claim_mail:
+  subject: "Bestätige deinen Tipami-Antrag {reference}"
+  body: "Hallo {name}, jemand möchte {business} auf Tipami mit dieser E-Mail-Adresse verwalten. Wenn du das warst, öffne den Link unten, damit wir wissen, dass das Postfach dir gehört. Der Link ist 7 Tage gültig."
+  cta: E-Mail bestätigen
+  ignore: Wenn du das nicht angefragt hast, ignoriere diese E-Mail. Es ändert sich nichts.
 
 kitchen_bar:
   orders_paused: Bestellungen pausiert

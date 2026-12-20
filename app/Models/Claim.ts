@@ -81,6 +81,47 @@ export default defineModel({
       validation: { rule: schema.timestamp() },
       factory: () => null,
     },
+
+    /**
+     * When the claimant opened the confirmation link mailed to
+     * `claimantEmail`. Until then the address is only what somebody typed,
+     * so nothing on the claim (the domain match included) counts as verified.
+     */
+    emailVerifiedAt: {
+      order: 6,
+      fillable: true,
+      validation: { rule: schema.timestamp() },
+      factory: () => null,
+    },
+
+    /** SHA-256 of the confirmation token mailed to the claimant; cleared once used. */
+    verificationTokenHash: {
+      order: 7,
+      hidden: true,
+      validation: { rule: schema.string().max(64) },
+      factory: () => null,
+    },
+
+    /** When the confirmation link was mailed. The link expires a week later. */
+    verificationSentAt: {
+      order: 8,
+      fillable: true,
+      validation: { rule: schema.timestamp() },
+      factory: () => null,
+    },
+
+    /**
+     * A place that is not listed yet, as the claimant described it (JSON).
+     * The listing is created only when an admin approves the claim, so a
+     * submission never appears in discovery, search, the sitemap or a place
+     * page before somebody has looked at it.
+     */
+    proposedListing: {
+      order: 9,
+      hidden: true,
+      validation: { rule: schema.string().max(4000) },
+      factory: () => null,
+    },
   },
 
   dashboard: {

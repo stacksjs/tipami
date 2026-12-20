@@ -367,7 +367,7 @@ defineClientPayload({ galleryPhotos })
         busy: false,
         sent: false,
         referenceCode: '',
-        domainVerified: false,
+        verificationSent: false,
       })
 
       const wroteOne = derived(() => reviews().some(review => review.mine))

@@ -1,5 +1,10 @@
-import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { createHash, randomBytes } from 'node:crypto'
+import { db, parseSqlDateTime, sqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
+import { mail } from '@stacksjs/email'
+import { log } from '@stacksjs/logging'
 import { buildCustomRegion, countryDefaultsFor, regionBySlug, slugifyCityName } from '../Business/regions'
+import { t, translateFor } from '../Locale/translate'
+import { requestLocale, storefrontOrigin } from '../Request/context'
 
 /**
  * Self-serve restaurant claiming and directory onboarding.
@@ -8,12 +13,17 @@ import { buildCustomRegion, countryDefaultsFor, regionBySlug, slugifyCityName } 
  *   1. Search any listed place worldwide and submit a 60-second claim with
  *      their goal (manage listing, enable 0%-commission ordering, update
  *      details, or remove the listing), role, phone, and website.
- *   2. Add their restaurant directly if it is not yet listed, creating the
- *      listing and opening the claim in one transaction.
- *   3. Fast-track verification when their email domain matches the restaurant's
- *      website domain.
- *   4. Receive automatic owner team access to `/manage` when approved if they
- *      hold a Tipami account under the claimant email.
+ *   2. Propose their restaurant if it is not yet listed. The proposal rides on
+ *      the claim (`proposed_listing`) and the listing is only created when an
+ *      admin approves it, so nothing a stranger types is ever public first.
+ *   3. Confirm the claimant address: every claim mails a one-time link to
+ *      `claimant_email`, and until it is opened the address is just text
+ *      somebody typed. A domain match against the listing's website counts
+ *      as verified only once that mailbox is proven.
+ *   4. Receive owner team access to `/manage` when approved, but only for a
+ *      Tipami account whose own email is verified and equals the claimant
+ *      email. Registration does not require a verified address, so an
+ *      unverified account under the same address proves nothing.
  */
 
 export type ClaimStatus = 'pending' | 'approved' | 'rejected'
@@ -67,7 +77,106 @@ export interface ClaimMeta {
   role: ClaimRole
   phone: string
   website: string
-  domainVerified: boolean
+  /**
+   * The typed claimant address is on the listing's own website domain. A hint
+   * for the reviewer, not proof: it means something only after the mailbox
+   * confirmed the claim (`claims.email_verified_at`).
+   */
+  domainMatch: boolean
+}
+
+/** A place proposed through "Add your restaurant", created only on approval. */
+export interface ProposedListing {
+  name: string
+  type: string
+  cuisine: string
+  address: string
+  city: string
+  postalCode: string
+  countryCode: string
+  latitude: number
+  longitude: number
+  phone: string
+  website: string
+}
+
+/** How long a mailed claim confirmation link works. */
+export const CLAIM_VERIFICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+type ClaimRefusalCode
+  = | 'business_missing'
+    | 'already_partner'
+    | 'already_claimed'
+    | 'name_required'
+    | 'email_invalid'
+    | 'claim_pending'
+    | 'business_name_required'
+    | 'city_required'
+    | 'decision_invalid'
+    | 'claim_missing'
+    | 'claim_decided'
+    | 'verification_invalid'
+    | 'verification_expired'
+
+function refusal(code: ClaimRefusalCode, values?: Record<string, string | number>): { ok: false, reason: string, code: ClaimRefusalCode } {
+  return { ok: false, reason: t(`claim_errors.${code}`, values), code }
+}
+
+function hashVerificationToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex')
+}
+
+function isDeliverableEmail(address: string): boolean {
+  const clean = address.trim().toLowerCase()
+  return Boolean(clean && clean.includes('@') && !clean.endsWith('.invalid') && !clean.endsWith('.test') && !clean.endsWith('.example'))
+}
+
+function escapeHtml(text: string): string {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+/**
+ * A fresh confirmation token for a claim: the hash is stored on the claim, the
+ * token itself only travels in the mail. Called inside the claim's transaction.
+ */
+async function issueVerification(claimId: number, email: string): Promise<string | null> {
+  if (!isDeliverableEmail(email))
+    return null
+  const token = randomBytes(32).toString('base64url')
+  await db.updateTable('claims')
+    .set({ verification_token_hash: hashVerificationToken(token), verification_sent_at: sqlDateTime() } as never)
+    .where('id', '=', claimId)
+    .execute()
+  return token
+}
+
+/**
+ * Mail the confirmation link, after the claim has committed. A failed send
+ * leaves the claim unconfirmed, which is what the reviewer then sees.
+ */
+async function sendClaimVerification(input: { claimId: number, email: string, name: string, businessName: string, token: string, locale: string }): Promise<boolean> {
+  const link = `${storefrontOrigin()}/partner?claim_token=${encodeURIComponent(input.token)}`
+  const reference = formatClaimReference(input.claimId)
+  const values = { name: input.name, business: input.businessName, reference }
+  try {
+    const result = await mail.send({
+      to: input.email,
+      subject: translateFor('claim_mail.subject', input.locale, values),
+      text: `${translateFor('claim_mail.body', input.locale, values)}\n\n${link}\n\n${translateFor('claim_mail.ignore', input.locale, values)}`,
+      html: `<p>${escapeHtml(translateFor('claim_mail.body', input.locale, values))}</p><p><a href="${escapeHtml(link)}">${escapeHtml(translateFor('claim_mail.cta', input.locale, values))}</a></p><p>${escapeHtml(translateFor('claim_mail.ignore', input.locale, values))}</p>`,
+      idempotencyKey: `tipami-claim-verify-${input.claimId}`,
+    })
+    return Boolean(result?.success)
+  }
+  catch (error) {
+    log.warn('[tipami:claims] the claim confirmation email could not be sent', { claimId: input.claimId, error: String(error) })
+    return false
+  }
 }
 
 function normalizeIntent(raw?: string): ClaimIntent {
@@ -146,7 +255,7 @@ export function decodeClaimMessage(raw: string): { meta: ClaimMeta, body: string
     role: 'owner',
     phone: '',
     website: '',
-    domainVerified: false,
+    domainMatch: false,
   }
   if (!raw.startsWith(META_PREFIX))
     return { meta: fallback, body: raw }
@@ -154,14 +263,16 @@ export function decodeClaimMessage(raw: string): { meta: ClaimMeta, body: string
   if (end === -1)
     return { meta: fallback, body: raw }
   try {
-    const parsed = JSON.parse(raw.slice(META_PREFIX.length, end)) as Partial<ClaimMeta>
+    // Claims written before mailbox confirmation stored the same domain
+    // comparison as `domainVerified`; it was only ever a match.
+    const parsed = JSON.parse(raw.slice(META_PREFIX.length, end)) as Partial<ClaimMeta> & { domainVerified?: boolean }
     return {
       meta: {
         intent: normalizeIntent(parsed.intent),
         role: normalizeRole(parsed.role),
         phone: String(parsed.phone ?? '').trim(),
         website: String(parsed.website ?? '').trim(),
-        domainVerified: Boolean(parsed.domainVerified),
+        domainMatch: Boolean(parsed.domainMatch ?? parsed.domainVerified),
       },
       body: raw.slice(end + META_SUFFIX.length).trim(),
     }
@@ -175,17 +286,22 @@ export function formatClaimReference(claimId: number): string {
   return `CLM-${String(Math.max(1, claimId)).padStart(5, '0')}`
 }
 
-export async function submitClaim(input: ClaimInput): Promise<{
+export interface SubmitClaimResult {
   ok: boolean
   claimId?: number
   referenceCode?: string
-  domainVerified?: boolean
+  /** A confirmation link went to the claimant address. */
+  verificationSent?: boolean
   intent?: ClaimIntent
   businessName?: string
   businessSlug?: string
   reason?: string
-}> {
-  return await db.transaction(async () => {
+  code?: ClaimRefusalCode
+}
+
+export async function submitClaim(input: ClaimInput): Promise<SubmitClaimResult> {
+  const locale = requestLocale()
+  const outcome = await db.transaction(async () => {
     const business = await db.selectFrom('businesses')
       .where('businesses.slug', '=', String(input.businessSlug))
       .where('businesses.deleted_at', 'is', null)
@@ -195,10 +311,10 @@ export async function submitClaim(input: ClaimInput): Promise<{
       .executeTakeFirst() as { id: number, name: string, slug: string, is_partner: number, is_claimed?: number, website?: string | null } | undefined
 
     if (!business)
-      return { ok: false, reason: 'That business is not listed.' }
+      return refusal('business_missing')
 
     if (Number(business.is_partner) === 1)
-      return { ok: false, reason: `${business.name} is already an active Tipami partner.` }
+      return refusal('already_partner', { name: business.name })
 
     const name = String(input.claimantName ?? '').trim().slice(0, 120)
     const email = String(input.claimantEmail ?? '').trim().slice(0, 200)
@@ -209,13 +325,13 @@ export async function submitClaim(input: ClaimInput): Promise<{
     const website = sanitizeWebsiteUrl(input.website)
 
     if (Number(business.is_claimed ?? 0) === 1 && (intent === 'claim_manage' || intent === 'claim_orders'))
-      return { ok: false, reason: `${business.name} has already been claimed by its owner.` }
+      return refusal('already_claimed', { name: business.name })
 
     if (name.length < 2)
-      return { ok: false, reason: 'A name, please.' }
+      return refusal('name_required')
 
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
-      return { ok: false, reason: 'That does not look like an email address.' }
+      return refusal('email_invalid')
 
     const pending = await db.selectFrom('claims')
       .where('business_id', '=', Number(business.id))
@@ -224,14 +340,15 @@ export async function submitClaim(input: ClaimInput): Promise<{
       .executeTakeFirst() as { id: number } | undefined
 
     if (pending)
-      return { ok: false, reason: 'Somebody has already asked about this listing and it is being looked at.' }
+      return refusal('claim_pending')
 
-    // Only check domain match against the existing authoritative business.website, never claimant-supplied website.
-    const domainVerified = emailMatchesBusinessDomain(email, business.website)
-    const encodedMessage = encodeClaimMessage({ intent, role, phone, website, domainVerified }, message)
+    // Only compare against the existing authoritative business.website, never a claimant-supplied website.
+    const domainMatch = emailMatchesBusinessDomain(email, business.website)
+    const encodedMessage = encodeClaimMessage({ intent, role, phone, website, domainMatch }, message)
+    const uuid = crypto.randomUUID()
 
     await db.insertInto('claims').values({
-      uuid: crypto.randomUUID(),
+      uuid,
       business_id: Number(business.id),
       status: 'pending',
       claimant_name: name,
@@ -241,22 +358,107 @@ export async function submitClaim(input: ClaimInput): Promise<{
     } as never).executeTakeFirst()
 
     const created = await db.selectFrom('claims')
-      .where('business_id', '=', Number(business.id))
-      .orderBy('id', 'desc')
+      .where('uuid', '=', uuid)
       .select(['id'])
       .executeTakeFirst() as { id: number } | undefined
 
     const claimId = Number(created?.id ?? 0)
+    const token = await issueVerification(claimId, email)
     return {
-      ok: true,
+      ok: true as const,
       claimId,
-      referenceCode: formatClaimReference(claimId),
-      domainVerified,
+      token,
+      name,
+      email,
       intent,
       businessName: business.name,
       businessSlug: business.slug,
     }
   }, sqliteWriteOptions())
+
+  if (!outcome.ok)
+    return outcome
+
+  const verificationSent = outcome.token
+    ? await sendClaimVerification({ claimId: outcome.claimId, email: outcome.email, name: outcome.name, businessName: outcome.businessName, token: outcome.token, locale })
+    : false
+
+  return {
+    ok: true,
+    claimId: outcome.claimId,
+    referenceCode: formatClaimReference(outcome.claimId),
+    verificationSent,
+    intent: outcome.intent,
+    businessName: outcome.businessName,
+    businessSlug: outcome.businessSlug,
+  }
+}
+
+/**
+ * Open the link mailed to a claimant. Proves the claimant controls the
+ * address they typed, which is what the reviewer needs before trusting a
+ * domain match. The token works once, for a pending claim, for a week.
+ */
+export async function verifyClaimEmail(rawToken: string): Promise<{ ok: boolean, referenceCode?: string, businessName?: string, reason?: string, code?: ClaimRefusalCode }> {
+  const token = String(rawToken ?? '').trim()
+  if (token.length < 20 || token.length > 100)
+    return refusal('verification_invalid')
+
+  return await db.transaction(async () => {
+    const claim = await db.selectFrom('claims')
+      .where('verification_token_hash', '=', hashVerificationToken(token))
+      .select(['id', 'status', 'business_id', 'proposed_listing', 'verification_sent_at'])
+      .executeTakeFirst() as { id: number, status: string, business_id: number | null, proposed_listing: string | null, verification_sent_at: string | null } | undefined
+
+    if (!claim || claim.status !== 'pending')
+      return refusal('verification_invalid')
+
+    const sentAt = parseSqlDateTime(claim.verification_sent_at)?.valueOf() ?? 0
+    if (Date.now() - sentAt > CLAIM_VERIFICATION_TTL_MS)
+      return refusal('verification_expired')
+
+    await db.updateTable('claims')
+      .set({ email_verified_at: sqlDateTime(), verification_token_hash: null } as never)
+      .where('id', '=', Number(claim.id))
+      .execute()
+
+    const proposed = parseProposedListing(claim.proposed_listing)
+    const business = claim.business_id
+      ? await db.selectFrom('businesses').where('id', '=', Number(claim.business_id)).select(['name']).executeTakeFirst() as { name: string } | undefined
+      : undefined
+
+    return {
+      ok: true,
+      referenceCode: formatClaimReference(Number(claim.id)),
+      businessName: business?.name ?? proposed?.name ?? '',
+    }
+  }, sqliteWriteOptions())
+}
+
+function parseProposedListing(raw: unknown): ProposedListing | null {
+  if (typeof raw !== 'string' || !raw)
+    return null
+  try {
+    const parsed = JSON.parse(raw) as Partial<ProposedListing>
+    if (!parsed || typeof parsed !== 'object' || !parsed.name || !parsed.city)
+      return null
+    return {
+      name: String(parsed.name),
+      type: ALLOWED_TYPES.has(String(parsed.type)) ? String(parsed.type) : 'restaurant',
+      cuisine: String(parsed.cuisine ?? ''),
+      address: String(parsed.address ?? ''),
+      city: String(parsed.city),
+      postalCode: String(parsed.postalCode ?? ''),
+      countryCode: String(parsed.countryCode ?? ''),
+      latitude: Number(parsed.latitude ?? 0),
+      longitude: Number(parsed.longitude ?? 0),
+      phone: String(parsed.phone ?? ''),
+      website: sanitizeWebsiteUrl(parsed.website),
+    }
+  }
+  catch {
+    return null
+  }
 }
 
 export interface ClaimableBusinessHit {
@@ -331,18 +533,13 @@ export async function searchClaimableBusinesses(rawQuery: string, limit = 10, op
 }
 
 /**
- * Add an unlisted restaurant anywhere in the world and immediately submit its
- * owner claim in one atomic step.
+ * Propose an unlisted restaurant anywhere in the world and open its owner
+ * claim. Nothing public is created here: the place is kept on the claim as
+ * `proposed_listing` and becomes a listing only when an admin approves the
+ * claim (see `createProposedListing`).
  */
-export async function submitNewBusinessAndClaim(input: NewBusinessClaimInput): Promise<{
-  ok: boolean
-  claimId?: number
-  referenceCode?: string
-  businessSlug?: string
-  businessName?: string
-  domainVerified?: boolean
-  reason?: string
-}> {
+export async function submitNewBusinessAndClaim(input: NewBusinessClaimInput): Promise<SubmitClaimResult> {
+  const locale = requestLocale()
   const businessName = String(input.businessName ?? '').trim().slice(0, 100)
   const rawType = String(input.businessType ?? 'restaurant').trim().toLowerCase()
   const type = ALLOWED_TYPES.has(rawType) ? rawType : 'restaurant'
@@ -355,17 +552,18 @@ export async function submitNewBusinessAndClaim(input: NewBusinessClaimInput): P
   const phone = String(input.phone ?? '').trim().slice(0, 40)
   const website = sanitizeWebsiteUrl(input.website)
   const role = normalizeRole(input.role)
-  const intent = normalizeIntent(input.intent || 'claim_orders')
+  // A place that is not listed can only be claimed; there is nothing to correct or remove.
+  const intent = normalizeIntent(input.intent) === 'claim_manage' ? 'claim_manage' : 'claim_orders'
   const message = String(input.message ?? '').trim().slice(0, 1600)
 
   if (businessName.length < 2)
-    return { ok: false, reason: 'Please enter your restaurant or business name.' }
+    return refusal('business_name_required')
   if (city.length < 2)
-    return { ok: false, reason: 'Please enter the city where your business is located.' }
+    return refusal('city_required')
   if (claimantName.length < 2)
-    return { ok: false, reason: 'Please enter your name.' }
+    return refusal('name_required')
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(claimantEmail))
-    return { ok: false, reason: 'That does not look like an email address.' }
+    return refusal('email_invalid')
 
   const defaults = countryDefaultsFor(input.countryCode)
   const rawLat = Number(input.latitude)
@@ -375,113 +573,140 @@ export async function submitNewBusinessAndClaim(input: NewBusinessClaimInput): P
     && rawLat >= -90 && rawLat <= 90 && rawLng >= -180 && rawLng <= 180
     && (rawLat !== 0 || rawLng !== 0)
   const cityPreset = !hasCoords ? regionBySlug(slugifyCityName(city)) : undefined
-  const lat = hasCoords ? rawLat : (cityPreset?.latitude ?? 0)
-  const lng = hasCoords ? rawLng : (cityPreset?.longitude ?? 0)
-  const customRegion = buildCustomRegion({
-    name: city,
+  const proposed: ProposedListing = {
+    name: businessName,
+    type,
+    cuisine,
+    address: address || city,
+    city,
+    postalCode,
     countryCode: defaults.countryCode,
-    latitude: lat,
-    longitude: lng,
-  })
+    latitude: hasCoords ? rawLat : (cityPreset?.latitude ?? 0),
+    longitude: hasCoords ? rawLng : (cityPreset?.longitude ?? 0),
+    phone,
+    website,
+  }
+  const domainMatch = emailMatchesBusinessDomain(claimantEmail, website)
+  const encodedMessage = encodeClaimMessage({ intent, role, phone, website, domainMatch }, message || 'Submitted new business listing for claiming.')
 
-  return await db.transaction(async () => {
-    // Reuse an existing market if available, otherwise create one cleanly for this city/country.
-    let marketRow = await db.selectFrom('markets')
-      .where('slug', '=', customRegion.market)
-      .select(['id'])
-      .executeTakeFirst() as { id: number } | undefined
-
-    if (!marketRow) {
-      const marketLocale = defaults.locale === 'de' || defaults.locale === 'nl' ? defaults.locale : 'en'
-      await db.insertInto('markets').values({
-        uuid: crypto.randomUUID(),
-        slug: customRegion.market,
-        name: city,
-        city,
-        country_code: defaults.countryCode,
-        currency: defaults.currency,
-        timezone: defaults.timezone,
-        locale: marketLocale,
-        tax_mode: defaults.currency === 'eur' ? 'inclusive' : 'exclusive',
-        default_tax_rate: defaults.currency === 'eur' ? 19 : 9.5,
-        center_latitude: lat,
-        center_longitude: lng,
-        is_active: 1,
-      } as never).executeTakeFirst()
-      marketRow = await db.selectFrom('markets')
-        .where('slug', '=', customRegion.market)
-        .select(['id'])
-        .executeTakeFirst() as { id: number } | undefined
-    }
-
-    const baseSlug = `${slugifyCityName(city)}-${slugifyCityName(businessName)}`.slice(0, 60)
-    let slug = baseSlug
-    let suffix = 2
-    while (await db.selectFrom('businesses').where('slug', '=', slug).select(['id']).executeTakeFirst()) {
-      slug = `${baseSlug.slice(0, 54)}-${suffix++}`
-    }
-
-    await db.insertInto('businesses').values({
-      uuid: crypto.randomUUID(),
-      name: businessName,
-      slug,
-      type,
-      cuisine,
-      description: '',
-      address: address || city,
-      city,
-      postal_code: postalCode || null,
-      latitude: lat,
-      longitude: lng,
-      phone: phone || null,
-      website: website || null,
-      price_tier: 2,
-      is_partner: 0,
-      is_claimed: 0,
-      offers_delivery: 0,
-      offers_pickup: 0,
-      offers_dine_in: 1,
-      offers_shop: 0,
-      source: 'curated',
-      source_name: businessName,
-      market_id: Number(marketRow?.id ?? 1),
-    } as never).executeTakeFirst()
-
-    const createdBiz = await db.selectFrom('businesses')
-      .where('slug', '=', slug)
-      .select(['id'])
-      .executeTakeFirst() as { id: number } | undefined
-
-    const businessId = Number(createdBiz?.id ?? 0)
-    const domainVerified = emailMatchesBusinessDomain(claimantEmail, website)
-    const encodedMessage = encodeClaimMessage({ intent, role, phone, website, domainVerified }, message || 'Submitted new business listing for claiming.')
-
+  const outcome = await db.transaction(async () => {
+    const uuid = crypto.randomUUID()
     await db.insertInto('claims').values({
-      uuid: crypto.randomUUID(),
-      business_id: businessId,
+      uuid,
+      business_id: null,
       status: 'pending',
       claimant_name: claimantName,
       claimant_email: claimantEmail,
       message: encodedMessage,
+      proposed_listing: JSON.stringify(proposed),
       decided_at: null,
     } as never).executeTakeFirst()
 
-    const createdClaim = await db.selectFrom('claims')
-      .where('business_id', '=', businessId)
-      .orderBy('id', 'desc')
+    const created = await db.selectFrom('claims')
+      .where('uuid', '=', uuid)
       .select(['id'])
       .executeTakeFirst() as { id: number } | undefined
 
-    const claimId = Number(createdClaim?.id ?? 0)
-    return {
-      ok: true,
-      claimId,
-      referenceCode: formatClaimReference(claimId),
-      businessSlug: slug,
-      businessName,
-      domainVerified,
-    }
+    const claimId = Number(created?.id ?? 0)
+    return { claimId, token: await issueVerification(claimId, claimantEmail) }
   }, sqliteWriteOptions())
+
+  const verificationSent = outcome.token
+    ? await sendClaimVerification({ claimId: outcome.claimId, email: claimantEmail, name: claimantName, businessName, token: outcome.token, locale })
+    : false
+
+  return {
+    ok: true,
+    claimId: outcome.claimId,
+    referenceCode: formatClaimReference(outcome.claimId),
+    verificationSent,
+    intent,
+    businessName,
+  }
+}
+
+/**
+ * Turn an approved proposal into a listing: reuse or open the city's market,
+ * pick a free slug, and record the place as supplied by the business itself
+ * (`source: 'partner'`), never as curated. Runs inside `decideClaim`'s
+ * transaction.
+ */
+async function createProposedListing(proposed: ProposedListing): Promise<number> {
+  const defaults = countryDefaultsFor(proposed.countryCode)
+  const customRegion = buildCustomRegion({
+    name: proposed.city,
+    countryCode: defaults.countryCode,
+    latitude: proposed.latitude,
+    longitude: proposed.longitude,
+  })
+
+  let marketRow = await db.selectFrom('markets')
+    .where('slug', '=', customRegion.market)
+    .select(['id'])
+    .executeTakeFirst() as { id: number } | undefined
+
+  if (!marketRow) {
+    const marketLocale = defaults.locale === 'de' || defaults.locale === 'nl' ? defaults.locale : 'en'
+    await db.insertInto('markets').values({
+      uuid: crypto.randomUUID(),
+      slug: customRegion.market,
+      name: proposed.city,
+      city: proposed.city,
+      country_code: defaults.countryCode,
+      currency: defaults.currency,
+      timezone: defaults.timezone,
+      locale: marketLocale,
+      tax_mode: defaults.currency === 'eur' ? 'inclusive' : 'exclusive',
+      default_tax_rate: defaults.currency === 'eur' ? 19 : 9.5,
+      center_latitude: proposed.latitude,
+      center_longitude: proposed.longitude,
+      is_active: 1,
+    } as never).executeTakeFirst()
+    marketRow = await db.selectFrom('markets')
+      .where('slug', '=', customRegion.market)
+      .select(['id'])
+      .executeTakeFirst() as { id: number } | undefined
+  }
+
+  const baseSlug = `${slugifyCityName(proposed.city)}-${slugifyCityName(proposed.name)}`.slice(0, 60)
+  let slug = baseSlug
+  let suffix = 2
+  while (await db.selectFrom('businesses').where('slug', '=', slug).select(['id']).executeTakeFirst()) {
+    slug = `${baseSlug.slice(0, 54)}-${suffix++}`
+  }
+
+  const uuid = crypto.randomUUID()
+  await db.insertInto('businesses').values({
+    uuid,
+    name: proposed.name,
+    slug,
+    type: proposed.type,
+    cuisine: proposed.cuisine,
+    description: '',
+    address: proposed.address || proposed.city,
+    city: proposed.city,
+    postal_code: proposed.postalCode || null,
+    latitude: proposed.latitude,
+    longitude: proposed.longitude,
+    phone: proposed.phone || null,
+    website: proposed.website || null,
+    price_tier: 2,
+    is_partner: 0,
+    is_claimed: 0,
+    offers_delivery: 0,
+    offers_pickup: 0,
+    offers_dine_in: 1,
+    offers_shop: 0,
+    source: 'partner',
+    source_name: proposed.name,
+    market_id: Number(marketRow?.id ?? 1),
+  } as never).executeTakeFirst()
+
+  const created = await db.selectFrom('businesses')
+    .where('uuid', '=', uuid)
+    .select(['id'])
+    .executeTakeFirst() as { id: number } | undefined
+  return Number(created?.id ?? 0)
 }
 
 export interface ClaimRow {
@@ -491,12 +716,19 @@ export interface ClaimRow {
   businessSlug: string
   businessName: string
   businessCity: string
+  /** The place is not listed yet; approving the claim creates it. */
+  isNewListing: boolean
   claimantName: string
   claimantEmail: string
   role: ClaimRole
   intent: ClaimIntent
   phone: string
   website: string
+  /** The claimant opened the link mailed to `claimantEmail`. */
+  emailVerified: boolean
+  /** The claimant address is on the listing's website domain (unproven on its own). */
+  domainMatch: boolean
+  /** Both: a proven mailbox on the listing's own domain. */
   domainVerified: boolean
   message: string
   createdAt: unknown
@@ -519,6 +751,8 @@ export async function claims(status?: ClaimStatus): Promise<ClaimRow[]> {
       c.message,
       c.created_at,
       c.decided_at,
+      c.email_verified_at,
+      c.proposed_listing,
       COALESCE(b.slug, '') AS business_slug,
       COALESCE(b.name, '') AS business_name,
       COALESCE(b.city, '') AS business_city
@@ -530,21 +764,26 @@ export async function claims(status?: ClaimStatus): Promise<ClaimRow[]> {
 
   return rows.map((row) => {
     const decoded = decodeClaimMessage(String(row.message ?? ''))
+    const proposed = row.business_id == null ? parseProposedListing(row.proposed_listing) : null
+    const emailVerified = row.email_verified_at != null && row.email_verified_at !== ''
     const id = Number(row.id)
     return {
       id,
       referenceCode: formatClaimReference(id),
       status: String(row.status),
       businessSlug: String(row.business_slug ?? ''),
-      businessName: String(row.business_name ?? ''),
-      businessCity: String(row.business_city ?? ''),
+      businessName: String(row.business_name || proposed?.name || ''),
+      businessCity: String(row.business_city || proposed?.city || ''),
+      isNewListing: row.business_id == null && proposed !== null,
       claimantName: String(row.claimant_name ?? ''),
       claimantEmail: String(row.claimant_email ?? ''),
       role: decoded.meta.role,
       intent: decoded.meta.intent,
       phone: decoded.meta.phone,
       website: decoded.meta.website,
-      domainVerified: decoded.meta.domainVerified,
+      emailVerified,
+      domainMatch: decoded.meta.domainMatch,
+      domainVerified: emailVerified && decoded.meta.domainMatch,
       message: decoded.body,
       createdAt: row.created_at ?? null,
       decidedAt: row.decided_at ?? null,
@@ -558,145 +797,191 @@ export async function claims(status?: ClaimStatus): Promise<ClaimRow[]> {
  * - Approving a removal request soft-deletes the listing immediately.
  * - Approving an `update_info` request applies sanitized contact edits without
  *   transferring business ownership.
- * - Approving an ownership claim marks `is_claimed = 1` and, if the claimant
- *   already has a Tipami account under `claimant_email`, links them to the
- *   business's team as an active owner and grants the `merchant` (or `farmer`)
- *   RBAC role so they can immediately access `/manage` and `/kitchen`.
+ * - Approving an ownership claim creates the listing first when the claim
+ *   proposed a new place, refuses a listing that is already claimed, marks
+ *   `is_claimed = 1`, and rejects every other claim still waiting on the same
+ *   listing. If a Tipami account with a verified email equal to
+ *   `claimant_email` exists, it joins the business's team as an active owner
+ *   and gets the `merchant` (or `farmer`) RBAC role for `/manage` and
+ *   `/kitchen`. An account whose address was never confirmed is not linked:
+ *   anybody can register under any address.
+ *
+ * All of it runs in one BEGIN IMMEDIATE transaction, so two approvals for the
+ * same listing cannot both pass the `is_claimed` check.
  */
-export async function decideClaim(claimId: number, decision: 'approved' | 'rejected'): Promise<{ ok: boolean, reason?: string }> {
+export async function decideClaim(claimId: number, decision: 'approved' | 'rejected'): Promise<{ ok: boolean, reason?: string, code?: ClaimRefusalCode }> {
   if (!['approved', 'rejected'].includes(decision))
-    return { ok: false, reason: 'A claim is approved or rejected.' }
+    return refusal('decision_invalid')
 
   return await db.transaction(async () => {
     const claim = await db.selectFrom('claims')
       .where('id', '=', Number(claimId))
-      .select(['id', 'status', 'business_id', 'claimant_email', 'message'])
-      .executeTakeFirst() as { id: number, status: string, business_id: number, claimant_email?: string, message?: string } | undefined
+      .select(['id', 'status', 'business_id', 'claimant_email', 'message', 'proposed_listing'])
+      .executeTakeFirst() as { id: number, status: string, business_id: number | null, claimant_email?: string, message?: string, proposed_listing?: string | null } | undefined
 
     if (!claim)
-      return { ok: false, reason: 'No such claim.' }
+      return refusal('claim_missing')
 
     if (claim.status !== 'pending')
-      return { ok: false, reason: `That claim was already ${claim.status}.` }
+      return refusal('claim_decided', { status: claim.status })
 
-    const nowIso = new Date().toISOString()
+    const now = sqlDateTime()
+
+    if (decision === 'rejected') {
+      await db.updateTable('claims')
+        .set({ status: 'rejected', decided_at: now, verification_token_hash: null } as never)
+        .where('id', '=', Number(claimId))
+        .execute()
+      return { ok: true }
+    }
+
+    const { meta } = decodeClaimMessage(String(claim.message ?? ''))
+    const proposed = claim.business_id == null ? parseProposedListing(claim.proposed_listing) : null
+    const ownership = meta.intent === 'claim_manage' || meta.intent === 'claim_orders' || proposed !== null
+
+    let businessId = Number(claim.business_id ?? 0)
+    if (!businessId && !proposed)
+      return refusal('business_missing')
+
+    if (businessId) {
+      const current = await db.selectFrom('businesses')
+        .where('id', '=', businessId)
+        .where('deleted_at', 'is', null)
+        .select(['id', 'name', 'is_claimed'])
+        .executeTakeFirst() as { id: number, name: string, is_claimed: number | null } | undefined
+      if (!current)
+        return refusal('business_missing')
+      if (ownership && Number(current.is_claimed ?? 0) === 1)
+        return refusal('already_claimed', { name: current.name })
+    }
+    else if (proposed) {
+      businessId = await createProposedListing(proposed)
+    }
+
     await db.updateTable('claims')
-      .set({ status: decision, decided_at: nowIso } as never)
+      .set({ status: 'approved', decided_at: now, business_id: businessId, verification_token_hash: null } as never)
       .where('id', '=', Number(claimId))
       .execute()
 
-    if (decision === 'approved') {
-      const { meta } = decodeClaimMessage(String(claim.message ?? ''))
-      const businessId = Number(claim.business_id)
-      const safeWebsite = sanitizeWebsiteUrl(meta.website)
+    const safeWebsite = sanitizeWebsiteUrl(meta.website)
 
-      if (meta.intent === 'remove_listing') {
-        await db.updateTable('businesses')
-          .set({ deleted_at: nowIso } as never)
-          .where('id', '=', businessId)
-          .execute()
-        return { ok: true }
-      }
-
-      if (meta.intent === 'update_info') {
-        if (meta.phone || safeWebsite) {
-          await db.updateTable('businesses')
-            .set({
-              ...(meta.phone ? { phone: meta.phone } : {}),
-              ...(safeWebsite ? { website: safeWebsite } : {}),
-            } as never)
-            .where('id', '=', businessId)
-            .execute()
-        }
-        return { ok: true }
-      }
-
-      const business = await db.selectFrom('businesses')
-        .where('id', '=', businessId)
-        .select(['id', 'name', 'type', 'team_id'])
-        .executeTakeFirst() as { id: number, name: string, type?: string, team_id?: number | null } | undefined
-
-      let teamId = Number(business?.team_id ?? 0)
-
-      // Link the claimant's existing Tipami account as owner if they have signed up.
-      const claimantEmail = String(claim.claimant_email ?? '').trim().toLowerCase()
-      const userRows = claimantEmail
-        ? await db.unsafe('SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1', [claimantEmail]).execute() as unknown as Array<{ id: number }>
-        : []
-      const user = userRows[0]
-
-      if (user && business) {
-        if (!teamId) {
-          const teamUuid = crypto.randomUUID()
-          const teamName = `${business.name} (#${business.id})`
-          await db.insertInto('teams').values({
-            uuid: teamUuid,
-            name: teamName,
-            description: `Claimed owner team for ${business.name}`,
-            member_count: 1,
-            status: 'active',
-          } as never).executeTakeFirst()
-          const createdTeam = await db.selectFrom('teams')
-            .where('uuid', '=', teamUuid)
-            .select(['id'])
-            .executeTakeFirst() as { id: number } | undefined
-          teamId = Number(createdTeam?.id ?? 0)
-        }
-
-        if (teamId) {
-          const existingMembership = await db.selectFrom('team_members')
-            .where('team_id', '=', teamId)
-            .where('user_id', '=', Number(user.id))
-            .select(['id'])
-            .executeTakeFirst() as { id: number } | undefined
-          if (!existingMembership) {
-            await db.insertInto('team_members').values({
-              uuid: crypto.randomUUID(),
-              team_id: teamId,
-              user_id: Number(user.id),
-              role: 'owner',
-              status: 'active',
-            } as never).executeTakeFirst()
-            await db.unsafe(
-              'UPDATE teams SET member_count = (SELECT COUNT(*) FROM team_members WHERE team_id = ? AND status = \'active\') WHERE id = ?',
-              [teamId, teamId],
-            ).execute()
-          }
-        }
-
-        // Grant merchant (or farmer for farm listings) RBAC role so `/manage` and `/kitchen` authorize.
-        const targetRole = String(business.type ?? '') === 'farm' ? 'farmer' : 'merchant'
-        try {
-          await db.unsafe(
-            'INSERT OR IGNORE INTO roles (name, guard_name, description) VALUES (?, \'web\', ?)',
-            [targetRole, `${targetRole} operator role`],
-          ).execute()
-          const roleRow = await db.selectFrom('roles')
-            .where('name', '=', targetRole)
-            .select(['id'])
-            .executeTakeFirst() as { id: number } | undefined
-          if (roleRow) {
-            await db.unsafe(
-              'INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)',
-              [Number(user.id), Number(roleRow.id)],
-            ).execute()
-          }
-        }
-        catch {
-          // Lightweight test schemas without RBAC tables still complete team ownership cleanly.
-        }
-      }
-
+    if (meta.intent === 'remove_listing' && !proposed) {
       await db.updateTable('businesses')
-        .set({
-          is_claimed: 1,
-          ...(teamId ? { team_id: teamId } : {}),
-          ...(meta.phone ? { phone: meta.phone } : {}),
-          ...(safeWebsite ? { website: safeWebsite } : {}),
-        } as never)
+        .set({ deleted_at: now } as never)
         .where('id', '=', businessId)
         .execute()
+      return { ok: true }
     }
+
+    if (meta.intent === 'update_info' && !proposed) {
+      if (meta.phone || safeWebsite) {
+        await db.updateTable('businesses')
+          .set({
+            ...(meta.phone ? { phone: meta.phone } : {}),
+            ...(safeWebsite ? { website: safeWebsite } : {}),
+          } as never)
+          .where('id', '=', businessId)
+          .execute()
+      }
+      return { ok: true }
+    }
+
+    // One owner per listing: anything else still waiting on it is moot now.
+    await db.updateTable('claims')
+      .set({ status: 'rejected', decided_at: now, verification_token_hash: null } as never)
+      .where('business_id', '=', businessId)
+      .where('status', '=', 'pending')
+      .where('id', '!=', Number(claimId))
+      .execute()
+
+    const business = await db.selectFrom('businesses')
+      .where('id', '=', businessId)
+      .select(['id', 'name', 'type', 'team_id'])
+      .executeTakeFirst() as { id: number, name: string, type?: string, team_id?: number | null } | undefined
+
+    let teamId = Number(business?.team_id ?? 0)
+
+    // Link the claimant's account only when that account has proven the address itself.
+    const claimantEmail = String(claim.claimant_email ?? '').trim().toLowerCase()
+    const userRows = claimantEmail
+      ? await db.unsafe(
+        'SELECT id FROM users WHERE LOWER(email) = ? AND email_verified_at IS NOT NULL AND email_verified_at != \'\' LIMIT 1',
+        [claimantEmail],
+      ).execute() as unknown as Array<{ id: number }>
+      : []
+    const user = userRows[0]
+
+    if (user && business) {
+      if (!teamId) {
+        const teamUuid = crypto.randomUUID()
+        const teamName = `${business.name} (#${business.id})`
+        await db.insertInto('teams').values({
+          uuid: teamUuid,
+          name: teamName,
+          description: `Claimed owner team for ${business.name}`,
+          member_count: 1,
+          status: 'active',
+        } as never).executeTakeFirst()
+        const createdTeam = await db.selectFrom('teams')
+          .where('uuid', '=', teamUuid)
+          .select(['id'])
+          .executeTakeFirst() as { id: number } | undefined
+        teamId = Number(createdTeam?.id ?? 0)
+      }
+
+      if (teamId) {
+        const existingMembership = await db.selectFrom('team_members')
+          .where('team_id', '=', teamId)
+          .where('user_id', '=', Number(user.id))
+          .select(['id'])
+          .executeTakeFirst() as { id: number } | undefined
+        if (!existingMembership) {
+          await db.insertInto('team_members').values({
+            uuid: crypto.randomUUID(),
+            team_id: teamId,
+            user_id: Number(user.id),
+            role: 'owner',
+            status: 'active',
+          } as never).executeTakeFirst()
+          await db.unsafe(
+            'UPDATE teams SET member_count = (SELECT COUNT(*) FROM team_members WHERE team_id = ? AND status = \'active\') WHERE id = ?',
+            [teamId, teamId],
+          ).execute()
+        }
+      }
+
+      // Grant merchant (or farmer for farm listings) RBAC role so `/manage` and `/kitchen` authorize.
+      const targetRole = String(business.type ?? '') === 'farm' ? 'farmer' : 'merchant'
+      try {
+        await db.unsafe(
+          'INSERT OR IGNORE INTO roles (name, guard_name, description) VALUES (?, \'web\', ?)',
+          [targetRole, `${targetRole} operator role`],
+        ).execute()
+        const roleRow = await db.selectFrom('roles')
+          .where('name', '=', targetRole)
+          .select(['id'])
+          .executeTakeFirst() as { id: number } | undefined
+        if (roleRow) {
+          await db.unsafe(
+            'INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)',
+            [Number(user.id), Number(roleRow.id)],
+          ).execute()
+        }
+      }
+      catch {
+        // Lightweight test schemas without RBAC tables still complete team ownership cleanly.
+      }
+    }
+
+    await db.updateTable('businesses')
+      .set({
+        is_claimed: 1,
+        ...(teamId ? { team_id: teamId } : {}),
+        ...(meta.phone ? { phone: meta.phone } : {}),
+        ...(safeWebsite ? { website: safeWebsite } : {}),
+      } as never)
+      .where('id', '=', businessId)
+      .execute()
 
     return { ok: true }
   }, sqliteWriteOptions())

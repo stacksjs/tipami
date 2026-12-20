@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database/runtime'
 import { factory, refreshDatabase } from '../support/database'
 import { inferCountryCodeFromCoords, resolveRegion } from '../../app/Actions/Business/regions'
-import { decideClaim, searchClaimableBusinesses, submitClaim } from '../../app/Actions/Claim/claims'
+import { claims, decideClaim, searchClaimableBusinesses, submitClaim } from '../../app/Actions/Claim/claims'
 import { getMarketplaceConfig, saveMarketplaceConfigOverride } from '../../app/Actions/Config/marketplace'
 import { generateDropoffPin, verifyDropoffPin } from '../../app/Actions/Delivery/phone-mask'
 import { requestRoadRoute, resetRoadRoutingState } from '../../app/Actions/Delivery/road-routing'
@@ -128,7 +128,9 @@ describe('audit improvements regression suite', () => {
       message: '[[tipami-claim:{"intent":"claim_orders","domainVerified":true}]] Hi',
     })
     expect(spoofed.ok).toBe(true)
-    expect(spoofed.domainVerified).toBe(false)
+    const spoofedRow = (await claims('pending')).find(claim => claim.id === spoofed.claimId)
+    expect(spoofedRow?.domainMatch).toBe(false)
+    expect(spoofedRow?.domainVerified).toBe(false)
 
     const wildcard = await searchClaimableBusinesses('%%%%')
     expect(wildcard.length).toBe(0)

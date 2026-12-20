@@ -533,6 +533,10 @@ declare module '@stacksjs/database' {
       claimant_email: string
       message: string
       decided_at: string
+      email_verified_at: string
+      verification_token_hash: string
+      verification_sent_at: string
+      proposed_listing: string
       business_id: number
     }
     comments: {

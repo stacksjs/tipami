@@ -62,7 +62,7 @@ import { dashboardLanguages } from '../config/dashboard'
 import { marketplaceOverview } from '../app/Actions/Admin/marketplace-overview'
 import { runGuards } from '../app/Actions/Admin/guards'
 import { storefrontOrigin } from '../app/Actions/Request/context'
-import { claims, decideClaim, searchClaimableBusinesses, submitClaim, submitNewBusinessAndClaim } from '../app/Actions/Claim/claims'
+import { claims, decideClaim, searchClaimableBusinesses, submitClaim, submitNewBusinessAndClaim, verifyClaimEmail } from '../app/Actions/Claim/claims'
 import { confirmDeliveryAddress } from '../app/Actions/Customer/address-confirmation'
 import { addressesFor, removeAddress, saveAddress } from '../app/Actions/Customer/addresses'
 import { confirmPayment, nativeOrderPayment, paymentNotice, preparePayment } from '../app/Actions/Payment/checkout'
@@ -1381,8 +1381,16 @@ route.post('/businesses/claim-new', async (request: any) => {
     message: body?.message ? String(body.message) : undefined,
   })
   if (!result.ok)
-    return response.json({ message: result.reason }, 422)
-  return response.json({ data: result }, 201)
+    return response.json({ message: result.reason, code: result.code }, 422)
+  return response.json({
+    data: {
+      claimId: result.claimId,
+      referenceCode: result.referenceCode,
+      verificationSent: result.verificationSent,
+      intent: result.intent,
+      businessName: result.businessName,
+    },
+  }, 201)
 }).rateLimit(15, 'minute')
 
 route.post('/businesses/{slug}/claim', async (request: any) => {
@@ -1400,18 +1408,27 @@ route.post('/businesses/{slug}/claim', async (request: any) => {
   })
 
   if (!result.ok)
-    return response.json({ message: result.reason }, 422)
+    return response.json({ message: result.reason, code: result.code }, 422)
 
   return response.json({
     data: {
       claimId: result.claimId,
       referenceCode: result.referenceCode,
-      domainVerified: result.domainVerified,
+      verificationSent: result.verificationSent,
       intent: result.intent,
       businessName: result.businessName,
       businessSlug: result.businessSlug,
     },
   })
+}).rateLimit(20, 'minute')
+
+/** `POST /api/claims/verify`: the claimant opened the link mailed to them. */
+route.post('/claims/verify', async (request: any) => {
+  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
+  const result = await verifyClaimEmail(String(body?.token ?? ''))
+  if (!result.ok)
+    return response.json({ message: result.reason, code: result.code }, 422)
+  return response.json({ data: { referenceCode: result.referenceCode, businessName: result.businessName } })
 }).rateLimit(20, 'minute')
 
 route.get('/claims', async (request: any) => {
@@ -1439,7 +1456,7 @@ route.post('/claims/{id}/{decision}', async (request: any) => {
   )
 
   if (!result.ok)
-    return response.json({ message: result.reason }, 422)
+    return response.json({ message: result.reason, code: result.code }, 422)
 
   return response.json({ data: { ok: true } })
 })

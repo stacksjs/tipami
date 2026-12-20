@@ -243,7 +243,7 @@ export function placeHandlers(page: PlaceSignals) {
         error: '',
         sent: true,
         referenceCode: String(body?.data?.referenceCode || ''),
-        domainVerified: Boolean(body?.data?.domainVerified),
+        verificationSent: Boolean(body?.data?.verificationSent),
       })
     }
     catch {

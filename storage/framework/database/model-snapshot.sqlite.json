@@ -3708,6 +3708,39 @@
             "isUnique": true,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "email_verified_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "verification_token_hash",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 64
+          },
+          {
+            "name": "verification_sent_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "proposed_listing",
+            "type": "text",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -23837,7 +23870,7 @@
       }
     ]
   },
-  "hash": "01d769914a620a07f386dda9006fd980d5b18ae21bbdd856446333f17b655e39",
+  "hash": "cee8f0b3a18092a78166b03fb59eadb1b346c3418f04dcdad89bada2ecc9e8e0",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T10:20:25.655Z"
+  "updatedAt": "2026-12-20T14:01:36.882Z"
 }
