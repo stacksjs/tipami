@@ -1,16 +1,12 @@
 import { createCsrfCookie, csrfCookieToken } from '@stacksjs/defaults/app/Middleware/Csrf.ts'
 import { response, route } from '@stacksjs/router'
-import { businessBySlug, businessRefBySlug, searchBusinessPage } from '../app/Actions/Business/search'
-import { mergedListingSlug } from '../app/Actions/Business/listing-redirect'
-import { menuFor } from '../app/Actions/Order/menu'
-import { isOrderTimeAvailable, orderScheduleFor, orderTimesFor } from '../app/Actions/Order/order-times'
+import { businessRefBySlug } from '../app/Actions/Business/search'
 import { stripeMode } from '../app/Actions/Payment/stripe-mode'
-import { checkoutPromos } from '../app/Actions/Merchant/promos'
 import { accountState } from '../app/Actions/Account/session'
 import { linkVisitorToUser } from '../app/Actions/Visitor/identity'
 import { canActOnBusiness } from '../app/Actions/Account/access'
 import { meState } from '../app/Actions/Account/surfaces'
-import { catalogLocale, currentLocale, t } from '../app/Actions/Locale/translate'
+import { currentLocale, t } from '../app/Actions/Locale/translate'
 import { storefrontOrigin } from '../app/Actions/Request/context'
 import { confirmDeliveryAddress } from '../app/Actions/Customer/address-confirmation'
 import { addressesFor, removeAddress, saveAddress } from '../app/Actions/Customer/addresses'
@@ -45,126 +41,6 @@ route.get('/csrf', async (request: Request) => {
       'Set-Cookie': secure ? `${cookie}; Secure` : cookie,
     },
   })
-})
-
-/** `GET /api/businesses?lat=&lng=&radius=&q=&type=&open_now=&partners_only=&fulfilment=&sort=&limit=&offset=` */
-route.get('/businesses', async (request: any) => {
-  const number = (value: unknown): number | undefined => {
-    const parsed = Number(value)
-    return Number.isFinite(parsed) ? parsed : undefined
-  }
-
-  const flag = (value: unknown): boolean => value === '1' || value === 'true'
-  const csv = (value: unknown): string[] | undefined => {
-    const raw = String(value ?? '').trim()
-    if (!raw)
-      return undefined
-    return raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
-  }
-  const fulfilment = request?.query?.fulfilment
-  const openNow = request?.query?.open_now
-
-  const page = await searchBusinessPage({
-    latitude: number(request?.query?.lat),
-    longitude: number(request?.query?.lng),
-    radiusMeters: number(request?.query?.radius),
-    q: request?.query?.q ? String(request.query.q) : undefined,
-    type: request?.query?.type ? String(request.query.type) : undefined,
-    openNow: openNow === 'confirmed' ? openNow : flag(openNow),
-    partnersOnly: flag(request?.query?.partners_only),
-    fulfilment: fulfilment === 'delivery' || fulfilment === 'pickup' || fulfilment === 'dinein' ? fulfilment : undefined,
-    dietary: csv(request?.query?.dietary),
-    excludeAllergens: csv(request?.query?.exclude_allergens),
-    maxPriceTier: number(request?.query?.max_price_tier),
-    minRating: number(request?.query?.min_rating),
-    maxEtaMinutes: number(request?.query?.max_eta),
-    maxDeliveryFeeCents: number(request?.query?.max_delivery_fee),
-    hasPromo: flag(request?.query?.has_promo) || undefined,
-    offersOnly: flag(request?.query?.offers_only) || undefined,
-    localsOnly: flag(request?.query?.locals_only) || undefined,
-    rescueOnly: flag(request?.query?.rescue_only) || flag(request?.query?.rescue) || undefined,
-    sort: request?.query?.sort as 'distance' | 'rating' | 'name' | 'recommended' | 'eta' | 'delivery_fee' | undefined,
-    limit: number(request?.query?.limit),
-    offset: number(request?.query?.offset),
-  })
-
-  return new Response(JSON.stringify({ ...page, count: page.data.length }), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=0, s-maxage=30, stale-while-revalidate=60',
-      'Vary': 'Accept-Language',
-    },
-  })
-})
-
-/** `GET /api/businesses/{slug}` - one business with hours, menu and reviews. */
-route.get('/businesses/{slug}', async (request: any) => {
-  const slug = String(request?.getParam?.('slug') ?? request?.params?.slug ?? '')
-  const found = await businessBySlug(slug, new Date(), catalogLocale(request))
-
-  if (!found) {
-    const destination = await mergedListingSlug(slug)
-    if (destination) {
-      const url = new URL(request.url)
-      return new Response(null, {
-        status: 308,
-        headers: { Location: `/api/businesses/${encodeURIComponent(destination)}${url.search}`, 'Cache-Control': 'no-store' },
-      })
-    }
-    return response.json({ message: `No business with slug "${slug}".` }, 404)
-  }
-
-  return new Response(JSON.stringify({ data: found }), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=0, s-maxage=30, stale-while-revalidate=60',
-      'Vary': 'Accept-Language',
-    },
-  })
-})
-
-/**
- * The menu for one business, with modifier groups.
- *
- * `GET /api/businesses/{slug}/menu`
- *
- * Separate from the business endpoint because the ordering screen needs the
- * groups and options, and the browse screens never do. Sending them everywhere
- * would triple a payload most callers throw away.
- */
-route.get('/businesses/{slug}/menu', async (request: any) => {
-  const slug = String(request?.getParam?.('slug') ?? request?.params?.slug ?? '')
-  const value = new URL(request.url).searchParams.get('scheduledFor')
-  const now = new Date()
-  const headers = { 'Cache-Control': 'no-store' }
-  if (value !== null) {
-    const schedule = await orderScheduleFor(slug)
-    if (!schedule || !isOrderTimeAvailable(schedule, value, now))
-      return Response.json({ code: 'order_time_unavailable', message: t('checkout.order_time_unavailable') }, { status: 422, headers })
-  }
-
-  const menu = await menuFor(slug, value === null ? now : new Date(value), catalogLocale(request))
-
-  if (!menu)
-    return response.json({ message: `No business with slug "${slug}".` }, 404)
-
-  return Response.json({ data: menu }, { headers })
-})
-
-/** The promo codes a restaurant lists at checkout, that work today. */
-route.get('/businesses/{slug}/promos', async (request: any) => {
-  const data = await checkoutPromos(String(request?.getParam?.('slug') ?? request?.params?.slug ?? ''))
-  return data
-    ? Response.json({ data }, { headers: { 'Cache-Control': 'no-store' } })
-    : response.json({ message: t('promos.missing_business') }, 404)
-})
-
-/** Live scheduling options, before the buyer provides a delivery address. */
-route.get('/businesses/{slug}/order-times', async (request: any) => {
-  const times = await orderTimesFor(String(request?.getParam?.('slug') ?? request?.params?.slug ?? ''))
-  return response.json({ data: times }, { headers: { 'Cache-Control': 'no-store' } })
 })
 
 /**

@@ -1,28 +1,22 @@
 import { response, route } from '@stacksjs/router'
 import { businessesFor, can, teamRoleCan } from '../app/Actions/Account/access'
 import { currentLocale, t } from '../app/Actions/Locale/translate'
-import { detectVisitorLocation, locationCookieHeader, searchLocations } from '../app/Actions/Business/locations'
-import { LOCATION_COOKIE, REGIONS, buildCustomRegion, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
-import { hydrateCartStores, mostBookedDineOut } from '../app/Actions/Dine/reservations'
+import { regionBySlug } from '../app/Actions/Business/regions'
 import { submitMenuPhotoReward } from '../app/Actions/Media/dish-photo-rewards'
-import { publicFarmPlans } from '../app/Actions/Csa/membership'
 import { activateMembershipPass, cancelMembershipPass, confirmMembershipCheckout } from '../app/Actions/Loyalty/membership-pass'
 import { buyerLoyaltyOverview, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview, sendReferralVerification } from '../app/Actions/Loyalty/rewards'
 import { renderListOgCard, renderPersonOgCard, renderPlaceOgCard } from '../app/Actions/Media/og-card'
-import { readMediaPhoto, uploadReviewPhoto } from '../app/Actions/Media/photos'
-import { activeSurplusBags, reserveSurplusBag } from '../app/Actions/Business/surplus'
+import { uploadReviewPhoto } from '../app/Actions/Media/photos'
 import { getMarketplaceConfig } from '../app/Actions/Config/marketplace'
 import { registerPushDevice, unregisterPushDevice } from '../app/Actions/Notify/dispatch'
 import { flagReview } from '../app/Actions/Review/moderation'
-import { addBusinessToList, cloneCuratedList, createCuratedList, deleteCuratedList, followTaster, followedTasterRecommendations, publicCuratedList, publicListsFeaturingBusiness, removeBusinessFromList, unfollowTaster, updateCuratedList, userCuratedLists } from '../app/Actions/Social/lists'
+import { addBusinessToList, cloneCuratedList, createCuratedList, deleteCuratedList, followTaster, followedTasterRecommendations, publicCuratedList, removeBusinessFromList, unfollowTaster, updateCuratedList, userCuratedLists } from '../app/Actions/Social/lists'
 import { recentActivity } from '../app/Actions/Social/activity'
 import { createPlaceCheckin, placeCheckinsFor } from '../app/Actions/Social/checkins'
 import { answerQuestion, answersFor, askQuestion, placeIdBySlug, questionsFor, withdraw } from '../app/Actions/Social/community'
-import { featuredCuratedLists, featuredTasters, followedProofForBusinesses, searchHubData, trendingDishes } from '../app/Actions/Social/discovery'
+import { featuredCuratedLists, featuredTasters, followedProofForBusinesses, trendingDishes } from '../app/Actions/Social/discovery'
 import { markSocialNotificationsRead, socialNotificationsFor } from '../app/Actions/Social/notifications'
 import { ensureProfile, profileByHandle, publicProfile, updateProfile } from '../app/Actions/Social/profile'
-import { globalTypeahead } from '../app/Actions/Social/typeahead'
-import { parseTileCoords, readVectorTile, tileResponse } from '../app/Actions/Tiles/serve'
 import { customerForBuyer } from '../app/Actions/Visitor/identity'
 import { readJsonBody, readUploadBytes } from '../app/Actions/Request/body'
 import { signedInUserId, viewerOf, visitorOf } from '../app/Actions/Request/identity'
@@ -89,24 +83,6 @@ export function registerPlatformExtensionRoutes(): void {
     if (!res.ok)
       return response.json({ message: res.reason }, res.status)
     return response.json({ data: res.photo }, 201)
-  })
-
-  route.get('/media/{kind}/{uuid}', async (request: any) => {
-    const kind = String(request?.getParam?.('kind') ?? '')
-    const uuid = String(request?.getParam?.('uuid') ?? '')
-    if (kind !== 'businesses' && kind !== 'reviews')
-      return response.json({ message: 'Not found.' }, 404)
-    const photo = await readMediaPhoto(kind, uuid)
-    if (!photo.ok)
-      return response.json({ message: 'Not found.' }, 404)
-    return new Response(Buffer.from(photo.bytes), {
-      status: 200,
-      headers: {
-        'Content-Type': photo.mime,
-        'Cache-Control': 'public, max-age=31536000, immutable',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    })
   })
 
   // ── Review Moderation ──
@@ -274,18 +250,6 @@ export function registerPlatformExtensionRoutes(): void {
       return response.json({ message: 'Not found.' }, 404)
     return new Response(Buffer.from(bytes), { status: 200, headers: ogHeaders })
   }).rateLimit(30, 'minute')
-
-  /** `GET /api/search/typeahead?q=&market=&region=`: instant header search across places, dishes, lists, and tasters. */
-  route.get('/search/typeahead', async (request: any) => {
-    const q = request?.query?.q ? String(request.query.q) : ''
-    const explicitMarket = request?.query?.market ? String(request.query.market) : ''
-    const regionParam = request?.query?.region ? String(request.query.region) : ''
-    const market = explicitMarket || (regionParam ? regionBySlug(regionParam)?.market : undefined)
-    return Response.json(
-      { data: await globalTypeahead(q, { market }) },
-      { headers: { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' } },
-    )
-  })
 
   /** `GET /api/social/proof?slugs=a,b,c`: followed tasters who loved each place. */
   route.get('/social/proof', async (request: any) => {
@@ -597,109 +561,6 @@ export function registerPlatformExtensionRoutes(): void {
       : Response.json({ message: res.reason }, { status: res.status, headers: privateNoStore })
   }).rateLimit(15, 'minute')
 
-  // ── Public Farm Boxes, Place Curated Lists, and Partner Onboarding Inquiries ──
-  route.get('/businesses/{slug}/lists', async (request: any) => {
-    const slug = String(request?.getParam?.('slug') ?? '')
-    return response.json({
-      data: await publicListsFeaturingBusiness(slug, Number(request?.query?.limit ?? 6)),
-    })
-  })
-
-  route.get('/csa/plans', async (request: any) => {
-    return response.json({
-      data: await publicFarmPlans({
-        market: request?.query?.market ? String(request.query.market) : undefined,
-        limit: Number(request?.query?.limit ?? 12),
-      }),
-    })
-  })
-
-  // ── Surplus Rescue Bags (Too Good To Go / Retter-Tüten) ──
-  route.get('/surplus', async (request: any) => {
-    return response.json({
-      data: await activeSurplusBags({
-        market: request?.query?.market ? String(request.query.market) : undefined,
-        limit: Number(request?.query?.limit ?? 12),
-      }),
-    })
-  })
-
-  route.get('/businesses/{slug}/surplus', async (request: any) => {
-    const slug = String(request?.getParam?.('slug') ?? '')
-    return response.json({
-      data: await activeSurplusBags({
-        businessSlug: slug,
-        limit: Number(request?.query?.limit ?? 10),
-        includeSoldOut: request?.query?.all === '1',
-      }),
-    })
-  })
-
-  route.post('/surplus/{id}/reserve', async (request: any) => {
-    const bagId = Number(request?.getParam?.('id') ?? 0)
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const body = await readJsonBody(request)
-    const res = await reserveSurplusBag(bagId, buyer, Number(body.quantity ?? 1), body.attemptKey)
-    if (!res.ok)
-      return response.json({ message: res.reason, code: res.code }, res.status)
-    const { replayed, ...data } = res
-    return Response.json({ data }, { status: replayed ? 200 : 201, headers: { 'Cache-Control': 'private, no-store' } })
-  }).rateLimit(20, 'minute')
-
-  // ── Marketplace Configuration & Per-Business Feature Toggles ──
-  route.get('/config/marketplace', async () => {
-    return response.json({ data: await getMarketplaceConfig() })
-  })
-
-  function resolveRequestRegion(request: any, query: URLSearchParams) {
-    const cookieHeader = request?.headers?.get?.('cookie') ?? ''
-    const cookieMatch = cookieHeader.match(new RegExp(`(?:^|;\\s*)${LOCATION_COOKIE}=([^;]+)`))
-    return resolveVisitorRegion({
-      query: {
-        region: query.get('region') ?? undefined,
-        lat: query.get('lat') ?? undefined,
-        lng: query.get('lng') ?? undefined,
-        city: query.get('city') ?? undefined,
-        country: query.get('country') ?? undefined,
-        radius: query.get('radius') ?? undefined,
-      },
-      cookie: cookieMatch?.[1] ?? null,
-      headers: request?.headers,
-    })
-  }
-
-  // ── Dine-out Most Booked Discovery ──
-  route.get('/discover/dine-out', async (request: any) => {
-    const query = new URL(request.url).searchParams
-    const region = resolveRequestRegion(request, query)
-    const cuisine = query.get('cuisine') ?? undefined
-    const sortParam = query.get('sort')
-    const sort = sortParam === 'rating' || sortParam === 'distance' ? sortParam : 'booked'
-    const limit = query.get('limit') ? Number(query.get('limit')) : 12
-    const places = await mostBookedDineOut({ region, cuisine, sort, limit })
-    return Response.json({ data: places, region: region.slug }, { headers: { 'Cache-Control': 'public, max-age=30' } })
-  })
-
-  // ── Rich Search Hub (Order Again, Dishes You'll Love, Top Categories) ──
-  route.get('/discover/search-hub', async (request: any) => {
-    const query = new URL(request.url).searchParams
-    const region = resolveRequestRegion(request, query)
-    const data = await searchHubData({
-      region,
-      visitorToken: visitorOf(request),
-      userId: await signedInUserId(request),
-    })
-    return Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
-  })
-
-  // ── Multi-Store Cart Store Hydration ──
-  route.get('/carts/hydrate', async (request: any) => {
-    const query = new URL(request.url).searchParams
-    const raw = String(query.get('slugs') ?? '')
-    const slugs = raw.split(',').map(s => s.trim()).filter(Boolean)
-    return Response.json({ data: await hydrateCartStores(slugs) }, { headers: { 'Cache-Control': 'no-store' } })
-  })
-
   // ── Menu Dish Photo Cashback Reward Submission ──
   route.post('/menu-photos/submit', async (request: any) => {
     const body = await readJsonBody(request)
@@ -715,117 +576,4 @@ export function registerPlatformExtensionRoutes(): void {
       return response.json({ message: res.reason }, res.status)
     return Response.json({ data: res.submission }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } })
   })
-
-  // ── Self-hosted Vector Tiles (z0-z13 static + cached z14 buildings/POIs) ──
-  route.get('/tiles/{z}/{x}/{y}', async (request: any) => {
-    const coords = parseTileCoords(request?.getParam?.('z'), request?.getParam?.('x'), request?.getParam?.('y'))
-    if (!coords)
-      return new Response(null, { status: 400 })
-    const tile = await readVectorTile(coords)
-    return tileResponse(tile, request?.headers)
-  }).rateLimit(300, 'minute')
-
-  /**
-   * `GET /api/regions` - the featured regions the apps offer as chips, with
-   * what a phone needs to browse one. The apps keep the last answer for when
-   * they are offline (resources/functions/native-regions.ts), so a new
-   * region reaches them without a release.
-   */
-  route.get('/regions', () => Response.json({
-    data: {
-      regions: REGIONS.map(region => ({
-        slug: region.slug,
-        name: region.name,
-        market: region.market,
-        currency: region.currency,
-        locale: region.locale,
-        countryCode: region.countryCode,
-        latitude: region.latitude,
-        longitude: region.longitude,
-        radiusMeters: region.radiusMeters,
-      })),
-    },
-  }, { headers: { 'Cache-Control': 'public, max-age=3600' } })).rateLimit(60, 'minute')
-
-  // ── Global City & Country Location Discovery, Detection, and Persistence ──
-  route.get('/locations/search', async (request: any) => {
-    const query = new URL(request.url).searchParams
-    const q = query.get('q') ?? ''
-    const limit = query.get('limit') ? Number(query.get('limit')) : 10
-    const allowRemote = query.get('offline') !== '1'
-    const items = await searchLocations(q, { limit, allowRemote })
-    return Response.json({ data: items }, { headers: { 'Cache-Control': 'public, max-age=60' } })
-  }).rateLimit(60, 'minute')
-
-  route.get('/locations/detect', async (request: any) => {
-    const url = new URL(request.url)
-    const latRaw = url.searchParams.get('lat')
-    const lngRaw = url.searchParams.get('lng')
-    const lat = latRaw !== null && latRaw !== '' ? Number(latRaw) : undefined
-    const lng = lngRaw !== null && lngRaw !== '' ? Number(lngRaw) : undefined
-    const notNullIsland = !(lat === 0 && lng === 0)
-    const validLat = notNullIsland && lat !== undefined && Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : undefined
-    const validLng = notNullIsland && lng !== undefined && Number.isFinite(lng) && lng >= -180 && lng <= 180 ? lng : undefined
-    const cookieHeader = request?.headers?.get?.('cookie') ?? ''
-    const cookieMatch = cookieHeader.match(new RegExp(`(?:^|;\\s*)${LOCATION_COOKIE}=([^;]+)`))
-    const detected = await detectVisitorLocation({
-      latitude: validLat,
-      longitude: validLng,
-      cookie: cookieMatch?.[1] ?? null,
-      headers: request?.headers,
-      allowRemote: url.searchParams.get('offline') !== '1',
-    })
-    return Response.json(
-      { data: detected.region, source: detected.source },
-      { headers: { 'Cache-Control': 'private, no-store' } },
-    )
-  }).rateLimit(30, 'minute')
-
-  route.post('/locations/select', async (request: any) => {
-    const body = await readJsonBody(request)
-    const hasLatInput = typeof body.latitude === 'number' || (typeof body.latitude === 'string' && body.latitude.trim() !== '')
-    const hasLngInput = typeof body.longitude === 'number' || (typeof body.longitude === 'string' && body.longitude.trim() !== '')
-    const lat = hasLatInput ? Number(body.latitude) : Number.NaN
-    const lng = hasLngInput ? Number(body.longitude) : Number.NaN
-    const hasValidCoords = Number.isFinite(lat) && Number.isFinite(lng)
-      && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
-      && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001)
-    const requestedCountry = typeof body.countryCode === 'string' && body.countryCode.trim()
-      ? body.countryCode.trim().toUpperCase()
-      : undefined
-    const slugMatch = body.slug ? regionBySlug(String(body.slug)) : undefined
-    // Avoid colliding same-name global cities (e.g. Venice, IT vs Venice, CA) when countryCode/coords disagree.
-    let chosen = slugMatch && (!requestedCountry || slugMatch.countryCode.toUpperCase() === requestedCountry) && (!hasValidCoords || (Math.abs(slugMatch.latitude - lat) < 1 && Math.abs(slugMatch.longitude - lng) < 1))
-      ? slugMatch
-      : undefined
-    if (!chosen) {
-      if (!hasValidCoords) {
-        chosen = resolveVisitorRegion({
-          query: { region: typeof body.slug === 'string' ? body.slug : undefined },
-          headers: request?.headers,
-        })
-      }
-      else {
-        chosen = buildCustomRegion({
-          slug: typeof body.slug === 'string' ? body.slug : undefined,
-          name: String(body.name ?? 'Nearby'),
-          countryCode: requestedCountry,
-          countryName: typeof body.countryName === 'string' ? body.countryName : undefined,
-          latitude: lat,
-          longitude: lng,
-          radiusMeters: Math.min(200_000, Math.max(1_000, Number(body.radiusMeters) || 20_000)),
-          currency: typeof body.currency === 'string' ? body.currency : undefined,
-        })
-      }
-    }
-    return Response.json(
-      { data: chosen },
-      {
-        headers: {
-          'Cache-Control': 'private, no-store',
-          'Set-Cookie': locationCookieHeader(chosen),
-        },
-      },
-    )
-  }).rateLimit(30, 'minute')
 }

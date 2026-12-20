@@ -16,6 +16,7 @@ export type { RouteDefinition, RouteRegistry } from '../storage/framework/defaul
 
 export default {
   api: 'api',
+  'places': { path: 'places', prefix: 'api' },
   'orders': { path: 'orders', prefix: 'api' },
   'payments': { path: 'payments', prefix: 'api' },
   'dine': { path: 'dine', prefix: 'api' },
