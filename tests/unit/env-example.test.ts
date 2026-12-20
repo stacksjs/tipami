@@ -25,6 +25,9 @@ const NOT_DOCUMENTED: Record<string, string> = {
   ANDROID_OUTPUT: 'native build output path, set by the release scripts',
   IOS_OUTPUT: 'native build output path, set by the release scripts',
   ANDROID_VERSION_CODE: 'Play version code, set by .github/workflows/android-release.yml',
+  BUDDY_TEST_BATCH_FILES: 'test batch size, shared with buddy test by scripts/test-coverage.ts',
+  COVERAGE_BASELINE_OUT: 'where CI has scripts/test-coverage.ts write the baseline it measured',
+  GITHUB_ACTIONS: 'set by GitHub Actions on its runners',
 
   // config/env.ts schema entries the scaffold declares with working defaults.
   API_PREFIX: 'framework default (/api)',
