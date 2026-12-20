@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { createNativeApi } from '../../resources/functions/native-api'
 import { noteSecureKey, sweepSecureStorage, wipeSecureStorage, wipeSecureStorageAfterReinstall } from '../../resources/functions/native-secure-keys'
-import { acknowledgeNativeBrowserCheckout, forgetNativePaymentReturn, nativePaymentReturnPath, rememberNativePaymentReturn } from '../../resources/lib/native-payment-return'
+import { forgetNativeBrowserCheckout, forgetNativePaymentReturn, nativePaymentReturnPath, rememberNativePaymentReturn } from '../../resources/lib/native-payment-return'
 
 /**
  * The phone's secure storage cannot list its keys, so what the app writes
@@ -101,12 +101,15 @@ test('a payment return is deleted once followed, and an acknowledged checkout le
   await forgetNativePaymentReturn(api, host, ref)
   expect(await nativePaymentReturnPath(api, host, ref)).toBeNull()
 
-  // Acknowledging payments writes one marker per buyer, not one per payment,
-  // and every record written has a lifetime the launch sweep enforces.
-  await acknowledgeNativeBrowserCheckout(origin, host, buyer as never, 7)
+  // Acknowledging a payment lets its restore record go, and only when the
+  // record still names it: a newer payment's record is kept.
+  const pending = `tipami.pending-browser-checkout:${origin}:session:fixture`
   const second = await rememberNativePaymentReturn(origin, host, buyer as never, '/checkout/a-shop?receipt=8')
-  await acknowledgeNativeBrowserCheckout(origin, host, buyer as never, 8)
-  expect([...host.values.keys()].filter(key => key.includes(':seen'))).toEqual([`tipami.pending-browser-checkout:${origin}:session:fixture:seen`])
+  await forgetNativeBrowserCheckout(origin, host, buyer as never, record => record.path.endsWith('?receipt=7'))
+  expect(host.values.has(pending)).toBe(true)
+  await forgetNativeBrowserCheckout(origin, host, buyer as never, record => record.path.endsWith('?receipt=8'))
+  expect(host.values.has(pending)).toBe(false)
+  expect([...host.values.keys()].filter(key => key.includes(':seen'))).toEqual([])
   expect(second).toMatch(/^[\da-f]{32}$/)
   expect(await sweepSecureStorage(host, Date.now() + 3 * 24 * 60 * 60_000)).toBeGreaterThan(0)
   expect([...host.values.keys()]).toEqual([])

@@ -1,9 +1,10 @@
+import type { CheckoutAttemptView } from '../../app/Actions/Order/checkout-attempt'
 import type { CheckoutQuotePricing, OrderRequestLine, PlaceOrderInput, PlacedOrder } from '../../app/Actions/Order/place'
 import type { NativeApi, NativeApiHost, NativeResponse } from '../functions/native-api'
 import { nativeLanguageOptions, nativeLocalizedPath } from '../functions/native-language'
 import { forgetSecureKey, noteSecureKey, SECURE_LIFETIMES } from '../functions/native-secure-keys'
 import { summarizeCartLines } from '../../app/Shared/commerce-extensions'
-import { acknowledgeNativeBrowserCheckout, acknowledgeNativeGroupPayment, nativeBasketKey, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
+import { forgetNativeBrowserCheckout, nativeBasketKey, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
 import { readRescueConfirmation, rescueAttemptRejected } from './rescue-reservation'
 
 export interface NativeBasketLine extends Required<OrderRequestLine> {
@@ -86,7 +87,33 @@ export function tipForPercent(subtotalCents: number, percent: number): number {
 }
 export type NativeReceipt = Pick<PlacedOrder, 'orderId' | 'trackingToken' | 'fulfilment' | 'pricing' | 'scheduledFor' | 'timeZone' | 'currency' | 'walletPaymentExpiresAt'>
 export type NativePlacement = NativeOrderDraft & { placementKey: string, expectedTotalCents: number }
-type NativePayment = { state: 'complete' | 'closed' } | { state: 'payment', path: string }
+export type NativePayment = { state: 'complete' | 'closed' } | { state: 'payment', path?: string }
+
+/**
+ * A placed checkout this device still shows: the key to ask the server
+ * about it (`GET /api/checkout/attempts/{key}`), and which order it became.
+ * Where it stands is never kept here; the server answers that.
+ */
+export interface NativeAttempt {
+  placementKey: string
+  orderId: number
+  trackingToken: string
+}
+
+/**
+ * A placed order and where its checkout stands, as the server's attempt
+ * says. `state` is null when the order is known but its state could not be
+ * read just now.
+ */
+export interface NativeAttemptStatus {
+  receipt: NativeReceipt
+  state: CheckoutAttemptView['state'] | null
+}
+
+/** The three payment states the receipt card shows, from the attempt's state. */
+export function attemptPayment(state: CheckoutAttemptView['state']): NativePayment['state'] {
+  return state === 'succeeded' ? 'complete' : state === 'cancelled' ? 'closed' : 'payment'
+}
 
 export function nativeTableCode(input: string, origin: string): string {
   const value = input.trim()
@@ -108,8 +135,13 @@ export function nativeTableCode(input: string, origin: string): string {
 
 interface Storage {
   basket: NativeBasketLine[]
+  /**
+   * Sent, and not yet confirmed by the server: posted again unchanged, with
+   * the same key, only when the server says it never received it.
+   */
   placement: NativePlacement | null
-  receipt: NativeReceipt | null
+  /** Placed, until its tracking is opened. */
+  attempt: NativeAttempt | null
   /** Kept beside the basket, so it belongs to the same buyer and place, and is dropped with it once an order is placed. */
   group?: NativeGroupMembership | null
 }
@@ -117,7 +149,7 @@ interface Storage {
 // An unsent retry says nothing about a previous submission. Only promise
 // that no order was sent when the saved checkout also rules that out.
 export function nativePlacementFallback(error: unknown, stored: Storage | null): string {
-  if (!stored || stored.placement || stored.receipt)
+  if (!stored || stored.placement || stored.attempt)
     return 'native.checkout.recovery_help'
   if (error instanceof Error && 'requestSent' in error && error.requestSent === false)
     return 'native.checkout.not_sent'
@@ -134,8 +166,19 @@ export async function nativePaymentFor(api: Pick<NativeApi, 'send'>, orderId: nu
   return data(await api.send(`/api/payment/${orderId}/native`, 'POST'), 'Could not check payment. Try again.')
 }
 
+/**
+ * How a payment screen asks where the order's payment stands once the
+ * browser or payment sheet hands back. Checkout reads its attempt; with no
+ * reader the payment hand-off answers.
+ */
+type PaymentApi = Pick<NativeApi, 'origin' | 'send'> & { current: () => Promise<boolean>, status?: () => Promise<NativePayment> }
+
+function recheck(api: PaymentApi, orderId: number): Promise<NativePayment> {
+  return api.status ? api.status() : nativePaymentFor(api, orderId)
+}
+
 export async function openNativePayment(
-  api: Pick<NativeApi, 'origin' | 'send'> & { current: () => Promise<boolean> },
+  api: PaymentApi,
   browser: { open: (url: string, options: { mode: 'auth', callbackScheme: string }) => Promise<{ cancelled: boolean, error?: string }> } | undefined,
   orderId: number,
   language = 'en',
@@ -144,7 +187,7 @@ export async function openNativePayment(
   const payment = await nativePaymentFor(api, orderId)
   if (payment.state !== 'payment')
     return payment
-  if (!browser || !/^\/payment\/native#[\w-]+\.[\w-]{43}$/.test(payment.path))
+  if (!browser || !payment.path || !/^\/payment\/native#[\w-]+\.[\w-]{43}$/.test(payment.path))
     throw new Error('Secure payment could not open on this device.')
   const path = payment.path as `/${string}`
   const browserPath = prepareBrowserReturn ? await prepareBrowserReturn(path) : path
@@ -155,7 +198,7 @@ export async function openNativePayment(
   }).catch(() => ({ error: true }))
   if (!await api.current())
     throw new Error('Your session changed. Open checkout again.')
-  const receipt = await nativePaymentFor(api, orderId)
+  const receipt = await recheck(api, orderId)
   if (result.error && receipt.state === 'payment')
     throw new Error('Secure payment could not open. Try again.')
   return receipt
@@ -171,7 +214,7 @@ export interface NativePaymentSheetBridge {
  * native sheet bridge throws or reports an unavailable/failed presentation.
  */
 export async function payNativeOrder(
-  api: Pick<NativeApi, 'origin' | 'send'> & { current: () => Promise<boolean> },
+  api: PaymentApi,
   host: {
     payments?: NativePaymentSheetBridge
     browser?: { open: (url: string, options: { mode: 'auth', callbackScheme: string }) => Promise<{ cancelled: boolean, error?: string }> }
@@ -190,7 +233,7 @@ export async function payNativeOrder(
       if (!await api.current())
         throw new Error('Your session changed. Open checkout again.')
       if (presented?.status === 'completed' || presented?.status === 'cancelled')
-        return await nativePaymentFor(api, orderId)
+        return await recheck(api, orderId)
     }
   }
 
@@ -198,8 +241,11 @@ export async function payNativeOrder(
 }
 
 export const TRACKING_HANDOFF_TIMEOUT_MS = 10_000
+/** How long a lost submission is looked for before the buyer is asked to check again. */
 const PLACEMENT_LOOKUP_WINDOW_MS = 10_000
-const PLACEMENT_COMMIT_GRACE_MS = 6_000
+/** A request can still be on its way after the reply was lost: one more look after this. */
+const PLACEMENT_ARRIVAL_GRACE_MS = 3_000
+const PLACEMENT_POLL_MS = 1_500
 
 export type ReceiptTrackingResult
   = | { ok: true, path: string }
@@ -305,21 +351,20 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
   const send: NativeApi['send'] = async (path, method, body, extraHeaders) => (await session()).send(path, method, body, extraHeaders)
   const current = async () => (await session()).current()
   const key = async () => nativeBasketKey(api.origin, await buyer(), slug)
-  // One key per checkout, naming the order whose tracking was opened. An
-  // earlier build kept one key per order (`:tracked:<id>`), which only grew.
-  const trackedKey = (checkoutKey: string) => `${checkoutKey}:tracked`
-  const legacyTrackedKey = (checkoutKey: string, orderId: number) => `${checkoutKey}:tracked:${orderId}`
   const storage = host.secureStorage
   const read = async (): Promise<Storage> => {
-    const checkoutKey = await key()
-    const raw = await storage?.get(checkoutKey)
+    const raw = await storage?.get(await key())
     if (typeof raw !== 'string')
-      return { basket: [], placement: null, receipt: null }
-    const saved = JSON.parse(raw) as Storage
-    if (saved.receipt && (await storage?.get(trackedKey(checkoutKey)) === String(saved.receipt.orderId)
-      || await storage?.get(legacyTrackedKey(checkoutKey, saved.receipt.orderId)) === '1'))
-      return { ...saved, receipt: null }
-    return saved
+      return { basket: [], placement: null, attempt: null }
+    // A build before checkout attempts kept a receipt here instead. It has no
+    // key to ask about, so it is let go: the order stays under Orders.
+    const saved = JSON.parse(raw) as Partial<Storage>
+    return {
+      basket: Array.isArray(saved.basket) ? saved.basket : [],
+      placement: saved.placement ?? null,
+      attempt: saved.attempt ?? null,
+      ...(saved.group !== undefined ? { group: saved.group } : {}),
+    }
   }
   const write = async (checkout: Storage): Promise<void> => {
     if (!storage?.set)
@@ -328,10 +373,12 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     await storage.set(checkoutKey, JSON.stringify(checkout))
     await noteSecureKey(host, checkoutKey, SECURE_LIFETIMES.basket)
   }
-  let basketOrGroupWrite = Promise.resolve()
-  const updateBasketOrGroup = (update: (stored: Storage) => Storage) => {
-    const updated = basketOrGroupWrite.then(async () => write(update(await read())))
-    basketOrGroupWrite = updated.catch(() => {})
+  // Every change is read, changed and written in turn, so a basket edit, a
+  // placement and a tracking acknowledgement never write over each other.
+  let pending = Promise.resolve()
+  const update = (change: (stored: Storage) => Storage) => {
+    const updated = pending.then(async () => write(change(await read())))
+    pending = updated.catch(() => {})
     return updated
   }
 
@@ -354,7 +401,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
   }
 
   async function saveBasket(basket: NativeBasketLine[]): Promise<void> {
-    await updateBasketOrGroup((stored) => {
+    await update((stored) => {
       if (stored.placement)
         throw new Error('Check your submitted order before changing the basket.')
       return { ...stored, basket }
@@ -364,13 +411,13 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
 
   /** Remember the group this buyer joined here, or forget it with null. */
   async function saveGroup(group: NativeGroupMembership | null): Promise<void> {
-    await updateBasketOrGroup(stored => ({ ...stored, group }))
+    await update(stored => ({ ...stored, group }))
   }
 
   /** An old invitation must not empty a newer basket at the same restaurant. */
   async function completeGroup(code: string) {
     let cleared = false
-    await updateBasketOrGroup((stored) => {
+    await update((stored) => {
       if (stored.group?.code !== code || stored.placement)
         return stored
       cleared = true
@@ -409,21 +456,55 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     return { confirmation, message: typeof response.body?.message === 'string' ? response.body.message : '' }
   }
 
-  async function place(draft?: NativeOrderDraft, expectedTotalCents?: number): Promise<NativeReceipt> {
+  /** The server's attempt, or null when it never received it (or it is not this buyer's). */
+  async function readAttempt(session: Awaited<ReturnType<typeof buyer>>, placementKey: string): Promise<CheckoutAttemptView | null> {
+    const result = await session.send(`/api/checkout/attempts/${placementKey}`)
+    if (result.status === 404)
+      return null
+    return data<CheckoutAttemptView>(result, 'Could not check your submitted order.')
+  }
+
+  // The basket, and any group it was gathered for, end with the order.
+  async function settled(placed: NativeAttemptStatus, placementKey: string): Promise<NativeAttemptStatus> {
+    const { orderId, trackingToken } = placed.receipt
+    await update(() => ({ basket: [], placement: null, attempt: { placementKey, orderId, trackingToken } }))
+    await syncCartIndex([])
+    return placed
+  }
+
+  /** The submission failed on the server: nothing was placed, the basket stays. */
+  async function refused(view: CheckoutAttemptView, placementKey: string): Promise<never> {
+    await update(stored => stored.placement?.placementKey === placementKey ? { ...stored, placement: null } : stored)
+    throw Object.assign(new Error(view.failure?.message || 'Could not place this order.'), { code: view.failure?.code })
+  }
+
+  /** Answer a stored or just-lost submission from the server's attempt. */
+  async function resolve(placementKey: string, view: CheckoutAttemptView): Promise<NativeAttemptStatus> {
+    if (view.receipt)
+      return await settled({ receipt: view.receipt, state: view.state }, placementKey)
+    if (view.state === 'failed')
+      return await refused(view, placementKey)
+    throw Object.assign(new Error('Your order is still being confirmed.'), { code: 'attempt_pending' })
+  }
+
+  /**
+   * Place the reviewed order, or settle the one already sent.
+   *
+   * The order is sent once with a fresh placement key, saved first so a lost
+   * reply can be asked about. After that, only the server's attempt decides:
+   * placed, refused, still being written, or never received (the one case
+   * where the same submission, with the same key, is sent again).
+   */
+  async function place(draft?: NativeOrderDraft, expectedTotalCents?: number): Promise<NativeAttemptStatus> {
     const session = await buyer()
     const stored = await read()
-    const readAttempt = (key: string) => session.send(`/api/orders/attempts/${key}`)
-    async function saveReceipt(receipt: NativeReceipt): Promise<NativeReceipt> {
-      await write({ basket: [], placement: null, receipt })
-      await syncCartIndex([])
-      return receipt
-    }
+    const forget = (placementKey: string) => update(current => current.placement?.placementKey === placementKey ? { ...current, placement: null } : current)
 
     let placement = stored.placement
     if (placement) {
-      const recovered = await readAttempt(placement.placementKey)
-      if (recovered.status !== 404)
-        return await saveReceipt(data<NativeReceipt>(recovered, 'Could not check your submitted order.'))
+      const known = await readAttempt(session, placement.placementKey)
+      if (known)
+        return await resolve(placement.placementKey, known)
     }
     else {
       if (!draft || expectedTotalCents === undefined)
@@ -431,17 +512,18 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       const placementKey = await host.crypto?.randomUUID()
       if (!placementKey)
         throw new Error('This device could not start a secure checkout.')
-      placement = { ...draft, expectedTotalCents, placementKey }
-      await write({ ...stored, placement })
+      const fresh: NativePlacement = { ...draft, expectedTotalCents, placementKey }
+      await update(current => ({ ...current, placement: fresh }))
+      placement = fresh
     }
 
-    const key = placement.placementKey
+    const placementKey = placement.placementKey
     let result: NativeResponse | undefined
     let receipt: NativeReceipt
     try {
       result = await session.send('/api/orders', 'POST', placement)
       if (result.status === 422 || (result.status === 409 && result.body?.code === 'kitchen_paused'))
-        await write({ ...stored, placement: null })
+        await forget(placementKey)
       receipt = data<NativeReceipt>(result, 'Could not check whether your order was placed. Try again.')
     }
     catch (error) {
@@ -449,39 +531,56 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       // is known to be unsent. A previous submission may still be committing.
       if (error instanceof Error && 'requestSent' in error && error.requestSent === false) {
         if (!stored.placement)
-          await write(stored)
+          await forget(placementKey)
         throw error
       }
       if (result && !result.ok && result.status !== 408 && result.status < 500)
         throw error
 
-      const started = Date.now()
-      const recovered = await settleBeforeDeadline(async () => {
-        const first = await readAttempt(key)
-        if (first.status !== 404)
-          return first
-        // The original request may still be committing after the client times out.
-        await new Promise<void>(resolve => setTimeout(resolve, Math.max(0, PLACEMENT_COMMIT_GRACE_MS - (Date.now() - started))))
-        return Date.now() - started < PLACEMENT_LOOKUP_WINDOW_MS ? readAttempt(key) : first
-      }, PLACEMENT_LOOKUP_WINDOW_MS).catch(() => null)
-      if (!recovered || recovered === DEADLINE_SENTINEL || !recovered.ok || !recovered.body?.data)
+      const recovered = await settleBeforeDeadline(() => awaitAttempt(session, placementKey), PLACEMENT_LOOKUP_WINDOW_MS).catch(() => null)
+      if (!recovered || recovered === DEADLINE_SENTINEL)
         throw error
-      receipt = data<NativeReceipt>(recovered, 'Could not check your submitted order.')
+      return await resolve(placementKey, recovered)
     }
-    return await saveReceipt(receipt)
+    // The order exists. Its payment state comes from the attempt.
+    const placed = await readAttempt(session, placementKey).catch(() => null)
+    return await settled({ receipt, state: placed?.receipt?.orderId === receipt.orderId ? placed.state : null }, placementKey)
   }
 
+  /**
+   * Look for a submission whose reply was lost: while the server is still
+   * writing it, look again; if it has not arrived, give it one grace period.
+   */
+  async function awaitAttempt(session: Awaited<ReturnType<typeof buyer>>, placementKey: string): Promise<CheckoutAttemptView | null> {
+    const started = Date.now()
+    let unseen = 0
+    for (;;) {
+      const view = await readAttempt(session, placementKey)
+      if (view && view.state !== 'created')
+        return view
+      if (!view && ++unseen > 1)
+        return null
+      await new Promise<void>(resolve => setTimeout(resolve, view ? PLACEMENT_POLL_MS : Math.max(0, PLACEMENT_ARRIVAL_GRACE_MS - (Date.now() - started))))
+    }
+  }
+
+  /** Where the placed checkout stands now, or null when there is none (or it is no longer this buyer's). */
+  async function status(): Promise<NativeAttemptStatus | null> {
+    const session = await buyer()
+    const { attempt } = await read()
+    if (!attempt)
+      return null
+    const view = await readAttempt(session, attempt.placementKey)
+    if (!view?.receipt || view.receipt.orderId !== attempt.orderId)
+      return null
+    return { receipt: view.receipt, state: view.state }
+  }
+
+  /** Tracking for this order has been opened: checkout no longer shows it. */
   async function acknowledgeTrackedReceipt(trackingToken: string): Promise<void> {
-    const { receipt } = await read()
-    if (receipt?.trackingToken !== trackingToken || !storage?.set)
-      return
-    // A newer receipt can arrive before this write settles. Mark only the
-    // order whose tracking screen was loaded: a newer one is not named here.
-    const checkoutKey = await key()
-    await storage.set(trackedKey(checkoutKey), String(receipt.orderId))
-    await noteSecureKey(host, trackedKey(checkoutKey), SECURE_LIFETIMES.basket)
-    if (typeof await storage.get(legacyTrackedKey(checkoutKey, receipt.orderId)) === 'string')
-      await forgetSecureKey(host, legacyTrackedKey(checkoutKey, receipt.orderId))
+    // A newer order can be placed before this write settles: only the
+    // attempt whose tracking was loaded is let go.
+    await update(stored => stored.attempt?.trackingToken === trackingToken ? { ...stored, attempt: null } : stored)
   }
 
   async function paymentBrowserPath(path: `/${string}`, orderId: number): Promise<`/${string}`> {
@@ -497,13 +596,15 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     return nativePaymentBrowserPath(path, ref)
   }
 
+  /** The group share's browser payment is settled and shown: Android need not restore it. */
   async function acknowledgeGroupPayment(code: string, uuid: string) {
-    await acknowledgeNativeGroupPayment(api.origin, host, await buyer(), code, uuid)
+    await forgetNativeBrowserCheckout(api.origin, host, await buyer(), record => record.shareUuid === uuid && record.path.endsWith('?group=' + code))
   }
 
+  /** The order's browser payment is settled and shown: Android need not restore it. */
   async function acknowledgeBrowserPayment(orderId: number): Promise<void> {
-    await acknowledgeNativeBrowserCheckout(api.origin, host, await buyer(), orderId)
+    await forgetNativeBrowserCheckout(api.origin, host, await buyer(), record => record.path.endsWith(`?receipt=${orderId}`))
   }
 
-  return { origin: api.origin, send, current, read, saveBasket, saveGroup, completeGroup, quote, reserveRescueBag, place, acknowledgeTrackedReceipt, paymentBrowserPath, groupPaymentBrowserPath, acknowledgeGroupPayment, acknowledgeBrowserPayment }
+  return { origin: api.origin, send, current, read, saveBasket, saveGroup, completeGroup, quote, reserveRescueBag, place, status, acknowledgeTrackedReceipt, paymentBrowserPath, groupPaymentBrowserPath, acknowledgeGroupPayment, acknowledgeBrowserPayment }
 }

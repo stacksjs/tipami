@@ -67,7 +67,7 @@ test('a failed guest security request leaves an unsent order editable and preser
     expect(nativePlacementFallback(unsent, null)).toBe('native.checkout.recovery_help')
     expect(calls).toEqual(['/api/csrf'])
     expect(bounded).toBe(true)
-    expect(await reopen().read()).toMatchObject({ basket, placement: null, receipt: null })
+    expect(await reopen().read()).toMatchObject({ basket, placement: null, attempt: null })
 
     securityAvailable = true
     await expect(reopen().place(draft, 2600)).rejects.toThrow('Lost response')
@@ -77,8 +77,8 @@ test('a failed guest security request leaves an unsent order editable and preser
     const uncertain = await reopen().place().catch(error => error)
     expect(uncertain).toMatchObject({ code: 'SECURE_SESSION_UNAVAILABLE', requestSent: false })
     expect(nativePlacementFallback(uncertain, await reopen().read())).toBe('native.checkout.recovery_help')
-    expect(calls).toEqual([`/api/orders/attempts/${attemptedKey}`, '/api/csrf'])
-    expect(await reopen().read()).toMatchObject({ basket, placement: { placementKey: attemptedKey }, receipt: null })
+    expect(calls).toEqual([`/api/checkout/attempts/${attemptedKey}`, '/api/csrf'])
+    expect(await reopen().read()).toMatchObject({ basket, placement: { placementKey: attemptedKey }, attempt: null })
   }
   finally {
     globalThis.fetch = originalFetch
@@ -143,8 +143,8 @@ test('checkout retries a failed secure session bootstrap without replacing an es
   }, hostFixture(), 'a-shop')
 
   await expect(checkout.read()).rejects.toThrow('Could not start the secure session')
-  expect(await checkout.read()).toEqual({ basket: [], placement: null, receipt: null })
-  expect(await checkout.read()).toEqual({ basket: [], placement: null, receipt: null })
+  expect(await checkout.read()).toEqual({ basket: [], placement: null, attempt: null })
+  expect(await checkout.read()).toEqual({ basket: [], placement: null, attempt: null })
   expect(attempts).toBe(2)
 })
 
@@ -165,23 +165,23 @@ test.each([true, false])('a lost wallet placement response preserves one order w
         committed = body as NativePlacement
         throw new Error('Connection closed before the receipt arrived')
       }
-      expect(path).toBe('/api/orders/attempts/' + committed?.placementKey)
+      expect(path).toBe('/api/checkout/attempts/' + committed?.placementKey)
       if (++lookups === 1 && !available)
         return { status: 503, ok: false, body: null }
-      return { status: 200, ok: true, body: { data: receipt } }
+      return { status: 200, ok: true, body: { data: { state: 'order_placed', receipt, failure: null } } }
     }),
   }
   const checkout = nativeCheckout(api, host, 'a-shop')
   if (available) {
-    expect(await checkout.place(reviewed, 2600)).toEqual(receipt)
+    expect(await checkout.place(reviewed, 2600)).toEqual({ receipt, state: 'order_placed' })
   }
   else {
     await expect(checkout.place(reviewed, 2600)).rejects.toThrow('Connection closed')
     const reopened = nativeCheckout(api, host, 'a-shop')
     expect((await reopened.read()).placement).toEqual(committed!)
-    expect(await reopened.place()).toEqual(receipt)
+    expect(await reopened.place()).toEqual({ receipt, state: 'order_placed' })
   }
-  expect(await checkout.read()).toEqual({ basket: [], placement: null, receipt })
+  expect(await checkout.read()).toEqual({ basket: [], placement: null, attempt: { placementKey: committed!.placementKey, orderId: 9, trackingToken: receipt.trackingToken } })
   expect(submissions).toBe(1)
   expect(lookups).toBe(available ? 1 : 2)
 })
@@ -190,22 +190,34 @@ test('opening tracking only retires the matching receipt when checkout has alrea
   const host = hostFixture()
   host.crypto.randomUUID = async () => crypto.randomUUID()
   let nextId = 10
+  const placed = new Map<string, NativeReceipt>()
   const api = {
     origin: 'https://tipami.example',
-    bindSession: bind(async () => {
-      const orderId = nextId++
-      const receipt = { orderId, trackingToken: `native-order-${orderId}`, fulfilment: 'delivery' } as NativeReceipt
-      return { status: 200, ok: true, body: { data: receipt } }
+    bindSession: bind(async (path, method, body) => {
+      if (method === 'POST') {
+        const orderId = nextId++
+        const receipt = { orderId, trackingToken: `native-order-${orderId}`, fulfilment: 'delivery' } as NativeReceipt
+        placed.set((body as NativePlacement).placementKey, receipt)
+        return { status: 201, ok: true, body: { data: receipt } }
+      }
+      const receipt = placed.get(path.split('/').pop()!)
+      return receipt
+        ? { status: 200, ok: true, body: { data: { state: 'payment_intent_created', receipt, failure: null } } }
+        : { status: 404, ok: false, body: null }
     }),
   }
   const earlier = nativeCheckout(api, host, 'a-shop')
   const first = await earlier.place(draft, 2600)
   const latest = nativeCheckout(api, host, 'a-shop')
   const second = await latest.place(draft, 2600)
+  expect(second).toEqual({ receipt: expect.objectContaining({ orderId: 11 }), state: 'payment_intent_created' })
 
-  await earlier.acknowledgeTrackedReceipt(first.trackingToken)
-  expect((await latest.read()).receipt).toEqual(second)
+  await earlier.acknowledgeTrackedReceipt(first.receipt.trackingToken)
+  expect((await latest.read()).attempt).toMatchObject({ orderId: 11, trackingToken: second.receipt.trackingToken })
+  expect(await latest.status()).toEqual(second)
 
+  // A slow acknowledgement of the second order and a third order placed
+  // meanwhile: each change is applied in turn, so the third survives.
   const markerWrite = Promise.withResolvers<void>()
   const acknowledge = Promise.withResolvers<void>()
   const set = host.secureStorage.set
@@ -215,14 +227,47 @@ test('opening tracking only retires the matching receipt when checkout has alrea
     await acknowledge.promise
     set(key, value)
   }
-  const handoff = latest.acknowledgeTrackedReceipt(second.trackingToken)
+  const handoff = latest.acknowledgeTrackedReceipt(second.receipt.trackingToken)
   await markerWrite.promise
-  const third = await latest.place(draft, 2600).finally(() => acknowledge.resolve())
+  const placing = latest.place(draft, 2600)
+  acknowledge.resolve()
+  const third = await placing
   await handoff
-  expect((await latest.read()).receipt).toEqual(third)
+  expect((await latest.read()).attempt).toMatchObject({ orderId: third.receipt.orderId })
 
-  await latest.acknowledgeTrackedReceipt(third.trackingToken)
-  expect((await latest.read()).receipt).toBeNull()
+  await latest.acknowledgeTrackedReceipt(third.receipt.trackingToken)
+  expect((await latest.read()).attempt).toBeNull()
+  expect(await latest.status()).toBeNull()
+})
+
+test('a lost reply is answered by the attempt: still being written, then placed or refused', async () => {
+  const host = hostFixture()
+  const receipt = { orderId: 12, trackingToken: 'lost-reply-order', fulfilment: 'delivery' } as NativeReceipt
+  const basket = [{ ...draft.lines[0]!, key: 'pizza', name: 'Pizza', labels: [], unitCents: 900 }]
+  let views: unknown[] = []
+  const requests: string[] = []
+  const api = {
+    origin: 'https://tipami.example',
+    bindSession: bind(async (path, method = 'GET') => {
+      requests.push(method + ' ' + path)
+      if (method === 'POST')
+        throw new Error('Connection closed before the receipt arrived')
+      return { status: 200, ok: true, body: { data: views.shift() } }
+    }),
+  }
+  const checkout = nativeCheckout(api, host, 'a-shop')
+  await checkout.saveBasket(basket)
+
+  views = [{ state: 'created', receipt: null, failure: null }, { state: 'succeeded', receipt, failure: null }]
+  expect(await checkout.place(draft, 2600)).toEqual({ receipt, state: 'succeeded' })
+  expect(requests).toHaveLength(3)
+  expect(await checkout.read()).toMatchObject({ basket: [], placement: null, attempt: { orderId: 12 } })
+
+  await checkout.acknowledgeTrackedReceipt(receipt.trackingToken)
+  await checkout.saveBasket(basket)
+  views = [{ state: 'failed', receipt: null, failure: { code: 'kitchen_paused', message: 'The kitchen paused orders.' } }]
+  await expect(checkout.place(draft, 2600)).rejects.toMatchObject({ message: 'The kitchen paused orders.', code: 'kitchen_paused' })
+  expect(await checkout.read()).toMatchObject({ basket, placement: null, attempt: null })
 })
 
 test('a conflicting order attempt survives reopening and checks the original receipt before another submission', async () => {
@@ -235,7 +280,7 @@ test('a conflicting order attempt survives reopening and checks the original rec
       requests.push(method + ' ' + path)
       return method === 'POST'
         ? { status: 409, ok: false, body: { code: 'order_attempt_conflict', message: 'Check the original order.' } }
-        : { status: 200, ok: true, body: { data: receipt } }
+        : { status: 200, ok: true, body: { data: { state: 'succeeded', receipt, failure: null } } }
     }),
   }
   const checkout = nativeCheckout(api, host, 'a-shop')
@@ -243,8 +288,8 @@ test('a conflicting order attempt survives reopening and checks the original rec
   const reopened = nativeCheckout(api, host, 'a-shop')
   const { placement } = await reopened.read()
   expect(placement).toMatchObject({ ...draft, expectedTotalCents: 2600 })
-  expect(await reopened.place()).toEqual(receipt)
-  expect(requests).toEqual(['POST /api/orders', 'GET /api/orders/attempts/' + placement?.placementKey])
+  expect(await reopened.place()).toEqual({ receipt, state: 'succeeded' })
+  expect(requests).toEqual(['POST /api/orders', 'GET /api/checkout/attempts/' + placement?.placementKey])
 })
 
 test('loads a fresh quote when the API rejects a changed total without losing the basket', async () => {
@@ -261,7 +306,7 @@ test('loads a fresh quote when the API rejects a changed total without losing th
   await checkout.saveBasket(basket)
 
   await expect(checkout.place(draft, 2600)).rejects.toThrow('Review the new total.')
-  expect(await checkout.read()).toEqual({ basket, placement: null, receipt: null })
+  expect(await checkout.read()).toEqual({ basket, placement: null, attempt: null })
   expect(await checkout.quote(draft)).toMatchObject(reviewed)
 })
 
@@ -297,7 +342,7 @@ test.each([true, false])('a previous checkout stays isolated when the buyer chan
   currentScope = 'session:second'
   await expect(first.place()).rejects.toThrow('Your session changed')
   const second = nativeCheckout(api, host, 'a-shop')
-  expect(await second.read()).toEqual({ basket: [], placement: null, receipt: null })
+  expect(await second.read()).toEqual({ basket: [], placement: null, attempt: null })
   expect(submissions).toBe(1)
   expect(lookups).toBe(duringSubmission ? 0 : 1)
   currentScope = 'session:first'

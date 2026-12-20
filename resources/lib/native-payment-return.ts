@@ -88,39 +88,18 @@ export function nativePaymentBrowserPath(path: `/${string}`, ref: string): `/${s
 }
 
 /**
- * One `:seen` key per buyer, naming the payment last acknowledged. A newer
- * checkout written meanwhile is not named, so it is still restored. An
- * earlier build wrote a key per payment (`:seen:<id>`), which only grew;
- * those are still honoured, and removed with their record.
+ * Let go of the browser payment Android would otherwise restore, once the
+ * screen it returns to has shown it. Only a record that `matches` goes: a
+ * newer payment written meanwhile names something else and is kept.
  */
-async function markSeen(host: NativeApiHost, key: string, payment: string): Promise<void> {
-  await host.secureStorage?.set?.(`${key}:seen`, payment)
-  await noteSecureKey(host, `${key}:seen`, SECURE_LIFETIMES.browserCheckout)
-}
-
-async function seen(host: NativeApiHost, key: string, payment: 'receipt' | 'share', id: string): Promise<boolean> {
-  return await host.secureStorage?.get(`${key}:seen`) === `${payment}:${id}`
-    || await host.secureStorage?.get(payment === 'receipt' ? `${key}:seen:${id}` : `${key}:seen:share:${id}`) === '1'
-}
-
-export async function acknowledgeNativeBrowserCheckout(origin: string, host: NativeApiHost, buyer: Buyer, orderId: number) {
+export async function forgetNativeBrowserCheckout(origin: string, host: NativeApiHost, buyer: Buyer, matches: (record: BrowserReturn) => boolean): Promise<void> {
   const key = checkoutKey(origin, buyer)
   const raw = await host.secureStorage?.get(key)
   if (typeof raw !== 'string')
     return
   const record: BrowserReturn | null = JSON.parse(raw)
-  if (record?.path.endsWith(`?receipt=${orderId}`) && await buyer.current())
-    await markSeen(host, key, `receipt:${orderId}`)
-}
-
-export async function acknowledgeNativeGroupPayment(origin: string, host: NativeApiHost, buyer: Buyer, code: string, uuid: string) {
-  const key = checkoutKey(origin, buyer)
-  const raw = await host.secureStorage?.get(key)
-  if (typeof raw !== 'string')
-    return
-  const record: BrowserReturn | null = JSON.parse(raw)
-  if (record?.shareUuid === uuid && record.path.endsWith('?group=' + code) && await buyer.current())
-    await markSeen(host, key, `share:${uuid}`)
+  if (record && matches(record) && await buyer.current() && await host.secureStorage?.get(key) === raw)
+    await forgetSecureKey(host, key)
 }
 
 async function confirmedGroupPayment(buyer: Buyer, code: string, slug: string, uuid: string) {
@@ -138,7 +117,22 @@ async function confirmedGroupPayment(buyer: Buyer, code: string, slug: string, u
   return verified.ok && verified.body?.data?.paid === true
 }
 
-/** Android can restore the original task without delivering the browser callback. */
+/** The placed checkout's attempt, from the receipt this device keeps for it. */
+async function confirmedOrderPayment(host: NativeApiHost, api: Pick<NativeApi, 'origin'>, buyer: Buyer, slug: string, orderId: number): Promise<boolean> {
+  const basket = await host.secureStorage?.get(nativeBasketKey(api.origin, buyer, slug))
+  const attempt = typeof basket === 'string' ? JSON.parse(basket)?.attempt : null
+  if (attempt?.orderId !== orderId || typeof attempt.placementKey !== 'string' || !/^[\da-f-]{36}$/i.test(attempt.placementKey))
+    return false
+  const result = await buyer.send(`/api/checkout/attempts/${attempt.placementKey}`, 'GET')
+  return result.ok && result.body?.data?.receipt?.orderId === orderId && result.body.data.state === 'succeeded'
+}
+
+/**
+ * Android can restore the original task without delivering the browser
+ * callback. A payment that went through while the app was away is opened on
+ * the screen it was made from, until that screen has shown it (which lets
+ * the record go: see forgetNativeBrowserCheckout).
+ */
 export function restoreNativeBrowserCheckout(host: NativeApiHost & {
   platform: string
   navigation: { open: (path: Destination) => unknown }
@@ -157,15 +151,12 @@ export function restoreNativeBrowserCheckout(host: NativeApiHost & {
       return
     const record: BrowserReturn | null = JSON.parse(raw)
     if (record && Number.isFinite(record.expiresAt) && record.expiresAt <= Date.now() && await host.secureStorage?.get(key) === raw) {
-      // With the markers an earlier build wrote for it.
-      const receipt = record.path?.match(/\?receipt=([1-9]\d*)$/)?.[1]
-      for (const marker of [receipt ? `${key}:seen:${receipt}` : '', record.shareUuid ? `${key}:seen:share:${record.shareUuid}` : ''].filter(Boolean))
-        await forgetSecureKey(host, marker)
       await forgetSecureKey(host, key)
       return
     }
     if (!record || !Number.isFinite(record.expiresAt) || record.expiresAt <= Date.now() || !await buyer.current() || disposed)
       return
+    const unchanged = async () => await host.secureStorage?.get(key) === raw && await buyer.current() && !disposed
     const group = record.path.match(/^\/places\/([\w%.-]+)\?group=([a-z0-9]{20,40})$/)
     if (group) {
       const slug = decodeURIComponent(group[1]!)
@@ -175,19 +166,14 @@ export function restoreNativeBrowserCheckout(host: NativeApiHost & {
         return
       const relevant = async () => {
         const basket = await host.secureStorage?.get(nativeBasketKey(api.origin, buyer, slug))
-        return typeof basket === 'string' && JSON.parse(basket)?.group?.code === code
-          && !await seen(host, key, 'share', uuid)
-          && await host.secureStorage?.get(key) === raw && await buyer.current() && !disposed
+        return typeof basket === 'string' && JSON.parse(basket)?.group?.code === code && await unchanged()
       }
       if (await relevant() && await confirmedGroupPayment(buyer, code, slug, uuid) && await relevant())
         await host.navigation.open(record.path)
       return
     }
-    const orderId = record.path.match(/^\/checkout\/[\w%.-]+\?receipt=([1-9]\d*)$/)?.[1]
-    if (!orderId || await seen(host, key, 'receipt', orderId))
-      return
-    const status = await buyer.send(`/api/payment/${orderId}/native`, 'POST')
-    if (status.ok && status.body?.data?.state === 'complete' && await host.secureStorage?.get(key) === raw && await buyer.current() && !disposed)
+    const receipt = record.path.match(/^\/checkout\/([\w%.-]+)\?receipt=([1-9]\d*)$/)
+    if (receipt && await confirmedOrderPayment(host, api, buyer, decodeURIComponent(receipt[1]!), Number(receipt[2])) && await unchanged())
       await host.navigation.open(record.path)
   }
   void restore().catch(() => {})

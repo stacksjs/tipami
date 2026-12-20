@@ -108,7 +108,7 @@ async function forward(request: IncomingMessage, reply: ServerResponse) {
   const body = chunks.length ? Buffer.concat(chunks) : undefined
   const placing = method === 'POST' && incoming.pathname === '/api/orders'
   const quoting = method === 'POST' && incoming.pathname === '/api/orders/quote'
-  const recovering = method === 'GET' && incoming.pathname.startsWith('/api/orders/attempts/')
+  const recovering = method === 'GET' && incoming.pathname.startsWith('/api/checkout/attempts/')
   const tracking = method === 'GET' && incoming.pathname.startsWith('/api/orders/track/')
   const readingHistory = method === 'GET' && incoming.pathname === '/api/orders/mine'
   const verifyingAddress = method === 'POST' && incoming.pathname === '/api/addresses/confirm'
@@ -119,7 +119,7 @@ async function forward(request: IncomingMessage, reply: ServerResponse) {
   if (placement)
     submissions.push(placement)
 
-  if (recovering && incoming.pathname === `/api/orders/attempts/${interrupted?.key}` && !blockedAutomaticRecovery) {
+  if (recovering && incoming.pathname === `/api/checkout/attempts/${interrupted?.key}` && !blockedAutomaticRecovery) {
     blockedAutomaticRecovery = true
     traffic.push({ action: 'recover', status: 503 })
     reply.writeHead(503).end()

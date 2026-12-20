@@ -153,7 +153,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
       return true
     },
     async observe(path: string, method: string, headers: Headers, response: Response) {
-      if (path.startsWith('/api/orders/attempts/') && headers.get('accept-language') === 'nl')
+      if (path.startsWith('/api/checkout/attempts/') && headers.get('accept-language') === 'nl')
         dutchRecoveryReads++
       const placing = method === 'POST' && path === '/api/orders'
       if (placing)
@@ -174,9 +174,9 @@ export async function prepareIosLocalization(database: Database, origin: string,
           return new Response(null, { status: 502 })
         }
       }
-      if (method === 'GET' && path.startsWith('/api/orders/attempts/') && headers.get('accept-language') === 'de') {
+      if (method === 'GET' && path.startsWith('/api/checkout/attempts/') && headers.get('accept-language') === 'de') {
         const { data } = await response.clone().json()
-        recoveredOrder = data.orderId
+        recoveredOrder = data.receipt?.orderId
       }
       if (method === 'GET' && path.startsWith('/api/orders/track/')) {
         const order = orders.find(order => path === '/api/orders/track/' + order.code)

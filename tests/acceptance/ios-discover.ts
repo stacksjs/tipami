@@ -226,7 +226,7 @@ const transportOptions = {
     const hostRead = groupOrder?.beginHostRead(incoming.pathname, request.method, startedAt, headers)
     headers.delete(GROUP_RESUME_TRACE_HEADER)
     const trackingRead = request.method === 'GET' && /^\/api\/orders\/track\/[^/]+$/.test(incoming.pathname)
-    const receiptRead = request.method === 'GET' && incoming.pathname.startsWith('/api/orders/attempts/')
+    const receiptRead = request.method === 'GET' && incoming.pathname.startsWith('/api/checkout/attempts/')
     const route = restaurantTrafficRoutes.get(`${request.method} ${incoming.pathname}`)
       ?? buyer?.historyRoute(incoming.pathname, headers)
       ?? (hostRead ? 'host-basket' : undefined)

@@ -8,7 +8,7 @@ import type { Menu } from '../../app/Actions/Order/menu'
 import type { CheckoutPromo } from '../../app/Actions/Merchant/promos'
 import type { OrderTimes } from '../../app/Actions/Order/order-times'
 import type { CheckoutQuotePricing } from '../../app/Actions/Order/place'
-import type { NativeBasketLine, NativeCheckoutExtras, NativeOrderDraft, NativeReceipt } from '../lib/native-checkout'
+import type { NativeAttemptStatus, NativeBasketLine, NativeCheckoutExtras, NativeOrderDraft, NativePayment, NativeReceipt } from '../lib/native-checkout'
 import { arrivalWindow, firstEstimateMinutes } from '@stacksjs/commerce/arrival'
 import { DEFAULT_PRIORITY_FEE_CENTS } from '@stacksjs/commerce/marketplace-pricing'
 import { parseMoneyTextToCents } from '@stacksjs/commerce/modifiers'
@@ -19,7 +19,7 @@ import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { nativeLocalizedPath } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
 import { readTabSecret, saveTabSecret, tabSecretHeaders } from '../functions/native-tab'
-import { checkoutExtraFields, nativeCheckout, nativePaymentFor, nativePlacementFallback, nativeTableCode, NO_CHECKOUT_EXTRAS, openReceiptTracking, payNativeOrder, tipForPercent } from '../lib/native-checkout'
+import { attemptPayment, checkoutExtraFields, nativeCheckout, nativePlacementFallback, nativeTableCode, NO_CHECKOUT_EXTRAS, openReceiptTracking, payNativeOrder, tipForPercent } from '../lib/native-checkout'
 import { clockLabel, orderDayLabel, orderSlotLabel, scheduledTimeLabel, timeWindowLabel } from '../../app/Shared/order-time'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
@@ -209,17 +209,25 @@ async function load() {
     const stored = await owner.read()
     if (!isCurrent(owner))
       return
-    if (paymentReturnOrder && String(stored.receipt?.orderId) !== paymentReturnOrder) {
+    if (paymentReturnOrder && String(stored.attempt?.orderId) !== paymentReturnOrder) {
       await craft.navigation.replace('/orders')
       return
     }
     basket.set(stored.basket)
     group.set(null)
-    receipt.set(stored.receipt)
+    receipt.set(null)
     paymentPending.set(Boolean(stored.placement))
-    if (stored.receipt) {
-      await checkReceiptPayment(owner, stored.receipt)
-      return
+    if (stored.attempt) {
+      // The server's attempt says where this order stands. One it no longer
+      // knows for this buyer is let go, and checkout opens as usual.
+      const placed = await owner.status()
+      if (!isCurrent(owner))
+        return
+      if (placed) {
+        showPlaced(owner, placed)
+        return
+      }
+      await owner.acknowledgeTrackedReceipt(stored.attempt.trackingToken)
     }
     if (stored.placement)
       return
@@ -773,14 +781,13 @@ async function place() {
   error.set('')
   const owner = checkout
   try {
-    const order = await owner.place(accepted()?.draft, pricing()?.totalCents)
+    const placed = await owner.place(accepted()?.draft, pricing()?.totalCents)
     if (!isCurrent(owner))
       return
-    receipt.set(order)
     basket.set([])
     group.set(null)
     paymentPending.set(false)
-    await checkReceiptPayment(owner, order)
+    showPlaced(owner, placed)
   }
   catch (cause) {
     if (!isCurrent(owner))
@@ -818,8 +825,9 @@ async function pay() {
           origin: owner.origin,
           send: owner.send,
           current: async () => await owner.current() && isCurrent(owner),
+          status: () => paymentNow(owner, order.orderId),
         }, { payments: nativePayments, browser: craft.browser }, order.orderId, copy.locale, path => owner.paymentBrowserPath(path, order.orderId))
-      : await nativePaymentFor(owner, order.orderId)
+      : await paymentNow(owner, order.orderId)
     if (isCurrent(owner)) {
       payment.set(status.state)
       if (status.state !== 'payment')
@@ -836,10 +844,28 @@ async function pay() {
   }
 }
 
+/** The placed order on the receipt card, with its payment as the attempt reports it. */
+function showPlaced(owner: typeof checkout, placed: NativeAttemptStatus) {
+  receipt.set(placed.receipt)
+  payment.set(placed.state ? attemptPayment(placed.state) : null)
+  if (!placed.state)
+    error.set('checkout.payment_retry_message')
+  else if (payment() !== 'payment')
+    void owner.acknowledgeBrowserPayment(placed.receipt.orderId).catch(() => {})
+}
+
+/** Where this order's payment stands, from its checkout attempt. */
+async function paymentNow(owner: typeof checkout, orderId: number): Promise<NativePayment> {
+  const placed = await owner.status()
+  if (!placed?.state || placed.receipt.orderId !== orderId)
+    throw new Error('checkout.payment_retry_message')
+  return { state: attemptPayment(placed.state) }
+}
+
 // Once a receipt exists, a failed payment lookup must never report a failed placement.
 async function checkReceiptPayment(owner: typeof checkout, order: NativeReceipt) {
   try {
-    const status = await nativePaymentFor(owner, order.orderId)
+    const status = await paymentNow(owner, order.orderId)
     if (!await owner.current() || !isCurrent(owner) || receipt()?.orderId !== order.orderId)
       return
     payment.set(status.state)
@@ -879,7 +905,7 @@ effect(() => {
   const schedule = () => paymentRechecks[paymentRecheckIndex]?.(() => { void refresh(orderId) })
 
   async function refresh(id: number) {
-    const status = await nativePaymentFor(owner, id).catch(() => null)
+    const status = await paymentNow(owner, id).catch(() => null)
     const current = await owner.current().catch(() => false)
     if (stopped || !current || !isCurrent(owner) || receipt()?.orderId !== id)
       return

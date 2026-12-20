@@ -14,7 +14,7 @@ import site from '../../config/site'
 import { SESSION_SNAPSHOT, createNativeApi } from '../../resources/functions/native-api'
 import { nativeCheckout } from '../../resources/lib/native-checkout'
 import { GROUP_LOAD_HEADER, parseGroupLoad } from '../../resources/lib/native-group-resume'
-import { acknowledgeNativeBrowserCheckout, rememberNativePaymentReturn, restoreNativeBrowserCheckout } from '../../resources/lib/native-payment-return'
+import { rememberNativePaymentReturn, restoreNativeBrowserCheckout } from '../../resources/lib/native-payment-return'
 import launchTipami from '../../resources/mobile-app'
 import { browserFallbackPage, mobileAppIcon, mobileFallbackPage, renderMobileAppIcon, renderMobileFallback, touchIcon } from '../../scripts/build-mobile-assets'
 
@@ -133,13 +133,14 @@ test('Android restores the current buyer’s verified browser payment after a co
   const values = new Map<string, string>()
   const opened: string[] = []
   const reads: string[] = []
-  let status = 'payment'
+  const placementKey = '7a1c0149-d2bf-4b2a-a409-2bb088c81116'
+  let state = 'payment_intent_created'
   const buyer = {
     scope: 'session:receipt-buyer',
     current: async () => true,
     async send(path: string, method?: string) {
       reads.push(`${method} ${path}`)
-      return { ok: true, status: 200, body: { data: { state: status } } }
+      return { ok: true, status: 200, body: { data: { state, receipt: { orderId: 7, trackingToken: 'restored-order' }, failure: null } } }
     },
   }
   const host = {
@@ -148,7 +149,7 @@ test('Android restores the current buyer’s verified browser payment after a co
     secureStorage: { get: key => values.get(key), set: (key, value) => values.set(key, value), delete: key => values.delete(key) },
     navigation: { open: (path: string) => { opened.push(path); return path } },
   } as NativeCraft
-  const api = { origin, bindExistingSession: async () => buyer }
+  const api = { origin, bindExistingSession: async () => buyer, bindSession: async () => buyer }
   await rememberNativePaymentReturn(origin, host, buyer, '/checkout/a-shop?receipt=7')
 
   async function launch() {
@@ -157,15 +158,19 @@ test('Android restores the current buyer’s verified browser payment after a co
     dispose()
   }
 
+  // No placed checkout on this device for that order: nothing to restore.
+  await launch()
+  expect(reads).toEqual([])
+  values.set(`tipami.checkout:${origin}:session:receipt-buyer:a-shop`, JSON.stringify({ basket: [], placement: null, attempt: { placementKey, orderId: 7, trackingToken: 'restored-order' } }))
   await launch()
   expect(opened).toEqual([])
-  status = 'complete'
+  state = 'succeeded'
   await launch()
   expect(opened).toEqual(['/checkout/a-shop?receipt=7'])
-  await acknowledgeNativeBrowserCheckout(origin, host, buyer, 7)
+  await nativeCheckout(api, host, 'a-shop').acknowledgeBrowserPayment(7)
   await launch()
   expect(opened).toEqual(['/checkout/a-shop?receipt=7'])
-  expect(reads).toEqual(['POST /api/payment/7/native', 'POST /api/payment/7/native'])
+  expect(reads).toEqual([`GET /api/checkout/attempts/${placementKey}`, `GET /api/checkout/attempts/${placementKey}`])
 })
 
 test('Android restores only the current guest’s confirmed split receipt after losing the callback', async () => {
@@ -877,6 +882,9 @@ test('native checkout asks for a ZIP code only in the market that verifies it', 
 describe('native buyer changes', () => {
   const origin = 'https://tipami.example.invalid'
   const sessionKey = `tipami.session:${origin}`
+  // A checkout placed earlier on this device: its key, and the order the server says it became.
+  const receiptAttemptKey = 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e'
+  const savedReceipt = { orderId: 7, trackingToken: 'same-paid-order', fulfilment: 'pickup', currency: 'usd', pricing: { totalCents: 600 } }
   let bundle: ReturnType<typeof compileNativeBundle> | undefined
 
   async function screens() {
@@ -2217,6 +2225,7 @@ describe('native buyer changes', () => {
     }])
     const quotes: { reward: boolean, credit: number }[] = []
     const placed: Record<string, unknown>[] = []
+    let placedReceipt: Record<string, unknown> | undefined
     let paymentChecks = 0
     const screen = mountNativeScreen(await screens(), 'Checkout', {
       appURL: origin,
@@ -2237,11 +2246,11 @@ describe('native buyer changes', () => {
           return { data: [] }
         if (path.endsWith('/order-times'))
           return { data: { state: 'open', days: [] } }
-        if (path === '/api/payment/7/native') {
+        if (path === '/api/checkout/attempts/11111111-2222-4333-8444-555555555555') {
           paymentChecks++
           if (interrupted && paymentChecks === 1)
             return { error: 'unavailable' }
-          return { data: { state: 'complete' } }
+          return { data: { state: 'succeeded', receipt: placedReceipt, failure: null } }
         }
 
         const body = JSON.parse(String(request.body))
@@ -2261,7 +2270,8 @@ describe('native buyer changes', () => {
         }
         expect(path).toBe('/api/orders')
         placed.push(body)
-        return { data: { orderId: 7, trackingToken: 'wallet-order', fulfilment: 'pickup', currency: 'usd', pricing } }
+        placedReceipt = { orderId: 7, trackingToken: 'wallet-order', fulfilment: 'pickup', currency: 'usd', pricing }
+        return { data: placedReceipt }
       },
     })
     const enabled = (label: string) => {
@@ -2326,7 +2336,7 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
-  test('a restored receipt retries only the payment check after an interruption', async () => {
+  test('a placed checkout reads its attempt again after an interruption', async () => {
     const requests: string[] = []
     const screen = mountNativeScreen(await screens(), 'Checkout', {
       appURL: origin,
@@ -2336,22 +2346,20 @@ describe('native buyer changes', () => {
         'tipami.visitor': 'nativepaymentfixture',
         [`tipami.session:${origin}`]: 'token:receipt-buyer',
         [`tipami.checkout:${origin}:session:receipt-buyer:a-shop`]: JSON.stringify({
-          basket: [], placement: null,
-          receipt: { orderId: 7, trackingToken: 'same-paid-order', fulfilment: 'pickup', currency: 'usd', pricing: { totalCents: 600 } },
+          basket: [], placement: null, attempt: { placementKey: receiptAttemptKey, orderId: 7, trackingToken: 'same-paid-order' },
         }),
       },
       api(path) {
         requests.push(path)
-        return requests.length === 1 ? { error: 'unavailable' } : { data: { state: 'complete' } }
+        return requests.length === 1 ? { error: 'unavailable' } : { data: { state: 'succeeded', receipt: savedReceipt, failure: null } }
       },
     })
     try {
-      await screen.waitFor(() => screen.byTestID('native-check-payment')?.props.disabled === false, 'saved receipt can retry')
-      expect(screen.texts()).toContain('Payment could not be verified. Try again.')
-      screen.press(screen.byTestID('native-check-payment')!)
-      await screen.waitFor(() => Boolean(visibleButton(screen, 'Track order')), 'verified receipt can be tracked')
-      expect(screen.texts()).not.toContain('Payment could not be verified. Try again.')
-      expect(requests).toEqual(['/api/payment/7/native', '/api/payment/7/native'])
+      await screen.waitFor(() => Boolean(screen.byTestID('native-checkout-retry')) && screen.byTestID('native-checkout-retry')!.style.display !== 'none', 'an unreadable attempt can be read again')
+      screen.press(screen.byTestID('native-checkout-retry')!)
+      await screen.waitFor(() => Boolean(visibleButton(screen, 'Track order')), 'the settled attempt can be tracked')
+      expect(screen.texts()).toContain('$6.00')
+      expect(requests).toEqual([`/api/checkout/attempts/${receiptAttemptKey}`, `/api/checkout/attempts/${receiptAttemptKey}`])
     }
     finally {
       screen.unmount()
@@ -2369,7 +2377,7 @@ describe('native buyer changes', () => {
     let checks = 0
     let paid = false
     let holdCheck = false
-    const settlement = Promise.withResolvers<{ data: { state: 'complete' } }>()
+    const settlement = Promise.withResolvers<{ data: { state: 'succeeded', receipt: typeof savedReceipt, failure: null } }>()
     const screen = mountNativeScreen(await screens(), 'Checkout', {
       appURL: origin,
       apiBase: origin,
@@ -2379,8 +2387,7 @@ describe('native buyer changes', () => {
         'tipami.visitor': visitor,
         [`tipami.session:${origin}`]: 'token:receipt-buyer',
         [receiptKey]: JSON.stringify({
-          basket: [], placement: null,
-          receipt: { orderId: 7, trackingToken: 'same-paid-order', fulfilment: 'pickup', currency: 'usd', pricing: { totalCents: 600 } },
+          basket: [], placement: null, attempt: { placementKey: receiptAttemptKey, orderId: 7, trackingToken: 'same-paid-order' },
         }),
       },
       globals: {
@@ -2410,11 +2417,15 @@ describe('native buyer changes', () => {
         }
       },
       api(path, request) {
-        expect([path, request.method]).toEqual(['/api/payment/7/native', 'POST'])
+        if (path === '/api/payment/7/native') {
+          expect(request.method).toBe('POST')
+          return { data: { state: 'payment', path: paymentPath } }
+        }
+        expect([path, request.method ?? 'GET']).toEqual([`/api/checkout/attempts/${receiptAttemptKey}`, 'GET'])
         checks++
         if (holdCheck)
           return settlement.promise
-        return { data: paid ? { state: 'complete' } : { state: 'payment', path: paymentPath } }
+        return { data: { state: paid ? 'succeeded' : 'payment_intent_created', receipt: savedReceipt, failure: null } }
       },
     })
     try {
@@ -2466,7 +2477,7 @@ describe('native buyer changes', () => {
       timers.get(-10_000)!()
       await screen.waitFor(() => checks === beforeLastCheck + 1, 'the last automatic check is in flight')
       screen.background()
-      settlement.resolve({ data: { state: 'complete' } })
+      settlement.resolve({ data: { state: 'succeeded', receipt: savedReceipt, failure: null } })
       await screen.settle()
       expect(visibleButton(screen, 'Track order')).toBeUndefined()
       holdCheck = false
@@ -2482,8 +2493,8 @@ describe('native buyer changes', () => {
       screen.press(visibleButton(screen, 'Track order')!)
       await screen.waitFor(() => screen.opened.includes('/track?code=same-paid-order&checkout=1'), 'Track order opens the original receipt')
       await screen.settle()
-      const marker = `${receiptKey}:tracked`
-      expect(screen.secureStorage[marker]).toBeUndefined()
+      const attemptOf = (stored: Record<string, string>) => JSON.parse(stored[receiptKey] ?? '{}').attempt
+      expect(attemptOf(screen.secureStorage)).toMatchObject({ orderId: 7 })
 
       let trackingAvailable = false
       const tracking = mountNativeScreen(await screens(), 'Track', {
@@ -2502,20 +2513,20 @@ describe('native buyer changes', () => {
       })
       try {
         await tracking.waitFor(() => Boolean(tracking.byTestID('native-track-retry')), 'the failed tracking request leaves a retry action')
-        expect(tracking.secureStorage[marker]).toBeUndefined()
+        expect(attemptOf(tracking.secureStorage)).toMatchObject({ orderId: 7 })
         trackingAvailable = true
         expectReadableAction(tracking.all(), tracking.byTestID('native-track-retry')!, 'Try again')
         tracking.press(tracking.byTestID('native-track-retry')!)
-        // One marker per checkout, naming the order: none per order any more.
-        await tracking.waitFor(() => tracking.secureStorage[marker] === '7', 'loading the matching order retires its checkout receipt')
-        expect(tracking.secureStorage[`${receiptKey}:tracked:7`]).toBeUndefined()
+        // Loading the order's tracking lets its checkout attempt go.
+        await tracking.waitFor(() => attemptOf(tracking.secureStorage) === null, 'loading the matching order retires its checkout receipt')
+        expect(tracking.secureStorage[`${receiptKey}:tracked`]).toBeUndefined()
       }
       finally {
         tracking.unmount()
       }
     }
     finally {
-      settlement.resolve({ data: { state: 'complete' } })
+      settlement.resolve({ data: { state: 'succeeded', receipt: savedReceipt, failure: null } })
       screen.unmount()
     }
   }, 30_000)
@@ -2552,15 +2563,16 @@ describe('native buyer changes', () => {
           return { data: [] }
         if (path.endsWith('/order-times'))
           return { data: { state: 'open', days: [] } }
-        if (path.startsWith('/api/payment/'))
-          return { data: { state: 'complete' } }
         const pricing = { subtotalCents: 900, totalCents: 900 }
+        const receipt = { orderId: 8, trackingToken: 'countdown-order', fulfilment: 'pickup', currency: 'usd', pricing }
+        if (path.startsWith('/api/checkout/attempts/'))
+          return { data: { state: 'succeeded', receipt, failure: null } }
         if (path === '/api/orders/quote') {
           quotes++
           return { data: pricing }
         }
         placed.push(JSON.parse(String(request.body)))
-        return { data: { orderId: 8, trackingToken: 'countdown-order', fulfilment: 'pickup', currency: 'usd', pricing } }
+        return { data: receipt }
       },
     })
     const shown = (id: string) => screen.byTestID(id)?.style.display !== 'none'
@@ -2649,8 +2661,8 @@ describe('native buyer changes', () => {
           return { data: [address] }
         if (path.endsWith('/order-times'))
           return { data: { state: 'open', days: [] } }
-        if (path === '/api/payment/8/native')
-          return { data: { state: 'complete' } }
+        if (path.startsWith('/api/checkout/attempts/'))
+          return { data: { state: 'succeeded', receipt: { orderId: 8, trackingToken: 'tip-fixture-order', fulfilment: 'delivery', currency: 'usd', pricing: { totalCents: 3049 } }, failure: null } }
         if (path.endsWith('/promos'))
           return { data: [{ id: 3, code: 'SAVE10', type: 'percentage', value: 10, minimumCents: 1500, maxCents: null, endsOn: '2026-12-31' }] }
         const body = JSON.parse(String(request.body))
@@ -2793,8 +2805,8 @@ describe('native buyer changes', () => {
           return { data: { state: 'open', days: [] } }
         if (path.endsWith('/promos'))
           return { data: [] }
-        if (path === '/api/payment/9/native')
-          return { data: { state: 'complete' } }
+        if (path.startsWith('/api/checkout/attempts/'))
+          return { data: { state: 'succeeded', receipt: { orderId: 9, trackingToken: 'tip-fixture-pins', fulfilment: 'delivery', currency: 'usd', pricing: { totalCents: 1300 } }, failure: null } }
         const body = JSON.parse(String(request.body))
         if (path === '/api/orders') {
           placed.push(body)
@@ -6172,16 +6184,12 @@ describe('native group orders', () => {
     const api = createNativeApi({ secureStorage }, origin)
     await api.saveToken('established-buyer-token')
     const buyer = await api.bindSession()
+    const receipt = { orderId: 77, trackingToken: 'nl-pickup-receipt-token', fulfilment: 'pickup', currency: 'eur', pricing: { totalCents: 759 } }
+    const placementKey = 'c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f'
     stored[`tipami.checkout:${origin}:${buyer.scope}:a-shop`] = JSON.stringify({
       basket: [],
       placement: null,
-      receipt: {
-        orderId: 77,
-        trackingToken: 'nl-pickup-receipt-token',
-        fulfilment: 'pickup',
-        currency: 'eur',
-        pricing: { totalCents: 759 },
-      },
+      attempt: { placementKey, orderId: 77, trackingToken: receipt.trackingToken },
     })
 
     let orderSubmissions = 0
@@ -6215,8 +6223,8 @@ describe('native group orders', () => {
       api(path, request) {
         if (path === '/api/orders' && request.method === 'POST')
           orderSubmissions++
-        if (path === '/api/payment/77/native')
-          return { data: { state: 'complete' } }
+        if (path === `/api/checkout/attempts/${placementKey}`)
+          return { data: { state: 'succeeded', receipt, failure: null } }
         return { data: [] }
       },
     })
