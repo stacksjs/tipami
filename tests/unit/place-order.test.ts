@@ -9,7 +9,7 @@ import { PRIORITY_FEE_CENTS } from '../../app/Actions/Order/pricing'
 import { placeOrder, previewOrder } from '../../app/Actions/Order/place'
 import { businessBySlug } from '../../app/Actions/Business/search'
 import { menuFor } from '../../app/Actions/Order/menu'
-import { orderSchedule } from '../../app/Actions/Order/order-times'
+import { availableOrderTimes, orderSchedule, orderScheduleFor } from '../../app/Actions/Order/order-times'
 import { updateHours } from '../../app/Actions/Merchant/hours'
 import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
 import { updateFulfilment } from '../../app/Actions/Merchant/manage'
@@ -883,6 +883,21 @@ describe('orders at a recorded business schedule', () => {
       .toMatchObject({ ok: true, scheduledFor: dinner.toISOString() })
     assertDatabaseHas('orders', { business_id: businessId, scheduled_for: dinner.toISOString() })
     assertDatabaseCount('orders', 3)
+  })
+
+  test('offers exactly the slots placement accepts while the kitchen is busy', async () => {
+    const { businessId, productId } = seedShop({ prep_time_minutes: 20, busy_prep_bump_minutes: 30 })
+    database.seed('business_hours', [{ uuid: crypto.randomUUID(), business_id: businessId, day_of_week: 4, opens_at: 480, closes_at: 1320, is_closed: 0 }])
+    const now = new Date('2026-03-05T19:00:00Z')
+    const schedule = await orderScheduleFor('a-shop')
+    expect(schedule?.prepMinutes).toBe(50)
+
+    const [earliest] = availableOrderTimes(schedule!, now).days[0]!.slots
+    expect(earliest).toBe('2026-03-05T20:00:00.000Z')
+    const input = order({}, [{ productId, quantity: 1 }])
+    expect(await placeOrder({ ...input, scheduledFor: earliest }, now)).toMatchObject({ ok: true, scheduledFor: earliest })
+    expect(await placeOrder({ ...input, scheduledFor: '2026-03-05T19:30:00.000Z' }, now))
+      .toMatchObject({ ok: false, code: 'order_time_unavailable' })
   })
 
   test('reads new overnight edits identically for the listing and checkout', async () => {

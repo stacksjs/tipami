@@ -23,7 +23,7 @@ import { MIN_STRIPE_CHARGE_CENTS, sandboxKeys } from '../Payment/sandbox'
 import { customerForBuyer, customerIdsForBuyer, isVisitorToken } from '../Visitor/identity'
 import { orderLedgerShares } from './ledger-shares'
 import { menuAvailability } from './menu-availability'
-import { ADVANCE_BOOKING_DAYS, isOrderTimeAvailable, MINUTE_MS, orderSchedule, preparationMinutes, sepaAdvanceBookingEnabled } from './order-times'
+import { ADVANCE_BOOKING_DAYS, isOrderTimeAvailable, kitchenPrepMinutes, MINUTE_MS, orderSchedule, sepaAdvanceBookingEnabled } from './order-times'
 import { lineQuantity, MAX_LINE_QUANTITY } from './order-limits'
 import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlacementAttempt } from './placement-attempt'
 import type { Promo } from './promo'
@@ -491,11 +491,6 @@ function groupQuote(input: PlaceOrderInput, prepared: PreparedOrder) {
   return { ok: true as const, groupMembers, pricing, currency, inclusiveTax, checkout, items, placeBy }
 }
 
-function kitchenPrepMinutes(business: Record<string, unknown>) {
-  const bump = Math.max(0, Number(business.busy_prep_bump_minutes ?? 0) || 0)
-  return preparationMinutes(preparationMinutes(business.prep_time_minutes) + bump)
-}
-
 /** One validation and pricing path for the checkout preview and the saved order. */
 async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: Date, includeLoyaltyReward = false, settlement?: GroupSettlement): Promise<PreparedOrder | RejectedOrder> {
   const business = await db.selectFrom('businesses')
@@ -937,8 +932,5 @@ async function writeLedger(
 
 /** Prep time plus a rough ride, so the first estimate is not a lie by omission. */
 function readyInMinutes(business: Record<string, unknown>, pricing: ReturnType<typeof priceOrder>): number {
-  const busyBump = Math.max(0, Number(business.busy_prep_bump_minutes ?? 0) || 0)
-  const prep = preparationMinutes(business.prep_time_minutes) + busyBump
-
-  return firstEstimateMinutes(prep, pricing.deliveryFeeCents > 0 ? 'delivery' : 'pickup', pricing.priorityFeeCents > 0 ? 'priority' : 'standard')
+  return firstEstimateMinutes(kitchenPrepMinutes(business), pricing.deliveryFeeCents > 0 ? 'delivery' : 'pickup', pricing.priorityFeeCents > 0 ? 'priority' : 'standard')
 }

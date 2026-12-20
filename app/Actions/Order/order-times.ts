@@ -121,6 +121,19 @@ export function preparationMinutes(value: unknown): number {
   return Number.isFinite(minutes) ? Math.max(0, Math.min(600, Math.ceil(minutes))) : 20
 }
 
+/**
+ * How long the kitchen needs right now: its usual prep time plus the bump it
+ * set while busy.
+ *
+ * The one reading of a busy kitchen for the times checkout offers, the times
+ * placement accepts and the first estimate, so a slot that is offered is a
+ * slot that is accepted.
+ */
+export function kitchenPrepMinutes(business: { prep_time_minutes?: unknown, busy_prep_bump_minutes?: unknown }): number {
+  const bump = Math.max(0, Number(business.busy_prep_bump_minutes ?? 0) || 0)
+  return preparationMinutes(preparationMinutes(business.prep_time_minutes) + bump)
+}
+
 /** Times sent by checkout are concrete UTC instants, including on a DST fold. */
 function requestedTime(value: string): Date | null {
   const timestamp = new Date(value)
@@ -181,14 +194,14 @@ export async function orderScheduleFor(slug: string): Promise<OrderSchedule | nu
     .where('businesses.slug', '=', slug)
     .where('businesses.deleted_at', 'is', null)
     .where('businesses.is_partner', '=', 1)
-    .select(['businesses.id', 'businesses.prep_time_minutes', 'businesses.offers_pickup', 'businesses.offers_delivery', 'markets.timezone', 'markets.currency', 'markets.orders_paused'])
+    .select(['businesses.id', 'businesses.prep_time_minutes', 'businesses.busy_prep_bump_minutes', 'businesses.offers_pickup', 'businesses.offers_delivery', 'markets.timezone', 'markets.currency', 'markets.orders_paused'])
     .executeTakeFirst()
 
   if (!business || Number(business.orders_paused) === 1 || (!Number(business.offers_pickup) && !Number(business.offers_delivery)))
     return null
 
   const maxBookingDays = sepaAdvanceBookingEnabled(business.currency) ? ADVANCE_BOOKING_DAYS : undefined
-  return await orderSchedule(Number(business.id), business.timezone, business.prep_time_minutes, maxBookingDays)
+  return await orderSchedule(Number(business.id), business.timezone, kitchenPrepMinutes(business), maxBookingDays)
 }
 
 export async function orderTimesFor(slug: string): Promise<OrderTimes | null> {
