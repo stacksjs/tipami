@@ -4,7 +4,9 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
 import { allocateOrderIssue, parseAffectedItems } from './issue-allocation'
 import { enqueueIssueRefund, supportRefundSettlementReview } from './issue-refund'
-import { orderPaymentSettled } from './settled-payment'
+import { orderInstant } from './arrival-window'
+import { linkedBuyerCustomers } from './buyer-identity'
+import { orderPaymentSettled, settledOrderPayment } from './settled-payment'
 import type { OrderIssueReimbursementRecord, ReimbursementMethod } from './support-refund-settlement'
 
 export type OrderIssueCategory
@@ -138,6 +140,78 @@ function shapeIssue(row: Record<string, unknown>): OrderIssueRecord {
 
 type IssueReportError = { ok: false, status: 403 | 404 | 409 | 422, reason: string }
 
+/** A claim at or above this goes to a person, whatever the buyer's history: instant money that size is what farming is for. */
+export const ISSUE_HIGH_VALUE_CENTS = 5000
+
+/** How long past its promised time an order still on the road may be reported as never delivered. */
+export const NEVER_DELIVERED_GRACE_MINUTES = 45
+
+/** Why a claim waits for a person instead of being paid now. Stored on `order_issues.review_reason`. */
+export type IssueReviewReason
+  = | 'claim_risk'
+    | 'high_value_claim'
+    | 'new_buyer'
+    | 'delivery_proof'
+    | 'delivery_overdue'
+    | 'dine_in_refund'
+
+/**
+ * The self-serve policy: which claims are paid at once and which wait.
+ *
+ * Instant money, as a card refund or as wallet credit, is only for a buyer the
+ * marketplace already knows (an earlier paid order delivered), for a claim
+ * below the high-value line that the risk score lets through. Everything the
+ * score would only allow as credit goes to a person too: credit is money, and
+ * an instant credit is as farmable as an instant refund.
+ */
+export function issueReviewReason(claim: {
+  decision: 'auto_approve' | 'credit_only' | 'manual_review'
+  requestedCents: number
+  priorCompletedOrders: number
+  deliveryReview: 'delivery_proof' | 'delivery_overdue' | null
+  dineIn: boolean
+}): IssueReviewReason | null {
+  if (claim.deliveryReview)
+    return claim.deliveryReview
+  if (claim.requestedCents >= ISSUE_HIGH_VALUE_CENTS)
+    return 'high_value_claim'
+  if (claim.decision !== 'auto_approve')
+    return 'claim_risk'
+  if (claim.priorCompletedOrders < 1)
+    return 'new_buyer'
+  // A table's card payments are refunded share by share from the tab, never
+  // by the order refund queue, so a dine-in refund request is decided by hand.
+  if (claim.dineIn)
+    return 'dine_in_refund'
+  return null
+}
+
+/**
+ * Whether a never-delivered claim can be made now, and whether it needs a person.
+ *
+ * Allowed once the order is marked delivered, or once an order still on the
+ * road is well past its promised time. A courier's PIN-checked handover or
+ * drop-off photo is evidence the food arrived, so a claim against it is
+ * reviewed rather than paid; so is one against an order still on the road.
+ */
+async function neverDeliveredClaim(order: Record<string, unknown>, now = Date.now()): Promise<
+  { ok: true, review: 'delivery_proof' | 'delivery_overdue' | null } | { ok: false, refusal: IssueReportError }
+> {
+  if (order.status !== 'DELIVERED') {
+    const promised = orderInstant(order.scheduled_for)
+      ?? ((orderInstant(order.created_at) ?? now) + Math.max(0, Number(order.estimated_delivery_time ?? 0) || 0) * 60_000)
+    if (now < promised + NEVER_DELIVERED_GRACE_MINUTES * 60_000)
+      return { ok: false, refusal: { ok: false, status: 409, reason: 'An order still on its way can be reported as never delivered once it is well past its delivery time.' } }
+    return { ok: true, review: 'delivery_overdue' }
+  }
+
+  if (String(order.dropoff_pin_code ?? '').trim())
+    return { ok: true, review: 'delivery_proof' }
+  const photo = await db.selectFrom('order_photos').where('order_id', '=', Number(order.id))
+    .where('kind', '=', 'dropoff').where('uploader', '=', 'courier').select('id').executeTakeFirst()
+  return { ok: true, review: photo ? 'delivery_proof' : null }
+}
+
 export async function reportOrderIssue(
   trackingToken: string,
   buyer: { visitorToken: unknown, userId: number | null },
@@ -191,11 +265,14 @@ async function writeOrderIssue(
   const orderId = Number(order.id)
   const customerId = Number(order.customer_id)
 
-  // Block self-serve credits/refunds on unpaid dine-in tabs or unpaid card-checkout orders.
-  const orderType = String(order.order_type ?? '')
-  const requiresCheckoutPayment = Number(order.requires_checkout_payment ?? 0) === 1
-  if ((orderType === 'DINE_IN' || requiresCheckoutPayment) && !await orderPaymentSettled(orderId))
+  // Money goes back only after money came in: a card or bank payment the
+  // provider confirmed, credit captured for the whole total, or a paid tab.
+  if (!await orderPaymentSettled(orderId))
     return { ok: false, status: 409, reason: 'Issues and credits can only be claimed after the order has been paid.' }
+
+  const delivery = input.category === 'never_delivered' ? await neverDeliveredClaim(order) : null
+  if (delivery && !delivery.ok)
+    return delivery.refusal
 
   const items = await db.selectFrom('order_items')
     .where('order_id', '=', orderId)
@@ -223,27 +300,39 @@ async function writeOrderIssue(
 
   const { requestedCents, taxRefundCents, feeRefundCents, affectedItems } = allocation
 
-  // Buyer claim history for automated trust/abuse scoring
+  // Claim history across the buyer's identity, not this one customer row: a
+  // fresh browser token makes a fresh row, so per-row counts never add up.
+  const identity = await linkedBuyerCustomers(customerIds)
+  const marks = identity.map(() => '?').join(',')
   const [historyRow] = await db.unsafe(`
     SELECT
-      (SELECT COUNT(*) FROM orders WHERE customer_id IN (${customerIds.map(() => '?').join(',')}) AND status = 'DELIVERED') AS completed_orders,
-      (SELECT COUNT(*) FROM order_issues WHERE customer_id IN (${customerIds.map(() => '?').join(',')}) AND created_at >= datetime('now', '-30 days')) AS recent_30d,
-      (SELECT COUNT(*) FROM order_issues WHERE customer_id IN (${customerIds.map(() => '?').join(',')})) AS lifetime_issues
-  `, [...customerIds, ...customerIds, ...customerIds]).execute() as Array<{ completed_orders: number, recent_30d: number, lifetime_issues: number }>
+      (SELECT COUNT(*) FROM orders WHERE customer_id IN (${marks}) AND status = 'DELIVERED' AND id <> ?
+        AND ${settledOrderPayment}) AS completed_orders,
+      (SELECT COUNT(*) FROM order_issues WHERE customer_id IN (${marks}) AND created_at >= datetime('now', '-30 days')) AS recent_30d,
+      (SELECT COUNT(*) FROM order_issues WHERE customer_id IN (${marks})) AS lifetime_issues
+  `, [...identity, orderId, ...identity, ...identity]).execute() as Array<{ completed_orders: number, recent_30d: number, lifetime_issues: number }>
 
+  const completedOrders = Number(historyRow?.completed_orders ?? 0)
   const risk = evaluateRisk({
-    completedOrders: Number(historyRow?.completed_orders ?? 0),
+    completedOrders,
     recentIssues30d: Number(historyRow?.recent_30d ?? 0),
     lifetimeIssues: Number(historyRow?.lifetime_issues ?? 0),
     requestedCents,
   })
+  const reviewReason = issueReviewReason({
+    decision: risk.decision,
+    requestedCents,
+    priorCompletedOrders: completedOrders,
+    deliveryReview: delivery?.ok ? delivery.review : null,
+    dineIn: String(order.order_type) === 'DINE_IN' && !input.preferCredit,
+  })
 
   const faultParty = faultPartyFor(input.category)
-  const resolutionType: OrderIssueRecord['resolutionType'] = risk.decision === 'manual_review'
+  const resolutionType: OrderIssueRecord['resolutionType'] = reviewReason
     ? 'pending_review'
-    : (risk.decision === 'credit_only' || input.preferCredit)
-        ? 'credit'
-        : 'refund'
+    : input.preferCredit
+      ? 'credit'
+      : 'refund'
   const status = resolutionType === 'pending_review'
     ? 'needs_review'
     : resolutionType === 'credit'
@@ -269,6 +358,7 @@ async function writeOrderIssue(
     resolution_type: resolutionType,
     risk_score: risk.score,
     status,
+    review_reason: reviewReason,
     resolved_at: resolutionType === 'credit' ? new Date().toISOString() : null,
   } as never).returning('id').executeTakeFirstOrThrow()
 
@@ -446,6 +536,8 @@ export async function decideAdminOrderIssue(
     const order = await db.selectFrom('orders').where('id', '=', Number(row.order_id)).select(['currency', 'status']).executeTakeFirst()
     if (!order || (decision !== 'reject' && ['CANCELLED', 'REFUNDED'].includes(String(order.status))))
       return { ok: false as const, reason: 'The order is closed for this decision.' }
+    if (decision !== 'reject' && !await orderPaymentSettled(Number(row.order_id)))
+      return { ok: false as const, status: 409 as const, reason: 'The order was never paid, so nothing can be refunded or credited.' }
     if (decision === 'approve_refund' && await supportRefundSettlementReview(Number(row.order_id)))
       return { ok: false, status: 409, reason: 'Resolve the earlier card refund before approving another refund.' }
 

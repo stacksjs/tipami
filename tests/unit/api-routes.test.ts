@@ -3419,6 +3419,9 @@ describe('what a signed-in stranger still may not do', () => {
       order_type: 'PICKUP', total_amount: 1100, currency: 'EUR', tracking_token: 'order-support-fixture',
     }])
     const [itemId] = database.seed('order_items', [{ order_id: orderId, product_name: 'Soup', price: 500, quantity: 2 }])
+    // Support only approves money back on an order that was paid for.
+    database.seed('payments', [{ uuid: crypto.randomUUID(), order_id: orderId, customer_id: customerId, amount: 1100, currency: 'EUR',
+      transaction_id: 'pi_orderSupportFixture', payment_provider: 'stripe', method: 'creditCard', status: 'succeeded' }])
     const legacyRefund = crypto.randomUUID()
     const issue = (status: string, resolutionType: string, uuid = crypto.randomUUID()) => ({
       uuid, order_id: orderId, customer_id: customerId, status, category: 'missing_item', resolution_type: resolutionType,
@@ -3578,6 +3581,8 @@ describe('what a signed-in stranger still may not do', () => {
       uuid: crypto.randomUUID(), tracking_token, business_id: businessId, customer_id: customerId,
       status: 'DELIVERED', order_type: 'PICKUP', total_amount: 1100, currency: 'EUR',
     })))
+    database.seed('payments', [orderId, otherOrderId].map(order_id => ({ uuid: crypto.randomUUID(), order_id, customer_id: customerId,
+      amount: 1100, currency: 'EUR', transaction_id: `pi_settlement${order_id}`, payment_provider: 'stripe', method: 'creditCard', status: 'succeeded' })))
     const issue = {
       order_id: orderId, customer_id: customerId, category: 'missing_item', resolution_type: 'pending_review',
       requested_cents: 550, affected_items_json: '[]',

@@ -619,6 +619,22 @@ export function paymentNotice(): { configured: boolean, sandbox: boolean, messag
   }
 }
 
+/**
+ * The provider's fingerprint of the card or bank account behind an intent.
+ *
+ * Stripe gives every card number and IBAN one fingerprint, whichever customer
+ * or account used it, so a buyer who signs up again with a fresh browser is
+ * still recognisable by what they paid with. Read only from an intent whose
+ * payment method was expanded (`retrieve` does); a bare id carries none.
+ */
+export function paymentInstrumentFingerprint(intent: Pick<CheckoutIntent, 'payment_method'>): string | null {
+  const method = intent.payment_method
+  if (!method || typeof method === 'string')
+    return null
+  const fingerprint = method.card?.fingerprint ?? method.sepa_debit?.fingerprint ?? null
+  return typeof fingerprint === 'string' && fingerprint ? fingerprint.slice(0, 64) : null
+}
+
 /** Called inside the transaction that reconciles the provider's response. */
 async function savePayment(
   order: CheckoutOrder,
@@ -648,6 +664,7 @@ async function savePayment(
       status = 'succeeded'
   }
 
+  const fingerprint = paymentInstrumentFingerprint(intent)
   if (existing) {
     // An older provider response can arrive after the payment settled.
     // An uncaptured processing bank debit (SEPA) can also fail back to requires_payment_method.
@@ -658,7 +675,8 @@ async function savePayment(
       || (status === 'pending' && existing.status !== 'pending' && !failedProcessing))
       return existing.status
 
-    await db.updateTable('payments').set({ status, provider_captured_at: capturedAt }).where('id', '=', existing.id).execute()
+    await db.updateTable('payments').set({ status, provider_captured_at: capturedAt, ...(fingerprint ? { payment_fingerprint: fingerprint } : {}) })
+      .where('id', '=', existing.id).execute()
   }
   else {
     await db.insertInto('payments').values({
@@ -672,6 +690,7 @@ async function savePayment(
       payment_provider: 'stripe',
       transaction_id: intent.id,
       provider_captured_at: capturedAt,
+      payment_fingerprint: fingerprint,
       reference_number: '',
       notes: stripePaymentNote(),
     } as never).execute()

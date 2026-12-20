@@ -222,9 +222,8 @@ export async function respondToSubstitution(
       }
     }
 
-    const orderType = String(currentOrder.order_type ?? '')
-    const requiresCheckout = Number(currentOrder.requires_checkout_payment ?? 0) === 1
-    const isUnpaid = (orderType === 'DINE_IN' || requiresCheckout) && !await orderPaymentSettled(order.id)
+    // An unpaid order is repriced; only one the buyer paid for earns credit back.
+    const isUnpaid = !await orderPaymentSettled(order.id)
 
     let creditIssuedCents = 0
     if (deltaRefundCents > 0) {

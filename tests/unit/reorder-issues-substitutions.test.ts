@@ -10,10 +10,19 @@ import { buyerKitchenThread, merchantKitchenThread, sendBuyerKitchenMessage, sen
 import { buildReorderCart, recentReorderShortcuts } from '../../app/Actions/Order/reorder'
 import { orderSubstitutionsFor, proposeSubstitution, respondToSubstitution } from '../../app/Actions/Order/substitutions'
 import { prepareNativePaymentSheet } from '../../app/Actions/Payment/native-wallet'
+import { paymentInstrumentFingerprint } from '../../app/Actions/Payment/checkout'
 import { customerForVisitor } from '../../app/Actions/Visitor/identity'
 import { assertDatabaseHas, assertDatabaseMissing, factory, refreshDatabase } from '../support/database'
 
 const database = refreshDatabase()
+
+function seedCardPayment(orderId: number, customerId: number, amount: number, fingerprint: string | null = null) {
+  database.seed('payments', [{
+    uuid: crypto.randomUUID(), order_id: orderId, customer_id: customerId, amount, currency: 'usd',
+    transaction_id: `pi_seed${crypto.randomUUID().replace(/-/g, '')}`, payment_provider: 'stripe', method: 'creditCard',
+    status: 'succeeded', payment_fingerprint: fingerprint,
+  }])
+}
 
 async function seedBuyerOrder(opts: {
   status?: string
@@ -105,10 +114,21 @@ async function seedBuyerOrder(opts: {
     discount_amount: discount,
     currency: 'usd',
     tracking_token: trackingToken,
-    delivery_address: '120 Ocean Ave',
+    delivery_address: opts.deliveryAddress ?? `${Math.floor(Math.random() * 90_000) + 100} Ocean Ave`,
     table_id: tableId,
     tab_id: tabId,
   }])
+  if (opts.paid ?? true)
+    seedCardPayment(orderId!, customerId, total)
+  if (opts.established ?? true) {
+    const [earlier] = database.seed('orders', [{
+      uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, status: 'DELIVERED', order_type: 'PICKUP',
+      subtotal_cents: 1000, tax_amount: 0, delivery_fee: 0, service_fee_cents: 0, tip_amount: 0, total_amount: 1000,
+      currency: 'usd', tracking_token: crypto.randomUUID().replace(/-/g, '').slice(0, 24), delivery_address: '',
+      created_at: '2026-01-05 18:00:00',
+    }])
+    seedCardPayment(earlier!, customerId, 1000)
+  }
 
   const [itemA, itemOut] = database.seed('order_items', [
     {
@@ -165,7 +185,7 @@ describe('one-tap reorder', () => {
   })
 
   test('lists recent delivered orders for quick reorder shortcuts', async () => {
-    const seeded = await seedBuyerOrder({ status: 'DELIVERED' })
+    const seeded = await seedBuyerOrder({ status: 'DELIVERED', established: false })
     const shortcuts = await recentReorderShortcuts(seeded.buyer)
 
     expect(shortcuts).toHaveLength(1)
@@ -186,7 +206,7 @@ describe('self-serve partial refunds and issue resolution', () => {
   const refundAmount = 1737
 
   async function reportPaidIssue(walletCents = 0) {
-    const order = await seedBuyerOrder({ status: 'SHIPPED', subtotalCents: 3000, taxCents: 300 })
+    const order = await seedBuyerOrder({ status: 'SHIPPED', subtotalCents: 3000, taxCents: 300, paid: false })
     if (walletCents) {
       await db.updateTable('orders').set({ checkout_wallet_cents: walletCents }).where('id', '=', order.orderId).execute()
       const scoped = Math.min(400, walletCents)
@@ -820,6 +840,128 @@ describe('self-serve partial refunds and issue resolution', () => {
   })
 })
 
+describe('self-serve claims cannot be farmed', () => {
+  const missingRamen = (seeded: { itemA: number }, extra: Partial<Parameters<typeof reportOrderIssue>[2]> = {}) => ({
+    category: 'missing_item' as const, affectedItems: [{ orderItemId: seeded.itemA, quantity: 1 }], ...extra,
+  })
+  function seedRecentClaims(orderId: number, customerId: number, count: number) {
+    for (let i = 0; i < count; i++) {
+      database.seed('order_issues', [{ uuid: crypto.randomUUID(), order_id: orderId, customer_id: customerId, category: 'cold_or_late',
+        requested_cents: 100, approved_cents: 100, status: 'credit_issued', resolution_type: 'credit', fault_party: 'platform' }])
+    }
+  }
+
+  test('never refunds or credits an order nobody paid for', async () => {
+    const seeded = await seedBuyerOrder({ paid: false })
+    expect(await reportOrderIssue(seeded.trackingToken, seeded.buyer, missingRamen(seeded, { preferCredit: true })))
+      .toMatchObject({ ok: false, status: 409 })
+    assertDatabaseMissing('order_issues', { order_id: seeded.orderId })
+    assertDatabaseMissing('store_credits', { order_id: seeded.orderId })
+
+    database.connection().query(`UPDATE orders SET status = 'PROCESSING' WHERE id = ?`).run(seeded.orderId)
+    const proposed = await proposeSubstitution({ businessSlug: seeded.slug, orderId: seeded.orderId, orderItemId: seeded.itemA, replacementProductId: null, note: 'Sold out' })
+    if (!proposed.ok)
+      throw new Error(proposed.reason)
+    expect(await respondToSubstitution(seeded.trackingToken, seeded.buyer, proposed.substitution.uuid, true))
+      .toMatchObject({ ok: true, creditIssuedCents: 0 })
+    assertDatabaseMissing('store_credits', { order_id: seeded.orderId })
+  })
+
+  test('sends a first claim from a buyer with no earlier paid order to a person', async () => {
+    const seeded = await seedBuyerOrder({ established: false })
+    expect(await reportOrderIssue(seeded.trackingToken, seeded.buyer, missingRamen(seeded, { preferCredit: true })))
+      .toMatchObject({ ok: true, issue: { status: 'needs_review', approvedCents: 0 } })
+    assertDatabaseHas('order_issues', { order_id: seeded.orderId, review_reason: 'new_buyer' })
+    assertDatabaseMissing('store_credits', { order_id: seeded.orderId })
+  })
+
+  test('reviews what the risk score would only allow as credit instead of crediting it', async () => {
+    const seeded = await seedBuyerOrder({ subtotalCents: 3000, taxCents: 0 })
+    seedRecentClaims(seeded.orderId, seeded.customerId, 2)
+    const claim = { category: 'missing_item' as const, affectedItems: [{ orderItemId: seeded.itemA, quantity: 1 }, { orderItemId: seeded.itemOut, quantity: 1 }] }
+    expect(await reportOrderIssue(seeded.trackingToken, seeded.buyer, claim))
+      .toMatchObject({ ok: true, issue: { status: 'needs_review', resolutionType: 'pending_review', approvedCents: 0 } })
+    assertDatabaseHas('order_issues', { order_id: seeded.orderId, review_reason: 'claim_risk' })
+    assertDatabaseMissing('store_credits', { order_id: seeded.orderId })
+  })
+
+  test('sends a high-value claim to a person whatever the history', async () => {
+    const seeded = await seedBuyerOrder({ subtotalCents: 5800, taxCents: 0, secondItemQuantity: 3 })
+    const claim = { category: 'missing_item' as const, preferCredit: true,
+      affectedItems: [{ orderItemId: seeded.itemA, quantity: 1 }, { orderItemId: seeded.itemOut, quantity: 3 }] }
+    expect(await reportOrderIssue(seeded.trackingToken, seeded.buyer, claim))
+      .toMatchObject({ ok: true, issue: { status: 'needs_review', requestedCents: 5800 } })
+    assertDatabaseHas('order_issues', { order_id: seeded.orderId, review_reason: 'high_value_claim' })
+    assertDatabaseMissing('store_credits', { order_id: seeded.orderId })
+  })
+
+  test('counts claims across a buyer who returns with a new browser but the same card or address', async () => {
+    const first = await seedBuyerOrder({ deliveryAddress: '9 Harbor Lane, Santa Monica 90401' })
+    database.connection().query(`UPDATE payments SET payment_fingerprint = 'fp_samecard' WHERE customer_id = ?`).run(first.customerId)
+    seedRecentClaims(first.orderId, first.customerId, 3)
+
+    const sameCard = await seedBuyerOrder()
+    database.connection().query(`UPDATE payments SET payment_fingerprint = 'fp_samecard' WHERE order_id = ?`).run(sameCard.orderId)
+    expect(await reportOrderIssue(sameCard.trackingToken, sameCard.buyer, missingRamen(sameCard)))
+      .toMatchObject({ ok: true, issue: { status: 'needs_review' } })
+
+    const sameDoor = await seedBuyerOrder({ deliveryAddress: ' 9 harbor lane, Santa Monica 90401' })
+    expect(await reportOrderIssue(sameDoor.trackingToken, sameDoor.buyer, missingRamen(sameDoor)))
+      .toMatchObject({ ok: true, issue: { status: 'needs_review' } })
+
+    const stranger = await seedBuyerOrder()
+    expect(await reportOrderIssue(stranger.trackingToken, stranger.buyer, missingRamen(stranger)))
+      .toMatchObject({ ok: true, issue: { status: 'refund_pending' } })
+  })
+
+  test('takes a never-delivered claim only once the order is delivered or well overdue', async () => {
+    const onTheWay = await seedBuyerOrder({ status: 'OUT_FOR_DELIVERY' })
+    database.connection().query(`UPDATE orders SET created_at = datetime('now', '-20 minutes'), estimated_delivery_time = '35' WHERE id = ?`).run(onTheWay.orderId)
+    expect(await reportOrderIssue(onTheWay.trackingToken, onTheWay.buyer, { category: 'never_delivered' }))
+      .toMatchObject({ ok: false, status: 409 })
+
+    database.connection().query(`UPDATE orders SET created_at = datetime('now', '-3 hours') WHERE id = ?`).run(onTheWay.orderId)
+    expect(await reportOrderIssue(onTheWay.trackingToken, onTheWay.buyer, { category: 'never_delivered' }))
+      .toMatchObject({ ok: true, issue: { status: 'needs_review' } })
+    assertDatabaseHas('order_issues', { order_id: onTheWay.orderId, review_reason: 'delivery_overdue' })
+  })
+
+  test('reviews a never-delivered claim against a PIN handover or a drop-off photo', async () => {
+    const withPin = await seedBuyerOrder()
+    database.connection().query(`UPDATE orders SET dropoff_pin_code = '4821' WHERE id = ?`).run(withPin.orderId)
+    expect(await reportOrderIssue(withPin.trackingToken, withPin.buyer, { category: 'never_delivered' }))
+      .toMatchObject({ ok: true, issue: { status: 'needs_review' } })
+    assertDatabaseHas('order_issues', { order_id: withPin.orderId, review_reason: 'delivery_proof' })
+
+    const withPhoto = await seedBuyerOrder()
+    database.seed('order_photos', [{ uuid: crypto.randomUUID(), order_id: withPhoto.orderId, kind: 'dropoff', uploader: 'courier', path: 'orders/x.jpg', mime: 'image/jpeg' }])
+    expect(await reportOrderIssue(withPhoto.trackingToken, withPhoto.buyer, { category: 'never_delivered' }))
+      .toMatchObject({ ok: true, issue: { status: 'needs_review' } })
+    assertDatabaseHas('order_issues', { order_id: withPhoto.orderId, review_reason: 'delivery_proof' })
+
+    const noProof = await seedBuyerOrder({ subtotalCents: 1600, taxCents: 0 })
+    expect(await reportOrderIssue(noProof.trackingToken, noProof.buyer, { category: 'never_delivered' }))
+      .toMatchObject({ ok: true, issue: { status: 'refund_pending' } })
+  })
+
+  test('reads the paying card or bank account fingerprint from an expanded intent', () => {
+    expect(paymentInstrumentFingerprint({ payment_method: { card: { fingerprint: 'fp_card' } } as never })).toBe('fp_card')
+    expect(paymentInstrumentFingerprint({ payment_method: { sepa_debit: { fingerprint: 'fp_iban' } } as never })).toBe('fp_iban')
+    expect(paymentInstrumentFingerprint({ payment_method: 'pm_unexpanded' })).toBeNull()
+    expect(paymentInstrumentFingerprint({})).toBeNull()
+  })
+
+  test('refuses to approve money for an unpaid order from the review queue', async () => {
+    const seeded = await seedBuyerOrder({ established: false })
+    const flagged = await reportOrderIssue(seeded.trackingToken, seeded.buyer, missingRamen(seeded))
+    if (!flagged.ok)
+      throw new Error(flagged.reason)
+    database.connection().query(`DELETE FROM payments WHERE order_id = ?`).run(seeded.orderId)
+    expect(await decideAdminOrderIssue(flagged.issue.id, 'approve_credit')).toMatchObject({ ok: false, status: 409 })
+    assertDatabaseMissing('store_credits', { order_id: seeded.orderId })
+  })
+})
+
 describe('kitchen out-of-stock substitutions', () => {
   test('proposes a cheaper replacement and issues instant wallet credit for the difference on accept', async () => {
     const seeded = await seedBuyerOrder({ status: 'PROCESSING' })
@@ -881,7 +1023,7 @@ describe('kitchen out-of-stock substitutions', () => {
 
 describe('dine-in rounds settle through their table tab', () => {
   test('refuses an issue on an unpaid tab and credits one once the tab is paid', async () => {
-    const seeded = await seedBuyerOrder({ orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, tab: { status: 'awaiting_payment', paidCents: 0 } })
+    const seeded = await seedBuyerOrder({ orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, paid: false, tab: { status: 'awaiting_payment', paidCents: 0 } })
     const report = () => reportOrderIssue(seeded.trackingToken, seeded.buyer, {
       category: 'missing_item', affectedItems: [{ orderItemId: seeded.itemA, quantity: 1 }], preferCredit: true,
     })
@@ -894,7 +1036,7 @@ describe('dine-in rounds settle through their table tab', () => {
   })
 
   test('reprices an unpaid round on a substitution and credits a paid one', async () => {
-    const unpaid = await seedBuyerOrder({ status: 'PROCESSING', orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, tab: { status: 'open', paidCents: 0 } })
+    const unpaid = await seedBuyerOrder({ status: 'PROCESSING', orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, paid: false, tab: { status: 'open', paidCents: 0 } })
     const before = database.connection().query('SELECT subtotal_cents, total_amount FROM orders WHERE id = ?').get(unpaid.orderId) as { subtotal_cents: number, total_amount: number }
     const proposed = await proposeSubstitution({ businessSlug: unpaid.slug, orderId: unpaid.orderId, orderItemId: unpaid.itemA, replacementProductId: null, note: 'Sold out' })
     if (!proposed.ok)
@@ -904,7 +1046,7 @@ describe('dine-in rounds settle through their table tab', () => {
     assertDatabaseHas('orders', { id: unpaid.orderId, subtotal_cents: before.subtotal_cents - 1600, total_amount: before.total_amount - 1600 })
     assertDatabaseMissing('store_credits', { order_id: unpaid.orderId })
 
-    const paid = await seedBuyerOrder({ status: 'PROCESSING', orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, tab: { status: 'closed', paidCents: 3370 } })
+    const paid = await seedBuyerOrder({ status: 'PROCESSING', orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, paid: false, tab: { status: 'closed', paidCents: 3370 } })
     const offered = await proposeSubstitution({ businessSlug: paid.slug, orderId: paid.orderId, orderItemId: paid.itemA, replacementProductId: null, note: 'Sold out' })
     if (!offered.ok)
       throw new Error(offered.reason)
@@ -938,7 +1080,7 @@ describe('buyer-to-kitchen live messaging', () => {
 
 describe('native Apple Pay and Google Pay payment sheet', () => {
   test('builds an itemized native PaymentSheet payload using sandbox checkout provider', async () => {
-    const seeded = await seedBuyerOrder({ status: 'PENDING' })
+    const seeded = await seedBuyerOrder({ status: 'PENDING', paid: false })
 
     const mockProvider = async () => ({
       publishableKey: 'pk_test_tipami_native',
