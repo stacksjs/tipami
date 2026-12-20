@@ -35,6 +35,9 @@ export default defineModel({
   belongsTo: ['Business'],
   hasMany: ['Tab'],
 
+  // A venue's floor is read by venue.
+  indexes: [{ name: 'tables_business_id_index', columns: ['business_id'] }],
+
   attributes: {
     /** What the staff call it: "12", "Patio 3", "Bar". */
     label: {

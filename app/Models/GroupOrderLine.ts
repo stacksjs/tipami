@@ -16,6 +16,9 @@ export default defineModel({
 
   belongsTo: [{ model: 'GroupOrder', onDelete: 'cascade' }, 'Product'],
 
+  // A group's basket is read by group, and deleting a group cascades here.
+  indexes: [{ name: 'group_order_lines_group_order_id_index', columns: ['group_order_id'] }],
+
   traits: { useUuid: true, useTimestamps: true, useSeeder: { count: 0 } },
 
   attributes: {

@@ -9567,6 +9567,20 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "orders_tab_id_index",
+            "columns": [
+              "tab_id"
+            ],
+            "type": "index"
+          },
+          {
+            "name": "orders_group_order_id_index",
+            "columns": [
+              "group_order_id"
+            ],
+            "type": "index"
           }
         ]
       },
@@ -13911,6 +13925,22 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "tabs_table_id_status_index",
+            "columns": [
+              "table_id",
+              "status"
+            ],
+            "type": "index"
+          },
+          {
+            "name": "tabs_business_id_status_index",
+            "columns": [
+              "business_id",
+              "status"
+            ],
+            "type": "index"
           }
         ]
       },
@@ -14064,6 +14094,13 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "tables_business_id_index",
+            "columns": [
+              "business_id"
+            ],
+            "type": "index"
           }
         ]
       },
@@ -20800,6 +20837,13 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "group_order_lines_group_order_id_index",
+            "columns": [
+              "group_order_id"
+            ],
+            "type": "index"
           }
         ]
       },
@@ -20917,6 +20961,13 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "order_adjustments_order_id_index",
+            "columns": [
+              "order_id"
+            ],
+            "type": "index"
           }
         ]
       },
@@ -21006,6 +21057,13 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "order_messages_order_id_index",
+            "columns": [
+              "order_id"
+            ],
+            "type": "index"
           }
         ]
       },
@@ -21136,6 +21194,13 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "order_photos_order_id_index",
+            "columns": [
+              "order_id"
+            ],
+            "type": "index"
           }
         ]
       },
@@ -23895,7 +23960,7 @@
       }
     ]
   },
-  "hash": "556e865310222790a248198cf41fed947ca75f6224e4c9b361fc8fd2e1539592",
+  "hash": "e4d8070ab606616f9ee3ac9b167483d0442da7cb9315ac67480d3d458c61c23e",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T14:40:32.692Z"
+  "updatedAt": "2026-12-20T15:26:41.295Z"
 }

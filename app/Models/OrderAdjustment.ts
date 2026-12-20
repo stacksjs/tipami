@@ -17,6 +17,9 @@ export default defineModel({
 
   belongsTo: [{ model: 'Order', onDelete: 'cascade' }],
 
+  // An order's adjustments are read by order, and deleting an order cascades here.
+  indexes: [{ name: 'order_adjustments_order_id_index', columns: ['order_id'] }],
+
   traits: { useUuid: true, useTimestamps: true, useSeeder: { count: 0 } },
 
   attributes: {

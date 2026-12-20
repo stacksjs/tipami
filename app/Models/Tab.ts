@@ -39,6 +39,12 @@ export default defineModel({
   belongsTo: ['Business', 'Table'],
   hasMany: ['Order'],
 
+  // A table's open tab and a venue's live tabs are looked up by status.
+  indexes: [
+    { name: 'tabs_table_id_status_index', columns: ['table_id', 'status'] },
+    { name: 'tabs_business_id_status_index', columns: ['business_id', 'status'] },
+  ],
+
   attributes: {
     status: {
       order: 1,

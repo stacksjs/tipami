@@ -48,6 +48,13 @@ export default defineModel({
     { model: 'Market', onDelete: 'restrict' },
   ],
 
+  // A tab's rounds and a group's placed order are found by these, including
+  // in the dine view and the housekeeping sweep's NOT EXISTS checks.
+  indexes: [
+    { name: 'orders_tab_id_index', columns: ['tab_id'] },
+    { name: 'orders_group_order_id_index', columns: ['group_order_id'] },
+  ],
+
   attributes: {
     status: {
       order: 2,
