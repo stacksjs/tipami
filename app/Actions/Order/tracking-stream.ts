@@ -23,6 +23,16 @@ function trackingChannel(orderId: number): string {
   return `private-order.${orderId}.tracking`
 }
 
+/*
+ * Stream caps, counted in this process. That is the whole count because one
+ * process serves them: production runs a single web server (config/cloud.ts,
+ * `instances: 1`, one `buddy serve`), and an event stream can only live in
+ * the process that serves it, since `emit` reaches only that process's
+ * streams. Queue workers and the scheduler run as their own processes but
+ * serve no streams. `reusePort` lets the outgoing and incoming servers
+ * overlap for the seconds of a deploy, when the cap is briefly twice this.
+ * More web processes would need these counts, and the hub, in shared state.
+ */
 const MAX_SSE_PER_TOKEN = 10
 const MAX_SSE_TOTAL = 500
 let activeSseTotal = 0
@@ -96,7 +106,14 @@ export async function publishTrackingChange(orderId: number | null | undefined):
 /** How long a queued push waits before it reads the order, so a burst of changes is one push. */
 const ACTIVITY_PUSH_DELAY_SECONDS = 2
 
-/** Orders with a push already queued and not yet due: order id to the moment it runs. */
+/**
+ * Orders with a push already queued and not yet due: order id to the moment it runs.
+ *
+ * Per process, deliberately. Courier pings, the burst this exists for, all
+ * arrive at the one web process. A queue worker that changes the same order
+ * in the same two seconds can queue a second push; the job reads the order
+ * when it runs, so that costs one repeated push, never a wrong one.
+ */
 const activityPushDue = new Map<number, number>()
 
 /**
