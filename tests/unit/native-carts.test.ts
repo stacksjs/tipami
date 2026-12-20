@@ -2,6 +2,8 @@ import { join } from 'node:path'
 import { expect, test } from 'bun:test'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { SESSION_SNAPSHOT } from '../../resources/functions/native-api'
+import { readNativeCartIndex } from '../../resources/lib/buyer-storage'
+import { nativeCheckout } from '../../resources/lib/native-checkout'
 import { mountNativeScreen } from '../support/native-screen'
 
 const origin = 'https://tipami.org'
@@ -17,7 +19,7 @@ const bundle = compileNativeBundle({
   root: process.cwd(),
 })
 
-async function openCart(value: typeof draft | typeof pending, refuseWrite = false) {
+async function openCart(value: typeof draft | typeof pending | Record<string, string>, refuseWrite = false) {
   const screen = mountNativeScreen((await bundle).code, 'Carts', {
     platform: 'ios',
     appURL: origin,
@@ -26,8 +28,10 @@ async function openCart(value: typeof draft | typeof pending, refuseWrite = fals
     secureStorage: {
       [sessionTokenKey]: 'fixture:first',
       'tipami.visitor': 'a'.repeat(32),
-      [index]: JSON.stringify([{ slug: 'a-shop', itemCount: 2, subtotalCents: 1600 }]),
-      [key]: JSON.stringify(value),
+      ...('basket' in value ? {
+        [index]: JSON.stringify([{ slug: 'a-shop', itemCount: 2, subtotalCents: 1600 }]),
+        [key]: JSON.stringify(value),
+      } : value),
     },
     native(module, method, args) {
       if (refuseWrite && module === 'SecureStorage' && method === 'set' && args[0] === key)
@@ -132,6 +136,53 @@ test('a failed native cart read explains how to retry without discarding the sav
     screen.press(screen.byTestID('native-carts-retry')!)
     await screen.waitFor(() => screen.texts().includes('Pizza House'), 'retry restores the screen')
     expect(JSON.parse(screen.secureStorage[key]!)).toEqual(draft)
+  }
+  finally {
+    screen.unmount()
+  }
+}, 15_000)
+
+test('Carts reopens a placed order after interruption until its tracking loads', async () => {
+  const saved: Record<string, string> = {}
+  const host = {
+    secureStorage: {
+      get: (name: string) => saved[name],
+      set(name: string, value: string) { saved[name] = value },
+    },
+    crypto: { randomUUID: async () => '11111111-2222-4333-8444-555555555555' },
+  }
+  const receipt = { orderId: 12, trackingToken: 'receipt-only', fulfilment: 'pickup' }
+  let submissions = 0
+  const buyer = {
+    scope: 'session:first',
+    current: async () => true,
+    async send(path: string) {
+      if (path === '/api/orders') {
+        submissions++
+        return { status: 201, ok: true, body: { data: receipt } }
+      }
+      return { status: 200, ok: true, body: { data: { state: 'payment_intent_created', receipt, failure: null } } }
+    },
+  }
+  const reopen = () => nativeCheckout({ origin, bindSession: async () => buyer }, host, 'a-shop')
+  await reopen().saveBasket([line])
+  await reopen().place({ businessSlug: 'a-shop', fulfilment: 'pickup', lines: [line] }, 1600)
+  expect((await reopen().read()).basket).toEqual([])
+  expect(saved[index]).not.toContain(receipt.trackingToken)
+  expect(await readNativeCartIndex(host.secureStorage, origin, buyer)).toMatchObject([{ slug: 'a-shop', itemCount: 0 }])
+  const screen = await openCart(saved)
+  try {
+    expect(screen.texts()).toContain('Order placed')
+    expect(screen.texts()).not.toContain('Order not yet confirmed')
+    expect(screen.byTestID('native-cart-remove-a-shop')).toBeFalsy()
+    screen.press(screen.byTestID('native-cart-view-a-shop')!)
+    await screen.waitFor(() => screen.opened.includes('/checkout/a-shop'), 'return to the receipt')
+    expect((await reopen().status())?.receipt).toEqual(receipt)
+    expect(submissions).toBe(1)
+    await reopen().acknowledgeTrackedReceipt('another-order')
+    expect(await readNativeCartIndex(host.secureStorage, origin, buyer)).toHaveLength(1)
+    await reopen().acknowledgeTrackedReceipt(receipt.trackingToken)
+    expect(await readNativeCartIndex(host.secureStorage, origin, buyer)).toEqual([])
   }
   finally {
     screen.unmount()

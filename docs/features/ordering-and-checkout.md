@@ -79,6 +79,8 @@ Before sending `POST /api/orders`, checkout saves a `placementKey` with the buye
 
 After placement, repeating the same request with the same key returns the original receipt with HTTP 200. Changing the basket on a placed key returns HTTP 409 with `order_attempt_conflict`. The receipt-only endpoint `GET /api/orders/attempts/{key}` remains available for existing clients. Its 404 can also mean the order is still being written.
 
+If the app closes after an order is placed, open **Carts** and tap **Receipt** under the restaurant. The receipt stays there until tracking opens for that order. It adds no items to the cart badge.
+
 The native checkout offers two recovery actions depending on whether the buyer has a receipt.
 
 - **Check submitted order** looks up the saved placement key. If the server has no record yet, the app submits the original order with the same key.

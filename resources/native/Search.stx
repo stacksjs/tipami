@@ -138,7 +138,7 @@ async function load() {
         recent.set(parsed.map(String).slice(0, 8))
       const carts = await readNativeCartIndex(craft.secureStorage, api.origin, buyer)
       if (active)
-        cartSlugs.set(carts.map(cart => cart.slug))
+        cartSlugs.set(carts.filter(cart => cart.itemCount > 0).map(cart => cart.slug))
     }
     const res = buyer
       ? await buyer.send(`/api/discover/search-hub?region=${encodeURIComponent(regionSlug())}`).catch(() => null)

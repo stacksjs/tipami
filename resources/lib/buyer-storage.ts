@@ -57,6 +57,7 @@ export interface NativeCartIndexEntry {
   itemCount: number
   subtotalCents: number
   lineSummary?: string
+  recovery?: true
 }
 
 type SecureReader = { get?: (key: string) => unknown } | undefined
@@ -71,9 +72,10 @@ export async function readNativeCartIndex(store: SecureReader, origin: string, b
     if (!Array.isArray(list))
       throw new Error('Invalid cart index')
     return list
-      .filter(entry => entry && typeof entry.slug === 'string' && entry.slug && Number(entry.itemCount) > 0)
+      .filter(entry => entry && typeof entry.slug === 'string' && entry.slug && (Number(entry.itemCount) > 0 || (entry.itemCount === 0 && entry.recovery === true)))
       .map(entry => ({
         slug: entry.slug,
+        ...(entry.recovery === true ? { recovery: true as const } : {}),
         savedAt: Number(entry.savedAt) || 0,
         itemCount: Number(entry.itemCount),
         subtotalCents: Math.max(0, Number(entry.subtotalCents) || 0),

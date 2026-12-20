@@ -400,8 +400,8 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       if (next === stored)
         return
       await write(next)
-      if (next.basket !== stored.basket)
-        await syncCartIndex(next.basket)
+      if (next.basket !== stored.basket || next.placement !== stored.placement || next.attempt !== stored.attempt)
+        await syncCartIndex(next)
     })
   }
 
@@ -432,10 +432,10 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
         return restored
       }
     }
-    return { pending, basket: stored.basket, remove: editable ? remove : null }
+    return { pending, placed: Boolean(stored.attempt), basket: stored.basket, remove: editable ? remove : null }
   }
 
-  async function syncCartIndex(basket: NativeBasketLine[]): Promise<void> {
+  async function syncCartIndex({ basket, placement, attempt }: Storage): Promise<void> {
     try {
       const owner = await buyer()
       const indexKey = nativeBuyerKeys(api.origin, owner).cartIndex
@@ -446,9 +446,13 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
         const subtotalCents = basket.reduce((sum, l) => sum + Math.max(0, Number(l.unitCents || 0)) * Math.max(0, Number(l.quantity || 0)), 0)
         const lineSummary = summarizeCartLines(basket)
         const filtered = list.filter(item => item.slug !== slug)
-        if (itemCount > 0)
+        // An interrupted checkout remains reachable until its tracking screen opens.
+        // Only a flag belongs here. The receipt reference stays in the checkout record.
+        if (placement || attempt)
+          filtered.unshift({ slug, savedAt: Date.now(), itemCount, subtotalCents, lineSummary, recovery: true })
+        else if (itemCount > 0)
           filtered.unshift({ slug, savedAt: Date.now(), itemCount, subtotalCents, lineSummary })
-        await storage?.set?.(indexKey, JSON.stringify(filtered.slice(0, 20)))
+        await storage?.set?.(indexKey, JSON.stringify(filtered.filter((entry, i) => i < 20 || entry.recovery)))
         await noteSecureKey(host, indexKey, SECURE_LIFETIMES.basket)
       })
     }

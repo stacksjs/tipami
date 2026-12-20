@@ -778,3 +778,22 @@ test('removing a draft during checkout preparation stops the stale submission', 
   expect(await undo!()).toBe(true)
   expect((await first.read()).basket).toHaveLength(1)
 })
+
+test('new drafts at other restaurants cannot evict the link to an untracked receipt', async () => {
+  const host = hostFixture()
+  const api = {
+    origin: 'https://tipami.example',
+    bindSession: bind(async () => ({ status: 201, ok: true, body: { data: { orderId: 42, trackingToken: 'still-needed' } } })),
+  }
+  const checkout = nativeCheckout(api, host, 'a-shop')
+  await checkout.place(draft, 2600)
+  const basket = [{ ...draft.lines[0]!, key: 'pizza', name: 'Pizza', labels: [], unitCents: 900 }]
+  for (let i = 0; i < 21; i++)
+    await nativeCheckout(api, host, 'shop-' + i).saveBasket(basket)
+  const index = () => JSON.parse(host.secureStorage.get('tipami.carts.index:https://tipami.example:guest:buyer')!).map((entry: { slug: string }) => entry.slug)
+  expect(index()).toContain('a-shop')
+  expect(index()).not.toContain('shop-0')
+  await checkout.acknowledgeTrackedReceipt('still-needed')
+  expect(index()).not.toContain('a-shop')
+  expect(index()).toHaveLength(20)
+})

@@ -15,6 +15,7 @@ interface HydratedNativeCart {
   photo: string
   currency: string
   pending: boolean
+  placed: boolean
   removable: boolean
   subtotalCents: number
   lineSummary: string
@@ -146,6 +147,7 @@ async function load() {
         photo: info?.photo || '',
         currency: info?.currency || 'usd',
         pending: entry.attemptPending,
+        placed: Boolean(entries.get(entry.slug)?.placed),
         removable: Boolean(entries.get(entry.slug)?.remove),
         subtotalCents: entry.subtotalCents,
         lineSummary: entry.lineSummary,
@@ -229,7 +231,7 @@ onMount(() => {
             <Image :show="photoUrl(cart.photo)" :source="{ uri: photoUrl(cart.photo) }" class="h-14 w-14 bg-surface-sunken rounded-full" resizeMode="cover" />
             <View class="flex-1 gap-0.5">
               <Text :text="cart.businessName" class="font-semibold text-[18px] text-fg" numberOfLines="1" />
-              <Text :if="cart.pending" :text="copy.t('carts_screen.pending')" :class="ui.body" />
+              <Text :if="cart.pending" :text="cart.placed ? copy.t('checkout.order_placed') : copy.t('carts_screen.pending')" :class="ui.body" />
               <Text :if="!cart.pending" :text="copy.t('carts_screen.subtotal_prefix') + ' ' + nativeMoney(cart.subtotalCents, nativeCurrencySymbol(cart.currency), copy.locale)" :class="ui.body" />
               <Text :show="cart.lineSummary" :text="cart.lineSummary" :class="ui.caption" numberOfLines="1" />
               <Text :show="!cart.pending && cart.statusNote" :text="cart.statusNote" :class="ui.caption" />
@@ -239,7 +241,7 @@ onMount(() => {
             </Pressable>
           </View>
 
-          <Button :class="ui.action" :title="cart.pending ? copy.t('native.checkout.check_order') : copy.t('carts_screen.view_cart')" :testID="'native-cart-view-' + cart.slug" @click="craft.navigation.open('/checkout/' + encodeURIComponent(cart.slug))" />
+          <Button :class="ui.action" :title="cart.placed ? copy.t('native.orders.receipt') : cart.pending ? copy.t('native.checkout.check_order') : copy.t('carts_screen.view_cart')" :testID="'native-cart-view-' + cart.slug" @click="craft.navigation.open('/checkout/' + encodeURIComponent(cart.slug))" />
           <Pressable :if="!cart.pending" :class="ui.secondary" :testID="'native-cart-store-' + cart.slug" @click="craft.navigation.open('/places/' + encodeURIComponent(cart.slug))">
             <Text :class="ui.secondaryText" :text="copy.t('carts_screen.view_store')" />
           </Pressable>
