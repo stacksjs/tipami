@@ -1,6 +1,6 @@
 ---
 name: stacks-dashboard
-description: Use for the Stacks admin dashboard - route views, model CRUD, analytics/commerce/CMS/jobs panels, and 481 built-in dashboard components. Covers storage/framework/defaults/.
+description: Use for the Stacks admin dashboard - route views, model CRUD, analytics/commerce/CMS/jobs panels, and 484 built-in dashboard components. Covers storage/framework/defaults/.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -8,7 +8,7 @@ allowed-tools: Read Edit Write Bash Grep Glob
 
 # Stacks Admin Panel
 
-The Stacks admin dashboard provides a full-featured admin panel with 140+ route views, 481 components, and a multi-section layout.
+The Stacks admin dashboard provides a full-featured admin panel with 140+ route views, 484 components, and a multi-section layout.
 
 ## Key Paths
 - Dashboard components: `storage/framework/defaults/resources/components/Dashboard/`
@@ -67,7 +67,8 @@ dashboard data Actions.
 - `/content/categories` - content categorization
 - `/content/tags` - tag management
 - `/content/comments` - comment moderation
-- `/content/files`, `/content/blog`, `/content/seo` - files, blog operations, and SEO
+- `/content/files` (**MediaHQ**), `/content/blog`, `/content/seo` - MediaHQ digital asset manager (folders, uploads, malware scanning, favorites, tags, AI vision auto-tagging, `/api/dashboard/files/inspect` dimensions/dominant color/variants, and `/api/dashboard/files/transform` non-destructive image transform studio via `ts-images`), blog operations, and SEO
+- Reusable `Content/MediaPickerModal.stx` connects MediaHQ directly into `/library/page-builder` (`hero` and `content-split` image fields) with in-modal upload and live canvas previews
 
 ### Data Management
 - `/data/dashboard` - data overview
@@ -99,6 +100,8 @@ inject message HTML into the dashboard document.
 - `/marketing/reviews` - marketing review workflows
 
 ### Library
+- `/library/page-builder` - visual STX page builder, AI page generation (`POST /api/dashboard/page-builder/generate`), and direct `./resources/views` + `./resources/components` synchronization (`GET|DELETE /api/dashboard/page-builder`, `POST /api/dashboard/page-builder/save`). Managed visual pages carry a leading `{{-- @stacks-page-builder {...} --}}` comment for lossless round-tripping; hand-authored `.stx` views open in read-only source inspection mode and cannot be overwritten without explicit confirmation or deleted through the builder
+- `/library/media` (**MediaHQ**, also aliased at `/content/files` when CMS is enabled) - digital asset manager built on `/api/dashboard/files*` with folders, multi-file uploads, malware scanning, favorites, tags, AI vision auto-tagging, `/api/dashboard/files/inspect` (dimensions, aspect ratio, dominant color, derivatives), `/api/dashboard/files/transform` (non-destructive `ts-images` studio), and `Content/MediaPickerModal.stx` integrated into `/library/page-builder`
 - `/library/components` - component browser
 - `/functions` - function registry and scaffold
 - `/releases` - release management
@@ -198,6 +201,7 @@ review and must not be silently recorded.
 - `/health`, `/insights`, `/logs` - operational health and logs
 - `/servers`, `/serverless`, `/realtime` - runtime infrastructure
 - `/webhooks` - outbound webhook endpoints, secret rotation, test events, and delivery redelivery
+- `/security/compliance` - live SOC 2, HIPAA, and GDPR readiness checks, AWS CloudFormation (`--cloud`) controls, written Policy Library (10 downloadable `.md` templates), cross-framework Criteria Catalog, auto-detected Subprocessor & Vendor Risk Catalog, live Dynamic Risk Assessment Register, Personnel Readiness checklist, JSON exports, and owner-only (`0700`) auditor evidence bundle collection
 - `/security/quarantine` - quarantined upload inspection, release, and permanent deletion
 - `/management/permissions` - RBAC management
 - `/kanban` - model-backed board management

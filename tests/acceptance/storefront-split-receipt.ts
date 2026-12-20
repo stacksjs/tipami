@@ -59,6 +59,8 @@ try {
       await click(cdp, '[data-retry-table]', { timeoutMs: 12_000 })
     }
     const stale = await waitFor(() => cdp.evaluate<string | undefined>(`document.querySelector('${returnLink}')?.href`), 15_000, { label: 'The first diner can return to the same bill' })
+    const more = await cdp.evaluate<string>(`Array.from(document.querySelectorAll('[data-i18n-strings]'), node => JSON.parse(node.dataset.i18nStrings)['table.add_round']).find(Boolean)`)
+    assert.equal(more, { en: 'Order more', de: 'Mehr bestellen', nl: 'Meer bestellen' }[lang])
     const euros = new Intl.NumberFormat(lang, { style: 'currency', currency: 'EUR' })
     assert.deepEqual(await amounts(), [euros.format(10.01), euros.format(10)])
     assert.equal(await reads(), lang === 'de' ? 2 : 1)

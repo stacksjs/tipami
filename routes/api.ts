@@ -772,7 +772,10 @@ async function viewerOf(request: Pick<Request, 'headers'>): Promise<Viewer | nul
     return null
 
   const user = await optionalRequestUser(request)
-  return await viewerFor(user?.id)
+  if (!user || (typeof user.id === 'string' && !/^[1-9]\d*$/.test(user.id)))
+    return null
+  const userId = Number(user.id)
+  return Number.isSafeInteger(userId) && userId > 0 ? await viewerFor(userId) : null
 }
 
 function signedInUserId(request: Pick<Request, 'headers'>): Promise<number | null> {

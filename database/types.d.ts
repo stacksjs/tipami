@@ -605,6 +605,7 @@ declare module '@stacksjs/database' {
       usage_count: number
       start_date: string
       end_date: string
+      per_customer_limit: number
       show_at_checkout: number
       product_id: number
       business_id: number
@@ -1057,7 +1058,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       email_list_id: number
       subscriber_id: number
-      status: "subscribed" | "unsubscribed" | "pending" | "bounced"
+      status: "subscribed" | "unsubscribed" | "pending" | "bounced" | "complained"
       source: string
       subscribed_at: string
       unsubscribed_at: string
@@ -1555,6 +1556,8 @@ declare module '@stacksjs/database' {
       stripe_subscription_id: string | null
       created_at: string | null
       updated_at: string | null
+      stripe_checkout_id: string | null
+      stripe_customer_id: string | null
     }
     menu_availabilities: {
       // columns
@@ -1803,6 +1806,8 @@ declare module '@stacksjs/database' {
       resolved_at: string | null
       created_at: string | null
       updated_at: string | null
+      review_reason: string | null
+      review_detail: string | null
     }
     order_item_modifiers: {
       // columns
@@ -2141,6 +2146,7 @@ declare module '@stacksjs/database' {
       notes: string
       failure_reason: string
       provider_captured_at: number | null
+      payment_fingerprint: string | null
       order_id: number
       customer_id: number
     }
@@ -2332,6 +2338,17 @@ declare module '@stacksjs/database' {
       allergen_exclusions: string
       favorite_cuisines: string
       user_id: number
+    }
+    promo_redemptions: {
+      // columns
+      id: number
+      uuid: string
+      coupon_id: number
+      order_id: number
+      customer_id: number | null
+      user_id: number | null
+      released_at: string | null
+      created_at: string
     }
     push_devices: {
       // columns
@@ -2711,7 +2728,7 @@ declare module '@stacksjs/database' {
       created_at: string
       updated_at: string | null
       email: string
-      status: "subscribed" | "unsubscribed" | "pending" | "bounced"
+      status: "subscribed" | "unsubscribed" | "pending" | "bounced" | "complained"
       source: string
       unsubscribed_at: string
       user_id: number

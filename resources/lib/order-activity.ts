@@ -1,6 +1,6 @@
 import type { OrderActivityFarewell, OrderActivityOptions } from './order-activity-state'
 import type { NativeLiveActivities, NativeLiveActivityController, NativeLiveActivityFinalState } from '@stacksjs/stx/native/live-activity'
-import { craftRoot, hasNativeMobileHost, whenBridgeReady } from './native-bridge'
+import { craftRoot, hasNativeMobileHost, whenBridgeReady } from '@stacksjs/mobile/browser'
 import { createLiveActivity } from '@stacksjs/stx/native/live-activity'
 import { send } from '../functions/session'
 import { orderActivityId } from './order-activity-state'

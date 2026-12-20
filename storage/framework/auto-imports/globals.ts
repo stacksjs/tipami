@@ -59,6 +59,9 @@ declare global {
   const menuItems: typeof autoImports.menuItems
   const toggledChoices: typeof autoImports.toggledChoices
   const codeSheet: typeof autoImports.codeSheet
+  const coopPassReturnPath: typeof autoImports.coopPassReturnPath
+  const openCoopPassCheckout: typeof autoImports.openCoopPassCheckout
+  const takeCoopPassReturn: typeof autoImports.takeCoopPassReturn
   const increment: typeof autoImports.increment
   const decrement: typeof autoImports.decrement
   const reset: typeof autoImports.reset

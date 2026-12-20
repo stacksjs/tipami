@@ -10,7 +10,7 @@
  * the code off the URL, which puts it on the per-request render path where stx
  * drops awaited values (stacksjs/stacks#2390).
  */
-import { currentLocale, t } from 'Actions/Locale/translate'
+import { currentLocale, t } from '../../app/Actions/Locale/translate'
 
 /*
  * The strings this page's own script writes, already translated.

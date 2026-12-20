@@ -107,7 +107,7 @@ jobs:
           resources/views/t.stx 'resources/views/t/*.stx'
           resources/views/discover.stx resources/views/partner.stx resources/views/claims.stx resources/views/search.stx
           resources/views/dashboard/marketplace.stx resources/views/manage.stx resources/views/kitchen.stx resources/components/CourierConsole.stx
-          'resources/views/places/*.stx' 'resources/views/lists/*.stx' 'resources/views/people/*.stx' resources/partials/place-body.stx
+          'resources/views/places/*.stx' 'resources/views/lists/*.stx' 'resources/views/people/*.stx' resources/partials/place-body.stx resources/partials/chrome.stx
 
       - name: Check translation keys
         run: ./buddy lang:check --strict
@@ -254,6 +254,8 @@ jobs:
           bun tests/acceptance/storefront-payment-status.ts "$APP_URL"
           bun tests/acceptance/storefront-dine-in.ts "$APP_URL"
           bun tests/acceptance/storefront-split-receipt.ts "$APP_URL"
+          bun tests/acceptance/storefront-native-links.ts "$APP_URL"
+          bun tests/acceptance/storefront-notifications.ts "$APP_URL"
           bun tests/acceptance/storefront-reorder.ts "$APP_URL"
           bun tests/acceptance/storefront-home-active-order.ts "$APP_URL"
           bun tests/acceptance/storefront-app-downloads.ts "$APP_URL"

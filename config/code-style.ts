@@ -15,6 +15,36 @@ const config: PickierOptions = {
   },
 
   pluginRules: {
+    // Match the framework's STX policy for shared dashboard and app templates.
+    'stx/require-for-key': 'warn',
+    'pickier/no-handrolled-migrations': ['error', {
+      allowDataMigrations: true,
+      // Schema history through 975f3b203, before this rule shipped here.
+      // The ledger tracks names only. Never rewrite these
+      // files or label them as generated. New schema changes come from models.
+      allow: [
+        '0000000331-add-dispatch-kitchen-safety-columns.sql',
+        '0000000332-create-issues-and-substitutions-tables.sql',
+        '0000000333-create-social-waitlist-loyalty-tables.sql',
+        '0000000334-create-group-order-shares-table.sql',
+        '0000000335-create-kitchen-messages-table.sql',
+        '0000000336-add-kitchen-escalated-at-column.sql',
+        '0000000337-create-order-referrals-table.sql',
+        '1796257791546-backfill-reviewed-los-angeles-place-identities.sql',
+        '1796258896692-link-reviewed-legacy-los-angeles-map-identities.sql',
+        '1796274189009-social-checkins-notifications-dietary.sql',
+        '1796274189011-partner-inquiries.sql',
+        '1796274189016-surplus-story-merchant-referrals.sql',
+        '1796274189025-recurring-surplus-qr-ledger.sql',
+        '1796411200000-create-reservations-and-dining-metadata.sql',
+        '1796411200001-alter-taggables-order-column.sql',
+        '1796411200002-add-performance-indexes.sql',
+        '1797759037091-create-orders-delivery-address-key-index.sql',
+        '1797759071952-add-review-reason-to-order-issues.sql',
+        '1797759749904-add-membership-pass-billing.sql',
+        '1797760411960-create-promo-redemptions.sql',
+      ],
+    }],
     // Disable regexp rules that cause false positives on route definitions
     'regexp/no-unused-capturing-group': 'off',
     'regexp/no-super-linear-backtracking': 'off',

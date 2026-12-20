@@ -10,9 +10,11 @@ interface LandingDefinition {
 
 const landings: Record<string, LandingDefinition> = {
   library: {
-    introduction: 'Browse the pieces of your project, from interface components to functions and installed packages.',
-    primary: '/library/components',
+    introduction: 'Browse the pieces of your project, from visual STX pages and interface components to functions and installed packages.',
+    primary: '/library/page-builder',
     featured: {
+      '/library/media': 'Organize, tag, optimize, and transform images, videos, audio, and files in MediaHQ.',
+      '/library/components': 'Explore and scaffold reusable STX interface components.',
       '/functions': 'Find the shared functions available in your application.',
       '/packages': 'See the packages your project installs and depends on.',
       '/releases': 'Look through released versions of the project.',
@@ -125,7 +127,7 @@ const landings: Record<string, LandingDefinition> = {
     },
     groups: {
       'Infrastructure': ['/serverless', '/dns', '/remote', '/mailboxes'],
-      'Team operations': ['/insights', '/kanban', '/ci', '/security/quarantine'],
+      'Team operations': ['/insights', '/kanban', '/ci', '/security/compliance', '/security/quarantine'],
     },
   },
   utilities: {

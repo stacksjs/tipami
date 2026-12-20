@@ -31,6 +31,8 @@ const { default: ResendTeamInvitationAction } = await import('./ResendTeamInvita
 const { default: TeamPeopleAction } = await import('./TeamPeopleAction')
 const { teamManagerRoles } = await import('@stacksjs/auth/team-roles')
 
+const { createPersonalTeam } = await import('../../../../core/auth/src/personal-team')
+
 const TEAM = 1
 const OWNER = 1
 const DEV = 2
@@ -78,7 +80,7 @@ beforeAll(async () => {
   const migrated = await migrateAuthTables()
   if (!migrated.success)
     throw new Error(`auth tables failed to migrate: ${migrated.error}`)
-  await db.unsafe('CREATE TABLE teams (id INTEGER PRIMARY KEY, name TEXT, member_count INTEGER, updated_at TEXT)').execute()
+  await db.unsafe('CREATE TABLE teams (id INTEGER PRIMARY KEY, uuid TEXT, name TEXT, member_count INTEGER, status TEXT, created_at TEXT, updated_at TEXT)').execute()
   await db.unsafe(`INSERT INTO teams (id, name, member_count) VALUES (${TEAM}, 'Maps', 3)`).execute()
   await db.unsafe('CREATE TABLE team_members (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, team_id INTEGER, user_id INTEGER, role TEXT, status TEXT, created_at TEXT, updated_at TEXT)').execute()
   await db.unsafe('CREATE TABLE team_invitations (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, team_id INTEGER, email TEXT, role TEXT, token_hash TEXT, pending_key TEXT, invited_by_user_id INTEGER, status TEXT, delivery_status TEXT, delivery_error TEXT, delivered_at TEXT, expires_at TEXT, created_at TEXT, updated_at TEXT)').execute()
@@ -109,6 +111,17 @@ afterAll(() => {
     catch {
       // best effort
     }
+  }
+})
+
+test('personal team creation rolls back if the owner membership is skipped', async () => {
+  await db.unsafe('CREATE TRIGGER skip_membership BEFORE INSERT ON team_members BEGIN SELECT RAISE(IGNORE); END').execute()
+  try {
+    await expect(db.transaction(async trx => createPersonalTeam(trx as unknown as typeof db, DEV, 'Dev', 'dev@example.com'))).rejects.toThrow('owner')
+    expect(await db.unsafe('SELECT name FROM teams').execute()).toEqual([{ name: 'Maps' }])
+  }
+  finally {
+    await db.unsafe('DROP TRIGGER skip_membership').execute()
   }
 })
 
@@ -165,6 +178,26 @@ describe('TransferTeamOwnershipAction', () => {
     expect(res.status).toBe(422)
   })
 
+  test('transfers without inventing an admin role in custom role sets', async () => {
+    const rolesBefore = auth.teams.roles
+    try {
+      auth.teams.roles = ['owner', 'developer', 'viewer']
+      const result = await TransferTeamOwnershipAction.handle(request(OWNER, TEAM, { user_id: DEV, password: 'correct horse battery' }))
+      expect(result).toMatchObject({ transferred: true, previousOwnerRole: 'developer' })
+      expect(await roles()).toEqual({ [OWNER]: 'developer', [DEV]: 'owner', [VIEWER]: 'viewer' })
+    }
+    finally {
+      auth.teams.roles = rolesBefore
+    }
+  })
+
+  test('transferring to an existing co-owner leaves both owners in place', async () => {
+    await db.unsafe(`UPDATE team_members SET role = 'owner' WHERE user_id = ${DEV}`).execute()
+    const result = await TransferTeamOwnershipAction.handle(request(OWNER, TEAM, { user_id: DEV, password: 'correct horse battery' })) as Response
+    expect(result.status).toBe(409)
+    expect(await roles()).toMatchObject({ [OWNER]: 'owner', [DEV]: 'owner' })
+  })
+
   test('hands the team over and leaves exactly one owner, the old one an admin', async () => {
     const result = await TransferTeamOwnershipAction.handle(request(OWNER, TEAM, { user_id: DEV, password: 'correct horse battery' }))
     expect(result).toMatchObject({ transferred: true, ownerId: DEV })
@@ -197,6 +230,12 @@ describe('LeaveTeamAction', () => {
 })
 
 describe('the seat limit', () => {
+  test('pending invitations without usable expiry dates cannot reserve seats', async () => {
+    seats = 4
+    await db.unsafe(`INSERT INTO team_invitations (team_id, status, expires_at) VALUES (${TEAM}, 'pending', NULL), (${TEAM}, 'pending', 'unknown')`).execute()
+    await expect(assertTeamSeatAvailable(TEAM)).resolves.toEqual({ members: 3, pending: 0, used: 3, limit: 4 })
+  })
+
   test('counts active members and pending, unexpired invitations', async () => {
     seats = 5
     await db.unsafe(`INSERT INTO team_invitations (team_id, email, role, status, expires_at) VALUES (${TEAM}, 'a@example.com', 'viewer', 'pending', '2999-01-01 00:00:00'), (${TEAM}, 'b@example.com', 'viewer', 'pending', '2000-01-01 00:00:00'), (${TEAM}, 'c@example.com', 'viewer', 'accepted', '2999-01-01 00:00:00')`).execute()

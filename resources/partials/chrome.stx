@@ -3,6 +3,8 @@ import { LOCATION_COOKIE, REGIONS, regionQueryParams, resolveRegion } from '../.
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 
+declare const canonicalPath: string
+
 const navRegion = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE))
 const navRegions = REGIONS
 const navLocale = currentLocale()
@@ -242,7 +244,7 @@ const chromeStrings = JSON.stringify({
         data-testid="header-carts-link"
       >
         <i class="h-4 w-4 i-hugeicons-shopping-basket-01" aria-hidden="true"></i>
-        <span class="font-semibold tabular-nums text-[12px]">{{ cartBadge().count }}</span>
+        <span class="font-semibold tabular-nums text-[12px]">{{ cartBadge()?.count }}</span>
       </a>
 
       <div :if="accountName()" x-cloak class="relative">
@@ -361,7 +363,9 @@ const chromeStrings = JSON.stringify({
 </div>
 
 <script client>
-import { followNativeDeepLinks, hasNativeMobileHost } from '../lib/native-bridge'
+import type { SocialNotification } from '../../app/Actions/Social/notifications'
+import type { TypeaheadResult } from '../../app/Actions/Social/typeahead'
+import { deepLinks, followDeepLinks, hasNativeMobileHost } from '@stacksjs/mobile/browser'
 import { agoLabel, communityPath, listPath, localePrefix, personPath, placePath } from '../functions/activity'
 import {
   bindEscapeOrOutsideClose,
@@ -389,7 +393,7 @@ const pathname = state(route.path)
 const searchQuery = state('')
 const searchOpen = state(false)
 const mobileSearchOpen = state(false)
-const emptyTypeahead = { places: [], dishes: [], lists: [], tasters: [] }
+const emptyTypeahead: TypeaheadResult = { places: [], dishes: [], lists: [], tasters: [] }
 const typeahead = state(emptyTypeahead)
 const searchPopoverVisible = derived(() => searchOpen() && (hasTypeahead() || searchQuery().trim().length < 2))
 const recentSearches = state(readRecentSearches())
@@ -399,7 +403,7 @@ function activeRegionSlug() {
   return navQuery.get('region') || ''
 }
 
-function recentHref(term) {
+function recentHref(term: string) {
   const params = new URLSearchParams({ q: term })
   const region = activeRegionSlug()
   if (region)
@@ -431,7 +435,7 @@ function flatSearchItems() {
   ]
 }
 
-function isRowActive(key) {
+function isRowActive(key: string) {
   const index = activeResultIndex()
   if (index < 0)
     return false
@@ -457,7 +461,7 @@ function clearRecent() {
   activeResultIndex.set(-1)
 }
 
-function onSearchKeydown(event) {
+function onSearchKeydown(event: KeyboardEvent) {
   const key = event.key
   if (key === 'Escape') {
     searchOpen.set(false)
@@ -492,7 +496,7 @@ function toggleMobileSearch() {
   notifOpen.set(false)
 }
 const cartBadge = state(readActiveCartBadge())
-const notifications = state([])
+const notifications = state<SocialNotification[]>([])
 const unreadNotifs = state(0)
 const notifOpen = state(false)
 
@@ -531,7 +535,7 @@ const requestTypeahead = useDebounce(async (term: string) => {
   catch {}
 }, 180)
 
-function onSearchInput(value) {
+function onSearchInput(value: string) {
   const query = String(value || '')
   searchQuery.set(query)
   activeResultIndex.set(-1)
@@ -588,16 +592,14 @@ async function markNotifsRead() {
   catch {}
 }
 
-function notifHref(note) {
-  if (note.kind === 'follow')
-    return personPath(note.actor.handle)
-  if (note.business?.slug)
-    return placePath(note.business.slug)
-  return personPath(note.actor.handle)
+function notifHref(note: SocialNotification) {
+  if (note.kind !== 'follow' && note.placeSlug)
+    return placePath(note.placeSlug)
+  return note.actor.handle ? personPath(note.actor.handle) : communityPath()
 }
 
-function notifText(note) {
-  const place = note.business?.name || ''
+function notifText(note: SocialNotification) {
+  const place = note.placeName || ''
   if (note.kind === 'follow')
     return say('social.notif_follow', 'started following you')
   if (note.kind === 'answer')
@@ -607,7 +609,7 @@ function notifText(note) {
   return place ? `${say('social.notif_owner_reply', 'replied to your review')} (${place})` : say('social.notif_owner_reply', 'replied to your review')
 }
 
-function notifWhen(at) {
+function notifWhen(at: string) {
   return agoLabel(at, say('activity.just_now', 'just now'))
 }
 
@@ -626,7 +628,7 @@ function startNavigating() {
   navigationProgress.start()
 }
 
-function currentPage(path) {
+function currentPage(path: string) {
   const current = pathname().replace(/^\/(?:en|de|nl)(?=\/|$)/, '').replace(/\/$/, '') || '/'
   return current === path ? 'page' : 'false'
 }
@@ -720,12 +722,12 @@ useEventListener(ACCOUNT_CHANGED, loadAccountName)
 loadAccountName()
 syncCartBadge()
 
-function openDeepLink(path) {
+function openDeepLink(path: string) {
   const here = globalThis.location.pathname + globalThis.location.search
   if (path !== here)
     navigate(path, { reload: true })
 }
 
 if (hasNativeMobileHost())
-  onDestroy(followNativeDeepLinks(openDeepLink))
+  onDestroy(followDeepLinks(openDeepLink, deepLinks))
 </script>

@@ -8,7 +8,7 @@ const loading = state(true)
 const couldNotCheck = state(false)
 const features = derived(() => app()?.features ?? [])
 const services = derived(() => app()?.services ?? [])
-const compliance = derived(() => app()?.compliance === 'soc2' ? 'SOC 2' : app()?.compliance === 'hipaa' ? 'HIPAA' : null)
+const compliance = derived(() => app()?.compliance === 'soc2' ? 'SOC 2' : app()?.compliance === 'hipaa' ? 'HIPAA' : app()?.compliance === 'gdpr' ? 'GDPR' : null)
 
 const statusLabels: Record<DashboardOnboardingAppData['services'][number]['status'], string> = {
   'set-up': 'Set up',
@@ -91,8 +91,11 @@ onMount(loadSetup)
 </div>
 
 <style>
+[data-onboarding-app] {
+  block-size: clamp(5rem, 45vh, 28rem);
+}
 .onboarding-app-results {
-  max-block-size: min(45vh, 28rem);
+  max-block-size: 100%;
   overflow: auto;
   padding: 0 8px 4px 0;
   scrollbar-gutter: stable;

@@ -5752,7 +5752,8 @@
               "subscribed",
               "unsubscribed",
               "pending",
-              "bounced"
+              "bounced",
+              "complained"
             ],
             "enumTypeName": "email_list_subscribers_status_type"
           },
@@ -13403,7 +13404,8 @@
               "subscribed",
               "unsubscribed",
               "pending",
-              "bounced"
+              "bounced",
+              "complained"
             ],
             "enumTypeName": "subscribers_status_type"
           },
@@ -23630,7 +23632,7 @@
       }
     ]
   },
-  "hash": "449e279d02070c6d81b01ca75c6caaf26de4ee4ddece7614603acf1695a9e2d9",
+  "hash": "8eb9c084970f7c561d416f6f734f37f06d73479a74c18a667e2f72ca52350cdb",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T09:53:29.687Z"
+  "updatedAt": "2026-12-20T09:58:55.916Z"
 }

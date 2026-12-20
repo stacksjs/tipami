@@ -71,8 +71,27 @@ select:disabled {
 }
 
 select[data-ui-select]::picker-icon,
-select.appearance-none::picker-icon {
+select.appearance-none::picker-icon,
+select:not([multiple]):not([size]):not([data-ui-select])::picker-icon {
   display: none;
+}
+
+select:not([multiple]):not([size]):not([data-ui-select]) {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24'%3E%3Cpath fill='none' stroke='%23a3a3a3' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M18 9s-4.419 6-6 6s-6-6-6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 0.875rem 0.875rem;
+  padding-right: 2rem;
+}
+
+html [data-dashboard-button]:not(:disabled):not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+html :is(button:disabled, [data-dashboard-button]:disabled, [data-dashboard-button][aria-disabled="true"]) {
+  cursor: not-allowed !important;
 }
 
 /* STX also falls back to an inline opacity transition where the View
@@ -95,6 +114,7 @@ html[data-color-mode] {
   color-scheme: light;
 }
 
+html.dark,
 html[data-color-mode].dark {
   color-scheme: dark;
 }
@@ -243,6 +263,31 @@ html[data-dashboard-layout] [data-dashboard-button="outline"]:hover {
   background: var(--dashboard-surface-muted);
 }
 
+/* Pressed toggle buttons always use the active theme's accent surface and
+   guaranteed high-contrast accent ink so utility aria-pressed colors can never
+   paint dark-blue text over a purple/accent primary gradient or vanish behind
+   the theme's secondary/ghost button rules. */
+html [data-dashboard-button="primary"][aria-pressed="true"],
+html.dark [data-dashboard-button="primary"][aria-pressed="true"],
+html[data-dashboard-layout] [data-dashboard-button="primary"][aria-pressed="true"],
+html.dark[data-dashboard-layout] [data-dashboard-button="primary"][aria-pressed="true"] {
+  color: var(--dashboard-accent-text, #fff);
+}
+
+html[data-dashboard-layout] :is([data-dashboard-button="ghost"], [data-dashboard-button="secondary"], [data-dashboard-button="outline"])[aria-pressed="true"],
+html.dark[data-dashboard-layout] :is([data-dashboard-button="ghost"], [data-dashboard-button="secondary"], [data-dashboard-button="outline"])[aria-pressed="true"] {
+  color: var(--dashboard-accent-text, #fff);
+  background: var(--dashboard-accent-fill, #1268eb);
+  border-color: var(--dashboard-accent-fill, #1268eb);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .14);
+}
+
+html[data-dashboard-layout] :is([data-dashboard-button="ghost"], [data-dashboard-button="secondary"], [data-dashboard-button="outline"])[aria-pressed="true"]:hover,
+html.dark[data-dashboard-layout] :is([data-dashboard-button="ghost"], [data-dashboard-button="secondary"], [data-dashboard-button="outline"])[aria-pressed="true"]:hover {
+  color: var(--dashboard-accent-text, #fff);
+  background: color-mix(in srgb, var(--dashboard-accent-fill, #1268eb) 88%, white);
+}
+
 .dashboard-analytics-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -269,7 +314,7 @@ html[data-dashboard-layout] [data-dashboard-button="outline"]:hover {
 .dashboard-analytics-canvas canvas { color: var(--dashboard-muted, light-dark(#667386, #aab5c4)); }
 .dashboard-analytics-canvas canvas:focus-visible { outline: 2px solid var(--dashboard-accent, #337ee9); outline-offset: -3px; border-radius: 6px; }
 .dashboard-analytics-empty { display: grid; place-items: center; }
-.dashboard-analytics-empty span {
+.dashboard-analytics-empty > span {
   padding: .25rem .65rem;
   color: var(--dashboard-muted, light-dark(#646464, #adadad));
   border: 1px solid var(--dashboard-border, light-dark(#dedede, #3d3d3d));
@@ -687,9 +732,15 @@ html[data-dashboard-theme="original"] [data-dashboard-field][aria-invalid="true"
 /* The spotlight command palette owns its focus indicator on the search header
    bar so the raw input never draws a clipped outline across the search icon
    and ESC badge. Inner surfaces follow the active theme's overlay tokens. */
+html [data-dashboard-global-search] input[data-dashboard-global-search-input],
+html [data-dashboard-global-search] input[data-dashboard-global-search-input]:focus,
+html [data-dashboard-global-search] input[data-dashboard-global-search-input]:focus-visible,
+html[data-dashboard-layout] [data-dashboard-global-search] [data-dashboard-global-search-header] input[data-dashboard-global-search-input]:focus,
 html[data-dashboard-layout] [data-dashboard-global-search] [data-dashboard-global-search-header] input[data-dashboard-global-search-input]:focus-visible,
+html[data-dashboard-theme="original"] [data-dashboard-global-search] [data-dashboard-global-search-header] input[data-dashboard-global-search-input]:focus,
 html[data-dashboard-theme="original"] [data-dashboard-global-search] [data-dashboard-global-search-header] input[data-dashboard-global-search-input]:focus-visible {
-  outline: none;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 html[data-dashboard-layout] [data-dashboard-global-search-header],
@@ -1411,8 +1462,19 @@ html:has([data-dashboard-settings-content]) .dashboard-modal-layer {
   overflow-x: auto;
 }
 
-.dashboard-settings-source .stx-code-editor-content {
+.dashboard-settings-source .stx-code-editor-content,
+.dashboard-settings-source .stx-ce-scroller {
   overflow-x: auto;
+}
+
+.dashboard-settings-source .stx-ce-content {
+  width: max-content;
+  min-width: 100%;
+}
+
+.dashboard-settings-source .stx-ce-rows {
+  right: auto;
+  min-width: 100%;
   padding-inline-end: 1.5rem;
 }
 

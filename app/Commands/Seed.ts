@@ -7,7 +7,6 @@ import { makeHash } from '@stacksjs/security'
 import historyBike from '../../database/data/demo-history-bike.json'
 import historyCar from '../../database/data/demo-history-car.json'
 import { distanceInMeters } from '../Actions/Business/geo'
-import { openStatus } from '../Actions/Business/hours'
 import { recordBatch } from '../Actions/Courier/pings'
 import type { CourierVehicleType } from '../Actions/Courier/vehicle-type'
 import { isCourierVehicleType } from '../Actions/Courier/vehicle-type'
@@ -15,7 +14,7 @@ import { nextPackingDay } from '../Actions/Csa/membership'
 import { dispatchOrder, offerReadyDeliveries } from '../Actions/Delivery/dispatch'
 import { advanceOrder } from '../Actions/Merchant/board'
 import { demoKitchenRoster, seedDemoKitchenAccess } from '../Actions/Merchant/demo-kitchen-access'
-import { orderSchedule } from '../Actions/Order/order-times'
+import { immediateOrderState, kitchenPrepMinutes, orderSchedule } from '../Actions/Order/order-times'
 import { placeDemoOrder } from '../Actions/Order/place'
 import { customerForBuyer } from '../Actions/Visitor/identity'
 import type { Role } from '../Permissions'
@@ -1567,11 +1566,12 @@ async function seedOrders(): Promise<{ orders: number, dispatched: number, compl
   const hoursByBusiness = new Map<string, Awaited<ReturnType<typeof orderSchedule>>>()
   const timeZone = 'America/Los_Angeles'
   for (const slug of demoHistoryBusinesses) {
-    const business = await db.selectFrom('businesses').where('slug', '=', slug).select('id').executeTakeFirstOrThrow()
+    const business = await db.selectFrom('businesses').where('slug', '=', slug)
+      .select(['id', 'prep_time_minutes', 'busy_prep_bump_minutes']).executeTakeFirstOrThrow()
     const products = await db.selectFrom('products').where('business_id', '=', Number(business.id))
       .where('is_available', '=', 1).orderBy('id', 'asc').select('id').execute()
     productsByBusiness.set(slug, products.map(row => Number(row.id)))
-    hoursByBusiness.set(slug, await orderSchedule(Number(business.id), timeZone, null))
+    hoursByBusiness.set(slug, await orderSchedule(Number(business.id), timeZone, kitchenPrepMinutes(business)))
   }
 
   let dispatched = 0
@@ -1664,10 +1664,10 @@ async function seedOrders(): Promise<{ orders: number, dispatched: number, compl
 function serviceTime(schedule: Awaited<ReturnType<typeof orderSchedule>>, target: number): Date {
   for (let offset = 0; offset <= 7 * 1440; offset++) {
     const time = new Date(target - offset * minute)
-    if (openStatus(schedule.hours, schedule.timeZone, time).state !== 'closed')
+    if (immediateOrderState(schedule, time) !== 'closed')
       return time
   }
-  throw new Error('The demo business has no open service in the last seven days.')
+  throw new Error('The demo kitchen has no time to prepare an order in the last seven days.')
 }
 
 async function advanceDemoOrder(orderId: number, status: string): Promise<void> {
