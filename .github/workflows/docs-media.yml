@@ -1,34 +1,22 @@
 name: Docs screenshots and stories
 
+# Captures every screen and records every user story against seeded demo
+# data, then publishes the result as the `docs-media` release asset that the
+# docs build fetches (scripts/docs-media.ts). Nothing is committed: the media
+# used to be, and each capture added megabytes of PNG and MP4 to the history.
+#
+# Nightly and on demand only. A push does not start a capture, and a capture
+# starts no CI run or deploy: the next docs build picks up the new media.
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 4 * * 1'
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/docs-media.yml
-      - resources/views/**
-      - resources/components/**
-      - resources/partials/**
-      - resources/native/**
-      - resources/functions/**
-      - resources/lib/**
-      - public/assets/**
-      - public/images/**
-      - locales/**
-      - database/data/**
-      - app/Commands/Seed.ts
-      - config/screenshots.ts
-      - config/stories.ts
-      - config/docs.ts
+    - cron: '0 4 * * *'
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
-  group: docs-media-${{ github.ref }}
+  group: docs-media
   cancel-in-progress: true
 
 jobs:
@@ -40,8 +28,6 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -104,63 +90,26 @@ jobs:
           ./buddy docs:screenshots
           ./buddy docs:screenshots --check
 
-          rm -rf docs/stories/runs docs/public/stories/runs
           ./buddy docs:stories
           ./buddy docs:stories --check
 
           ./buddy docs:links --check
-          bun run buddy build:docs && test -d dist/docs/.bunpress
+          bun run docs:build && test -d dist/docs/.bunpress
 
-      - name: Commit updated screenshots and stories
-        id: commit
+      - name: Publish the media to the docs-media release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          main_tip() {
-            git fetch --quiet --no-tags origin refs/heads/main:refs/remotes/origin/main
-            git rev-parse refs/remotes/origin/main
-          }
-          request_refresh() {
-            echo 'stale=true' >> "$GITHUB_OUTPUT"
-            echo '::notice::Main advanced during capture. A fresh capture will run against the current revision.'
-          }
-
-          captured_revision=$(git rev-parse HEAD)
-          publication_base=$(main_tip)
-          if [[ "$publication_base" != "$captured_revision" ]]; then
-            request_refresh
-            exit 0
+          archive="$RUNNER_TEMP/docs-media.tar.gz"
+          bun scripts/docs-media.ts pack "$archive"
+          if ! gh release view docs-media > /dev/null 2>&1; then
+            # Tagged at the repository's first commit, so `git describe
+            # --tags` on main still finds the newest app release tag.
+            gh release create docs-media \
+              --target 392f4c6676985774f5d5699dc846d24400093e97 \
+              --prerelease --latest=false \
+              --title 'Generated docs media' \
+              --notes 'Screenshots and user story recordings from the docs-media workflow, fetched by scripts/docs-media.ts when the docs are built. Not an app release.'
           fi
-
-          git config user.name "Chris"
-          git config user.email "chrisbreuer93@gmail.com"
-          git add -A docs/screens.md docs/public/screens docs/stories docs/public/stories
-          if git diff --cached --quiet; then
-            echo 'changed=false' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git commit -m "docs: refresh automated screen captures and user stories"
-          if ! git push origin HEAD:main; then
-            publication_base=$(main_tip)
-            if ! git merge-base --is-ancestor HEAD "$publication_base"; then
-              if [[ "$publication_base" == "$captured_revision" ]]; then
-                exit 1
-              fi
-              request_refresh
-              exit 0
-            fi
-          fi
-          echo 'changed=true' >> "$GITHUB_OUTPUT"
-
-      - name: Capture the new main revision
-        if: steps.commit.outputs.stale == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run docs-media.yml --ref main
-
-      # GITHUB_TOKEN pushes do not trigger CI. Dispatch CI explicitly so its
-      # final job can deploy the verified documentation revision.
-      - name: Trigger CI and live docs deploy
-        if: steps.commit.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run ci.yml --ref main
+          gh release upload docs-media "$archive" --clobber
