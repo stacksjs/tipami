@@ -3,7 +3,7 @@ import type { NativeCraft } from '@stacksjs/stx/native'
 import { createNativeApi } from '../functions/native-api'
 import { useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
-import { nativePaymentReturnPath } from '../lib/native-payment-return'
+import { forgetNativePaymentReturn, nativePaymentReturnPath } from '../lib/native-payment-return'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)
@@ -21,6 +21,7 @@ onMount(() => {
     if (path) {
       try {
         await craft.navigation.replace(path)
+        await forgetNativePaymentReturn(api, craft, ref).catch(() => {})
         return
       }
       catch {}

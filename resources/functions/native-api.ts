@@ -2,6 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { calculateDistanceDeliveryFee } from '@stacksjs/commerce/marketplace-pricing'
 import { nativeLanguage } from './native-language'
+import { wipeSecureStorage } from './native-secure-keys'
 
 /**
  * Native API client and marketplace helpers for Tipami's STX + Craft mobile screens.
@@ -51,6 +52,7 @@ export interface NativeApiHost {
     set?: (key: string, value: string) => unknown
     setIfAbsent?: (key: string, value: string) => boolean | Promise<boolean>
     delete?: (key: string) => unknown
+    clear?: () => unknown
   }
   app?: { url?: string }
   snapshots?: {
@@ -243,9 +245,17 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
     host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: Boolean(token), user: user ?? null, at: Date.now() })
   }
 
+  /**
+   * Sign out on this phone: everything in secure storage goes, not just the
+   * token and guest ID (baskets, payment returns, tab secrets, searches; see
+   * native-secure-keys.ts). If the store cannot be cleared, the token and
+   * guest ID are still removed one by one.
+   */
   const clearToken = async (): Promise<void> => {
-    await Promise.resolve(host.secureStorage?.delete?.(sessionKey))
-    await Promise.resolve(host.secureStorage?.delete?.(visitorKey))
+    await wipeSecureStorage(host, [sessionKey, visitorKey]).catch(async () => {
+      await Promise.resolve(host.secureStorage?.delete?.(sessionKey))
+      await Promise.resolve(host.secureStorage?.delete?.(visitorKey))
+    })
     visitorRead = undefined
     host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: false, user: null, at: Date.now() })
   }

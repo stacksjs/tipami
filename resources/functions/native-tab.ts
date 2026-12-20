@@ -1,4 +1,5 @@
 import type { NativeApiHost } from './native-api'
+import { noteSecureKey, SECURE_LIFETIMES } from './native-secure-keys'
 
 /**
  * The dine-in tab secret on the phone.
@@ -26,6 +27,7 @@ export async function saveTabSecret(host: NativeApiHost, code: string, secret: u
     return
   try {
     await Promise.resolve(host.secureStorage?.set?.(key(code), secret))
+    await noteSecureKey(host, key(code), SECURE_LIFETIMES.tabSecret)
   }
   catch {
     // Without storage the next request asks again, and is told to join.

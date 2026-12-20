@@ -1,6 +1,7 @@
 import type { CheckoutQuotePricing, OrderRequestLine, PlaceOrderInput, PlacedOrder } from '../../app/Actions/Order/place'
 import type { NativeApi, NativeApiHost, NativeResponse } from '../functions/native-api'
 import { nativeLanguageOptions, nativeLocalizedPath } from '../functions/native-language'
+import { forgetSecureKey, noteSecureKey, SECURE_LIFETIMES } from '../functions/native-secure-keys'
 import { summarizeCartLines } from './commerce-extensions'
 import { acknowledgeNativeBrowserCheckout, acknowledgeNativeGroupPayment, nativeBasketKey, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
 import { readRescueConfirmation, rescueAttemptRejected } from './rescue-reservation'
@@ -304,7 +305,10 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
   const send: NativeApi['send'] = async (path, method, body, extraHeaders) => (await session()).send(path, method, body, extraHeaders)
   const current = async () => (await session()).current()
   const key = async () => nativeBasketKey(api.origin, await buyer(), slug)
-  const trackedReceiptKey = (checkoutKey: string, orderId: number) => `${checkoutKey}:tracked:${orderId}`
+  // One key per checkout, naming the order whose tracking was opened. An
+  // earlier build kept one key per order (`:tracked:<id>`), which only grew.
+  const trackedKey = (checkoutKey: string) => `${checkoutKey}:tracked`
+  const legacyTrackedKey = (checkoutKey: string, orderId: number) => `${checkoutKey}:tracked:${orderId}`
   const storage = host.secureStorage
   const read = async (): Promise<Storage> => {
     const checkoutKey = await key()
@@ -312,14 +316,17 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     if (typeof raw !== 'string')
       return { basket: [], placement: null, receipt: null }
     const saved = JSON.parse(raw) as Storage
-    if (saved.receipt && await storage?.get(trackedReceiptKey(checkoutKey, saved.receipt.orderId)) === '1')
+    if (saved.receipt && (await storage?.get(trackedKey(checkoutKey)) === String(saved.receipt.orderId)
+      || await storage?.get(legacyTrackedKey(checkoutKey, saved.receipt.orderId)) === '1'))
       return { ...saved, receipt: null }
     return saved
   }
   const write = async (checkout: Storage): Promise<void> => {
     if (!storage?.set)
       throw new Error('This device could not save checkout. Try again before placing an order.')
-    await storage.set(await key(), JSON.stringify(checkout))
+    const checkoutKey = await key()
+    await storage.set(checkoutKey, JSON.stringify(checkout))
+    await noteSecureKey(host, checkoutKey, SECURE_LIFETIMES.basket)
   }
   let basketOrGroupWrite = Promise.resolve()
   const updateBasketOrGroup = (update: (stored: Storage) => Storage) => {
@@ -341,6 +348,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       if (itemCount > 0)
         filtered.unshift({ slug, savedAt: Date.now(), itemCount, subtotalCents, lineSummary })
       await storage?.set?.(indexKey, JSON.stringify(filtered.slice(0, 20)))
+      await noteSecureKey(host, indexKey, SECURE_LIFETIMES.basket)
     }
     catch {}
   }
@@ -386,6 +394,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       const fresh = await host.crypto?.randomUUID()
       if (fresh)
         attemptKey = await storage.setIfAbsent(slot, fresh) ? fresh : await storage.get(slot)
+      await noteSecureKey(host, slot, SECURE_LIFETIMES.rescueAttempt)
     }
     if (typeof attemptKey !== 'string' || !attemptKey)
       throw new Error('This device could not save the rescue reservation attempt.')
@@ -394,7 +403,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     const confirmation = response.ok ? readRescueConfirmation(response.body) : null
     const rejected = rescueAttemptRejected(response.status)
     if ((confirmation || rejected) && await storage.get(slot) === attemptKey)
-      await storage.delete(slot)
+      await forgetSecureKey(host, slot)
     if (!confirmation && !rejected)
       throw new Error('The rescue reservation could not be confirmed.')
     return { confirmation, message: typeof response.body?.message === 'string' ? response.body.message : '' }
@@ -467,8 +476,12 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     if (receipt?.trackingToken !== trackingToken || !storage?.set)
       return
     // A newer receipt can arrive before this write settles. Mark only the
-    // order whose tracking screen was loaded.
-    await storage.set(trackedReceiptKey(await key(), receipt.orderId), '1')
+    // order whose tracking screen was loaded: a newer one is not named here.
+    const checkoutKey = await key()
+    await storage.set(trackedKey(checkoutKey), String(receipt.orderId))
+    await noteSecureKey(host, trackedKey(checkoutKey), SECURE_LIFETIMES.basket)
+    if (typeof await storage.get(legacyTrackedKey(checkoutKey, receipt.orderId)) === 'string')
+      await forgetSecureKey(host, legacyTrackedKey(checkoutKey, receipt.orderId))
   }
 
   async function paymentBrowserPath(path: `/${string}`, orderId: number): Promise<`/${string}`> {

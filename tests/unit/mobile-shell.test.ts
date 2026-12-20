@@ -86,7 +86,7 @@ test('Android restores the current buyer’s verified browser payment after a co
   const host = {
     platform: 'android',
     crypto: { randomUUID: async () => '60be8a2e-d2bf-4b2a-a409-2bb088c81116' },
-    secureStorage: { get: key => values.get(key), set: (key, value) => values.set(key, value) },
+    secureStorage: { get: key => values.get(key), set: (key, value) => values.set(key, value), delete: key => values.delete(key) },
     navigation: { open: (path: string) => { opened.push(path); return path } },
   } as NativeCraft
   const api = { origin, bindExistingSession: async () => buyer }
@@ -138,7 +138,7 @@ test('Android restores only the current guest’s confirmed split receipt after 
   const host = {
     platform: 'android',
     crypto: { randomUUID: async () => '60be8a2e-d2bf-4b2a-a409-2bb088c81116' },
-    secureStorage: { get: key => values.get(key), set: (key, value) => values.set(key, value) },
+    secureStorage: { get: key => values.get(key), set: (key, value) => values.set(key, value), delete: key => values.delete(key) },
     navigation: { open: (route: string) => { opened.push(route); return route } },
   } as NativeCraft
   const api = { origin, bindExistingSession: async () => buyer, bindSession: async () => buyer }
@@ -2423,7 +2423,7 @@ describe('native buyer changes', () => {
       screen.press(visibleButton(screen, 'Track order')!)
       await screen.waitFor(() => screen.opened.includes('/track?code=same-paid-order&checkout=1'), 'Track order opens the original receipt')
       await screen.settle()
-      const marker = `${receiptKey}:tracked:7`
+      const marker = `${receiptKey}:tracked`
       expect(screen.secureStorage[marker]).toBeUndefined()
 
       let trackingAvailable = false
@@ -2447,7 +2447,9 @@ describe('native buyer changes', () => {
         trackingAvailable = true
         expectReadableAction(tracking.all(), tracking.byTestID('native-track-retry')!, 'Try again')
         tracking.press(tracking.byTestID('native-track-retry')!)
-        await tracking.waitFor(() => tracking.secureStorage[marker] === '1', 'loading the matching order retires its checkout receipt')
+        // One marker per checkout, naming the order: none per order any more.
+        await tracking.waitFor(() => tracking.secureStorage[marker] === '7', 'loading the matching order retires its checkout receipt')
+        expect(tracking.secureStorage[`${receiptKey}:tracked:7`]).toBeUndefined()
       }
       finally {
         tracking.unmount()
