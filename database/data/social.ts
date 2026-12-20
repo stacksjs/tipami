@@ -275,7 +275,7 @@ export const FOLLOWS: Array<[string, string]> = [
   ['Jonas Becker', 'Lena Hoffmann'],
 ]
 
-/** Business answers are written by the demo account that runs the place (see ACCOUNTS in Seed.ts). */
+/** Business answers are written by the demo account that runs the place (see ACCOUNTS in app/Data/Seed/accounts.ts). */
 export const THREADS: CommunityThread[] = [
   {
     place: 'nonna-pia',

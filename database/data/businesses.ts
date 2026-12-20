@@ -969,7 +969,7 @@ import { isRetiredOsmListing } from './retired-osm-listings'
  * putting words in a real person's mouth - but the shape is different enough
  * to matter. A home kitchen cooks a handful of dishes rather than a menu,
  * cooks them on the days it says and not otherwise, and hands them over at a
- * door rather than across a counter. `app/Commands/Seed.ts` turns that into
+ * door rather than across a counter. `app/Data/Seed/catalog.ts` turns that into
  * capabilities: pickup always, delivery only when the cook is doing the
  * driving, and never a table.
  *
