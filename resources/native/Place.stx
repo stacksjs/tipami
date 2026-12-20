@@ -2076,7 +2076,7 @@ async function load() {
     checkoutReady.set(true)
     if (readBasket && basket === basketVersion) {
       cart.set(stored.basket)
-      pendingOrder.set(Boolean(stored.placement || stored.receipt))
+      pendingOrder.set(Boolean(stored.placement || stored.attempt))
       if (!stored.basket.length || pendingOrder())
         resetAddons()
     }
@@ -2315,12 +2315,8 @@ onMount(() => {
 
 <View :class="ui.screen">
   <NativeDesktopChrome active="discover" :showBack="true" @refresh="load()" />
-  <View :if="menuUnavailable() && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="gap-2 mt-2 mx-4 p-4 bg-panel border border-line rounded-panel">
-    <Text :text="copy.t('native.basket.menu_load_failed')" :class="ui.danger" accessibilityLiveRegion="polite" />
-    <Pressable :class="ui.secondary" accessibilityRole="button" :accessibilityLabel="copy.t(loading() ? 'common.loading' : 'common.retry')"
-      :disabled="loading()" @click="!loading() && load()" testID="native-retry-menu">
-      <Text :class="ui.secondaryText" :text="copy.t(loading() ? 'common.loading' : 'common.retry')" />
-    </Pressable>
+  <View :if="menuUnavailable() && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="mt-2 mx-4 p-4 bg-panel border border-line rounded-panel">
+    <ScreenState :message="copy.t('native.basket.menu_load_failed')" :retryLabel="copy.t('common.retry')" :busyLabel="copy.t('common.loading')" :busy="loading()" testID="native-retry-menu" @retry="load()" />
   </View>
   <View :show="Boolean(groupLinkError()) && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="gap-2 mt-2 mx-4 p-4 bg-panel border border-line rounded-panel" testID="native-group-link-error">
     <Text :text="copy.t(groupLinkError() === 'missing' ? 'group_order.missing' : 'native.group.checkout_unavailable')" :class="ui.danger" accessibilityLiveRegion="polite" />
@@ -2346,12 +2342,9 @@ onMount(() => {
     <View :if="loading() && !place() && !preview()">
       <LoadingScreen variant="cards" />
     </View>
-    <Text :show="error" :text="error() && copy.t(error())" :class="ui.danger" class="m-4" />
-    <Pressable :show="!loading() && error()" :disabled="savingBasket()" :class="ui.secondary" class="mb-4 mx-4"
-      @click="retryLoad()" testID="native-retry-place"
-    >
-      <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
-    </Pressable>
+    <View :if="error()" class="m-4">
+      <ScreenState :message="error() && copy.t(error())" :retryLabel="copy.t('common.retry')" :busyLabel="copy.t('common.loading')" :busy="loading() || savingBasket()" testID="native-retry-place" @retry="retryLoad()" />
+    </View>
 
     <View :if="place() && !coldInvitation()">
       <Image :show="photo(place()?.photo)" :source="{ uri: photo(place()?.photo) }" class="h-56 w-full" objectFit="cover" />

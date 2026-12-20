@@ -340,11 +340,8 @@ onMount(() => {
 
 <View :class="ui.screen">
   <NativeDesktopChrome active="home" @refresh="load()" />
-  <SafeAreaView :if="catalogFailed()" :edges="['top']" class="gap-2 shrink-0 mt-4 mx-4">
-    <Text :text="copy.t('native.browse.load_failed')" :class="ui.danger" />
-    <Pressable :class="ui.secondary" :disabled="loading()" @click="!loading() && load()" testID="native-home-retry">
-      <Text :class="ui.secondaryText" :text="copy.t(loading() ? 'common.loading' : 'common.retry')" />
-    </Pressable>
+  <SafeAreaView :if="catalogFailed()" :edges="['top']" class="shrink-0 mt-4 mx-4">
+    <ScreenState :message="copy.t('native.browse.load_failed')" :retryLabel="copy.t('common.retry')" :busyLabel="copy.t('common.loading')" :busy="loading()" testID="native-home-retry" @retry="load()" />
   </SafeAreaView>
   <ScrollView class="flex-1 pb-8" :refreshing="refreshing" @refresh="pullRefresh()" testID="native-home-scroll">
     <View :class="ui.desktopWrap">

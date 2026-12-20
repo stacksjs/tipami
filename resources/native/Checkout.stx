@@ -98,6 +98,8 @@ const tipPercents = [...TIP_PERCENTS]
 
 const currency = derived(() => (receipt()?.currency ?? shop()?.currency) === 'eur' ? '€' : '$')
 const requiresPostalCode = derived(() => shop()?.market === 'los-angeles')
+// Nothing to show and nothing loading: the screen's content could not be read.
+const loadFailed = derived(() => !busy() && !shop() && !receipt() && !paymentPending())
 const deliveryPostalCode = derived(() => requiresPostalCode() ? postalCode().trim() : '')
 const addressInput = derived(() => JSON.stringify([addressLine().trim(), addressCity().trim(), deliveryPostalCode()]))
 const canConfirmAddress = derived(() => addressLine().trim().length >= 3 && addressCity().trim().length > 0
@@ -1065,10 +1067,10 @@ onMount(() => {
       <LoadingScreen variant="cards" />
     </View>
     <ActivityIndicator :if="busy() && (shop() || receipt() || paymentPending())" class="my-4" />
-    <Text accessibilityLiveRegion="polite" testID="native-checkout-error" :show="error() && !paymentPending()" :text="error() && copy.t(error(), { business: shop()?.name ?? '' })" :class="ui.danger" class="mx-4 my-2" />
-    <Pressable :show="!busy() && !shop() && !receipt() && !paymentPending()" :class="ui.secondary" class="mx-4" testID="native-checkout-retry" @click="load()">
-      <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
-    </Pressable>
+    <Text accessibilityLiveRegion="polite" testID="native-checkout-error" :show="error() && !paymentPending() && !loadFailed()" :text="error() && copy.t(error(), { business: shop()?.name ?? '' })" :class="ui.danger" class="mx-4 my-2" />
+    <View :if="loadFailed()" class="mx-4 my-2">
+      <ScreenState :message="copy.t(error() || 'native.checkout.load_failed', { business: '' })" :retryLabel="copy.t('common.retry')" testID="native-checkout-retry" @retry="load()" />
+    </View>
 
     <View :show="receipt()" :class="ui.card" class="gap-3 mt-4">
       <Text :text="copy.t(payment() === 'payment' ? 'native.orders.payment_due' : 'status.pending')" :class="ui.titleStrong" />

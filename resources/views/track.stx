@@ -69,12 +69,8 @@ const supportHref = supportMailto(t('tracking.help_mail_subject'))
           </p>
         </div>
 
-        <div :if="unavailable()" class="storefront-empty">
-          <i class="h-8 w-8 i-hugeicons-delivery-truck-01" aria-hidden="true"></i>
-          <p role="status">{{ t('native.tracking.load_failed') }}</p>
-          <button type="button" class="storefront-cta" data-testid="tracking-retry" :disabled="refreshing()" @click="refreshTracking()">
-            {{ t('common.retry') }}
-          </button>
+        <div :if="unavailable()">
+          <ScreenState icon="i-hugeicons-delivery-truck-01" message="{{ t('native.tracking.load_failed') }}" retryLabel="{{ t('common.retry') }}" :busy="refreshing()" testID="tracking-retry" @retry="refreshTracking()" />
         </div>
 
         <div :if="!loading() && !unavailable() && code() && !order()" class="storefront-empty" role="status">

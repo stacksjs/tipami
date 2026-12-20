@@ -1105,10 +1105,10 @@ onMount(() => {
     <View :if="loading() && !order()">
       <LoadingScreen variant="table" />
     </View>
-    <Text :show="error" :text="error() && copy.t(error())" :class="ui.danger" class="m-4" />
-    <Pressable :if="error() === 'native.tracking.load_failed'" :class="ui.secondary" class="mx-4" accessibilityRole="button" :accessibilityLabel="copy.t('common.retry')" @click="refreshTracking()" testID="native-track-retry">
-      <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
-    </Pressable>
+    <Text :show="error() && error() !== 'native.tracking.load_failed'" :text="error() && copy.t(error())" :class="ui.danger" class="m-4" />
+    <View :if="error() === 'native.tracking.load_failed'" class="m-4">
+      <ScreenState :message="copy.t('native.tracking.load_failed')" :retryLabel="copy.t('common.retry')" :busyLabel="copy.t('common.loading')" :busy="pullRefreshing()" testID="native-track-retry" @retry="refreshTracking()" />
+    </View>
 
     <View :show="order" class="gap-4 mt-4">
       <View :class="ui.card" class="gap-2 border border-accent">

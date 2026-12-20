@@ -1,0 +1,62 @@
+<script server>
+/**
+ * What a screen shows when its content could not load: the reason, and one
+ * way to try again.
+ *
+ * One component, so every screen places the message, announces it, sizes the
+ * button and labels it while the retry runs in the same way. The screen
+ * decides when to show it (wrap it in `:if`) and what loading looks like
+ * (`LoadingScreen`); this is the failed state between them.
+ *
+ * Props: `message` (already translated), `retryLabel`, `busyLabel` (shown
+ * while `busy`), `busy`, `testID` (on the retry action), `className`, and on
+ * the web an `icon` for the empty-state tile.
+ * Emits `retry`, never while busy.
+ */
+export const message = String($props.message || '')
+export const retryLabel = String($props.retryLabel || '')
+export const busyLabel = String($props.busyLabel || '')
+export const busy = $props.busy === true || $props.busy === 'true'
+export const testID = String($props.testID || '')
+export const className = String($props.className || '')
+export const icon = String($props.icon || 'i-hugeicons-alert-circle')
+
+defineClientPayload({ message, retryLabel, busyLabel, busy })
+</script>
+
+<script client lang="ts">
+const emit = defineEmits(['retry'])
+const reason = useReactiveProp('message', {{ message }})
+const label = useReactiveProp('retryLabel', {{ retryLabel }})
+const waiting = useReactiveProp('busyLabel', {{ busyLabel }})
+const working = useReactiveProp('busy', {{ busy }})
+const action = derived(() => working() && waiting() ? waiting() : label())
+
+function retry() {
+  if (!working())
+    emit('retry')
+}
+</script>
+
+@if ($native)
+  <div data-native="View" class="gap-2 {{ className }}">
+    <span data-native="Text" accessibilityLiveRegion="polite" class="text-[15px] text-danger" :text="reason()"></span>
+    <div
+      data-native="Pressable"
+      class="items-center justify-center px-4 min-h-[48px] bg-panel border border-line rounded-control"
+      accessibilityRole="button"
+      :accessibilityLabel="action()"
+      :disabled="working()"
+      @click="retry()"
+      @if(testID)testID="{{ testID }}"@endif
+    >
+      <span data-native="Text" class="font-semibold text-[15px] text-fg" :text="action()"></span>
+    </div>
+  </div>
+@else
+  <div class="storefront-empty {{ className }}">
+    <i class="h-8 w-8 {{ icon }}" aria-hidden="true"></i>
+    <p role="status" :text="reason()">{{ message }}</p>
+    <button type="button" class="storefront-cta" :disabled="working()" :aria-busy="working() ? 'true' : 'false'" @click="retry()" @if(testID)data-testid="{{ testID }}"@endif :text="action()">{{ retryLabel }}</button>
+  </div>
+@endif

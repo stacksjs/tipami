@@ -1442,7 +1442,7 @@ describe('native buyer changes', () => {
       await screen.waitFor(() => retry()?.style.display !== 'none' && Boolean(retry()), 'the catalog can be retried after a temporary outage')
       placeUnavailable = false
       screen.press(retry()!)
-      await screen.waitFor(() => retry()?.style.display === 'none', 'the restaurant recovers')
+      await screen.waitFor(() => !retry() || retry()!.style.display === 'none', 'the restaurant recovers')
       expect(screen.byTestID('native-menu-search')?.props.value).toBe(exact)
 
       screen.newParams({ slug })
