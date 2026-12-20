@@ -253,24 +253,11 @@ jobs:
           ./buddy key:generate
           ./buddy migrate > "$logs/migrate.log" 2>&1
           ./buddy seed:demo > "$logs/seed.log" 2>&1
-          ./buddy dev api --no-schedule > "$logs/api.log" 2>&1 &
-          api_pid=$!
-          ./buddy serve --port "$PORT" > "$logs/web.log" 2>&1 &
-          web_pid=$!
-          processes=("$api_pid" "$web_pid")
-          trap 'kill "${processes[@]}" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 45); do
-            if curl -fsS --max-time 3 "$APP_URL/api/businesses?partners_only=1" -o /dev/null; then
-              break
-            fi
-            if [ "$attempt" = 45 ]; then
-              tail -n 30 "$logs/api.log" "$logs/web.log"
-              exit 1
-            fi
-            sleep 2
-          done
+          timing_pid=''
+          trap 'scripts/acceptance-stack.sh stop --logs "$logs"; [ -z "$timing_pid" ] || kill "$timing_pid" 2>/dev/null || true' EXIT
+          scripts/acceptance-stack.sh start --logs "$logs" --web "$PORT" --attempts 45 --ready "$APP_URL/api/businesses?partners_only=1"
           bun tests/acceptance/ios-server-timing.ts > "$logs/ios-server-timing.jsonl" &
-          processes+=("$!")
+          timing_pid=$!
           tar -xzf "$RUNNER_TEMP/tipami-ios-acceptance-app.tar.gz" -C "$RUNNER_TEMP"
           bun tests/acceptance/ios-discover.ts \
             "$RUNNER_TEMP/Tipami.app" \
@@ -455,24 +442,9 @@ jobs:
           ./buddy key:generate
           ./buddy migrate > "$logs/migrate.log" 2>&1
           ./buddy seed:demo > "$logs/seed.log" 2>&1
-          ./buddy dev api --no-schedule > "$logs/api.log" 2>&1 &
-          api_pid=$!
-          ./buddy serve --port "$PORT" > "$logs/web.log" 2>&1 &
-          web_pid=$!
-          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
-          ready=false
-          for attempt in $(seq 1 45); do
-            if curl -fsS --max-time 3 "$APP_URL/account" -o /dev/null &&
-               [ "$(curl -sS --max-time 3 -o /dev/null -w '%{http_code}' "$APP_URL$READINESS_PATH")" = "$READINESS_STATUS" ]; then
-              ready=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$ready" != true ]; then
-            tail -n 30 "$logs/api.log" "$logs/web.log"
-            exit 1
-          fi
+          trap 'scripts/acceptance-stack.sh stop --logs "$logs"' EXIT
+          scripts/acceptance-stack.sh start --logs "$logs" --web "$PORT" --attempts 45 \
+            --ready "$APP_URL/account" --ready-code "$READINESS_STATUS" "$APP_URL$READINESS_PATH"
           bun "tests/acceptance/android-$JOURNEY.ts" \
             "$RUNNER_TEMP/tipami-android-apk/app-debug.apk" \
             "$DB_DATABASE_PATH" "$logs"

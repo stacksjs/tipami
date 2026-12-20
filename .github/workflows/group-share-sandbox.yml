@@ -47,10 +47,7 @@ jobs:
           set -euo pipefail
           ./buddy migrate
           ./buddy seed:demo
-          ./buddy dev api --no-schedule > "$RUNNER_TEMP/group-api.log" 2>&1 &
-          api_pid=$!
-          ./buddy serve --port 17247 > "$RUNNER_TEMP/group-web.log" 2>&1 &
-          web_pid=$!
-          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
-          curl -fsS --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 "$APP_URL/api/businesses?partners_only=1" -o /dev/null
+          logs="$RUNNER_TEMP/group-stack"
+          trap 'scripts/acceptance-stack.sh stop --logs "$logs"' EXIT
+          scripts/acceptance-stack.sh start --logs "$logs" --web 17247 --attempts 30 --ready "$APP_URL/api/businesses?partners_only=1"
           bun tests/acceptance/storefront-group-split.ts "$APP_URL"

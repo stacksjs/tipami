@@ -230,21 +230,8 @@ jobs:
           mkdir -p "$logs"
           ./buddy migrate > "$logs/migrate.log" 2>&1 || { tail -n 40 "$logs/migrate.log"; exit 1; }
           ./buddy seed:demo > "$logs/seed.log" 2>&1 || { tail -n 40 "$logs/seed.log"; exit 1; }
-          ./buddy dev api --no-schedule > "$logs/api.log" 2>&1 &
-          api_pid=$!
-          ./buddy serve --port 17247 > "$logs/web.log" 2>&1 &
-          web_pid=$!
-          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 45); do
-            if curl -fsS --max-time 3 "$APP_URL/api/businesses?partners_only=1" -o /dev/null; then
-              break
-            fi
-            if [ "$attempt" = 45 ]; then
-              tail -n 30 "$logs/api.log" "$logs/web.log"
-              exit 1
-            fi
-            sleep 2
-          done
+          trap 'scripts/acceptance-stack.sh stop --logs "$logs"' EXIT
+          scripts/acceptance-stack.sh start --logs "$logs" --web 17247 --attempts 45 --ready "$APP_URL/api/businesses?partners_only=1"
           bun tests/acceptance/storefront-discover-extended-search.ts
           bun tests/acceptance/storefront-cover-recovery.ts "$APP_URL"
           bun tests/acceptance/storefront-narrow-layout.ts "$APP_URL"
@@ -285,23 +272,9 @@ jobs:
             mkdir -p "$logs"
             ./buddy migrate > "$logs/migrate.log" 2>&1 || { tail -n 40 "$logs/migrate.log"; exit 1; }
             ./buddy seed:demo > "$logs/seed.log" 2>&1 || { tail -n 40 "$logs/seed.log"; exit 1; }
-            ./buddy dev api --no-schedule > "$logs/api.log" 2>&1 &
-            api_pid=$!
-            api="http://127.0.0.1:$PORT_API"
-            API_URL="$api" bun --preload ./scripts/dashboard-serve-options.ts node_modules/@stacksjs/actions/dist/serve/dashboard.js > "$logs/dashboard.log" 2>&1 &
-            dashboard_pid=$!
-            trap 'kill "$api_pid" "$dashboard_pid" 2>/dev/null || true' EXIT
-            for attempt in $(seq 1 45); do
-              if curl -fsS --max-time 3 "$api/api/businesses?partners_only=1" -o /dev/null &&
-                 curl -fsS --max-time 5 "$APP_URL/login" -o /dev/null; then
-                break
-              fi
-              if [ "$attempt" = 45 ]; then
-                tail -n 30 "$logs/api.log" "$logs/dashboard.log"
-                exit 1
-              fi
-              sleep 2
-            done
+            trap 'scripts/acceptance-stack.sh stop --logs "$logs"' EXIT
+            scripts/acceptance-stack.sh start --logs "$logs" --dashboard "$PORT_DASHBOARD" --attempts 45 \
+              --ready "http://127.0.0.1:$PORT_API/api/businesses?partners_only=1" --ready "$APP_URL/login"
             bun "tests/acceptance/$1.ts" "$APP_URL"
           )
           verify_marketplace_suite marketplace-cold-login 17251 17252
@@ -320,21 +293,8 @@ jobs:
           mkdir -p "$logs"
           ./buddy migrate > "$logs/migrate.log" 2>&1 || { tail -n 40 "$logs/migrate.log"; exit 1; }
           ./buddy seed:demo > "$logs/seed.log" 2>&1 || { tail -n 40 "$logs/seed.log"; exit 1; }
-          ./buddy dev api --no-schedule > "$logs/api.log" 2>&1 &
-          api_pid=$!
-          ./buddy serve --port 17257 > "$logs/web.log" 2>&1 &
-          web_pid=$!
-          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 45); do
-            if curl -fsS --max-time 3 "$APP_URL/api/businesses?partners_only=1" -o /dev/null; then
-              break
-            fi
-            if [ "$attempt" = 45 ]; then
-              tail -n 30 "$logs/api.log" "$logs/web.log"
-              exit 1
-            fi
-            sleep 2
-          done
+          trap 'scripts/acceptance-stack.sh stop --logs "$logs"' EXIT
+          scripts/acceptance-stack.sh start --logs "$logs" --web 17257 --attempts 45 --ready "$APP_URL/api/businesses?partners_only=1"
           bun tests/acceptance/storefront-dietary-preferences.ts "$APP_URL"
 
   deploy:

@@ -68,24 +68,9 @@ jobs:
           ./buddy migrate --no-generate
           ./buddy seed:demo
 
-          ./buddy dev api --no-schedule > "$RUNNER_TEMP/docs-api.log" 2>&1 &
-          api_pid=$!
-          ./buddy serve --port "$PORT" > "$RUNNER_TEMP/docs-web.log" 2>&1 &
-          web_pid=$!
-          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
-
-          ready=false
-          for attempt in $(seq 1 60); do
-            if curl -fsS --max-time 2 "$APP_URL/privacy" -o /dev/null && curl -fsS --max-time 2 "$APP_URL/api/businesses" -o /dev/null; then
-              ready=true
-              break
-            fi
-            sleep 1
-          done
-          if [ "$ready" != true ]; then
-            tail -n 40 "$RUNNER_TEMP/docs-api.log" "$RUNNER_TEMP/docs-web.log"
-            exit 1
-          fi
+          logs="$RUNNER_TEMP/docs-stack"
+          trap 'scripts/acceptance-stack.sh stop --logs "$logs"' EXIT
+          scripts/acceptance-stack.sh start --logs "$logs" --web "$PORT" --ready "$APP_URL/privacy" --ready "$APP_URL/api/businesses"
 
           ./buddy docs:screenshots
           ./buddy docs:screenshots --check
@@ -123,7 +108,6 @@ jobs:
           name: docs-media-failure
           path: |
             docs/stories/**/*.md
-            ${{ runner.temp }}/docs-api.log
-            ${{ runner.temp }}/docs-web.log
+            ${{ runner.temp }}/docs-stack/*.log
           if-no-files-found: ignore
           retention-days: 7
