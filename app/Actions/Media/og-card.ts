@@ -3,9 +3,9 @@ import { createRequire } from 'node:module'
 import { join, resolve, sep } from 'node:path'
 import type { Font } from 'ts-images'
 import { loadFont, parseColor, renderSocialCard } from 'ts-images'
+import { db } from '@stacksjs/database'
 import { projectPath } from '@stacksjs/path'
 import { visualFor } from '../Business/identity'
-import { businessBySlug } from '../Business/search'
 import { publicCuratedList } from '../Social/lists'
 import { publicProfile } from '../Social/profile'
 
@@ -149,11 +149,16 @@ export async function renderTipamiOgCard(input: {
 }
 
 export async function renderPlaceOgCard(slug: string): Promise<Uint8Array | null> {
-  const found = await businessBySlug(slug)
-  if (!found)
+  // The card needs a handful of the listing's own columns, not the page
+  // (menu, hours, photos, story) that businessBySlug assembles.
+  const b = await db.selectFrom('businesses')
+    .where('slug', '=', String(slug))
+    .where('deleted_at', 'is', null)
+    .select(['name', 'slug', 'cuisine', 'type', 'city', 'description', 'is_partner', 'rating_count', 'rating_average'])
+    .executeTakeFirst() as Record<string, unknown> | undefined
+  if (!b)
     return null
 
-  const b = found.business
   const name = String(b.name ?? slug)
   const placeSlug = String(b.slug ?? slug)
   const cuisine = String(b.cuisine ?? '')
