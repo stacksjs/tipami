@@ -502,104 +502,27 @@ function groupQuote(input: PlaceOrderInput, prepared: PreparedOrder) {
 
 /** One validation and pricing path for the checkout preview and the saved order. */
 async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: Date, includeLoyaltyReward = false, settlement?: GroupSettlement): Promise<PreparedOrder | RejectedOrder> {
-  const business = await db.selectFrom('businesses')
-    .where('slug', '=', input.businessSlug)
-    // A listing taken down cannot take an order, the same as it cannot be
-    // found. Curation that stops at the search page is not curation.
-    .where('deleted_at', 'is', null)
-    .selectAll()
-    .executeTakeFirst() as Record<string, unknown> | undefined
+  const seller = await orderSeller(input.businessSlug)
+  if (!seller.ok)
+    return seller
+  const { business, market } = seller
 
-  if (!business)
-    return { ok: false, reason: t('order_errors.business_unlisted'), code: 'business_unavailable' }
+  const lines = await requestedLines(input, business, now, settlement)
+  if (!lines.ok)
+    return lines
+  const { requested, group } = lines
 
-  // The listing half of the app cannot sell. A real business copied from open
-  // data has agreed to nothing, and this is the last place that can be
-  // enforced rather than assumed by a hidden button.
-  if (Number(business.is_partner) !== 1)
-    return { ok: false, reason: t('order_errors.business_not_partner'), code: 'business_unavailable' }
-
-  const market = await db.selectFrom('markets')
-    .where('id', '=', Number(business.market_id))
-    .selectAll()
-    .executeTakeFirst() as Record<string, unknown> | undefined
-
-  if (Number(market?.orders_paused) === 1)
-    return { ok: false, reason: t('checkout.market_orders_paused'), code: 'market_orders_paused' }
-
-  /*
-   * A group order's lines are the group's.
-   *
-   * The request names the group and nothing else about it. What the others
-   * chose is read from their own rows, so the person checking out cannot add
-   * to, drop or reprice somebody else's lunch by editing what their browser
-   * sends, and only the person who started the group can check it out.
-   */
-  let requested = input.lines ?? []
-  let group: GroupForOrder | null = null
-  if (input.groupCode) {
-    if (input.fulfilment === 'dine_in')
-      return { ok: false, reason: t('group_order.not_here'), code: 'group_unavailable' }
-
-    const answer = await groupOrderLines(input.groupCode, Number(business.id), { visitorToken: input.visitorToken, userId: input.userId ?? null }, (now ?? new Date()).valueOf(), settlement?.groupId)
-    if (!answer.ok)
-      return { ok: false, reason: answer.reason, code: 'group_unavailable' }
-
-    requested = answer.group.lines
-    group = answer.group
-  }
-
-  if (!requested.length)
-    return { ok: false, reason: t('order_errors.empty'), code: 'order_empty' }
-
-  const capability = {
-    delivery: Number(business.offers_delivery) === 1,
-    pickup: Number(business.offers_pickup) === 1,
-    dine_in: Number(business.offers_dine_in) === 1,
-  }[input.fulfilment]
-
-  if (!capability)
-    return { ok: false, reason: t(`order_errors.no_${input.fulfilment}`, { business: String(business.name) }), code: 'fulfilment_unavailable' }
-
-  const scheduledFor = input.scheduledFor ?? null
-  let tableId: number | null = null
-  if (input.fulfilment === 'dine_in') {
-    if (scheduledFor !== null)
-      return { ok: false, reason: t('checkout.order_time_unavailable'), code: 'order_time_unavailable' }
-
-    const table = await tableTabForCode(input.tableCode ?? '', Number(input.tabId), input.tabSecret ?? '')
-
-    if (!table || table.businessId !== Number(business.id))
-      return { ok: false, reason: t('order_errors.table_rescan'), code: 'table_unavailable' }
-
-    tableId = table.tableId
-  }
+  const table = await orderTable(input, business)
+  if (!table.ok)
+    return table
+  const { tableId } = table
 
   const at = now ?? new Date()
   const marketClock = marketTimezone(market?.timezone)
-  const pausedUntil = business.orders_paused_until ? String(business.orders_paused_until) : null
-  if (input.fulfilment !== 'dine_in' && pausedUntil && isKitchenPaused(pausedUntil, at)) {
-    const checkMs = scheduledFor ? parseSqlDateTime(scheduledFor)?.valueOf() ?? Number.NaN : at.getTime()
-    const untilMs = parseSqlDateTime(pausedUntil)?.valueOf() ?? Number.NaN
-    if (!Number.isFinite(checkMs) || checkMs <= untilMs)
-      return { ok: false, reason: t('checkout.kitchen_paused', { business: String(business.name) }), code: 'kitchen_paused' }
-  }
-
-  const effectivePrep = kitchenPrepMinutes(business)
-  let timeZone: string | null = null
-  if (input.fulfilment !== 'dine_in') {
-    const maxBookingDays = sepaAdvanceBookingEnabled(market?.currency) ? ADVANCE_BOOKING_DAYS : undefined
-    const schedule = await orderSchedule(Number(business.id), marketClock, effectivePrep, maxBookingDays)
-    timeZone = schedule.timeZone
-
-    if (scheduledFor !== null) {
-      if (!isOrderTimeAvailable(schedule, scheduledFor, at))
-        return { ok: false, reason: t('checkout.order_time_unavailable'), code: 'order_time_unavailable' }
-    }
-    else if (immediateOrderState(schedule, at) === 'closed') {
-      return { ok: false, reason: t('checkout.order_closed'), code: 'order_closed' }
-    }
-  }
+  const schedule = await orderTiming(input, business, market, marketClock, at)
+  if (!schedule.ok)
+    return schedule
+  const { scheduledFor, timeZone } = schedule
 
   const serviceTime = parseSqlDateTime(scheduledFor) ?? at
   const availability = await menuAvailability(Number(business.id), localTime(serviceTime, marketClock))
@@ -607,61 +530,18 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   if ('reason' in priced)
     return { ok: false, ...priced }
 
-  let deliveryAddress: DeliveryAddress | null = null
-  let distanceMeters = 0
-  if (input.fulfilment === 'delivery') {
-    const marketSlug = String(market?.slug ?? '')
-    if (Number(market?.is_active) !== 1 || !marketSlug)
-      return { ok: false, reason: t('checkout.address_lookup_unavailable') }
-
-    // An address proof is short-lived. The frozen address was verified for
-    // this host and market before collection. Recheck the service area below.
-    deliveryAddress = settlement && !input.deliveryAddressId && settlement.checkout.marketId === Number(market?.id)
-      ? settlement.checkout.address ?? null
-      : await resolveDeliveryAddress(input, marketSlug)
-
-    if (!deliveryAddress)
-      return { ok: false, reason: t('checkout.address_unconfirmed'), code: 'address_unconfirmed' }
-
-    const distance = distanceToDestination(business, deliveryAddress)
-    if (distance === null)
-      return { ok: false, reason: t('checkout.address_lookup_unavailable') }
-
-    distanceMeters = distance
-    if (distanceMeters > Number(business.delivery_radius_meters ?? 0))
-      return {
-        ok: false, code: 'address_outside_delivery',
-        reason: t('checkout.address_outside_delivery', { business: String(business.name) }),
-      }
-  }
+  const destination = await orderDestination(input, business, market, settlement)
+  if (!destination.ok)
+    return destination
+  const { deliveryAddress, distanceMeters } = destination
 
   // Checked against the food as priced here, never against a subtotal the
   // request claims: a code with a minimum is a code about the real bill.
   const subtotalCents = priced.lines.reduce((sum, line) => sum + lineTotalCents(line), 0)
-  // A code's per-customer limit is read across everything that is this buyer.
-  const promoBuyer = input.promoCode
-    ? {
-        customerIds: await customerIdsForBuyer(input.visitorToken, input.userId),
-        userId: input.userId ?? null,
-        deliveryAddress: deliveryAddress ? deliveryAddressLine(deliveryAddress) : null,
-      }
-    : undefined
-  const promoAnswer = await resolvePromo(input.promoCode, Number(business.id), subtotalCents, at, marketClock, promoBuyer)
-  if (!promoAnswer.ok)
-    return { ok: false, reason: promoAnswer.reason, code: 'promo_invalid', promoRejection: promoAnswer.rejection }
-
-  let loyaltyReward: OrderLoyaltyReward | null = null
-  if ((includeLoyaltyReward || input.useLoyaltyReward) && Number(business.loyalty_target_stamps) > 0) {
-    const offer = await previewCheckoutLoyaltyDiscount(input.businessSlug, { visitorToken: input.visitorToken, userId: input.userId ?? null }, subtotalCents)
-    const discount = promoAnswer.promo?.discount ?? null
-    if (offer.cardId && (!discount || offer.allowStackingWithPromos)) {
-      const discountCents = Math.min(offer.discountCents, subtotalCents - promoDiscount(subtotalCents, discount))
-      if (discountCents > 0)
-        loyaltyReward = { cardId: offer.cardId, stamps: offer.targetStamps, discountCents }
-    }
-  }
-  if (input.useLoyaltyReward && !loyaltyReward)
-    return loyaltyRewardUnavailable()
+  const discounts = await orderDiscounts(input, business, subtotalCents, at, marketClock, deliveryAddress, includeLoyaltyReward)
+  if (!discounts.ok)
+    return discounts
+  const { promo, loyaltyReward } = discounts
 
   const marketplaceConfig = await getMarketplaceConfig()
   const currency = String(market?.currency ?? 'usd')
@@ -670,29 +550,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     ? await activePass(input.userId, at.valueOf())
     : null
 
-  // Pricing only: the badge text is the menu's business, not the order's.
-  const itemOffers = parseMerchantItemOffers(business.features_json)
-  const groupMembers: PreparedOrder['groupMembers'] = new Map()
-  let itemDealsDiscountCents = 0
-  for (let i = 0; i < priced.lines.length; i++) {
-    const line = priced.lines[i]
-    const req = requested[i]
-    if (!line || !req)
-      continue
-    const offer = itemOffers.get(Number(req.productId))
-    const total = lineTotalCents(line)
-    const unitCents = Math.round(total / Math.max(1, line.quantity))
-    const savings = offer && (!offer.memberExclusive || pass)
-      ? evaluateLineOffer(unitCents, line.quantity, offer).savingsCents
-      : 0
-    itemDealsDiscountCents += savings
-    if (group) {
-      const key = group.memberKeys[i]!
-      const member = groupMembers.get(key) ?? { name: group.names[i]!, subtotalCents: 0 }
-      member.subtotalCents += total - savings
-      groupMembers.set(key, member)
-    }
-  }
+  const { itemDealsDiscountCents, groupMembers } = itemDealsAndShares(business, priced.lines, requested, group, pass)
 
   const autonomousRequested = Boolean(input.autonomousDelivery && input.fulfilment === 'delivery' && marketplaceConfig.autonomousDelivery.enabled)
   const effectiveTipCents = autonomousRequested && marketplaceConfig.autonomousDelivery.zeroTipWhenMatched ? 0 : input.tipCents
@@ -710,7 +568,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
       deliverySpeed: input.deliverySpeed,
       // A dine-in tab tips its staff when the bill is paid, not per round.
       storeTipCents: input.fulfilment === 'dine_in' ? 0 : input.storeTipCents,
-      discount: promoAnswer.promo?.discount ?? null,
+      discount: promo?.discount ?? null,
       loyaltyDiscountCents: input.useLoyaltyReward ? loyaltyReward?.discountCents : undefined,
       itemDealsDiscountCents,
       passWaiver: pass
@@ -739,9 +597,231 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
 
   return {
     ok: true, business, marketId: market ? Number(market.id) : null, lines: priced.lines,
-    pricing, currency, tableId, deliveryAddress, scheduledFor, timeZone, promo: promoAnswer.promo,
+    pricing, currency, tableId, deliveryAddress, scheduledFor, timeZone, promo,
     loyaltyReward, requested, groupId: group?.groupId ?? null, groupMembers, groupMemberKeys: group?.memberKeys ?? [], inclusiveTax: market?.tax_mode === 'inclusive',
   }
+}
+
+type Row = Record<string, unknown>
+
+/** The business taking the order and its market, if it may take one at all. */
+async function orderSeller(slug: string): Promise<{ ok: true, business: Row, market: Row | undefined } | RejectedOrder> {
+  const business = await db.selectFrom('businesses')
+    .where('slug', '=', slug)
+    // A listing taken down cannot take an order, the same as it cannot be
+    // found. Curation that stops at the search page is not curation.
+    .where('deleted_at', 'is', null)
+    .selectAll()
+    .executeTakeFirst() as Row | undefined
+
+  if (!business)
+    return { ok: false, reason: t('order_errors.business_unlisted'), code: 'business_unavailable' }
+
+  // The listing half of the app cannot sell. A real business copied from open
+  // data has agreed to nothing, and this is the last place that can be
+  // enforced rather than assumed by a hidden button.
+  if (Number(business.is_partner) !== 1)
+    return { ok: false, reason: t('order_errors.business_not_partner'), code: 'business_unavailable' }
+
+  const market = await db.selectFrom('markets')
+    .where('id', '=', Number(business.market_id))
+    .selectAll()
+    .executeTakeFirst() as Row | undefined
+
+  if (Number(market?.orders_paused) === 1)
+    return { ok: false, reason: t('checkout.market_orders_paused'), code: 'market_orders_paused' }
+
+  return { ok: true, business, market }
+}
+
+/**
+ * The lines this order is for.
+ *
+ * A group order's lines are the group's. The request names the group and
+ * nothing else about it. What the others chose is read from their own rows,
+ * so the person checking out cannot add to, drop or reprice somebody else's
+ * lunch by editing what their browser sends, and only the person who started
+ * the group can check it out.
+ */
+async function requestedLines(input: PlaceOrderInput, business: Row, now: Date | undefined, settlement: GroupSettlement | undefined): Promise<{ ok: true, requested: OrderRequestLine[], group: GroupForOrder | null } | RejectedOrder> {
+  let requested = input.lines ?? []
+  let group: GroupForOrder | null = null
+  if (input.groupCode) {
+    if (input.fulfilment === 'dine_in')
+      return { ok: false, reason: t('group_order.not_here'), code: 'group_unavailable' }
+
+    const answer = await groupOrderLines(input.groupCode, Number(business.id), { visitorToken: input.visitorToken, userId: input.userId ?? null }, (now ?? new Date()).valueOf(), settlement?.groupId)
+    if (!answer.ok)
+      return { ok: false, reason: answer.reason, code: 'group_unavailable' }
+
+    requested = answer.group.lines
+    group = answer.group
+  }
+
+  if (!requested.length)
+    return { ok: false, reason: t('order_errors.empty'), code: 'order_empty' }
+
+  return { ok: true, requested, group }
+}
+
+/** Whether the business offers this fulfilment, and for dine-in the table the tab is at. */
+async function orderTable(input: PlaceOrderInput, business: Row): Promise<{ ok: true, tableId: number | null } | RejectedOrder> {
+  const capability = {
+    delivery: Number(business.offers_delivery) === 1,
+    pickup: Number(business.offers_pickup) === 1,
+    dine_in: Number(business.offers_dine_in) === 1,
+  }[input.fulfilment]
+
+  if (!capability)
+    return { ok: false, reason: t(`order_errors.no_${input.fulfilment}`, { business: String(business.name) }), code: 'fulfilment_unavailable' }
+
+  if (input.fulfilment !== 'dine_in')
+    return { ok: true, tableId: null }
+
+  if ((input.scheduledFor ?? null) !== null)
+    return { ok: false, reason: t('checkout.order_time_unavailable'), code: 'order_time_unavailable' }
+
+  const table = await tableTabForCode(input.tableCode ?? '', Number(input.tabId), input.tabSecret ?? '')
+
+  if (!table || table.businessId !== Number(business.id))
+    return { ok: false, reason: t('order_errors.table_rescan'), code: 'table_unavailable' }
+
+  return { ok: true, tableId: table.tableId }
+}
+
+/** Whether the kitchen takes the order now, or at the time asked for, and in which time zone. */
+async function orderTiming(input: PlaceOrderInput, business: Row, market: Row | undefined, marketClock: string, at: Date): Promise<{ ok: true, scheduledFor: string | null, timeZone: string | null } | RejectedOrder> {
+  const scheduledFor = input.scheduledFor ?? null
+  const pausedUntil = business.orders_paused_until ? String(business.orders_paused_until) : null
+  if (input.fulfilment !== 'dine_in' && pausedUntil && isKitchenPaused(pausedUntil, at)) {
+    const checkMs = scheduledFor ? parseSqlDateTime(scheduledFor)?.valueOf() ?? Number.NaN : at.getTime()
+    const untilMs = parseSqlDateTime(pausedUntil)?.valueOf() ?? Number.NaN
+    if (!Number.isFinite(checkMs) || checkMs <= untilMs)
+      return { ok: false, reason: t('checkout.kitchen_paused', { business: String(business.name) }), code: 'kitchen_paused' }
+  }
+
+  if (input.fulfilment === 'dine_in')
+    return { ok: true, scheduledFor, timeZone: null }
+
+  const maxBookingDays = sepaAdvanceBookingEnabled(market?.currency) ? ADVANCE_BOOKING_DAYS : undefined
+  const schedule = await orderSchedule(Number(business.id), marketClock, kitchenPrepMinutes(business), maxBookingDays)
+
+  if (scheduledFor !== null) {
+    if (!isOrderTimeAvailable(schedule, scheduledFor, at))
+      return { ok: false, reason: t('checkout.order_time_unavailable'), code: 'order_time_unavailable' }
+  }
+  else if (immediateOrderState(schedule, at) === 'closed') {
+    return { ok: false, reason: t('checkout.order_closed'), code: 'order_closed' }
+  }
+
+  return { ok: true, scheduledFor, timeZone: schedule.timeZone }
+}
+
+/** For a delivery, the confirmed address and how far it is, inside the business's radius. */
+async function orderDestination(input: PlaceOrderInput, business: Row, market: Row | undefined, settlement: GroupSettlement | undefined): Promise<{ ok: true, deliveryAddress: DeliveryAddress | null, distanceMeters: number } | RejectedOrder> {
+  if (input.fulfilment !== 'delivery')
+    return { ok: true, deliveryAddress: null, distanceMeters: 0 }
+
+  const marketSlug = String(market?.slug ?? '')
+  if (Number(market?.is_active) !== 1 || !marketSlug)
+    return { ok: false, reason: t('checkout.address_lookup_unavailable') }
+
+  // An address proof is short-lived. The frozen address was verified for
+  // this host and market before collection. Recheck the service area below.
+  const deliveryAddress = settlement && !input.deliveryAddressId && settlement.checkout.marketId === Number(market?.id)
+    ? settlement.checkout.address ?? null
+    : await resolveDeliveryAddress(input, marketSlug)
+
+  if (!deliveryAddress)
+    return { ok: false, reason: t('checkout.address_unconfirmed'), code: 'address_unconfirmed' }
+
+  const distanceMeters = distanceToDestination(business, deliveryAddress)
+  if (distanceMeters === null)
+    return { ok: false, reason: t('checkout.address_lookup_unavailable') }
+
+  if (distanceMeters > Number(business.delivery_radius_meters ?? 0))
+    return {
+      ok: false, code: 'address_outside_delivery',
+      reason: t('checkout.address_outside_delivery', { business: String(business.name) }),
+    }
+
+  return { ok: true, deliveryAddress, distanceMeters }
+}
+
+/** The promo code and the loyalty reward this order may use, checked against the priced subtotal. */
+async function orderDiscounts(
+  input: PlaceOrderInput,
+  business: Row,
+  subtotalCents: number,
+  at: Date,
+  marketClock: string,
+  deliveryAddress: DeliveryAddress | null,
+  includeLoyaltyReward: boolean,
+): Promise<{ ok: true, promo: Promo | null, loyaltyReward: OrderLoyaltyReward | null } | RejectedOrder> {
+  // A code's per-customer limit is read across everything that is this buyer.
+  const promoBuyer = input.promoCode
+    ? {
+        customerIds: await customerIdsForBuyer(input.visitorToken, input.userId),
+        userId: input.userId ?? null,
+        deliveryAddress: deliveryAddress ? deliveryAddressLine(deliveryAddress) : null,
+      }
+    : undefined
+  const promoAnswer = await resolvePromo(input.promoCode, Number(business.id), subtotalCents, at, marketClock, promoBuyer)
+  if (!promoAnswer.ok)
+    return { ok: false, reason: promoAnswer.reason, code: 'promo_invalid', promoRejection: promoAnswer.rejection }
+
+  let loyaltyReward: OrderLoyaltyReward | null = null
+  if ((includeLoyaltyReward || input.useLoyaltyReward) && Number(business.loyalty_target_stamps) > 0) {
+    const offer = await previewCheckoutLoyaltyDiscount(input.businessSlug, { visitorToken: input.visitorToken, userId: input.userId ?? null }, subtotalCents)
+    const discount = promoAnswer.promo?.discount ?? null
+    if (offer.cardId && (!discount || offer.allowStackingWithPromos)) {
+      const discountCents = Math.min(offer.discountCents, subtotalCents - promoDiscount(subtotalCents, discount))
+      if (discountCents > 0)
+        loyaltyReward = { cardId: offer.cardId, stamps: offer.targetStamps, discountCents }
+    }
+  }
+  if (input.useLoyaltyReward && !loyaltyReward)
+    return loyaltyRewardUnavailable()
+
+  return { ok: true, promo: promoAnswer.promo, loyaltyReward }
+}
+
+/**
+ * What the merchant's item deals take off the food, and for a group order
+ * each member's share of it after their deals.
+ *
+ * Pricing only: the badge text is the menu's business, not the order's.
+ */
+function itemDealsAndShares(
+  business: Row,
+  lines: PricedLine[],
+  requested: OrderRequestLine[],
+  group: GroupForOrder | null,
+  pass: unknown,
+): { itemDealsDiscountCents: number, groupMembers: PreparedOrder['groupMembers'] } {
+  const itemOffers = parseMerchantItemOffers(business.features_json)
+  const groupMembers: PreparedOrder['groupMembers'] = new Map()
+  let itemDealsDiscountCents = 0
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const req = requested[i]
+    if (!line || !req)
+      continue
+    const offer = itemOffers.get(Number(req.productId))
+    const total = lineTotalCents(line)
+    const unitCents = Math.round(total / Math.max(1, line.quantity))
+    const savings = offer && (!offer.memberExclusive || pass)
+      ? evaluateLineOffer(unitCents, line.quantity, offer).savingsCents
+      : 0
+    itemDealsDiscountCents += savings
+    if (group) {
+      const key = group.memberKeys[i]!
+      const member = groupMembers.get(key) ?? { name: group.names[i]!, subtotalCents: 0 }
+      member.subtotalCents += total - savings
+      groupMembers.set(key, member)
+    }
+  }
+  return { itemDealsDiscountCents, groupMembers }
 }
 
 
