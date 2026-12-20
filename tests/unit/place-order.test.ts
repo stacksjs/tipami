@@ -785,7 +785,7 @@ describe('orders at a recorded business schedule', () => {
     database.seed('business_hours', [{ uuid: crypto.randomUUID(), business_id: businessId, day_of_week: 4, opens_at: 1080, closes_at: 120, is_closed: 0 }])
     const input = order(confirmedDelivery(businessId), [{ productId, quantity: 1 }])
 
-    expect(await previewOrder(input, new Date('2026-03-06T09:59:59Z'))).toMatchObject({ ok: true })
+    expect(await previewOrder(input, new Date('2026-03-06T09:30:00Z'))).toMatchObject({ ok: true })
     expect(await placeOrder(input, new Date('2026-03-06T10:00:00Z'))).toMatchObject({ ok: false, code: 'order_closed' })
     assertDatabaseCount('orders', 0)
 
@@ -898,6 +898,42 @@ describe('orders at a recorded business schedule', () => {
     expect(await placeOrder({ ...input, scheduledFor: earliest }, now)).toMatchObject({ ok: true, scheduledFor: earliest })
     expect(await placeOrder({ ...input, scheduledFor: '2026-03-05T19:30:00.000Z' }, now))
       .toMatchObject({ ok: false, code: 'order_time_unavailable' })
+  })
+
+  test('takes no order for now that the kitchen cannot finish before it closes', async () => {
+    const { businessId, productId } = seedShop({ prep_time_minutes: 20 })
+    database.seed('business_hours', [{ uuid: crypto.randomUUID(), business_id: businessId, day_of_week: 4, opens_at: 480, closes_at: 1320, is_closed: 0 }])
+    const input = order({}, [{ productId, quantity: 1 }])
+    const timesAt = async (now: Date) => availableOrderTimes((await orderScheduleFor('a-shop'))!, now)
+
+    // 21:30 in Los Angeles, half an hour before closing.
+    const inTime = new Date('2026-03-06T05:30:00Z')
+    expect((await timesAt(inTime)).state).toBe('open')
+    expect(await placeOrder(input, inTime)).toMatchObject({ ok: true })
+
+    // 21:50, ten minutes before closing with twenty minutes of prep.
+    const late = new Date('2026-03-06T05:50:00Z')
+    expect((await timesAt(late)).state).toBe('closed')
+    expect(await previewOrder(input, late)).toMatchObject({ ok: false, code: 'order_closed' })
+    expect(await placeOrder(input, late)).toMatchObject({ ok: false, code: 'order_closed' })
+
+    // A busy kitchen needs fifty minutes, so half an hour before closing is too late too.
+    database.connection().query('UPDATE businesses SET busy_prep_bump_minutes = 30 WHERE id = ?').run(businessId)
+    expect((await timesAt(inTime)).state).toBe('closed')
+    expect(await placeOrder(input, inTime)).toMatchObject({ ok: false, code: 'order_closed' })
+    assertDatabaseCount('orders', 1)
+  })
+
+  test('reads an overnight shift as one stretch when deciding whether it closes too soon', async () => {
+    const { productId } = seedShop({ prep_time_minutes: 20 })
+    expect(await updateHours('a-shop', { dayOfWeek: 4, opensAt: 1080, closesAt: 120, isClosed: false })).toMatchObject({ day: { isClosed: false } })
+    const input = order({}, [{ productId, quantity: 1 }])
+
+    // 23:55 Thursday is not ten minutes before closing: the shift runs to 02:00.
+    expect(await placeOrder(input, new Date('2026-03-06T07:55:00Z'))).toMatchObject({ ok: true })
+    // 01:30 Friday leaves thirty minutes, 01:45 leaves fifteen.
+    expect(await placeOrder(input, new Date('2026-03-06T09:30:00Z'))).toMatchObject({ ok: true })
+    expect(await placeOrder(input, new Date('2026-03-06T09:45:00Z'))).toMatchObject({ ok: false, code: 'order_closed' })
   })
 
   test('reads new overnight edits identically for the listing and checkout', async () => {

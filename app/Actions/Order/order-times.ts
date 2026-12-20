@@ -158,11 +158,28 @@ export function isOrderTimeAvailable(schedule: OrderSchedule, value: string, now
     && openMinutesRemaining(schedule.hours, clock) > 0
 }
 
+/**
+ * Whether the kitchen takes an order for as soon as possible right now.
+ *
+ * Open is not enough: an order a minute before closing, with twenty minutes of
+ * prep, is food nobody will cook. While the kitchen closes before an order
+ * placed now could be ready, it is closed for immediate orders and only the
+ * scheduled slots remain, the same answer the buyer gets after closing time.
+ * `openStatus` reads overnight and back-to-back shifts as one stretch, so a
+ * shift that runs past midnight is not cut short at 00:00.
+ */
+export function immediateOrderState(schedule: Pick<OrderSchedule, 'hours' | 'timeZone' | 'prepMinutes'>, now: Date): OpenState {
+  const status = openStatus(schedule.hours, schedule.timeZone, now)
+  return status.state === 'open' && status.closesInMinutes !== undefined && status.closesInMinutes < schedule.prepMinutes
+    ? 'closed'
+    : status.state
+}
+
 export function availableOrderTimes(schedule: OrderSchedule, now: Date): OrderTimes {
   const { hours, timeZone, prepMinutes } = schedule
   const bookingDays = schedule.maxBookingDays && schedule.maxBookingDays > BOOKING_DAYS ? schedule.maxBookingDays : BOOKING_DAYS
   const sepaEligibleFromDate = bookingDays > BOOKING_DAYS ? earliestSepaEligibleDate(now, timeZone) : undefined
-  const { state } = openStatus(hours, timeZone, now)
+  const state = immediateOrderState(schedule, now)
   const days: OrderTimes['days'] = []
   if (!hours.some(interval => !interval.isClosed && interval.closesAt > interval.opensAt))
     return { state, timeZone, days, ...(sepaEligibleFromDate ? { sepaEligibleFromDate } : {}) }

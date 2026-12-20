@@ -8,7 +8,7 @@ import { generateDropoffPin, requiresDropoffPin } from '../Delivery/phone-mask'
 import { tableTabForCode } from '../Dine/tables'
 import { t } from '../Locale/translate'
 import { marketTimezone } from '../Business/business-hours'
-import { localTime, openStatus } from '../Business/hours'
+import { localTime } from '../Business/hours'
 import { getMarketplaceConfig } from '../Config/marketplace'
 import { evaluateLineOffer, parseMerchantItemOffers } from '../../../resources/lib/order-offers'
 import type { OrderLoyaltyReward } from '../Loyalty/order-redemptions'
@@ -23,7 +23,7 @@ import { MIN_STRIPE_CHARGE_CENTS, sandboxKeys } from '../Payment/sandbox'
 import { customerForBuyer, customerIdsForBuyer, isVisitorToken } from '../Visitor/identity'
 import { orderLedgerShares } from './ledger-shares'
 import { menuAvailability } from './menu-availability'
-import { ADVANCE_BOOKING_DAYS, isOrderTimeAvailable, kitchenPrepMinutes, MINUTE_MS, orderSchedule, sepaAdvanceBookingEnabled } from './order-times'
+import { ADVANCE_BOOKING_DAYS, immediateOrderState, isOrderTimeAvailable, kitchenPrepMinutes, MINUTE_MS, orderSchedule, sepaAdvanceBookingEnabled } from './order-times'
 import { lineQuantity, MAX_LINE_QUANTITY } from './order-limits'
 import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlacementAttempt } from './placement-attempt'
 import type { Promo } from './promo'
@@ -587,7 +587,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
       if (!isOrderTimeAvailable(schedule, scheduledFor, at))
         return { ok: false, reason: t('checkout.order_time_unavailable'), code: 'order_time_unavailable' }
     }
-    else if (openStatus(schedule.hours, schedule.timeZone, at).state === 'closed') {
+    else if (immediateOrderState(schedule, at) === 'closed') {
       return { ok: false, reason: t('checkout.order_closed'), code: 'order_closed' }
     }
   }
