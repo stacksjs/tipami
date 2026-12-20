@@ -1,6 +1,7 @@
 import { groupBillUrl } from '../lib/order-payment'
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import type { CheckoutPromo } from '../../app/Actions/Merchant/promos'
+import type { CheckoutAttemptView } from '../../app/Actions/Order/checkout-attempt'
 import type { OrderTimes } from '../../app/Actions/Order/order-times'
 import { arrivalWindow, firstEstimateMinutes } from '@stacksjs/commerce/arrival'
 import {
@@ -1313,20 +1314,41 @@ export function cartHandlers(page: CartSignals) {
     basketStore?.settled()
   }
 
-  async function readReceipt(): Promise<boolean> {
+  /**
+   * Ask the server where the submitted checkout stands (its checkout attempt,
+   * `GET /api/checkout/attempts/{key}`), and act on the answer:
+   *
+   * - `placed`: the order exists, and its receipt is shown.
+   * - `pending`: the server is still writing it. The attempt stays pending.
+   * - `refused`: placement turned it down. Nothing was ordered; the reason is
+   *   shown on the checkout step, and the same key may be sent again.
+   * - `unknown`: the server never received it.
+   */
+  async function readAttempt(): Promise<'placed' | 'pending' | 'refused' | 'unknown'> {
     if (!placementKey)
-      return false
+      return 'unknown'
 
-    const response = await apiGet(`/api/orders/attempts/${encodeURIComponent(placementKey)}`, 'no-store')
+    const response = await apiGet(`/api/checkout/attempts/${encodeURIComponent(placementKey)}`, 'no-store')
     if (response.status === 404)
-      return false
+      return 'unknown'
     if (!response.ok)
       throw new Error('Could not recover the checkout response')
 
-    const { data } = await response.json()
-    await finishPlacement(data)
-    page.cartOpen.set(true)
-    return true
+    const { data } = await response.json() as { data: CheckoutAttemptView }
+    if (data.receipt) {
+      await finishPlacement(data.receipt)
+      page.cartOpen.set(true)
+      return 'placed'
+    }
+    if (data.state === 'failed') {
+      clearAttempt()
+      setFlow({ step: 'checkout' })
+      page.quote.set(null)
+      reportCheckoutError({ code: data.failure?.code, message: data.failure?.message }, say('checkout.could_not_place', 'That order could not be placed.'))
+      return 'refused'
+    }
+    page.cartError.set(say('checkout.attempt_pending', 'We have not confirmed your order yet. Retry checkout to check whether it went through.'))
+    return 'pending'
   }
 
   /* --------------------------------------- photographs for the courier -- */
@@ -1410,8 +1432,8 @@ export function cartHandlers(page: CartSignals) {
 
     try {
       if (draft.attemptPending && !attemptRequest) {
-        if (!await readReceipt()) {
-          // Keep the same key if the first request finishes after this check.
+        if (await readAttempt() === 'unknown') {
+          // Keep the same key if the first request arrives after this check.
           clearAttempt()
           void refreshQuote(true)
         }
@@ -1432,7 +1454,7 @@ export function cartHandlers(page: CartSignals) {
         return
       }
 
-      if (response.status === 409 && payload.code === 'order_attempt_conflict' && await readReceipt())
+      if (response.status === 409 && payload.code === 'order_attempt_conflict' && await readAttempt() !== 'unknown')
         return
 
       if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 422 || response.status === 409) {

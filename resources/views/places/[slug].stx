@@ -76,6 +76,7 @@ const clientStrings = JSON.stringify({
   'checkout.contains': t('checkout.contains', { allergens: '{allergens}' }),
   'checkout.placed_body': t('checkout.placed_body', { name: '{name}' }),
   'checkout.could_not_place': t('checkout.could_not_place'),
+  'checkout.attempt_pending': t('checkout.attempt_pending'),
   'checkout.none': t('checkout.none'),
   'checkout.tip_invalid': t('checkout.tip_invalid'),
   'checkout.promo_ends': t('checkout.promo_ends', { date: '{date}' }),
