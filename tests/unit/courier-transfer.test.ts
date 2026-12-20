@@ -173,6 +173,25 @@ test('a transfer Stripe refuses outright goes to review at once instead of burni
   }
 })
 
+test('a balance that runs short between the check and the send waits for funds rather than going to review', async () => {
+  const { controls, send, provider } = setup()
+  const create = provider.createCourier
+  provider.createCourier = async () => {
+    controls.sends++
+    throw Object.assign(new Error('Insufficient funds in Stripe account.'), { type: 'StripeInvalidRequestError', statusCode: 400, code: 'balance_insufficient' })
+  }
+  try {
+    const request = crypto.randomUUID()
+    expect(await send(request)).toEqual({ ok: true, state: 'awaiting_balance' })
+    provider.createCourier = create
+    expect(await send(request)).toEqual({ ok: true, state: 'settled' })
+    expect(controls.sends).toBe(2)
+  }
+  finally {
+    provider.createCourier = create
+  }
+})
+
 test('a scheduled check finds a transfer after the HTTP response is lost', async () => {
   const { controls, courierId, send, reconcile } = setup()
   controls.loseResponse = true

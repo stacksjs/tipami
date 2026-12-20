@@ -42,7 +42,8 @@ const permanentTypes = new Set([
   'StripeSignatureVerificationError',
 ])
 const transientTypes = new Set(['StripeRateLimitError', 'StripeConnectionError', 'StripeAPIError'])
-const transientCodes = new Set(['lock_timeout', 'rate_limit'])
+// A short platform balance fills up again: the same request succeeds once funds arrive.
+const transientCodes = new Set(['lock_timeout', 'rate_limit', 'balance_insufficient'])
 
 function field(error: unknown, key: string): unknown {
   return error && typeof error === 'object' && key in error ? (error as Record<string, unknown>)[key] : undefined

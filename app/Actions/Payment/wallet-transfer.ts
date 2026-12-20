@@ -6,13 +6,14 @@ import { groupPaymentLinks } from '../Order/group-settlement'
 import { orderWalletCents } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
 import { isSeparateTransferPlan, orderConnectPayment, merchantTransferGroup } from './order-connect'
-import { readConnectRecipient, stripeWalletTransfers, walletTransferObjectId } from './wallet-transfer-provider'
-import { isExpectedStripeMode } from './stripe-mode'
+import type { ConnectTransferState, ExpectedConnectTransfer } from './connect-transfer'
+import { confirmConnectTransfer, connectTransferMatches, insufficientTransferBalance } from './connect-transfer'
+import { readConnectRecipient, stripeWalletTransfers } from './wallet-transfer-provider'
 import { PaymentInconsistencyError, reportProviderFailure } from './provider-error'
 
 export { walletTransferObjectId } from './wallet-transfer-provider'
 
-export type WalletTransferState = 'awaiting_balance' | 'awaiting_confirmation' | 'review' | 'settled'
+export type WalletTransferState = ConnectTransferState
 type ActivePlan = OrderConnectPayment & { uuid: string, wallet_credit_cents: number, cash_cents: number }
 const replaySeconds = 23 * 60 * 60
 const retryDelays = [15, 60, 120, 300, 900, 1800, 3600]
@@ -94,11 +95,17 @@ async function startAttempt(plan: ActivePlan, funding: TransferFunding, now: num
   }, sqliteWriteOptions())
 }
 
+function walletDestination(plan: OrderConnectPayment): ExpectedConnectTransfer['destination'] {
+  return { account: plan.stripe_account_id, currency: plan.currency, cents: plan.merchant_cents }
+}
+
+/** What a merchant's wallet-order transfer must be: see `confirmConnectTransfer`. */
+function expectedWalletTransfer(plan: OrderConnectPayment, group: string, funding: TransferFunding): ExpectedConnectTransfer {
+  return { group, metadata: { key: 'tipamiConnectOrder', value: String(plan.uuid) }, destination: walletDestination(plan), funding }
+}
+
 export function walletTransferMatches(transfer: WalletTransfer, plan: OrderConnectPayment, group: string, funding: TransferFunding): boolean {
-  return isExpectedStripeMode(transfer) && /^tr_[a-z0-9]+$/i.test(transfer.id) && transfer.transfer_group === group
-    && transfer.metadata.tipamiConnectOrder === plan.uuid && walletTransferObjectId(transfer.destination) === plan.stripe_account_id
-    && transfer.amount === funding.cents && transfer.currency === funding.currency
-    && transfer.source_type === 'card' && transfer.source_transaction === null
+  return Boolean(plan.uuid) && connectTransferMatches(transfer, expectedWalletTransfer(plan, group, funding))
 }
 
 export async function verifyWalletRecipient(transfer: WalletTransfer, plan: OrderConnectPayment, funding: TransferFunding, provider: Pick<WalletTransferProvider, 'recipientPayment'>) {
@@ -106,17 +113,11 @@ export async function verifyWalletRecipient(transfer: WalletTransfer, plan: Orde
 }
 
 export async function readWalletRecipient(transfer: WalletTransfer, plan: OrderConnectPayment, funding: TransferFunding, provider: Pick<WalletTransferProvider, 'recipientPayment'>) {
-  return await readConnectRecipient(transfer, { account: plan.stripe_account_id, currency: plan.currency, cents: plan.merchant_cents }, funding, provider)
+  return await readConnectRecipient(transfer, walletDestination(plan), funding, provider)
 }
 
 async function confirmTransfer(transfer: WalletTransfer, plan: ActivePlan, group: string, funding: TransferFunding, provider: WalletTransferProvider): Promise<WalletTransferState> {
-  if (!walletTransferMatches(transfer, plan, group, funding) || transfer.reversed || transfer.amount_reversed !== 0)
-    return 'review'
-  const verified = await verifyWalletRecipient(transfer, plan, funding, provider)
-  if (verified !== 'matched')
-    return verified
-
-  return await db.transaction(async () => {
+  return await confirmConnectTransfer(transfer, expectedWalletTransfer(plan, group, funding), provider, () => db.transaction(async (): Promise<WalletTransferState> => {
     const current = await orderConnectPayment(plan.order_id)
     if (!samePlan(current, plan))
       return 'review'
@@ -135,7 +136,7 @@ async function confirmTransfer(transfer: WalletTransfer, plan: ActivePlan, group
       stripe_transfer_id: transfer.id, transfer_state: 'settled',
     }).where('id', '=', current.id).execute()
     return 'settled'
-  }, sqliteWriteOptions())
+  }, sqliteWriteOptions()))
 }
 
 async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvider, now: () => number): Promise<WalletTransferState> {
@@ -187,7 +188,7 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
   }
   catch (error) {
     // The balance can change between the last read and Stripe's decision.
-    if (error && typeof error === 'object' && 'code' in error && error.code === 'balance_insufficient')
+    if (insufficientTransferBalance(error))
       return 'awaiting_balance'
     throw error
   }

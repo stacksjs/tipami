@@ -1,14 +1,15 @@
+import type { ConnectTransferState } from '../Payment/connect-transfer'
 import type { CourierTransferProvider, TransferFunding, WalletTransfer } from '../Payment/wallet-transfer-provider'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { ledgerDescription } from '../Money/entry-description'
 import { ledgerSettlement } from '../Money/settlement'
-import { readConnectRecipient, stripeWalletTransfers, walletTransferObjectId } from '../Payment/wallet-transfer-provider'
+import { stripeWalletTransfers } from '../Payment/wallet-transfer-provider'
+import { confirmConnectTransfer, insufficientTransferBalance } from '../Payment/connect-transfer'
 import { courierConnectStatus } from './connect'
-import { isExpectedStripeMode } from '../Payment/stripe-mode'
 import { reportProviderFailure } from '../Payment/provider-error'
 
 type Currency = TransferFunding['currency']
-type TransferState = 'awaiting_balance' | 'awaiting_confirmation' | 'review' | 'settled'
+type TransferState = ConnectTransferState
 type TransferResult = { ok: true, state: TransferState } | { ok: false, reason: 'invalid' | 'limit' | 'conflict' | 'unavailable' }
 
 const replaySeconds = 23 * 60 * 60
@@ -73,20 +74,12 @@ export async function courierStripeTransferTotals(courierId: number) {
 async function confirmTransfer(
   transfer: WalletTransfer, plan: Transfer, funding: TransferFunding, group: string, provider: CourierTransferProvider,
 ): Promise<TransferState> {
-  if (!isExpectedStripeMode(transfer) || !/^tr_[a-z0-9]+$/i.test(transfer.id)
-    || transfer.transfer_group !== group || transfer.metadata.tipamiCourierTransfer !== plan.request_id
-    || walletTransferObjectId(transfer.destination) !== plan.stripe_account_id
-    || transfer.amount !== funding.cents || transfer.currency !== funding.currency || transfer.source_type !== 'card'
-    || transfer.source_transaction !== null || transfer.reversed || transfer.amount_reversed !== 0)
-    return 'review'
-
-  const match = await readConnectRecipient(transfer, {
-    account: plan.stripe_account_id, currency: plan.currency, cents: plan.amount_cents,
-  }, funding, provider)
-  if (match.state !== 'matched')
-    return match.state
-
-  return await db.transaction(async () => {
+  return await confirmConnectTransfer(transfer, {
+    group,
+    metadata: { key: 'tipamiCourierTransfer', value: plan.request_id },
+    destination: { account: plan.stripe_account_id, currency: plan.currency, cents: plan.amount_cents },
+    funding,
+  }, provider, () => db.transaction(async (): Promise<TransferState> => {
     const saved = await db.updateTable('courier_transfers').set({ stripe_transfer_id: transfer.id, next_reconcile_at: null })
       .where('id', '=', plan.id).where('stripe_transfer_id', 'is', null).returning('id').executeTakeFirst()
     if (!saved)
@@ -98,7 +91,7 @@ async function confirmTransfer(
       ...ledgerDescription('stripe_courier_transfer'), external_reference: transfer.id,
     }).execute()
     return 'settled'
-  }, sqliteWriteOptions())
+  }, sqliteWriteOptions()))
 }
 
 async function sendTransfer(plan: Transfer, provider: CourierTransferProvider, readiness: typeof courierConnectStatus, now: () => number): Promise<TransferState> {
@@ -147,7 +140,16 @@ async function sendTransfer(plan: Transfer, provider: CourierTransferProvider, r
   if (sendAt < plan.started_at || sendAt - plan.started_at >= replaySeconds || (funding.fxExpiresAt !== null && funding.fxExpiresAt - sendAt <= 15))
     return 'review'
 
-  const transfer = await provider.createCourier(plan.stripe_account_id, group, plan.request_id, funding)
+  let transfer: WalletTransfer
+  try {
+    transfer = await provider.createCourier(plan.stripe_account_id, group, plan.request_id, funding)
+  }
+  catch (error) {
+    // The balance can change between the last read and Stripe's decision.
+    if (insufficientTransferBalance(error))
+      return 'awaiting_balance'
+    throw error
+  }
   return await confirmTransfer(transfer, plan, funding, group, provider)
 }
 

@@ -27,6 +27,7 @@ describe('classifying a failed provider call', () => {
       stripeError('StripeRateLimitError', 429, 'rate_limit'),
       stripeError('StripeInvalidRequestError', 429, 'lock_timeout'),
       stripeError('StripeInvalidRequestError', 409, 'lock_timeout'),
+      stripeError('StripeInvalidRequestError', 400, 'balance_insufficient'),
       new TypeError('fetch failed'),
       new Error('The HTTP response was lost after Stripe created the transfer'),
       'something odd',

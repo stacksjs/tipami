@@ -231,7 +231,7 @@ export async function recordDineRefundEvent(refund: Refund): Promise<void> {
   }, sqliteWriteOptions())
 }
 
-async function providerOutcome(request: RefundRequest, share: Share, provider: DineRefundProvider, readOnly: boolean): Promise<Outcome> {
+async function dineRefundOutcome(request: RefundRequest, share: Share, provider: DineRefundProvider, readOnly: boolean): Promise<Outcome> {
   if (!request.uuid || !share.paid_at || !share.stripe_checkout_id
     || request.amount_cents !== share.amount_cents || request.currency !== share.currency)
     return { state: 'review', reason: 'payment' }
@@ -282,7 +282,7 @@ export async function reconcileDineShareRefund(
   if (allocation) {
     try {
       const provider = await loadProvider()
-      outcome = provider && share ? await providerOutcome(request, share, provider, readOnly) : { state: 'pending' }
+      outcome = provider && share ? await dineRefundOutcome(request, share, provider, readOnly) : { state: 'pending' }
     }
     catch (error) {
       // A transient failure may have reached Stripe, and the next check reads

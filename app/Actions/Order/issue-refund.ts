@@ -302,7 +302,7 @@ async function completeWalletRefund(
   }
 }
 
-async function providerOutcome(
+async function supportRefundOutcome(
   issue: Issue,
   requestedAt: number,
   loadProvider: () => Promise<IssueRefundProvider | null>,
@@ -485,7 +485,7 @@ export async function reconcileOrderIssueRefund(
 
   let outcome: Outcome = { status: 'pending' }
   try {
-    outcome = await providerOutcome(issue, requestedAt, loadProvider, readOnly, loadWalletProvider)
+    outcome = await supportRefundOutcome(issue, requestedAt, loadProvider, readOnly, loadWalletProvider)
   }
   catch (error) {
     // A timed-out write can already exist at Stripe. Read the original charge
