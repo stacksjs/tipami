@@ -18,6 +18,7 @@ export default {
   api: 'api',
   'orders': { path: 'orders', prefix: 'api' },
   'payments': { path: 'payments', prefix: 'api' },
+  'dine': { path: 'dine', prefix: 'api' },
   'courier': { path: 'courier', prefix: 'api' },
   'merchant': { path: 'merchant', prefix: 'api' },
   'admin': { path: 'admin', prefix: 'api' },

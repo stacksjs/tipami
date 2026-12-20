@@ -10,7 +10,6 @@ import { surplusReservationsForBuyer } from '../Business/surplus'
 import { trackOrderChanges } from './tracking-stream'
 import { buyerThread, sendBuyerMessage } from './messages'
 import { addBuyerPhoto, readOrderPhoto, removeBuyerPhoto, setGuidePhoto } from './photos'
-import { TAB_SECRET_COOKIE, secretFromCookie } from '../Dine/tables'
 import { can, courierFor } from '../Account/access'
 import { t } from '../Locale/translate'
 import { storefrontOrigin } from '../Request/context'
@@ -22,6 +21,7 @@ import { buyerKitchenThread, sendBuyerKitchenMessage } from './merchant-messages
 import { buildReorderCart } from './reorder'
 import { respondToSubstitution } from './substitutions'
 import { prepareNativePaymentSheet } from '../Payment/native-wallet'
+import { tabSecretOf } from '../Dine/endpoints'
 import { readJsonBody, uploadedPhoto } from '../Request/body'
 import { buyerOf, signedInUserId, viewerOf, visitorOf } from '../Request/identity'
 import { privateNoStore } from '../Request/replies'
@@ -376,20 +376,6 @@ export async function getOrdersTrackReviewCode(request: any) {
       'Cache-Control': 'private, no-store',
     },
   })
-}
-
-/**
- * The secret that reaches a dine-in tab (see `Dine/tables.ts`): the native app
- * and an invite link send it as `X-Tab-Secret`, the web keeps it in an
- * httpOnly cookie set when the tab is opened or joined.
- */
-export function tabSecretOf(request: any, tabId?: number): string {
-  const header = String(request?.headers?.get?.('x-tab-secret') ?? '').trim()
-  if (header)
-    return header
-  const cookies = String(request?.headers?.get?.('cookie') ?? '')
-  const match = new RegExp(`(?:^|;\\s*)${TAB_SECRET_COOKIE}=([^;]+)`).exec(cookies)
-  return match ? secretFromCookie(decodeURIComponent(match[1]!), tabId) : ''
 }
 
 /** `GET /api/orders/mine` - the buyer’s history. */

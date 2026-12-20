@@ -4,11 +4,7 @@ import { businessBySlug, businessRefBySlug, searchBusinessPage } from '../app/Ac
 import { mergedListingSlug } from '../app/Actions/Business/listing-redirect'
 import { menuFor } from '../app/Actions/Order/menu'
 import { isOrderTimeAvailable, orderScheduleFor, orderTimesFor } from '../app/Actions/Order/order-times'
-import type { DineSplit } from '../app/Actions/Dine/bill'
-import { dineBill, freezeDineBill, tableBill } from '../app/Actions/Dine/bill'
-import { beginDinePayment, dineBillingConfigured, dinePaymentStatus, receiveDinePaymentWebhook } from '../app/Actions/Dine/billing'
 import { stripeMode } from '../app/Actions/Payment/stripe-mode'
-import { TAB_SECRET_COOKIE, sessionForToken, tabSecretCookie } from '../app/Actions/Dine/tables'
 import { checkoutPromos } from '../app/Actions/Merchant/promos'
 import { accountState } from '../app/Actions/Account/session'
 import { linkVisitorToUser } from '../app/Actions/Visitor/identity'
@@ -25,7 +21,6 @@ import { favoritesFor, toggleFavorite } from '../app/Actions/Favorite/favorites'
 import { subscribe } from '../app/Actions/Subscriber/subscribe'
 import { pendingRatePath } from '../app/Actions/Review/order-rating'
 import { hasReviewed, respondToReview, reviewsFor, statsFor, submitReview, voteOnReview } from '../app/Actions/Review/write'
-import { tabSecretOf } from '../app/Actions/Order/endpoints'
 import { signedInUserId, viewerOf, visitorOf } from '../app/Actions/Request/identity'
 import { privateNoStore, refuse } from '../app/Actions/Request/replies'
 import { registerPlatformExtensionRoutes } from './platform-extensions'
@@ -171,111 +166,6 @@ route.get('/businesses/{slug}/order-times', async (request: any) => {
   const times = await orderTimesFor(String(request?.getParam?.('slug') ?? request?.params?.slug ?? ''))
   return response.json({ data: times }, { headers: { 'Cache-Control': 'no-store' } })
 })
-
-/**
- * Resolve a scanned table code.
- *
- * `GET /api/table-sessions/{token}`
- *
- * Scans use the printed token. Merchant table management uses numeric IDs.
- *
- * Opens a tab if the table has none. Scanning is what opens a tab: asking
- * someone to press "start a tab" after they have already scanned the code is a
- * step that exists only in the data model.
- */
-route.get('/table-sessions/{token}', async (request: any) => {
-  const token = String(request?.getParam?.('token') ?? request?.params?.token ?? '')
-  const reference = new URL(request.url).searchParams.get('bill') ?? undefined
-  const result = await sessionForToken(token, { secret: tabSecretOf(request), billReference: reference })
-
-  if (!result.ok && result.reason === 'tab_private')
-    return Response.json({ message: t('table.error_tab_private'), code: 'tab_private' }, { status: 403, headers: privateNoStore })
-  if (!result.ok)
-    return Response.json({ message: t('table.code_no_match'), code: 'table_not_found' }, { status: 404, headers: privateNoStore })
-
-  const { session, joinSecret } = result
-  // A receipt's bill reference was checked against this tab by sessionForToken.
-  const bill = session.tab.status === 'open'
-    ? null
-    : reference !== undefined ? await dineBill(session.tab.id) : await tableBill(token, session.tab.id, joinSecret ?? '')
-
-  if (reference !== undefined && bill?.reference !== reference)
-    return Response.json({ message: t('table.code_no_match'), code: 'table_not_found' }, { status: 404, headers: privateNoStore })
-
-  const headers: Record<string, string> = { ...privateNoStore }
-  if (joinSecret)
-    headers['Set-Cookie'] = tabSecretCookieHeader(session.tab.id, joinSecret)
-
-  return Response.json({ data: { ...session, bill, testCheckout: dineBillingConfigured(), joinSecret } }, { headers })
-})
-
-function tabSecretCookieHeader(tabId: number, secret: string): string {
-  const cookie = `${TAB_SECRET_COOKIE}=${encodeURIComponent(tabSecretCookie(tabId, secret))}; Path=/; Max-Age=43200; HttpOnly; SameSite=Lax`
-  return storefrontOrigin().startsWith('https://') ? `${cookie}; Secure` : cookie
-}
-
-/** Begin the payment stage for a table whose rounds have all been served. */
-route.post('/tabs/{id}/bill', async (request: any) => {
-  const tabId = Number(request?.getParam?.('id') ?? 0)
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const requested = body?.split
-  let split: DineSplit | undefined
-  if (requested?.mode === 'single_payer')
-    split = { mode: 'single_payer' }
-  else if (requested?.mode === 'even')
-    split = { mode: 'even', diners: requested.diners }
-  else if (requested?.mode === 'by_item' && Array.isArray(requested.assignments)
-    && requested.assignments.every((item: any) => Number.isSafeInteger(item?.itemId) && Number.isSafeInteger(item?.diner)))
-    split = { mode: 'by_item', diners: requested.diners, assignments: requested.assignments }
-
-  if (!split)
-    return Response.json({ reason: 'invalid_split' }, { status: 422, headers: privateNoStore })
-  if (!dineBillingConfigured())
-    return Response.json({ reason: 'billing_unavailable' }, { status: 503, headers: privateNoStore })
-
-  const result = await freezeDineBill(String(body?.tableCode ?? ''), tabId, tabSecretOf(request, tabId), split)
-  return Response.json(result.ok ? { data: result.bill } : { reason: result.reason }, {
-    status: result.ok ? 200 : result.reason === 'table_not_found' ? 404 : 422,
-    headers: privateNoStore,
-  })
-})
-
-route.post('/tabs/{id}/bill/status', async (request: any) => {
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const tabId = Number(request?.getParam?.('id') ?? 0)
-  const bill = await tableBill(String(body?.tableCode ?? ''), tabId, tabSecretOf(request, tabId))
-  const known = bill && bill.reference === body?.reference
-  return Response.json(known ? { data: bill } : { reason: 'table_not_found' }, {
-    status: known ? 200 : 404, headers: privateNoStore,
-  })
-})
-
-route.post('/tabs/{id}/shares/{number}/checkout', async (request: any) => {
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const tabId = Number(request?.getParam?.('id') ?? 0)
-  const result = await beginDinePayment(
-    String(body?.tableCode ?? ''),
-    tabId,
-    tabSecretOf(request, tabId),
-    Number(request?.getParam?.('number') ?? 0),
-    { visitorToken: visitorOf(request), userId: await signedInUserId(request) },
-    currentLocale(),
-  )
-  return Response.json(result.checkoutUrl ? { data: { checkoutUrl: result.checkoutUrl } } : { reason: result.reason }, {
-    status: result.status, headers: privateNoStore,
-  })
-})
-
-route.get('/dine-checkout/{reference}', async (request: any) => {
-  const result = await dinePaymentStatus(String(request?.getParam?.('reference') ?? ''), {
-    visitorToken: visitorOf(request), userId: await signedInUserId(request),
-  })
-  return Response.json(result ? { data: result } : { reason: 'share_unavailable' }, {
-    status: result ? 200 : 404, headers: privateNoStore,
-  })
-})
-
-route.post('/dine/billing/webhook', receiveDinePaymentWebhook).skipCsrf()
 
 /**
  * `GET /api/businesses/{slug}/reviews?page=&sort=&q=`

@@ -3,10 +3,9 @@ import { businessesFor, can, teamRoleCan } from '../app/Actions/Account/access'
 import { currentLocale, t } from '../app/Actions/Locale/translate'
 import { detectVisitorLocation, locationCookieHeader, searchLocations } from '../app/Actions/Business/locations'
 import { LOCATION_COOKIE, REGIONS, buildCustomRegion, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
-import { buyerReservations, cancelTableReservation, createTableReservation, hydrateCartStores, mostBookedDineOut, reservationSlotsFor } from '../app/Actions/Dine/reservations'
+import { hydrateCartStores, mostBookedDineOut } from '../app/Actions/Dine/reservations'
 import { submitMenuPhotoReward } from '../app/Actions/Media/dish-photo-rewards'
 import { publicFarmPlans } from '../app/Actions/Csa/membership'
-import { joinWaitlist, publicWaitlistStatus } from '../app/Actions/Dine/waitlist'
 import { activateMembershipPass, cancelMembershipPass, confirmMembershipCheckout } from '../app/Actions/Loyalty/membership-pass'
 import { buyerLoyaltyOverview, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview, sendReferralVerification } from '../app/Actions/Loyalty/rewards'
 import { renderListOgCard, renderPersonOgCard, renderPlaceOgCard } from '../app/Actions/Media/og-card'
@@ -516,30 +515,6 @@ export function registerPlatformExtensionRoutes(): void {
     return result.ok ? response.json({ data: result }) : response.json({ message: 'Not yours to take down.' }, 404)
   })
 
-  // ── Live Dine-In Waitlist ──
-  route.get('/businesses/{slug}/waitlist', async (request: any) => {
-    const slug = String(request?.getParam?.('slug') ?? '')
-    const status = await publicWaitlistStatus(slug)
-    const headers = { 'Cache-Control': 'no-store' }
-    if (!status)
-      return Response.json({ message: 'Business not found.' }, { status: 404, headers })
-    return Response.json({ data: status }, { headers })
-  })
-
-  route.post('/businesses/{slug}/waitlist', async (request: any) => {
-    const slug = String(request?.getParam?.('slug') ?? '')
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const body = await readJsonBody(request)
-    const res = await joinWaitlist(slug, buyer, {
-      guestName: String(body.guestName ?? ''),
-      partySize: Number(body.partySize ?? 2),
-      contactPhone: body.contactPhone ? String(body.contactPhone) : undefined,
-    })
-    if (!res.ok)
-      return response.json({ message: res.reason, code: res.code }, res.status)
-    return response.json({ data: res.entry }, 201)
-  }).rateLimit(10, 'hour')
-
   route.get('/loyalty', async (request: any) => {
     const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
     const currency = String(request?.query?.currency ?? 'usd')
@@ -674,49 +649,6 @@ export function registerPlatformExtensionRoutes(): void {
   // ── Marketplace Configuration & Per-Business Feature Toggles ──
   route.get('/config/marketplace', async () => {
     return response.json({ data: await getMarketplaceConfig() })
-  })
-
-  // ── Dine-out Table Reservations & Dining Metadata ──
-  route.get('/businesses/{slug}/reservations', async (request: any) => {
-    const slug = String(request?.getParam?.('slug') ?? '')
-    const query = new URL(request.url).searchParams
-    const date = query.get('date') ?? undefined
-    const partySize = query.get('partySize') ? Number(query.get('partySize')) : undefined
-    const data = await reservationSlotsFor(slug, { date, partySize })
-    if (!data)
-      return response.json({ message: 'Business not found.' }, 404)
-    return Response.json({ data }, { headers: { 'Cache-Control': 'no-store' } })
-  })
-
-  route.post('/businesses/{slug}/reservations', async (request: any) => {
-    const slug = String(request?.getParam?.('slug') ?? '')
-    const body = await readJsonBody(request)
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const res = await createTableReservation(slug, buyer, {
-      guestName: String(body.guestName ?? ''),
-      partySize: Number(body.partySize ?? 2),
-      date: String(body.date ?? ''),
-      time: String(body.time ?? ''),
-      guestPhone: body.guestPhone ? String(body.guestPhone) : undefined,
-      notes: body.notes ? String(body.notes) : undefined,
-    })
-    if (!res.ok)
-      return response.json({ message: res.reason, code: res.code }, res.status)
-    return Response.json({ data: res.reservation }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } })
-  }).rateLimit(10, 'hour')
-
-  route.get('/reservations/mine', async (request: any) => {
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    return Response.json({ data: await buyerReservations(buyer) }, { headers: { 'Cache-Control': 'private, no-store' } })
-  })
-
-  route.delete('/reservations/{id}', async (request: any) => {
-    const id = Number(request?.getParam?.('id') ?? 0)
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const res = await cancelTableReservation(id, buyer)
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return Response.json({ data: { ok: true, id: res.id } }, { headers: { 'Cache-Control': 'private, no-store' } })
   })
 
   function resolveRequestRegion(request: any, query: URLSearchParams) {
