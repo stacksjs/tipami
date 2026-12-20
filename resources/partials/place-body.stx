@@ -568,7 +568,7 @@ function menuAnchor(name: string): string {
                               data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}"
                               aria-hidden="true"
                             >
-                              <i class="cover-mark w-6 h-6 {{ vm.iconClass }}"></i>
+                              <i class="cover-mark w-6 h-6 {{ vm.iconClass }}" aria-hidden="true"></i>
                               <img class="cover-photo" src="{{ item.photo }}" srcset="{{ item.photoSrcset }}" sizes="96px" alt="" loading="lazy" decoding="async" width="400" height="280">
                             </span>
                             <span class="min-w-0">
@@ -1254,7 +1254,7 @@ function menuAnchor(name: string): string {
     >
       <div :if="config()" class="place-drawer-content pb-6">
         <div class="flex overflow-hidden relative items-center justify-center h-52 rounded-[1.25rem] cover" :data-blur="config().item.photoBlur" data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}">
-          <i class="h-10 w-10 cover-mark" :class="config().item.iconClass"></i>
+          <i class="h-10 w-10 cover-mark" :class="config().item.iconClass" aria-hidden="true"></i>
           <img :if="config().item.photo" class="cover-photo" :src="config().item.photo" alt="" decoding="async" width="600" height="400">
         </div>
 

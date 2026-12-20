@@ -94,7 +94,7 @@ const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
                 class="flex flex-1 gap-4 items-center min-w-0 rounded-xl hover:opacity-70 transition-opacity"
               >
                 <div class="flex items-center justify-center shrink-0 h-12 w-12 rounded-[0.9rem] cover" :data-blur="place.photoBlur" :data-hue="place.hue" :data-hue-end="place.hueEnd">
-                  <i class="h-5 w-5 cover-mark" :class="place.iconClass"></i>
+                  <i class="h-5 w-5 cover-mark" :class="place.iconClass" aria-hidden="true"></i>
                   <img class="cover-photo" :src="place.photo" :srcset="place.photoSrcset" sizes="64px" alt="" loading="lazy" decoding="async" width="160" height="160">
                 </div>
 
