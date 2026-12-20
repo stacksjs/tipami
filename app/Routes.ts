@@ -4,10 +4,17 @@
  * `routes/api.ts` is auto-prefixed with `/api` and answered by the API
  * process. The pages themselves are stx views under `resources/views/`, which
  * the views server resolves by file, so most of this app needs no routes at
- * all.
+ * all. `routes/web.ts` holds the few the site root needs (well-known files);
+ * each is also listed in config/server.ts `proxy.paths`.
  *
  * @see https://docs.stacksjs.org/routing
  */
 
-export * from '../storage/framework/defaults/app/Routes'
-export { default } from '../storage/framework/defaults/app/Routes'
+import type { RouteRegistry } from '../storage/framework/defaults/app/Routes'
+
+export type { RouteDefinition, RouteRegistry } from '../storage/framework/defaults/app/Routes'
+
+export default {
+  api: 'api',
+  web: 'web',
+} satisfies RouteRegistry
