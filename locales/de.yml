@@ -2904,6 +2904,8 @@ social:
   list_cloned: "In deinen Listen gespeichert"
   list_map_title: "Karte der Tour"
   notifications_title: "Mitteilungen"
+  notifications_unread_one: "Mitteilungen, 1 ungelesen"
+  notifications_unread_other: "Mitteilungen, {count} ungelesen"
   notifications_empty: "Alles gelesen. Neue Follower, Antworten und Bewertungen erscheinen hier."
   notifications_mark_read: "Alle als gelesen markieren"
   notif_follow: "folgt dir jetzt"

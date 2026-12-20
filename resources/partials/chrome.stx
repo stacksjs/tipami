@@ -18,6 +18,8 @@ const chromeStrings = JSON.stringify({
   'header_tools.typeahead_lists': t('header_tools.typeahead_lists'),
   'header_tools.typeahead_tasters': t('header_tools.typeahead_tasters'),
   'social.notifications_title': t('social.notifications_title'),
+  'social.notifications_unread_one': t('social.notifications_unread_one'),
+  'social.notifications_unread_other': t('social.notifications_unread_other', { count: '{count}' }),
   'social.notifications_empty': t('social.notifications_empty'),
   'social.notifications_mark_read': t('social.notifications_mark_read'),
   'social.notif_follow': t('social.notif_follow'),
@@ -251,7 +253,7 @@ const chromeStrings = JSON.stringify({
         <button
           type="button"
           class="header-icon-pill"
-          aria-label="{{ t('social.notifications_title') }}"
+          :aria-label="notifButtonLabel()"
           :aria-expanded="notifOpen() ? 'true' : 'false'"
           @click="toggleNotifications()"
         >
@@ -378,7 +380,7 @@ import {
   readRecentSearches,
   saveRecentSearch,
 } from '../functions/cart-badge'
-import { say } from '../functions/i18n'
+import { pageLocale, say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, me, send } from '../functions/session'
 import { observeStorefrontCovers } from '../lib/storefront-covers'
 
@@ -499,6 +501,16 @@ const cartBadge = state(readActiveCartBadge())
 const notifications = state<SocialNotification[]>([])
 const unreadNotifs = state(0)
 const notifOpen = state(false)
+
+/** The bell's name says how many are unread, so a screen reader hears what the dot shows. */
+function notifButtonLabel() {
+  const count = unreadNotifs()
+  if (count <= 0)
+    return say('social.notifications_title', 'Notifications')
+  if (count === 1)
+    return say('social.notifications_unread_one', 'Notifications, 1 unread')
+  return say('social.notifications_unread_other', 'Notifications, {count} unread').replace('{count}', new Intl.NumberFormat(pageLocale()).format(count))
+}
 
 function hasTypeahead() {
   const data = typeahead()

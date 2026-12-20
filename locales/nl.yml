@@ -2904,6 +2904,8 @@ social:
   list_cloned: "Opgeslagen in je lijsten"
   list_map_title: "Kaart van de route"
   notifications_title: "Meldingen"
+  notifications_unread_one: "Meldingen, 1 ongelezen"
+  notifications_unread_other: "Meldingen, {count} ongelezen"
   notifications_empty: "Helemaal bij. Nieuwe volgers, antwoorden en stemmen verschijnen hier."
   notifications_mark_read: "Alles gelezen"
   notif_follow: "volgt je nu"

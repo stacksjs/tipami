@@ -2907,6 +2907,8 @@ social:
   list_cloned: "Saved to your lists"
   list_map_title: "Food crawl map"
   notifications_title: "Notifications"
+  notifications_unread_one: "Notifications, 1 unread"
+  notifications_unread_other: "Notifications, {count} unread"
   notifications_empty: "All caught up. Follows, answers, and helpful votes show up here."
   notifications_mark_read: "Mark all read"
   notif_follow: "started following you"
