@@ -292,6 +292,48 @@ describe('who can reach a table tab', () => {
   })
 })
 
+describe('the tab as the table sees it', () => {
+  test('shows each round as ordered, after the menu is renamed, repriced or archived', async () => {
+    const { code, orderId, businessId, secret } = await seedTable('SHIPPED')
+    const [soup, bread] = database.seed('products', [
+      factory.product({ business_id: businessId, name: 'Tomato Soup', price: 650 }),
+      factory.product({ business_id: businessId, name: 'Sourdough', price: 300 }),
+    ])
+    const [bowl, loaf] = database.seed('order_items', [
+      { order_id: orderId, product_id: soup, quantity: 1, price: 650, product_name: 'Tomato Soup' },
+      { order_id: orderId, product_id: bread, quantity: 2, price: 300, product_name: 'Sourdough' },
+    ])
+    const [groupId] = database.seed('modifier_groups', [{ name: 'Extras', min_selections: 0, max_selections: 2, product_id: soup, position: 1 }])
+    const [large, croutons] = database.seed('modifiers', [
+      { name: 'Large', price_delta_cents: 0, is_default: 0, is_available: 1, modifier_group_id: groupId, position: 1 },
+      { name: 'Croutons', price_delta_cents: 0, is_default: 0, is_available: 1, modifier_group_id: groupId, position: 2 },
+    ])
+    database.seed('order_item_modifiers', [
+      { uuid: crypto.randomUUID(), order_item_id: bowl, modifier_id: large, group_name: 'Extras', name: 'Large', price_delta_cents: 0, quantity: 1 },
+      { uuid: crypto.randomUUID(), order_item_id: bowl, modifier_id: croutons, group_name: 'Extras', name: 'Croutons', price_delta_cents: 0, quantity: 1 },
+    ])
+    const [secondRound] = database.seed('orders', [{
+      business_id: businessId, tab_id: (await scan(code, secret))!.tab.id, order_type: 'DINE_IN', status: 'PENDING', currency: 'usd', total_amount: 300, subtotal_cents: 300,
+    }])
+    const [refill] = database.seed('order_items', [{ order_id: secondRound, product_id: bread, quantity: 1, price: 300, product_name: 'Sourdough' }])
+
+    const connection = database.connection()
+    connection.query("UPDATE products SET name = 'Roast Tomato Soup', price = 900 WHERE id = ?").run(soup)
+    connection.query("UPDATE products SET archived_at = '2026-12-01 10:00:00', is_available = 0 WHERE id = ?").run(bread)
+
+    const session = (await scan(code, secret))!
+    expect(session.rounds).toEqual([
+      expect.objectContaining({ orderId, items: [
+        { id: bowl, name: 'Tomato Soup', quantity: 1, priceCents: 650, modifiers: ['Large', 'Croutons'] },
+        { id: loaf, name: 'Sourdough', quantity: 2, priceCents: 300, modifiers: [] },
+      ] }),
+      expect.objectContaining({ orderId: secondRound, items: [
+        { id: refill, name: 'Sourdough', quantity: 1, priceCents: 300, modifiers: [] },
+      ] }),
+    ])
+  })
+})
+
 describe('dine-in share refunds', () => {
   test('reconciles one delayed refund once while the other receipt and settled bill stay paid', async () => {
     const { code, tabId, orderId, businessId, secret } = await seedTable()

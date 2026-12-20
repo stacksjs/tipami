@@ -301,44 +301,53 @@ async function describeSession(table: Record<string, unknown>, business: Record<
     .selectAll()
     .execute() as Array<Record<string, unknown>>
 
-  const rounds = []
+  // Three queries for the whole tab, however many rounds it has. A line shows
+  // what was ordered and what it cost then: the menu may have been renamed,
+  // repriced or archived since, and the bill must not change with it.
+  const orderIds = orders.map(order => Number(order.id))
+  const items = orderIds.length === 0
+    ? []
+    : await db.selectFrom('order_items')
+        .leftJoin('products', 'products.id', '=', 'order_items.product_id')
+        .where('order_items.order_id', 'in', orderIds)
+        .orderBy('order_items.id', 'asc')
+        .select(['order_items.id', 'order_items.order_id', 'order_items.quantity', 'order_items.price', 'order_items.product_name', 'products.name as catalog_name'])
+        .execute() as Array<{ id: number, order_id: number, quantity: number | null, price: number | null, product_name: string | null, catalog_name: string | null }>
+  const itemIds = items.map(item => Number(item.id))
+  const modifiers = itemIds.length === 0
+    ? []
+    : await db.selectFrom('order_item_modifiers')
+        .where('order_item_id', 'in', itemIds)
+        .orderBy('id', 'asc')
+        .select(['order_item_id', 'name'])
+        .execute() as Array<{ order_item_id: number, name: string }>
 
-  for (const order of orders) {
-    const items = await db.selectFrom('order_items')
-      .where('order_id', '=', Number(order.id))
-      .selectAll()
-      .execute() as Array<Record<string, unknown>>
-
-    const lines = []
-
-    for (const item of items) {
-      const product = await db.selectFrom('products')
-        .where('id', '=', Number(item.product_id))
-        .select(['name'])
-        .executeTakeFirst() as { name?: string } | undefined
-
-      const modifiers = await db.selectFrom('order_item_modifiers')
-        .where('order_item_id', '=', Number(item.id))
-        .select(['name'])
-        .execute() as Array<{ name: string }>
-
-      lines.push({
-        id: Number(item.id),
-        name: String(product?.name ?? 'Item'),
-        quantity: Number(item.quantity ?? 1),
-        priceCents: Number(item.price ?? 0),
-        modifiers: modifiers.map(modifier => String(modifier.name)),
-      })
-    }
-
-    rounds.push({
-      orderId: Number(order.id),
-      placedAt: order.created_at ?? null,
-      status: String(order.status),
-      totalCents: Number(order.total_amount ?? 0),
-      items: lines,
-    })
+  const modifiersByItem = new Map<number, string[]>()
+  for (const modifier of modifiers) {
+    const list = modifiersByItem.get(Number(modifier.order_item_id)) ?? []
+    list.push(String(modifier.name))
+    modifiersByItem.set(Number(modifier.order_item_id), list)
   }
+  const linesByOrder = new Map<number, TableSession['rounds'][number]['items']>()
+  for (const item of items) {
+    const lines = linesByOrder.get(Number(item.order_id)) ?? []
+    lines.push({
+      id: Number(item.id),
+      name: String(item.product_name || item.catalog_name || 'Item'),
+      quantity: Number(item.quantity ?? 1),
+      priceCents: Number(item.price ?? 0),
+      modifiers: modifiersByItem.get(Number(item.id)) ?? [],
+    })
+    linesByOrder.set(Number(item.order_id), lines)
+  }
+
+  const rounds = orders.map(order => ({
+    orderId: Number(order.id),
+    placedAt: order.created_at ?? null,
+    status: String(order.status),
+    totalCents: Number(order.total_amount ?? 0),
+    items: linesByOrder.get(Number(order.id)) ?? [],
+  }))
 
   return {
     table: { id: Number(table.id), label: String(table.label), seats: Number(table.seats ?? 2) },
