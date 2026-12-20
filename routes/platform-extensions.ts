@@ -1,7 +1,6 @@
 import { db } from '@stacksjs/database/runtime'
 import { response, route } from '@stacksjs/router'
 import { businessesFor, can, canActOnBusiness, teamRoleCan } from '../app/Actions/Account/access'
-import { demoOnly, mayActOn } from '../app/Actions/Account/demo-scope'
 import { currentLocale, t } from '../app/Actions/Locale/translate'
 import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, nativeGroupCard, prepareGroupCard } from '../app/Actions/Order/group-split'
 import { sandboxKeys } from '../app/Actions/Payment/sandbox'
@@ -18,7 +17,7 @@ import { linkBundleAddOnOrder } from '../app/Actions/Order/bundle'
 import { renderListOgCard, renderPersonOgCard, renderPlaceOgCard } from '../app/Actions/Media/og-card'
 import { readMediaPhoto, uploadBusinessPhoto, uploadReviewPhoto } from '../app/Actions/Media/photos'
 import { activeSurplusBags, businessSurplusReservations, collectSurplusPickup, createSurplusBag, redeemSurplusReservation, reserveSurplusBag, verifySurplusPickup } from '../app/Actions/Business/surplus'
-import { getMarketplaceConfig, parseBusinessFeatures, saveBusinessFeatureSettings, saveMarketplaceConfigOverride } from '../app/Actions/Config/marketplace'
+import { getMarketplaceConfig, parseBusinessFeatures, saveBusinessFeatureSettings } from '../app/Actions/Config/marketplace'
 import { submitPartnerInquiry } from '../app/Actions/Merchant/inquiries'
 import { kitchenStatusFor, kitchenTicketForOrder, merchantAnalytics, saveKitchenPrinter, setKitchenBusyMode } from '../app/Actions/Merchant/kitchen-ops'
 import { applyMenuImport, previewMenuImport } from '../app/Actions/Merchant/menu-import'
@@ -26,14 +25,12 @@ import { inviteReferredRestaurant, merchantReferralSummary } from '../app/Action
 import { saveBusinessStory } from '../app/Actions/Merchant/story'
 import { registerPushDevice, unregisterPushDevice } from '../app/Actions/Notify/dispatch'
 import { placePaidGroupOrder } from '../app/Actions/Order/place'
-import { recheckOrderIssueRefund } from '../app/Actions/Order/issue-refund'
-import { decideAdminOrderIssue, listOrderIssues, openAdminOrderIssues, reportOrderIssue } from '../app/Actions/Order/issues'
+import { listOrderIssues, reportOrderIssue } from '../app/Actions/Order/issues'
 import { buyerKitchenThread, merchantKitchenThread, sendBuyerKitchenMessage, sendMerchantKitchenMessage } from '../app/Actions/Order/merchant-messages'
 import { buildReorderCart, recentReorderShortcuts } from '../app/Actions/Order/reorder'
 import { proposeSubstitution, respondToSubstitution } from '../app/Actions/Order/substitutions'
-import { readSupportRefundSettlement, resolveSupportRefundSettlement } from '../app/Actions/Order/support-refund-settlement'
 import { prepareNativePaymentSheet } from '../app/Actions/Payment/native-wallet'
-import { decideHeldReview, decideReviewFlag, flagReview, heldReviews, pendingReviewFlags } from '../app/Actions/Review/moderation'
+import { flagReview } from '../app/Actions/Review/moderation'
 import { addBusinessToList, cloneCuratedList, createCuratedList, deleteCuratedList, followTaster, followedTasterRecommendations, publicCuratedList, publicListsFeaturingBusiness, removeBusinessFromList, unfollowTaster, updateCuratedList, userCuratedLists } from '../app/Actions/Social/lists'
 import { recentActivity } from '../app/Actions/Social/activity'
 import { createPlaceCheckin, placeCheckinsFor } from '../app/Actions/Social/checkins'
@@ -46,7 +43,7 @@ import { parseTileCoords, readVectorTile, tileResponse } from '../app/Actions/Ti
 import { customerForBuyer } from '../app/Actions/Visitor/identity'
 import { readJsonBody, readUploadBytes } from '../app/Actions/Request/body'
 import { signedInUserId, viewerOf, visitorOf } from '../app/Actions/Request/identity'
-import { demoRefusal, privateNoStore, refuse } from '../app/Actions/Request/replies'
+import { privateNoStore, refuse } from '../app/Actions/Request/replies'
 
 export function registerPlatformExtensionRoutes(): void {
   // ── Push notification device registration ──
@@ -151,82 +148,6 @@ export function registerPlatformExtensionRoutes(): void {
     if (!res.ok)
       return response.json({ message: res.reason }, res.status)
     return response.json({ data: res.issue }, 201)
-  })
-
-  route.get('/admin/issues', async (request: any) => {
-    const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'payments.review'))
-      return refuse(viewer)
-    const query = new URL(request.url).searchParams
-    const order = query.get('orderId')
-    const orderId = order === null ? null : Number(order)
-    const headers = { 'Cache-Control': 'private, no-store' }
-    if (orderId !== null && (!/^[0-9]+$/.test(order ?? '') || !Number.isSafeInteger(orderId) || orderId < 1))
-      return Response.json({ message: 'Enter a valid order number.' }, { status: 422, headers })
-
-    // A real buyer's claim names them and their order: the public demo operator sees the demo's own.
-    const issues = await openAdminOrderIssues(query.get('includeResolved') === '1', orderId ?? undefined)
-    return Response.json({ data: await demoOnly(viewer, issues, issue => ({ issue: issue.id })) }, { headers })
-  })
-
-  route.get('/admin/issues/{id}/settlement', async (request: any) => {
-    const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'payments.review'))
-      return refuse(viewer)
-    const id = Number(request.getParam('id'))
-    if (!await mayActOn(viewer, { issue: id }))
-      return demoRefusal()
-    const data = Number.isSafeInteger(id) && id > 0 ? await readSupportRefundSettlement(id) : null
-    return Response.json(data ? { data } : { data: null }, {
-      status: data ? 200 : 404,
-      headers: { 'Cache-Control': 'private, no-store' },
-    })
-  })
-
-  route.post('/admin/issues/{id}/settlement/resolve', async (request: any) => {
-    const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'payments.review'))
-      return refuse(viewer)
-    const id = Number(request?.getParam?.('id') ?? 0)
-    if (!await mayActOn(viewer, { issue: id, money: true }))
-      return demoRefusal()
-    const body = await readJsonBody(request)
-    const res = await resolveSupportRefundSettlement(id, viewer.id, {
-      method: body.method,
-      expectedAmountCents: body.expectedAmountCents,
-      reference: body.reference,
-      note: body.note,
-    })
-    const headers = { 'Cache-Control': 'private, no-store' }
-    if (!res.ok)
-      return Response.json({ message: res.reason, code: res.code }, { status: res.status, headers })
-    return Response.json({ data: res.reimbursement }, { status: 200, headers })
-  })
-
-  route.post('/admin/issues/{id}/decide', async (request: any) => {
-    const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'payments.review'))
-      return refuse(viewer)
-    const issueId = Number(request?.getParam?.('id') ?? 0)
-    if (!await mayActOn(viewer, { issue: issueId, money: true }))
-      return demoRefusal()
-    const body = await readJsonBody(request)
-    const res = await decideAdminOrderIssue(issueId, body.decision)
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status ?? 422)
-    return response.json({ data: res.issue })
-  })
-
-  route.post('/admin/issues/{id}/recheck', async (request: any) => {
-    const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'payments.review'))
-      return refuse(viewer)
-    const id = Number(request?.getParam?.('id') ?? 0)
-    if (!await mayActOn(viewer, { issue: id, money: true }))
-      return demoRefusal()
-    if (!Number.isSafeInteger(id) || id < 1 || !await recheckOrderIssueRefund(id))
-      return response.json({ message: 'There is no refund to recheck.' }, 409)
-    return Response.json({ data: { ok: true } }, { status: 202, headers: { 'Cache-Control': 'private, no-store' } })
   })
 
   // ── Kitchen Out-of-Stock Substitutions & Buyer-Kitchen Chat ──
@@ -452,56 +373,6 @@ export function registerPlatformExtensionRoutes(): void {
       return response.json({ message: res.reason }, res.status)
     return response.json({ data: res }, 201)
   }).rateLimit(20, 'hour')
-
-  route.get('/admin/review-flags', async (request: any) => {
-    const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'listings.curate'))
-      return refuse(viewer)
-    // A real review carries its author's words about a real place: the public demo operator moderates the demo's own.
-    const flags = await demoOnly(viewer, await pendingReviewFlags(), flag => ({ business: flag.businessId }))
-    return Response.json({ data: flags }, { headers: { 'Cache-Control': 'private, no-store' } })
-  })
-
-  route.post('/admin/review-flags/{id}/decide', async (request: any) => {
-    const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'listings.curate'))
-      return refuse(viewer)
-    const flagId = Number(request?.getParam?.('id') ?? 0)
-    const body = await readJsonBody(request)
-    if (!Number.isSafeInteger(flagId) || flagId < 1 || (body.decision !== 'hide_review' && body.decision !== 'dismiss'))
-      return response.json({ message: 'Choose a valid review report and decision.' }, 422)
-    if (!await mayActOn(viewer, { flag: flagId }))
-      return demoRefusal()
-    const res = await decideReviewFlag(flagId, body.decision)
-    if (!res.ok)
-      return response.json({ message: res.reason }, 422)
-    return response.json({ data: res })
-  })
-
-  // Reviews written without an order that proves the visit, waiting to be published or rejected.
-  route.get('/admin/review-holds', async (request: any) => {
-    const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'listings.curate'))
-      return refuse(viewer)
-    const held = await demoOnly(viewer, await heldReviews(), review => ({ business: review.businessId }))
-    return Response.json({ data: held }, { headers: { 'Cache-Control': 'private, no-store' } })
-  })
-
-  route.post('/admin/review-holds/{id}/decide', async (request: any) => {
-    const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'listings.curate'))
-      return refuse(viewer)
-    const reviewId = Number(request?.getParam?.('id') ?? 0)
-    const body = await readJsonBody(request)
-    if (!Number.isSafeInteger(reviewId) || reviewId < 1 || (body.decision !== 'publish' && body.decision !== 'reject'))
-      return response.json({ message: 'Choose a held review and a decision.' }, 422)
-    if (!await mayActOn(viewer, { review: reviewId }))
-      return demoRefusal()
-    const res = await decideHeldReview(reviewId, body.decision)
-    if (!res.ok)
-      return response.json({ message: res.reason }, 422)
-    return response.json({ data: res })
-  })
 
   // ── Local Taster Social Graph & Curated Food Lists ──
   route.post('/tasters/{id}/follow', async (request: any) => {
@@ -1293,15 +1164,6 @@ export function registerPlatformExtensionRoutes(): void {
   // ── Marketplace Configuration & Per-Business Feature Toggles ──
   route.get('/config/marketplace', async () => {
     return response.json({ data: await getMarketplaceConfig() })
-  })
-
-  route.post('/admin/marketplace-config', async (request: any) => {
-    const viewer = await viewerOf(request)
-    if (!viewer || !can(viewer, 'markets.manage'))
-      return refuse(viewer)
-    const body = await readJsonBody(request)
-    const updated = await saveMarketplaceConfigOverride(body)
-    return response.json({ data: updated })
   })
 
   route.get('/merchant/{slug}/features', async (request: any) => {
