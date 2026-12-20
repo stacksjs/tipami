@@ -23,6 +23,7 @@ export default {
   'courier': { path: 'courier', prefix: 'api' },
   'merchant': { path: 'merchant', prefix: 'api' },
   'social': { path: 'social', prefix: 'api' },
+  'account': { path: 'account', prefix: 'api' },
   'admin': { path: 'admin', prefix: 'api' },
   web: 'web',
 } satisfies RouteRegistry
