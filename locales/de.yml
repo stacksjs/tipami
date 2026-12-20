@@ -638,6 +638,11 @@ table:
   finding_table: Dein Tisch wird gesucht…
   scan_to_start: Scanne den Code auf deinem Tisch, um zu starten.
   code_no_match: Zu diesem Code gibt es keinen Tisch.
+  error_tab_private: An diesem Tisch läuft schon eine Rechnung. Bitte jemanden am Tisch, die Einladung vom Handy zu teilen, oder frag das Personal.
+  invite_title: Lade deinen Tisch ein
+  invite_body: Alle am Tisch kommen mit diesem Link auf diese Rechnung. Teile ihn nur mit den Leuten, mit denen du hier sitzt.
+  invite_copy: Einladungslink kopieren
+  invite_copied: Einladungslink kopiert.
   see_menu: Speisekarte ansehen
   tab_total: Rechnungssumme
   ask_for_bill: Rechnung verlangen

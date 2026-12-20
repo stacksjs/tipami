@@ -638,6 +638,11 @@ table:
   finding_table: Je tafel wordt gezocht…
   scan_to_start: Scan de code op je tafel om te beginnen.
   code_no_match: Bij die code hoort geen tafel.
+  error_tab_private: Aan deze tafel loopt al een rekening. Vraag iemand aan tafel de uitnodiging vanaf de telefoon te delen, of vraag het personeel.
+  invite_title: Nodig je tafel uit
+  invite_body: Iedereen aan tafel komt met deze link op deze rekening. Deel hem alleen met de mensen met wie je hier zit.
+  invite_copy: Uitnodigingslink kopiëren
+  invite_copied: Uitnodigingslink gekopieerd.
   see_menu: Menu bekijken
   tab_total: Rekeningtotaal
   ask_for_bill: Om de rekening vragen

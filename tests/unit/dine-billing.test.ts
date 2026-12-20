@@ -27,13 +27,22 @@ async function seedTable(roundStatus = 'DELIVERED') {
     { business_id: businessId, label: '1', seats: 2, qr_token: code, is_active: 1 },
     { business_id: businessId, label: '2', seats: 2, qr_token: otherCode, is_active: 1 },
   ])
-  const session = (await sessionForToken(code))!
+  const opened = await sessionForToken(code)
+  if (!opened.ok || !opened.joinSecret)
+    throw new Error('The table did not open a tab.')
+  const { session, joinSecret: secret } = opened
   const tabId = session.tab.id
   const [orderId] = database.seed('orders', [{
     business_id: businessId, table_id: session.table.id, tab_id: tabId, order_type: 'DINE_IN',
     status: roundStatus, currency: 'usd', total_amount: 2001, subtotal_cents: 2001,
   }])
-  return { code, otherCode, tabId, orderId, businessId }
+  return { code, otherCode, tabId, orderId, businessId, secret }
+}
+
+/** A scan of the table code, as the session it opens or reaches, or null. */
+async function scan(code: string, secret?: string, billReference?: string) {
+  const result = await sessionForToken(code, { secret, billReference })
+  return result.ok ? result.session : null
 }
 
 type Checkout = Parameters<typeof recordDinePayment>[0]
@@ -86,11 +95,11 @@ function originalLedger(orderId: number, businessId: number, cents = 2001) {
   })))
 }
 
-async function payTwoShares(code: string, tabId: number) {
+async function payTwoShares(code: string, tabId: number, secret: string) {
   const checkouts: Checkout[] = []
   for (const [index, diner] of [buyer, otherBuyer].entries()) {
     const stripe = stripeFixture()
-    await beginDinePayment(code, tabId, index + 1, diner, 'en', stripe.load)
+    await beginDinePayment(code, tabId, secret, index + 1, diner, 'en', stripe.load)
     const checkout = stripe.paid()
     await recordDinePayment(checkout)
     checkouts.push(checkout)
@@ -125,39 +134,39 @@ function refundFixture(checkout: Checkout) {
 
 describe('dine-in bill settlement', () => {
   test('only the right table can freeze the bill after service', async () => {
-    const { code, otherCode, tabId, orderId } = await seedTable('SHIPPED')
-    expect(await freezeDineBill(otherCode, tabId)).toEqual({ ok: false, reason: 'table_not_found' })
-    expect(await freezeDineBill(code, tabId)).toEqual({ ok: false, reason: 'rounds_unserved' })
+    const { code, otherCode, tabId, orderId, secret } = await seedTable('SHIPPED')
+    expect(await freezeDineBill(otherCode, tabId, secret)).toEqual({ ok: false, reason: 'table_not_found' })
+    expect(await freezeDineBill(code, tabId, secret)).toEqual({ ok: false, reason: 'rounds_unserved' })
     assertDatabaseCount('dine_tab_shares', 0)
     expect((await advanceOrder(orderId, 'DELIVERED')).ok).toBe(true)
 
-    const attempts = await Promise.all([freezeDineBill(code, tabId), freezeDineBill(code, tabId)])
+    const attempts = await Promise.all([freezeDineBill(code, tabId, secret), freezeDineBill(code, tabId, secret)])
     expect(attempts[0]).toEqual(attempts[1])
     expect(attempts[0]).toMatchObject({ ok: true, bill: { totalCents: 2001, paidCents: 0 } })
-    expect(await tableBill(otherCode, tabId)).toBeNull()
-    expect((await sessionForToken(code))?.tab).toMatchObject({ id: tabId, status: 'awaiting_payment' })
+    expect(await tableBill(otherCode, tabId, secret)).toBeNull()
+    expect((await scan(code, secret))?.tab).toMatchObject({ id: tabId, status: 'awaiting_payment' })
     assertDatabaseCount('dine_tab_shares', 1)
   })
 
   test('a second buyer cannot claim the same active Stripe checkout', async () => {
-    const { code, tabId } = await seedTable()
-    await freezeDineBill(code, tabId)
+    const { code, tabId, secret } = await seedTable()
+    await freezeDineBill(code, tabId, secret)
     const stripe = stripeFixture()
 
-    const first = await beginDinePayment(code, tabId, 1, buyer, 'en', stripe.load)
+    const first = await beginDinePayment(code, tabId, secret, 1, buyer, 'en', stripe.load)
     expect(first).toEqual({ status: 201, checkoutUrl: 'https://checkout.stripe.com/test' })
-    expect(await beginDinePayment(code, tabId, 1, buyer, 'en', stripe.load)).toEqual(first)
-    expect(await beginDinePayment(code, tabId, 1, otherBuyer, 'en', stripe.load)).toEqual({
+    expect(await beginDinePayment(code, tabId, secret, 1, buyer, 'en', stripe.load)).toEqual(first)
+    expect(await beginDinePayment(code, tabId, secret, 1, otherBuyer, 'en', stripe.load)).toEqual({
       status: 409, reason: 'share_claimed',
     })
     expect(stripe.created()).toBe(1)
   })
 
   test('only exact sandbox payment proof closes the tab and replay cannot charge twice', async () => {
-    const { code, tabId } = await seedTable()
-    await freezeDineBill(code, tabId)
+    const { code, tabId, secret } = await seedTable()
+    await freezeDineBill(code, tabId, secret)
     const stripe = stripeFixture()
-    await beginDinePayment(code, tabId, 1, buyer, 'en', stripe.load)
+    await beginDinePayment(code, tabId, secret, 1, buyer, 'en', stripe.load)
     const paid = stripe.paid()
     expect(await recordDinePayment({ ...paid, livemode: true })).toBeNull()
     expect(await recordDinePayment({ ...paid, amount_total: 2000 })).toBeNull()
@@ -168,21 +177,21 @@ describe('dine-in bill settlement', () => {
     expect(confirmations[0]).toEqual(confirmations[1])
     expect(confirmations[0]).toMatchObject({ totalCents: 2001, paidCents: 2001, shares: [{ paid: true }] })
     assertDatabaseHas('tabs', { id: tabId, paid_cents: 2001, status: 'closed' })
-    expect((await sessionForToken(code))?.tab.id).not.toBe(tabId)
+    expect((await scan(code))?.tab.id).not.toBe(tabId)
   })
 
   test('a paid share leaves the remainder owing until the last diner pays', async () => {
-    const { code, otherCode, tabId, orderId, businessId } = await seedTable()
+    const { code, otherCode, tabId, orderId, businessId, secret } = await seedTable()
     database.seed('ledger_entries', [{
       uuid: crypto.randomUUID(), order_id: orderId, party_type: 'courier', party_id: 0,
       kind: 'tip', amount_cents: 200, currency: 'usd', description: 'Tip', external_reference: '',
     }])
-    const bill = await freezeDineBill(code, tabId, { mode: 'even', diners: 2 })
+    const bill = await freezeDineBill(code, tabId, secret, { mode: 'even', diners: 2 })
     expect(bill).toMatchObject({ ok: true, bill: { shares: [{amountCents:1001}, {amountCents:1000}] } })
     const first = stripeFixture()
     const second = stripeFixture()
-    await beginDinePayment(code, tabId, 1, buyer, 'en', first.load)
-    await beginDinePayment(code, tabId, 2, otherBuyer, 'en', second.load)
+    await beginDinePayment(code, tabId, secret, 1, buyer, 'en', first.load)
+    await beginDinePayment(code, tabId, secret, 2, otherBuyer, 'en', second.load)
     await recordDinePayment(first.paid())
     assertDatabaseHas('tabs', { id: tabId, paid_cents: 1001, status: 'awaiting_payment' })
     assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'tip', party_type: 'courier', party_id: 0 })
@@ -191,8 +200,8 @@ describe('dine-in bill settlement', () => {
     expect(receipt).toMatchObject({ status: 'paid', reviewPath: null })
     const reference = receipt!.bill.reference
     expect(receipt!.tablePath).toBe(`/t/${code}?bill=${reference}`)
-    expect(await sessionForToken(otherCode, reference)).toBeNull()
-    expect((await sessionForToken(code, reference))?.tab.id).toBe(tabId)
+    expect(await scan(otherCode, undefined, reference)).toBeNull()
+    expect((await scan(code, undefined, reference))?.tab.id).toBe(tabId)
 
     await recordDinePayment(second.paid())
     await recordDinePayment(second.paid())
@@ -202,28 +211,28 @@ describe('dine-in bill settlement', () => {
     expect(await dinePaymentStatus('cs_test_tab1', buyer)).toMatchObject({ status: 'paid', reviewPath: '/places/bills-test-kitchen#reviews', tablePath: null })
 
     // A stale return link must never open a tab or join the next party.
-    expect((await sessionForToken(code, reference))?.tab).toMatchObject({ id: tabId, status: 'closed' })
+    expect((await scan(code, undefined, reference))?.tab).toMatchObject({ id: tabId, status: 'closed' })
     assertDatabaseCount('tabs', 1)
-    const next = await sessionForToken(code)
+    const next = await scan(code)
     expect(next?.tab.id).not.toBe(tabId)
-    expect((await sessionForToken(code, reference))?.tab.id).toBe(tabId)
-    expect(await sessionForToken(code, '')).toBeNull()
-    expect(await sessionForToken(code, crypto.randomUUID())).toBeNull()
+    expect((await scan(code, undefined, reference))?.tab.id).toBe(tabId)
+    expect(await scan(code, undefined, '')).toBeNull()
+    expect(await scan(code, undefined, crypto.randomUUID())).toBeNull()
     assertDatabaseCount('tabs', 2)
   })
 
   test('allocates a served round including tax, fees and tip to the assigned dishes', async () => {
-    const { code, tabId, orderId, businessId } = await seedTable()
+    const { code, tabId, orderId, businessId, secret } = await seedTable()
     const [productId] = database.seed('products', [factory.product({ business_id: businessId })])
     const [main, sides] = database.seed('order_items', [
       { order_id: orderId, product_id: productId, quantity: 1, price: 1000 },
       { order_id: orderId, product_id: productId, quantity: 2, price: 250 },
     ])
 
-    expect(await freezeDineBill(code, tabId, {
+    expect(await freezeDineBill(code, tabId, secret, {
       mode: 'by_item', diners: 2, assignments: [{ itemId: main, diner: 1 }, { itemId: main, diner: 2 }],
     })).toEqual({ ok: false, reason: 'invalid_split' })
-    expect(await freezeDineBill(code, tabId, {
+    expect(await freezeDineBill(code, tabId, secret, {
       mode: 'by_item', diners: 2, assignments: [{ itemId: main, diner: 1 }, { itemId: sides, diner: 2 }],
     })).toMatchObject({ ok: true, bill: { totalCents: 2001, shares: [
       { amountCents: 1334, itemIds: [main] }, { amountCents: 667, itemIds: [sides] },
@@ -232,12 +241,63 @@ describe('dine-in bill settlement', () => {
 
 })
 
+describe('who can reach a table tab', () => {
+  test('the printed code opens a tab; reaching it after that takes the secret the opener shares', async () => {
+    const { code, otherCode, tabId, secret } = await seedTable('SHIPPED')
+
+    // A photo of the code, scanned from anywhere while the party sits there.
+    expect(await sessionForToken(code)).toEqual({ ok: false, reason: 'tab_private' })
+    expect(await sessionForToken(code, { secret: 'not-the-secret-of-this-tab-000' })).toEqual({ ok: false, reason: 'tab_private' })
+    expect(await freezeDineBill(code, tabId, '')).toEqual({ ok: false, reason: 'table_not_found' })
+    expect(await freezeDineBill(code, tabId, 'not-the-secret-of-this-tab-000')).toEqual({ ok: false, reason: 'table_not_found' })
+
+    // The party, with the invite.
+    const joined = await sessionForToken(code, { secret })
+    expect(joined).toMatchObject({ ok: true, joinSecret: secret, session: { tab: { id: tabId } } })
+    // The secret is this table's tab and no other.
+    expect((await sessionForToken(otherCode, { secret })).ok).toBe(true)
+    assertDatabaseCount('tabs', 2)
+  })
+
+  test('a new tab gets a new secret, so the previous party reaches nothing at the next one', async () => {
+    const { code, tabId, secret } = await seedTable()
+    await freezeDineBill(code, tabId, secret)
+    database.connection().query("UPDATE tabs SET status = 'closed' WHERE id = ?").run(tabId)
+
+    const next = await sessionForToken(code)
+    if (!next.ok)
+      throw new Error('The next party could not open a tab.')
+    expect(next.session.tab.id).not.toBe(tabId)
+    expect(next.joinSecret).not.toBe(secret)
+    expect(await sessionForToken(code, { secret })).toEqual({ ok: false, reason: 'tab_private' })
+    expect(await freezeDineBill(code, next.session.tab.id, secret)).toEqual({ ok: false, reason: 'table_not_found' })
+  })
+
+  test('a tab opened and never ordered on stops holding the table after a while', async () => {
+    const [marketId] = database.seed('markets', [factory.market()])
+    const [businessId] = database.seed('businesses', [factory.business({ slug: 'idle-tab-kitchen', market_id: marketId, is_partner: 1, offers_dine_in: 1 })])
+    const code = crypto.randomUUID().replaceAll('-', '')
+    database.seed('tables', [{ business_id: businessId, label: '9', seats: 2, qr_token: code, is_active: 1 }])
+
+    const first = await sessionForToken(code)
+    if (!first.ok)
+      throw new Error('The table did not open a tab.')
+    expect(await sessionForToken(code)).toEqual({ ok: false, reason: 'tab_private' })
+
+    const longAgo = new Date(Date.now() - 31 * 60 * 1000).toISOString()
+    database.connection().query('UPDATE tabs SET opened_at = ? WHERE id = ?').run(longAgo, first.session.tab.id)
+    const second = await sessionForToken(code)
+    expect(second.ok).toBe(true)
+    assertDatabaseHas('tabs', { id: first.session.tab.id, status: 'abandoned' })
+  })
+})
+
 describe('dine-in share refunds', () => {
   test('reconciles one delayed refund once while the other receipt and settled bill stay paid', async () => {
-    const { code, tabId, orderId, businessId } = await seedTable()
+    const { code, tabId, orderId, businessId, secret } = await seedTable()
     originalLedger(orderId, businessId)
-    await freezeDineBill(code, tabId, { mode: 'even', diners: 2 })
-    const [payment] = await payTwoShares(code, tabId)
+    await freezeDineBill(code, tabId, secret, { mode: 'even', diners: 2 })
+    const [payment] = await payTwoShares(code, tabId, secret)
     const stripe = refundFixture(payment!)
     const [userId] = database.seed('users', [{ name: 'Restaurant manager', email: 'manager@example.invalid', password: 'x' }])
     const [second, first] = await restaurantDinePayments('bills-test-kitchen', tabId)
@@ -309,7 +369,7 @@ describe('dine-in share refunds', () => {
   })
 
   test('uses the original item assignments across rounds for both diner allocations', async () => {
-    const { code, tabId, orderId, businessId } = await seedTable()
+    const { code, tabId, orderId, businessId, secret } = await seedTable()
     const [otherRound] = database.seed('orders', [{
       business_id: businessId, tab_id: tabId, order_type: 'DINE_IN', status: 'DELIVERED', currency: 'usd',
       total_amount: 555, subtotal_cents: 555,
@@ -321,10 +381,10 @@ describe('dine-in share refunds', () => {
     ])
     originalLedger(orderId, businessId)
     originalLedger(otherRound!, businessId, 555)
-    await freezeDineBill(code, tabId, {
+    await freezeDineBill(code, tabId, secret, {
       mode: 'by_item', diners: 2, assignments: [{ itemId: main!, diner: 1 }, { itemId: sides!, diner: 2 }],
     })
-    await payTwoShares(code, tabId)
+    await payTwoShares(code, tabId, secret)
     const [first, second] = await Promise.all([
       allocateDineRefund(tabId, businessId!, 1), allocateDineRefund(tabId, businessId!, 2),
     ])
@@ -335,10 +395,10 @@ describe('dine-in share refunds', () => {
   })
 
   test('a mismatched Stripe payment goes to review without creating a refund', async () => {
-    const { code, tabId, orderId, businessId } = await seedTable()
+    const { code, tabId, orderId, businessId, secret } = await seedTable()
     originalLedger(orderId, businessId)
-    await freezeDineBill(code, tabId, { mode: 'even', diners: 2 })
-    const [payment, unrelatedPayment] = await payTwoShares(code, tabId)
+    await freezeDineBill(code, tabId, secret, { mode: 'even', diners: 2 })
+    const [payment, unrelatedPayment] = await payTwoShares(code, tabId, secret)
     const [userId] = database.seed('users', [{ name: 'Restaurant manager', email: 'manager@example.invalid', password: 'x' }])
     const [, first] = await restaurantDinePayments('bills-test-kitchen')
     await requestDineRefund('bills-test-kitchen', Number(first!.id), userId!)
@@ -360,10 +420,10 @@ describe('dine-in share refunds', () => {
   })
 
   test('a refund Stripe refuses outright shows the operator what Stripe said, until a recheck clears it', async () => {
-    const { code, tabId, orderId, businessId } = await seedTable()
+    const { code, tabId, orderId, businessId, secret } = await seedTable()
     originalLedger(orderId, businessId)
-    await freezeDineBill(code, tabId, { mode: 'even', diners: 2 })
-    const [payment] = await payTwoShares(code, tabId)
+    await freezeDineBill(code, tabId, secret, { mode: 'even', diners: 2 })
+    const [payment] = await payTwoShares(code, tabId, secret)
     const [userId] = database.seed('users', [{ name: 'Restaurant manager', email: 'manager@example.invalid', password: 'x' }])
     const [, share] = await restaurantDinePayments('bills-test-kitchen')
     await requestDineRefund('bills-test-kitchen', Number(share!.id), userId!)
@@ -389,7 +449,7 @@ describe('dine-in share refunds', () => {
 
 describe('dine-in payout eligibility', () => {
   test('holds all order credits until the complete split is verified, including in Marketplace balances', async () => {
-    const { code, tabId, orderId, businessId } = await seedTable()
+    const { code, tabId, orderId, businessId, secret } = await seedTable()
     originalLedger(orderId, businessId)
     const statement = () => statementFor('business', businessId!, 'usd')
     const payout = () => recordPayout('business', businessId!, 100, { currency: 'usd' })
@@ -398,9 +458,9 @@ describe('dine-in payout eligibility', () => {
     })
     expect(await payout()).toEqual({ ok: false, reason: 'limit' })
 
-    await freezeDineBill(code, tabId, { mode: 'even', diners: 2 })
+    await freezeDineBill(code, tabId, secret, { mode: 'even', diners: 2 })
     const first = stripeFixture()
-    await beginDinePayment(code, tabId, 1, buyer, 'en', first.load)
+    await beginDinePayment(code, tabId, secret, 1, buyer, 'en', first.load)
     await recordDinePayment(first.paid())
     expect(await statement()).toMatchObject({ outstandingCents: 0, pendingCents: 1701 })
     expect(await outstandingBalances()).toEqual(expect.arrayContaining([
@@ -411,7 +471,7 @@ describe('dine-in payout eligibility', () => {
     expect(await payout()).toEqual({ ok: false, reason: 'limit' })
 
     const second = stripeFixture()
-    await beginDinePayment(code, tabId, 2, otherBuyer, 'en', second.load)
+    await beginDinePayment(code, tabId, secret, 2, otherBuyer, 'en', second.load)
     await recordDinePayment(second.paid())
     expect(await statement()).toMatchObject({ outstandingCents: 1751, pendingCents: 0 })
     expect(await payout()).toEqual({ ok: true, paidCents: 100, currency: 'usd' })
@@ -419,7 +479,7 @@ describe('dine-in payout eligibility', () => {
   })
 
   test('a legacy closed tab must have a verified payment and cancelled unpaid rounds are unearned', async () => {
-    const { tabId, orderId, businessId } = await seedTable()
+    const { tabId, orderId, businessId, secret } = await seedTable()
     originalLedger(orderId, businessId)
     database.connection().query("UPDATE tabs SET status = 'closed', total_cents = 2001 WHERE id = ?").run(tabId)
     const statement = () => statementFor('business', businessId!, 'usd')

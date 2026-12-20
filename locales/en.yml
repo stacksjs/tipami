@@ -639,6 +639,11 @@ table:
   finding_table: Finding your table…
   scan_to_start: Scan the code on your table to start.
   code_no_match: That code does not match a table.
+  error_tab_private: This table already has a tab going. Ask someone at the table to share the tab's invite from their phone, or ask the staff.
+  invite_title: Invite your table
+  invite_body: Everyone at the table joins this tab with this link. Share it only with the people you are sitting with.
+  invite_copy: Copy invite link
+  invite_copied: Invite link copied.
   see_menu: See the menu
   tab_total: Tab total
   ask_for_bill: Ask for the bill

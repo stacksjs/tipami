@@ -7,11 +7,14 @@ import { nativeLocalizedPath } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
 import { nativeTableCode } from '../lib/native-checkout'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
+import { readTabSecret, saveTabSecret, tabSecretHeaders } from '../functions/native-tab'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft, 'native.table.title', false)
 const token = nativeTableCode(String(craft.route.params?.token ?? ''), api.origin)
+// An invite opened in the app (`tipami://t/<code>?join=<secret>`) joins that tab.
+const invited = String(craft.route.params?.join ?? '')
 const session = state<TableSession | null>(null)
 const loading = state(true)
 const { refreshing, pullRefresh } = useNativePullRefresh(load)
@@ -25,9 +28,17 @@ async function load() {
       error.set('native.table.incomplete')
       return
     }
-    const result = await api.send('/api/table-sessions/' + encodeURIComponent(token))
+    if (invited)
+      await saveTabSecret(craft, token, invited)
+    const secret = await readTabSecret(craft, token)
+    const result = await api.send('/api/table-sessions/' + encodeURIComponent(token), 'GET', undefined, tabSecretHeaders(secret))
+    if (result.status === 403) {
+      error.set('table.error_tab_private')
+      return
+    }
     if (!result.ok || !result.body?.data)
       throw new Error('Table is unavailable')
+    await saveTabSecret(craft, token, result.body.data.joinSecret)
     session.set(result.body.data)
   }
   catch {
@@ -48,7 +59,10 @@ async function openBill() {
   try {
     if (!craft.browser)
       throw new Error('Browser unavailable')
-    const result = await craft.browser.open(api.origin + nativeLocalizedPath(`/t/${encodeURIComponent(token)}`, copy.locale), { mode: 'safari' })
+    // The browser has its own cookies, so the tab's secret goes along as an invite.
+    const secret = await readTabSecret(craft, token)
+    const invite = secret ? `#join=${encodeURIComponent(secret)}` : ''
+    const result = await craft.browser.open(api.origin + nativeLocalizedPath(`/t/${encodeURIComponent(token)}`, copy.locale) + invite, { mode: 'safari' })
     if (result.error)
       throw new Error(result.error)
     await load()

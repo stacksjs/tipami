@@ -79,6 +79,8 @@ export interface PlaceOrderInput {
   scheduledFor?: string | null
   tableCode?: string
   tabId?: number | null
+  /** The tab's join secret, passed by the route from the cookie or `X-Tab-Secret`. */
+  tabSecret?: string
   notes?: string
   /** 'door' or 'hand'. Read for delivery only. */
   dropoffOption?: 'door' | 'hand'
@@ -565,7 +567,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     if (scheduledFor !== null)
       return { ok: false, reason: t('checkout.order_time_unavailable'), code: 'order_time_unavailable' }
 
-    const table = await tableTabForCode(input.tableCode ?? '', Number(input.tabId))
+    const table = await tableTabForCode(input.tableCode ?? '', Number(input.tabId), input.tabSecret ?? '')
 
     if (!table || table.businessId !== Number(business.id))
       return { ok: false, reason: t('order_errors.table_rescan'), code: 'table_unavailable' }

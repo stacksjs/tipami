@@ -23,10 +23,10 @@ import { stampDelivered } from '../app/Actions/Order/handoff'
 import { buyerThread, courierThread, sendBuyerMessage, sendCourierMessage } from '../app/Actions/Order/messages'
 import { addBuyerPhoto, addDropoffPhoto, readOrderPhoto, removeBuyerPhoto, setGuidePhoto } from '../app/Actions/Order/photos'
 import type { DineSplit } from '../app/Actions/Dine/bill'
-import { freezeDineBill, tableBill } from '../app/Actions/Dine/bill'
+import { dineBill, freezeDineBill, tableBill } from '../app/Actions/Dine/bill'
 import { beginDinePayment, dineBillingConfigured, dinePaymentStatus, receiveDinePaymentWebhook } from '../app/Actions/Dine/billing'
 import { marketplaceDineRefunds, recheckDineRefund, requestDineRefund, restaurantDinePayments } from '../app/Actions/Dine/refunds'
-import { sessionForToken, tableCodesFor } from '../app/Actions/Dine/tables'
+import { secretFromCookie, sessionForToken, TAB_SECRET_COOKIE, tabSecretCookie, tableCodesFor } from '../app/Actions/Dine/tables'
 import { addManagedTable, bulkAddManagedTables, changeManagedTable, managedTables, saveManagedTableLayout } from '../app/Actions/Dine/manage-tables'
 import { closeEmptyMerchantTab, merchantTabs } from '../app/Actions/Dine/merchant-tabs'
 import { advanceOrder, boardFor } from '../app/Actions/Merchant/board'
@@ -245,7 +245,7 @@ route.post('/orders', async (request: any) => {
     return promoGuessesRefused()
 
   // Resolve the buyer from the signed-in session or the guest browser token.
-  const result = await createOrder({ ...body, visitorToken: visitor }, await signedInUserId(request))
+  const result = await createOrder({ ...body, visitorToken: visitor, tabSecret: tabSecretOf(request, Number(body?.tabId)) || String(body?.tabSecret ?? '') }, await signedInUserId(request))
 
   if (!result.ok && 'promoRejection' in result && result.promoRejection === 'unknown')
     await countPromoMiss(request, visitor)
@@ -347,7 +347,7 @@ route.post('/orders/quote', async (request: any) => {
   const visitor = visitorOf(request)
   if (body?.promoCode && await promoGuessesExhausted(request, visitor))
     return promoGuessesRefused()
-  const quote = await quoteOrder({ ...body, visitorToken: visitor }, await signedInUserId(request))
+  const quote = await quoteOrder({ ...body, visitorToken: visitor, tabSecret: tabSecretOf(request, Number(body?.tabId)) || String(body?.tabSecret ?? '') }, await signedInUserId(request))
 
   if (!quote.ok && 'promoRejection' in quote && quote.promoRejection === 'unknown')
     await countPromoMiss(request, visitor)
@@ -661,14 +661,47 @@ route.get('/orders/track/{token}/review-code', async (request: any) => {
 route.get('/table-sessions/{token}', async (request: any) => {
   const token = String(request?.getParam?.('token') ?? request?.params?.token ?? '')
   const reference = new URL(request.url).searchParams.get('bill') ?? undefined
-  const session = await sessionForToken(token, reference)
-  const bill = session && session.tab.status !== 'open' ? await tableBill(token, session.tab.id) : null
+  const result = await sessionForToken(token, { secret: tabSecretOf(request), billReference: reference })
 
-  if (!session || (reference !== undefined && bill?.reference !== reference))
-    return Response.json({ message: 'That code does not match a table.' }, { status: 404, headers: privatePaymentHeaders })
+  if (!result.ok && result.reason === 'tab_private')
+    return Response.json({ message: t('table.error_tab_private'), code: 'tab_private' }, { status: 403, headers: privatePaymentHeaders })
+  if (!result.ok)
+    return Response.json({ message: t('table.code_no_match'), code: 'table_not_found' }, { status: 404, headers: privatePaymentHeaders })
 
-  return Response.json({ data: { ...session, bill, testCheckout: dineBillingConfigured() } }, { headers: privatePaymentHeaders })
+  const { session, joinSecret } = result
+  // A receipt's bill reference was checked against this tab by sessionForToken.
+  const bill = session.tab.status === 'open'
+    ? null
+    : reference !== undefined ? await dineBill(session.tab.id) : await tableBill(token, session.tab.id, joinSecret ?? '')
+
+  if (reference !== undefined && bill?.reference !== reference)
+    return Response.json({ message: t('table.code_no_match'), code: 'table_not_found' }, { status: 404, headers: privatePaymentHeaders })
+
+  const headers: Record<string, string> = { ...privatePaymentHeaders }
+  if (joinSecret)
+    headers['Set-Cookie'] = tabSecretCookieHeader(session.tab.id, joinSecret)
+
+  return Response.json({ data: { ...session, bill, testCheckout: dineBillingConfigured(), joinSecret } }, { headers })
 })
+
+/**
+ * The secret that reaches a dine-in tab (see `Dine/tables.ts`): the native app
+ * and an invite link send it as `X-Tab-Secret`, the web keeps it in an
+ * httpOnly cookie set when the tab is opened or joined.
+ */
+function tabSecretOf(request: any, tabId?: number): string {
+  const header = String(request?.headers?.get?.('x-tab-secret') ?? '').trim()
+  if (header)
+    return header
+  const cookies = String(request?.headers?.get?.('cookie') ?? '')
+  const match = new RegExp(`(?:^|;\\s*)${TAB_SECRET_COOKIE}=([^;]+)`).exec(cookies)
+  return match ? secretFromCookie(decodeURIComponent(match[1]!), tabId) : ''
+}
+
+function tabSecretCookieHeader(tabId: number, secret: string): string {
+  const cookie = `${TAB_SECRET_COOKIE}=${encodeURIComponent(tabSecretCookie(tabId, secret))}; Path=/; Max-Age=43200; HttpOnly; SameSite=Lax`
+  return storefrontOrigin().startsWith('https://') ? `${cookie}; Secure` : cookie
+}
 
 /** Begin the payment stage for a table whose rounds have all been served. */
 route.post('/tabs/{id}/bill', async (request: any) => {
@@ -689,7 +722,7 @@ route.post('/tabs/{id}/bill', async (request: any) => {
   if (!dineBillingConfigured())
     return Response.json({ reason: 'billing_unavailable' }, { status: 503, headers: privatePaymentHeaders })
 
-  const result = await freezeDineBill(String(body?.tableCode ?? ''), tabId, split)
+  const result = await freezeDineBill(String(body?.tableCode ?? ''), tabId, tabSecretOf(request, tabId), split)
   return Response.json(result.ok ? { data: result.bill } : { reason: result.reason }, {
     status: result.ok ? 200 : result.reason === 'table_not_found' ? 404 : 422,
     headers: privatePaymentHeaders,
@@ -698,7 +731,8 @@ route.post('/tabs/{id}/bill', async (request: any) => {
 
 route.post('/tabs/{id}/bill/status', async (request: any) => {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const bill = await tableBill(String(body?.tableCode ?? ''), Number(request?.getParam?.('id') ?? 0))
+  const tabId = Number(request?.getParam?.('id') ?? 0)
+  const bill = await tableBill(String(body?.tableCode ?? ''), tabId, tabSecretOf(request, tabId))
   const known = bill && bill.reference === body?.reference
   return Response.json(known ? { data: bill } : { reason: 'table_not_found' }, {
     status: known ? 200 : 404, headers: privatePaymentHeaders,
@@ -707,9 +741,11 @@ route.post('/tabs/{id}/bill/status', async (request: any) => {
 
 route.post('/tabs/{id}/shares/{number}/checkout', async (request: any) => {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
+  const tabId = Number(request?.getParam?.('id') ?? 0)
   const result = await beginDinePayment(
     String(body?.tableCode ?? ''),
-    Number(request?.getParam?.('id') ?? 0),
+    tabId,
+    tabSecretOf(request, tabId),
     Number(request?.getParam?.('number') ?? 0),
     { visitorToken: visitorOf(request), userId: await signedInUserId(request) },
     currentLocale(),

@@ -40,6 +40,7 @@ const clientStrings = JSON.stringify({
   'table.error_share_claimed': t('table.error_share_claimed'),
   'table.error_payment_pending': t('table.error_payment_pending'),
   'table.error_provider_unavailable': t('table.error_provider_unavailable'),
+  'table.error_tab_private': t('table.error_tab_private'),
 })
 
 const pageTitle = t('meta.tab_title')
@@ -138,7 +139,7 @@ const canonicalPath = '/t'
                   <i class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
                 </span>
               </a>
-              <a :href="'tipami://t/' + encodeURIComponent(token())" class="md:hidden storefront-cta-small storefront-secondary">
+              <a :href="'tipami://t/' + encodeURIComponent(token()) + (session().joinSecret ? '?join=' + encodeURIComponent(session().joinSecret) : '')" class="md:hidden storefront-cta-small storefront-secondary">
                 <i class="h-4 w-4 i-hugeicons-smart-phone-01" aria-hidden="true"></i>
                 <span>{{ t('checkout.native_payment_return') }}</span>
               </a>
@@ -215,6 +216,20 @@ const canonicalPath = '/t'
             </div>
           </section>
         </div>
+
+        {{-- How the rest of the party joins: the printed code only opens a tab. --}}
+        <section :if="session() && inviteLink() && !receipt()" class="mt-10 mx-auto p-6 max-w-lg rounded-[1.5rem] web-bg-paper-raised web-bordered-panel" data-testid="table-invite">
+          <h2 class="font-semibold text-[17px]">{{ t('table.invite_title') }}</h2>
+          <p class="mt-2 text-[14px] web-text-ink-soft">{{ t('table.invite_body') }}</p>
+          <input type="text" readonly :value="inviteLink()" aria-label="{{ t('table.invite_title') }}" class="mt-4 p-2.5 w-full font-mono text-[12px] rounded-xl web-bg-paper web-bordered-panel">
+          <div class="flex flex-wrap gap-3 items-center mt-3">
+            <button type="button" @click="copyInvite()" class="storefront-cta-small storefront-secondary">
+              <i class="h-4 w-4 i-hugeicons-copy-01" aria-hidden="true"></i>
+              <span>{{ t('table.invite_copy') }}</span>
+            </button>
+            <p :if="inviteCopied()" role="status" class="text-[13px] web-text-ink-soft">{{ t('table.invite_copied') }}</p>
+          </div>
+        </section>
 
         <section :if="bill()" class="mx-auto p-6 sm:p-8 max-w-lg rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
           <h1 ref="billHeading" tabindex="-1" class="font-semibold text-[28px] tracking-[-0.03em]">{{ t('table.the_bill') }}</h1>

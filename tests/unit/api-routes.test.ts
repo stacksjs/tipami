@@ -772,6 +772,7 @@ describe('placing an order over HTTP', () => {
     const scan = await get(`/table-sessions/${code}`)
     expect(scan.status).toBe(200)
     const tabId = scan.body.data.tab.id
+    const party = { 'x-tab-secret': String(scan.body.data.joinSecret) }
     const order = {
       businessSlug: 'a-shop',
       fulfilment: 'dine_in',
@@ -779,20 +780,25 @@ describe('placing an order over HTTP', () => {
       tabId,
     }
 
-    expect((await post('/orders/quote', { ...order, tableCode: otherCode })).status).toBe(422)
-    expect((await post('/orders/quote', { ...order, tableCode: code })).status).toBe(200)
-    expect(await post('/orders', { ...order, tableCode: code, scheduledFor: '2026-12-01T18:00:00.000Z' }))
+    expect((await post('/orders/quote', { ...order, tableCode: otherCode }, party)).status).toBe(422)
+    // The printed code alone is not the tab: a photo of it cannot order on it.
+    expect((await post('/orders/quote', { ...order, tableCode: code })).status).toBe(422)
+    expect((await post('/orders', { ...order, tableCode: code })).status).toBe(422)
+    expect((await post('/orders/quote', { ...order, tableCode: code }, party)).status).toBe(200)
+    expect(await post('/orders', { ...order, tableCode: code, scheduledFor: '2026-12-01T18:00:00.000Z' }, party))
       .toMatchObject({ status: 422, body: { code: 'order_time_unavailable' } })
-    const placed = await post('/orders', { ...order, tableCode: code })
+    const placed = await post('/orders', { ...order, tableCode: code }, party)
     expect(placed.status).toBe(201)
 
-    const round = (await get(`/table-sessions/${code}`)).body.data.rounds[0]
+    expect(await get(`/table-sessions/${code}`)).toMatchObject({ status: 403, body: { code: 'tab_private' } })
+    const round = (await get(`/table-sessions/${code}`, party)).body.data.rounds[0]
     expect(round.orderId).toBe(placed.body.data.orderId)
     expect(round.items[0].name).toBe('A Dish')
 
-    expect((await post(`/tabs/${tabId}/bill`, { tableCode: code, split: { mode: 'invalid' } })).status).toBe(422)
-    expect((await post(`/tabs/${tabId}/bill`, { tableCode: code, split: { mode: 'even', diners: 3 } })).status).toBe(503)
-    expect((await post(`/tabs/${tabId}/bill/status`, { tableCode: otherCode, reference: 'invalid' })).status).toBe(404)
+    expect((await post(`/tabs/${tabId}/bill`, { tableCode: code, split: { mode: 'single_payer' } })).status).toBe(503)
+    expect((await post(`/tabs/${tabId}/bill`, { tableCode: code, split: { mode: 'invalid' } }, party)).status).toBe(422)
+    expect((await post(`/tabs/${tabId}/bill`, { tableCode: code, split: { mode: 'even', diners: 3 } }, party)).status).toBe(503)
+    expect((await post(`/tabs/${tabId}/bill/status`, { tableCode: otherCode, reference: 'invalid' }, party)).status).toBe(404)
 
     const saved = database.connection().query('SELECT table_id, tab_id FROM orders WHERE id = ?').get(round.orderId)
     expect(saved).toEqual({ table_id: tableId, tab_id: tabId })
@@ -4360,13 +4366,15 @@ describe('what a signed-in stranger still may not do', () => {
       database.connection().query('UPDATE businesses SET offers_dine_in = 1 WHERE id = ?').run(businessId)
       const code = crypto.randomUUID().replaceAll('-', '')
       database.seed('tables', [{ uuid: crypto.randomUUID(), business_id: businessId, label: 'Table 3', seats: 3, qr_token: code, is_active: 1 }])
-      const { id: tabId } = (await get(`/table-sessions/${code}`)).body.data.tab
+      const opened = (await get(`/table-sessions/${code}`)).body.data
+      const tabId = opened.tab.id
+      const atTable = { ...visitor, 'x-tab-secret': String(opened.joinSecret) }
       const round = { ...order, fulfilment: 'dine_in', tableCode: code, tabId }
       const firstRequest = { ...round, placementKey: crypto.randomUUID() }
-      const firstRound = (await post('/orders', firstRequest, visitor)).body.data.orderId
-      expect(await post('/orders', firstRequest, visitor)).toMatchObject({ status: 200, body: { data: { orderId: firstRound } } })
-      const secondRound = (await post('/orders', { ...round, placementKey: crypto.randomUUID() }, visitor)).body.data.orderId
-      const tab = (await get(`/table-sessions/${code}`)).body.data
+      const firstRound = (await post('/orders', firstRequest, atTable)).body.data.orderId
+      expect(await post('/orders', firstRequest, atTable)).toMatchObject({ status: 200, body: { data: { orderId: firstRound } } })
+      const secondRound = (await post('/orders', { ...round, placementKey: crypto.randomUUID() }, atTable)).body.data.orderId
+      const tab = (await get(`/table-sessions/${code}`, atTable)).body.data
       expect(tab.rounds.map(({ orderId }: { orderId: number }) => orderId)).toEqual([firstRound, secondRound])
       expect((await get('/orders/mine', visitor)).body.data.slice(0, 2)).toMatchObject([
         { id: secondRound, canPay: false }, { id: firstRound, canPay: false },

@@ -2875,6 +2875,7 @@ declare module '@stacksjs/database' {
       closed_at: string
       total_cents: number
       paid_cents: number
+      join_secret_hash: string
       business_id: number
       table_id: number
     }

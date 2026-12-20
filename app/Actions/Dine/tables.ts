@@ -1,4 +1,5 @@
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { toSvg } from 'ts-qr-codes'
 
 /**
@@ -77,6 +78,63 @@ export interface TableSession {
   }>
 }
 
+/**
+ * Who may reach a tab.
+ *
+ * The printed code is permanent and photographable, so on its own it only
+ * ever *opens* a tab. Everything else (reading the tab, ordering on it,
+ * freezing the bill, choosing the split, paying a share) also needs that
+ * tab's join secret:
+ *
+ *   - The first scan at a table with no tab in progress opens one and hands
+ *     that scanner a fresh secret (an httpOnly cookie on the web, the response
+ *     body for the native app, which keeps it in secure storage).
+ *   - Everybody else at the table joins through the invite the first scanner
+ *     shares (`/t/<code>#join=<secret>`, a link or the QR on their screen).
+ *     Scanning the printed code while a tab is in progress without the secret
+ *     is refused (`tab_private`): the party is at the table and can share it,
+ *     and a photo of the code taken last week cannot.
+ *   - A new tab gets a new secret, so whatever a previous party held reaches
+ *     nothing at the next one.
+ *   - A tab somebody opened and never ordered on stops blocking the table
+ *     after `IDLE_EMPTY_TAB_MS`, or when staff close it from the manage
+ *     screen; the next scan then opens a fresh tab.
+ */
+export const TAB_SECRET_COOKIE = 'tipami_tab'
+export const IDLE_EMPTY_TAB_MS = 30 * 60 * 1000
+
+export function hashTabSecret(secret: string): string {
+  return createHash('sha256').update(secret).digest('hex')
+}
+
+function cleanSecret(secret: string | null | undefined): string {
+  const value = String(secret ?? '').trim()
+  return /^[\w-]{20,100}$/.test(value) ? value : ''
+}
+
+/** The `tipami_tab` cookie value: which tab, and its secret. */
+export function tabSecretCookie(tabId: number, secret: string): string {
+  return `${tabId}.${secret}`
+}
+
+/** Read a secret for `tabId` from the cookie value, if it is that tab's. */
+export function secretFromCookie(cookie: string | null | undefined, tabId?: number): string {
+  const match = /^(\d+)\.([\w-]{20,100})$/.exec(String(cookie ?? ''))
+  if (!match || (tabId !== undefined && Number(match[1]) !== tabId))
+    return ''
+  return match[2]!
+}
+
+function secretMatches(tab: Record<string, unknown>, secret: string): boolean {
+  const clean = cleanSecret(secret)
+  const stored = String(tab.join_secret_hash ?? '')
+  if (!clean || !stored)
+    return false
+  const given = Buffer.from(hashTabSecret(clean), 'hex')
+  const expected = Buffer.from(stored, 'hex')
+  return given.length === expected.length && timingSafeEqual(given, expected)
+}
+
 async function tableForCode(token: string): Promise<Record<string, unknown> | undefined> {
   if (!token)
     return undefined
@@ -88,9 +146,14 @@ async function tableForCode(token: string): Promise<Record<string, unknown> | un
     .executeTakeFirst() as Record<string, unknown> | undefined
 }
 
+/**
+ * The table and tab behind a dine-in request, when the caller holds the tab's
+ * join secret. Ordering, the bill and payment all ask here.
+ */
 export async function tableTabForCode(
   token: string,
   tabId: number,
+  secret: string,
   statuses: Array<'open' | 'awaiting_payment' | 'closed'> = ['open'],
 ): Promise<{ tableId: number, businessId: number, seats: number } | null> {
   if (!Number.isSafeInteger(tabId) || tabId < 1)
@@ -105,29 +168,39 @@ export async function tableTabForCode(
     .where('table_id', '=', Number(table.id))
     .where('business_id', '=', Number(table.business_id))
     .where('status', 'in', statuses)
-    .select(['id'])
-    .executeTakeFirst()
+    .select(['id', 'join_secret_hash'])
+    .executeTakeFirst() as Record<string, unknown> | undefined
 
-  return tab ? { tableId: Number(table.id), businessId: Number(table.business_id), seats: Number(table.seats ?? 2) } : null
+  return tab && secretMatches(tab, secret)
+    ? { tableId: Number(table.id), businessId: Number(table.business_id), seats: Number(table.seats ?? 2) }
+    : null
 }
 
+export type TableSessionResult
+  = | { ok: true, session: TableSession, joinSecret: string | null }
+    | { ok: false, reason: 'table_not_found' | 'tab_private' }
+
 /**
- * Resolve a scanned code into a table and its open tab, opening one if needed.
+ * Resolve a scanned code into a table and its tab.
  *
- * Scanning is what opens a tab, because asking someone to press "start a tab"
- * after they have already scanned a code is a step that exists only in the
- * data model. An existing open tab is reused, so the second person at the table
- * joins the first person's bill rather than starting a rival one.
+ * With no tab in progress the scan opens one, because asking somebody to press
+ * "start a tab" after they have already scanned is a step that exists only in
+ * the data model. With one in progress the caller must hold its secret (see
+ * above). `joinSecret` is the secret the caller now holds: freshly issued for
+ * a new tab, or the one they presented; null only for a receipt read by
+ * reference without it.
  */
-export async function sessionForToken(token: string, billReference?: string): Promise<TableSession | null> {
+export async function sessionForToken(token: string, options: { secret?: string, billReference?: string } = {}): Promise<TableSessionResult> {
+  const { billReference } = options
+  const secret = cleanSecret(options.secret)
   if (billReference !== undefined && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(billReference))
-    return null
+    return { ok: false, reason: 'table_not_found' }
 
   const context = await db.transaction(async () => {
     const table = await tableForCode(token)
 
     if (!table)
-      return null
+      return { ok: false, reason: 'table_not_found' } as const
 
     const business = await db.selectFrom('businesses')
       .where('id', '=', Number(table.business_id))
@@ -138,9 +211,10 @@ export async function sessionForToken(token: string, billReference?: string): Pr
       .executeTakeFirst() as Record<string, unknown> | undefined
 
     if (!business)
-      return null
+      return { ok: false, reason: 'table_not_found' } as const
 
-    // A receipt can outlive the party. Only a fresh scan may join or open a tab.
+    // A receipt can outlive the party: its bill reference (the tab's own uuid,
+    // only ever shown to its members) reads that settled bill and nothing else.
     if (billReference !== undefined) {
       const tab = await db.selectFrom('tabs')
         .where('table_id', '=', Number(table.id))
@@ -149,7 +223,9 @@ export async function sessionForToken(token: string, billReference?: string): Pr
         .where('status', 'in', ['awaiting_payment', 'closed'])
         .selectAll()
         .executeTakeFirst() as Record<string, unknown> | undefined
-      return tab ? { table, business, tab } : null
+      return tab
+        ? { ok: true, table, business, tab, joinSecret: secretMatches(tab, secret) ? secret : null } as const
+        : { ok: false, reason: 'table_not_found' } as const
     }
 
     let current = await db.selectFrom('tabs')
@@ -159,30 +235,60 @@ export async function sessionForToken(token: string, billReference?: string): Pr
       .selectAll()
       .executeTakeFirst() as Record<string, unknown> | undefined
 
-    if (!current) {
-      const uuid = crypto.randomUUID()
+    if (current && secretMatches(current, secret))
+      return { ok: true, table, business, tab: current, joinSecret: secret } as const
 
-      await db.insertInto('tabs').values({
-        uuid,
-        business_id: Number(business.id),
-        table_id: Number(table.id),
-        status: 'open',
-        split_mode: 'by_item',
-        party_size: Number(table.seats ?? 2),
-        opened_at: new Date().toISOString(),
-        total_cents: 0,
-        paid_cents: 0,
-      } as never).executeTakeFirst()
-
-      current = await db.selectFrom('tabs').where('uuid', '=', uuid).selectAll().executeTakeFirst() as Record<string, unknown>
+    if (current && await idleEmptyTab(current)) {
+      const now = new Date().toISOString()
+      await db.updateTable('tabs')
+        .set({ status: 'abandoned', closed_at: now, updated_at: now } as never)
+        .where('id', '=', Number(current.id))
+        .where('status', '=', 'open')
+        .execute()
+      current = undefined
     }
-    return { table, business, tab: current }
+
+    if (current)
+      return { ok: false, reason: 'tab_private' } as const
+
+    const uuid = crypto.randomUUID()
+    const issued = randomBytes(32).toString('base64url')
+
+    await db.insertInto('tabs').values({
+      uuid,
+      business_id: Number(business.id),
+      table_id: Number(table.id),
+      status: 'open',
+      split_mode: 'by_item',
+      party_size: Number(table.seats ?? 2),
+      opened_at: new Date().toISOString(),
+      total_cents: 0,
+      paid_cents: 0,
+      join_secret_hash: hashTabSecret(issued),
+    } as never).executeTakeFirst()
+
+    current = await db.selectFrom('tabs').where('uuid', '=', uuid).selectAll().executeTakeFirst() as Record<string, unknown>
+    return { ok: true, table, business, tab: current, joinSecret: issued } as const
   }, sqliteWriteOptions())
 
-  if (!context)
-    return null
+  if (!context.ok)
+    return context
 
-  const { table, business, tab } = context
+  return { ok: true, session: await describeSession(context.table, context.business, context.tab), joinSecret: context.joinSecret }
+}
+
+/** Opened, never ordered on, and left: it no longer holds the table. */
+async function idleEmptyTab(tab: Record<string, unknown>): Promise<boolean> {
+  if (String(tab.status) !== 'open')
+    return false
+  const openedAt = parseSqlDateTime(tab.opened_at ?? tab.created_at)?.valueOf()
+  if (openedAt !== undefined && Date.now() - openedAt < IDLE_EMPTY_TAB_MS)
+    return false
+  const activity = await db.selectFrom('orders').where('tab_id', '=', Number(tab.id)).select(['id']).executeTakeFirst()
+  return !activity
+}
+
+async function describeSession(table: Record<string, unknown>, business: Record<string, unknown>, tab: Record<string, unknown>): Promise<TableSession> {
   const market = await db.selectFrom('markets')
     .where('id', '=', Number(business.market_id))
     .select(['currency'])

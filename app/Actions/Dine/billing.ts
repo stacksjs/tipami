@@ -67,9 +67,9 @@ function findShare(tabId: number, number: number) {
     .selectAll().executeTakeFirst()
 }
 
-async function reserveShare(tableCode: string, tabId: number, number: number, buyer: Buyer, locale: string, now: number) {
+async function reserveShare(tableCode: string, tabId: number, secret: string, number: number, buyer: Buyer, locale: string, now: number) {
   return await db.transaction(async () => {
-    if (!await tableTabForCode(tableCode, tabId, ['awaiting_payment', 'closed']))
+    if (!await tableTabForCode(tableCode, tabId, secret, ['awaiting_payment', 'closed']))
       return { reason: 'table_not_found' } as const
 
     const current = await findShare(tabId, number)
@@ -127,6 +127,7 @@ export function verifiedDineRefundPayment(session: Checkout, share: Share): stri
 export async function beginDinePayment(
   tableCode: string,
   tabId: number,
+  secret: string,
   number: number,
   buyer: Buyer,
   locale: string,
@@ -138,7 +139,7 @@ export async function beginDinePayment(
 
   try {
     for (let reservation = 0; reservation < 2; reservation++) {
-      const reserved = await reserveShare(tableCode, tabId, number, buyer, locale, Math.floor(Date.now() / 1000))
+      const reserved = await reserveShare(tableCode, tabId, secret, number, buyer, locale, Math.floor(Date.now() / 1000))
       if ('reason' in reserved) {
         const status = reserved.reason === 'table_not_found' || reserved.reason === 'share_unavailable' ? 404 : 409
         return { status, reason: reserved.reason } as const

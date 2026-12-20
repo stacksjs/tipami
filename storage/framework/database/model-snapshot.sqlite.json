@@ -13885,6 +13885,15 @@
             "isUnique": true,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "join_secret_hash",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 64
           }
         ],
         "indexes": [
@@ -23870,7 +23879,7 @@
       }
     ]
   },
-  "hash": "cee8f0b3a18092a78166b03fb59eadb1b346c3418f04dcdad89bada2ecc9e8e0",
+  "hash": "32e2db250c9808af3194825fb643d1a00a08494bd1fe4d9d2ac594003f0f6060",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T14:01:36.882Z"
+  "updatedAt": "2026-12-20T14:15:39.085Z"
 }

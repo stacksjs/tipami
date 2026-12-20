@@ -113,6 +113,20 @@ export default defineModel({
       validation: { rule: schema.number().min(0) },
       factory: () => 0,
     },
+
+    /**
+     * SHA-256 of the tab's join secret. The printed table code only opens a
+     * new tab; reading this tab, ordering on it and settling its bill also
+     * need the secret, which the opening scanner gets and shares with their
+     * party. A new tab gets a new secret, so a photograph of the table code
+     * never reaches the next party's bill. See `Dine/tables.ts`.
+     */
+    joinSecretHash: {
+      order: 8,
+      hidden: true,
+      validation: { rule: schema.string().max(64) },
+      factory: () => null,
+    },
   },
 
   dashboard: {

@@ -13,7 +13,7 @@ export interface NativeBasketLine extends Required<OrderRequestLine> {
 }
 
 export type NativeOrderDraft = Pick<PlaceOrderInput, 'businessSlug' | 'fulfilment' | 'lines' | 'notes'
-  | 'deliveryAddressId' | 'deliveryAddressToken' | 'scheduledFor' | 'tableCode' | 'tabId' | 'walletCreditCents' | 'useLoyaltyReward'
+  | 'deliveryAddressId' | 'deliveryAddressToken' | 'scheduledFor' | 'tableCode' | 'tabId' | 'tabSecret' | 'walletCreditCents' | 'useLoyaltyReward'
   | 'tipCents' | 'storeTipCents' | 'promoCode' | 'giftMessage' | 'giftRecipient' | 'dropoffOption' | 'deliveryInstructions' | 'contactPhone' | 'deliverySpeed' | 'autonomousDelivery' | 'pins' | 'groupCode'>
 
 /** The group order this buyer is part of at one place, and the name their lines carry there. */

@@ -50,16 +50,16 @@ export async function dineBill(tabId: number): Promise<DineBill | null> {
   }
 }
 
-export async function tableBill(tableCode: string, tabId: number): Promise<DineBill | null> {
-  return await tableTabForCode(tableCode, tabId, ['awaiting_payment', 'closed'])
+export async function tableBill(tableCode: string, tabId: number, secret: string): Promise<DineBill | null> {
+  return await tableTabForCode(tableCode, tabId, secret, ['awaiting_payment', 'closed'])
     ? await dineBill(tabId)
     : null
 }
 
 /** Start settlement once kitchen service is complete. Later requests read the same bill. */
-export async function freezeDineBill(tableCode: string, tabId: number, split: DineSplit = { mode: 'single_payer' }) {
+export async function freezeDineBill(tableCode: string, tabId: number, secret: string, split: DineSplit = { mode: 'single_payer' }) {
   return await db.transaction(async () => {
-    const table = await tableTabForCode(tableCode, tabId, ['open', 'awaiting_payment', 'closed'])
+    const table = await tableTabForCode(tableCode, tabId, secret, ['open', 'awaiting_payment', 'closed'])
     if (!table)
       return { ok: false, reason: 'table_not_found' } as const
 
@@ -67,7 +67,7 @@ export async function freezeDineBill(tableCode: string, tabId: number, split: Di
     if (prior)
       return { ok: true, bill: prior } as const
 
-    if (!await tableTabForCode(tableCode, tabId))
+    if (!await tableTabForCode(tableCode, tabId, secret))
       return { ok: false, reason: 'tab_closed' } as const
 
     const rounds = await db.selectFrom('orders').where('tab_id', '=', tabId)

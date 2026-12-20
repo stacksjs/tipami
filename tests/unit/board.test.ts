@@ -342,12 +342,16 @@ describe('moving an order along', () => {
     }])
     const { sessionForToken } = await import('../../app/Actions/Dine/tables')
     const { freezeDineBill } = await import('../../app/Actions/Dine/bill')
-    const session = await sessionForToken(tableCode)
-    const tabId = session!.tab.id
+    const opened = await sessionForToken(tableCode)
+    if (!opened.ok)
+      throw new Error('The table did not open a tab.')
+    const secret = opened.joinSecret!
+    const tabId = opened.session.tab.id
     const first = seedOrder(businessId, { tab_id: tabId, table_id: tableId, order_type: 'DINE_IN', total_amount: 1200 })
     const second = seedOrder(businessId, { tab_id: tabId, table_id: tableId, order_type: 'DINE_IN', total_amount: 1800 })
 
-    expect((await sessionForToken(tableCode))?.tab.totalCents).toBe(3000)
+    const rejoined = await sessionForToken(tableCode, { secret })
+    expect(rejoined.ok && rejoined.session.tab.totalCents).toBe(3000)
     const connection = database.connection()
     connection.query('UPDATE tabs SET paid_cents = 500 WHERE id = ?').run(tabId)
     expect(await advanceOrder(first, 'CANCELLED')).toMatchObject({ ok: false, code: 'tab_closed' })
@@ -355,7 +359,7 @@ describe('moving an order along', () => {
     expect((await advanceOrder(first, 'CANCELLED')).ok).toBe(true)
     for (const status of ['PROCESSING', 'SHIPPED', 'DELIVERED'])
       expect((await advanceOrder(second, status)).ok).toBe(true)
-    expect(await freezeDineBill(tableCode, tabId, { mode: 'even', diners: 2 })).toMatchObject({
+    expect(await freezeDineBill(tableCode, tabId, secret, { mode: 'even', diners: 2 })).toMatchObject({
       ok: true, bill: { totalCents: 1800, paidCents: 0, shares: [{ amountCents: 900 }, { amountCents: 900 }] },
     })
     assertDatabaseHas('orders', { id: second, status: 'DELIVERED' })

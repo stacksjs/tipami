@@ -15,12 +15,13 @@ const loading = state(true)
 const token = state('')
 const billError = state('')
 const busy = state(false)
+const inviteCopied = state(false)
 const billHeading = useRef('billHeading')
 
 const {
-  load, prepareBill, refreshBill, pay, refreshReceipt, menuLink, say, currency, numberedRounds, orderedItems,
+  load, prepareBill, refreshBill, pay, refreshReceipt, menuLink, inviteLink, copyInvite, say, currency, numberedRounds, orderedItems,
   seatOptions, due, served, itemsForShare, assignItem, changeDiners,
-} = tableSessionHandlers({ session, bill, receipt, receiptReference, splitMode, diners, assignments, retryLoad, loading, token, billError, busy })
+} = tableSessionHandlers({ session, bill, receipt, receiptReference, splitMode, diners, assignments, retryLoad, loading, token, billError, busy, inviteCopied })
 
 async function prepare() {
   await prepareBill()

@@ -18,6 +18,7 @@ import { createNativeApi, nativeMoney, onNativeSessionChange } from '../function
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { nativeLocalizedPath } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
+import { readTabSecret, saveTabSecret, tabSecretHeaders } from '../functions/native-tab'
 import { checkoutExtraFields, nativeCheckout, nativePaymentFor, nativePlacementFallback, nativeTableCode, NO_CHECKOUT_EXTRAS, openReceiptTracking, payNativeOrder, tipForPercent } from '../lib/native-checkout'
 import { clockLabel, orderDayLabel, orderSlotLabel, scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
 
@@ -446,10 +447,14 @@ async function verifyAddress() {
 async function resolveTable(owner: typeof checkout, code: string): Promise<TableSession> {
   if (!code)
     throw new Error('native.table.incomplete')
-  const answer = await owner.send('/api/table-sessions/' + encodeURIComponent(code))
-  const session = answer.body?.data as TableSession | undefined
+  const secret = await readTabSecret(craft, code)
+  const answer = await owner.send('/api/table-sessions/' + encodeURIComponent(code), 'GET', undefined, tabSecretHeaders(secret))
+  if (answer.status === 403)
+    throw new Error('table.error_tab_private')
+  const session = answer.body?.data as (TableSession & { joinSecret?: string | null }) | undefined
   if (!answer.ok || session?.business.slug !== slug)
     throw new Error('native.checkout.wrong_table')
+  await saveTabSecret(craft, code, session.joinSecret)
   return session
 }
 
@@ -649,6 +654,7 @@ async function review() {
       table.set({ code, session })
       draft.tableCode = code
       draft.tabId = session.tab.id
+      draft.tabSecret = await readTabSecret(craft, code)
       handoff = session.table.label
     }
     // A tip is a share of the food, so it is worked out again for this basket.

@@ -88,6 +88,8 @@ export function readOrderInput(body: any): PlaceOrderInput | { reason: string, c
     scheduledFor: typeof body?.scheduledFor === 'string' ? body.scheduledFor : null,
     tableCode: typeof body?.tableCode === 'string' ? body.tableCode.slice(0, 100) : '',
     tabId: Number.isFinite(Number(body?.tabId)) ? Number(body.tabId) : null,
+    // Set by the route from the tab cookie or the `X-Tab-Secret` header.
+    tabSecret: typeof body?.tabSecret === 'string' ? body.tabSecret.slice(0, 100) : '',
     notes: typeof body?.notes === 'string' ? body.notes.slice(0, 500) : '',
     ...readDeliveryDetails(body),
     deliverySpeed: body?.deliverySpeed === 'priority' ? 'priority' : 'standard',

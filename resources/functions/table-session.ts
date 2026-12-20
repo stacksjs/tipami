@@ -11,7 +11,8 @@ interface Signal<T> {
 
 export type { DineBill, DineSplit }
 
-export type DineSession = TableSession & { bill: DineBill | null, testCheckout: boolean }
+/** `joinSecret` is this tab's secret as the caller now holds it; null on a receipt read by reference. */
+export type DineSession = TableSession & { bill: DineBill | null, testCheckout: boolean, joinSecret: string | null }
 export type DineReceipt = Awaited<ReturnType<typeof dinePaymentStatus>>
 
 interface TableSignals {
@@ -27,10 +28,35 @@ interface TableSignals {
   token: Signal<string>
   billError: Signal<string>
   busy: Signal<boolean>
+  inviteCopied: Signal<boolean>
 }
 
 export function tableSessionHandlers(signals: TableSignals) {
-  const { session, bill, receipt, receiptReference, splitMode, diners, assignments, retryLoad, loading, token, billError, busy } = signals
+  const { session, bill, receipt, receiptReference, splitMode, diners, assignments, retryLoad, loading, token, billError, busy, inviteCopied } = signals
+
+  /**
+   * How the rest of the party joins: the printed code only opens a tab, so the
+   * first scanner shares this link (the secret rides in the fragment, which
+   * never reaches a server log). See `app/Actions/Dine/tables.ts`.
+   */
+  function inviteLink(): string {
+    const secret = session()?.joinSecret
+    const code = token()
+    if (!secret || !code)
+      return ''
+    return `${location.origin}${location.pathname.replace(/\/t(?:\/.*)?$/, '')}/t/${encodeURIComponent(code)}#join=${encodeURIComponent(secret)}`
+  }
+
+  async function copyInvite(): Promise<void> {
+    try {
+      await globalThis.navigator.clipboard.writeText(inviteLink())
+      inviteCopied.set(true)
+    }
+    catch {
+      // No clipboard here: the link is on the screen to be selected by hand.
+      inviteCopied.set(false)
+    }
+  }
 
   function menuLink(): string {
     const current = session()
@@ -102,8 +128,12 @@ export function tableSessionHandlers(signals: TableSignals) {
       return
     retryLoad.set(false)
     billError.set('')
-    const { pathname, search } = location
+    const { pathname, search, hash } = location
     const parameters = new URLSearchParams(search)
+    // An invite: take the secret off the address so it is not shared by accident.
+    const invited = new URLSearchParams(hash.replace(/^#/, '')).get('join') ?? ''
+    if (invited)
+      history.replaceState(history.state, '', `${pathname}${search}`)
     const reference = parameters.get('checkout') ?? parameters.get('checkoutAttempt') ?? ''
     const code = pathname.match(/^(?:\/[a-z]{2})?\/t\/([a-z0-9]+)\/?$/i)?.[1] ?? parameters.get('code') ?? ''
     token.set(code)
@@ -116,13 +146,22 @@ export function tableSessionHandlers(signals: TableSignals) {
         busy.set(true)
         const billReference = parameters.get('bill')
         const query = billReference === null ? '' : `?bill=${encodeURIComponent(billReference)}`
-        const response = await fetch(`/api/table-sessions/${encodeURIComponent(code)}${query}`, { cache: 'no-store' })
+        const response = await fetch(`/api/table-sessions/${encodeURIComponent(code)}${query}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers: invited ? { 'X-Tab-Secret': invited } : {},
+        })
         if (response.ok) {
           const { data } = await response.json()
           session.set(data)
           bill.set(data.bill)
           if (loading())
             changeDiners(data.table.seats)
+        }
+        else if (response.status === 403) {
+          session.set(null)
+          bill.set(null)
+          reportError('tab_private')
         }
         else if (response.status === 404) {
           session.set(null)
@@ -223,5 +262,5 @@ export function tableSessionHandlers(signals: TableSignals) {
     }
   }
 
-  return { load, prepareBill, refreshBill, pay, refreshReceipt, menuLink, say, currency, numberedRounds, orderedItems, seatOptions, due, served, itemsForShare, assignItem, changeDiners }
+  return { load, prepareBill, refreshBill, pay, refreshReceipt, menuLink, inviteLink, copyInvite, say, currency, numberedRounds, orderedItems, seatOptions, due, served, itemsForShare, assignItem, changeDiners }
 }
