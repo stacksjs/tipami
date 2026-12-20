@@ -80,6 +80,8 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           # Rebasing an open branch needs the history it was cut from.
           fetch-depth: 0
+          # Every commit, but file contents only when read: the history is gigabytes.
+          filter: blob:none
           persist-credentials: true
 
       - name: Setup Bun
