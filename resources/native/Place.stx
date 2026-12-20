@@ -157,7 +157,7 @@ const extras = state<{ acceptsWaitlist: boolean, hasLoyalty: boolean, topDishIds
 })
 const questions = state<CommunityQuestion[]>([])
 const communityTitle = derived(() => `${copy.t('community.title_lead')} ${copy.t('community.title_rest')}`)
-type PlaceSection = 'native-place-community' | 'native-menu-search'
+type PlaceSection = 'native-place-community' | 'native-menu-search' | 'native-group-banner'
 const placeJump = state<{ id: PlaceSection, key: number, animated: boolean } | null>(null)
 const placeScrollTarget = derived(() => {
   const target = placeJump()
@@ -328,8 +328,11 @@ async function loadBill(code: string) {
     processingShare.set(processing)
     const previousReceipt = bill()?.receipt?.reference
     bill.set(next)
-    if (next.receipt && next.share && next.receipt.reference === next.share.uuid && previousReceipt !== next.receipt.reference)
+    if (next.receipt && next.share && next.receipt.reference === next.share.uuid && previousReceipt !== next.receipt.reference) {
+      if (next.status === 'locked' && next.share.status === 'paid')
+        jumpToPlaceSection('native-group-banner')
       void owner.acknowledgeGroupPayment(code, next.share.uuid).catch(() => {})
+    }
     if (groupError() === copy.t('group_order.unavailable'))
       groupError.set('')
   }
@@ -2532,6 +2535,7 @@ onMount(() => {
         <View :show="group()" :class="ui.card" class="gap-2.5 mt-3 mx-0 border border-line" testID="native-group-banner">
           <Text :text="groupBanner()" :class="ui.titleStrong" testID="native-group-banner-text" />
           <View :show="bill()" class="gap-2" testID="native-group-bill">
+            <Text :show="share() && bill()?.receipt" :class="ui.titleStrong" :text="copy.t(share()?.status === 'refunded' ? 'group_order.returned' : 'group_order.paid') + ' · ' + bill()?.receipt?.reference.slice(0, 8)" testID="native-share-receipt" />
             <Text :show="billHandoff()" :class="ui.body" :text="billHandoff()" testID="native-share-handoff" />
             <Text :show="bill()?.fulfilment === 'pickup' && place()?.address" :text="copy.t('tracking.pickup_address') + ' · ' + (place()?.address ?? '')" :class="ui.caption" />
             <Text :show="billOpen() && bill()?.placeBy" :class="ui.caption" :text="copy.t('group_order.place_by') + ' ' + billDeadline()" testID="native-share-deadline" />
@@ -2544,7 +2548,6 @@ onMount(() => {
               <Text :show="bill()?.includedTaxCents" :class="ui.caption" :text="copy.t('group_order.included') + ' · ' + billMoney((bill()?.includedTaxCents ?? 0))" />
               <Text :show="share()?.tipShareCents" :class="ui.caption" :text="copy.t('group_order.share_tip') + ' · ' + billMoney((share()?.tipShareCents ?? 0))" />
               <Text :show="bill()?.receipt?.refundedCents" :class="ui.caption" :text="copy.t('group_order.returned') + ' · ' + billMoney((bill()?.receipt?.refundedCents ?? 0))" />
-              <Text :show="bill()?.receipt" :class="ui.titleStrong" :text="copy.t(share()?.status === 'refunded' ? 'group_order.returned' : 'group_order.paid') + ' · ' + bill()?.receipt?.reference.slice(0, 8)" testID="native-share-receipt" />
             </View>
             <Text :show="processingShare()" :class="ui.caption" :text="copy.t('group_order.checking')" accessibilityLiveRegion="polite" />
             <View :show="sharePending()">
