@@ -790,6 +790,12 @@ offline:
   heading: "Je bent offline"
   detail: "Maak opnieuw verbinding om plekken te ontdekken, je bewaarde plekken te bekijken of te bestellen."
 
+permissions:
+  location_when_in_use: "Om keukens, restaurants en boerderijen in de buurt te vinden en te laten zien waar je koerier onderweg is."
+  location_always: "Zolang je als koerier je locatie deelt, legt Tipami je positie op de achtergrond vast. Je kunt het delen stoppen in het koeriersscherm."
+  camera: "Maak een foto van je deur of ingang, zodat je koerier weet waar je bestelling neergezet kan worden."
+  photo_library: "Kies een foto van je deur of ingang, zodat je koerier weet waar je bestelling neergezet kan worden."
+
 courier:
   leave_at_door: "Bij de deur achterlaten"
   hand_to_customer: "Persoonlijk overhandigen"

@@ -87,7 +87,7 @@ async function acceptSession(answer: NativeSessionAnswer) {
   }
   twoFactorChallenge.set('')
   twoFactorCode.set('')
-  await api.saveToken(answer.token, answer.user)
+  await api.saveToken(answer.token)
   await api.send('/api/account/link', 'POST')
   void craft.haptics?.notification?.('success')
   password.set('')

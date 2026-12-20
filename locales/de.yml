@@ -790,6 +790,12 @@ offline:
   heading: "Du bist offline"
   detail: "Stelle die Verbindung wieder her, um Orte zu entdecken, deine Merkliste zu öffnen oder zu bestellen."
 
+permissions:
+  location_when_in_use: "Um Küchen, Restaurants und Höfe in deiner Nähe zu finden und zu zeigen, wo dein Kurier unterwegs ist."
+  location_always: "Solange du als Kurier deinen Standort teilst, zeichnet Tipami deine Position im Hintergrund auf. Du kannst das Teilen im Kurierbereich beenden."
+  camera: "Fotografiere deine Tür oder deinen Eingang, damit dein Kurier weiß, wo er deine Bestellung abstellen soll."
+  photo_library: "Wähle ein Foto deiner Tür oder deines Eingangs, damit dein Kurier weiß, wo er deine Bestellung abstellen soll."
+
 courier:
   leave_at_door: "Vor die Tür stellen"
   hand_to_customer: "Persönlich übergeben"

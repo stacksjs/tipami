@@ -43,11 +43,46 @@ export function isMacosDesktop(craft: Pick<NativeCraft, 'platform'> | undefined 
   return craft?.platform === 'macos'
 }
 
-const ALLOWED_HOSTS = new Set(['tipami.org', 'www.tipami.org', 'smakelo.stacksjs.com', 'localhost', '127.0.0.1'])
 const FORBIDDEN_PARAM_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1'])
 
-/** Normalize a `tipami://...` or `https://tipami.org/...` URL to an in-app route path. */
-export function normalizeTipamiPath(raw: string): string {
+/**
+ * A build from the dev server. The native compiler defines `NODE_ENV` as
+ * `production` for every build that ships (it minifies them) and as
+ * `development` only for an unminified dev-server bundle.
+ */
+function developmentBuild(): boolean {
+  return process.env.NODE_ENV === 'development'
+}
+
+/**
+ * Whether a web link may open a screen: one on the app's own site (`app.url`,
+ * which the build takes from `APP_URL`) or its `www.` twin, over https. The
+ * loopback hosts, and plain http, only in a development build.
+ */
+function ownSiteLink(parsed: URL, appUrl: string | undefined): boolean {
+  const host = parsed.hostname.toLowerCase()
+  if (developmentBuild() && LOOPBACK_HOSTS.has(host))
+    return true
+  if (parsed.protocol !== 'https:' && !developmentBuild())
+    return false
+  let own = ''
+  try {
+    own = appUrl ? new URL(appUrl).hostname.toLowerCase() : ''
+  }
+  catch {
+    return false
+  }
+  const bare = own.replace(/^www\./, '')
+  return Boolean(bare) && (host === bare || host === `www.${bare}`)
+}
+
+/**
+ * Normalize a `tipami://...` link, or a link to the app's own site, to an
+ * in-app route path. `appUrl` is the app's site (`craft.app.url`); without it
+ * only `tipami://` links and bare paths resolve.
+ */
+export function normalizeTipamiPath(raw: string, appUrl?: string): string {
   const trimmed = String(raw || '').trim()
   if (!trimmed)
     return '/'
@@ -61,7 +96,7 @@ export function normalizeTipamiPath(raw: string): string {
       const rest = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : ''
       return stripLocale(`${host}${rest}${parsed.search}` || '/')
     }
-    if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())) {
+    if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && ownSiteLink(parsed, appUrl)) {
       return stripLocale(`${parsed.pathname || '/'}${parsed.search}`)
     }
     return ''
@@ -73,8 +108,8 @@ export function normalizeTipamiPath(raw: string): string {
 }
 
 /** Resolve any Tipami app path or deep link to a native screen name and params. */
-export function resolveNativeRoute(rawPath: string): ResolvedDesktopRoute | null {
-  const normalized = normalizeTipamiPath(rawPath)
+export function resolveNativeRoute(rawPath: string, appUrl?: string): ResolvedDesktopRoute | null {
+  const normalized = normalizeTipamiPath(rawPath, appUrl)
   if (!normalized)
     return null
   const [rawPathname = '/', rawSearch = ''] = normalized.split('?', 2)
@@ -141,7 +176,7 @@ const boundHosts = new WeakSet<object>()
  * and dispatches them into Craft's native AppKit in-window navigation stack.
  */
 export function openDesktopRoute(craft: NativeCraft | undefined | null, rawPath: string): string {
-  const normalized = normalizeTipamiPath(rawPath)
+  const normalized = normalizeTipamiPath(rawPath, craft?.app?.url)
   if (!craft?.navigation)
     return normalized
   const resolved = resolveNativeRoute(normalized)
@@ -167,8 +202,9 @@ export function bindMacosDesktopRouter(craft: NativeCraft | undefined | null): v
     : undefined
   const origReplace = craft.navigation.replace?.bind(craft.navigation)
 
+  const appUrl = craft.app?.url
   craft.navigation.open = (path: string) => {
-    const resolved = resolveNativeRoute(path)
+    const resolved = resolveNativeRoute(path, appUrl)
     if (resolved && typeof craft.navigation.push === 'function') {
       craft.navigation.push(resolved.screen, resolved.params)
       return resolved.path
@@ -177,7 +213,7 @@ export function bindMacosDesktopRouter(craft: NativeCraft | undefined | null): v
   }
   if (origReplace) {
     craft.navigation.replace = (path, params) => {
-      const resolved = resolveNativeRoute(path)
+      const resolved = resolveNativeRoute(path, appUrl)
       return resolved ? origReplace(resolved.screen, { ...resolved.params, ...params }) : origReplace(path, params)
     }
   }
@@ -247,7 +283,7 @@ export function setupMacosDesktopChrome(
 
   const handleUrls = (urls: string[]) => {
     for (const raw of urls) {
-      const normalized = normalizeTipamiPath(raw)
+      const normalized = normalizeTipamiPath(raw, craft.app?.url)
       if (normalized && resolveNativeRoute(normalized)) {
         openPath(normalized)
         break

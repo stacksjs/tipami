@@ -439,8 +439,8 @@ describe('Round 2 security, financial, maps, and ops regressions', () => {
   })
 
   test('resolveNativeRoute rejects foreign HTTP origins and prototype-polluting query keys', () => {
-    expect(resolveNativeRoute('https://evil.example.com/places/foo')).toBeNull()
-    const valid = resolveNativeRoute('https://tipami.org/places/tacos?__proto__=bad&constructor=bad&day=1')
+    expect(resolveNativeRoute('https://evil.example.com/places/foo', 'https://tipami.org/')).toBeNull()
+    const valid = resolveNativeRoute('https://tipami.org/places/tacos?__proto__=bad&constructor=bad&day=1', 'https://tipami.org/')
     expect(valid?.screen).toBe('Place')
     expect(valid?.params.day).toBe('1')
     expect(Object.prototype.hasOwnProperty.call(valid?.params ?? {}, '__proto__')).toBe(false)

@@ -791,6 +791,13 @@ offline:
   heading: "You’re offline"
   detail: "Reconnect to browse, see your saved places, or order."
 
+permissions:
+  # What iOS shows when it asks for a permission (config/mobile.ts).
+  location_when_in_use: "Find nearby kitchens, restaurants and farms, and show where your courier is on the way."
+  location_always: "While you share your location as a courier, Tipami records your position in the background. You can stop sharing in the courier area."
+  camera: "Take a photo of your door or entrance so your courier knows where to leave your order."
+  photo_library: "Choose a photo of your door or entrance so your courier knows where to leave your order."
+
 courier:
   leave_at_door: "Leave it at the door"
   hand_to_customer: "Hand it to the customer"

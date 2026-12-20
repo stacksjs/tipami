@@ -51,7 +51,7 @@ test('both Craft shells render native STX screens with shared tabs and offline a
 test('the app entrypoint leaves registered deep links with the native shell', async () => {
   const calls: string[] = []
   const host = {
-    app: { url: 'https://tipami.org/' },
+    app: { url: 'https://tipami.invalid/' },
     navigation: { open(path: string) { calls.push(path); return path } },
     deepLinks: {
       async getInitialURL() {
@@ -68,6 +68,24 @@ test('the app entrypoint leaves registered deep links with the native shell', as
   await Promise.resolve()
   stop()
   expect(calls).toEqual([])
+})
+
+test('a launch drops the signed-in user an older build kept in the plain session snapshot', async () => {
+  const snapshots = new Map<string, unknown>([[SESSION_SNAPSHOT, { signedIn: true, user: { name: 'Ada', email: 'ada@example.test' }, at: 7 }]])
+  const host = {
+    app: { url: 'https://tipami.invalid/' },
+    capabilities: {},
+    snapshots: {
+      get: (name: string) => snapshots.get(name),
+      set: (name: string, value: unknown) => { snapshots.set(name, value) },
+      onChange: () => () => {},
+    },
+  } as unknown as NativeCraft
+  const stop = launchTipami(host)
+  for (let tick = 0; tick < 20 && (snapshots.get(SESSION_SNAPSHOT) as { user?: unknown }).user; tick++)
+    await new Promise(resolve => setTimeout(resolve, 5))
+  stop()
+  expect(snapshots.get(SESSION_SNAPSHOT)).toEqual({ signedIn: true, at: 7 })
 })
 
 test('Android restores the current buyer’s verified browser payment after a cold start', async () => {

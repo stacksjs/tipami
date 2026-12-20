@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import process from 'node:process'
 import type { MobileConfig } from '@stacksjs/types'
 import site from './site'
@@ -10,6 +11,42 @@ if (androidVersionCode !== undefined && (!/^[1-9][0-9]{0,9}$/.test(androidVersio
 const androidGoogleServices = process.env.ANDROID_GOOGLE_SERVICES_FILE || undefined
 const appUrl = process.env.APP_URL || 'https://tipami.org/'
 const mobileUrl = new URL(appUrl.includes('://') ? appUrl : `https://${appUrl}`).href
+// Universal links (iOS) and app links (Android) open the app for the site it
+// was built for, the same one it talks to: nothing names a host but APP_URL.
+const appHost = new URL(mobileUrl).hostname
+
+/*
+ * TestFlight testers, read when `buddy release:ios` or `release:testers` runs:
+ * TESTFLIGHT_TESTERS, comma-separated email addresses, from the shell or the
+ * gitignored .env. The addresses are people's own, so they are not in the repo.
+ */
+const testFlightTesters = (process.env.TESTFLIGHT_TESTERS ?? '')
+  .split(',')
+  .map(address => address.trim())
+  .filter(Boolean)
+
+type PermissionCopy = Record<'location_when_in_use' | 'location_always' | 'camera' | 'photo_library', string>
+
+/** What iOS shows when it asks for a permission, in one language, from `locales/<language>.yml`. */
+function permissionCopy(language: string): PermissionCopy {
+  const file = new URL(`../locales/${language}.yml`, import.meta.url)
+  const copy = (Bun.YAML.parse(readFileSync(file, 'utf8')) as { permissions?: Partial<PermissionCopy> }).permissions ?? {}
+  for (const key of ['location_when_in_use', 'location_always', 'camera', 'photo_library'] as const) {
+    if (!copy[key]?.trim())
+      throw new Error(`locales/${language}.yml has no permissions.${key}`)
+  }
+  return copy as PermissionCopy
+}
+
+function usageDescriptions(language: string): Record<string, string> {
+  const copy = permissionCopy(language)
+  return {
+    NSLocationWhenInUseUsageDescription: copy.location_when_in_use,
+    NSLocationAlwaysAndWhenInUseUsageDescription: copy.location_always,
+    NSCameraUsageDescription: copy.camera,
+    NSPhotoLibraryUsageDescription: copy.photo_library,
+  }
+}
 
 // Native STX screens rendered by Craft on iOS (UIKit/SwiftUI), Android Views,
 // and macOS AppKit (`config/desktop.ts`). One shared native UI everywhere.
@@ -102,13 +139,10 @@ const shells = {
     output: process.env.IOS_OUTPUT,
     deploymentTarget: '16.0',
     nativeScriptThread: 'background' as const,
-    usageDescriptions: {
-      NSLocationWhenInUseUsageDescription: 'Find nearby kitchens, restaurants, farms, and show live courier delivery progress.',
-      NSLocationAlwaysAndWhenInUseUsageDescription: 'While courier location sharing is on, Tipami can record your position in the background. You can stop sharing in the courier console.',
-      NSCameraUsageDescription: 'Take a photo of your door or entrance so your courier knows where to leave your order.',
-      NSPhotoLibraryUsageDescription: 'Choose a photo of your door or entrance so your courier knows where to leave your order.',
-    },
-    associatedDomains: ['applinks:tipami.org'],
+    // English in the Info.plist. German and Dutch (`locales/*.yml`) need
+    // Craft's localizedUsageDescriptions, which no released Craft has yet.
+    usageDescriptions: usageDescriptions('en'),
+    associatedDomains: [`applinks:${appHost}`],
     deviceFamilies: ['iphone'],
     orientations: ['portrait'],
     // Tipami's Apple developer team. Not a secret: it is in every signed build.
@@ -120,7 +154,7 @@ const shells = {
      */
     testFlightDelivery: 'upload',
     testFlightGroups: ['Internal Testing'],
-    testFlightTesters: ['chrisbreuer93@gmail.com', 'max.diepenthal@gmail.com'],
+    testFlightTesters,
   },
 
   android: {
@@ -191,7 +225,7 @@ const shells = {
     },
     appLinks: [
       {
-        host: 'tipami.org',
+        host: appHost,
         paths: [
           { pattern: '/places/.*' },
           { pattern: '/track.*' },

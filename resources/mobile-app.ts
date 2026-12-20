@@ -39,10 +39,24 @@ export default function app(host: NativeCraft): () => void {
 async function prepareSecureStorage(host: NativeCraft): Promise<void> {
   try {
     if (await wipeSecureStorageAfterReinstall(host))
-      await host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: false, user: null, at: Date.now() })
+      await host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: false, at: Date.now() })
+    else
+      await forgetSnapshotUser(host)
     await sweepSecureStorage(host)
   }
   catch {
     // The app works the same; only the cleanup waits for the next launch.
   }
+}
+
+/**
+ * Builds before this one kept the signed-in user (name, email) in the session
+ * snapshot, a plain file. Keep what it says about being signed in, drop who.
+ */
+async function forgetSnapshotUser(host: NativeCraft): Promise<void> {
+  const saved = host.snapshots?.get?.(SESSION_SNAPSHOT)
+  if (!saved || typeof saved !== 'object' || !('user' in saved))
+    return
+  const { signedIn, at } = saved as { signedIn?: unknown, at?: unknown }
+  await host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: signedIn === true, at: typeof at === 'number' ? at : Date.now() })
 }

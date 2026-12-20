@@ -8,11 +8,10 @@ import { wipeSecureStorage } from './native-secure-keys'
  * Native API client and marketplace helpers for Tipami's STX + Craft mobile screens.
  *
  * Uses Craft's secureStorage for the bearer token and guest visitor token, and
- * resolves relative photo URLs against the configured Tipami origin so native
- * `<Image>` views load crisp photography on both iOS and Android.
+ * resolves relative photo URLs against the app's origin so native `<Image>`
+ * views load crisp photography on both iOS and Android.
  */
 
-export const TIPAMI_ORIGIN = 'https://tipami.org'
 export const SESSION_SNAPSHOT = 'tipami-session'
 
 export interface NativeRegion {
@@ -66,8 +65,14 @@ export interface NativeApiHost {
   }
 }
 
+/**
+ * The server this build talks to: the origin of `app.url`, which Craft takes
+ * from `config/mobile.ts` and so from `APP_URL` when the app was built. There
+ * is no second, hard-coded host to fall back on: a host without one has no
+ * origin, and its requests stay relative.
+ */
 export function nativeApiOrigin(host: Pick<NativeApiHost, 'app'> | undefined): string {
-  return /^https?:\/\/[^/?#]+/i.exec(host?.app?.url ?? '')?.[0] ?? TIPAMI_ORIGIN
+  return /^https?:\/\/[^/?#]+/i.exec(host?.app?.url ?? '')?.[0] ?? ''
 }
 
 export function nativeImageUrl(host: Pick<NativeApiHost, 'app'> | undefined, url: string | null | undefined): string {
@@ -184,7 +189,7 @@ interface NativeBuyerSession {
 export interface NativeApi {
   origin: string
   readToken: () => Promise<string>
-  saveToken: (token: string, user?: unknown) => Promise<void>
+  saveToken: (token: string) => Promise<void>
   clearToken: () => Promise<void>
   browseBusinesses: (query: string) => Promise<NativeResponse>
   /** Read something anybody may read, as nobody: no token, and no guest session started for it. */
@@ -244,11 +249,16 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
     return visitorRead
   }
 
-  const saveToken = async (token: string, user?: unknown): Promise<void> => {
+  /**
+   * Keep the sign-in in secure storage, and tell the other screens. The
+   * snapshot is a plain file every screen can read, so it says only that
+   * someone signed in and when: nothing about who (no name, no email).
+   */
+  const saveToken = async (token: string): Promise<void> => {
     await Promise.resolve(host.secureStorage?.set?.(sessionKey, token))
     if (await readToken() !== token)
       throw Object.assign(new Error('Could not save your sign-in securely. Try again.'), { code: 'SECURE_SIGN_IN_FAILED' })
-    host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: Boolean(token), user: user ?? null, at: Date.now() })
+    host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: Boolean(token), at: Date.now() })
   }
 
   /**
@@ -263,7 +273,7 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
       await Promise.resolve(host.secureStorage?.delete?.(visitorKey))
     })
     visitorRead = undefined
-    host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: false, user: null, at: Date.now() })
+    host.snapshots?.set?.(SESSION_SNAPSHOT, { signedIn: false, at: Date.now() })
   }
 
   const requestOptions = (options: RequestInit): RequestInit => {

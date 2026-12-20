@@ -45,7 +45,7 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
 
   test('resolveNativeRoute parses static, dynamic, query, and tipami:// deep links', () => {
     expect(normalizeTipamiPath('tipami://places/nonna-pia?group=ABC')).toBe('/places/nonna-pia?group=ABC')
-    expect(normalizeTipamiPath('https://tipami.org/discover?rescue=1')).toBe('/discover?rescue=1')
+    expect(normalizeTipamiPath('https://tipami.org/discover?rescue=1', 'https://tipami.org/')).toBe('/discover?rescue=1')
 
     expect(resolveNativeRoute('/')).toEqual({ screen: 'Home', params: {}, path: '/' })
     expect(resolveNativeRoute('/discover?rescue=1&q=ramen')).toEqual({
@@ -70,6 +70,30 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
       params: { handle: 'chris' },
       path: '/people/chris',
     })
+  })
+
+  test('web links open a screen only on the app\'s own site, and loopback hosts only in a development build', () => {
+    const site = 'https://shop.example/'
+    expect(normalizeTipamiPath('https://shop.example/discover?rescue=1', site)).toBe('/discover?rescue=1')
+    expect(normalizeTipamiPath('https://www.shop.example/discover', site)).toBe('/discover')
+    // No hard-coded host: tipami.org is foreign to a build for another site.
+    expect(normalizeTipamiPath('https://tipami.org/discover', site)).toBe('')
+    expect(normalizeTipamiPath('https://shop.example/discover')).toBe('')
+    expect(normalizeTipamiPath('http://shop.example/discover', site)).toBe('')
+    expect(normalizeTipamiPath('http://localhost:3000/discover', site)).toBe('')
+    expect(normalizeTipamiPath('https://127.0.0.1/discover', site)).toBe('')
+
+    const environment = process.env.NODE_ENV
+    process.env.NODE_ENV = 'development'
+    try {
+      expect(normalizeTipamiPath('http://localhost:3000/discover', site)).toBe('/discover')
+      expect(normalizeTipamiPath('http://127.0.0.1/places/a', site)).toBe('/places/a')
+      expect(normalizeTipamiPath('http://shop.example/discover', site)).toBe('/discover')
+      expect(normalizeTipamiPath('http://evil.example/discover', site)).toBe('')
+    }
+    finally {
+      process.env.NODE_ENV = environment
+    }
   })
 
   test('the macOS router maps paths to named screens for native push and replace', () => {
