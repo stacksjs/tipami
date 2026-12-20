@@ -112,6 +112,7 @@ try {
     walletReview = undefined
     await device.screenshot(`pickup-review-${locale}`)
     await device.press('native-place-order', 'down')
+    await device.press('native-place-confirm', 'down')
     await device.visible(copy.t('status.pending'))
     await device.visible(`${copy.t('checkout.wallet_card_amount')} · ${amount(0)}`, 'down')
     await device.visible(copy.t('tracking.track_order'), 'down')

@@ -456,6 +456,7 @@ try {
     console.log(`Submitting sandbox fixture with note "${note}".`)
     submitted = true
     await device.press('native-place-order', 'down')
+    await device.press('native-place-confirm', 'down')
     await device.visible('Payment due')
     await device.visible(amount)
 

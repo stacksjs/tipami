@@ -2520,7 +2520,7 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
-  test('a native order waits five seconds and cancels its last look when checkout loses focus', async () => {
+  test('a native order waits on its last look until confirmed, and closes it when checkout loses focus', async () => {
     const stored: Record<string, string> = { 'tipami.visitor': 'nativecountdownfixture' }
     const secureStorage = {
       get: (key: string) => stored[key] ?? null,
@@ -2571,17 +2571,19 @@ describe('native buyer changes', () => {
       await screen.waitFor(() => quotes === 1, 'the total is quoted')
       await screen.settle()
       screen.press(screen.byTestID('native-place-order')!)
-      await screen.waitFor(() => shown('native-place-review') && screen.texts().includes('Looks good (0:05)'), 'the last look starts at five seconds')
+      await screen.waitFor(() => shown('native-place-review') && Boolean(visibleButton(screen, 'Confirm order')), 'the last look opens')
       const reviewNotice = () => screen.byTestID('native-place-notice')!
       expect(screen.byTestID('native-place-review')!.props.accessibilityLiveRegion).toBeUndefined()
       expect(reviewNotice().props.accessibilityLiveRegion).toBe('polite')
-      expect(reviewNotice().children).toContain('Sending soon. Go back to cancel.')
+      expect(reviewNotice().children).toContain('Nothing is sent until you confirm.')
       expect(screen.texts()).toContain('2× Fixture taco')
       screen.press(screen.byTestID('native-checkout-store-tip')!)
       await screen.settle()
       expect(quotes).toBe(1)
-      await screen.waitFor(() => screen.texts().includes('Looks good (0:04)'), 'the count goes down', 3_000)
-      expect(reviewNotice().children).toContain('Sending soon. Go back to cancel.')
+      // No time limit (WCAG 2.2.1): reading the review for longer sends nothing.
+      await Bun.sleep(1_500)
+      expect(placed).toEqual([])
+      expect(shown('native-place-review')).toBe(true)
       screen.press(screen.byTestID('native-place-back')!)
       await screen.waitFor(() => !shown('native-place-review') && Boolean(visibleButton(screen, 'Place order')), 'going back returns to the review')
       await Bun.sleep(1_500)
@@ -2592,7 +2594,6 @@ describe('native buyer changes', () => {
       screen.appState('inactive')
       screen.background()
       await screen.waitFor(() => !shown('native-place-review'), 'backgrounding checkout cancels the last look')
-      await Bun.sleep(5_200)
       expect(placed).toEqual([])
       screen.resume()
       await screen.waitFor(() => Boolean(visibleButton(screen, 'Place order')), 'foregrounding checkout returns to review')
@@ -2603,7 +2604,11 @@ describe('native buyer changes', () => {
       screen.appear()
       await screen.waitFor(() => Boolean(visibleButton(screen, 'Place order')), 'returning to checkout keeps the reviewed total')
       screen.press(screen.byTestID('native-place-order')!)
-      await screen.waitFor(() => placed.length === 1, 'the order places itself when the count ends', 8_000)
+      await screen.waitFor(() => shown('native-place-review'), 'the last look opens again')
+      await screen.settle()
+      expect(placed).toEqual([])
+      screen.press(screen.byTestID('native-place-confirm')!)
+      await screen.waitFor(() => placed.length === 1, 'confirming places the order')
     }
     finally {
       screen.unmount()

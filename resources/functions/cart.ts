@@ -179,8 +179,6 @@ export function newFlow() {
     pinKind: 'dropoff' as PinKind,
     draftPins: { dropoff: null, entrance: null, parking: null } as Record<PinKind, PinPoint | null>,
     summaryOpen: false,
-    /** Seconds until a reviewed order sends itself. Zero when no review is running. */
-    countdown: 0,
     /** The add-ons offered on the way to checkout, fixed when the step opens. */
     addonIds: [] as number[],
     addonsSeen: false,
@@ -188,9 +186,6 @@ export function newFlow() {
     promos: [] as CheckoutPromo[],
   }
 }
-
-/** How long a buyer has to say "wait" before a reviewed order is sent. */
-export const REVIEW_SECONDS = 5
 
 export const TIP_PERCENTS = [10, 15, 20, 25]
 
@@ -889,7 +884,7 @@ export function cartHandlers(page: CartSignals) {
 
   function openCart(): void {
     page.placed.set(null)
-    setFlow({ step: 'cart', sheet: '', countdown: 0 })
+    setFlow({ step: 'cart', sheet: '' })
     page.cartOpen.set(true)
     if (!page.checkout().placing && !page.checkout().attemptPending)
       void reloadCheckoutTimes()
@@ -898,8 +893,7 @@ export function cartHandlers(page: CartSignals) {
   function closeCart(): void {
     // A review left running behind a closed drawer would place an order nobody
     // is looking at.
-    stopCountdown()
-    setFlow({ sheet: '', countdown: 0, step: page.flow().step === 'review' ? 'checkout' : page.flow().step })
+    setFlow({ sheet: '', step: page.flow().step === 'review' ? 'checkout' : page.flow().step })
     page.cartOpen.set(false)
     page.placed.set(null)
   }
@@ -1209,10 +1203,8 @@ export function cartHandlers(page: CartSignals) {
       return
 
     const version = ++quoteVersion
-    if (page.flow().step === 'review') {
-      stopCountdown()
-      setFlow({ step: 'checkout', countdown: 0 })
-    }
+    if (page.flow().step === 'review')
+      setFlow({ step: 'checkout' })
     patch(page.checkout, 'quoting', true)
     page.cartError.set('')
 
@@ -1315,7 +1307,6 @@ export function cartHandlers(page: CartSignals) {
     const tabUrl = tableOrder ? `/t/${encodeURIComponent(tableCode)}` : null
     if (draft.scheduledFor)
       void refreshMenuTime()
-    stopCountdown()
     page.flow.set(newFlow())
     page.placed.set({ ...data, tabUrl, fulfilment: data.fulfilment ?? draft.fulfilment })
     // Group seam: a placed group is closed, and its page should say so.
@@ -1448,7 +1439,7 @@ export function cartHandlers(page: CartSignals) {
         const attemptCredit = attemptRequest.walletCreditCents
         clearAttempt()
         // Back to where the reason can be read and the order put right.
-        setFlow({ step: 'checkout', countdown: 0 })
+        setFlow({ step: 'checkout' })
         page.quote.set(null)
         if (attemptCredit && walletQuoteRejected(payload.code)) {
           patch(page.checkout, 'walletCreditCents', 0)
@@ -1484,18 +1475,10 @@ export function cartHandlers(page: CartSignals) {
     page.flow.set({ ...page.flow(), ...fields })
   }
 
-  let countdownTimer: ReturnType<typeof setInterval> | null = null
   let disposed = false
-
-  function stopCountdown(): void {
-    if (countdownTimer !== null)
-      clearInterval(countdownTimer)
-    countdownTimer = null
-  }
 
   function dispose(): void {
     disposed = true
-    stopCountdown()
     for (const photo of page.doorPhotos()) {
       try {
         if (photo.previewUrl)
@@ -1514,8 +1497,7 @@ export function cartHandlers(page: CartSignals) {
   }
 
   function goToStep(step: CheckoutStep): void {
-    stopCountdown()
-    setFlow({ step, sheet: '', countdown: 0 })
+    setFlow({ step, sheet: '' })
     if (step === 'tip' && page.checkout().tipPercent)
       setTip(tipFor(page.checkout().tipPercent), page.checkout().tipPercent)
   }
@@ -1561,7 +1543,6 @@ export function cartHandlers(page: CartSignals) {
     if (!page.flow().addonsSeen) {
       const addonIds = addonSuggestions().map(item => item.id)
       if (addonIds.length > 0) {
-        stopCountdown()
         setFlow({ step: 'addons', sheet: '', addonIds, addonsSeen: true })
         return
       }
@@ -1624,44 +1605,28 @@ export function cartHandlers(page: CartSignals) {
   }
 
   /**
-   * The last look before an order is sent.
+   * The last look before an order is sent: where it goes, when, what is in
+   * it and what it costs, and a way to say "that is the wrong address",
+   * which is cheaper for everybody than a cancelled order.
    *
-   * It sends itself when the count runs out, and a press sends it sooner. The
-   * point is the other button: for a few seconds after "Place order" there is
-   * still a way to say "that is the wrong address", which is cheaper for
-   * everybody than a cancelled order.
+   * Nothing is sent until the buyer confirms. It used to send itself after
+   * five seconds, which is a time limit nobody could turn off or extend
+   * (WCAG 2.2.1), and too short to read the review with a screen reader.
    */
   function startReview(): void {
     if (!checkoutReady())
       return
-
-    stopCountdown()
-    setFlow({ step: 'review', sheet: '', countdown: REVIEW_SECONDS })
-    countdownTimer = setInterval(() => {
-      const left = page.flow().countdown - 1
-      if (left <= 0)
-        confirmReview()
-      else
-        setFlow({ countdown: left })
-    }, 1000)
+    setFlow({ step: 'review', sheet: '' })
   }
 
   function confirmReview(): void {
     if (disposed || page.flow().step !== 'review')
       return
-    stopCountdown()
-    setFlow({ countdown: 0 })
     void placeOrder()
   }
 
   function cancelReview(): void {
-    stopCountdown()
-    setFlow({ step: carried() ? 'tip' : 'checkout', countdown: 0 })
-  }
-
-  /** The count as a clock: "0:03". */
-  function countdownLabel(): string {
-    return `0:${String(Math.max(0, page.flow().countdown)).padStart(2, '0')}`
+    setFlow({ step: carried() ? 'tip' : 'checkout' })
   }
 
   /* ------------------------------------------------------------ the sheets -- */
@@ -2373,7 +2338,6 @@ export function cartHandlers(page: CartSignals) {
     startReview,
     confirmReview,
     cancelReview,
-    countdownLabel,
     openSheet,
     closeSheet,
     setDraft,

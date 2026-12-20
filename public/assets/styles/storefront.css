@@ -1900,24 +1900,6 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
 }
 
 /*
- * The last look empties as its seconds run out: the button is the clock.
- * `--left` is the count the page writes, so the fill moves a step a second
- * and CSS smooths the step. Nothing moves for a reader who asked for less.
- */
-.review-confirm { position: relative; overflow: hidden; isolation: isolate; }
-
-.review-confirm::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: rgb(255 255 255 / .22);
-  transform-origin: right center;
-  transform: scaleX(calc(1 - var(--left, 5) / 5));
-  transition: transform 1s linear;
-}
-
-/*
  * An order's progress as a row of segments: filled for what is done, moving
  * for what is under way. The same bar on the tracking page and the home card.
  */
@@ -1979,7 +1961,6 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
 .order-actions > * { flex: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .review-confirm::after { transition: none; }
   .order-progress > li[data-current='true']::after { animation: none; transform: scaleX(.5); }
   .qty-pill > button, .addon-add { transition: none; }
 }

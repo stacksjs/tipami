@@ -470,7 +470,7 @@ defineClientPayload({ galleryPhotos })
         setTip, chooseAddress, saveAddress, placeOrder,
         price, allergenLine, groupRule, optionPrice, placedBody, fulfilmentChoices,
         cartSubtotal, startCheckout, continueCheckout, startGroupSplit, goToStep, backStep, addonItems, addonsTaken, setSummaryOpen,
-        startReview, confirmReview, cancelReview, countdownLabel,
+        startReview, confirmReview, cancelReview,
         openSheet, closeSheet, setDraft, saveSheet,
         scheduleDays, scheduleWindows, pickScheduleDay, scheduleSummary, timeCards, orderFacts, chooseTime, timeLabel,
         tipPresets, setTipPercent, customTip, removePromo, applyPromo, promoOffer, savingLabel,
@@ -484,6 +484,15 @@ defineClientPayload({ galleryPhotos })
         applyPreset, isPresetActive, groupProgress, firstMissingGroup, configCrossSell, quickAddCrossSell, quickRemoveCrossSell,
         load: loadCart, dispose: disposeCart, syncFromStorage,
       } = cartHandlers({ slug: placePoint.slug, menu, cart, cartOpen, config, checkout, addresses, quote, placed, cartError, reorderUnavailable, flow, doorPhotos })
+
+      // The button that opened the last look goes away with the step it was
+      // on, so focus moves to the review's heading rather than to the page.
+      const reviewHeading = useRef('reviewHeading')
+      const checkoutStep = derived(() => flow().step)
+      watch(checkoutStep, (step) => {
+        if (step === 'review')
+          void nextTick(() => (reviewHeading.current as HTMLElement | null)?.focus())
+      })
 
       effect(() => {
         if (!itemOpen())

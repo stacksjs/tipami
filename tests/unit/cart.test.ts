@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
-import { cartHandlers, newFlow, REVIEW_SECONDS } from '../../resources/functions/cart'
+import { cartHandlers, newFlow } from '../../resources/functions/cart'
 
 /**
  * Ordering, now that it happens on the restaurant's own page.
@@ -842,7 +842,7 @@ describe('a basket kept between visits', () => {
     const requests: string[] = []
     ;(globalThis as any).fetch = async (url: string, init?: RequestInit) => {
       requests.push(url)
-      if (url.endsWith('/menu'))
+      if (url.split('?')[0]!.endsWith('/menu'))
         return Response.json({ data: MENU })
       if (url === `/api/orders/attempts/${placementKey}`) {
         expect(init?.cache).toBe('no-store')
@@ -865,7 +865,7 @@ describe('a basket kept between visits', () => {
     storage.setItem(CART_KEY, JSON.stringify({ placementKey, attemptPending: true, savedAt: Date.now(), lines: [{ productId: PLAIN.id, quantity: 1 }] }))
     const placements: string[] = []
     ;(globalThis as any).fetch = async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/menu'))
+      if (url.split('?')[0]!.endsWith('/menu'))
         return Response.json({ data: MENU })
       if (url === `/api/orders/attempts/${placementKey}`)
         return Response.json({}, { status: 404 })
@@ -1028,40 +1028,27 @@ describe('walking the checkout', () => {
     expect(cart.cartSubtotal()).toBe('$36.00')
   })
 
-  test('a pickup goes from the checkout to the last look, and sends itself when the count runs out', async () => {
+  test('a pickup goes from the checkout to the last look, and waits there until the buyer confirms', async () => {
     const { page, cart, sent } = shop()
-    const timers: Array<() => void> = []
-    const realInterval = globalThis.setInterval
-    const realClear = globalThis.clearInterval
-    ;(globalThis as any).setInterval = (run: () => void) => { timers.push(run); return timers.length }
-    ;(globalThis as any).clearInterval = (id: number) => { timers[id - 1] = () => {} }
 
-    try {
-      cart.addOne(PLAIN.id)
-      cart.openCart()
-      await settle()
-      cart.goToStep('checkout')
-      cart.continueCheckout()
+    cart.addOne(PLAIN.id)
+    cart.openCart()
+    await settle()
+    cart.goToStep('checkout')
+    cart.continueCheckout()
 
-      expect(page.flow()).toMatchObject({ step: 'review', countdown: REVIEW_SECONDS })
-      expect(cart.countdownLabel()).toBe('0:05')
+    expect(page.flow().step).toBe('review')
+    // No time limit (WCAG 2.2.1): however long the buyer reads, nothing is sent.
+    await Bun.sleep(1100)
+    expect(page.flow().step).toBe('review')
+    expect(sent.some(request => request.url === '/api/orders')).toBe(false)
 
-      for (let second = 1; second < REVIEW_SECONDS; second++)
-        timers[0]!()
-      expect(cart.countdownLabel()).toBe('0:01')
-      expect(sent.some(request => request.url === '/api/orders')).toBe(false)
+    cart.confirmReview()
+    await settle()
 
-      timers[0]!()
-      await settle()
-
-      expect(sent.filter(request => request.url === '/api/orders').length).toBe(1)
-      expect(page.placed()).toMatchObject({ orderId: 9 })
-      expect(page.flow().step).toBe('cart')
-    }
-    finally {
-      globalThis.setInterval = realInterval
-      globalThis.clearInterval = realClear
-    }
+    expect(sent.filter(request => request.url === '/api/orders').length).toBe(1)
+    expect(page.placed()).toMatchObject({ orderId: 9 })
+    expect(page.flow().step).toBe('cart')
   })
 
   test('going back from the last look sends nothing', async () => {
@@ -1075,12 +1062,12 @@ describe('walking the checkout', () => {
     cart.cancelReview()
     await Bun.sleep(1100)
 
-    expect(page.flow()).toMatchObject({ step: 'checkout', countdown: 0 })
+    expect(page.flow().step).toBe('checkout')
     expect(sent.some(request => request.url === '/api/orders')).toBe(false)
     expect(page.placed()).toBe(null)
   })
 
-  test('closing the drawer stops a running count', async () => {
+  test('closing the drawer on the last look sends nothing and reopens on the checkout', async () => {
     const { page, cart, sent } = shop()
 
     cart.addOne(PLAIN.id)
@@ -1091,7 +1078,7 @@ describe('walking the checkout', () => {
     cart.closeCart()
     await Bun.sleep(1100)
 
-    expect(page.flow().countdown).toBe(0)
+    expect(page.flow().step).toBe('checkout')
     expect(sent.some(request => request.url === '/api/orders')).toBe(false)
   })
 

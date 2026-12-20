@@ -2185,9 +2185,10 @@ function menuAnchor(name: string): string {
           </div>
         </div>
 
-        {{-- 5. A last look. It sends itself, and for a few seconds can still be stopped. --}}
+        {{-- 5. A last look. Nothing is sent until the buyer confirms. --}}
         <div :if="flow().step === 'review' && !checkout().attemptPending && !group()?.split" data-checkout-step="review">
-          <h2 class="mt-2 font-semibold leading-tight text-[26px] tracking-[-0.03em]">{{ t('checkout.review_title') }}</h2>
+          <h2 ref="reviewHeading" tabindex="-1" class="mt-2 font-semibold leading-tight text-[26px] tracking-[-0.03em] outline-none">{{ t('checkout.review_title') }}</h2>
+          <p class="mt-1 text-[14px] web-text-ink-soft">{{ t('checkout.review_hint') }}</p>
 
           <ul class="mt-4 text-[15px] checkout-lines">
             <li :if="checkout().fulfilment === 'delivery'" class="flex gap-3 items-start py-4">
@@ -2249,9 +2250,9 @@ function menuAnchor(name: string): string {
           <p :if="cartError()" role="alert" class="mt-5 px-4 py-3 text-[13px] rounded-2xl web-bg-accent-soft web-text-accent">{{ cartError() }}</p>
 
           <div class="checkout-foot">
-            <button type="button" @click="confirmReview()" :disabled="groupPending() || checkout().placing" class="w-full review-confirm storefront-cta" :style="'--left: ' + flow().countdown">
+            <button type="button" @click="confirmReview()" :disabled="groupPending() || checkout().placing" class="w-full storefront-cta">
               <span :if="checkout().placing">{{ t('checkout.placing_order') }}</span>
-              <span :if="!checkout().placing">{{ t('checkout.looks_good') }} <span class="tabular-nums">({{ countdownLabel() }})</span></span>
+              <span :if="!checkout().placing">{{ t('checkout.confirm_order') }}</span>
             </button>
             <button type="button" @click="cancelReview()" :disabled="checkout().placing" class="flex items-center justify-center mt-1 min-h-12 w-full font-medium text-[15px]">{{ t('checkout.go_back') }}</button>
           </div>

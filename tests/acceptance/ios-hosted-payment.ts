@@ -172,6 +172,7 @@ const steps: SimulatorStep[] = group?.steps ?? [
   ...press('native-quote-order'),
   { command: 'expectexact', text: 'Review your order', seconds: 35 },
   ...press('native-place-order'),
+  ...press('native-place-confirm'),
   { command: 'expectexact', text: 'Payment due', seconds: 40 },
   { command: 'expectexact', text: amount, seconds: 20 },
   { command: 'exec', name: 'verify-unpaid-order' },
@@ -359,7 +360,7 @@ const controller = Bun.serve({
           launchEvents.push(launchEvent)
         else
           journeyNoteCount++
-        if (line === 'tapid native-place-order: ok')
+        if (line === 'tapid native-place-confirm: ok')
           submitted = true
         handoffTracker.observeNote(line)
         const scrollDiag = parseScrollFailureDiagnostic(line)

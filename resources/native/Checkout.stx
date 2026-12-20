@@ -72,7 +72,8 @@ let trackingAttempt = 0
 const paymentVisible = state(craft.navigation.isFocused() && craft.lifecycle.getState() === 'active')
 const paymentRecheckDelays = [2_000, 5_000, 10_000]
 let paymentRecheckIndex = paymentRecheckDelays.length
-const reviewLeft = state(0)
+/** The last look is open. Nothing is sent until the buyer confirms it. */
+const reviewOpen = state(false)
 const error = state('')
 const extras = state<NativeCheckoutExtras>({ ...NO_CHECKOUT_EXTRAS })
 const tipPercent = state(0)
@@ -158,7 +159,7 @@ const timeCards = derived(() => {
 const dateLabel = derived(() => scheduleLabel(scheduledFor(), scheduledTimeLabel) || copy.t('checkout.as_soon_as_possible'))
 const itemCount = derived(() => basket().reduce((sum, line) => sum + line.quantity, 0))
 const reviewing = derived(() => Boolean(pricing() && accepted()))
-const reviewLocked = derived(() => busy() || reviewLeft() > 0)
+const reviewLocked = derived(() => busy() || reviewOpen())
 const checkoutErrorAliases: Record<string, string> = { order_total_changed: 'total_changed', order_attempt_conflict: 'attempt_conflict' }
 
 function scheduleLabel(instant: string | undefined, format: typeof orderDayLabel): string {
@@ -683,20 +684,14 @@ async function review() {
   }
 }
 
-const REVIEW_SECONDS = 5
-const countdownTick = useDebounce(() => {
-  const left = reviewLeft() - 1
-  if (left <= 0) {
-    confirmPlace()
-    return
-  }
-  reviewLeft.set(left)
-  countdownTick()
-}, 1000)
-
-function stopCountdown() {
-  countdownTick.cancel()
-  reviewLeft.set(0)
+/*
+ * The last look closes when checkout loses focus or the app leaves the
+ * foreground, so a buyer who comes back sees the checkout again rather than a
+ * confirm button they may have forgotten. It used to send itself after five
+ * seconds: a time limit nobody could turn off or extend (WCAG 2.2.1).
+ */
+function closeReview() {
+  reviewOpen.set(false)
 }
 
 function canPlaceFromReview(): boolean {
@@ -749,27 +744,22 @@ async function splitCheckout() {
 }
 
 function startPlace() {
-  if (reviewLeft() || !canPlaceFromReview())
+  if (reviewOpen() || !canPlaceFromReview())
     return
-  reviewLeft.set(REVIEW_SECONDS)
-  countdownTick()
+  reviewOpen.set(true)
 }
 
 function confirmPlace() {
-  if (!reviewLeft())
+  if (!reviewOpen())
     return
   const ready = canPlaceFromReview()
-  stopCountdown()
+  closeReview()
   if (ready)
     void place()
 }
 
-function countdownLabel(): string {
-  return copy.t('checkout.looks_good') + ' (0:' + String(Math.max(0, reviewLeft())).padStart(2, '0') + ')'
-}
-
 function edit() {
-  stopCountdown()
+  closeReview()
   cancelTip()
   accepted.set(null)
   pricing.set(null)
@@ -982,12 +972,12 @@ onMount(() => {
     paymentVisible.set(false)
     trackingAttempt++
     openingTracking.set(false)
-    stopCountdown()
+    closeReview()
   })
   const stopLifecycle = craft.lifecycle.onStateChange((state) => {
     paymentVisible.set(state === 'active' && craft.navigation.isFocused())
     if (state !== 'active')
-      stopCountdown()
+      closeReview()
   })
   const stopSession = onNativeSessionChange(craft, () => {
     checkout = nativeCheckout(api, craft, slug)
@@ -1031,7 +1021,7 @@ onMount(() => {
   })
   return () => {
     active = false
-    stopCountdown()
+    closeReview()
     stopSession()
     stopAppear()
     stopDisappear()
@@ -1369,7 +1359,7 @@ onMount(() => {
           <Text :text="copy.t('checkout.wallet_credit_label') + ' · ' + format(-(pricing()?.walletCreditAppliedCents ?? 0))" :class="ui.body" />
           <Text :text="copy.t('checkout.wallet_cash_due') + ' · ' + format(pricing()?.cashDueCents ?? 0)" :class="ui.titleStrong" />
         </View>
-        <View :show="!reviewLeft()" class="gap-3">
+        <View :show="!reviewOpen()" class="gap-3">
           <Button :class="ui.action" :disabled="busy() || tipEditing()" :title="copy.t('order.place_order')" @click="startPlace()" testID="native-place-order" />
           <View :show="canSplit()" class="gap-2">
             <Text :class="ui.caption" :text="copy.t(splitCredit() ? 'group_order.cards_only' : 'group_order.freeze')" />
@@ -1381,15 +1371,16 @@ onMount(() => {
             <Text :class="ui.secondaryText" :text="copy.t('native.checkout.edit')" />
           </Pressable>
         </View>
-        <View :show="reviewLeft()" :class="ui.card" class="gap-2 border border-line" testID="native-place-review">
-          <Text :text="copy.t('checkout.sending_soon')" accessibilityLiveRegion="polite" testID="native-place-notice" class="font-semibold text-[22px] text-fg" />
+        <View :show="reviewOpen()" :class="ui.card" class="gap-2 border border-line" testID="native-place-review">
+          <Text :text="copy.t('checkout.review_title')" class="font-semibold text-[22px] text-fg" />
+          <Text :text="copy.t('checkout.review_hint')" accessibilityLiveRegion="polite" testID="native-place-notice" :class="ui.caption" />
           <Text :text="accepted()?.handoff || copy.t('order.pickup')" :class="ui.body" />
           <Text :show="accepted()?.draft.fulfilment !== 'dine_in'" :text="dateLabel()" :class="ui.caption" />
           <Text :text="shop()?.name ?? ''" :class="ui.titleStrong" />
           <Text :for="line in basket()" :key="line.key" :text="line.quantity + '× ' + line.name" :class="ui.caption" />
           <Text :text="copy.t('order.total') + ' · ' + format(pricing()?.totalCents ?? 0)" :class="ui.titleStrong" />
-          <Button :class="ui.action" :title="countdownLabel()" testID="native-place-confirm" @click="confirmPlace()" />
-          <Pressable :class="ui.secondary" testID="native-place-back" @click="stopCountdown()">
+          <Button :class="ui.action" :title="copy.t('checkout.confirm_order')" testID="native-place-confirm" @click="confirmPlace()" />
+          <Pressable :class="ui.secondary" testID="native-place-back" @click="closeReview()">
             <Text :class="ui.secondaryText" :text="copy.t('checkout.go_back')" />
           </Pressable>
         </View>
