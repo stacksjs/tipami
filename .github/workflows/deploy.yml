@@ -97,7 +97,6 @@ jobs:
       - name: Is deployment configured?
         id: check
         env:
-          DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           APP_KEY: ${{ secrets.APP_KEY }}
           HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
@@ -109,7 +108,6 @@ jobs:
         run: |
           missing=
           [ -z "$DEPLOY_SSH_KEY" ] && missing="$missing DEPLOY_SSH_KEY"
-          [ -z "$DOTENV_PRIVATE_KEY_PRODUCTION" ] && missing="$missing DOTENV_PRIVATE_KEY_PRODUCTION"
           # APP_KEY is not optional and not defaultable. `buddy deploy` writes
           # the environment it runs with to the server, and with no APP_KEY it
           # generates a random one - which replaces production's and signs
@@ -135,7 +133,7 @@ jobs:
           fi
 
           echo "::error::Deployment is not configured, so nothing was deployed. Missing:$missing."
-          echo '::error::Add them as secrets on the production environment - DEPLOY_SSH_KEY is a private key the target server trusts, DOTENV_PRIVATE_KEY_PRODUCTION comes from .env.keys. If this repo has nowhere to deploy yet, set the DEPLOY_OPTIONAL repository variable to true.'
+          echo '::error::Add them as secrets on the production environment - DEPLOY_SSH_KEY is a private key the target server trusts (scripts/setup-deploy-secrets.sh installs it). If this repo has nowhere to deploy yet, set the DEPLOY_OPTIONAL repository variable to true.'
           exit 1
 
       - name: Checkout
@@ -203,9 +201,11 @@ jobs:
       # The one deploy that actually reached this point died on a missing
       # Hetzner token first, which is the only reason it did not happen.
       #
-      # Pass the generated runtime file explicitly. Buddy otherwise reads
-      # .env.production, which does not contain secrets set in this workflow.
-      # Infrastructure credentials belong to the runner's Deploy step only.
+      # GitHub environment secrets and variables are the only store of
+      # production configuration: this step writes them into the runtime
+      # file the deploy is given explicitly (--env-file .env). There is no
+      # encrypted .env.production. Infrastructure credentials belong to the
+      # runner's Deploy step only.
       - name: Write the production env
         id: runtime
         if: steps.check.outputs.configured == 'true'
@@ -225,6 +225,11 @@ jobs:
           FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
           FCM_CLIENT_EMAIL: ${{ secrets.FCM_CLIENT_EMAIL }}
           FCM_PRIVATE_KEY: ${{ secrets.FCM_PRIVATE_KEY }}
+          APNS_TEAM_ID: ${{ vars.APNS_TEAM_ID }}
+          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          APNS_PRIVATE_KEY: ${{ secrets.APNS_PRIVATE_KEY }}
+          APNS_TOPIC: ${{ vars.APNS_TOPIC }}
+          APNS_ENVIRONMENT: ${{ vars.APNS_ENVIRONMENT }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
           STRIPE_ORDER_WEBHOOK_SECRET: ${{ secrets.STRIPE_ORDER_WEBHOOK_SECRET }}
@@ -310,6 +315,23 @@ jobs:
             fcm_key=${FCM_PRIVATE_KEY//$'\r'/}
             fcm_key=${fcm_key//$'\n'/\\n}
             printf 'FCM_PROJECT_ID=%s\nFCM_CLIENT_EMAIL=%s\nFCM_PRIVATE_KEY=%s\n' "$FCM_PROJECT_ID" "$FCM_CLIENT_EMAIL" "$fcm_key" >> .env
+          fi
+
+          # Apple push for the order Live Activity. All three or none.
+          if [ -n "$APNS_TEAM_ID$APNS_KEY_ID$APNS_PRIVATE_KEY" ]; then
+            if [[ ! "$APNS_TEAM_ID" =~ ^[A-Z0-9]{10}$ || ! "$APNS_KEY_ID" =~ ^[A-Z0-9]{10}$ || "$APNS_PRIVATE_KEY" != *'BEGIN PRIVATE KEY'* ]]; then
+              echo '::error::Set APNS_TEAM_ID, APNS_KEY_ID and the APNS_PRIVATE_KEY (.p8 contents) together.'
+              exit 1
+            fi
+            case "$APNS_ENVIRONMENT" in
+              ''|production|sandbox) ;;
+              *) echo '::error::APNS_ENVIRONMENT must be production or sandbox.'; exit 1 ;;
+            esac
+            apns_key=${APNS_PRIVATE_KEY//$'\r'/}
+            apns_key=${apns_key//$'\n'/\\n}
+            printf 'APNS_TEAM_ID=%s\nAPNS_KEY_ID=%s\nAPNS_PRIVATE_KEY=%s\n' "$APNS_TEAM_ID" "$APNS_KEY_ID" "$apns_key" >> .env
+            [ -z "$APNS_TOPIC" ] || printf 'APNS_TOPIC=%s\n' "$APNS_TOPIC" >> .env
+            [ -z "$APNS_ENVIRONMENT" ] || printf 'APNS_ENVIRONMENT=%s\n' "$APNS_ENVIRONMENT" >> .env
           fi
 
           loopback_origin='^https?://(127\.0\.0\.1|\[::1\])(:[0-9]{1,5})?/?$'
@@ -456,14 +478,9 @@ jobs:
           APP_DOMAIN: ${{ vars.APP_DOMAIN || 'tipami.org' }}
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
           RELEASE_SITE: ${{ steps.scope.outputs.site }}
-          # Decrypts .env.production. Without it the encrypted values silently
-          # fall back to defaults, which is how an app deploys with the wrong
-          # APP_KEY and invalidates every session it had.
-          DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
           # DNS records are written through the registrar that administers the
-          # zone, declared in config/cloud.ts. Keep these in the environment
-          # even when they are also in .env.production - a missing one now
-          # fails loudly instead of reaching for another provider's keys.
+          # zone, declared in config/cloud.ts. A missing one fails loudly
+          # instead of reaching for another provider's keys.
           HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
           PORKBUN_API_KEY: ${{ secrets.PORKBUN_API_KEY }}
           PORKBUN_SECRET_KEY: ${{ secrets.PORKBUN_SECRET_KEY }}
@@ -480,7 +497,6 @@ jobs:
       - name: Roll back what this deploy made live
         if: failure() && steps.deploy.outcome == 'failure'
         env:
-          DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
           TARGET_SHA: ${{ inputs.revision || github.sha }}
           RELEASE_SITE: ${{ steps.scope.outputs.site }}
         run: |
