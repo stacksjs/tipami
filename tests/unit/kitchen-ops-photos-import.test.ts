@@ -157,6 +157,63 @@ describe('kitchen busy mode, thermal printer tickets, escalation, and analytics'
     expect(report!.topDishes[0]?.name).toBe('Al Pastor Taco')
     expect(report!.topDishes[0]?.approvalPercent).toBe(100)
   })
+
+  test('counts busy hours on the market clock, whatever spelling the timestamp has', async () => {
+    const [marketId] = database.seed('markets', [factory.market({ timezone: 'America/Los_Angeles' })])
+    const slug = `diner-${Math.random().toString(36).slice(2, 8)}`
+    const [bizId] = database.seed('businesses', [factory.business({ slug, is_partner: 1, market_id: marketId })])
+    const now = new Date('2026-07-10T12:00:00Z')
+    // 19:15 and 19:40 in Los Angeles (PDT, UTC-7) are 02:15 and 02:40 UTC the
+    // next day; one row is spelled as SQLite writes it, one as toISOString().
+    for (const createdAt of ['2026-07-09 02:15:00', '2026-07-09T02:40:00.000Z']) {
+      database.seed('orders', [{
+        uuid: crypto.randomUUID(),
+        business_id: bizId,
+        market_id: marketId,
+        status: 'DELIVERED',
+        order_type: 'PICKUP',
+        subtotal_cents: 1000,
+        total_amount: 1000,
+        currency: 'usd',
+        tracking_token: crypto.randomUUID().replace(/-/g, '').slice(0, 24),
+        created_at: createdAt,
+      }])
+    }
+
+    const report = await merchantAnalytics(slug, 30, now)
+
+    expect(report!.orderCount).toBe(2)
+    expect(report!.timeZone).toBe('America/Los_Angeles')
+    expect(report!.peakHours).toEqual([{ hour: 19, orders: 2 }])
+  })
+
+  test('keeps an order placed just inside the window, whatever spelling the timestamp has', async () => {
+    const [marketId] = database.seed('markets', [factory.market()])
+    const slug = `edge-${Math.random().toString(36).slice(2, 8)}`
+    const [bizId] = database.seed('businesses', [factory.business({ slug, is_partner: 1, market_id: marketId })])
+    const now = new Date('2026-07-10T12:00:00Z')
+    // One day before `now` is 2026-07-09T12:00:00Z. The first row is an hour
+    // inside the window, the second an hour outside; as text, a space sorts
+    // before 'T', so a plain string comparison got both of them wrong.
+    for (const createdAt of ['2026-07-09 13:00:00', '2026-07-09T11:00:00.000Z']) {
+      database.seed('orders', [{
+        uuid: crypto.randomUUID(),
+        business_id: bizId,
+        market_id: marketId,
+        status: 'DELIVERED',
+        order_type: 'PICKUP',
+        subtotal_cents: 1000,
+        total_amount: 1000,
+        currency: 'usd',
+        tracking_token: crypto.randomUUID().replace(/-/g, '').slice(0, 24),
+        created_at: createdAt,
+      }])
+    }
+
+    const report = await merchantAnalytics(slug, 1, now)
+
+    expect(report!.orderCount).toBe(1)
+  })
 })
 
 describe('paste-text menu importer', () => {

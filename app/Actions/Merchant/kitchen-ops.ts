@@ -1,6 +1,8 @@
 import { isKitchenPaused, pauseUntilForMinutes } from '@stacksjs/commerce/kitchen-status'
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { storeJob } from '@stacksjs/queue/utils'
+import { marketTimezone } from '../Business/business-hours'
+import { localTime } from '../Business/hours'
 import { notifyKitchenOrder } from '../Notify/dispatch'
 import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 
@@ -68,7 +70,10 @@ export interface MerchantAnalyticsReport {
     discountCents: number
     attributedRevenueCents: number
   }>
+  /** Hours of the day on the business's market clock (`timeZone`), busiest first. */
   peakHours: Array<{ hour: number, orders: number }>
+  /** The IANA zone `peakHours` are counted in. */
+  timeZone: string
 }
 
 export async function kitchenStatusFor(slug: string, now = new Date()): Promise<KitchenStatusSummary | null> {
@@ -395,24 +400,28 @@ export async function sendKitchenEscalation(payload: KitchenEscalationPayload): 
   return { sent: result.sent }
 }
 
-export async function merchantAnalytics(slug: string, windowDays = 30): Promise<MerchantAnalyticsReport | null> {
+export async function merchantAnalytics(slug: string, windowDays = 30, now = new Date()): Promise<MerchantAnalyticsReport | null> {
   const biz = await db.selectFrom('businesses')
-    .where('slug', '=', slug)
-    .where('deleted_at', 'is', null)
-    .select(['id', 'slug'])
-    .executeTakeFirst() as { id: number, slug: string } | undefined
+    .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
+    .where('businesses.slug', '=', slug)
+    .where('businesses.deleted_at', 'is', null)
+    .select(['businesses.id as id', 'businesses.slug as slug', 'markets.timezone as timezone'])
+    .executeTakeFirst() as { id: number, slug: string, timezone: string | null } | undefined
   if (!biz)
     return null
 
+  const timeZone = marketTimezone(biz.timezone)
   const days = Math.max(1, Math.min(365, Math.round(windowDays)))
-  const since = new Date(Date.now() - days * 86_400_000).toISOString().replace('T', ' ').slice(0, 19)
+  // Compared as instants: created_at holds more than one spelling of a time,
+  // and the texts do not sort as the instants do.
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString()
 
   const orders = await db.unsafe(`
     SELECT id, customer_id, subtotal_cents, discount_amount, total_amount, coupon_id, created_at
     FROM orders
     WHERE business_id = ?
       AND status NOT IN ('CANCELLED', 'REFUNDED')
-      AND created_at >= ?
+      AND julianday(created_at) >= julianday(?)
   `, [biz.id, since]).execute() as Array<{
     id: number
     customer_id: number | null
@@ -433,9 +442,11 @@ export async function merchantAnalytics(slug: string, windowDays = 30): Promise<
   for (const o of orders) {
     if (o.customer_id)
       buyerCounts.set(Number(o.customer_id), (buyerCounts.get(Number(o.customer_id)) ?? 0) + 1)
-    const parsed = Date.parse(String(o.created_at ?? '').replace(' ', 'T'))
-    if (Number.isFinite(parsed)) {
-      const hour = new Date(parsed).getUTCHours()
+    // The hour on the kitchen's own clock: a 19:00 dinner rush in Los Angeles
+    // is 03:00 UTC, and a merchant reads their busy hours in local time.
+    const placedAt = parseSqlDateTime(o.created_at)
+    if (placedAt) {
+      const hour = Math.floor(localTime(placedAt, timeZone).minuteOfDay / 60)
       hourCounts.set(hour, (hourCounts.get(hour) ?? 0) + 1)
     }
   }
@@ -464,7 +475,7 @@ export async function merchantAnalytics(slug: string, windowDays = 30): Promise<
     LEFT JOIN products p ON p.id = oi.product_id
     WHERE o.business_id = ?
       AND o.status NOT IN ('CANCELLED', 'REFUNDED')
-      AND o.created_at >= ?
+      AND julianday(o.created_at) >= julianday(?)
     GROUP BY oi.product_id, COALESCE(p.name, oi.product_name, 'Dish')
     ORDER BY units_sold DESC, thumbs_up DESC
     LIMIT 10
@@ -503,7 +514,7 @@ export async function merchantAnalytics(slug: string, windowDays = 30): Promise<
     JOIN coupons c ON c.id = o.coupon_id
     WHERE o.business_id = ?
       AND o.status NOT IN ('CANCELLED', 'REFUNDED')
-      AND o.created_at >= ?
+      AND julianday(o.created_at) >= julianday(?)
     GROUP BY c.code
     ORDER BY uses DESC
     LIMIT 10
@@ -539,5 +550,6 @@ export async function merchantAnalytics(slug: string, windowDays = 30): Promise<
     topDishes,
     promoPerformance,
     peakHours,
+    timeZone,
   }
 }
