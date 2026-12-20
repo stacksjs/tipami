@@ -2978,14 +2978,26 @@ describe('what a signed-in stranger still may not do', () => {
       expect((await post(pickup + '/start', {}, headers)).status).toBe(200)
       expect(await frame(subscribed)).toMatchObject({ channel: `private-order.${orderId}.tracking`, event: 'order:changed' })
 
+      // A ping moves the courier in place: a typed position, not a re-read.
       const position = { latitude: 34.04, longitude: -118.43, heading: 78, accuracy: 20 }
       expect((await post(`/courier/${courierId}/ping`, position, headers)).status).toBe(200)
-      const changed = await frame(subscribed)
-      expect(changed.event).toBe('order:changed')
-      expect(changed.data ?? null).toBeNull()
-      expect((await get(trackingPath)).body.data.courier).toMatchObject({
+      const moved = await frame(subscribed)
+      expect(moved).toMatchObject({ channel: `private-order.${orderId}.tracking`, event: 'order:position' })
+      const snapshot = (await get(trackingPath)).body.data
+      expect(snapshot.courier).toMatchObject({
         latitude: position.latitude, longitude: position.longitude, heading: position.heading,
       })
+      // The same fields, under the same rule, as the snapshot a page would read.
+      const { positionValidForMs, ...courier } = snapshot.courier
+      expect(moved.data.courier).toMatchObject(courier)
+      expect(moved.data.courier.positionValidForMs).toBeGreaterThanOrEqual(positionValidForMs)
+      expect(moved.data).toMatchObject({ roadLeg: snapshot.roadLeg, etaAt: snapshot.stop.etaAt, nearby: snapshot.stop.nearby, arrival: snapshot.arrival })
+      expect(Object.keys(moved.data).sort()).toEqual(['arrival', 'courier', 'etaAt', 'nearby', 'roadLeg'])
+
+      // A fix that has gone stale is not shared, in the event either.
+      const { trackingPosition } = await import('../../app/Actions/Order/api')
+      database.connection().query('UPDATE couriers SET last_ping_at = ? WHERE id = ?').run(new Date(Date.now() - 10 * 60_000).toISOString(), courierId)
+      expect((await trackingPosition(orderId))?.courier).toMatchObject({ latitude: null, longitude: null, heading: null, lastPingAt: null, positionValidForMs: 0 })
 
       publishTrackingChange(otherOrder)
       expect(await frame(unrelated)).toMatchObject({ channel: `private-order.${otherOrder}.tracking`, event: 'order:changed' })

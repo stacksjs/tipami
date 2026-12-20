@@ -1,0 +1,50 @@
+import type { TrackingPosition } from '../../app/Actions/Order/api'
+
+/**
+ * Apply an `order:position` event to the tracking snapshot a page shows.
+ *
+ * A courier's ping sends the courier's card, the road leg and the estimate,
+ * computed by the server under the snapshot's own privacy rule (see
+ * `trackingPosition` in app/Actions/Order/api.ts). The page moves the courier
+ * in place; only `order:changed` means reading the whole order again.
+ *
+ * Returns the next snapshot, the same one when the event is older than what
+ * is shown, or null when the event cannot be applied and the page should read
+ * the order instead.
+ */
+interface PositionedSnapshot {
+  courier: TrackingPosition['courier']
+  roadLeg: number | null
+  arrival: TrackingPosition['arrival']
+  stop: { etaAt: unknown, nearby: boolean } | null
+}
+
+export function applyTrackingPosition<T extends PositionedSnapshot>(snapshot: T | null, event: unknown): T | null {
+  if (!snapshot || !isTrackingPosition(event))
+    return null
+
+  const shown = snapshot.courier
+  const next = event.courier
+  // A different courier, or one where there was none, is a new assignment:
+  // its own change, read with everything that comes with it.
+  if ((shown?.assignment ?? null) !== (next?.assignment ?? null))
+    return null
+  if (shown?.lastPingAt && next?.lastPingAt && Date.parse(next.lastPingAt) < Date.parse(shown.lastPingAt))
+    return snapshot
+
+  return {
+    ...snapshot,
+    courier: next,
+    roadLeg: event.roadLeg,
+    arrival: event.arrival,
+    stop: snapshot.stop ? { ...snapshot.stop, etaAt: event.etaAt, nearby: event.nearby } : null,
+  }
+}
+
+function isTrackingPosition(value: unknown): value is TrackingPosition {
+  if (!value || typeof value !== 'object')
+    return false
+  const event = value as Record<string, unknown>
+  return 'courier' in event && 'roadLeg' in event && 'arrival' in event && typeof event.nearby === 'boolean'
+    && (event.courier === null || typeof event.courier === 'object')
+}

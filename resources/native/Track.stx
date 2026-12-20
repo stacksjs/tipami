@@ -18,6 +18,7 @@ import { nativeCheckout } from '../lib/native-checkout'
 import { nativePaymentBrowserPath, rememberNativePaymentReturn } from '../lib/native-payment-return'
 import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportMixedReturnCents, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
 import { scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
+import { applyTrackingPosition } from '../lib/tracking-position'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)
@@ -133,8 +134,22 @@ function openUpdates(view: TrackingView) {
     onMessage: (frame) => {
       if (frame.event === 'order:changed')
         void refresh(view)
+      else if (frame.event === 'order:position')
+        moveCourier(view, frame.data)
     },
   })
+}
+
+// A courier's new fix updates the estimate in place; only `order:changed`
+// reads the whole order. An event that cannot be applied reads it too.
+function moveCourier(view: TrackingView, event: unknown) {
+  if (tracking !== view || view.refreshing)
+    return
+  const next = applyTrackingPosition(order(), event)
+  if (!next)
+    void refresh(view)
+  else if (next !== order())
+    order.set(next)
 }
 
 async function refresh(view: TrackingView, showLoading = false) {

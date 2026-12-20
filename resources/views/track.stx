@@ -315,6 +315,7 @@ const canonicalPath = '/track'
       import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
       import { ACCOUNT_CHANGED, apiGet, money, send } from '../functions/session'
       import { setupTrackingMap } from '../lib/tracking-map'
+      import { applyTrackingPosition } from '../lib/tracking-position'
 
       /*
        * The words this script writes, in the language the server served.
@@ -541,11 +542,7 @@ const canonicalPath = '/track'
             order.set(data)
             unavailable.set(false)
             loading.set(false)
-            // In the iPhone app the same reading goes to the lock screen, and
-            // an order that has ended leaves its last word there.
-            const reading = orderProgress(data, say)
-            const activity = orderActivity(data, reading, code(), say)
-            void (activity ? syncOrderActivity(activity) : finishOrderActivity(code(), orderActivityEnd(data, reading, say)))
+            showActivity(data)
             // "Tap to rate" on the lock screen is the activity's own link,
             // fixed when it started: a delivered order goes on to its rating.
             if (fromActivity) {
@@ -614,6 +611,8 @@ const canonicalPath = '/track'
             onMessage: frame => {
               if (frame.event === 'order:changed')
                 refreshTracking()
+              else if (frame.event === 'order:position')
+                moveCourier(frame.data)
             },
           })
         }
@@ -630,6 +629,33 @@ const canonicalPath = '/track'
           disconnectedRefresh.start()
         else
           connectedRefresh.start()
+      }
+
+      // In the iPhone app the same reading goes to the lock screen, and an
+      // order that has ended leaves its last word there.
+      function showActivity(data: NonNullable<TrackingSnapshot>) {
+        const reading = orderProgress(data, say)
+        const activity = orderActivity(data, reading, code(), say)
+        void (activity ? syncOrderActivity(activity) : finishOrderActivity(code(), orderActivityEnd(data, reading, say)))
+      }
+
+      // A courier's new fix: move them on the map and update the estimate,
+      // without reading the whole order. Anything the event cannot express
+      // (a new courier, a reply that is not a position) reads it instead.
+      function moveCourier(event: unknown) {
+        const current = order()
+        if (refreshing() || !current)
+          return
+        const next = applyTrackingPosition(current, event)
+        if (!next) {
+          refreshTracking()
+          return
+        }
+        if (next === current)
+          return
+        order.set(next)
+        showActivity(next)
+        updateMap(next)
       }
 
       function updateMap(data: TrackingSnapshot) {

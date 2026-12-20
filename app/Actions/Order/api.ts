@@ -225,30 +225,14 @@ export async function trackRoadRoute(token: string) {
   return { route: { leg: current.leg.id, coordinates: route.coordinates } }
 }
 
-async function readTrackedOrder(token: string) {
-  if (!token)
-    return null
-
-  const order = await db.selectFrom('orders')
-    .where('tracking_token', '=', token)
-    .selectAll()
-    .executeTakeFirst() as Record<string, unknown> | undefined
-
-  if (!order)
-    return null
-
-  const csaBox = await db.selectFrom('csa_boxes').where('order_id', '=', Number(order.id))
-    .select(['plan_name', 'packing_date']).executeTakeFirst()
-
-  const [business] = await db.unsafe(`
-    SELECT businesses.name, businesses.slug, businesses.address, businesses.city,
-      businesses.latitude, businesses.longitude, businesses.is_partner, businesses.self_delivery, markets.timezone
-    FROM orders
-    JOIN businesses ON businesses.id = orders.business_id
-    LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
-    WHERE orders.id = ?
-  `, [Number(order.id)]).execute() as Array<Record<string, unknown>>
-
+/**
+ * Where an order's delivery stands: its stops on the latest run, the one in
+ * progress, and the courier's position when it may be shared.
+ *
+ * Shared by the full tracking snapshot and the position event a courier's
+ * ping sends (`trackingPosition`), so both apply the same privacy rule.
+ */
+async function deliveryProgress(order: Record<string, unknown>) {
   const stops = await db.unsafe(`
     SELECT stop.id, stop.latitude AS stop_latitude, stop.longitude AS stop_longitude,
       stop.delivery_route_id, stop.type, stop.status, stop.eta_at, stop.arrived_at, stop.notified_nearby_at,
@@ -299,8 +283,6 @@ async function readTrackedOrder(token: string) {
 
   const latestStops = stops.filter(stop => stop.delivery_route_id === stops[0]?.delivery_route_id)
   const closed = order.status === 'CANCELLED' || order.status === 'REFUNDED'
-  const cancellation = closed && await db.selectFrom('delivery_cancellations')
-    .where('order_id', '=', Number(order.id)).select(['id', 'payment_state']).executeTakeFirst()
   const isActive = order.status !== 'DELIVERED' && !closed
   const failedStop = isActive ? latestStops.findLast(stop => stop.status === 'failed' || stop.release_id !== null) : undefined
   const openStop = isActive && !failedStop
@@ -310,6 +292,8 @@ async function readTrackedOrder(token: string) {
   const recorded = parseSqlDateTime(openStop?.last_ping_at)?.valueOf() ?? Number.NaN
   const started = parseSqlDateTime(openStop?.route_started_at)?.valueOf() ?? Number.NaN
   const remaining = recorded + livePositionMaxAge - Date.now()
+  // The privacy rule: a position is shared only from a fix the courier took
+  // on this order's active run, after it started, and only while it is fresh.
   const canSharePosition = openStop?.route_status === 'active' && Number(openStop.position_on_route) === 1
     && recorded >= started && remaining > 0
     && openStop.latitude != null && openStop.longitude != null
@@ -319,6 +303,95 @@ async function readTrackedOrder(token: string) {
   const from = canRoute ? coordinates(openStop.latitude, openStop.longitude) : null
   const to = canRoute ? coordinates(openStop.stop_latitude, openStop.stop_longitude) : null
   const leg = engine && from && to && openStop ? { id: openStop.id, from, to, ...engine } : null
+
+  // Who is bringing it and, under the rule above, where they are.
+  const position = openStop?.courier_name
+    ? {
+        name: openStop.courier_name,
+        assignment: openStop.delivery_route_id,
+        latitude: canSharePosition ? Number(openStop.latitude) : null,
+        longitude: canSharePosition ? Number(openStop.longitude) : null,
+        heading: canSharePosition && openStop.heading != null ? Number(openStop.heading) : null,
+        lastPingAt: canSharePosition ? new Date(recorded).toISOString() : null,
+        positionValidForMs: canSharePosition ? Math.min(remaining, livePositionMaxAge) : 0,
+      }
+    : null
+
+  return { failedStop, openStop, stop, isActive, closed, position, leg }
+}
+
+function trackingArrival(order: Record<string, unknown>, csaBox: boolean, isActive: boolean, etaAt: unknown) {
+  return isActive && !csaBox
+    ? arrivalWindow({
+        orderType: String(order.order_type),
+        placedAt: order.created_at,
+        estimatedMinutes: Number(order.estimated_delivery_time ?? 0),
+        scheduledFor: scheduledHandoff(order.scheduled_for, order.order_type),
+        etaAt: order.order_type === 'DELIVERY' ? etaAt : null,
+      })
+    : null
+}
+
+/**
+ * What a courier's new position changes on a tracking page: the courier on
+ * the map, the road leg, and the estimate. Sent with `order:position`, so a
+ * page moves the courier in place instead of reading the whole order again.
+ *
+ * Exactly the snapshot's own fields, under its privacy rule: anyone holding
+ * the tracking code may see them. Null when the order is gone.
+ */
+export interface TrackingPosition {
+  courier: Awaited<ReturnType<typeof deliveryProgress>>['position']
+  roadLeg: number | null
+  etaAt: unknown
+  nearby: boolean
+  arrival: ReturnType<typeof trackingArrival>
+}
+
+export async function trackingPosition(orderId: number): Promise<TrackingPosition | null> {
+  const order = await db.selectFrom('orders').where('id', '=', orderId).selectAll()
+    .executeTakeFirst() as Record<string, unknown> | undefined
+  if (!order)
+    return null
+
+  const csaBox = await db.selectFrom('csa_boxes').where('order_id', '=', orderId).select('id').executeTakeFirst()
+  const { openStop, isActive, position, leg } = await deliveryProgress(order)
+  return {
+    courier: position,
+    roadLeg: leg?.id ?? null,
+    etaAt: openStop?.eta_at ?? null,
+    nearby: openStop?.type === 'dropoff' && Boolean(openStop.notified_nearby_at),
+    arrival: trackingArrival(order, Boolean(csaBox), isActive, openStop?.eta_at),
+  }
+}
+
+async function readTrackedOrder(token: string) {
+  if (!token)
+    return null
+
+  const order = await db.selectFrom('orders')
+    .where('tracking_token', '=', token)
+    .selectAll()
+    .executeTakeFirst() as Record<string, unknown> | undefined
+
+  if (!order)
+    return null
+
+  const csaBox = await db.selectFrom('csa_boxes').where('order_id', '=', Number(order.id))
+    .select(['plan_name', 'packing_date']).executeTakeFirst()
+
+  const [business] = await db.unsafe(`
+    SELECT businesses.name, businesses.slug, businesses.address, businesses.city,
+      businesses.latitude, businesses.longitude, businesses.is_partner, businesses.self_delivery, markets.timezone
+    FROM orders
+    JOIN businesses ON businesses.id = orders.business_id
+    LEFT JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id)
+    WHERE orders.id = ?
+  `, [Number(order.id)]).execute() as Array<Record<string, unknown>>
+
+  const { failedStop, openStop, stop, isActive, closed, position, leg } = await deliveryProgress(order)
+  const cancellation = closed && await db.selectFrom('delivery_cancellations')
+    .where('order_id', '=', Number(order.id)).select(['id', 'payment_state']).executeTakeFirst()
 
   const delivered = order.order_type === 'DELIVERY'
   const handingOver = isMerchantDelivery(order, business?.self_delivery)
@@ -348,15 +421,7 @@ async function readTrackedOrder(token: string) {
           editable: isActive && openStop?.status !== 'arrived',
         }
       : null,
-    arrival: isActive && !csaBox
-      ? arrivalWindow({
-          orderType: String(order.order_type),
-          placedAt: order.created_at,
-          estimatedMinutes: Number(order.estimated_delivery_time ?? 0),
-          scheduledFor,
-          etaAt: delivered ? openStop?.eta_at : null,
-        })
-      : null,
+    arrival: trackingArrival(order, Boolean(csaBox), isActive, openStop?.eta_at),
     csaBox: csaBox ? { planName: csaBox.plan_name, packingDate: csaBox.packing_date } : null,
     cancellationPayment: (cancellation && cancellation.payment_state) || null,
     reviewPath: !csaBox && order.status === 'DELIVERED' && Number(business?.is_partner) === 1
@@ -397,17 +462,7 @@ async function readTrackedOrder(token: string) {
       : null,
     // The courier's card, the thread and the photographs: see handoff.ts.
     handoff: await orderHandoff(order),
-    courier: openStop?.courier_name
-      ? {
-          name: openStop.courier_name,
-          assignment: openStop.delivery_route_id,
-          latitude: canSharePosition ? Number(openStop.latitude) : null,
-          longitude: canSharePosition ? Number(openStop.longitude) : null,
-          heading: canSharePosition && openStop.heading != null ? Number(openStop.heading) : null,
-          lastPingAt: canSharePosition ? new Date(recorded).toISOString() : null,
-          positionValidForMs: canSharePosition ? Math.min(remaining, livePositionMaxAge) : 0,
-        }
-      : null,
+    courier: position,
   }
   return {
     snapshot,

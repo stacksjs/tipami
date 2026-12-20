@@ -1,0 +1,55 @@
+import { describe, expect, test } from 'bun:test'
+import { applyTrackingPosition } from '../../resources/lib/tracking-position'
+
+/**
+ * How a tracking page applies an `order:position` event: in place, and only
+ * when the event is about the courier already shown.
+ */
+const courier = (lastPingAt: string, latitude = 34.04) => ({
+  name: 'A Courier',
+  assignment: 7,
+  latitude,
+  longitude: -118.43,
+  heading: 90,
+  lastPingAt,
+  positionValidForMs: 120_000,
+})
+
+const snapshot = {
+  status: 'OUT_FOR_DELIVERY',
+  courier: courier('2026-12-20T12:00:00.000Z'),
+  roadLeg: 3,
+  arrival: null,
+  stop: { type: 'dropoff', status: 'en_route', etaAt: '2026-12-20T12:20:00.000Z', arrivedAt: null, nearby: false },
+}
+
+describe('applyTrackingPosition', () => {
+  test('moves the courier and the estimate, leaving the rest of the order alone', () => {
+    const event = { courier: courier('2026-12-20T12:00:05.000Z', 34.05), roadLeg: 3, etaAt: '2026-12-20T12:18:00.000Z', nearby: true, arrival: null }
+
+    expect(applyTrackingPosition(snapshot, event)).toEqual({
+      ...snapshot,
+      courier: event.courier,
+      stop: { ...snapshot.stop, etaAt: event.etaAt, nearby: true },
+    })
+  })
+
+  test('hides the courier when the server no longer shares the position', () => {
+    const hidden = { ...courier('2026-12-20T12:00:05.000Z'), latitude: null, longitude: null, heading: null, lastPingAt: null, positionValidForMs: 0 }
+
+    expect(applyTrackingPosition(snapshot, { courier: hidden, roadLeg: null, etaAt: null, nearby: false, arrival: null })?.courier).toEqual(hidden)
+  })
+
+  test('keeps a newer position than the event', () => {
+    const event = { courier: courier('2026-12-20T11:59:55.000Z', 34.03), roadLeg: 3, etaAt: null, nearby: false, arrival: null }
+
+    expect(applyTrackingPosition(snapshot, event)).toBe(snapshot)
+  })
+
+  test('reads the order instead for a new courier or a reply that is not a position', () => {
+    expect(applyTrackingPosition(snapshot, { courier: { ...courier('2026-12-20T12:00:05.000Z'), assignment: 8 }, roadLeg: null, etaAt: null, nearby: false, arrival: null })).toBeNull()
+    expect(applyTrackingPosition(snapshot, null)).toBeNull()
+    expect(applyTrackingPosition(snapshot, { courier: 'here' })).toBeNull()
+    expect(applyTrackingPosition(null, { courier: null, roadLeg: null, etaAt: null, nearby: false, arrival: null })).toBeNull()
+  })
+})

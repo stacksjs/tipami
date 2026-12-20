@@ -1,8 +1,19 @@
 import { db } from '@stacksjs/database/runtime'
 import { storeJob } from '@stacksjs/queue/utils'
 import { createBroadcastHub, createBroadcastResponse, emit, getServer } from '@stacksjs/realtime'
+import { trackingPosition } from './api'
 
+/**
+ * The two events on an order's tracking channel.
+ *
+ * `order:changed` carries nothing: something about the order changed, and a
+ * page reads `/api/orders/track` again. `order:position` carries a
+ * `TrackingPosition` (the courier on the map, the road leg, the estimate),
+ * sent for each new fix of the courier, so a page moves the courier in place
+ * rather than re-reading the whole order every few seconds.
+ */
 const orderChanged = 'order:changed'
+const orderPosition = 'order:position'
 
 export function newTrackingCode(): string {
   return crypto.randomUUID().replace(/-/g, '').slice(0, 24)
@@ -129,10 +140,32 @@ export async function queueActivityPush(orderId: number, now = Date.now()): Prom
   }
 }
 
-export async function publishTrackingChangeForStop(stopId: number | null | undefined): Promise<void> {
+async function orderOfStop(stopId: number | null | undefined): Promise<number | null> {
   if (!stopId)
-    return
-
+    return null
   const stop = await db.selectFrom('delivery_stops').where('id', '=', stopId).select('order_id').executeTakeFirst()
-  await publishTrackingChange(stop?.order_id == null ? null : Number(stop.order_id))
+  return stop?.order_id == null ? null : Number(stop.order_id)
+}
+
+export async function publishTrackingChangeForStop(stopId: number | null | undefined): Promise<void> {
+  await publishTrackingChange(await orderOfStop(stopId))
+}
+
+/**
+ * Tell the pages following an order where its courier is now.
+ *
+ * For a fix that moved the courier and nothing else; a stop that changed
+ * state (arrived, nearby) is an `order:changed`. The position is read after
+ * the write commits and under the tracking snapshot's own privacy rule.
+ */
+export async function publishCourierPositionForStop(stopId: number | null | undefined): Promise<void> {
+  const orderId = await orderOfStop(stopId)
+  if (!orderId)
+    return
+  if (getServer()) {
+    const position = await trackingPosition(orderId)
+    if (position)
+      emit(trackingChannel(orderId), orderPosition, position)
+  }
+  await queueActivityPush(orderId)
 }

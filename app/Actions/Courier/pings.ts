@@ -1,7 +1,7 @@
 import { shippings } from '@stacksjs/commerce'
 import { distanceInMeters } from '@stacksjs/commerce/shippings/tracking/geo'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
-import { publishTrackingChangeForStop } from '../Order/tracking-stream'
+import { publishCourierPositionForStop, publishTrackingChangeForStop } from '../Order/tracking-stream'
 
 export const courierPingBatchLimit = 500
 const MAX_REPORTED_SPEED_MPS = 45
@@ -147,7 +147,7 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
   const ordered = [...distinct.values()].sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
   const latest = ordered.at(-1)!
 
-  const { stopId, storedTimes, offShift } = await db.transaction(async () => {
+  const { stopId, stopChanged, storedTimes, offShift } = await db.transaction(async () => {
     const courier = await db.selectFrom('couriers').where('id', '=', courierId)
       .select(['last_ping_at', 'latitude', 'longitude', 'vehicle_type', 'status']).executeTakeFirstOrThrow() as {
         last_ping_at?: string | null
@@ -173,6 +173,8 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
       .where('recorded_at', 'in', [...distinct.keys()]).select('recorded_at').execute()
     const storedTimes = new Set(known.map(row => String(row.recorded_at)))
     let changedStop: number | null = null
+    // Whether the stop changed state (arrived, nearby), not only the courier's position.
+    let stopChanged = false
     let prevLat = courier.latitude != null && Number.isFinite(Number(courier.latitude)) ? Number(courier.latitude) : null
     let prevLng = courier.longitude != null && Number.isFinite(Number(courier.longitude)) ? Number(courier.longitude) : null
     let prevTime = Number.isFinite(lastPing) ? lastPing : null
@@ -227,6 +229,7 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
           recordedAt: position.recordedAt,
         })
         changedStop = result.stopId
+        stopChanged = result.crossedArrival || result.crossedNearby
       }
       else {
         // A replay can arrive after handoff or after another route starts.
@@ -235,10 +238,13 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
       storedTimes.add(position.recordedAt)
     }
 
-    return { stopId: changedStop, storedTimes, offShift }
+    return { stopId: changedStop, stopChanged, storedTimes, offShift }
   }, sqliteWriteOptions())
 
-  await publishTrackingChangeForStop(stopId)
+  if (stopChanged)
+    await publishTrackingChangeForStop(stopId)
+  else
+    await publishCourierPositionForStop(stopId)
   return { storedTimes, offShift }
 }
 
