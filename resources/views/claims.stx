@@ -24,6 +24,8 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
  */
 const clientStrings = JSON.stringify({
   'claims.said_nothing': t('claims.said_nothing'),
+  'claims.load_failed': t('claims.load_failed'),
+  'claims.update_failed': t('claims.update_failed'),
 })
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */
@@ -228,7 +230,7 @@ const canonicalPath = '/claims'
           claims.set(response.ok ? ((await response.json().catch(() => ({}))).data ?? []) : [])
         }
         catch {
-          error.set('Could not load claims.')
+          error.set(say('claims.load_failed', 'Could not load claims.'))
         }
         finally {
           loading.set(false)
@@ -245,7 +247,7 @@ const canonicalPath = '/claims'
           if (!response.ok) {
             erroredOn.set(id)
             const body = await response.json().catch(() => ({}))
-            error.set(body.message || 'Could not update this claim.')
+            error.set(body.message || say('claims.update_failed', 'Could not update this claim.'))
             return
           }
 
@@ -254,7 +256,7 @@ const canonicalPath = '/claims'
         }
         catch {
           erroredOn.set(id)
-          error.set('Could not update this claim.')
+          error.set(say('claims.update_failed', 'Could not update this claim.'))
         }
         finally {
           decidingId.set(0)

@@ -47,6 +47,16 @@ defineClientPayload({ holdCopy, heldBoxesLabel, manageLocale, tableMessages })
  * silently falls back to English. The shared strings are in partials/head.stx.
  */
 const clientStrings = JSON.stringify({
+  'manage.cooking_day_failed': t('manage.cooking_day_failed'),
+  'manage.cooking_day_opened': t('manage.cooking_day_opened'),
+  'manage.cooking_day_closed': t('manage.cooking_day_closed'),
+  'manage.kitchen_settings_failed': t('manage.kitchen_settings_failed'),
+  'manage.kitchen_settings_saved': t('manage.kitchen_settings_saved'),
+  'manage.share_plan_create_failed': t('manage.share_plan_create_failed'),
+  'manage.share_plan_created': t('manage.share_plan_created'),
+  'manage.share_plan_update_failed': t('manage.share_plan_update_failed'),
+  'manage.share_plan_opened': t('manage.share_plan_opened'),
+  'manage.share_plan_paused': t('manage.share_plan_paused'),
   'common.save': t('common.save'),
   'common.saved': t('common.saved'),
   'common.saving': t('common.saving'),
@@ -773,7 +783,7 @@ const canonicalPath = '/manage'
           })
           const payload = await response.json().catch(() => ({}))
           if (!response.ok) {
-            profileNotice.set(payload.message || 'Could not update cooking day.')
+            profileNotice.set(payload.message || say('manage.cooking_day_failed', 'Could not update the cooking day.'))
             return
           }
           if (payload.data?.day) {
@@ -782,7 +792,7 @@ const canonicalPath = '/manage'
               hours: current.hours.map(entry => entry.dayOfWeek === dayOfWeek ? payload.data.day : entry),
             })
           }
-          profileNotice.set(opening ? 'Cooking day opened.' : 'Cooking day closed.')
+          profileNotice.set(opening ? say('manage.cooking_day_opened', 'Cooking day opened.') : say('manage.cooking_day_closed', 'Cooking day closed.'))
         }
         finally {
           profileSaving.set(false)
@@ -799,7 +809,7 @@ const canonicalPath = '/manage'
           const response = await send(`/api/manage/${encodeURIComponent(slug())}/profile`, changes)
           const payload = await response.json().catch(() => ({}))
           if (!response.ok) {
-            profileNotice.set(payload.message || 'Could not save kitchen settings.')
+            profileNotice.set(payload.message || say('manage.kitchen_settings_failed', 'Could not save the kitchen settings.'))
             return
           }
           view.set({
@@ -810,7 +820,7 @@ const canonicalPath = '/manage'
               deliveryRadiusMeters: Number(payload.data?.deliveryRadiusMeters ?? current.business.deliveryRadiusMeters),
             },
           })
-          profileNotice.set('Kitchen settings saved.')
+          profileNotice.set(say('manage.kitchen_settings_saved', 'Kitchen settings saved.'))
         }
         finally {
           profileSaving.set(false)
@@ -827,12 +837,12 @@ const canonicalPath = '/manage'
           const response = await send(`/api/manage/${encodeURIComponent(slug())}/shares/plans`, draft)
           const payload = await response.json().catch(() => ({}))
           if (!response.ok) {
-            seasonError.set(payload.message || 'Could not create share box plan.')
+            seasonError.set(payload.message || say('manage.share_plan_create_failed', 'Could not create the share box plan.'))
             return
           }
           if (payload.data)
             season.set(payload.data)
-          seasonNotice.set('Share box plan created.')
+          seasonNotice.set(say('manage.share_plan_created', 'Share box plan created.'))
         }
         finally {
           seasonSaving.set(false)
@@ -850,12 +860,12 @@ const canonicalPath = '/manage'
           const response = await send(`/api/manage/${encodeURIComponent(slug())}/shares/plans/${plan.id}`, { isActive: nextActive })
           const payload = await response.json().catch(() => ({}))
           if (!response.ok) {
-            seasonError.set(payload.message || 'Could not update share box plan.')
+            seasonError.set(payload.message || say('manage.share_plan_update_failed', 'Could not update the share box plan.'))
             return
           }
           if (payload.data)
             season.set(payload.data)
-          seasonNotice.set(nextActive ? 'Share plan opened for members.' : 'Share plan paused.')
+          seasonNotice.set(nextActive ? say('manage.share_plan_opened', 'Share plan opened for members.') : say('manage.share_plan_paused', 'Share plan paused.'))
         }
         finally {
           seasonSaving.set(false)

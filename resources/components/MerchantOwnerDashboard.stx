@@ -41,6 +41,70 @@ const labels = {
   redeemCodeBtn: t('tipami_features.rescue_redeem_btn'),
   featuresTitle: t('tipami_features.features_title'),
   featuresHint: t('tipami_features.features_hint'),
+  ownerName: t('owner_dash.owner_name'),
+  ownerNamePlaceholder: t('owner_dash.owner_name_placeholder'),
+  favoriteDish: t('owner_dash.favorite_dish'),
+  favoriteDishPlaceholder: t('owner_dash.favorite_dish_placeholder'),
+  headline: t('owner_dash.headline'),
+  headlinePlaceholder: t('owner_dash.headline_placeholder'),
+  story: t('owner_dash.story'),
+  storyPlaceholder: t('owner_dash.story_placeholder'),
+  teamPhoto: t('owner_dash.team_photo'),
+  uploading: t('owner_dash.uploading'),
+  uploadTeamPhoto: t('owner_dash.upload_team_photo'),
+  photoUrl: t('owner_dash.photo_url'),
+  teamCaption: t('owner_dash.team_caption'),
+  teamPhotoAlt: t('owner_dash.team_photo_alt'),
+  photoUploadFailed: t('owner_dash.photo_upload_failed'),
+  photoUploaded: t('owner_dash.photo_uploaded'),
+  storyFailed: t('owner_dash.story_failed'),
+  bagTitle: t('owner_dash.bag_title'),
+  bagTitlePlaceholder: t('owner_dash.bag_title_placeholder'),
+  quantity: t('owner_dash.quantity'),
+  originalValue: t('owner_dash.original_value'),
+  rescuePrice: t('owner_dash.rescue_price'),
+  pickupFrom: t('owner_dash.pickup_from'),
+  pickupUntil: t('owner_dash.pickup_until'),
+  bagContents: t('owner_dash.bag_contents'),
+  bagContentsPlaceholder: t('owner_dash.bag_contents_placeholder'),
+  repeatDaily: t('owner_dash.repeat_daily'),
+  daily: t('owner_dash.daily'),
+  bagLeft: t('owner_dash.bag_left', { remaining: '{remaining}', total: '{total}' }),
+  pickupWindow: t('owner_dash.pickup_window', { start: '{start}', end: '{end}' }),
+  duplicate: t('owner_dash.duplicate'),
+  bagFailed: t('owner_dash.bag_failed'),
+  bagPublished: t('owner_dash.bag_published'),
+  bagLoaded: t('owner_dash.bag_loaded'),
+  pickupFailed: t('owner_dash.pickup_failed'),
+  pickupMarked: t('owner_dash.pickup_marked', { code: '{code}' }),
+  ordersToFill: t('owner_dash.orders_to_fill'),
+  percentOff: t('owner_dash.percent_off'),
+  fixedCredit: t('owner_dash.fixed_credit'),
+  minOrder: t('owner_dash.min_order'),
+  saveStampCard: t('owner_dash.save_stamp_card'),
+  stampFailed: t('owner_dash.stamp_failed'),
+  stampSaved: t('owner_dash.stamp_saved'),
+  featuresSaved: t('owner_dash.features_saved'),
+  featureFailed: t('owner_dash.feature_failed'),
+  copied: t('owner_dash.copied', { code: '{code}' }),
+  inviteFailed: t('owner_dash.invite_failed'),
+  referralRecorded: t('owner_dash.referral_recorded'),
+  qualifiedCount: t('owner_dash.qualified_count', { count: '{count}' }),
+  rangeDays: t('owner_dash.range_days', { days: '{days}' }),
+  unitsSold: t('owner_dash.units_sold', { count: '{count}' }),
+  approval: t('owner_dash.approval', { percent: '{percent}' }),
+  featureLoyalty: t('owner_dash.feature_loyalty'),
+  featureLoyaltyHint: t('owner_dash.feature_loyalty_hint'),
+  featureRescue: t('owner_dash.feature_rescue'),
+  featureRescueHint: t('owner_dash.feature_rescue_hint'),
+  featureStory: t('owner_dash.feature_story'),
+  featureStoryHint: t('owner_dash.feature_story_hint'),
+  featureGroup: t('owner_dash.feature_group'),
+  featureGroupHint: t('owner_dash.feature_group_hint'),
+  featureWaitlist: t('owner_dash.feature_waitlist'),
+  featureWaitlistHint: t('owner_dash.feature_waitlist_hint'),
+  stateOn: t('common.on'),
+  stateOff: t('common.off'),
 }
 
 defineClientPayload({ slug, currency, labels, defaultPresets })
@@ -216,16 +280,16 @@ async function handleTeamPhotoUpload(event: Event) {
   try {
     const form = new FormData()
     form.append('photo', file)
-    form.append('caption', ownerName().trim() || 'Kitchen team')
-    form.append('alt', ownerName().trim() || 'Kitchen team photo')
+    form.append('caption', ownerName().trim() || ui.teamCaption)
+    form.append('alt', ownerName().trim() || ui.teamPhotoAlt)
     const res = await upload(`/api/merchant/${encodeURIComponent(s)}/photos`, form)
     const body = await res.json().catch(() => ({}))
     if (!res.ok || !body?.data?.url) {
-      showToast(String(body?.message || 'Could not upload photo.'), 'warning')
+      showToast(String(body?.message || ui.photoUploadFailed), 'warning')
       return
     }
     teamPhotoUrl.set(String(body.data.url))
-    showToast('Team photo uploaded! Save story to publish.', 'success')
+    showToast(ui.photoUploaded, 'success')
   }
   finally {
     photoUploading.set(false)
@@ -249,7 +313,7 @@ async function saveStory() {
     })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
-      showToast(String(body?.message || 'Could not save story.'), 'warning')
+      showToast(String(body?.message || ui.storyFailed), 'warning')
       return
     }
     showToast(ui.storySaved, 'success')
@@ -278,14 +342,14 @@ async function createBag() {
     })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
-      showToast(String(body?.message || 'Could not publish rescue bag.'), 'warning')
+      showToast(String(body?.message || ui.bagFailed), 'warning')
       return
     }
     if (body?.data)
       bags.set([body.data, ...bags()])
     bagTitle.set('')
     bagDesc.set('')
-    showToast('Rescue bag published', 'success')
+    showToast(ui.bagPublished, 'success')
   }
   finally {
     bagSaving.set(false)
@@ -301,7 +365,7 @@ function duplicateBag(bag: SurplusBagView) {
   bagPickupStart.set(bag.pickupStart || '19:30')
   bagPickupEnd.set(bag.pickupEnd || '21:00')
   bagRecurring.set(Boolean(bag.isRecurring))
-  showToast('Loaded bag details into form', 'success')
+  showToast(ui.bagLoaded, 'success')
 }
 
 async function redeemPickupCode(codeOverride?: string) {
@@ -314,14 +378,14 @@ async function redeemPickupCode(codeOverride?: string) {
     const res = await send(`/api/merchant/${encodeURIComponent(s)}/surplus/reservations/redeem`, { pickupCode: code })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
-      showToast(String(body?.message || 'Could not verify pickup code.'), 'warning')
+      showToast(String(body?.message || ui.pickupFailed), 'warning')
       return
     }
     if (body?.data) {
       reservations.set(reservations().map(r => r.pickupCode === code ? body.data : r))
     }
     redeemCodeInput.set('')
-    showToast(`Marked ${code} as picked up`, 'success')
+    showToast(ui.pickupMarked.replace('{code}', code), 'success')
   }
   finally {
     redeemingCode.set(false)
@@ -350,10 +414,10 @@ async function saveLoyalty() {
     })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
-      showToast(String(body?.message || 'Could not save stamp card.'), 'warning')
+      showToast(String(body?.message || ui.stampFailed), 'warning')
       return
     }
-    showToast('Stamp card updated!', 'success')
+    showToast(ui.stampSaved, 'success')
   }
   finally {
     loyaltySaving.set(false)
@@ -373,16 +437,16 @@ async function toggleFeature(key: keyof BusinessFeatureSettings) {
     const body = await res.json().catch(() => ({}))
     if (res.ok && body?.data) {
       features.set(body.data)
-      showToast('Kitchen feature settings saved!', 'success')
+      showToast(ui.featuresSaved, 'success')
     }
     else {
       features.set(previous)
-      showToast(String(body?.message || 'Could not update feature setting.'), 'error')
+      showToast(String(body?.message || ui.featureFailed), 'error')
     }
   }
   catch {
     features.set(previous)
-    showToast('Could not update feature setting.', 'error')
+    showToast(ui.featureFailed, 'error')
   }
   finally {
     featuresSaving.set(false)
@@ -395,7 +459,7 @@ async function copyReferralCode() {
     return
   try {
     await navigator.clipboard?.writeText(code)
-    showToast(`Copied ${code}`, 'success')
+    showToast(ui.copied.replace('{code}', code), 'success')
   }
   catch {
     showToast(code, 'default')
@@ -414,14 +478,14 @@ async function sendReferralInvite() {
     })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
-      showToast(String(body?.message || 'Could not save invite.'), 'warning')
+      showToast(String(body?.message || ui.inviteFailed), 'warning')
       return
     }
     referredName.set('')
     const current = referrals()
     if (current && body?.data)
       referrals.set({ ...current, referrals: [body.data, ...current.referrals] })
-    showToast('Referral recorded!', 'success')
+    showToast(ui.referralRecorded, 'success')
   }
   finally {
     inviteSaving.set(false)
@@ -448,9 +512,9 @@ async function sendReferralInvite() {
     {{-- Tab 1: Revenue, Top Dishes & Peak Hours (7d / 30d / 90d) --}}
     <div :if="tab() === 'analytics'" class="mt-6 space-y-6">
       <div class="flex gap-2 items-center justify-end">
-        <button type="button" class="pill" :aria-pressed="rangeDays() === 7 ? 'true' : 'false'" @click="switchRange(7)">7d</button>
-        <button type="button" class="pill" :aria-pressed="rangeDays() === 30 ? 'true' : 'false'" @click="switchRange(30)">30d</button>
-        <button type="button" class="pill" :aria-pressed="rangeDays() === 90 ? 'true' : 'false'" @click="switchRange(90)">90d</button>
+        <button type="button" class="pill" :aria-pressed="rangeDays() === 7 ? 'true' : 'false'" @click="switchRange(7)">{{ ui.rangeDays.replace('{days}', '7') }}</button>
+        <button type="button" class="pill" :aria-pressed="rangeDays() === 30 ? 'true' : 'false'" @click="switchRange(30)">{{ ui.rangeDays.replace('{days}', '30') }}</button>
+        <button type="button" class="pill" :aria-pressed="rangeDays() === 90 ? 'true' : 'false'" @click="switchRange(90)">{{ ui.rangeDays.replace('{days}', '90') }}</button>
       </div>
 
       <div :if="analytics()" class="grid gap-3 grid-cols-2 sm:grid-cols-5">
@@ -485,8 +549,8 @@ async function sendReferralInvite() {
               <div class="min-w-0">
                 <p class="font-semibold text-[14px] truncate">{{ dish.name }}</p>
                 <p class="text-[12px] web-text-ink-soft">
-                  {{ dish.unitsSold }} sold
-                  <span :if="dish.approvalPercent !== null"> · {{ dish.approvalPercent }}% liked</span>
+                  {{ ui.unitsSold.replace('{count}', String(dish.unitsSold)) }}
+                  <span :if="dish.approvalPercent !== null"> · {{ ui.approval.replace('{percent}', String(dish.approvalPercent)) }}</span>
                 </p>
               </div>
               <strong class="tabular-nums text-[14px]">{{ money(dish.revenueCents, activeCurrency()) }}</strong>
@@ -516,30 +580,30 @@ async function sendReferralInvite() {
         <h3 class="font-semibold text-[16px]">{{ ui.storyTitle }}</h3>
       </div>
       <label class="block">
-        <span class="block mb-1 font-medium text-[13px]">Owner / Team name</span>
-        <input type="text" maxlength="100" :value="ownerName()" @input="ownerName.set($event.target.value)" class="account-input" placeholder="e.g. Elena & Marco Rossi">
+        <span class="block mb-1 font-medium text-[13px]">{{ ui.ownerName }}</span>
+        <input type="text" maxlength="100" :value="ownerName()" @input="ownerName.set($event.target.value)" class="account-input" placeholder="{{ ui.ownerNamePlaceholder }}">
       </label>
       <label class="block">
-        <span class="block mb-1 font-medium text-[13px]">Owner's favorite dish</span>
-        <input type="text" maxlength="120" :value="ownerFavoriteDish()" @input="ownerFavoriteDish.set($event.target.value)" class="account-input" placeholder="e.g. Tajarin al Tartufo">
+        <span class="block mb-1 font-medium text-[13px]">{{ ui.favoriteDish }}</span>
+        <input type="text" maxlength="120" :value="ownerFavoriteDish()" @input="ownerFavoriteDish.set($event.target.value)" class="account-input" placeholder="{{ ui.favoriteDishPlaceholder }}">
       </label>
       <label class="block sm:col-span-2">
-        <span class="block mb-1 font-medium text-[13px]">Headline</span>
-        <input type="text" maxlength="160" :value="storyHeadline()" @input="storyHeadline.set($event.target.value)" class="account-input" placeholder="What makes your kitchen special?">
+        <span class="block mb-1 font-medium text-[13px]">{{ ui.headline }}</span>
+        <input type="text" maxlength="160" :value="storyHeadline()" @input="storyHeadline.set($event.target.value)" class="account-input" placeholder="{{ ui.headlinePlaceholder }}">
       </label>
       <label class="block sm:col-span-2">
-        <span class="block mb-1 font-medium text-[13px]">Your story</span>
-        <textarea rows="4" maxlength="1200" :value="storyBody()" @input="storyBody.set($event.target.value)" class="account-input" placeholder="Share your history, ingredients, and craft."></textarea>
+        <span class="block mb-1 font-medium text-[13px]">{{ ui.story }}</span>
+        <textarea rows="4" maxlength="1200" :value="storyBody()" @input="storyBody.set($event.target.value)" class="account-input" placeholder="{{ ui.storyPlaceholder }}"></textarea>
       </label>
       <div class="sm:col-span-2 space-y-2">
-        <span class="block font-medium text-[13px]">Team photo</span>
+        <span class="block font-medium text-[13px]">{{ ui.teamPhoto }}</span>
         <div class="flex flex-wrap gap-3 items-center">
           <label class="cursor-pointer pill">
             <i class="h-4 w-4 i-hugeicons-image-upload" aria-hidden="true"></i>
-            <span>{{ photoUploading() ? 'Uploading...' : 'Upload team photo' }}</span>
+            <span>{{ photoUploading() ? ui.uploading : ui.uploadTeamPhoto }}</span>
             <input type="file" accept="image/*" class="sr-only" :disabled="photoUploading()" @change="handleTeamPhotoUpload($event)">
           </label>
-          <input type="url" maxlength="500" :value="teamPhotoUrl()" @input="teamPhotoUrl.set($event.target.value)" class="flex-1 min-w-[200px] account-input" placeholder="Or paste photo URL...">
+          <input type="url" maxlength="500" :value="teamPhotoUrl()" @input="teamPhotoUrl.set($event.target.value)" class="flex-1 min-w-[200px] account-input" aria-label="{{ ui.photoUrl }}" placeholder="{{ ui.photoUrl }}">
         </div>
       </div>
       <div class="sm:col-span-2">
@@ -562,38 +626,38 @@ async function sendReferralInvite() {
           <h3 class="font-semibold text-[15px]">{{ ui.rescueCreateTitle }}</h3>
         </div>
         <label class="block sm:col-span-2">
-          <span class="block mb-1 font-medium text-[13px]">Bag title</span>
-          <input type="text" required minlength="3" maxlength="120" :value="bagTitle()" @input="bagTitle.set($event.target.value)" class="account-input" placeholder="Evening Pastry & Bread Rescue Bag">
+          <span class="block mb-1 font-medium text-[13px]">{{ ui.bagTitle }}</span>
+          <input type="text" required minlength="3" maxlength="120" :value="bagTitle()" @input="bagTitle.set($event.target.value)" class="account-input" placeholder="{{ ui.bagTitlePlaceholder }}">
         </label>
         <label class="block">
-          <span class="block mb-1 font-medium text-[13px]">Quantity</span>
+          <span class="block mb-1 font-medium text-[13px]">{{ ui.quantity }}</span>
           <input type="number" min="1" max="50" required :value="bagQty()" @input="bagQty.set($event.target.value)" class="account-input">
         </label>
         <label class="block">
-          <span class="block mb-1 font-medium text-[13px]">Original value</span>
+          <span class="block mb-1 font-medium text-[13px]">{{ ui.originalValue }}</span>
           <input type="text" required :value="bagOrigPrice()" @input="bagOrigPrice.set($event.target.value)" class="account-input">
         </label>
         <label class="block">
-          <span class="block mb-1 font-medium text-[13px]">Rescue price</span>
+          <span class="block mb-1 font-medium text-[13px]">{{ ui.rescuePrice }}</span>
           <input type="text" required :value="bagRescuePrice()" @input="bagRescuePrice.set($event.target.value)" class="account-input">
         </label>
         <div class="grid gap-2 grid-cols-2">
           <label class="block">
-            <span class="block mb-1 font-medium text-[13px]">Pickup from</span>
+            <span class="block mb-1 font-medium text-[13px]">{{ ui.pickupFrom }}</span>
             <input type="text" :value="bagPickupStart()" @input="bagPickupStart.set($event.target.value)" class="account-input">
           </label>
           <label class="block">
-            <span class="block mb-1 font-medium text-[13px]">Until</span>
+            <span class="block mb-1 font-medium text-[13px]">{{ ui.pickupUntil }}</span>
             <input type="text" :value="bagPickupEnd()" @input="bagPickupEnd.set($event.target.value)" class="account-input">
           </label>
         </div>
         <label class="block sm:col-span-3">
-          <span class="block mb-1 font-medium text-[13px]">What might be inside?</span>
-          <input type="text" maxlength="320" :value="bagDesc()" @input="bagDesc.set($event.target.value)" class="account-input" placeholder="Freshly baked loaves, buns, or surprise portions from today.">
+          <span class="block mb-1 font-medium text-[13px]">{{ ui.bagContents }}</span>
+          <input type="text" maxlength="320" :value="bagDesc()" @input="bagDesc.set($event.target.value)" class="account-input" placeholder="{{ ui.bagContentsPlaceholder }}">
         </label>
         <label class="flex gap-2 items-center sm:col-span-3 text-[13.5px] cursor-pointer">
           <input type="checkbox" :checked="bagRecurring()" @change="bagRecurring.set($event.target.checked)">
-          <span>Repeat daily (Mon - Sat) automatically via scheduler</span>
+          <span>{{ ui.repeatDaily }}</span>
         </label>
         <div class="sm:col-span-3">
           <button type="submit" :disabled="bagSaving()" class="storefront-cta-small">{{ ui.rescueCreateBtn }}</button>
@@ -624,15 +688,15 @@ async function sendReferralInvite() {
         <div :for="bag in bags()" :key="bag.id" class="flex flex-wrap gap-3 items-center justify-between p-4 rounded-2xl web-bg-paper">
           <div>
             <strong>{{ bag.title }}</strong>
-            <span :if="bag.isRecurring" class="ml-2 pill">Daily</span>
-            <p class="text-[12.5px] web-text-ink-soft">{{ bag.pickupStart }} - {{ bag.pickupEnd }} · {{ bag.quantityRemaining }} / {{ bag.quantityTotal }} left</p>
+            <span :if="bag.isRecurring" class="ml-2 pill">{{ ui.daily }}</span>
+            <p class="text-[12.5px] web-text-ink-soft">{{ ui.pickupWindow.replace('{start}', bag.pickupStart).replace('{end}', bag.pickupEnd) }} · {{ ui.bagLeft.replace('{remaining}', String(bag.quantityRemaining)).replace('{total}', String(bag.quantityTotal)) }}</p>
           </div>
           <div class="flex gap-2 items-center">
             <span class="rescue-price-old">{{ money(bag.originalPriceCents, bag.currency) }}</span>
             <strong class="rescue-price-now">{{ money(bag.rescuePriceCents, bag.currency) }}</strong>
             <button type="button" class="!px-2.5 !py-1 !min-h-8 text-[12px] pill" @click="duplicateBag(bag)">
               <i class="h-3.5 w-3.5 i-hugeicons-copy-01" aria-hidden="true"></i>
-              <span>Duplicate</span>
+              <span>{{ ui.duplicate }}</span>
             </button>
           </div>
         </div>
@@ -659,23 +723,23 @@ async function sendReferralInvite() {
       </div>
       <div class="grid gap-4 sm:grid-cols-4">
         <label class="block">
-          <span class="block mb-1 font-medium text-[13px]">Orders to fill card</span>
+          <span class="block mb-1 font-medium text-[13px]">{{ ui.ordersToFill }}</span>
           <input type="number" min="0" max="30" :value="targetStamps()" @input="targetStamps.set($event.target.value)" class="account-input">
         </label>
         <label class="block">
-          <span class="block mb-1 font-medium text-[13px]">Percent off (%)</span>
+          <span class="block mb-1 font-medium text-[13px]">{{ ui.percentOff }}</span>
           <input type="number" min="0" max="100" :value="rewardPercent()" @input="rewardPercent.set($event.target.value)" class="account-input">
         </label>
         <label class="block">
-          <span class="block mb-1 font-medium text-[13px]">Or fixed credit</span>
+          <span class="block mb-1 font-medium text-[13px]">{{ ui.fixedCredit }}</span>
           <input type="text" :value="rewardAmount()" @input="rewardAmount.set($event.target.value)" class="account-input">
         </label>
         <label class="block">
-          <span class="block mb-1 font-medium text-[13px]">Min order value</span>
+          <span class="block mb-1 font-medium text-[13px]">{{ ui.minOrder }}</span>
           <input type="text" :value="minOrderAmount()" @input="minOrderAmount.set($event.target.value)" class="account-input">
         </label>
       </div>
-      <button type="submit" :disabled="loyaltySaving()" class="storefront-cta-small">Save stamp card</button>
+      <button type="submit" :disabled="loyaltySaving()" class="storefront-cta-small">{{ ui.saveStampCard }}</button>
     </form>
 
     {{-- Tab 5: Restaurant-to-Restaurant Referral Program --}}
@@ -685,7 +749,7 @@ async function sendReferralInvite() {
           <span class="font-semibold text-[12px] tracking-[0.12em] uppercase web-text-action">{{ ui.refCodeLabel }}</span>
           <p class="mt-1 font-bold font-mono text-[22px]">{{ referrals()?.shareCode || '' }}</p>
           <p class="mt-1 text-[13px] web-text-ink-soft">
-            {{ ui.refEarned }}: <strong>{{ money(referrals()?.totalEarnedCents || 0, referrals()?.currency || activeCurrency()) }}</strong> ({{ referrals()?.qualifiedCount || 0 }} qualified)
+            {{ ui.refEarned }}: <strong>{{ money(referrals()?.totalEarnedCents || 0, referrals()?.currency || activeCurrency()) }}</strong> ({{ ui.qualifiedCount.replace('{count}', String(referrals()?.qualifiedCount || 0)) }})
           </p>
         </div>
         <button type="button" class="storefront-cta-small" @click="copyReferralCode()">{{ ui.refCopy }}</button>
@@ -720,24 +784,24 @@ async function sendReferralInvite() {
       </div>
       <div class="grid gap-2.5 sm:grid-cols-2">
         <button type="button" class="feature-toggle-row" :aria-pressed="features().loyaltyEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('loyaltyEnabled')">
-          <span><strong>Loyalty Stamp Card</strong><small>Show stamp progress and rewards on your place page</small></span>
-          <span class="feature-toggle-pill">{{ features().loyaltyEnabled ? 'ON' : 'OFF' }}</span>
+          <span><strong>{{ ui.featureLoyalty }}</strong><small>{{ ui.featureLoyaltyHint }}</small></span>
+          <span class="feature-toggle-pill" aria-hidden="true">{{ features().loyaltyEnabled ? ui.stateOn : ui.stateOff }}</span>
         </button>
         <button type="button" class="feature-toggle-row" :aria-pressed="features().rescueBagsEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('rescueBagsEnabled')">
-          <span><strong>Rescue Bags</strong><small>Let diners reserve discounted end-of-day bags</small></span>
-          <span class="feature-toggle-pill">{{ features().rescueBagsEnabled ? 'ON' : 'OFF' }}</span>
+          <span><strong>{{ ui.featureRescue }}</strong><small>{{ ui.featureRescueHint }}</small></span>
+          <span class="feature-toggle-pill" aria-hidden="true">{{ features().rescueBagsEnabled ? ui.stateOn : ui.stateOff }}</span>
         </button>
         <button type="button" class="feature-toggle-row" :aria-pressed="features().storyEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('storyEnabled')">
-          <span><strong>Restaurant Story & Team</strong><small>Display your owner profile, team photo, and favorite dish</small></span>
-          <span class="feature-toggle-pill">{{ features().storyEnabled ? 'ON' : 'OFF' }}</span>
+          <span><strong>{{ ui.featureStory }}</strong><small>{{ ui.featureStoryHint }}</small></span>
+          <span class="feature-toggle-pill" aria-hidden="true">{{ features().storyEnabled ? ui.stateOn : ui.stateOff }}</span>
         </button>
         <button type="button" class="feature-toggle-row" :aria-pressed="features().groupOrderingEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('groupOrderingEnabled')">
-          <span><strong>Group Ordering & Split Pay</strong><small>Allow groups to order across phones and pay separately</small></span>
-          <span class="feature-toggle-pill">{{ features().groupOrderingEnabled ? 'ON' : 'OFF' }}</span>
+          <span><strong>{{ ui.featureGroup }}</strong><small>{{ ui.featureGroupHint }}</small></span>
+          <span class="feature-toggle-pill" aria-hidden="true">{{ features().groupOrderingEnabled ? ui.stateOn : ui.stateOff }}</span>
         </button>
         <button type="button" class="feature-toggle-row" :aria-pressed="features().waitlistEnabled ? 'true' : 'false'" :disabled="featuresSaving()" @click="toggleFeature('waitlistEnabled')">
-          <span><strong>Live Dine-In Waitlist</strong><small>Let walk-in guests join your table waitlist online</small></span>
-          <span class="feature-toggle-pill">{{ features().waitlistEnabled ? 'ON' : 'OFF' }}</span>
+          <span><strong>{{ ui.featureWaitlist }}</strong><small>{{ ui.featureWaitlistHint }}</small></span>
+          <span class="feature-toggle-pill" aria-hidden="true">{{ features().waitlistEnabled ? ui.stateOn : ui.stateOff }}</span>
         </button>
       </div>
     </div>

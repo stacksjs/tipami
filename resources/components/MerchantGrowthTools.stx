@@ -7,6 +7,19 @@ const growthStrings = JSON.stringify({
   'merchant_growth.action_error': t('merchant_growth.action_error'),
   'merchant_growth.uploading': t('merchant_growth.uploading'),
   'merchant_growth.upload_photo': t('merchant_growth.upload_photo'),
+  'merchant_growth.import_failed': t('merchant_growth.import_failed'),
+  'merchant_growth.imported': t('merchant_growth.imported', { items: '{items}', sections: '{sections}' }),
+  'merchant_growth.photo_failed': t('merchant_growth.photo_failed'),
+  'merchant_growth.photo_published': t('merchant_growth.photo_published'),
+  'merchant_growth.printer_saved': t('merchant_growth.printer_saved'),
+  'merchant_growth.loyalty_saved': t('merchant_growth.loyalty_saved'),
+  'merchant_growth.waitlist_party': t('merchant_growth.waitlist_party', { position: '{position}', name: '{name}', size: '{size}' }),
+  'merchant_growth.waitlist_quoted': t('merchant_growth.waitlist_quoted', { minutes: '{minutes}' }),
+  'merchant_growth.waitlist_status_waiting': t('merchant_growth.waitlist_status_waiting'),
+  'merchant_growth.waitlist_status_notified': t('merchant_growth.waitlist_status_notified'),
+  'merchant_growth.waitlist_status_seated': t('merchant_growth.waitlist_status_seated'),
+  'merchant_growth.waitlist_status_cancelled': t('merchant_growth.waitlist_status_cancelled'),
+  'merchant_growth.waitlist_status_no_show': t('merchant_growth.waitlist_status_no_show'),
 })
 </script>
 
@@ -44,6 +57,29 @@ const waitlistBusy = state(false)
 const savingPrinter = state(false)
 const savingLoyalty = state(false)
 const previewing = state(false)
+
+/** A waitlist status as words, never the stored enum. */
+function waitlistStatusLabel(status: string): string {
+  switch (status) {
+    case 'waiting': return say('merchant_growth.waitlist_status_waiting', 'Waiting')
+    case 'notified': return say('merchant_growth.waitlist_status_notified', 'Told the table is ready')
+    case 'seated': return say('merchant_growth.waitlist_status_seated', 'Seated')
+    case 'cancelled': return say('merchant_growth.waitlist_status_cancelled', 'Removed')
+    case 'no_show': return say('merchant_growth.waitlist_status_no_show', 'Did not show')
+    default: return ''
+  }
+}
+
+function partyLabel(entry: any): string {
+  return say('merchant_growth.waitlist_party', '#{position} {name}, party of {size}')
+    .replace('{position}', String(entry.position))
+    .replace('{name}', String(entry.guestName ?? ''))
+    .replace('{size}', String(entry.partySize))
+}
+
+function quotedLabel(entry: any): string {
+  return say('merchant_growth.waitlist_quoted', 'Quoted {minutes} min').replace('{minutes}', String(entry.quotedWaitMinutes))
+}
 
 async function loadGrowthTools() {
   const currentSlug = slug()
@@ -104,10 +140,12 @@ async function confirmMenuImport() {
     const res = await send(`/api/merchant/${encodeURIComponent(currentSlug)}/menu/import-apply`, { sections: preview.sections })
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
-      importNotice.set(json.message ?? 'Could not import menu.')
+      importNotice.set(json.message ?? say('merchant_growth.import_failed', 'Could not import the menu.'))
       return
     }
-    importNotice.set(`Imported ${json.data?.itemsCreated ?? 0} dishes across ${json.data?.categoriesCreated ?? 0} new sections.`)
+    importNotice.set(say('merchant_growth.imported', 'Imported {items} dishes across {sections} new sections.')
+      .replace('{items}', String(json.data?.itemsCreated ?? 0))
+      .replace('{sections}', String(json.data?.categoriesCreated ?? 0)))
     importPreview.set(null)
     menuRaw.set('')
   }
@@ -132,10 +170,10 @@ async function handlePhotoUpload(event: Event) {
     const res = await upload(`/api/merchant/${encodeURIComponent(currentSlug)}/photos`, form)
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
-      photoNotice.set(json.message ?? 'Photo upload failed.')
+      photoNotice.set(json.message ?? say('merchant_growth.photo_failed', 'Photo upload failed.'))
       return
     }
-    photoNotice.set('Photo published to your storefront!')
+    photoNotice.set(say('merchant_growth.photo_published', 'Photo published to your storefront.'))
     photoCaption.set('')
   }
   finally {
@@ -154,7 +192,7 @@ async function savePrinter() {
       host: printerHost(),
       port: Number(printerPort()) || 9100,
     })
-    printerNotice.set(res.ok ? 'Kitchen printer saved.' : say('merchant_growth.action_error', 'Could not save changes. Please try again.'))
+    printerNotice.set(res.ok ? say('merchant_growth.printer_saved', 'Kitchen printer saved.') : say('merchant_growth.action_error', 'Could not save changes. Please try again.'))
   }
   catch {
     printerNotice.set(say('merchant_growth.action_error', 'Could not save changes. Please try again.'))
@@ -176,7 +214,7 @@ async function saveLoyalty() {
       rewardCents: Math.round((Number(loyaltyRewardDollars()) || 0) * 100),
       minOrderCents: Math.round((Number(loyaltyMinDollars()) || 0) * 100),
     })
-    loyaltyNotice.set(res.ok ? 'Punch card program saved.' : say('merchant_growth.action_error', 'Could not save changes. Please try again.'))
+    loyaltyNotice.set(res.ok ? say('merchant_growth.loyalty_saved', 'Punch card program saved.') : say('merchant_growth.action_error', 'Could not save changes. Please try again.'))
   }
   catch {
     loyaltyNotice.set(say('merchant_growth.action_error', 'Could not save changes. Please try again.'))
@@ -394,13 +432,13 @@ effect(() => {
       <div :if="waitlistEntries().length > 0" class="mt-4 space-y-2">
         <div :for="entry in waitlistEntries()" x-cloak class="flex flex-wrap gap-3 items-center justify-between p-3.5 rounded-xl web-bg-paper web-bordered-panel">
           <div>
-            <p class="font-semibold text-[14px]">#{{ entry.position }} {{ entry.guestName }} · Party of {{ entry.partySize }}</p>
-            <p class="text-[12px] web-text-ink-soft">Quoted {{ entry.quotedWaitMinutes }}m · Status: {{ entry.status }}</p>
+            <p class="font-semibold text-[14px]">{{ partyLabel(entry) }}</p>
+            <p class="text-[12px] web-text-ink-soft">{{ quotedLabel(entry) }} · {{ waitlistStatusLabel(entry.status) }}</p>
           </div>
           <div class="flex gap-2">
-            <button :if="entry.status === 'waiting'" type="button" :disabled="waitlistBusy()" @click="updateParty(entry.uuid, 'notified')" class="storefront-cta storefront-cta-small">Notify ready</button>
-            <button type="button" :disabled="waitlistBusy()" @click="updateParty(entry.uuid, 'seated')" class="storefront-cta-small storefront-secondary">Seat</button>
-            <button type="button" :disabled="waitlistBusy()" @click="updateParty(entry.uuid, 'cancelled')" class="px-3 py-1.5 text-[12px] rounded-full web-text-ink-soft">Remove</button>
+            <button :if="entry.status === 'waiting'" type="button" :disabled="waitlistBusy()" @click="updateParty(entry.uuid, 'notified')" class="storefront-cta storefront-cta-small">{{ t('merchant_growth.notify_ready') }}</button>
+            <button type="button" :disabled="waitlistBusy()" @click="updateParty(entry.uuid, 'seated')" class="storefront-cta-small storefront-secondary">{{ t('merchant_growth.seat') }}</button>
+            <button type="button" :disabled="waitlistBusy()" @click="updateParty(entry.uuid, 'cancelled')" class="px-3 py-1.5 text-[12px] rounded-full web-text-ink-soft">{{ t('merchant_growth.remove') }}</button>
           </div>
         </div>
       </div>
