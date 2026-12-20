@@ -152,6 +152,25 @@ export async function registerActivityToken(
   return { ok: true }
 }
 
+/**
+ * Forget Live Activity tokens a phone hands back as it signs out.
+ *
+ * A token is only ever known to the phone that showed the activity and to
+ * this server, and forgetting one only stops updates to that lock screen, so
+ * holding it is all the proof this needs. Malformed values are ignored.
+ */
+export async function forgetActivityTokensByValue(tokens: unknown): Promise<number> {
+  const values = Array.isArray(tokens)
+    ? [...new Set(tokens.filter((token): token is string => typeof token === 'string')
+        .map(token => token.trim().toLowerCase())
+        .filter(token => TOKEN.test(token) && token.length % 2 === 0))].slice(0, 32)
+    : []
+  if (values.length === 0)
+    return 0
+  const result = await db.deleteFrom('order_activity_tokens').where('token', 'in', values).executeTakeFirst()
+  return Number((result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows ?? 0)
+}
+
 export async function forgetActivityTokens(orderId: number): Promise<void> {
   await db.deleteFrom('order_activity_tokens').where('order_id', '=', orderId).execute()
 }

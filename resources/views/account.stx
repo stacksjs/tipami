@@ -488,6 +488,8 @@ const canonicalPath = '/account'
       import { personPath } from '../functions/activity'
       import { say } from '../functions/i18n'
       import { foodPreferences } from '../lib/food-preferences'
+      import { orderActivitiesOnSignOut } from '../lib/order-activity'
+      import { signOutBody } from '../lib/order-activity-sign-out'
       import {
         ACCOUNT_CHANGED, apiGet, authToken, clearAuthToken, courierInvitationChallenge, discard, forgetBrowserBuyer, forgetMe, loadAuthToken, me,
         rememberSocialInvitation, safeNextPath, send, setAuthToken, socialSignInUrl, takeSocialSignInReturn,
@@ -1085,13 +1087,15 @@ const canonicalPath = '/account'
         signOutFailed.set(false)
 
         try {
-          const response = await send('/logout')
+          const activities = await orderActivitiesOnSignOut()
+          const response = await send('/logout', signOutBody({ activityTokens: activities.tokens }))
 
           if (!response.ok && response.status !== 401) {
             signOutFailed.set(true)
             return
           }
 
+          await activities.end()
           await clearAuthToken()
           forgetBrowserBuyer()
           forgetMe()

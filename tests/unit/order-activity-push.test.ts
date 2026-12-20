@@ -5,6 +5,8 @@ import { orderActivityUpdate, pushOrderActivity, registerActivityToken } from '.
 import { placeOrder } from '../../app/Actions/Order/place'
 import { orderActivity, orderActivityId, trackingLink } from '../../resources/lib/order-activity-state'
 import { orderProgress } from '../../resources/lib/order-progress'
+import { forgetSignedOutDevice } from '../../app/Actions/Account/sign-out-device'
+import { orderActivitiesForSignOut, signOutBody } from '../../resources/lib/order-activity-sign-out'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
 /*
@@ -383,5 +385,42 @@ describe('telling the lock screen where the order is', () => {
 
     expect(await pushOrderActivity(orderId, send)).toEqual({ sent: 0, removed: 0, ended: false })
     expect(sent).toEqual([])
+  })
+})
+
+describe('signing out', () => {
+  test('the phone ends its order activities and /logout forgets their tokens', async () => {
+    const { orderId, code } = await order()
+    await registerActivityToken(code, { pushToken: phone, locale: 'en' })
+    await registerActivityToken(code, { pushToken: tablet, locale: 'en' })
+
+    const ended: string[] = []
+    const bridge = {
+      isAvailable: async () => true,
+      list: async () => [
+        { id: 'a1', activityId: orderActivityId(code), title: 'A Shop' },
+        { id: 'other', activityId: 'someone-else:timer', title: 'Timer' },
+      ],
+      start: async () => ({ id: 'x' }),
+      update: async () => {},
+      end: async (id: string) => { ended.push(id) },
+      pushToken: async (id: string) => id === 'a1' ? phone : null,
+    }
+    const leaving = await orderActivitiesForSignOut(bridge)
+    expect(leaving.tokens).toEqual([phone])
+    expect(ended).toEqual([])
+
+    const body = signOutBody({ activityTokens: leaving.tokens })
+    await forgetSignedOutDevice(1, { get: (key: string) => body[key] })
+    await leaving.end()
+
+    expect(ended).toEqual(['a1'])
+    assertDatabaseCount('order_activity_tokens', 1)
+    assertDatabaseHas('order_activity_tokens', { order_id: orderId, token: tablet })
+
+    // Nothing malformed is acted on, and a browser has nothing to end.
+    await forgetSignedOutDevice(1, { get: () => ['not-hex', 42, null] })
+    assertDatabaseCount('order_activity_tokens', 1)
+    expect((await orderActivitiesForSignOut(null)).tokens).toEqual([])
   })
 })

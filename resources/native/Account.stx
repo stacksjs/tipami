@@ -1,6 +1,7 @@
 <script client lang="ts">
 import type { NativeCraft } from '@stacksjs/stx/native'
 import { foodPreferences } from '../lib/food-preferences'
+import { orderActivitiesForSignOut, signOutBody } from '../lib/order-activity-sign-out'
 import { createNativeApi, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { stopNativeCourierLocationBeforeSignOut } from '../functions/native-courier-location'
@@ -235,10 +236,12 @@ async function signOut() {
     // Named to /logout as well, which revokes it server-side for this person
     // even when the unsubscribe below cannot be sent.
     const offerDevice = await offers.signOutDevice(buyer)
+    const activities = await orderActivitiesForSignOut(craft.liveActivity)
     clearOfferSignOut = await offers.beforeSignOut(buyer).catch(() => null)
-    await buyer.send('/logout', 'POST', offerDevice ? { offer_device: offerDevice } : {}).catch(() => {})
+    await buyer.send('/logout', 'POST', signOutBody({ offerDevice, activityTokens: activities.tokens })).catch(() => {})
     if (!await buyer.current())
       return
+    await activities.end()
     await api.clearToken()
     if (clearOfferSignOut)
       await clearOfferSignOut().catch(() => {})

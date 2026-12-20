@@ -3,6 +3,8 @@ import type { NativeLiveActivities, NativeLiveActivityController, NativeLiveActi
 import { craftRoot, hasNativeMobileHost, whenBridgeReady } from '@stacksjs/mobile/browser'
 import { createLiveActivity } from '@stacksjs/stx/native/live-activity'
 import { send } from '../functions/session'
+import type { OrderActivitiesSignOut } from './order-activity-sign-out'
+import { orderActivitiesForSignOut } from './order-activity-sign-out'
 import { orderActivityId } from './order-activity-state'
 
 // The state itself is built in a module with no phone in it, which the server
@@ -153,6 +155,23 @@ export async function settleOrderActivities(following: string | null, read: (cod
     const farewell = await read(code).catch(() => undefined)
     if (farewell !== undefined)
       await finishOrderActivity(code, farewell)
+  }
+}
+
+/**
+ * This phone's order activities as its buyer signs out: their push tokens
+ * for `/logout` to forget, and a way to end them. Nothing in a browser.
+ */
+export async function orderActivitiesOnSignOut(): Promise<OrderActivitiesSignOut> {
+  const live = await phoneActivities()
+  const leaving = await orderActivitiesForSignOut(live?.bridge)
+  return {
+    tokens: leaving.tokens,
+    end: async () => {
+      held = null
+      registered.clear()
+      await leaving.end()
+    },
   }
 }
 
