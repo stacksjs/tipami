@@ -24,7 +24,7 @@ function menuAnchor(name: string): string {
       {{-- Localized copy for the place and cart interactions. --}}
       <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
-      <nav class="flex flex-wrap gap-1.5 items-center mt-3 text-[13px] web-text-ink-soft" aria-label="Breadcrumb">
+      <nav class="flex flex-wrap gap-1.5 items-center mt-3 text-[13px] web-text-ink-soft" aria-label="{{ t('nav.breadcrumb') }}">
         <a href="{{ placeDiscoverHref }}" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">
           <i class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
           <span>{{ t('nav.discover') }}</span>
@@ -622,7 +622,7 @@ function menuAnchor(name: string): string {
                               @click="addOne({{ item.id }})"
                               :disabled="!itemCanBeAdded({{ item.id }})"
                               class="flex gap-1.5 items-center px-4 h-9 font-medium text-[13px] rounded-full disabled:opacity-50 duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-all active:scale-[0.95] web-bordered-panel web-text-ink"
-                              aria-label="{{ t('cart.add') }} {{ item.name }}"
+                              aria-label="{{ t('cart.add_named', { name: item.name }) }}"
                             >
                               <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
                               <span>{{ t('cart.add') }}</span>
@@ -635,7 +635,7 @@ function menuAnchor(name: string): string {
                               <button
                                 @click="removeOne({{ item.id }})"
                                 class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-paper web-bordered-control web-shadow-rest web-text-ink"
-                                aria-label="{{ t('cart.remove_one') }} {{ item.name }}"
+                                aria-label="{{ t('cart.remove_one_named', { name: item.name }) }}"
                               >
                                 <i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i>
                               </button>
@@ -646,7 +646,7 @@ function menuAnchor(name: string): string {
                                 @click="addOne({{ item.id }})"
                                 :disabled="!itemCanBeAdded({{ item.id }})"
                                 class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-ink web-text-paper"
-                                aria-label="{{ t('cart.add_one') }} {{ item.name }}"
+                                aria-label="{{ t('cart.add_one_named', { name: item.name }) }}"
                               >
                                 <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
                               </button>
@@ -1450,15 +1450,15 @@ function menuAnchor(name: string): string {
                 <span :if="side.popular" class="mt-1 popular-green-badge">{{ t('checkout.popular') }}</span>
               </div>
               <div :if="qtyOf(side.id) > 0" class="inline-flex gap-1 items-center p-1 rounded-full web-bg-paper-sunken web-bordered-panel">
-                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="'Remove ' + side.name" @click="quickRemoveCrossSell(side.id)">
+                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="removeOneNamed(side.name)" @click="quickRemoveCrossSell(side.id)">
                   <i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i>
                 </button>
                 <span class="min-w-5 font-bold tabular-nums text-[13px] text-center">{{ qtyOf(side.id) }}</span>
-                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="'Add ' + side.name" @click="quickAddCrossSell(side.id)">
+                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="addOneNamed(side.name)" @click="quickAddCrossSell(side.id)">
                   <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
                 </button>
               </div>
-              <button :if="qtyOf(side.id) === 0" type="button" class="cross-sell-plus-btn" :aria-label="'Add ' + side.name" @click="quickAddCrossSell(side.id)">
+              <button :if="qtyOf(side.id) === 0" type="button" class="cross-sell-plus-btn" :aria-label="addNamed(side.name)" @click="quickAddCrossSell(side.id)">
                 <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
               </button>
             </div>
@@ -1479,15 +1479,15 @@ function menuAnchor(name: string): string {
                 <span :if="dessert.popular" class="mt-1 popular-green-badge">{{ t('checkout.popular') }}</span>
               </div>
               <div :if="qtyOf(dessert.id) > 0" class="inline-flex gap-1 items-center p-1 rounded-full web-bg-paper-sunken web-bordered-panel">
-                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="'Remove ' + dessert.name" @click="quickRemoveCrossSell(dessert.id)">
+                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="removeOneNamed(dessert.name)" @click="quickRemoveCrossSell(dessert.id)">
                   <i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i>
                 </button>
                 <span class="min-w-5 font-bold tabular-nums text-[13px] text-center">{{ qtyOf(dessert.id) }}</span>
-                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="'Add ' + dessert.name" @click="quickAddCrossSell(dessert.id)">
+                <button type="button" class="inline-flex items-center justify-center h-9 w-9 rounded-full" :aria-label="addOneNamed(dessert.name)" @click="quickAddCrossSell(dessert.id)">
                   <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
                 </button>
               </div>
-              <button :if="qtyOf(dessert.id) === 0" type="button" class="cross-sell-plus-btn" :aria-label="'Add ' + dessert.name" @click="quickAddCrossSell(dessert.id)">
+              <button :if="qtyOf(dessert.id) === 0" type="button" class="cross-sell-plus-btn" :aria-label="addNamed(dessert.name)" @click="quickAddCrossSell(dessert.id)">
                 <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
               </button>
             </div>
@@ -1505,7 +1505,7 @@ function menuAnchor(name: string): string {
                 <button
                   type="button"
                   class="absolute bottom-2 right-2 cross-sell-plus-btn"
-                  :aria-label="'Add ' + extra.name"
+                  :aria-label="qtyOf(extra.id) > 0 ? addOneNamed(extra.name) : addNamed(extra.name)"
                   @click="quickAddCrossSell(extra.id)"
                 >
                   <span :if="qtyOf(extra.id) > 0" class="font-bold text-[13px]">{{ qtyOf(extra.id) }}</span>
@@ -1652,7 +1652,7 @@ function menuAnchor(name: string): string {
                   type="button"
                   @click="setLineQuantity(line.index, line.quantity - 1)"
                   :disabled="checkout().placing"
-                  :aria-label="line.quantity === 1 ? '{{ t('checkout.remove') }}' : '{{ t('cart.remove_one') }}'"
+                  :aria-label="line.quantity === 1 ? removeNamed(line.name) : removeOneNamed(line.name)"
                 >
                   <i :if="line.quantity === 1" class="h-4 w-4 i-hugeicons-delete-02" aria-hidden="true"></i>
                   <i :if="line.quantity > 1" class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i>
@@ -1662,7 +1662,7 @@ function menuAnchor(name: string): string {
                   type="button"
                   @click="setLineQuantity(line.index, line.quantity + 1)"
                   :disabled="checkout().placing || !itemCanBeAdded(line.productId)"
-                  aria-label="{{ t('cart.add_one') }}"
+                  :aria-label="addOneNamed(line.name)"
                 >
                   <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
                 </button>
@@ -1689,7 +1689,7 @@ function menuAnchor(name: string): string {
                   <button
                     type="button"
                     class="absolute bottom-2 right-2 cross-sell-plus-btn"
-                    :aria-label="'Add ' + offerItem.name"
+                    :aria-label="qtyOf(offerItem.id) > 0 ? addOneNamed(offerItem.name) : addNamed(offerItem.name)"
                     @click="quickAddCrossSell(offerItem.id)"
                   >
                     <span :if="qtyOf(offerItem.id) > 0" class="font-bold text-[13px]">{{ qtyOf(offerItem.id) }}</span>
@@ -1771,7 +1771,7 @@ function menuAnchor(name: string): string {
                   <i class="h-6 w-6 cover-mark" :class="item.iconClass" aria-hidden="true"></i>
                   <img :if="item.photo" class="cover-photo" :src="item.photo" alt="" loading="lazy" decoding="async" width="400" height="280">
                 </div>
-                <button type="button" @click="addOne(item.id)" class="addon-add" :aria-label="'{{ t('cart.add') }} ' + item.name">
+                <button type="button" @click="addOne(item.id)" class="addon-add" :aria-label="qtyOf(item.id) > 0 ? addOneNamed(item.name) : addNamed(item.name)">
                   <i :if="qtyOf(item.id) === 0" class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
                   <span :if="qtyOf(item.id) > 0" class="tabular-nums">{{ qtyOf(item.id) }}</span>
                 </button>
@@ -1907,7 +1907,7 @@ function menuAnchor(name: string): string {
                     <p class="font-semibold text-[14.5px]">{{ t('order_flow.autonomous_title') }}</p>
                     <p class="flex gap-1 items-center text-[13px] web-text-ink-soft">
                       <span>{{ t('order_flow.autonomous_sub') }}</span>
-                      <button type="button" class="inline-flex items-center justify-center h-5 w-5 rounded-full" :aria-expanded="autonomousInfoOpen()" @click="autonomousInfoOpen.set(!autonomousInfoOpen())" aria-label="Info">
+                      <button type="button" class="inline-flex items-center justify-center h-5 w-5 rounded-full" :aria-expanded="autonomousInfoOpen()" @click="autonomousInfoOpen.set(!autonomousInfoOpen())" aria-label="{{ t('common.info') }}">
                         <i class="h-3.5 w-3.5 i-hugeicons-information-circle" aria-hidden="true"></i>
                       </button>
                     </p>

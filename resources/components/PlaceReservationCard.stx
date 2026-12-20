@@ -248,9 +248,9 @@ void loadSlots()
 
         <div class="flex gap-1.5 items-center px-3 py-1.5 rounded-full web-bg-paper-sunken web-bordered-panel">
           <i class="h-4 w-4 i-hugeicons-user-group" aria-hidden="true"></i>
-          <button type="button" class="inline-flex items-center justify-center p-1" aria-label="Decrease party size" @click="changeParty(-1)"><i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
-          <span class="font-semibold tabular-nums text-[13.5px]">{{ partySize() }}</span>
-          <button type="button" class="inline-flex items-center justify-center p-1" aria-label="Increase party size" @click="changeParty(1)"><i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
+          <button type="button" class="inline-flex items-center justify-center p-1" aria-label="{{ t('dine_out.party_decrease') }}" @click="changeParty(-1)"><i class="h-3.5 w-3.5 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
+          <span class="font-semibold tabular-nums text-[13.5px]" aria-live="polite">{{ partySize() }}</span>
+          <button type="button" class="inline-flex items-center justify-center p-1" aria-label="{{ t('dine_out.party_increase') }}" @click="changeParty(1)"><i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
           <span class="opacity-40">·</span>
           <button type="button" class="font-semibold text-[13.5px]" @click="changeDay(dateOffset() === 0 ? 1 : 0)">{{ dateLabel() }}</button>
         </div>

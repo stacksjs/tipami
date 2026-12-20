@@ -452,7 +452,7 @@ defineClientPayload({ galleryPhotos })
         scheduleDays, scheduleWindows, pickScheduleDay, scheduleSummary, timeCards, orderFacts, chooseTime, timeLabel,
         tipPresets, setTipPercent, customTip, removePromo, applyPromo, promoOffer, savingLabel,
         savingHeadline, savingSubtext, cartTotalSavingsCents, cartDiscountedSubtotalCents, cartItemDealsSavingsCents,
-        lineOfferEval, offersForYou, exclusiveDeals, toggleAutonomousDelivery, promoSummaryTitle, tipHeadingLabel,
+        lineOfferEval, offersForYou, exclusiveDeals, addNamed, addOneNamed, removeNamed, removeOneNamed, toggleAutonomousDelivery, promoSummaryTitle, tipHeadingLabel,
         toggleStoreTip, storeTipLabel,
         walletCreditBalanceLabel, walletCreditActionLabel, toggleWalletCredit, toggleLoyaltyReward, loyaltyRewardLabel, loyaltyRewardActionLabel, itemsLabel,
         addressPoint, pinPoint, draftPinPoint, openPins, choosePinKind, savePins, pinHelp, paymentChoices, paymentLabel, setPayment, dropoffLabel, baseDeliveryCents,

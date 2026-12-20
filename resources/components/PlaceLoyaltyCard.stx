@@ -19,8 +19,11 @@ const redeemLabel = t('tipami_features.stamps_redeem')
 const redeemedMsg = t('tipami_features.stamps_redeemed')
 const signInHint = t('tipami_features.stamps_sign_in')
 const slots = Array.from({ length: Math.min(10, targetStamps) }, (_, idx) => idx + 1)
+const stampFilledTemplate = t('tipami_features.stamp_filled', { n: '{n}' })
+const stampEmptyTemplate = t('tipami_features.stamp_empty', { n: '{n}' })
+const redeemFailedMsg = t('tipami_features.stamps_redeem_failed')
 
-defineClientPayload({ slug, targetStamps, currency, redeemedMsg })
+defineClientPayload({ slug, targetStamps, currency, redeemedMsg, stampFilledTemplate, stampEmptyTemplate, redeemFailedMsg })
 </script>
 
 <script client lang="ts">
@@ -31,6 +34,14 @@ const stampSlug = {{ slug }}
 const target = Number({{ targetStamps }} || 5)
 const stampCurrency = {{ currency }}
 const redeemedText = {{ redeemedMsg }}
+const filledTemplate = {{ stampFilledTemplate }}
+const emptyTemplate = {{ stampEmptyTemplate }}
+const redeemFailedText = {{ redeemFailedMsg }}
+
+/** Each dot names its number and whether it is collected, which the fill alone only shows. */
+function stampLabel(n: number): string {
+  return (stamps() >= n ? filledTemplate : emptyTemplate).replace('{n}', String(n))
+}
 
 const stamps = state(0)
 const readyToRedeem = state(false)
@@ -62,7 +73,7 @@ async function redeem() {
     const res = await send(`/api/loyalty/${encodeURIComponent(stampSlug)}/redeem`, {})
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
-      statusMsg.set(String(body?.message || 'Could not redeem yet.'))
+      statusMsg.set(String(body?.message || redeemFailedText))
       return
     }
     const nextStamps = Number(body?.data?.remainingStamps ?? 0)
@@ -72,7 +83,7 @@ async function redeem() {
     showToast(redeemedText, 'success')
   }
   catch {
-    statusMsg.set('Could not redeem yet.')
+    statusMsg.set(redeemFailedText)
   }
   finally {
     redeeming.set(false)
@@ -101,10 +112,10 @@ void loadCard()
           class="stamp-dot"
           role="listitem"
           :class="stamps() >= {{ n }} ? 'is-filled' : ''"
-          aria-label="Stamp {{ n }}"
+          :aria-label="stampLabel({{ n }})"
         >
           <i :if="stamps() >= {{ n }}" class="h-4 w-4 i-hugeicons-checkmark-badge-02" aria-hidden="true"></i>
-          <span :if="stamps() < {{ n }}">{{ n }}</span>
+          <span :if="stamps() < {{ n }}" aria-hidden="true">{{ n }}</span>
         </span>
       @endforeach
     </div>

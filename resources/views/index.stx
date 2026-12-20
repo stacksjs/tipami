@@ -434,7 +434,7 @@ function typeIcon(type: string) {
             <a href="{{ discoverHref }}&amp;dietary=vegan" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-vegetarian-food" aria-hidden="true"></i>{{ t('storefront_refresh.vegan') }}</a>
           </div>
 
-          <ul class="home-trust-strip" aria-label="Tipami commitments">
+          <ul class="home-trust-strip" aria-label="{{ t('home.commitments_label') }}">
             <li><i class="h-4 w-4 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i><span>{{ t('story.trust_zero_commission') }}</span></li>
             <li><i class="h-4 w-4 i-hugeicons-bicycle-01" aria-hidden="true"></i><span>{{ t('story.trust_direct_couriers') }}</span></li>
             <li><i class="h-4 w-4 i-hugeicons-star" aria-hidden="true"></i><span>{{ t('story.trust_local_reviews') }}</span></li>
@@ -976,7 +976,7 @@ function typeIcon(type: string) {
           <a href="{{ homePathPrefix }}/account?tab=pass" class="flex-1 min-w-0 font-semibold leading-snug text-[13.5px] web-text-ink" :text="passToastLabel()">
             {{ t('order_flow.home_pass_toast', { percent: 40 }) }}
           </a>
-          <button type="button" class="flex items-center justify-center shrink-0 -mr-1 h-11 w-11 rounded-full web-text-ink-soft" aria-label="Dismiss" @click="passToastDismissed.set(true)">
+          <button type="button" class="flex items-center justify-center shrink-0 -mr-1 h-11 w-11 rounded-full web-text-ink-soft" aria-label="{{ t('common.close') }}" @click="passToastDismissed.set(true)">
             <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
           </button>
         </div>

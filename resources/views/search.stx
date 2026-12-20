@@ -10,9 +10,12 @@ const pageTitle = `${t('search_hub.title')} - Tipami`
 const pageDescription = t('meta.discover_description').replace('{region}', searchRegion.name)
 const canonicalPath = '/search'
 
+const removeRecentTemplate = t('search_hub.remove_recent', { term: '{term}' })
+
 defineClientPayload({
   searchRegionSlug: searchRegion.slug,
   searchPrefix,
+  removeRecentTemplate,
 })
 </script>
 
@@ -147,7 +150,7 @@ defineClientPayload({
               <button
                 type="button"
                 class="inline-flex items-center justify-center ml-0.5 h-5 w-5 rounded-full opacity-55 hover:opacity-100"
-                :aria-label="'Remove ' + term"
+                :aria-label="removeRecentLabel(term)"
                 @click="removeRecent(term)"
               >
                 <i class="h-3 w-3 i-hugeicons-cancel-01" aria-hidden="true"></i>
@@ -206,6 +209,11 @@ defineClientPayload({
       import type { SearchHubPayload } from '../../app/Actions/Social/discovery'
       import { clearRecentSearches, readAllActiveCarts, readRecentSearches, removeRecentSearch, saveRecentSearch } from '../functions/cart-badge'
       import { apiGet } from '../functions/session'
+
+      /** A recent search's remove button, named with the term it removes. */
+      function removeRecentLabel(term: string): string {
+        return removeRecentTemplate.replace('{term}', term)
+      }
 
       const query = state('')
       const recent = state<string[]>(readRecentSearches())

@@ -72,7 +72,7 @@ defineClientPayload({ profileHandle })
         </div>
 
         <div :if="person()" x-cloak>
-          <nav class="flex flex-wrap gap-1.5 items-center pt-5 text-[13px] web-text-ink-soft" aria-label="Breadcrumb">
+          <nav class="flex flex-wrap gap-1.5 items-center pt-5 text-[13px] web-text-ink-soft" aria-label="{{ t('nav.breadcrumb') }}">
             <a href="{{ communityHref }}" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">
               <i class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
               <span>{{ t('nav.community') }}</span>

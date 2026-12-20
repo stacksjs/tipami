@@ -7,7 +7,8 @@ const canonicalPath = '/carts'
 const pageLocale = currentLocale()
 const cartsPrefix = pageLocale === 'en' ? '' : `/${pageLocale}`
 const removedNoticeTemplate = t('carts_screen.removed_notice', { name: '{name}' })
-defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate })
+const optionsForTemplate = t('carts_screen.options_for', { name: '{name}' })
+defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsForTemplate })
 </script>
 
 @nolayout
@@ -88,7 +89,7 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate })
               <button
                 type="button"
                 class="inline-flex items-center justify-center h-9 w-9 rounded-full web-bg-paper-sunken web-text-ink"
-                :aria-label="'Options for ' + cart.businessName"
+                :aria-label="optionsLabel(cart.businessName)"
                 @click="toggleMenu(cart.slug)"
               >
                 <i class="h-4 w-4 i-hugeicons-more-horizontal" aria-hidden="true"></i>
@@ -124,6 +125,11 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate })
     <script client>
       import { bindEscapeOrOutsideClose, CART_CHANGED, readAllActiveCarts, readStoredCartRaw, removeStoredCart, restoreStoredCartRaw } from '../functions/cart-badge'
       import { apiGet, authToken, money } from '../functions/session'
+
+      /** The cart menu button's name, with the business in the reader's word order. */
+      function optionsLabel(name: string): string {
+        return optionsForTemplate.replace('{name}', name)
+      }
 
       interface HydratedCart {
         slug: string

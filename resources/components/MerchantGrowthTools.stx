@@ -329,7 +329,7 @@ effect(() => {
         aria-label="{{ t('merchant_growth.import_label') }}"
         :value="menuRaw()"
         @input="menuRaw.set($event.target.value)"
-        placeholder="## Mains&#10;Margherita Pizza - Fresh mozzarella and basil $16.00&#10;Crispy Tofu Bowl (Vegan, GF) $14.50"
+        placeholder="{{ t('merchant_growth.import_placeholder') }}"
         class="mt-3 px-4 py-3 w-full font-mono text-[13px] rounded-xl web-bg-paper web-bordered-panel"
       ></textarea>
 

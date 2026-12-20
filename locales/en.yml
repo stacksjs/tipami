@@ -165,6 +165,7 @@ nav:
   get_app: "Apps"
   skip: "Skip to content"
   primary: "Main navigation"
+  breadcrumb: "Breadcrumb"
 
 search:
   placeholder: Tacos, oat flat white, a farm box
@@ -262,6 +263,7 @@ home:
   hero_alt: "Tacos with fresh toppings and lime"
   demo_kitchens: "Order online"
   see_open: "See all {count} open places"
+  commitments_label: "Tipami commitments"
 
 discover:
   results: Results
@@ -3065,6 +3067,9 @@ tipami_features:
   stamps_reward_cents: "After {target} orders: {reward} off your next order"
   stamps_redeem: "Redeem reward now"
   stamps_redeemed: "Reward added to your Tipami credit wallet."
+  stamp_filled: "Stamp {n}, collected"
+  stamp_empty: "Stamp {n}, not collected yet"
+  stamps_redeem_failed: "Could not redeem yet."
   stamps_preset_50: "Use 5 orders -> 50% off preset"
   stamps_sign_in: "Sign in to collect stamps automatically on every order."
   story_kicker: "Kitchen story"
@@ -3243,6 +3248,7 @@ carts_screen:
   in_cart: Items in cart
   removed_notice: "Removed {name} cart"
   undo: Undo
+  options_for: "Options for {name}"
 
 search_hub:
   title: Search
@@ -3253,12 +3259,15 @@ search_hub:
   order_again: Order again
   dishes_youll_love: Dishes you'll love
   top_categories: Top categories
+  remove_recent: "Remove {term} from recent searches"
 
 dine_out:
   tab_label: Dine out
   ride: Ride
   price: Price
   party_size: Party size
+  party_decrease: "Fewer guests"
+  party_increase: "More guests"
   anytime: Anytime
   lunch: Lunch
   dinner: Dinner
@@ -3577,6 +3586,7 @@ merchant_growth:
   import_title: Quick menu import
   import_hint: Paste your menu text below. Tipami extracts sections, prices, dietary tags, and allergens automatically.
   import_label: Menu text to import
+  import_placeholder: "## Mains\nMargherita Pizza - Fresh mozzarella and basil $16.00\nCrispy Tofu Bowl (Vegan, GF) $14.50"
   preview_dishes: Preview dishes
   import_items: "Import {count} items"
   photos_title: Real restaurant & dish photos

@@ -164,6 +164,7 @@ nav:
   get_app: "Apps"
   skip: "Naar de inhoud"
   primary: "Hoofdnavigatie"
+  breadcrumb: "Kruimelpad"
 
 search:
   placeholder: "Taco's, flat white, een groentepakket"
@@ -261,6 +262,7 @@ home:
   hero_alt: "Taco’s met verse toppings en limoen"
   demo_kitchens: "Online bestellen"
   see_open: "Bekijk alle {count} open plekken"
+  commitments_label: "Wat Tipami belooft"
 
 discover:
   results: Resultaten
@@ -3062,6 +3064,9 @@ tipami_features:
   stamps_reward_cents: "Na {target} bestellingen: {reward} korting op je volgende bestelling"
   stamps_redeem: "Beloning nu inwisselen"
   stamps_redeemed: "Beloning toegevoegd aan je Tipami-tegoed."
+  stamp_filled: "Stempel {n}, verzameld"
+  stamp_empty: "Stempel {n}, nog niet verzameld"
+  stamps_redeem_failed: "Nog niet in te wisselen."
   stamps_preset_50: "Gebruik sjabloon: 5 bestellingen -> 50% korting"
   stamps_sign_in: "Log in om bij elke bestelling automatisch stempels te sparen."
   story_kicker: "Ons verhaal"
@@ -3240,6 +3245,7 @@ carts_screen:
   in_cart: Items in winkelwagen
   removed_notice: "Winkelwagen van {name} verwijderd"
   undo: Ongedaan maken
+  options_for: "Opties voor {name}"
 
 search_hub:
   title: Zoeken
@@ -3250,12 +3256,15 @@ search_hub:
   order_again: Opnieuw bestellen
   dishes_youll_love: Gerechten voor jou
   top_categories: Topcategorieën
+  remove_recent: "{term} uit recente zoekopdrachten verwijderen"
 
 dine_out:
   tab_label: Uit eten
   ride: Rit
   price: Prijs
   party_size: Personen
+  party_decrease: "Minder gasten"
+  party_increase: "Meer gasten"
   anytime: Altijd
   lunch: Lunch
   dinner: Diner
@@ -3574,6 +3583,7 @@ merchant_growth:
   import_title: Snelle menu-import
   import_hint: Plak je menutekst hieronder. Tipami herkent secties, prijzen, dieetlabels en allergenen automatisch.
   import_label: Menutekst om te importeren
+  import_placeholder: "## Hoofdgerechten\nPizza Margherita - verse mozzarella en basilicum 16,00\nKrokante tofubowl (Vegan, GF) 14,50"
   preview_dishes: Gerechten bekijken
   import_items: "{count} gerechten importeren"
   photos_title: Echte restaurant- & gerechtfoto's

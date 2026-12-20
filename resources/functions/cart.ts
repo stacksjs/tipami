@@ -1774,6 +1774,24 @@ export function cartHandlers(page: CartSignals) {
     return selectOffersForYou(allItems, inCartIds, 6)
   }
 
+  /*
+   * A control's accessible name, with the dish in it, in the reader's word
+   * order: "Add Pizza" reads "Pizza hinzufügen" in German, so the name goes
+   * into the translation rather than being glued onto an English verb.
+   */
+  function addNamed(name: string): string {
+    return say('cart.add_named', 'Add {name}').replace('{name}', name)
+  }
+  function addOneNamed(name: string): string {
+    return say('cart.add_one_named', 'One more {name}').replace('{name}', name)
+  }
+  function removeNamed(name: string): string {
+    return say('cart.remove_named', 'Remove {name}').replace('{name}', name)
+  }
+  function removeOneNamed(name: string): string {
+    return say('cart.remove_one_named', 'One fewer {name}').replace('{name}', name)
+  }
+
   function exclusiveDeals(): any[] {
     const currentMenu = page.menu()
     if (!currentMenu)
@@ -2391,6 +2409,10 @@ export function cartHandlers(page: CartSignals) {
     lineOfferEval,
     offersForYou,
     exclusiveDeals,
+    addNamed,
+    addOneNamed,
+    removeNamed,
+    removeOneNamed,
     toggleAutonomousDelivery,
     promoSummaryTitle,
     tipHeadingLabel,

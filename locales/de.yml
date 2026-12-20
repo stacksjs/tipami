@@ -164,6 +164,7 @@ nav:
   get_app: "Apps"
   skip: "Zum Inhalt springen"
   primary: "Hauptnavigation"
+  breadcrumb: "Navigationspfad"
 
 search:
   placeholder: Tacos, Flat White, eine Gemüsekiste
@@ -261,6 +262,7 @@ home:
   hero_alt: "Tacos mit frischem Belag und Limette"
   demo_kitchens: "Online bestellen"
   see_open: "Alle {count} geöffneten Orte"
+  commitments_label: "Was Tipami verspricht"
 
 discover:
   results: Ergebnisse
@@ -3062,6 +3064,9 @@ tipami_features:
   stamps_reward_cents: "Nach {target} Bestellungen: {reward} Rabatt auf deine nächste Bestellung"
   stamps_redeem: "Bonus jetzt einlösen"
   stamps_redeemed: "Dein Bonus wurde deinem Tipami-Guthaben gutgeschrieben."
+  stamp_filled: "Stempel {n}, gesammelt"
+  stamp_empty: "Stempel {n}, noch offen"
+  stamps_redeem_failed: "Noch nicht einlösbar."
   stamps_preset_50: "Vorlage: 5 Bestellungen -> 50% Rabatt"
   stamps_sign_in: "Melde dich an, um bei jeder Bestellung automatisch Stempel zu sammeln."
   story_kicker: "Restaurant-Geschichte"
@@ -3240,6 +3245,7 @@ carts_screen:
   in_cart: Artikel im Warenkorb
   removed_notice: "Warenkorb von {name} entfernt"
   undo: Rückgängig
+  options_for: "Optionen für {name}"
 
 search_hub:
   title: Suche
@@ -3250,12 +3256,15 @@ search_hub:
   order_again: Erneut bestellen
   dishes_youll_love: Gerichte für dich
   top_categories: Top-Kategorien
+  remove_recent: "{term} aus den letzten Suchen entfernen"
 
 dine_out:
   tab_label: Vor Ort essen
   ride: Fahrt
   price: Preis
   party_size: Personen
+  party_decrease: "Weniger Gäste"
+  party_increase: "Mehr Gäste"
   anytime: Jederzeit
   lunch: Mittag
   dinner: Abend
@@ -3574,6 +3583,7 @@ merchant_growth:
   import_title: Schneller Speisekarten-Import
   import_hint: Füge deinen Speisekartentext unten ein. Tipami erkennt Kategorien, Preise, Ernährungsformen und Allergene automatisch.
   import_label: Speisekartentext zum Importieren
+  import_placeholder: "## Hauptgerichte\nPizza Margherita - frischer Mozzarella und Basilikum 16,00\nKnusprige Tofu-Bowl (Vegan, GF) 14,50"
   preview_dishes: Vorschau anzeigen
   import_items: "{count} Gerichte importieren"
   photos_title: Echte Restaurant- & Gerichtfotos
