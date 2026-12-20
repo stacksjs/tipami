@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { defineCommand, log } from '@stacksjs/cli'
@@ -26,14 +26,40 @@ import { everyPhotoId, photoSourceUrl } from '../Actions/Business/imagery'
  * Idempotent and safe to re-run; it overwrites what it wrote last time.
  *
  *   buddy build:images
+ *   buddy build:images --reencode   (re-encode from the files already here)
  */
 
-/** The widths the layouts ask for, and nothing else. */
+/**
+ * The widths the layouts ask for, and nothing else.
+ *
+ * The widest photograph on any page is the place cover, 550 CSS pixels on a
+ * desktop and about 610 on a tablet; a card is under 400. At twice the pixel
+ * density that is 1200 wide. A 1600 variant was only ever picked by a tablet
+ * at 2x, for about a third more pixels than it could show.
+ */
 const WIDTHS = [
   { label: 'sm', width: 400 },
   { label: 'md', width: 800 },
-  { label: 'lg', width: 1600 },
+  { label: 'lg', width: 1200 },
 ]
+
+/**
+ * How hard to compress.
+ *
+ * `quality` is the setting that decides fidelity. `minPsnr` is only a floor
+ * that catches an encode gone wrong: when no modern format clears it,
+ * ts-images falls back to a JPEG. These are photographs of grass, grain and
+ * crumbs, which score a low PSNR in every codec, so the stricter default
+ * floor (34) failed them all and shipped a 1600 px JPEG of 600 to 700 KB in
+ * place of a WebP a third the size that looks the same. Measured on the
+ * vineyard photograph at 1200 px: JPEG 630 KB, WebP at quality 60 218 KB.
+ */
+const ENCODING = {
+  formats: ['avif', 'webp'] as Array<'avif' | 'webp'>,
+  quality: 60,
+  minPsnr: 25,
+  fallbackQuality: 72,
+}
 
 export interface ImageEntry {
   /** Smallest variant, for `src`. */
@@ -56,13 +82,15 @@ export default defineCommand((cli) => {
   cli
     .command('build:images', 'Fetch and process every photograph the site serves')
     .option('--force', 'Re-fetch and re-encode photographs already present in public/img/photos')
-    .action(async (options: { force?: boolean }) => {
+    .option('--reencode', 'Re-encode from the widest file already in public/img/photos, without fetching')
+    .action(async (options: { force?: boolean, reencode?: boolean }) => {
       const ids = everyPhotoId()
       const outDir = join(process.cwd(), 'public/img/photos')
       const manifestPath = join(outDir, 'manifest.json')
-      const existing: Record<string, ImageEntry> = (!options.force && existsSync(manifestPath))
+      const previous: Record<string, ImageEntry> = existsSync(manifestPath)
         ? JSON.parse(readFileSync(manifestPath, 'utf8'))
         : {}
+      const existing: Record<string, ImageEntry> = (options.force || options.reencode) ? {} : previous
 
       mkdirSync(outDir, { recursive: true })
       log.info(`Processing ${ids.length} photographs into public/img/photos`)
@@ -78,22 +106,12 @@ export default defineCommand((cli) => {
         }
 
         try {
-          // Asked for at the largest width we emit; every smaller variant is
-          // resized down from it rather than fetched again.
-          const response = await fetch(photoSourceUrl(id, 1600))
-
-          if (!response.ok)
-            throw new Error(`HTTP ${response.status}`)
-
-          const bytes = new Uint8Array(await response.arrayBuffer())
-
           const set = await generatePictureSet({
-            input: bytes,
+            input: await sourceBytes(id, previous[id], Boolean(options.reencode)),
             outDir,
             name: id,
             widths: WIDTHS,
-            formats: ['avif', 'webp'],
-            quality: 70,
+            ...ENCODING,
           })
 
           // Widest last: `srcset` is a set, but the ordering makes the emitted
@@ -112,15 +130,52 @@ export default defineCommand((cli) => {
         }
         catch (error) {
           // One photograph that will not fetch is not a reason to abandon the
-          // other seventy-six. The manifest simply has no entry, and the views
+          // other seventy-six. What an earlier run made for it is kept if it
+          // is still here; otherwise the manifest has no entry, and the views
           // fall back to the coloured ground they already draw underneath.
           failed++
           log.warn(`  ${id}: ${error instanceof Error ? error.message : String(error)}`)
+          const earlier = previous[id]
+          if (earlier && existsSync(join(process.cwd(), 'public', earlier.src.replace(/^\//, ''))))
+            manifest[id] = earlier
         }
       }
 
       writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
 
+      // A re-encode can change a variant's format (a JPEG becomes a WebP), so
+      // the file it replaces has a different name. Anything the manifest no
+      // longer names is a leftover, and only takes up room.
+      const kept = new Set(Object.values(manifest).flatMap(entry => entry.srcset.split(', ').map(part => part.split(' ')[0]!.split('/').pop()!)))
+      let removed = 0
+      for (const file of readdirSync(outDir)) {
+        if (file === 'manifest.json' || kept.has(file))
+          continue
+        rmSync(join(outDir, file))
+        removed++
+      }
+      if (removed)
+        log.info(`Removed ${removed} files no entry uses any more`)
+
       log.success(`Wrote ${Object.keys(manifest).length} entries${failed ? `, ${failed} failed` : ''}`)
     })
 })
+
+/**
+ * The picture to encode: fetched at the widest width we emit, or with
+ * `--reencode` the widest file a previous run left here, so a change to the
+ * settings above can be applied without fetching anything.
+ */
+async function sourceBytes(id: string, previous: ImageEntry | undefined, reencode: boolean): Promise<Uint8Array> {
+  if (reencode) {
+    const widest = previous?.srcset.split(', ').at(-1)?.split(' ')[0]
+    if (!widest)
+      throw new Error('no earlier file to re-encode')
+    return new Uint8Array(readFileSync(join(process.cwd(), 'public', widest.replace(/^\//, ''))))
+  }
+
+  const response = await fetch(photoSourceUrl(id, WIDTHS.at(-1)!.width))
+  if (!response.ok)
+    throw new Error(`HTTP ${response.status}`)
+  return new Uint8Array(await response.arrayBuffer())
+}

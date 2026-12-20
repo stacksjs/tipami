@@ -458,7 +458,7 @@ function typeIcon(type: string) {
               <img
                 src="/images/editorial/hero-feast.jpg"
                 alt="{{ t('home.hero_alt') }}"
-                width="1279" height="714" decoding="async"
+                width="1279" height="714" fetchpriority="high" decoding="async"
               >
             </picture>
           </figure>
