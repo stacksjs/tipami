@@ -1,31 +1,20 @@
 import { createCsrfCookie, csrfCookieToken } from '@stacksjs/defaults/app/Middleware/Csrf.ts'
 import { log } from '@stacksjs/logging'
 import { response, route } from '@stacksjs/router'
-import { toSvg } from 'ts-qr-codes'
 import { businessBySlug, businessRefBySlug, searchBusinessPage } from '../app/Actions/Business/search'
 import { mergedListingSlug } from '../app/Actions/Business/listing-redirect'
 import { menuFor } from '../app/Actions/Order/menu'
 import { isOrderTimeAvailable, orderScheduleFor, orderTimesFor } from '../app/Actions/Order/order-times'
-import { normalizePlacementKey, placementAttempt } from '../app/Actions/Order/placement-attempt'
-import type { PlacedOrder } from '../app/Actions/Order/place'
-import { registerActivityToken } from '../app/Actions/Order/activity-push'
-import { confirmAdjustment, listAdjustments, nativeAdjustmentGrant, payAdjustment, quoteAdjustment, requestAdjustment } from '../app/Actions/Order/adjustments'
-import { createOrder, ordersForBuyer, quoteOrder, trackOrder, trackRoadRoute, updateTrackedDelivery } from '../app/Actions/Order/api'
-import { countPromoMiss, promoGuessesExhausted } from '../app/Actions/Order/promo-attempts'
-import { surplusReservationsForBuyer } from '../app/Actions/Business/surplus'
-import { putGroupLines, readGroupOrder, removeGroupLine, renameGroupMember, setGroupStatus, startGroupOrder } from '../app/Actions/Order/group'
-import { trackOrderChanges } from '../app/Actions/Order/tracking-stream'
-import { buyerThread, sendBuyerMessage } from '../app/Actions/Order/messages'
-import { addBuyerPhoto, readOrderPhoto, removeBuyerPhoto, setGuidePhoto } from '../app/Actions/Order/photos'
+import { confirmAdjustment, payAdjustment } from '../app/Actions/Order/adjustments'
 import type { DineSplit } from '../app/Actions/Dine/bill'
 import { dineBill, freezeDineBill, tableBill } from '../app/Actions/Dine/bill'
 import { beginDinePayment, dineBillingConfigured, dinePaymentStatus, receiveDinePaymentWebhook } from '../app/Actions/Dine/billing'
 import { stripeMode } from '../app/Actions/Payment/stripe-mode'
-import { TAB_SECRET_COOKIE, secretFromCookie, sessionForToken, tabSecretCookie } from '../app/Actions/Dine/tables'
+import { TAB_SECRET_COOKIE, sessionForToken, tabSecretCookie } from '../app/Actions/Dine/tables'
 import { checkoutPromos } from '../app/Actions/Merchant/promos'
 import { accountState } from '../app/Actions/Account/session'
 import { linkVisitorToUser } from '../app/Actions/Visitor/identity'
-import { can, canActOnBusiness, canReadStatement, courierFor } from '../app/Actions/Account/access'
+import { can, canActOnBusiness, canReadStatement } from '../app/Actions/Account/access'
 import { demoOnly, mayActOn, partyRef } from '../app/Actions/Account/demo-scope'
 import { meState } from '../app/Actions/Account/surfaces'
 import { catalogLocale, currentLocale, t } from '../app/Actions/Locale/translate'
@@ -42,13 +31,13 @@ import { changeBilledMembership } from '../app/Actions/Csa/billing-state'
 import { join, membershipsFor, plansFor, setMembershipState, updateMembershipAddress } from '../app/Actions/Csa/membership'
 import { favoritesFor, toggleFavorite } from '../app/Actions/Favorite/favorites'
 import { subscribe } from '../app/Actions/Subscriber/subscribe'
-import { orderRating, pendingRatePath, rateOrder } from '../app/Actions/Review/order-rating'
+import { pendingRatePath } from '../app/Actions/Review/order-rating'
 import { hasReviewed, respondToReview, reviewsFor, statsFor, submitReview, voteOnReview } from '../app/Actions/Review/write'
 import type { PartyType } from '../app/Actions/Money/statements'
 import { ledgerCurrency, outstandingBalances, recordPayout, statementCursor, statementFor } from '../app/Actions/Money/statements'
 import { settleCourierTransfer } from '../app/Actions/Courier/transfer'
-import { uploadedPhoto } from '../app/Actions/Request/body'
-import { buyerOf, signedInUserId, viewerOf, visitorOf } from '../app/Actions/Request/identity'
+import { tabSecretOf } from '../app/Actions/Order/endpoints'
+import { signedInUserId, viewerOf, visitorOf } from '../app/Actions/Request/identity'
 import { demoRefusal, privateNoStore, refuse } from '../app/Actions/Request/replies'
 import { registerPlatformExtensionRoutes } from './platform-extensions'
 
@@ -195,407 +184,6 @@ route.get('/businesses/{slug}/order-times', async (request: any) => {
 })
 
 /**
- * Place an order.
- *
- * `POST /api/orders`
- *
- * The body names what was chosen; every price is looked up server-side.
- */
-route.post('/orders', async (request: any) => {
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const visitor = visitorOf(request)
-  if (body?.promoCode && await promoGuessesExhausted(request, visitor))
-    return promoGuessesRefused()
-
-  // Resolve the buyer from the signed-in session or the guest browser token.
-  const result = await createOrder({ ...body, visitorToken: visitor, tabSecret: tabSecretOf(request, Number(body?.tabId)) || String(body?.tabSecret ?? '') }, await signedInUserId(request))
-
-  if (!result.ok && 'promoRejection' in result && result.promoRejection === 'unknown')
-    await countPromoMiss(request, visitor)
-  if (!result.ok)
-    return Response.json({ message: result.reason, code: 'code' in result ? result.code : undefined }, {
-      status: 'code' in result && (result.code === 'order_attempt_conflict' || result.code === 'kitchen_paused') ? 409 : 422,
-      headers: privateNoStore,
-    })
-
-  return orderReceipt(result)
-}).rateLimit(30, 'minute')
-
-/** Too many codes that matched nothing: say so, without looking this one up. */
-function promoGuessesRefused(): Response {
-  return Response.json({ message: t('checkout.promo_attempts'), code: 'promo_invalid' }, { status: 429, headers: privateNoStore })
-}
-
-/**
- * Group orders: one order that several people fill.
- *
- * `POST /api/groups` starts one at a restaurant. Everything else is keyed on
- * its code, which is what the shared link carries, and on who is asking: a
- * member changes their own lines, and only the person who started the group
- * removes anybody else's, stops additions or calls it off. Checking it out is
- * `POST /api/orders` with `groupCode`, like any other order.
- */
-function groupViewer(request: any) {
-  return signedInUserId(request).then(userId => ({ visitorToken: visitorOf(request), userId }))
-}
-
-function groupReply(result: Awaited<ReturnType<typeof readGroupOrder>>, created = false): Response {
-  return result.ok
-    ? Response.json({ data: result.data }, { status: created ? 201 : 200, headers: privateNoStore })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
-}
-
-route.post('/groups', async (request: any) => {
-  return groupReply(await startGroupOrder(await groupViewer(request), await request.all()), true)
-}).rateLimit(10, 'minute')
-
-route.get('/groups/{code}', async (request: any) => {
-  const business = new URL(request.url).searchParams.get('business') ?? ''
-  return groupReply(await readGroupOrder(request.getParam('code'), business, await groupViewer(request)))
-})
-
-// No limit by address here: a group order is twenty people behind one office
-// connection. Each member is paced on their own, in `putGroupLines`.
-route.post('/groups/{code}/lines', async (request: any) => {
-  return groupReply(await putGroupLines(request.getParam('code'), await groupViewer(request), await request.all()))
-})
-
-route.post('/groups/{code}/name', async (request: any) => {
-  return groupReply(await renameGroupMember(request.getParam('code'), await groupViewer(request), await request.all()))
-})
-
-route.post('/groups/{code}/lines/{id}/remove', async (request: any) => {
-  return groupReply(await removeGroupLine(request.getParam('code'), Number(request.getParam('id')), await groupViewer(request)))
-})
-
-route.post('/groups/{code}/status', async (request: any) => {
-  const wanted = (await request.all())?.status
-  if (wanted !== 'open' && wanted !== 'locked' && wanted !== 'cancelled')
-    return Response.json({ message: t('group_order.missing') }, { status: 422, headers: privateNoStore })
-
-  return groupReply(await setGroupStatus(request.getParam('code'), await groupViewer(request), wanted))
-})
-
-function orderReceipt({ orderId, trackingToken, fulfilment, scheduledFor, timeZone, pricing, currency, replayed, walletPaymentExpiresAt }: PlacedOrder): Response {
-  return Response.json({ data: { orderId, trackingToken, fulfilment, scheduledFor, timeZone, pricing, currency, walletPaymentExpiresAt } }, {
-    status: replayed ? 200 : 201,
-    headers: privateNoStore,
-  })
-}
-
-/** Recover the result of a submitted checkout after browser navigation. */
-route.get('/orders/attempts/{key}', async (request: any) => {
-  const key = normalizePlacementKey(request?.getParam?.('key'))
-  const result = key && await placementAttempt(key, { visitorToken: visitorOf(request), userId: await signedInUserId(request) })
-
-  if (!result || result === 'conflict')
-    return Response.json({ message: t('checkout.attempt_not_found') }, { status: 404, headers: privateNoStore })
-
-  return orderReceipt(result)
-})
-
-/**
- * Quote an order without placing it.
- *
- * `POST /api/orders/quote`
- *
- * The checkout screen needs the fees before anyone commits, and it must be the
- * same arithmetic that will run on submit, not a second implementation in the
- * browser that drifts from it.
- */
-route.post('/orders/quote', async (request: any) => {
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const visitor = visitorOf(request)
-  if (body?.promoCode && await promoGuessesExhausted(request, visitor))
-    return promoGuessesRefused()
-  const quote = await quoteOrder({ ...body, visitorToken: visitor, tabSecret: tabSecretOf(request, Number(body?.tabId)) || String(body?.tabSecret ?? '') }, await signedInUserId(request))
-
-  if (!quote.ok && 'promoRejection' in quote && quote.promoRejection === 'unknown')
-    await countPromoMiss(request, visitor)
-  if (!quote.ok)
-    return Response.json({ message: quote.reason, code: 'code' in quote ? quote.code : undefined }, { status: 422, headers: privateNoStore })
-
-  return Response.json({ data: quote.pricing }, { headers: privateNoStore })
-}).rateLimit(60, 'minute')
-
-/**
- * An order's public status, by tracking token.
- *
- * `GET /api/orders/track/{token}`
- *
- * Keyed on the token rather than the order id so a customer can watch their
- * order without an account, and cannot watch anybody else's by counting.
- */
-route.get('/orders/track/{token}', async (request: any) => {
-  const token = String(request?.getParam?.('token') ?? request?.params?.token ?? '')
-  const tracked = await trackOrder(token, { visitorToken: visitorOf(request), userId: await signedInUserId(request) })
-
-  if (!tracked)
-    return Response.json({ message: t('order_errors.tracking_missing') }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } })
-
-  return Response.json({ data: tracked }, { headers: { 'Cache-Control': 'private, no-store' } })
-})
-
-/**
- * `POST /api/orders/track/{token}/delivery` - the buyer corrects what the
- * courier was told: which door, how to hand it over, a number to call.
- */
-route.post('/orders/track/{token}/delivery', async (request: any) => {
-  const result = await updateTrackedDelivery(
-    String(request.getParam('token') ?? ''),
-    { visitorToken: visitorOf(request), userId: await signedInUserId(request) },
-    typeof request?.all === 'function' ? await request.all() : request?.body ?? {},
-  )
-  const headers = { 'Cache-Control': 'private, no-store' }
-
-  return result.ok
-    ? Response.json({ data: result.data }, { headers })
-    : Response.json({ message: result.reason }, { status: result.status, headers })
-})
-
-/**
- * `POST /api/orders/track/{token}/activity` - the iPhone app leaves the push
- * token of the order's Live Activity, so the lock screen keeps up with the
- * order while the app is closed. Sent again whenever Apple replaces it.
- */
-route.post('/orders/track/{token}/activity', async (request: any) => {
-  const result = await registerActivityToken(
-    String(request.getParam('token') ?? ''),
-    typeof request?.all === 'function' ? await request.all() : request?.body ?? {},
-    { visitorToken: visitorOf(request), userId: await signedInUserId(request) },
-  )
-  const headers = { 'Cache-Control': 'private, no-store' }
-
-  return result.ok
-    ? Response.json({ data: { ok: true } }, { headers })
-    : Response.json({ message: t(`order_activity.${result.code}`), code: result.code }, { status: result.status, headers })
-}).rateLimit(15, 'minute')
-
-/**
- * Rating an order that has arrived.
- *
- * `GET /api/orders/track/{token}/rating` is what there is to rate, or what was
- * said. `POST` saves the buyer's answers about the courier, the restaurant and
- * each dish, once. Both are the buyer's alone: the tracking code names the
- * order, and the browser or account that placed it has to be the one asking.
- */
-route.get('/orders/track/{token}/rating', async (request: any) => {
-  const result = await orderRating(String(request.getParam('token') ?? ''), { visitorToken: visitorOf(request), userId: await signedInUserId(request) })
-  const headers = { 'Cache-Control': 'private, no-store' }
-
-  return result.ok
-    ? Response.json({ data: result.data }, { headers })
-    : Response.json({ message: result.reason }, { status: result.status, headers })
-})
-
-route.post('/orders/track/{token}/rating', async (request: any) => {
-  const result = await rateOrder(
-    String(request.getParam('token') ?? ''),
-    { visitorToken: visitorOf(request), userId: await signedInUserId(request) },
-    typeof request?.all === 'function' ? await request.all() : request?.body ?? {},
-  )
-  const headers = { 'Cache-Control': 'private, no-store' }
-
-  return result.ok
-    ? Response.json({ data: result.data }, { status: 201, headers })
-    : Response.json({ message: result.reason }, { status: result.status, headers })
-})
-
-/**
- * The buyer and the courier, writing to each other while it is on its way.
- *
- * `GET` and `POST /api/orders/track/{token}/messages`. The buyer's side: the
- * tracking code says which order, the browser or account that placed it says
- * who. Reading the thread marks the courier's lines as seen.
- */
-route.get('/orders/track/{token}/messages', async (request: any) => {
-  const result = await buyerThread(String(request.getParam('token') ?? ''), buyerOf(request, await signedInUserId(request)))
-
-  return result.ok
-    ? Response.json({ data: result.data }, { headers: privateNoStore })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
-})
-
-route.post('/orders/track/{token}/messages', async (request: any) => {
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const result = await sendBuyerMessage(String(request.getParam('token') ?? ''), buyerOf(request, await signedInUserId(request)), body?.body)
-
-  return result.ok
-    ? Response.json({ data: result.data }, { status: 201, headers: privateNoStore })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
-})
-
-/**
- * Photographs on an order.
- *
- * `POST /api/orders/track/{token}/photos` takes one file in the field `photo`
- * and a `kind`: `instruction` (the buyer shows the courier the door) or `dish`
- * (the buyer's picture of the food, once it has arrived). `DELETE
- * .../photos/{uuid}` takes one of the buyer's own back. See photos.ts for who
- * may add what, and when.
- */
-route.post('/orders/track/{token}/photos', async (request: any) => {
-  const upload = await uploadedPhoto(request)
-  const result = await addBuyerPhoto(String(request.getParam('token') ?? ''), buyerOf(request, await signedInUserId(request)), upload.kind, upload.bytes)
-
-  return result.ok
-    ? Response.json({ data: result.data }, { status: 201, headers: privateNoStore })
-    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateNoStore })
-})
-
-route.delete('/orders/track/{token}/photos/{uuid}', async (request: any) => {
-  const result = await removeBuyerPhoto(
-    String(request.getParam('token') ?? ''),
-    buyerOf(request, await signedInUserId(request)),
-    String(request.getParam('uuid') ?? ''),
-  )
-
-  return result.ok
-    ? Response.json({ data: result.data }, { headers: privateNoStore })
-    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateNoStore })
-})
-
-/** `POST /api/orders/track/{token}/guide-photo` - keep the courier's photograph to show the next courier the spot. */
-route.post('/orders/track/{token}/guide-photo', async (request: any) => {
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const result = await setGuidePhoto(String(request.getParam('token') ?? ''), buyerOf(request, await signedInUserId(request)), body?.save)
-
-  return result.ok
-    ? Response.json({ data: result.data }, { headers: privateNoStore })
-    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateNoStore })
-})
-
-/**
- * A photograph's bytes.
- *
- * `GET /api/orders/photos/{uuid}`. Private to the people the photograph is
- * for, and answered the same way for "not yours" and "no such photograph". A
- * dish under a published review is the one kind anybody may fetch and keep.
- */
-route.get('/orders/photos/{uuid}', async (request: any) => {
-  const viewer = await viewerOf(request)
-  const courier = await courierFor(viewer)
-  const photo = await readOrderPhoto(String(request.getParam('uuid') ?? ''), {
-    ...buyerOf(request, viewer?.id ?? null),
-    courierId: courier?.id ?? null,
-    merchant: can(viewer, 'business.board') ? viewer : null,
-    deliveryOrderId: Number(request.query?.delivery),
-  })
-
-  if (!photo.ok)
-    return Response.json({ message: t('order_errors.photo_missing') }, { status: 404, headers: privateNoStore })
-
-  return new Response(photo.bytes as unknown as BodyInit, {
-    headers: {
-      'Content-Type': photo.mime,
-      'Content-Length': String(photo.bytes.length),
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': photo.public ? 'public, max-age=86400' : 'private, no-store',
-    },
-  })
-})
-
-async function orderChangeBuyer(request: any) {
-  return { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-}
-
-route.get('/orders/track/{token}/adjustments', async (request: any) => {
-  const data = await listAdjustments(String(request.getParam('token') ?? ''), await orderChangeBuyer(request))
-  return data
-    ? Response.json({ data }, { headers: privateNoStore })
-    : Response.json({ message: t('order_changes.missing') }, { status: 404, headers: privateNoStore })
-})
-
-route.post('/orders/track/{token}/adjustments/quote', async (request: any) => {
-  const result = await quoteAdjustment(
-    String(request.getParam('token') ?? ''),
-    await orderChangeBuyer(request),
-    typeof request?.all === 'function' ? await request.all() : request?.body ?? {},
-  )
-  return result.ok
-    ? Response.json({ data: result.quote }, { headers: privateNoStore })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
-})
-
-route.post('/orders/track/{token}/adjustments', async (request: any) => {
-  const result = await requestAdjustment(
-    String(request.getParam('token') ?? ''),
-    await orderChangeBuyer(request),
-    typeof request?.all === 'function' ? await request.all() : request?.body ?? {},
-  )
-  return result.ok
-    ? Response.json({ data: { adjustment: result.adjustment, quote: result.quote } }, { status: 201, headers: privateNoStore })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
-})
-
-route.post('/orders/track/{token}/adjustments/{id}/pay', async (request: any) => {
-  const setup = await payAdjustment(String(request.getParam('token') ?? ''), await orderChangeBuyer(request), String(request.getParam('id') ?? ''))
-  return setup
-    ? Response.json({ data: setup }, { headers: privateNoStore })
-    : Response.json({ message: t('order_changes.missing') }, { status: 404, headers: privateNoStore })
-})
-
-/**
- * `POST .../adjustments/{id}/native` - the app pays for a change in the same
- * payment page as its orders, through a link signed for this change alone.
- */
-route.post('/orders/track/{token}/adjustments/{id}/native', async (request: any) => {
-  const result = await nativeAdjustmentGrant(String(request.getParam('token') ?? ''), await orderChangeBuyer(request), String(request.getParam('id') ?? ''))
-  if (!result)
-    return Response.json({ message: t('order_changes.missing') }, { status: 404, headers: privateNoStore })
-  if (result.state === 'complete')
-    return Response.json({ data: { state: 'complete' } }, { headers: privateNoStore })
-  const token = signNativePayment(result.grant)
-  return token
-    ? Response.json({ data: { state: 'payment', path: `/payment/native#${token}` } }, { headers: privateNoStore })
-    : Response.json({ message: t('order_changes.provider_unavailable') }, { status: 503, headers: privateNoStore })
-})
-
-route.post('/orders/track/{token}/adjustments/{id}/confirm', async (request: any) => {
-  const result = await confirmAdjustment(String(request.getParam('token') ?? ''), await orderChangeBuyer(request), String(request.getParam('id') ?? ''))
-  return result.ok
-    ? Response.json({ data: { ok: true } }, { headers: privateNoStore })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
-})
-
-route.get('/orders/track/{token}/route', async (request) => {
-  const result = await trackRoadRoute(String(request.getParam('token') ?? ''))
-  const headers = { 'Cache-Control': 'private, no-store' }
-  return result
-    ? Response.json({ data: result.route }, { headers })
-    : Response.json({ message: t('order_errors.tracking_missing') }, { status: 404, headers })
-  // Each leg's road line is computed once and shared (requestRoadRoute keeps
-  // it per leg); the limit bounds how hard one client can lean on the lookup.
-}).rateLimit(60, 'minute')
-
-route.get('/orders/tracking/events', async (request) => {
-  const token = request.header('x-tracking-code') ?? ''
-  const stream = await trackOrderChanges(token, request.signal)
-  return stream ?? Response.json({ message: t('order_errors.tracking_missing') }, {
-    status: 404, headers: { 'Cache-Control': 'private, no-store' },
-  })
-}).rateLimit(30, 'minute')
-
-/** A receipt QR opens the public review form without carrying the order token. */
-route.get('/orders/track/{token}/review-code', async (request: any) => {
-  const token = String(request?.getParam?.('token') ?? '')
-  const order = await trackOrder(token)
-
-  if (!order?.reviewPath)
-    return response.json({ message: t('order_errors.review_code_missing') }, 404)
-
-  const link = new URL(order.reviewPath, storefrontOrigin())
-  const svg = toSvg(link.href, { size: 176, margin: 2 })
-
-  return new Response(svg, {
-    headers: {
-      'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': 'private, no-store',
-    },
-  })
-})
-
-/**
  * Resolve a scanned table code.
  *
  * `GET /api/table-sessions/{token}`
@@ -631,20 +219,6 @@ route.get('/table-sessions/{token}', async (request: any) => {
 
   return Response.json({ data: { ...session, bill, testCheckout: dineBillingConfigured(), joinSecret } }, { headers })
 })
-
-/**
- * The secret that reaches a dine-in tab (see `Dine/tables.ts`): the native app
- * and an invite link send it as `X-Tab-Secret`, the web keeps it in an
- * httpOnly cookie set when the tab is opened or joined.
- */
-function tabSecretOf(request: any, tabId?: number): string {
-  const header = String(request?.headers?.get?.('x-tab-secret') ?? '').trim()
-  if (header)
-    return header
-  const cookies = String(request?.headers?.get?.('cookie') ?? '')
-  const match = new RegExp(`(?:^|;\\s*)${TAB_SECRET_COOKIE}=([^;]+)`).exec(cookies)
-  return match ? secretFromCookie(decodeURIComponent(match[1]!), tabId) : ''
-}
 
 function tabSecretCookieHeader(tabId: number, secret: string): string {
   const cookie = `${TAB_SECRET_COOKIE}=${encodeURIComponent(tabSecretCookie(tabId, secret))}; Path=/; Max-Age=43200; HttpOnly; SameSite=Lax`
@@ -938,17 +512,6 @@ route.post('/subscribe', async (request: any) => {
 
   return response.json({ data: { ok: true } })
 }).rateLimit(10, 'minute')
-
-/** `GET /api/orders/mine` - the buyer’s history. */
-route.get('/orders/mine', async (request: any) => {
-  const visitor = visitorOf(request)
-  const userId = await signedInUserId(request)
-  const [data, surplusReservations] = await Promise.all([
-    ordersForBuyer(visitor, userId),
-    surplusReservationsForBuyer(visitor, userId),
-  ])
-  return Response.json({ data, surplusReservations }, { headers: privateNoStore })
-})
 
 /**
  * Payment.

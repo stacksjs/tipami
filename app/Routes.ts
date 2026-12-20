@@ -16,6 +16,7 @@ export type { RouteDefinition, RouteRegistry } from '../storage/framework/defaul
 
 export default {
   api: 'api',
+  'orders': { path: 'orders', prefix: 'api' },
   'courier': { path: 'courier', prefix: 'api' },
   'merchant': { path: 'merchant', prefix: 'api' },
   'admin': { path: 'admin', prefix: 'api' },

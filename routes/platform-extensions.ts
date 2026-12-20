@@ -1,29 +1,19 @@
 import { response, route } from '@stacksjs/router'
 import { businessesFor, can, teamRoleCan } from '../app/Actions/Account/access'
 import { currentLocale, t } from '../app/Actions/Locale/translate'
-import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, nativeGroupCard, prepareGroupCard } from '../app/Actions/Order/group-split'
-import { sandboxKeys } from '../app/Actions/Payment/sandbox'
 import { detectVisitorLocation, locationCookieHeader, searchLocations } from '../app/Actions/Business/locations'
 import { LOCATION_COOKIE, REGIONS, buildCustomRegion, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
 import { buyerReservations, cancelTableReservation, createTableReservation, hydrateCartStores, mostBookedDineOut, reservationSlotsFor } from '../app/Actions/Dine/reservations'
 import { submitMenuPhotoReward } from '../app/Actions/Media/dish-photo-rewards'
-import { quickRateOrder } from '../app/Actions/Review/order-rating'
 import { publicFarmPlans } from '../app/Actions/Csa/membership'
 import { joinWaitlist, publicWaitlistStatus } from '../app/Actions/Dine/waitlist'
 import { activateMembershipPass, cancelMembershipPass, confirmMembershipCheckout } from '../app/Actions/Loyalty/membership-pass'
 import { buyerLoyaltyOverview, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview, sendReferralVerification } from '../app/Actions/Loyalty/rewards'
-import { linkBundleAddOnOrder } from '../app/Actions/Order/bundle'
 import { renderListOgCard, renderPersonOgCard, renderPlaceOgCard } from '../app/Actions/Media/og-card'
 import { readMediaPhoto, uploadReviewPhoto } from '../app/Actions/Media/photos'
 import { activeSurplusBags, reserveSurplusBag } from '../app/Actions/Business/surplus'
 import { getMarketplaceConfig } from '../app/Actions/Config/marketplace'
 import { registerPushDevice, unregisterPushDevice } from '../app/Actions/Notify/dispatch'
-import { placePaidGroupOrder } from '../app/Actions/Order/place'
-import { listOrderIssues, reportOrderIssue } from '../app/Actions/Order/issues'
-import { buyerKitchenThread, sendBuyerKitchenMessage } from '../app/Actions/Order/merchant-messages'
-import { buildReorderCart, recentReorderShortcuts } from '../app/Actions/Order/reorder'
-import { respondToSubstitution } from '../app/Actions/Order/substitutions'
-import { prepareNativePaymentSheet } from '../app/Actions/Payment/native-wallet'
 import { flagReview } from '../app/Actions/Review/moderation'
 import { addBusinessToList, cloneCuratedList, createCuratedList, deleteCuratedList, followTaster, followedTasterRecommendations, publicCuratedList, publicListsFeaturingBusiness, removeBusinessFromList, unfollowTaster, updateCuratedList, userCuratedLists } from '../app/Actions/Social/lists'
 import { recentActivity } from '../app/Actions/Social/activity'
@@ -86,93 +76,6 @@ export function registerPlatformExtensionRoutes(): void {
       return response.json({ message: res.reason }, 422)
     return response.json({ data: { ok: true } })
   }).rateLimit(20, 'minute')
-
-  // ── 1-Tap Reorder & Native PaymentSheet ──
-  route.get('/orders/reorder-shortcuts', async (request: any) => {
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    return response.json({ data: await recentReorderShortcuts(buyer) })
-  })
-
-  route.post('/orders/{id}/reorder', async (request: any) => {
-    const orderId = Number(request?.getParam?.('id') ?? 0)
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const res = await buildReorderCart(orderId, buyer)
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return response.json({ data: res })
-  })
-
-  route.post('/orders/{id}/native-sheet', async (request: any) => {
-    const orderId = Number(request?.getParam?.('id') ?? 0)
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const res = await prepareNativePaymentSheet(orderId, buyer)
-    const headers = { 'Cache-Control': 'private, no-store' }
-    if (!res.ok)
-      return Response.json({ message: res.reason }, { status: res.status, headers })
-    return Response.json({ data: res.sheet }, { headers })
-  })
-
-  // ── Self-Serve Partial Refunds & Issue Resolution ──
-  route.get('/orders/{token}/issues', async (request: any) => {
-    const token = String(request?.getParam?.('token') ?? '')
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const res = await listOrderIssues(token, buyer)
-    const headers = { 'Cache-Control': 'private, no-store' }
-    if (!res.ok)
-      return Response.json({ message: res.reason }, { status: res.status, headers })
-    return Response.json({
-      data: res.issues,
-      canReport: res.canReport,
-      reportableItems: res.reportableItems,
-      reorderOrderId: res.reorderOrderId,
-    }, { headers })
-  })
-
-  route.post('/orders/{token}/issues', async (request: any) => {
-    const token = String(request?.getParam?.('token') ?? '')
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const body = await readJsonBody(request)
-    const res = await reportOrderIssue(token, buyer, {
-      category: body.category,
-      affectedItems: Array.isArray(body.affectedItems) ? body.affectedItems : undefined,
-      description: body.description ? String(body.description) : undefined,
-      photoUuid: body.photoUuid ? String(body.photoUuid) : null,
-      preferCredit: Boolean(body.preferCredit),
-    })
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return response.json({ data: res.issue }, 201)
-  })
-
-  route.post('/orders/{token}/substitutions/{uuid}/respond', async (request: any) => {
-    const token = String(request?.getParam?.('token') ?? '')
-    const uuid = String(request?.getParam?.('uuid') ?? '')
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const body = await readJsonBody(request)
-    const res = await respondToSubstitution(token, buyer, uuid, Boolean(body.accept))
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return response.json({ data: res })
-  })
-
-  route.get('/orders/{token}/kitchen-messages', async (request: any) => {
-    const token = String(request?.getParam?.('token') ?? '')
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const res = await buyerKitchenThread(token, buyer)
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return response.json({ data: res.data })
-  })
-
-  route.post('/orders/{token}/kitchen-messages', async (request: any) => {
-    const token = String(request?.getParam?.('token') ?? '')
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const body = await readJsonBody(request)
-    const res = await sendBuyerKitchenMessage(token, buyer, body.body)
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return response.json({ data: res.data })
-  })
 
   route.post('/reviews/{id}/photos', async (request: any) => {
     const reviewId = Number(request?.getParam?.('id') ?? 0)
@@ -637,80 +540,6 @@ export function registerPlatformExtensionRoutes(): void {
     return response.json({ data: res.entry }, 201)
   }).rateLimit(10, 'hour')
 
-  // ── Split-Pay Group Delivery ──
-  route.post('/groups/{code}/split', async (request: any) => {
-    const code = String(request?.getParam?.('code') ?? '')
-    const host = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const body = await readJsonBody(request)
-    const res = await enableGroupSplitPay(code, host, body)
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return response.json({ data: res.summary })
-  })
-
-  route.get('/groups/{code}/split', async (request: any) => {
-    const code = String(request?.getParam?.('code') ?? '')
-    const host = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const summary = await groupSplitSummary(code, host)
-    const headers = { 'Cache-Control': 'private, no-store' }
-    return summary
-      ? Response.json({ data: summary }, { headers })
-      : Response.json({ message: 'Group order not found.' }, { status: 404, headers })
-  })
-
-  route.get('/groups/{code}/split/mine', async (request: any) => {
-    const code = String(request?.getParam?.('code') ?? '')
-    const viewer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const result = await myGroupCheckout(code, viewer)
-    const headers = { 'Cache-Control': 'private, no-store' }
-    return result.ok
-      ? Response.json({ data: result.data }, { headers })
-      : Response.json({ message: result.reason }, { status: result.status, headers })
-  })
-
-  route.post('/groups/{code}/split/{uuid}/native', async (request: any) => {
-    const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const { status, ...result } = await nativeGroupCard(String(request.getParam('code')), String(request.getParam('uuid')), actor)
-    return Response.json(result, { status, headers: { 'Cache-Control': 'private, no-store' } })
-  }).rateLimit(20, 'minute')
-
-  route.post('/groups/{code}/split/{uuid}/card', async (request: any) => {
-    const code = String(request.getParam('code'))
-    const uuid = String(request.getParam('uuid'))
-    const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const body = await readJsonBody(request)
-    const headers = { 'Cache-Control': 'private, no-store' }
-    const card = await prepareGroupCard(code, uuid, actor, undefined, body?.cancel === true ? 'cancel' : body?.verify === true ? 'verify' : 'resume')
-    if (!card.ok)
-      return Response.json({ message: card.reason }, { status: card.status, headers })
-    if (card.state !== 'ready' || body?.verify === true)
-      return Response.json({ data: { configured: false, paid: card.state === 'paid', processing: card.state === 'processing', canceled: card.state === 'canceled' } }, { headers })
-    const keys = sandboxKeys()
-    if ('reason' in keys)
-      return Response.json({ message: keys.reason }, { status: 503, headers })
-    return Response.json({ data: { configured: true, publishableKey: keys.publishable, clientSecret: card.clientSecret } }, { headers })
-  }).rateLimit(20, 'minute')
-
-  route.post('/groups/{code}/split/place', async (request: any) => {
-    const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const result = await placePaidGroupOrder(String(request.getParam('code')), actor)
-    const headers = { 'Cache-Control': 'private, no-store' }
-    return result.ok
-      ? Response.json({ data: { trackingToken: result.trackingToken } }, { headers })
-      : Response.json({ message: result.reason }, { status: 409, headers })
-  }).rateLimit(10, 'minute')
-
-  route.post('/groups/{code}/split/{uuid}/paid', async (request: any) => {
-    const code = String(request?.getParam?.('code') ?? '')
-    const uuid = String(request?.getParam?.('uuid') ?? '')
-    const body = await readJsonBody(request)
-    const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const res = await markGroupSharePaid(code, uuid, body.paymentIntentId ? String(body.paymentIntentId) : undefined, actor)
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return Response.json({ data: { paid: true } }, { headers: { 'Cache-Control': 'private, no-store' } })
-  }).rateLimit(20, 'minute')
-
   route.get('/loyalty', async (request: any) => {
     const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
     const currency = String(request?.query?.currency ?? 'usd')
@@ -792,16 +621,6 @@ export function registerPlatformExtensionRoutes(): void {
       ? Response.json({ data: res }, { headers: privateNoStore })
       : Response.json({ message: res.reason }, { status: res.status, headers: privateNoStore })
   }).rateLimit(15, 'minute')
-
-  route.post('/orders/{id}/bundle', async (request: any) => {
-    const parentOrderId = Number(request?.getParam?.('id') ?? 0)
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const body = await readJsonBody(request)
-    const res = await linkBundleAddOnOrder(parentOrderId, Number(body.addOnOrderId ?? 0), buyer)
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return response.json({ data: res })
-  })
 
   // ── Public Farm Boxes, Place Curated Lists, and Partner Onboarding Inquiries ──
   route.get('/businesses/{slug}/lists', async (request: any) => {
@@ -947,17 +766,6 @@ export function registerPlatformExtensionRoutes(): void {
     const raw = String(query.get('slugs') ?? '')
     const slugs = raw.split(',').map(s => s.trim()).filter(Boolean)
     return Response.json({ data: await hydrateCartStores(slugs) }, { headers: { 'Cache-Control': 'no-store' } })
-  })
-
-  // ── Inline Quick 5-Star Order Rating ──
-  route.post('/orders/{id}/quick-rate', async (request: any) => {
-    const orderId = Number(request?.getParam?.('id') ?? 0)
-    const body = await readJsonBody(request)
-    const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-    const res = await quickRateOrder(orderId, buyer, Number(body.stars))
-    if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
-    return Response.json({ data: res }, { headers: { 'Cache-Control': 'private, no-store' } })
   })
 
   // ── Menu Dish Photo Cashback Reward Submission ──
