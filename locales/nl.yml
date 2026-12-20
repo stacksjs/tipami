@@ -3668,3 +3668,10 @@ claim_review:
 
 demo_scope:
   refused: "De demo-operator kan alleen werken met de eigen plekken, bestellingen, koeriers en claims van de demo, en met geen echt geld. Hiervoor is een beheerder nodig."
+
+courier_ping:
+  not_a_position: "Dat is geen positie."
+  out_of_range: "Die positie valt buiten het ondersteunde gebied."
+  too_vague: "Te onnauwkeurig om te plaatsen. Opgeslagen posities moeten iets betekenen."
+  invalid_time: "Die positie heeft een geldig opnametijdstip nodig."
+  off_shift: "Je bent niet in dienst, dus je positie wordt niet opgeslagen."

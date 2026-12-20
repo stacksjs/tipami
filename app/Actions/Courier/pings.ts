@@ -11,6 +11,31 @@ const TELEPORT_MIN_DISTANCE_METERS = 150
 // Only a recent fix can move the courier on the live map or change a stop.
 export const livePositionMaxAge = 120_000
 
+/**
+ * How many days of courier positions are kept.
+ *
+ * A courier's movements are personal data, needed for a delivery and for a
+ * while after it (a disputed drop, a late complaint), not indefinitely. The
+ * housekeeping sweep deletes older fixes. `COURIER_PING_RETENTION_DAYS`
+ * overrides the 30-day default, between 1 and 365.
+ */
+export function courierPingRetentionDays(): number {
+  const configured = Number(process.env.COURIER_PING_RETENTION_DAYS)
+  return Number.isFinite(configured) && configured >= 1 ? Math.min(365, Math.floor(configured)) : 30
+}
+
+/** Delete position fixes older than the retention period, a bounded batch at a time. */
+export async function pruneCourierPings(now = new Date(), batchSize = 5000): Promise<number> {
+  const cutoff = new Date(now.getTime() - courierPingRetentionDays() * 86_400_000).toISOString()
+  const deleted = await db.unsafe(`
+    DELETE FROM courier_pings WHERE id IN (
+      SELECT id FROM courier_pings WHERE recorded_at < ? ORDER BY recorded_at LIMIT ?
+    )
+    RETURNING id
+  `, [cutoff, batchSize]).execute() as unknown[]
+  return deleted.length
+}
+
 export interface PingInput {
   latitude: number
   longitude: number
@@ -23,13 +48,21 @@ export interface PingInput {
 
 type Position = Omit<PingInput, 'recordedAt'> & { recordedAt: string }
 
-export async function recordPing(courierId: number, input: PingInput): Promise<{ ok: boolean, reason?: string }> {
+/**
+ * Why a fix was not stored, as a code a client can act on. The routes
+ * translate each into `courier_ping.<code>` for a person to read.
+ */
+export type PingRefusal = 'not_a_position' | 'out_of_range' | 'too_vague' | 'invalid_time' | 'off_shift'
+
+export async function recordPing(courierId: number, input: PingInput): Promise<{ ok: true } | { ok: false, code: PingRefusal }> {
   const now = Date.now()
   const position = parsePosition(input, now, false)
   if (typeof position === 'string')
-    return { ok: false, reason: position }
+    return { ok: false, code: position }
 
-  await recordPositions(courierId, [position], now)
+  const { storedTimes, offShift } = await recordPositions(courierId, [position], now)
+  if (offShift && !storedTimes.has(position.recordedAt))
+    return { ok: false, code: 'off_shift' }
   return { ok: true }
 }
 
@@ -40,28 +73,32 @@ export async function recordBatch(courierId: number, positions: PingInput[]): Pr
   if (!valid.length)
     return { ok: true, accepted: 0, rejected: positions.length }
 
-  const storedTimes = await recordPositions(courierId, valid, now)
+  const { storedTimes } = await recordPositions(courierId, valid, now)
   // A retry of an already stored timestamp is acknowledged like the original.
   const accepted = valid.filter(position => storedTimes.has(position.recordedAt)).length
   return { ok: true, accepted, rejected: positions.length - accepted }
 }
 
-async function recordPositions(courierId: number, positions: Position[], now: number): Promise<Set<string>> {
+async function recordPositions(courierId: number, positions: Position[], now: number): Promise<{ storedTimes: Set<string>, offShift: boolean }> {
   const distinct = new Map(positions.map(position => [position.recordedAt, position]))
   const ordered = [...distinct.values()].sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
   const latest = ordered.at(-1)!
 
-  const { stopId, storedTimes } = await db.transaction(async () => {
+  const { stopId, storedTimes, offShift } = await db.transaction(async () => {
     const courier = await db.selectFrom('couriers').where('id', '=', courierId)
-      .select(['last_ping_at', 'latitude', 'longitude', 'vehicle_type']).executeTakeFirstOrThrow() as {
+      .select(['last_ping_at', 'latitude', 'longitude', 'vehicle_type', 'status']).executeTakeFirstOrThrow() as {
         last_ping_at?: string | null
         latitude?: number | null
         longitude?: number | null
         vehicle_type?: string | null
+        status?: string | null
       }
+    // Off shift, a courier is not being tracked: only a fix taken during one
+    // of their routes (a late replay of a run they were on) is kept.
+    const offShift = courier.status === 'offline'
     const routes = await db.unsafe(`
       SELECT id, started_at, completed_at, status FROM delivery_routes
-      WHERE courier_id = ? AND (status = 'active' OR (started_at <= ? AND completed_at >= ?))
+      WHERE courier_id = ? AND (status = 'active' OR (julianday(started_at) <= julianday(?) AND julianday(completed_at) >= julianday(?)))
       ORDER BY id DESC
     `, [courierId, latest.recordedAt, ordered[0]!.recordedAt]).execute() as Array<{
       id: number, started_at: string | null, completed_at: string | null, status: string
@@ -83,6 +120,16 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
         continue
 
       const time = Date.parse(position.recordedAt)
+      // The route this fix was taken on, if any: one started by then and not
+      // finished before it.
+      const route = routes.find((route) => {
+        const started = parseSqlDateTime(route.started_at)?.valueOf()
+        const completed = parseSqlDateTime(route.completed_at)?.valueOf()
+        return started !== undefined && time >= started && (route.status === 'active' || (completed !== undefined && time <= completed))
+      })
+      if (offShift && !route)
+        continue
+
       // Reject physically impossible GPS jumps / spoofing spikes.
       if (prevLat !== null && prevLng !== null && prevTime !== null && time > prevTime) {
         const dist = distanceInMeters({ latitude: prevLat, longitude: prevLng }, { latitude: position.latitude, longitude: position.longitude })
@@ -112,49 +159,55 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
       }
       else {
         // A replay can arrive after handoff or after another route starts.
-        const route = routes.find(route => route.started_at && position.recordedAt >= route.started_at
-          && (route.status === 'active' || (route.completed_at && position.recordedAt <= route.completed_at)))
         await storeHistory(courierId, position, route?.id ?? null)
       }
       storedTimes.add(position.recordedAt)
     }
 
-    return { stopId: changedStop, storedTimes }
+    return { stopId: changedStop, storedTimes, offShift }
   }, sqliteWriteOptions())
 
   await publishTrackingChangeForStop(stopId)
-  return storedTimes
+  return { storedTimes, offShift }
 }
 
+/** Store one past fix; a moment already stored for this courier is left as it is. */
 async function storeHistory(courierId: number, position: Position, routeId: number | null): Promise<void> {
-  await db.insertInto('courier_pings').values({
-    uuid: crypto.randomUUID(),
-    courier_id: courierId,
-    delivery_route_id: routeId,
-    latitude: position.latitude,
-    longitude: position.longitude,
-    accuracy: position.accuracy,
-    speed: position.speed,
-    heading: position.heading,
-    recorded_at: position.recordedAt,
-  }).execute()
+  const now = new Date().toISOString()
+  await db.unsafe(`
+    INSERT INTO courier_pings (uuid, courier_id, delivery_route_id, latitude, longitude, accuracy, speed, heading, recorded_at, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (courier_id, recorded_at) DO NOTHING
+  `, [
+    crypto.randomUUID(),
+    courierId,
+    routeId,
+    position.latitude,
+    position.longitude,
+    position.accuracy ?? null,
+    position.speed ?? null,
+    position.heading ?? null,
+    position.recordedAt,
+    now,
+    now,
+  ]).execute()
 }
 
-function parsePosition(input: PingInput | null, now: number, timestampRequired: boolean): Position | string {
+function parsePosition(input: PingInput | null, now: number, timestampRequired: boolean): Position | PingRefusal {
   const { latitude, longitude, accuracy = 25, speed = 0, heading } = input ?? {}
   const time = input?.recordedAt ?? (timestampRequired ? NaN : now)
 
   if (typeof latitude !== 'number' || typeof longitude !== 'number' || !Number.isFinite(latitude) || !Number.isFinite(longitude))
-    return 'That is not a position.'
+    return 'not_a_position'
 
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || (latitude === 0 && longitude === 0))
-    return 'That position is outside the supported range.'
+    return 'out_of_range'
 
   if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 250)
-    return 'Too vague to place. Stored positions have to mean something.'
+    return 'too_vague'
 
   if (!Number.isSafeInteger(time) || time < 1 || time > now + 30_000)
-    return 'That position needs a valid recording time.'
+    return 'invalid_time'
 
   return {
     latitude,

@@ -182,6 +182,8 @@ export default {
       '1797760411970-dedupe-review-votes.sql',
       // Indexes on julianday(created_at) and friends: expressions, which a model cannot declare.
       '1797760411982-create-time-ordered-indexes.sql',
+      // Removes duplicate courier fixes so the unique index after it can be built: data, which no model describes.
+      '1797760411983-dedupe-courier-pings.sql',
     ],
     /**
      * Prompt for confirmation before `buddy migrate` applies changes.

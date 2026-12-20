@@ -257,6 +257,7 @@ describe('audit improvements regression suite', () => {
       expiredGroupOrders: 1,
       expiredSurplusReservations: 1,
       expiredMembershipPasses: 1,
+      prunedCourierPings: 0,
     })
   })
 

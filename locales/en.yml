@@ -3670,3 +3670,10 @@ claim_review:
 
 demo_scope:
   refused: "The demo operator can act only on the demo's own places, orders, couriers and claims, and on no real money. This one needs an administrator."
+
+courier_ping:
+  not_a_position: "That is not a position."
+  out_of_range: "That position is outside the supported range."
+  too_vague: "Too vague to place. Stored positions have to mean something."
+  invalid_time: "That position needs a valid recording time."
+  off_shift: "You are off shift, so your position is not recorded."

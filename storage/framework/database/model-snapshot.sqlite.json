@@ -4763,9 +4763,16 @@
             "type": "unique"
           },
           {
-            "name": "courier_pings_courier_recorded_index",
+            "name": "courier_pings_courier_recorded_at_unique",
             "columns": [
               "courier_id",
+              "recorded_at"
+            ],
+            "type": "unique"
+          },
+          {
+            "name": "courier_pings_recorded_at_index",
+            "columns": [
               "recorded_at"
             ],
             "type": "index"
@@ -23960,7 +23967,7 @@
       }
     ]
   },
-  "hash": "e4d8070ab606616f9ee3ac9b167483d0442da7cb9315ac67480d3d458c61c23e",
+  "hash": "a73c0412e78b38c58fb5f43fa83a3fd70bfe7cf6f7a9196cfc38b4808e31d8b9",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T15:26:41.295Z"
+  "updatedAt": "2026-12-20T15:44:31.326Z"
 }

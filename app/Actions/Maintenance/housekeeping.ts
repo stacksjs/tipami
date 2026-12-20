@@ -1,11 +1,13 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { holdWindowPassed } from '../Business/surplus-schedule'
+import { pruneCourierPings } from '../Courier/pings'
 
 export interface HousekeepingSummary {
   waitlistNoShows: number
   expiredGroupOrders: number
   expiredSurplusReservations: number
   expiredMembershipPasses: number
+  prunedCourierPings: number
 }
 
 /**
@@ -14,13 +16,16 @@ export interface HousekeepingSummary {
  * 2. Cancel abandoned open and locked group orders after a day or at the scheduled preparation cutoff.
  * 3. Expire uncollected surplus bag reservations whose pickup window is over.
  * 4. Mark active membership passes whose `current_period_end` has elapsed as `expired`.
+ * 5. Delete courier position fixes older than the retention period
+ *    (`courierPingRetentionDays`), in its own transaction so a large backlog
+ *    does not hold the write lock the rest of the sweep needs.
  */
 export async function runMarketplaceHousekeeping(now = new Date()): Promise<HousekeepingSummary> {
   const nowIso = now.toISOString()
   const waitlistCutoff = new Date(now.getTime() - 10 * 60 * 1000).toISOString()
   const dayCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()
 
-  return await db.transaction(async () => {
+  const summary = await db.transaction(async () => {
     const waitlistRows = await db.unsafe(`
       SELECT id FROM waitlist_entries
       WHERE status = 'notified'
@@ -110,4 +115,8 @@ export async function runMarketplaceHousekeeping(now = new Date()): Promise<Hous
       expiredMembershipPasses: passRows.length,
     }
   }, sqliteWriteOptions())
+
+  const prunedCourierPings = await db.transaction(() => pruneCourierPings(now), sqliteWriteOptions())
+
+  return { ...summary, prunedCourierPings }
 }

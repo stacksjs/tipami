@@ -2857,7 +2857,7 @@ route.post('/courier/{id}/ping', async (request: any) => {
   })
 
   if (!result.ok)
-    return response.json({ message: result.reason }, 422)
+    return response.json({ message: t(`courier_ping.${result.code}`), code: result.code }, 422)
 
   return response.json({ data: { ok: true } })
 }).rateLimit(120, 'minute')

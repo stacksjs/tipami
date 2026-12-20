@@ -3668,3 +3668,10 @@ claim_review:
 
 demo_scope:
   refused: "Der Demo-Operator darf nur mit den eigenen Orten, Bestellungen, Kurieren und Anträgen der Demo arbeiten, und mit keinem echten Geld. Hierfür braucht es eine Administratorin oder einen Administrator."
+
+courier_ping:
+  not_a_position: "Das ist keine Position."
+  out_of_range: "Diese Position liegt außerhalb des unterstützten Bereichs."
+  too_vague: "Zu ungenau, um sie zu verorten. Gespeicherte Positionen müssen etwas aussagen."
+  invalid_time: "Diese Position braucht eine gültige Aufnahmezeit."
+  off_shift: "Du bist nicht im Dienst, deshalb wird deine Position nicht gespeichert."

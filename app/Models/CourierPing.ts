@@ -3,7 +3,10 @@
  *
  * Copied from the framework for the same reason as Courier: the app's
  * scaffolded defaults tree predates the rename. Courier writes are scoped
- * by the app's authenticated position endpoints.
+ * by the app's authenticated position endpoints. Kept in step with the
+ * framework's default on what matters for privacy: the GDPR trait and the
+ * personal coordinates, one row per fix, and a bounded history (the
+ * housekeeping sweep prunes fixes older than `courierPingRetentionDays`).
  */
 
 import { defineModel } from '@stacksjs/orm'
@@ -29,6 +32,8 @@ export default defineModel({
   autoIncrement: true,
 
   traits: {
+    // A courier's movements are theirs: exported and erased with them.
+    gdpr: { subject: { via: 'Courier' }, erasure: 'delete', basis: 'contract', purpose: 'Courier location history' },
     useUuid: true,
     useTimestamps: true,
     useSeeder: { count: 0 },
@@ -36,10 +41,18 @@ export default defineModel({
 
   belongsTo: ['Courier', 'DeliveryRoute'],
 
-  indexes: [{ name: 'courier_pings_courier_recorded_index', columns: ['courier_id', 'recorded_at'] }],
+  // One row per fix: a phone that resends a batch after a dropped response
+  // must not store the same moment twice. The dedupe before it is
+  // `1797760411983-dedupe-courier-pings.sql`.
+  indexes: [
+    { name: 'courier_pings_courier_recorded_at_unique', columns: ['courier_id', 'recorded_at'], unique: true },
+    // The retention sweep deletes by age across all couriers.
+    { name: 'courier_pings_recorded_at_index', columns: ['recorded_at'] },
+  ],
 
   attributes: {
     latitude: {
+      personal: true,
       order: 1,
       required: true,
       fillable: true,
@@ -54,6 +67,7 @@ export default defineModel({
     },
 
     longitude: {
+      personal: true,
       order: 2,
       required: true,
       fillable: true,
