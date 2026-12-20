@@ -42,7 +42,8 @@ cp .env.example .env
 ./buddy dev
 ```
 
-Requires Bun >= 1.3.0 and SQLite >= 3.47.2.
+Requires Bun 1.4.5, the version `.bun-version` pins for CI and deploys, and
+SQLite >= 3.47.2.
 
 On Windows, use Git Bash with Pantry >= 0.11.231 and Bun available on PATH.
 Run these commands from a new checkout:
@@ -105,6 +106,43 @@ Supply Apple's Sign in with Apple `.p8` key contents as `APPLE_PRIVATE_KEY`.
 The GitHub deployment verifies which providers the account advertises and
 checks each configured provider's redirect before reporting success.
 
+## Testing
+
+```bash
+./buddy test                          # unit tests (tests/unit), as CI runs them
+./buddy test tests/unit/payment.test.ts # one file
+bun run test:coverage                 # the suite with line coverage, checked against tests/coverage-baseline.json
+./buddy typecheck                     # TypeScript for app/, config/, resources/ and routes/
+bun run typecheck:views               # the STX templates
+./buddy lint                          # Pickier; ./buddy lint:fix applies the fixes
+```
+
+CI (`.github/workflows/ci.yml`) runs lint, the typechecks and the unit suite
+with coverage on every push and pull request. The coverage step holds each file
+under `app/Actions/Payment`, `Order` and `Money` to its recorded share of
+covered lines; `bun run test:coverage --update` records a new baseline.
+
+The acceptance journeys in `tests/acceptance/` drive a real browser or device
+against a seeded local server. They are scripts, not `bun test` files: each
+workflow migrates and seeds a SQLite database, starts the API and storefront
+with `scripts/acceptance-stack.sh`, and runs them one by one.
+
+| Journeys | Where they run |
+| --- | --- |
+| `storefront-*`, `merchant-*`, Marketplace dashboard | `ci.yml`, after the unit suite |
+| `ios-*` in the simulator, `android-*` in the emulator | `mobile-build.yml`, when mobile code changes |
+| Hosted Stripe sandbox payments | `ios-hosted-payment.yml`, `group-share-sandbox.yml` and `mobile-build.yml`, started by hand |
+
+To run a storefront journey locally the way CI does:
+
+```bash
+export APP_URL=http://127.0.0.1:17247 PORT_API=17248
+./buddy migrate && ./buddy seed:demo
+scripts/acceptance-stack.sh start --logs /tmp/tipami-stack --web 17247 --ready "$APP_URL/api/businesses?partners_only=1"
+bun tests/acceptance/storefront-pickup.ts "$APP_URL"
+scripts/acceptance-stack.sh stop --logs /tmp/tipami-stack
+```
+
 ## Deploying
 
 A push to `main` runs CI, and when every check passes CI hands the tested
@@ -150,7 +188,11 @@ output directory. Android push uses the Firebase file set in
 Directory listings come from regional OpenStreetMap snapshots and a curated
 seed informed by OpenStreetMap and Foursquare Open Source Places. The planned
 Foursquare cross-check is tracked in [issue #18](https://github.com/stacksjs/tipami/issues/18).
-Map tiles are served by OpenStreetMap. Checkout confirms delivery points against the [Los Angeles
+Map tiles are OpenStreetMap data in [OpenFreeMap](https://openfreemap.org/)'s
+vector tiles, served by Tipami itself at `/tiles/{z}/{x}/{y}`
+(`app/Actions/Tiles/serve.ts`): zoom 0 to 13 from the bundled `public/tiles/`,
+zoom 14 from a server-side cache filled by byte-range reads of OpenFreeMap's
+planet archive, so browsers never request tiles from a third party. Checkout confirms delivery points against the [Los Angeles
 County Countywide Address Management System](https://cams-lacounty.hub.arcgis.com/),
 the Ventura County rooftop extract of the [USDOT National Address Database](https://www.transportation.gov/gis/national-address-database),
 and [Geobasis NRW Gebäudereferenzen](https://ogc-api.nrw.de/gebref/v1/).
