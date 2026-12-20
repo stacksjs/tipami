@@ -48,7 +48,7 @@ export type { NativeSocialHost, NativeSessionAnswer, NativeSocialResult, NativeH
 export { readTabSecret, saveTabSecret, tabSecretHeaders } from '../../../resources/functions/native-tab'
 export { nativeUi } from '../../../resources/functions/native-ui'
 export { newChangeSheet, orderChangeHandlers } from '../../../resources/functions/order-changes'
-export type { OrderChangeSignals } from '../../../resources/functions/order-changes'
+export type { OrderChangeSignals, DishConfig } from '../../../resources/functions/order-changes'
 export { placeFacts, popularDishIds, ratingBars, reviewComposerState, shownReviews, REVIEW_SORTS, REVIEW_FLAG_REASONS } from '../../../resources/functions/place-details'
 export type { PlaceFactInput, PlaceFact, ReviewSort, ReviewStats, ReviewComposerState } from '../../../resources/functions/place-details'
 export { placeMap, placeHandlers } from '../../../resources/functions/place-page'
