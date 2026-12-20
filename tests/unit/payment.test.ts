@@ -12,7 +12,7 @@ import { captureOrderWalletCredit, reserveOrderWalletCredit, walletCreditBalance
 import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
 import { recordPayout, statementFor } from '../../app/Actions/Money/statements'
 import { ordersForBuyer } from '../../app/Actions/Order/api'
-import { recordOrderCancellation, retryCancellationPayment } from '../../app/Actions/Order/cancel'
+import { cancellationPayments, recordOrderCancellation, retryCancellationPayment } from '../../app/Actions/Order/cancel'
 import { listOrderIssues, openAdminOrderIssues } from '../../app/Actions/Order/issues'
 import { reconcileOrderIssueRefund, recordSupportRefundFailure } from '../../app/Actions/Order/issue-refund'
 import type { IssueRefundProvider } from '../../app/Actions/Order/issue-refund'
@@ -515,9 +515,15 @@ describe('recording the buyer’s sandbox payment', () => {
     refunds[1]!.status = 'failed'
     refunds[1]!.failure_reason = 'insufficient_funds'
     await reconcileOrderCancellation(cancellationId, 2, load)
-    assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'review' })
+    assertDatabaseHas('delivery_cancellations', {
+      id: cancellationId, payment_state: 'review', review_reason: 'provider_refused', review_detail: 'refund_failed: insufficient_funds',
+    })
+    expect((await cancellationPayments()).find(check => check.id === cancellationId)).toMatchObject({
+      paymentState: 'review', reviewReason: 'provider_refused', reviewDetail: 'refund_failed: insufficient_funds',
+    })
     expect(requests).toHaveLength(1)
     expect(await retryDeliveryCancellationPayment(stopId)).toBe(true)
+    assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'pending', review_reason: null, review_detail: null })
     await reconcileOrderCancellation(cancellationId, 0, load)
     expect(requests).toEqual([{ amount: 1280, failed: [] }, { amount: 1280, failed: ['re_1'] }])
 
@@ -1161,7 +1167,10 @@ describe('Stripe destination checkout', () => {
     expect(await reconcileWalletTransfer(orderId, async () => provider, () => now)).toBe('awaiting_confirmation')
     expect(transfers[0]?.transfer_group).toBe(group)
     expect(await reconcileWalletTransfer(orderId, async () => provider, () => now + 400)).toBe('review')
-    assertDatabaseHas('order_connect_payments', { order_id: orderId, stripe_transfer_id: null, transfer_state: 'review' })
+    assertDatabaseHas('order_connect_payments', {
+      order_id: orderId, stripe_transfer_id: null, transfer_state: 'review', transfer_review_reason: 'records_mismatch', transfer_review_detail: null,
+    })
+    expect((await pendingWalletTransfers()).find(transfer => transfer.orderId === orderId)).toMatchObject({ state: 'review', reviewReason: 'records_mismatch', reviewDetail: null })
 
     recipientCurrency = 'eur'
     expect(await reconcileWalletTransfer(orderId, async () => provider, () => now + 500)).toBe('settled')
@@ -1194,10 +1203,21 @@ describe('Stripe destination checkout', () => {
       expect(await reconcileWalletTransfer(orderId, async () => provider, () => now)).toBe('awaiting_confirmation')
       expect(warn).toHaveBeenCalledTimes(1)
       expect(warn.mock.calls[0]?.[1]).toMatchObject({ orderId, permanent: false, statusCode: 503 })
+      // A transient failure keeps Stripe's words for a review that may follow, without a reason yet.
+      expect(await orderConnectPayment(orderId)).toMatchObject({ transfer_review_reason: null })
+      expect(String((await orderConnectPayment(orderId))?.transfer_review_detail)).toContain('temporarily unavailable')
 
       failure = refused
       expect(await reconcileWalletTransfer(orderId, async () => provider, () => now + 60)).toBe('review')
-      assertDatabaseHas('order_connect_payments', { order_id: orderId, stripe_transfer_id: null, transfer_state: 'review' })
+      assertDatabaseHas('order_connect_payments', { order_id: orderId, stripe_transfer_id: null, transfer_state: 'review', transfer_review_reason: 'provider_refused' })
+      const queued = (await pendingWalletTransfers()).find(transfer => transfer.orderId === orderId)
+      expect(queued).toMatchObject({ state: 'review', reviewReason: 'provider_refused' })
+      expect(queued?.reviewDetail).toStartWith('secret_key_required: ')
+      expect(queued?.reviewDetail).toContain('required permissions')
+
+      // An operator's recheck clears the reason: it belongs to the review it explained.
+      expect(await recheckWalletTransfer(orderId)).toBe(true)
+      assertDatabaseHas('order_connect_payments', { order_id: orderId, transfer_state: 'awaiting_confirmation', transfer_review_reason: null, transfer_review_detail: null })
       expect(error).toHaveBeenCalledTimes(1)
       expect(error.mock.calls[0]?.[2]).toMatchObject({ orderId, permanent: true, code: 'secret_key_required', statusCode: 403 })
       expect(String((error.mock.calls[0]?.[2] as { reason: string }).reason)).toContain('required permissions')
@@ -1738,12 +1758,15 @@ describe('Stripe destination checkout', () => {
     expect((await deliver({ payment_intent: 'pi_otherorder' })).status).toBe(200)
     expect((await deliver({ amount: 401 })).status).toBe(200)
     assertDatabaseHas('order_issues', { id: issueId, status: 'refunded' })
-    expect((await deliver()).status).toBe(200)
+    expect((await deliver({ failure_reason: 'lost_or_stolen_card' })).status).toBe(200)
     expect((await deliver()).status).toBe(200)
     expect((await openAdminOrderIssues(true)).filter(row => row.id === issueId)).toMatchObject([
-      { status: 'refund_settlement_review', recentResolution: false, refundConfirmed: false, historicalRefund: false, settlementReviewRefundId: refundId },
+      { status: 'refund_settlement_review', recentResolution: false, refundConfirmed: false, historicalRefund: false, settlementReviewRefundId: refundId,
+        reviewReason: 'provider_refused', reviewDetail: 'refund_failed: lost_or_stolen_card' },
     ])
-    assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'review' })
+    assertDatabaseHas('delivery_cancellations', {
+      id: cancellationId, payment_state: 'review', review_reason: 'provider_refused', review_detail: 'refund_failed: lost_or_stolen_card',
+    })
     assertDatabaseHas('ledger_entries', { id: entryId, amount_cents: -400 })
     expect(database.connection().query('SELECT id FROM ledger_entries WHERE external_reference = ?')
       .all(`support-refund:${issueUuid}:business`)).toHaveLength(1)
@@ -1753,7 +1776,8 @@ describe('Stripe destination checkout', () => {
     const [anotherIssue] = database.seed('order_issues', [{ uuid: crypto.randomUUID(), order_id: orderId, customer_id: order.customer_id,
       category: 'wrong_item', status: 'refund_pending', resolution_type: 'refund', approved_cents: 100, requested_cents: 100 }])
     await reconcileOrderIssueRefund(anotherIssue!, Date.now(), 0, false, provider)
-    assertDatabaseHas('order_issues', { id: anotherIssue, status: 'refund_review' })
+    // Held behind the failed refund, which the queue links to; it has no reason of its own.
+    assertDatabaseHas('order_issues', { id: anotherIssue, status: 'refund_review', review_reason: null, review_detail: null })
     await db.updateTable('orders').set({ status: 'CANCELLED' }).where('id', '=', orderId).execute()
     await db.updateTable('delivery_cancellations').set({ payment_state: 'pending' }).where('id', '=', cancellationId!).execute()
     await reconcileOrderCancellation(cancellationId!, 0, provider)

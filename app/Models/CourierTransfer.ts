@@ -25,6 +25,10 @@ export default defineModel({
     startedAt: { nullable: true, validation: { rule: schema.number().min(1) } },
     stripeTransferId: { nullable: true, validation: { rule: schema.string().max(255) } },
     nextReconcileAt: { nullable: true, default: 0, validation: { rule: schema.number().min(0) } },
+    /** Why the transfer went to review (see `PaymentReviewReason`), while it is there. */
+    reviewReason: { nullable: true, validation: { rule: schema.enum(['provider_refused', 'retries_exhausted', 'records_mismatch', 'provider_unavailable']) } },
+    /** The provider's own message for that review, bounded. */
+    reviewDetail: { nullable: true, validation: { rule: schema.string().max(500) } },
   },
   dashboard: { enabled: false },
 } as const)

@@ -19,6 +19,8 @@ export default defineModel({
     userId: { nullable: true, validation: { rule: schema.number().min(1) } },
     state: { required: true, validation: { rule: schema.enum(['pending', 'review', 'refunded']) } },
     reviewReason: { nullable: true, validation: { rule: schema.enum(['ledger', 'payment', 'provider', 'confirmation', 'failed']) } },
+    /** The provider's own message when it refused the refund, bounded. */
+    reviewDetail: { nullable: true, validation: { rule: schema.string().max(500) } },
     amountCents: { required: true, validation: { rule: schema.number().min(1) } },
     currency: { required: true, validation: { rule: schema.string().max(3) } },
     allocation: { nullable: true, validation: { rule: schema.string() } },

@@ -145,7 +145,7 @@ test('does not resend an uncertain transfer after the Stripe replay window', asy
   expect(await reconcile(91000)).toBe(0)
   expect(controls.sends).toBe(1)
   expect(await statementFor('courier', courierId, 'usd')).toMatchObject({
-    paidOutCents: 0, courierTransfer: { pending: { needsReview: true } },
+    paidOutCents: 0, courierTransfer: { pending: { needsReview: true, reviewReason: 'records_mismatch', reviewDetail: null } },
   })
 })
 
@@ -164,6 +164,12 @@ test('a transfer Stripe refuses outright goes to review at once instead of burni
     expect(error.mock.calls[0]?.[2]).toMatchObject({ courierId, requestId: request, permanent: true, code: 'api_key_expired' })
     // Review means no scheduled retry: the reconcile job leaves it for an operator.
     expect(await statementFor('courier', courierId, 'usd')).toMatchObject({ courierTransfer: { pending: { requestId: request, needsReview: true } } })
+    // The operator sees why; the courier's own statement keeps the reason but not Stripe's words.
+    const operator = (await statementFor('courier', courierId, 'usd', undefined, { operator: true }))?.courierTransfer?.pending
+    expect(operator).toMatchObject({ reviewReason: 'provider_refused' })
+    expect(operator?.reviewDetail).toStartWith('api_key_expired: Invalid API Key provided')
+    expect((await statementFor('courier', courierId, 'usd'))?.courierTransfer?.pending).toMatchObject({ reviewReason: 'provider_refused', reviewDetail: null })
+    assertDatabaseHas('courier_transfers', { request_id: request, review_reason: 'provider_refused' })
     expect(await reconcile(5000)).toBe(0)
     expect(controls.sends).toBe(1)
   }

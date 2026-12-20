@@ -30,6 +30,10 @@ export default defineModel({
       required: true,
       validation: { rule: schema.enum(['none', 'pending', 'refunded', 'review']) },
     },
+    /** Why the refund went to review (see `PaymentReviewReason`), while it is there. */
+    reviewReason: { nullable: true, validation: { rule: schema.enum(['provider_refused', 'retries_exhausted', 'records_mismatch', 'provider_unavailable']) } },
+    /** The provider's own message for that review, bounded. */
+    reviewDetail: { nullable: true, validation: { rule: schema.string().max(500) } },
   },
 
   dashboard: { enabled: false },

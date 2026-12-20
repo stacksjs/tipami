@@ -6,10 +6,11 @@ import { reconcileTabLoyaltyStamps } from '../Loyalty/stamps'
 import { ledgerDescription } from '../Money/entry-description'
 import { dineBillingConfigured, verifiedDineRefundPayment } from './billing'
 import { allocateDineRefund } from './refund-allocation'
-import { reportProviderFailure } from '../Payment/provider-error'
+import type { ProviderFailure } from '../Payment/provider-error'
+import { paymentReviewNote, reportProviderFailure } from '../Payment/provider-error'
 
 type Checkout = Parameters<typeof verifiedDineRefundPayment>[0]
-type Refund = Pick<Stripe.Refund, 'id' | 'amount' | 'currency' | 'payment_intent' | 'metadata' | 'status'>
+type Refund = Pick<Stripe.Refund, 'id' | 'amount' | 'currency' | 'payment_intent' | 'metadata' | 'status'> & Partial<Pick<Stripe.Refund, 'failure_reason'>>
 type ReviewReason = 'ledger' | 'payment' | 'provider' | 'confirmation' | 'failed'
 type Outcome = { state: 'pending', refundId?: string }
   | { state: 'review', reason: ReviewReason, refundId?: string }
@@ -98,6 +99,8 @@ type MarketplaceDineRefund = {
   id: number
   state: 'pending' | 'review'
   reason: ReviewReason | null
+  /** The provider's own words when it refused or failed the refund. */
+  reasonDetail: string | null
   amountCents: number
   currency: string
   tabId: number
@@ -109,7 +112,7 @@ type MarketplaceDineRefund = {
 export async function marketplaceDineRefunds() {
   return await marketplaceDineRefundRows()
     .select([
-      'dine_share_refunds.id', 'dine_share_refunds.state', 'dine_share_refunds.review_reason as reason',
+      'dine_share_refunds.id', 'dine_share_refunds.state', 'dine_share_refunds.review_reason as reason', 'dine_share_refunds.review_detail as reasonDetail',
       'dine_share_refunds.amount_cents as amountCents', 'dine_share_refunds.currency', 'dine_tab_shares.tab_id as tabId',
       'dine_tab_shares.share_number as shareNumber', 'businesses.name as businessName', 'tables.label as tableName',
     ])
@@ -161,7 +164,7 @@ export async function recheckDineRefund(id: number): Promise<boolean> {
       return true
 
     const next = refund.check_number + 1
-    await db.updateTable('dine_share_refunds').set({ state: 'pending', review_reason: null, check_number: next })
+    await db.updateTable('dine_share_refunds').set({ state: 'pending', review_reason: null, review_detail: null, check_number: next })
       .where('id', '=', id).execute()
     await queueCheck(id, next, 0, true)
     return true
@@ -224,6 +227,7 @@ export async function recordDineRefundEvent(refund: Refund): Promise<void> {
     await db.updateTable('dine_share_refunds').set({
       state: failed ? 'review' : 'refunded',
       review_reason: failed ? 'failed' : null,
+      review_detail: failed ? `refund_failed: ${refund.failure_reason ?? 'unknown'}`.slice(0, 500) : null,
       stripe_refund_id: refund.id,
       refunded_at: failed ? request.refunded_at : Math.floor(Date.now() / 1000),
       check_number: request.check_number + 1,
@@ -281,6 +285,8 @@ export async function reconcileDineShareRefund(
   const share = await db.selectFrom('dine_tab_shares').where('id', '=', request.dine_tab_share_id).selectAll().executeTakeFirst()
   const allocation = allocationOf(request)
   let outcome: Outcome = { state: 'review', reason: 'ledger' }
+  // The provider's last words, shown beside the review reason.
+  let failure: ProviderFailure | null = null
   if (allocation) {
     try {
       const provider = await loadProvider()
@@ -289,7 +295,7 @@ export async function reconcileDineShareRefund(
     catch (error) {
       // A transient failure may have reached Stripe, and the next check reads
       // the payment's refunds before asking again. A refused request is final.
-      const failure = reportProviderFailure('Dine share refund attempt failed', error, { dineShareRefundId: id, attempt })
+      failure = reportProviderFailure('Dine share refund attempt failed', error, { dineShareRefundId: id, attempt })
       outcome = failure.permanent ? { state: 'review', reason: 'provider' } : { state: 'pending' }
     }
   }
@@ -307,7 +313,7 @@ export async function reconcileDineShareRefund(
     if (outcome.state === 'refunded' && allocation) {
       await writeRefundLedger(current, allocation, false)
       await db.updateTable('dine_share_refunds').set({
-        ...updated, state: 'refunded', refunded_at: Math.floor(Date.now() / 1000), review_reason: null,
+        ...updated, state: 'refunded', refunded_at: Math.floor(Date.now() / 1000), review_reason: null, review_detail: null,
       }).where('id', '=', id).execute()
       if (share)
         await reconcileTabLoyaltyStamps(Number(share.tab_id))
@@ -322,7 +328,10 @@ export async function reconcileDineShareRefund(
     }
 
     await db.updateTable('dine_share_refunds').set({
-      ...updated, state: 'review', review_reason: outcome.state === 'review' ? outcome.reason : 'confirmation',
+      ...updated,
+      state: 'review',
+      review_reason: outcome.state === 'review' ? outcome.reason : 'confirmation',
+      review_detail: paymentReviewNote(failure, 'retries_exhausted').detail,
     }).where('id', '=', id).execute()
   }, sqliteWriteOptions())
 }

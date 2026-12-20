@@ -3600,3 +3600,16 @@ payment_errors:
   live_keys_incomplete: "Der Live-Modus braucht ein vollständiges Paar Stripe-Live-Schlüssel."
   live_key_refused: "Tipami lehnt Stripe-Live-Schlüssel ab. Dies ist eine Vorführung und darf nie echtes Geld annehmen."
   test_keys_incomplete: "Das sieht nicht nach einem vollständigen Paar Stripe-Testschlüssel aus."
+payment_review:
+  provider_refused: "Stripe hat diese Anfrage abgelehnt und würde sie wieder ablehnen."
+  retries_exhausted: "Alle geplanten Versuche sind gescheitert oder Stripe hat sie noch in Bearbeitung."
+  records_mismatch: "Die Daten von Tipami und Stripe stimmen nicht überein."
+  provider_unavailable: "Beim Ausführen war kein Zahlungsanbieter eingerichtet."
+  detail: "Stripe meldete"
+claim_review:
+  claim_risk: "Die letzten Reklamationen dieser Person brauchen einen genaueren Blick."
+  high_value_claim: "Die Reklamation liegt über dem Betrag, der automatisch erstattet wird."
+  new_buyer: "Die Person hat noch keine zugestellte Bestellung."
+  delivery_proof: "Der Kurier hat einen Zustellnachweis erfasst."
+  delivery_overdue: "Die Bestellung ist noch unterwegs."
+  dine_in_refund: "Reklamationen im Restaurant prüft immer eine Person."

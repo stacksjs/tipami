@@ -14,7 +14,8 @@ import { enqueueCancellationPayment, retryCancellationPayment } from './cancel'
 import { reimbursementsForOrder } from './support-refund-settlement'
 import { publishTrackingChange } from './tracking-stream'
 import { isExpectedStripeMode } from '../Payment/stripe-mode'
-import { reportProviderFailure } from '../Payment/provider-error'
+import type { PaymentReviewNote, ProviderFailure } from '../Payment/provider-error'
+import { paymentReviewNote, reportProviderFailure } from '../Payment/provider-error'
 
 export type RefundIntent = Pick<Stripe.PaymentIntent, 'id' | 'amount' | 'amount_received' | 'currency' | 'livemode'
   | 'metadata' | 'status' | 'transfer_data' | 'latest_charge' | 'application_fee_amount'> & Partial<Pick<Stripe.PaymentIntent, 'transfer_group' | 'on_behalf_of'>>
@@ -24,7 +25,17 @@ type PaymentRow = { share?: GroupPayment, id: number, transaction_id: string | n
 type ChargedChange = { id: number, uuid: string, amount_cents: number, payment_reference: string, payload: string }
 type CancellationOrder = { id: number, uuid: string, order_id: number, order_uuid: string, currency: string, total_amount: number }
 type MatchedFunds = Extract<Awaited<ReturnType<typeof verifyConnectFunds>>, { state: 'matched' }>
-type PaymentOutcome = { state: 'review' | 'pending' } | { state: 'resolved', refundedCents: number, funds?: MatchedFunds }
+type PaymentOutcome
+  = | { state: 'pending' }
+    | { state: 'review', note?: PaymentReviewNote }
+    | { state: 'resolved', refundedCents: number, funds?: MatchedFunds }
+
+/** Stripe failed a refund it will not retry: its `failure_reason` is the queue's explanation. */
+function failedRefundNote(refunds: Refund[]): PaymentReviewNote {
+  const failed = refunds.filter(refund => refund.status === 'failed' || refund.status === 'canceled')
+  const reason = failed.map(refund => refund.failure_reason).find(Boolean) ?? 'unknown'
+  return { reason: 'provider_refused', detail: `refund_failed: ${reason}`.slice(0, 500) }
+}
 
 export interface OrderRefundProvider {
   intent: (id: string) => Promise<RefundIntent>
@@ -217,8 +228,12 @@ export async function recordCancellationRefundFailure(event: Stripe.Refund): Pro
       }).where('id', '=', charge.change_id).execute()
     }
     if (charge.payment_state !== 'review') {
-      await db.updateTable('delivery_cancellations').set({ payment_state: 'review', updated_at: updatedAt })
-        .where('id', '=', charge.id).execute()
+      await db.updateTable('delivery_cancellations').set({
+        payment_state: 'review',
+        review_reason: 'provider_refused',
+        review_detail: `refund_failed: ${failure.failure_reason ?? 'unknown'}`.slice(0, 500),
+        updated_at: updatedAt,
+      }).where('id', '=', charge.id).execute()
     }
     return true
   }, sqliteWriteOptions())
@@ -402,7 +417,7 @@ async function reconcilePayment(
   if (remaining === 0)
     return await fullRefund(refunds, reimbursed.totalCents)
   if (refundRetryBlock(refunds))
-    return { state: 'review' }
+    return { state: 'review', note: failedRefundNote(refunds) }
 
   // A recoverable failure can be attempted again after operations has reviewed it.
   // Its id gives the new request a stable key, including across worker retries.
@@ -411,14 +426,16 @@ async function reconcilePayment(
     .map(refund => refund.id)
     .sort()
   if (recheck && failed.length)
-    return { state: 'review' }
+    return { state: 'review', note: failedRefundNote(refunds) }
 
   const refund = await provider.refund(intent, remaining, order.uuid, failed)
   if (refund.amount !== remaining || !refundsMatchCharge([...refunds, refund], intent))
     return { state: 'review' }
   if (refund.status === 'succeeded')
     return await fullRefund([...refunds, refund], reimbursed.totalCents)
-  return refund.status === 'pending' ? { state: 'pending' } : { state: 'review' }
+  if (refund.status === 'pending')
+    return { state: 'pending' }
+  return { state: 'review', note: refund.status === 'failed' || refund.status === 'canceled' ? failedRefundNote([refund]) : undefined }
 }
 
 function readPayload(payload: unknown): Record<string, unknown> {
@@ -592,7 +609,7 @@ export async function reconcileOrderCancellation(
     if (delay !== undefined && support.every(issue => issue.status === 'refund_processing'))
       await enqueueCancellationPayment(cancellationId, attempt + 1, delay)
     else
-      await db.updateTable('delivery_cancellations').set({ payment_state: 'review' })
+      await db.updateTable('delivery_cancellations').set({ payment_state: 'review', review_reason: delay === undefined ? 'retries_exhausted' : 'records_mismatch', review_detail: null })
         .where('id', '=', cancellationId).where('payment_state', '=', 'pending').execute()
     return
   }
@@ -600,7 +617,7 @@ export async function reconcileOrderCancellation(
   const { payments, changes: chargedChanges, mismatch } = await cancellationCharges(order.order_id, order.total_amount)
   if (mismatch) {
     await db.updateTable('delivery_cancellations')
-      .set({ payment_state: 'review', updated_at: new Date().toISOString() })
+      .set({ payment_state: 'review', review_reason: 'records_mismatch', review_detail: null, updated_at: new Date().toISOString() })
       .where('id', '=', cancellationId).where('payment_state', '=', 'pending').execute()
     return
   }
@@ -612,10 +629,17 @@ export async function reconcileOrderCancellation(
   const provider = payments.length || changes.length ? await loadProvider() : null
   const plan = await orderConnectPayment(order.order_id)
   let merchant: WalletCancellationOutcome = { state: 'none' }
+  // The provider's last word, for the review queue if this ends there.
+  let providerFailure: ProviderFailure | null = null
+  const remember = (failure: ProviderFailure) => {
+    if (failure.permanent || !providerFailure?.permanent)
+      providerFailure = failure
+    return failure
+  }
   if (plan && isSeparateTransferPlan(plan)) {
     merchant = await reconcileWalletCancellation(plan, order.uuid, loadReversals)
       .catch((error) => {
-        const failure = reportProviderFailure('Merchant transfer reversal for a cancelled order failed', error, { cancellationId, orderId: order.order_id, attempt })
+        const failure = remember(reportProviderFailure('Merchant transfer reversal for a cancelled order failed', error, { cancellationId, orderId: order.order_id, attempt }))
         return { state: failure.permanent ? 'review' as const : 'pending' as const }
       })
   }
@@ -626,7 +650,7 @@ export async function reconcileOrderCancellation(
       outcome = provider ? await reconcilePayment(payment, charge, provider, attempt > 0) : { state: 'review' }
     }
     catch (error) {
-      const failure = reportProviderFailure('Refunding a cancelled order payment failed', error, { cancellationId, orderId: order.order_id, paymentId: payment.id, attempt })
+      const failure = remember(reportProviderFailure('Refunding a cancelled order payment failed', error, { cancellationId, orderId: order.order_id, paymentId: payment.id, attempt }))
       outcome = { state: failure.permanent ? 'review' : 'pending' }
     }
     outcomes.push({ paymentId: payment.id, outcome })
@@ -646,7 +670,7 @@ export async function reconcileOrderCancellation(
         : { state: 'review' }
     }
     catch (error) {
-      const failure = reportProviderFailure('Refunding a cancelled order change failed', error, { cancellationId, orderId: order.order_id, changeId: change.id, attempt })
+      const failure = remember(reportProviderFailure('Refunding a cancelled order change failed', error, { cancellationId, orderId: order.order_id, changeId: change.id, attempt }))
       outcome = { state: failure.permanent ? 'review' : 'pending' }
     }
     changeOutcomes.push({ changeId: change.id, payload: change.payload, outcome })
@@ -705,8 +729,23 @@ export async function reconcileOrderCancellation(
 
     const review = waiting || merchant.state === 'review' || every.some(row => row.outcome.state === 'review')
     const refunded = merchant.state === 'reversed' || every.some(row => row.outcome.state === 'resolved' && row.outcome.refundedCents > 0)
+    // A refusal Stripe sent back outranks a refund it failed, which outranks
+    // Tipami's own reading of the records.
+    const refused = providerFailure as ProviderFailure | null
+    const failedRefund = every.map(row => row.outcome.state === 'review' ? row.outcome.note : undefined).find(Boolean)
+    const checked = merchant.state === 'review' || every.some(row => row.outcome.state === 'review')
+    const note = !review
+      ? null
+      : refused?.permanent || !failedRefund
+        ? paymentReviewNote(refused, !provider && (payments.length || changes.length) ? 'provider_unavailable' : checked ? 'records_mismatch' : 'retries_exhausted')
+        : failedRefund
     await db.updateTable('delivery_cancellations')
-      .set({ payment_state: review ? 'review' : refunded ? 'refunded' : 'none', updated_at: new Date().toISOString() })
+      .set({
+        payment_state: review ? 'review' : refunded ? 'refunded' : 'none',
+        review_reason: note?.reason ?? null,
+        review_detail: note?.detail ?? null,
+        updated_at: new Date().toISOString(),
+      })
       .where('id', '=', cancellationId).execute()
   }, sqliteWriteOptions())
 }

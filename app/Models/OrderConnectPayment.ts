@@ -38,6 +38,10 @@ export default defineModel({
     transferFxExpiresAt: { nullable: true, validation: { rule: schema.number().min(1) } },
     transferStartedAt: { nullable: true, validation: { rule: schema.number().min(1) } },
     transferState: { nullable: true, validation: { rule: schema.enum(['awaiting_balance', 'awaiting_confirmation', 'review', 'settled']) } },
+    /** Why the transfer went to review (see `PaymentReviewReason`), while it is there. */
+    transferReviewReason: { nullable: true, validation: { rule: schema.enum(['provider_refused', 'retries_exhausted', 'records_mismatch', 'provider_unavailable']) } },
+    /** The provider's own message for that review, bounded. */
+    transferReviewDetail: { nullable: true, validation: { rule: schema.string().max(500) } },
     stripeChargeId: { nullable: true, validation: { rule: schema.string().max(255) } },
     stripeTransferId: { nullable: true, validation: { rule: schema.string().max(255) } },
     stripeFeeId: { nullable: true, validation: { rule: schema.string().max(255) } },

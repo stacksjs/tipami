@@ -98,7 +98,13 @@ async function marketCurrencies(partyType: PartyType, partyId: number): Promise<
   return rows.length > 0 ? rows.map(row => row.currency) : ['usd']
 }
 
-export async function statementFor(partyType: PartyType, partyId: number, currency?: string, before?: number): Promise<Statement | null> {
+export async function statementFor(
+  partyType: PartyType,
+  partyId: number,
+  currency?: string,
+  before?: number,
+  options: { operator?: boolean } = {},
+): Promise<Statement | null> {
   // Keep the selected currency, totals, and page on one ledger snapshot.
   return await db.transaction(async () => {
     const name = await partyName(partyType, partyId)
@@ -158,7 +164,7 @@ export async function statementFor(partyType: PartyType, partyId: number, curren
       outstandingCents: balanceCents,
       pendingCents: selectedBalance?.pending ?? 0,
       byKind,
-      ...(partyType === 'courier' && partyId > 0 ? { courierTransfer: await courierTransferSummary(partyId, selected) } : {}),
+      ...(partyType === 'courier' && partyId > 0 ? { courierTransfer: await courierTransferSummary(partyId, selected, { reviewDetail: options.operator === true }) } : {}),
       lines: rows.slice(0, statementPageSize).map(row => ({
         orderId: row.order_id ?? 0,
         orderType: row.order_type,

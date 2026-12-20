@@ -9,7 +9,8 @@ import { isSeparateTransferPlan, orderConnectPayment, merchantTransferGroup } fr
 import type { ConnectTransferState, ExpectedConnectTransfer } from './connect-transfer'
 import { confirmConnectTransfer, connectTransferMatches, insufficientTransferBalance } from './connect-transfer'
 import { readConnectRecipient, stripeWalletTransfers } from './wallet-transfer-provider'
-import { PaymentInconsistencyError, reportProviderFailure } from './provider-error'
+import type { PaymentReviewReason, ProviderFailure } from './provider-error'
+import { PAYMENT_REVIEW_REASONS, PaymentInconsistencyError, paymentReviewNote, reportProviderFailure } from './provider-error'
 
 export { walletTransferObjectId } from './wallet-transfer-provider'
 
@@ -207,16 +208,23 @@ export async function reconcileWalletTransfer(
     return 'settled'
   const active = { ...plan, uuid: plan.uuid, wallet_credit_cents: plan.wallet_credit_cents, cash_cents: plan.cash_cents }
   const provider = await loadProvider()
+  let failure: ProviderFailure | null = null
   const state = provider
     ? await attemptTransfer(active, provider, now).catch((error) => {
       // A transient failure may have reached Stripe; the next attempt lists the
       // transfer group before sending anything. A refused request goes to review.
-      const failure = reportProviderFailure('Merchant wallet transfer attempt failed', error, { orderId, connectPaymentId: plan.id })
+      failure = reportProviderFailure('Merchant wallet transfer attempt failed', error, { orderId, connectPaymentId: plan.id })
       return failure.permanent ? 'review' as const : 'awaiting_confirmation' as const
     })
     : 'review'
   if (state !== 'settled') {
-    await db.updateTable('order_connect_payments').set({ transfer_state: state })
+    // A refusal says so; a review reached through Tipami's own checks means the
+    // records and Stripe disagree. A transient failure keeps its words for the
+    // review that follows if the retries run out.
+    const note = state === 'review'
+      ? paymentReviewNote(failure, provider ? 'records_mismatch' : 'provider_unavailable')
+      : failure ? { reason: null, detail: paymentReviewNote(failure, 'retries_exhausted').detail } : { reason: null, detail: null }
+    await db.updateTable('order_connect_payments').set({ transfer_state: state, transfer_review_reason: note.reason, transfer_review_detail: note.detail })
       .where('id', '=', plan.id).where('stripe_transfer_id', 'is', null).execute()
   }
   return state
@@ -231,7 +239,8 @@ export async function runWalletTransferJob(orderId: number, attempt: number): Pr
     await enqueueTransfer(orderId, attempt + 1, delay)
   }
   else {
-    await db.updateTable('order_connect_payments').set({ transfer_state: 'review' })
+    // The detail, if any, is the provider's message from the last attempt.
+    await db.updateTable('order_connect_payments').set({ transfer_state: 'review', transfer_review_reason: 'retries_exhausted' })
       .where('order_id', '=', orderId).where('stripe_transfer_id', 'is', null).execute()
   }
 }
@@ -248,16 +257,25 @@ export function pendingWalletTransferRows() {
 export async function pendingWalletTransfers() {
   const rows = await pendingWalletTransferRows()
     .select(['plan.order_id as orderId', 'merchant.name as businessName', 'plan.currency',
-      'plan.merchant_cents as merchantCents', 'plan.transfer_state as state'])
+      'plan.merchant_cents as merchantCents', 'plan.transfer_state as state',
+      'plan.transfer_review_reason as reviewReason', 'plan.transfer_review_detail as reviewDetail'])
     .orderBy('plan.order_id', 'asc').execute()
 
-  return rows.map(({ orderId, businessName, currency, merchantCents, state }) => {
+  return rows.map(({ orderId, businessName, currency, merchantCents, state, reviewReason, reviewDetail }) => {
     if (typeof orderId !== 'number' || !Number.isSafeInteger(orderId) || orderId < 1
       || typeof merchantCents !== 'number' || !Number.isSafeInteger(merchantCents) || merchantCents < 1
       || (currency !== 'usd' && currency !== 'eur')
       || (state !== 'awaiting_balance' && state !== 'awaiting_confirmation' && state !== 'review'))
       throw new Error('Invalid pending merchant transfer')
-    return { orderId, businessName: typeof businessName === 'string' ? businessName : null, currency, merchantCents, state }
+    return {
+      orderId,
+      businessName: typeof businessName === 'string' ? businessName : null,
+      currency,
+      merchantCents,
+      state,
+      reviewReason: state === 'review' && PAYMENT_REVIEW_REASONS.includes(reviewReason as PaymentReviewReason) ? reviewReason as PaymentReviewReason : null,
+      reviewDetail: state === 'review' && typeof reviewDetail === 'string' ? reviewDetail : null,
+    }
   })
 }
 
@@ -271,7 +289,7 @@ export async function recheckWalletTransfer(orderId: number): Promise<boolean> {
     if (!await paidTransferOrder({ ...plan, uuid: plan.uuid, wallet_credit_cents: plan.wallet_credit_cents, cash_cents: plan.cash_cents }))
       return false
     if (plan.transfer_state === 'review') {
-      await db.updateTable('order_connect_payments').set({ transfer_state: 'awaiting_confirmation' })
+      await db.updateTable('order_connect_payments').set({ transfer_state: 'awaiting_confirmation', transfer_review_reason: null, transfer_review_detail: null })
         .where('id', '=', plan.id).execute()
       await enqueueTransfer(orderId, 0, 0)
     }

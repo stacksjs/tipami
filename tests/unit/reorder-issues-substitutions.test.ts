@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
+import { log } from '@stacksjs/logging'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { walletCreditBalance } from '../../app/Actions/Loyalty/wallet-credit'
 import { recordOrderCancellation, retryCancellationPayment } from '../../app/Actions/Order/cancel'
@@ -643,13 +644,55 @@ describe('self-serve partial refunds and issue resolution', () => {
     const { issue, intent, orderId } = await reportPaidIssue()
     const refund: Awaited<ReturnType<IssueRefundProvider['create']>> = {
       id: 're_failed', amount: refundAmount, currency: 'usd', payment_intent: intent.id,
-      status: 'failed', metadata: { tipamiOrderIssue: issue.uuid },
+      status: 'failed', failure_reason: 'expired_or_canceled_card', metadata: { tipamiOrderIssue: issue.uuid },
     }
     await reconcileOrderIssueRefund(issue.id, Date.now(), 0, false, async () => ({
       intent: async () => intent, refunds: async () => [], create: async () => refund,
     }))
-    assertDatabaseHas('order_issues', { id: issue.id, stripe_refund_id: refund.id, status: 'refund_failed' })
+    assertDatabaseHas('order_issues', {
+      id: issue.id, stripe_refund_id: refund.id, status: 'refund_failed', review_reason: 'provider_refused', review_detail: 'refund_failed: expired_or_canceled_card',
+    })
+    expect((await openAdminOrderIssues()).find(row => row.id === issue.id)).toMatchObject({
+      reviewReason: 'provider_refused', reviewDetail: 'refund_failed: expired_or_canceled_card',
+    })
     assertDatabaseMissing('ledger_entries', { order_id: orderId, kind: 'refund' })
+  })
+
+  test('a support refund Stripe refuses outright goes to review with Stripe\'s words, and a recheck clears them', async () => {
+    const { issue, intent } = await reportPaidIssue()
+    const provider: IssueRefundProvider = {
+      intent: async () => intent,
+      refunds: async () => [],
+      create: async () => {
+        throw Object.assign(new Error('Refund amount exceeds the charge.'), { type: 'StripeInvalidRequestError', statusCode: 400, code: 'amount_too_large' })
+      },
+    }
+    const error = spyOn(log, 'error').mockImplementation(async () => {})
+    try {
+      await reconcileOrderIssueRefund(issue.id, Date.now(), 0, false, async () => provider)
+    }
+    finally {
+      error.mockRestore()
+    }
+    assertDatabaseHas('order_issues', { id: issue.id, status: 'refund_review', review_reason: 'provider_refused' })
+    expect((await openAdminOrderIssues()).find(row => row.id === issue.id)).toMatchObject({
+      reviewReason: 'provider_refused', reviewDetail: 'amount_too_large: Refund amount exceeds the charge.',
+    })
+    expect(await recheckOrderIssueRefund(issue.id)).toBe(true)
+    assertDatabaseHas('order_issues', { id: issue.id, status: 'refund_processing', review_reason: null, review_detail: null })
+  })
+
+  test('the support queue says why a claim waits for a person', async () => {
+    const seeded = await seedBuyerOrder({ established: false })
+    const result = await reportOrderIssue(seeded.trackingToken, seeded.buyer, {
+      category: 'missing_item', affectedItems: [{ orderItemId: seeded.itemA, quantity: 1 }], preferCredit: true,
+    })
+    if (!result.ok)
+      throw new Error(result.reason)
+    expect(result.issue.status).toBe('needs_review')
+    const row = (await openAdminOrderIssues()).find(issue => issue.id === result.issue.id)
+    expect(row?.reviewReason).toBe('new_buyer')
+    expect(row?.reviewDetail).toBeNull()
   })
 
   test('rechecks an uncertain refund without issuing another Stripe request after the idempotency window', async () => {

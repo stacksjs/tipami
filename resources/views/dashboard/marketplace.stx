@@ -106,6 +106,18 @@ export const operationLabels = {
   dineShare: t('dine_refunds.share'),
   recheckDineRefund: t('dine_refunds.recheck'),
   recheckDineRefundConfirm: t('dine_refunds.recheck_confirm'),
+  paymentReviewReasons: {
+    provider_refused: t('payment_review.provider_refused'),
+    retries_exhausted: t('payment_review.retries_exhausted'),
+    records_mismatch: t('payment_review.records_mismatch'),
+    provider_unavailable: t('payment_review.provider_unavailable'),
+    claim_risk: t('claim_review.claim_risk'),
+    high_value_claim: t('claim_review.high_value_claim'),
+    new_buyer: t('claim_review.new_buyer'),
+    delivery_proof: t('claim_review.delivery_proof'),
+    delivery_overdue: t('claim_review.delivery_overdue'),
+    dine_in_refund: t('claim_review.dine_in_refund'),
+  },
   dineRefundReasons: {
     ledger: t('dine_refunds.ledger'),
     payment: t('dine_refunds.payment'),
@@ -567,6 +579,8 @@ defineClientPayload({ operationLabels, showListingConnect })
         <h3 id="marketplace-cancellation-order-title" class="font-medium text-gray-900 dark:text-white">{{ labels.orderReference.replace('{id}', String(foundCancellation()?.orderId)) }}<span :if="foundCancellation()?.businessName"> · {{ foundCancellation()?.businessName }}</span></h3>
         <p :if="foundCancellation()?.paymentState === 'pending'">{{ t('marketplace.payment_check_pending') }}</p>
         <p :if="foundCancellation()?.paymentState === 'review'">{{ t('marketplace.payment_check_review') }}</p>
+        <p :if="foundCancellation()?.paymentState === 'review' && foundCancellation()?.reviewReason">{{ reviewReason(foundCancellation()?.reviewReason) }}</p>
+        <p :if="foundCancellation()?.paymentState === 'review' && foundCancellation()?.reviewDetail" class="break-words">{{ t('payment_review.detail') }}: <code>{{ foundCancellation()?.reviewDetail }}</code></p>
         <p :if="foundCancellation()?.paymentState === 'none'">{{ t('marketplace.cancellation_no_payment') }}</p>
         <p :if="foundCancellation()?.paymentState === 'refunded' && !foundCancellation()?.refund?.cardRefunded && !foundCancellation()?.refund?.walletRestored">{{ t('marketplace.cancellation_refund_recorded') }}</p>
         <p :if="foundCancellation()?.refund?.cardRefunded">{{ t('marketplace.cancellation_card_refunded') }}</p>
@@ -639,6 +653,8 @@ defineClientPayload({ operationLabels, showListingConnect })
             <p :if="transfer.state === 'awaiting_balance'" class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.wallet_transfer_balance') }}</p>
             <p :if="transfer.state === 'awaiting_confirmation'" class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.wallet_transfer_confirmation') }}</p>
             <p :if="transfer.state === 'review'" class="mt-1 font-medium text-gray-900 text-sm dark:text-white">{{ t('marketplace.wallet_transfer_review') }}</p>
+            <p :if="transfer.reviewReason" class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ reviewReason(transfer.reviewReason) }}</p>
+            <p :if="transfer.reviewDetail" class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">{{ t('payment_review.detail') }}: <code>{{ transfer.reviewDetail }}</code></p>
           </div>
           <Button :if="transfer.state === 'review'" variant="secondary" @click="askWalletTransfer(transfer)">{{ t('marketplace.transfer_recheck') }}</Button>
         </article>
@@ -663,6 +679,8 @@ defineClientPayload({ operationLabels, showListingConnect })
           </p>
           <p :if="check.paymentState === 'pending'" role="status" class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.payment_check_pending') }}</p>
           <p :if="check.paymentState === 'review'" role="status" class="mt-1 font-medium text-gray-900 text-sm dark:text-white">{{ t('marketplace.payment_check_review') }}</p>
+          <p :if="check.paymentState === 'review' && check.reviewReason" class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ reviewReason(check.reviewReason) }}</p>
+          <p :if="check.paymentState === 'review' && check.reviewDetail" class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">{{ t('payment_review.detail') }}: <code>{{ check.reviewDetail }}</code></p>
         </div>
         <div class="flex flex-wrap gap-2 items-center">
           <Button :if="check.paymentState === 'review'" type="button" variant="secondary" :disabled="checkingCancellationRefund() || working()" @click="checkCancellationRefund(check.id)">{{ t('marketplace.view_stripe_refund') }}</Button>
@@ -731,6 +749,7 @@ defineClientPayload({ operationLabels, showListingConnect })
           <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('kitchen.table') }} {{ check.tableName }} · {{ t('dine_refunds.share') }} {{ check.shareNumber }} · {{ amount(check.amountCents, check.currency) }}</p>
           <p :if="check.state === 'pending'" role="status" class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('dine_refunds.pending') }}</p>
           <p :if="check.state === 'review'" role="status" class="mt-1 font-medium text-gray-900 text-sm dark:text-white">{{ dineRefundReason(check.reason) }}</p>
+          <p :if="check.state === 'review' && check.reasonDetail" class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">{{ t('payment_review.detail') }}: <code>{{ check.reasonDetail }}</code></p>
         </div>
         <Button :if="check.state === 'review' && check.reason !== 'ledger' && check.reason !== 'failed'" variant="secondary" @click="askDineRefundCheck(check)">{{ t('dine_refunds.recheck') }}</Button>
       </article>
@@ -817,6 +836,8 @@ defineClientPayload({ operationLabels, showListingConnect })
           <span :else>{{ t('earnings.courier_transfer_pending') }}</span>
           · {{ amount(ledgerStatement()?.courierTransfer?.pending?.amountCents, ledgerStatement()?.currency) }}
         </p>
+        <p :if="ledgerStatement()?.courierTransfer?.pending?.reviewReason" class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ reviewReason(ledgerStatement()?.courierTransfer?.pending?.reviewReason) }}</p>
+        <p :if="ledgerStatement()?.courierTransfer?.pending?.reviewDetail" class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">{{ t('payment_review.detail') }}: <code>{{ ledgerStatement()?.courierTransfer?.pending?.reviewDetail }}</code></p>
         <Button variant="secondary" class="mt-2" :disabled="working()" @click="checkCourierTransfer">{{ t('earnings.check_courier_transfer') }}</Button>
       </div>
       <Button :if="canSendCourierTransfer()" variant="secondary" class="mt-5" @click="askPayout">{{ t('earnings.send_courier_transfer') }}</Button>
@@ -924,6 +945,8 @@ defineClientPayload({ operationLabels, showListingConnect })
                   <time :if="issue.createdAt" :datetime="issue.createdAt">{{ issueTime(issue.createdAt) }}</time>
                 </p>
                 <p class="mt-1 font-medium text-gray-700 text-sm dark:text-gray-200">{{ supportStatus(issue) }}</p>
+                <p :if="issue.reviewReason" class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ reviewReason(issue.reviewReason) }}</p>
+                <p :if="issue.reviewDetail" class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">{{ t('payment_review.detail') }}: <code>{{ issue.reviewDetail }}</code></p>
                 <p :if="issue.settlementReviewRefundId" class="mt-1 break-all text-gray-600 text-sm dark:text-gray-400"><span>{{ t('support_queue.refund_reference') }}</span> <code>{{ issue.settlementReviewRefundId }}</code></p>
                 <p :if="issue.settlementReviewRefundId && issue.walletRestoredCents > 0" class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ t('support_queue.wallet_restored') }} <span class="tabular-nums">{{ amount(issue.walletRestoredCents, issue.currency) }}</span></p>
               </div>
@@ -2546,6 +2569,11 @@ function askWalletTransfer(transfer: WalletTransfer) {
 
 function courierCapacity(capacity: Coverage['couriers'][number]['capacity']) {
   return labels.capacity[capacity]
+}
+
+/** The operator-facing words for why a payment, transfer, refund or claim is in review. */
+function reviewReason(reason: string | null | undefined) {
+  return Object.entries(labels.paymentReviewReasons).find(([key]) => key === reason)?.[1] ?? ''
 }
 
 function dineRefundReason(reason: string | null | undefined) {

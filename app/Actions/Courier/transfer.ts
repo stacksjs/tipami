@@ -6,7 +6,8 @@ import { ledgerSettlement } from '../Money/settlement'
 import { stripeWalletTransfers } from '../Payment/wallet-transfer-provider'
 import { confirmConnectTransfer, insufficientTransferBalance } from '../Payment/connect-transfer'
 import { courierConnectStatus } from './connect'
-import { reportProviderFailure } from '../Payment/provider-error'
+import type { PaymentReviewReason, ProviderFailure } from '../Payment/provider-error'
+import { paymentReviewNote, reportProviderFailure } from '../Payment/provider-error'
 
 type Currency = TransferFunding['currency']
 type TransferState = ConnectTransferState
@@ -48,17 +49,30 @@ type Transfer = NonNullable<Awaited<ReturnType<typeof transferByRequest>>>
 
 interface CourierTransferSummary {
   eligibleCents: number
-  pending: { requestId: string, amountCents: number, needsReview: boolean } | null
+  pending: { requestId: string, amountCents: number, needsReview: boolean, reviewReason: PaymentReviewReason | null, reviewDetail: string | null } | null
 }
 
-export async function courierTransferSummary(courierId: number, currency: string): Promise<CourierTransferSummary> {
+/**
+ * The courier's transfer position. `reviewDetail` carries Stripe's own words
+ * about a refused transfer, which name accounts and internal codes: only an
+ * operator's view asks for it.
+ */
+export async function courierTransferSummary(courierId: number, currency: string, options: { reviewDetail?: boolean } = {}): Promise<CourierTransferSummary> {
   if (currency !== 'usd' && currency !== 'eur')
     return { eligibleCents: 0, pending: null }
 
   const pending = await pendingTransfer(courierId, currency)
   return {
     eligibleCents: pending ? 0 : await eligibleCents(courierId, currency),
-    pending: pending ? { requestId: pending.request_id, amountCents: pending.amount_cents, needsReview: pending.next_reconcile_at === null } : null,
+    pending: pending
+      ? {
+          requestId: pending.request_id,
+          amountCents: pending.amount_cents,
+          needsReview: pending.next_reconcile_at === null,
+          reviewReason: pending.next_reconcile_at === null ? pending.review_reason ?? null : null,
+          reviewDetail: options.reviewDetail && pending.next_reconcile_at === null ? pending.review_detail ?? null : null,
+        }
+      : null,
   }
 }
 
@@ -154,17 +168,21 @@ async function sendTransfer(plan: Transfer, provider: CourierTransferProvider, r
 }
 
 async function reconcileTransfer(plan: Transfer, provider: CourierTransferProvider, readiness: typeof courierConnectStatus, now: () => number) {
+  let failure: ProviderFailure | null = null
   const state = await sendTransfer(plan, provider, readiness, now).catch((error) => {
     // A transient failure may have reached Stripe; the next attempt lists the
     // transfer group before sending anything. A refused request goes to review.
-    const failure = reportProviderFailure('Courier transfer attempt failed', error, { courierTransferId: plan.id, courierId: plan.courier_id, requestId: plan.request_id })
+    failure = reportProviderFailure('Courier transfer attempt failed', error, { courierTransferId: plan.id, courierId: plan.courier_id, requestId: plan.request_id })
     return failure.permanent ? 'review' as const : 'awaiting_confirmation' as const
   })
   if (state === 'settled')
     return state
 
   const next = state === 'review' ? null : now() + (state === 'awaiting_balance' ? 300 : 60)
-  const update = db.updateTable('courier_transfers').set({ next_reconcile_at: next })
+  // A review reached through Tipami's own checks (the account, the balance,
+  // the transfer group) means the records and Stripe disagree.
+  const note = state === 'review' ? paymentReviewNote(failure, 'records_mismatch') : null
+  const update = db.updateTable('courier_transfers').set({ next_reconcile_at: next, review_reason: note?.reason ?? null, review_detail: note?.detail ?? null })
     .where('id', '=', plan.id).where('stripe_transfer_id', 'is', null)
   // The earlier result cannot replace a newer worker's claim or a recorded settlement.
   await (plan.next_reconcile_at === null ? update.where('next_reconcile_at', 'is', null)

@@ -3602,3 +3602,16 @@ payment_errors:
   live_keys_incomplete: "Live mode needs a complete pair of Stripe live keys."
   live_key_refused: "Tipami refuses live Stripe keys. This is a demonstration and must never take a real payment."
   test_keys_incomplete: "Those do not look like a complete pair of Stripe test keys."
+payment_review:
+  provider_refused: "Stripe refused this request and would refuse it again."
+  retries_exhausted: "Every scheduled attempt failed or Stripe still had it in progress."
+  records_mismatch: "Tipami's records and Stripe's do not agree."
+  provider_unavailable: "No payment provider was configured when this ran."
+  detail: "Stripe said"
+claim_review:
+  claim_risk: "The buyer's recent claims need a closer look."
+  high_value_claim: "The claim is above the amount paid out automatically."
+  new_buyer: "The buyer has no earlier delivered order."
+  delivery_proof: "The courier recorded proof of delivery."
+  delivery_overdue: "The order is still on its way."
+  dine_in_refund: "Dine-in claims are always checked by a person."

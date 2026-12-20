@@ -87,3 +87,34 @@ export function reportProviderFailure(message: string, error: unknown, context: 
     void log.warn(message, details)
   return failure
 }
+
+/**
+ * Why a payment, refund or transfer is waiting in an operator's review queue.
+ *
+ * Stored beside the review state (`review_reason`, `review_detail`) so the
+ * queue can say what happened instead of only that something did:
+ *
+ * - `provider_refused`: Stripe refused the request, and would refuse it again.
+ * - `retries_exhausted`: every scheduled attempt failed or was still pending.
+ * - `records_mismatch`: Tipami's records and the provider's do not agree.
+ * - `provider_unavailable`: no payment provider was configured to ask.
+ */
+export const PAYMENT_REVIEW_REASONS = ['provider_refused', 'retries_exhausted', 'records_mismatch', 'provider_unavailable'] as const
+export type PaymentReviewReason = typeof PAYMENT_REVIEW_REASONS[number]
+
+export interface PaymentReviewNote {
+  reason: PaymentReviewReason
+  /** The provider's own words (code and message), bounded; null when Tipami's own check decided. */
+  detail: string | null
+}
+
+/**
+ * The review note for a failure: `provider_refused` when the provider refused
+ * outright, otherwise `fallback`, with the provider's message kept either way.
+ */
+export function paymentReviewNote(failure: ProviderFailure | null | undefined, fallback: PaymentReviewReason): PaymentReviewNote {
+  return {
+    reason: failure?.permanent ? 'provider_refused' : fallback,
+    detail: failure?.reason ? failure.reason.slice(0, 500) : null,
+  }
+}

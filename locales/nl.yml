@@ -3600,3 +3600,16 @@ payment_errors:
   live_keys_incomplete: "De live-modus heeft een volledig paar Stripe-live-sleutels nodig."
   live_key_refused: "Tipami weigert live Stripe-sleutels. Dit is een demonstratie en mag nooit een echte betaling aannemen."
   test_keys_incomplete: "Dat lijkt geen volledig paar Stripe-testsleutels."
+payment_review:
+  provider_refused: "Stripe heeft dit verzoek geweigerd en zou het opnieuw weigeren."
+  retries_exhausted: "Elke geplande poging is mislukt of Stripe was er nog mee bezig."
+  records_mismatch: "De gegevens van Tipami en Stripe komen niet overeen."
+  provider_unavailable: "Er was geen betaalprovider ingesteld toen dit liep."
+  detail: "Stripe meldde"
+claim_review:
+  claim_risk: "De recente claims van deze koper verdienen een nadere blik."
+  high_value_claim: "De claim ligt boven het bedrag dat automatisch wordt uitbetaald."
+  new_buyer: "De koper heeft nog geen eerder bezorgde bestelling."
+  delivery_proof: "De koerier heeft een bezorgbewijs vastgelegd."
+  delivery_overdue: "De bestelling is nog onderweg."
+  dine_in_refund: "Claims in het restaurant worden altijd door een persoon bekeken."

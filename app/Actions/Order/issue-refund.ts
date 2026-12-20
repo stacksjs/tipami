@@ -1,5 +1,5 @@
 import type { Stripe } from '@stacksjs/payments'
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { storeJob } from '@stacksjs/queue/utils'
 import { reconcileLoyaltyStampRefund } from '../Loyalty/stamps'
 import { orderWalletCents, restoreOrderWalletCredit } from '../Loyalty/wallet-credit'
@@ -17,7 +17,8 @@ import { matchesOriginalOrderIntent } from './refund'
 import type { RefundIntent } from './refund'
 import { supportRefundLedgerEntries } from './support-refund-ledger'
 import { publishTrackingChange } from './tracking-stream'
-import { reportProviderFailure } from '../Payment/provider-error'
+import type { PaymentReviewNote, ProviderFailure } from '../Payment/provider-error'
+import { paymentReviewNote, reportProviderFailure } from '../Payment/provider-error'
 
 type Outcome = {
   status: 'pending' | 'refund_review' | 'refund_failed' | 'refund_uncertain' | 'refund_superseded' | 'refunded'
@@ -25,6 +26,8 @@ type Outcome = {
   walletCents?: number
   settlement?: Extract<SupportConnectSettlement, { status: 'matched' }>
   walletTransfer?: boolean
+  /** Why it needs a person, when Stripe itself said. */
+  note?: PaymentReviewNote
 }
 
 export interface IssueRefundProvider {
@@ -78,7 +81,7 @@ function findIssue(id: number) {
 type Issue = NonNullable<Awaited<ReturnType<typeof findIssue>>>
 
 export async function recordSupportRefundFailure(
-  refund: Pick<Stripe.Refund, 'id' | 'payment_intent' | 'metadata' | 'status' | 'amount' | 'currency'>,
+  refund: Pick<Stripe.Refund, 'id' | 'payment_intent' | 'metadata' | 'status' | 'amount' | 'currency'> & Partial<Pick<Stripe.Refund, 'failure_reason'>>,
 ): Promise<boolean> {
   const intentId = typeof refund.payment_intent === 'string' ? refund.payment_intent : refund.payment_intent?.id
   const issueUuid = refund.metadata?.tipamiOrderIssue
@@ -111,9 +114,10 @@ export async function recordSupportRefundFailure(
       return true
 
     const updatedAt = new Date().toISOString()
-    await db.updateTable('order_issues').set({ status: 'refund_settlement_review', updated_at: updatedAt })
+    const note: PaymentReviewNote = { reason: 'provider_refused', detail: `refund_failed: ${refund.failure_reason ?? 'unknown'}`.slice(0, 500) }
+    await db.updateTable('order_issues').set({ status: 'refund_settlement_review', review_reason: note.reason, review_detail: note.detail, updated_at: updatedAt })
       .where('id', '=', issue.id).execute()
-    await db.updateTable('delivery_cancellations').set({ payment_state: 'review', updated_at: updatedAt })
+    await db.updateTable('delivery_cancellations').set({ payment_state: 'review', review_reason: note.reason, review_detail: note.detail, updated_at: updatedAt })
       .where('order_id', '=', issue.order_id).where('payment_state', 'in', ['pending', 'refunded']).execute()
     notifiedOrderId = issue.order_id
     return true
@@ -172,7 +176,7 @@ export async function recheckOrderIssueRefund(id: number): Promise<boolean> {
     if (!current || !['refund_review', 'refund_uncertain'].includes(current.status)
       || await supportRefundSettlementReview(current.order_id) || await anotherRefundInFlight(current))
       return false
-    await db.updateTable('order_issues').set({ status: 'refund_processing', updated_at: new Date().toISOString() })
+    await db.updateTable('order_issues').set({ status: 'refund_processing', review_reason: null, review_detail: null, updated_at: new Date().toISOString() })
       .where('id', '=', id).execute()
     await enqueueIssueRefund(id, Date.now(), 0, 0, true)
     return true
@@ -423,8 +427,10 @@ async function supportRefundOutcome(
       return { status: settlement.status === 'waiting' ? 'pending' : 'refund_uncertain', refundId }
     return { status: 'refunded', refundId, settlement }
   }
-  if (refund.status === 'failed' || refund.status === 'canceled')
-    return { status: 'refund_failed', refundId }
+  if (refund.status === 'failed' || refund.status === 'canceled') {
+    const note: PaymentReviewNote = { reason: 'provider_refused', detail: `refund_failed: ${refund.failure_reason ?? refund.status}`.slice(0, 500) }
+    return { status: 'refund_failed', refundId, note }
+  }
   return { status: 'pending', refundId }
 }
 
@@ -462,7 +468,8 @@ export async function reconcileOrderIssueRefund(
     if (!current || !['refund_pending', 'refund_processing'].includes(current.status))
       return null
     if (await supportRefundSettlementReview(current.order_id)) {
-      await db.updateTable('order_issues').set({ status: 'refund_review' }).where('id', '=', id).execute()
+      // The queue links this claim to the failed refund that holds it.
+      await db.updateTable('order_issues').set({ status: 'refund_review', review_reason: null, review_detail: null }).where('id', '=', id).execute()
       return null
     }
     if (current.status === 'refund_processing')
@@ -473,7 +480,7 @@ export async function reconcileOrderIssueRefund(
       if (delay !== undefined)
         await enqueueIssueRefund(id, requestedAt, attempt + 1, delay, readOnly)
       else
-        await db.updateTable('order_issues').set({ status: 'refund_review' }).where('id', '=', id).execute()
+        await db.updateTable('order_issues').set({ status: 'refund_review', review_reason: 'retries_exhausted', review_detail: null }).where('id', '=', id).execute()
       return null
     }
     const status = cancelled ? 'refund_superseded' : 'refund_processing'
@@ -485,6 +492,7 @@ export async function reconcileOrderIssueRefund(
     return
 
   let outcome: Outcome = { status: 'pending' }
+  let failure: ProviderFailure | null = null
   try {
     outcome = await supportRefundOutcome(issue, requestedAt, loadProvider, readOnly, loadWalletProvider)
   }
@@ -492,7 +500,7 @@ export async function reconcileOrderIssueRefund(
     // A timed-out write can already exist at Stripe. Read the original charge
     // on the next attempt before repeating the same idempotent request. A
     // request Stripe refused outright will be refused again: review it now.
-    const failure = reportProviderFailure('Support refund attempt failed', error, { orderIssueId: id, orderId: issue.order_id, attempt })
+    failure = reportProviderFailure('Support refund attempt failed', error, { orderIssueId: id, orderId: issue.order_id, attempt })
     if (failure.permanent)
       outcome = { status: 'refund_review' }
   }
@@ -502,15 +510,15 @@ export async function reconcileOrderIssueRefund(
     if (!current || current.status !== 'refund_processing' || current.updated_at !== issue.updated_at)
       return
     if (await supportRefundSettlementReview(current.order_id)) {
-      await db.updateTable('order_issues').set({ status: 'refund_review', stripe_refund_id: outcome.refundId ?? current.stripe_refund_id })
+      await db.updateTable('order_issues').set({ status: 'refund_review', review_reason: null, review_detail: null, stripe_refund_id: outcome.refundId ?? current.stripe_refund_id })
         .where('id', '=', id).execute()
       return
     }
     const delay = delays[attempt]
     const pending = outcome.status === 'pending' && delay !== undefined
     let status: string = pending ? 'refund_processing' : outcome.status === 'pending' ? 'refund_uncertain' : outcome.status
-    const previousUpdate = Date.parse(current.updated_at ?? '')
-    const updatedAt = new Date(Math.max(Date.now(), Number.isFinite(previousUpdate) ? previousUpdate + 1 : 0)).toISOString()
+    const previousUpdate = parseSqlDateTime(current.updated_at)?.valueOf()
+    const updatedAt = new Date(Math.max(Date.now(), previousUpdate !== undefined && Number.isFinite(previousUpdate) ? previousUpdate + 1 : 0)).toISOString()
     if (status === 'refunded' && (outcome.walletCents || outcome.walletTransfer)) {
       const cancelled = await db.selectFrom('delivery_cancellations').where('order_id', '=', current.order_id).select('id').executeTakeFirst()
       if (cancelled)
@@ -520,8 +528,17 @@ export async function reconcileOrderIssueRefund(
     }
     if (status === 'refunded' || (status === 'refund_superseded' && outcome.walletTransfer && outcome.settlement))
       await writeIssueRefundLedger(current, outcome.settlement, outcome.walletCents, outcome.walletTransfer)
+    // A refusal names itself; running out of attempts while Stripe still
+    // reported the refund in flight is `retries_exhausted`; every other route
+    // to review is one of Tipami's checks finding the records disagree.
+    const note = status === 'refund_failed'
+      ? outcome.note ?? paymentReviewNote(failure, 'provider_refused')
+      : status === 'refund_review' || status === 'refund_uncertain'
+        ? paymentReviewNote(failure, outcome.status === 'pending' ? 'retries_exhausted' : 'records_mismatch')
+        : null
     await db.updateTable('order_issues').set({
       status,
+      ...(note ? { review_reason: note.reason, review_detail: note.detail } : {}),
       stripe_refund_id: outcome.refundId ?? current.stripe_refund_id,
       resolved_at: status === 'refunded' ? updatedAt : null,
       updated_at: updatedAt,

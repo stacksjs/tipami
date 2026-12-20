@@ -674,6 +674,8 @@ declare module '@stacksjs/database' {
       started_at: number | null
       stripe_transfer_id: string | null
       next_reconcile_at: number | null
+      review_reason: "provider_refused" | "retries_exhausted" | "records_mismatch" | "provider_unavailable" | null
+      review_detail: string | null
     }
     couriers: {
       // columns
@@ -862,6 +864,8 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       source: "delivery" | "kitchen" | "checkout"
       payment_state: "none" | "pending" | "refunded" | "review"
+      review_reason: "provider_refused" | "retries_exhausted" | "records_mismatch" | "provider_unavailable" | null
+      review_detail: string | null
       order_id: number
       delivery_stop_id: number
       user_id: number
@@ -978,6 +982,7 @@ declare module '@stacksjs/database' {
       user_id: number
       state: "pending" | "review" | "refunded"
       review_reason: "ledger" | "payment" | "provider" | "confirmation" | "failed" | null
+      review_detail: string | null
       amount_cents: number
       currency: string
       allocation: string | null
@@ -1763,6 +1768,8 @@ declare module '@stacksjs/database' {
       transfer_fx_expires_at: number | null
       transfer_started_at: number | null
       transfer_state: "awaiting_balance" | "awaiting_confirmation" | "review" | "settled" | null
+      transfer_review_reason: "provider_refused" | "retries_exhausted" | "records_mismatch" | "provider_unavailable" | null
+      transfer_review_detail: string | null
       stripe_charge_id: string | null
       stripe_transfer_id: string | null
       stripe_fee_id: string | null

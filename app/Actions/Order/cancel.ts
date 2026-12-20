@@ -4,6 +4,7 @@ import { restoreOrderLoyaltyReward } from '../Loyalty/order-redemptions'
 import { releaseOrderWalletCredit } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
 import { isSeparateTransferPlan, orderConnectPayment } from '../Payment/order-connect'
+import type { PaymentReviewReason } from '../Payment/provider-error'
 import { releasePromoRedemption } from './promo'
 import { publishTrackingChange } from './tracking-stream'
 
@@ -198,7 +199,7 @@ export async function retryCancellationPayment(cancellationId: number): Promise<
     if (!cancellation || (cancellation.payment_state !== 'review' && cancellation.payment_state !== 'pending'))
       return null
     if (cancellation.payment_state === 'review') {
-      await db.updateTable('delivery_cancellations').set({ payment_state: 'pending', updated_at: new Date().toISOString() })
+      await db.updateTable('delivery_cancellations').set({ payment_state: 'pending', review_reason: null, review_detail: null, updated_at: new Date().toISOString() })
         .where('id', '=', cancellation.id).execute()
       await enqueueCancellationPayment(cancellation.id)
     }
@@ -217,6 +218,9 @@ type CancellationPaymentRow<State extends CancellationPaymentState> = {
   paymentState: State
   totalCents: number
   currency: string
+  /** Why the refund is in review, and the provider's words for it; null outside review. */
+  reviewReason: PaymentReviewReason | null
+  reviewDetail: string | null
 }
 
 const cancelledOrderRows = `
@@ -231,6 +235,7 @@ export const openCancellationPaymentRows = `${cancelledOrderRows} AND cancellati
 const cancellationPaymentFields = `
     SELECT cancellation.id, orders.id AS orderId, businesses.name AS businessName,
       cancellation.source, cancellation.payment_state AS paymentState,
+      cancellation.review_reason AS reviewReason, cancellation.review_detail AS reviewDetail,
       orders.total_amount AS totalCents, lower(orders.currency) AS currency
 `
 

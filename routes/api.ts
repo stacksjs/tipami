@@ -1182,7 +1182,7 @@ route.get('/money/{partyType}/{id}', async (request: any) => {
   if (requestedCursor !== undefined && (!before || !currency))
     return response.json({ message: t('earnings.invalid_cursor') }, 422)
 
-  const statement = await statementFor(partyType as PartyType, partyId, currency, before)
+  const statement = await statementFor(partyType as PartyType, partyId, currency, before, { operator: can(viewer, 'payouts.record') })
 
   if (!statement)
     return response.json({ message: t('earnings.no_statement') }, 404)

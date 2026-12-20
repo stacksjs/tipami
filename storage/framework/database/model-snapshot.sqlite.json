@@ -18507,6 +18507,29 @@
               "kitchen",
               "checkout"
             ]
+          },
+          {
+            "name": "review_reason",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "enumValues": [
+              "provider_refused",
+              "retries_exhausted",
+              "records_mismatch",
+              "provider_unavailable"
+            ]
+          },
+          {
+            "name": "review_detail",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 500
           }
         ],
         "indexes": [
@@ -19540,6 +19563,15 @@
             "isUnique": true,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "review_detail",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 500
           }
         ],
         "indexes": [
@@ -20143,6 +20175,29 @@
             "isNullable": true,
             "hasDefault": false,
             "maxLength": 255
+          },
+          {
+            "name": "transfer_review_reason",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "enumValues": [
+              "provider_refused",
+              "retries_exhausted",
+              "records_mismatch",
+              "provider_unavailable"
+            ]
+          },
+          {
+            "name": "transfer_review_detail",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 500
           }
         ],
         "indexes": [
@@ -21872,6 +21927,29 @@
             "isNullable": true,
             "hasDefault": true,
             "defaultValue": 0
+          },
+          {
+            "name": "review_reason",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "enumValues": [
+              "provider_refused",
+              "retries_exhausted",
+              "records_mismatch",
+              "provider_unavailable"
+            ]
+          },
+          {
+            "name": "review_detail",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 500
           }
         ],
         "indexes": [
@@ -23759,7 +23837,7 @@
       }
     ]
   },
-  "hash": "9bab4fb289cb588c5ed072292300b995fe1dd44a7eaae39db8c144322d3e0863",
+  "hash": "01d769914a620a07f386dda9006fd980d5b18ae21bbdd856446333f17b655e39",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T10:11:21.119Z"
+  "updatedAt": "2026-12-20T10:20:25.655Z"
 }

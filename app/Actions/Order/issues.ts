@@ -3,6 +3,8 @@ import { reconcileLoyaltyStampRefund } from '../Loyalty/stamps'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
+import { PAYMENT_REVIEW_REASONS } from '../Payment/provider-error'
+import type { PaymentReviewReason } from '../Payment/provider-error'
 import { allocateOrderIssue, parseAffectedItems } from './issue-allocation'
 import { enqueueIssueRefund, supportRefundSettlementReview } from './issue-refund'
 import { orderInstant } from './arrival-window'
@@ -155,6 +157,21 @@ export type IssueReviewReason
     | 'delivery_proof'
     | 'delivery_overdue'
     | 'dine_in_refund'
+
+const ISSUE_REVIEW_REASONS: readonly IssueReviewReason[] = ['claim_risk', 'high_value_claim', 'new_buyer', 'delivery_proof', 'delivery_overdue', 'dine_in_refund']
+
+/**
+ * Why an open claim is in the operator's queue: a claim reason while it waits
+ * for a decision, a payment reason once its refund went to review. Only the
+ * reason that fits the claim's state is shown, never a stale one.
+ */
+function queueReviewReason(status: unknown, reason: unknown): IssueReviewReason | PaymentReviewReason | null {
+  if (status === 'needs_review')
+    return ISSUE_REVIEW_REASONS.includes(reason as IssueReviewReason) ? reason as IssueReviewReason : null
+  if (status === 'refund_review' || status === 'refund_uncertain' || status === 'refund_failed' || status === 'refund_settlement_review')
+    return PAYMENT_REVIEW_REASONS.includes(reason as PaymentReviewReason) ? reason as PaymentReviewReason : null
+  return null
+}
 
 /**
  * The self-serve policy: which claims are paid at once and which wait.
@@ -509,6 +526,8 @@ export async function openAdminOrderIssues(includeResolved = false, orderId?: nu
     failedCardRefundCents: row.status === 'refund_settlement_review' && row.stripe_refund_id
       ? Number(row.approved_cents) - Number(row.wallet_restored_cents) : null,
     refundSettlementReviewId: row.settlement_review_id == null ? null : Number(row.settlement_review_id),
+    reviewReason: queueReviewReason(row.status, row.review_reason),
+    reviewDetail: queueReviewReason(row.status, row.review_reason) && row.review_detail ? String(row.review_detail) : null,
     historicalRefund: row.stripe_refund_id == null && Number(row.wallet_restored_cents) === 0 && row.resolution_type === 'refund'
       && ['auto_approved', 'refunded'].includes(String(row.status)) && Boolean(row.ledger_only),
     affectedItems: (parseAffectedItems(String(row.affected_items_json)) ?? []).map(({ orderItemId, quantity }) => {

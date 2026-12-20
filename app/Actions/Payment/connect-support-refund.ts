@@ -3,7 +3,7 @@ import type { OrderConnectPayment, ReadConnectFunds } from './order-connect'
 import { connectFee, verifyConnectFunds } from './order-connect'
 
 export type ConnectRefund = Pick<Stripe.Refund, 'id' | 'payment_intent' | 'amount' | 'currency' | 'status' | 'metadata'>
-  & Partial<Pick<Stripe.Refund, 'charge' | 'transfer_reversal'>>
+  & Partial<Pick<Stripe.Refund, 'charge' | 'transfer_reversal' | 'failure_reason'>>
 
 export type ReadTransferReversal = (transferId: string, reversalId: string) => Promise<
   Pick<Stripe.TransferReversal, 'id' | 'amount' | 'currency' | 'transfer' | 'source_refund'>

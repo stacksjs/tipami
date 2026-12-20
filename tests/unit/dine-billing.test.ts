@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
+import { log } from '@stacksjs/logging'
 import { marketplaceOverview } from '../../app/Actions/Admin/marketplace-overview'
 import { freezeDineBill, tableBill } from '../../app/Actions/Dine/bill'
 import { beginDinePayment, dinePaymentStatus, recordDinePayment } from '../../app/Actions/Dine/billing'
@@ -255,7 +256,7 @@ describe('dine-in share refunds', () => {
     assertDatabaseHas('jobs', { queue: 'dine-refunds' })
     const { id: refundId } = database.connection().query<{ id: number }, []>('SELECT id FROM dine_share_refunds').get()!
     expect(await marketplaceDineRefunds()).toEqual([{
-      id: refundId, state: 'pending', reason: null, amountCents: 1001, currency: 'usd',
+      id: refundId, state: 'pending', reason: null, reasonDetail: null, amountCents: 1001, currency: 'usd',
       tabId, shareNumber: 1, businessName: 'Pier Kitchen', tableName: '1',
     }])
     expect((await marketplaceOverview()).dineIn).toBe(1)
@@ -294,10 +295,10 @@ describe('dine-in share refunds', () => {
     const succeeded = { ...stripe.result() }
     await recordDineRefundEvent({ ...succeeded, status: 'failed', payment_intent: 'pi_another_share' })
     expect(await dinePaymentStatus(payment!.id, buyer)).toMatchObject({ refund: { status: 'refunded' } })
-    const failed = { ...succeeded, status: 'failed' }
+    const failed = { ...succeeded, status: 'failed', failure_reason: 'expired_or_canceled_card' as const }
     await Promise.all([recordDineRefundEvent(failed), recordDineRefundEvent(failed)])
     await recordDineRefundEvent(succeeded)
-    expect(await marketplaceDineRefunds()).toMatchObject([{ state: 'review', reason: 'failed' }])
+    expect(await marketplaceDineRefunds()).toMatchObject([{ state: 'review', reason: 'failed', reasonDetail: 'refund_failed: expired_or_canceled_card' }])
     expect(await recheckDineRefund(refundId)).toBe(false)
     expect(await dinePaymentStatus(payment!.id, buyer)).toMatchObject({ refund: { status: 'failed' } })
     expect(await dinePaymentStatus('cs_test_tab2', otherBuyer)).toMatchObject({ status: 'paid', refund: null })
@@ -345,7 +346,7 @@ describe('dine-in share refunds', () => {
     const stripe = refundFixture(unrelatedPayment!)
     const refundId = Number(refund!.id)
     await reconcileDineShareRefund(refundId, 0, 0, false, stripe.load)
-    expect(await marketplaceDineRefunds()).toMatchObject([{ state: 'review', reason: 'payment' }])
+    expect(await marketplaceDineRefunds()).toMatchObject([{ state: 'review', reason: 'payment', reasonDetail: null }])
     expect(stripe.created()).toBe(0)
     assertDatabaseCount('ledger_entries', 5)
 
@@ -356,6 +357,33 @@ describe('dine-in share refunds', () => {
     await reconcileDineShareRefund(refundId, 2, 0, true, checked.load)
     expect(await marketplaceDineRefunds()).toMatchObject([{ state: 'review', reason: 'confirmation' }])
     expect(checked.created()).toBe(0)
+  })
+
+  test('a refund Stripe refuses outright shows the operator what Stripe said, until a recheck clears it', async () => {
+    const { code, tabId, orderId, businessId } = await seedTable()
+    originalLedger(orderId, businessId)
+    await freezeDineBill(code, tabId, { mode: 'even', diners: 2 })
+    const [payment] = await payTwoShares(code, tabId)
+    const [userId] = database.seed('users', [{ name: 'Restaurant manager', email: 'manager@example.invalid', password: 'x' }])
+    const [, share] = await restaurantDinePayments('bills-test-kitchen')
+    await requestDineRefund('bills-test-kitchen', Number(share!.id), userId!)
+    const [refund] = await marketplaceDineRefunds()
+    const stripe = refundFixture(payment!)
+    stripe.provider.create = async () => {
+      throw Object.assign(new Error('Charge ch_123 has been fully disputed.'), { type: 'StripeInvalidRequestError', statusCode: 400, code: 'charge_disputed' })
+    }
+    const error = spyOn(log, 'error').mockImplementation(async () => {})
+    try {
+      await reconcileDineShareRefund(Number(refund!.id), 0, 0, false, stripe.load)
+    }
+    finally {
+      error.mockRestore()
+    }
+    expect(await marketplaceDineRefunds()).toMatchObject([{
+      state: 'review', reason: 'provider', reasonDetail: 'charge_disputed: Charge ch_123 has been fully disputed.',
+    }])
+    expect(await recheckDineRefund(Number(refund!.id))).toBe(true)
+    assertDatabaseHas('dine_share_refunds', { id: Number(refund!.id), state: 'pending', review_reason: null, review_detail: null })
   })
 })
 
