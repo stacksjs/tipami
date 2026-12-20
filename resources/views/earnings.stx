@@ -254,7 +254,7 @@ const canonicalPath = '/earnings'
       }
 
       function earningsLocalePrefix() {
-        return pathLocalePrefix(location.pathname)
+        return pathLocalePrefix(useRoute().path)
       }
 
       function statementLink(current, currency) {
@@ -389,7 +389,7 @@ const canonicalPath = '/earnings'
           canRecordPayouts.set(may(account, 'payouts.record'))
 
           const own = account?.surfaces.find(surface => surface.key === 'earnings')?.href ?? ''
-          const url = new URLSearchParams(location.search)
+          const url = new URLSearchParams(useRoute().query)
           const asked = url.get('party')
             || (!canSeeAll() && own.includes('?party=') ? own.split('?party=')[1] : '')
           const currency = url.get('currency')?.toLowerCase() ?? ''

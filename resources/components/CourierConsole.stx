@@ -650,7 +650,7 @@ const operatorNothing = t('courier.not_a_courier')
      * existing link keeps working, but it cannot make you somebody else:
      * the console answers 403 for any courier but your own.
      */
-    const params = new URLSearchParams(globalThis.location.search)
+    const params = new URLSearchParams(useRoute().query)
     const asked = Number(params.get('courier') || 0)
       || Number(account && account.courier ? account.courier.id : 0)
 

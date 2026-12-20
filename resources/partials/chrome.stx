@@ -370,6 +370,7 @@ const chromeStrings = JSON.stringify({
 import type { SocialNotification } from '../../app/Actions/Social/notifications'
 import type { TypeaheadResult } from '../../app/Actions/Social/typeahead'
 import { deepLinks, followDeepLinks, hasNativeMobileHost } from '@stacksjs/mobile/browser'
+import { pathWithQuery } from '../lib/route-path'
 import { agoLabel, communityPath, listPath, localePrefix, personPath, placePath } from '../functions/activity'
 import {
   bindEscapeOrOutsideClose,
@@ -738,8 +739,7 @@ loadAccountName()
 syncCartBadge()
 
 function openDeepLink(path: string) {
-  const here = globalThis.location.pathname + globalThis.location.search
-  if (path !== here)
+  if (path !== pathWithQuery(route))
     navigate(path, { reload: true })
 }
 

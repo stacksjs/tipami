@@ -141,7 +141,7 @@ import { apiGet, send } from '../functions/session'
 import { localePrefixFor } from '../lib/locale-path'
 
 const labels = itemCopy
-const query = new URLSearchParams(location.search)
+const query = new URLSearchParams(useRoute().query)
 const business = query.get('business') ?? ''
 const encoded = encodeURIComponent(business)
 const localePrefix = localePrefixFor(editorLocale)

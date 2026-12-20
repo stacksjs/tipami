@@ -505,7 +505,7 @@ const includeMerchantStyles = true
 
           // The URL wins when it names one; otherwise a merchant who runs one
           // place lands on it and one who runs several is offered the list.
-          const asked = new URLSearchParams(location.search).get('business')
+          const asked = new URLSearchParams(useRoute().query).get('business')
             || (mine().length === 1 ? mine()[0].slug : '')
 
           slug.set(asked)

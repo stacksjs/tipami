@@ -23,7 +23,7 @@ import { createNativeApi, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy } from '../functions/native-copy'
 import { nativeLanguage, onNativeLanguageChange } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
-import { ACCOUNT_CHANGED, WALLET_CHANGED, apiGet, authToken, send, visitorToken } from '../functions/session'
+import { ACCOUNT_CHANGED, apiGet, authToken, send, visitorToken, walletChanged } from '../functions/session'
 
 type Overview = Awaited<ReturnType<typeof referralOverview>>
 type Currency = Overview['offers'][number]['currency']
@@ -163,7 +163,7 @@ async function perform(operation: 'read' | 'create' | 'redeem') {
       draft.set('')
       feedback.set(label('redeemed'))
       if (!nativeApi)
-        globalThis.dispatchEvent(new Event(WALLET_CHANGED))
+        walletChanged()
     }
     if (host && nativeApi && feedback())
       announceNativeCopy(host, feedback())
@@ -201,7 +201,7 @@ async function copyCode() {
     if (host && nativeApi)
       await host.clipboard.write(code)
     else
-      await globalThis.navigator.clipboard.writeText(code)
+      await navigator.clipboard.writeText(code)
     if (version === revision) {
       feedback.set(label('copied'))
       if (host && nativeApi)
@@ -234,10 +234,10 @@ onMount(() => {
       stopAppear()
     }
   }
-  globalThis.addEventListener(ACCOUNT_CHANGED, changeBuyer)
+  const accountListener = useEventListener(ACCOUNT_CHANGED, changeBuyer)
   return () => {
     revision++
-    globalThis.removeEventListener(ACCOUNT_CHANGED, changeBuyer)
+    accountListener.remove()
   }
 })
 </script>

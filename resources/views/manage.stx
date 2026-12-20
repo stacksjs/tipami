@@ -1135,7 +1135,7 @@ const includeMerchantStyles = true
          * work. With nothing asked for, a merchant who runs one place is taken
          * straight to it and one who runs several is offered the list.
          */
-        const asked = new URLSearchParams(location.search).get('business')
+        const asked = new URLSearchParams(useRoute().query).get('business')
           || (mine().length === 1 ? mine()[0].slug : '')
 
         slug.set(asked)
@@ -1160,7 +1160,7 @@ const includeMerchantStyles = true
           if (may(account, 'shares.manage'))
             loadSeason(asked)
           if (mine().some(place => place.slug === asked && place.role === 'owner'))
-            void loadConnect(new URLSearchParams(location.search).get('connect') === 'refresh')
+            void loadConnect(new URLSearchParams(useRoute().query).get('connect') === 'refresh')
           const current = view()
           if (current && (current.business.offersDineIn || current.counts.tables)) {
             void loadTableSetup()

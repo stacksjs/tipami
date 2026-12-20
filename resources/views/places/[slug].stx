@@ -234,6 +234,7 @@ defineClientPayload({ galleryPhotos })
       import type { GroupView } from '../../../app/Actions/Order/group'
       import { groupHandlers, newGroupFlow, othersInGroup } from '../../functions/group-order'
       import { placeHandlers, placeMap } from '../../functions/place-page'
+      import { pathWithQuery } from '../../lib/route-path'
       import { bindLightboxKeyboard, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
       import { say } from '../../functions/i18n'
       import { qrDataUri } from '../../functions/qr'
@@ -245,7 +246,7 @@ defineClientPayload({ galleryPhotos })
       const reviewsSection = useRef('reviewsSection')
       const mapElement = useRef('placeMapElement')
       const saved = state(false)
-      const placeUrlParams = new URLSearchParams(globalThis.location?.search ?? '')
+      const placeUrlParams = new URLSearchParams(useRoute().query)
       const initialPlaceMode = placeUrlParams.get('mode')
       const placeMode = state<'delivery' | 'pickup' | 'dineout'>(
         initialPlaceMode === 'dineout' ? 'dineout' : initialPlaceMode === 'pickup' ? 'pickup' : 'delivery',
@@ -389,7 +390,7 @@ defineClientPayload({ galleryPhotos })
       const composer = state({ posting: false, ratePath: '', rating: 0, authorName: '', title: '', body: '', dishes: '', error: '' })
       const plans = state([])
       const share = state({ plan: null, name: '', fulfilment: 'pickup', address: '', error: '', joined: null })
-      const autoOpenClaim = new URLSearchParams(globalThis.location?.search || '').get('claim') === '1'
+      const autoOpenClaim = new URLSearchParams(useRoute().query).get('claim') === '1'
       const claim = state({
         open: autoOpenClaim,
         intent: 'claim_orders',
@@ -525,9 +526,8 @@ defineClientPayload({ galleryPhotos })
       async function joinCoopPass() {
         const token = authToken()
         if (!token) {
-          const { pathname, search } = globalThis.location
-          const prefix = pathLocalePrefix(pathname)
-          navigate(`${prefix}/account?next=${encodeURIComponent(pathname + search)}`, { reload: true })
+          const route = useRoute()
+          navigate(`${pathLocalePrefix(route.path)}/account?next=${encodeURIComponent(pathWithQuery(route))}`, { reload: true })
           return
         }
         if (coopPassBusy() || coopPassActive())
@@ -731,9 +731,9 @@ defineClientPayload({ galleryPhotos })
         cartReady.then(loadGroup)
 
         // Receipt scans target the reviews below the asynchronously populated menu.
-        if (globalThis.location?.hash === '#reviews') {
+        if (useRoute().hash === '#reviews') {
           void Promise.all([reviewsReady, cartReady]).then(() => nextTick(() => {
-            if (!pageDestroyed && globalThis.location?.hash === '#reviews')
+            if (!pageDestroyed && useRoute().hash === '#reviews')
               reviewsSection.current?.scrollIntoView({ block: 'start' })
           }))
         }

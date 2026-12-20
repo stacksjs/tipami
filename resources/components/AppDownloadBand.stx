@@ -42,8 +42,8 @@ const strReleaseNote = t('app_download.release_note')
 const detectedPlatform = state<'ios' | 'android' | 'desktop' | null>(null)
 
 function detectVisitorPlatform() {
-  const ua = String(globalThis.navigator?.userAgent || '').toLowerCase()
-  if (/iphone|ipad|ipod/.test(ua) || (ua.includes('macintosh') && globalThis.navigator.maxTouchPoints > 1))
+  const ua = String(navigator.userAgent || '').toLowerCase()
+  if (/iphone|ipad|ipod/.test(ua) || (ua.includes('macintosh') && navigator.maxTouchPoints > 1))
     return 'ios'
   if (/android/.test(ua))
     return 'android'

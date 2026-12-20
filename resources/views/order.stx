@@ -72,8 +72,8 @@ const canonicalPath = '/discover'
        * path, because it arrives from the query string - which is to say, from
        * anyone who can get someone to click a link.
        */
-      const localePrefix = pathLocalePrefix(location.pathname)
-      const asked = new URLSearchParams(location.search).get('business') || ''
+      const localePrefix = pathLocalePrefix(useRoute().path)
+      const asked = new URLSearchParams(useRoute().query).get('business') || ''
       const slug = /^[a-z0-9-]{1,120}$/.test(asked) ? asked : ''
       const target = slug ? `${localePrefix}/places/${slug}` : `${localePrefix}/discover`
       const destination = state(target)

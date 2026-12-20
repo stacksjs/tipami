@@ -689,7 +689,7 @@ const supportHref = supportMailto(t('tracking.help_mail_subject'))
         trackingMap?.centerCourier()
       }
 
-      const query = new URLSearchParams(location.search)
+      const query = new URLSearchParams(useRoute().query)
       const found = query.get('code') || ''
       wantsDeliveryEdit = query.get('edit') === 'delivery'
       fromActivity = query.get('from') === 'activity'

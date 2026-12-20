@@ -416,7 +416,7 @@ const clientStrings = JSON.stringify({
       import { showToast } from '../functions/toast'
       import { pathLocalePrefix } from '../lib/locale-path'
 
-      const initParams = new URLSearchParams(globalThis.location?.search || '')
+      const initParams = new URLSearchParams(useRoute().query)
       const claimQuery = state('')
       const claimHits = state<ClaimableBusinessHit[]>([])
       const claimSearchStatus = state<'idle' | 'loading' | 'ready' | 'failed'>('idle')
@@ -472,7 +472,7 @@ const clientStrings = JSON.stringify({
         void confirmClaimEmail(claimToken)
 
       function partnerPlaceHref(slug: string) {
-        return `${pathLocalePrefix(globalThis.location?.pathname)}/places/${encodeURIComponent(slug)}`
+        return `${pathLocalePrefix(useRoute().path)}/places/${encodeURIComponent(slug)}`
       }
 
       async function loadClaims(term: string, signal: AbortSignal) {

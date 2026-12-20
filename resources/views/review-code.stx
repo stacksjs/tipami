@@ -76,7 +76,7 @@ const canonicalPath = '/review-code'
 import { printCurrentPage } from '../functions/browser-actions'
 import { apiGet } from '../functions/session'
 
-const business = new URLSearchParams(location.search).get('business') ?? ''
+const business = new URLSearchParams(useRoute().query).get('business') ?? ''
 const backPath = business ? '/manage?business=' + encodeURIComponent(business) : '/manage'
 const filename = business + '-review-qr.svg'
 const card = state(null)

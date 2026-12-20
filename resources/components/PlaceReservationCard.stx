@@ -29,9 +29,10 @@ defineClientPayload({
 import type { ReservationSlot } from '../lib/commerce-extensions'
 import { parseReservationQuery } from '../lib/commerce-extensions'
 import { apiGet, authToken, discard, me, send } from '../functions/session'
+import { pageLocale } from '../functions/i18n'
 import { showToast } from '../functions/toast'
 
-const initialResQuery = new URLSearchParams(globalThis.location?.search ?? '')
+const initialResQuery = new URLSearchParams(useRoute().query)
 const parsedRes = parseReservationQuery({ party: initialResQuery.get('party'), day: initialResQuery.get('day') })
 const partySize = state(parsedRes.partySize)
 const dateOffset = state(parsedRes.dayOffset)
@@ -59,8 +60,7 @@ function labelForOffset(offset: number): string {
   if (offset === 1)
     return resTomorrowLabel || 'Tomorrow'
   const d = new Date(Date.now() + offset * 86400 * 1000)
-  const locale = (typeof document !== 'undefined' && document.documentElement?.lang) || 'en'
-  return d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })
+  return d.toLocaleDateString(pageLocale(), { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
 const dateLabel = derived(() => labelForOffset(dateOffset()))

@@ -788,7 +788,7 @@ const discoverClientStrings = JSON.stringify({
       const fulfilment = state('')
       const when = state('any')
 
-      const initialFilters = new URLSearchParams(location.search)
+      const initialFilters = new URLSearchParams(useRoute().query)
       const mapView = state(initialFilters.get('map') === '1')
       const moreFilters = state(false)
       const partnersOnly = state(initialFilters.get('partners') === '1')
@@ -972,7 +972,7 @@ const discoverClientStrings = JSON.stringify({
 
       // Keep active filters reflected in the URL so Back navigation and shared links restore state cleanly.
       effect(() => {
-        const params = new URLSearchParams(location.search)
+        const params = new URLSearchParams(useRoute().query)
         const setOrDelete = (key: string, val: string | number) => {
           if (val)
             params.set(key, String(val))
@@ -998,9 +998,8 @@ const discoverClientStrings = JSON.stringify({
         setOrDelete('maxPrice', maxPrice() < 4 ? maxPrice() : '')
         setOrDelete('minRating', minRating() > 0 ? minRating() : '')
         const qs = params.toString()
-        const target = `${location.pathname}${qs ? `?${qs}` : ''}`
-        if (target !== `${location.pathname}${location.search}`)
-          history.replaceState(history.state, '', target)
+        if (qs !== new URLSearchParams(useRoute().query).toString())
+          history.replaceState(history.state, '', `${useRoute().path}${qs ? `?${qs}` : ''}`)
       })
 
       const filterCount = derived(() =>

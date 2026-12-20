@@ -439,6 +439,11 @@ export function forgetMe(): void {
   globalThis.dispatchEvent?.(new Event(ACCOUNT_CHANGED))
 }
 
+/** Say the buyer's wallet changed (a code redeemed), so a balance on screen reads it again. */
+export function walletChanged(): void {
+  globalThis.dispatchEvent?.(new Event(WALLET_CHANGED))
+}
+
 /** Whether a permission is among the ones this account holds. */
 export function may(state: MeState | null, permission: string): boolean {
   return Boolean(state?.permissions.includes(permission))

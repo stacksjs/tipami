@@ -214,7 +214,7 @@ const canonicalPath = '/rate'
        * The signals live here and the work lives in `rateHandlers`: a page's
        * bindings only see signals its own script declares.
        */
-      const code = state(new URLSearchParams(location.search).get('code') || '')
+      const code = state(new URLSearchParams(useRoute().query).get('code') || '')
       const phase = state('loading')
       const notice = state('')
       const rating = state(null)

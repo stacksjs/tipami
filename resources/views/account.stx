@@ -788,7 +788,7 @@ const canonicalPath = '/account'
         void persistDietary({ favoriteCuisines: next })
       }
 
-      const accountPrefix = pathLocalePrefix(globalThis.location?.pathname)
+      const accountPrefix = pathLocalePrefix(useRoute().path)
 
       const tiles = derived(() => [
         { label: tileLabel('saved', carries().saved, 'saved place', 'saved places'), count: carries().saved, href: `${accountPrefix}/saved`, icon: 'i-hugeicons-bookmark-02' },

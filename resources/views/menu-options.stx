@@ -120,7 +120,7 @@ const includeMerchantStyles = true
 import { ledgerAmount } from '../functions/ledger'
 import { apiGet, send } from '../functions/session'
 
-const query = new URLSearchParams(location.search)
+const query = new URLSearchParams(useRoute().query)
 const business = query.get('business') ?? ''
 const itemId = Number(query.get('item'))
 const backPath = business ? '/manage?business=' + encodeURIComponent(business) : '/manage'

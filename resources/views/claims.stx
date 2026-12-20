@@ -168,7 +168,7 @@ const canonicalPath = '/claims'
       const decidingId = state(0)
 
       function claimPlaceHref(slug: string) {
-        return `${pathLocalePrefix(globalThis.location?.pathname)}/places/${encodeURIComponent(String(slug || ''))}`
+        return `${pathLocalePrefix(useRoute().path)}/places/${encodeURIComponent(String(slug || ''))}`
       }
 
       function intentLabel(intent: ClaimIntent) {
