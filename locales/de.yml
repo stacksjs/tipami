@@ -3265,6 +3265,9 @@ dish_drawer:
   photo_reward_help: Lade nach der Lieferung über deinen Bestellbeleg ein Foto des Gerichts hoch. Ausgewählte Fotos erhalten sofort Tipami Cash.
   most_popular: Am beliebtesten
   ordered_label: Bestellt
+  preset_people_one: "1 Person"
+  preset_people: "{count} Personen"
+  preset_people_over: "{count}+ Personen"
   choose_up_to: Wähle bis zu
   allergy_requests: Allergiehinweise
   allergy_notes: Gib vor dem Hinzufügen zum Warenkorb Hinweise zu Allergien für die Küche ein.

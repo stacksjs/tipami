@@ -12,7 +12,10 @@ import { dishIcon, visualFor } from '../Business/identity'
 import { dishPhotoFor } from '../Business/imagery'
 import type { AllergyPolicyView } from '../Dine/reservations'
 import { diningProfileFor } from '../Dine/reservations'
+import { currentLocale, translateFor } from '../Locale/translate'
 import { menuAvailability } from './menu-availability'
+import type { ModifierCombo } from './modifier-combos'
+import { modifierCombos } from './modifier-combos'
 
 /**
  * A business's menu, shaped for the ordering screen.
@@ -158,6 +161,17 @@ async function popularProducts(businessId: number): Promise<Set<number>> {
   return new Set(rows.map(row => Number(row.id)))
 }
 
+/** "12 people", "50+ people": how many buyers ordered a preset, rounded down to a band once it is large. */
+export function popularPresetCountLabel(count: number, locale: string): string {
+  const n = Math.max(1, Math.round(Number(count) || 0))
+  if (n === 1)
+    return translateFor('dish_drawer.preset_people_one', locale)
+  const band = n >= 100 ? Math.floor(n / 50) * 50 : n >= 50 ? 50 : n >= 20 ? 20 : n >= 10 ? 10 : 0
+  return band
+    ? translateFor('dish_drawer.preset_people_over', locale, { count: band })
+    : translateFor('dish_drawer.preset_people', locale, { count: n })
+}
+
 export async function menuFor(slug: string, at = new Date(), locale?: string): Promise<Menu | null> {
   const business = await db.selectFrom('businesses')
     .where('slug', '=', slug)
@@ -269,32 +283,12 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
     groupsByProduct.set(productId, list)
   }
 
-  // Gather historical modifier combos per product so "Most popular" preset cards reflect real orders.
-  const presetHistoryByProduct = new Map<number, Array<{ modifierIds: number[], count: number }>>()
-  if (productIds.length > 0 && groups.length > 0) {
-    try {
-      const historyRows = await db.unsafe(`
-        SELECT oi.product_id, GROUP_CONCAT(oim.modifier_id) AS mod_ids, COUNT(*) AS combo_count
-        FROM order_items oi
-        JOIN orders o ON o.id = oi.order_id
-        JOIN order_item_modifiers oim ON oim.order_item_id = oi.id
-        WHERE o.business_id = ? AND o.status NOT IN ('CANCELLED', 'REFUNDED') AND oi.product_id IS NOT NULL AND oim.modifier_id IS NOT NULL
-        GROUP BY oi.id
-        LIMIT 400
-      `, [businessId]).execute() as unknown as Array<{ product_id: number, mod_ids: string, combo_count: number }>
-
-      for (const h of historyRows) {
-        const pid = Number(h.product_id)
-        const ids = String(h.mod_ids ?? '').split(',').map(Number).filter(n => Number.isFinite(n) && n > 0)
-        if (!ids.length)
-          continue
-        const list = presetHistoryByProduct.get(pid) ?? []
-        list.push({ modifierIds: ids, count: Math.max(1, Number(h.combo_count ?? 1)) })
-        presetHistoryByProduct.set(pid, list)
-      }
-    }
-    catch {}
-  }
+  // How each dish has really been ordered, for its "Most popular" presets.
+  const combosByProduct = groups.length > 0
+    ? await modifierCombos([...groupsByProduct.keys()])
+    : new Map<number, ModifierCombo[]>()
+  const presetLocale = locale ?? currentLocale()
+  const presetCountLabel = (count: number) => popularPresetCountLabel(count, presetLocale)
 
   const diningProfile = diningProfileFor(business, String(market?.currency ?? 'usd'), locale)
   const marketplaceCfg = await getMarketplaceConfig()
@@ -314,16 +308,15 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
     const name = String(category?.name ?? 'Menu')
     const section = sections.get(name) ?? { order: Number(category?.display_order ?? 99), items: [] }
     const itemGroups = groupsByProduct.get(productId) ?? []
-    let presets = rankPopularModifierPresets({ groups: itemGroups }, presetHistoryByProduct.get(productId) ?? [], 3)
-    if (presets.length === 0 && itemGroups.length > 0) {
-      const firstGroup = itemGroups[0]!
-      const synthetic: Array<{ modifierIds: number[], count: number }> = []
-      if (firstGroup.options[0])
-        synthetic.push({ modifierIds: [firstGroup.options[0].id], count: 52 })
-      if (firstGroup.options[1])
-        synthetic.push({ modifierIds: [firstGroup.options[1].id], count: 24 })
-      presets = rankPopularModifierPresets({ groups: itemGroups }, synthetic, 2)
-    }
+    // A combination with a modifier the dish no longer offers cannot be
+    // ordered again, so it is left out whole rather than shown without it.
+    const offered = new Set(itemGroups.flatMap(group => group.options.map(option => option.id)))
+    const presets = rankPopularModifierPresets(
+      { groups: itemGroups },
+      (combosByProduct.get(productId) ?? []).filter(combo => combo.modifierIds.every(id => offered.has(id))),
+      3,
+      presetCountLabel,
+    )
 
     section.items.push({
       id: productId,

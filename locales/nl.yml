@@ -3265,6 +3265,9 @@ dish_drawer:
   photo_reward_help: Upload na bezorging via je bestelbon een foto van het gerecht. Gekozen foto's ontvangen direct Tipami Cash.
   most_popular: Meest populair
   ordered_label: Besteld
+  preset_people_one: "1 persoon"
+  preset_people: "{count} personen"
+  preset_people_over: "{count}+ personen"
   choose_up_to: Kies maximaal
   allergy_requests: Allergieverzoeken
   allergy_notes: Geef allergieën door aan de keuken voordat je het gerecht aan je winkelmandje toevoegt.

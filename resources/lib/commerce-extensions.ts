@@ -310,6 +310,7 @@ export function rankPopularModifierPresets(
   item: Pick<CatalogItem, 'groups'>,
   historicalModifierSets: Array<{ modifierIds: number[], count?: number }>,
   maxPresets = 3,
+  formatCount: (count: number) => string = formatPopularPresetCount,
 ): PopularModifierPreset[] {
   const groups = item.groups ?? []
   if (groups.length === 0)
@@ -354,7 +355,7 @@ export function rankPopularModifierPresets(
     return {
       rank: idx + 1,
       orderCount: bucket.count,
-      countLabel: formatPopularPresetCount(bucket.count),
+      countLabel: formatCount(bucket.count),
       summary: names.slice(0, 3).join(', '),
       choices,
     }

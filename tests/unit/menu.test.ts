@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { cache } from '@stacksjs/cache'
 import { menuFor } from '../../app/Actions/Order/menu'
 import { factory, refreshDatabase } from '../support/database'
 
@@ -303,5 +304,77 @@ describe('what the business itself carries', () => {
     expect(business.offersPickup).toBe(true)
     expect(business.offersDelivery).toBe(false)
     expect(business.offersDineIn).toBe(false)
+  })
+})
+
+describe('the most popular ways to order a dish', () => {
+  /** Pizza with Size (Regular, Large) and Toppings (Olives, Basil, Chili), the last of which is off the menu. */
+  function seedPizza() {
+    const businessId = seedBusiness()
+    const category = seedCategory('Mains', 1)
+    const [pizzaId] = database.seed('products', [factory.product({ name: 'Pizza', business_id: businessId, category_id: category })])
+    const [sizeId, toppingId] = database.seed('modifier_groups', [
+      { name: 'Size', min_selections: 1, max_selections: 1, product_id: pizzaId, position: 1 },
+      { name: 'Toppings', min_selections: 0, max_selections: 3, product_id: pizzaId, position: 2 },
+    ])
+    const [regular, large, olives, basil, chili] = database.seed('modifiers', [
+      { name: 'Regular', price_delta_cents: 0, is_default: 1, is_available: 1, modifier_group_id: sizeId, position: 1 },
+      { name: 'Large', price_delta_cents: 500, is_default: 0, is_available: 1, modifier_group_id: sizeId, position: 2 },
+      { name: 'Olives', price_delta_cents: 100, is_default: 0, is_available: 1, modifier_group_id: toppingId, position: 1 },
+      { name: 'Basil', price_delta_cents: 100, is_default: 0, is_available: 1, modifier_group_id: toppingId, position: 2 },
+      { name: 'Chili', price_delta_cents: 100, is_default: 0, is_available: 0, modifier_group_id: toppingId, position: 3 },
+    ])
+    return { businessId, pizzaId: pizzaId!, regular: regular!, large: large!, olives: olives!, basil: basil!, chili: chili! }
+  }
+
+  /** One order line of the pizza, by a buyer, with its modifiers written in the order given. */
+  function orderLine(businessId: number, pizzaId: number, customerId: number | null, modifierIds: number[], status = 'DELIVERED') {
+    const [orderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, status, order_type: 'PICKUP', currency: 'usd',
+      subtotal_cents: 1000, total_amount: 1000,
+    }])
+    const [itemId] = database.seed('order_items', [{ order_id: orderId, product_id: pizzaId, quantity: 1, price: 1000 }])
+    database.seed('order_item_modifiers', modifierIds.map(id => ({ order_item_id: itemId, modifier_id: id, group_name: 'g', name: 'm', price_delta_cents: 0, quantity: 1 })))
+  }
+
+  test('ranks the modifier sets people actually ordered, counted once per buyer, with no invented history', async () => {
+    const pizza = seedPizza()
+    // No orders, no presets: nothing is made up to fill the row.
+    expect((await menuFor('a-kitchen', new Date(), 'en'))!.sections[0]!.items[0]!.popularPresets).toEqual([])
+    await cache.flush()
+    const customers = database.seed('customers', Array.from({ length: 4 }, (_, index) => ({ uuid: crypto.randomUUID(), name: `Buyer ${index}`, email: `buyer${index}@tipami.test`, phone: '', avatar: '' })))
+
+    // Large with olives, by three buyers, written in either order, one of
+    // them twice: three people, not four lines and not two modifier rows.
+    orderLine(pizza.businessId, pizza.pizzaId, customers[0]!, [pizza.large, pizza.olives])
+    orderLine(pizza.businessId, pizza.pizzaId, customers[0]!, [pizza.olives, pizza.large])
+    orderLine(pizza.businessId, pizza.pizzaId, customers[1]!, [pizza.olives, pizza.large])
+    orderLine(pizza.businessId, pizza.pizzaId, customers[2]!, [pizza.large, pizza.olives])
+    // Regular with basil, by two buyers.
+    orderLine(pizza.businessId, pizza.pizzaId, customers[0]!, [pizza.regular, pizza.basil])
+    orderLine(pizza.businessId, pizza.pizzaId, customers[3]!, [pizza.regular, pizza.basil])
+    // One buyer's own taste is not "popular", a cancelled order was never
+    // eaten, and a set with a topping that is off the menu cannot be ordered.
+    orderLine(pizza.businessId, pizza.pizzaId, customers[1]!, [pizza.regular])
+    orderLine(pizza.businessId, pizza.pizzaId, customers[2]!, [pizza.regular], 'CANCELLED')
+    orderLine(pizza.businessId, pizza.pizzaId, customers[1]!, [pizza.large, pizza.chili])
+    orderLine(pizza.businessId, pizza.pizzaId, customers[2]!, [pizza.large, pizza.chili])
+
+    const presets = (await menuFor('a-kitchen', new Date(), 'de'))!.sections[0]!.items[0]!.popularPresets
+    expect(presets.map(preset => ({ rank: preset.rank, count: preset.orderCount, label: preset.countLabel, summary: preset.summary }))).toEqual([
+      { rank: 1, count: 3, label: '3 Personen', summary: 'Large, Olives' },
+      { rank: 2, count: 2, label: '2 Personen', summary: 'Regular, Basil' },
+    ])
+  })
+
+  test('reuses a dish\'s counted combinations for a few minutes instead of counting on every render', async () => {
+    const pizza = seedPizza()
+    const customers = database.seed('customers', Array.from({ length: 2 }, (_, index) => ({ uuid: crypto.randomUUID(), name: `Buyer ${index}`, email: `buyer${index}@tipami.test`, phone: '', avatar: '' })))
+    orderLine(pizza.businessId, pizza.pizzaId, customers[0]!, [pizza.large])
+    orderLine(pizza.businessId, pizza.pizzaId, customers[1]!, [pizza.large])
+    expect((await menuFor('a-kitchen', new Date(), 'en'))!.sections[0]!.items[0]!.popularPresets.map(preset => preset.countLabel)).toEqual(['2 people'])
+
+    orderLine(pizza.businessId, pizza.pizzaId, null, [pizza.large])
+    expect((await menuFor('a-kitchen', new Date(), 'en'))!.sections[0]!.items[0]!.popularPresets.map(preset => preset.orderCount)).toEqual([2])
   })
 })
