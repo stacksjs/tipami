@@ -73,3 +73,15 @@ Tipami defines seven roles in `app/Permissions.ts` (for ready-to-use seeded logi
 | `orders.place` | All roles | Place delivery, pickup, or dine-in orders |
 | `reviews.write` | All roles | Write reviews on partner businesses |
 | `favorites.write` | All roles | Save and unsave places |
+
+### The Public Demo Operator Works Only on Demo Data
+
+The README publishes the `demo-operator` login so anybody can try the marketplace screens. Its permissions are the operations ones above, but the people behind a real listing, order, claim, review or balance never agreed to be part of a demonstration, so every route that role reaches confines it server-side (`app/Actions/Account/demo-scope.ts`):
+
+- **Demo data** is a partner business the seed invented (`database/data/businesses.ts`), the orders, deliveries, support claims, group orders, reviews and dine-in refunds at one, a courier whose account is a seeded `@tipami.test` address, and a listing claim filed from a reserved address (`.test`, `.invalid`, `example.com`).
+- **Lists** (claims, support issues, delivery issues and handovers, courier coverage and assignments, payment review queues, balances, the courier roster, listings, review reports and held reviews, farm packing holds) show the demo operator only demo rows, and the marketplace overview counts only those.
+- **Details and actions** on anything else (a real statement, payout account, settlement, refund evidence, listing, review decision, retry, release, recheck, coverage change) answer `403` with `code: demo_scope`. The platform's own statement and tax pile are never demo data.
+- **Money** does not move at all from this account while `TIPAMI_STRIPE_MODE=live`, the demo's own included, and the platform's Stripe balance is hidden then.
+- **Dashboard:** the demo operator signs in to the dashboard for the Marketplace screens, but the generic model pages (`/models`), the home and activity feed (`/dashboard`) and error monitoring (`/api/monitoring`) are an administrator's (`config/dashboard.ts`).
+
+An `admin` is never confined, including one who also holds `demo-operator`.
