@@ -45,14 +45,12 @@ try {
   const added = await cdp.evaluate<number>(`(async () => {
     const token = document.cookie.match(/(?:^|;\\s*)X-CSRF-Token=([^;]+)/)?.[1] || '';
     return (await fetch('/api' + location.pathname + '/items', { method: 'POST', headers: {
-      'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(token), authorization: 'Bearer ' + localStorage.getItem('tipami.auth'),
+      'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(token),
     }, body: JSON.stringify({ businessSlug: 'nonna-pia', note: ${JSON.stringify(note)} }) })).status;
   })()`)
   assert.ok(added >= 200 && added < 300, 'The owner adds a stop through the real list API')
   const ownerApi = () => cdp.evaluate<{ status: number, cache: string, data?: { title: string, isPublic: boolean } }>(`(async () => {
-    const res = await fetch('/api' + ${JSON.stringify(path)}, { headers: {
-      authorization: 'Bearer ' + localStorage.getItem('tipami.auth'),
-    }, cache: 'no-store' });
+    const res = await fetch('/api' + ${JSON.stringify(path)}, { cache: 'no-store' });
     return { status: res.status, cache: res.headers.get('cache-control'), data: (await res.json()).data };
   })()`)
   assert.equal((await ownerApi()).data?.isPublic, false, 'Saved creates a private list by default')
@@ -94,7 +92,7 @@ try {
     await signIn(stranger, 'nonna@tipami.test')
     const denied = await stranger.cdp.evaluate<number[]>(`(async () => {
       const path = ${JSON.stringify(path)};
-      const res = await fetch('/api' + path, { headers: { authorization: 'Bearer ' + localStorage.getItem('tipami.auth') }, cache: 'no-store' });
+      const res = await fetch('/api' + path, { cache: 'no-store' });
       return [(await fetch(path, { cache: 'no-store' })).status, res.status];
     })()`)
     assert.deepEqual(denied, [404, 404], 'Another signed-in account receives 404 on both paths')
@@ -130,9 +128,7 @@ try {
   await click(cdp, { selector: `${quickPanel} button`, text: 'Create list' })
   await waitFor(() => cdp.evaluate(`document.querySelector('${quickPanel} [role=status]')?.textContent.includes('Added to list')`), 10_000, { label: 'the restaurant was added to the new list' })
   const quickList = await cdp.evaluate<{ slug: string, isPublic: boolean, itemCount: number }>(`(async () => {
-    const res = await fetch('/api/lists/mine', { headers: {
-      authorization: 'Bearer ' + localStorage.getItem('tipami.auth'),
-    }, cache: 'no-store' });
+    const res = await fetch('/api/lists/mine', { cache: 'no-store' });
     return (await res.json()).data.find(item => item.title === ${JSON.stringify(quickTitle)});
   })()`)
   assert.equal(quickList.isPublic, false)

@@ -30,7 +30,7 @@ try {
     const token = document.cookie.match(/(?:^|;\\s*)X-CSRF-Token=([^;]+)/)?.[1];
     const response = await fetch('/api/manage/${slug}/hours', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-csrf-token': token, Authorization: 'Bearer ' + localStorage.getItem('tipami.auth') },
+      headers: { 'Content-Type': 'application/json', 'x-csrf-token': token },
       body: JSON.stringify({ dayOfWeek: ${dayOfWeek}, isClosed: false, opensAt: 0, closesAt: 1440 }),
     });
     return response.status;
@@ -39,7 +39,7 @@ try {
 
   const board = () => kitchen.evaluate<{ active: { id: number, status: string, awaitingPayment: boolean, items: { name: string, quantity: number }[] }[], completed: { id: number, status: string }[] }>(`
     fetch('/api/merchant/${slug}/board', {
-      headers: { Authorization: 'Bearer ' + localStorage.getItem('tipami.auth') }, cache: 'no-store',
+      cache: 'no-store',
     }).then(async response => {
       if (!response.ok) throw new Error('Kitchen board returned ' + response.status);
       return (await response.json()).data;

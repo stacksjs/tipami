@@ -817,8 +817,14 @@ async function viewerOf(request: Pick<Request, 'headers'>): Promise<Viewer | nul
   return Number.isSafeInteger(userId) && userId > 0 ? await viewerFor(userId) : null
 }
 
-function signedInUserId(request: Pick<Request, 'headers'>): Promise<number | null> {
-  return userIdFromBearer(request.headers.get('authorization') ?? '')
+/**
+ * The signed-in user, from a bearer (the native apps) or from the HttpOnly
+ * `auth-token` cookie a browser sign-in sets. A request that carries an
+ * Authorization header is judged by that header alone.
+ */
+async function signedInUserId(request: Pick<Request, 'headers'>): Promise<number | null> {
+  const { requestToken } = await import('@stacksjs/auth')
+  return await userIdFromAccessToken(requestToken(request) ?? '')
 }
 
 /** Whether the courier in the path is the courier this user is. */
@@ -2950,8 +2956,7 @@ route.post('/addresses/{id}/remove', async (request: any) => {
  * app adds on top.
  */
 route.get('/account', async (request: any) => {
-  const header = String(request?.headers?.get?.('authorization') ?? '')
-  const userId = await userIdFromBearer(header)
+  const userId = await signedInUserId(request)
 
   return response.json({ data: await accountState(userId, visitorOf(request)) })
 })
@@ -2974,8 +2979,7 @@ route.get('/me', async (request: any) => {
 
 /** `POST /api/account/link` - carry this browser's history onto an account. */
 route.post('/account/link', async (request: any) => {
-  const header = String(request?.headers?.get?.('authorization') ?? '')
-  const userId = await userIdFromBearer(header)
+  const userId = await signedInUserId(request)
 
   if (!userId)
     return response.json({ message: 'Sign in first.' }, 401)

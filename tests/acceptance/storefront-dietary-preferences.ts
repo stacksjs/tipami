@@ -39,7 +39,7 @@ async function profile(preferences?: Record<string, string[]>) {
     const response = await fetch('/api/profile', {
       method: ${JSON.stringify(preferences ? 'POST' : 'GET')},
       cache: 'no-store',
-      headers: { authorization: 'Bearer ' + localStorage.getItem('tipami.auth'), 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(token) },
+      headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(token) },
       body: ${JSON.stringify(JSON.stringify(preferences))},
     });
     return { status: response.status, data: (await response.json()).data };

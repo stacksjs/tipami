@@ -2315,6 +2315,29 @@ describe('what a signed-in stranger still may not do', () => {
     assertDatabaseHas('push_devices', { uuid: third, active: 0 })
   })
 
+  test('a browser signed in by its HttpOnly cookie is recognized, and its writes still need the CSRF token', async () => {
+    const token = await signIn([], 'cookie-session@example.invalid')
+    const cookie = `auth-token=${encodeURIComponent(token)}`
+
+    const account = await get('/account', { cookie })
+    expect(account.body.data.user).toMatchObject({ email: 'cookie-session@example.invalid' })
+    expect((await get('/me', { cookie })).status).toBe(200)
+
+    const forged = await read(await route.handleRequest(new Request('http://localhost/account/link', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie, 'x-visitor': 'a'.repeat(32) },
+      body: '{}',
+    })))
+    expect(forged.status).toBeGreaterThanOrEqual(400)
+    expect(forged.status).not.toBe(401)
+
+    const linked = await post('/account/link', {}, { cookie: `${cookie}; X-CSRF-Token=${CSRF}`, 'x-visitor': 'a'.repeat(32) })
+    expect(linked.status).toBe(200)
+
+    // A stale bearer is not rescued by the cookie: the header is judged alone.
+    expect((await get('/account', { cookie, authorization: 'Bearer not-a-token' })).body.data.user).toBeFalsy()
+  })
+
   test.each(['available', 'not committed yet', 'unavailable', 'kitchen paused'] as const)('German native checkout handles an interrupted or rejected placement: %s', async (lookup) => {
     const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
     const { productId } = shopWithADish({ team_id: teamId })

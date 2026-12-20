@@ -92,7 +92,6 @@ try {
       headers: {
         'content-type': 'application/json',
         'x-csrf-token': decodeURIComponent(csrf),
-        authorization: 'Bearer ' + localStorage.getItem('tipami.auth'),
       },
       body: JSON.stringify({ priceCents: 1865 }),
     });

@@ -70,6 +70,7 @@ export function visitorToken(): string {
 }
 
 const browserAuthKey = 'tipami.auth'
+const signedInPrefix = 'signed-in:'
 let nativeToken = ''
 let nativeSession: Promise<void> | undefined
 
@@ -78,13 +79,34 @@ export function resetNativeSessionForTests(): void {
   nativeSession = undefined
 }
 
+/**
+ * In a browser the session is an HttpOnly cookie, out of any script's reach.
+ *
+ * The sign-in, registration, two-factor and social handoff answers set it
+ * (`auth-token`, HttpOnly, SameSite=Lax, Secure on https), the API reads it
+ * when a request carries no bearer, and `/logout` clears it. What the page
+ * keeps is only a marker that someone signed in here, a random value made at
+ * sign-in: it tells the page to show the account, and it changes with every
+ * sign-in so work started for one person can tell it is stale. It opens
+ * nothing. A bearer an older build kept here is replaced by a marker the
+ * first time it is read, so a script can no longer find it.
+ */
 function browserToken(): string {
   try {
-    return localStorage.getItem(browserAuthKey) ?? ''
+    const saved = localStorage.getItem(browserAuthKey) ?? ''
+    if (!saved || saved.startsWith(signedInPrefix))
+      return saved
+    const marker = signedInMarker()
+    localStorage.setItem(browserAuthKey, marker)
+    return marker
   }
   catch {
     return ''
   }
+}
+
+function signedInMarker(): string {
+  return signedInPrefix + createVisitorToken()
 }
 
 function clearBrowserToken(): void {
@@ -110,6 +132,17 @@ async function persistNativeToken(store: SecureStorageApi, key: string, token: s
     throw new Error('Native session could not be saved')
 }
 
+/** A bearer an older build kept in the WebView's storage, adopted into the keychain once. */
+function legacyBrowserBearer(): string {
+  try {
+    const saved = localStorage.getItem(browserAuthKey) ?? ''
+    return saved.startsWith(signedInPrefix) ? '' : saved
+  }
+  catch {
+    return ''
+  }
+}
+
 async function hydrateNativeSession(): Promise<void> {
   const { store, key } = await nativeAuthStore()
   const stored = await store.get(key)
@@ -117,7 +150,7 @@ async function hydrateNativeSession(): Promise<void> {
     nativeToken = stored
   }
   else {
-    const legacy = browserToken()
+    const legacy = legacyBrowserBearer()
     if (legacy) {
       await persistNativeToken(store, key, legacy)
       nativeToken = legacy
@@ -154,8 +187,13 @@ export async function setAuthToken(token: string): Promise<void> {
     return
   }
 
+  // The cookie the answer set is the session; the page keeps only the marker.
+  if (!bearer) {
+    clearBrowserToken()
+    return
+  }
   try {
-    localStorage.setItem(browserAuthKey, bearer)
+    localStorage.setItem(browserAuthKey, signedInMarker())
   }
   catch {
     // A browser that blocks storage can still use guest ordering.
@@ -174,6 +212,40 @@ export async function clearAuthToken(): Promise<void> {
   clearBrowserToken()
 }
 
+/** What a browser keeps for the device rather than the person: display preferences. */
+const DEVICE_KEYS = new Set(['tipami.theme', 'tipami.a11y.v1'])
+
+/**
+ * Forget everything this browser kept for the person who signed out.
+ *
+ * Baskets (with their placement keys), the guest identity those baskets and
+ * guest orders hang off, rescue attempts, a group-order name, recent
+ * searches, a courier's queued positions: on a shared computer every one of
+ * them is the previous person's, so the next person starts as a new guest.
+ * Only display preferences stay.
+ */
+export function forgetBrowserBuyer(): void {
+  inMemoryVisitorToken = undefined
+  for (const read of [() => globalThis.localStorage, () => globalThis.sessionStorage]) {
+    try {
+      const storage = read()
+      const keys: string[] = []
+      for (let index = 0; index < storage.length; index++) {
+        const key = storage.key(index)
+        if (key?.startsWith('tipami.') && !DEVICE_KEYS.has(key))
+          keys.push(key)
+      }
+      for (const key of keys)
+        storage.removeItem(key)
+    }
+    catch {
+      // Storage is blocked: there is nothing kept to forget.
+    }
+  }
+  // The header's basket count reads storage; tell it the baskets are gone.
+  globalThis.dispatchEvent?.(new Event('tipami:cart-changed'))
+}
+
 /** POST JSON with every token this request could need. */
 export async function send(url: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const headers = await writeHeaders()
@@ -190,7 +262,7 @@ export async function send(url: string, body?: unknown, signal?: AbortSignal): P
 
 /** The tokens every write carries, without saying what kind of body follows. */
 async function writeHeaders(): Promise<Record<string, string>> {
-  const bearer = hasNativeMobileHost() ? await loadAuthToken() : browserToken()
+  const bearer = hasNativeMobileHost() ? await loadAuthToken() : ''
   const headers: Record<string, string> = {
     'x-csrf-token': csrfToken() || await refreshCsrfCookie(),
     'x-visitor': visitorToken(),
@@ -303,7 +375,8 @@ export function money(cents: number, currency = 'usd'): string {
 /** GET, carrying the same tokens `send` does. */
 export async function apiGet(url: string, cache?: RequestCache, signal?: AbortSignal): Promise<Response> {
   const headers: Record<string, string> = { 'x-visitor': visitorToken() }
-  const bearer = hasNativeMobileHost() ? await loadAuthToken() : browserToken()
+  // A browser's session travels in its HttpOnly cookie (see browserToken).
+  const bearer = hasNativeMobileHost() ? await loadAuthToken() : ''
 
   if (bearer)
     headers.Authorization = `Bearer ${bearer}`
