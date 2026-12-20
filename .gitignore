@@ -151,6 +151,8 @@ storage/framework/cache/
 /storage/framework/frontend-dist
 /storage/framework/desktop
 /storage/framework/desktop-dist
+# Packaged desktop installers from `buddy release:desktop`.
+/storage/framework/desktop-dmg
 /storage/framework/mobile
 
 # Per-package runtime logs created when building a core package in place
