@@ -1,0 +1,38 @@
+<script server>
+/**
+ * A native sheet: a screen-sized panel that stands in for the screen's own
+ * content (a dish, the schedule, the group order), and the one place its
+ * layout against the device edges is decided.
+ *
+ * - `scroll` (default): the body scrolls, with bottom clearance inside the
+ *   scroll content so its last row clears a pinned `NativeSheetFooter` and,
+ *   when the tab bar shows, the tab bar.
+ * - `fixed`: the body does not scroll as a whole (it holds its own header and
+ *   a nested `NativeSheet` list), so it keeps clear of the status bar and
+ *   notch itself.
+ *
+ * Its actions go in a `NativeSheetFooter` placed right after it, which keeps
+ * them above the home indicator. A screen that shows a footer hides the tab
+ * bar (`craft.navigation.setOptions({ tabBarHidden })`), so nothing else sits
+ * under the footer.
+ *
+ * Props: `open` (shown when true; default true), `layout` ('scroll' | 'fixed'),
+ * `testID`, `className`, `scrollTarget` (scroll only), `keyboard` ('drag' to
+ * dismiss the keyboard while scrolling).
+ */
+export const layout = $props.layout === 'fixed' ? 'fixed' : 'scroll'
+export const testID = String($props.testID || '')
+export const className = String($props.className || '')
+export const keyboard = $props.keyboard === 'drag' ? 'on-drag' : ''
+</script>
+
+<script client lang="ts">
+const visible = useReactiveProp('open', true)
+const target = useReactiveProp<unknown>('scrollTarget', null)
+</script>
+
+@if (layout === 'fixed')
+  <header data-native="SafeAreaView" :show="visible()" :edges="['top']" class="flex-1 {{ className }}" @if(testID)testID="{{ testID }}"@endif><slot /></header>
+@else
+  <div data-native="ScrollView" :show="visible()" class="flex-1 pb-8 {{ className }}" :scrollTarget="target()" @if(keyboard)keyboardDismissMode="{{ keyboard }}"@endif @if(testID)testID="{{ testID }}"@endif><slot /></div>
+@endif

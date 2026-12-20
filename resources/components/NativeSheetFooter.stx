@@ -1,0 +1,20 @@
+<script server>
+/**
+ * The pinned actions under a `NativeSheet` (or under a screen whose bottom
+ * bar replaces the tab bar): a bordered panel that keeps its buttons above
+ * the home indicator and the Android gesture bar.
+ *
+ * Props: `open` (shown when true; default true), `row` (lay the actions out
+ * side by side), `testID`, `className`.
+ */
+const row = $props.row === true || $props.row === 'true'
+export const layoutClass = row ? 'flex-row gap-2' : 'gap-2'
+export const testID = String($props.testID || '')
+export const className = String($props.className || '')
+</script>
+
+<script client lang="ts">
+const visible = useReactiveProp('open', true)
+</script>
+
+<header data-native="SafeAreaView" :show="visible()" :edges="['bottom']" class="{{ layoutClass }} shrink-0 px-4 py-3 bg-panel border-line border-t {{ className }}" @if(testID)testID="{{ testID }}"@endif><slot /></header>

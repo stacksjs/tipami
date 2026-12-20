@@ -3191,7 +3191,7 @@ onMount(() => {
     </View>
   </ScrollView>
 
-  <ScrollView :show="addonsOpen() && !dish()" class="flex-1 pb-8" testID="native-place-addons">
+  <NativeSheet :open="addonsOpen() && !dish()" testID="native-place-addons">
     <View class="gap-1 pt-4 px-4">
       <Pressable class="self-start py-2" :accessibilityLabel="copy.t('checkout.back')" testID="native-addons-back" @click="addonsOpen.set(false)">
         <Icon symbol="chevron.left" class="text-[20px] text-fg" />
@@ -3216,9 +3216,9 @@ onMount(() => {
         </Pressable>
       </View>
     </View>
-  </ScrollView>
+  </NativeSheet>
 
-  <ScrollView :show="dish()" class="flex-1 pb-8" testID="native-dish-sheet">
+  <NativeSheet :open="Boolean(dish())" testID="native-dish-sheet">
     <View :class="ui.card" class="gap-3.5 mt-4 border border-line">
       <View class="flex-row items-center justify-between">
         <Pressable class="items-center justify-center h-9 w-9 bg-surface-raised rounded-full" :accessibilityLabel="copy.t('common.cancel')" @click="dish.set(null)">
@@ -3387,9 +3387,9 @@ onMount(() => {
       </View>
 
     </View>
-  </ScrollView>
+  </NativeSheet>
 
-  <View :show="dish()" class="gap-2 px-4 py-3 bg-panel border-line border-t" testID="native-dish-actions">
+  <NativeSheetFooter :open="Boolean(dish())" testID="native-dish-actions">
     <Text :show="orderError()" :text="orderError() && copy.t(orderError())" :class="ui.danger" accessibilityLiveRegion="polite" />
     <View class="flex-row gap-2 items-center justify-between">
       <Text :text="copy.t('dish_drawer.add_qty_prefix') + ' ' + dishQty() + ' ' + copy.t('dish_drawer.to_cart_suffix')" :class="ui.titleStrong" class="flex-1" />
@@ -3402,9 +3402,9 @@ onMount(() => {
       testID="native-dish-add-cta"
       @click="addDish()"
     />
-  </View>
+  </NativeSheetFooter>
 
-  <ScrollView :show="joiningPlan()" class="flex-1 pb-8" testID="native-share-join-sheet">
+  <NativeSheet :open="Boolean(joiningPlan())" testID="native-share-join-sheet">
     <View :class="ui.card" class="gap-3 mt-5 border border-line">
       <Text :text="joiningPlan()?.name || ''" :class="ui.titleStrong" />
       <Text :text="joiningPlan() ? nativeMoney(joiningPlan().priceCents, currency(), copy.locale) + ' · ' + copy.t('shares.cadence_' + joiningPlan().cadence) : ''" :class="ui.caption" />
@@ -3425,9 +3425,9 @@ onMount(() => {
         <Text :class="ui.secondaryText" :text="copy.t('common.cancel')" />
       </Pressable>
     </View>
-  </ScrollView>
+  </NativeSheet>
 
-  <ScrollView :show="groupSheet()" class="flex-1 pb-8" keyboardDismissMode="on-drag" testID="native-group-sheet">
+  <NativeSheet :open="Boolean(groupSheet())" keyboard="drag" testID="native-group-sheet">
     <View :class="ui.card" class="gap-3 mt-5 border border-line">
       <Text :text="groupSheet() === 'join' ? copy.t('group_order.join_title') : copy.t('group_order.start_title')" :class="ui.titleStrong" />
       <Text :show="groupSheet() === 'join' && group()" :text="copy.t('group_order.banner_guest', { name: group()?.hostName || '' })" :class="ui.body" />
@@ -3439,9 +3439,9 @@ onMount(() => {
         <Text :class="ui.secondaryText" :text="copy.t('common.cancel')" />
       </Pressable>
     </View>
-  </ScrollView>
+  </NativeSheet>
 
-  <View :show="!groupClosedForMe() && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet() && (orderCount() > 0 || pendingOrder())" class="gap-2 px-4 py-3 bg-panel border-line border-t">
+  <NativeSheetFooter :open="!groupClosedForMe() && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet() && (orderCount() > 0 || pendingOrder())" testID="native-basket-bar">
     <View :show="nativeCartSavingsCents() > 0" class="flex-row gap-2 items-center px-3.5 py-2.5 bg-success rounded-control" testID="native-place-savings-bar">
       <Icon symbol="tag.fill" class="h-4 w-4 text-inverse-ink" />
       <Text class="flex-1 font-semibold text-[13.5px] text-inverse-ink" :text="copy.t('order_flow.saving_headline', { amount: nativeMoney(nativeCartSavingsCents(), currency(), copy.locale) }) + ' ' + copy.t('order_flow.saving_sub_offers')" />
@@ -3450,8 +3450,8 @@ onMount(() => {
       <Button :class="ui.action" :disabled="savingBasket() || groupUpdating()" :title="basketAction()" :ariaLabel="basketAction()" @click="reviewBasket()" testID="native-review-checkout" />
     </View>
     <Text :show="groupGuest() && !group()?.split" :text="copy.t('group_order.guest_hint')" :class="ui.caption" class="py-2 text-center" testID="native-group-guest-bar" />
-  </View>
-  <View :show="addonsOpen() && !dish()" class="px-4 py-3 bg-panel border-line border-t">
+  </NativeSheetFooter>
+  <NativeSheetFooter :open="addonsOpen() && !dish()" testID="native-addons-actions">
     <Button :class="ui.action" :disabled="savingBasket()" :title="copy.t(addonsTaken() ? 'checkout.continue' : 'checkout.no_thanks')" testID="native-addons-continue" @click="leaveAddons()" />
-  </View>
+  </NativeSheetFooter>
 </View>

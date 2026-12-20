@@ -171,7 +171,10 @@ test('long end-of-day delivery schedule keeps bottom clearance above the footer,
     const sheet = screen.byTestID('native-schedule-sheet')!
     const footer = screen.byTestID('native-schedule-actions')!
     const slotList = screen.byTestID('native-schedule-slots')!
-    expect(sheet.children).toContain(slotList)
+    // The slot list scrolls inside the sheet (a component wrapper may stand between them).
+    const within = (node: typeof sheet, target: typeof sheet): boolean => node.children
+      .some(child => typeof child !== 'string' && (child === target || within(child, target)))
+    expect(within(sheet, slotList)).toBe(true)
     expect(footer.style.display).not.toBe('none')
     // Bottom clearance inside the scroll container keeps the final slot clear of the fixed footer.
     expect(Number(slotList.style.paddingBottom)).toBeGreaterThanOrEqual(24)

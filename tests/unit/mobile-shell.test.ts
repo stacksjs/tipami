@@ -3010,10 +3010,17 @@ describe('native buyer changes', () => {
       expect(sheet.props.edges).toEqual(['top'])
       expect(footer.props.edges).toEqual(['bottom'])
       expect(scroller.style.display).toBe('none')
-      expect(layout?.children).toContain(sheet)
-      expect(layout?.children).toContain(footer)
+      // The sheet and its footer stand beside the hidden scroller, each in at
+      // most a component wrapper, and the sheet's side of the screen still
+      // stretches to fill it.
+      const holds = (node: NativeNode, target: NativeNode): boolean => node === target
+        || node.children.some(child => typeof child !== 'string' && holds(child, target))
+      const besideScroller = (target: NativeNode) => layout?.children.find(child => typeof child !== 'string' && holds(child, target)) as NativeNode | undefined
+      expect(besideScroller(sheet)).toBeDefined()
+      expect(Number(besideScroller(sheet)!.style.flex)).toBeGreaterThan(0)
+      expect(besideScroller(footer)).toBeDefined()
       const slotList = screen.byTestID('native-schedule-slots')!
-      expect(sheet.children).toContain(slotList)
+      expect(holds(sheet, slotList)).toBe(true)
       expect(slotList.props.scrollTarget).toEqual({ id: `native-schedule-slot-${slots[0]}`, animated: false })
       const firstSlot = screen.byTestID(`native-schedule-slot-${slots[0]}`)!
       expect(firstSlot.props.accessibilityLabel).toMatch(/^10:00 AM (PST|GMT-8)$/)
