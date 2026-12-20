@@ -3919,6 +3919,49 @@ describe('what a signed-in stranger still may not do', () => {
       .toEqual({ currency: 'eur', paidCents: 550 })
   })
 
+  test('the public demo operator reads only the demo\'s own statements, balances, couriers and payout accounts', async () => {
+    const [marketId] = database.seed('markets', [factory.market({ slug: 'los-angeles' })])
+    const [realId, demoId] = database.seed('businesses', [
+      factory.business({ slug: 'a-real-kitchen', uuid: crypto.randomUUID(), is_partner: 1, market_id: marketId }),
+      factory.business({ slug: 'aster-and-ash', uuid: crypto.randomUUID(), is_partner: 1, market_id: marketId }),
+    ])
+    const [realRider, demoRider] = database.seed('users', ['rider@example.com', 'rider@tipami.test'].map(email => ({
+      uuid: crypto.randomUUID(), name: 'A Rider', email, password: 'x',
+    })))
+    const [realCourier, demoCourier] = database.seed('couriers', [factory.courier({ user_id: realRider }), factory.courier({ user_id: demoRider })])
+    database.seed('ledger_entries', [
+      ...[['business', realId], ['business', demoId], ['courier', realCourier], ['courier', demoCourier], ['platform', 0]].map(([partyType, partyId]) => ({
+        uuid: crypto.randomUUID(), party_type: partyType, party_id: partyId, kind: 'delivery_fee', currency: 'eur', amount_cents: 550,
+      })),
+    ])
+    const demo = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const admin = { authorization: `Bearer ${await signIn(['admin'])}` }
+    const parties = (body: any) => body.data.map((row: { partyType: string, partyId: number }) => `${row.partyType}:${row.partyId}`).sort()
+
+    expect(parties((await get('/money/balances', demo)).body)).toEqual([`business:${demoId}`, `courier:${demoCourier}`])
+    expect(parties((await get('/money/balances', admin)).body)).toEqual(
+      [`business:${demoId}`, `business:${realId}`, `courier:${demoCourier}`, `courier:${realCourier}`, 'platform:0'].sort(),
+    )
+
+    for (const party of [`business/${realId}`, `courier/${realCourier}`, 'platform/0', 'tax/0']) {
+      expect({ party, ...await get(`/money/${party}`, demo) }).toMatchObject({ party, status: 403, body: { code: 'demo_scope' } })
+      expect({ party, status: (await get(`/money/${party}`, admin)).status }).not.toEqual({ party, status: 403 })
+    }
+    expect((await get(`/money/business/${demoId}`, demo)).status).toBe(200)
+    expect((await get(`/money/courier/${demoCourier}`, demo)).status).toBe(200)
+
+    expect((await get('/couriers-list', demo)).body.data.map((courier: { id: number }) => courier.id)).toEqual([demoCourier])
+    expect((await get('/couriers-list', admin)).body.data.map((courier: { id: number }) => courier.id).sort()).toEqual([realCourier, demoCourier].sort())
+
+    expect(await get(`/courier/${realCourier}/connect`, demo)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
+    expect((await get(`/courier/${demoCourier}/connect`, demo)).status).toBe(200)
+    expect((await get(`/courier/${realCourier}/connect`, admin)).status).toBe(200)
+
+    expect(await get('/manage/a-real-kitchen/stripe-connect', demo)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
+    expect((await get('/manage/aster-and-ash/stripe-connect', demo)).body.data).toMatchObject({ connected: false, canOnboard: false })
+    expect((await get('/manage/a-real-kitchen/stripe-connect', admin)).status).toBe(200)
+  })
+
   test('an administrator can merge duplicates while preserving buyer content, attribution and old URLs', async () => {
     const { marketId } = seedShop()
     const [differentMarket] = database.seed('markets', [factory.market({ slug: 'elsewhere' })])

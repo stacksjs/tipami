@@ -56,7 +56,7 @@ import { listingCursor, listingDetails, listings, saveListingDetails, setHidden 
 import { mergeCandidates, mergeListing } from '../app/Actions/Admin/listing-merge'
 import type { Viewer } from '../app/Actions/Account/access'
 import { can, canActOnBusiness, canReadStatement, courierFor, viewerFor } from '../app/Actions/Account/access'
-import { confinedToDemo, isReservedAddress, mayActOn } from '../app/Actions/Account/demo-scope'
+import { confinedToDemo, demoOnly, isReservedAddress, mayActOn, partyRef } from '../app/Actions/Account/demo-scope'
 import { meState } from '../app/Actions/Account/surfaces'
 import { catalogLocale, currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
 import { dashboardLanguages } from '../config/dashboard'
@@ -921,7 +921,7 @@ route.get('/couriers-list', async (request: any) => {
   if (!can(viewer, 'earnings.read.all'))
     return refuse(viewer)
 
-  return response.json({ data: await allCouriers() })
+  return response.json({ data: await demoOnly(viewer, await allCouriers(), courier => ({ courier: courier.id })) })
 })
 
 route.get('/courier/{id}/console', async (request: any) => {
@@ -1201,7 +1201,10 @@ route.get('/money/balances', async (request: any) => {
   if (!can(viewer, 'earnings.read.all'))
     return refuse(viewer)
 
-  return Response.json({ data: await outstandingBalances() }, { headers: { 'Cache-Control': 'private, no-store' } })
+  // The public demo operator sees the demo's own places and couriers, never
+  // a real merchant's or courier's money, nor the platform's.
+  const balances = await demoOnly(viewer, await outstandingBalances(), balance => partyRef(balance.partyType, balance.partyId))
+  return Response.json({ data: balances }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 route.get('/money/{partyType}/{id}', async (request: any) => {
@@ -1215,6 +1218,8 @@ route.get('/money/{partyType}/{id}', async (request: any) => {
 
   if (!await canReadStatement(viewer, partyType, partyId))
     return refuse(viewer)
+  if (!await mayActOn(viewer, partyRef(partyType, partyId)))
+    return demoRefusal()
 
   const requestedCurrency = request?.query?.currency
   const currency = ledgerCurrency(requestedCurrency)
@@ -1870,6 +1875,9 @@ route.get('/manage/{slug}/stripe-connect', async (request) => {
   const merchant = await merchantConnectAccess(viewer, String(request.getParam('slug') ?? ''))
   if (!merchant)
     return refuse(viewer)
+  // Operations reads any place's payout account; the public demo operator only the demo's.
+  if (!merchant.canOnboard && !await mayActOn(viewer, { business: merchant.id }))
+    return demoRefusal()
 
   return Response.json({ data: await merchantConnectStatus(merchant) }, { headers: merchantConnectHeaders })
 })

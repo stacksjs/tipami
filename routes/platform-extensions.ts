@@ -90,6 +90,11 @@ async function readUploadBytes(request: RequestInstance): Promise<{ bytes: Uint8
 export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
   const { visitorOf, signedInUserId, viewerOf, refuse, isThisCourier } = helpers
 
+  /** The public demo operator reached for something that is not the demo's (see Account/demo-scope.ts). */
+  function demoRefusal() {
+    return Response.json({ message: t('demo_scope.refused'), code: 'demo_scope' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } })
+  }
+
   // ── Push notification device registration ──
   route.post('/push/register', async (request: any) => {
     const body = await readJsonBody(request)
@@ -177,8 +182,12 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
   route.get('/courier/{id}/connect', async (request: any) => {
     const courierId = Number(request?.getParam?.('id') ?? 0)
     const viewer = await viewerOf(request)
-    if (!viewer || !(await isThisCourier(viewer, courierId) || can(viewer, 'couriers.manage')))
+    const ownAccount = await isThisCourier(viewer, courierId)
+    if (!viewer || !(ownAccount || can(viewer, 'couriers.manage')))
       return refuse(viewer)
+    // Operations reads any courier's payout account; the public demo operator only a seeded courier's.
+    if (!ownAccount && !await mayActOn(viewer, { courier: courierId }))
+      return demoRefusal()
     const status = await courierConnectStatus(courierId)
     const transfers = await courierStripeTransferTotals(courierId)
     return Response.json({ data: { ...status, transfers } }, { headers: { 'Cache-Control': 'private, no-store' } })
@@ -284,7 +293,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       return refuse(viewer)
     const id = Number(request?.getParam?.('id') ?? 0)
     if (!await mayActOn(viewer, { issue: id, money: true }))
-      return Response.json({ message: t('demo_scope.refused'), code: 'demo_scope' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } })
+      return demoRefusal()
     const body = await readJsonBody(request)
     const res = await resolveSupportRefundSettlement(id, viewer.id, {
       method: body.method,
@@ -304,7 +313,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       return refuse(viewer)
     const issueId = Number(request?.getParam?.('id') ?? 0)
     if (!await mayActOn(viewer, { issue: issueId, money: true }))
-      return response.json({ message: t('demo_scope.refused'), code: 'demo_scope' }, 403)
+      return demoRefusal()
     const body = await readJsonBody(request)
     const res = await decideAdminOrderIssue(issueId, body.decision)
     if (!res.ok)
