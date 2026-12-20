@@ -25,7 +25,7 @@ import {
 import { evaluateLineOffer, offerShowcasePrice, selectOffersForYou } from '../lib/order-offers'
 import { clockLabel, dayChip, orderDayLabel, orderSlotLabel, timeWindowLabel } from '../lib/order-time'
 import { uploadPhoto } from '../lib/order-photos'
-import { say } from './i18n'
+import { pageLocale, say } from './i18n'
 import { apiGet, money, send } from './session'
 
 const PRIORITY_FEE_CENTS: number = Number(DEFAULT_PRIORITY_FEE_CENTS)
@@ -313,7 +313,8 @@ export function cartHandlers(page: CartSignals) {
   }
 
   async function loadMenu(): Promise<void> {
-    const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu`)
+    // The page's language, so offer badges and presets read like the rest of the page.
+    const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu?${new URLSearchParams({ locale: pageLocale() })}`)
 
     if (!response.ok)
       return
@@ -358,7 +359,7 @@ export function cartHandlers(page: CartSignals) {
 
     const version = ++menuTimeVersion
     const scheduledFor = page.checkout().scheduledFor
-    const query = scheduledFor ? '?' + new URLSearchParams({ scheduledFor }) : ''
+    const query = '?' + new URLSearchParams(scheduledFor ? { scheduledFor, locale: pageLocale() } : { locale: pageLocale() })
     patch(page.checkout, 'menuTimingLoading', true)
     try {
       const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu${query}`)

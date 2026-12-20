@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { compileScreenSource } from '@stacksjs/stx/native'
 import { priceOrder } from '../../app/Actions/Order/pricing'
 import { translateFor } from '../../app/Actions/Locale/translate'
+import { formatMoney } from '../../resources/lib/money'
 import { checkoutExtraFields, NO_CHECKOUT_EXTRAS } from '../../resources/lib/native-checkout'
 import {
   computePassFeeSavings,
@@ -20,7 +21,7 @@ const ROOT = process.cwd()
 function badgeFormat(locale: string, currency = 'USD') {
   return {
     translate: (key: string, values?: Record<string, string | number>) => translateFor(key, locale, values),
-    money: (cents: number) => new Intl.NumberFormat(locale, { style: 'currency', currency }).format(cents / 100),
+    money: (cents: number) => formatMoney(cents, currency, locale, { trimZeroCents: true }),
   }
 }
 
@@ -70,6 +71,11 @@ describe('End-to-end ordering, cart, checkout, tracking, and home flow parity (S
     expect(formatOfferBadge({ kind: 'percent_off', percent: 20 }, format)).toBe(percent)
     expect(formatOfferBadge({ kind: 'amount_off', amountCents: 250 }, format)).toBe(amount)
     expect(formatOfferBadge({ kind: 'percent_off', percent: 0 }, format)).toBe(other)
+  })
+
+  test('a whole amount off reads without zero cents', () => {
+    expect(formatOfferBadge({ kind: 'amount_off', amountCents: 300 }, badgeFormat('en'))).toBe('$3 off')
+    expect(formatOfferBadge({ kind: 'amount_off', amountCents: 300 }, badgeFormat('de', 'EUR'))).toBe('3\u00A0€ Rabatt')
   })
 
   test('offerShowcasePrice advertises every offer kind at the price checkout charges', () => {

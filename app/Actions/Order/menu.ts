@@ -2,6 +2,7 @@ import { db } from '@stacksjs/database'
 import type { CrossSellGroups, ModifierGroupLayout, PopularModifierPreset } from '../../../resources/lib/commerce-extensions'
 import type { ItemOffer } from '../../../resources/lib/order-offers'
 import { classifyModifierGroupLayout, rankPopularModifierPresets, selectCrossSellGroups } from '../../../resources/lib/commerce-extensions'
+import { formatMoney } from '../../../resources/lib/money'
 import { parseMerchantItemOffers, selectOffersForYou } from '../../../resources/lib/order-offers'
 import { getMarketplaceConfig } from '../Config/marketplace'
 import type { MembershipPassBilling } from '../Loyalty/membership-pass'
@@ -295,7 +296,7 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
   const currency = String(market?.currency ?? 'usd')
   const merchantOffers = parseMerchantItemOffers(business.features_json, {
     translate: (key, values) => translateFor(key, presetLocale, values),
-    money: cents => new Intl.NumberFormat(presetLocale, { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100),
+    money: cents => formatMoney(cents, currency, presetLocale, { trimZeroCents: true }),
   })
   const businessRatingAvg = Number(business.rating_average ?? 0)
   const businessRatingCount = Number(business.rating_count ?? 0)

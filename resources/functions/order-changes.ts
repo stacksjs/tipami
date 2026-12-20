@@ -17,7 +17,7 @@ import {
   toggledChoices,
   unansweredGroup,
 } from './cart'
-import { say } from './i18n'
+import { pageLocale, say } from './i18n'
 import { apiGet, money, send } from './session'
 
 /**
@@ -488,7 +488,7 @@ export function orderChangeHandlers(
       return
 
     try {
-      const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu`)
+      const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu?${new URLSearchParams({ locale: pageLocale() })}`)
       const payload = await response.json()
       if (mine === opening && response.ok)
         page.menu.set(payload.data)
