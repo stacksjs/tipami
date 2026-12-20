@@ -440,6 +440,7 @@ tracking:
   order_details: "Order details"
   order_more: "Order more"
   help: "Help"
+  help_mail_subject: "Tipami order"
   could_not_save: "That could not be saved. Try again."
   activity_view: "View order"
   activity_instructions: "Instructions"
@@ -2003,6 +2004,7 @@ legal:
   date: November 28, 2026
   contact_title: Contact
   contact_body: Contact the Tipami team at Stacks.js, Inc. for questions about the demo or to make a privacy request. Include only the information we need to respond.
+  contact_mail_subject: "Tipami"
   related: Related policies
   stripe_privacy: Stripe privacy policy
   terms:

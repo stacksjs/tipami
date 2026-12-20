@@ -439,6 +439,7 @@ tracking:
   order_details: "Bestelgegevens"
   order_more: "Meer bestellen"
   help: "Hulp"
+  help_mail_subject: "Tipami-bestelling"
   could_not_save: "Dat kon niet worden opgeslagen. Probeer het opnieuw."
   activity_view: "Bestelling bekijken"
   activity_instructions: "Instructies"
@@ -2000,6 +2001,7 @@ legal:
   date: 28 november 2026
   contact_title: Contact
   contact_body: Neem bij vragen over de demo of een privacyverzoek contact op met het Tipami-team bij Stacks.js, Inc. Vermeld alleen wat we nodig hebben om je te antwoorden.
+  contact_mail_subject: "Tipami"
   related: Overige voorwaarden en verklaringen
   stripe_privacy: Privacybeleid van Stripe
   terms:

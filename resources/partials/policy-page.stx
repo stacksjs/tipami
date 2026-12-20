@@ -1,3 +1,11 @@
+<script server>
+import { supportEmail, supportMailto } from '../../app/Actions/Account/support-contact'
+import { t } from '../../app/Actions/Locale/translate'
+
+const contactAddress = supportEmail()
+const contactHref = supportMailto(t('legal.contact_mail_subject'))
+</script>
+
 <!DOCTYPE html>
 <html lang="{{ locale }}">
   <head>
@@ -30,7 +38,7 @@
           <section>
             <h2 class="font-semibold text-[19px]">{{ t('legal.contact_title') }}</h2>
             <p class="mt-2 leading-relaxed text-[16px] web-text-ink-soft">{{ t('legal.contact_body') }}</p>
-            <a href="mailto:chris@stacksjs.com?subject=Tipami" class="inline-block mt-2 underline underline-offset-4">chris@stacksjs.com</a>
+            <a href="{{ contactHref }}" class="inline-block mt-2 underline underline-offset-4">{{ contactAddress }}</a>
           </section>
         </div>
 

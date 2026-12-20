@@ -265,6 +265,12 @@ const envSchema = defineEnv({
     default: '',
   },
 
+  /** The customer support mailbox shown on tracking and policy pages (config/app.ts `supportEmail`). */
+  SUPPORT_EMAIL: {
+    validation: schema.string(),
+    default: '',
+  },
+
   SEARCH_ENGINE_DRIVER: {
     validation: schema.enum(['meilisearch', 'algolia', 'typesense']),
     default: 'meilisearch',

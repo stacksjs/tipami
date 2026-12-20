@@ -30,4 +30,8 @@ test.each([
   expect(article).toContain(`>${heading}</h1>`)
   expect(article).toContain(`>${lastSection}</h2>`)
   expect(article?.match(/<section>/g)).toHaveLength(sectionCount)
+  // Questions go to the configured support mailbox, never a personal inbox.
+  expect(article).toContain('href="mailto:support@tipami.org?subject=Tipami"')
+  expect(article).toContain('>support@tipami.org</a>')
+  expect(article).not.toContain('stacksjs.com')
 })

@@ -26,5 +26,7 @@ export default {
   timezone: 'America/Los_Angeles',
   locale: 'en',
   fallbackLocale: 'en',
+  // The mailbox customers are pointed to from order tracking and the policies.
+  supportEmail: env.SUPPORT_EMAIL || 'support@tipami.org',
   cipher: 'aes-256-cbc',
 } satisfies AppConfig

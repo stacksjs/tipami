@@ -10,6 +10,7 @@
 import { deliveryStrings } from '../../app/Actions/Locale/delivery-strings'
 import { orderProgressStrings } from '../../app/Actions/Locale/order-strings'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { supportMailto } from '../../app/Actions/Account/support-contact'
 import { Drawer } from '@stacksjs/components'
 
 /*
@@ -37,6 +38,8 @@ const trackPrefix = trackLocale === 'en' ? '' : `/${trackLocale}`
 const pageTitle = t('meta.track_title')
 const pageDescription = t('meta.track_description')
 const canonicalPath = '/track'
+// Read by the client script: where "Help" goes when nobody on the order can answer.
+const supportHref = supportMailto(t('tracking.help_mail_subject'))
 </script>
 
 @nolayout
@@ -116,7 +119,7 @@ const canonicalPath = '/track'
               <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
             </a>
             <a
-              :href="order().handoff && order().handoff.mine ? '#order-help' : 'mailto:chris@stacksjs.com?subject=Tipami%20order'"
+              :href="helpHref()"
               class="absolute right-4 top-4 z-[700] shadow-sm pill web-bg-paper-raised"
               data-testid="tracking-map-help"
             >
@@ -159,7 +162,7 @@ const canonicalPath = '/track'
             <div class="order-actions" data-testid="tracking-quick-actions">
               <OrderChanges :code="code()" :order="order()" @changed="refreshTracking()" />
               <button :if="order().delivery && order().delivery.editable" type="button" @click="openDelivery()" class="pill"><i class="h-4 w-4 i-hugeicons-pencil-edit-02" aria-hidden="true"></i>{{ t('order_flow.tracking_delivery_instructions') }}</button>
-              <a :href="order().handoff && order().handoff.mine ? '#order-help' : 'mailto:chris@stacksjs.com?subject=Tipami%20order'" class="pill"><i class="h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></i>{{ t('tracking.help') }}</a>
+              <a :href="helpHref()" class="pill"><i class="h-4 w-4 i-hugeicons-help-circle" aria-hidden="true"></i>{{ t('tracking.help') }}</a>
             </div>
           </section>
 
@@ -349,6 +352,8 @@ const canonicalPath = '/track'
       const isPickup = derived(() => order()?.orderType === 'PICKUP')
       const isDineIn = derived(() => order()?.orderType === 'DINE_IN')
       const cancelled = derived(() => ['CANCELLED', 'REFUNDED'].includes(order()?.status ?? ''))
+      // The order's own help thread when this buyer has one, support's mailbox otherwise.
+      const helpHref = derived(() => order()?.handoff?.mine ? '#order-help' : supportHref)
       // Once it has arrived the map has nothing left to show: the delivered
       // card takes its place.
       const delivered = derived(() => order()?.status === 'DELIVERED')
