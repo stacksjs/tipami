@@ -1,6 +1,7 @@
 <script server>
 export const market = $props.market || ''
 export const currency = $props.currency || 'usd'
+export const locale = $props.locale || 'en'
 export const boxesNext = Number($props.boxesNext ?? 0)
 export const activeMembers = Number($props.activeMembers ?? 0)
 export const pausedMembers = Number($props.pausedMembers ?? 0)
@@ -14,10 +15,13 @@ export const testID = $props.testID || ''
 </script>
 
 <script client>
+import { formatMoney } from '../lib/money'
+
 const emit = defineEmits(['createPlan', 'togglePlan'])
 
 const marketLabel = useReactiveProp('market', {{ market }})
 const currencyCode = useReactiveProp('currency', {{ currency }})
+const panelLocale = useReactiveProp('locale', {{ locale }})
 const nextBoxesCount = useReactiveProp('boxesNext', {{ boxesNext }})
 const activeCount = useReactiveProp('activeMembers', {{ activeMembers }})
 const pausedCount = useReactiveProp('pausedMembers', {{ pausedMembers }})
@@ -67,9 +71,8 @@ const filteredMembers = derived(() => {
   return list
 })
 
-function formatMoney(cents: number): string {
-  const sym = currencyCode() === 'eur' ? '€' : '$'
-  return `${sym}${(Number(cents || 0) / 100).toFixed(2)}`
+function planPrice(cents: number): string {
+  return formatMoney(Number(cents || 0), currencyCode(), panelLocale())
 }
 
 function dayLabel(dayOfWeek: number): string {
@@ -240,7 +243,7 @@ function onTogglePlan(plan: any) {
       >
         <div data-native="View" class="flex-row gap-2 items-center justify-between">
           <span data-native="Text" class="flex-1 font-semibold text-[16px] text-fg" :text="plan.name"></span>
-          <span data-native="Text" class="font-semibold text-[15px] text-fg" :text="formatMoney(plan.priceCents)"></span>
+          <span data-native="Text" class="font-semibold text-[15px] text-fg" :text="planPrice(plan.priceCents)"></span>
         </div>
         <span data-native="Text" class="text-[13px] text-fg-muted" :text="planSummary(plan)"></span>
         <div data-native="View" class="flex-row items-center justify-between mt-1">
@@ -407,7 +410,7 @@ function onTogglePlan(plan: any) {
           <div>
             <div class="flex gap-3 items-start justify-between">
               <p class="font-semibold text-[16px]">{{ plan.name }}</p>
-              <p class="font-semibold tabular-nums text-[15px]">{{ formatMoney(plan.priceCents) }}</p>
+              <p class="font-semibold tabular-nums text-[15px]">{{ planPrice(plan.priceCents) }}</p>
             </div>
             <p class="mt-1 text-[13px] web-text-ink-soft">{{ planSummary(plan) }}</p>
             <p :if="plan.description" class="mt-1.5 text-[13px] web-text-ink-soft">{{ plan.description }}</p>

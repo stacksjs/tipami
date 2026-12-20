@@ -1129,6 +1129,7 @@ onMount(() => {
             testID="native-farm-season-panel"
             :market="season()?.market || ''"
             :currency="biz()?.currency || 'usd'"
+            :locale="copy.locale"
             :boxesNext="season()?.boxesNext ?? 0"
             :activeMembers="season()?.activeMembers ?? 0"
             :pausedMembers="season()?.pausedMembers ?? 0"

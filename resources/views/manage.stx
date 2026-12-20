@@ -301,6 +301,7 @@ const canonicalPath = '/manage'
             <FarmSeasonPanel
               :market="season()?.market || ''"
               :currency="view()?.business?.currency || 'usd'"
+              locale="{{ manageLocale }}"
               :boxesNext="season()?.boxesNext ?? 0"
               :activeMembers="season()?.activeMembers ?? 0"
               :pausedMembers="season()?.pausedMembers ?? 0"

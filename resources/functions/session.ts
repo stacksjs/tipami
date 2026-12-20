@@ -1,6 +1,7 @@
 import type { SecureStorageApi } from '@stacksjs/mobile'
 import { craftRoot, hasNativeMobileHost, whenBridgeReady } from '@stacksjs/mobile/browser'
 import { readSessionHandoffCode, stripSessionHandoff } from '@stacksjs/composables/session-handoff'
+import { formatMoney } from '../lib/money'
 import { adoptLegacyStorage } from '../lib/storage-keys'
 
 // Before anything reads a key: carry over what a Smakelo-era build stored.
@@ -359,17 +360,8 @@ export function takeSocialSignInReturn(): { code: string | null } | null {
 
 /** Cents to something a person reads, in the market's currency and active locale. */
 export function money(cents: number, currency = 'usd'): string {
-  const code = String(currency || 'usd').trim().toUpperCase()
-  const amount = Math.abs(Number(cents) || 0) / 100
   const docLang = typeof document !== 'undefined' ? document.documentElement?.lang : ''
-  const locale = docLang === 'de' ? 'de-DE' : docLang === 'nl' ? 'nl-NL' : 'en-US'
-  try {
-    return new Intl.NumberFormat(locale, { style: 'currency', currency: code }).format(amount)
-  }
-  catch {
-    const symbol = code === 'EUR' ? '€' : code === 'GBP' ? '£' : code === 'JPY' ? '¥' : '$'
-    return `${symbol}${amount.toFixed(2)}`
-  }
+  return formatMoney(Math.abs(Number(cents) || 0), currency, docLang || 'en')
 }
 
 /** GET, carrying the same tokens `send` does. */

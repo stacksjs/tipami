@@ -1,5 +1,6 @@
 <script server>
-import { t } from '../../app/Actions/Locale/translate'
+import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { formatMoney } from '../lib/money'
 
 export const slug = String($props.slug || '')
 export const currency = String($props.currency || 'usd')
@@ -8,9 +9,8 @@ export const cashbackCapCents = Number($props.cashbackCapCents || 2500)
 export const ridePerkPercent = Number($props.ridePerkPercent || 40)
 export const ridePerkCapCents = Number($props.ridePerkCapCents || 1000)
 
-const sym = currency.toLowerCase() === 'eur' ? '€' : '$'
-const capLabel = `${sym}${Math.round(cashbackCapCents / 100)}`
-const rideCapLabel = `${sym}${Math.round(ridePerkCapCents / 100)}`
+const capLabel = formatMoney(cashbackCapCents, currency, currentLocale(), { trimZeroCents: true })
+const rideCapLabel = formatMoney(ridePerkCapCents, currency, currentLocale(), { trimZeroCents: true })
 const everydayLabel = t('dine_out.everyday_up_to', { cap: capLabel })
 const cashbackTermsLabel = t('dine_out.cashback_terms', { percent: cashbackPercent, cap: capLabel })
 const ridePerkLabel = t('dine_out.ride_perk', { percent: ridePerkPercent, cap: rideCapLabel })

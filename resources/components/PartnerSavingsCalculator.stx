@@ -2,7 +2,8 @@
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 
 const locale = currentLocale()
-const currency = locale === 'en' ? '$' : '€'
+// The calculator is an illustration, not a market: dollars on the English page, euros on the others.
+const currency = locale === 'en' ? 'usd' : 'eur'
 
 const strEyebrow = t('calculator.eyebrow')
 const strTitleLead = t('calculator.title_lead')
@@ -15,11 +16,14 @@ const strYearly = t('calculator.yearly_savings')
 const strMonthly = t('calculator.monthly_savings')
 const strNote = t('calculator.note')
 
-defineClientPayload({ currency })
+defineClientPayload({ currency, locale })
 </script>
 
 <script client lang="ts">
-const symbol = useReactiveProp('currency', {{ currency }})
+import { formatMoney } from '../lib/money'
+
+const currencyCode = useReactiveProp('currency', {{ currency }})
+const calculatorLocale = {{ locale }}
 const monthlyOrders = state(350)
 const avgTicket = state(36)
 const commissionPct = state(27)
@@ -28,7 +32,7 @@ const monthlySavings = derived(() => Math.round(monthlyOrders() * avgTicket() * 
 const yearlySavings = derived(() => monthlySavings() * 12)
 
 function formatWhole(amount: number): string {
-  return `${symbol()}${amount.toLocaleString()}`
+  return formatMoney(amount * 100, currencyCode(), calculatorLocale, { trimZeroCents: true })
 }
 </script>
 

@@ -134,7 +134,7 @@ function translateHome(key: string, fallback: string): string {
   return value === key ? fallback : value
 }
 
-const currency = currencySymbol(region)
+const currency = { code: region.currency, symbol: currencySymbol(region) }
 const openCards = []
 
 for (const business of everything) {

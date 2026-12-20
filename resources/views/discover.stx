@@ -5,6 +5,7 @@ import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 import { searchBusinesses } from '../../app/Actions/Business/search'
 import { LOCATION_COOKIE, REGIONS, currencySymbol, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
+import { formatMoney } from '../lib/money'
 
 const includeMapStyles = true
 const region = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE))
@@ -67,7 +68,8 @@ const listingLimit = 400
  * takes.
  */
 const CURRENCY_SYMBOL = currencySymbol(region)
-const pickupPromoBadge = `${CURRENCY_SYMBOL}5 ${t('pickup_map.off_minimum', { min: `${CURRENCY_SYMBOL}25+` })}`
+const CURRENCY = { code: region.currency, symbol: CURRENCY_SYMBOL }
+const pickupPromoBadge = `${formatMoney(500, region.currency, pageLocale, { trimZeroCents: true })} ${t('pickup_map.off_minimum', { min: `${formatMoney(2500, region.currency, pageLocale, { trimZeroCents: true })}+` })}`
 /*
  * One query, sliced two ways.
  *
@@ -100,12 +102,13 @@ function translate(key: string, fallback: string) {
 }
 
 const discoveryPage = {
-  listings: everything.map(business => discoveryListing(business, CURRENCY_SYMBOL, pageLocale, translate)),
+  listings: everything.map(business => discoveryListing(business, CURRENCY, pageLocale, translate)),
   artwork,
   centre: CENTRE,
   placeBase,
   pageLocale,
   currency: CURRENCY_SYMBOL,
+  currencyCode: region.currency,
 }
 defineClientPayload({ discoveryPage })
 const discoverClientStrings = JSON.stringify({
@@ -296,7 +299,7 @@ const discoverClientStrings = JSON.stringify({
               data-testid="filter-pill-fee"
             >
               <i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>
-              <span>{{ maxDeliveryFee() > 0 ? say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', currency + (maxDeliveryFee() / 100).toFixed(0)) : say('filters_ux.delivery_fee', 'Delivery fee') }}</span>
+              <span>{{ maxDeliveryFee() > 0 ? say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(maxDeliveryFee())) : say('filters_ux.delivery_fee', 'Delivery fee') }}</span>
               <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
             </button>
 
@@ -752,6 +755,7 @@ const discoverClientStrings = JSON.stringify({
       import { showToast } from '../functions/toast'
       import { discoveryListing as toDiscoveryListing } from '../lib/discovery-listing'
       import { discoverySearchWords, foldSearchText, matchesDiscoveryWords } from '../lib/discovery-search'
+      import { formatMoney } from '../lib/money'
 
       type Artwork = Pick<SearchResult, 'photo' | 'photoSrcset' | 'photoBlur'>
       type Listing = ReturnType<typeof toDiscoveryListing>
@@ -760,7 +764,12 @@ const discoverClientStrings = JSON.stringify({
       type PlaceProof = Partial<FollowedPlaceProof> & { people?: { name: string }[], total?: number }
       type FilterChip = { kind: string, value: string, label: string }
 
-      const { listings, artwork, centre, placeBase, pageLocale, currency } = discoveryPage
+      const { listings, artwork, centre, placeBase, pageLocale, currency, currencyCode } = discoveryPage
+
+      /** A fee ceiling as a person reads it here: "Under €2" on a German page is "Unter 2 €". */
+      function feeCap(cents: number): string {
+        return formatMoney(cents, currencyCode, pageLocale, { trimZeroCents: true })
+      }
       const cards = state<Card[]>(listings.map(card => ({ ...card, ...artwork[card.photoId] })))
 
       function withinBounds(card: Card, box: MapBounds) {
@@ -842,9 +851,9 @@ const discoverClientStrings = JSON.stringify({
       ]
       const deliveryFeeOptions = [
         { value: 0, label: say('filters_ux.any_fee', 'Any fee') },
-        { value: 200, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', `${currency}2`) },
-        { value: 400, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', `${currency}4`) },
-        { value: 600, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', `${currency}6`) },
+        { value: 200, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(200)) },
+        { value: 400, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(400)) },
+        { value: 600, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(600)) },
       ]
       const dietaryOptions = [
         { value: 'vegan', label: say('storefront_refresh.vegan', 'Vegan') },
@@ -1038,7 +1047,7 @@ const discoverClientStrings = JSON.stringify({
           list.push({ kind: 'eta', value: String(maxEta()), label: `<= ${maxEta()} min` })
 
         if (maxDeliveryFee() > 0)
-          list.push({ kind: 'fee', value: String(maxDeliveryFee()), label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', `${currency}${(maxDeliveryFee() / 100).toFixed(0)}`) })
+          list.push({ kind: 'fee', value: String(maxDeliveryFee()), label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(maxDeliveryFee())) })
 
         for (const tag of selectedDietary()) {
           const match = dietaryOptions.find(opt => opt.value === tag)
@@ -1466,7 +1475,7 @@ const discoverClientStrings = JSON.stringify({
             return
 
           searchResults.set({ params, cards: data.map(business => ({
-            ...toDiscoveryListing(business, currency, pageLocale, say),
+            ...toDiscoveryListing(business, { code: currencyCode, symbol: currency }, pageLocale, say),
             photo: business.photo,
             photoSrcset: business.photoSrcset,
             photoBlur: business.photoBlur,

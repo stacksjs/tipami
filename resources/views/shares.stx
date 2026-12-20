@@ -10,6 +10,7 @@ import { REGIONS } from '../../app/Actions/Business/regions'
 import { searchBusinesses } from '../../app/Actions/Business/search'
 import { publicFarmPlans } from '../../app/Actions/Csa/membership'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { formatMoney } from '../lib/money'
 
 const sharesLocale = currentLocale()
 const sharesPrefix = sharesLocale === 'en' ? '' : `/${sharesLocale}`
@@ -28,7 +29,7 @@ const [rawPlans, ...regionalFarms] = await Promise.all([
 const availablePlans = rawPlans.map(plan => ({
   ...plan,
   href: `${sharesPrefix}/places/${encodeURIComponent(plan.farmSlug)}`,
-  priceLabel: `${plan.currency === 'eur' ? '€' : '$'}${(plan.priceCents / 100).toFixed(2)}`,
+  priceLabel: formatMoney(plan.priceCents, plan.currency, sharesLocale),
   cadenceLabel: t(`shares.cadence_${plan.cadence}`) || plan.cadence,
 }))
 

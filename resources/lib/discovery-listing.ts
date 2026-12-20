@@ -3,6 +3,13 @@ import { formatDistance } from '../../app/Actions/Business/geo'
 import { waitLabel } from '../../app/Actions/Business/hours'
 import { deliveryFee } from '../../app/Actions/Order/pricing'
 import { foldSearchText } from './discovery-search'
+import { formatMoney } from './money'
+
+/** The market's currency: its ISO code for amounts, its symbol for the price-tier marks. */
+export interface ListingCurrency {
+  code: string
+  symbol: string
+}
 
 type Translate = (key: string, fallback: string) => string
 
@@ -37,7 +44,8 @@ function deliveryEstimate(business: BusinessResult): string {
   return `${low}-${low + 15} min`
 }
 
-export function discoveryListing(business: BusinessResult, currency: string, locale: string, translate: Translate) {
+export function discoveryListing(business: BusinessResult, money: ListingCurrency, locale: string, translate: Translate) {
+  const currency = money.symbol
   const eta = deliveryEstimate(business)
   const feeCents = eta ? deliveryFee(business.distanceMeters ?? 0) : null
   const tier = Math.max(1, Math.min(4, Number(business.priceTier) || 2))
@@ -75,7 +83,7 @@ export function discoveryListing(business: BusinessResult, currency: string, loc
     eta,
     deliveryFeeCents: feeCents ?? 0,
     hasDeliveryFee: feeCents !== null,
-    deliveryFee: feeCents !== null ? currency + (feeCents / 100).toFixed(2) : '',
+    deliveryFee: feeCents !== null ? formatMoney(feeCents, money.code, locale) : '',
     haystack: foldSearchText(`${business.name} ${business.cuisine} ${business.city} ${business.description} ${(business.dietaryTags ?? []).join(' ')} ${dishNames}`),
     lat: business.latitude,
     lng: business.longitude,
