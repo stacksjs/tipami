@@ -1,20 +1,15 @@
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
-import { dispatchAsync } from '@stacksjs/events'
 import { response } from '@stacksjs/router'
 import { publishTrackingChange } from '../Order/tracking-stream'
-import { stampDelivered } from '../Order/handoff'
 import { courierThread, sendCourierMessage } from '../Order/messages'
 import { addDropoffPhoto } from '../Order/photos'
-import { allCouriers, consoleFor, openCourierStops, setCourierVehicleModel, setCourierVehicleType, setShift } from './console'
+import { allCouriers, consoleFor, setCourierVehicleModel, setCourierVehicleType, setShift } from './console'
 import { acceptCourierInvitation, previewCourierInvitation } from './invitations'
 import { isCourierVehicleType } from './vehicle-type'
 import { courierPingBatchLimit, recordBatch, recordPing } from './pings'
-import { dispatchReadyDeliveries, respondToDeliveryOffer } from '../Delivery/dispatch'
-import { verifyDropoffPin } from '../Delivery/phone-mask'
+import { respondToDeliveryOffer } from '../Delivery/dispatch'
 import { can, courierFor } from '../Account/access'
 import { demoOnly, mayActOn } from '../Account/demo-scope'
 import { t } from '../Locale/translate'
-import { recordCsaBoxHandoff } from '../Csa/boxes'
 import { courierConnectStatus, startCourierConnectOnboarding } from './connect'
 import { courierStripeTransferTotals } from './transfer'
 import { isOfferDeviceId, offerDevicePlatform, registerCourierOfferDevice, revokeCourierOfferDevice, revokeOfferDeviceById } from './offer-notifications'
@@ -22,6 +17,7 @@ import { courierOfferPushConfigured } from '../Notify/dispatch'
 import { readJsonBody, uploadedPhoto } from '../Request/body'
 import { isThisCourier, viewerOf } from '../Request/identity'
 import { demoRefusal, privateNoStore, refuse } from '../Request/replies'
+import { advanceCourierStop, isStopAction } from '../Delivery/advance-stop'
 import type { RouteRequest } from '../Request/route-request'
 
 /**
@@ -192,117 +188,17 @@ export async function postCourierStopAction(request: any) {
   if (!courier)
     return refuse(viewer)
 
-  if (!['start', 'complete', 'fail'].includes(action))
+  if (!isStopAction(action))
     return response.json({ message: 'Action must be start, complete or fail.' }, 422)
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const { shippings } = await import('@stacksjs/commerce')
-  const { tracking } = shippings
+  const result = await advanceCourierStop(courier.id, stopId, action, body ?? {})
 
-  const result = await db.transaction(async () => {
-    if (action !== 'start') {
-      const [previous] = await db.unsafe(`
-        SELECT stop.* FROM delivery_stops AS stop
-        JOIN delivery_routes AS route ON route.id = stop.delivery_route_id
-        WHERE stop.id = ? AND route.courier_id = ? AND stop.status = ?
-      `, [stopId, courier.id, action === 'complete' ? 'completed' : 'failed']).execute() as Array<Record<string, unknown>>
-
-      if (previous)
-        return { reply: response.json({ data: previous }), dispatch: false }
-    }
-
-    const [current] = await openCourierStops(courier.id)
-    if (!current || current.id !== stopId)
-      return { reply: refuse(viewer), dispatch: false }
-
-    const routeId = Number(current.delivery_route_id)
-    if (current.type === 'dropoff' && action !== 'fail' && current.order_id != null) {
-      const incompletePickup = await db.selectFrom('delivery_stops')
-        .where('delivery_route_id', '=', routeId)
-        .where('order_id', '=', Number(current.order_id))
-        .where('type', '=', 'pickup')
-        .where('status', '<>', 'completed')
-        .select('id')
-        .executeTakeFirst()
-
-      if (incompletePickup)
-        return { reply: response.json({ message: t('courier.pickup_required') }, 422), dispatch: false }
-    }
-
-    if (action === 'start') {
-      if (current.status !== 'pending')
-        return { reply: response.json({ message: 'This stop is already underway.' }, 422), dispatch: false }
-
-      const stop = await tracking.startStop(stopId)
-      if (!stop)
-        return { reply: response.json({ message: 'No such stop.' }, 404), dispatch: false }
-
-      // Tracking pings can update the ETA once the courier sets off on the pickup.
-      if (current.type === 'pickup')
-        await tracking.startRoute(routeId)
-
-      return { reply: response.json({ data: stop }), orderId: current.order_id, dispatch: false }
-    }
-
-    if (action === 'complete') {
-      if (current.status === 'pending')
-        return { reply: response.json({ message: 'Start the stop before completing it.' }, 422), dispatch: false }
-
-      if (current.type === 'dropoff' && current.order_id != null) {
-        const pinCheck = await verifyDropoffPin(Number(current.order_id), body?.pin ?? body?.dropoffPin)
-        if (!pinCheck.ok)
-          return { reply: response.json({ code: pinCheck.locked ? 'handover_pin_locked' : 'handover_pin_invalid', message: pinCheck.reason ?? 'Invalid dropoff PIN.' }, 422), dispatch: false }
-      }
-
-      const stop = await tracking.completeStop(stopId, String(body?.notes ?? '') || undefined)
-      if (!stop)
-        return { reply: response.json({ message: 'No such stop.' }, 404), dispatch: false }
-      if (current.type === 'dropoff' && current.order_id != null) {
-        await recordCsaBoxHandoff(Number(current.order_id))
-        await stampDelivered(Number(current.order_id))
-      }
-
-      return {
-        reply: response.json({ data: stop }),
-        orderId: current.order_id,
-        dispatch: current.type === 'dropoff',
-        delivered: current.type === 'dropoff' && current.order_id != null,
-      }
-    }
-
-    const reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
-    if (!reason || reason.length > 240)
-      return { reply: response.json({ message: t('courier.stop_reason_required') }, 422), dispatch: false }
-
-    if (current.type === 'pickup' && current.order_id != null) {
-      await db.updateTable('delivery_stops').set({ status: 'skipped' })
-        .where('delivery_route_id', '=', routeId)
-        .where('order_id', '=', Number(current.order_id))
-        .where('type', '=', 'dropoff')
-        .where('status', '=', 'pending')
-        .execute()
-    }
-
-    const stop = await tracking.failStop(stopId, reason)
-    if (!stop)
-      return { reply: response.json({ message: 'No such stop.' }, 404), dispatch: false }
-
-    return { reply: response.json({ data: stop }), orderId: current.order_id, dispatch: true }
-  }, sqliteWriteOptions())
-
-  // The rewards a delivery earns run once the dropoff has committed.
-  if ('delivered' in result && result.delivered && result.orderId != null) {
-    const delivered = await db.selectFrom('orders').where('id', '=', Number(result.orderId))
-      .select(['business_id', 'subtotal_cents', 'status']).executeTakeFirst()
-    if (delivered?.status === 'DELIVERED' && delivered.business_id != null)
-      await dispatchAsync('order:delivered', { orderId: Number(result.orderId), businessId: Number(delivered.business_id), subtotalCents: Number(delivered.subtotal_cents ?? 0) })
-  }
-
-  if (result.dispatch)
-    await dispatchReadyDeliveries()
-
-  await publishTrackingChange(result.orderId == null ? null : Number(result.orderId))
-  return result.reply
+  if (result.ok)
+    return response.json({ data: result.stop })
+  if ('refused' in result)
+    return refuse(viewer)
+  return response.json(result.code ? { code: result.code, message: result.message } : { message: result.message }, result.status)
 }
 
 function invitationReply(result: { data?: unknown, reason?: string }) {
