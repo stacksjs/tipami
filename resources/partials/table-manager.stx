@@ -233,7 +233,7 @@ const tableSeatPresets = [2, 4, 6, 8]
       </label>
 
       <div>
-        <span class="block font-medium text-[13px]">{{ t('table_management.seats') }}</span>
+        <span id="table-draft-seats-label" class="block font-medium text-[13px]">{{ t('table_management.seats') }}</span>
         <div class="flex flex-wrap gap-2 items-center mt-2">
           @foreach (tableSeatPresets as seatCount)
             <button
@@ -243,7 +243,7 @@ const tableSeatPresets = [2, 4, 6, 8]
               @click="changeTableDraft('seats', {{ seatCount }})"
             >{{ seatCount }}</button>
           @endforeach
-          <input type="number" :value="tableDraft()?.seats" @input="changeTableDraft('seats', $event.target.value)" required min="1" max="40" :disabled="tableWorking()" class="px-3 py-2 w-20 tabular-nums text-[15px] rounded-xl web-bg-paper web-bordered-control">
+          <input type="number" aria-labelledby="table-draft-seats-label" :value="tableDraft()?.seats" @input="changeTableDraft('seats', $event.target.value)" required min="1" max="40" :disabled="tableWorking()" class="px-3 py-2 w-20 tabular-nums text-[15px] rounded-xl web-bg-paper web-bordered-control">
         </div>
       </div>
 

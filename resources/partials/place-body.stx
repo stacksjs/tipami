@@ -725,7 +725,7 @@ function menuAnchor(name: string): string {
                   </div>
 
                   <div class="grid gap-3 sm:grid-cols-2 mt-4">
-                    <input
+                    <input aria-label="{{ t('place.form_name') }}" autocomplete="name"
                       placeholder="{{ t('place.form_name') }}"
                       maxlength="120"
                       :value="claim().name"
@@ -743,7 +743,7 @@ function menuAnchor(name: string): string {
                       <option value="chef">{{ t('claim_funnel.role_chef') }}</option>
                       <option value="representative">{{ t('claim_funnel.role_rep') }}</option>
                     </select>
-                    <input
+                    <input aria-label="{{ t('place.form_reply_to') }}" autocomplete="email"
                       type="email"
                       placeholder="{{ t('place.form_reply_to') }}"
                       maxlength="200"
@@ -751,7 +751,7 @@ function menuAnchor(name: string): string {
                       @input="setClaim('email', $event.target.value)"
                       class="px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
                     >
-                    <input
+                    <input aria-label="{{ t('claim_funnel.phone_placeholder') }}" autocomplete="tel"
                       type="tel"
                       placeholder="{{ t('claim_funnel.phone_placeholder') }}"
                       maxlength="40"
@@ -761,7 +761,7 @@ function menuAnchor(name: string): string {
                     >
                   </div>
 
-                  <input
+                  <input aria-label="{{ t('claim_funnel.website_placeholder') }}" autocomplete="url"
                     type="url"
                     placeholder="{{ t('claim_funnel.website_placeholder') }}"
                     maxlength="200"
@@ -770,7 +770,7 @@ function menuAnchor(name: string): string {
                     class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
                   >
 
-                  <textarea
+                  <textarea aria-label="{{ t('place.form_what_happens') }}"
                     rows="2"
                     placeholder="{{ t('place.form_what_happens') }}"
                     maxlength="1800"
@@ -840,7 +840,7 @@ function menuAnchor(name: string): string {
                 {{ boxLine(share().plan) }}
               </p>
 
-              <input
+              <input aria-label="{{ t('place.form_name') }}" autocomplete="name"
                 placeholder="{{ t('place.form_name') }}"
                 maxlength="60"
                 :value="share().name"

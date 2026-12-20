@@ -221,7 +221,7 @@ useEventListener(ACCOUNT_CHANGED, () => {
               <option :for="item in lists()" :key="item.slug" :value="item.slug">{{ item.title }}</option>
             </select>
           </label>
-          <input
+          <input aria-label="{{ strDish }}"
             type="text"
             maxlength="120"
             placeholder="{{ strDish }}"
@@ -229,7 +229,7 @@ useEventListener(ACCOUNT_CHANGED, () => {
             :value="dish()"
             @input="dish.set($event.target.value)"
           >
-          <input
+          <input aria-label="{{ strNote }}"
             type="text"
             maxlength="240"
             placeholder="{{ strNote }}"
@@ -260,7 +260,7 @@ useEventListener(ACCOUNT_CHANGED, () => {
               @input="newTitle.set($event.target.value)"
             >
           </label>
-          <input
+          <input aria-label="{{ strDish }}"
             type="text"
             maxlength="120"
             placeholder="{{ strDish }}"

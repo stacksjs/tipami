@@ -165,7 +165,7 @@ void loadMeta()
       </div>
 
       <form :if="signedIn()" @submit="submitCheckin($event)" class="space-y-3">
-        <input
+        <input aria-label="{{ strDishPlaceholder }}"
           type="text"
           maxlength="100"
           placeholder="{{ strDishPlaceholder }}"
@@ -173,7 +173,7 @@ void loadMeta()
           @input="dishName.set($event.target.value)"
           class="px-3.5 py-2 w-full text-[14px] rounded-xl web-bg-paper web-bordered-panel"
         >
-        <input
+        <input aria-label="{{ strNotePlaceholder }}"
           type="text"
           maxlength="240"
           placeholder="{{ strNotePlaceholder }}"

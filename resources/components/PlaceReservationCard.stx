@@ -306,7 +306,7 @@ void loadSlots()
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
-          <input
+          <input aria-label="{{ t('account.your_name') }}" autocomplete="name"
             type="text"
             maxlength="80"
             placeholder="{{ t('account.your_name') }}"
@@ -315,7 +315,7 @@ void loadSlots()
             class="px-3.5 py-2.5 text-[14px] rounded-xl web-bg-paper web-bordered-panel"
             data-testid="reservation-guest-name"
           >
-          <input
+          <input aria-label="{{ t('dine_out.phone_optional') }}" autocomplete="tel"
             type="tel"
             maxlength="32"
             placeholder="{{ t('dine_out.phone_optional') }}"
@@ -325,7 +325,7 @@ void loadSlots()
           >
         </div>
 
-        <input
+        <input aria-label="{{ t('dine_out.notes_placeholder') }}"
           type="text"
           maxlength="200"
           placeholder="{{ t('dine_out.notes_placeholder') }}"

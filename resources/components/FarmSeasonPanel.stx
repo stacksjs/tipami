@@ -174,6 +174,7 @@ function onTogglePlan(plan: any) {
 
     <div data-native="View" :show="composerOpen()" class="gap-3 mx-4 p-4 bg-panel border border-line rounded-panel" testID="native-farm-plan-composer">
       <input
+          :accessibilityLabel="L('box_name_placeholder', 'Box name (e.g. Harvest Box)')"
         data-native="TextInput"
         class="px-3.5 py-3 text-[15px] text-fg bg-surface-sunken border border-line rounded-control"
         :placeholder="L('box_name_placeholder', 'Box name (e.g. Harvest Box)')"
@@ -182,6 +183,7 @@ function onTogglePlan(plan: any) {
       />
       <div data-native="View" class="flex-row gap-2">
         <input
+          :accessibilityLabel="L('price_per_box', 'Price (38.00)')"
           data-native="TextInput"
           class="flex-1 px-3.5 py-3 text-[15px] text-fg bg-surface-sunken border border-line rounded-control"
           :placeholder="L('price_per_box', 'Price (38.00)')"
@@ -190,6 +192,7 @@ function onTogglePlan(plan: any) {
           testID="native-farm-plan-price"
         />
         <input
+          :accessibilityLabel="L('feeds_placeholder', 'Feeds (2-3 people)')"
           data-native="TextInput"
           class="flex-1 px-3.5 py-3 text-[15px] text-fg bg-surface-sunken border border-line rounded-control"
           :placeholder="L('feeds_placeholder', 'Feeds (2-3 people)')"
