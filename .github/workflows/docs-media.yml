@@ -113,3 +113,17 @@ jobs:
               --notes 'Screenshots and user story recordings from the docs-media workflow, fetched by scripts/docs-media.ts when the docs are built. Not an app release.'
           fi
           gh release upload docs-media "$archive" --clobber
+
+      # A story that cannot be performed fails the capture. Its report says
+      # which step and why, and the server logs say what the app did.
+      - name: Keep the story report and server logs of a failed capture
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-media-failure
+          path: |
+            docs/stories/**/*.md
+            ${{ runner.temp }}/docs-api.log
+            ${{ runner.temp }}/docs-web.log
+          if-no-files-found: ignore
+          retention-days: 7
