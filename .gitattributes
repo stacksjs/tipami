@@ -1,1 +1,35 @@
+# Normalize line endings of text files.
 * text=auto
+
+# Binary formats: never normalized, diffed or merged as text.
+*.avif binary
+*.dmg binary
+*.gif binary
+*.gz binary
+*.icns binary
+*.ico binary
+*.jar binary
+*.jpeg binary
+*.jpg binary
+*.mp4 binary
+*.otf binary
+*.pbf binary
+*.pdf binary
+*.png binary
+*.sqlite binary
+*.sqlite3 binary
+*.svgz binary
+*.ttf binary
+*.webm binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+
+# The bundled z14 vector tiles (gzipped protobuf, see app/Actions/Tiles) and
+# the Ventura address index (built by the manual ventura-addresses workflow
+# from a pinned USDOT release) are committed data, not build output. Neither
+# is rewritten by any scheduled job; they change only when a person rebuilds
+# them, so they stay in the repository and need no merge or diff as text.
+/public/tiles/** binary
+/app/Data/*.sqlite3 binary linguist-generated
