@@ -6,9 +6,11 @@ setResponseStatus(404)
 
 const errLocale = currentLocale()
 const errPrefix = localePrefixFor(errLocale)
-const pageTitle = `404 - Tipami`
+const pageTitle = `${t('studio.not_found_title')} - Tipami`
 const pageDescription = t('studio.not_found_body')
-const canonicalPath = '/404'
+// An error answers whatever address was asked for, so it names no canonical
+// page and no language versions of itself: there is no /404 to point at.
+const errorPage = true
 </script>
 
 @nolayout

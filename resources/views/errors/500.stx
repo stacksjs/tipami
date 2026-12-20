@@ -6,9 +6,11 @@ setResponseStatus(500)
 
 const errLocale = currentLocale()
 const errPrefix = localePrefixFor(errLocale)
-const pageTitle = `500 - Tipami`
+const pageTitle = `${t('studio.server_error_title')} - Tipami`
 const pageDescription = t('studio.server_error_body')
-const canonicalPath = '/500'
+// An error answers whatever address was asked for, so it names no canonical
+// page and no language versions of itself: there is no /404 to point at.
+const errorPage = true
 </script>
 
 @nolayout

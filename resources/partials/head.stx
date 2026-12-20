@@ -10,7 +10,7 @@
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { storefrontOrigin } from '../../app/Actions/Request/context'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor, SITE_LOCALES } from '../lib/locale-path'
 
 const headLocale = currentLocale()
 const headOrigin = storefrontOrigin()
@@ -18,9 +18,10 @@ const headPrefix = localePrefixFor(headLocale)
 const headPath = typeof canonicalPath !== 'undefined' && canonicalPath ? String(canonicalPath) : '/'
 const normalizedHeadPath = headPath.startsWith('/') ? headPath : `/${headPath}`
 const headCanonicalUrl = `${headOrigin}${headPrefix}${normalizedHeadPath}`
-const headHrefEn = `${headOrigin}${normalizedHeadPath}`
-const headHrefDe = `${headOrigin}/de${normalizedHeadPath}`
-const headHrefNl = `${headOrigin}/nl${normalizedHeadPath}`
+const headHrefDefault = `${headOrigin}${normalizedHeadPath}`
+const headAlternates = SITE_LOCALES.map(code => ({ code, href: `${headOrigin}${localePrefixFor(code)}${normalizedHeadPath}` }))
+// Error pages answer any address, so they claim no canonical URL and no translations.
+const headErrorPage = typeof errorPage !== 'undefined' && Boolean(errorPage)
 const headOgLocale = headLocale === 'de' ? 'de_DE' : headLocale === 'nl' ? 'nl_NL' : 'en_US'
 const headOgAlternates = ['en_US', 'de_DE', 'nl_NL'].filter(code => code !== headOgLocale)
 const headOgType = typeof ogType !== 'undefined' && ogType ? String(ogType) : 'website'
@@ -54,11 +55,13 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 <meta name="description" content="{{ pageDescription }}">
 <title>{{ pageTitle }}</title>
 <link rel="preload" as="font" href="/fonts/geist-latin.woff2" type="font/woff2" crossorigin fetchpriority="high">
-<link rel="canonical" href="{{ headCanonicalUrl }}">
-<link rel="alternate" hreflang="en" href="{{ headHrefEn }}">
-<link rel="alternate" hreflang="de" href="{{ headHrefDe }}">
-<link rel="alternate" hreflang="nl" href="{{ headHrefNl }}">
-<link rel="alternate" hreflang="x-default" href="{{ headHrefEn }}">
+@if (!headErrorPage)
+  <link rel="canonical" href="{{ headCanonicalUrl }}">
+  @foreach (headAlternates as alternate)
+    <link rel="alternate" hreflang="{{ alternate.code }}" href="{{ alternate.href }}">
+  @endforeach
+  <link rel="alternate" hreflang="x-default" href="{{ headHrefDefault }}">
+@endif
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/images/logos/tipami.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -68,7 +71,9 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
   pages use their dedicated build-time cards from public/social/. --}}
 <meta property="og:site_name" content="Tipami">
 <meta property="og:type" content="{{ headOgType }}">
-<meta property="og:url" content="{{ headCanonicalUrl }}">
+@if (!headErrorPage)
+  <meta property="og:url" content="{{ headCanonicalUrl }}">
+@endif
 <meta property="og:locale" content="{{ headOgLocale }}">
 @foreach (headOgAlternates as altLocale)
   <meta property="og:locale:alternate" content="{{ altLocale }}">

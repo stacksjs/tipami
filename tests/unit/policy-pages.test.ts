@@ -35,3 +35,25 @@ test.each([
   expect(article).toContain('>support@tipami.org</a>')
   expect(article).not.toContain('stacksjs.com')
 })
+
+test.each([
+  ['de', '404', 'Diese Seite wurde nicht gefunden - Tipami'],
+  ['nl', '500', 'Er ging iets mis aan onze kant - Tipami'],
+  ['en', '404', 'We could not find that page - Tipami'],
+] as const)('the %s %s page is titled in its language and claims no canonical address', async (locale, page, title) => {
+  enterRequestScope(new Request(`https://tipami.test/${locale}/no-such-page`)).locale = locale
+  const filename = resolve(root, 'views', 'errors', `${page}.stx`)
+  const html = await processDirectives(await Bun.file(filename).text(), { __stx_inject_css: false }, filename, {
+    root,
+    partialsDir: resolve(root, 'partials'),
+    componentsDir: resolve(root, 'components'),
+    buildMode: 'compile',
+    cache: false,
+  }, new Set())
+
+  expect(html).toContain(`<title>${title}</title>`)
+  expect(html).not.toContain('rel="canonical"')
+  expect(html).not.toContain('rel="alternate" hreflang')
+  expect(html).not.toContain('og:url')
+  expect(html).toContain('<meta name="robots" content="noindex')
+})
