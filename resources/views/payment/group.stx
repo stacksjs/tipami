@@ -115,6 +115,8 @@ const open = derived(() => bill()?.status === 'locked')
 const canPay = derived(() => open() && share()?.status === 'pending')
 const ready = derived(() => open() && bill()?.isHost && Boolean(bill()?.diners.length) && bill()?.diners.every(diner => diner.status === 'paid'))
 const menuLink = derived(() => '/places/' + bill()?.businessSlug + '?group=' + code())
+const visibility = useDocumentVisibility()
+let activeRead: AbortController | null = null
 let revision = 0
 
 function deadline() {
@@ -133,10 +135,14 @@ function price(amount: number | undefined) {
 
 async function refresh() {
   const current = ++revision
+  activeRead?.abort()
+  const request = new AbortController()
+  activeRead = request
   try {
     if (!code())
       throw new Error()
-    const response = await apiGet('/api/groups/' + code() + '/split/mine', 'no-store')
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
+    const response = await apiGet('/api/groups/' + code() + '/split/mine', 'no-store', signal)
     const payload = await response.json()
     if (current !== revision)
       return
@@ -153,6 +159,10 @@ async function refresh() {
     if (current === revision)
       failed.set(true)
   }
+  finally {
+    if (activeRead === request)
+      activeRead = null
+  }
 }
 
 async function act(action: 'cancel' | 'place' | 'open') {
@@ -160,6 +170,7 @@ async function act(action: 'cancel' | 'place' | 'open') {
     return
   busy.set(true)
   revision++
+  activeRead?.abort()
   error.set('')
   const base = '/api/groups/' + code()
   try {
@@ -191,11 +202,14 @@ onMount(() => {
   void refresh()
 })
 const poll = useInterval(() => {
-  if (!busy() && bill() && (open() || bill()?.status === 'ordered' || ((bill()?.status === 'cancelled' || bill()?.status === 'expired') && bill()?.diners.some(diner => diner.status === 'paid'))))
+  if (activeRead || busy() || visibility() !== 'visible' || !bill())
+    return
+  if (open() || bill()?.status === 'ordered' || ((bill()?.status === 'cancelled' || bill()?.status === 'expired') && bill()?.diners.some(diner => diner.status === 'paid')))
     void refresh()
 }, 5000)
 onDestroy(() => {
   revision++
+  activeRead?.abort()
   poll.pause()
 })
 </script>

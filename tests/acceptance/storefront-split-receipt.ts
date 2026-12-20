@@ -97,3 +97,71 @@ try {
 finally {
   await browser.close()
 }
+
+// A slow refund read must survive the next five-second poll.
+{
+  const groupBrowser = await launch({ shared: false, headless: true, viewport: { width: 320, height: 720, mobile: true } })
+  const { cdp } = groupBrowser
+  try {
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        const request = window.fetch.bind(window)
+        const fixture = window.groupReceipt = { reads: 0, writes: 0 }
+        window.fetch = async (resource, options) => {
+          const path = new URL(resource instanceof Request ? resource.url : resource, location.href).pathname
+          if (!path.startsWith('/api/groups/')) return request(resource, options)
+          if (!path.endsWith('/split/mine') || (options?.method || 'GET') !== 'GET') {
+            fixture.writes++
+            return new Response(null, { status: 409 })
+          }
+          if (path.startsWith('/api/groups/ccc') && !fixture.timedOut) {
+            return new Promise((_, reject) => options.signal.addEventListener('abort', () => {
+              fixture.timedOut = options.signal.reason.name === 'TimeoutError'
+              reject(options.signal.reason)
+            }, { once: true }))
+          }
+          const read = ++fixture.reads
+          if (read === 2)
+            await new Promise(resolve => { fixture.release = resolve })
+          const status = read === 2 ? 'refunded' : 'paid'
+          return Response.json({ data: {
+            businessName: 'River Cafe', businessSlug: 'river', status: 'cancelled', fulfilment: 'pickup',
+            share: { uuid: '12345678', status, amountCents: 859, currency: 'eur' },
+            items: [], diners: [{ name: 'Alex', status, mine: true }],
+            receipt: { reference: '12345678', refundedCents: read === 2 ? 859 : 0 },
+          } })
+        }
+      })()`,
+    })
+    await cdp.send('Page.navigate', { url: origin + '/payment/group?group=' + 'b'.repeat(32) })
+    const receipt = () => cdp.evaluate<string>(`document.querySelector('[data-share-receipt]')?.innerText || ''`)
+    await waitFor(async () => (await receipt()).includes('Paid'), 12_000)
+    await waitFor(() => cdp.evaluate('Boolean(window.groupReceipt.release)'), 9000)
+    await Bun.sleep(5500)
+    assert.equal(await cdp.evaluate('window.groupReceipt.reads'), 2, 'The next poll leaves a slow refund read in flight')
+    await cdp.evaluate('window.groupReceipt.release()')
+    await waitFor(async () => (await receipt()).includes('Refunded'), 5000)
+    assert.ok((await receipt()).includes('12345678'))
+    await Bun.sleep(5500)
+    assert.equal(await cdp.evaluate('window.groupReceipt.reads'), 2, 'A fully refunded group stops polling')
+    assert.equal(await cdp.evaluate('window.groupReceipt.writes'), 0)
+    assert.ok(await cdp.evaluate(`!document.querySelector('[data-share-pay]') && document.documentElement.scrollWidth <= innerWidth`))
+
+    await cdp.send('Page.navigate', { url: origin + '/payment/group?group=' + 'c'.repeat(32) })
+    const retry = 'main [role=alert] button'
+    await waitFor(() => cdp.evaluate(`window.groupReceipt?.timedOut && document.querySelector('${retry}')?.getClientRects().length`), 28_000)
+    await click(cdp, retry)
+    await waitFor(async () => (await receipt()).includes('Paid'), 5000)
+    await cdp.evaluate(`(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })()`)
+    await Bun.sleep(5500)
+    assert.equal(await cdp.evaluate('window.groupReceipt.reads'), 1, 'Hidden group receipts make no background requests')
+    assert.equal(await cdp.evaluate('window.groupReceipt.writes'), 0)
+    console.log('Group receipts recover stalled reads and display slow refunds without overlapping requests.')
+  }
+  finally {
+    await groupBrowser.close()
+  }
+}
