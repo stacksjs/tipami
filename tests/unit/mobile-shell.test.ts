@@ -1267,6 +1267,7 @@ describe('native buyer changes', () => {
         await screen.waitFor(() => Boolean(preview()) && screen.texts().includes('Fixture Kitchen'), 'first response shows restaurant')
         expect(screen.texts().includes('Tomato soup')).toBe(first !== 'listing')
         expect(screen.byTestID('native-menu-item-action-1')).toBeUndefined()
+        expect(screen.byTestID('native-place-group')).toBeUndefined()
         if (first === 'offline' || first === 'missing') {
           if (first === 'missing')
             details.resolve(status(404))
@@ -5746,6 +5747,34 @@ describe('native group orders', () => {
           expect(parseGroupLoad(readings[0])).not.toBeNull()
       }
       finally { screen.unmount() }
+    }
+  }, 45_000)
+
+  test('a cold invitation mounts the restaurant controls only after the guest dismisses the sheet', async () => {
+    const invitation = Promise.withResolvers<void>()
+    let requested = false
+    const screen = await invitationScreen(async () => {
+      requested = true
+      await invitation.promise
+      return { data: view({ viewer: 'Ben', ada: 1, ben: 0, myName: '' }) }
+    })
+    try {
+      await screen.waitFor(() => requested, 'the verified buyer requests the invitation')
+      expect(shown(screen, 'native-place-preview')).toBe(true)
+      expect(screen.texts()).toContain('Fixture Kitchen')
+      expect(screen.byTestID('native-menu-item-action-1')).toBeUndefined()
+      expect(screen.byTestID('native-place-group')).toBeUndefined()
+      invitation.resolve()
+      await screen.waitFor(() => shown(screen, 'native-group-sheet'), 'the join sheet opens')
+      expect(screen.byTestID('native-menu-item-action-1')).toBeUndefined()
+      screen.press(screen.byTestID('native-group-close')!)
+      await screen.waitFor(() => shown(screen, 'native-menu-item-action-1'), 'the restaurant is available after declining')
+      expect(screen.byTestID('native-place-preview')).toBeUndefined()
+      expect(shown(screen, 'native-group-guest-bar')).toBe(false)
+    }
+    finally {
+      invitation.resolve()
+      screen.unmount()
     }
   }, 45_000)
 

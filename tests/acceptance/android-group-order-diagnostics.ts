@@ -76,6 +76,8 @@ export interface SanitizedScrollGesture {
 
 export interface InvitationTiming {
   openReturnedMs?: number
+  listing?: { requestMs: number, responseMs?: number }
+  menu?: { requestMs: number, responseMs?: number }
   requestMs?: number
   responseMs?: number
   sheetVisibleMs?: number

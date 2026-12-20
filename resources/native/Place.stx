@@ -410,6 +410,13 @@ async function refreshPlacedGroup(owner: typeof checkout, code: string) {
 }
 
 const groupSheet = state<'' | 'start' | 'join'>('')
+// A cold invitation needs the public preview and join sheet first. Mounting
+// the whole restaurant here makes the native host build a hidden menu.
+const coldInvitation = state(Boolean(groupCodeFrom(craft.route.params?.group)))
+effect(() => {
+  if (coldInvitation() && !loading() && groupSheet() !== 'join')
+    coldInvitation.set(false)
+})
 const groupName = state('')
 const groupError = state('')
 const groupLinkError = state<'' | 'missing' | 'unavailable'>('')
@@ -1997,7 +2004,10 @@ async function load() {
         surplusBags.set(res.body.data)
     }).catch(() => {})
     batch(() => {
-      preview.set(null)
+      if (!coldInvitation())
+        preview.set(null)
+      else if (!preview())
+        preview.set({ name: p.name, photo: p.photo, dishes: [] })
       place.set(p)
       menu.set(catalogue)
     })
@@ -2029,7 +2039,12 @@ async function load() {
       refreshVisibleGroup('load')
     }
     else if (groupCode && !pendingOrder() && !openingGroup && !groupSheet()) {
-      void openGroup(groupCode, stored.group ?? null, groupLoadHeaders(buyer.origin, basketMs, restaurantMs, Date.now() - loadStarted))
+      const invitation = openGroup(groupCode, stored.group ?? null, groupLoadHeaders(buyer.origin, basketMs, restaurantMs, Date.now() - loadStarted))
+      if (coldInvitation()) {
+        await invitation
+        if (!currentLoad())
+          return
+      }
     }
     // Supplemental sections can finish after the restaurant and menu are usable.
     void loadReviews(true)
@@ -2081,8 +2096,11 @@ async function load() {
     }
   }
   finally {
-    if (active && version === loadVersion)
+    if (active && version === loadVersion) {
+      if (place())
+        preview.set(null)
       loading.set(false)
+    }
   }
 }
 
@@ -2282,7 +2300,7 @@ onMount(() => {
       <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
     </Pressable>
 
-    <View :show="place">
+    <View :if="place() && !coldInvitation()">
       <Image :show="photo(place()?.photo)" :source="{ uri: photo(place()?.photo) }" class="h-56 w-full" objectFit="cover" />
 
       <View class="gap-2 pt-4 px-4">

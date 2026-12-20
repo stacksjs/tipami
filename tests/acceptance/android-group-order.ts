@@ -55,6 +55,14 @@ const relay = Bun.serve({
     const invitation = stage === 'first-invitation' && endpoint === 'first-group' ? invitations.first
       : stage === 'second-invitation' && endpoint === 'second-group' ? invitations.second : undefined
     const openedAt = invitationStarted
+    // All relay observations use the link-open clock. Do not subtract device
+    // timestamps or retain URLs, credentials or invitation identifiers.
+    const listing = '/api/businesses/' + slug
+    const resource = pathname === listing ? 'listing' : pathname === listing + '/menu' ? 'menu' : undefined
+    const coldRead = requestStage === 'first-invitation' && request.method === 'GET' && resource && !invitations.first[resource]
+      ? resource : undefined
+    if (coldRead)
+      invitations.first[coldRead] = { requestMs: invitationElapsed() }
     const firstRead = request.method === 'GET' && invitation && invitation.requestMs === undefined
     if (firstRead && invitation) {
       invitation.requestMs = invitationElapsed()
@@ -70,6 +78,8 @@ const relay = Bun.serve({
       redirect: 'manual',
       signal: AbortSignal.timeout(20_000),
     })
+    if (coldRead)
+      invitations.first[coldRead]!.responseMs = Math.round(performance.now() - openedAt)
     if (firstRead && invitation)
       invitation.responseMs = Math.round(performance.now() - openedAt)
     if (endpoint) {
@@ -171,6 +181,10 @@ try {
   stage = 'verify'
   const evidence = await fixture.verify()
   assert(invitations.first.load, 'Cold launch must report restaurant and basket readiness')
+  for (const read of [invitations.first.listing, invitations.first.menu]) {
+    assert(read && read.responseMs !== undefined && read.requestMs <= read.responseMs, 'Missing cold restaurant request timing')
+    assert(invitations.first.requestMs !== undefined && read.responseMs <= invitations.first.requestMs, 'Invitation preceded restaurant verification')
+  }
   for (const timing of Object.values(invitations)) {
     assert(timing.requestMs !== undefined && timing.responseMs !== undefined, 'Missing invitation request timing')
     assert(timing.sheetVisibleMs !== undefined && timing.hostVerifiedMs !== undefined, 'Missing invitation visibility timing')
