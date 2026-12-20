@@ -1,6 +1,6 @@
 import { db } from '@stacksjs/database'
 import { customerIdsForBuyer } from '../Visitor/identity'
-import { savedSlugs } from '../Favorite/favorites'
+import { savedCount } from '../Favorite/favorites'
 
 /**
  * Who is signed in, and what they could sign in with.
@@ -94,22 +94,19 @@ async function userById(id: number): Promise<{ id: number, name: string, email: 
 async function visitorActivity(visitorToken: unknown, userId?: number): Promise<{ saved: number, orders: number, reviews: number, shares: number }> {
   const buyerIds = await customerIdsForBuyer(visitorToken, userId)
 
-  const count = async (table: string, ids: number[]): Promise<number> => {
-    if (ids.length === 0)
-      return 0
+  const tables = ['orders', 'business_reviews', 'csa_subscriptions'] as const
+  if (buyerIds.length === 0)
+    return { saved: 0, orders: 0, reviews: 0, shares: 0 }
 
-    const rows = await db.selectFrom(table as never)
-      .where('customer_id', 'in', ids)
-      .select(['id'])
-      .execute() as Array<{ id: number }>
-
-    return rows.length
-  }
+  // Counted in the database, one statement for all three, instead of loading every id.
+  const marks = buyerIds.map(() => '?').join(',')
+  const [counts] = await db.unsafe(`SELECT ${tables.map(table => `(SELECT COUNT(*) FROM ${table} WHERE customer_id IN (${marks})) AS ${table}`).join(', ')}`,
+    tables.flatMap(() => buyerIds)).execute() as unknown as Array<Record<(typeof tables)[number], number>>
 
   return {
-    saved: (await savedSlugs(visitorToken, userId)).length,
-    orders: await count('orders', buyerIds),
-    reviews: await count('business_reviews', buyerIds),
-    shares: await count('csa_subscriptions', buyerIds),
+    saved: await savedCount(visitorToken, userId),
+    orders: Number(counts?.orders ?? 0),
+    reviews: Number(counts?.business_reviews ?? 0),
+    shares: Number(counts?.csa_subscriptions ?? 0),
   }
 }

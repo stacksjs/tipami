@@ -73,7 +73,13 @@ export interface SavedPlace extends BusinessVisual {
   iconClass: string
 }
 
-/** The list somebody opens when deciding where to eat, newest first. */
+/**
+ * The list somebody opens when deciding where to eat, newest first.
+ *
+ * One query: each saved place joined to its business and market. A place
+ * saved from two of the same person's customer rows (a guest browser later
+ * linked to the account) is shown once, at its newest save.
+ */
 export async function favoritesFor(visitorToken: unknown, userId?: number | null): Promise<SavedPlace[]> {
   const customerIds = await customerIdsForBuyer(visitorToken, userId)
 
@@ -81,9 +87,17 @@ export async function favoritesFor(visitorToken: unknown, userId?: number | null
     return []
 
   const rows = await db.selectFrom('favorites')
-    .where('customer_id', 'in', customerIds)
-    .orderBy('id', 'desc')
-    .selectAll()
+    .innerJoin('businesses', 'businesses.id', '=', 'favorites.business_id')
+    .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
+    .where('favorites.customer_id', 'in', customerIds)
+    .where('businesses.deleted_at', 'is', null)
+    .orderBy('favorites.id', 'desc')
+    .select([
+      'favorites.business_id', 'favorites.note', 'favorites.created_at',
+      'businesses.slug', 'businesses.name', 'businesses.type', 'businesses.cuisine',
+      'businesses.city', 'businesses.price_tier', 'markets.currency as currency',
+      'businesses.rating_average', 'businesses.rating_count', 'businesses.is_partner',
+    ])
     .execute() as Array<Record<string, unknown>>
 
   const places: SavedPlace[] = []
@@ -91,44 +105,28 @@ export async function favoritesFor(visitorToken: unknown, userId?: number | null
 
   for (const row of rows) {
     const businessId = Number(row.business_id)
-
     if (seen.has(businessId))
       continue
-
     seen.add(businessId)
 
-    const business = await db.selectFrom('businesses')
-      .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
-      .where('businesses.id', '=', businessId)
-      .where('businesses.deleted_at', 'is', null)
-      .select([
-        'businesses.slug', 'businesses.name', 'businesses.type', 'businesses.cuisine',
-        'businesses.city', 'businesses.price_tier', 'markets.currency as currency',
-        'businesses.rating_average', 'businesses.rating_count', 'businesses.is_partner',
-      ])
-      .executeTakeFirst() as Record<string, unknown> | undefined
-
-    if (!business)
-      continue
-
     places.push({
-      slug: String(business.slug),
-      name: String(business.name),
-      type: String(business.type ?? ''),
-      cuisine: String(business.cuisine ?? ''),
-      city: String(business.city ?? ''),
-      priceTier: Number(business.price_tier ?? 2),
-      currency: String(business.currency || 'usd'),
-      ratingAverage: Number(business.rating_average ?? 0),
-      ratingCount: Number(business.rating_count ?? 0),
-      isPartner: Number(business.is_partner) === 1,
+      slug: String(row.slug),
+      name: String(row.name),
+      type: String(row.type ?? ''),
+      cuisine: String(row.cuisine ?? ''),
+      city: String(row.city ?? ''),
+      priceTier: Number(row.price_tier ?? 2),
+      currency: String(row.currency || 'usd'),
+      ratingAverage: Number(row.rating_average ?? 0),
+      ratingCount: Number(row.rating_count ?? 0),
+      isPartner: Number(row.is_partner) === 1,
       note: String(row.note ?? ''),
       savedAt: row.created_at ?? null,
       ...withIconClass(visualFor({
-        name: business.name,
-        slug: business.slug,
-        type: business.type,
-        cuisine: business.cuisine,
+        name: row.name,
+        slug: row.slug,
+        type: row.type,
+        cuisine: row.cuisine,
       })),
     })
   }
@@ -136,9 +134,40 @@ export async function favoritesFor(visitorToken: unknown, userId?: number | null
   return places
 }
 
-/** Which of these slugs this browser has saved, for marking a list of cards. */
+/** Which places this browser has saved, as slugs, for marking a list of cards. One query, nothing else loaded. */
 export async function savedSlugs(visitorToken: unknown, userId?: number | null): Promise<string[]> {
-  return (await favoritesFor(visitorToken, userId)).map(place => place.slug)
+  const customerIds = await customerIdsForBuyer(visitorToken, userId)
+
+  if (customerIds.length === 0)
+    return []
+
+  const rows = await db.unsafe(`
+    SELECT b.slug, MAX(f.id) AS latest
+    FROM favorites f
+    JOIN businesses b ON b.id = f.business_id
+    WHERE f.customer_id IN (${customerIds.map(() => '?').join(',')}) AND b.deleted_at IS NULL
+    GROUP BY b.id
+    ORDER BY latest DESC
+  `, customerIds).execute() as unknown as Array<{ slug: string }>
+
+  return rows.map(row => String(row.slug))
+}
+
+/** How many places this browser has saved, counted rather than loaded. */
+export async function savedCount(visitorToken: unknown, userId?: number | null): Promise<number> {
+  const customerIds = await customerIdsForBuyer(visitorToken, userId)
+
+  if (customerIds.length === 0)
+    return 0
+
+  const rows = await db.unsafe(`
+    SELECT COUNT(DISTINCT f.business_id) AS total
+    FROM favorites f
+    JOIN businesses b ON b.id = f.business_id
+    WHERE f.customer_id IN (${customerIds.map(() => '?').join(',')}) AND b.deleted_at IS NULL
+  `, customerIds).execute() as unknown as Array<{ total?: number }>
+
+  return Number(rows[0]?.total ?? 0)
 }
 
 /** The full class, since a class assembled in a template is never generated. */
