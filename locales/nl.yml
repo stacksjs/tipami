@@ -507,6 +507,7 @@ review:
   dishes_label: "Besteld: {dishes}"
   stars_of_five: "{count} van 5"
   held: "Alleen jij ziet deze review tot Tipami hem heeft bekeken. Een review bij een hier bezorgde bestelling verschijnt meteen."
+  submit_failed: "Je review kon niet worden geplaatst."
 
 review_flag:
   report: Review melden

@@ -167,7 +167,7 @@ const initialPayload = JSON.stringify({
             <div :if="privateStatus() === 'missing'" x-cloak class="storefront-empty">
               <h3>{{ t('list.not_found_title') }}</h3>
               <p>{{ t('list.not_found_body') }}</p>
-              <a href="{{ prefix }}/saved" class="storefront-cta">{{ t('nav.saved') }}</a>
+              <a href="{{ prefix }}/saved" class="storefront-cta">{{ t('nav.favorites') }}</a>
             </div>
             <div :if="privateEntry()" x-cloak>
           @endif
@@ -175,7 +175,7 @@ const initialPayload = JSON.stringify({
             @if (privateOwner)
               <a href="{{ prefix }}/saved" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">
                 <i class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
-                {{ t('nav.saved') }}
+                {{ t('nav.favorites') }}
               </a>
             @else
               <a href="{{ communityHref }}" class="inline-flex gap-1 items-center underline-offset-4 hover:underline">

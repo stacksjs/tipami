@@ -507,6 +507,7 @@ review:
   dishes_label: "Bestellt: {dishes}"
   stars_of_five: "{count} von 5"
   held: "Nur du siehst diese Bewertung, bis Tipami sie prüft. Eine Bewertung zu einer hier gelieferten Bestellung erscheint sofort."
+  submit_failed: "Deine Bewertung konnte nicht veröffentlicht werden."
 
 review_flag:
   report: Bewertung melden

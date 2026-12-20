@@ -508,6 +508,7 @@ review:
   dishes_label: "Ordered: {dishes}"
   stars_of_five: "{count} of 5"
   held: "Only you can see this review until Tipami checks it. A review from an order delivered here appears straight away."
+  submit_failed: "Could not post your review."
 
 review_flag:
   report: Report review
