@@ -2,6 +2,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { db, parseSqlDateTime, sqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { mail } from '@stacksjs/email'
 import { log } from '@stacksjs/logging'
+import type { Viewer } from '../Account/access'
+import { mayActOn } from '../Account/demo-scope'
 import { buildCustomRegion, countryDefaultsFor, regionBySlug, slugifyCityName } from '../Business/regions'
 import { t, translateFor } from '../Locale/translate'
 import { requestLocale, storefrontOrigin } from '../Request/context'
@@ -116,6 +118,7 @@ type ClaimRefusalCode
     | 'claim_missing'
     | 'claim_decided'
     | 'verification_invalid'
+    | 'demo_scope'
     | 'verification_expired'
 
 function refusal(code: ClaimRefusalCode, values?: Record<string, string | number>): { ok: false, reason: string, code: ClaimRefusalCode } {
@@ -809,9 +812,14 @@ export async function claims(status?: ClaimStatus): Promise<ClaimRow[]> {
  * All of it runs in one BEGIN IMMEDIATE transaction, so two approvals for the
  * same listing cannot both pass the `is_claimed` check.
  */
-export async function decideClaim(claimId: number, decision: 'approved' | 'rejected'): Promise<{ ok: boolean, reason?: string, code?: ClaimRefusalCode }> {
+export async function decideClaim(claimId: number, decision: 'approved' | 'rejected', operator?: Viewer | null): Promise<{ ok: boolean, reason?: string, code?: ClaimRefusalCode }> {
   if (!['approved', 'rejected'].includes(decision))
     return refusal('decision_invalid')
+
+  // The public demo operator decides only the demo's own claims: a real one
+  // hands somebody's business, and its payouts, to whoever filed it.
+  if (operator !== undefined && !await mayActOn(operator, { claim: Number(claimId) }))
+    return refusal('demo_scope')
 
   return await db.transaction(async () => {
     const claim = await db.selectFrom('claims')

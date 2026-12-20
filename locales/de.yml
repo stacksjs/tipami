@@ -1475,6 +1475,7 @@ earnings:
   payout_error_currency: "In dieser Währung gibt es keinen Saldo."
   payout_error_limit: "Die Auszahlung übersteigt den verfügbaren Saldo in dieser Währung."
   payout_error_conflict: "Diese Auszahlungsanfrage wurde bereits mit anderen Angaben verwendet."
+  payout_error_demo_scope: "Der Demo-Operator kann Auszahlungen nur für die eigenen Orte und Kuriere der Demo erfassen, und keine, solange echte Zahlungen laufen."
   title: Einnahmen
   balances: Salden
   all_balances: Alle Salden
@@ -3470,6 +3471,7 @@ claim_errors:
   claim_decided: "Über diesen Antrag wurde bereits entschieden ({status})."
   verification_invalid: Dieser Bestätigungslink ist ungültig oder wurde schon benutzt.
   verification_expired: Dieser Bestätigungslink ist abgelaufen. Schick den Antrag erneut, um einen neuen zu bekommen.
+  demo_scope: "Der Demo-Operator kann nur über die eigenen Anträge der Demo entscheiden. Ein echter Antrag braucht eine Administratorin oder einen Administrator."
 
 claim_mail:
   subject: "Bestätige deinen Tipami-Antrag {reference}"
@@ -3663,3 +3665,6 @@ claim_review:
   delivery_proof: "Der Kurier hat einen Zustellnachweis erfasst."
   delivery_overdue: "Die Bestellung ist noch unterwegs."
   dine_in_refund: "Reklamationen im Restaurant prüft immer eine Person."
+
+demo_scope:
+  refused: "Der Demo-Operator darf nur mit den eigenen Orten, Bestellungen, Kurieren und Anträgen der Demo arbeiten, und mit keinem echten Geld. Hierfür braucht es eine Administratorin oder einen Administrator."

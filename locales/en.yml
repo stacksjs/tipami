@@ -1476,6 +1476,7 @@ earnings:
   payout_error_currency: "There is no balance in that currency."
   payout_error_limit: "The payout exceeds the available balance in this currency."
   payout_error_conflict: "This payout request was already used with different details."
+  payout_error_demo_scope: "The demo operator can record payouts only for the demo's own places and couriers, and none while payments are live."
   title: Earnings
   balances: Balances
   all_balances: All balances
@@ -3472,6 +3473,7 @@ claim_errors:
   claim_decided: "That claim was already {status}."
   verification_invalid: That confirmation link is not valid, or it was already used.
   verification_expired: That confirmation link has expired. Send the claim again to get a new one.
+  demo_scope: "The demo operator can decide only the demo's own claims. A real claim needs an administrator."
 
 claim_mail:
   subject: "Confirm your Tipami listing claim {reference}"
@@ -3665,3 +3667,6 @@ claim_review:
   delivery_proof: "The courier recorded proof of delivery."
   delivery_overdue: "The order is still on its way."
   dine_in_refund: "Dine-in claims are always checked by a person."
+
+demo_scope:
+  refused: "The demo operator can act only on the demo's own places, orders, couriers and claims, and on no real money. This one needs an administrator."

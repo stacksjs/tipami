@@ -1475,6 +1475,7 @@ earnings:
   payout_error_currency: "Er is geen saldo in die valuta."
   payout_error_limit: "De uitbetaling is hoger dan het beschikbare saldo in deze valuta."
   payout_error_conflict: "Dit uitbetalingsverzoek is al met andere gegevens gebruikt."
+  payout_error_demo_scope: "De demo-operator kan alleen uitbetalingen vastleggen voor de eigen plekken en koeriers van de demo, en geen enkele zolang betalingen echt zijn."
   title: Inkomsten
   balances: Saldi
   all_balances: Alle saldi
@@ -3470,6 +3471,7 @@ claim_errors:
   claim_decided: "Over deze aanvraag is al beslist ({status})."
   verification_invalid: Deze bevestigingslink is ongeldig of al gebruikt.
   verification_expired: Deze bevestigingslink is verlopen. Stuur de aanvraag opnieuw voor een nieuwe link.
+  demo_scope: "De demo-operator kan alleen over de eigen claims van de demo beslissen. Een echte claim heeft een beheerder nodig."
 
 claim_mail:
   subject: "Bevestig je Tipami-aanvraag {reference}"
@@ -3663,3 +3665,6 @@ claim_review:
   delivery_proof: "De koerier heeft een bezorgbewijs vastgelegd."
   delivery_overdue: "De bestelling is nog onderweg."
   dine_in_refund: "Claims in het restaurant worden altijd door een persoon bekeken."
+
+demo_scope:
+  refused: "De demo-operator kan alleen werken met de eigen plekken, bestellingen, koeriers en claims van de demo, en met geen echt geld. Hiervoor is een beheerder nodig."

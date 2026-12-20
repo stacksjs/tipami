@@ -56,6 +56,7 @@ import { listingCursor, listingDetails, listings, saveListingDetails, setHidden 
 import { mergeCandidates, mergeListing } from '../app/Actions/Admin/listing-merge'
 import type { Viewer } from '../app/Actions/Account/access'
 import { can, canActOnBusiness, canReadStatement, courierFor, viewerFor } from '../app/Actions/Account/access'
+import { confinedToDemo, isReservedAddress, mayActOn } from '../app/Actions/Account/demo-scope'
 import { meState } from '../app/Actions/Account/surfaces'
 import { catalogLocale, currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
 import { dashboardLanguages } from '../config/dashboard'
@@ -853,6 +854,11 @@ function refuse(viewer: Viewer | null) {
     : response.json({ message: 'Sign in first.' }, 401)
 }
 
+/** The public demo operator reached for something that is not the demo's (see Account/demo-scope.ts). */
+function demoRefusal() {
+  return response.json({ message: t('demo_scope.refused'), code: 'demo_scope' }, 403)
+}
+
 /**
  * The merchant's orders board.
  *
@@ -1246,6 +1252,8 @@ route.post('/money/{partyType}/{id}/payout', async (request: any) => {
     return response.json({ message: t('earnings.payout_error_invalid') }, 422)
 
   if (partyType === 'courier') {
+    if (!await mayActOn(viewer, { courier: partyId, money: true }))
+      return response.json({ message: t('earnings.payout_error_demo_scope'), code: 'demo_scope' }, 403)
     const transfer = await settleCourierTransfer(partyId, body.amountCents, ledgerCurrency(body.currency), body.requestId?.toLowerCase())
     const headers = { 'Cache-Control': 'private, no-store' }
     if (!transfer.ok)
@@ -1255,10 +1263,10 @@ route.post('/money/{partyType}/{id}/payout', async (request: any) => {
     return Response.json({ data: { state: transfer.state } }, { status: transfer.state === 'settled' ? 200 : 202, headers })
   }
 
-  const result = await recordPayout(partyType, partyId, body.amountCents, { currency: body.currency, requestId: body.requestId })
+  const result = await recordPayout(partyType, partyId, body.amountCents, { currency: body.currency, requestId: body.requestId, operator: viewer })
 
   if (!result.ok)
-    return response.json({ message: t(`earnings.payout_error_${result.reason}`) }, result.reason === 'conflict' ? 409 : 422)
+    return response.json({ message: t(`earnings.payout_error_${result.reason}`), code: result.reason }, result.reason === 'conflict' ? 409 : result.reason === 'demo_scope' ? 403 : 422)
 
   return response.json({ data: { paidCents: result.paidCents, currency: result.currency } })
 })
@@ -1499,7 +1507,9 @@ route.get('/claims', async (request: any) => {
 
   const data = await claims(status as 'pending' | 'approved' | 'rejected' | undefined)
 
-  return Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
+  // A real claim carries the claimant's name, address and phone: the public
+  // demo operator sees only the demo's own.
+  return Response.json({ data: confinedToDemo(viewer) ? data.filter(claim => isReservedAddress(claim.claimantEmail)) : data }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 route.post('/claims/{id}/{decision}', async (request: any) => {
@@ -1511,10 +1521,11 @@ route.post('/claims/{id}/{decision}', async (request: any) => {
   const result = await decideClaim(
     Number(request?.getParam?.('id') ?? 0),
     String(request?.getParam?.('decision') ?? '') as 'approved' | 'rejected',
+    viewer,
   )
 
   if (!result.ok)
-    return response.json({ message: result.reason, code: result.code }, 422)
+    return response.json({ message: result.reason, code: result.code }, result.code === 'demo_scope' ? 403 : 422)
 
   return response.json({ data: { ok: true } })
 })
@@ -2452,6 +2463,8 @@ route.post('/admin/delivery-issues/{stop}/cancel', async (request: any) => {
   const stopId = Number(request?.getParam?.('stop'))
   if (!Number.isSafeInteger(stopId) || stopId < 1)
     return response.json({ message: t('marketplace.delivery_cancel_unavailable') }, 404)
+  if (!await mayActOn(viewer, { stop: stopId, money: true }))
+    return demoRefusal()
 
   const cancellation = await cancelFailedDelivery(stopId, viewer.id)
   if (!cancellation)
@@ -2469,6 +2482,8 @@ route.post('/admin/delivery-issues/{stop}/retry-refund', async (request: any) =>
   const stopId = Number(request?.getParam?.('stop'))
   if (!Number.isSafeInteger(stopId) || stopId < 1)
     return response.json({ message: t('marketplace.delivery_cancel_unavailable') }, 404)
+  if (!await mayActOn(viewer, { stop: stopId, money: true }))
+    return demoRefusal()
   if (!await retryDeliveryCancellationPayment(stopId))
     return response.json({ message: t('marketplace.delivery_cancel_unavailable') }, 409)
 
@@ -2525,6 +2540,8 @@ route.post('/admin/cancellation-payments/{id}/retry', async (request: any) => {
     return refuse(viewer)
 
   const cancellationId = Number(request?.getParam?.('id'))
+  if (Number.isSafeInteger(cancellationId) && cancellationId > 0 && !await mayActOn(viewer, { cancellation: cancellationId, money: true }))
+    return demoRefusal()
   if (!Number.isSafeInteger(cancellationId) || cancellationId < 1 || !await retryCancellationPayment(cancellationId))
     return response.json({ message: t('marketplace.payment_review_unavailable') }, 409)
 

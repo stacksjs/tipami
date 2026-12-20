@@ -20,6 +20,7 @@ import type { MerchantConnectProvider } from '../../app/Actions/Payment/merchant
 import { merchantConnectAccess, merchantConnectStatus, startMerchantConnect } from '../../app/Actions/Payment/merchant-connect'
 import SendCourierOfferPush from '../../app/Jobs/SendCourierOfferPush'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
+import { mailFake } from '@stacksjs/testing'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
 import { nativeCourierLocation, runNativeCourierLocation, stopNativeCourierLocationBeforeSignOut } from '../../resources/functions/native-courier-location'
 import { nativeCourierOffers } from '../../resources/functions/native-courier-offers'
@@ -3516,7 +3517,7 @@ describe('what a signed-in stranger still may not do', () => {
 
     const queue = '/admin/issues'
     const withResolved = `${queue}?includeResolved=1`
-    const operator = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const operator = { authorization: `Bearer ${await signIn(['admin'])}` }
     const merchant = { authorization: `Bearer ${await signIn(['merchant'])}` }
     const overview = '/admin/marketplace-overview'
     expect((await get(overview, merchant)).status).toBe(403)
@@ -3551,6 +3552,9 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post(`${queue}/${historical}/recheck`, {}, operator)).status).toBe(409)
     expect((await post(`${queue}/${historical}/decide`, { decision: 'approve_refund' }, operator)).status).toBe(422)
     expect((await post(`${queue}/${recheck}/recheck`, {}, operator)).status).toBe(202)
+    // The public demo operator cannot refund a real kitchen's order.
+    const demoOperator = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    expect(await post(`${queue}/${pending}/decide`, { decision: 'approve_refund' }, demoOperator)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
     expect((await post(`${queue}/${pending}/decide`, { decision: 'approve_refund' }, operator)).body.data.status).toBe('refund_pending')
     expect((await post(`${queue}/${pending}/decide`, { decision: 'approve_refund' }, operator)).status).toBe(422)
     expect((await get(queue, operator)).body.data.map((row: { status: string }) => row.status))
@@ -3667,7 +3671,7 @@ describe('what a signed-in stranger still may not do', () => {
     const [allocation] = database.seed('order_wallet_allocations', [{ order_id: orderId, store_credit_id: credit, amount_cents: 200 }])
     database.seed('order_wallet_restorations', [{ order_issue_id: settlement, order_wallet_allocation_id: allocation, amount_cents: 200 }])
 
-    const operator = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const operator = { authorization: `Bearer ${await signIn(['admin'])}` }
     const queue = '/admin/issues'
     expect((await get(queue, operator)).body.data).toMatchObject([
       { id: settlement, failedCardRefundCents: 350, walletRestoredCents: 200 },
@@ -3877,6 +3881,42 @@ describe('what a signed-in stranger still may not do', () => {
     assertDatabaseHas('businesses', { id: otherId, is_claimed: 0 })
     assertDatabaseHas('claims', { id: approve.body.data.claimId, status: 'approved' })
     assertDatabaseHas('claims', { id: reject.body.data.claimId, status: 'rejected' })
+  })
+
+  test('the public demo operator cannot decide or read a real claim, only the demo\'s own', async () => {
+    mailFake()
+    seedShop({ is_partner: 0 })
+    database.seed('businesses', [factory.business({ slug: 'demo-listing', is_partner: 0 })])
+    const real = await post('/businesses/a-shop/claim', { name: 'Lena Hof', email: 'lena@a-shop.de' })
+    const demoClaim = await post('/businesses/demo-listing/claim', { name: 'Demo Owner', email: 'owner@example.invalid' })
+    const demo = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const admin = { authorization: `Bearer ${await signIn(['admin'])}` }
+
+    const refused = await post(`/claims/${real.body.data.claimId}/approved`, {}, demo)
+    expect(refused).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
+    expect((await post(`/claims/${real.body.data.claimId}/rejected`, {}, demo)).status).toBe(403)
+    assertDatabaseHas('claims', { id: real.body.data.claimId, status: 'pending' })
+    expect((await get('/claims', demo)).body.data.map((claim: { id: number }) => claim.id)).toEqual([demoClaim.body.data.claimId])
+
+    expect((await post(`/claims/${demoClaim.body.data.claimId}/rejected`, {}, demo)).status).toBe(200)
+    expect((await post(`/claims/${real.body.data.claimId}/rejected`, {}, admin)).status).toBe(200)
+  })
+
+  test('the public demo operator records payouts only for the demo\'s own places', async () => {
+    const [realId, demoId] = database.seed('businesses', [
+      factory.business({ slug: 'a-real-kitchen' }),
+      factory.business({ slug: 'aster-and-ash' }),
+    ])
+    database.seed('ledger_entries', [realId, demoId].map(partyId => ({
+      uuid: crypto.randomUUID(), party_type: 'business', party_id: partyId, kind: 'delivery_fee', currency: 'eur', amount_cents: 550,
+    })))
+    const demo = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const payout = { amountCents: 550, currency: 'eur', requestId: crypto.randomUUID() }
+
+    expect(await post(`/money/business/${realId}/payout`, payout, demo)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
+    expect(database.connection().query("SELECT COUNT(*) AS n FROM ledger_entries WHERE kind = 'payout'").get()).toEqual({ n: 0 })
+    expect((await post(`/money/business/${demoId}/payout`, { ...payout, requestId: crypto.randomUUID() }, demo)).body.data)
+      .toEqual({ currency: 'eur', paidCents: 550 })
   })
 
   test('an administrator can merge duplicates while preserving buyer content, attribution and old URLs', async () => {

@@ -1,4 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import type { Viewer } from '../Account/access'
+import { mayActOn } from '../Account/demo-scope'
 import { courierTransferSummary } from '../Courier/transfer'
 import type { LedgerDescriptionKey } from './entry-description'
 import { ledgerDescription, statementDescriptionKey } from './entry-description'
@@ -44,7 +46,7 @@ export interface Statement {
   nextCursor: string | null
 }
 
-type PayoutFailure = 'invalid' | 'party' | 'select_currency' | 'currency' | 'limit' | 'conflict'
+type PayoutFailure = 'invalid' | 'party' | 'select_currency' | 'currency' | 'limit' | 'conflict' | 'demo_scope'
 type PayoutResult = { ok: false, reason: PayoutFailure } | { ok: true, paidCents: number, currency: string }
 
 export function ledgerCurrency(value: unknown): string | undefined {
@@ -185,13 +187,19 @@ export async function recordPayout(
   partyType: 'business' | 'courier',
   partyId: number,
   amountCents: number,
-  options: { currency?: string, requestId?: string } = {},
+  options: { currency?: string, requestId?: string, operator?: Viewer | null } = {},
 ): Promise<PayoutResult> {
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0)
     return { ok: false, reason: 'invalid' }
 
   if (!Number.isSafeInteger(partyId) || partyId <= 0)
     return { ok: false, reason: 'party' }
+
+  // The public demo operator pays out only the demo's own parties.
+  if (options.operator !== undefined && !await mayActOn(options.operator, partyType === 'business'
+    ? { business: partyId, money: true }
+    : { courier: partyId, money: true }))
+    return { ok: false, reason: 'demo_scope' }
 
   const selected = ledgerCurrency(options.currency)
   if (options.currency !== undefined && !selected)

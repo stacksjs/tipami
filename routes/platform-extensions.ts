@@ -2,6 +2,7 @@ import type { RequestInstance } from '@stacksjs/types'
 import { response, route } from '@stacksjs/router'
 import type { Viewer } from '../app/Actions/Account/access'
 import { businessesFor, can, canActOnBusiness, teamRoleCan } from '../app/Actions/Account/access'
+import { mayActOn } from '../app/Actions/Account/demo-scope'
 import { detectVisitorLocation, locationCookieHeader, searchLocations } from '../app/Actions/Business/locations'
 import { buildCustomRegion, LOCATION_COOKIE, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
 import { buyerReservations, cancelTableReservation, createTableReservation, hydrateCartStores, mostBookedDineOut, reservationSlotsFor } from '../app/Actions/Dine/reservations'
@@ -282,6 +283,8 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!viewer || !can(viewer, 'payments.review'))
       return refuse(viewer)
     const id = Number(request?.getParam?.('id') ?? 0)
+    if (!await mayActOn(viewer, { issue: id, money: true }))
+      return Response.json({ message: t('demo_scope.refused'), code: 'demo_scope' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } })
     const body = await readJsonBody(request)
     const res = await resolveSupportRefundSettlement(id, viewer.id, {
       method: body.method,
@@ -300,6 +303,8 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!viewer || !can(viewer, 'payments.review'))
       return refuse(viewer)
     const issueId = Number(request?.getParam?.('id') ?? 0)
+    if (!await mayActOn(viewer, { issue: issueId, money: true }))
+      return response.json({ message: t('demo_scope.refused'), code: 'demo_scope' }, 403)
     const body = await readJsonBody(request)
     const res = await decideAdminOrderIssue(issueId, body.decision)
     if (!res.ok)
