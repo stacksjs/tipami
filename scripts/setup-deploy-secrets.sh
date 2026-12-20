@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 #
-# Give the Deploy workflow the two secrets it needs, and prove they work.
+# Give the Deploy workflow the secrets it needs, and prove the key works.
 #
 #   bash scripts/setup-deploy-secrets.sh
 #
-# The secrets are a private SSH key and the key that decrypts .env.production,
-# so they are yours to install: this script moves them from your machine to
+# The secrets are a private SSH key and the values the deploy writes into the
+# server's environment (APP_KEY, HCLOUD_TOKEN, ...). GitHub environment
+# secrets and variables are the only store of production configuration, so
+# they are yours to install: this script moves them from your machine to
 # GitHub and never prints them or copies them anywhere else.
 #
 # Re-runnable. Setting a secret that already exists overwrites it.
@@ -84,21 +86,7 @@ echo "  ok"
 echo "→ DEPLOY_SSH_KEY"
 gh secret set DEPLOY_SSH_KEY --repo "$REPO" --env "$ENVIRONMENT" < "$DEPLOY_KEY"
 
-# --- 4. The key that decrypts .env.production --------------------------------
-#
-# Without it the encrypted values fall back to defaults, which is how an app
-# deploys with the wrong APP_KEY and invalidates every session it had.
-KEYS_FILE="${DOTENV_KEYS_FILE:-.env.keys}"
-[ -f "$KEYS_FILE" ] || { echo "No $KEYS_FILE here. Run from the repo root, or set DOTENV_KEYS_FILE."; exit 1; }
-
-PRIVATE_KEY="$(grep -m1 '^DOTENV_PRIVATE_KEY_PRODUCTION=' "$KEYS_FILE" | cut -d= -f2- | tr -d '"'"'"'')"
-[ -n "$PRIVATE_KEY" ] || { echo "No DOTENV_PRIVATE_KEY_PRODUCTION in $KEYS_FILE."; exit 1; }
-
-echo "→ DOTENV_PRIVATE_KEY_PRODUCTION"
-printf '%s' "$PRIVATE_KEY" | gh secret set DOTENV_PRIVATE_KEY_PRODUCTION --repo "$REPO" --env "$ENVIRONMENT"
-unset PRIVATE_KEY
-
-# --- 5. The values the deploy ships to the server ---------------------------
+# --- 4. The values the deploy ships to the server ---------------------------
 #
 # `buddy deploy` writes the environment it runs with to the box. A runner
 # starts with no `.env`, so it made one and generated a random APP_KEY into it

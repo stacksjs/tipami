@@ -125,11 +125,12 @@ Two states are more than a line of status:
 
 Every change to an order queues the job `PushOrderActivity` on the `order-activity` queue (`queueActivityPush` in `app/Actions/Order/tracking-stream.ts`), at most one per two seconds per order, and only for an order some phone follows. The job sends nothing to a phone that already shows the state. A new stage goes at Apple's high priority; a state that only counted its minutes down goes at the free one.
 
-Delivery through Apple uses the five `APNS_*` values above, set in the production environment like any other secret:
+Delivery through Apple uses the five `APNS_*` values above. Production reads them from the GitHub `production` environment, like every other setting the deploy writes to the server: the key id and the private key as secrets, the team, topic and environment as variables.
 
 ```bash
-./buddy env:set APNS_KEY_ID <key id> --file .env.production
-pbpaste | ./buddy env:set APNS_PRIVATE_KEY --stdin --file .env.production
+gh secret set APNS_KEY_ID --env production --body '<key id>'
+gh secret set APNS_PRIVATE_KEY --env production < AuthKey_XXXXXXXXXX.p8
+gh variable set APNS_TEAM_ID --env production --body '<team id>'
 ```
 
 Without them no connection is opened and nothing fails: the activity marks itself stale at the end of its arrival window and says to open Tipami. The stars, the accent and the lingering end need an app shell built with `craft-native` 0.0.555 or newer; an older shell shows the same states without them.
@@ -146,7 +147,9 @@ Without them no connection is opened and nothing fails: the activity marks itsel
 
 ### GitHub Production Environment Infrastructure Secrets
 
-Automated deploys require `DEPLOY_SSH_KEY`, `DOTENV_PRIVATE_KEY_PRODUCTION`, `APP_KEY`, `HCLOUD_TOKEN`, `PORKBUN_API_KEY`, `PORKBUN_SECRET_KEY`, `DOCS_AUTH_USER`, and `DOCS_AUTH_PASSWORD` (plus `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` for legacy domain DNS).
+GitHub environment secrets and variables on the `production` environment are the only store of production configuration. There is no encrypted `.env.production`: the Deploy workflow writes the secrets and variables it is given into the `.env` it passes to `buddy deploy --env-file .env`, and that file is what the server runs with.
+
+Automated deploys refuse to start without `DEPLOY_SSH_KEY`, `APP_KEY`, `HCLOUD_TOKEN`, `PORKBUN_API_KEY`, `PORKBUN_SECRET_KEY`, `DOCS_AUTH_USER`, and `DOCS_AUTH_PASSWORD` (plus `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` for legacy domain DNS). `bash scripts/setup-deploy-secrets.sh` installs the SSH key, proves the server accepts it, and copies `APP_KEY`, `HCLOUD_TOKEN` and the Cloudflare pair from your local `.env`. The application settings the workflow passes through (Stripe, social sign-in, push, mail, the HQ suite, routing engines) are listed in the `Write the production env` step of `.github/workflows/deploy.yml`; set each one with `gh secret set <NAME> --env production` or, when it is not secret, `gh variable set <NAME> --env production`.
 
 ### Browser Offline Assets
 

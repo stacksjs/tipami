@@ -105,6 +105,24 @@ Supply Apple's Sign in with Apple `.p8` key contents as `APPLE_PRIVATE_KEY`.
 The GitHub deployment verifies which providers the account advertises and
 checks each configured provider's redirect before reporting success.
 
+## Deploying
+
+A push to `main` runs CI, and when every check passes CI hands the tested
+commit to the Deploy workflow (`.github/workflows/deploy.yml`). It deploys to a
+Hetzner server over SSH with `buddy deploy --prod --env-file .env`; the docs
+site goes out the same way with `--site docs`.
+
+Production configuration lives in one place: the secrets and variables of the
+`production` environment on GitHub. The workflow writes them into the `.env`
+it hands to the deploy, and that file is what the server runs with. Nothing in
+the repository holds production values, encrypted or not.
+
+Set the deploy key and the core values once with
+`bash scripts/setup-deploy-secrets.sh`, then add the rest with
+`gh secret set <NAME> --env production` (or `gh variable set` for values that
+are not secret). `docs/reference/deployment-and-env.md` lists every variable
+and which ones a deploy refuses to start without.
+
 ## Mobile app
 
 The iOS and Android Craft shells render native STX screens. Customers use the

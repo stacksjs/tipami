@@ -1,17 +1,13 @@
 # Dev tooling
 # (put individual local dev tooling stuff here)
 
-# Environment files
+# Environment files. Production values live in the GitHub `production`
+# environment, never in the repository; only the documented example is
+# tracked.
 .env
-.env.local
-.env.keys
+.env.*
+!.env.example
 *.local
-.env.keys
-
-# Encrypted, safe to commit
-!.env.production
-!.env.staging
-!.env.ci
 
 # Dependencies
 node_modules
