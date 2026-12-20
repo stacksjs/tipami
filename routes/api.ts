@@ -2856,10 +2856,13 @@ route.post('/courier/{id}/ping', async (request: any) => {
     recordedAt: body?.recordedAt == null ? undefined : Number(body.recordedAt),
   })
 
+  // `serverTime` (and `clockSkewMs`) on every answer: see the clock contract
+  // in app/Actions/Courier/pings.ts.
   if (!result.ok)
-    return response.json({ message: t(`courier_ping.${result.code}`), code: result.code }, 422)
+    return response.json({ message: t(`courier_ping.${result.code}`), code: result.code, serverTime: result.serverTime }, 422)
 
-  return response.json({ data: { ok: true } })
+  const { ok, ...clock } = result
+  return response.json({ data: { ok, ...clock } })
 }).rateLimit(120, 'minute')
 
 route.post('/courier/{id}/pings', async (request: any) => {

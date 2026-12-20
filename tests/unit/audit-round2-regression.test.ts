@@ -347,8 +347,8 @@ describe('Round 2 security, financial, maps, and ops regressions', () => {
     const jump = { latitude: 34.0265, longitude: -118.4898, recordedAt: start + 1000 }
     const replay = { latitude: 34.0258, longitude: -118.4916, recordedAt: start + 2000 }
 
-    expect(await recordBatch(Number(courierId), [jump, replay])).toEqual({ ok: true, accepted: 1, rejected: 1 })
-    expect(await recordBatch(Number(courierId), [replay])).toEqual({ ok: true, accepted: 1, rejected: 0 })
+    expect(await recordBatch(Number(courierId), [jump, replay])).toMatchObject({ ok: true, accepted: 1, rejected: 1, refused: { discarded: 1 } })
+    expect(await recordBatch(Number(courierId), [replay])).toMatchObject({ ok: true, accepted: 1, rejected: 0, refused: {} })
 
     const stored = await db.selectFrom('courier_pings').where('courier_id', '=', Number(courierId))
       .select(['delivery_route_id', 'recorded_at']).execute()

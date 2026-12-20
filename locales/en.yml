@@ -3677,3 +3677,4 @@ courier_ping:
   too_vague: "Too vague to place. Stored positions have to mean something."
   invalid_time: "That position needs a valid recording time."
   off_shift: "You are off shift, so your position is not recorded."
+  clock_ahead: "This phone's clock is ahead of the server's, so the position was not saved."

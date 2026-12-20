@@ -3675,3 +3675,4 @@ courier_ping:
   too_vague: "Te onnauwkeurig om te plaatsen. Opgeslagen posities moeten iets betekenen."
   invalid_time: "Die positie heeft een geldig opnametijdstip nodig."
   off_shift: "Je bent niet in dienst, dus je positie wordt niet opgeslagen."
+  clock_ahead: "De klok van deze telefoon loopt voor op die van de server, dus de positie is niet opgeslagen."

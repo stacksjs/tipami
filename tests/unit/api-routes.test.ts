@@ -3014,7 +3014,12 @@ describe('what a signed-in stranger still may not do', () => {
 
     expect((await post(pickup + '/start', {}, headers)).status).toBe(200)
     const live = { latitude: 34.04, longitude: -118.43, recordedAt: Date.now() + 200 }
-    expect((await post(positionPath + '/ping', live, headers)).status).toBe(200)
+    const livePing = await post(positionPath + '/ping', live, headers)
+    expect(livePing.status).toBe(200)
+    expect(livePing.body.data).toMatchObject({ ok: true, serverTime: expect.any(Number) })
+    const nowhere = await post(positionPath + '/ping', { latitude: 0, longitude: 0 }, headers)
+    expect(nowhere.status).toBe(422)
+    expect(nowhere.body).toMatchObject({ code: 'out_of_range', serverTime: expect.any(Number) })
     const history = { latitude: 34.05, longitude: -118.42, recordedAt: now - 200_000 }
     const beforeLive = { latitude: 34.06, longitude: -118.42, recordedAt: live.recordedAt - 1 }
     const positions = [live, history, null, beforeLive, { latitude: 34.02, longitude: -118.43 }]
@@ -3023,9 +3028,10 @@ describe('what a signed-in stranger still may not do', () => {
       post(positionPath + '/pings', { positions }, headers),
       post(positionPath + '/pings', { positions }, headers),
     ])
-    expect(duplicate.map(result => result.body.data)).toEqual([
-      { ok: true, accepted: 3, rejected: 2 }, { ok: true, accepted: 3, rejected: 2 },
-    ])
+    for (const result of duplicate) {
+      expect(result.body.data).toMatchObject({ ok: true, accepted: 3, rejected: 2, refused: { not_a_position: 1, invalid_time: 1 } })
+      expect(typeof result.body.data.serverTime).toBe('number')
+    }
     expect((await get(trackingPath)).body.data.courier).toMatchObject({ latitude: 34.04, longitude: -118.43 })
     const connection = database.connection()
     expect(connection.query(

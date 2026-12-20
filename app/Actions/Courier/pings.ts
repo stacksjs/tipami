@@ -46,37 +46,100 @@ export interface PingInput {
   recordedAt?: number
 }
 
-type Position = Omit<PingInput, 'recordedAt'> & { recordedAt: string }
+type Position = Omit<PingInput, 'recordedAt'> & {
+  recordedAt: string
+  /** How far ahead of the server the phone's clock was, when a live fix's time was replaced. */
+  clockSkewMs?: number
+}
 
 /**
  * Why a fix was not stored, as a code a client can act on. The routes
  * translate each into `courier_ping.<code>` for a person to read.
+ *
+ * `clock_ahead` is the one a client must not treat as final: the fix is real,
+ * its timestamp is not. See the clock contract below.
  */
-export type PingRefusal = 'not_a_position' | 'out_of_range' | 'too_vague' | 'invalid_time' | 'off_shift'
+export type PingRefusal = 'not_a_position' | 'out_of_range' | 'too_vague' | 'invalid_time' | 'off_shift' | 'clock_ahead'
 
-export async function recordPing(courierId: number, input: PingInput): Promise<{ ok: true } | { ok: false, code: PingRefusal }> {
+/** How far ahead of the server's clock a fix's time may be before it is a clock problem. */
+export const MAX_CLOCK_AHEAD_MS = 30_000
+
+/*
+ * The clock contract between a courier's phone and this server.
+ *
+ * A phone's clock can be minutes off. Every fix carries the phone's time
+ * (`recordedAt`, epoch milliseconds), and the server only shows a courier
+ * live from a fix it believes is recent. So:
+ *
+ * 1. Every answer, accepted or refused, carries `serverTime`: the server's
+ *    clock, epoch milliseconds, when it handled the request. A client keeps
+ *    `offset = serverTime - (its clock when the answer arrived)` and stamps
+ *    every later fix `recordedAt = its clock at the fix + offset`. That
+ *    corrects a clock that is behind as well as one that is ahead; the server
+ *    cannot tell a slow clock from an old fix, the phone can.
+ * 2. A live fix (`POST /ping`) stamped more than MAX_CLOCK_AHEAD_MS in the
+ *    future cannot be a real future: it was taken just now. It is stored at
+ *    the time it arrived, and the answer says by how much the phone was ahead
+ *    (`clockSkewMs`, positive when ahead).
+ * 3. A queued fix (`POST /pings`) stamped in the future is refused with
+ *    `clock_ahead`, counted in `refused.clock_ahead`, and is NOT done: the
+ *    client re-stamps it with the offset from (1) and sends it again. Its
+ *    real time is unknown to the server, and storing it at arrival would put
+ *    a fix from minutes ago at the head of the path.
+ * 4. Every other refusal is final, and a fix the server already holds is
+ *    acknowledged as accepted, so a resend after a lost answer is harmless.
+ */
+export interface PingClock {
+  serverTime: number
+}
+
+export async function recordPing(courierId: number, input: PingInput): Promise<
+  | ({ ok: true, clockSkewMs?: number } & PingClock)
+  | ({ ok: false, code: PingRefusal } & PingClock)
+> {
   const now = Date.now()
   const position = parsePosition(input, now, false)
   if (typeof position === 'string')
-    return { ok: false, code: position }
+    return { ok: false, code: position, serverTime: now }
 
   const { storedTimes, offShift } = await recordPositions(courierId, [position], now)
   if (offShift && !storedTimes.has(position.recordedAt))
-    return { ok: false, code: 'off_shift' }
-  return { ok: true }
+    return { ok: false, code: 'off_shift', serverTime: now }
+  return position.clockSkewMs === undefined
+    ? { ok: true, serverTime: now }
+    : { ok: true, serverTime: now, clockSkewMs: position.clockSkewMs }
 }
 
-export async function recordBatch(courierId: number, positions: PingInput[]): Promise<{ ok: true, accepted: number, rejected: number }> {
+export interface BatchReceipt extends PingClock {
+  ok: true
+  accepted: number
+  rejected: number
+  /** The rejected fixes by reason; a `clock_ahead` fix is to be re-stamped and resent. */
+  refused: Partial<Record<PingRefusal | 'discarded', number>>
+}
+
+export async function recordBatch(courierId: number, positions: PingInput[]): Promise<BatchReceipt> {
   const now = Date.now()
-  const valid = positions.map(position => parsePosition(position, now, true)).filter(position => typeof position !== 'string')
+  const parsed = positions.map(position => parsePosition(position, now, true, false))
+  const valid = parsed.filter(position => typeof position !== 'string')
+  const refused: BatchReceipt['refused'] = {}
+  for (const result of parsed) {
+    if (typeof result === 'string')
+      refused[result] = (refused[result] ?? 0) + 1
+  }
 
   if (!valid.length)
-    return { ok: true, accepted: 0, rejected: positions.length }
+    return { ok: true, accepted: 0, rejected: positions.length, refused, serverTime: now }
 
-  const { storedTimes } = await recordPositions(courierId, valid, now)
+  const { storedTimes, offShift } = await recordPositions(courierId, valid, now)
   // A retry of an already stored timestamp is acknowledged like the original.
   const accepted = valid.filter(position => storedTimes.has(position.recordedAt)).length
-  return { ok: true, accepted, rejected: positions.length - accepted }
+  // The rest of the valid fixes were dropped on purpose: off shift with no
+  // run to file them under, or a physically impossible jump.
+  const dropped = valid.length - accepted
+  if (dropped > 0)
+    refused[offShift ? 'off_shift' : 'discarded'] = dropped
+  return { ok: true, accepted, rejected: positions.length - accepted, refused, serverTime: now }
 }
 
 async function recordPositions(courierId: number, positions: Position[], now: number): Promise<{ storedTimes: Set<string>, offShift: boolean }> {
@@ -154,7 +217,15 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
         && (!Number.isFinite(lastPing) || time > lastPing)
         && (!activeRoute || (Number.isFinite(routeStart) && time >= routeStart))
       if (live) {
-        const result = await shippings.tracking.recordCourierPing({ courierId, ...position })
+        const result = await shippings.tracking.recordCourierPing({
+          courierId,
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracy: position.accuracy,
+          speed: position.speed,
+          heading: position.heading,
+          recordedAt: position.recordedAt,
+        })
         changedStop = result.stopId
       }
       else {
@@ -193,9 +264,10 @@ async function storeHistory(courierId: number, position: Position, routeId: numb
   ]).execute()
 }
 
-function parsePosition(input: PingInput | null, now: number, timestampRequired: boolean): Position | PingRefusal {
+function parsePosition(input: PingInput | null, now: number, timestampRequired: boolean, live = true): Position | PingRefusal {
   const { latitude, longitude, accuracy = 25, speed = 0, heading } = input ?? {}
-  const time = input?.recordedAt ?? (timestampRequired ? NaN : now)
+  let time = input?.recordedAt ?? (timestampRequired ? NaN : now)
+  let clockSkewMs: number | undefined
 
   if (typeof latitude !== 'number' || typeof longitude !== 'number' || !Number.isFinite(latitude) || !Number.isFinite(longitude))
     return 'not_a_position'
@@ -206,10 +278,19 @@ function parsePosition(input: PingInput | null, now: number, timestampRequired: 
   if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 250)
     return 'too_vague'
 
-  if (!Number.isSafeInteger(time) || time < 1 || time > now + 30_000)
+  if (!Number.isSafeInteger(time) || time < 1)
     return 'invalid_time'
 
+  // A future time is the phone's clock, not the fix (the clock contract above).
+  if (time > now + MAX_CLOCK_AHEAD_MS) {
+    if (!live)
+      return 'clock_ahead'
+    clockSkewMs = time - now
+    time = now
+  }
+
   return {
+    ...(clockSkewMs === undefined ? {} : { clockSkewMs }),
     latitude,
     longitude,
     accuracy,

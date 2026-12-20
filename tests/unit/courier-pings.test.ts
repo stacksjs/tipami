@@ -63,9 +63,9 @@ describe('courier position history', () => {
   test('an off-shift courier is not tracked', async () => {
     const courierId = seedCourier('offline')
 
-    expect(await recordPing(courierId, { latitude: 34.03, longitude: -118.49 })).toEqual({ ok: false, code: 'off_shift' })
+    expect(await recordPing(courierId, { latitude: 34.03, longitude: -118.49 })).toMatchObject({ ok: false, code: 'off_shift' })
     expect(await recordBatch(courierId, [{ latitude: 34.03, longitude: -118.49, recordedAt: Date.now() - 10_000 }]))
-      .toEqual({ ok: true, accepted: 0, rejected: 1 })
+      .toMatchObject({ ok: true, accepted: 0, rejected: 1, refused: { off_shift: 1 } })
     expect(pingsOf(courierId)).toEqual([])
     const courier = await db.selectFrom('couriers').where('id', '=', courierId).select(['latitude']).executeTakeFirstOrThrow()
     expect(Number(courier.latitude)).toBe(34.0257)
@@ -95,7 +95,7 @@ describe('courier position history', () => {
       { latitude: 34.0259, longitude: -118.4915, recordedAt: completed + 600_000 },
     ])
 
-    expect(result).toEqual({ ok: true, accepted: 1, rejected: 1 })
+    expect(result).toMatchObject({ ok: true, accepted: 1, rejected: 1, refused: { off_shift: 1 } })
     expect(pingsOf(courierId)).toEqual([{ recorded_at: new Date(started + 600_000).toISOString(), delivery_route_id: Number(routeId) }])
   })
 
@@ -114,5 +114,52 @@ describe('courier position history', () => {
     process.env.COURIER_PING_RETENTION_DAYS = '7'
     expect(await pruneCourierPings(now)).toBe(1)
     expect(pingsOf(courierId).map(row => row.recorded_at)).toEqual(['2026-12-19T12:00:00.000Z'])
+  })
+})
+
+describe('the clock contract', () => {
+  test('every answer carries the server\'s time', async () => {
+    const courierId = seedCourier('active')
+    const before = Date.now()
+
+    const live = await recordPing(courierId, { latitude: 34.0258, longitude: -118.4916 })
+    const refused = await recordPing(courierId, { latitude: 0, longitude: 0 })
+    const batch = await recordBatch(courierId, [{ latitude: 34.0259, longitude: -118.4915, recordedAt: before - 5000 }])
+
+    for (const answer of [live, refused, batch]) {
+      expect(answer.serverTime).toBeGreaterThanOrEqual(before)
+      expect(answer.serverTime).toBeLessThanOrEqual(Date.now())
+    }
+    expect(refused).toMatchObject({ ok: false, code: 'out_of_range' })
+  })
+
+  test('a live fix from a phone whose clock is ahead is stored at arrival, and the skew reported', async () => {
+    const courierId = seedCourier('active')
+    const ahead = 5 * 60_000
+
+    const answer = await recordPing(courierId, { latitude: 34.0258, longitude: -118.4916, recordedAt: Date.now() + ahead })
+
+    expect(answer.ok).toBe(true)
+    if (!answer.ok)
+      return
+    expect(answer.clockSkewMs).toBeGreaterThan(ahead - 1000)
+    expect(answer.clockSkewMs).toBeLessThanOrEqual(ahead)
+    const courier = await db.selectFrom('couriers').where('id', '=', courierId).select(['latitude', 'last_ping_at']).executeTakeFirstOrThrow()
+    // It moved the courier: a fix stamped in the future used to be refused outright.
+    expect(Number(courier.latitude)).toBe(34.0258)
+    expect(Math.abs(Date.parse(String(courier.last_ping_at)) - answer.serverTime)).toBeLessThan(1000)
+  })
+
+  test('a queued fix stamped in the future is refused as clock_ahead, to be re-stamped and resent', async () => {
+    const courierId = seedCourier('active')
+    const now = Date.now()
+
+    const answer = await recordBatch(courierId, [
+      { latitude: 34.0258, longitude: -118.4916, recordedAt: now + 10 * 60_000 },
+      { latitude: 34.0259, longitude: -118.4915, recordedAt: now - 20_000 },
+    ])
+
+    expect(answer).toMatchObject({ accepted: 1, rejected: 1, refused: { clock_ahead: 1 } })
+    expect(pingsOf(courierId)).toHaveLength(1)
   })
 })
