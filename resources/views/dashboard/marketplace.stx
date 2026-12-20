@@ -630,6 +630,7 @@ defineClientPayload({ operationLabels, showListingConnect })
         <button type="button" class="{{ secondaryActionButton }}" aria-describedby="marketplace-wallet-error" @click="retryPaymentPanel('wallet')">{{ t('common.retry') }}</button>
       </div>
       <p :if="paymentPanels().wallet === 'ready' && !walletTransfers().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.wallet_transfers_empty') }}</p>
+      <a :if="paymentPanels().cancellations === 'ready' && paymentReview().length" href="#marketplace-cancellations" class="inline-flex items-center min-h-11 font-medium text-gray-900 text-sm underline underline-offset-4 dark:text-white">{{ t('marketplace.review_cancelled_orders') }}</a>
       <div :if="paymentPanels().wallet === 'ready' && walletTransfers().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
         <article :for="transfer in walletTransfers()" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
           <div>
@@ -643,7 +644,7 @@ defineClientPayload({ operationLabels, showListingConnect })
         </article>
       </div>
     </section>
-    <h3 class="mt-5 font-semibold text-gray-900 dark:text-white">{{ t('dine_refunds.cancelled_orders') }}</h3>
+    <h3 id="marketplace-cancellations" tabindex="-1" class="mt-5 font-semibold text-gray-900 dark:text-white scroll-mt-28">{{ t('dine_refunds.cancelled_orders') }}</h3>
     <p :if="paymentPanels().cancellations === 'loading'" role="status" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
     <div :if="paymentPanels().cancellations === 'unavailable'" class="flex flex-wrap gap-2 items-center mt-3">
       <p id="marketplace-cancellations-error" role="alert" class="text-red-800 text-sm dark:text-red-200">{{ t('marketplace.cancelled_payments_unavailable') }}</p>

@@ -292,7 +292,15 @@ try {
   const wallet = 'section[aria-labelledby=marketplace-wallet-transfers]'
   const hasText = (selector: string, text: string) => cdp.evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent.includes(${JSON.stringify(text)})`)
   await waitFor(() => hasText(`${destination} [role=alert]`, 'Card settlements could not be loaded'), 10_000)
-  await waitFor(() => hasText(wallet, 'All merchant transfers are up to date'), 10_000)
+  await waitFor(() => hasText(wallet, 'No pending transfers for active or completed orders'), 10_000)
+  await waitFor(() => cdp.evaluate(`document.querySelector('${wallet}')?.innerText.includes('Review cancelled orders')`), 10_000)
+  await click(cdp, { selector: `${wallet} a`, text: 'Review cancelled orders' })
+  await waitFor(() => cdp.evaluate(`
+    document.activeElement?.id === 'marketplace-cancellations'
+      && document.querySelector('[data-cancellation-id="321"]')?.innerText.includes('Fixture Cafe')
+      && document.activeElement.getBoundingClientRect().top >= 0
+      && document.activeElement.getBoundingClientRect().bottom <= innerHeight
+  `), 5000, { label: 'An empty transfer list still leads to unresolved cancellations' })
   const groups = 'section[aria-labelledby=marketplace-group-payments]'
   await waitFor(() => hasText(`${groups} [role=alert]`, 'Could not load group payments'), 10_000)
   await click(cdp, { selector: `${groups} button`, text: 'Try again' })
