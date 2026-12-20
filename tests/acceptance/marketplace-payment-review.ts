@@ -209,9 +209,10 @@ try {
           }
           const shared = { businessName: 'Fixture Bistro', totalShares: 2, timeZone: 'Europe/Berlin', placeBy: '2026-12-18T12:37:46.000Z', currency: 'eur' };
           return Promise.resolve(Response.json({ data: [
-            { ...shared, groupId: 12, paidShares: 2, state: 'ready', paidCents: 2577, pendingCards: 0 },
-            { ...shared, groupId: 13, paidShares: 0, state: 'cancelled', paidCents: 0, pendingCards: 1 },
-            { ...shared, groupId: 14, paidShares: 1, state: 'waiting', paidCents: 859, pendingCards: 0 },
+            { ...shared, groupId: 12, unconfirmedCents: 0, paidShares: 2, state: 'ready', paidCents: 2577, pendingCards: 0 },
+            { ...shared, groupId: 13, unconfirmedCents: 859, paidShares: 0, state: 'cancelled', paidCents: 0, pendingCards: 1 },
+            { ...shared, groupId: 15, unconfirmedCents: 1718, paidShares: 1, state: 'expired', paidCents: 859, pendingCards: 0 },
+            { ...shared, groupId: 14, unconfirmedCents: 1718, paidShares: 1, state: 'waiting', paidCents: 859, pendingCards: 0 },
           ] }));
         }
         if (['/api/admin/cancellation-payments/321/retry', '/api/admin/cancellation-payments/322/retry'].includes(url.pathname)) {
@@ -305,6 +306,12 @@ try {
   })()`), 10_000, { label: 'Narrow Payment Review distinguishes paid groups from unsettled cards' })
   const partial = '[data-group-payment="14"]'
   assert.ok(await hasText(partial, 'Shares paid: 1 / 2'))
+  const groupText = (id: number) => cdp.evaluate<string>(`document.querySelector('[data-group-payment="${id}"]').innerText`)
+  const waiting = await groupText(14)
+  assert.match(waiting, /Unconfirmed amount\s+€17\.18/)
+  assert.match(waiting, /Paid\s+€8\.59/)
+  for (const id of [12, 13, 15])
+    assert.doesNotMatch(await groupText(id), /Unconfirmed amount/)
   assert.ok(await hasText(partial + ' time', 'GMT+1'))
   assert.ok(await hasText(partial + ' time', '1:37'))
   assert.ok(await cdp.evaluate(`document.querySelector('${partial}').scrollWidth <= innerWidth`))

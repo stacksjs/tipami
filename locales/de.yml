@@ -1243,6 +1243,7 @@ marketplace:
   groups_checking: "Gruppe geschlossen. Automatische Kartenprüfungen und Erstattungen stehen aus."
   groups_shares_paid: "Bezahlte Anteile:"
   groups_paid: "Bezahlt"
+  groups_unconfirmed: "Unbestätigter Betrag"
   groups_pending: "Unbestätigte Karten"
   payment_review_title: "Zahlungsprüfung"
   payment_review_refresh: "Aktualisieren"

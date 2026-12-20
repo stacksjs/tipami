@@ -158,6 +158,7 @@ export async function unplacedGroupPayments() {
       COUNT(*) AS totalShares,
       COUNT(*) FILTER (WHERE s.status = 'paid') AS paidShares,
       SUM(CASE WHEN s.status = 'paid' THEN s.amount_cents ELSE 0 END) AS paidCents,
+      SUM(CASE WHEN s.status = 'pending' THEN s.amount_cents ELSE 0 END) AS unconfirmedCents,
       COUNT(*) FILTER (WHERE s.status = 'pending' AND s.stripe_payment_intent_id IS NOT NULL) AS pendingCards,
       CASE WHEN g.status = 'cancelled' THEN 'cancelled'
            WHEN julianday(json_extract(c.checkout, '$.placeBy')) < julianday('now') THEN 'expired'
@@ -174,6 +175,7 @@ export async function unplacedGroupPayments() {
     totalShares: number
     paidShares: number
     paidCents: number
+    unconfirmedCents: number
     pendingCards: number
     state: 'cancelled' | 'expired' | 'ready' | 'waiting'
   }>

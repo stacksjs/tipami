@@ -1243,6 +1243,7 @@ marketplace:
   groups_checking: "Groep gesloten. Automatische kaartcontroles en terugbetalingen zijn nog in behandeling."
   groups_shares_paid: "Betaalde delen:"
   groups_paid: "Betaald"
+  groups_unconfirmed: "Onbevestigd bedrag"
   groups_pending: "Onbevestigde kaarten"
   payment_review_title: "Betalingscontrole"
   payment_review_refresh: "Vernieuwen"
