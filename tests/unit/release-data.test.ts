@@ -15,11 +15,10 @@ import { tsCloud } from '../../config/cloud'
 import pantryConfig from '../../config/deps'
 import { appDownloadUrl } from '../../config/downloads'
 
-test('Pantry, Docker and GitHub Actions use the same Bun release', async () => {
-  const [pin, generated, dockerfile] = await Promise.all([
+test('Pantry and GitHub Actions use the same Bun release', async () => {
+  const [pin, generated] = await Promise.all([
     Bun.file('.bun-version').text(),
     Bun.file('deps.yaml').text(),
-    Bun.file('cloud/Dockerfile').text(),
   ])
   const pantry = Bun.YAML.parse(generated) as { dependencies: { bun: string } }
 
@@ -28,7 +27,6 @@ test('Pantry, Docker and GitHub Actions use the same Bun release', async () => {
   expect(pantryConfig.dependencies?.bun).toBe(pin.trim())
   expect(pantry.dependencies.bun).toBe(pin.trim())
   expect(await Bun.file('deps.yml').exists()).toBe(false)
-  expect(dockerfile.match(/^ARG BUN_VERSION=(\S+)$/m)?.[1]).toBe(pin.trim())
 })
 
 test('Android release builds accept a Play version code without changing iOS', () => {

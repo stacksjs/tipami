@@ -1,13 +1,44 @@
+# Nothing in this repository builds a container image today (production is a
+# Hetzner server deployed over SSH, config/cloud.ts). This list keeps secrets
+# and machine state out of any image built from it anyway.
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.p12
+*.key
+*.keystore
+storage/keys
+storage/private
+storage/cloud
+storage/framework/debugbar/.token
+
+# Version control, editors and agents
 .git
 .github
 .claude
+.codex
+.cursor
 .idea
 .vscode
+.zed
+
+# Dependencies, build output and runtime state
 node_modules
 pantry
+dist
+coverage
 storage/logs
+storage/app
+storage/tiles
+storage/framework/testing
+storage/framework/runtime
+storage/framework/stx
 storage/framework/**/node_modules
 storage/framework/**/storage/logs
-coverage
+database/*.sqlite*
 *.log
 .DS_Store

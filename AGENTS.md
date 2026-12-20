@@ -57,7 +57,7 @@ relevant `SKILL.md` before doing non-trivial work in that area rather than guess
 | `storage/framework/` | Framework internals + **defaults** (`defaults/app/` including the 60+ built-in `Models/`, `defaults/ai/` with the agent skills, `core/` packages, `server/`, dashboard, and the auto-import manifests); read-only reference, do not edit unless working on the framework |
 | `storage/` | Also holds all machine-local runtime state: `framework/stx/` (stx build cache), `framework/runtime/` (migration lock, temp bundles), `cloud/` (cloud driver state). All gitignored, all safe to delete |
 | `tests/` | Test suites (Bun test) |
-| `cloud/` | AWS infrastructure (CDK / CloudFormation) for deploys |
+| `cloud/` | Road-routing service files (`cloud/road-routing/`: the OSRM image and its systemd unit). The deploy itself is a Hetzner server over SSH, configured in `config/cloud.ts` |
 | `content/`, `docs/`, `locales/`, `public/` | CMS/markdown content, docs site, i18n strings, static assets |
 
 ### The `app/` override model
@@ -168,7 +168,7 @@ declarations). Full reference: `stacks-auto-imports`.
   `usePreferredReducedMotion`, plus utilities (`debounce`, `throttle`, `sleep`, `clamp`), `useAuth`,
   and the Stripe helpers (`loadCardElement`, `confirmPayment`, ...).
 - Your components under `resources/components/` (write `<Card />` directly, resolved by the stx
-  plugin) and your functions under `resources/functions/` (e.g. `increment`, `toggleDark`).
+  plugin) and your functions under `resources/functions/` (e.g. `successHaptic`, `selectionHaptic`).
 
 Browser auto-imports are injected into the STX script entry only. A TypeScript
 module imported by that script must explicitly import every function, store,
