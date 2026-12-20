@@ -1,4 +1,4 @@
-import { db } from '@stacksjs/database'
+import { db, sqliteWriteOptions } from '@stacksjs/database'
 import type { SimplePaginator } from '@stacksjs/pagination'
 import { toSimplePaginator } from '@stacksjs/pagination'
 import type { Viewer } from '../Account/access'
@@ -256,6 +256,11 @@ export async function voteOnReview(reviewId: number, visitorToken: unknown, help
   if (customerIds.includes(Number(review.customer_id)))
     return { ok: false, reason: 'You cannot vote on your own review.' }
 
+  // The read and the write are one IMMEDIATE transaction, so two presses at
+  // once are taken one after the other: the second sees the first's vote and
+  // takes it back, as a second press does. The unique index on
+  // (business_review_id, customer_id) is the backstop, and the insert ignores
+  // a vote that is already there rather than failing on it.
   return await db.transaction(async () => {
     const vote = await db.selectFrom('review_votes')
       .where('business_review_id', '=', Number(reviewId))
@@ -270,12 +275,10 @@ export async function voteOnReview(reviewId: number, visitorToken: unknown, help
         .execute()
     }
     else {
-      await db.insertInto('review_votes').values({
-        uuid: crypto.randomUUID(),
-        business_review_id: Number(reviewId),
-        customer_id: customerId,
-        helpful: helpful ? 1 : 0,
-      } as never).executeTakeFirst()
+      await db.unsafe(
+        'INSERT OR IGNORE INTO review_votes (uuid, business_review_id, customer_id, helpful) VALUES (?, ?, ?, ?)',
+        [crypto.randomUUID(), Number(reviewId), customerId, helpful ? 1 : 0],
+      ).execute()
     }
 
     const helpfulCount = await countVotes(Number(reviewId))
@@ -288,7 +291,7 @@ export async function voteOnReview(reviewId: number, visitorToken: unknown, help
       .execute()
 
     return { ok: true, voted: !vote, helpfulCount }
-  })
+  }, sqliteWriteOptions())
 }
 
 /**
@@ -489,13 +492,10 @@ async function reviewViews(rows: Array<Record<string, unknown>>, customerIds: nu
 }
 
 async function countVotes(reviewId: number): Promise<number> {
-  const rows = await db.selectFrom('review_votes')
-    .where('business_review_id', '=', Number(reviewId))
-    .where('helpful', '=', 1)
-    .select(['id'])
-    .execute() as Array<{ id: number }>
+  const rows = await db.unsafe('SELECT COUNT(*) AS total FROM review_votes WHERE business_review_id = ? AND helpful = 1', [Number(reviewId)])
+    .execute() as unknown as Array<{ total?: number }>
 
-  return rows.length
+  return Number(rows[0]?.total ?? 0)
 }
 
 /** An order this customer placed at this business that actually happened. */

@@ -37,6 +37,12 @@ export default defineModel({
 
   belongsTo: ['BusinessReview', 'Customer'],
 
+  // One vote per person per review, however fast the button is pressed.
+  // `1797760411970-dedupe-review-votes.sql` removes earlier duplicates first.
+  indexes: [
+    { name: 'review_votes_review_customer_unique', columns: ['business_review_id', 'customer_id'], unique: true },
+  ],
+
   attributes: {
     /**
      * Useful or not useful. Both are worth recording: a review nobody found

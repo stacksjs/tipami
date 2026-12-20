@@ -15787,6 +15787,14 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "review_votes_review_customer_unique",
+            "columns": [
+              "business_review_id",
+              "customer_id"
+            ],
+            "type": "unique"
           }
         ]
       },
@@ -23879,7 +23887,7 @@
       }
     ]
   },
-  "hash": "32e2db250c9808af3194825fb643d1a00a08494bd1fe4d9d2ac594003f0f6060",
+  "hash": "6cc6144b02715c43f8c4af436d5dea9247818a90f0d61af84bbfc3f09b44be72",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T14:15:39.085Z"
+  "updatedAt": "2026-12-20T14:38:04.305Z"
 }

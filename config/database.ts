@@ -178,6 +178,8 @@ export default {
       '0000000307-rename-demo-identity-domain.sql',
       '1796188556354-backfill-order-markets.sql',
       '1796411200001-alter-taggables-order-column.sql',
+      // Removes duplicate helpful votes so the unique index after it can be built: data, which no model describes.
+      '1797760411970-dedupe-review-votes.sql',
     ],
     /**
      * Prompt for confirmation before `buddy migrate` applies changes.
