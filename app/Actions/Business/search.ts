@@ -773,7 +773,8 @@ export async function businessRefBySlug(slug: string): Promise<{ id: number, slu
 }
 
 /** One business with everything its page needs. */
-export async function businessBySlug(slug: string, now = new Date(), locale?: string): Promise<{
+/** One place's page: the listing, its menu by section, what locals think of it, and how it takes orders now. */
+export interface BusinessDetails {
   business: Record<string, unknown>
   currency: string
   ordersPaused: boolean
@@ -791,7 +792,9 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
   status: ReturnType<typeof openStatus>
   menu: Array<{ section: string, items: Array<Record<string, unknown>> }>
   diningProfile: ReturnType<typeof diningProfileFor>
-} | null> {
+}
+
+export async function businessBySlug(slug: string, now = new Date(), locale?: string): Promise<BusinessDetails | null> {
   const business = await db.selectFrom('businesses')
     .where('slug', '=', slug)
     .where('deleted_at', 'is', null)
@@ -804,38 +807,80 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
   const businessId = Number(business.id)
   // The reviews themselves are paged by `GET /businesses/{slug}/reviews`; the
   // page needs only how many locals gave five stars.
-  const [hoursMap, market, products, fiveStarRows, photos, rawDishStats, marketplaceCfg] = await Promise.all([
+  const [hoursMap, market, products, fiveStarRows, photos, statsByProduct, marketplaceCfg] = await Promise.all([
     loadHours([businessId]),
     marketFor(business.market_id),
     menuProducts(businessId),
     db.unsafe('SELECT COUNT(*) AS total FROM business_reviews WHERE business_id = ? AND is_published = 1 AND rating >= 5', [businessId])
       .execute() as unknown as Promise<Array<{ total?: number }>>,
     listBusinessPhotos(businessId),
-    db.unsafe(`
-      SELECT
-        oi.product_id,
-        SUM(oi.quantity) AS order_count,
-        SUM(CASE WHEN oi.rating = 1 THEN 1 ELSE 0 END) AS thumbs_up,
-        SUM(CASE WHEN oi.rating = -1 THEN 1 ELSE 0 END) AS thumbs_down
-      FROM order_items oi
-      JOIN orders o ON o.id = oi.order_id
-      WHERE o.business_id = ?
-        AND o.status NOT IN ('CANCELLED', 'REFUNDED')
-        AND oi.product_id IS NOT NULL
-      GROUP BY oi.product_id
-    `, [businessId]).execute(),
+    dishStatsFor(businessId),
     getMarketplaceConfig(),
   ])
   const productCatIds = [...new Set(products.map(p => Number(p.category_id ?? 0)).filter(id => id > 0))]
   const rawCategories = productCatIds.length > 0
     ? await db.selectFrom('categories').where('id', 'in', productCatIds).selectAll().execute()
     : []
-  const dishStatsRows = rawDishStats as unknown as Array<{ product_id: number, order_count: number, thumbs_up: number, thumbs_down: number }>
 
   const categories = rawCategories as Array<Record<string, unknown>>
   const availability = await menuAvailability(businessId, localTime(now, market.timezone))
-  const statsByProduct = new Map<number, { orderCount: number, thumbsUp: number, thumbsDown: number, approvalPercent: number | null }>()
-  for (const row of dishStatsRows) {
+
+  const hours = hoursMap.get(businessId) ?? []
+  const status = openStatus(hours, market.timezone, now)
+  const { menu, topDishes } = placeMenu(business, products, categories, statsByProduct, availability)
+
+  const features = parseBusinessFeatures(business.features_json)
+  const kitchenPaused = isKitchenPausedNow(business.orders_paused_until, now.getTime())
+  const effectivePrepMinutes = Math.max(5, Number(business.prep_time_minutes ?? 20)) + Math.max(0, Number(business.busy_prep_bump_minutes ?? 0))
+  const localFiveStarCount = Number(fiveStarRows[0]?.total ?? 0)
+  const localsRecommended = evaluateConfigurableLocalsSeal(
+    localFiveStarCount,
+    Number(business.rating_average ?? 0),
+    Number(business.rating_count ?? 0),
+    marketplaceCfg,
+  )
+
+  return {
+    business,
+    currency: market.currency,
+    ordersPaused: market.ordersPaused || kitchenPaused,
+    effectivePrepMinutes,
+    acceptsWaitlist: Number(business.accepts_waitlist ?? 0) === 1 || features.waitlistEnabled,
+    inStorePriceGuarantee: Number(business.is_partner) === 1,
+    localFiveStarCount,
+    localsRecommended,
+    story: marketplaceCfg.features.restaurantStory && features.storyEnabled ? storyFromRow(business) : null,
+    features,
+    loyaltyProgram: loyaltyProgramFor(business, features, marketplaceCfg),
+    photos,
+    topDishes,
+    hours,
+    status,
+    menu,
+    diningProfile: diningProfileFor(business, market.currency, locale),
+  }
+}
+
+interface DishStats { orderCount: number, thumbsUp: number, thumbsDown: number, approvalPercent: number | null }
+
+/** How often each dish was ordered and how buyers rated it, from orders that were not cancelled or refunded. */
+async function dishStatsFor(businessId: number): Promise<Map<number, DishStats>> {
+  const rows = await db.unsafe(`
+    SELECT
+      oi.product_id,
+      SUM(oi.quantity) AS order_count,
+      SUM(CASE WHEN oi.rating = 1 THEN 1 ELSE 0 END) AS thumbs_up,
+      SUM(CASE WHEN oi.rating = -1 THEN 1 ELSE 0 END) AS thumbs_down
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.order_id
+    WHERE o.business_id = ?
+      AND o.status NOT IN ('CANCELLED', 'REFUNDED')
+      AND oi.product_id IS NOT NULL
+    GROUP BY oi.product_id
+  `, [businessId]).execute() as unknown as Array<{ product_id: number, order_count: number, thumbs_up: number, thumbs_down: number }>
+
+  const statsByProduct = new Map<number, DishStats>()
+  for (const row of rows) {
     const up = Number(row.thumbs_up ?? 0)
     const down = Number(row.thumbs_down ?? 0)
     const votes = up + down
@@ -846,11 +891,18 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
       approvalPercent: votes > 0 ? Math.round((up / votes) * 100) : null,
     })
   }
+  return statsByProduct
+}
 
-  const hours = hoursMap.get(businessId) ?? []
-  const status = openStatus(hours, market.timezone, now)
+/** The menu by section, each dish with its photo, availability and sentiment badge, and the five dishes locals like best. */
+function placeMenu(
+  business: Record<string, unknown>,
+  products: Awaited<ReturnType<typeof menuProducts>>,
+  categories: Array<Record<string, unknown>>,
+  statsByProduct: Map<number, DishStats>,
+  availability: Awaited<ReturnType<typeof menuAvailability>>,
+): { menu: BusinessDetails['menu'], topDishes: DishSentimentBadge[] } {
   const categoryById = new Map(categories.map(c => [Number(c.id), c]))
-
   const sections = new Map<string, { position: number, items: Array<Record<string, unknown>> }>()
   const dishBadges: DishSentimentBadge[] = []
 
@@ -912,40 +964,15 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
     .sort((a, b) => (b.thumbsUp - a.thumbsUp) || (b.orderCount - a.orderCount))
     .slice(0, 5)
 
-  const features = parseBusinessFeatures(business.features_json)
-  const kitchenPaused = isKitchenPausedNow(business.orders_paused_until, now.getTime())
-  const effectivePrepMinutes = Math.max(5, Number(business.prep_time_minutes ?? 20)) + Math.max(0, Number(business.busy_prep_bump_minutes ?? 0))
+  return { menu, topDishes }
+}
+
+/** The stamp card a place runs, when the marketplace and the place both have loyalty on and it rewards something. */
+function loyaltyProgramFor(business: Record<string, unknown>, features: BusinessFeatureSettings, marketplaceCfg: Awaited<ReturnType<typeof getMarketplaceConfig>>): BusinessDetails['loyaltyProgram'] {
   const targetStamps = Number(business.loyalty_target_stamps ?? 0)
   const rewardCents = Number(business.loyalty_reward_cents ?? 0)
   const rewardPercent = Number(business.loyalty_reward_percent ?? 0)
-  const loyaltyProgram = marketplaceCfg.features.loyalty && features.loyaltyEnabled && targetStamps > 0 && (rewardCents > 0 || rewardPercent > 0)
+  return marketplaceCfg.features.loyalty && features.loyaltyEnabled && targetStamps > 0 && (rewardCents > 0 || rewardPercent > 0)
     ? { targetStamps, rewardCents, rewardPercent, minOrderCents: Number(business.loyalty_min_order_cents ?? 0) }
     : null
-  const localFiveStarCount = Number(fiveStarRows[0]?.total ?? 0)
-  const localsRecommended = evaluateConfigurableLocalsSeal(
-    localFiveStarCount,
-    Number(business.rating_average ?? 0),
-    Number(business.rating_count ?? 0),
-    marketplaceCfg,
-  )
-
-  return {
-    business,
-    currency: market.currency,
-    ordersPaused: market.ordersPaused || kitchenPaused,
-    effectivePrepMinutes,
-    acceptsWaitlist: Number(business.accepts_waitlist ?? 0) === 1 || features.waitlistEnabled,
-    inStorePriceGuarantee: Number(business.is_partner) === 1,
-    localFiveStarCount,
-    localsRecommended,
-    story: marketplaceCfg.features.restaurantStory && features.storyEnabled ? storyFromRow(business) : null,
-    features,
-    loyaltyProgram,
-    photos,
-    topDishes,
-    hours,
-    status,
-    menu,
-    diningProfile: diningProfileFor(business, market.currency, locale),
-  }
 }
