@@ -1,5 +1,5 @@
 import type { PromoCodeRecord } from '@stacksjs/commerce/promo'
-import { db } from '@stacksjs/database'
+import { db, parseSqlDateTime } from '@stacksjs/database'
 import { isCalendarDate, todayIn } from '@stacksjs/datetime'
 import { marketTimezone } from '../Business/business-hours'
 import { t } from '../Locale/translate'
@@ -70,8 +70,8 @@ function shape(row: Record<string, unknown>): ManagedPromo {
 function lastValidDate(value: PromoCodeRecord['end_date'], timeZone: string): string | null {
   if (isCalendarDate(value))
     return value
-  const instant = Date.parse(String(value))
-  return Number.isFinite(instant) ? todayIn(timeZone, new Date(instant)) : null
+  const instant = parseSqlDateTime(value)
+  return instant ? todayIn(timeZone, instant) : null
 }
 
 /**

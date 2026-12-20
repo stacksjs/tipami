@@ -2,7 +2,7 @@ import type { GroupViewer } from './group'
 import type { VerifiedGroupPaymentIntent } from '../Payment/group-card'
 import type { PlaceOrderInput, priceGroupSplit } from './place'
 import type { OrderConnectDestination } from '../Payment/order-connect'
-import { db } from '@stacksjs/database'
+import { db, parseSqlDateTime } from '@stacksjs/database'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { retrieveStripePaymentIntent } from '../Payment/group-card'
 import { normalizePlacementKey, placementAttempt, placementFingerprint } from './placement-attempt'
@@ -70,7 +70,7 @@ export async function paidGroupSettlement(
   if (group.status !== 'locked')
     return null
   const shares = await sharesFor(groupId)
-  if (!shares.length || shares.some(s => s.status !== 'paid' || !Number.isFinite(Date.parse(s.paid_at))
+  if (!shares.length || shares.some(s => s.status !== 'paid' || !parseSqlDateTime(s.paid_at)
     || !/^c[1-9]\d*$/.test(s.member_key) || !/^pi_[a-zA-Z0-9_]+$/.test(s.stripe_payment_intent_id)
     || s.currency !== checkout.currency || !Number.isSafeInteger(s.amount_cents) || s.amount_cents <= 0)
     || new Set(shares.map(s => s.stripe_payment_intent_id)).size !== shares.length
@@ -107,7 +107,7 @@ export async function recordGroupPayments(orderId: number, settlement: GroupSett
       uuid: crypto.randomUUID(), order_id: orderId, customer_id: Number(share.member_key.slice(1)),
       amount: share.amount_cents, currency: share.currency, method: 'creditCard', status: 'succeeded',
       payment_provider: 'stripe', transaction_id: share.stripe_payment_intent_id,
-      provider_captured_at: Date.parse(share.paid_at), reference_number: share.uuid,
+      provider_captured_at: parseSqlDateTime(share.paid_at)!.valueOf(), reference_number: share.uuid,
       notes: stripePaymentNote(),
     } as never).execute()
   }

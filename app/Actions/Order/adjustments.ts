@@ -166,14 +166,6 @@ function refuse(status: Refusal['status'], reason: string): Refusal {
   return { ok: false, status, reason }
 }
 
-/** SQLite's CURRENT_TIMESTAMP is UTC without saying so. */
-function instant(value: unknown): number | null {
-  if (value == null || value === '')
-    return null
-  const text = String(value)
-  const parsed = Date.parse(/z$|[+-]\d\d:?\d\d$/i.test(text) ? text : `${text.replace(' ', 'T')}Z`)
-  return Number.isFinite(parsed) ? parsed : null
-}
 
 /* ------------------------------------------------------------ the order -- */
 
@@ -290,7 +282,7 @@ function allowed(subject: Subject, now: Date, paidFor = false): AllowedChanges {
   const merchantPaid = payment.state === 'paid' && Boolean(plan)
   const movesTaxInsideShare = merchantPaid && taxInside(subject)
 
-  const delivered = instant(order.delivered_at) ?? instant(order.updated_at) ?? instant(order.created_at) ?? 0
+  const delivered = (parseSqlDateTime(order.delivered_at) ?? parseSqlDateTime(order.updated_at) ?? parseSqlDateTime(order.created_at))?.valueOf() ?? 0
   const tipOpen = status !== 'DELIVERED' || paidFor || now.valueOf() - delivered <= TIP_WINDOW_MS
 
   return {
@@ -519,7 +511,7 @@ async function price(subject: Subject, change: Change, buyer: Buyer | null, now:
     next = { ...input, deliverySpeed: 'priority' }
   }
   else if (change.kind === 'items') {
-    const serviceTime = order.scheduled_for ? new Date(String(order.scheduled_for)) : now
+    const serviceTime = parseSqlDateTime(order.scheduled_for) ?? now
     const availability = await menuAvailability(Number(business.id), localTime(serviceTime, marketTimezone(market?.timezone)))
     const added = await priceLines(Number(business.id), change.lines, availability.available)
     if ('reason' in added)

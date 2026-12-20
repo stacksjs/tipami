@@ -1,6 +1,6 @@
 import type { Stripe } from '@stacksjs/payments'
 import type { Viewer } from '../Account/access'
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { env } from '@stacksjs/env'
 import { can, viewerFor } from '../Account/access'
 import { storefrontOrigin } from '../Request/context'
@@ -141,7 +141,7 @@ async function associationFor(businessId: number): Promise<Association | undefin
 }
 
 function creationIsRecoverable(association: Association): boolean {
-  const created = Date.parse(association.created_at.replace(' ', 'T') + (association.created_at.includes('T') ? '' : 'Z'))
+  const created = parseSqlDateTime(association.created_at)?.valueOf() ?? Number.NaN
   const age = Date.now() - created
   return age >= 0 && age < accountCreationWindow
 }

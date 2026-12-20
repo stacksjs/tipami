@@ -1,5 +1,5 @@
 import { groupNamesForOrder } from '../Order/group'
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { dispatchAsync } from '@stacksjs/events'
 import { marketTimezone } from '../Business/business-hours'
 import { MINUTE_MS, preparationMinutes, scheduledHandoff } from '../Order/order-times'
@@ -287,9 +287,8 @@ async function shapeOrder(
   const scheduledFor = order.csa_packing_date ? null : scheduledHandoff(order.scheduled_for, order.order_type)
   const actionAt = kitchenActionAt(scheduledFor, order.status, order.order_type, business.prep_time_minutes)
   const nextActionAt = actionAt !== null && actionAt > now.valueOf() ? new Date(actionAt).toISOString() : null
-  const minutesAgo = placedAt
-    ? Math.max(0, Math.round((Date.now() - new Date(String(placedAt).replace(' ', 'T') + (String(placedAt).endsWith('Z') ? '' : 'Z')).getTime()) / 60000))
-    : 0
+  const placedMs = parseSqlDateTime(placedAt)?.valueOf()
+  const minutesAgo = placedMs !== undefined ? Math.max(0, Math.round((Date.now() - placedMs) / 60000)) : 0
   const orderId = Number(order.id)
   const selfDelivery = isMerchantDelivery(order, business.self_delivery)
   let deliveryHandoff: BoardOrder['deliveryHandoff'] = null
@@ -335,10 +334,11 @@ async function shapeOrder(
 }
 
 function kitchenActionAt(scheduledFor: string | null, status: unknown, orderType: unknown, prep: unknown): number | null {
-  if (scheduledFor && status === 'PENDING')
-    return Date.parse(scheduledFor) - preparationMinutes(prep) * MINUTE_MS
-  if (scheduledFor && status === 'PROCESSING' && orderType === 'DELIVERY')
-    return Date.parse(scheduledFor)
+  const scheduled = parseSqlDateTime(scheduledFor)?.valueOf()
+  if (scheduled !== undefined && status === 'PENDING')
+    return scheduled - preparationMinutes(prep) * MINUTE_MS
+  if (scheduled !== undefined && status === 'PROCESSING' && orderType === 'DELIVERY')
+    return scheduled
   return null
 }
 

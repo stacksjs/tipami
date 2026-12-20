@@ -1,7 +1,7 @@
 import type { DeliveryAddress } from '../Customer/address-registry'
 import type { PricedLine } from './pricing'
 import { isKitchenPaused } from '@stacksjs/commerce/kitchen-status'
-import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { deliveryAddressLine, distanceToDestination, resolveDeliveryAddress } from '../Customer/delivery-destination'
 import { generateDropoffPin, requiresDropoffPin } from '../Delivery/phone-mask'
 import { tableTabForCode } from '../Dine/tables'
@@ -495,7 +495,7 @@ function groupQuote(input: PlaceOrderInput, prepared: PreparedOrder) {
     item: { ...line, notes: prepared.requested[i]?.notes ?? '' },
   }))
   const placeBy = scheduledFor
-    ? Date.parse(scheduledFor) - Math.max(1, kitchenPrepMinutes(business) * MINUTE_MS)
+    ? (parseSqlDateTime(scheduledFor)?.valueOf() ?? Number.NaN) - Math.max(1, kitchenPrepMinutes(business) * MINUTE_MS)
     : null
   return { ok: true as const, groupMembers, pricing, currency, inclusiveTax, checkout, items, placeBy }
 }
@@ -579,8 +579,8 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   const marketClock = marketTimezone(market?.timezone)
   const pausedUntil = business.orders_paused_until ? String(business.orders_paused_until) : null
   if (input.fulfilment !== 'dine_in' && pausedUntil && isKitchenPaused(pausedUntil, at)) {
-    const checkMs = scheduledFor ? Date.parse(scheduledFor) : at.getTime()
-    const untilMs = Date.parse(pausedUntil)
+    const checkMs = scheduledFor ? parseSqlDateTime(scheduledFor)?.valueOf() ?? Number.NaN : at.getTime()
+    const untilMs = parseSqlDateTime(pausedUntil)?.valueOf() ?? Number.NaN
     if (!Number.isFinite(checkMs) || checkMs <= untilMs)
       return { ok: false, reason: t('checkout.kitchen_paused', { business: String(business.name) }), code: 'kitchen_paused' }
   }
@@ -601,7 +601,7 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
     }
   }
 
-  const serviceTime = scheduledFor ? new Date(scheduledFor) : at
+  const serviceTime = parseSqlDateTime(scheduledFor) ?? at
   const availability = await menuAvailability(Number(business.id), localTime(serviceTime, marketClock))
   const priced = await priceLines(Number(business.id), requested, availability.available)
   if ('reason' in priced)

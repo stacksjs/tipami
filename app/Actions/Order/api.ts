@@ -1,5 +1,5 @@
 import type { PlaceOrderInput } from './place'
-import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { NO_CHANGES, trackingChangesFor } from './adjustments'
 import { arrivalWindow } from './arrival-window'
 import { cancellationRefundTenders } from './cancel'
@@ -307,8 +307,8 @@ async function readTrackedOrder(token: string) {
     ? latestStops.find(stop => ['planned', 'active'].includes(String(stop.route_status)) && ['pending', 'en_route', 'arrived'].includes(stop.status))
     : undefined
   const stop = failedStop ?? openStop ?? latestStops.at(-1)
-  const recorded = Date.parse(String(openStop?.last_ping_at ?? ''))
-  const started = Date.parse(openStop?.route_started_at ?? '')
+  const recorded = parseSqlDateTime(openStop?.last_ping_at)?.valueOf() ?? Number.NaN
+  const started = parseSqlDateTime(openStop?.route_started_at)?.valueOf() ?? Number.NaN
   const remaining = recorded + livePositionMaxAge - Date.now()
   const canSharePosition = openStop?.route_status === 'active' && Number(openStop.position_on_route) === 1
     && recorded >= started && remaining > 0

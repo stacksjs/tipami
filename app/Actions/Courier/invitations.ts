@@ -1,5 +1,5 @@
 import { Rbac } from '@stacksjs/auth'
-import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { signUrl, verifySignedUrl } from '@stacksjs/router'
 import { GUARD } from '../../Permissions'
 import type { Viewer } from '../Account/access'
@@ -59,7 +59,7 @@ export async function courierInvitations() {
   const now = Date.now()
   return rows.map(row => ({
     ...row,
-    status: row.status === 'pending' && Date.parse(row.expiresAt) <= now ? 'expired' as const : row.status,
+    status: row.status === 'pending' && (parseSqlDateTime(row.expiresAt)?.valueOf() ?? 0) <= now ? 'expired' as const : row.status,
   }))
 }
 
@@ -98,7 +98,7 @@ export async function courierInvitationLink(id: number) {
     .where('id', '=', id).where('status', '=', 'pending')
     .where('expires_at', '>', new Date().toISOString()).executeTakeFirst()
   return row?.uuid
-    ? { id: row.id, expiresAt: row.expires_at, link: invitationLink(row.uuid, Date.parse(row.expires_at) / 1000) }
+    ? { id: row.id, expiresAt: row.expires_at, link: invitationLink(row.uuid, (parseSqlDateTime(row.expires_at)?.valueOf() ?? 0) / 1000) }
     : null
 }
 
@@ -121,7 +121,7 @@ async function invitationFor(uuid: string, viewer: Viewer) {
     return { reason: 'wrong_account' } as const
   if (invitation.status === 'accepted' && invitation.accepted_by_user_id !== viewer.id)
     return { reason: 'unavailable' } as const
-  if (Date.parse(invitation.expires_at) <= Date.now())
+  if ((parseSqlDateTime(invitation.expires_at)?.valueOf() ?? 0) <= Date.now())
     return { reason: 'expired' } as const
   const market = await activeMarket(invitation.market_id)
   if (!market)

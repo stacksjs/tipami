@@ -1,4 +1,4 @@
-import { db } from '@stacksjs/database/runtime'
+import { db, parseSqlDateTime } from '@stacksjs/database/runtime'
 import { log } from '@stacksjs/logging'
 import { evaluatePunchCard as coreEvaluatePunchCard } from '@stacksjs/commerce/loyalty'
 import type { MarketplaceConfig, MarketplaceFeatureKey } from '../../../config/marketplace'
@@ -298,7 +298,8 @@ export function evaluateConfigurablePunchCard(
   nextStampsAfterOrder: number
 } {
   const expiryDays = config.loyalty.stampExpiryDays
-  const lastMs = state.lastStampAt ? new Date(state.lastStampAt).getTime() : Number.NaN
+  // A card's updated_at, which SQLite may have written without a zone.
+  const lastMs = parseSqlDateTime(state.lastStampAt)?.valueOf() ?? Number.NaN
   const expired = expiryDays > 0 && Number.isFinite(lastMs) && (now.getTime() - lastMs) > expiryDays * 86_400_000
   const effectiveStamps = expired ? 0 : Math.max(0, Math.trunc(state.currentStamps))
   const rewardPercent = Math.max(0, Math.min(100, Math.round(state.rewardPercent ?? 0)))

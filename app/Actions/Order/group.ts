@@ -1,5 +1,5 @@
 import type { OrderRequestLine } from './place'
-import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { sandboxKeys } from '../Payment/sandbox'
 import { t } from '../Locale/translate'
 import { lineQuantity, MAX_LINE_QUANTITY } from './order-limits'
@@ -168,19 +168,14 @@ function memberKey(customerId: number): string {
   return `c${customerId}`
 }
 
-function instant(value: unknown): number {
-  const text = String(value ?? '')
-  // SQLite's CURRENT_TIMESTAMP is UTC without saying so.
-  return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(text) ? text : `${text.replace(' ', 'T')}Z`)
-}
 
 export function groupDeadline(createdAt: string, placeBy: number | null): number {
-  const expires = instant(createdAt) + GROUP_LIFETIME_MS
+  const expires = (parseSqlDateTime(createdAt)?.valueOf() ?? Number.NaN) + GROUP_LIFETIME_MS
   return placeBy === null ? expires : Math.min(expires, placeBy)
 }
 
 function expiresAt(group: GroupRow): number {
-  return groupDeadline(group.created_at, group.placeBy ? instant(group.placeBy) : null)
+  return groupDeadline(group.created_at, group.placeBy ? parseSqlDateTime(group.placeBy)?.valueOf() ?? Number.NaN : null)
 }
 
 function statusOf(group: GroupRow, now: number): GroupView['status'] {
@@ -246,7 +241,7 @@ async function linesOf(groupId: number): Promise<LineRow[]> {
 
   const joined = new Map<string, number>()
   for (const row of rows)
-    joined.set(row.member_key, Math.min(joined.get(row.member_key) ?? Number.POSITIVE_INFINITY, instant(row.created_at)))
+    joined.set(row.member_key, Math.min(joined.get(row.member_key) ?? Number.POSITIVE_INFINITY, parseSqlDateTime(row.created_at)?.valueOf() ?? Number.NaN))
 
   // Two people in the same second are told apart by who they are, never by
   // which of them saved last.

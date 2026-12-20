@@ -1,5 +1,5 @@
 import type { CourierThumbs } from './rating-tags'
-import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { marketTimezone } from '../Business/business-hours'
 import { dishIcon, visualFor } from '../Business/identity'
 import { dishPhotoFor } from '../Business/imagery'
@@ -128,14 +128,6 @@ export async function pendingRatePath(businessId: number, buyer: Buyer): Promise
   return null
 }
 
-/** SQLite's CURRENT_TIMESTAMP is UTC without saying so. */
-function instant(value: unknown): string | null {
-  if (value == null || value === '')
-    return null
-  const text = String(value)
-  const parsed = Date.parse(/z|[+-]\d\d:?\d\d$/i.test(text) ? text : `${text.replace(' ', 'T')}Z`)
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null
-}
 
 async function ownedOrder(token: string, buyer: Buyer): Promise<{ ok: true, owned: OwnedOrder } | Refusal> {
   const order = token
@@ -221,7 +213,7 @@ async function givenRating(order: Record<string, unknown>): Promise<GivenRating 
     .select(['thumbs', 'tags']).executeTakeFirst() as Record<string, unknown> | undefined
 
   return {
-    at: instant(order.rated_at),
+    at: parseSqlDateTime(order.rated_at)?.toISOString() ?? null,
     stars: Number(review?.rating ?? 0),
     storeTags: storedTags(review?.tags),
     body: String(review?.body ?? ''),
@@ -247,7 +239,7 @@ export async function orderRating(token: string, buyer: Buyer): Promise<{ ok: tr
       currency: String(order.currency ?? 'usd'),
       timeZone: marketTimezone(business.timezone),
       // Orders delivered before this was recorded fall back to when the row last changed.
-      deliveredAt: instant(order.delivered_at) ?? instant(order.updated_at) ?? instant(order.created_at),
+      deliveredAt: (parseSqlDateTime(order.delivered_at) ?? parseSqlDateTime(order.updated_at) ?? parseSqlDateTime(order.created_at))?.toISOString() ?? null,
       business: { name: String(business.name), slug: String(business.slug), hue: visual.hue, hueEnd: visual.hueEnd, iconClass: `i-hugeicons-${visual.icon}` },
       courier: courier ? { name: courier.name } : null,
       items: await itemsOf(Number(order.id), business),

@@ -1,4 +1,4 @@
-import { db } from '@stacksjs/database'
+import { db, parseSqlDateTime } from '@stacksjs/database'
 import { unreadMessages } from './messages'
 import type { OrderPhotos } from './photos'
 import { AFTER_DELIVERY_MS, NO_PHOTOS, photosForBuyer } from './photos'
@@ -59,14 +59,6 @@ export async function courierStanding(courierId: number): Promise<{ likedPercent
   }
 }
 
-function instant(value: unknown): number | null {
-  if (value == null || value === '')
-    return null
-  const text = String(value)
-  const parsed = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(text) ? text : `${text.replace(' ', 'T')}Z`)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
 /**
  * Mark the moment an order reached its buyer.
  *
@@ -106,7 +98,7 @@ export async function orderHandoff(order: Record<string, unknown>, now = new Dat
   const orderId = Number(order.id)
   const delivered = order.status === 'DELIVERED'
   const closed = order.status === 'CANCELLED' || order.status === 'REFUNDED'
-  const deliveredAt = instant(order.delivered_at)
+  const deliveredAt = parseSqlDateTime(order.delivered_at)?.valueOf() ?? null
   const found = order.order_type === 'DELIVERY' && !closed ? await courierOf(orderId) : null
   const carrying = Boolean(found?.carrying) && !delivered
   // Reachable while they are on the way, and for a while after: "I can't find

@@ -1,4 +1,4 @@
-import { db } from '@stacksjs/database/runtime'
+import { db, parseSqlDateTime } from '@stacksjs/database/runtime'
 import type { Buyer } from './photos'
 import { buyerOrder } from './photos'
 import { cleanMessage, MESSAGE_LIMIT, MESSAGE_MAX_LENGTH, MESSAGE_WINDOW_MS } from './messages'
@@ -25,12 +25,6 @@ export interface KitchenChatThread {
 
 const KITCHEN_CHAT_STATUSES = ['PENDING', 'PROCESSING', 'SHIPPED']
 
-function isoTimestamp(value: unknown): string {
-  const text = String(value ?? '')
-  const parsed = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(text) ? text : `${text.replace(' ', 'T')}Z`)
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString()
-}
-
 async function loadThread(orderId: number, viewerSide: 'buyer' | 'merchant', open: boolean): Promise<KitchenChatThread> {
   const otherSide = viewerSide === 'buyer' ? 'merchant' : 'buyer'
 
@@ -54,7 +48,7 @@ async function loadThread(orderId: number, viewerSide: 'buyer' | 'merchant', ope
       mine: row.sender === viewerSide,
       sender: row.sender === 'merchant' ? 'merchant' : 'buyer',
       body: String(row.body),
-      at: isoTimestamp(row.created_at),
+      at: (parseSqlDateTime(row.created_at) ?? new Date()).toISOString(),
     })),
   }
 }

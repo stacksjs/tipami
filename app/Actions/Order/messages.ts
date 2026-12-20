@@ -1,4 +1,4 @@
-import { db } from '@stacksjs/database'
+import { db, parseSqlDateTime } from '@stacksjs/database'
 import { openCourierStops } from '../Courier/console'
 import { t } from '../Locale/translate'
 import type { Buyer } from './photos'
@@ -55,13 +55,6 @@ export async function courierCarrying(orderId: number): Promise<{ courierId: num
   return row ? { courierId: Number(row.courier_id), stopStatus: String(row.stop_status) } : null
 }
 
-function timestamp(value: unknown): string {
-  const text = String(value ?? '')
-  // SQLite's CURRENT_TIMESTAMP is UTC without saying so.
-  const parsed = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(text) ? text : `${text.replace(' ', 'T')}Z`)
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString()
-}
-
 async function thread(orderId: number, side: Side, open: boolean): Promise<OrderThread> {
   // Whatever the other side wrote has now been shown to this one.
   await db.updateTable('order_messages').set({ read_at: new Date().toISOString() } as never)
@@ -72,7 +65,7 @@ async function thread(orderId: number, side: Side, open: boolean): Promise<Order
 
   return {
     open,
-    messages: rows.slice(-60).map(row => ({ id: Number(row.id), mine: row.sender === side, body: String(row.body), at: timestamp(row.created_at) })),
+    messages: rows.slice(-60).map(row => ({ id: Number(row.id), mine: row.sender === side, body: String(row.body), at: (parseSqlDateTime(row.created_at) ?? new Date()).toISOString() })),
   }
 }
 

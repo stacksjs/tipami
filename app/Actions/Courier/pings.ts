@@ -1,6 +1,6 @@
 import { shippings } from '@stacksjs/commerce'
 import { distanceInMeters } from '@stacksjs/commerce/shippings/tracking/geo'
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { publishTrackingChangeForStop } from '../Order/tracking-stream'
 
 export const courierPingBatchLimit = 500
@@ -67,8 +67,8 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
       id: number, started_at: string | null, completed_at: string | null, status: string
     }>
     const activeRoute = routes.find(route => route.status === 'active')
-    const lastPing = Date.parse(String(courier.last_ping_at ?? ''))
-    const routeStart = Date.parse(activeRoute?.started_at ?? '')
+    const lastPing = parseSqlDateTime(courier.last_ping_at)?.valueOf() ?? Number.NaN
+    const routeStart = parseSqlDateTime(activeRoute?.started_at)?.valueOf() ?? Number.NaN
     const known = await db.selectFrom('courier_pings').where('courier_id', '=', courierId)
       .where('recorded_at', 'in', [...distinct.keys()]).select('recorded_at').execute()
     const storedTimes = new Set(known.map(row => String(row.recorded_at)))
