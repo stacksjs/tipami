@@ -393,6 +393,9 @@ describe('packing and handing off real boxes', () => {
     expect(await marketplacePackingHolds(packingAt)).toMatchObject([{
       farm: 'A Farm', packingDate: '2026-08-26', reason: 'address_unconfirmed', count: 1,
     }])
+    // The public demo operator's view narrows the holds to the demo's own farms.
+    expect(await marketplacePackingHolds(packingAt, new Set())).toEqual([])
+    expect(await marketplacePackingHolds(packingAt, new Set([businessId]))).toMatchObject([{ farm: 'A Farm', count: 1 }])
     expect((await seasonFor('a-farm', packingAt))?.members[0]).toMatchObject({
       hold: { packingDate: '2026-08-26', reason: 'address_unconfirmed' },
     })

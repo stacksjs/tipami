@@ -141,10 +141,17 @@ async function sharesOnHold(now: Date, businessId?: number) {
   })
 }
 
-export async function marketplacePackingHolds(now = new Date()): Promise<FarmPackingHold[]> {
+/**
+ * Packing holds across every farm, grouped by farm, day and reason.
+ * `onlyBusinesses` narrows them to those farms (the public demo operator's,
+ * see Account/demo-scope.ts).
+ */
+export async function marketplacePackingHolds(now = new Date(), onlyBusinesses: ReadonlySet<number> | null = null): Promise<FarmPackingHold[]> {
   const groups = new Map<string, FarmPackingHold>()
   for (const hold of await sharesOnHold(now)) {
     const { businessId, farm, market, packingDate, reason } = hold
+    if (onlyBusinesses && !onlyBusinesses.has(Number(businessId)))
+      continue
     const key = `${businessId}:${packingDate}:${reason}`
     const group = groups.get(key)
     if (group)

@@ -56,7 +56,7 @@ import { listingCursor, listingDetails, listings, saveListingDetails, setHidden 
 import { mergeCandidates, mergeListing } from '../app/Actions/Admin/listing-merge'
 import type { Viewer } from '../app/Actions/Account/access'
 import { can, canActOnBusiness, canReadStatement, courierFor, viewerFor } from '../app/Actions/Account/access'
-import { confinedToDemo, demoCourierIds, demoListingSlugs, demoOnly, isReservedAddress, mayActOn, maySeePlatformMoney, partyRef } from '../app/Actions/Account/demo-scope'
+import { confinedToDemo, demoBusinessIds, demoCourierIds, demoListingSlugs, demoOnly, isReservedAddress, mayActOn, maySeePlatformMoney, partyRef } from '../app/Actions/Account/demo-scope'
 import { meState } from '../app/Actions/Account/surfaces'
 import { catalogLocale, currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
 import { dashboardLanguages } from '../config/dashboard'
@@ -2517,7 +2517,9 @@ route.get('/admin/farm-box-holds', async (request) => {
   if (!can(viewer, 'shares.review_holds'))
     return refuse(viewer)
 
-  return Response.json({ data: await marketplacePackingHolds() }, { headers: { 'Cache-Control': 'private, no-store' } })
+  // A real farm's held boxes are its members' deliveries: the public demo operator sees the demo's own farms.
+  const holds = await marketplacePackingHolds(new Date(), await demoBusinessIds(viewer))
+  return Response.json({ data: holds }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 route.get('/admin/unplaced-group-payments', async (request: any) => {
