@@ -74,4 +74,26 @@ describe('locale keys', () => {
       expect({ locale, missing }).toEqual({ locale, missing: [] })
     }
   })
+
+  /*
+   * `say()` reads only the strings a page ships in its data-i18n-strings
+   * holders. A key the store's scripts ask for but the place page does not
+   * ship falls back to English on a German page, which no other test sees.
+   */
+  test('the place page ships every string its storefront scripts say', async () => {
+    const read = (path: string) => Bun.file(path).text()
+    const shipped = new Set<string>()
+    for (const page of ['resources/views/places/[slug].stx', 'resources/partials/chrome.stx']) {
+      for (const match of (await read(page)).matchAll(/^\s*'([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)':\s*t\(/gm))
+        shipped.add(match[1]!)
+    }
+    const missing: string[] = []
+    for (const file of ['resources/functions/cart.ts', 'resources/partials/place-body.stx', 'resources/views/places/[slug].stx']) {
+      for (const match of (await read(file)).matchAll(/\bsay\(\s*(['"])([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)\1/g)) {
+        if (!shipped.has(match[2]!))
+          missing.push(`${match[2]} (${file})`)
+      }
+    }
+    expect(missing).toEqual([])
+  })
 })

@@ -1809,7 +1809,7 @@ export function cartHandlers(page: CartSignals) {
 
   function tipHeadingLabel(): string {
     if (page.checkout().autonomousDelivery)
-      return say('order_flow.tip_autonomous_zero', 'Autonomous delivery selected, $0 courier tip')
+      return say('order_flow.tip_autonomous_zero', 'Autonomous delivery selected, {amount} courier tip').replace('{amount}', price(0))
     return say('order_flow.tip_heading', 'You\'re tipping {amount}').replace('{amount}', price(page.checkout().tipCents ?? 0))
   }
 

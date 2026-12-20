@@ -3390,7 +3390,7 @@ order_flow:
   promo_applied_available: "{applied} Aktion aktiv, {available} verfügbar"
   promo_available_only: "{available} Aktionen verfügbar"
   tip_heading: "Dein Trinkgeld: {amount}"
-  tip_autonomous_zero: "Autonome Lieferung gewählt, 0 € Trinkgeld"
+  tip_autonomous_zero: "Autonome Lieferung gewählt, {amount} Trinkgeld"
   store_tip_title: "{amount} direkt ans Lokal"
   store_tip_sub: 100% gehen an die Küche
   edit_pin_cta: Pin anpassen

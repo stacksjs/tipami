@@ -131,6 +131,19 @@ const clientStrings = JSON.stringify({
   'allergen.celery': t('allergen.celery'),
   'story.place_matches_diet': t('story.place_matches_diet', { tag: '{tag}' }),
   'story.place_allergen_warn': t('story.place_allergen_warn', { allergen: '{allergen}' }),
+  'checkout.promo_add': t('checkout.promo_add'),
+  'checkout.wallet_credit_apply': t('checkout.wallet_credit_apply', { amount: '{amount}' }),
+  'checkout.wallet_credit_balance': t('checkout.wallet_credit_balance', { amount: '{amount}' }),
+  'checkout.wallet_credit_remove': t('checkout.wallet_credit_remove'),
+  'group_order.failed_split': t('group_order.failed_split'),
+  'order_flow.promo_applied_available': t('order_flow.promo_applied_available', { applied: '{applied}', available: '{available}' }),
+  'order_flow.promo_available_only': t('order_flow.promo_available_only', { available: '{available}' }),
+  'order_flow.saving_headline': t('order_flow.saving_headline', { amount: '{amount}' }),
+  'order_flow.saving_inline': t('order_flow.saving_inline', { amount: '{amount}' }),
+  'order_flow.saving_sub_offers': t('order_flow.saving_sub_offers'),
+  'order_flow.saving_sub_pass_offers': t('order_flow.saving_sub_pass_offers'),
+  'order_flow.tip_autonomous_zero': t('order_flow.tip_autonomous_zero', { amount: '{amount}' }),
+  'order_flow.tip_heading': t('order_flow.tip_heading', { amount: '{amount}' }),
 })
 
 // Read by the head partial.

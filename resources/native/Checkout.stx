@@ -1282,7 +1282,7 @@ onMount(() => {
           </View>
         </View>
         <View :show="accepted()?.draft.fulfilment === 'delivery'" class="gap-2" testID="native-checkout-tip">
-          <Text :class="ui.titleStrong" :text="extras().autonomousDelivery ? copy.t('order_flow.tip_autonomous_zero') : copy.t('order_flow.tip_heading', { amount: format(extras().tipCents) })" />
+          <Text :class="ui.titleStrong" :text="extras().autonomousDelivery ? copy.t('order_flow.tip_autonomous_zero', { amount: format(0) }) : copy.t('order_flow.tip_heading', { amount: format(extras().tipCents) })" />
           <Text :class="ui.caption" :text="copy.t('checkout.tip_body')" />
           <View class="flex-row flex-wrap gap-2">
             <Pressable

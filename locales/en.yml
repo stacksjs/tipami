@@ -3393,7 +3393,7 @@ order_flow:
   promo_applied_available: "{applied} promotion applied, {available} available"
   promo_available_only: "{available} promotions available"
   tip_heading: "You're tipping {amount}"
-  tip_autonomous_zero: "Autonomous delivery selected, $0 courier tip"
+  tip_autonomous_zero: "Autonomous delivery selected, {amount} courier tip"
   store_tip_title: "Give {amount} to store"
   store_tip_sub: They get 100% of it
   edit_pin_cta: Edit pin

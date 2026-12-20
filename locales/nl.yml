@@ -3390,7 +3390,7 @@ order_flow:
   promo_applied_available: "{applied} actie actief, {available} beschikbaar"
   promo_available_only: "{available} acties beschikbaar"
   tip_heading: "Je geeft {amount} fooi"
-  tip_autonomous_zero: "Autonome bezorging gekozen, €0 bezorgfooi"
+  tip_autonomous_zero: "Autonome bezorging gekozen, {amount} bezorgfooi"
   store_tip_title: "Geef {amount} aan de zaak"
   store_tip_sub: 100% gaat naar de keuken
   edit_pin_cta: Pin aanpassen
