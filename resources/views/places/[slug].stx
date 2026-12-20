@@ -246,12 +246,34 @@ defineClientPayload({ galleryPhotos })
       const hasViewerDietary = derived(() => viewerDietary().dietaryTags.length > 0)
       const hasViewerAllergens = derived(() => viewerDietary().allergenExclusions.length > 0)
 
+      const lightboxDialog = useRef('lightboxDialog')
+
       function openLightbox(index: number) {
         lightboxIndex.set(index)
+        // After the photo renders, so the dialog's autofocus lands on its close button.
+        void nextTick(() => {
+          const dialog = lightboxDialog.current as HTMLDialogElement | null
+          if (dialog && !dialog.open && lightboxIndex() !== null)
+            dialog.showModal()
+        })
       }
 
       function closeLightbox() {
+        const dialog = lightboxDialog.current as HTMLDialogElement | null
+        if (dialog?.open)
+          dialog.close()
+        else
+          lightboxIndex.set(null)
+      }
+
+      /* Escape, the close button and a backdrop click all end here. */
+      function lightboxClosed() {
         lightboxIndex.set(null)
+      }
+
+      function closeLightboxFromBackdrop(event: MouseEvent) {
+        if (event.target === event.currentTarget)
+          closeLightbox()
       }
 
       function stepLightbox(delta: number) {

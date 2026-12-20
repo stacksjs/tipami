@@ -2445,17 +2445,18 @@ function menuAnchor(name: string): string {
       </div>
     </div>
 
-    <div
-      :if="activeLightboxPhoto()"
-      x-cloak
+    {{-- A native modal dialog: the page behind is inert, Escape closes it,
+      and focus goes back to the photo that opened it. A click on the dimmed
+      area outside the photo closes it too. --}}
+    <dialog
+      ref="lightboxDialog"
       class="place-lightbox"
-      role="dialog"
-      aria-modal="true"
       aria-label="{{ t('story.place_gallery_open') }}"
-      @click="closeLightbox()"
+      @close="lightboxClosed()"
+      @click="closeLightboxFromBackdrop($event)"
     >
-      <div class="place-lightbox-inner" @click.stop>
-        <button type="button" class="place-lightbox-close" aria-label="{{ t('story.place_gallery_close') }}" @click="closeLightbox()">
+      <div :if="activeLightboxPhoto()" class="place-lightbox-inner">
+        <button type="button" class="place-lightbox-close" aria-label="{{ t('story.place_gallery_close') }}" autofocus @click="closeLightbox()">
           <i class="h-5 w-5 i-hugeicons-cancel-01" aria-hidden="true"></i>
         </button>
         <button type="button" class="place-lightbox-nav place-lightbox-prev" aria-label="{{ t('story.place_gallery_prev') }}" @click="stepLightbox(-1)">
@@ -2469,7 +2470,7 @@ function menuAnchor(name: string): string {
           <i class="h-5 w-5 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
         </button>
       </div>
-    </div>
+    </dialog>
 
     </main>
 
