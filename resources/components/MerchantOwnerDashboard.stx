@@ -441,12 +441,12 @@ async function toggleFeature(key: keyof BusinessFeatureSettings) {
     }
     else {
       features.set(previous)
-      showToast(String(body?.message || ui.featureFailed), 'error')
+      showToast(String(body?.message || ui.featureFailed), 'warning')
     }
   }
   catch {
     features.set(previous)
-    showToast(ui.featureFailed, 'error')
+    showToast(ui.featureFailed, 'warning')
   }
   finally {
     featuresSaving.set(false)
