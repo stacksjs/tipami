@@ -5,6 +5,11 @@ import { dashboardDomain, dashboardOrigin } from './dashboard'
 
 // The slug and database path identify the deployed tenant and its existing data.
 const APP_SLUG = 'smakelo'
+// Everything the app keeps on the server: the database, uploads and backups.
+const DATA_DIR = `/var/lib/${APP_SLUG}`
+const DATABASE_FILE = `${DATA_DIR}/${APP_SLUG}.sqlite`
+const UPLOADS_DIR = `${DATA_DIR}/uploads`
+const BACKUPS_DIR = `${DATA_DIR}/backups`
 const LEGACY_DOMAIN = 'smakelo.stacksjs.com'
 const TIPAMI_DOMAIN = 'tipami.org'
 const APP_DOMAIN = env.APP_DOMAIN || TIPAMI_DOMAIN
@@ -19,8 +24,8 @@ const dashboardEnv = {
   APP_URL: dashboardOrigin,
   APP_KEY: env.APP_KEY || '',
   DB_CONNECTION: 'sqlite',
-  DB_DATABASE: '/var/lib/smakelo/smakelo.sqlite',
-  DB_DATABASE_PATH: '/var/lib/smakelo/smakelo.sqlite',
+  DB_DATABASE: DATABASE_FILE,
+  DB_DATABASE_PATH: DATABASE_FILE,
   STACKS_DEFAULT_ROUTES: 'auth,dashboard',
 }
 
@@ -138,8 +143,8 @@ export const tsCloud: TsCloudConfig = {
       queues: [{ queue: 'delivery-offers' }, { queue: 'delivery-refunds' }, { queue: 'dine-refunds' }, { queue: 'order-activity' }, { queue: 'merchant-transfers' }],
       preStart: [
         'bun install --frozen-lockfile',
-        'mkdir -p /var/lib/smakelo /var/lib/smakelo/uploads /var/lib/smakelo/backups',
-        'if [ -f /var/lib/smakelo/smakelo.sqlite ] && command -v sqlite3 >/dev/null 2>&1; then sqlite3 /var/lib/smakelo/smakelo.sqlite ".timeout 5000" "VACUUM INTO \'/var/lib/smakelo/backups/pre-release-$(date +%Y%m%d%H%M%S).sqlite\'" && ls -1t /var/lib/smakelo/backups/pre-release-*.sqlite 2>/dev/null | tail -n +8 | xargs -r rm -f; fi',
+        `mkdir -p ${DATA_DIR} ${UPLOADS_DIR} ${BACKUPS_DIR}`,
+        `if [ -f ${DATABASE_FILE} ] && command -v sqlite3 >/dev/null 2>&1; then sqlite3 ${DATABASE_FILE} ".timeout 5000" "VACUUM INTO '${BACKUPS_DIR}/pre-release-$(date +%Y%m%d%H%M%S).sqlite'" && ls -1t ${BACKUPS_DIR}/pre-release-*.sqlite 2>/dev/null | tail -n +8 | xargs -r rm -f; fi`,
         'bun node_modules/@stacksjs/buddy/dist/cli.js migrate --no-generate',
         'bun node_modules/@stacksjs/buddy/dist/cli.js seed:demo --if-empty',
         /*
@@ -185,22 +190,22 @@ export const tsCloud: TsCloudConfig = {
          * outside the release directory either way, so a deploy never
          * discards it.
          */
-        DB_DATABASE: '/var/lib/smakelo/smakelo.sqlite',
-        DB_DATABASE_PATH: '/var/lib/smakelo/smakelo.sqlite',
+        DB_DATABASE: DATABASE_FILE,
+        DB_DATABASE_PATH: DATABASE_FILE,
         /*
          * Where uploaded photographs are kept (config/filesystems.ts). Beside
          * the database and for the same reason: a release directory is thrown
          * away by the next deploy, and a buyer's picture of their door should
          * not go with it.
          */
-        STORAGE_ROOT: '/var/lib/smakelo/uploads',
+        STORAGE_ROOT: UPLOADS_DIR,
         /**
          * Where the nightly MaintainSqliteDatabase job writes its hot backup
          * (seven kept). Without it the job only optimizes and checkpoints, and
          * the only copies are the pre-release ones above. The scheduler unit
          * reads this service's environment, and preStart creates the directory.
          */
-        SQLITE_BACKUP_DIR: '/var/lib/smakelo/backups',
+        SQLITE_BACKUP_DIR: BACKUPS_DIR,
       },
     },
 
@@ -226,7 +231,7 @@ export const tsCloud: TsCloudConfig = {
       root: '.',
       start: 'bun node_modules/@stacksjs/actions/dist/serve/api.js',
       port: 3218,
-      preStart: ['bun install --frozen-lockfile', 'mkdir -p /var/lib/smakelo/uploads'],
+      preStart: ['bun install --frozen-lockfile', `mkdir -p ${UPLOADS_DIR}`],
       env: {
         HOST: '127.0.0.1',
         APP_ENV: 'production',
@@ -252,15 +257,15 @@ export const tsCloud: TsCloudConfig = {
          * outside the release directory either way, so a deploy never
          * discards it.
          */
-        DB_DATABASE: '/var/lib/smakelo/smakelo.sqlite',
-        DB_DATABASE_PATH: '/var/lib/smakelo/smakelo.sqlite',
+        DB_DATABASE: DATABASE_FILE,
+        DB_DATABASE_PATH: DATABASE_FILE,
         /*
          * Where uploaded photographs are kept (config/filesystems.ts). Beside
          * the database and for the same reason: a release directory is thrown
          * away by the next deploy, and a buyer's picture of their door should
          * not go with it.
          */
-        STORAGE_ROOT: '/var/lib/smakelo/uploads',
+        STORAGE_ROOT: UPLOADS_DIR,
       },
     },
 
