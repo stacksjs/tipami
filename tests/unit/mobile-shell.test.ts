@@ -4585,16 +4585,22 @@ describe('the native community and own profile', () => {
     const review = (id: number, rating: number, title: string) => ({ id, rating, title, body: '', authorName: 'Guest', authorHandle: null, helpfulCount: 0, photos: [] })
     const pendingReviews = Promise.withResolvers<{ data: { reviews: ReturnType<typeof review>[] } }>()
     const pendingPlans = Promise.withResolvers<{ data: unknown[] }>()
+    let readingBasket = false
     const pendingBasket = Promise.withResolvers<null>()
     const pendingSaved = Promise.withResolvers<{ data: { slug: string }[] }>()
     const screen = mountNativeScreen(await placeBundle(), 'Place', {
       appURL: origin,
       apiBase: origin,
+      // Hold secure storage through the first menu render using the STX
+      // bridge's production deadline. The test host defaults to 100 ms.
+      capabilityTimeoutMs: 30_000,
       params: { slug: 'nonna-pia' },
       secureStorage: { 'tipami.visitor': 'placedetailsfixture' },
       native(module, method, args) {
-        if (module === 'SecureStorage' && method === 'get' && String(args[0]).startsWith('tipami.checkout:'))
+        if (module === 'SecureStorage' && method === 'get' && String(args[0]).startsWith('tipami.checkout:')) {
+          readingBasket = true
           return pendingBasket.promise
+        }
         if (module === 'SecureStorage' && method === 'get')
           return screen.secureStorage[String(args[0])] ?? null
       },
@@ -4623,7 +4629,7 @@ describe('the native community and own profile', () => {
       },
     })
     try {
-      await screen.waitFor(() => screen.texts().includes('Nonna Pia') && screen.texts().includes('Ragu'), 'the restaurant and menu appear with optional requests pending')
+      await screen.waitFor(() => readingBasket && screen.texts().includes('Nonna Pia') && screen.texts().includes('Ragu'), 'the restaurant and menu appear with optional requests pending')
       expect(screen.texts()).not.toContain('Great pasta')
       expect(screen.byTestID('native-menu-item-action-1')?.props.disabled).toBe(true)
       pendingBasket.resolve(null)
