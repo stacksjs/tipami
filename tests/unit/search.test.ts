@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { searchBusinesses } from '../../app/Actions/Business/search'
+import { searchBusinesses, searchBusinessPage } from '../../app/Actions/Business/search'
 import { factory, refreshDatabase } from '../support/database'
 
 /**
@@ -245,5 +245,67 @@ describe('what it publishes about where a place is', () => {
 
     expect(found.distanceMeters).toBeGreaterThan(450)
     expect(found.distanceMeters).toBeLessThan(550)
+  })
+})
+
+describe('paging through a neighbourhood', () => {
+  test('pages walk the whole circle in order, once each, and say how many there are', async () => {
+    database.seed('businesses', [
+      ...Array.from({ length: 7 }, (_, index) => factory.business({ slug: `near-${index}`, ...north(200 + index * 300) })),
+      factory.business({ slug: 'beyond', ...north(9000) }),
+    ])
+    const centre = { ...CENTRE, radiusMeters: 5000 }
+
+    const first = await searchBusinessPage({ ...centre, limit: 3 })
+    const second = await searchBusinessPage({ ...centre, limit: 3, offset: first.nextOffset! })
+    const last = await searchBusinessPage({ ...centre, limit: 3, offset: second.nextOffset! })
+
+    expect(first.total).toBe(7)
+    expect(first.nextOffset).toBe(3)
+    expect(second.nextOffset).toBe(6)
+    expect(last.nextOffset).toBeNull()
+    expect([...first.data, ...second.data, ...last.data].map(place => place.slug))
+      .toEqual(Array.from({ length: 7 }, (_, index) => `near-${index}`))
+  })
+
+  test('a page carries each card\'s text, read for that page alone', async () => {
+    database.seed('businesses', [
+      factory.business({ slug: 'first', description: 'Wood-fired loaves', address: '1 Main St', ...north(100) }),
+      factory.business({ slug: 'second', description: 'Espresso bar', address: '2 Main St', ...north(400) }),
+    ])
+
+    const page = await searchBusinessPage({ ...CENTRE, radiusMeters: 5000, limit: 1, offset: 1 })
+
+    expect(page.data.map(place => [place.slug, place.description, place.address])).toEqual([['second', 'Espresso bar', '2 Main St']])
+  })
+
+  test('orderable-only leaves out a paused kitchen and a paused market', async () => {
+    const [openMarket, pausedMarket] = database.seed('markets', [factory.market({ slug: 'open-mkt' }), factory.market({ slug: 'paused-mkt', orders_paused: 1 })])
+    database.seed('businesses', [
+      factory.business({ slug: 'taking-orders', name: 'taking-orders', is_partner: 1, market_id: openMarket }),
+      factory.business({ slug: 'kitchen-paused', name: 'kitchen-paused', is_partner: 1, market_id: openMarket, orders_paused_until: new Date(Date.now() + 3_600_000).toISOString() }),
+      factory.business({ slug: 'pause-over', name: 'pause-over', is_partner: 1, market_id: openMarket, orders_paused_until: '2020-01-01 00:00:00' }),
+      factory.business({ slug: 'market-paused', name: 'market-paused', is_partner: 1, market_id: pausedMarket }),
+    ])
+
+    const found = await searchBusinesses({ partnersOnly: true, sort: 'name' })
+
+    expect(found.map(place => place.slug)).toEqual(['pause-over', 'taking-orders'])
+  })
+
+  test('a promo filter keeps only places with a live code', async () => {
+    const [withCode, expiredCode] = database.seed('businesses', [
+      factory.business({ slug: 'with-code' }),
+      factory.business({ slug: 'expired-code' }),
+      factory.business({ slug: 'no-code' }),
+    ])
+    database.seed('coupons', [
+      { uuid: crypto.randomUUID(), business_id: withCode, code: 'LIVE10', is_active: 1, discount_type: 'percentage', discount_value: 10, end_date: null },
+      { uuid: crypto.randomUUID(), business_id: expiredCode, code: 'OLD10', is_active: 1, discount_type: 'percentage', discount_value: 10, end_date: '2020-01-01' },
+    ])
+
+    const found = await searchBusinesses({ hasPromo: true })
+
+    expect(found.map(place => place.slug)).toEqual(['with-code'])
   })
 })

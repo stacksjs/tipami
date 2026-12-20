@@ -121,6 +121,13 @@ interface BusinessSearchMatch {
 export type BusinessResult = BusinessSearchMatch & BusinessVisual
 
 const DEFAULT_RADIUS_METERS = 5000
+/** The columns that decide whether a place is in a page and where it ranks. */
+const DISCOVERY_COLUMNS = [
+  'id', 'name', 'slug', 'type', 'cuisine', 'city', 'latitude', 'longitude', 'price_tier',
+  'rating_average', 'rating_count', 'is_partner', 'is_claimed', 'offers_delivery', 'offers_pickup',
+  'offers_dine_in', 'prep_time_minutes', 'busy_prep_bump_minutes', 'orders_paused_until', 'market_id',
+  'accepts_waitlist',
+]
 const MAX_LIMIT = 400
 const FULFILMENT_COLUMNS = { delivery: 'offers_delivery', pickup: 'offers_pickup', dinein: 'offers_dine_in' } as const
 
@@ -198,35 +205,74 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
   const offset = Math.max(0, Math.trunc(query.offset ?? 0))
   const orderableOnly = query.partnersOnly || Boolean(query.fulfilment)
 
-  let builder = db.selectFrom('businesses').where('deleted_at', 'is', null).selectAll()
+  const words = discoverySearchWords(query.q ?? '')
+  const nowIso = now.toISOString()
+
+  /*
+   * Read only what can decide whether a place is in the page and where.
+   *
+   * Every filter SQL can answer exactly is answered there, the bounding box
+   * included (idx_businesses_deleted_lat_lng), so the rows that come back are
+   * the box's candidates and no more. The exact circle, the opening hours,
+   * the menu filters and every computed ranking (distance, ETA, fee,
+   * recommendation, a locale-aware name order) stay in code, over that set.
+   * The long text a card shows (description, address) is read for the page
+   * only, after it is cut; the description earlier only when the words need it.
+   */
+  const where: string[] = ['deleted_at IS NULL']
+  const params: unknown[] = []
 
   if (hasCentre) {
     const box = boundingBox({ latitude: rawLat as number, longitude: rawLng as number }, radius)
-    builder = builder
-      .where('latitude', '>=', box.minLatitude)
-      .where('latitude', '<=', box.maxLatitude)
-      .where('longitude', '>=', box.minLongitude)
-      .where('longitude', '<=', box.maxLongitude)
+    where.push('latitude >= ? AND latitude <= ? AND longitude >= ? AND longitude <= ?')
+    params.push(box.minLatitude, box.maxLatitude, box.minLongitude, box.maxLongitude)
   }
 
-  if (query.type)
-    builder = builder.where('type', '=', query.type)
+  if (query.type) {
+    where.push('type = ?')
+    params.push(query.type)
+  }
 
-  if (orderableOnly)
-    builder = builder.where('is_partner', '=', 1)
+  if (orderableOnly) {
+    where.push('is_partner = 1')
+    // A paused kitchen or market cannot take the order this filter promises.
+    where.push('COALESCE(julianday(orders_paused_until) > julianday(?), 0) = 0')
+    params.push(nowIso)
+    const pausedMarkets = [...(await markets()).entries()].filter(([, market]) => market.ordersPaused).map(([id]) => id)
+    if (pausedMarkets.length > 0) {
+      where.push(`(market_id IS NULL OR market_id NOT IN (${pausedMarkets.map(() => '?').join(', ')}))`)
+      params.push(...pausedMarkets)
+    }
+  }
 
   if (query.fulfilment)
-    builder = builder.where(FULFILMENT_COLUMNS[query.fulfilment], '=', 1)
+    where.push(`${FULFILMENT_COLUMNS[query.fulfilment]} = 1`)
 
-  if (typeof query.maxPriceTier === 'number' && Number.isFinite(query.maxPriceTier))
-    builder = builder.where('price_tier', '<=', Math.max(1, Math.min(4, Math.round(query.maxPriceTier))))
+  if (typeof query.maxPriceTier === 'number' && Number.isFinite(query.maxPriceTier)) {
+    where.push('price_tier <= ?')
+    params.push(Math.max(1, Math.min(4, Math.round(query.maxPriceTier))))
+  }
 
-  if (typeof query.minRating === 'number' && Number.isFinite(query.minRating) && query.minRating > 0)
-    builder = builder.where('rating_average', '>=', query.minRating)
+  if (typeof query.minRating === 'number' && Number.isFinite(query.minRating) && query.minRating > 0) {
+    where.push('rating_average >= ?')
+    params.push(query.minRating)
+  }
 
-  const rows = await builder.execute() as Array<Record<string, unknown>>
+  if (query.hasPromo) {
+    where.push(`EXISTS (
+      SELECT 1 FROM coupons
+      WHERE coupons.business_id = businesses.id AND coupons.is_active = 1
+        AND (coupons.end_date IS NULL OR coupons.end_date = '' OR coupons.end_date >= ?)
+    )`)
+    params.push(nowIso)
+  }
 
-  const words = discoverySearchWords(query.q ?? '')
+  const columns = words.length > 0 ? [...DISCOVERY_COLUMNS, 'description'] : DISCOVERY_COLUMNS
+  const rows = await db.unsafe(
+    `SELECT ${columns.join(', ')} FROM businesses WHERE ${where.join(' AND ')}`,
+    params,
+  ).execute() as Array<Record<string, unknown>>
+
   const wantedDietary = (query.dietary ?? []).map(d => d.trim().toLowerCase().replace(/[-_\s]+/g, '-')).filter(Boolean)
   const excludedAllergens = (query.excludeAllergens ?? []).map(a => a.trim().toLowerCase()).filter(Boolean)
   const needsFullProductScan = words.length > 0 || wantedDietary.length > 0 || excludedAllergens.length > 0
@@ -333,7 +379,6 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
       }
     }
 
-    const nowIso = now.toISOString()
     const [rawCoupons, rawFiveStars, rawSurplus] = await Promise.all([
       Promise.all(idChunks.map((chunk) => {
         const ph = chunk.map(() => '?').join(',')
@@ -453,8 +498,9 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
       slug: String(row.slug),
       type: String(row.type),
       cuisine: String(row.cuisine ?? ''),
-      description: String(row.description ?? ''),
-      address: publicAddress(row.address, row.type),
+      // Read for the page alone, once it is cut (below).
+      description: '',
+      address: '',
       city: String(row.city ?? ''),
       latitude: point.latitude,
       longitude: point.longitude,
@@ -498,6 +544,19 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
   const sliceIds = pageSlice.map(r => r.id)
   const heroPhotos = new Map<number, string>()
   if (sliceIds.length > 0) {
+    const texts = await db.selectFrom('businesses')
+      .where('id', 'in', sliceIds)
+      .select(['id', 'type', 'description', 'address'])
+      .execute() as unknown as Array<{ id: number, type: string, description: string | null, address: string | null }>
+    const placeById = new Map(pageSlice.map(place => [place.id, place]))
+    for (const row of texts) {
+      const place = placeById.get(Number(row.id))
+      if (!place)
+        continue
+      place.description = String(row.description ?? '')
+      place.address = publicAddress(row.address, row.type)
+    }
+
     const photos = await db.selectFrom('business_photos')
       .where('business_id', 'in', sliceIds)
       .orderBy('position', 'asc')
