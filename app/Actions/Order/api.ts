@@ -7,6 +7,7 @@ import { isMerchantDelivery } from './merchant-delivery'
 import { orderHandoff, publicHandoff } from './handoff'
 import { scheduledHandoff } from './order-times'
 import { placeOrder, previewOrder } from './place'
+import { lineQuantity, MAX_LINE_QUANTITY, MAX_ORDER_LINES } from './order-limits'
 import { normalizePlacementKey } from './placement-attempt'
 import { normalizeGroupCode } from './group'
 import { normalizePromoCode } from './promo'
@@ -32,7 +33,7 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 
 const FULFILMENTS = new Set(['delivery', 'pickup', 'dine_in'])
 
-export function readOrderInput(body: any): PlaceOrderInput | { reason: string, code?: 'order_time_unavailable' | 'wallet_credit_amount' } {
+export function readOrderInput(body: any): PlaceOrderInput | { reason: string, code?: 'order_time_unavailable' | 'wallet_credit_amount' | 'line_quantity' } {
   const businessSlug = String(body?.businessSlug ?? '').trim()
 
   if (!businessSlug)
@@ -50,12 +51,15 @@ export function readOrderInput(body: any): PlaceOrderInput | { reason: string, c
   if (rawLines.length === 0 && !groupCode)
     return { reason: 'An order needs at least one item.' }
 
-  if (rawLines.length > 50)
+  if (rawLines.length > MAX_ORDER_LINES)
     return { reason: 'An order can include at most 50 line items.' }
+
+  if ((rawLines as any[]).some((line: any) => lineQuantity(line?.quantity ?? 1) === null))
+    return { reason: t('checkout.line_quantity', { max: MAX_LINE_QUANTITY }), code: 'line_quantity' }
 
   const lines = (rawLines as any[]).map((line: any) => ({
     productId: Number(line?.productId),
-    quantity: Math.max(1, Math.min(99, Math.round(Number(line?.quantity ?? 1)) || 1)),
+    quantity: lineQuantity(line?.quantity ?? 1)!,
     modifierIds: Array.isArray(line?.modifierIds) ? line.modifierIds.slice(0, 25).map(Number).filter(Number.isFinite) : [],
     notes: typeof line?.notes === 'string' ? line.notes.slice(0, 300) : '',
   }))

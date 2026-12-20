@@ -2,6 +2,7 @@ import type { OrderRequestLine } from './place'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { sandboxKeys } from '../Payment/sandbox'
 import { t } from '../Locale/translate'
+import { lineQuantity, MAX_LINE_QUANTITY } from './order-limits'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
 /**
@@ -444,9 +445,11 @@ export async function putGroupLines(code: unknown, viewer: GroupViewer, body: an
     return { ok: false, status: 422, reason: t('group_order.name_needed') }
 
   const raw = Array.isArray(body?.lines) ? body.lines as any[] : []
+  if (raw.some(line => lineQuantity(line?.quantity ?? 1) === null))
+    return { ok: false, status: 422, reason: t('checkout.line_quantity', { max: MAX_LINE_QUANTITY }) }
   const lines = raw.map(line => ({
     productId: Number(line?.productId),
-    quantity: Math.max(1, Math.min(50, Math.round(Number(line?.quantity) || 1))),
+    quantity: lineQuantity(line?.quantity ?? 1)!,
     modifierIds: Array.isArray(line?.modifierIds) ? line.modifierIds.map(Number).filter((id: number) => Number.isSafeInteger(id) && id > 0).slice(0, 40) : [],
     notes: typeof line?.notes === 'string' ? line.notes.slice(0, 300) : '',
   }))

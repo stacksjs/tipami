@@ -19,6 +19,7 @@ import { enableGroupSplitPay, type GroupCardProvider, groupSplitSummary, markGro
 import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
 import { placementFingerprint } from '../../app/Actions/Order/placement-attempt'
+import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { placeOrder, placePaidGroupOrder, previewOrder } from '../../app/Actions/Order/place'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
@@ -285,12 +286,14 @@ describe('limits', () => {
     expect((await put(code, BEN, 'Ben', many(1))).data.lineCount).toBe(GROUP_LINE_LIMIT)
   })
 
-  test('a quantity is clamped to something a kitchen could cook', async () => {
+  test('a quantity outside what a kitchen could cook is refused, never rewritten', async () => {
     const { dish } = seedShop()
     const { code } = await start()
 
-    const group = (await put(code, ANA, 'Ana', [{ productId: dish, quantity: 5000 }, { productId: dish, quantity: -3 }])).data
-    expect(group.members[0].lines.map((line: any) => line.quantity)).toEqual([50, 1])
+    for (const quantity of [5000, MAX_LINE_QUANTITY + 1, -3, 1.5])
+      expect(await put(code, ANA, 'Ana', [{ productId: dish, quantity }])).toMatchObject({ ok: false, status: 422 })
+    const group = (await put(code, ANA, 'Ana', [{ productId: dish, quantity: MAX_LINE_QUANTITY }, { productId: dish }])).data
+    expect(group.members[0].lines.map((line: any) => line.quantity)).toEqual([MAX_LINE_QUANTITY, 1])
   })
 
   test('one member is paced on their own, without slowing the others down', async () => {

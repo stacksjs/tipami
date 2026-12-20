@@ -1,4 +1,5 @@
 import { groupBillUrl } from '../lib/order-payment'
+import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import type { CheckoutPromo } from '../../app/Actions/Merchant/promos'
 import type { OrderTimes } from '../../app/Actions/Order/order-times'
 import { arrivalWindow, firstEstimateMinutes } from '@stacksjs/commerce/arrival'
@@ -553,7 +554,7 @@ export function cartHandlers(page: CartSignals) {
       photo: item.photo,
       photoBlur: item.photoBlur,
       unitCents: item.priceCents,
-      quantity: Math.max(1, Math.min(50, Math.floor(Number(line.quantity)) || 1)),
+      quantity: Math.max(1, Math.min(MAX_LINE_QUANTITY, Math.floor(Number(line.quantity)) || 1)),
       modifierIds,
       labels,
       notes: String(line.notes ?? '').slice(0, 300),
@@ -812,7 +813,7 @@ export function cartHandlers(page: CartSignals) {
   }
 
   function setConfigQuantity(quantity: number): void {
-    setConfig('quantity', Math.max(1, Math.min(50, quantity)))
+    setConfig('quantity', Math.max(1, Math.min(MAX_LINE_QUANTITY, quantity)))
   }
 
   /**
@@ -866,7 +867,7 @@ export function cartHandlers(page: CartSignals) {
     }
 
     editCart(page.cart().map((line: any, position: number) =>
-      position === index ? { ...line, quantity: Math.min(50, quantity) } : line))
+      position === index ? { ...line, quantity: Math.min(MAX_LINE_QUANTITY, quantity) } : line))
   }
 
   function setLineNote(index: number, note: string): void {

@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
-import { createOrder, ordersForBuyer, quoteOrder, trackOrder, updateTrackedDelivery } from '../../app/Actions/Order/api'
+import { createOrder, ordersForBuyer, quoteOrder, readOrderInput, trackOrder, updateTrackedDelivery } from '../../app/Actions/Order/api'
+import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { recordOrderCancellation } from '../../app/Actions/Order/cancel'
 import { expireWalletCheckout } from '../../app/Actions/Order/wallet-checkout'
 import { PRIORITY_FEE_CENTS } from '../../app/Actions/Order/pricing'
@@ -485,17 +486,25 @@ describe('where the price comes from', () => {
     expect((result as any).pricing.subtotalCents).toBe(1000)
   })
 
-  test('a quantity is clamped to something a kitchen could cook', async () => {
+  test('a quantity outside what a kitchen could cook is refused, never rewritten', async () => {
     const { productId } = seedShop()
 
-    const many = await placeOrder(order({}, [{ productId, quantity: 10_000 }]))
-    expect((many as any).pricing.subtotalCents).toBe(50 * 1000)
+    for (const quantity of [10_000, MAX_LINE_QUANTITY + 1, 75, 0, -5, 1.5]) {
+      const refused = await placeOrder(order({}, [{ productId, quantity }]))
+      expect(refused).toMatchObject({ ok: false, code: 'line_quantity' })
+    }
+    assertDatabaseCount('orders', 0)
 
-    const none = await placeOrder(order({}, [{ productId, quantity: 0 }]))
-    expect((none as any).pricing.subtotalCents).toBe(1000)
+    const most = await placeOrder(order({}, [{ productId, quantity: MAX_LINE_QUANTITY }]))
+    expect((most as any).pricing.subtotalCents).toBe(MAX_LINE_QUANTITY * 1000)
+  })
 
-    const negative = await placeOrder(order({}, [{ productId, quantity: -5 }]))
-    expect((negative as any).pricing.subtotalCents).toBe(1000)
+  test('the API refuses the same quantities placement refuses', () => {
+    const body = (quantity: unknown) => ({ businessSlug: 'shop', fulfilment: 'pickup', lines: [{ productId: 1, quantity }] })
+    for (const quantity of [75, 99, 0, -1, 2.5, 'lots'])
+      expect(readOrderInput(body(quantity))).toMatchObject({ code: 'line_quantity' })
+    expect(readOrderInput(body(MAX_LINE_QUANTITY))).toMatchObject({ lines: [{ quantity: MAX_LINE_QUANTITY }] })
+    expect(readOrderInput(body(undefined))).toMatchObject({ lines: [{ quantity: 1 }] })
   })
 })
 

@@ -1743,6 +1743,7 @@ checkout:
   wallet_checkout_unavailable: "Bei dieser Bestellung kannst du noch kein Guthaben einsetzen."
   wallet_payment_expired: "Die Zahlungsfrist ist abgelaufen. Öffne deinen Warenkorb, um neu zu bestellen."
   wallet_card_minimum: "Der verbleibende Kartenbetrag muss mindestens 50 Cent betragen. Ändere den Guthabenbetrag oder bezahle die gesamte Bestellung mit Guthaben."
+  line_quantity: "Jeder Artikel kann höchstens {max} Mal pro Bestellung bestellt werden. Verringere die Menge, um fortzufahren."
   total_changed: "Der Bestellwert hat sich geändert. Prüfe den neuen Gesamtbetrag vor dem Bestellen."
   native_payment_title: "Deine Tipami-Bestellung bezahlen"
   native_payment_amount: "Zu zahlender Betrag"

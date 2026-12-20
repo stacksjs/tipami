@@ -1,5 +1,6 @@
 import type { AdjustmentKind, AdjustmentQuote } from '../../app/Actions/Order/adjustments'
 import { MAX_ADDED_LINES, MAX_TIP_CENTS, MIN_TIP_CENTS } from '../../app/Actions/Order/adjustment-limits'
+import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { confirmOrderChange } from '../lib/order-payment'
 import { timeWindowLabel } from '../lib/order-time'
 import {
@@ -540,7 +541,7 @@ export function orderChangeHandlers(
   function setLineQuantity(index: number, quantity: number): void {
     setCart(quantity < 1
       ? page.cart().filter((_: any, position: number) => position !== index)
-      : page.cart().map((line: any, position: number) => position === index ? { ...line, quantity: Math.min(50, quantity) } : line))
+      : page.cart().map((line: any, position: number) => position === index ? { ...line, quantity: Math.min(MAX_LINE_QUANTITY, quantity) } : line))
   }
 
   /** The plus on a menu row: straight in, the same again, or the choices first. See `cartHandlers.addOne`. */
@@ -593,7 +594,7 @@ export function orderChangeHandlers(
   }
 
   function setConfigQuantity(quantity: number): void {
-    setConfig('quantity', Math.max(1, Math.min(50, quantity)))
+    setConfig('quantity', Math.max(1, Math.min(MAX_LINE_QUANTITY, quantity)))
   }
 
   function configPrice(): string {

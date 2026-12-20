@@ -1744,6 +1744,7 @@ checkout:
   wallet_checkout_unavailable: "Wallet credit cannot be used for this checkout yet."
   wallet_payment_expired: "The payment window expired. Open your basket to place a new order."
   wallet_card_minimum: "The remaining card payment must be at least 50 cents. Change the credit amount or cover the full order with credit."
+  line_quantity: "Each item can be ordered at most {max} times in one order. Lower the quantity to continue."
   total_changed: "Your order total changed. Review the new total before placing it."
   native_payment_title: "Pay for your Tipami order"
   native_payment_amount: "Amount due"

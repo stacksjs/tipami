@@ -1743,6 +1743,7 @@ checkout:
   wallet_checkout_unavailable: "Bij deze bestelling kun je nog geen tegoed besteden."
   wallet_payment_expired: "De betaaltermijn is verstreken. Open je winkelmandje om opnieuw te bestellen."
   wallet_card_minimum: "Voor een kaartbetaling moet er minimaal 50 cent overblijven. Pas het tegoedbedrag aan of betaal de hele bestelling met tegoed."
+  line_quantity: "Elk gerecht kan maximaal {max} keer per bestelling worden besteld. Verlaag het aantal om verder te gaan."
   total_changed: "Je bestelbedrag is gewijzigd. Bekijk het nieuwe totaal voordat je bestelt."
   native_payment_title: "Betaal je Tipami-bestelling"
   native_payment_amount: "Te betalen bedrag"

@@ -17,6 +17,7 @@ import { nativeCheckout } from '../lib/native-checkout'
 import { basketLine, basketLineCents, configuredCents, defaultChoices, toggledChoices, unansweredGroup } from '../functions/cart'
 import { applyModifierPreset, modifierGroupProgress, parseReservationQuery, selectCrossSellGroups } from '../lib/commerce-extensions'
 import { evaluateLineOffer, selectOffersForYou } from '../lib/order-offers'
+import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import type { BusinessDiningProfile } from '../../app/Actions/Dine/reservations'
 import type { ReservationSlot } from '../lib/commerce-extensions'
 import {
@@ -524,6 +525,7 @@ const visibleReviews = derived(() => shownReviews(reviews(), reviewSort(), revie
 const ratingChart = derived(() => ratingBars(reviewStats()))
 const composerState = derived(() => reviewComposerState({ canReview: canReview(), ratePath: ratePath(), reviews: reviews() }))
 const flagReasons = [...REVIEW_FLAG_REASONS]
+const maxLineQuantity = MAX_LINE_QUANTITY
 const menuSections = derived(() => {
   const raw = menu()?.sections ?? []
   const needle = menuQuery().trim().toLowerCase()
@@ -729,11 +731,11 @@ function addDish() {
 }
 
 function addItem(item: MenuItem, picked: Record<number, number[]>, notes: string, quantity = 1, keepDishOpen = false) {
-  const qty = Math.max(1, Math.min(50, quantity))
+  const qty = Math.max(1, Math.min(MAX_LINE_QUANTITY, quantity))
   const line = basketLine(item, qty, picked, notes)
   const key = JSON.stringify([line.productId, line.modifierIds, line.notes])
   const existing = cart().find(entry => entry.key === key)
-  if (existing && existing.quantity + qty > 50) {
+  if (existing && existing.quantity + qty > MAX_LINE_QUANTITY) {
     orderError.set('native.basket.quantity_limit')
     return
   }
@@ -747,7 +749,7 @@ function addOne(key: string) {
   const line = cart().find(entry => entry.key === key)
   if (!line)
     return
-  if (line.quantity >= 50) {
+  if (line.quantity >= MAX_LINE_QUANTITY) {
     orderError.set('native.basket.quantity_limit')
     return
   }
@@ -2781,7 +2783,7 @@ onMount(() => {
               <Icon :symbol="line.quantity > 1 ? 'minus' : 'trash'" class="text-[16px] text-fg" />
             </Pressable>
             <Text :text="String(line.quantity)" class="min-w-5 font-semibold text-[15px] text-center text-fg" :testID="'native-basket-qty-' + line.productId" />
-            <Pressable :disabled="savingBasket() || groupClosedForMe() || line.quantity >= 50" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t('cart.add_one') + ' ' + line.name" :testID="'native-basket-more-' + line.productId" @click="addOne(line.key)">
+            <Pressable :disabled="savingBasket() || groupClosedForMe() || line.quantity >= maxLineQuantity" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t('cart.add_one') + ' ' + line.name" :testID="'native-basket-more-' + line.productId" @click="addOne(line.key)">
               <Icon symbol="plus" class="text-[16px] text-fg" />
             </Pressable>
           </View>
@@ -3267,7 +3269,7 @@ onMount(() => {
           <Icon symbol="minus" class="h-4 w-4 text-fg" />
         </Pressable>
         <Text :text="String(dishQty())" class="min-w-6 font-semibold text-[16px] text-center text-fg" />
-        <Pressable class="items-center justify-center h-9 w-9 rounded-full" @click="dishQty.set(Math.min(50, dishQty() + 1))">
+        <Pressable class="items-center justify-center h-9 w-9 rounded-full" @click="dishQty.set(Math.min(maxLineQuantity, dishQty() + 1))">
           <Icon symbol="plus" class="h-4 w-4 text-fg" />
         </Pressable>
       </View>

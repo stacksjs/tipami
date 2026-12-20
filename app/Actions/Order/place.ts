@@ -24,6 +24,7 @@ import { customerForBuyer, customerIdsForBuyer, isVisitorToken } from '../Visito
 import { orderLedgerShares } from './ledger-shares'
 import { menuAvailability } from './menu-availability'
 import { ADVANCE_BOOKING_DAYS, isOrderTimeAvailable, MINUTE_MS, orderSchedule, preparationMinutes, sepaAdvanceBookingEnabled } from './order-times'
+import { lineQuantity, MAX_LINE_QUANTITY } from './order-limits'
 import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlacementAttempt } from './placement-attempt'
 import type { Promo } from './promo'
 import { firstEstimateMinutes } from './arrival-window'
@@ -126,7 +127,7 @@ export interface PlacedOrder {
 export interface RejectedOrder {
   ok: false
   reason: string
-  code?: 'address_unconfirmed' | 'address_outside_delivery' | 'market_orders_paused' | 'kitchen_paused' | 'order_closed' | 'order_time_unavailable' | 'order_attempt_conflict' | 'order_total_changed' | 'menu_item_time_unavailable' | 'promo_invalid' | 'loyalty_reward_unavailable' | 'group_unavailable' | 'destination_payment_unavailable' | 'wallet_credit_amount' | 'wallet_checkout_unavailable' | 'wallet_card_minimum'
+  code?: 'address_unconfirmed' | 'address_outside_delivery' | 'market_orders_paused' | 'kitchen_paused' | 'order_closed' | 'order_time_unavailable' | 'order_attempt_conflict' | 'order_total_changed' | 'menu_item_time_unavailable' | 'promo_invalid' | 'loyalty_reward_unavailable' | 'group_unavailable' | 'destination_payment_unavailable' | 'wallet_credit_amount' | 'wallet_checkout_unavailable' | 'wallet_card_minimum' | 'line_quantity'
 }
 
 interface PreparedOrder {
@@ -764,7 +765,9 @@ export async function priceLines(
   const lines: PricedLine[] = []
 
   for (const line of requested) {
-    const quantity = Math.max(1, Math.min(50, Math.round(Number(line.quantity) || 1)))
+    const quantity = lineQuantity(line.quantity)
+    if (quantity === null)
+      return { reason: t('checkout.line_quantity', { max: MAX_LINE_QUANTITY }), code: 'line_quantity' }
 
     const product = await db.selectFrom('products')
       .where('id', '=', Number(line.productId))
