@@ -145,6 +145,7 @@ const footerTagline = t('footer.tagline', { regions: regionNames })
 import { communityPath, localePrefix } from '../functions/activity'
 import { say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, me } from '../functions/session'
+import type { ThemePreference } from '../functions/theme'
 import { applyThemePreference, readThemePreference } from '../functions/theme'
 import { showToast } from '../functions/toast'
 
@@ -157,7 +158,7 @@ async function syncFooterAccount() {
   footerSignedIn.set(Boolean(account?.user))
 }
 
-function footerMemberHref(path) {
+function footerMemberHref(path: string): string {
   const prefix = localePrefix()
   const target = `${prefix}${path}`
   return footerSignedIn() ? target : `${prefix}/account?next=${encodeURIComponent(target)}`
@@ -167,7 +168,7 @@ useEventListener(ACCOUNT_CHANGED, syncFooterAccount)
 useEventListener('stx:appearance', () => themeMode.set(readThemePreference()))
 void syncFooterAccount()
 
-function setTheme(mode) {
+function setTheme(mode: ThemePreference): void {
   const applied = applyThemePreference(mode)
   themeMode.set(applied)
   const label = say(`theme.${applied}`, applied)
