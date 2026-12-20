@@ -26,6 +26,7 @@ import { priceLines, writeLines } from './place'
 import { platformFeePercent, priceOrder } from './pricing'
 import { publishTrackingChange } from './tracking-stream'
 import { isExpectedStripeMode } from '../Payment/stripe-mode'
+import { reportProviderFailure } from '../Payment/provider-error'
 
 /**
  * Changing an order after it was placed.
@@ -859,8 +860,9 @@ async function amendThenApply(
   try {
     amended = await provider.amend(intentId, priced.next.totalCents, nextFee)
   }
-  catch {
+  catch (error) {
     // Most often a payment that went through while the change was being typed.
+    reportProviderFailure('Could not amend an unpaid order intent for a change', error, { adjustmentUuid: uuid, intentId })
     return refuse(409, t('order_changes.payment_moved'))
   }
 
@@ -978,7 +980,8 @@ export async function payAdjustment(
       ? await provider.retrieve(row.payment_reference)
       : await provider.charge({ uuid: row.uuid, amountCents: row.amount_cents, currency, orderId: Number(order.id), orderUuid: String(order.uuid) })
   }
-  catch {
+  catch (error) {
+    reportProviderFailure('Could not prepare the charge for an order change', error, { adjustmentId: row.id, orderId: row.order_id, intentId: row.payment_reference || null })
     return unavailable(t('order_changes.provider_unavailable'), row, currency)
   }
 
@@ -1062,7 +1065,8 @@ export async function settleAdjustment(
   try {
     intent = await provider.retrieve(row.payment_reference)
   }
-  catch {
+  catch (error) {
+    reportProviderFailure('Could not confirm the charge for an order change', error, { adjustmentId: row.id, orderId: row.order_id, intentId: row.payment_reference })
     return refuse(502, t('order_changes.provider_unavailable'))
   }
 
@@ -1125,9 +1129,10 @@ async function refundUnapplied(row: AdjustmentRow, provider: AdjustmentProvider)
       .where('id', '=', row.id).where('status', 'in', ['paid', 'pending', 'void']).execute()
     return true
   }
-  catch {
+  catch (error) {
     // Left as paid: the next confirmation, or the webhook's next delivery,
     // comes through here again and tries once more.
+    reportProviderFailure('Could not refund the charge for an order change that was not applied', error, { adjustmentId: row.id, orderId: row.order_id, intentId: row.payment_reference })
     return false
   }
 }

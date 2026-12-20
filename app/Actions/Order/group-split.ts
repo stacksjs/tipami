@@ -14,6 +14,7 @@ import { priceGroupSplit } from './place'
 import { lineTotalCents } from './pricing'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { isExpectedStripeMode } from '../Payment/stripe-mode'
+import { reportProviderFailure } from '../Payment/provider-error'
 
 /**
  * Split-pay group delivery (fusing Tipami's group order builder with
@@ -413,14 +414,20 @@ export async function prepareGroupCard(
     if (!sameGroupMerchant(merchantDestination, await orderConnectDestination(share!.slug)))
       return false
     return !merchantDestination || checkDestination(merchantDestination.businessId, merchantDestination.id,
-      merchantDestination.stripeAccountId).catch(() => false)
+      merchantDestination.stripeAccountId).catch((error) => {
+      reportProviderFailure('Could not check the merchant Stripe account for a group share', error, { groupShareUuid: shareUuid, businessId: merchantDestination.businessId })
+      return false
+    })
   }
   if (!intentId && (cancel || operation === 'verify' || !await groupPaymentOpen(code) || !await merchantReady()))
     return closed
   const amount = Number(share.amount_cents)
   const currency = share.currency.toLowerCase()
   const metadata = { groupOrderId: String(share.group_order_id), groupShareUuid: shareUuid }
-  const intent = await provider({ intentId, amount, currency, metadata, cancel }).catch(() => null)
+  const intent = await provider({ intentId, amount, currency, metadata, cancel }).catch((error) => {
+    reportProviderFailure('Could not prepare a group share card payment', error, { groupShareUuid: shareUuid, intentId: intentId ?? null, operation })
+    return null
+  })
   if (!intent)
     return { ok: false, status: 503, reason: 'Could not check the card payment. Try again.' }
   if (!isExpectedStripeMode(intent) || !/^pi_[a-zA-Z0-9_]+$/.test(intent.id) || (intentId && intent.id !== intentId)

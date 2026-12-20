@@ -6,6 +6,7 @@ import { can, viewerFor } from '../Account/access'
 import { storefrontOrigin } from '../Request/context'
 import { sandboxKeys } from './sandbox'
 import { isExpectedStripeMode } from './stripe-mode'
+import { reportProviderFailure } from './provider-error'
 
 type Country = 'US' | 'DE'
 type ConnectState = 'disabled' | 'new' | 'onboarding' | 'ready' | 'review' | 'unavailable'
@@ -188,7 +189,8 @@ export async function merchantConnectStatus(merchant: Merchant, loadProvider = s
     const state = stripeAccountState(account)
     return data(state, state !== 'review')
   }
-  catch {
+  catch (error) {
+    reportProviderFailure('Could not read a merchant Stripe Connect account', error, { businessId: merchant.id, stripeAccountId: association.stripe_account_id })
     return data('unavailable')
   }
 }
@@ -297,7 +299,7 @@ export async function startMerchantConnect(merchant: Merchant, resumeOnly: boole
     return { data: { state: 'onboarding', url: link.url } } as const
   }
   catch (error) {
-    const code = (error as { code?: unknown } | null)?.code
+    const { code } = reportProviderFailure('Merchant Stripe Connect onboarding failed', error, { businessId: merchant.id, stripeAccountId: association.stripe_account_id })
     return { reason: code === 'account_creation_losses_collector_unavailable' || code === 'accounts_v2_access_blocked'
       ? 'provider_setup'
       : 'unavailable' } as const

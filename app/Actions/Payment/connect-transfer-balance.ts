@@ -2,6 +2,7 @@ import type { Stripe } from '@stacksjs/payments'
 import { merchantConnectEnabled } from './merchant-connect'
 import { orderStripeWebhookSecret } from './order-connect'
 import { isExpectedStripeMode } from './stripe-mode'
+import { reportProviderFailure } from './provider-error'
 
 type TransferBalance = Pick<Stripe.Balance, 'livemode' | 'available' | 'pending'>
 
@@ -24,7 +25,10 @@ export async function connectTransferBalance(
   if (!configured)
     return { state: 'unconfigured' } as const
 
-  const balance = await read().catch(() => null)
+  const balance = await read().catch((error) => {
+    reportProviderFailure('Could not read the Stripe balance available for Connect transfers', error, {})
+    return null
+  })
   if (!balance || !isExpectedStripeMode(balance))
     return { state: 'unavailable' } as const
 

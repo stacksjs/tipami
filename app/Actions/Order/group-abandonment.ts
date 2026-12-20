@@ -1,6 +1,7 @@
 import { db } from '@stacksjs/database/runtime'
 import { sandboxKeys } from '../Payment/sandbox'
 import { isExpectedStripeMode } from '../Payment/stripe-mode'
+import { reportProviderFailure } from '../Payment/provider-error'
 
 type Share = {
   id: number
@@ -125,7 +126,10 @@ export async function reconcileAbandonedGroupCards(provider?: Cards) {
   for (const share of shares) {
     if (Date.now() >= deadline)
       break
-    const result = await returnCard(share, cards).catch(() => null)
+    const result = await returnCard(share, cards).catch((error) => {
+      reportProviderFailure('Could not return an abandoned group share card payment', error, { groupShareId: share.id, intentId: share.stripe_payment_intent_id })
+      return null
+    })
     const updated = await db.updateTable('group_order_shares')
       .set({ ...result, updated_at: new Date().toISOString() } as never)
       .where('id', '=', share.id).where('uuid', '=', share.uuid)

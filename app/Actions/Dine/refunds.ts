@@ -5,6 +5,7 @@ import { storeJob } from '@stacksjs/queue/utils'
 import { ledgerDescription } from '../Money/entry-description'
 import { dineBillingConfigured, verifiedDineRefundPayment } from './billing'
 import { allocateDineRefund } from './refund-allocation'
+import { reportProviderFailure } from '../Payment/provider-error'
 
 type Checkout = Parameters<typeof verifiedDineRefundPayment>[0]
 type Refund = Pick<Stripe.Refund, 'id' | 'amount' | 'currency' | 'payment_intent' | 'metadata' | 'status'>
@@ -283,8 +284,11 @@ export async function reconcileDineShareRefund(
       const provider = await loadProvider()
       outcome = provider && share ? await providerOutcome(request, share, provider, readOnly) : { state: 'pending' }
     }
-    catch {
-      outcome = { state: 'pending' }
+    catch (error) {
+      // A transient failure may have reached Stripe, and the next check reads
+      // the payment's refunds before asking again. A refused request is final.
+      const failure = reportProviderFailure('Dine share refund attempt failed', error, { dineShareRefundId: id, attempt })
+      outcome = failure.permanent ? { state: 'review', reason: 'provider' } : { state: 'pending' }
     }
   }
 

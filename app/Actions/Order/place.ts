@@ -37,6 +37,7 @@ import { redeemPromo, resolvePromo } from './promo'
 import { lineTotalCents, platformFeePercent, priceOrder, promoDiscount } from './pricing'
 import { newTrackingCode } from './tracking-stream'
 import { enqueueWalletCheckoutExpiry, walletCheckoutSeconds } from './wallet-checkout'
+import { reportProviderFailure } from '../Payment/provider-error'
 
 /**
  * Placing an order.
@@ -262,7 +263,10 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
   // Stripe is checked outside the write transaction. The association is checked
   // again inside it to keep an order from using a destination that changed.
   const destinationReady = destination
-    ? await checkDestination(destination.businessId, destination.id, destination.stripeAccountId).catch(() => false)
+    ? await checkDestination(destination.businessId, destination.id, destination.stripeAccountId).catch((error) => {
+      reportProviderFailure('Could not check the merchant Stripe account before placing an order', error, { businessId: destination.businessId, stripeAccountId: destination.stripeAccountId })
+      return false
+    })
     : false
 
   return await db.transaction(async (): Promise<PlacedOrder | RejectedOrder> => {

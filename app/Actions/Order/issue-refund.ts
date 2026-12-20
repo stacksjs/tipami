@@ -16,6 +16,7 @@ import { matchesOriginalOrderIntent } from './refund'
 import type { RefundIntent } from './refund'
 import { supportRefundLedgerEntries } from './support-refund-ledger'
 import { publishTrackingChange } from './tracking-stream'
+import { reportProviderFailure } from '../Payment/provider-error'
 
 type Outcome = {
   status: 'pending' | 'refund_review' | 'refund_failed' | 'refund_uncertain' | 'refund_superseded' | 'refunded'
@@ -486,9 +487,13 @@ export async function reconcileOrderIssueRefund(
   try {
     outcome = await providerOutcome(issue, requestedAt, loadProvider, readOnly, loadWalletProvider)
   }
-  catch {
+  catch (error) {
     // A timed-out write can already exist at Stripe. Read the original charge
-    // on the next attempt before repeating the same idempotent request.
+    // on the next attempt before repeating the same idempotent request. A
+    // request Stripe refused outright will be refused again: review it now.
+    const failure = reportProviderFailure('Support refund attempt failed', error, { orderIssueId: id, orderId: issue.order_id, attempt })
+    if (failure.permanent)
+      outcome = { status: 'refund_review' }
   }
 
   await db.transaction(async () => {

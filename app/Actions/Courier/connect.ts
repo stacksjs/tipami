@@ -3,6 +3,7 @@ import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { merchantConnectEnabled } from '../Payment/merchant-connect'
 import { sandboxKeys } from '../Payment/sandbox'
 import { storefrontOrigin } from '../Request/context'
+import { reportProviderFailure } from '../Payment/provider-error'
 
 type Country = 'US' | 'DE'
 type Account = Pick<Stripe.Account, 'id' | 'country' | 'metadata' | 'capabilities' | 'payouts_enabled' | 'default_currency'>
@@ -87,7 +88,8 @@ export async function courierConnectStatus(courierId: number, loadProvider = str
       ? { ...result, settlementCurrency: currency }
       : result
   }
-  catch {
+  catch (error) {
+    reportProviderFailure('Could not read a courier Stripe Connect account', error, { courierId, stripeAccountId })
     return status('unavailable')
   }
 }
@@ -167,7 +169,8 @@ export async function startCourierConnectOnboarding(
       return unavailable
     return { ok: true, url: link.url, accountId: account.id }
   }
-  catch {
+  catch (error) {
+    reportProviderFailure('Courier Stripe Connect onboarding failed', error, { courierId, userId, resume })
     return unavailable
   }
 }

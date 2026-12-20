@@ -14,6 +14,7 @@ import { claimConnectIntent, connectFee, connectIntentMatches, isDestinationChar
 import { sandboxKeys } from './sandbox'
 import { queueWalletTransfer } from './wallet-transfer'
 import { isExpectedStripeMode, stripeMode, stripePaymentNote } from './stripe-mode'
+import { reportProviderFailure } from './provider-error'
 
 export { assessKeys, sandboxKeys } from './sandbox'
 
@@ -305,7 +306,8 @@ async function checkedFunds(plan: OrderConnectPayment | undefined, intent: Check
   try {
     return await verifyConnectFunds(plan, intent, provider.connectFunds)
   }
-  catch {
+  catch (error) {
+    reportProviderFailure('Could not read the Connect funds behind an order payment', error, { orderId: plan.order_id, intentId: intent.id })
     return { state: 'waiting' }
   }
 }
@@ -488,7 +490,8 @@ export async function preparePayment(
       })
     }
   }
-  catch {
+  catch (error) {
+    reportProviderFailure('Could not prepare checkout with Stripe', error, { orderId: order.id, intentId: payment?.transaction_id ?? null })
     return unavailable('The payment provider could not prepare checkout. Please try again.', order)
   }
 
@@ -502,7 +505,10 @@ export async function preparePayment(
   if (provider.excludeMethods) {
     const unsupported = unsupportedCheckoutMethods(intent, allowSepa, allowWero)
     if (unsupported.length) {
-      const revised = await provider.excludeMethods(intent.id, unsupported).catch(() => null)
+      const revised = await provider.excludeMethods(intent.id, unsupported).catch((error) => {
+        reportProviderFailure('Could not narrow the payment methods on an order intent', error, { orderId: order.id, intentId: intent.id, unsupported })
+        return null
+      })
       if (revised?.id === intent.id && intentMatches(revised, order, activePlan))
         intent = revised
     }
@@ -709,7 +715,8 @@ export async function confirmPayment(
   try {
     intent = await provider.retrieve(transactionId)
   }
-  catch {
+  catch (error) {
+    reportProviderFailure('Could not confirm an order payment with Stripe', error, { orderId: order.id, intentId: transactionId })
     return { ok: false, status: 502, reason: 'The payment provider could not confirm the payment. Please try again.' }
   }
 

@@ -14,6 +14,7 @@ import { enqueueCancellationPayment, retryCancellationPayment } from './cancel'
 import { reimbursementsForOrder } from './support-refund-settlement'
 import { publishTrackingChange } from './tracking-stream'
 import { isExpectedStripeMode } from '../Payment/stripe-mode'
+import { reportProviderFailure } from '../Payment/provider-error'
 
 export type RefundIntent = Pick<Stripe.PaymentIntent, 'id' | 'amount' | 'amount_received' | 'currency' | 'livemode'
   | 'metadata' | 'status' | 'transfer_data' | 'latest_charge' | 'application_fee_amount'> & Partial<Pick<Stripe.PaymentIntent, 'transfer_group' | 'on_behalf_of'>>
@@ -519,7 +520,10 @@ export async function readCancellationRefundEvidence(
   let totalReimbursedCents = 0
   if (!charges.length)
     return result
-  const provider = await loadProvider().catch(() => null)
+  const provider = await loadProvider().catch((error) => {
+    reportProviderFailure('Could not load the Stripe client to read cancellation refund evidence', error, { cancellationId: id, orderId: order.order_id })
+    return null
+  })
   if (!provider)
     return { state: 'unavailable' }
 
@@ -561,7 +565,8 @@ export async function readCancellationRefundEvidence(
     const verified = totalReimbursedCents > 0 ? { ...result, reimbursedCents: totalReimbursedCents } : result
     return await readCancellationOrder(id, 'review') ? verified : null
   }
-  catch {
+  catch (error) {
+    reportProviderFailure('Could not read cancellation refund evidence from Stripe', error, { cancellationId: id, orderId: order.order_id })
     return { state: 'unavailable' }
   }
 }
@@ -609,7 +614,10 @@ export async function reconcileOrderCancellation(
   let merchant: WalletCancellationOutcome = { state: 'none' }
   if (plan && isSeparateTransferPlan(plan)) {
     merchant = await reconcileWalletCancellation(plan, order.uuid, loadReversals)
-      .catch(() => ({ state: 'pending' as const }))
+      .catch((error) => {
+        const failure = reportProviderFailure('Merchant transfer reversal for a cancelled order failed', error, { cancellationId, orderId: order.order_id, attempt })
+        return { state: failure.permanent ? 'review' as const : 'pending' as const }
+      })
   }
   for (const payment of payments) {
     let outcome: PaymentOutcome
@@ -617,8 +625,9 @@ export async function reconcileOrderCancellation(
       const charge = payment.share ? { ...order, total_amount: payment.amount } : order
       outcome = provider ? await reconcilePayment(payment, charge, provider, attempt > 0) : { state: 'review' }
     }
-    catch {
-      outcome = { state: 'pending' }
+    catch (error) {
+      const failure = reportProviderFailure('Refunding a cancelled order payment failed', error, { cancellationId, orderId: order.order_id, paymentId: payment.id, attempt })
+      outcome = { state: failure.permanent ? 'review' : 'pending' }
     }
     outcomes.push({ paymentId: payment.id, outcome })
   }
@@ -636,8 +645,9 @@ export async function reconcileOrderCancellation(
           )
         : { state: 'review' }
     }
-    catch {
-      outcome = { state: 'pending' }
+    catch (error) {
+      const failure = reportProviderFailure('Refunding a cancelled order change failed', error, { cancellationId, orderId: order.order_id, changeId: change.id, attempt })
+      outcome = { state: failure.permanent ? 'review' : 'pending' }
     }
     changeOutcomes.push({ changeId: change.id, payload: change.payload, outcome })
   }

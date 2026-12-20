@@ -25,7 +25,9 @@ export async function receiveOrderPaymentWebhook(
   try {
     event = await stripe.webhooks.constructEventAsync(await request.text(), signature, secret)
   }
-  catch {
+  catch (error) {
+    // Never log the payload: an unverified body is untrusted.
+    log.warn('Rejected an order payment webhook whose Stripe signature did not verify', { reason: error instanceof Error ? error.message : String(error) })
     return Response.json({ ok: false }, { status: 400 })
   }
 

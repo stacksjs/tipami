@@ -10,6 +10,7 @@ import { stripeWalletTransfers } from '../Payment/wallet-transfer-provider'
 import { supportRefundLedgerMatches } from './support-refund-ledger'
 import { publishTrackingChange } from './tracking-stream'
 import { isExpectedStripeMode } from '../Payment/stripe-mode'
+import { reportProviderFailure } from '../Payment/provider-error'
 
 type ProviderReference = string | { id: string } | null
 type RefundBalance = Pick<Stripe.BalanceTransaction, 'amount' | 'currency' | 'exchange_rate' | 'fee' | 'id' | 'net' | 'source' | 'status' | 'type'>
@@ -148,7 +149,10 @@ export async function readSupportRefundSettlement(
   const cardCents = issue.approved_cents - issue.wallet_cents
   const ledger = await supportRefundLedgerMatches(issue, { business_id: issue.business_id, currency }, issue.wallet_cents)
   const summary = { cardCents, walletCents: issue.wallet_cents, currency, ledger: ledger ? 'verified' as const : 'mismatch' as const }
-  const refund = await readRefund(issue.stripe_refund_id).catch(() => null)
+  const refund = await readRefund(issue.stripe_refund_id).catch((error) => {
+    reportProviderFailure('Could not read a failed support refund from Stripe', error, { orderIssueId: id, orderId: issue.order_id, refundId: issue.stripe_refund_id })
+    return null
+  })
   if (!refund)
     return { ...summary, state: 'unavailable' }
 
@@ -186,12 +190,18 @@ export async function readSupportRefundSettlement(
   if (plan) {
     if (isDestinationChargePlan(plan)) {
       connect = await verifyFailedDestinationRefundSettlement(plan, { ...refund, charge: charge.id }, connectProvider)
-        .catch(() => ({ state: 'unavailable' as const }))
+        .catch((error) => {
+          reportProviderFailure('Could not verify the Connect side of a failed support refund', error, { orderIssueId: id, orderId: issue.order_id, refundId: refund.id })
+          return { state: 'unavailable' as const }
+        })
     }
     else if (isWalletTransferPlan(plan)) {
       connect = await readWalletSupportSettlement(plan, { id, uuid: issue.uuid, order_id: issue.order_id },
         { refundId: refund.id, walletCents: issue.wallet_cents }, loadWalletProvider)
-        .catch(() => ({ state: 'unavailable' as const }))
+        .catch((error) => {
+          reportProviderFailure('Could not verify the merchant transfer side of a failed support refund', error, { orderIssueId: id, orderId: issue.order_id, refundId: refund.id })
+          return { state: 'unavailable' as const }
+        })
     }
   }
   const state = disputed ? 'disputed' : returned.status === 'available' ? 'available' : 'pending'

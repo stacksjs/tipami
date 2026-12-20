@@ -8,6 +8,7 @@ import { ledgerDescription } from '../Money/entry-description'
 import { isSeparateTransferPlan, orderConnectPayment, merchantTransferGroup } from './order-connect'
 import { readConnectRecipient, stripeWalletTransfers, walletTransferObjectId } from './wallet-transfer-provider'
 import { isExpectedStripeMode } from './stripe-mode'
+import { PaymentInconsistencyError, reportProviderFailure } from './provider-error'
 
 export { walletTransferObjectId } from './wallet-transfer-provider'
 
@@ -37,7 +38,7 @@ export function walletTransferFunding(plan: OrderConnectPayment): TransferFundin
   if (!currency || typeof cents !== 'number' || !Number.isSafeInteger(cents) || cents < 1
     || (currency === plan.currency ? fxQuote !== null || fxExpiresAt !== null || cents !== plan.merchant_cents
       : currency !== 'usd' || plan.currency !== 'eur' || !fxQuote || !fxExpiresAt))
-    throw new Error('The stored Stripe transfer attempt is inconsistent.')
+    throw new PaymentInconsistencyError('The stored Stripe transfer attempt is inconsistent.')
   return { currency, cents, fxQuote, fxExpiresAt }
 }
 
@@ -205,7 +206,14 @@ export async function reconcileWalletTransfer(
     return 'settled'
   const active = { ...plan, uuid: plan.uuid, wallet_credit_cents: plan.wallet_credit_cents, cash_cents: plan.cash_cents }
   const provider = await loadProvider()
-  const state = provider ? await attemptTransfer(active, provider, now).catch(() => 'awaiting_confirmation' as const) : 'review'
+  const state = provider
+    ? await attemptTransfer(active, provider, now).catch((error) => {
+      // A transient failure may have reached Stripe; the next attempt lists the
+      // transfer group before sending anything. A refused request goes to review.
+      const failure = reportProviderFailure('Merchant wallet transfer attempt failed', error, { orderId, connectPaymentId: plan.id })
+      return failure.permanent ? 'review' as const : 'awaiting_confirmation' as const
+    })
+    : 'review'
   if (state !== 'settled') {
     await db.updateTable('order_connect_payments').set({ transfer_state: state })
       .where('id', '=', plan.id).where('stripe_transfer_id', 'is', null).execute()

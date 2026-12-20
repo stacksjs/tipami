@@ -5,6 +5,7 @@ import { ledgerSettlement } from '../Money/settlement'
 import { readConnectRecipient, stripeWalletTransfers, walletTransferObjectId } from '../Payment/wallet-transfer-provider'
 import { courierConnectStatus } from './connect'
 import { isExpectedStripeMode } from '../Payment/stripe-mode'
+import { reportProviderFailure } from '../Payment/provider-error'
 
 type Currency = TransferFunding['currency']
 type TransferState = 'awaiting_balance' | 'awaiting_confirmation' | 'review' | 'settled'
@@ -151,7 +152,12 @@ async function sendTransfer(plan: Transfer, provider: CourierTransferProvider, r
 }
 
 async function reconcileTransfer(plan: Transfer, provider: CourierTransferProvider, readiness: typeof courierConnectStatus, now: () => number) {
-  const state = await sendTransfer(plan, provider, readiness, now).catch(() => 'awaiting_confirmation' as const)
+  const state = await sendTransfer(plan, provider, readiness, now).catch((error) => {
+    // A transient failure may have reached Stripe; the next attempt lists the
+    // transfer group before sending anything. A refused request goes to review.
+    const failure = reportProviderFailure('Courier transfer attempt failed', error, { courierTransferId: plan.id, courierId: plan.courier_id, requestId: plan.request_id })
+    return failure.permanent ? 'review' as const : 'awaiting_confirmation' as const
+  })
   if (state === 'settled')
     return state
 

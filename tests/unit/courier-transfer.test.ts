@@ -1,5 +1,6 @@
 import type { CourierTransferProvider, WalletTransfer } from '../../app/Actions/Payment/wallet-transfer-provider'
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
+import { log } from '@stacksjs/logging'
 import { courierStripeTransferTotals, reconcilePendingCourierTransfers, settleCourierTransfer } from '../../app/Actions/Courier/transfer'
 import { statementFor } from '../../app/Actions/Money/statements'
 import { assertDatabaseHas, factory, refreshDatabase } from '../support/database'
@@ -146,6 +147,30 @@ test('does not resend an uncertain transfer after the Stripe replay window', asy
   expect(await statementFor('courier', courierId, 'usd')).toMatchObject({
     paidOutCents: 0, courierTransfer: { pending: { needsReview: true } },
   })
+})
+
+test('a transfer Stripe refuses outright goes to review at once instead of burning retries', async () => {
+  const { controls, courierId, send, provider, reconcile } = setup()
+  const create = provider.createCourier
+  provider.createCourier = async () => {
+    controls.sends++
+    throw Object.assign(new Error('Invalid API Key provided: sk_test_****'), { type: 'StripeAuthenticationError', statusCode: 401, code: 'api_key_expired' })
+  }
+  const error = spyOn(log, 'error').mockImplementation(async () => {})
+  try {
+    const request = crypto.randomUUID()
+    expect(await send(request)).toEqual({ ok: true, state: 'review' })
+    expect(error).toHaveBeenCalledTimes(1)
+    expect(error.mock.calls[0]?.[2]).toMatchObject({ courierId, requestId: request, permanent: true, code: 'api_key_expired' })
+    // Review means no scheduled retry: the reconcile job leaves it for an operator.
+    expect(await statementFor('courier', courierId, 'usd')).toMatchObject({ courierTransfer: { pending: { requestId: request, needsReview: true } } })
+    expect(await reconcile(5000)).toBe(0)
+    expect(controls.sends).toBe(1)
+  }
+  finally {
+    error.mockRestore()
+    provider.createCourier = create
+  }
 })
 
 test('a scheduled check finds a transfer after the HTTP response is lost', async () => {

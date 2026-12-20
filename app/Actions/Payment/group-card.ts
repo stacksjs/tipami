@@ -1,5 +1,6 @@
 import { sandboxKeys } from './sandbox'
 import { isExpectedStripeMode } from './stripe-mode'
+import { reportProviderFailure } from './provider-error'
 
 export interface VerifiedGroupPaymentIntent {
   id: string
@@ -37,7 +38,8 @@ export async function retrieveStripePaymentIntent(id: string): Promise<VerifiedG
       metadata: intent.metadata ?? {},
     }
   }
-  catch {
+  catch (error) {
+    reportProviderFailure('Could not verify a group share card payment', error, { intentId: id })
     return null
   }
 }

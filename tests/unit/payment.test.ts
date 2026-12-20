@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { marketplaceOverview } from '../../app/Actions/Admin/marketplace-overview'
 import { config } from '@stacksjs/config'
+import { log } from '@stacksjs/logging'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import type { OrderRefundProvider } from '../../app/Actions/Order/refund'
 import type { CheckoutProvider } from '../../app/Actions/Payment/checkout'
@@ -1167,6 +1168,43 @@ describe('Stripe destination checkout', () => {
     expect(creates).toBe(1)
     assertDatabaseHas('ledger_entries', { order_id: orderId, kind: 'payout', amount_cents: -plan.merchant_cents, currency: 'eur', external_reference: transferId })
     expect(database.connection().query("SELECT count(*) AS count FROM ledger_entries WHERE kind = 'payout'").get()).toEqual({ count: 1 })
+  })
+
+  test('sends a transfer Stripe refused outright to review at once, with the reason logged', async () => {
+    const { orderId, credit } = await connectedWalletOrder('usd', true)
+    expect(await captureOrderWalletCredit(orderId, credit)).toBe(true)
+    const now = 1_790_000_000
+    const refused = Object.assign(new Error('The provided key does not have the required permissions for this endpoint.'), {
+      type: 'StripePermissionError', statusCode: 403, code: 'secret_key_required',
+    })
+    const outage = Object.assign(new Error('Stripe is temporarily unavailable'), { type: 'StripeAPIError', statusCode: 503 })
+    let failure: Error = outage
+    const provider: WalletTransferProvider = {
+      destinationReady: async () => true,
+      funding: async (_account, currency, cents) => ({ currency: currency as 'usd', cents, fxQuote: null, fxExpiresAt: null }),
+      available: async () => 3000,
+      list: async () => ({ data: [], has_more: false }),
+      create: async () => { throw failure },
+      recipientPayment: async () => { throw new Error('There is no recipient payment') },
+    }
+    const error = spyOn(log, 'error').mockImplementation(async () => {})
+    const warn = spyOn(log, 'warn').mockImplementation(async () => {})
+    try {
+      expect(await reconcileWalletTransfer(orderId, async () => provider, () => now)).toBe('awaiting_confirmation')
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]?.[1]).toMatchObject({ orderId, permanent: false, statusCode: 503 })
+
+      failure = refused
+      expect(await reconcileWalletTransfer(orderId, async () => provider, () => now + 60)).toBe('review')
+      assertDatabaseHas('order_connect_payments', { order_id: orderId, stripe_transfer_id: null, transfer_state: 'review' })
+      expect(error).toHaveBeenCalledTimes(1)
+      expect(error.mock.calls[0]?.[2]).toMatchObject({ orderId, permanent: true, code: 'secret_key_required', statusCode: 403 })
+      expect(String((error.mock.calls[0]?.[2] as { reason: string }).reason)).toContain('required permissions')
+    }
+    finally {
+      error.mockRestore()
+      warn.mockRestore()
+    }
   })
 
   test('holds an expired unconfirmed transfer for review and keeps a cancelled order from opening a transfer', async () => {
