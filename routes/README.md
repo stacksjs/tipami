@@ -1,28 +1,14 @@
-# The Routes Folder
+# Routes
 
-You may use routes to create API endpoints.
+The pages are stx views under `resources/views/`, which the views server
+resolves by file, so they need no route. These files hold the HTTP endpoints
+the views server cannot answer itself. `app/Routes.ts` decides which files load:
+only `api` and `web`.
 
-To learn more about Stacks Routes, check out the [documentation](https://stacksjs.com).
+| File | Mounted at | What it holds |
+|---|---|---|
+| `api.ts` | `/api` | The JSON API the site, the merchant portal and the native apps call: places and menus, checkout and payments, orders and tracking, couriers, farm shares, group orders, dine-in tabs, accounts, the merchant portal (`/manage`) and the operations console (`/admin`). Each route names an action under `app/Actions/`. |
+| `platform-extensions.ts` | `/api` | Merchant, courier, admin and community endpoints (reviews, lists, questions, profiles, tasters), registered by `api.ts` through `registerPlatformExtensionRoutes()` and kept in their own file for size. |
+| `web.ts` | `/` | The few routes the site root needs, such as `/.well-known/assetlinks.json`. Each is also listed in `config/server.ts` `proxy.paths`, because the views server forwards only those paths to the API process. |
 
-> **Note**
-> If your project does not require any routes, you can remove this folder._
-
-## 🚜 Contributing
-
-Please review the [Contributing Guide](https://github.com/stacksjs/contributing) for details.
-
-## 🏝 Community
-
-For help, discussion about best practices, or any other conversation that would benefit from being searchable:
-
-[Discussions on GitHub](https://github.com/stacksjs/stacks/discussions)
-
-For casual chit-chat with others using this package:
-
-[Join the Stacks Discord Server](https://stacksjs.com/discord)
-
-## 📄 License
-
-The MIT License (MIT). Please see [LICENSE](../LICENSE.md) for more information.
-
-Made with 💙
+A new file here loads only once it is added to `app/Routes.ts`.
