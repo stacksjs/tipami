@@ -1,4 +1,5 @@
 import type { AdjustmentKind, AdjustmentQuote } from '../../app/Actions/Order/adjustments'
+import type { MenuItem } from '../../app/Actions/Order/menu'
 import { MAX_ADDED_LINES, MAX_TIP_CENTS, MIN_TIP_CENTS } from '../../app/Actions/Order/adjustment-limits'
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { confirmOrderChange } from '../lib/order-payment'
@@ -60,6 +61,16 @@ export interface OrderChangeSignals {
   config: any
   /** The buyer's saved addresses that this restaurant can deliver to. */
   addresses: any
+}
+
+/** The dish being configured on the add-items sheet: the `config` signal's value when it is not null. */
+export interface DishConfig {
+  item: MenuItem
+  quantity: number
+  /** Chosen option ids, by modifier group id. */
+  choices: Record<number, number[]>
+  note: string
+  error: string
 }
 
 /** The sheet signal's starting value, declared by the component and by the tests alike. */

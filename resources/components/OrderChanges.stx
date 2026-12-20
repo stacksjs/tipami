@@ -273,6 +273,7 @@ const clientStrings = JSON.stringify({
 </div>
 
 <script client>
+import type { DishConfig } from '../functions/order-changes'
 import { newChangeSheet, orderChangeHandlers } from '../functions/order-changes'
 import { takeChangeReturn } from '../lib/order-payment'
 
@@ -289,7 +290,7 @@ const account = state(null)
 const quote = state(null)
 const menu = state(null)
 const cart = state([])
-const config = state(null)
+const config = state<DishConfig | null>(null)
 const addresses = state([])
 
 // Handed to the drawer as a signal of its own. A prop tracks a signal it is
