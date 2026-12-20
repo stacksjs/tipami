@@ -53,11 +53,13 @@ const canonicalPath = '/payment/group'
             <div :if="(share()?.tipShareCents ?? 0) > 0" class="flex gap-3 justify-between"><dt>{{ t('group_order.share_tip') }}</dt><dd class="tabular-nums">{{ price(share()?.tipShareCents) }}</dd></div>
             <div :if="(bill()?.receipt?.refundedCents ?? 0) > 0" class="flex gap-3 justify-between"><dt>{{ t('group_order.returned') }}</dt><dd class="tabular-nums">{{ price(bill()?.receipt?.refundedCents) }}</dd></div>
           </dl>
-          <p :if="bill()?.receipt" class="mt-4 font-medium text-sm" data-share-receipt>
-            <i class="inline-block h-4 w-4 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
-            <span :if="!refunded()">{{ t('group_order.paid') }}</span>
-            <span :if="refunded()">{{ t('group_order.returned') }}</span> · {{ bill()?.receipt?.reference?.slice(0, 8) }}
-          </p>
+          <div role="status" aria-atomic="true">
+            <p :if="bill()?.receipt" class="mt-4 font-medium text-sm" data-share-receipt>
+              <i class="inline-block h-4 w-4 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+              <span :if="!refunded()">{{ t('group_order.paid') }}</span>
+              <span :if="refunded()">{{ t('group_order.returned') }}</span> · {{ bill()?.receipt?.reference?.slice(0, 8) }}
+            </p>
+          </div>
         </section>
         <div :if="canPay()">
           <button type="button" :if="!editing()" class="mt-4 w-full storefront-cta" @click="editing.set(true)" :disabled="busy() || failed()" data-share-pay>{{ t('group_order.pay_share') }}</button>
@@ -133,6 +135,15 @@ function price(amount: number | undefined) {
   return money(amount ?? 0, share()?.currency ?? bill()?.checkout?.currency)
 }
 
+function clearPrivateBill() {
+  revision++
+  activeRead?.abort()
+  bill.set(null)
+  editing.set(false)
+  error.set('')
+  failed.set(true)
+}
+
 async function refresh() {
   const current = ++revision
   activeRead?.abort()
@@ -143,13 +154,16 @@ async function refresh() {
       throw new Error()
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
     const response = await apiGet('/api/groups/' + code() + '/split/mine', 'no-store', signal)
+    if (current !== revision)
+      return
+    // An access denial can arrive without a JSON body.
+    if (!response.ok)
+      return clearPrivateBill()
     const payload = await response.json()
     if (current !== revision)
       return
-    if (!response.ok || !payload.data) {
-      bill.set(null)
-      throw new Error()
-    }
+    if (!payload?.data)
+      return clearPrivateBill()
     bill.set(payload.data)
     if (payload.data.hasCard || !canPay())
       editing.set(canPay())
@@ -177,6 +191,8 @@ async function act(action: 'cancel' | 'place' | 'open') {
     const result = action === 'cancel'
       ? await send(groupCardPath({ groupCode: code(), shareUuid: share()?.uuid ?? '' }), { cancel: true })
       : action === 'open' ? await send(base + '/status', { status: 'open' }) : await send(base + '/split/place', {})
+    if ([401, 403, 404, 410].includes(result.status))
+      return clearPrivateBill()
     const payload = await result.json()
     if (!result.ok)
       error.set(payload.message)

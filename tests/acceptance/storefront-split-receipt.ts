@@ -112,6 +112,8 @@ finally {
           if (!path.startsWith('/api/groups/')) return request(resource, options)
           if (!path.endsWith('/split/mine') || (options?.method || 'GET') !== 'GET') {
             fixture.writes++
+            if (path.endsWith('/split/place'))
+              return new Response('Access denied', { status: 403 })
             return new Response(null, { status: 409 })
           }
           if (path.startsWith('/api/groups/ccc') && !fixture.timedOut) {
@@ -121,11 +123,16 @@ finally {
             }, { once: true }))
           }
           const read = ++fixture.reads
+          if (path.startsWith('/api/groups/ddd') && read > 1)
+            return new Response(null, { status: 403 })
+          const host = path.startsWith('/api/groups/eee')
+          const tracking = path.startsWith('/api/groups/ddd')
           if (read === 2)
             await new Promise(resolve => { fixture.release = resolve })
           const status = read === 2 ? 'refunded' : 'paid'
           return Response.json({ data: {
-            businessName: 'River Cafe', businessSlug: 'river', status: 'cancelled', fulfilment: 'pickup',
+            businessName: 'River Cafe', businessSlug: 'river', status: host ? 'locked' : tracking ? 'ordered' : 'cancelled', fulfilment: 'pickup',
+            isHost: host || tracking, trackingToken: tracking ? 'fixture-tracking' : null,
             share: { uuid: '12345678', status, amountCents: 859, currency: 'eur' },
             items: [], diners: [{ name: 'Alex', status, mine: true }],
             receipt: { reference: '12345678', refundedCents: read === 2 ? 859 : 0 },
@@ -133,6 +140,23 @@ finally {
         }
       })()`,
     })
+    const cleared = async () => {
+      await waitFor(() => cdp.evaluate('Boolean(document.querySelector("main [role=alert] button"))'), 9000)
+      assert.ok(await cdp.evaluate(`!document.querySelector('[data-group-bill], [data-share-receipt], [data-place-group], a[href*="fixture-tracking"]')
+        && !document.body.innerText.includes('River Cafe') && !document.body.innerText.includes('Alex')`), 'A denied group request removes the private bill and its actions')
+    }
+    await cdp.send('Page.navigate', { url: origin + '/payment/group?group=' + 'd'.repeat(32) })
+    await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('a[href*="fixture-tracking"]'))`), 12_000)
+    await cleared()
+    assert.equal(await cdp.evaluate('window.groupReceipt.writes'), 0)
+
+    await cdp.send('Page.navigate', { url: origin + '/payment/group?group=' + 'e'.repeat(32) })
+    await waitFor(() => cdp.evaluate('Boolean(document.querySelector("[data-place-group]"))'), 12_000)
+    await click(cdp, '[data-place-group]')
+    await cleared()
+    assert.equal(await cdp.evaluate('window.groupReceipt.writes'), 1)
+    assert.equal(await cdp.evaluate('window.groupReceipt.reads'), 1, 'Access denial stops automatic refresh')
+
     await cdp.send('Page.navigate', { url: origin + '/payment/group?group=' + 'b'.repeat(32) })
     const receipt = () => cdp.evaluate<string>(`document.querySelector('[data-share-receipt]')?.innerText || ''`)
     await waitFor(async () => (await receipt()).includes('Paid'), 12_000)
@@ -142,6 +166,7 @@ finally {
     await cdp.evaluate('window.groupReceipt.release()')
     await waitFor(async () => (await receipt()).includes('Refunded'), 5000)
     assert.ok((await receipt()).includes('12345678'))
+    assert.ok(await cdp.evaluate(`Boolean(document.querySelector('[role=status][aria-atomic=true] [data-share-receipt]'))`))
     await Bun.sleep(5500)
     assert.equal(await cdp.evaluate('window.groupReceipt.reads'), 2, 'A fully refunded group stops polling')
     assert.equal(await cdp.evaluate('window.groupReceipt.writes'), 0)
