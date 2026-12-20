@@ -90,6 +90,13 @@ async function load(offset = 0) {
   }
 }
 
+/** The next page of questions, when the server said there is one. */
+function loadMore(): void {
+  const offset = nextOffset()
+  if (offset !== null)
+    void load(offset)
+}
+
 async function whoAmI() {
   const account = await me()
   signedIn.set(Boolean(account?.user))
@@ -284,6 +291,6 @@ void load()
       </li>
     </ul>
 
-    <button :if="nextOffset() !== null" x-cloak type="button" class="mt-5 storefront-secondary" :disabled="loading()" @click="load(nextOffset())">{{ strShowMore }}</button>
+    <button :if="nextOffset() !== null" x-cloak type="button" class="mt-5 storefront-secondary" :disabled="loading()" @click="loadMore()">{{ strShowMore }}</button>
   </section>
 </template>
