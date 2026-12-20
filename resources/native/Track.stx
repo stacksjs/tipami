@@ -971,7 +971,18 @@ const photoSending = state(false)
 const photoError = state('')
 const localPhotos = state<Record<string, string>>({})
 const instructionPhotos = derived(() => ((handoff()?.photos?.instruction ?? []) as InstructionPhoto[]))
-const canAddPhotos = derived(() => Boolean(delivery()?.editable) && typeof craft.files?.pickImage === 'function' && instructionPhotos().length < 3)
+const PHOTOS_PER_KIND = 3
+const canAddPhotos = derived(() => Boolean(delivery()?.editable) && typeof craft.files?.pickImage === 'function' && instructionPhotos().length < PHOTOS_PER_KIND)
+
+/**
+ * Why a photo was refused, in the reader's language: the server names it
+ * with a `code` (a key under `order_photos.`), and its own sentence is never
+ * shown, so the app does not depend on the language a request carried.
+ */
+function photoRefusal(body: { code?: unknown } | null | undefined, fallback: string): string {
+  const code = typeof body?.code === 'string' && /^[a-z_]{1,40}$/.test(body.code) ? body.code : ''
+  return code && copy.te(`order_photos.${code}`) ? copy.t(`order_photos.${code}`, { count: PHOTOS_PER_KIND }) : copy.t(fallback)
+}
 
 function photosPath(view: TrackingView, suffix = ''): string {
   return `/api/orders/track/${encodeURIComponent(view.code)}/photos${suffix}`
@@ -995,7 +1006,7 @@ async function addPhoto(source: 'camera' | 'library') {
     if (tracking !== view)
       return
     if (!res.ok || !res.body?.data?.id) {
-      photoError.set(String(res.body?.message || copy.t('order_photos.failed')))
+      photoError.set(photoRefusal(res.body, 'order_photos.failed'))
       return
     }
     localPhotos.set({ ...localPhotos(), [res.body.data.id]: file.path })
@@ -1025,7 +1036,7 @@ async function removePhoto(id: string) {
     if (res.ok)
       refreshTracking()
     else
-      photoError.set(String(res.body?.message || copy.t('order_photos.remove_failed')))
+      photoError.set(photoRefusal(res.body, 'order_photos.remove_failed'))
   }
   catch {
     if (tracking === view)

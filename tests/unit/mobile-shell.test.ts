@@ -8,6 +8,7 @@ import { loadMacosDesktop, validateMacosDesktop } from '@stacksjs/desktop-build'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen, status } from '@stacksjs/stx/native/testing'
 import desktop from '../../config/desktop'
+import de from '../../locales/de.yml'
 import mobile from '../../config/mobile'
 import site from '../../config/site'
 import { SESSION_SNAPSHOT, createNativeApi } from '../../resources/functions/native-api'
@@ -3775,6 +3776,52 @@ describe('live native order tracking', () => {
 
       screen.press(screen.byTestID('native-track-photo-remove-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')!)
       await screen.waitFor(() => removed.length === 1 && !screen.byTestID('native-track-photo-remove-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), 'the photo is taken back')
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
+  test('a refused photo is explained in the reader\'s language from its code, never the server\'s sentence', async () => {
+    let refusal: { code?: string, message: string } = { code: 'too_large', message: 'Server sentence in English.' }
+    const screen = mountNativeScreen(await trackingScreen(), 'Track', {
+      appURL: origin,
+      apiBase: origin,
+      params: { code: firstCode },
+      snapshots: { 'tipami-language': 'de' },
+      sessionTokenKey: `tipami.session:${origin}`,
+      secureStorage: { [`tipami.session:${origin}`]: 'photo-buyer-fixture', 'tipami.visitor': 'nativetrackingfixture' },
+      capabilities: ['files'],
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get')
+          return screen.secureStorage[String(args[0])] ?? null
+        if (module === 'Files' && method === 'pickImage')
+          return { path: '/tmp/door.jpg', name: 'door.jpg', type: 'image/jpeg', size: 2048, source: (args[0] as any).source }
+      },
+      api(path, request) {
+        if (path.endsWith('/issues'))
+          return { data: [], canReport: false, reportableItems: [] }
+        if (path.endsWith('/photos') && request?.method === 'POST')
+          return status(413, refusal)
+        return { data: {
+          status: 'PROCESSING', orderType: 'DELIVERY', currency: 'usd', business: { name: 'Fixture Kitchen' },
+          deliveryAddress: '1 Fixture St', delivery: { dropoffOption: 'door', instructions: '', phone: '', editable: true },
+          handoff: { photos: { instruction: [], dish: [], dropoff: null } }, items: [], totalCents: 1800,
+        } }
+      },
+    })
+    try {
+      await screen.waitFor(() => Boolean(screen.byTestID('native-track-photo-camera')), 'photos for the courier are offered')
+      await screen.settle()
+      screen.press(screen.byTestID('native-track-photo-camera')!)
+      await screen.waitFor(() => screen.texts().some(text => text.includes('10 MB')), 'the refusal is explained')
+      expect(screen.texts()).toContain(de.order_photos.too_large)
+      expect(screen.texts()).not.toContain('Server sentence in English.')
+
+      refusal = { message: 'Another English sentence.' }
+      screen.press(screen.byTestID('native-track-photo-camera')!)
+      await screen.waitFor(() => screen.texts().includes(de.order_photos.failed), 'an unknown refusal falls back to the general message')
+      expect(screen.texts()).not.toContain('Another English sentence.')
     }
     finally {
       screen.unmount()

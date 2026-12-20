@@ -3684,3 +3684,11 @@ courier_ping:
   invalid_time: "Diese Position braucht eine gültige Aufnahmezeit."
   off_shift: "Du bist nicht im Dienst, deshalb wird deine Position nicht gespeichert."
   clock_ahead: "Die Uhr dieses Telefons geht gegenüber dem Server vor, deshalb wurde die Position nicht gespeichert."
+  empty_batch: "Es gab keine Positionen zum Speichern."
+  batch_too_large: "Sende höchstens {count} Positionen auf einmal."
+
+order_activity:
+  no_order: "Keine Bestellung mit diesem Tracking-Code."
+  not_buyer: "Nur wer diese Bestellung aufgegeben hat, kann sie auf dem Sperrbildschirm verfolgen."
+  ended: "Diese Bestellung ist abgeschlossen."
+  not_a_token: "Das ist kein Live-Activity-Token."

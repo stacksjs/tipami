@@ -3684,3 +3684,11 @@ courier_ping:
   invalid_time: "Die positie heeft een geldig opnametijdstip nodig."
   off_shift: "Je bent niet in dienst, dus je positie wordt niet opgeslagen."
   clock_ahead: "De klok van deze telefoon loopt voor op die van de server, dus de positie is niet opgeslagen."
+  empty_batch: "Er waren geen posities om op te slaan."
+  batch_too_large: "Stuur maximaal {count} posities tegelijk."
+
+order_activity:
+  no_order: "Geen bestelling met die trackingcode."
+  not_buyer: "Alleen wie deze bestelling heeft geplaatst, kan haar op het vergrendelscherm volgen."
+  ended: "Die bestelling is afgerond."
+  not_a_token: "Dat is geen Live Activity-token."

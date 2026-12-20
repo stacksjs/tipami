@@ -43,7 +43,12 @@ export interface PhotoRef {
   kind: PhotoKind
 }
 
-export type PhotoAnswer<T = PhotoRef> = { ok: true, data: T } | { ok: false, status: 403 | 404 | 409 | 413 | 415 | 422, reason: string }
+/**
+ * `code` names the refusal (the key under `order_photos.` in locales/), so an
+ * app can say it in the reader's language itself; `reason` is that sentence
+ * in the request's language, for the web.
+ */
+export type PhotoAnswer<T = PhotoRef> = { ok: true, data: T } | { ok: false, status: 403 | 404 | 409 | 413 | 415 | 422, code: string, reason: string }
 
 /** What an upload may weigh before it is looked at. Phone cameras write three to six megabytes. */
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024
@@ -75,8 +80,8 @@ export interface PreparedPhoto {
 }
 
 export class PhotoRefused extends Error {
-  constructor(readonly status: 413 | 415 | 422, message: string) {
-    super(message)
+  constructor(readonly status: 413 | 415 | 422, readonly code: string) {
+    super(t(`order_photos.${code}`))
   }
 }
 
@@ -86,13 +91,13 @@ export class PhotoRefused extends Error {
  */
 export async function preparePhoto(input: Uint8Array): Promise<PreparedPhoto> {
   if (input.length === 0)
-    throw new PhotoRefused(422, t('order_photos.missing'))
+    throw new PhotoRefused(422, 'missing')
   if (input.length > PHOTO_MAX_BYTES)
-    throw new PhotoRefused(413, t('order_photos.too_large'))
+    throw new PhotoRefused(413, 'too_large')
 
   const type = sniffImage(input)
   if (!type)
-    throw new PhotoRefused(415, t('order_photos.not_an_image'))
+    throw new PhotoRefused(415, 'not_an_image')
 
   try {
     const cleaned = await sanitizeImage(input, {
@@ -105,7 +110,7 @@ export async function preparePhoto(input: Uint8Array): Promise<PreparedPhoto> {
     return { bytes: cleaned.bytes, width: cleaned.width, height: cleaned.height, mime: 'image/jpeg' }
   }
   catch {
-    throw new PhotoRefused(415, type === 'heic' ? t('order_photos.heic_unreadable') : t('order_photos.unreadable'))
+    throw new PhotoRefused(415, type === 'heic' ? 'heic_unreadable' : 'unreadable')
   }
 }
 
@@ -187,21 +192,21 @@ async function deliveryStillOpen(order: BuyerOrder): Promise<boolean> {
 export async function addBuyerPhoto(token: string, buyer: Buyer, kind: unknown, input: Uint8Array | null): Promise<PhotoAnswer> {
   const order = await buyerOrder(token, buyer)
   if (!order)
-    return { ok: false, status: 404, reason: t('order_photos.no_order') }
+    return { ok: false, status: 404, code: 'no_order', reason: t('order_photos.no_order') }
   if (kind !== 'instruction' && kind !== 'dish')
-    return { ok: false, status: 422, reason: t('order_photos.kind') }
+    return { ok: false, status: 422, code: 'kind', reason: t('order_photos.kind') }
   if (!input)
-    return { ok: false, status: 422, reason: t('order_photos.missing') }
+    return { ok: false, status: 422, code: 'missing', reason: t('order_photos.missing') }
 
   if (kind === 'instruction' && !await deliveryStillOpen(order))
-    return { ok: false, status: 409, reason: t('order_photos.instructions_closed') }
+    return { ok: false, status: 409, code: 'instructions_closed', reason: t('order_photos.instructions_closed') }
   if (kind === 'dish' && order.status !== 'DELIVERED')
-    return { ok: false, status: 409, reason: t('order_photos.dish_too_early') }
+    return { ok: false, status: 409, code: 'dish_too_early', reason: t('order_photos.dish_too_early') }
 
   const held = await db.selectFrom('order_photos').where('order_id', '=', Number(order.id)).where('kind', '=', kind)
     .select(['id']).execute() as unknown[]
   if (held.length >= PHOTOS_PER_KIND)
-    return { ok: false, status: 409, reason: t('order_photos.too_many', { count: PHOTOS_PER_KIND }) }
+    return { ok: false, status: 409, code: 'too_many', reason: t('order_photos.too_many', { count: PHOTOS_PER_KIND }) }
 
   try {
     const stored = await storeOrderPhoto(Number(order.id), kind, 'buyer', input)
@@ -210,7 +215,7 @@ export async function addBuyerPhoto(token: string, buyer: Buyer, kind: unknown, 
   }
   catch (error) {
     if (error instanceof PhotoRefused)
-      return { ok: false, status: error.status, reason: error.message }
+      return { ok: false, status: error.status, code: error.code, reason: error.message }
     throw error
   }
 }
@@ -219,15 +224,15 @@ export async function addBuyerPhoto(token: string, buyer: Buyer, kind: unknown, 
 export async function removeBuyerPhoto(token: string, buyer: Buyer, uuid: string): Promise<PhotoAnswer<{ id: string }>> {
   const order = await buyerOrder(token, buyer)
   if (!order)
-    return { ok: false, status: 404, reason: t('order_photos.no_order') }
+    return { ok: false, status: 404, code: 'no_order', reason: t('order_photos.no_order') }
 
   const row = await db.selectFrom('order_photos').where('uuid', '=', uuid).where('order_id', '=', Number(order.id))
     .where('uploader', '=', 'buyer').select(['id', 'path', 'kind']).executeTakeFirst() as { id: number, path: string, kind: string } | undefined
   if (!row)
-    return { ok: false, status: 404, reason: t('order_photos.no_photo') }
+    return { ok: false, status: 404, code: 'no_photo', reason: t('order_photos.no_photo') }
   // A picture already shown under a published review is part of that review.
   if (row.kind === 'dish' && await reviewIsPublished(Number(order.id)))
-    return { ok: false, status: 409, reason: t('order_photos.in_review') }
+    return { ok: false, status: 409, code: 'in_review', reason: t('order_photos.in_review') }
 
   await discard(row)
   await publishTrackingChange(Number(order.id))
@@ -243,9 +248,9 @@ export async function removeBuyerPhoto(token: string, buyer: Buyer, uuid: string
 export async function addDropoffPhoto(courierId: number, stopId: number, input: Uint8Array | null): Promise<PhotoAnswer> {
   const [current] = await openCourierStops(courierId)
   if (!current || Number(current.id) !== stopId || current.type !== 'dropoff' || current.order_id == null)
-    return { ok: false, status: 404, reason: t('order_photos.no_stop') }
+    return { ok: false, status: 404, code: 'no_stop', reason: t('order_photos.no_stop') }
   if (!input)
-    return { ok: false, status: 422, reason: t('order_photos.missing') }
+    return { ok: false, status: 422, code: 'missing', reason: t('order_photos.missing') }
 
   const orderId = Number(current.order_id)
   try {
@@ -260,7 +265,7 @@ export async function addDropoffPhoto(courierId: number, stopId: number, input: 
   }
   catch (error) {
     if (error instanceof PhotoRefused)
-      return { ok: false, status: error.status, reason: error.message }
+      return { ok: false, status: error.status, code: error.code, reason: error.message }
     throw error
   }
 }
@@ -343,14 +348,14 @@ export async function photosForBuyer(order: { id: unknown, customer_id: unknown,
 export async function setGuidePhoto(token: string, buyer: Buyer, save: unknown): Promise<PhotoAnswer<{ saved: boolean }>> {
   const order = await buyerOrder(token, buyer)
   if (!order)
-    return { ok: false, status: 404, reason: t('order_photos.no_order') }
+    return { ok: false, status: 404, code: 'no_order', reason: t('order_photos.no_order') }
 
   const full = await db.selectFrom('orders').where('id', '=', Number(order.id))
     .select(['id', 'customer_id', 'delivery_latitude', 'delivery_longitude']).executeTakeFirst() as Record<string, unknown>
   const photos = await photosForBuyer(full as never)
   const address = await savedAddressFor(full as never)
   if (!photos.dropoff || !address)
-    return { ok: false, status: 409, reason: t('order_photos.no_guide') }
+    return { ok: false, status: 409, code: 'no_guide', reason: t('order_photos.no_guide') }
 
   const keep = save === true
   // Unticking only clears the guide when it is this photograph: a newer one,

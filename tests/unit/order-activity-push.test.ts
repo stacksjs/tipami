@@ -388,6 +388,16 @@ describe('telling the lock screen where the order is', () => {
   })
 })
 
+describe('refusing a token', () => {
+  test('a refusal is named by a code, with the sentence in the request\'s language', async () => {
+    const { code } = await order()
+    const refused = await post(`/orders/track/${code}/activity`, { pushToken: 'not hex', locale: 'de' })
+    expect(refused).toMatchObject({ status: 422, body: { code: 'not_a_token' } })
+    expect(typeof refused.body.message).toBe('string')
+    expect(await post('/orders/track/000000000000000000000000/activity', { pushToken: phone })).toMatchObject({ status: 404, body: { code: 'no_order' } })
+  })
+})
+
 describe('signing out', () => {
   test('the phone ends its order activities and /logout forgets their tokens', async () => {
     const { orderId, code } = await order()

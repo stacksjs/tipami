@@ -408,7 +408,7 @@ route.post('/orders/track/{token}/activity', async (request: any) => {
 
   return result.ok
     ? Response.json({ data: { ok: true } }, { headers })
-    : Response.json({ message: result.reason }, { status: result.status, headers })
+    : Response.json({ message: t(`order_activity.${result.code}`), code: result.code }, { status: result.status, headers })
 }).rateLimit(15, 'minute')
 
 /**
@@ -480,7 +480,7 @@ route.post('/orders/track/{token}/photos', async (request: any) => {
 
   return result.ok
     ? Response.json({ data: result.data }, { status: 201, headers: privateOrderHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateOrderHeaders })
+    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateOrderHeaders })
 })
 
 route.delete('/orders/track/{token}/photos/{uuid}', async (request: any) => {
@@ -492,7 +492,7 @@ route.delete('/orders/track/{token}/photos/{uuid}', async (request: any) => {
 
   return result.ok
     ? Response.json({ data: result.data }, { headers: privateOrderHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateOrderHeaders })
+    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateOrderHeaders })
 })
 
 /** `POST /api/orders/track/{token}/guide-photo` - keep the courier's photograph to show the next courier the spot. */
@@ -502,7 +502,7 @@ route.post('/orders/track/{token}/guide-photo', async (request: any) => {
 
   return result.ok
     ? Response.json({ data: result.data }, { headers: privateOrderHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateOrderHeaders })
+    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateOrderHeaders })
 })
 
 /**
@@ -991,7 +991,7 @@ route.post('/courier/{id}/stops/{stopId}/photo', async (request: any) => {
 
   return result.ok
     ? Response.json({ data: result.data }, { status: 201, headers: privateOrderHeaders })
-    : Response.json({ message: result.reason }, { status: result.status, headers: privateOrderHeaders })
+    : Response.json({ message: result.reason, code: result.code }, { status: result.status, headers: privateOrderHeaders })
 })
 
 /** The courier's side of the thread with the buyer of an order they are carrying. */
@@ -2885,10 +2885,10 @@ route.post('/courier/{id}/pings', async (request: any) => {
   const positions = Array.isArray(body?.positions) ? body.positions : []
 
   if (positions.length === 0)
-    return response.json({ message: 'No positions in that batch.' }, 422)
+    return response.json({ message: t('courier_ping.empty_batch'), code: 'empty_batch' }, 422)
 
   if (positions.length > courierPingBatchLimit)
-    return response.json({ message: `Send up to ${courierPingBatchLimit} positions at a time.` }, 413)
+    return response.json({ message: t('courier_ping.batch_too_large', { count: courierPingBatchLimit }), code: 'batch_too_large', limit: courierPingBatchLimit }, 413)
 
   const result = await recordBatch(id, positions)
 

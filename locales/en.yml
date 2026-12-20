@@ -3686,3 +3686,11 @@ courier_ping:
   invalid_time: "That position needs a valid recording time."
   off_shift: "You are off shift, so your position is not recorded."
   clock_ahead: "This phone's clock is ahead of the server's, so the position was not saved."
+  empty_batch: "There were no positions to save."
+  batch_too_large: "Send up to {count} positions at a time."
+
+order_activity:
+  no_order: "No order with that tracking code."
+  not_buyer: "Only the buyer who placed this order can follow it on the lock screen."
+  ended: "That order has ended."
+  not_a_token: "That is not a Live Activity token."

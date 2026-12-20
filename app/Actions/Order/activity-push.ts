@@ -98,34 +98,37 @@ function sayIn(locale: string): (key: string, english: string) => string {
  * token already known is kept and brought up to date, since the app sends it
  * again on every visit, and an order that has ended keeps none.
  */
+/** Why a Live Activity token was not kept: the key under `order_activity.` in locales/. */
+export type ActivityRefusal = 'no_order' | 'not_buyer' | 'ended' | 'not_a_token'
+
 export async function registerActivityToken(
   trackingToken: string,
   body: any,
   buyer?: { visitorToken: unknown, userId: number | null },
-): Promise<{ ok: true } | { ok: false, status: number, reason: string }> {
+): Promise<{ ok: true } | { ok: false, status: number, code: ActivityRefusal }> {
   const order = /^[a-f0-9]{24}$/.test(trackingToken)
     ? await db.selectFrom('orders').where('tracking_token', '=', trackingToken).select(['id', 'status', 'customer_id']).executeTakeFirst() as { id: number, status: string, customer_id?: number | null } | undefined
     : undefined
   if (!order)
-    return { ok: false, status: 404, reason: 'No order with that tracking code.' }
+    return { ok: false, status: 404, code: 'no_order' }
 
   if (buyer && order.customer_id != null) {
     const buyerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
     if (!buyerIds.includes(Number(order.customer_id)))
-      return { ok: false, status: 403, reason: 'Only the buyer who placed this order can attach a Live Activity.' }
+      return { ok: false, status: 403, code: 'not_buyer' }
   }
 
   const orderId = Number(order.id)
   if (!LIVE_STATUSES.includes(String(order.status))) {
     await forgetActivityTokens(orderId)
-    return { ok: false, status: 409, reason: 'That order has ended.' }
+    return { ok: false, status: 409, code: 'ended' }
   }
 
   // `pushToken`, not `token`: the route's own `{token}` is the tracking code,
   // and the router folds path parameters into the body it hands over.
   const token = typeof body?.pushToken === 'string' ? body.pushToken.trim().toLowerCase() : ''
   if (!TOKEN.test(token) || token.length % 2 !== 0)
-    return { ok: false, status: 422, reason: 'That is not a Live Activity token.' }
+    return { ok: false, status: 422, code: 'not_a_token' }
 
   const locale = localeOf(body?.locale)
   const known = await db.selectFrom('order_activity_tokens')

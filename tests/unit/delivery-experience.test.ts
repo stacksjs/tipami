@@ -218,15 +218,15 @@ describe('a photograph before it is kept', () => {
   test('is refused when it is not a picture, cannot be read, or is far too large', async () => {
     const refusal = async (bytes: Uint8Array) => await preparePhoto(bytes).then(() => null, error => error)
 
-    expect(await refusal(new TextEncoder().encode('<script>alert(1)</script> padded out'))).toMatchObject({ status: 415 })
+    expect(await refusal(new TextEncoder().encode('<script>alert(1)</script> padded out'))).toMatchObject({ status: 415, code: 'not_an_image' })
     // HEIC by its first bytes, and nothing a decoder can open: refused, never stored as it came.
     const heic = await refusal(new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0, 1, 2, 3, 4]))
     expect(heic).toBeInstanceOf(PhotoRefused)
     expect(heic.status).toBe(415)
-    expect(await refusal(new Uint8Array(0))).toMatchObject({ status: 422 })
+    expect(await refusal(new Uint8Array(0))).toMatchObject({ status: 422, code: 'missing' })
     const huge = new Uint8Array(10 * 1024 * 1024 + 1)
     huge.set([0xFF, 0xD8, 0xFF])
-    expect(await refusal(huge)).toMatchObject({ status: 413 })
+    expect(await refusal(huge)).toMatchObject({ status: 413, code: 'too_large' })
   })
 })
 
@@ -271,7 +271,8 @@ describe('the buyer shows the courier the door', () => {
     expect((await upload(`${track}/photos`, image, buyer, 'dropoff')).status).toBe(422)
     expect((await upload(`${track}/photos`, image, buyer)).status).toBe(422)
     expect((await upload(`${track}/photos`, null, buyer, 'instruction')).status).toBe(422)
-    expect((await upload(`${track}/photos`, new TextEncoder().encode('not a picture, whatever the name says'), buyer, 'instruction', 'door.jpg')).status).toBe(415)
+    // Named by a code an app translates itself, beside the request-language sentence.
+    expect(await upload(`${track}/photos`, new TextEncoder().encode('not a picture, whatever the name says'), buyer, 'instruction', 'door.jpg')).toMatchObject({ status: 415, body: { code: 'not_an_image' } })
 
     const ids: string[] = []
     for (let count = 0; count < PHOTOS_PER_KIND; count++)
