@@ -169,8 +169,8 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         <div :if="orderTab() !== 'rescue'" class="overflow-hidden mt-6 divide-y rounded-[1.5rem]" :class="filteredOrders().length > 0 ? 'web-bg-paper-raised web-bordered-panel web-shadow-rest' : ''">
           <article :for="order in filteredOrders()" :key="order.id" x-cloak :data-buyer-order="order.id" class="p-5 sm:p-6 web-border-line">
             <div class="flex gap-4 items-start">
-              <a :href="placePath(order.businessSlug)" class="flex overflow-hidden items-center justify-center shrink-0 h-14 w-14 rounded-full cover" :data-blur="order.photoBlur" :data-hue="order.hue" :data-hue-end="order.hueEnd">
-                <i class="h-5 w-5 cover-mark" :class="order.iconClass"></i>
+              <a :href="placePath(order.businessSlug)" tabindex="-1" aria-hidden="true" class="flex overflow-hidden items-center justify-center shrink-0 h-14 w-14 rounded-full cover" :data-blur="order.photoBlur" :data-hue="order.hue" :data-hue-end="order.hueEnd">
+                <i class="h-5 w-5 cover-mark" :class="order.iconClass" aria-hidden="true"></i>
                 <img class="cover-photo" :src="order.photo" :srcset="order.photoSrcset" sizes="64px" alt="" loading="lazy" decoding="async" width="160" height="160">
               </a>
 
