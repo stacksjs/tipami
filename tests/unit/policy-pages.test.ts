@@ -57,3 +57,22 @@ test.each([
   expect(html).not.toContain('og:url')
   expect(html).toContain('<meta name="robots" content="noindex')
 })
+
+test('the shared head holds only head content, and the language strings ride in the body', async () => {
+  enterRequestScope(new Request('https://tipami.test/de/terms')).locale = 'de'
+  const filename = resolve(root, 'views', 'terms.stx')
+  const html = await processDirectives(await Bun.file(filename).text(), { __stx_inject_css: false }, filename, {
+    root,
+    partialsDir: resolve(root, 'partials'),
+    componentsDir: resolve(root, 'components'),
+    buildMode: 'compile',
+    cache: false,
+  }, new Set())
+
+  // A <div> or <i> in <head> ends the head where it stands: the parser moves
+  // everything after it, stylesheets included, into the body.
+  const head = html.slice(html.indexOf('<head'), html.indexOf('</head>'))
+  expect(head).not.toMatch(/<(div|span|i|p|section|a|button)\b/)
+  const body = html.slice(html.indexOf('</head>'))
+  expect(body).toMatch(/<div\s+id="tipami-i18n"\s+hidden\s+data-locale="de"/)
+})

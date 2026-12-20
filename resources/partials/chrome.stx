@@ -43,6 +43,7 @@ const chromeStrings = JSON.stringify({
 </script>
 
 <div class="storefront-chrome">
+@include('i18n-strings')
 <div hidden data-i18n-strings="{{ chromeStrings }}"></div>
 <div :if="navigating()" class="tipami-route-progress" aria-hidden="true"><span class="tipami-route-progress-bar"></span></div>
 <header class="storefront-header">

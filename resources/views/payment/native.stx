@@ -14,6 +14,7 @@ const canonicalPath = '/payment/native'
     @include('head')
   </head>
   <body>
+    @include('i18n-strings')
     <main id="main-content" tabindex="-1" class="mx-auto pb-16 pt-10 px-4 sm:px-8 max-w-lg" data-stx-content>
       <img src="/images/logos/tipami.svg" alt="Tipami" width="36" height="36">
       <h1 class="mt-5 storefront-heading">{{ t('checkout.native_payment_title') }}</h1>

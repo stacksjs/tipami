@@ -151,5 +151,25 @@ export default {
     './storage/framework/defaults/resources/components/**/*.{stx,html}',
     './storage/framework/core/error-handling/src/views/**/*.{stx,html}',
   ],
+  /*
+   * Icons whose class is built at runtime from data (`'i-hugeicons-' + card.icon`,
+   * a business's cuisine, a tile's kind). No scanner can see those names, so
+   * they are listed here and generated for every page. This used to be a
+   * hidden <div> of <i> tags in the document <head>, where a div is invalid.
+   */
+  safelist: [
+    'restaurant-01', 'coffee-01', 'plant-01', 'bread-01', 'shopping-basket-01', 'drink',
+    'sushi-01', 'noodles', 'rice-bowl-01', 'pizza-01', 'hamburger-01', 'egg-fried',
+    'taco-01', 'fish-food', 'shellfish', 'steak', 'salad', 'organic-food',
+    'vegetarian-food', 'ice-cream-01', 'tea', 'croissant', 'carrot', 'apple-01',
+    'french-fries-01', 'cheese', 'user-circle', 'google', 'apple', 'github',
+    'facebook-01', 'bookmark-02', 'delivery-truck-01', 'star', 'money-bag-02', 'checkmark-circle-02',
+    'favourite', 'plus-sign', 'minus-sign', 'target-02', 'arrow-expand-01', 'cancel-01',
+    'maps-location-01', 'pot-01', 'tick-02', 'thumbs-up', 'arrow-down-01', 'money-03',
+    'time-04', 'sort-by-down-01', 'leaf-01', 'store-01', 'flash', 'mail-01',
+    'navigation-03', 'help-circle', 'clock-01', 'search-01', 'location-01', 'bicycle-01',
+    'home-01', 'dashboard-square-01', 'menu-01', 'shopping-bag-02', 'user-add-01', 'compass-01',
+    'package', 'discount-tag-01',
+  ].map(name => `i-hugeicons-${name}`),
   minify: process.env.NODE_ENV === 'production',
 } satisfies CssOptions & ThemeRoleOverrides

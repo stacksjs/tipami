@@ -15,6 +15,7 @@ const canonicalPath = '/payment/group'
     @include('head')
   </head>
   <body>
+    @include('i18n-strings')
     <main id="main-content" tabindex="-1" class="mx-auto pb-16 pt-8 px-4 sm:px-8 max-w-lg" data-stx-content>
       <div class="flex gap-3 items-center">
         <img src="/images/logos/tipami.svg" alt="Tipami" width="36" height="36">
