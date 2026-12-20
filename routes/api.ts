@@ -1,10 +1,8 @@
 import { createCsrfCookie, csrfCookieToken } from '@stacksjs/defaults/app/Middleware/Csrf.ts'
 import { response, route } from '@stacksjs/router'
-import { businessRefBySlug } from '../app/Actions/Business/search'
 import { stripeMode } from '../app/Actions/Payment/stripe-mode'
 import { accountState } from '../app/Actions/Account/session'
 import { linkVisitorToUser } from '../app/Actions/Visitor/identity'
-import { canActOnBusiness } from '../app/Actions/Account/access'
 import { meState } from '../app/Actions/Account/surfaces'
 import { currentLocale, t } from '../app/Actions/Locale/translate'
 import { storefrontOrigin } from '../app/Actions/Request/context'
@@ -15,10 +13,8 @@ import { changeBilledMembership } from '../app/Actions/Csa/billing-state'
 import { join, membershipsFor, plansFor, setMembershipState, updateMembershipAddress } from '../app/Actions/Csa/membership'
 import { favoritesFor, toggleFavorite } from '../app/Actions/Favorite/favorites'
 import { subscribe } from '../app/Actions/Subscriber/subscribe'
-import { pendingRatePath } from '../app/Actions/Review/order-rating'
-import { hasReviewed, respondToReview, reviewsFor, statsFor, submitReview, voteOnReview } from '../app/Actions/Review/write'
 import { signedInUserId, viewerOf, visitorOf } from '../app/Actions/Request/identity'
-import { privateNoStore, refuse } from '../app/Actions/Request/replies'
+import { privateNoStore } from '../app/Actions/Request/replies'
 import { registerPlatformExtensionRoutes } from './platform-extensions'
 
 /**
@@ -41,105 +37,6 @@ route.get('/csrf', async (request: Request) => {
       'Set-Cookie': secure ? `${cookie}; Secure` : cookie,
     },
   })
-})
-
-/**
- * `GET /api/businesses/{slug}/reviews?page=&sort=&q=`
- *
- * One page of reviews (`reviews`, and `pagination` as the canonical simple
- * paginator without its rows), the rating chart, and what this reader may do.
- */
-route.get('/businesses/{slug}/reviews', async (request: any) => {
-  const place = await businessRefBySlug(String(request?.getParam?.('slug') ?? ''))
-
-  if (!place)
-    return response.json({ message: 'That business is not listed.' }, 404)
-
-  const businessId = place.id
-  const userId = await signedInUserId(request)
-  const url = new URL(request.url)
-  const visitor = visitorOf(request)
-
-  const [page, stats, wroteOne] = await Promise.all([
-    reviewsFor(businessId, visitor, userId, {
-      page: url.searchParams.get('page'),
-      sort: url.searchParams.get('sort'),
-      query: url.searchParams.get('q'),
-    }),
-    statsFor(businessId),
-    hasReviewed(businessId, visitor, userId),
-  ])
-  const { data: reviews, ...pagination } = page
-
-  // Only the invented partners can be reviewed. The client asks rather than
-  // assumes, so the composer is never rendered where it would be refused.
-  const canReview = place.isPartner
-  // Somebody with a delivered order here rates that order, which is the same
-  // review with its proof attached, in place of composing a bare one.
-  const ratePath = canReview ? await pendingRatePath(businessId, { visitorToken: visitor, userId }) : null
-
-  return Response.json({ data: { reviews, pagination, stats, canReview, ratePath, wroteOne } }, { headers: { 'Cache-Control': 'private, no-store' } })
-})
-
-/**
- * `POST /api/businesses/{slug}/reviews`
- *
- * Published at once only with a delivered or completed order from here behind
- * it; otherwise held for a moderator (`held: true`). A browser token is free
- * to mint, so writing is also paced per address.
- */
-route.post('/businesses/{slug}/reviews', async (request: any) => {
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-
-  const result = await submitReview({
-    businessSlug: String(request?.getParam?.('slug') ?? ''),
-    visitorToken: visitorOf(request),
-    userId: await signedInUserId(request),
-    authorName: String(body?.authorName ?? 'Guest'),
-    rating: Number(body?.rating ?? 0),
-    title: String(body?.title ?? ''),
-    body: String(body?.body ?? ''),
-    dishes: String(body?.dishes ?? ''),
-    visitedAt: body?.visitedAt ? String(body.visitedAt) : undefined,
-  })
-
-  if (!result.ok)
-    return response.json({ message: result.reason }, 422)
-
-  return response.json({ data: { reviewId: result.reviewId, verified: result.verified, held: result.held === true } })
-}).rateLimit(10, 'hour')
-
-/** `POST /api/reviews/{id}/helpful` */
-route.post('/reviews/{id}/helpful', async (request: any) => {
-  const result = await voteOnReview(Number(request?.getParam?.('id') ?? 0), visitorOf(request), true, await signedInUserId(request))
-
-  if (!result.ok)
-    return response.json({ message: result.reason }, 422)
-
-  return response.json({ data: { voted: result.voted, helpfulCount: result.helpfulCount } })
-}).rateLimit(30, 'minute')
-
-/** `POST /api/reviews/{id}/respond` */
-route.post('/reviews/{id}/respond', async (request: any) => {
-  const viewer = await viewerOf(request)
-  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const slug = String(body?.businessSlug ?? '')
-
-  // A public reply speaks for the business, so it is the owner's or a manager's, not staff's.
-  if (!viewer || !await canActOnBusiness(viewer, slug, 'business.manage'))
-    return refuse(viewer)
-
-  const result = await respondToReview(
-    Number(request?.getParam?.('id') ?? 0),
-    slug,
-    String(body?.text ?? ''),
-    viewer,
-  )
-
-  if (!result.ok)
-    return response.json({ message: result.reason }, 422)
-
-  return response.json({ data: { ok: true } })
 })
 
 /** `GET /api/saved` and `POST /api/businesses/{slug}/save` */

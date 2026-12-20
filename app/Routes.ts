@@ -22,6 +22,7 @@ export default {
   'dine': { path: 'dine', prefix: 'api' },
   'courier': { path: 'courier', prefix: 'api' },
   'merchant': { path: 'merchant', prefix: 'api' },
+  'social': { path: 'social', prefix: 'api' },
   'admin': { path: 'admin', prefix: 'api' },
   web: 'web',
 } satisfies RouteRegistry
