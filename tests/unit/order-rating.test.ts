@@ -306,7 +306,7 @@ describe('a rating is the restaurant\'s review', () => {
     const order = await delivered()
     await rateOrder(order.token, buyer, { stars: 5, storeTags: ['well_packed', 'fresh'] })
 
-    const [review] = await reviewsFor(order.businessId, STRANGER) as any[]
+    const [review] = (await reviewsFor(order.businessId, STRANGER)).data
 
     expect(review).toMatchObject({ rating: 5, verified: true, body: '', tagLabels: ['Fresh ingredients', 'Well packed'] })
   })

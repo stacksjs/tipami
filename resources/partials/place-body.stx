@@ -925,19 +925,19 @@ function menuAnchor(name: string): string {
               <div class="h-24 rounded-2xl skeleton"></div>
             </div>
 
-            <p :if="!loadingReviews() && reviews().length === 0" class="mt-6 text-[15px] web-text-ink-soft">{{ t('place.no_reviews_yet') }}</p>
+            <p :if="!loadingReviews() && reviews().length === 0 && !reviewQuery().trim()" class="mt-6 text-[15px] web-text-ink-soft">{{ t('place.no_reviews_yet') }}</p>
 
             {{-- Sort and search, once there are enough reviews to need them. --}}
-            <div :if="reviews().length > 2" x-cloak class="reviews-tools">
+            <div :if="stats() && stats().count > 2" x-cloak class="reviews-tools">
               <label class="reviews-search">
                 <i class="h-4 w-4 i-hugeicons-search-01" aria-hidden="true"></i>
                 <span class="sr-only">{{ t('reviews_tools.search_label') }}</span>
-                <input type="search" placeholder="{{ t('reviews_tools.search_placeholder') }}" :value="reviewQuery()" @input="reviewQuery.set($event.target.value)">
+                <input type="search" placeholder="{{ t('reviews_tools.search_placeholder') }}" :value="reviewQuery()" @input="reviewQuery.set($event.target.value); searchReviews()">
               </label>
               <label class="discover-sort">
                 <i class="h-4 w-4 i-hugeicons-sort-by-down-01" aria-hidden="true"></i>
                 <span class="sr-only">{{ t('reviews_tools.sort_label') }}</span>
-                <select :value="reviewSort()" @change="reviewSort.set($event.target.value)" class="bg-none appearance-none [-webkit-appearance:none] [background:transparent]">
+                <select :value="reviewSort()" @change="reviewSort.set($event.target.value); loadReviews()" class="bg-none appearance-none [-webkit-appearance:none] [background:transparent]">
                   <option value="newest">{{ t('reviews_tools.sort_newest') }}</option>
                   <option value="highest">{{ t('reviews_tools.sort_highest') }}</option>
                   <option value="lowest">{{ t('reviews_tools.sort_lowest') }}</option>
@@ -946,7 +946,7 @@ function menuAnchor(name: string): string {
                 <i class="h-3.5 w-3.5 select-caret i-hugeicons-arrow-down-01" aria-hidden="true"></i>
               </label>
             </div>
-            <p :if="reviews().length > 0 && shownReviews().length === 0" x-cloak class="mt-5 text-[14px] web-text-ink-soft">{{ t('reviews_tools.no_match') }}</p>
+            <p :if="!loadingReviews() && reviewQuery().trim() && shownReviews().length === 0" x-cloak class="mt-5 text-[14px] web-text-ink-soft">{{ t('reviews_tools.no_match') }}</p>
 
             <div class="mt-6 space-y-4">
               <article :for="review in shownReviews()" x-cloak class="p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
@@ -1004,6 +1004,14 @@ function menuAnchor(name: string): string {
                   <ReportReview :if="!review.mine" :reviewId="review.id" />
                 </div>
               </article>
+            </div>
+
+            <div :if="reviewPage().hasMore || reviewPage().error" x-cloak class="flex flex-col gap-3 items-start mt-6">
+              <button type="button" :if="reviewPage().hasMore" @click="loadMoreReviews()" :disabled="reviewPage().loadingMore" :aria-busy="reviewPage().loadingMore" class="storefront-cta-small storefront-secondary">
+                <i class="h-4 w-4 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
+                <span>{{ t('reviews_tools.show_more') }}</span>
+              </button>
+              <p :if="reviewPage().error" role="alert" class="text-[13px] web-text-accent">{{ reviewPage().error }}</p>
             </div>
 
             {{-- Only the invented partners can be reviewed. A real place listed

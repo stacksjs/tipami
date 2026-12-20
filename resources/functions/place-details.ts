@@ -123,10 +123,11 @@ export type ReviewComposerState = 'closed' | 'reviewed' | 'rate_order' | 'compos
  * order from here waiting to be rated is rated instead, since that is the same
  * review with the proof attached; anyone else gets the composer.
  */
-export function reviewComposerState(input: { canReview: boolean, ratePath?: string | null, reviews: Array<{ mine?: boolean }> }): ReviewComposerState {
+export function reviewComposerState(input: { canReview: boolean, ratePath?: string | null, reviews: Array<{ mine?: boolean }>, wroteOne?: boolean }): ReviewComposerState {
   if (!input.canReview)
     return 'closed'
-  if (input.reviews.some(review => review.mine))
+  // The reader's own review may sit on a page not loaded yet; the server says whether there is one.
+  if (input.wroteOne || input.reviews.some(review => review.mine))
     return 'reviewed'
   if (input.ratePath)
     return 'rate_order'

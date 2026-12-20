@@ -194,12 +194,26 @@ export async function ensureProfile(userId: number): Promise<ProfileRow | null> 
   return null
 }
 
-/** Handles for a set of accounts, creating the ones that are missing. Private profiles are left out. */
+/**
+ * Handles for a set of accounts, creating the ones that are missing. Private
+ * profiles are left out. One query reads the profiles that exist; only an
+ * account that has never had one costs more, once.
+ */
 export async function publicHandles(userIds: number[]): Promise<Map<number, string>> {
-  const wanted = [...new Set(userIds.filter(Boolean))]
+  const wanted = [...new Set(userIds.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))]
   const handles = new Map<number, string>()
+  if (wanted.length === 0)
+    return handles
 
-  for (const userId of wanted) {
+  const existing = await rows(`SELECT user_id, handle, is_public FROM profiles WHERE user_id IN (${wanted.map(() => '?').join(',')})`, wanted)
+  const found = new Set<number>()
+  for (const row of existing) {
+    found.add(Number(row.user_id))
+    if (Number(row.is_public) === 1)
+      handles.set(Number(row.user_id), String(row.handle))
+  }
+
+  for (const userId of wanted.filter(id => !found.has(id))) {
     const profile = await ensureProfile(userId)
     if (profile?.isPublic)
       handles.set(userId, profile.handle)

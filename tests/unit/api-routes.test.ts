@@ -4776,6 +4776,48 @@ describe('the open endpoints stay open', () => {
     expect(body.data.stats.distribution.length).toBe(5)
   })
 
+  test('a place\'s reviews come a page at a time, sorted and searched by the server', async () => {
+    const { businessId } = seedShop()
+    const writer = 'reviewpagesreaderfixture1'
+    // The reader's own review is the oldest, so it is on the last page.
+    await post('/businesses/a-shop/reviews', { rating: 2, authorName: 'Pat Reader', body: 'Slow service but the soup was hot and good.' }, { 'x-visitor': writer })
+    const customers = database.seed('customers', Array.from({ length: 22 }, (_, index) => ({
+      uuid: crypto.randomUUID(), name: index === 7 ? 'Morgan Diner' : `Guest ${index}`, email: `review-page-${index}@example.invalid`,
+      phone: '', total_spent: 0, last_order: '', status: 'Active', avatar: '',
+    })))
+    database.seed('business_reviews', customers.map((customerId, index) => ({
+      uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, rating: (index % 5) + 1,
+      title: index === 3 ? 'Crisp dumplings' : `Visit ${index}`, body: 'An ordinary review of an ordinary lunch here.',
+      dishes: '', owner_response: '', helpful_count: index === 11 ? 9 : 0, is_published: 1,
+    })))
+
+    const path = '/businesses/a-shop/reviews'
+    const first = await get(path, { 'x-visitor': writer })
+    expect(first.status).toBe(200)
+    expect(first.body.data.reviews).toHaveLength(10)
+    expect(first.body.data.pagination).toMatchObject({ current_page: 1, per_page: 10, has_more_pages: true })
+    expect(first.body.data.stats.count).toBe(23)
+    // Whether the reader has written one does not depend on the page it is on.
+    expect(first.body.data.wroteOne).toBe(true)
+    expect(first.body.data.reviews.some((review: { mine: boolean }) => review.mine)).toBe(false)
+
+    const last = await get(`${path}?page=3`, { 'x-visitor': writer })
+    expect(last.body.data.reviews).toHaveLength(3)
+    expect(last.body.data.pagination.has_more_pages).toBe(false)
+    expect(last.body.data.reviews.at(-1)).toMatchObject({ mine: true, authorName: 'Pat Reader' })
+    const ids = [first, await get(`${path}?page=2`), last].flatMap(page => page.body.data.reviews.map((review: { id: number }) => review.id))
+    expect(new Set(ids).size).toBe(23)
+
+    expect((await get(`${path}?sort=helpful`)).body.data.reviews[0].helpfulCount).toBe(9)
+    expect((await get(`${path}?sort=highest`)).body.data.reviews.slice(0, 4).map((review: { rating: number }) => review.rating)).toEqual([5, 5, 5, 5])
+    expect((await get(`${path}?sort=lowest`)).body.data.reviews[0].rating).toBe(1)
+    expect((await get(`${path}?q=dumpling`)).body.data.reviews.map((review: { title: string }) => review.title)).toEqual(['Crisp dumplings'])
+    expect((await get(`${path}?q=morgan`)).body.data.reviews.map((review: { authorName: string }) => review.authorName)).toEqual(['Morgan Diner'])
+    expect((await get(`${path}?q=${encodeURIComponent('100%_')}`)).body.data.reviews).toEqual([])
+    expect((await get(`${path}?page=9`)).body.data).toMatchObject({ reviews: [], pagination: { current_page: 9, has_more_pages: false } })
+    expect((await get(`${path}?page=nonsense&sort=nonsense`)).body.data.pagination.current_page).toBe(1)
+  })
+
   test('no public route hands out the seeded accounts', async () => {
     // The sign-in page used to list every seeded account beside their shared
     // password, served from here. That is a development convenience, and it

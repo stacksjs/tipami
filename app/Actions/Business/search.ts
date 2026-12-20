@@ -620,6 +620,20 @@ export interface DishSentimentBadge {
   badge: 'crowd_favorite' | 'most_ordered' | null
 }
 
+/**
+ * Just enough of a listed business to act on it: its id and whether it is one
+ * of the partners. For a route that needs the row, not the page - the page
+ * (`businessBySlug`) loads hours, menu, photos and dish stats.
+ */
+export async function businessRefBySlug(slug: string): Promise<{ id: number, slug: string, name: string, isPartner: boolean } | null> {
+  const row = await db.selectFrom('businesses')
+    .where('slug', '=', String(slug))
+    .where('deleted_at', 'is', null)
+    .select(['id', 'slug', 'name', 'is_partner'])
+    .executeTakeFirst() as { id: number, slug: string, name: string, is_partner: number | null } | undefined
+  return row ? { id: Number(row.id), slug: String(row.slug), name: String(row.name), isPartner: Number(row.is_partner) === 1 } : null
+}
+
 /** One business with everything its page needs. */
 export async function businessBySlug(slug: string, now = new Date(), locale?: string): Promise<{
   business: Record<string, unknown>
@@ -638,7 +652,6 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
   hours: OpeningInterval[]
   status: ReturnType<typeof openStatus>
   menu: Array<{ section: string, items: Array<Record<string, unknown>> }>
-  reviews: Array<Record<string, unknown>>
   diningProfile: ReturnType<typeof diningProfileFor>
 } | null> {
   const business = await db.selectFrom('businesses')
@@ -651,16 +664,14 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
     return null
 
   const businessId = Number(business.id)
-  const [hoursMap, market, products, rawReviews, photos, rawDishStats, marketplaceCfg] = await Promise.all([
+  // The reviews themselves are paged by `GET /businesses/{slug}/reviews`; the
+  // page needs only how many locals gave five stars.
+  const [hoursMap, market, products, fiveStarRows, photos, rawDishStats, marketplaceCfg] = await Promise.all([
     loadHours([businessId]),
     marketFor(business.market_id),
     menuProducts(businessId),
-    db.selectFrom('business_reviews')
-      .where('business_id', '=', businessId)
-      .where('is_published', '=', 1)
-      .orderBy('helpful_count', 'desc')
-      .selectAll()
-      .execute(),
+    db.unsafe('SELECT COUNT(*) AS total FROM business_reviews WHERE business_id = ? AND is_published = 1 AND rating >= 5', [businessId])
+      .execute() as unknown as Promise<Array<{ total?: number }>>,
     listBusinessPhotos(businessId),
     db.unsafe(`
       SELECT
@@ -684,33 +695,7 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
   const dishStatsRows = rawDishStats as unknown as Array<{ product_id: number, order_count: number, thumbs_up: number, thumbs_down: number }>
 
   const categories = rawCategories as Array<Record<string, unknown>>
-  const reviews = rawReviews as Array<Record<string, unknown>>
-
-  // Load uploaded review photos and timed menu availability concurrently.
-  const reviewIds = reviews.map(r => Number(r.id))
-  const reviewPhotosByReview = new Map<number, Array<{ id: number, uuid: string, url: string, alt: string }>>()
-  const [rPhotos, availability] = await Promise.all([
-    reviewIds.length > 0
-      ? db.selectFrom('review_photos')
-          .where('business_review_id', 'in', reviewIds)
-          .orderBy('position', 'asc')
-          .select(['id', 'uuid', 'business_review_id', 'url', 'alt'])
-          .execute() as unknown as Promise<Array<Record<string, unknown>>>
-      : Promise.resolve([]),
-    menuAvailability(businessId, localTime(now, market.timezone)),
-  ])
-  for (const rp of rPhotos) {
-    const rid = Number(rp.business_review_id)
-    const list = reviewPhotosByReview.get(rid) ?? []
-    list.push({ id: Number(rp.id), uuid: String(rp.uuid ?? ''), url: String(rp.url), alt: String(rp.alt ?? '') })
-    reviewPhotosByReview.set(rid, list)
-  }
-
-  const enrichedReviews = reviews.map(r => ({
-    ...r,
-    photos: reviewPhotosByReview.get(Number(r.id)) ?? [],
-  }))
-
+  const availability = await menuAvailability(businessId, localTime(now, market.timezone))
   const statsByProduct = new Map<number, { orderCount: number, thumbsUp: number, thumbsDown: number, approvalPercent: number | null }>()
   for (const row of dishStatsRows) {
     const up = Number(row.thumbs_up ?? 0)
@@ -798,7 +783,7 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
   const loyaltyProgram = marketplaceCfg.features.loyalty && features.loyaltyEnabled && targetStamps > 0 && (rewardCents > 0 || rewardPercent > 0)
     ? { targetStamps, rewardCents, rewardPercent, minOrderCents: Number(business.loyalty_min_order_cents ?? 0) }
     : null
-  const localFiveStarCount = reviews.filter(r => Number(r.rating ?? 0) >= 5).length
+  const localFiveStarCount = Number(fiveStarRows[0]?.total ?? 0)
   const localsRecommended = evaluateConfigurableLocalsSeal(
     localFiveStarCount,
     Number(business.rating_average ?? 0),
@@ -823,7 +808,6 @@ export async function businessBySlug(slug: string, now = new Date(), locale?: st
     hours,
     status,
     menu,
-    reviews: enrichedReviews,
     diningProfile: diningProfileFor(business, market.currency, locale),
   }
 }

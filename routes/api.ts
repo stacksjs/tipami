@@ -5,7 +5,7 @@ import { createCsrfCookie, csrfCookieToken } from '@stacksjs/defaults/app/Middle
 import { log } from '@stacksjs/logging'
 import { response, route } from '@stacksjs/router'
 import { toSvg } from 'ts-qr-codes'
-import { businessBySlug, searchBusinessPage } from '../app/Actions/Business/search'
+import { businessBySlug, businessRefBySlug, searchBusinessPage } from '../app/Actions/Business/search'
 import { mergedListingSlug } from '../app/Actions/Business/listing-redirect'
 import { menuAvailabilityEditor, saveMenuAvailability } from '../app/Actions/Merchant/menu-availability'
 import { menuFor } from '../app/Actions/Order/menu'
@@ -83,7 +83,7 @@ import { favoritesFor, toggleFavorite } from '../app/Actions/Favorite/favorites'
 import { subscribe } from '../app/Actions/Subscriber/subscribe'
 import { reviewPathFor } from '../app/Actions/Review/link'
 import { orderRating, pendingRatePath, rateOrder } from '../app/Actions/Review/order-rating'
-import { respondToReview, reviewsFor, statsFor, submitReview, voteOnReview } from '../app/Actions/Review/write'
+import { hasReviewed, respondToReview, reviewsFor, statsFor, submitReview, voteOnReview } from '../app/Actions/Review/write'
 import type { PartyType } from '../app/Actions/Money/statements'
 import { ledgerCurrency, outstandingBalances, recordPayout, statementCursor, statementFor } from '../app/Actions/Money/statements'
 import { settleCourierTransfer } from '../app/Actions/Courier/transfer'
@@ -1273,29 +1273,42 @@ function visitorOf(request: any): string {
   return String(request?.headers?.get?.('x-visitor') ?? request?.headers?.['x-visitor'] ?? '')
 }
 
-/** `GET /api/businesses/{slug}/reviews` */
+/**
+ * `GET /api/businesses/{slug}/reviews?page=&sort=&q=`
+ *
+ * One page of reviews (`reviews`, and `pagination` as the canonical simple
+ * paginator without its rows), the rating chart, and what this reader may do.
+ */
 route.get('/businesses/{slug}/reviews', async (request: any) => {
-  const place = await businessBySlug(String(request?.getParam?.('slug') ?? ''))
+  const place = await businessRefBySlug(String(request?.getParam?.('slug') ?? ''))
 
   if (!place)
     return response.json({ message: 'That business is not listed.' }, 404)
 
-  const businessId = Number(place.business.id)
+  const businessId = place.id
   const userId = await signedInUserId(request)
+  const url = new URL(request.url)
+  const visitor = visitorOf(request)
 
-  const [list, stats] = await Promise.all([
-    reviewsFor(businessId, visitorOf(request), userId),
+  const [page, stats, wroteOne] = await Promise.all([
+    reviewsFor(businessId, visitor, userId, {
+      page: url.searchParams.get('page'),
+      sort: url.searchParams.get('sort'),
+      query: url.searchParams.get('q'),
+    }),
     statsFor(businessId),
+    hasReviewed(businessId, visitor, userId),
   ])
+  const { data: reviews, ...pagination } = page
 
   // Only the invented partners can be reviewed. The client asks rather than
   // assumes, so the composer is never rendered where it would be refused.
-  const canReview = Number(place.business.is_partner) === 1
+  const canReview = place.isPartner
   // Somebody with a delivered order here rates that order, which is the same
   // review with its proof attached, in place of composing a bare one.
-  const ratePath = canReview ? await pendingRatePath(businessId, { visitorToken: visitorOf(request), userId }) : null
+  const ratePath = canReview ? await pendingRatePath(businessId, { visitorToken: visitor, userId }) : null
 
-  return Response.json({ data: { reviews: list, stats, canReview, ratePath } }, { headers: { 'Cache-Control': 'private, no-store' } })
+  return Response.json({ data: { reviews, pagination, stats, canReview, ratePath, wroteOne } }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 /** `POST /api/businesses/{slug}/reviews` */

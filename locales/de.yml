@@ -2729,6 +2729,8 @@ reviews_tools:
   search_placeholder: "Bewertungen durchsuchen"
   no_match: "Keine Bewertung erwähnt das."
   photo_alt: "Ein Foto aus dieser Bewertung"
+  show_more: "Weitere Bewertungen anzeigen"
+  more_failed: "Weitere Bewertungen konnten nicht geladen werden. Versuche es erneut."
 
 community:
   title_lead: "Frag"

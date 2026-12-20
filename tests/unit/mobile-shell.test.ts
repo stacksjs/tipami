@@ -1556,7 +1556,7 @@ describe('native buyer changes', () => {
           const chips = { id: 2, name: 'Chips', priceCents: 300, groups: [], allergens: [] }
           return { data: { business: { currency: 'usd', offersPickup: true }, sections: [{ name: 'Sides', items: [chips] }] } }
         }
-        if (path.endsWith('/reviews')) {
+        if (path.includes('/reviews?')) {
           if (request.headers?.Authorization === 'Bearer first-fixture')
             return ++firstReviewLoads === 1 ? { data: { reviews: [] } } : previousReviews.promise
           expect(request.headers?.Authorization).toBe('Bearer second-fixture')
@@ -4484,7 +4484,7 @@ describe('the native community and own profile', () => {
         return { data: [] }
       if (path.endsWith('/menu'))
         return { data: { business: { currency: 'usd', offersPickup: true }, sections: [] } }
-      if (path.endsWith('/reviews'))
+      if (path.includes('/reviews?'))
         return { data: { reviews: [] } }
       if (path.endsWith('/plans'))
         return { data: [] }
@@ -4583,7 +4583,10 @@ describe('the native community and own profile', () => {
   test('a place shows its popular dishes, what it offers, and reviews that can be sorted and searched', async () => {
     const dish = (id: number, name: string, popular = false) => ({ id, name, description: '', priceCents: 1200, prepMinutes: 10, availableAtMenuTime: true, timed: false, popular, allergens: [], iconClass: '', photo: '', photoSrcset: '', photoBlur: '', groups: [] })
     const review = (id: number, rating: number, title: string) => ({ id, rating, title, body: '', authorName: 'Guest', authorHandle: null, helpfulCount: 0, photos: [] })
-    const pendingReviews = Promise.withResolvers<{ data: { reviews: ReturnType<typeof review>[] } }>()
+    const allReviews = [review(11, 3, 'Fine'), review(12, 5, 'Great pasta'), review(13, 1, 'Cold'), review(14, 4, 'Good')]
+    const reviewStats = { average: 3.3, count: 4, distribution: [1, 0, 1, 1, 1] }
+    const requestedReviews: string[] = []
+    const pendingReviews = Promise.withResolvers<{ data: { reviews: ReturnType<typeof review>[], stats?: typeof reviewStats } }>()
     const pendingPlans = Promise.withResolvers<{ data: unknown[] }>()
     let readingBasket = false
     const pendingBasket = Promise.withResolvers<null>()
@@ -4615,8 +4618,18 @@ describe('the native community and own profile', () => {
             sections: [{ name: 'Pasta', items: [dish(1, 'Ragu'), dish(2, 'Cacio e Pepe', true), dish(3, 'Vongole')] }],
           } }
         }
-        if (path.endsWith('/reviews'))
-          return pendingReviews.promise
+        if (path.includes('/reviews?')) {
+          // The server sorts and searches; the first, plain page is held back.
+          const query = new URL(path, origin).searchParams
+          requestedReviews.push(`${query.get('sort')}|${query.get('q') ?? ''}`)
+          if (query.get('sort') === 'newest' && !query.get('q'))
+            return pendingReviews.promise
+          const needle = (query.get('q') ?? '').toLowerCase()
+          const found = allReviews.filter(entry => entry.title.toLowerCase().includes(needle))
+          if (query.get('sort') === 'highest')
+            found.sort((a, b) => b.rating - a.rating)
+          return { data: { reviews: found, stats: reviewStats, pagination: { current_page: 1, per_page: 10, has_more_pages: false } } }
+        }
         if (path.endsWith('/plans'))
           return pendingPlans.promise
         return { data: {
@@ -4640,7 +4653,7 @@ describe('the native community and own profile', () => {
         'the current buyer can start ordering while plans and reviews are still pending')
       pendingPlans.resolve({ data: [{ id: 8, name: 'Weekly harvest box', priceCents: 2500, cadence: 'weekly' }] })
       await screen.waitFor(() => screen.texts().includes('Weekly harvest box'), 'farm shares appear when their response arrives')
-      pendingReviews.resolve({ data: { reviews: [review(11, 3, 'Fine'), review(12, 5, 'Great pasta'), review(13, 1, 'Cold'), review(14, 4, 'Good')] } })
+      pendingReviews.resolve({ data: { reviews: allReviews, stats: reviewStats } })
       await screen.waitFor(() => screen.texts().includes('Great pasta'), 'the reviews are shown')
       // Most ordered first, then what the menu marks popular; nothing padded in.
       expect(screen.byTestID('native-place-popular-3')).toBeTruthy()
@@ -4663,6 +4676,8 @@ describe('the native community and own profile', () => {
       screen.type(screen.byTestID('native-place-review-search')!, 'cold')
       await screen.waitFor(() => order().length === 1, 'the reviews are searched')
       expect(order()).toEqual(['Cold'])
+      // Sorting and searching are asked of the server, which holds every page.
+      expect(requestedReviews).toEqual(expect.arrayContaining(['highest|', 'highest|cold']))
     }
     finally {
       pendingBasket.resolve(null)
@@ -4709,8 +4724,10 @@ describe('the native community and own profile', () => {
           list = [review(23, { title: 'Mine now', mine: true }), ...list]
           return { data: { reviewId: 23, verified: false } }
         }
-        if (path.endsWith('/reviews'))
-          return { data: { reviews: list, stats: { average: 4, count: list.length, distribution: [0, 0, 0, list.length, 0] }, canReview: true, ratePath: null } }
+        if (path.includes('/reviews?page=2'))
+          return { data: { reviews: [review(20, { title: 'An older visit' })], pagination: { current_page: 2, per_page: 10, has_more_pages: false } } }
+        if (path.includes('/reviews?'))
+          return { data: { pagination: { current_page: 1, per_page: 10, has_more_pages: true }, wroteOne: list.some(entry => entry.mine), reviews: list, stats: { average: 4, count: list.length, distribution: [0, 0, 0, list.length, 0] }, canReview: true, ratePath: null } }
         if (path.endsWith('/menu'))
           return { data: { business: { currency: 'usd', offersPickup: true }, sections: [] } }
         if (path.endsWith('/plans'))
@@ -4721,6 +4738,10 @@ describe('the native community and own profile', () => {
     try {
       await screen.waitFor(() => screen.texts().includes('Review 21'), 'the reviews are shown')
       expect(screen.byTestID('native-place-rating-chart')).toBeTruthy()
+      expect(screen.texts()).not.toContain('An older visit')
+      screen.press(screen.byTestID('native-place-reviews-more')!)
+      await screen.waitFor(() => screen.texts().includes('An older visit'), 'the next page is added below')
+      expect(screen.texts()).toContain('Review 22')
       expect(screen.texts()).toEqual(expect.arrayContaining(['4 average from 2', 'Hot food', 'Ordered: Ragu', 'Response from the owner', 'Thank you for coming.', '2 found this helpful']))
 
       screen.press(screen.byTestID('native-place-review-helpful-22')!)

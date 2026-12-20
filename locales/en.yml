@@ -2731,6 +2731,8 @@ reviews_tools:
   search_placeholder: "Search the reviews"
   no_match: "No review mentions that."
   photo_alt: "A photograph from this review"
+  show_more: "Show more reviews"
+  more_failed: "Could not load more reviews. Try again."
 
 community:
   title_lead: "Ask"

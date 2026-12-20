@@ -22,6 +22,12 @@ export interface PlaceSignals {
   slug: string
   saved: any
   reviews: any
+  /** Which page of reviews is on screen, whether there are more, and whether more are on their way. */
+  reviewPage: any
+  reviewSort: any
+  reviewQuery: any
+  /** Whether this reader has a review here, on whichever page it falls. */
+  wroteOne: any
   stats: any
   canReview: any
   loadingReviews: any
@@ -92,28 +98,78 @@ export function placeHandlers(page: PlaceSignals) {
     }
   }
 
-  async function loadReviews(): Promise<void> {
-    try {
-      const response = await apiGet(`/api/businesses/${encodeURIComponent(slug)}/reviews`)
+  /** One page of reviews in the order and with the words asked for; the server sorts and searches. */
+  function reviewsPath(pageNumber: number): string {
+    const query = new URLSearchParams({ page: String(pageNumber), sort: String(page.reviewSort() || 'newest') })
+    const needle = String(page.reviewQuery() || '').trim()
+    if (needle)
+      query.set('q', needle)
+    return `/api/businesses/${encodeURIComponent(slug)}/reviews?${query}`
+  }
 
-      if (!response.ok)
+  // A newer request makes an older one's answer stale: typing outruns the network.
+  let reviewRequest = 0
+
+  async function loadReviews(): Promise<void> {
+    const request = ++reviewRequest
+    try {
+      const response = await apiGet(reviewsPath(1))
+
+      if (!response.ok || request !== reviewRequest)
         return
 
       const { data } = await response.json().catch(() => ({ data: null }))
-      if (!data)
+      if (!data || request !== reviewRequest)
         return
 
       page.reviews.set(data.reviews)
+      page.reviewPage.set({ page: 1, hasMore: data.pagination?.has_more_pages === true, loadingMore: false, error: '' })
       page.stats.set(data.stats)
       page.canReview.set(data.canReview)
+      page.wroteOne.set(data.wroteOne === true)
       // An order from here that is waiting to be rated: the composer steps aside
       // for it, since rating the order writes the same review with more in it.
       setComposer('ratePath', data.ratePath || '')
     }
     catch {}
     finally {
-      page.loadingReviews.set(false)
+      if (request === reviewRequest)
+        page.loadingReviews.set(false)
     }
+  }
+
+  async function loadMoreReviews(): Promise<void> {
+    const current = page.reviewPage()
+    if (current.loadingMore || !current.hasMore)
+      return
+    const request = reviewRequest
+    const next = Number(current.page) + 1
+    page.reviewPage.set({ ...current, loadingMore: true, error: '' })
+    try {
+      const response = await apiGet(reviewsPath(next))
+      const { data } = response.ok ? await response.json().catch(() => ({ data: null })) : { data: null }
+      if (request !== reviewRequest)
+        return
+      if (!data) {
+        page.reviewPage.set({ ...current, loadingMore: false, error: say('reviews_tools.more_failed', 'Could not load more reviews. Try again.') })
+        return
+      }
+      // A review posted meanwhile shifts the pages by one; it is shown once.
+      const shown = new Set(page.reviews().map((review: { id: number }) => review.id))
+      page.reviews.set([...page.reviews(), ...data.reviews.filter((review: { id: number }) => !shown.has(review.id))])
+      page.reviewPage.set({ page: next, hasMore: data.pagination?.has_more_pages === true, loadingMore: false, error: '' })
+    }
+    catch {
+      if (request === reviewRequest)
+        page.reviewPage.set({ ...current, loadingMore: false, error: say('reviews_tools.more_failed', 'Could not load more reviews. Try again.') })
+    }
+  }
+
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  /** Search as the reader types, once they pause. */
+  function searchReviews(): void {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => void loadReviews(), 250)
   }
 
   async function postReview(): Promise<void> {
@@ -155,8 +211,14 @@ export function placeHandlers(page: PlaceSignals) {
     try {
       const response = await send(`/api/reviews/${reviewId}/helpful`)
 
-      if (response.ok)
-        void loadReviews()
+      if (response.ok) {
+        const { data } = await response.json().catch(() => ({ data: null }))
+        if (data) {
+          page.reviews.set(page.reviews().map((review: { id: number }) => review.id === reviewId
+            ? { ...review, votedByMe: data.voted === true, helpfulCount: Number(data.helpfulCount ?? 0) }
+            : review))
+        }
+      }
     }
     catch {}
     finally {
@@ -343,6 +405,9 @@ export function placeHandlers(page: PlaceSignals) {
     toggleSave,
     postReview,
     vote,
+    loadReviews,
+    loadMoreReviews,
+    searchReviews,
     joinShare,
     sendClaim,
     stars,

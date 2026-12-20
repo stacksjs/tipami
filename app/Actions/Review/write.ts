@@ -1,4 +1,6 @@
 import { db } from '@stacksjs/database'
+import type { SimplePaginator } from '@stacksjs/pagination'
+import { toSimplePaginator } from '@stacksjs/pagination'
 import type { Viewer } from '../Account/access'
 import { canActOnBusiness } from '../Account/access'
 import { t } from '../Locale/translate'
@@ -361,53 +363,110 @@ export async function statsFor(businessId: number): Promise<ReviewStats> {
   }
 }
 
-/** Reviews for a business, newest first, with this visitor's own votes marked. */
-export async function reviewsFor(businessId: number, visitorToken?: unknown, userId?: number | null) {
-  const rows = await db.selectFrom('business_reviews')
-    .where('business_id', '=', Number(businessId))
-    .where('is_published', '=', 1)
-    .orderBy('id', 'desc')
-    .selectAll()
-    .execute() as Array<Record<string, unknown>>
+export type ReviewOrder = 'newest' | 'highest' | 'lowest' | 'helpful'
 
+export const REVIEW_ORDERS: readonly ReviewOrder[] = ['newest', 'highest', 'lowest', 'helpful']
+
+/** How many reviews one page of a place's list carries. */
+export const REVIEWS_PER_PAGE = 10
+
+export interface ReviewPageOptions {
+  page?: unknown
+  perPage?: unknown
+  sort?: unknown
+  query?: unknown
+}
+
+const REVIEW_ORDER_SQL: Record<ReviewOrder, string> = {
+  newest: 'r.id DESC',
+  highest: 'r.rating DESC, r.id DESC',
+  lowest: 'r.rating ASC, r.id DESC',
+  helpful: 'r.helpful_count DESC, r.id DESC',
+}
+
+export type ReviewView = Awaited<ReturnType<typeof reviewViews>>[number]
+
+/**
+ * One page of a business's reviews, with this visitor's own votes marked.
+ *
+ * Ordered and searched in the database, so a place with a thousand reviews
+ * sends ten and the reader asks for more. The page is the canonical simple
+ * paginator: `has_more_pages` is worked out by asking for one row more than
+ * the page holds, with no count query.
+ */
+export async function reviewsFor(businessId: number, visitorToken?: unknown, userId?: number | null, options: ReviewPageOptions = {}): Promise<SimplePaginator<ReviewView>> {
+  const perPage = Math.min(Math.max(Math.trunc(Number(options.perPage) || REVIEWS_PER_PAGE), 1), 50)
+  const page = Math.min(Math.max(Math.trunc(Number(options.page) || 1), 1), 10_000)
+  const sort = REVIEW_ORDERS.includes(options.sort as ReviewOrder) ? options.sort as ReviewOrder : 'newest'
+  const needle = String(options.query ?? '').trim().slice(0, 80)
+  const like = `%${needle.replace(/[\\%_]/g, '\\$&')}%`
+
+  const rows = await db.unsafe(`
+    SELECT r.*, c.name AS author_name, c.user_id AS author_user_id
+    FROM business_reviews r
+    LEFT JOIN customers c ON c.id = r.customer_id
+    WHERE r.business_id = ? AND r.is_published = 1
+      ${needle ? "AND (r.title LIKE ? ESCAPE '\\' OR r.body LIKE ? ESCAPE '\\' OR r.dishes LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\')" : ''}
+    ORDER BY ${REVIEW_ORDER_SQL[sort]}
+    LIMIT ? OFFSET ?
+  `, [Number(businessId), ...(needle ? [like, like, like, like] : []), perPage + 1, (page - 1) * perPage]).execute() as unknown as Array<Record<string, unknown>>
+
+  const hasMore = rows.length > perPage
+  const data = await reviewViews(rows.slice(0, perPage), await customerIdsForBuyer(visitorToken, userId))
+
+  return toSimplePaginator({ data, meta: { perPage, page, hasMore } })
+}
+
+/** Whether this reader has a review of this place, on whichever page it falls. */
+export async function hasReviewed(businessId: number, visitorToken?: unknown, userId?: number | null): Promise<boolean> {
   const customerIds = await customerIdsForBuyer(visitorToken, userId)
+  if (customerIds.length === 0)
+    return false
+  const row = await db.selectFrom('business_reviews')
+    .where('business_id', '=', Number(businessId))
+    .where('customer_id', 'in', customerIds)
+    .select(['id'])
+    .executeTakeFirst()
+  return Boolean(row)
+}
 
-  const mine = customerIds.length > 0
-    ? new Set((await db.selectFrom('review_votes')
-        .where('customer_id', 'in', customerIds)
-        .select(['business_review_id'])
-        .execute() as Array<{ business_review_id: number }>).map(row => Number(row.business_review_id)))
-    : new Set<number>()
-
-  // The photographs taken for each review, in the order they were added.
+/** The rows of one page as the reader sees them: a fixed number of queries, whatever the page holds. */
+async function reviewViews(rows: Array<Record<string, unknown>>, customerIds: number[]) {
   const reviewIds = rows.map(row => Number(row.id))
-  const photosByReview = new Map<number, Array<{ url: string, alt: string }>>()
-  if (reviewIds.length > 0) {
-    const photoRows = await db.selectFrom('review_photos')
+  if (reviewIds.length === 0)
+    return []
+
+  const [votes, photoRows, handles] = await Promise.all([
+    customerIds.length > 0
+      ? db.selectFrom('review_votes')
+          .where('customer_id', 'in', customerIds)
+          .where('business_review_id', 'in', reviewIds)
+          .select(['business_review_id'])
+          .execute() as Promise<Array<{ business_review_id: number }>>
+      : Promise.resolve([]),
+    // The photographs taken for each review, in the order they were added.
+    db.selectFrom('review_photos')
       .where('business_review_id', 'in', reviewIds)
       .orderBy('position', 'asc')
       .select(['business_review_id', 'url', 'alt'])
-      .execute() as Array<{ business_review_id: number, url: string, alt: string | null }>
-    for (const photo of photoRows) {
-      const list = photosByReview.get(Number(photo.business_review_id)) ?? []
-      list.push({ url: String(photo.url), alt: String(photo.alt ?? '') })
-      photosByReview.set(Number(photo.business_review_id), list)
-    }
+      .execute() as Promise<Array<{ business_review_id: number, url: string, alt: string | null }>>,
+    // An account has a profile its reviews are gathered on; a guest does not.
+    publicHandles(rows.map(row => Number(row.author_user_id) || 0)),
+  ])
+
+  const mine = new Set(votes.map(row => Number(row.business_review_id)))
+  const photosByReview = new Map<number, Array<{ url: string, alt: string }>>()
+  for (const photo of photoRows) {
+    const list = photosByReview.get(Number(photo.business_review_id)) ?? []
+    list.push({ url: String(photo.url), alt: String(photo.alt ?? '') })
+    photosByReview.set(Number(photo.business_review_id), list)
   }
 
-  const out = []
-
-  for (const row of rows) {
-    const author = row.customer_id
-      ? await db.selectFrom('customers').where('id', '=', Number(row.customer_id)).select(['name', 'user_id']).executeTakeFirst() as { name?: string, user_id?: number | null } | undefined
-      : undefined
-    // An account has a profile its reviews are gathered on; a guest does not.
-    const authorUserId = Number(author?.user_id) || 0
-    const authorHandle = authorUserId ? (await publicHandles([authorUserId])).get(authorUserId) ?? null : null
-
-    out.push({
+  return rows.map((row) => {
+    const authorName = String(row.author_name ?? 'Guest')
+    return {
       id: Number(row.id),
-      authorHandle,
+      authorHandle: handles.get(Number(row.author_user_id) || 0) ?? null,
       photos: photosByReview.get(Number(row.id)) ?? [],
       rating: Number(row.rating),
       title: String(row.title ?? ''),
@@ -419,16 +478,14 @@ export async function reviewsFor(businessId: number, visitorToken?: unknown, use
       ownerResponse: String(row.owner_response ?? ''),
       helpfulCount: Number(row.helpful_count ?? 0),
       verified: row.order_id != null,
-      authorName: String(author?.name ?? 'Guest'),
-      ...authorMark(String(author?.name ?? 'Guest')),
+      authorName,
+      ...authorMark(authorName),
       visitedAt: row.visited_at ?? null,
       createdAt: row.created_at ?? null,
       votedByMe: mine.has(Number(row.id)),
       mine: customerIds.includes(Number(row.customer_id)),
-    })
-  }
-
-  return out
+    }
+  })
 }
 
 async function countVotes(reviewId: number): Promise<number> {

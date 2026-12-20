@@ -8,7 +8,7 @@ import type { NativeBasketLine, NativeGroupMembership } from '../lib/native-chec
 import type { ReviewSort, ReviewStats } from '../functions/place-details'
 import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import { agoLabel } from '../functions/activity'
-import { placeFacts, popularDishIds, ratingBars, REVIEW_FLAG_REASONS, REVIEW_SORTS, reviewComposerState, shownReviews } from '../functions/place-details'
+import { placeFacts, popularDishIds, ratingBars, REVIEW_FLAG_REASONS, REVIEW_SORTS, reviewComposerState } from '../functions/place-details'
 import { matchDishDietary } from '../functions/place-ux'
 import { scheduledTimeLabel } from '../lib/order-time'
 import type { GroupResumeLifecycleState, GroupResumeSkipReason, GroupResumeTrigger } from '../lib/native-group-resume'
@@ -137,6 +137,9 @@ const reviews = state<any[]>([])
 const reviewSort = state<ReviewSort>('newest')
 const reviewQuery = state('')
 const reviewStats = state<ReviewStats | null>(null)
+/** The server pages, sorts and searches the reviews; this is where the list is up to. */
+const reviewPage = state({ page: 1, hasMore: false, loadingMore: false, failed: false })
+const wroteReview = state(false)
 const canReview = state(false)
 const ratePath = state<string | null>(null)
 const votingReview = state<number | null>(null)
@@ -524,9 +527,19 @@ const popularItems = derived(() => {
     .map(id => byId.get(id)!)
 })
 const reviewSorts = derived(() => REVIEW_SORTS.filter(sort => sort !== 'helpful' || reviews().some(review => Number(review.helpfulCount) > 0)))
-const visibleReviews = derived(() => shownReviews(reviews(), reviewSort(), reviewQuery()))
+const visibleReviews = derived(() => reviews())
 const ratingChart = derived(() => ratingBars(reviewStats()))
-const composerState = derived(() => reviewComposerState({ canReview: canReview(), ratePath: ratePath(), reviews: reviews() }))
+const composerState = derived(() => reviewComposerState({ canReview: canReview(), ratePath: ratePath(), reviews: reviews(), wroteOne: wroteReview() }))
+// A new order or search starts the list again from its first page, once the reader pauses.
+let reviewFilter = 'newest|'
+const reloadReviewsLater = useDebounce(() => void loadReviews(), 300)
+effect(() => {
+  const filter = `${reviewSort()}|${reviewQuery().trim()}`
+  if (filter === reviewFilter)
+    return
+  reviewFilter = filter
+  reloadReviewsLater()
+})
 const flagReasons = [...REVIEW_FLAG_REASONS]
 const maxLineQuantity = MAX_LINE_QUANTITY
 const menuSections = derived(() => {
@@ -1244,23 +1257,51 @@ function communityMeta(name: string, at: string): string {
   return [name, agoLabel(at, copy.t('activity.just_now'), copy.locale)].filter(Boolean).join(' · ')
 }
 
-const reviewsPath = `/api/businesses/${encodeURIComponent(slug)}/reviews`
+function reviewsPath(page: number): string {
+  const query = new URLSearchParams({ page: String(page), sort: reviewSort() })
+  if (reviewQuery().trim())
+    query.set('q', reviewQuery().trim())
+  return `/api/businesses/${encodeURIComponent(slug)}/reviews?${query}`
+}
 
-/** Take in what the reviews endpoint said: the list, the chart, and what this reader may do. */
+/** Take in what the reviews endpoint said: the first page, the chart, and what this reader may do. */
 function applyReviews(response: { ok: boolean, body: any } | null) {
   const data = response?.ok ? response.body?.data : null
   reviews.set(Array.isArray(data?.reviews) ? data.reviews : [])
+  reviewPage.set({ page: 1, hasMore: data?.pagination?.has_more_pages === true, loadingMore: false, failed: false })
   reviewStats.set(data?.stats && Number(data.stats.count) > 0 ? data.stats : null)
   canReview.set(data?.canReview === true)
+  wroteReview.set(data?.wroteOne === true)
   ratePath.set(typeof data?.ratePath === 'string' && data.ratePath ? data.ratePath : null)
 }
 
 async function loadReviews(clearOnFailure = false) {
   const load = loadVersion
   const version = ++reviewVersion
-  const response = await api.send(reviewsPath).catch(() => null)
+  const response = await api.send(reviewsPath(1)).catch(() => null)
   if (active && load === loadVersion && version === reviewVersion && (response?.ok || clearOnFailure))
     applyReviews(response)
+}
+
+async function loadMoreReviews() {
+  const current = reviewPage()
+  if (current.loadingMore || !current.hasMore)
+    return
+  const load = loadVersion
+  const version = reviewVersion
+  reviewPage.set({ ...current, loadingMore: true, failed: false })
+  const response = await api.send(reviewsPath(current.page + 1)).catch(() => null)
+  if (!active || load !== loadVersion || version !== reviewVersion)
+    return
+  const more = response?.ok && Array.isArray(response.body?.data?.reviews) ? response.body.data.reviews as any[] : null
+  if (!more) {
+    reviewPage.set({ ...current, loadingMore: false, failed: true })
+    return
+  }
+  // A review posted meanwhile shifts the pages by one; it is shown once.
+  const shown = new Set(reviews().map(review => review.id))
+  reviews.set([...reviews(), ...more.filter(review => !shown.has(review.id))])
+  reviewPage.set({ page: current.page + 1, hasMore: response?.body?.data?.pagination?.has_more_pages === true, loadingMore: false, failed: false })
 }
 
 function ratingLine(stats: ReviewStats | null): string {
@@ -1323,7 +1364,7 @@ async function postReview() {
   postingReview.set(true)
   reviewError.set('')
   try {
-    const response = await api.send(reviewsPath, 'POST', {
+    const response = await api.send(`/api/businesses/${encodeURIComponent(slug)}/reviews`, 'POST', {
       rating: draftRating(),
       authorName: draftName().trim() || 'Guest',
       title: draftTitle().trim(),
@@ -2258,6 +2299,7 @@ onMount(() => {
   void load()
   return () => {
     active = false
+    reloadReviewsLater.cancel()
     stopGroupPoll()
     unsubscribe()
     unsubscribeDisappear()
@@ -3005,7 +3047,7 @@ onMount(() => {
       </View>
 
       <Text :class="ui.sectionHeader" :text="copy.t('business.reviews')" />
-      <Text :show="!reviews().length" :class="ui.subtitle" class="mx-4" :text="copy.t('business.no_reviews')" />
+      <Text :show="!reviews().length && !reviewQuery().trim()" :class="ui.subtitle" class="mx-4" :text="copy.t('business.no_reviews')" />
       <View :show="reviewStats()" class="gap-1.5 mb-4 px-4" testID="native-place-rating-chart">
         <Text :text="ratingLine(reviewStats())" :class="ui.subtitle" class="mb-1" />
         <View :for="bar in ratingChart()" :key="bar.star" class="flex-row gap-3 items-center" :accessibilityLabel="copy.t('review.stars_of_five', { count: bar.star }) + ', ' + bar.count">
@@ -3016,7 +3058,7 @@ onMount(() => {
           <Text :text="String(bar.count)" :class="ui.caption" class="w-6 text-right" />
         </View>
       </View>
-      <View :show="reviews().length > 3" class="gap-2.5 mb-3 px-4" testID="native-place-review-tools">
+      <View :show="Number(reviewStats()?.count ?? 0) > 3" class="gap-2.5 mb-3 px-4" testID="native-place-review-tools">
         <TextInput
           :class="ui.input"
           :placeholder="copy.t('reviews_tools.search_placeholder')"
@@ -3040,7 +3082,7 @@ onMount(() => {
             </Pressable>
           </View>
         </ScrollView>
-        <Text :show="reviews().length && !visibleReviews().length" :text="copy.t('reviews_tools.no_match')" :class="ui.caption" />
+        <Text :show="reviewQuery().trim() && !visibleReviews().length" :text="copy.t('reviews_tools.no_match')" :class="ui.caption" />
       </View>
       <View :show="visibleReviews().length" class="gap-3" testID="native-place-reviews">
         <View :for="review in visibleReviews()" :key="review.id" :class="ui.card" class="gap-1.5 border border-line">
@@ -3112,6 +3154,10 @@ onMount(() => {
           </View>
         </View>
       </View>
+      <Pressable :show="reviewPage().hasMore" :disabled="reviewPage().loadingMore" :class="ui.secondary" class="mt-3 mx-4" testID="native-place-reviews-more" @click="loadMoreReviews()">
+        <Text :text="copy.t(reviewPage().loadingMore ? 'common.loading' : 'reviews_tools.show_more')" :class="ui.secondaryText" />
+      </Pressable>
+      <Text :show="reviewPage().failed" :text="copy.t('reviews_tools.more_failed')" :class="ui.danger" class="mt-2 mx-4" accessibilityLiveRegion="polite" />
 
       <Text :show="composerState() === 'reviewed'" :text="copy.t('place.reviewed_once')" :class="ui.caption" class="mt-4 mx-4" />
       <View :show="composerState() === 'rate_order'" :class="ui.card" class="gap-2 mt-4 border border-line" testID="native-place-rate-order">

@@ -2729,6 +2729,8 @@ reviews_tools:
   search_placeholder: "Zoeken in de reviews"
   no_match: "Geen review noemt dat."
   photo_alt: "Een foto bij deze review"
+  show_more: "Meer reviews tonen"
+  more_failed: "Meer reviews laden lukte niet. Probeer het opnieuw."
 
 community:
   title_lead: "Vraag"
