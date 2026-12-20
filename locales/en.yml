@@ -26,6 +26,12 @@ native:
     language_selected: "{language}, selected"
     language_failed: Could not save the language. Try again.
     policy_failed: Could not open this policy. Try again.
+    two_factor_title: Enter your verification code
+    two_factor_intro: Open your authenticator app and enter its 6-digit code, or use one of your recovery codes.
+    two_factor_code: Verification code
+    two_factor_verify: Verify
+    two_factor_rejected: Enter the 6-digit code from your authenticator app or a recovery code.
+    two_factor_expired: That code did not work or the sign-in expired. Sign in again.
   browse:
     categories: Browse by category
     delivery_cost: "{cost} delivery"

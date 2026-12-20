@@ -25,6 +25,12 @@ native:
     language_selected: "{language}, geselecteerd"
     language_failed: De taal kon niet worden opgeslagen. Probeer het opnieuw.
     policy_failed: Deze pagina kon niet worden geopend. Probeer het opnieuw.
+    two_factor_title: Voer je verificatiecode in
+    two_factor_intro: Open je authenticator-app en voer de 6-cijferige code in, of gebruik een van je herstelcodes.
+    two_factor_code: Verificatiecode
+    two_factor_verify: Bevestigen
+    two_factor_rejected: Voer de 6-cijferige code uit je authenticator-app of een herstelcode in.
+    two_factor_expired: Die code werkte niet of de aanmelding is verlopen. Meld je opnieuw aan.
   browse:
     categories: Bladeren per categorie
     delivery_cost: "{cost} bezorgkosten"

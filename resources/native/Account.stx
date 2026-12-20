@@ -5,6 +5,7 @@ import { createNativeApi, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { stopNativeCourierLocationBeforeSignOut } from '../functions/native-courier-location'
 import { nativeCourierOffers } from '../functions/native-courier-offers'
+import { type NativeSessionAnswer, nativeSocialSignIn, readNativeSessionAnswer, verifyNativeTwoFactor } from '../functions/native-social-sign-in'
 import { NATIVE_LANGUAGE_PREFERENCE, nativeLanguageOptions, nativeLocalizedPath, type NativeLanguage } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
@@ -31,6 +32,9 @@ const ALLERGEN_OPTIONS = foodPreferences.allergens
 const CUISINE_OPTIONS = foodPreferences.favoriteCuisines
 const email = state('')
 const password = state('')
+/** A sign-in that stopped at its 2FA challenge: the one-use challenge token. */
+const twoFactorChallenge = state('')
+const twoFactorCode = state('')
 const busy = state(false)
 const loading = state(true)
 const loadFailed = state(false)
@@ -72,37 +76,87 @@ function operatorSubtitle(business: { type?: string, city?: string }): string {
   return [business.city || copy.t('manage.title')].filter(Boolean).join(' · ')
 }
 
+/** Keep the session a sign-in answered with, or stop at its 2FA challenge. */
+async function acceptSession(answer: NativeSessionAnswer) {
+  if (answer.kind === 'two-factor') {
+    twoFactorChallenge.set(answer.challengeToken)
+    twoFactorCode.set('')
+    password.set('')
+    return
+  }
+  twoFactorChallenge.set('')
+  twoFactorCode.set('')
+  await api.saveToken(answer.token, answer.user)
+  await api.send('/api/account/link', 'POST')
+  void craft.haptics?.notification?.('success')
+  password.set('')
+  await load()
+}
+
+function signInError(cause: unknown, fallback: string): string {
+  const code = cause instanceof Error && 'code' in cause ? cause.code : undefined
+  if (code === 'SECURE_SIGN_IN_FAILED')
+    return 'native.account.secure_sign_in_failed'
+  if (code === 'SECURE_SESSION_UNAVAILABLE')
+    return 'native.account.secure_session_unavailable'
+  return fallback
+}
+
 async function signInWithProvider(provider: { name: string, configured?: boolean }) {
   if (!provider.configured || busy())
     return
   void craft.haptics?.selection?.()
+  busy.set(true)
   error.set('')
   try {
-    if (!craft.browser)
-      throw new Error('Browser unavailable')
-    const authUrl = `${api.origin}/auth/${encodeURIComponent(provider.name)}?redirect_to=${encodeURIComponent('tipami://auth-callback')}`
-    const result = await craft.browser.open(authUrl, { mode: 'auth', callbackScheme: 'tipami' } as never)
-    if (result?.error)
-      throw new Error(result.error)
-    const callbackUrl = typeof (result as { url?: unknown } | undefined)?.url === 'string'
-      ? String((result as { url?: string }).url)
-      : ''
-    if (callbackUrl) {
-      const hashMatch = callbackUrl.match(/[#&?]social_code=([^&]+)/)
-      const code = hashMatch?.[1] ? decodeURIComponent(hashMatch[1]) : ''
-      if (code) {
-        const handoff = await api.send('/auth/handoff', 'POST', { code })
-        const token = String(handoff.body?.token ?? handoff.body?.data?.token ?? '')
-        if (handoff.ok && token)
-          await api.saveToken(token, handoff.body?.user ?? handoff.body?.data?.user)
-      }
-    }
-    await load()
+    const answer = await nativeSocialSignIn(craft, api, provider.name)
+    if (answer.kind !== 'cancelled')
+      await acceptSession(answer)
   }
-  catch {
+  catch (cause) {
     if (active)
-      error.set('account.social_sign_in_failed')
+      error.set(signInError(cause, 'account.social_sign_in_failed'))
   }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function verifyTwoFactor() {
+  const challenge = twoFactorChallenge()
+  if (!challenge || busy())
+    return
+  if (twoFactorCode().replace(/\s+/g, '').length < 6) {
+    error.set('native.account.two_factor_rejected')
+    return
+  }
+  busy.set(true)
+  error.set('')
+  try {
+    const result = await verifyNativeTwoFactor(api, challenge, twoFactorCode())
+    if (result.kind === 'signed-in')
+      await acceptSession(result)
+    else if (result.kind === 'rejected')
+      error.set('native.account.two_factor_rejected')
+    else {
+      twoFactorChallenge.set('')
+      twoFactorCode.set('')
+      error.set('native.account.two_factor_expired')
+    }
+  }
+  catch (cause) {
+    if (active)
+      error.set(signInError(cause, 'native.account.sign_in_failed'))
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+function cancelTwoFactor() {
+  twoFactorChallenge.set('')
+  twoFactorCode.set('')
+  error.set('')
 }
 
 async function changeLanguage(language: NativeLanguage | null) {
@@ -151,25 +205,15 @@ async function signIn() {
   error.set('')
   try {
     const res = await api.send('/login', 'POST', { email: email().trim(), password: password() })
-    const token = res.body?.access_token
-    if (!res.ok || !token) {
+    const answer = res.ok ? readNativeSessionAnswer(res.body) : null
+    if (!answer) {
       error.set(res.status === 401 || res.status === 422 ? 'native.account.credentials_rejected' : 'native.account.sign_in_failed')
       return
     }
-    await api.saveToken(String(token), res.body?.user ?? res.body?.data?.user)
-    await api.send('/api/account/link', 'POST')
-    void craft.haptics?.notification?.('success')
-    password.set('')
-    await load()
+    await acceptSession(answer)
   }
   catch (cause) {
-    const code = cause instanceof Error && 'code' in cause ? cause.code : undefined
-    if (code === 'SECURE_SIGN_IN_FAILED')
-      error.set('native.account.secure_sign_in_failed')
-    else if (code === 'SECURE_SESSION_UNAVAILABLE')
-      error.set('native.account.secure_session_unavailable')
-    else
-      error.set('native.account.sign_in_failed')
+    error.set(signInError(cause, 'native.account.sign_in_failed'))
   }
   finally {
     busy.set(false)
@@ -356,6 +400,8 @@ onMount(() => {
     publicHandle.set('')
     email.set('')
     password.set('')
+    twoFactorChallenge.set('')
+    twoFactorCode.set('')
     loading.set(true)
     if (craft.navigation.isFocused())
       void load()
@@ -425,7 +471,26 @@ onMount(() => {
       </Pressable>
     </View>
 
-    <View :show="!loading() && !loadFailed() && !surfaces()?.user" :class="ui.card" class="gap-3 mt-4 border border-line" testID="native-account-sign-in">
+    <View :show="!loading() && !loadFailed() && !surfaces()?.user && twoFactorChallenge()" :class="ui.card" class="gap-3 mt-4 border border-line" testID="native-account-two-factor">
+      <Text class="font-semibold text-[20px] text-fg" :text="copy.t('native.account.two_factor_title')" />
+      <Text :class="ui.subtitle" :text="copy.t('native.account.two_factor_intro')" />
+      <TextInput
+        :class="ui.input"
+        :placeholder="copy.t('native.account.two_factor_code')"
+        :accessibilityLabel="copy.t('native.account.two_factor_code')"
+        autoCapitalize="none"
+        maxLength="64"
+        x-model="twoFactorCode"
+        testID="native-account-two-factor-code"
+      />
+      <Text :show="error" :text="error() && copy.t(error())" :class="ui.danger" />
+      <Button :class="ui.action" :disabled="busy" :title="copy.t(busy() ? 'account.one_moment' : 'native.account.two_factor_verify')" testID="native-account-two-factor-verify" @click="verifyTwoFactor()" />
+      <Pressable :class="ui.secondary" :disabled="busy" testID="native-account-two-factor-cancel" @click="cancelTwoFactor()">
+        <Text :class="ui.secondaryText" :text="copy.t('common.cancel')" />
+      </Pressable>
+    </View>
+
+    <View :show="!loading() && !loadFailed() && !surfaces()?.user && !twoFactorChallenge()" :class="ui.card" class="gap-3 mt-4 border border-line" testID="native-account-sign-in">
       <Text class="font-semibold text-[20px] text-fg" :text="copy.t('native.account.sign_in_title')" />
       <Text :class="ui.subtitle" :text="copy.t('native.account.sign_in_intro')" />
 

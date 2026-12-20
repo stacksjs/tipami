@@ -25,6 +25,12 @@ native:
     language_selected: "{language}, ausgewählt"
     language_failed: Die Sprache konnte nicht gespeichert werden. Versuche es erneut.
     policy_failed: Die Seite konnte nicht geöffnet werden. Versuche es erneut.
+    two_factor_title: Bestätigungscode eingeben
+    two_factor_intro: Öffne deine Authenticator-App und gib den 6-stelligen Code ein, oder verwende einen deiner Wiederherstellungscodes.
+    two_factor_code: Bestätigungscode
+    two_factor_verify: Bestätigen
+    two_factor_rejected: Gib den 6-stelligen Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.
+    two_factor_expired: Der Code hat nicht funktioniert oder die Anmeldung ist abgelaufen. Melde dich erneut an.
   browse:
     categories: Nach Kategorien stöbern
     delivery_cost: "{cost} Liefergebühr"
