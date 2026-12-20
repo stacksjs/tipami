@@ -99,7 +99,7 @@ void load()
               <div class="flex gap-2 items-baseline justify-between">
                 <a :if="entry.person.handle" :href="personPath(entry.person.handle)" class="font-semibold text-[14px] truncate hover:underline">{{ entry.person.name }}</a>
                 <strong :if="!entry.person.handle" class="font-semibold text-[14px] truncate">{{ entry.person.name }}</strong>
-                <span class="flex-none text-[11.5px] web-text-ink-soft">{{ whenLabel(entry.createdAt) }}</span>
+                <span class="flex-none text-[11.5px] web-text-ink-soft">{{ whenLabel(entry.at) }}</span>
               </div>
               <p :if="entry.dishName" class="inline-flex gap-1 items-center mt-1.5 px-2.5 py-0.5 font-semibold text-[11.5px] rounded-full web-bg-accent-soft web-text-action">
                 <i class="h-3 w-3 i-hugeicons-restaurant-01" aria-hidden="true"></i>
