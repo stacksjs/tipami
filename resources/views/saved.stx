@@ -88,7 +88,7 @@ const savedPrefix = localePrefixFor(currentLocale())
         </div>
 
         <div class="mt-8 space-y-3">
-          <div :for="place in filteredPlaces()" x-cloak class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-5 sm:p-6 rounded-[1.5rem] settle web-bg-paper-raised web-bordered-panel web-shadow-rest">
+          <div :for="place in filteredPlaces()" :key="place.slug" x-cloak class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-5 sm:p-6 rounded-[1.5rem] settle web-bg-paper-raised web-bordered-panel web-shadow-rest">
               <a
                 :href="placePath(place.slug)"
                 :aria-label="place.name"

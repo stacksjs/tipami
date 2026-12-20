@@ -77,6 +77,9 @@ const clientStrings = JSON.stringify({
   'checkout.placed_body': t('checkout.placed_body', { name: '{name}' }),
   'checkout.could_not_place': t('checkout.could_not_place'),
   'checkout.attempt_pending': t('checkout.attempt_pending'),
+  'checkout.choose_order_time': t('checkout.choose_order_time'),
+  'checkout.other_attempt_pending': t('checkout.other_attempt_pending'),
+  'checkout.order_time_unavailable': t('checkout.order_time_unavailable'),
   'checkout.none': t('checkout.none'),
   'checkout.tip_invalid': t('checkout.tip_invalid'),
   'checkout.promo_ends': t('checkout.promo_ends', { date: '{date}' }),
@@ -427,7 +430,7 @@ defineClientPayload({ galleryPhotos })
        * and these signals are only what happens once somebody starts choosing.
        */
       const menu = state<Menu | null>(null)
-      const cart = state<ConfiguredLine[]>([])
+      const cart = state<Array<ConfiguredLine & { rowKey: string }>>([])
       const cartOpen = state(false)
       const config = state(null)
       const checkout = state({ fulfilment: 'pickup', tipCents: 0, tipPercent: 0, note: '', gift: '', giftTo: '', dropoffOption: 'door', instructions: '', phone: '', speed: 'standard', promo: '', promoError: '', storeTip: false, payment: 'card', pins: { dropoff: null, entrance: null, parking: null }, address: null, addressLine: '', addressLabel: '', addressError: '', orderTimes: null, orderDay: '', scheduledFor: '', timeError: '', timingLoading: false, timingFailed: false, menuTimingLoading: false, menuTimingFailed: false, attemptPending: false })

@@ -101,7 +101,7 @@ const includeMerchantStyles = true
               <span id="menu-item-section-label">{{ t('menu_item.section') }}</span>
               <select aria-labelledby="menu-item-section-label" :value="draft().section" @change="edit('section', $event.target.value)" class="storefront-select">
                 <option value="">{{ t('menu_item.general_section') }}</option>
-                <option :for="section in view().sections" x-cloak :value="section.id">{{ section.name }}</option>
+                <option :for="section in view().sections" :key="section.id" x-cloak :value="section.id">{{ section.name }}</option>
                 <option value="new">{{ t('menu_item.new_section') }}</option>
               </select>
             </label>

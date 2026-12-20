@@ -29,7 +29,9 @@ import { prepareIosLocalization } from './ios-localization'
 import { prepareIosOfflineCatalog } from './ios-offline-catalog'
 import type { ShareSheetProcessDiagnostic } from './ios-share-sheet-diagnostics'
 import { instrumentShareSheetDiagnostics, parseShareSheetAccessibility, parseShareSheetProcessDiagnostic } from './ios-share-sheet-diagnostics'
+import { prepareIosReferral } from './ios-referral'
 import { prepareIosOrderSupport } from './ios-order-support'
+import { hasSignedWritePair } from './ios-signed-write'
 import { prepareTrackingJourney } from './native-tracking'
 
 const [appPath, databasePath, artifactPath] = Bun.argv.slice(2)
@@ -40,7 +42,7 @@ const testResult = join(artifacts, 'discover.xcresult')
 
 const origin = new URL(Bun.env.APP_URL || 'http://127.0.0.1:47227').origin
 const requestedJourney = Bun.env.TIPAMI_IOS_TEST_JOURNEY ?? 'all'
-assert(['all', 'buyer', 'community', 'courier', 'group-order', 'localization', 'offline', 'order-support'].includes(requestedJourney), 'Choose all, buyer, community, courier, group-order, localization, offline, or order-support for iOS acceptance')
+assert(['all', 'buyer', 'community', 'courier', 'group-order', 'localization', 'offline', 'referral', 'order-support'].includes(requestedJourney), 'Choose all, buyer, community, courier, group-order, localization, offline, referral, or order-support for iOS acceptance')
 const includesJourney = (journey: string) => requestedJourney === 'all' || requestedJourney === journey
 const requestedLocale = Bun.env.TIPAMI_IOS_TEST_LOCALE
 const language = acceptanceLocales.find(locale => locale === requestedLocale)
@@ -75,7 +77,8 @@ const localization = includesJourney('localization') ? await prepareIosLocalizat
 const community = requestedJourney === 'community' ? await prepareIosCommunity(origin) : null
 const groupOrder = requestedJourney === 'group-order' ? await prepareIosGroupOrder(origin) : undefined
 const offline = requestedJourney === 'offline' ? prepareIosOfflineCatalog(language ? [language] : acceptanceLocales) : undefined
-const orderSupport = requestedJourney === 'order-support' ? await prepareIosOrderSupport(origin) : undefined
+const referral = requestedJourney === 'referral' ? await prepareIosReferral(databasePath, origin) : undefined
+const orderSupport = requestedJourney === 'order-support' ? await prepareIosOrderSupport(databasePath, origin) : undefined
 let device: string | undefined
 const courier = includesJourney('courier')
   ? prepareCourierJourney(database, () => device, mobile.ios.bundleId, language, requestedJourney === 'courier')
@@ -100,10 +103,6 @@ if (orderSupport || community || groupOrder) {
   restaurantTrafficRoutes.set('GET /api/account', 'account')
   restaurantTrafficRoutes.set('GET /api/me', 'viewer')
 }
-if (orderSupport) {
-  for (const [endpoint, label] of orderSupport.observedRoutes)
-    restaurantTrafficRoutes.set(endpoint, label)
-}
 if (groupOrder || community) {
   restaurantTrafficRoutes.set('GET /api/businesses', 'discover')
 }
@@ -115,8 +114,6 @@ if (groupOrder)
 if (community) {
   restaurantTrafficRoutes.set(`GET /api/businesses/${communityPlace}/questions`, 'questions')
   restaurantTrafficRoutes.set('POST /login', 'sign-in')
-  for (const [endpoint, label] of community.observedRoutes)
-    restaurantTrafficRoutes.set(endpoint, label)
 }
 const restaurantTraffic: {
   route: string
@@ -126,6 +123,17 @@ const restaurantTraffic: {
   upstreamMs?: number
   returnedMs?: number
 }[] = []
+const signedActions = new Set<string>()
+for (const journey of [orderSupport, community, referral]) {
+  for (const [endpoint, action] of journey?.observedRoutes ?? []) {
+    restaurantTrafficRoutes.set(endpoint, action)
+    if (endpoint.startsWith('POST '))
+      signedActions.add(action)
+  }
+}
+if (courier)
+  signedActions.add('courier-stop')
+const signedWrites: { action: string, paired: boolean }[] = []
 const verified = new Set<string>()
 const journeys: { name: string, steps: SimulatorStep[], verify: () => unknown, file?: string }[] = []
 let catalogCounts: { all: number, filtered: number } | undefined
@@ -181,6 +189,8 @@ if (courier)
   journeys.push({ name: 'verify-courier', steps: courier.steps, verify: courier.verify, file: 'courier-journey.json' })
 if (offline)
   journeys.push({ name: 'verify-offline', steps: offline.steps, verify: offline.verify, file: 'offline-catalog.json' })
+if (referral)
+  journeys.push({ name: 'verify-referral', steps: referral.steps, verify: referral.verify, file: 'referral.json' })
 if (orderSupport)
   journeys.push({ name: 'verify-order-support', steps: orderSupport.steps, verify: orderSupport.verify, file: 'order-support.json' })
 assert(journeys.length > 0, 'The selected iOS acceptance suite must run at least one journey')
@@ -231,6 +241,9 @@ const transportOptions = {
       ?? buyer?.historyRoute(incoming.pathname, headers)
       ?? (hostRead ? 'host-basket' : undefined)
       ?? (localization && trackingRead ? 'order-tracking' : localization && receiptRead ? 'order-recovery' : undefined)
+    const action = finishStopRequest ? 'courier-stop' : route
+    if (action && signedActions.has(action))
+      signedWrites.push({ action, paired: hasSignedWritePair(headers) })
     const trace: typeof restaurantTraffic[number] | undefined = route ? { route, startedAt: Date.now() } : undefined
     if (trace)
       restaurantTraffic.push(trace)
@@ -284,6 +297,7 @@ const transportOptions = {
       traffic.push({ filtered: params.get('partners_only') === '1', total: result.total, orderable: orderable(result) })
     }
     await buyer?.observe(incoming.pathname, headers, response)
+    await referral?.observe(incoming.pathname, headers, response)
     await courier?.observe(incoming.pathname, request.method, headers, response)
     const interruptedPlacement = await localization?.observe(incoming.pathname, request.method, headers, response)
     await groupOrder?.observe(incoming.pathname, request.method, response, () => server.timeout(request, 90), hostRead)
@@ -555,6 +569,10 @@ try {
     '-test-timeouts-enabled', 'YES', '-maximum-test-execution-time-allowance', '540',
   ], 1_200_000)
   assert.deepEqual([...verified], journeys.map(journey => journey.name), 'Verify every installed iOS journey in order')
+  for (const action of signedActions)
+    assert(signedWrites.some(write => write.action === action), 'Expected an installed write for ' + action)
+  for (const write of signedWrites)
+    assert(write.paired, 'Expected matching CSRF credentials and bearer on ' + write.action)
   sampleApi('complete')
 }
 catch (error) {
@@ -585,7 +603,7 @@ finally {
     apiProbes,
   }, null, 2))
   await Bun.write(join(artifacts, 'discover-requests.json'), JSON.stringify({
-    ...catalogCounts, traffic, verified: [...verified],
+    ...catalogCounts, traffic, signedWrites, verified: [...verified],
     ...(orderSupport || groupOrder ? { accountTraffic: restaurantTraffic } : {}),
     ...(buyer ? { buyerTraffic: restaurantTraffic } : {}),
     ...(offline ? { restaurantTraffic } : {}),

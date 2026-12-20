@@ -31,7 +31,6 @@ declare global {
   const clearRecentSearches: typeof autoImports.clearRecentSearches
   const navigateClient: typeof autoImports.navigateClient
   const readAllActiveCarts: typeof autoImports.readAllActiveCarts
-  const readStoredCartRaw: typeof autoImports.readStoredCartRaw
   const restoreStoredCartRaw: typeof autoImports.restoreStoredCartRaw
   const removeStoredCart: typeof autoImports.removeStoredCart
   const openReorderBasket: typeof autoImports.openReorderBasket
@@ -231,7 +230,7 @@ declare global {
   const createTableManager: typeof autoImports.createTableManager
   const TABLE_ZONE_SUGGESTIONS: typeof autoImports.TABLE_ZONE_SUGGESTIONS
   const TABLE_SEAT_PRESETS: typeof autoImports.TABLE_SEAT_PRESETS
-  const tableSessionHandlers: typeof autoImports.tableSessionHandlers
+  const createTableSession: typeof autoImports.createTableSession
   const readThemePreference: typeof autoImports.readThemePreference
   const applyThemePreference: typeof autoImports.applyThemePreference
   const cycleThemePreference: typeof autoImports.cycleThemePreference

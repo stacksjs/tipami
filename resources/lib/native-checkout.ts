@@ -337,6 +337,24 @@ export async function openReceiptTracking(options: {
   }
 }
 
+// Place, Checkout and Carts can hold separate handles for the same buyer.
+// Serialize the read/check/write sequence, without locking during a network call.
+const basketWrites = new Map<string, Promise<void>>()
+
+async function basketMutation<T>(key: string, change: () => Promise<T>): Promise<T> {
+  const previous = basketWrites.get(key) ?? Promise.resolve()
+  const result = previous.then(change)
+  const settled = result.then(() => {}, () => {})
+  basketWrites.set(key, settled)
+  try {
+    return await result
+  }
+  finally {
+    if (basketWrites.get(key) === settled)
+      basketWrites.delete(key)
+  }
+}
+
 export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, host: NativeApiHost, slug: string) {
   let bound: ReturnType<NativeApi['bindSession']> | undefined
   const session = () => (bound ??= api.bindSession().catch((error) => {
@@ -371,31 +389,68 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     if (!storage?.set)
       throw new Error('This device could not save checkout. Try again before placing an order.')
     const checkoutKey = await key()
-    await storage.set(checkoutKey, JSON.stringify(checkout))
+    if (await storage.set(checkoutKey, JSON.stringify(checkout)) === false)
+      throw new Error('This device could not save checkout. Try again before placing an order.')
     await noteSecureKey(host, checkoutKey, SECURE_LIFETIMES.basket)
   }
-  // Every change is read, changed and written in turn, so a basket edit, a
-  // placement and a tracking acknowledgement never write over each other.
-  let pending = Promise.resolve()
-  const update = (change: (stored: Storage) => Storage) => {
-    const updated = pending.then(async () => write(change(await read())))
-    pending = updated.catch(() => {})
-    return updated
+  async function update(change: (stored: Storage) => Storage) {
+    await basketMutation(await key(), async () => {
+      const stored = await read()
+      const next = change(stored)
+      if (next === stored)
+        return
+      await write(next)
+      if (next.basket !== stored.basket)
+        await syncCartIndex(next.basket)
+    })
+  }
+
+  /** Only remove the draft that was displayed. Undo belongs to this same checkout and buyer. */
+  async function cartEntry() {
+    const stored = await read()
+    const pending = Boolean(stored.placement || stored.attempt)
+    const editable = !pending && !stored.group && stored.basket.length > 0
+    const remove = async () => {
+      const empty = { ...stored, basket: [] }
+      let removed = false
+      await update((current) => {
+        if (!editable || JSON.stringify(current) !== JSON.stringify(stored))
+          return current
+        removed = true
+        return empty
+      })
+      if (!removed)
+        return null
+      return async () => {
+        let restored = false
+        await update((current) => {
+          if (JSON.stringify(current) !== JSON.stringify(empty))
+            return current
+          restored = true
+          return stored
+        })
+        return restored
+      }
+    }
+    return { pending, basket: stored.basket, remove: editable ? remove : null }
   }
 
   async function syncCartIndex(basket: NativeBasketLine[]): Promise<void> {
     try {
       const owner = await buyer()
       const indexKey = nativeBuyerKeys(api.origin, owner).cartIndex
-      const list = await readNativeCartIndex(storage, api.origin, owner)
-      const itemCount = basket.reduce((sum, l) => sum + Math.max(0, Number(l.quantity || 0)), 0)
-      const subtotalCents = basket.reduce((sum, l) => sum + Math.max(0, Number(l.unitCents || 0)) * Math.max(0, Number(l.quantity || 0)), 0)
-      const lineSummary = summarizeCartLines(basket)
-      const filtered = list.filter(item => item.slug !== slug)
-      if (itemCount > 0)
-        filtered.unshift({ slug, savedAt: Date.now(), itemCount, subtotalCents, lineSummary })
-      await storage?.set?.(indexKey, JSON.stringify(filtered.slice(0, 20)))
-      await noteSecureKey(host, indexKey, SECURE_LIFETIMES.basket)
+      // The index is shared by every restaurant on this account.
+      await basketMutation(indexKey, async () => {
+        const list = await readNativeCartIndex(storage, api.origin, owner, { strict: true })
+        const itemCount = basket.reduce((sum, l) => sum + Math.max(0, Number(l.quantity || 0)), 0)
+        const subtotalCents = basket.reduce((sum, l) => sum + Math.max(0, Number(l.unitCents || 0)) * Math.max(0, Number(l.quantity || 0)), 0)
+        const lineSummary = summarizeCartLines(basket)
+        const filtered = list.filter(item => item.slug !== slug)
+        if (itemCount > 0)
+          filtered.unshift({ slug, savedAt: Date.now(), itemCount, subtotalCents, lineSummary })
+        await storage?.set?.(indexKey, JSON.stringify(filtered.slice(0, 20)))
+        await noteSecureKey(host, indexKey, SECURE_LIFETIMES.basket)
+      })
     }
     catch {}
   }
@@ -406,7 +461,6 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
         throw new Error('Check your submitted order before changing the basket.')
       return { ...stored, basket }
     })
-    await syncCartIndex(basket)
   }
 
   /** Remember the group this buyer joined here, or forget it with null. */
@@ -416,15 +470,11 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
 
   /** An old invitation must not empty a newer basket at the same restaurant. */
   async function completeGroup(code: string) {
-    let cleared = false
     await update((stored) => {
       if (stored.group?.code !== code || stored.placement)
         return stored
-      cleared = true
       return { ...stored, basket: [], group: null }
     })
-    if (cleared)
-      await syncCartIndex([])
   }
 
   async function quote(draft: NativeOrderDraft): Promise<CheckoutQuotePricing> {
@@ -467,8 +517,9 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
   // The basket, and any group it was gathered for, end with the order.
   async function settled(placed: NativeAttemptStatus, placementKey: string): Promise<NativeAttemptStatus> {
     const { orderId, trackingToken } = placed.receipt
-    await update(() => ({ basket: [], placement: null, attempt: { placementKey, orderId, trackingToken } }))
-    await syncCartIndex([])
+    await update(stored => stored.placement?.placementKey === placementKey
+      ? { basket: [], placement: null, attempt: { placementKey, orderId, trackingToken } }
+      : stored)
     return placed
   }
 
@@ -513,7 +564,12 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
       if (!placementKey)
         throw new Error('This device could not start a secure checkout.')
       const fresh: NativePlacement = { ...draft, expectedTotalCents, placementKey }
-      await update(current => ({ ...current, placement: fresh }))
+      await update((current) => {
+        if (current.placement || JSON.stringify(current.basket) !== JSON.stringify(stored.basket)
+          || JSON.stringify(current.group) !== JSON.stringify(stored.group))
+          throw new Error('Your basket changed. Review your order again.')
+        return { ...current, placement: fresh }
+      })
       placement = fresh
     }
 
@@ -606,5 +662,5 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     await forgetNativeBrowserCheckout(api.origin, host, await buyer(), record => record.path.endsWith(`?receipt=${orderId}`))
   }
 
-  return { origin: api.origin, send, current, read, saveBasket, saveGroup, completeGroup, quote, reserveRescueBag, place, status, acknowledgeTrackedReceipt, paymentBrowserPath, groupPaymentBrowserPath, acknowledgeGroupPayment, acknowledgeBrowserPayment }
+  return { origin: api.origin, send, current, read, cartEntry, saveBasket, saveGroup, completeGroup, quote, reserveRescueBag, place, status, acknowledgeTrackedReceipt, paymentBrowserPath, groupPaymentBrowserPath, acknowledgeGroupPayment, acknowledgeBrowserPayment }
 }

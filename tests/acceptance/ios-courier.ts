@@ -12,7 +12,7 @@ import { COURIER_STOP_TRACE_HEADER, parseCourierStopTrace } from '../../resource
 import { acceptanceCopy } from './android-checkout'
 import { fixturePin, requireHandoverPin } from './handover-fixture'
 import { openIosDestination } from './ios-navigation'
-import { inspectRecording } from './ios-recording'
+import { inspectRecording, recordingStopped } from './ios-recording'
 
 const foreground = [34.0257, -118.4917] as const
 // A short move reflects the few seconds between the two simulated fixes.
@@ -78,22 +78,32 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
   let failedUploads = 0
   let foregroundFix: CourierFix | undefined
   let backgroundFix: CourierFix | undefined
+  const stopChecks: ReturnType<typeof inspectRecording>['evidence'][] = []
   let confirmedStop = false
   let delivered = false
 
-  async function simctl(action: string, ...args: string[]) {
+  // The controller allows 90 seconds per checkpoint. Share one minute across
+  // its simulator commands, reserving the remainder for recording and upload.
+  const simulatorCommands: Array<{ action: string, elapsedMs: number, status: number, timedOut: boolean }> = []
+  const simulatorDeadline = () => AbortSignal.timeout(60_000)
+
+  async function simctl(signal: AbortSignal, action: string, ...args: string[]) {
+    signal.throwIfAborted()
+    const started = performance.now()
     const device = simulator()
     assert(device, 'The courier journey requires the booted test simulator')
     const child = Bun.spawn(['xcrun', 'simctl', action, device, ...args], {
       stdout: 'pipe',
       stderr: 'pipe',
-      signal: AbortSignal.timeout(20_000),
+      signal,
     })
     const [status, stdout, stderr] = await Promise.all([
       child.exited,
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ])
+    simulatorCommands.push({ action, elapsedMs: Math.round(performance.now() - started), status, timedOut: signal.aborted })
+    signal.throwIfAborted()
     assert.equal(status, 0, action === 'location' ? 'simctl location failed' : `simctl ${action} failed${stderr ? ': ' + stderr.trim() : ''}`)
     return stdout.trim()
   }
@@ -110,35 +120,42 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
   // Both samples belong to the same installation after relaunch. Locate it
   // while foregrounded so the background interval only measures recording.
   let recordingDirectory: string | undefined
+  async function sample(target: readonly [number, number]) {
+    const dir = recordingDirectory
+    assert(dir, 'Locate the native recording before checking courier positions')
+    const read = (name: string) => Bun.file(join(dir, name)).text().catch((error) => {
+      if (error.code === 'ENOENT')
+        return null
+      throw error
+    })
+    const [state, archive] = await Promise.all([
+      read('craft-location-recording-state.json'),
+      read('craft-location-recording.jsonl'),
+    ])
+    return inspectRecording(state, archive, target)
+  }
+
   async function record(phase: 'foreground' | 'background') {
+    const deadline = simulatorDeadline()
     const target = phase === 'foreground' ? foreground : background
     if (phase === 'foreground') {
-      const container = await simctl('get_app_container', bundleId, 'data')
+      const container = await simctl(deadline, 'get_app_container', bundleId, 'data')
       assert(container.startsWith('/'), 'Expected the installed app data directory')
       recordingDirectory = join(container, 'Library/Application Support')
     }
-    const dir = recordingDirectory
-    assert(dir, 'The foreground check must locate the recording before backgrounding')
     const started = performance.now()
     let observations = 0
-    async function sample() {
-      const [state, archive] = await Promise.all([
-        Bun.file(join(dir, 'craft-location-recording-state.json')).text().catch(() => null),
-        Bun.file(join(dir, 'craft-location-recording.jsonl')).text().catch(() => null),
-      ])
-      return inspectRecording(state, archive, target)
-    }
     function note(stage: typeof recordingChecks[number]['stage'], result: Awaited<ReturnType<typeof sample>>) {
       recordingChecks.push({ phase, stage, elapsedMs: Math.round(performance.now() - started), observations, archive: result.evidence })
     }
-    const before = await sample()
+    const before = await sample(target)
     note('before', before)
-    await simctl('location', 'set', target.join(','))
+    await simctl(deadline, 'location', 'set', target.join(','))
     let latest = before
     try {
       const fix = await waitFor(async () => {
         observations++
-        latest = await sample()
+        latest = await sample(target)
         return latest.fix
       }, 7_000, { label: 'Core Location saved the simulated position in the native recording' })
       note('saved', latest)
@@ -148,7 +165,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
       note('failure', latest)
       // The driver captures the failed screen before exporting diagnostics.
       // A later write is evidence only and cannot satisfy the original deadline.
-      afterFailure = async () => note('afterFailure', await sample())
+      afterFailure = async () => note('afterFailure', await sample(target))
       throw error
     }
   }
@@ -248,6 +265,8 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
         stopAttempts,
         positionRequests,
         recordingChecks,
+        simulatorCommands,
+        stopChecks,
         foregroundRecorded,
         foregroundStoredRoutes,
         backgroundRecorded: Boolean(backgroundFix),
@@ -364,8 +383,14 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
           assert(backgroundFix)
           assert.equal(stored(backgroundFix), 1)
           const before = routeCount.get(routeId)!.count
-          await simctl('location', 'set', stopped.join(','))
+          const initial = (await sample(stopped)).evidence
+          stopChecks.push(initial)
+          assert(recordingStopped(initial), 'The native recorder stopped before simulating a new position')
+          await simctl(simulatorDeadline(), 'location', 'set', stopped.join(','))
           await Bun.sleep(5_000)
+          const final = (await sample(stopped)).evidence
+          stopChecks.push(final)
+          assert(recordingStopped(final), 'A stopped recorder must not save the simulated position')
           assert.equal(routeCount.get(routeId)!.count, before, 'Stop sharing prevents new location uploads')
           confirmedStop = true
           break

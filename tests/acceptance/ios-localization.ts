@@ -80,9 +80,15 @@ export async function prepareIosLocalization(database: Database, origin: string,
       { command: 'expectexact', text: copy.t('native.checkout.review_title'), seconds: 35 },
       { command: 'scrollto', text: copy.t('order.place_order') },
     )
+    const review: SimulatorStep[] = [
+      { command: 'tapexact', text: copy.t('order.place_order') },
+      { command: 'scrollto', text: 'native-place-confirm' },
+      { command: 'labelid', id: 'native-place-confirm', text: copy.t('checkout.confirm_order') },
+    ]
+    const confirm: SimulatorStep[] = [...review, { command: 'tapid', text: 'native-place-confirm' }]
     if (language === 'en') {
       steps.push(
-        { command: 'tapexact', text: copy.t('order.place_order') },
+        ...review,
         { command: 'background', seconds: 6 },
         { command: 'expectid', text: 'native-checkout-scroll', seconds: 15 },
         { command: 'scrollto', text: copy.t('order.place_order') },
@@ -92,7 +98,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
       // Lose the security request before dispatch, in contrast to the lost German receipt.
       steps.push(
         { command: 'exec', name: 'interrupt-guest-session' },
-        { command: 'tapexact', text: copy.t('order.place_order') },
+        ...confirm,
         { command: 'expectexact', text: copy.t('native.checkout.not_sent'), seconds: 35 },
         { command: 'labelid', id: 'native-checkout-error', text: copy.t('native.checkout.not_sent') },
         { command: 'absent', text: copy.t('native.checkout.check_order') },
@@ -103,7 +109,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
       )
     }
     steps.push(
-      { command: 'tapexact', text: copy.t('order.place_order') },
+      ...confirm,
       { command: 'expectexact', text: copy.t('status.pending'), seconds: 40 },
       { command: 'scrollto', text: 'native-checkout-track-order' },
       { command: 'labelid', id: 'native-checkout-track-order', text: copy.t('tracking.track_order') },

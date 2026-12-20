@@ -40,3 +40,8 @@ export function inspectRecording(state: string | null, archive: string | null, t
     },
   }
 }
+
+/** The archive may have been cleared after acknowledgement or still hold earlier positions. */
+export function recordingStopped(evidence: ReturnType<typeof inspectRecording>['evidence']): boolean {
+  return evidence.state === 'stopped' && !evidence.partial && !evidence.matched
+}

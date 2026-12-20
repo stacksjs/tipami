@@ -54,7 +54,7 @@ export interface BoardOrder {
   cancellationPayment: CancellationPaymentState | null
   csaBox: { planName: string, feeds: string, packingDate: string } | null
   /** `person` is who a dish is for on a group order, so the kitchen can bag by name. Empty on an order of one. */
-  items: Array<{ name: string, quantity: number, modifiers: string[], notes: string, person: string }>
+  items: Array<{ id: number, name: string, quantity: number, modifiers: string[], notes: string, person: string }>
   /** The note for the whole order, which the cook needs as much as any line's. */
   note: string
   giftMessage: string
@@ -275,6 +275,7 @@ async function shapeOrder(
   // A group order's dishes each belong to somebody. See `groupNamesForOrder`.
   const people = order.group_order_id ? await groupNamesForOrder(order.group_order_id) : []
   const lines = items.map((item, index) => ({
+    id: Number(item.id),
     name: String(item.product_name ?? item.catalog_name ?? 'Item'),
     quantity: Number(item.quantity ?? 1),
     // The cook reads "Protein: Carnitas", not a modifier id.

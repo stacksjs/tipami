@@ -61,7 +61,7 @@ import { t } from '../../app/Actions/Locale/translate'
       <p :if="!thread().loading && !thread().messages.length" class="mt-3 text-[14px] web-text-ink-soft">{{ t('order_messages.empty_thread') }}</p>
 
       <ol ref="threadList" class="order-thread" aria-live="polite">
-        <li :for="message in thread().messages" x-cloak :data-mine="message.mine">
+        <li :for="message in thread().messages" :key="message.id" x-cloak :data-mine="message.mine">
           <span class="order-thread-line">{{ message.body }}</span>
           <span class="order-thread-time tabular-nums">{{ clock(message.at) }}</span>
         </li>
@@ -71,7 +71,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
       <div :if="thread().canSend">
         <div class="order-thread-quick">
-          <button :for="reply in quickReplies()" x-cloak type="button" @click="sendLine(reply)" :disabled="thread().sending" class="pill">{{ reply }}</button>
+          <button :for="reply in quickReplies()" :key="reply.key" x-cloak type="button" @click="sendLine(reply.text)" :disabled="thread().sending" class="pill">{{ reply.text }}</button>
         </div>
         <form class="order-thread-form" @submit.prevent="sendDraft()">
           <label class="sr-only" for="order-thread-draft">{{ t('order_messages.write') }}</label>
@@ -148,9 +148,9 @@ function clock(instant) {
 
 function quickReplies() {
   return [
-    say('order_messages.quick_gate', 'The gate is open'),
-    say('order_messages.quick_door', 'I\'m at the door'),
-    say('order_messages.quick_call', 'Please call when you arrive'),
+    { key: 'gate', text: say('order_messages.quick_gate', 'The gate is open') },
+    { key: 'door', text: say('order_messages.quick_door', 'I\'m at the door') },
+    { key: 'call', text: say('order_messages.quick_call', 'Please call when you arrive') },
   ]
 }
 

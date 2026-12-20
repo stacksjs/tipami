@@ -191,9 +191,9 @@ describe('a larger tip', () => {
     expect(posted(`${BASE}/quote`).at(-1)!.body).toEqual({ kind: 'tip', tipCents: 400 })
     expect(sheet.tipPresets().find(option => option.selected)!.percent).toBe(20)
     expect(sheet.quoteRows()).toEqual([
-      { label: 'Tip for your courier', value: '$9.00', strong: false },
-      { label: 'Added to your order', value: '$4.00', strong: false },
-      { label: 'New total', value: '$35.00', strong: true },
+      { key: 'tip', label: 'Tip for your courier', value: '$9.00', strong: false },
+      { key: 'difference', label: 'Added to your order', value: '$4.00', strong: false },
+      { key: 'total', label: 'New total', value: '$35.00', strong: true },
     ])
     expect(sheet.confirmLabel()).toBe('Add $4.00')
     expect(sheet.paymentNote()).toBe('You have not paid yet, so this is added to what you pay.')
@@ -377,7 +377,7 @@ describe('priority', () => {
     expect(posted(`${BASE}/quote`)).toEqual([{ method: 'POST', url: `${BASE}/quote`, body: { kind: 'priority' } }])
     expect(sheet.arrivalLabel()).toMatch(/^Arrives .*12:10.*12:20/)
     expect(sheet.confirmLabel()).toBe('Upgrade for $3.27')
-    expect(sheet.quoteRows()[0]).toEqual({ label: 'Priority delivery', value: '$2.99', strong: false })
+    expect(sheet.quoteRows()[0]).toEqual({ key: 'priority', label: 'Priority delivery', value: '$2.99', strong: false })
   })
 })
 
@@ -402,6 +402,29 @@ describe('adding to the order', () => {
     expect(page.cart()).toEqual([])
     expect(page.quote()).toBe(null)
     expect(sheet.confirmLabel()).toBe('Choose something to add')
+  })
+
+  test('identical configured dishes have separate row keys that survive removals', async () => {
+    ;(globalThis as any).document.documentElement = { lang: 'nl' }
+    answers['GET /api/businesses/a-shop/menu?locale=nl'] = { data: MENU }
+    const { sheet, page } = build()
+    await sheet.open('items')
+    await settled()
+    expect(calls.some(call => call.url === '/api/businesses/a-shop/menu?locale=nl')).toBe(true)
+    for (let count = 0; count < 2; count++) {
+      sheet.openItem(SIZED.id)
+      sheet.toggleChoice(SIZED.groups[0], 101)
+      sheet.addConfigured()
+      await settled()
+    }
+    const [first, second] = page.cart()
+    expect(first.key).toBeDefined()
+    expect(second.key).toBeDefined()
+    expect(first.key).not.toBe(second.key)
+    sheet.removeOne(SIZED.id)
+    await settled()
+    expect(page.cart()).toEqual([first])
+    expect(posted(`${BASE}/quote`).at(-1)!.body.lines).toEqual([{ productId: 2, quantity: 1, modifierIds: [101], notes: '' }])
   })
 
   test('a dish with a choice to make is answered before it is added', async () => {

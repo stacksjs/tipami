@@ -830,6 +830,30 @@ describe('placing an order over HTTP', () => {
     assertDatabaseCount('tabs', 2)
   })
 
+  test('Carts resumes only the open table belonging to this diner and restaurant', async () => {
+    const { businessId } = shopWithADish({ offers_dine_in: 1 })
+    const code = crypto.randomUUID().replaceAll('-', '')
+    database.seed('tables', [
+      { uuid: crypto.randomUUID(), business_id: businessId, label: '7', seats: 3, qr_token: code, is_active: 1 },
+    ])
+    const { body } = await get(`/table-sessions/${code}`)
+    const id = body.data.tab.id
+    const secret = body.data.joinSecret
+    const headers = { cookie: `tipami_tab=${id}.${secret}` }
+    const url = `/carts/hydrate?slugs=a-shop&tabs=${id}`
+    expect((await get(url, { cookie: 'tipami_tab=%xx' })).body.table).toBeNull()
+    expect((await get(url)).body.table).toBeNull()
+    expect((await get(url, { 'x-tab-secret': crypto.randomUUID() })).body.table).toBeNull()
+    expect((await get(`/carts/hydrate?slugs=elsewhere&tabs=${id}`, headers)).body.table).toBeNull()
+    expect((await get(`/carts/hydrate?slugs=a-shop&tabs=${id + 1}`, headers)).body.table).toBeNull()
+    const result = await get(url, headers)
+    expect(result.body.table).toEqual({ id, slug: 'a-shop', code })
+    expect(JSON.stringify(result.body)).not.toContain(secret)
+    database.connection().query("UPDATE tabs SET status = 'closed' WHERE id = ?").run(id)
+    expect((await get(url, headers)).body.table).toBeNull()
+    assertDatabaseCount('tabs', 1)
+  })
+
   test('a scanned table only takes rounds from its own code', async () => {
     const { businessId, productId } = shopWithADish({ offers_dine_in: 1 })
     database.seed('business_hours', [{ uuid: crypto.randomUUID(), business_id: businessId, day_of_week: 0, opens_at: 0, closes_at: 0, is_closed: 1 }])
@@ -1296,6 +1320,7 @@ describe('what a signed-in stranger still may not do', () => {
     const result = await read(response)
     expect(result.status).toBe(200)
     expect(result.body.data).toEqual([{
+      key: `${businessId}:${date}:address_unconfirmed`,
       farm: 'A Shop', market: 'Test Market', packingDate: date, reason: 'address_unconfirmed', count: 2,
     }])
   })
@@ -2456,11 +2481,13 @@ describe('what a signed-in stranger still may not do', () => {
           return crypto.randomUUID()
       },
       async api(path, init) {
-        if (path.startsWith('/api/orders/attempts/') && ++receiptLookups === 1 && lookup !== 'available')
+        if (path.startsWith('/api/checkout/attempts/') && ++receiptLookups === 1 && (lookup === 'unavailable' || lookup === 'not committed yet'))
           return nativeStatus(lookup === 'unavailable' ? 503 : 404, {})
         const result = await route.handleRequest(new Request(`http://localhost${path.replace(/^\/api(?=\/)/, '')}`, {
           method: init.method, body: init.body, headers: init.headers,
         }))
+        if (path === '/api/csrf')
+          return nativeStatus(result.status, null, Object.fromEntries(result.headers))
         const body = await result.json()
         if (path === '/api/orders/quote' && result.ok)
           quotedTotal = body.data.totalCents
@@ -2504,7 +2531,7 @@ describe('what a signed-in stranger still may not do', () => {
           && Boolean(button('Gesamtbetrag prüfen')),
           'a definitive pause reopens the basket for review', 4_000)
         expect(await nativeCheckout(api, host, 'a-shop').read()).toMatchObject({
-          placement: null, receipt: null, basket: [{ productId, quantity: 1 }],
+          placement: null, attempt: null, basket: [{ productId, quantity: 1 }],
         })
         assertDatabaseCount('orders', 0)
         assertDatabaseCount('order_idempotency', 0)
@@ -2529,14 +2556,21 @@ describe('what a signed-in stranger still may not do', () => {
         expect(screen.texts()).toContain(unconfirmed)
         screen.press(button('Bestellung prüfen')!)
       }
-      await screen.waitFor(() => Boolean(placed && screen.requests.includes(`POST /api/payment/${placed.orderId}/native`)), 'original receipt is checked for payment', 10_000)
+      await screen.waitFor(() => Boolean(placed && screen.byTestID('native-checkout-track-order') && screen.texts().includes('Bestellung verfolgen')),
+        'the server confirms the original order and offers tracking', 10_000)
+      expect(screen.requests).toContain(`GET /api/checkout/attempts/${placements.at(-1)!.key}`)
       await screen.settle()
       expect(placements.map(attempt => attempt.status)).toEqual(merchant ? [409, 201] : [201])
       if (merchant)
         expect(placements[0]?.key).not.toBe(placements[1]?.key)
-      expect(receiptLookups).toBe(merchant ? 0 : lookup === 'available' ? 1 : 2)
+      expect(receiptLookups).toBe(merchant || lookup === 'available' ? 1 : 2)
       const restored = await nativeCheckout(api, host, 'a-shop').read()
-      expect(restored).toMatchObject({ placement: null, basket: [], receipt: placed })
+      expect(restored).toMatchObject({
+        placement: null,
+        basket: [],
+        attempt: { placementKey: placements.at(-1)!.key, orderId: placed!.orderId, trackingToken: placed!.trackingToken },
+      })
+      expect(restored).not.toHaveProperty('receipt')
       expect((await get(`/orders/track/${placed!.trackingToken}`)).status).toBe(200)
       assertDatabaseCount('orders', 1)
       assertDatabaseCount('order_idempotency', 1)
@@ -2652,6 +2686,8 @@ describe('what a signed-in stranger still may not do', () => {
     const origin = 'https://tipami.example.invalid'
     const sessionKey = `tipami.session:${origin}`
     const credentials: Record<string, string> = { [sessionKey]: token, 'tipami.visitor': 'nativecouriertest1289' }
+    const directions: string[] = []
+    let rejectVehicleSave = true
     let locationJournal: unknown = null
     let locationAllowed = false
     let offersJournal: unknown = null
@@ -2671,7 +2707,15 @@ describe('what a signed-in stranger still may not do', () => {
       platform: 'android',
       sessionTokenKey: sessionKey,
       secureStorage: credentials,
-      craft: { accessibility: { async announce(text: string) { announced.push(text) } } },
+      craft: {
+        linking: {
+          async openURL(url: string) {
+            directions.push(url)
+            return true
+          },
+        },
+        accessibility: { async announce(text: string) { announced.push(text) } },
+      },
       globals: {
         setInterval(callback: () => void, delay: number) {
           if (delay !== 5_000)
@@ -2748,6 +2792,10 @@ describe('what a signed-in stranger still may not do', () => {
           return { id: (args[0] as { expectedId: string }).expectedId, active: false }
       },
       async api(path, init) {
+        if (path === `/api/courier/${courierId}/vehicle` && rejectVehicleSave) {
+          rejectVehicleSave = false
+          return nativeStatus(503)
+        }
         if (path === `/api/courier/${courierId}/console`)
           consoleReads++
         if (init.method === 'GET' && path === `/api/courier/${courierId}/offer-notifications`)
@@ -2756,6 +2804,8 @@ describe('what a signed-in stranger still may not do', () => {
           `http://localhost${path.replace(/^\/api(?=\/)/, '')}`,
           { method: init.method, body: init.body, headers: init.headers },
         ))
+        if (path === '/api/csrf')
+          return nativeStatus(result.status, null, Object.fromEntries(result.headers))
         return nativeStatus(result.status, await result.json())
       },
     })
@@ -2784,6 +2834,14 @@ describe('what a signed-in stranger still may not do', () => {
       await tap('native-courier-offer-alerts', translateFor('native.courier.alerts_disable', 'en'))
       await screen.waitFor(() => screen.texts().includes(translateFor('native.courier.alerts_intro', 'en')), 'courier offer notifications disabled')
       assertDatabaseHas('push_devices', { courier_id: courierId, active: 0 })
+      await tap('native-courier-vehicle-bicycle', 'Bicycle')
+      await tap('native-courier-vehicle-save', 'Save vehicle')
+      await screen.waitFor(() => screen.texts().includes('Could not save the vehicle. Try again.'), 'failed vehicle update')
+      expect(screen.texts()).not.toContain('Vehicle saved.')
+      await tap('native-courier-vehicle-save', 'Save vehicle')
+      await screen.waitFor(() => screen.texts().includes('Vehicle saved.'), 'saved bicycle')
+      expect(screen.byTestID('native-courier-vehicle-save')).toBeFalsy()
+      assertDatabaseHas('couriers', { id: courierId, vehicle_type: 'bicycle' })
       await tap('native-courier-shift', 'Go online')
       await screen.waitFor(() => screen.texts().includes('Online and accepting offers'), 'online shift')
       await screen.settle()
@@ -2805,6 +2863,13 @@ describe('what a signed-in stranger still may not do', () => {
       await screen.waitFor(() => consoleReads === beforeHidden + 1, 'visible console refreshes when opened again')
       await tap('native-courier-accept', 'Accept')
       await screen.waitFor(() => screen.texts().includes('12 Main Street'), 'assigned drop-off')
+      await tap('native-courier-vehicle-motor', 'Motor vehicle')
+      await tap('native-courier-vehicle-save', 'Save vehicle')
+      await screen.waitFor(() => screen.texts().includes('Vehicle saved.'), 'saved motor vehicle')
+      assertDatabaseHas('couriers', { id: courierId, vehicle_type: 'motor_vehicle' })
+      await tap('native-courier-directions', 'Directions')
+      await screen.waitFor(() => directions.length === 1, 'open pickup directions')
+      expect(new URL(directions[0]!).searchParams.get('travelmode')).toBe('bicycling')
       await tap('native-courier-location-toggle', 'Share position')
       await screen.waitFor(() => screen.texts().includes('Allow location access to share your position.'), 'Location permission denied')
       locationAllowed = true
@@ -3035,6 +3100,16 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post(`/courier/${courierId}/vehicle`, { vehicleType: 'motor_vehicle' }, headers)).status).toBe(200)
     assertDatabaseHas('delivery_routes', { id: routeId, vehicle_type: 'bicycle' })
 
+    const run = (await get(courierPath, headers)).body.data
+    expect(run.courier.vehicleType).toBe('motor_vehicle')
+    for (const stop of [run.current, ...run.remaining]) {
+      expect(new URL(stop.navigationLinks.google).searchParams.get('travelmode')).toBe('bicycling')
+      expect(new URL(stop.navigationLinks.apple).searchParams.has('dirflg')).toBeFalse()
+    }
+    const positions = [{ latitude: 34.02, longitude: -118.49, recordedAt: Date.now() }]
+    expect((await post(`/courier/${courierId}/pings`, { positions }, headers)).body.data.accepted).toBe(1)
+    assertDatabaseHas('courier_pings', { delivery_route_id: routeId, speed: 3.9 })
+
     expect((await post(pickup + '/complete', {}, headers)).status).toBe(200)
     expect((await post(dropoff + '/start', {}, headers)).status).toBe(200)
     expect((await post(dropoff + '/complete', {}, headers)).status).toBe(200)
@@ -3049,6 +3124,8 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post(`/delivery-offers/${offer.id}/respond`, { accept: true }, headers)).status).toBe(200)
     const { current } = (await get(courierPath, headers)).body.data
     expect(current.orderId).toBe(nextOrder)
+    expect(new URL(current.navigationLinks.google).searchParams.get('travelmode')).toBe('driving')
+    expect(new URL(current.navigationLinks.apple).searchParams.get('dirflg')).toBe('d')
     assertDatabaseHas('delivery_routes', { id: current.routeId, vehicle_type: 'motor_vehicle' })
     assertDatabaseHas('delivery_routes', { id: routeId, vehicle_type: 'bicycle' })
   })
@@ -3394,7 +3471,7 @@ describe('what a signed-in stranger still may not do', () => {
   })
 
   test('shows entrance and parking pins only on the assigned courier’s drop-off', async () => {
-    const { headers, orderId, courierPath, pickup, trackingPath } = await deliveryWithCourier()
+    const { headers, orderId, courierPath, pickup, trackingPath } = await deliveryWithCourier('bicycle')
     const entrance = { latitude: 34.02012, longitude: -118.49043 }
     const parking = { latitude: 34.0203, longitude: -118.49056 }
     database.connection().query('UPDATE orders SET delivery_pins = ? WHERE id = ?').run(JSON.stringify({
@@ -3409,7 +3486,12 @@ describe('what a signed-in stranger still may not do', () => {
 
     const afterPickup = await get(courierPath, headers)
     expect(afterPickup.body.data.current).toMatchObject({ type: 'dropoff', pins: { entrance, parking } })
-    expect(beforePickup.body.data.current).toMatchObject({ type: 'pickup', pins: null })
+    expect(beforePickup.body.data.current).toMatchObject({ type: 'pickup', pins: null, pinDirections: { entrance: null, parking: null } })
+    for (const [pin, point] of Object.entries({ entrance, parking })) {
+      const link = new URL(afterPickup.body.data.current.pinDirections[pin])
+      expect(link.searchParams.get('destination')).toBe(`${point.latitude},${point.longitude}`)
+      expect(link.searchParams.get('travelmode')).toBe('bicycling')
+    }
     expect(JSON.stringify((await get(trackingPath)).body)).not.toContain(String(parking.latitude))
   })
 

@@ -1266,7 +1266,7 @@ onMount(() => {
         </View>
         <View :show="promos().length" class="gap-2" testID="native-checkout-promos">
           <Text :class="ui.caption" :text="copy.t('checkout.promotions')" />
-          <Pressable :for="promo in promos()" :class="ui.row" class="bg-panel border border-line rounded-panel" :accessibilityState="{ selected: promoCode() === promo.code }" :testID="'native-checkout-promo-' + promo.id" @click="applyPromo(promo.code)">
+          <Pressable :for="promo in promos()" :key="promo.id" :class="ui.row" class="bg-panel border border-line rounded-panel" :accessibilityState="{ selected: promoCode() === promo.code }" :testID="'native-checkout-promo-' + promo.id" @click="applyPromo(promo.code)">
             <View class="flex-1 gap-0.5">
               <Text :class="ui.titleStrong" :text="promo.code" />
               <Text :class="ui.caption" :text="promoOffer(promo)" />

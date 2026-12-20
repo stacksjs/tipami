@@ -2,6 +2,7 @@
 import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import type { CourierConsole, CourierRun } from '../../app/Actions/Courier/console'
+import type { CourierVehicleType } from '../../app/Actions/Courier/vehicle-type'
 import type { CourierConnectStatus } from '../../app/Actions/Courier/connect'
 import type { courierStripeTransferTotals } from '../../app/Actions/Courier/transfer'
 import { createNativeApi, nativeCurrencySymbol, nativeMoney, onNativeSessionChange } from '../functions/native-api'
@@ -29,6 +30,10 @@ const { refreshing, pullRefresh } = useNativePullRefresh(refresh)
 const working = state(false)
 const unavailable = state(false)
 const error = state('')
+const vehicleDraft = state<CourierVehicleType | null>(null)
+const vehicleChoice = derived(() => vehicleDraft() ?? view()?.courier.vehicleType)
+const vehicleSaving = state(false)
+const vehicleFeedback = state('')
 const payoutStatus = state<CourierConnectStatus['state'] | null>(null)
 const payoutTransfers = state<Awaited<ReturnType<typeof courierStripeTransferTotals>>>([])
 const payoutWorking = state(false)
@@ -52,6 +57,14 @@ const pinReady = derived(() => !needsPin() || (pinError() !== 'courier.pin_locke
 function setConsole(next: CourierConsole | null) {
   const previous = view()
   const sameCourier = next && previous && next.courier.id === previous.courier.id
+  if (!sameCourier) {
+    vehicleDraft.set(null)
+    vehicleSaving.set(false)
+    vehicleFeedback.set('')
+  }
+  else if (previous.courier.vehicleType !== next.courier.vehicleType) {
+    vehicleFeedback.set('')
+  }
   const changed = !sameCourier || next.current?.stopId !== previous.current?.stopId
   if (changed || !next?.current?.dropoffPinRequired) {
     pin.set('')
@@ -488,14 +501,57 @@ function destination(stop: CourierRun | null) {
   return stop?.type === 'pickup' ? stop.businessName : stop?.recipientName
 }
 
-async function openDirections() {
-  const stop = current()
-  if (!stop || stop.latitude === null || stop.longitude === null)
+function chooseVehicle(type: CourierVehicleType) {
+  if (vehicleSaving())
     return
-  const coords = `${stop.latitude},${stop.longitude}`
-  const url = craft.platform === 'ios'
-    ? `https://maps.apple.com/?daddr=${encodeURIComponent(coords)}`
-    : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coords)}`
+  vehicleDraft.set(type === view()?.courier.vehicleType ? null : type)
+  vehicleFeedback.set('')
+}
+
+async function saveVehicle() {
+  const session = courierSession
+  const courier = view()?.courier
+  const vehicleType = vehicleDraft()
+  if (!session || !courier || !vehicleType || vehicleType === courier.vehicleType || working() || loading())
+    return
+  // Invalidate an in-flight poll before it can replace the saved profile.
+  revision++
+  reading = false
+  working.set(true)
+  vehicleSaving.set(true)
+  vehicleFeedback.set('')
+  try {
+    const response = await session.send(`/api/courier/${courier.id}/vehicle`, 'POST', { vehicleType })
+    if (!active || session !== courierSession)
+      return
+    if (!response.ok || response.body?.data?.vehicleType !== vehicleType)
+      throw new Error('Vehicle update failed')
+    const consoleView = view()
+    if (consoleView?.courier.id !== courier.id)
+      return
+    view.set({ ...consoleView, courier: { ...consoleView.courier, vehicleType } })
+    vehicleDraft.set(null)
+    vehicleFeedback.set('courier.vehicle_saved')
+  }
+  catch {
+    if (active && session === courierSession)
+      vehicleFeedback.set('courier.vehicle_save_error')
+  }
+  finally {
+    if (active && session === courierSession) {
+      working.set(false)
+      vehicleSaving.set(false)
+      if (vehicleFeedback() && consoleIsVisible())
+        announceNativeCopy(craft, copy.t(vehicleFeedback()))
+    }
+  }
+}
+
+async function openDirections() {
+  const links = current()?.navigationLinks
+  if (!links)
+    return
+  const url = craft.platform === 'ios' ? links.apple : links.google
   try {
     if (!await craft.linking?.openURL(url))
       error.set('native.courier.directions_failed')
@@ -545,6 +601,7 @@ onMount(() => {
     reading = false
     loading.set(false)
     courierSession = null
+    working.set(false)
     pendingStopTrace = null
     setConsole(null)
     payoutStatus.set(null)
@@ -643,7 +700,7 @@ onMount(() => {
             <Button :class="ui.action" :disabled="working() || loading() || !pinReady()" :title="stopAction(current())" @click="advance()" testID="native-courier-advance" />
           </View>
         </View>
-        <Pressable :show="!reporting() && current()?.latitude != null && current()?.longitude != null" @click="openDirections()" :class="ui.secondary">
+        <Pressable :show="!reporting() && current()?.navigationLinks" testID="native-courier-directions" @click="openDirections()" :class="ui.secondary">
           <Text :class="ui.secondaryText" :text="copy.t('native.courier.directions')" />
         </Pressable>
         <Button :show="!reporting()" variant="outline" :disabled="working || loading" :title="copy.t(current()?.type === 'pickup' ? 'courier.cannot_pick_up' : 'courier.cannot_drop_off')" @click="beginReport()" />
@@ -697,6 +754,19 @@ onMount(() => {
           <Text class="font-semibold text-fg" :text="copy.t(stop.type === 'pickup' ? 'order.pickup' : 'native.courier.dropoff')" />
           <Text :class="ui.subtitle" :text="stop.address" />
         </View>
+      </View>
+
+      <View :class="ui.card" class="gap-2">
+        <Text :class="ui.titleStrong" :text="copy.t('courier.vehicle_type')" />
+        <Text :class="ui.subtitle" :text="copy.t('courier.vehicle_applies')" />
+        <Pressable :class="vehicleChoice() === 'bicycle' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: vehicleChoice() === 'bicycle' }" :disabled="vehicleSaving()" testID="native-courier-vehicle-bicycle" @click="chooseVehicle('bicycle')">
+          <Text :class="vehicleChoice() === 'bicycle' ? ui.chipActiveText : ui.chipText" :text="copy.t('courier.vehicle_bicycle')" />
+        </Pressable>
+        <Pressable :class="vehicleChoice() === 'motor_vehicle' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: vehicleChoice() === 'motor_vehicle' }" :disabled="vehicleSaving()" testID="native-courier-vehicle-motor" @click="chooseVehicle('motor_vehicle')">
+          <Text :class="vehicleChoice() === 'motor_vehicle' ? ui.chipActiveText : ui.chipText" :text="copy.t('courier.vehicle_motor')" />
+        </Pressable>
+        <Text :if="vehicleFeedback()" :class="vehicleFeedback() === 'courier.vehicle_saved' ? ui.subtitle : ui.danger" :text="copy.t(vehicleFeedback())" />
+        <Button :if="vehicleDraft() && vehicleDraft() !== view()?.courier.vehicleType" :class="ui.action" :title="copy.t(vehicleSaving() ? 'common.saving' : 'courier.vehicle_save')" :disabled="working() || loading()" testID="native-courier-vehicle-save" @click="saveVehicle()" />
       </View>
 
       <View :class="ui.card" class="gap-2">

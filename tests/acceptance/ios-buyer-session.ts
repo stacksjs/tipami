@@ -21,13 +21,11 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     }, origin)
   }
 
-  const inviter = fixtureClient()
-  const invitation = await inviter.send('/api/referrals/code', 'POST', { currency: 'eur' })
-  const referralCode = invitation.body?.data?.code as string | undefined
-  assert(invitation.ok && referralCode && /^TIP-[0-9A-F]{10}$/.test(referralCode), 'Create a EUR invitation through the normal API')
+  const guestInvitation = await fixtureClient().send('/api/referrals/code', 'POST', { currency: 'eur' })
+  assert.equal(guestInvitation.status, 403, 'A guest cannot issue a referral code')
 
   const history: History[] = []
-  let original: { orderId: number, trackingToken: string, visitor: string, productId: number, timeZone: string } | undefined
+  let original: { orderId: number, trackingToken: string, visitor: string } | undefined
   let guestBeforeRelaunch: History | undefined
   let guestAfterRelaunch: History | undefined
   let accountHistory: History | undefined
@@ -36,8 +34,6 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
   let heldHistory: History | undefined
   let releaseOld: (() => void) | undefined
   let oldResponseReleased = false
-  let referralOrderId: number | undefined
-  let referralRedeemed = false
 
   function containsFixture(read: History | undefined) {
     const receipt = original
@@ -67,34 +63,7 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     assert.equal(placed.status, 201, 'Create one pickup through Tipami’s normal guest placement route')
     const { orderId, trackingToken } = placed.body.data
     assert(Number.isSafeInteger(orderId) && /^[a-f0-9]{24}$/.test(trackingToken))
-    original = { orderId, trackingToken, visitor: initial.visitor, productId: item.id, timeZone: schedule.timeZone }
-  }
-
-  async function createReferralReceipt() {
-    assert(original, 'The guest pickup fixture established the installed buyer identity')
-    const api = fixtureClient(original.visitor)
-    const merchant = fixtureClient()
-    const login = await merchant.send('/login', 'POST', { email: 'laterne@tipami.test', password: DEMO_PASSWORD })
-    assert(login.ok && login.body?.access_token, 'Sign in the seeded German merchant')
-    await merchant.saveToken(login.body.access_token)
-    const weekday = new Intl.DateTimeFormat('en', { timeZone: original.timeZone, weekday: 'short' }).format(new Date())
-    const dayOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekday)
-    const hours = await merchant.send(`/api/manage/${slug}/hours`, 'POST', { dayOfWeek, isClosed: false, opensAt: 0, closesAt: 1440 })
-    assert(hours.ok, 'Open the disposable kitchen through its merchant settings')
-
-    const immediate = await api.send('/api/orders', 'POST', {
-      businessSlug: slug,
-      fulfilment: 'pickup',
-      lines: [{ productId: original.productId, quantity: 4 }],
-      placementKey: crypto.randomUUID(),
-    })
-    assert.equal(immediate.status, 201, 'Place the qualified pickup through Tipami')
-    referralOrderId = immediate.body.data.orderId
-    assert(Number.isSafeInteger(referralOrderId))
-    for (const status of ['PROCESSING', 'SHIPPED', 'DELIVERED']) {
-      const result = await merchant.send(`/api/merchant/orders/${referralOrderId}/status`, 'POST', { status })
-      assert(result.ok, 'Complete the qualifying pickup through the merchant API')
-    }
+    original = { orderId, trackingToken, visitor: initial.visitor }
   }
 
   let historyOffline = false
@@ -125,17 +94,12 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     { command: 'expectexact', text: restaurant, seconds: 35 },
     { command: 'absentid', text: 'native-orders-retry' },
     { command: 'shot', name: 'guest-relaunched' },
-    { command: 'exec', name: 'buyer-prepare-referral' },
     { command: 'scrollto', text: 'native-referrals-toggle' },
     { command: 'tapexact', text: 'Referral rewards' },
-    { command: 'expectid', text: 'native-referrals-input', seconds: 35 },
-    { command: 'scrollto', text: 'native-referrals-input' },
-    { command: 'typeid', id: 'native-referrals-input', text: referralCode },
-    { command: 'return' },
-    { command: 'scrollto', text: 'native-referrals-apply' },
-    { command: 'tapexact', text: 'Apply code' },
-    { command: 'expectexact', text: 'Credit added to both wallets.', seconds: 35 },
-    { command: 'shot', name: 'referral-redeemed' },
+    { command: 'scrollto', text: 'native-referrals-account' },
+    { command: 'expectexact', text: 'Sign in with a verified email address to get a code.', seconds: 35 },
+    { command: 'absentid', text: 'native-referrals-create' },
+    { command: 'absentid', text: 'native-referrals-input' },
     { command: 'tab', text: 'Account' },
     { command: 'expectid', text: 'native-account-scroll', seconds: 45 },
     { command: 'scrollto', text: 'native-account-email' },
@@ -177,8 +141,6 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
       return true
     },
     async observe(path: string, headers: Headers, response: Response) {
-      if (path === '/api/referrals/redeem' && response.ok)
-        referralRedeemed = headers.get('x-visitor') === original?.visitor && (await response.clone().json()).data.rewardCents === 1000
       if (path !== historyPath || !response.ok)
         return
       const read: History = {
@@ -208,10 +170,6 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
         assert(refusedHistory, 'The simulator saw an intentional history outage')
         historyOffline = false
         retryStart = history.length
-        return true
-      }
-      if (name === 'buyer-prepare-referral') {
-        await createReferralReceipt()
         return true
       }
       if (name !== 'buyer-new-guest-history')
@@ -259,15 +217,7 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
       assert.equal(buyer?.email, email)
       assert(heldHistory && oldResponseReleased, 'Release the old authenticated history response after sign-out')
       assert(newGuest, 'Observe the fresh guest’s empty history before verifying the sign-out journey')
-      assert(referralRedeemed && referralOrderId, 'The installed buyer redeemed the qualifying receipt')
-      const grants = database.query<{ orderId: number, customerId: number, cents: number, currency: string }, [number]>(`
-        SELECT order_id AS orderId, customer_id AS customerId, amount_cents AS cents, currency
-        FROM store_credits WHERE order_id = ? ORDER BY id
-      `).all(referralOrderId)
-      assert.equal(grants.length, 2)
-      assert.equal(new Set(grants.map(grant => grant.customerId)).size, 2)
-      assert(grants.every(grant => grant.cents === 1000 && grant.currency === 'eur'))
-      return { sameGuestAfterRelaunch: true, receiptLinked: true, previousResponseReleased: true, newGuestHistoryCount: newGuest.orders.length, referralGrants: grants.length }
+      return { sameGuestAfterRelaunch: true, receiptLinked: true, previousResponseReleased: true, newGuestHistoryCount: newGuest.orders.length }
     },
   }
 }

@@ -575,6 +575,7 @@ referrals:
   first_order: "Een verwijzing geldt alleen voor je eerste bestelling die in aanmerking komt."
   order_number: "Bestelling #{id}"
   currency: "Kies valuta"
+  request_verification: "Vraag een code aan om een bevestigingslink per e-mail te ontvangen."
   verified_required: "Bevestig je e-mailadres om verwijzingsbeloningen te gebruiken."
   verification_sent: "We hebben je een link gestuurd om je e-mailadres te bevestigen. Open die en haal daarna je code op."
   referrer_unverified: "Deze verwijzingscode kan nog niet worden gebruikt."
@@ -1298,6 +1299,8 @@ marketplace:
   groups_shares_paid: "Betaalde delen:"
   groups_paid: "Betaald"
   groups_unconfirmed: "Onbevestigd bedrag"
+  groups_card_amount: "Waarvan openstaande kaartbetalingen"
+  groups_no_cards: "Geen openstaande kaartbetalingen"
   groups_pending: "Onbevestigde kaarten"
   payment_review_title: "Betalingscontrole"
   payment_review_refresh: "Vernieuwen"
@@ -1792,6 +1795,7 @@ checkout:
   go_back: "Terug"
   attempt_heading: "Controleer je bestelling"
   checking_attempt: "Je bestelling wordt bevestigd…"
+  other_attempt_pending: "Een bestelling uit een ander tabblad wacht op bevestiging. Laad deze pagina opnieuw om die bestelling te controleren voordat je opnieuw bestelt."
   attempt_pending: "Je bestelling is nog niet bevestigd. Probeer het opnieuw om te controleren of je bestelling is doorgekomen."
   retry_attempt: "Opnieuw proberen"
   invalid_attempt: "Deze bestelpoging kon niet worden gelezen."
@@ -2444,6 +2448,8 @@ order_support:
   cancel: Annuleren
   submit: Melding versturen
   load_failed: We konden de hulp bij je bestelling niet laden. Probeer het opnieuw.
+  refresh_failed: We konden de status niet vernieuwen. Je ziet de laatst opgeslagen status.
+  refresh_status: Status vernieuwen
   submit_error: Je melding kon niet worden verstuurd. Probeer het opnieuw.
   received: We hebben je melding ontvangen.
   credited: We hebben tegoed toegevoegd aan je Tipami-portemonnee.
@@ -3248,6 +3254,9 @@ desktop_app:
   save_stamp_card: "Stempelkaart opslaan"
 
 carts_screen:
+  load_failed: Je winkelmandjes konden niet worden geladen.
+  save_failed: Je wijzigingen konden niet worden opgeslagen. Probeer het opnieuw.
+  rejoin_table: Open je tafeluitnodiging opnieuw om terug te gaan naar dit winkelmandje.
   title: Winkelwagens
   lede: Bekijk en beheer al je actieve winkelwagens op één plek.
   empty_title: Nog geen actieve winkelwagens
@@ -3257,6 +3266,10 @@ carts_screen:
   view_cart: Winkelwagen bekijken
   view_store: Zaak bekijken
   remove_cart: Winkelwagen verwijderen
+  store_one: "zaak"
+  store_many: "zaken"
+  pending: "Bestelling nog niet bevestigd"
+  changed: "Deze winkelwagen is gewijzigd. Controleer de artikelen voordat je het opnieuw probeert."
   item_one: item
   item_many: items
   in_cart: Items in winkelwagen

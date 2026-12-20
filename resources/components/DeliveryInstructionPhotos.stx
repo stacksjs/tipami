@@ -6,7 +6,7 @@ import { t } from '../../app/Actions/Locale/translate'
 <div :if="visiblePhotos().length" class="order-photos">
   <p class="text-[13px] web-text-ink-soft">{{ t('order_photos.from_customer') }}</p>
   <ul class="order-photos-list mt-2">
-    <li :for="photo in visiblePhotos()" x-cloak>
+    <li :for="photo in visiblePhotos()" :key="photo.id" x-cloak>
       <a :href="photo.src" target="_blank" rel="noopener" aria-label="{{ t('order_photos.open') }}">
         <img :src="photo.src" alt="" width="96" height="96" decoding="async">
       </a>

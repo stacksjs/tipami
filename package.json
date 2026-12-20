@@ -74,16 +74,18 @@
     "docs:stories": "./buddy docs:stories",
     "docs:stories:check": "./buddy docs:stories --check",
     "deps:lockfile:check": "bun .github/scripts/check-lockfile-version.ts",
-    "sync:map-css": "bun scripts/sync-map-css.ts"
+    "sync:map-css": "bun scripts/sync-map-css.ts",
+    "typecheck:app": "bun x --bun tsc --noEmit -p tsconfig.json --pretty false",
+    "types:check": "bun run typecheck"
   },
   "dependencies": {
     "@expo-google-fonts/geist": "0.4.2",
     "@noble/hashes": "^2.4.0",
-    "@stacksjs/components": "^0.2.1052",
+    "@stacksjs/components": "^0.2.1053",
     "@stacksjs/composables": "^0.75.883",
     "@stacksjs/mobile": "0.75.883",
-    "@stacksjs/stx": "^0.2.1052",
-    "bun-plugin-stx": "^0.2.1052",
+    "@stacksjs/stx": "^0.2.1053",
+    "bun-plugin-stx": "^0.2.1053",
     "stacks": "^0.75.883",
     "ts-images": "^0.2.41",
     "ts-maps": "^0.5.18",

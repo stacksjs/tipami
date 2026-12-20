@@ -14,12 +14,6 @@ Sign-in screen for guests and role-scoped account hub for signed-in buyers.
 
 ![Account hub](account/guest-desktop.png)
 
-## Attribution (guest, desktop)
-
-The Attribution screen, served at /attribution.
-
-![Attribution](attribution/guest-desktop.png)
-
 ## Carts (guest, desktop)
 
 The Carts screen, served at /carts.
@@ -169,12 +163,6 @@ Editorial storefront homepage with sticky search, quick category pills, featured
 Sign-in screen for guests and role-scoped account hub for signed-in buyers.
 
 ![Account hub](account/guest-tablet.png)
-
-## Attribution (guest, tablet)
-
-The Attribution screen, served at /attribution.
-
-![Attribution](attribution/guest-tablet.png)
 
 ## Carts (guest, tablet)
 
@@ -326,12 +314,6 @@ Sign-in screen for guests and role-scoped account hub for signed-in buyers.
 
 ![Account hub](account/guest-mobile.png)
 
-## Attribution (guest, mobile)
-
-The Attribution screen, served at /attribution.
-
-![Attribution](attribution/guest-mobile.png)
-
 ## Carts (guest, mobile)
 
 The Carts screen, served at /carts.
@@ -482,12 +464,6 @@ Sign-in screen for guests and role-scoped account hub for signed-in buyers.
 
 ![Account hub](account/guest-desktop-dark.png)
 
-## Attribution (guest, desktop-dark)
-
-The Attribution screen, served at /attribution.
-
-![Attribution](attribution/guest-desktop-dark.png)
-
 ## Carts (guest, desktop-dark)
 
 The Carts screen, served at /carts.
@@ -637,12 +613,6 @@ Editorial storefront homepage with sticky search, quick category pills, featured
 Sign-in screen for guests and role-scoped account hub for signed-in buyers.
 
 ![Account hub](account/guest-mobile-dark.png)
-
-## Attribution (guest, mobile-dark)
-
-The Attribution screen, served at /attribution.
-
-![Attribution](attribution/guest-mobile-dark.png)
 
 ## Carts (guest, mobile-dark)
 

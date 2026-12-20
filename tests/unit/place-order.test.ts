@@ -4,6 +4,7 @@ import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { createOrder, ordersForBuyer, quoteOrder, readOrderInput, trackOrder, updateTrackedDelivery } from '../../app/Actions/Order/api'
 import { MAX_LINE_QUANTITY, MAX_ORDER_LINES } from '../../app/Actions/Order/order-limits'
 import { recordOrderCancellation } from '../../app/Actions/Order/cancel'
+import { readCheckoutAttempt } from '../../app/Actions/Order/checkout-attempt'
 import { expireWalletCheckout } from '../../app/Actions/Order/wallet-checkout'
 import { PRIORITY_FEE_CENTS } from '../../app/Actions/Order/pricing'
 import { placeOrder, previewOrder } from '../../app/Actions/Order/place'
@@ -581,6 +582,18 @@ describe('delivery', () => {
 })
 
 describe('what an accepted order leaves behind', () => {
+  test('a keyed order without a valid buyer or placement key cannot start checkout', async () => {
+    const { productId } = seedShop()
+    const lines = [{ productId, quantity: 1 }]
+    const placementKey = crypto.randomUUID()
+    const visitorToken = 'freshcheckoutvisitor1234'
+    for (const identity of [{ placementKey }, { placementKey, userId: 999999 }, { visitorToken, placementKey: 'invalid' }])
+      expect(await placeOrder(order(identity, lines))).toMatchObject({ ok: false })
+    assertDatabaseCount('checkout_attempts', 0)
+    assertDatabaseCount('order_idempotency', 0)
+    assertDatabaseCount('orders', 0)
+  })
+
   test('a ledger write failure rolls back the order and its lines', async () => {
     const { productId } = seedShop()
     const connection = database.connection()
@@ -592,8 +605,15 @@ describe('what an accepted order leaves behind', () => {
       END
     `)
 
+    const buyer = { visitorToken: 'checkoutrollbackbuyer1234', userId: null }
+    const placementKey = crypto.randomUUID()
+    const request = order({ ...buyer, placementKey }, [{ productId, quantity: 1 }])
     try {
-      await expect(placeOrder(order({}, [{ productId, quantity: 1 }]))).rejects.toThrow('ledger writes unavailable')
+      await expect(placeOrder(request)).rejects.toThrow('ledger writes unavailable')
+      const failed = await readCheckoutAttempt(placementKey, buyer)
+      expect(failed).toMatchObject({ state: 'failed', receipt: null, failure: { code: 'placement_error' } })
+      expect(failed?.failure?.message).not.toContain('ledger writes unavailable')
+      assertDatabaseCount('order_idempotency', 0)
       assertDatabaseCount('orders', 0)
       assertDatabaseCount('order_items', 0)
       assertDatabaseCount('ledger_entries', 0)
@@ -601,6 +621,17 @@ describe('what an accepted order leaves behind', () => {
     finally {
       connection.exec('DROP TRIGGER reject_ledger_insert')
     }
+
+    const placed = await placeOrder(request)
+    if (!placed.ok)
+      throw new Error(placed.reason)
+    expect(await readCheckoutAttempt(placementKey, buyer)).toMatchObject({
+      state: 'succeeded', receipt: { orderId: placed.orderId }, failure: null,
+    })
+    expect(await placeOrder(request)).toMatchObject({ replayed: true, orderId: placed.orderId })
+    assertDatabaseCount('checkout_attempts', 1)
+    assertDatabaseCount('order_idempotency', 1)
+    assertDatabaseCount('orders', 1)
   })
 
   test('the order itself, with what was actually charged', async () => {
@@ -1065,7 +1096,8 @@ describe('what the buyer tells the courier', () => {
 
     for (const seen of [stranger, otherBrowser]) {
       expect(seen!.delivery).toEqual({ dropoffOption: 'door', instructions: '', phone: '', editable: false })
-      expect(seen!.items).toEqual([{ name: 'A Dish', quantity: 2 }])
+      expect(seen!.items).toEqual([{ rowKey: expect.any(String), name: 'A Dish', quantity: 2 }])
+      expect(seen!.items[0]!.rowKey).toBe(buyer!.items[0]!.rowKey)
     }
     expect(buyer!.delivery).toEqual({ dropoffOption: 'door', instructions: 'Gate code 2450', phone: '+1 310 555 0142', editable: true })
     expect(Date.parse(buyer!.arrival!.latest)).toBeGreaterThan(Date.parse(buyer!.arrival!.earliest))

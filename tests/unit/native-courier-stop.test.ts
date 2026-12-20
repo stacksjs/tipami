@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
-import { mountNativeScreen, status as nativeStatus } from '@stacksjs/stx/native/testing'
+import { mountNativeScreen } from '../support/native-screen'
+import { status as nativeStatus } from '@stacksjs/stx/native/testing'
 import { translateFor } from '../../app/Actions/Locale/translate'
 import {
   classifyNativeSendError,

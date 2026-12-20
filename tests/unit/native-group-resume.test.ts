@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
-import { mountNativeScreen } from '@stacksjs/stx/native/testing'
+import { mountNativeScreen } from '../support/native-screen'
 import {
   encodeGroupResumeTrace,
   GROUP_RESUME_TRACE_HEADER,

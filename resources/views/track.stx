@@ -41,6 +41,7 @@ const pageDescription = t('meta.track_description')
 const canonicalPath = '/track'
 // Read by the client script: where "Help" goes when nobody on the order can answer.
 const supportHref = supportMailto(t('tracking.help_mail_subject'))
+defineClientPayload({ supportHref })
 </script>
 
 @nolayout
@@ -88,7 +89,7 @@ const supportHref = supportMailto(t('tracking.help_mail_subject'))
           <p :if="progress().arrival" class="mt-1 tabular-nums text-[17px] web-text-ink-soft">{{ progress().arrival }}</p>
 
           <ol :if="!cancelled()" class="order-progress" aria-label="{{ t('tracking.title') }}">
-            <li :for="step in progress().stages" x-cloak :aria-current="step.current ? 'step' : undefined" :data-done="step.done" :data-current="step.current">
+            <li :for="step in progress().stages" :key="step.status" x-cloak :aria-current="step.current ? 'step' : undefined" :data-done="step.done" :data-current="step.current">
               <span class="sr-only">{{ step.label }}</span>
             </li>
           </ol>
@@ -153,7 +154,7 @@ const supportHref = supportMailto(t('tracking.help_mail_subject'))
             <p :if="order().delivery && order().delivery.instructions" class="mt-1 text-[14px] whitespace-pre-line web-text-ink-soft">{{ order().delivery.instructions }}</p>
 
             <ul :if="order().items.length" class="mt-3 space-y-1 text-[14px] web-text-ink-soft">
-              <li :for="item in order().items" x-cloak class="flex gap-3"><span class="w-7 tabular-nums">{{ item.quantity }}x</span><span>{{ item.name }}</span></li>
+              <li :for="item in order().items" :key="item.rowKey" x-cloak class="flex gap-3"><span class="w-7 tabular-nums">{{ item.quantity }}x</span><span>{{ item.name }}</span></li>
             </ul>
 
             <div class="order-actions" data-testid="tracking-quick-actions">

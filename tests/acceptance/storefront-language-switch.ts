@@ -31,6 +31,23 @@ async function checkDiscover() {
     15_000, { label: 'Dutch Discover still finds the same restaurant in Wuppertal' })
 }
 
+async function checkMenuControls() {
+  const dishButton = (label: string) => `[data-menu-timed] button[aria-label="${label}"]`
+  for (const [path, add, more, fewer] of [
+    ['/de', 'Elote hinzufügen', 'Elote: eins mehr', 'Elote: eins weniger'],
+    ['/nl', 'Elote toevoegen', 'Elote: één meer', 'Elote: één minder'],
+    ['', 'Add Elote', 'One more Elote', 'One fewer Elote'],
+  ] as const) {
+    await cdp.send('Page.navigate', { url: site.origin + path + '/places/marisol-cocina' })
+    await click(cdp, dishButton(add), { timeoutMs: 20_000 })
+    await click(cdp, dishButton(more))
+    await click(cdp, dishButton(fewer))
+    await click(cdp, dishButton(fewer))
+    await waitFor(() => cdp.evaluate<boolean>(`Boolean(document.querySelector('${dishButton(add)}')?.getClientRects().length)`),
+      5_000, { label: `${add} returns after removing the last serving` })
+  }
+}
+
 async function checkReceipt() {
   const state = `?code=${fixtureCode}#main-content`
   await cdp.send('Page.navigate', { url: site.origin + '/de/track' + state })
@@ -46,7 +63,7 @@ async function checkReceipt() {
 
 try {
   const failures: unknown[] = []
-  for (const check of [checkDiscover, checkReceipt]) {
+  for (const check of [checkDiscover, checkReceipt, checkMenuControls]) {
     try { await check() }
     catch (error) { failures.push(error) }
   }

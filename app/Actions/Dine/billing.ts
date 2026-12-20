@@ -313,8 +313,8 @@ export async function dinePaymentStatus(reference: string, buyer: Buyer) {
     refund: refund ? { status: refund.review_reason === 'failed' ? 'failed' as const : refund.state } : null,
     bill,
     name: String(context.name ?? ''),
-    amountCents: share.amount_cents,
-    shareNumber: share.share_number,
+    amountCents: Number(share.amount_cents),
+    shareNumber: Number(share.share_number),
     tablePath: !settled && context.is_active && qrToken ? `/t/${encodeURIComponent(qrToken)}?bill=${encodeURIComponent(bill.reference)}` : null,
     reviewPath: settled && status === 'paid' && context.is_partner && slug ? `/places/${encodeURIComponent(slug)}#reviews` : null,
   }

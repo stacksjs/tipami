@@ -427,7 +427,7 @@ export async function listOrderIssues(
     WHERE issue.order_id = ? ORDER BY issue.id DESC
   `, [order.id]).execute() as Array<Record<string, unknown>>
 
-  const canReport = REPORTABLE_ORDER_STATUSES.includes(String(order.status))
+  const canReport = REPORTABLE_ORDER_STATUSES.includes(String(order.status)) && await orderPaymentSettled(Number(order.id))
   const lines = canReport
     ? await db.selectFrom('order_items')
         .leftJoin('products', 'products.id', '=', 'order_items.product_id')

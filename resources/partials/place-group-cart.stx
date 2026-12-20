@@ -14,7 +14,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
   <p :if="groupOthers().length === 0" class="mt-2 text-[13px] web-text-ink-soft">{{ t('group_order.nobody_yet') }}</p>
 
-  <div :for="member in groupOthers()" x-cloak class="mt-4">
+  <div :for="member in groupOthers()" :key="member.rowKey" x-cloak class="mt-4">
     <div class="flex gap-3 items-baseline justify-between">
       <p class="font-semibold text-[15px]">
         {{ member.name }}
@@ -23,7 +23,7 @@ import { t } from '../../app/Actions/Locale/translate'
       <p class="tabular-nums text-[14px] web-text-ink-soft">{{ groupPrice(member.subtotalCents) }}</p>
     </div>
     <ul class="mt-1 checkout-lines">
-      <li :for="line in member.lines" x-cloak class="flex gap-3 items-center py-2.5 text-[14px]">
+      <li :for="line in member.lines" :key="line.id" x-cloak class="flex gap-3 items-center py-2.5 text-[14px]">
         <span class="flex-1 min-w-0">
           {{ groupLineLabel(line) }}
           <span :if="line.labels.length > 0" class="block text-[12px] web-text-ink-soft">{{ line.labels.join(', ') }}</span>

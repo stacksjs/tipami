@@ -99,6 +99,7 @@ declare global {
   const BusinessPhoto: typeof import('../../../app/Models/BusinessPhoto')['default']
   const BusinessReview: typeof import('../../../app/Models/BusinessReview')['default']
   const Category: typeof import('../../../app/Models/Category')['default']
+  const CheckoutAttempt: typeof import('../../../app/Models/CheckoutAttempt')['default']
   const Claim: typeof import('../../../app/Models/Claim')['default']
   const Coupon: typeof import('../../../app/Models/Coupon')['default']
   const Courier: typeof import('../../../app/Models/Courier')['default']

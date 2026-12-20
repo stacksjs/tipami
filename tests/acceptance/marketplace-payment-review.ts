@@ -17,7 +17,10 @@ const paymentReviewUrl = `${origin}/marketplace?section=paymentReview&orderId=12
 // Sidebar entries the demo operator works. The generic model pages are an
 // administrator's alone (config/dashboard.ts), so the demo operator never sees them.
 const marketplaceLinks = ['/marketplace?section=deliveryIssues', '/marketplace?section=coverage', '/marketplace?section=listings']
-const adminOnlyLinks = ['/models/surplus-bag', '/models/partner-inquiry', '/models/merchant-referral']
+const adminOnlyLinks = [
+  '/models/order', '/models/courier', '/models/delivery-route', '/models/surplus-bag',
+  '/models/partner-inquiry', '/models/merchant-referral', '/models/marketplace-setting',
+]
 const marketplaceLabels = {
   en: ['Delivery issues', 'Courier coverage', 'Business listings'],
   de: ['Lieferprobleme', 'Kurierabdeckung', 'Unternehmenseinträge'],
@@ -28,6 +31,15 @@ const linksTo = `(link, path) => {
   const href = new URL(link.href), wanted = new URL(path, location.origin);
   return href.pathname === wanted.pathname && [...wanted.searchParams].every(([key, value]) => href.searchParams.get(key) === value);
 }`
+
+// CDP acknowledges a resize before the responsive sidebar finishes moving.
+// Let Chrome commit the new layout before aiming at any payment controls.
+async function resizeViewport(width: number, height: number, mobile: boolean) {
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile })
+  await waitFor(() => cdp.evaluate(`innerWidth === ${width} && innerHeight === ${height}`), 5000)
+  await cdp.evaluate(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
+  await cdp.evaluate(`Promise.allSettled(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished)).then(() => true)`)
+}
 
 interface SignInTraceStep {
   step: string
@@ -162,7 +174,8 @@ try {
           });
         }
         if (url.pathname === '/api/admin/cancellation-payments/by-order/4321')
-          return Promise.resolve(Response.json({ data: { orderId: 4321, businessName: 'Fixture Cafe', paymentState: 'none' } }));
+          return Promise.resolve(Response.json({ data: { orderId: 4321, businessName: 'Fixture Cafe', paymentState: 'review',
+            reviewReason: 'provider_refused', reviewDetail: 'refund_failed: insufficient_funds' } }));
         if (url.pathname === '/api/admin/issues' && url.searchParams.get('orderId') === '789') {
           lookup.supportReads = (lookup.supportReads || 0) + 1;
           return Promise.resolve(Response.json({ data: [{
@@ -215,11 +228,12 @@ try {
               return response;
             });
           }
-          const shared = { businessName: 'Fixture Bistro', totalShares: 2, timeZone: 'Europe/Berlin', placeBy: '2026-12-18T12:37:46.000Z', currency: 'eur' };
+          const shared = { businessName: 'Fixture Bistro', totalShares: 2, pendingCardCents: 0, timeZone: 'Europe/Berlin', placeBy: '2026-12-18T12:37:46.000Z', currency: 'eur' };
           return Promise.resolve(Response.json({ data: [
             { ...shared, groupId: 12, unconfirmedCents: 0, paidShares: 2, state: 'ready', paidCents: 2577, pendingCards: 0 },
-            { ...shared, groupId: 13, unconfirmedCents: 859, paidShares: 0, state: 'cancelled', paidCents: 0, pendingCards: 1 },
+            { ...shared, groupId: 13, pendingCardCents: 859, unconfirmedCents: 859, paidShares: 0, state: 'cancelled', paidCents: 0, pendingCards: 1 },
             { ...shared, groupId: 15, unconfirmedCents: 1718, paidShares: 1, state: 'expired', paidCents: 859, pendingCards: 0 },
+            { ...shared, groupId: 16, totalShares: 3, unconfirmedCents: 1718, pendingCardCents: 618, paidShares: 1, state: 'waiting', paidCents: 859, pendingCards: 1 },
             { ...shared, groupId: 14, unconfirmedCents: 1718, paidShares: 1, state: 'waiting', paidCents: 859, pendingCards: 0 },
           ] }));
         }
@@ -326,8 +340,13 @@ try {
   const waiting = await groupText(14)
   assert.match(waiting, /Unconfirmed amount\s+€17\.18/)
   assert.match(waiting, /Paid\s+€8\.59/)
+  assert.match(waiting, /No pending card payments/)
+  const mixed = await groupText(16)
+  assert.match(mixed, /Unconfirmed amount\s+€17\.18/)
+  assert.match(mixed, /Including pending card payments\s+€6\.18/)
+  assert.doesNotMatch(mixed, /No pending card payments/)
   for (const id of [12, 13, 15])
-    assert.doesNotMatch(await groupText(id), /Unconfirmed amount/)
+    assert.doesNotMatch(await groupText(id), /Unconfirmed amount|Including pending card payments|No pending card payments/)
   assert.ok(await hasText(partial + ' time', 'GMT+1'))
   assert.ok(await hasText(partial + ' time', '1:37'))
   assert.ok(await cdp.evaluate(`document.querySelector('${partial}').scrollWidth <= innerWidth`))
@@ -358,7 +377,7 @@ try {
   assert.equal(await cdp.evaluate('innerWidth'), 320)
   assert.equal(await cdp.evaluate(`document.querySelector('${balanceWarning}').getBoundingClientRect().right <= innerWidth`), true)
   assert.equal(await cdp.evaluate(`document.querySelector('${balance} table').getBoundingClientRect().right <= innerWidth`), true)
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await resizeViewport(1280, 900, false)
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.balanceReads'), 2)
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.destinationReads'), 2)
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.walletReads'), walletReads)
@@ -384,7 +403,7 @@ try {
   `), 10_000, { label: 'Clear search cancels and clears the pending lookup' })
   console.log('Marketplace Payment Review retried and canceled a failed order lookup.')
 
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 740, deviceScaleFactor: 1, mobile: true })
+  await resizeViewport(320, 740, true)
   await waitFor(() => hasText(wallet, 'River Bakery'), 10_000, { label: 'Refresh shows a transfer requiring review' })
   assert.equal(await cdp.evaluate(`document.querySelectorAll('${wallet} article button').length`), 1, 'Only a transfer in review can be rechecked')
   await click(cdp, { selector: `${wallet} article button`, text: 'Recheck transfer' })
@@ -396,7 +415,7 @@ try {
   await click(cdp, { selector: 'dialog[open] button', text: 'Cancel' })
   await waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 5000)
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.walletWrites'), 0)
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await resizeViewport(1280, 900, false)
 
   const cancellation = '[data-cancellation-id="321"]'
   const openEvidence = () => click(cdp, { selector: `${cancellation} button`, text: 'View Stripe refund' })
@@ -417,7 +436,7 @@ try {
   assert.deepEqual(await cdp.evaluate('[window.paymentReviewFixture.evidenceReads, window.paymentReviewFixture.evidenceAborted]'), [4, 1])
   console.log('Marketplace refresh rechecks the open refund evidence and cancels its superseded read.')
 
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 740, deviceScaleFactor: 1, mobile: true })
+  await resizeViewport(320, 740, true)
   await click(cdp, { selector: `${cancellation} button`, text: 'Check payment again' })
   await waitFor(() => hasText('dialog[open]', 'Check Stripe for existing refunds'), 10_000)
   const refundDialog = await cdp.evaluate<string>(`document.querySelector('dialog[open]')?.innerText`)
@@ -437,7 +456,7 @@ try {
   await click(cdp, { selector: 'dialog[open] button', text: 'Cancel' })
   await waitFor(() => cdp.evaluate(`!document.querySelector('dialog[open]')`), 5000)
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.refundWrites'), 0)
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await resizeViewport(1280, 900, false)
 
   await cdp.evaluate('window.paymentReviewFixture.failDestination = true')
   await click(cdp, { selector: `${review} button`, text: 'Refresh' })
@@ -532,6 +551,11 @@ try {
     await click(cdp, `${groups} button`)
     const sharesLabel = locale === 'de' ? 'Bezahlte Anteile' : locale === 'nl' ? 'Betaalde delen' : 'Shares paid'
     await waitFor(() => hasText(partial, sharesLabel + ': 1 / 2'), 10_000)
+    const noCards = locale === 'de' ? 'Keine offenen Kartenzahlungen' : locale === 'nl' ? 'Geen openstaande kaartbetalingen' : 'No pending card payments'
+    const cardAmount = locale === 'de' ? 'Davon offene Kartenzahlungen' : locale === 'nl' ? 'Waarvan openstaande kaartbetalingen' : 'Including pending card payments'
+    assert.ok((await groupText(14)).includes(noCards))
+    assert.ok((await groupText(16)).includes(cardAmount))
+    assert.ok(await cdp.evaluate(`Array.from(document.querySelectorAll('[data-group-payment]')).every(row => row.scrollWidth <= row.clientWidth && row.getBoundingClientRect().right <= innerWidth)`), 'Group payment details fit in ' + locale)
   }
   assert.deepEqual(recordSearches, [], 'Operator navigation does not query admin-only records')
   console.log('Marketplace sidebar labels match the operator’s English, German, or Dutch locale.')
@@ -574,18 +598,22 @@ try {
   console.log('Marketplace language and queue selections are readable in light and dark mode.')
 
   const lookupReturn = '/marketplace?section=paymentReview&locale=nl&orderId=4321'
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: true })
+  await resizeViewport(320, 700, true)
   const { identifier } = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const request = window.fetch.bind(window);
       window.queueWrites = [];
       window.fetch = async (resource, options) => {
         const path = new URL(resource instanceof Request ? resource.url : resource, location.href).pathname;
-        if (path === '/api/admin/delivery-issues')
-          return Response.json({ handovers: [], canRecover: false, data: [
-            { stopId: 41, orderId: 704, businessName: 'Pier Kitchen', type: 'pickup', canRetry: true, canCancel: true },
-            { stopId: 42, orderId: 705, businessName: 'Hill Cafe', type: 'dropoff', paymentState: 'review' },
-          ] });
+        if (path === '/api/admin/delivery-issues') {
+          const pier = { stopId: 41, orderId: 704, businessName: 'Pier Kitchen', type: 'pickup', canRetry: true, canCancel: true };
+          const hill = { stopId: 42, orderId: 705, businessName: 'Hill Cafe', type: 'dropoff', paymentState: 'review' };
+          const bakery = { stopId: 43, orderId: 706, businessName: 'Sun Bakery', type: 'pickup', canRetry: true };
+          const read = window.deliveryReads = (window.deliveryReads || 0) + 1;
+          if (read > 1)
+            await new Promise(resolve => { window.releaseDeliveryRead = resolve });
+          return Response.json({ handovers: [], canRecover: false, data: read === 2 ? [hill, bakery, pier] : [pier, hill] });
+        }
         if (path === '/api/admin/dine-refunds')
           return Response.json({ data: [
             { id: 81, businessName: 'Bay Bistro', tabId: 712, tableName: 'B4', shareNumber: 1, amountCents: 2000, currency: 'eur', state: 'review', reason: 'ledger' },
@@ -614,6 +642,23 @@ try {
   await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=deliveryIssues&locale=en` })
   const delivery = 'section[aria-labelledby=marketplace-delivery-issues]'
   await waitFor(() => hasText(delivery, 'Hill Cafe'), 10_000)
+  for (const stops of [[42, 43, 41], [41, 42]]) {
+    await click(cdp, { selector: delivery + ' button', text: 'Refresh' })
+    await waitFor(() => cdp.evaluate<boolean>(`typeof window.releaseDeliveryRead === 'function'`), 5000)
+    assert(await cdp.evaluate<boolean>(`(() => {
+      const pier = document.querySelector('[data-delivery-stop="41"]')
+      const actions = [...pier.querySelectorAll('button')]
+      const link = pier.querySelector('a[href*="orderSupport"]')
+      link.focus()
+      window.focusedDelivery = link
+      return document.activeElement === link && actions.length === 2 && actions.every(button => button.disabled)
+    })()`), 'Only safe links remain active while the delivery queue refreshes')
+    await cdp.evaluate('window.releaseDeliveryRead(); delete window.releaseDeliveryRead')
+    await waitFor(() => cdp.evaluate<boolean>(`[...document.querySelectorAll('[data-delivery-stop]')].map(row => row.dataset.deliveryStop).join() === '${stops.join()}' && !document.querySelector('[data-delivery-stop="41"] button').disabled`),
+      5000, { label: 'delivery stops in the refreshed order ' + stops.join() })
+    assert(await cdp.evaluate<boolean>(`document.activeElement === window.focusedDelivery && document.activeElement.closest('article').dataset.deliveryStop === '41'`),
+      'Keyboard focus follows the same delivery when another stop appears or leaves')
+  }
   for (const action of ['Retry pickup', 'Cancel order'])
     await dismissConfirmation(delivery + ' button', action, ['Order #704', 'Pier Kitchen'], /Hill Cafe|#705/)
   await dismissConfirmation(delivery + ' button', 'Check payment again', ['Order #705', 'Hill Cafe'], /Pier Kitchen|#704/)
@@ -640,6 +685,11 @@ try {
   await signIn()
   await waitFor(() => hasText('#marketplace-cancellation-order-title', 'Fixture Cafe'), 20_000,
     { label: 'signing in restores the same cancellation lookup' })
+  const restored = 'article[aria-labelledby="marketplace-cancellation-order-title"]'
+  assert(await hasText(restored, 'Stripe heeft dit verzoek geweigerd en zou het opnieuw weigeren.'))
+  assert(await hasText(restored, 'refund_failed: insufficient_funds'))
+  assert(await cdp.evaluate(`document.querySelector('${restored}').scrollWidth <= document.querySelector('${restored}').clientWidth`),
+    'The provider detail fits the restored order at 320px')
   assert.deepEqual(await cdp.evaluate(`({
     path: location.pathname,
     section: new URLSearchParams(location.search).get('section'),

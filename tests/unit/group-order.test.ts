@@ -444,8 +444,8 @@ describe('checking a group out', () => {
     })
     expect(await prepareGroupCard(code, share.uuid, ANA, provider)).toMatchObject({ state: 'ready' })
     const [started] = await unplacedGroupPayments()
-    expect(started).toMatchObject({ paidCents: 0, unconfirmedCents: split.summary.totalCents, pendingCards: 1, state: 'waiting' })
-    expect(Object.keys(started!).sort()).toEqual(['businessName', 'currency', 'groupId', 'paidCents', 'paidShares', 'pendingCards', 'placeBy', 'state', 'timeZone', 'totalShares', 'unconfirmedCents'])
+    expect(started).toMatchObject({ paidCents: 0, unconfirmedCents: split.summary.totalCents, pendingCardCents: share.amountCents, pendingCards: 1, state: 'waiting' })
+    expect(Object.keys(started!).sort()).toEqual(['businessName', 'currency', 'groupId', 'paidCents', 'paidShares', 'pendingCardCents', 'pendingCards', 'placeBy', 'state', 'timeZone', 'totalShares', 'unconfirmedCents'])
     expect((await runMarketplaceHousekeeping()).expiredGroupOrders).toBe(0)
     database.connection().query("UPDATE group_orders SET created_at = '2020-01-01' WHERE code = ?").run(code)
     expect((await runMarketplaceHousekeeping()).expiredGroupOrders).toBe(1)
@@ -495,7 +495,7 @@ describe('checking a group out', () => {
       latest_charge: { created: 1700000000, livemode: false, disputed: false, amount_refunded: share.amountCents, amount_captured: share.amountCents },
     }
     expect((await markGroupSharePaid(code, share.uuid, intent.id, ANA, async () => ({ ...intent, amountReceived: intent.amount }))).ok).toBe(true)
-    expect(await unplacedGroupPayments()).toMatchObject([{ groupId: group.id, paidCents: share.amountCents, unconfirmedCents: split.summary.totalCents - share.amountCents, paidShares: 1, totalShares: 3, pendingCards: 0, timeZone: 'America/Los_Angeles', state: 'waiting' }])
+    expect(await unplacedGroupPayments()).toMatchObject([{ groupId: group.id, paidCents: share.amountCents, unconfirmedCents: split.summary.totalCents - share.amountCents, paidShares: 1, totalShares: 3, pendingCardCents: 0, pendingCards: 0, timeZone: 'America/Los_Angeles', state: 'waiting' }])
     sql.query("UPDATE group_checkouts SET checkout = json_set(checkout, '$.placeBy', '2020-01-01T00:00:00.000Z') WHERE group_order_id = ?").run(group.id)
     expect(await unplacedGroupPayments()).toMatchObject([{ groupId: group.id, paidCents: share.amountCents, state: 'expired' }])
     await runMarketplaceHousekeeping()
@@ -631,7 +631,7 @@ describe('checking a group out', () => {
     }
     expect((await placePaidGroupOrder(code, ANA, verify)).ok).toBe(false)
     expect((await placePaidGroupOrder(code, HOST, async id => id === 'pi_' + shares[1]!.id ? null : verify(id))).ok).toBe(false)
-    expect(await unplacedGroupPayments()).toMatchObject([{ groupId: group.id, paidCents: totalCents, unconfirmedCents: 0, paidShares: 3, totalShares: 3, state: 'ready', pendingCards: 0 }])
+    expect(await unplacedGroupPayments()).toMatchObject([{ groupId: group.id, paidCents: totalCents, unconfirmedCents: 0, paidShares: 3, totalShares: 3, pendingCardCents: 0, state: 'ready', pendingCards: 0 }])
     expect((await marketplaceOverview()).groups).toBe(1)
     const changePrice = database.connection().query('UPDATE products SET price = ? WHERE id = ?')
     changePrice.run(1300, dish)

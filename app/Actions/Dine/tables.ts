@@ -66,7 +66,7 @@ export async function tableCodesFor(businessSlug: string, origin: string): Promi
 }
 
 export interface TableSession {
-  table: { id: number, label: string, seats: number }
+  table: { id: number, label: string, seats: number, zone?: string }
   business: { id: number, slug: string, name: string, currency: string }
   tab: { id: number, status: string, totalCents: number, paidCents: number, splitMode: string }
   rounds: Array<{
@@ -133,6 +133,28 @@ function secretMatches(tab: Record<string, unknown>, secret: string): boolean {
   const given = Buffer.from(hashTabSecret(clean), 'hex')
   const expected = Buffer.from(stored, 'hex')
   return given.length === expected.length && timingSafeEqual(given, expected)
+}
+
+// Opening a saved basket must never open a new tab. Return only the
+// printed code for an active party, never the join secret or its hash.
+export async function openCartTable(id: number, secret: string) {
+  if (!Number.isSafeInteger(id) || id < 1 || !cleanSecret(secret))
+    return null
+
+  const row = await db.selectFrom('tabs')
+    .innerJoin('tables', 'tables.id', '=', 'tabs.table_id')
+    .innerJoin('businesses', 'businesses.id', '=', 'tabs.business_id')
+    .where('tabs.id', '=', id)
+    .where('tabs.status', '=', 'open')
+    .where('tables.is_active', '=', 1)
+    .where('businesses.offers_dine_in', '=', 1)
+    .where('businesses.deleted_at', 'is', null)
+    .select(['tabs.join_secret_hash', 'tabs.business_id', 'tables.business_id as table_business', 'tables.qr_token', 'businesses.slug'])
+    .executeTakeFirst() as Record<string, unknown> | undefined
+  if (!row || row.business_id !== row.table_business || !row.qr_token || !secretMatches(row, secret))
+    return null
+
+  return { id, slug: String(row.slug), code: String(row.qr_token) }
 }
 
 async function tableForCode(token: string): Promise<Record<string, unknown> | undefined> {
@@ -350,7 +372,7 @@ async function describeSession(table: Record<string, unknown>, business: Record<
   }))
 
   return {
-    table: { id: Number(table.id), label: String(table.label), seats: Number(table.seats ?? 2) },
+    table: { id: Number(table.id), label: String(table.label), seats: Number(table.seats ?? 2), zone: String(table.zone ?? '') },
     business: {
       id: Number(business.id),
       slug: String(business.slug),

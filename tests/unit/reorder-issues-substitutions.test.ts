@@ -718,6 +718,16 @@ describe('self-serve partial refunds and issue resolution', () => {
     expect(writes).toBe(0)
   })
 
+  test('a delivered but unpaid pickup can be reordered without offering an ineligible issue report', async () => {
+    const seeded = await seedBuyerOrder({ orderType: 'PICKUP', paid: false })
+    expect(await listOrderIssues(seeded.trackingToken, seeded.buyer)).toMatchObject({
+      ok: true,
+      canReport: false,
+      reportableItems: [],
+      reorderOrderId: seeded.orderId,
+    })
+  })
+
   test('lists reportable lines for the buyer and credits the selected quantities across lines', async () => {
     const seeded = await seedBuyerOrder({ subtotalCents: 5800, taxCents: 0, secondItemQuantity: 3 })
 

@@ -160,11 +160,11 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
     // of their routes (a late replay of a run they were on) is kept.
     const offShift = courier.status === 'offline'
     const routes = await db.unsafe(`
-      SELECT id, started_at, completed_at, status FROM delivery_routes
+      SELECT id, started_at, completed_at, status, vehicle_type FROM delivery_routes
       WHERE courier_id = ? AND (status = 'active' OR (julianday(started_at) <= julianday(?) AND julianday(completed_at) >= julianday(?)))
       ORDER BY id DESC
     `, [courierId, latest.recordedAt, ordered[0]!.recordedAt]).execute() as Array<{
-      id: number, started_at: string | null, completed_at: string | null, status: string
+      id: number, started_at: string | null, completed_at: string | null, status: string, vehicle_type: string | null
     }>
     const activeRoute = routes.find(route => route.status === 'active')
     const lastPing = parseSqlDateTime(courier.last_ping_at)?.valueOf() ?? Number.NaN
@@ -178,7 +178,6 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
     let prevLat = courier.latitude != null && Number.isFinite(Number(courier.latitude)) ? Number(courier.latitude) : null
     let prevLng = courier.longitude != null && Number.isFinite(Number(courier.longitude)) ? Number(courier.longitude) : null
     let prevTime = Number.isFinite(lastPing) ? lastPing : null
-    const defaultSpeed = courier.vehicle_type === 'bicycle' || courier.vehicle_type === 'ebike' ? 3.9 : 6.7
 
     for (const position of ordered) {
       if (storedTimes.has(position.recordedAt))
@@ -194,6 +193,10 @@ async function recordPositions(courierId: number, positions: Position[], now: nu
       })
       if (offShift && !route)
         continue
+
+      // A replay may contain fixes from several assignments.
+      const vehicle = route?.vehicle_type ?? courier.vehicle_type
+      const defaultSpeed = vehicle === 'bicycle' || vehicle === 'ebike' ? 3.9 : 6.7
 
       // Reject physically impossible GPS jumps / spoofing spikes.
       if (prevLat !== null && prevLng !== null && prevTime !== null && time > prevTime) {

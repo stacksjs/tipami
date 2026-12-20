@@ -62,12 +62,14 @@ export interface NativeCartIndexEntry {
 type SecureReader = { get?: (key: string) => unknown } | undefined
 
 /** The restaurants where this buyer has a basket, most recent first. Unreadable or empty entries are left out. */
-export async function readNativeCartIndex(store: SecureReader, origin: string, buyer: BuyerScope): Promise<NativeCartIndexEntry[]> {
+export async function readNativeCartIndex(store: SecureReader, origin: string, buyer: BuyerScope, options: { strict?: boolean } = {}): Promise<NativeCartIndexEntry[]> {
   try {
-    const raw = await store?.get?.(nativeBuyerKeys(origin, buyer).cartIndex)
+    if (!store?.get)
+      throw new Error('Cart storage unavailable')
+    const raw = await store.get(nativeBuyerKeys(origin, buyer).cartIndex)
     const list = typeof raw === 'string' && raw ? JSON.parse(raw) : []
     if (!Array.isArray(list))
-      return []
+      throw new Error('Invalid cart index')
     return list
       .filter(entry => entry && typeof entry.slug === 'string' && entry.slug && Number(entry.itemCount) > 0)
       .map(entry => ({
@@ -78,7 +80,10 @@ export async function readNativeCartIndex(store: SecureReader, origin: string, b
         ...(typeof entry.lineSummary === 'string' ? { lineSummary: entry.lineSummary } : {}),
       }))
   }
-  catch {
+  catch (error) {
+    // Checkout and Carts must distinguish unavailable storage from an empty index.
+    if (options.strict)
+      throw error
     return []
   }
 }
@@ -91,12 +96,19 @@ export function browserCartKey(slug: string, tab?: string): string {
   return tab ? `${BROWSER_CART_PREFIX}${slug}.tab.${tab}` : BROWSER_CART_PREFIX + slug
 }
 
-/** The restaurant a browser basket key belongs to, or null for a table tab's basket or another record. */
-export function browserCartSlug(key: string): string | null {
+/** Keep each table round separate while routing both kinds of basket to the restaurant. */
+export function browserCartIdentity(key: string): { slug: string, storageKey: string, tabId: number | null } | null {
   if (!key.startsWith(BROWSER_CART_PREFIX))
     return null
-  const slug = key.slice(BROWSER_CART_PREFIX.length)
-  return slug && !slug.includes('.tab.') ? slug : null
+  const storageKey = key.slice(BROWSER_CART_PREFIX.length)
+  const [slug, tab, ...extra] = storageKey.split('.tab.')
+  if (!slug || extra.length)
+    return null
+  if (tab === undefined)
+    return { slug, storageKey, tabId: null }
+  if (!/^[1-9]\d*$/.test(tab) || !Number.isSafeInteger(Number(tab)))
+    return null
+  return { slug, storageKey, tabId: Number(tab) }
 }
 
 /** What this browser searched for lately. */

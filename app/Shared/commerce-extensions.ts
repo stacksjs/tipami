@@ -148,7 +148,13 @@ export interface MerchantCartLine {
   modifierDeltaCents?: number
 }
 
+export function hasPendingPlacement(cart: { attemptPending?: unknown, placementKey?: unknown } | null): boolean {
+  return cart?.attemptPending === true && typeof cart.placementKey === 'string' && cart.placementKey.length > 0
+}
+
 export interface MerchantCartSnapshot {
+  fulfilment?: 'delivery' | 'pickup'
+  attemptPending?: boolean
   slug: string
   businessName?: string
   photo?: string
@@ -158,6 +164,8 @@ export interface MerchantCartSnapshot {
 }
 
 export interface MerchantCartSummary {
+  fulfilment?: 'delivery' | 'pickup'
+  attemptPending: boolean
   slug: string
   businessName: string
   photo: string
@@ -197,7 +205,7 @@ export function summarizeMerchantCarts(
     if (!slug)
       continue
     const savedAt = Number(cart.savedAt ?? 0)
-    if (maxAge > 0 && savedAt > 0 && now - savedAt > maxAge)
+    if (!cart.attemptPending && maxAge > 0 && savedAt > 0 && now - savedAt > maxAge)
       continue
 
     const lines = Array.isArray(cart.lines) ? cart.lines : []
@@ -212,11 +220,13 @@ export function summarizeMerchantCarts(
       itemCount += qty
       subtotalCents += Math.max(0, unit + delta) * qty
     }
-    if (itemCount <= 0)
+    if (!cart.attemptPending && itemCount <= 0)
       continue
 
     summaries.push({
       slug,
+      fulfilment: cart.fulfilment,
+      attemptPending: Boolean(cart.attemptPending),
       businessName: String(cart.businessName ?? '').trim() || slug,
       photo: String(cart.photo ?? ''),
       currency: String(cart.currency ?? 'usd'),

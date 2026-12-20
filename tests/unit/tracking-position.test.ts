@@ -40,6 +40,21 @@ describe('applyTrackingPosition', () => {
     expect(applyTrackingPosition(snapshot, { courier: hidden, roadLeg: null, etaAt: null, nearby: false, arrival: null })?.courier).toEqual(hidden)
   })
 
+  test('a delayed position cannot reveal a hidden courier without checking the order', () => {
+    const hidden = { ...snapshot.courier, latitude: null, longitude: null, heading: null, lastPingAt: null, positionValidForMs: 0 }
+    const current = applyTrackingPosition(snapshot, { courier: hidden, roadLeg: null, etaAt: null, nearby: false, arrival: null })
+    expect(current?.courier).toEqual(hidden)
+    const delayed = { courier: snapshot.courier, roadLeg: 3, etaAt: null, nearby: true, arrival: null }
+    expect(applyTrackingPosition(current, delayed)).toBeNull()
+    for (const lastPingAt of [null, 'invalid'])
+      expect(applyTrackingPosition(snapshot, { ...delayed, courier: { ...delayed.courier, lastPingAt } })).toBeNull()
+  })
+
+  test('replaying the same fix cannot renew its visibility after expiry', () => {
+    const event = { courier: { ...snapshot.courier }, roadLeg: 3, etaAt: null, nearby: true, arrival: null }
+    expect(applyTrackingPosition(snapshot, event)).toBe(snapshot)
+  })
+
   test('keeps a newer position than the event', () => {
     const event = { courier: courier('2026-12-20T11:59:55.000Z', 34.03), roadLeg: 3, etaAt: null, nearby: false, arrival: null }
 

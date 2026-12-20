@@ -116,7 +116,13 @@ describe('a group order, request by request', () => {
     expect((await get(group + '/split')).status).toBe(404)
     expect(guest.receipt).toBeNull()
     expect(guest).toMatchObject({ isHost: false, status: 'locked', canReopen: false, hasCard: false, trackingToken: null })
-    expect(guest.diners).toEqual([{ name: 'Same name', mine: false, status: 'pending' }, { name: 'Same name', mine: true, status: 'pending' }])
+    expect(guest.diners).toEqual([
+      { rowKey: expect.any(String), name: 'Same name', mine: false, status: 'pending' },
+      { rowKey: expect.any(String), name: 'Same name', mine: true, status: 'pending' },
+    ])
+    expect(guest.diners[0].rowKey).not.toBe(guest.diners[1].rowKey)
+    expect(guest.items[0].rowKey).toBeString()
+    expect((await get(path, ANA)).body.data.items[0].rowKey).toBe(guest.items[0].rowKey)
     const invitation = await get(group + '?business=a-shop', ANA)
     expect(invitation.body.data.split).toBe(true)
     const native = group + '/split/' + guest.share.uuid + '/native'
@@ -141,6 +147,10 @@ describe('a group order, request by request', () => {
     expect(host).toMatchObject({ isHost: true, canReopen: true })
     expect(host.checkout).toMatchObject({ fulfilment: 'pickup', storeTipCents: 125, notes: 'Private pickup note' })
     expect(host.items).toMatchObject([{ name: 'A Dish' }])
+    expect(host.items[0].rowKey).not.toBe(guest.items[0].rowKey)
+    expect(host.diners.map((diner: any) => diner.rowKey)).toEqual(guest.diners.map((diner: any) => diner.rowKey))
+    expect(JSON.stringify(guest)).not.toContain(host.share.uuid)
+    expect(JSON.stringify(host)).not.toContain(guest.share.uuid)
     const saved = JSON.stringify(database.connection().query('SELECT * FROM group_checkouts').all())
     for (const secret of [HOST['x-visitor'], ANA['x-visitor'], 'secret-address', 'untrusted-pin'])
       expect(saved).not.toContain(secret)

@@ -302,3 +302,31 @@ test('system consent failure diagnostics instrument the generated DriverTests.sw
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('payment geometry distinguishes the web Pay button from Safari and the keyboard without saving field contents', () => {
+  const report = reportPaymentAccessibility(`
+    Button, 0x1, {{0, 0}, {32, 44}}, label: 'Pay in test mode'
+    WebView, 0x2, value: 'https://tipami.org/payment?token=private'
+      TextField, 0x3, label: 'Email', value: 'private@example.test'
+      Button, 0x4, {{32, 514.2}, {150, 47}}, label: 'Pay in test mode'
+      Button, 0x5, {{0, 0}, {150, 47}}, label: 'Done'
+    Button, 0x6, {{335, 483}, {44, 44}}, label: 'Done'
+    Keyboard, 0x7, {{0, 568}, {393, 284}}
+  `)
+  expect(report.paymentControls.pay?.maxY).toBe(561.2)
+  expect(report.paymentControls.keyboard?.minY).toBe(568)
+  expect(report.paymentControls.done?.minY).toBe(483)
+  expect(JSON.stringify(report)).not.toContain('private')
+  expect(reportPaymentAccessibility('').paymentControls).toEqual({ pay: null, done: null, keyboard: null })
+})
+
+test('receipt diagnostics show whether Track order was actionable without retaining the receipt', () => {
+  const report = reportPaymentAccessibility(`
+    Button, 0x1, {{32, 282}, {329, 52}}, identifier: 'native-checkout-track-order', label: 'private receipt', Disabled
+    WebView, 0x2, value: 'private tracking token'
+      Button, 0x3, {{32, 112}, {329, 52}}, identifier: 'native-checkout-track-order'
+  `)
+  expect(report.trackingButtons).toHaveLength(1)
+  expect(report.trackingButtons[0]).toMatchObject({ enabled: false, frame: { minY: 282, maxY: 334 } })
+  expect(JSON.stringify(report)).not.toContain('private')
+})

@@ -15,7 +15,7 @@ import { t } from '../../app/Actions/Locale/translate'
 <template>
 <div class="order-photos" :data-photo-kind="kind()">
   <ul :if="shown().length" class="order-photos-list">
-    <li :for="photo in shown()" x-cloak>
+    <li :for="photo in shown()" :key="photo.id" x-cloak>
       <a :href="photo.src" target="_blank" rel="noopener" aria-label="{{ t('order_photos.open') }}">
         <img :src="photo.src" alt="" width="96" height="96" decoding="async">
       </a>

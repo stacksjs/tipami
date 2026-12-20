@@ -153,13 +153,17 @@ describe('loyalty punch cards, store credits, Co-op Membership Pass, referrals, 
     const third = await recordLoyaltyStamp(thirdId!)
     expect(third).toMatchObject({ awarded: true, stamps: 3, readyToRedeem: true })
 
-    const redeemed = await redeemLoyaltyCard('brew-house', { visitorToken: visitor, userId: null })
+    const shopper = { visitorToken: visitor, userId: null }
+    const [readyCard] = (await buyerLoyaltyOverview(shopper)).cards
+    expect(readyCard?.cardUuid).toBeTruthy()
+    const redeemed = await redeemLoyaltyCard('brew-house', shopper)
     expect(redeemed.ok).toBe(true)
     if (!redeemed.ok)
       return
 
     expect(redeemed.creditCents).toBe(600)
     expect(redeemed.remainingStamps).toBe(0)
+    expect((await buyerLoyaltyOverview(shopper)).cards[0]).toMatchObject({ cardUuid: readyCard!.cardUuid, stamps: 0 })
 
     const balance = await walletCreditBalance([customerId!], 'usd', bizId!)
     expect(balance).toBe(600)
@@ -201,7 +205,9 @@ describe('loyalty punch cards, store credits, Co-op Membership Pass, referrals, 
     const guest = { visitorToken: 'marketreferrer12345', userId: null }
     await customerForVisitor(guest.visitorToken)
     expect(await getOrCreateReferralCode(guest, 'usd')).toMatchObject({ ok: false, status: 403 })
+    expect(await referralOverview(guest)).toMatchObject({ signedIn: false, verified: false })
     const unverified = await account('unverifiedreferrer', false)
+    expect(await referralOverview(unverified.buyer)).toMatchObject({ signedIn: true, verified: false })
     expect(await getOrCreateReferralCode(unverified.buyer, 'usd')).toMatchObject({ ok: false, status: 403, code: 'email_unverified' })
 
     const { buyer } = await account('verifiedreferrer')

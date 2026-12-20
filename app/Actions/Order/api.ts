@@ -1,4 +1,5 @@
 import type { PlaceOrderInput } from './place'
+import { receiptRowKey } from './receipt-rows'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { NO_CHANGES, trackingChangesFor } from './adjustments'
 import { arrivalWindow } from './arrival-window'
@@ -389,7 +390,7 @@ async function readTrackedOrder(token: string) {
   const handingOver = isMerchantDelivery(order, business?.self_delivery)
     ? isActive && order.status === 'OUT_FOR_DELIVERY'
     : delivered && openStop?.type === 'dropoff'
-  const items = await trackedOrderItems(Number(order.id))
+  const items = await trackedOrderItems(Number(order.id), String(order.uuid))
   const scheduledFor = csaBox ? null : scheduledHandoff(order.scheduled_for, order.order_type)
 
   const snapshot = {
@@ -469,14 +470,18 @@ async function trackedOrderBusiness(orderId: number): Promise<Record<string, unk
 }
 
 /** What was ordered, by the name it had when it was ordered. */
-async function trackedOrderItems(orderId: number): Promise<Array<{ name: string, quantity: number }>> {
+async function trackedOrderItems(orderId: number, orderUuid: string): Promise<Array<{ rowKey: string, name: string, quantity: number }>> {
   const items = await db.selectFrom('order_items')
     .leftJoin('products', 'products.id', '=', 'order_items.product_id')
     .where('order_items.order_id', '=', orderId)
     .orderBy('order_items.id')
-    .select(['order_items.quantity', 'order_items.product_name', 'products.name as catalog_name'])
+    .select(['order_items.id', 'order_items.quantity', 'order_items.product_name', 'products.name as catalog_name'])
     .execute() as Array<Record<string, unknown>>
-  return items.map(item => ({ name: String(item.product_name ?? item.catalog_name ?? ''), quantity: Number(item.quantity ?? 1) }))
+  return items.map(item => ({
+    rowKey: receiptRowKey('item', orderUuid, Number(item.id)),
+    name: String(item.product_name ?? item.catalog_name ?? ''),
+    quantity: Number(item.quantity ?? 1),
+  }))
 }
 
 /** A delivery's handover details as the buyer may see and change them. */

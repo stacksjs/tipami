@@ -69,6 +69,8 @@ try {
     })()`,
   })
 
+  const helpTarget = () => cdp.evaluate<string>(`document.querySelector('[data-testid="tracking-quick-actions"] > a')?.getAttribute('href')`)
+  const subjects = { en: 'Tipami order', de: 'Tipami-Bestellung', nl: 'Tipami-bestelling' }
   for (const [prefix, lang, failure, label] of [
     ['', 'en', 'Could not load tracking details.', 'Try again'],
     ['/de', 'de', 'Die Bestellverfolgung konnte nicht geladen werden.', 'Erneut versuchen'],
@@ -98,6 +100,10 @@ try {
       && document.querySelector('#main-content h1')?.textContent.trim()
       && document.querySelector('#main-content')?.textContent.includes('Fixture Kitchen')
       && !document.querySelector(${JSON.stringify(retry)})`), 10_000, { label: `${lang} restores the tracking view and removes Retry` })
+    const help = new URL(await helpTarget())
+    assert.equal(help.protocol, 'mailto:')
+    assert.ok(help.pathname.includes('@'))
+    assert.deepEqual([...help.searchParams], [['subject', subjects[lang]]], 'Support gets the localized subject without the tracking code')
   }
 
   await cdp.send('Page.navigate', { url: `${origin}/track?code=tracking-missing-fixture` })
@@ -133,6 +139,7 @@ try {
   await cdp.send('Page.navigate', { url: `${origin}/track?code=tracking-refund-fixture` })
   const refundStatus = (text: string) => cdp.evaluate(`Array.from(document.querySelectorAll('main p[role=status]')).some(node => node.textContent.includes(${JSON.stringify(text)}))`)
   await waitFor(() => refundStatus('checking your payment'), 12_000, { label: 'the cancellation receipt shows the pending payment' })
+  assert.equal(await helpTarget(), undefined, 'a cancelled order hides the active order controls')
   await cdp.evaluate(`window.trackingFixture.refund = 'review'`)
   await waitFor(() => refundStatus('reviewing your payment'), 3_000, { label: 'the active refund refreshes to payment review' })
   const reviewReads = await cdp.evaluate<number>('window.trackingFixture.reads')

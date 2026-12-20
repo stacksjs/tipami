@@ -94,7 +94,7 @@ const clientStrings = JSON.stringify({
           <div :if="!sheet().payingId">
             <div class="tip-grid" role="group" aria-label="{{ t('order_changes.tip_presets') }}">
               <button
-                :for="option in tipPresets()" x-cloak
+                :for="option in tipPresets()" :key="option.percent" x-cloak
                 type="button"
                 @click="setTipPercent(option.percent)"
                 :disabled="sheet().saving"
@@ -129,10 +129,10 @@ const clientStrings = JSON.stringify({
             <p :if="!menu() && !sheet().error" role="status" class="mt-4 text-[14px] web-text-ink-soft">{{ t('order_changes.loading') }}</p>
 
             <div :if="!sheet().payingId" class="order-change-menu">
-              <section :for="section in sections()" x-cloak>
+              <section :for="section in sections()" :key="section.name" x-cloak>
                 <h3 class="checkout-heading">{{ section.name }}</h3>
                 <ul class="checkout-lines">
-                  <li :for="item in section.items" x-cloak class="order-change-item">
+                  <li :for="item in section.items" :key="item.id" x-cloak class="order-change-item">
                     <span class="flex-1 min-w-0">
                       <span class="block font-medium text-[15px]">{{ item.name }}</span>
                       <span class="block tabular-nums text-[13px] web-text-ink-soft">{{ price(item.priceCents) }}</span>
@@ -150,7 +150,7 @@ const clientStrings = JSON.stringify({
             <div :if="cart().length > 0" class="mt-4">
               <p class="checkout-heading">{{ t('order_changes.items_chosen') }}</p>
               <ul class="mt-1 text-[14px] checkout-lines">
-                <li :for="line in cart()" x-cloak class="flex gap-3 items-baseline py-2">
+                <li :for="line in cart()" :key="line.key" x-cloak class="flex gap-3 items-baseline py-2">
                   <span class="w-7 tabular-nums web-text-ink-soft">{{ line.quantity }}x</span>
                   <span class="flex-1 min-w-0">{{ line.name }}<span :if="line.labels.length > 0" class="web-text-ink-soft"> ({{ line.labels.join(', ') }})</span></span>
                   <span class="tabular-nums">{{ linePrice(line) }}</span>
@@ -166,14 +166,14 @@ const clientStrings = JSON.stringify({
             <p class="mt-4 checkout-sheet-title">{{ config().item.name }}</p>
             <p :if="config().item.description" class="mt-1 leading-relaxed text-[14px] web-text-ink-soft">{{ config().item.description }}</p>
 
-            <div :for="group in configGroups()" x-cloak class="mt-4 pt-4 border-t web-border-line">
+            <div :for="group in configGroups()" :key="group.id" x-cloak class="mt-4 pt-4 border-t web-border-line">
               <p class="font-medium text-[13px]">
                 {{ group.name }}
                 <span class="ml-1 text-[12px] web-text-ink-soft">{{ groupRule(group) }}</span>
               </p>
               <div class="flex flex-wrap gap-2 mt-3">
                 <button
-                  :for="option in group.options" x-cloak
+                  :for="option in group.options" :key="option.id" x-cloak
                   type="button"
                   @click="toggleChoice(group, option.id)"
                   :aria-pressed="chosenIn(group.id, option.id)"
@@ -210,7 +210,7 @@ const clientStrings = JSON.stringify({
           <div :if="!sheet().payingId">
             <div :if="addresses().length > 0" class="flex flex-wrap gap-2 mt-4" role="group" aria-label="{{ t('order_changes.address_saved') }}">
               <button
-                :for="address in addresses()" x-cloak
+                :for="address in addresses()" :key="address.id" x-cloak
                 type="button"
                 @click="chooseAddress(address)"
                 :disabled="sheet().saving"
@@ -244,7 +244,7 @@ const clientStrings = JSON.stringify({
           the one button, or the payment form where the order was already paid. --}}
         <div :if="changing()">
           <dl :if="quote()" class="order-change-quote" aria-live="polite">
-            <div :for="row in quoteRows()" x-cloak :data-strong="row.strong">
+            <div :for="row in quoteRows()" :key="row.key" x-cloak :data-strong="row.strong">
               <dt>{{ row.label }}</dt>
               <dd class="tabular-nums">{{ row.value }}</dd>
             </div>

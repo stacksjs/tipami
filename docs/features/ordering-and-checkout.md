@@ -64,12 +64,20 @@ A verified lookup returns a normalized address, coordinates, and an HMAC-SHA256 
 
 ## Placement Idempotency and Lost-Response Recovery
 
-Network drops or mobile navigation during checkout can leave a buyer unsure whether their order went through. Tipami solves this with `order_idempotency` (`app/Actions/Order/placement-attempt.ts`):
+Before sending `POST /api/orders`, checkout saves a `placementKey` with the buyer's draft. If the response disappears, use the original key and buyer session to check `GET /api/checkout/attempts/{key}`. The response contains `data.state`, a receipt once the order exists, and failure details if placement failed. An unknown key and another buyer's key both return 404.
 
-1. The checkout client generates a `placementKey` and sends it with `POST /api/orders`.
-2. Submitting the same `placementKey` with the same order fingerprint replays the original `200` receipt instead of creating a duplicate order.
-3. Submitting the same `placementKey` with a different basket returns `409 Conflict` (`order_attempt_conflict`).
-4. If the browser lost the response, `GET /api/orders/attempts/{key}` recovers the placed receipt for that buyer without charging or creating a second order.
+| State | What the buyer can do |
+| --- | --- |
+| `created` | Wait for the order write to finish, then check again. After two minutes without an update, an interrupted write reads as `failed` with code `attempt_interrupted`. |
+| `failed` | Review the reason, correct the basket if needed and retry with the same key. |
+| `order_placed` | Continue payment for the existing order. |
+| `payment_intent_created` | Choose or retry a payment method on that order. |
+| `awaiting_payment_action` | Complete the bank or card verification. |
+| `payment_processing` | Check again while the payment clears. |
+| `succeeded` | Track the order. |
+| `cancelled` | Check the closed order in order history. |
+
+After placement, repeating the same request with the same key returns the original receipt with HTTP 200. Changing the basket on a placed key returns HTTP 409 with `order_attempt_conflict`. The receipt-only endpoint `GET /api/orders/attempts/{key}` remains available for existing clients. Its 404 can also mean the order is still being written.
 
 The native checkout offers two recovery actions depending on whether the buyer has a receipt.
 

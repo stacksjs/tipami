@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test'
-import { browserCartKey, browserCartSlug, nativeBuyerKeys, readNativeCartIndex } from '../../resources/lib/buyer-storage'
+import { browserCartKey, browserCartIdentity, nativeBuyerKeys, readNativeCartIndex } from '../../resources/lib/buyer-storage'
 import { readAllActiveCarts } from '../../resources/functions/cart-badge'
 
 const origin = 'https://tipami.org'
@@ -56,14 +56,20 @@ test('the cart index reads only this buyer’s baskets, and survives a damaged r
   values.set(nativeBuyerKeys(origin, buyer).cartIndex, '{not json')
   expect(await readNativeCartIndex(store, origin, buyer)).toEqual([])
   expect(await readNativeCartIndex(undefined, origin, buyer)).toEqual([])
+  await expect(readNativeCartIndex(store, origin, buyer, { strict: true })).rejects.toThrow()
+  await expect(readNativeCartIndex(undefined, origin, buyer, { strict: true })).rejects.toThrow('Cart storage unavailable')
+  values.set(nativeBuyerKeys(origin, buyer).cartIndex, '{}')
+  await expect(readNativeCartIndex(store, origin, buyer, { strict: true })).rejects.toThrow('Invalid cart index')
 })
 
-test('a table tab’s browser basket stays out of the Carts list', () => {
+test('Carts distinguishes a table from a regular basket at the same restaurant', () => {
   expect(browserCartKey('kitchen')).toBe('tipami.cart.kitchen')
   expect(browserCartKey('kitchen', '7')).toBe('tipami.cart.kitchen.tab.7')
-  expect(browserCartSlug(browserCartKey('kitchen'))).toBe('kitchen')
-  expect(browserCartSlug(browserCartKey('kitchen', '7'))).toBeNull()
-  expect(browserCartSlug('tipami.visitor')).toBeNull()
+  expect(browserCartIdentity(browserCartKey('kitchen'))).toEqual({ slug: 'kitchen', storageKey: 'kitchen', tabId: null })
+  expect(browserCartIdentity(browserCartKey('kitchen', '7'))).toEqual({ slug: 'kitchen', storageKey: 'kitchen.tab.7', tabId: 7 })
+  for (const invalid of ['0', 'x', '7.tab.8', '9007199254740992'])
+    expect(browserCartIdentity(browserCartKey('kitchen', invalid))).toBeNull()
+  expect(browserCartIdentity('tipami.visitor')).toBeNull()
 
   const map = new Map<string, string>([
     [browserCartKey('kitchen'), JSON.stringify({ savedAt: Date.now(), lines: [{ productId: 1, name: 'Soup', quantity: 1, unitCents: 500 }] })],
@@ -81,5 +87,5 @@ test('a table tab’s browser basket stays out of the Carts list', () => {
     },
   })
 
-  expect(readAllActiveCarts().map(cart => cart.slug)).toEqual(['kitchen'])
+  expect(readAllActiveCarts().map(cart => cart.storageKey).sort()).toEqual(['kitchen', 'kitchen.tab.7'])
 })

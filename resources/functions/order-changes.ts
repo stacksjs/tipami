@@ -349,27 +349,27 @@ export function orderChangeHandlers(
   /* ------------------------------------------------------- what it costs -- */
 
   /** The rows a sheet shows between the choice and the button: the server's figures, in words. */
-  function quoteRows(): Array<{ label: string, value: string, strong: boolean }> {
+  function quoteRows(): Array<{ key: string, label: string, value: string, strong: boolean }> {
     const quote: AdjustmentQuote | null = page.quote()
     if (!quote)
       return []
 
     const { pricing, amountCents, kind } = quote
-    const rows: Array<{ label: string, value: string, strong: boolean }> = []
+    const rows: Array<{ key: string, label: string, value: string, strong: boolean }> = []
 
     if (kind === 'tip')
-      rows.push({ label: say('order_changes.row_tip', 'Tip for your courier'), value: price(pricing.tipCents), strong: false })
+      rows.push({ key: kind, label: say('order_changes.row_tip', 'Tip for your courier'), value: price(pricing.tipCents), strong: false })
     if (kind === 'priority')
-      rows.push({ label: say('order_changes.row_priority', 'Priority delivery'), value: price(pricing.priorityFeeCents), strong: false })
+      rows.push({ key: kind, label: say('order_changes.row_priority', 'Priority delivery'), value: price(pricing.priorityFeeCents), strong: false })
     if (kind === 'items')
-      rows.push({ label: say('order_changes.row_items', 'Food and drink'), value: price(pricing.subtotalCents), strong: false })
+      rows.push({ key: kind, label: say('order_changes.row_items', 'Food and drink'), value: price(pricing.subtotalCents), strong: false })
     if (kind === 'address')
-      rows.push({ label: say('order_changes.row_delivery', 'Delivery'), value: price(pricing.deliveryFeeCents), strong: false })
+      rows.push({ key: kind, label: say('order_changes.row_delivery', 'Delivery'), value: price(pricing.deliveryFeeCents), strong: false })
 
     rows.push(amountCents < 0
-      ? { label: say('order_changes.row_less', 'Taken off your order'), value: price(-amountCents), strong: false }
-      : { label: say('order_changes.row_added', 'Added to your order'), value: price(amountCents), strong: false })
-    rows.push({ label: say('order_changes.row_total', 'New total'), value: price(pricing.totalCents), strong: true })
+      ? { key: 'difference', label: say('order_changes.row_less', 'Taken off your order'), value: price(-amountCents), strong: false }
+      : { key: 'difference', label: say('order_changes.row_added', 'Added to your order'), value: price(amountCents), strong: false })
+    rows.push({ key: 'total', label: say('order_changes.row_total', 'New total'), value: price(pricing.totalCents), strong: true })
 
     return rows
   }
@@ -555,6 +555,9 @@ export function orderChangeHandlers(
       : page.cart().map((line: any, position: number) => position === index ? { ...line, quantity: Math.min(MAX_LINE_QUANTITY, quantity) } : line))
   }
 
+  // Identical dishes can be configured separately. Keep identity local to the sheet.
+  let nextLineKey = 0
+
   /** The plus on a menu row: straight in, the same again, or the choices first. See `cartHandlers.addOne`. */
   function addOne(id: number): void {
     if (!itemCanBeAdded(id))
@@ -568,7 +571,7 @@ export function orderChangeHandlers(
     else if ((item.groups ?? []).length > 0)
       openItem(id)
     else if (page.cart().length < MAX_ADDED_LINES)
-      setCart([...page.cart(), basketLine(item, 1, defaultChoices(item), '')])
+      setCart([...page.cart(), { ...basketLine(item, 1, defaultChoices(item), ''), key: ++nextLineKey }])
   }
 
   /** The minus: one off the line most recently added, so plus then minus undoes itself. */
@@ -624,7 +627,7 @@ export function orderChangeHandlers(
     }
 
     page.config.set(null)
-    setCart([...page.cart(), basketLine(config.item, config.quantity, config.choices, String(config.note).slice(0, 300))])
+    setCart([...page.cart(), { ...basketLine(config.item, config.quantity, config.choices, String(config.note).slice(0, 300)), key: ++nextLineKey }])
   }
 
   function linePrice(line: any): string {

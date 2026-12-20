@@ -45,7 +45,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
   <div class="mt-4 space-y-2">
     <a
-      :for="place in mine()" x-cloak
+      :for="place in mine()" :key="place.slug" x-cloak
       :href="operatorLink(place.slug)"
       class="block p-5 rounded-[1.25rem] duration-500 transition-all web-bg-paper-raised web-bordered-panel web-shadow-rest"
     >

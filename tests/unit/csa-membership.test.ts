@@ -391,6 +391,7 @@ describe('packing and handing off real boxes', () => {
     expect((await packCsaBoxes(packingAt)).packed).toBe(0)
     expect(await marketplacePackingHolds(new Date('2026-08-26T11:00:00Z'))).toEqual([])
     expect(await marketplacePackingHolds(packingAt)).toMatchObject([{
+      key: `${businessId}:2026-08-26:address_unconfirmed`,
       farm: 'A Farm', packingDate: '2026-08-26', reason: 'address_unconfirmed', count: 1,
     }])
     // The public demo operator's view narrows the holds to the demo's own farms.

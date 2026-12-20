@@ -53,30 +53,75 @@ try {
       source: `(() => {
         const request = window.fetch.bind(window);
         const attempts = window.pickupAttempts = [];
+        window.pickupSubmissions = 0;
         window.fetch = async (resource, options) => {
           const url = new URL(resource instanceof Request ? resource.url : resource, location.href);
+          if (url.pathname === '/api/orders' && options?.method === 'POST')
+            window.pickupSubmissions++;
           const response = await request(resource, options);
           if (url.pathname !== '/api/orders' || options?.method !== 'POST')
             return response;
           const { placementKey, expectedTotalCents, fulfilment } = JSON.parse(options.body);
           const data = (await response.clone().json()).data;
           attempts.push({ placementKey, expectedTotalCents, fulfilment, status: response.status, data });
-          if (attempts.length === 1 && response.status === 201)
+          if (attempts.length === 1 && response.status === 201) {
+            const visitor = new Headers(options.headers).get('x-visitor');
+            window.readSubmittedAttempt = async () => {
+              const res = await request('/api/checkout/attempts/' + encodeURIComponent(placementKey), {
+                headers: { 'x-visitor': visitor }, credentials: 'same-origin', cache: 'no-store',
+              });
+              const { data } = await res.json();
+              return { state: data?.state, orderId: data?.receipt?.orderId, private: res.headers.get('cache-control') };
+            };
             throw new TypeError('The response was lost after order creation');
+          }
           return response;
         };
       })()`,
     })
     await cdp.send('Page.navigate', { url: origin + '/places/' + slug })
     await click(cdp, `button[aria-label="Add ${dish}"]`, { timeoutMs: 25_000 })
+    // Reopen a saved attempt whose time has elapsed and whose placement
+    // never reached the server. The lookup goes to the real local API.
+    const saved = await cdp.evaluate<{ placementKey: string, before: number }>(`(() => {
+      const key = 'tipami.cart.${slug}'
+      const draft = JSON.parse(localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify({ ...draft, fulfilment: 'pickup', attemptPending: true, scheduledFor: new Date(Date.now() - 3600000).toISOString() }))
+      return { placementKey: draft.placementKey, before: performance.timeOrigin }
+    })()`)
+    assert.ok(saved.placementKey)
+    await cdp.send('Page.reload')
+    await waitFor(() => cdp.evaluate<boolean>(`performance.timeOrigin > ${saved.before}
+      && JSON.parse(localStorage.getItem('tipami.cart.${slug}'))?.attemptPending === false`),
+    15_000, { label: 'the missing receipt returns the buyer to the saved basket' })
     await click(cdp, '[data-testid="place-floating-view-cart"]')
     await click(cdp, { selector: `${checkout('cart')} .checkout-foot button`, text: 'Go to checkout' })
     await click(cdp, { selector: `${checkout('addons')} .checkout-foot button`, text: 'No thanks' })
     await click(cdp, { selector: `${checkout('checkout')} .segmented button > span`, text: 'Pickup' })
+    const timing = `${checkout('checkout')} fieldset[aria-labelledby="order-timing-heading"]`
+    await waitFor(() => cdp.evaluate<boolean>(`document.querySelector('${timing}')?.innerText.includes('That order time is unavailable')
+      && document.querySelector('${timing}')?.innerText.includes('Choose a time')`),
+    10_000, { label: 'a lapsed slot asks for a new choice' })
+    assert.equal(await cdp.evaluate(`document.querySelectorAll('${timing} button[aria-pressed=true]').length`), 0)
+    assert.equal(await cdp.evaluate(`document.querySelector('${checkout('checkout')} .checkout-foot button').disabled`), true)
+    await click(cdp, { selector: `${timing} button.time-card .time-card-detail`, text: 'Standard' })
+    await waitFor(() => cdp.evaluate<boolean>(`!document.querySelector('${checkout('checkout')} .checkout-foot button').disabled`),
+      10_000, { label: 'a fresh quote enables review after choosing Standard' })
     await click(cdp, `${checkout('checkout')} .checkout-foot button`)
     await waitFor(() => cdp.evaluate(`document.querySelector('${checkout('review')}')?.textContent.includes(${JSON.stringify(dish)})`),
       15_000, { label: 'the buyer reviews the pickup and its item' })
+    await waitFor(() => cdp.evaluate<boolean>(`document.activeElement === document.querySelector('${checkout('review')} h2')`),
+      5_000, { label: 'keyboard focus moves to the review heading' })
+    // The previous five-second deadline must never submit an unread review.
+    await Bun.sleep(5500)
+    assert.equal(await cdp.evaluate('window.pickupSubmissions'), 0, 'review waits for explicit confirmation')
+    await click(cdp, { selector: `${checkout('review')} .checkout-foot button`, text: 'Confirm order' })
     const retry = '[data-checkout-recovery] button'
+    await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${retry}')?.getClientRects().length)`), 20_000)
+    const submitted = await cdp.evaluate<{ state: string, orderId: number, private: string }>('window.readSubmittedAttempt()')
+    assert.equal(submitted.state, 'succeeded')
+    assert.match(submitted.private, /private/)
+    assert.match(submitted.private, /no-store/)
     await click(cdp, { selector: retry, text: 'Retry checkout' }, { timeoutMs: 20_000 })
 
     const receiptLink = '[data-order-receipt] a[href^="/track?"]'
@@ -91,11 +136,13 @@ try {
     assert(first && retryAttempt)
     assert.equal(await cdp.evaluate('window.pickupAttempts.length'), 2)
     assert.deepEqual([first.status, retryAttempt.status], [201, 200], 'The app creates once and replays the submitted order')
+    assert.equal(first.placementKey, saved.placementKey)
     assert.equal(first.fulfilment, 'pickup')
     assert.equal(first.expectedTotalCents, first.data.pricing.totalCents)
     assert.equal(retryAttempt.placementKey, first.placementKey)
     assert.deepEqual(retryAttempt.data, first.data)
     const { orderId, trackingToken } = first.data
+    assert.equal(submitted.orderId, orderId, 'The original attempt was readable before the retry')
     const added = (await board()).active.filter(order => !before.has(order.id))
     assert.deepEqual(added.map(order => [order.id, order.status, order.awaitingPayment]), [[orderId, 'PENDING', false]])
 
@@ -106,6 +153,8 @@ try {
       25_000, { label: `the same buyer receipt shows ${heading}` },
     )
     await expectTracking('Order received')
+    await waitFor(() => cdp.evaluate<boolean>(`Boolean(document.querySelector('[data-testid="tracking-quick-actions"] > a[href="#order-help"]') && document.querySelector('#order-help'))`),
+      5_000, { label: 'the buyer can get help directly from the receipt' })
     await cdp.send('Page.navigate', { url: origin + '/' })
     await click(cdp, `a[href="/track?code=${trackingToken}&edit=items"]`, { timeoutMs: 20_000 })
     await click(cdp, `[data-order-change="items"] button[aria-label="Add ${dish}"]`, { timeoutMs: 20_000 })
@@ -176,17 +225,34 @@ async function verifyReceiptReviews(buyer: Cdp, token: string) {
     for (const [index, [language, label]] of [['en', 'Write a review'], ['de', 'Bewertung schreiben'], ['nl', 'Review schrijven'], ['en', 'Write a review']].entries()) {
       if (index > 0)
         await click(reader, `#lang-switch a[data-lang="${language}"]`)
-      await waitFor(() => reader.evaluate(`(() => {
-        const heading = document.querySelector('#reviews-heading')
-        const action = document.querySelector('#reviews a[href="#write-review"]')
-        if (!heading || !action || location.hash !== '#reviews' || document.documentElement?.lang !== '${language}' || action.innerText !== '${label}')
-          return false
-        return [heading, action].every(element => {
-          const box = element.getBoundingClientRect()
-          return box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth && box.left >= 0
-            && element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
-        })
-      })()`), 15_000, { label: `Receipt opens at the visible review action in ${language}` })
+      try {
+        await waitFor(() => reader.evaluate(`(() => {
+          const heading = document.querySelector('#reviews-heading')
+          const action = document.querySelector('#reviews a[href="#write-review"]')
+          if (!heading || !action || location.hash !== '#reviews' || document.documentElement?.lang !== '${language}' || action.innerText !== '${label}')
+            return false
+          return [heading, action].every(element => {
+            const box = element.getBoundingClientRect()
+            return box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth && box.left >= 0
+              && element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+          })
+        })()`), 15_000, { label: `Receipt opens at the visible review action in ${language}` })
+      }
+      catch (error) {
+        console.error('Receipt review layout', await reader.evaluate(`({
+          language: document.documentElement.lang,
+          reviewsAnchor: location.hash === '#reviews',
+          viewport: [innerWidth, innerHeight],
+          controls: ['#reviews-heading', '#reviews a[href="#write-review"]'].map(selector => {
+            const node = document.querySelector(selector)
+            if (!node) return null
+            const box = node.getBoundingClientRect()
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+            return { selector, top: box.top, bottom: box.bottom, left: box.left, right: box.right, hit: hit?.tagName }
+          }),
+        })`))
+        throw error
+      }
     }
     await click(reader, '#reviews a[href="#write-review"]')
     await waitFor(() => reader.evaluate(`location.hash === '#write-review' && document.querySelector('#write-review').getBoundingClientRect().top < innerHeight`), 5000)

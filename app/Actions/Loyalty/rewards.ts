@@ -25,6 +25,7 @@ export { walletCreditBalance } from './wallet-credit'
  */
 
 export interface LoyaltyCardView {
+  cardUuid: string
   businessId: number
   businessSlug: string
   businessName: string
@@ -315,6 +316,7 @@ export async function referralOverview(buyer: { visitorToken: unknown, userId: n
     : [[], undefined, undefined] as const
   const currency = String(order?.currency ?? '').toLowerCase()
   return {
+    signedIn: buyer.userId != null,
     rewarded: Boolean(rewarded),
     /** Whether this account can earn referral credit at all: signed in, with a verified email address. */
     verified,
@@ -324,8 +326,8 @@ export async function referralOverview(buyer: { visitorToken: unknown, userId: n
       const configuredReward = Number(config.referrals.consumerRewardCents[curr] ?? referralRewardCents)
       return {
         currency: curr,
-        code: pending?.code ?? null,
-        rewardCents: pending?.reward_cents ?? configuredReward,
+        code: pending?.code ? String(pending.code) : null,
+        rewardCents: Number(pending?.reward_cents ?? configuredReward),
         walletBalanceCents: await walletCreditBalance(ids, curr),
       }
     })),
@@ -479,7 +481,7 @@ export async function buyerLoyaltyOverview(
   if (customerIds.length > 0) {
     const rows = await db.unsafe(`
       SELECT
-        lc.business_id, lc.stamps, lc.lifetime_redemptions,
+        lc.uuid, lc.business_id, lc.stamps, lc.lifetime_redemptions,
         b.slug, b.name, b.loyalty_target_stamps, b.loyalty_reward_cents, b.loyalty_reward_percent, b.loyalty_min_order_cents
       FROM loyalty_cards lc
       JOIN businesses b ON b.id = lc.business_id
@@ -493,6 +495,7 @@ export async function buyerLoyaltyOverview(
       const target = Number(r.loyalty_target_stamps ?? 0)
       const stamps = Number(r.stamps ?? 0)
       cards.push({
+        cardUuid: String(r.uuid),
         businessId: Number(r.business_id),
         businessSlug: String(r.slug),
         businessName: String(r.name),

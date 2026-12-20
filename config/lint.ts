@@ -41,9 +41,9 @@ const config: LintConfig = {
       // render when the storefront and its assets are unreachable.
       'style-block': 1,
 
-      // Live rating and activity measurements (10), floor rows and coordinates
-      // (2), and the checkout countdown (1). Static styles belong in utilities.
-      'inline-style-attr': 13,
+      // Live rating and activity measurements (10) and floor rows and coordinates
+      // (2). Static styles belong in utilities.
+      'inline-style-attr': 12,
 
     },
   },

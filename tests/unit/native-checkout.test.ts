@@ -678,3 +678,103 @@ test('payNativeOrder falls back to the hosted browser when PaymentSheet throws o
   }, 42, 'de')).rejects.toThrow('Your session changed')
   expect(browserOpened).toBe(2)
 })
+
+test('signed-in iOS writes pair the URLSession cookie with its CSRF header before sending once', async () => {
+  const token = 'c'.repeat(64)
+  const calls: string[] = []
+  let available = true
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch(request) {
+      const path = new URL(request.url).pathname
+      calls.push(path)
+      if (path === '/api/csrf')
+        return available ? new Response(null, { status: 204, headers: { 'Set-Cookie': 'X-CSRF-Token=' + token + '; Path=/' } }) : new Response(null, { status: 503 })
+      return Response.json({
+        authorization: request.headers.get('authorization'),
+        cookie: request.headers.get('cookie'),
+        csrf: request.headers.get('x-csrf-token'),
+      })
+    },
+  })
+  try {
+    const api = createNativeApi({
+      platform: 'ios',
+      secureStorage: { get: key => key === 'tipami.visitor' ? 'a'.repeat(32) : 'buyer-token' },
+    }, server.url.origin)
+    await api.send('/api/me')
+    const result = await api.send('/api/referrals/code', 'POST', { currency: 'eur' })
+    expect(result.body).toEqual({ authorization: 'Bearer buyer-token', cookie: 'X-CSRF-Token=' + token, csrf: token })
+    available = false
+    await expect(api.send('/api/logout', 'POST')).rejects.toMatchObject({ requestSent: false })
+    expect(calls).toEqual(['/api/me', '/api/csrf', '/api/referrals/code', '/api/csrf'])
+  }
+  finally {
+    server.stop(true)
+  }
+})
+
+test('two restaurants saving at once keep both baskets in the buyer’s Carts index', async () => {
+  const host = hostFixture()
+  const api = { origin: 'https://tipami.example', bindSession: bind(async () => { throw new Error('No request expected') }) }
+  const basket = [{ ...draft.lines[0]!, key: 'pizza', name: 'Pizza', labels: [], unitCents: 900 }]
+  const first = nativeCheckout(api, host, 'a-shop')
+  const second = nativeCheckout(api, host, 'another-shop')
+  const indexKey = 'tipami.carts.index:https://tipami.example:guest:buyer'
+  const writing = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const set = host.secureStorage.set
+  host.secureStorage.set = async (key, value) => {
+    if (key === indexKey) {
+      host.secureStorage.set = set
+      writing.resolve()
+      await release.promise
+    }
+    set(key, value)
+  }
+  const firstSave = first.saveBasket(basket)
+  await writing.promise
+  const secondSave = second.saveBasket(basket)
+  // Allow the second screen to reach storage while the bridge holds the first write.
+  await Bun.sleep(0)
+  release.resolve()
+  await Promise.all([firstSave, secondSave])
+  const index = () => JSON.parse(host.secureStorage.get(indexKey)!).map((row: { slug: string }) => row.slug).sort()
+  expect(index()).toEqual(['a-shop', 'another-shop'])
+  const entry = await first.cartEntry()
+  const undo = await entry.remove!()
+  expect(index()).toEqual(['another-shop'])
+  expect(await undo!()).toBe(true)
+  expect(index()).toEqual(['a-shop', 'another-shop'])
+})
+
+test('removing a draft during checkout preparation stops the stale submission', async () => {
+  const host = hostFixture()
+  let posts = 0
+  const api = {
+    origin: 'https://tipami.example',
+    bindSession: bind(async () => {
+      posts++
+      return { ok: false, status: 422, body: null }
+    }),
+  }
+  const first = nativeCheckout(api, host, 'a-shop')
+  await first.saveBasket([{ ...draft.lines[0]!, key: 'pizza', name: 'Pizza', labels: [], unitCents: 900 }])
+  const entry = await nativeCheckout(api, host, 'a-shop').cartEntry()
+  const started = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<string>()
+  host.crypto.randomUUID = () => {
+    started.resolve()
+    return resume.promise
+  }
+  const placing = first.place(draft, 2600)
+  await started.promise
+  const undo = await entry.remove!()
+  resume.resolve(crypto.randomUUID())
+  await expect(placing).rejects.toThrow('basket changed')
+  expect(posts).toBe(0)
+  expect((await first.read()).basket).toEqual([])
+  expect(await undo!()).toBe(true)
+  expect((await first.read()).basket).toHaveLength(1)
+})

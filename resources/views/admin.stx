@@ -126,7 +126,7 @@ const includeMerchantStyles = true
           </div>
 
           <div class="mt-4 space-y-2">
-            <div :for="guard in guards()" x-cloak class="p-1.5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
+            <div :for="guard in guards()" :key="guard.key" x-cloak class="p-1.5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
               <div class="p-5 rounded-[calc(1.25rem-0.375rem)]">
                 <div class="flex gap-4 items-baseline justify-between">
                   <p class="font-medium text-[15px]">{{ guardName(guard) }}</p>
@@ -171,7 +171,7 @@ const includeMerchantStyles = true
           <p :if="error()" class="mt-3 text-[13px] web-text-accent" role="alert">{{ error() }}</p>
 
           <div :if="listingsStatus() === 'ready' && rows().length" class="mt-5 space-y-2">
-            <div :for="row in rows()" x-cloak class="flex flex-wrap gap-4 items-center p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
+            <div :for="row in rows()" :key="row.slug" x-cloak class="flex flex-wrap gap-4 items-center p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
               <div class="flex-1 min-w-[200px]" :class="row.hidden ? 'opacity-50' : ''">
                 <a :href="'/places/' + row.slug" class="font-medium text-[15px] hover:opacity-70 duration-500 transition-opacity">{{ row.name }}</a>
                 <p class="mt-0.5 text-[12px] web-text-ink-soft">

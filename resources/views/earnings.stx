@@ -93,7 +93,7 @@ const canonicalPath = '/earnings'
 
           <p :if="!balanceGroups().length && !error()" class="mt-8 text-[15px]">{{ t('earnings.nothing_yet') }}</p>
 
-          <section :for="group in balanceGroups()" x-cloak :data-currency="group.currency" class="mt-10">
+          <section :for="group in balanceGroups()" :key="group.currency" x-cloak :data-currency="group.currency" class="mt-10">
             <h2 class="font-semibold text-[20px]">{{ group.currency.toUpperCase() }}</h2>
             <dl class="grid gap-3 grid-cols-1 sm:grid-cols-3 mt-4">
               <div class="p-5 rounded-[1.25rem] web-bg-paper-raised">
@@ -116,7 +116,7 @@ const canonicalPath = '/earnings'
 
             <div class="mt-4 space-y-2">
               <a
-                :for="row in group.rows" x-cloak
+                :for="row in group.rows" :key="row.partyType + ':' + row.partyId" x-cloak
                 :href="statementLink(row, row.currency)"
                 class="flex gap-4 items-center justify-between p-4 rounded-[1.25rem] web-bg-paper-raised"
               >
@@ -144,7 +144,7 @@ const canonicalPath = '/earnings'
 
               <nav :if="statement().currencies.length > 1" class="flex flex-wrap gap-2" aria-label="{{ t('earnings.statement_currency') }}">
                 <a
-                  :for="currency in statement().currencies" x-cloak
+                  :for="currency in statement().currencies" :key="currency" x-cloak
                   :href="statementLink(statement().party, currency)"
                   :aria-current="currency === statement().currency ? 'true' : undefined"
                   class="px-4 py-2 font-medium text-[14px] rounded-full"
@@ -154,7 +154,7 @@ const canonicalPath = '/earnings'
             </div>
 
             <div class="grid gap-3 grid-cols-1 sm:grid-cols-3 mt-6">
-              <div :for="tile in statementTiles()" x-cloak class="console-stat-card">
+              <div :for="tile in statementTiles()" :key="tile.key" x-cloak class="console-stat-card">
                 <p class="font-medium text-[12px] web-text-ink-soft">{{ tile.label }}</p>
                 <p class="mt-1 font-semibold tabular-nums text-[26px] tracking-[-0.02em]">{{ amount(tile.cents, statement().currency) }}</p>
               </div>
@@ -171,7 +171,7 @@ const canonicalPath = '/earnings'
           <section :if="earned().length > 0" class="mt-8 console-section-card">
             <h2 class="font-semibold text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('earnings.where_from') }}</h2>
             <ul class="mt-4 space-y-2.5 text-[15px]">
-              <li :for="row in earned()" x-cloak class="flex gap-4 justify-between">
+              <li :for="row in earned()" :key="row.kind" x-cloak class="flex gap-4 justify-between">
                 <span class="font-medium">{{ label(row.kind) }}</span>
                 <span class="font-semibold tabular-nums">{{ amount(row.cents, statement().currency) }}</span>
               </li>
@@ -194,7 +194,7 @@ const canonicalPath = '/earnings'
             <p :if="statement().lines.length === 0" class="mt-4 text-[15px] web-text-ink-soft">{{ t('earnings.nothing_yet') }}</p>
 
             <ul class="mt-4 space-y-2 text-[14px]" :aria-busy="loadingOlder() ? 'true' : 'false'">
-              <li :for="line in statement().lines" x-cloak class="flex gap-4 justify-between py-2 border-b web-border-line">
+              <li :for="line in statement().lines" :key="line.id" x-cloak class="flex gap-4 justify-between py-2 border-b web-border-line">
                 <span class="min-w-0">
                   <span class="block break-words">{{ activityLabel(line) }}</span>
                   <span :if="line.orderId" class="block text-[12px] web-text-ink-soft">{{ orderRef(line.orderId) }}</span>
@@ -358,9 +358,9 @@ const canonicalPath = '/earnings'
           return []
 
         return [
-          { label: say('earnings.earned', 'Earned'), cents: earned().reduce((total, row) => total + row.cents, 0) },
-          { label: current.party.partyType === 'courier' ? say('earnings.courier_transfers_recorded', 'Transfers recorded') : say('earnings.paid_out', 'Paid out'), cents: current.paidOutCents },
-          { label: say('earnings.outstanding', 'Outstanding'), cents: current.outstandingCents },
+          { key: 'earned', label: say('earnings.earned', 'Earned'), cents: earned().reduce((total, row) => total + row.cents, 0) },
+          { key: 'paid', label: current.party.partyType === 'courier' ? say('earnings.courier_transfers_recorded', 'Transfers recorded') : say('earnings.paid_out', 'Paid out'), cents: current.paidOutCents },
+          { key: 'outstanding', label: say('earnings.outstanding', 'Outstanding'), cents: current.outstandingCents },
         ]
       })
 

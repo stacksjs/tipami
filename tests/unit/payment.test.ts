@@ -12,7 +12,7 @@ import { captureOrderWalletCredit, reserveOrderWalletCredit, walletCreditBalance
 import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
 import { recordPayout, statementFor } from '../../app/Actions/Money/statements'
 import { ordersForBuyer } from '../../app/Actions/Order/api'
-import { cancellationPayments, recordOrderCancellation, retryCancellationPayment } from '../../app/Actions/Order/cancel'
+import { cancellationPaymentForOrder, cancellationPayments, recordOrderCancellation, retryCancellationPayment } from '../../app/Actions/Order/cancel'
 import { listOrderIssues, openAdminOrderIssues } from '../../app/Actions/Order/issues'
 import { reconcileOrderIssueRefund, recordSupportRefundFailure } from '../../app/Actions/Order/issue-refund'
 import type { IssueRefundProvider } from '../../app/Actions/Order/issue-refund'
@@ -519,12 +519,15 @@ describe('recording the buyer’s sandbox payment', () => {
     assertDatabaseHas('delivery_cancellations', {
       id: cancellationId, payment_state: 'review', review_reason: 'provider_refused', review_detail: 'refund_failed: insufficient_funds',
     })
-    expect((await cancellationPayments()).find(check => check.id === cancellationId)).toMatchObject({
+    const review = {
       paymentState: 'review', reviewReason: 'provider_refused', reviewDetail: 'refund_failed: insufficient_funds',
-    })
+    }
+    expect((await cancellationPayments()).find(check => check.id === cancellationId)).toMatchObject(review)
+    expect(await cancellationPaymentForOrder(orderId)).toMatchObject(review)
     expect(requests).toHaveLength(1)
     expect(await retryDeliveryCancellationPayment(stopId)).toBe(true)
     assertDatabaseHas('delivery_cancellations', { id: cancellationId, payment_state: 'pending', review_reason: null, review_detail: null })
+    expect(await cancellationPaymentForOrder(orderId)).toMatchObject({ paymentState: 'pending', reviewReason: null, reviewDetail: null })
     await reconcileOrderCancellation(cancellationId, 0, load)
     expect(requests).toEqual([{ amount: 1280, failed: [] }, { amount: 1280, failed: ['re_1'] }])
 
@@ -609,6 +612,8 @@ describe('card checkout and the kitchen', () => {
     intent.status = 'requires_action'
     expect(await read()).toMatchObject({ state: 'awaiting_payment_action' })
     expect(await nativeOrderPayment(placed.orderId, buyer, load)).toMatchObject({ state: 'payment' })
+    intent.status = 'processing'
+    expect(await read()).toMatchObject({ state: 'payment_processing', receipt: { orderId: placed.orderId } })
     intent.status = 'succeeded'
     intent.amount_received = intent.amount
     expect(await read()).toMatchObject({ state: 'succeeded', receipt: { orderId: placed.orderId } })

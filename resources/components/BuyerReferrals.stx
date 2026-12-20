@@ -6,7 +6,7 @@ const referralLocale = currentLocale()
 const referralLabels = Object.fromEntries(SITE_LOCALES.map(locale => [locale, Object.fromEntries([
   'title', 'invite', 'invite_description', 'create', 'copy', 'copied', 'copy_failed', 'redeem', 'code_label',
   'apply', 'order', 'wait_order', 'wallet', 'redeemed', 'load_failed', 'save_failed', 'order_number',
-  'currency', 'verified_required', 'loading', 'retry',
+  'currency', 'session_required', 'request_verification', 'loading', 'retry',
 ].map(key => [
   key,
   translateFor(key === 'loading' || key === 'retry' ? 'common.' + key : 'referrals.' + key, locale, {
@@ -41,7 +41,8 @@ let revision = 0
 
 const selected = derived(() => snapshot()?.offers.find(offer => offer.currency === currency()))
 const eligible = derived(() => snapshot()?.eligibleOrder ?? null)
-const eligibilityNote = derived(() => label(snapshot()?.rewarded ? 'redeemed' : snapshot()?.verified === false ? 'verified_required' : 'wait_order'))
+const accountNote = derived(() => label(snapshot()?.signedIn ? 'request_verification' : 'session_required'))
+const eligibilityNote = derived(() => label(snapshot()?.rewarded ? 'redeemed' : 'wait_order'))
 const inviteDescription = derived(() => label('invite_description', {
   amount: displayMoney(selected()?.rewardCents ?? 0, currency(), false),
   minimum: displayMoney(snapshot()?.minimumSubtotalCents ?? 0, currency(), false),
@@ -144,6 +145,7 @@ async function perform(operation: 'read' | 'create' | 'redeem') {
       const shared = result.body.data
       snapshot.set({
         ...before,
+        verified: true,
         offers: before.offers.map(offer => offer.currency === shared.currency
           ? { ...offer, code: shared.code, rewardCents: shared.rewardCents }
           : offer),
@@ -234,10 +236,9 @@ onMount(() => {
       stopAppear()
     }
   }
-  const accountListener = useEventListener(ACCOUNT_CHANGED, changeBuyer)
+  useEventListener(ACCOUNT_CHANGED, changeBuyer)
   return () => {
     revision++
-    accountListener.remove()
   }
 })
 </script>
@@ -247,7 +248,8 @@ onMount(() => {
     <div data-native="Pressable" :class="ui.secondary" :accessibilityState="{ expanded: open() }" @click="toggle()" testID="native-referrals-toggle"><span data-native="Text" :class="ui.secondaryText" :text="label('title')"></span></div>
     <div data-native="View" :show="open()" class="gap-3">
       <span data-native="Text" :show="activity() === 'read'" :class="ui.caption" :text="label('loading')"></span>
-      <div data-native="View" :if="snapshot()" class="gap-3">
+      <span data-native="Text" :if="snapshot() && !snapshot()?.verified" :class="ui.caption" :text="accountNote()" testID="native-referrals-account"></span>
+      <div data-native="View" :if="snapshot()?.signedIn" class="gap-3">
         <span data-native="Text" :class="ui.sectionHeader" :text="label('invite')"></span>
         <div data-native="View" class="flex-row flex-wrap gap-2">
           <div data-native="Pressable" :for="offer in snapshot()?.offers ?? []" :key="offer.currency"
@@ -269,7 +271,7 @@ onMount(() => {
           <button data-native="Button" :class="ui.action" :title="label('apply')" :disabled="Boolean(activity()) || !draft().trim()"
             @click="perform('redeem')" testID="native-referrals-apply"></button>
         </div>
-        <span data-native="Text" :if="!eligible()" :class="ui.caption" :text="eligibilityNote()"></span>
+        <span data-native="Text" :if="snapshot()?.verified && !eligible()" :class="ui.caption" :text="eligibilityNote()"></span>
       </div>
       <span data-native="Text" :show="Boolean(error())" :class="ui.danger" :text="error()"></span>
       <div data-native="Pressable" :show="!snapshot() && Boolean(error())" :class="ui.secondary"
@@ -288,7 +290,8 @@ onMount(() => {
     </h2>
     <div id="referral-content" :show="open()" x-cloak class="pb-4 pt-2">
       <p :show="activity() === 'read'" role="status" class="text-sm" :text="label('loading')"></p>
-      <div :if="snapshot()" class="grid gap-5 sm:grid-cols-2">
+      <p :if="snapshot() && !snapshot()?.verified" class="text-sm web-text-ink-soft" :text="accountNote()"></p>
+      <div :if="snapshot()?.signedIn" class="grid gap-5 sm:grid-cols-2">
         <section class="space-y-3 min-w-0" aria-labelledby="referrals-invite">
           <h3 id="referrals-invite" class="font-semibold" :text="label('invite')"></h3>
           <div class="flex flex-wrap gap-2" role="group" :aria-label="label('currency')">
@@ -313,7 +316,7 @@ onMount(() => {
         </section>
         <section class="pt-4 space-y-3 sm:pt-0 min-w-0 border-t sm:border-t-0 web-border-line" aria-labelledby="referrals-redeem">
           <h3 id="referrals-redeem" class="font-semibold" :text="label('redeem')"></h3>
-          <p :if="!eligible()" :role="snapshot()?.rewarded ? 'status' : undefined" class="text-sm web-text-ink-soft" :text="eligibilityNote()"></p>
+          <p :if="snapshot()?.verified && !eligible()" :role="snapshot()?.rewarded ? 'status' : undefined" class="text-sm web-text-ink-soft" :text="eligibilityNote()"></p>
           <form :if="eligible()" class="space-y-3" @submit.prevent="perform('redeem')">
             <p class="text-sm web-text-ink-soft" :text="orderLabel()"></p>
             <label for="referral-code-entry" class="block font-medium text-sm" :text="label('code_label')"></label>

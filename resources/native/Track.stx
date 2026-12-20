@@ -454,6 +454,7 @@ const reporting = state(false)
 const supportNotice = state('')
 const supportLoading = state(false)
 const supportUnavailable = state(false)
+const supportRetryLabel = derived(() => issues().length ? copy.t('order_support.refresh_status') : copy.t('common.retry'))
 const refreshPendingSupport = useDebounce((view: TrackingView) => { void loadSupport(view) }, pendingRefundRefreshMs)
 const refreshConfirmedSupport = useDebounce((view: TrackingView) => { void loadSupport(view) }, confirmedRefundRefreshMs)
 const canOpenReport = derived(() => canReport() && !supportUnavailable())
@@ -1348,9 +1349,9 @@ onMount(() => {
         </View>
         <Text :show="supportNotice()" :text="supportNotice()" :class="ui.caption" testID="native-track-support-notice" />
         <View :if="supportUnavailable()" class="gap-2">
-          <Text :text="copy.t('order_support.load_failed')" :class="ui.danger" />
-          <Pressable :class="ui.secondary" accessibilityRole="button" :accessibilityLabel="copy.t('common.retry')" :disabled="supportLoading() || reporting()" @click="retrySupport()" testID="native-track-support-retry">
-            <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
+          <Text :text="issues().length ? copy.t('order_support.refresh_failed') : copy.t('order_support.load_failed')" :class="ui.danger" />
+          <Pressable :class="ui.secondary" accessibilityRole="button" :accessibilityLabel="supportRetryLabel()" :disabled="supportLoading() || reporting()" @click="retrySupport()" testID="native-track-support-retry">
+            <Text :class="ui.secondaryText" :text="supportRetryLabel()" />
           </Pressable>
         </View>
         <Pressable :if="canOpenReport() && !reportOpen()" :class="ui.secondary" testID="native-track-report" @click="toggleReport()">

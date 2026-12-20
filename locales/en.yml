@@ -576,6 +576,7 @@ referrals:
   first_order: "A referral can only reward your first qualifying order."
   order_number: "Order #{id}"
   currency: "Choose currency"
+  request_verification: "Request a code to receive an email verification link."
   verified_required: "Verify your email address to use referral rewards."
   verification_sent: "We sent you a link to verify your email address. Open it, then get your code."
   referrer_unverified: "This referral code cannot be used yet."
@@ -1300,6 +1301,8 @@ marketplace:
   groups_shares_paid: "Shares paid:"
   groups_paid: "Paid"
   groups_unconfirmed: "Unconfirmed amount"
+  groups_card_amount: "Including pending card payments"
+  groups_no_cards: "No pending card payments"
   groups_pending: "Unconfirmed cards"
   payment_review_title: "Payment review"
   payment_review_refresh: "Refresh"
@@ -1794,6 +1797,7 @@ checkout:
   go_back: "Go back"
   attempt_heading: "Check your order"
   checking_attempt: "Confirming your order…"
+  other_attempt_pending: "An order from another tab is awaiting confirmation. Reload this page to check it before ordering again."
   attempt_pending: "We have not confirmed your order yet. Retry checkout to check whether it went through."
   retry_attempt: "Retry checkout"
   invalid_attempt: "This checkout attempt could not be read."
@@ -2447,6 +2451,8 @@ order_support:
   cancel: Cancel
   submit: Submit report
   load_failed: We couldn’t load order support. Please try again.
+  refresh_failed: We couldn’t refresh the status. You’re seeing the last saved update.
+  refresh_status: Refresh status
   submit_error: We couldn’t submit your report. Please try again.
   received: We received your report.
   credited: We added credit to your Tipami wallet.
@@ -3251,6 +3257,9 @@ desktop_app:
   save_stamp_card: "Save stamp card"
 
 carts_screen:
+  load_failed: Could not load your carts.
+  save_failed: Could not save your changes. Try again.
+  rejoin_table: Open your table invitation again to return to this basket.
   title: Carts
   lede: View and manage all your active store carts in one place.
   empty_title: No active carts yet
@@ -3260,6 +3269,10 @@ carts_screen:
   view_cart: View cart
   view_store: View store
   remove_cart: Remove cart
+  store_one: "store"
+  store_many: "stores"
+  pending: "Order not yet confirmed"
+  changed: "This cart has changed. Check the latest items before trying again."
   item_one: item
   item_many: items
   in_cart: Items in cart

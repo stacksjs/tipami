@@ -98,7 +98,9 @@ describe('currency-scoped settlement', () => {
     const first = (await statementFor('platform', 0, 'eur'))!
     expect(first.outstandingCents).toBe(5565)
     expect(first.lines).toHaveLength(50)
-    expect(first.nextCursor).not.toBeNull()
+    expect(first.nextCursor).toBe(String(first.lines.at(-1)!.id))
+    const initialIds = first.lines.map(line => line.id)
+    expect(new Set(initialIds).size).toBe(50)
     credit('platform', 0, 'eur', 106, 'service_fee')
     credit('platform', 0, 'eur', -5, 'payout')
 
@@ -109,6 +111,10 @@ describe('currency-scoped settlement', () => {
       return (await statementFor('platform', 0, 'eur', Number(params.get('before'))))!
     })
     expect(second.lines).toHaveLength(100)
+    expect(second.lines.slice(0, 50).map(line => line.id)).toEqual(initialIds)
+    expect(new Set(second.lines.map(line => line.id)).size).toBe(100)
+    const refreshed = (await statementFor('platform', 0, 'eur'))!
+    expect(refreshed.lines.slice(2).map(line => line.id)).toEqual(initialIds.slice(0, 48))
     expect(second.outstandingCents).toBe(5666)
     expect(second.paidOutCents).toBe(5)
     expect(second.byKind).toEqual({ service_fee: 5671, payout: -5 })

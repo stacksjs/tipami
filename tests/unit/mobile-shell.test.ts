@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { androidIconTable } from '@stacksjs/actions/build/android-icons'
 import { loadMacosDesktop, validateMacosDesktop } from '@stacksjs/desktop-build'
 import { compileNativeBundle } from '@stacksjs/stx/native'
-import { mountNativeScreen, status } from '@stacksjs/stx/native/testing'
+import { mountNativeScreen } from '../support/native-screen'
+import { status } from '@stacksjs/stx/native/testing'
 import desktop from '../../config/desktop'
 import de from '../../locales/de.yml'
 import mobile from '../../config/mobile'
@@ -51,6 +52,7 @@ test('both Craft shells render native STX screens with shared tabs and offline a
 test('the app entrypoint leaves registered deep links with the native shell', async () => {
   const calls: string[] = []
   const host = {
+    capabilities: {},
     app: { url: 'https://tipami.invalid/' },
     navigation: { open(path: string) { calls.push(path); return path } },
     deepLinks: {
@@ -249,6 +251,27 @@ test('every Android tab has a distinct packaged vector', () => {
   for (const vector of vectors)
     expect(vector).toMatch(/<(?:path|circle|rect)\b/)
   expect(new Set(vectors).size).toBe(vectors.length)
+})
+
+test('Android checkout and account controls package distinct vectors for each state', () => {
+  const icons = androidIconTable(process.cwd(), {}, mobile.android.nativeIcons)!.icons
+  for (const pair of [
+    ['circle', 'largecircle.fill.circle'],
+    ['square', 'checkmark.square.fill'],
+    ['chevron.down', 'chevron.up'],
+    ['banknote', 'creditcard'],
+    ['calendar', 'clock'],
+    ['shippingbox', 'flame'],
+    ['apple.logo', 'globe'],
+    ['lock.shield.fill', 'hand.raised'],
+    ['person.crop.circle', 'person.crop.circle.badge.questionmark'],
+    ['bubble.left.and.bubble.right', 'questionmark.bubble'],
+  ]) {
+    const vectors = pair.map(symbol => icons[symbol])
+    for (const vector of vectors)
+      expect(vector).toMatch(/<(?:path|circle|rect)\b/)
+    expect(new Set(vectors).size).toBe(pair.length)
+  }
 })
 
 test('all Tipami native STX screens compile into valid Craft bundles', async () => {
@@ -1082,6 +1105,39 @@ describe('native buyer changes', () => {
     }
   }, 45_000)
 
+  test.each([false, true])('Orders only offers a verification request to signed-in buyers (signed in %s)', async (signedIn) => {
+    const screen = mountNativeScreen(await screens(), 'Orders', {
+      appURL: origin,
+      apiBase: origin,
+      sessionTokenKey: sessionKey,
+      secureStorage: { 'tipami.visitor': 'nativebuyerfixture', ...(signedIn ? { [sessionKey]: 'unverified-account' } : {}) },
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get')
+          return screen.secureStorage[String(args[0])] ?? null
+      },
+      api(path) {
+        if (path === '/api/orders/mine')
+          return { data: [{ id: 54, businessName: 'Fixture Kitchen', status: 'PENDING', orderType: 'PICKUP', currency: 'eur', totalCents: 2300 }] }
+        if (path === '/api/referrals')
+          return { data: { signedIn, verified: false, offers: [], eligibleOrder: null, rewarded: false, minimumSubtotalCents: 2000 } }
+        return { data: [] }
+      },
+    })
+    try {
+      await screen.waitFor(() => screen.texts().includes('Fixture Kitchen'), 'Orders displays the buyer’s history')
+      screen.press(screen.byTestID('native-referrals-toggle')!)
+      const message = signedIn
+        ? 'Request a code to receive an email verification link.'
+        : 'Sign in with a verified email address to get a code.'
+      await screen.waitFor(() => screen.texts().includes(message), 'Orders explains how to qualify')
+      expect(Boolean(screen.byTestID('native-referrals-create'))).toBe(signedIn)
+      expect(screen.byTestID('native-referrals-input')).toBeUndefined()
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
   test('native Orders creates and copies a referral code, then redeems an eligible receipt', async () => {
     const offer = { currency: 'eur', rewardCents: 1000, code: null as string | null, walletBalanceCents: 0 }
     let eligibleOrder: { id: number, currency: string, businessName: string } | null =
@@ -1102,7 +1158,7 @@ describe('native buyer changes', () => {
         if (path === '/api/orders/mine')
           return { data: [{ id: 54, businessName: 'Fixture Kitchen', status: 'PENDING', orderType: 'PICKUP', currency: 'eur', totalCents: 2300 }] }
         if (path === '/api/referrals')
-          return { data: { offers: [offer], eligibleOrder, rewarded: !eligibleOrder, minimumSubtotalCents: 2000 } }
+          return { data: { signedIn: true, verified: true, offers: [offer], eligibleOrder, rewarded: !eligibleOrder, minimumSubtotalCents: 2000 } }
         if (path === '/api/referrals/code') {
           expect(JSON.parse(String(request.body))).toEqual({ currency: 'eur' })
           offer.code = 'TIP-FIXTURE'
@@ -3023,6 +3079,14 @@ describe('native buyer changes', () => {
       expect(holds(sheet, slotList)).toBe(true)
       expect(slotList.props.scrollTarget).toEqual({ id: `native-schedule-slot-${slots[0]}`, animated: false })
       const firstSlot = screen.byTestID(`native-schedule-slot-${slots[0]}`)!
+      function expectSlot(instant: string, selected: boolean) {
+        const row = screen.byTestID(`native-schedule-slot-${instant}`)!
+        expect(row.props.accessibilityState).toEqual({ selected })
+        const icon = row.children.find((child): child is NativeNode => typeof child !== 'string' && child.type === 'Icon')
+        expect(icon?.props.symbol).toBe(selected ? 'largecircle.fill.circle' : 'circle')
+      }
+      expectSlot(slots[0]!, false)
+      expectSlot(slots[1]!, false)
       expect(firstSlot.props.accessibilityLabel).toMatch(/^10:00 AM (PST|GMT-8)$/)
       expect(screen.texts()).toContain(firstSlot.props.accessibilityLabel)
       const containsSave = (node: NativeNode): boolean => node.props.testID === 'native-schedule-save'
@@ -3032,11 +3096,14 @@ describe('native buyer changes', () => {
       expect(screen.byTestID('native-quote-order')?.props.disabled).toBe(true)
       screen.press(visibleButton(screen, screen.texts().find(text => text.startsWith('10:30 AM'))!)!)
       await screen.waitFor(() => screen.byTestID('native-schedule-save')?.props.disabled === false, 'a slot can be confirmed')
+      expectSlot(slots[0]!, false)
+      expectSlot(slots[1]!, true)
       const nextDay = screen.byTestID('native-schedule-day-2026-12-06')!
       screen.press(nextDay)
       await screen.waitFor(() => screen.texts().some(text => text.startsWith('11:00 AM')), 'the next day shows its own slot')
       expect(screen.byTestID('native-schedule-day-2026-12-06')?.props.accessibilityState?.selected).toBe(true)
       expect(screen.byTestID('native-schedule-slots')?.props.scrollTarget).toEqual({ id: `native-schedule-slot-${nextDaySlot}`, animated: false })
+      expectSlot(nextDaySlot, false)
       expect(screen.byTestID('native-schedule-save')?.props.disabled).toBe(true)
       screen.press(screen.byTestID('native-quote-order')!)
       expect(quotes).toEqual([])
@@ -3050,6 +3117,7 @@ describe('native buyer changes', () => {
       screen.press(screen.byTestID('native-checkout-time-schedule')!)
       await screen.waitFor(() => shown('native-schedule-sheet'), 'the saved slot can be edited')
       expect(screen.byTestID('native-schedule-slots')?.props.scrollTarget).toEqual({ id: `native-schedule-slot-${nextDaySlot}`, animated: false })
+      expectSlot(nextDaySlot, true)
       screen.press(visibleButton(screen, screen.texts().find(text => text.includes('Dec 5'))!)!)
       await screen.waitFor(() => screen.texts().some(text => text.startsWith('10:30 AM')), 'the original day’s slots return')
       screen.press(visibleButton(screen, screen.texts().find(text => text.startsWith('10:30 AM'))!)!)
@@ -3580,6 +3648,8 @@ describe('live native order tracking', () => {
       await screen.waitFor(() => screen.byTestID('native-track-support-retry') !== undefined && Boolean(checkSupport), 'the refund stays scheduled after a temporary outage')
       expect(screen.texts()).toContain('Missing item · Refund issued · €4.50')
       expect(screen.texts()).toContain('Returned to your wallet · €1.25')
+      expect(screen.texts()).toContain('We couldn’t refresh the status. You’re seeing the last saved update.')
+      expectReadableAction(screen.all(), screen.byTestID('native-track-support-retry')!, 'Refresh status')
 
       supportOutage = false
       issueStatus = 'refund_settlement_review'
@@ -5739,8 +5809,8 @@ describe('native group orders', () => {
               isHost: host, businessSlug: slug, status: placed ? 'ordered' : 'locked', hasCard: Boolean(opened),
               share: { status, uuid: 'own', amountCents: 950, feeShareCents: 50, currency: 'eur' },
               fulfilment: host ? 'pickup' : 'delivery', scheduledFor: '2026-12-17T13:30:00.000Z',
-              placeBy: '2026-12-17T12:00:00.000Z', timeZone: 'Europe/Berlin', includedTaxCents: 65, items: [{ name: 'Pizza', quantity: 1, totalCents: 900 }],
-              diners: [{ name: viewer, mine: true, status }, { name: host ? 'Ben' : 'Ada', mine: false, status: 'paid' }],
+              placeBy: '2026-12-17T12:00:00.000Z', timeZone: 'Europe/Berlin', includedTaxCents: 65, items: [{ rowKey: 'pizza-line', name: 'Pizza', quantity: 1, totalCents: 900 }],
+              diners: [{ rowKey: viewer, name: viewer, mine: true, status }, { rowKey: host ? 'Ben' : 'Ada', name: host ? 'Ben' : 'Ada', mine: false, status: 'paid' }],
               receipt: paid ? { reference: 'own', refundedCents } : null,
               checkout: host ? { currency: 'eur', pricing: { totalCents: 1900 } } : undefined,
             } }

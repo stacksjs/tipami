@@ -84,7 +84,7 @@ const tableSeatPresets = [2, 4, 6, 8]
           @click="tableZoneFilter.set('all')"
         >{{ t('table_management.all_zones') }}</button>
         <button
-          :for="zone in tableSetup()?.summary?.zones ?? []" x-cloak
+          :for="zone in tableSetup()?.summary?.zones ?? []" :key="zone" x-cloak
           type="button"
           class="pill"
           :aria-pressed="tableZoneFilter() === zone"
@@ -140,7 +140,7 @@ const tableSeatPresets = [2, 4, 6, 8]
         <div class="table-floor-board">
           <div class="table-floor-stage" :style="'--table-floor-rows: ' + (tableSetup()?.summary?.floorRows ?? 3)" @pointermove="moveTableDrag($event)">
             <button
-              :for="table in visibleTables()" x-cloak
+              :for="table in visibleTables()" :key="table.id" x-cloak
               type="button"
               :class="'table-node table-node-' + (table.shape || 'square') + (table.hasOpenBill ? ' table-node-open' : '') + (!table.active ? ' table-node-retired' : '')"
               :style="'left: ' + table.posX + '%; top: ' + table.posY + '%'"
@@ -170,7 +170,7 @@ const tableSeatPresets = [2, 4, 6, 8]
     {{-- Detailed table cards list --}}
     <ul :if="tableViewMode() === 'list'" class="grid gap-3 grid-cols-1 md:grid-cols-2 mt-4">
       <li
-        :for="table in visibleTables()" x-cloak
+        :for="table in visibleTables()" :key="table.id" x-cloak
         class="flex flex-col gap-3 justify-between p-4 rounded-[1.25rem] web-bg-paper web-bordered-panel"
       >
         <div class="flex gap-3 items-start justify-between">

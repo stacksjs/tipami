@@ -20,6 +20,7 @@ import {
 } from '@stacksjs/commerce/modifiers'
 import {
   applyModifierPreset,
+  hasPendingPlacement,
   modifierGroupProgress,
   selectCrossSellGroups,
 } from '../../app/Shared/commerce-extensions'
@@ -74,6 +75,7 @@ interface StoredBasket {
   lines: any[]
   placementKey?: string
   attemptPending?: boolean
+  fulfilment?: 'delivery' | 'pickup'
   scheduledFor?: string
   reorderUnavailable?: string[]
 }
@@ -263,6 +265,9 @@ export function cartHandlers(page: CartSignals) {
   let orderTimesLoaded = false
   let orderTimesRequest: Promise<void> | null = null
   let placementKey: string | null = null
+  // The same dish may be configured twice. Give each new or restored line its
+  // own identity for this page, independent of quantity, notes and position.
+  let nextRow = 0
   let attemptRequest: Record<string, unknown> | null = null
 
   function setCheckout(field: string, value: unknown): void {
@@ -439,7 +444,7 @@ export function cartHandlers(page: CartSignals) {
   }
   /* ---- end of the seam's own functions ---- */
 
-  function remember(lines: any[]): void {
+  function remember(lines: any[], source: 'basket' | 'attempt' = 'basket'): void {
     if (lines.length > 0)
       placementKey ??= crypto.randomUUID()
 
@@ -450,6 +455,11 @@ export function cartHandlers(page: CartSignals) {
       if (!page.checkout().attemptPending)
         return
     }
+
+    // Another tab can be awaiting a receipt even for this same basket key.
+    // Only the placement and recovery paths may replace a pending record.
+    if (source === 'basket' && hasPendingPlacement(storedBasket()))
+      return
 
     try {
       if (lines.length === 0 && !page.checkout().attemptPending) {
@@ -467,6 +477,7 @@ export function cartHandlers(page: CartSignals) {
         lines,
         placementKey,
         attemptPending: Boolean(page.checkout().attemptPending),
+        ...(!tableOrder ? { fulfilment: page.checkout().fulfilment } : {}),
         ...(page.checkout().scheduledFor ? { scheduledFor: page.checkout().scheduledFor } : {}),
       }))
       globalThis.dispatchEvent?.(new Event('tipami:cart-changed'))
@@ -506,7 +517,7 @@ export function cartHandlers(page: CartSignals) {
 
       const stored = JSON.parse(raw)
       const savedAt = Number(stored?.savedAt)
-      if (!Array.isArray(stored?.lines) || !(savedAt > 0) || (!stored.attemptPending && Date.now() - savedAt > CART_MAX_AGE_MS)) {
+      if (!Array.isArray(stored?.lines) || !(savedAt > 0) || (!hasPendingPlacement(stored) && Date.now() - savedAt > CART_MAX_AGE_MS)) {
         forget()
         return null
       }
@@ -542,6 +553,7 @@ export function cartHandlers(page: CartSignals) {
     }
 
     return {
+      rowKey: `basket:${++nextRow}`,
       productId: item.id,
       name: item.name,
       photo: item.photo,
@@ -586,15 +598,22 @@ export function cartHandlers(page: CartSignals) {
     }
 
     placementKey = typeof stored.placementKey === 'string' ? stored.placementKey : null
-    if (stored.attemptPending && placementKey) {
+    // A receipt lookup may return 404. Keep the original choices for the
+    // next quote, subject to the current menu and available time slots.
+    if (!tableOrder) {
+      if (fulfilmentChoices().some(choice => choice.value === stored.fulfilment))
+        patch(page.checkout, 'fulfilment', stored.fulfilment)
+      if (typeof stored.scheduledFor === 'string' && stored.scheduledFor)
+        patch(page.checkout, 'scheduledFor', stored.scheduledFor)
+    }
+    if (hasPendingPlacement(stored)) {
       patch(page.checkout, 'attemptPending', true)
+      if (search.get('openCart') === '1')
+        page.cartOpen.set(true)
       page.cart.set(lines)
       return
     }
 
-    if (!tableOrder && typeof stored.scheduledFor === 'string' && stored.scheduledFor) {
-      patch(page.checkout, 'scheduledFor', stored.scheduledFor)
-    }
     editCart(lines)
     if (search.get('openCart') === '1' && lines.length > 0) {
       if (Array.isArray(stored.reorderUnavailable))
@@ -847,7 +866,8 @@ export function cartHandlers(page: CartSignals) {
 
   /** Put a line in the basket. See `basketLine` for what a line carries. */
   function addLine(item: any, quantity: number, choices: Record<number, number[]>, note: string): void {
-    editCart([...page.cart(), basketLine(item, quantity, choices, note)])
+    const line = basketLine(item, quantity, choices, note)
+    editCart([...page.cart(), { ...line, rowKey: `basket:${++nextRow}` }])
   }
 
   function setLineQuantity(index: number, quantity: number): void {
@@ -918,6 +938,8 @@ export function cartHandlers(page: CartSignals) {
   function setFulfilment(value: string): void {
     // A tip here is the courier's. Nobody carries a pickup, so it has no owner.
     page.checkout.set({ ...page.checkout(), fulfilment: value, ...(value === 'delivery' ? {} : { tipCents: 0, tipPercent: 0, speed: 'standard' }) })
+    if (!tableOrder && !basketStore?.active() && page.cart().length && !page.checkout().attemptPending)
+      remember(page.cart())
     refreshQuote()
   }
 
@@ -952,12 +974,19 @@ export function cartHandlers(page: CartSignals) {
         throw new Error('Order times failed')
 
       const { data }: { data: OrderTimes | null } = await response.json()
-      orderTimesLoaded = true
       const draft = page.checkout()
+      if (!data && draft.scheduledFor)
+        throw new Error('Cannot verify the selected order time')
+
+      orderTimesLoaded = true
       const selectedDay = data?.days.find(day => day.date === draft.orderDay || day.slots.includes(draft.scheduledFor))
       const orderDay = selectedDay?.date ?? (data?.state === 'closed' ? data.days[0]?.date ?? '' : '')
       const scheduledFor = selectedDay?.slots.includes(draft.scheduledFor) ? draft.scheduledFor : ''
-      page.checkout.set({ ...draft, orderTimes: data, orderDay, scheduledFor, timingFailed: false })
+      // Ask the buyer to choose again if their selected slot has expired.
+      const timeError = draft.scheduledFor && !scheduledFor
+        ? say('checkout.order_time_unavailable', 'That order time is unavailable. Choose another time.')
+        : draft.timeError
+      page.checkout.set({ ...draft, orderTimes: data, orderDay, scheduledFor, timeError, timingFailed: false })
       if ((draft.scheduledFor && !scheduledFor) || (data?.state === 'closed' && !scheduledFor))
         page.quote.set(null)
       if (draft.scheduledFor !== scheduledFor)
@@ -1213,7 +1242,7 @@ export function cartHandlers(page: CartSignals) {
 
     const draft = page.checkout()
     const needsTime = !tableOrder && (draft.timingLoading || draft.timingFailed
-      || (!draft.scheduledFor && (draft.orderDay || draft.orderTimes?.state === 'closed')))
+      || (!draft.scheduledFor && (draft.orderDay || draft.timeError || draft.orderTimes?.state === 'closed')))
     // Group seam: a guest's lines are priced when the host checks out, not here.
     const empty = basketSize() === 0
     if (empty || basketStore?.guest() || needsTime || draft.menuTimingLoading || (draft.fulfilment === 'delivery' && !draft.address)) {
@@ -1259,7 +1288,7 @@ export function cartHandlers(page: CartSignals) {
   function rememberAttempt(): void {
     const savedKey = storedBasket()?.placementKey
     if (!savedKey || savedKey === placementKey)
-      remember(page.cart())
+      remember(page.cart(), 'attempt')
   }
 
   function clearAttempt(): void {
@@ -1269,9 +1298,6 @@ export function cartHandlers(page: CartSignals) {
   }
 
   function showReceipt(data: any): void {
-    if (!Number.isSafeInteger(data?.orderId) || data.orderId < 1 || typeof data.trackingToken !== 'string' || !data.trackingToken)
-      throw new Error('The checkout response did not contain a receipt')
-
     quoteVersion += 1
     const stored = storedBasket()
     if (stored?.placementKey === placementKey)
@@ -1389,15 +1415,14 @@ export function cartHandlers(page: CartSignals) {
    * the answer is how many did not go, so the receipt can say where to add
    * them, and none is kept either way, since the checkout is over.
    */
-  async function sendDoorPhotos(data: any): Promise<number> {
+  async function sendDoorPhotos(trackingToken: string, fulfilment: string): Promise<number> {
     const chosen = doorPhotos()
     if (chosen.length === 0)
       return 0
 
     let unsent = 0
-    const wanted = data?.fulfilment === 'delivery' || (!data?.fulfilment && page.checkout().fulfilment === 'delivery')
-    if (wanted && typeof data?.trackingToken === 'string' && data.trackingToken) {
-      const url = `/api/orders/track/${encodeURIComponent(data.trackingToken)}/photos`
+    if (fulfilment === 'delivery') {
+      const url = `/api/orders/track/${encodeURIComponent(trackingToken)}/photos`
       for (const photo of chosen) {
         if (!(await uploadPhoto(url, photo.file, 'instruction')).ok)
           unsent += 1
@@ -1412,7 +1437,10 @@ export function cartHandlers(page: CartSignals) {
 
   /** The order exists: send what was waiting for it, then show the receipt. */
   async function finishPlacement(data: any): Promise<void> {
-    const photosUnsent = await sendDoorPhotos(data)
+    if (!Number.isSafeInteger(data?.orderId) || data.orderId < 1 || typeof data.trackingToken !== 'string' || !data.trackingToken.trim())
+      throw new Error('The checkout response did not contain a receipt')
+
+    const photosUnsent = await sendDoorPhotos(data.trackingToken, data.fulfilment ?? page.checkout().fulfilment)
     showReceipt(photosUnsent > 0 ? { ...data, photosUnsent } : data)
   }
 
@@ -1421,6 +1449,11 @@ export function cartHandlers(page: CartSignals) {
     const reviewedQuote = page.quote()
     if (draft.placing || page.placed() || (!draft.attemptPending && (basketStore?.pending() || basketStore?.guest() || draft.quoting || draft.timingLoading || !reviewedQuote)))
       return
+
+    if (!draft.attemptPending && hasPendingPlacement(storedBasket())) {
+      page.cartError.set(say('checkout.other_attempt_pending', 'An order from another tab is awaiting confirmation. Reload this page to check it before ordering again.'))
+      return
+    }
 
     patch(page.checkout, 'placing', true)
     page.cartError.set('')
@@ -2100,7 +2133,7 @@ export function cartHandlers(page: CartSignals) {
         detail: say('checkout.priority', 'Priority'),
         extra: say('checkout.priority_detail', 'Direct to you'),
         fee: `+${price(PRIORITY_FEE_CENTS)}`,
-        selected: !scheduled && draft.speed === 'priority',
+        selected: !scheduled && !draft.timeError && draft.speed === 'priority',
       })
     }
     if (open) {
@@ -2110,7 +2143,7 @@ export function cartHandlers(page: CartSignals) {
         detail: say('checkout.standard', 'Standard'),
         extra: '',
         fee: '',
-        selected: !scheduled && draft.speed !== 'priority',
+        selected: !scheduled && !draft.timeError && draft.speed !== 'priority',
       })
     }
     if (times.days.length > 0) {
@@ -2174,6 +2207,8 @@ export function cartHandlers(page: CartSignals) {
   /** The chosen time in a few words, beside the heading. */
   function timeLabel(): string {
     const draft = page.checkout()
+    if (draft.timeError)
+      return say('checkout.choose_order_time', 'Choose a time')
     if (draft.scheduledFor)
       return scheduledLabel(draft.scheduledFor)
     return soonLabel(draft.speed === 'priority' && carried() ? 'priority' : 'standard')

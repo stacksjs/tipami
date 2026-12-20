@@ -31,7 +31,23 @@ interface TableSignals {
   inviteCopied: Signal<boolean>
 }
 
-export function tableSessionHandlers(signals: TableSignals) {
+// Both URLs register a route setup so the table loads on in-app navigation.
+export function createTableSession(state: <T>(initial: T) => Signal<T>, focusBill: () => void) {
+  const signals: TableSignals = {
+    session: state<DineSession | null>(null),
+    bill: state<DineBill | null>(null),
+    receipt: state<DineReceipt>(null),
+    receiptReference: state(''),
+    splitMode: state<DineSplit['mode']>('single_payer'),
+    diners: state(2),
+    assignments: state<Record<number, number>>({}),
+    retryLoad: state(false),
+    loading: state(true),
+    token: state(''),
+    billError: state(''),
+    busy: state(false),
+    inviteCopied: state(false),
+  }
   const { session, bill, receipt, receiptReference, splitMode, diners, assignments, retryLoad, loading, token, billError, busy, inviteCopied } = signals
 
   /**
@@ -262,5 +278,21 @@ export function tableSessionHandlers(signals: TableSignals) {
     }
   }
 
-  return { load, prepareBill, refreshBill, pay, refreshReceipt, menuLink, inviteLink, copyInvite, say, currency, numberedRounds, orderedItems, seatOptions, due, served, itemsForShare, assignItem, changeDiners }
+  async function prepare() {
+    await prepareBill()
+    if (bill())
+      focusBill()
+  }
+
+  function receiptBalance() {
+    const current = receipt()?.bill
+    return current ? current.totalCents - current.paidCents : null
+  }
+
+  function awaitingOtherDiners() {
+    const current = receipt()
+    return current?.status === 'paid' && current.bill.paidCents < current.bill.totalCents
+  }
+
+  return { ...signals, prepare, awaitingOtherDiners, receiptBalance, load, refreshBill, pay, refreshReceipt, menuLink, inviteLink, copyInvite, say, currency, numberedRounds, orderedItems, seatOptions, due, served, itemsForShare, assignItem, changeDiners }
 }

@@ -9,7 +9,15 @@ const pageLocale = currentLocale()
 const cartsPrefix = localePrefixFor(pageLocale)
 const removedNoticeTemplate = t('carts_screen.removed_notice', { name: '{name}' })
 const optionsForTemplate = t('carts_screen.options_for', { name: '{name}' })
-defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsForTemplate })
+const cartLabels = {
+  store: t('carts_screen.store_one'),
+  stores: t('carts_screen.store_many'),
+  item: t('carts_screen.item_one'),
+  items: t('carts_screen.item_many'),
+  check: t('checkout.attempt_heading'),
+  view: t('carts_screen.view_cart'),
+}
+defineClientPayload({ cartsPrefix, removedNoticeTemplate, optionsForTemplate, cartLabels })
 </script>
 
 @nolayout
@@ -37,11 +45,23 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
       <div class="mt-5">
         <h1 class="font-bold text-[34px] tracking-[-0.03em]">{{ t('carts_screen.title') }}</h1>
         <p :if="!loading() && carts().length > 0" x-cloak class="mt-1 tabular-nums text-[14px] web-text-ink-soft">
-          {{ carts().length }} {{ carts().length === 1 ? 'store' : 'stores' }} · {{ totalCartItems() }} {{ totalCartItems() === 1 ? t('carts_screen.item_one') : t('carts_screen.item_many') }}
+          {{ storeCount() }} {{ storeCount() === 1 ? cartLabels.store : cartLabels.stores }} · {{ totalCartItems() }} {{ totalCartItems() === 1 ? cartLabels.item : cartLabels.items }}
         </p>
       </div>
 
-      <div :if="removedCart()" x-cloak class="flex gap-3 items-center justify-between mt-4 px-4 py-3 rounded-2xl web-bg-paper-raised web-bordered-panel" data-testid="cart-undo-bar">
+      <p
+        :if="cartChanged()"
+        x-cloak
+        role="status"
+        class="mt-4 text-sm web-text-ink-soft"
+      >{{ t('carts_screen.changed') }}</p>
+
+      <div
+        :if="removedCart()"
+        x-cloak
+        class="flex gap-3 items-center justify-between mt-4 px-4 py-3 rounded-2xl web-bg-paper-raised web-bordered-panel"
+        data-testid="cart-undo-bar"
+      >
         <p class="font-medium text-[14px] truncate">{{ removedNoticeText() }}</p>
         <button type="button" class="!px-3.5 !min-h-8 font-semibold text-[13px] pill" @click="undoRemoveCart()">{{ t('carts_screen.undo') }}</button>
       </div>
@@ -62,47 +82,78 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
         />
       </div>
 
-      <div :if="!loading() && carts().length > 0" x-cloak class="mt-6 space-y-4" data-testid="multi-carts-list">
-        <article :for="cart in carts()" :key="cart.slug" class="multi-cart-card" :data-cart-slug="cart.slug">
+      <div
+        :if="!loading() && carts().length > 0"
+        x-cloak
+        class="mt-6 space-y-4"
+        data-testid="multi-carts-list"
+      >
+        <article
+          :for="cart in carts()"
+          :key="cart.storageKey"
+          :data-cart-key="cart.storageKey"
+          class="multi-cart-card"
+          :data-cart-slug="cart.slug"
+        >
           <div class="flex gap-4 items-start">
-            <div class="cover multi-cart-avatar" :data-blur="cart.photoBlur" :data-hue="cart.hue" :data-hue-end="cart.hueEnd">
-              <img :if="cart.photo" class="cover-photo" :src="cart.photo" alt="" loading="lazy" decoding="async" width="128" height="128">
-              <i :if="!cart.photo" class="h-6 w-6 cover-mark" :class="'i-hugeicons-' + cart.icon" aria-hidden="true"></i>
+            <div
+              class="cover multi-cart-avatar"
+              :data-blur="cart.photoBlur"
+              :data-hue="cart.hue"
+              :data-hue-end="cart.hueEnd"
+            >
+              <img
+                :if="cart.photo"
+                class="cover-photo"
+                :src="cart.photo"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                width="128"
+                height="128"
+              >
+              <i
+                :if="!cart.photo"
+                class="h-6 w-6 cover-mark"
+                :class="'i-hugeicons-' + cart.icon"
+                aria-hidden="true"
+              ></i>
             </div>
 
             <div class="flex-1 min-w-0">
               <h2 class="font-semibold text-[18px] tracking-[-0.02em] truncate">{{ cart.businessName }}</h2>
-              <p class="mt-0.5 tabular-nums text-[14.5px] web-text-ink-soft">
-                {{ t('carts_screen.subtotal_prefix') }} {{ money(cart.subtotalCents, cart.currency) }} · {{ cart.itemCount }} {{ cart.itemCount === 1 ? t('carts_screen.item_one') : t('carts_screen.item_many') }}
+              <p :if="cart.attemptPending" class="mt-1 font-semibold text-sm web-text-accent">{{ t('carts_screen.pending') }}</p>
+              <p :if="!cart.attemptPending" class="mt-0.5 tabular-nums text-[14.5px] web-text-ink-soft">
+                {{ t('carts_screen.subtotal_prefix') }} {{ money(cart.subtotalCents, cart.currency) }} · {{ cart.itemCount }} {{ cart.itemCount === 1 ? cartLabels.item : cartLabels.items }}
               </p>
               <p :if="cart.lineSummary" class="mt-0.5 text-[13.5px] truncate web-text-ink-soft">
                 {{ cart.lineSummary }}
               </p>
-              <p :if="deliveryLabel()" class="mt-0.5 text-[14px] web-text-ink-soft">
-                {{ t('carts_screen.deliver_to') }} {{ deliveryLabel() }}
-              </p>
-              <p :if="cart.statusNote" class="mt-0.5 font-medium text-[13.5px] web-text-accent">
+              <p :if="cart.tabId" class="mt-0.5 text-sm web-text-ink-soft">{{ t('order.dine_in') }}</p>
+              <p :if="!cart.tabId && cart.fulfilment === 'pickup'" class="mt-0.5 text-sm web-text-ink-soft">{{ t('order.pickup') }}</p>
+              <p :if="!cart.tabId && cart.fulfilment === 'delivery'" class="mt-0.5 text-sm web-text-ink-soft">{{ t('order.delivery') }}</p>
+              <p :if="!cart.tabId && !cart.attemptPending && cart.statusNote" class="mt-0.5 font-medium text-[13.5px] web-text-accent">
                 {{ cart.statusNote }}
               </p>
             </div>
 
-            <div class="relative shrink-0" data-cart-menu>
+            <div :if="!cart.attemptPending" class="relative shrink-0" data-cart-menu>
               <button
                 type="button"
                 class="inline-flex items-center justify-center h-9 w-9 rounded-full web-bg-paper-sunken web-text-ink"
                 :aria-label="optionsLabel(cart.businessName)"
-                @click="toggleMenu(cart.slug)"
+                @click="toggleMenu(cart.storageKey)"
               >
                 <i class="h-4 w-4 i-hugeicons-more-horizontal" aria-hidden="true"></i>
               </button>
               <div
-                :if="menuSlug() === cart.slug"
+                :if="menuSlug() === cart.storageKey"
                 class="absolute right-0 z-20 mt-1.5 p-1.5 min-w-[10rem] rounded-2xl shadow-lg web-bg-paper-raised web-bordered-panel"
               >
                 <button
                   type="button"
                   class="flex gap-2 items-center px-3 py-2 w-full font-medium text-[13.5px] text-left rounded-xl hover:opacity-80 web-text-accent"
-                  @click="clearCart(cart.slug)"
+                  @click="clearCart(cart.storageKey)"
                 >
                   <i class="h-4 w-4 i-hugeicons-delete-02" aria-hidden="true"></i>
                   <span>{{ t('carts_screen.remove_cart') }}</span>
@@ -112,10 +163,11 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
           </div>
 
           <div class="mt-4 space-y-2.5">
-            <a :href="viewCartHref(cart.slug)" class="multi-cart-primary">
-              {{ t('carts_screen.view_cart') }}
+            <p :if="cart.tabId && !cart.tableCode" class="text-sm web-text-ink-soft">{{ t('carts_screen.rejoin_table') }}</p>
+            <a :if="!cart.tabId || cart.tableCode" :href="viewCartHref(cart)" class="multi-cart-primary">
+              {{ cart.attemptPending ? cartLabels.check : cartLabels.view }}
             </a>
-            <a :href="viewStoreHref(cart.slug)" class="multi-cart-secondary">
+            <a :if="!cart.tabId && !cart.attemptPending" :href="viewStoreHref(cart.slug)" class="multi-cart-secondary">
               {{ t('carts_screen.view_store') }}
             </a>
           </div>
@@ -124,8 +176,8 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
     </main>
 
     <script client>
-      import { bindEscapeOrOutsideClose, CART_CHANGED, readAllActiveCarts, readStoredCartRaw, removeStoredCart, restoreStoredCartRaw } from '../functions/cart-badge'
-      import { apiGet, authToken, money } from '../functions/session'
+      import { bindEscapeOrOutsideClose, CART_CHANGED, readAllActiveCarts, removeStoredCart, restoreStoredCartRaw } from '../functions/cart-badge'
+      import { apiGet, money } from '../functions/session'
 
       /** The cart menu button's name, with the business in the reader's word order. */
       function optionsLabel(name: string): string {
@@ -133,6 +185,11 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
       }
 
       interface HydratedCart {
+        storageKey: string
+        tabId: number | null
+        tableCode: string
+        fulfilment?: 'pickup' | 'delivery'
+        attemptPending: boolean
         slug: string
         businessName: string
         photo: string
@@ -149,8 +206,9 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
 
       const carts = state<HydratedCart[]>([])
       const loading = state(true)
-      const deliveryLabel = state('')
+      const storeCount = derived(() => new Set(carts().map(c => c.slug)).size)
       const menuSlug = state('')
+      const cartChanged = state(false)
       const removedCart = state<{ slug: string, businessName: string, rawJson: string } | null>(null)
       const totalCartItems = derived(() => carts().reduce((sum, c) => sum + c.itemCount, 0))
       const removedNoticeText = derived(() => {
@@ -158,8 +216,13 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
         return current ? removedNoticeTemplate.replace('{name}', current.businessName) : ''
       })
 
-      function viewCartHref(slug: string): string {
-        return `${cartsPrefix}/places/${encodeURIComponent(slug)}?openCart=1#menu`
+      function viewCartHref(cart: HydratedCart): string {
+        const query = new URLSearchParams({ openCart: '1' })
+        if (cart.tabId && cart.tableCode) {
+          query.set('table', cart.tableCode)
+          query.set('tab', String(cart.tabId))
+        }
+        return `${viewStoreHref(cart.slug)}?${query}#menu`
       }
 
       function viewStoreHref(slug: string): string {
@@ -171,43 +234,33 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
       }
 
       function clearCart(slug: string): void {
-        const target = carts().find(c => c.slug === slug)
-        const rawJson = readStoredCartRaw(slug)
-        if (target && rawJson)
-          removedCart.set({ slug, businessName: target.businessName, rawJson })
-        removeStoredCart(slug)
+        const target = carts().find(c => c.storageKey === slug)
         menuSlug.set('')
-        carts.set(carts().filter(c => c.slug !== slug))
+        if (!target || target.attemptPending)
+          return
+        const rawJson = removeStoredCart(slug)
+        cartChanged.set(!rawJson)
+        removedCart.set(rawJson ? { slug, businessName: target.businessName, rawJson } : null)
+        if (!rawJson)
+          void load()
       }
 
       function undoRemoveCart(): void {
         const prev = removedCart()
         if (!prev)
           return
-        restoreStoredCartRaw(prev.slug, prev.rawJson)
         removedCart.set(null)
-        void load()
+        const restored = restoreStoredCartRaw(prev.slug, prev.rawJson)
+        cartChanged.set(!restored)
+        if (!restored)
+          void load()
       }
 
       onDestroy(bindEscapeOrOutsideClose(['[data-cart-menu]'], () => menuSlug.set('')))
 
-      async function loadDeliveryAddress(): Promise<void> {
-        if (!authToken())
-          return
-        try {
-          const res = await apiGet('/api/addresses', 'no-store')
-          if (!res.ok)
-            return
-          const body = await res.json()
-          const list = Array.isArray(body?.data) ? body.data : []
-          const primary = list.find((a: any) => a.isDefault) ?? list[0]
-          if (primary)
-            deliveryLabel.set(String(primary.label || primary.street || primary.city || ''))
-        }
-        catch {}
-      }
-
+      let loadVersion = 0
       async function load(): Promise<void> {
+        const version = ++loadVersion
         loading.set(true)
         try {
           const raw = readAllActiveCarts()
@@ -215,15 +268,25 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
             carts.set([])
             return
           }
-          const slugs = raw.map(c => c.slug).join(',')
-          const hydratedMap = await apiGet(`/api/carts/hydrate?slugs=${encodeURIComponent(slugs)}`, 'no-store')
-            .then(async res => (res.ok ? ((await res.json().catch(() => ({})))?.data ?? {}) : {}))
-            .catch(() => ({}))
+          const slugs = [...new Set(raw.map(c => c.slug))].join(',')
+          const tabs = raw.flatMap(c => c.tabId ? [c.tabId] : []).join(',')
+          const query = new URLSearchParams({ slugs, tabs })
+          const hydration = await apiGet(`/api/carts/hydrate?${query}`, 'no-store')
+            .then(async res => res.ok ? await res.json() : null)
+            .catch(() => null)
 
+          if (version !== loadVersion)
+            return
           carts.set(raw.map((c) => {
-            const info = hydratedMap[c.slug]
+            const info = hydration?.data?.[c.slug]
+            const table = hydration?.table
             return {
               slug: c.slug,
+              storageKey: c.storageKey,
+              tabId: c.tabId,
+              tableCode: c.tabId && table?.id === c.tabId && table.slug === c.slug ? table.code : '',
+              fulfilment: c.fulfilment,
+              attemptPending: c.attemptPending,
               businessName: info?.name || c.businessName || c.slug,
               photo: info?.photo || c.photo || '',
               photoBlur: info?.photoBlur || '',
@@ -239,7 +302,8 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
           }))
         }
         finally {
-          loading.set(false)
+          if (version === loadVersion)
+            loading.set(false)
         }
       }
 
@@ -248,7 +312,6 @@ defineClientPayload({ pageLocale, cartsPrefix, removedNoticeTemplate, optionsFor
         if (!event.key || event.key.startsWith('tipami.cart.'))
           void load()
       })
-      void loadDeliveryAddress()
       void load()
     </script>
     @include('footer')

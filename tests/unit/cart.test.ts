@@ -439,6 +439,30 @@ describe('adding what the drawer shows', () => {
 })
 
 describe('the basket', () => {
+  test('identical dishes keep independent keys through restoration, edits and removal', () => {
+    const first = build()
+    for (let count = 0; count < 2; count++) {
+      first.cart.openItem(TOPPED.id)
+      first.cart.toggleChoice(TOPPED.groups[0], 201)
+      first.cart.addConfigured()
+    }
+    const { page, cart } = build()
+    cart.restoreCart()
+    for (const lines of [first.page.cart(), page.cart()]) {
+      expect(lines).toHaveLength(2)
+      expect(lines[0].rowKey).toBeDefined()
+      expect(lines[1].rowKey).toBeDefined()
+      expect(lines[1].rowKey).not.toBe(lines[0].rowKey)
+    }
+    const remaining = page.cart()[1].rowKey
+    cart.setLineQuantity(1, 2)
+    cart.setLineNote(1, 'Extra basil')
+    cart.setLineQuantity(0, 0)
+    expect(page.cart()).toMatchObject([{ rowKey: remaining, quantity: 2, notes: 'Extra basil' }])
+    cart.addOne(PLAIN.id)
+    expect(page.cart()[1].rowKey).not.toBe(remaining)
+  })
+
   test('a quantity of zero removes the line', () => {
     const { page, cart } = build()
 
@@ -518,6 +542,58 @@ describe('a basket kept between visits', () => {
     // order from one place under another's name.
     expect(storedCart().lines.length).toBe(1)
     expect(storage.getItem('tipami.cart.other-place')).toBe(null)
+  })
+
+  test('a saved delivery choice follows the current menu and never carries over an address', () => {
+    const first = build()
+    first.cart.addOne(PLAIN.id)
+    first.cart.setFulfilment('delivery')
+    const next = build()
+    next.cart.restoreCart()
+    expect(next.page.checkout()).toMatchObject({ fulfilment: 'delivery', address: null })
+
+    const pickupOnly = build()
+    pickupOnly.page.menu.set({ ...MENU, business: { ...MENU.business, offersDelivery: false } })
+    pickupOnly.cart.restoreCart()
+    expect(pickupOnly.page.checkout().fulfilment).toBe('pickup')
+    expect(storedCart().fulfilment).toBe('pickup')
+  })
+
+  test('changing time or fulfilment in an older tab preserves a newer pending checkout', () => {
+    const { cart } = build()
+    cart.addOne(PLAIN.id)
+    const pending = { ...storedCart(), placementKey: crypto.randomUUID(), attemptPending: true }
+    storage.setItem(CART_KEY, JSON.stringify(pending))
+
+    cart.setFulfilment('delivery')
+    expect(storedCart()).toEqual(pending)
+    cart.setOrderDay('2027-02-02')
+    cart.setOrderTime('2027-02-02T19:00:00.000Z')
+    expect(storedCart()).toEqual(pending)
+    cart.chooseTime('standard')
+    expect(storedCart()).toEqual(pending)
+  })
+
+  test('a stale tab cannot submit or clear a basket while another tab is awaiting its receipt', async () => {
+    const { cart, page } = build()
+    const submissions: string[] = []
+    ;(globalThis as any).fetch = async (url: string) => {
+      if (url === '/api/orders')
+        submissions.push(url)
+      return Response.json({ data: url.endsWith('/quote') ? { totalCents: 600 } : null })
+    }
+    cart.addOne(PLAIN.id)
+    await Bun.sleep(0)
+    expect(page.quote()).toMatchObject({ totalCents: 600 })
+    const pending = { ...storedCart(), attemptPending: true }
+    storage.setItem(CART_KEY, JSON.stringify(pending))
+
+    await cart.placeOrder()
+    expect(submissions).toEqual([])
+    expect(page.cartError()).toContain('another tab')
+    expect(page.checkout().placing).toBeFalsy()
+    cart.clearCart()
+    expect(storedCart()).toEqual(pending)
   })
 
   test('comes back with its quantities, options and notes', () => {
@@ -836,13 +912,14 @@ describe('a basket kept between visits', () => {
   })
 
   test('recovers an unanswered placement after reload without submitting or repricing the order', async () => {
+    ;(globalThis as any).document.documentElement = { lang: 'de' }
     const placementKey = crypto.randomUUID()
     const { cart, page } = build()
     storage.setItem(CART_KEY, JSON.stringify({ placementKey, attemptPending: true, savedAt: Date.now(), lines: [] }))
     const requests: string[] = []
     ;(globalThis as any).fetch = async (url: string, init?: RequestInit) => {
       requests.push(url)
-      if (url.split('?')[0]!.endsWith('/menu'))
+      if (url === '/api/businesses/nonna-pia/menu?locale=de')
         return Response.json({ data: MENU })
       if (url === `/api/checkout/attempts/${placementKey}`) {
         expect(init?.cache).toBe('no-store')
@@ -859,13 +936,130 @@ describe('a basket kept between visits', () => {
     expect(requests).not.toContain('/api/orders/quote')
   })
 
+  test('a missing receipt restores the scheduled delivery without storing the address or quoting pickup', async () => {
+    const slot = '2027-02-02T19:00:00.000Z'
+    const address = { id: 5, line: '10 Sample Avenue', city: 'Santa Monica', postalCode: '90401', latitude: 34.0245, longitude: -118.4912, verifiedMarket: 'la' }
+    const menu = { ...MENU, business: { ...MENU.business, market: 'la' } }
+    const quotes: Array<{ fulfilment: string, scheduledFor: string }> = []
+    const placements: Array<{ placementKey: string, fulfilment: string, scheduledFor: string }> = []
+    const lookups: string[] = []
+    ;(globalThis as any).fetch = async (url: string, init?: RequestInit) => {
+      if (url.includes('/menu?'))
+        return Response.json({ data: menu })
+      if (url.endsWith('/order-times'))
+        return Response.json({ data: { state: 'open', timeZone: 'America/Los_Angeles', days: [{ date: '2027-02-02', slots: [slot] }] } })
+      if (url.startsWith('/api/checkout/attempts/')) {
+        lookups.push(url)
+        return Response.json({}, { status: 404 })
+      }
+      if (url === '/api/orders/quote') {
+        quotes.push(JSON.parse(String(init?.body)))
+        return Response.json({ data: { totalCents: 600 } })
+      }
+      if (url === '/api/orders') {
+        placements.push(JSON.parse(String(init?.body)))
+        throw new Error('Connection lost')
+      }
+      return Response.json({ data: [] })
+    }
+
+    const first = build()
+    await first.cart.load()
+    first.cart.addOne(PLAIN.id)
+    first.cart.setFulfilment('delivery')
+    first.cart.chooseAddress(address)
+    first.cart.setOrderTime(slot)
+    await Bun.sleep(0)
+    await first.cart.placeOrder()
+    expect(placements).toHaveLength(1)
+    const { placementKey } = placements[0]!
+    expect(placements[0]).toMatchObject({ fulfilment: 'delivery', scheduledFor: slot })
+    expect(storedCart().attemptPending).toBe(true)
+    expect(storage.getItem(CART_KEY)).not.toContain(address.line)
+
+    quotes.length = 0
+    const next = build()
+    await next.cart.load()
+    await Bun.sleep(0)
+    expect(lookups).toEqual([`/api/checkout/attempts/${placementKey}`])
+    expect(next.page.checkout()).toMatchObject({ fulfilment: 'delivery', scheduledFor: slot, address: null, attemptPending: false })
+    expect(storedCart()).toMatchObject({ placementKey, scheduledFor: slot, fulfilment: 'delivery' })
+    expect(quotes).toEqual([])
+    expect(placements).toHaveLength(1)
+    next.cart.chooseAddress(address)
+    await Bun.sleep(0)
+    expect(quotes).toMatchObject([{ fulfilment: 'delivery', scheduledFor: slot }])
+  })
+
+  test('a missing schedule keeps the selected slot until order times can be checked', async () => {
+    const { cart, page } = build()
+    const scheduledFor = '2027-02-02T19:00:00.000Z'
+    storage.setItem(CART_KEY, JSON.stringify({ savedAt: Date.now(), scheduledFor, lines: [{ productId: PLAIN.id, quantity: 1 }] }))
+    let available = false
+    const quotes: Array<{ scheduledFor: string | null }> = []
+    ;(globalThis as any).fetch = async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/order-times'))
+        return Response.json({ data: available ? { state: 'open', timeZone: 'America/Los_Angeles', days: [{ date: '2027-02-02', slots: [scheduledFor] }] } : null })
+      quotes.push(JSON.parse(String(init?.body)))
+      return Response.json({ data: { totalCents: 600 } })
+    }
+
+    cart.restoreCart()
+    await Bun.sleep(0)
+    expect(page.checkout()).toMatchObject({ scheduledFor, timingFailed: true })
+    expect(quotes).toEqual([])
+    available = true
+    await cart.reloadCheckoutTimes()
+    expect(quotes).toMatchObject([{ scheduledFor }])
+    expect(page.checkout().timingFailed).toBe(false)
+  })
+
+  test('an expired schedule needs another time choice before a recovered checkout can be quoted', async () => {
+    const { cart, page } = build()
+    const placementKey = crypto.randomUUID()
+    storage.setItem(CART_KEY, JSON.stringify({
+      placementKey,
+      attemptPending: true,
+      savedAt: Date.now(),
+      fulfilment: 'pickup',
+      scheduledFor: '2027-02-02T19:00:00.000Z',
+      lines: [{ productId: PLAIN.id, quantity: 1 }],
+    }))
+    const quotes: Array<{ scheduledFor: string | null }> = []
+    ;(globalThis as any).fetch = async (url: string, init?: RequestInit) => {
+      if (url.includes('/menu?'))
+        return Response.json({ data: MENU })
+      if (url.endsWith('/order-times'))
+        return Response.json({ data: { state: 'open', timeZone: 'America/Los_Angeles', days: [] } })
+      if (url === `/api/checkout/attempts/${placementKey}`)
+        return Response.json({}, { status: 404 })
+      if (url === '/api/orders/quote') {
+        quotes.push(JSON.parse(String(init?.body)))
+        return Response.json({ data: { totalCents: 600 } })
+      }
+      return Response.json({ data: [] })
+    }
+
+    await cart.load()
+    await Bun.sleep(0)
+    expect(quotes).toEqual([])
+    expect(page.quote()).toBeNull()
+    expect(page.checkout().timeError).toBe('That order time is unavailable. Choose another time.')
+    expect(cart.timeCards().some(card => card.selected)).toBe(false)
+    cart.chooseTime('standard')
+    await Bun.sleep(0)
+    expect(quotes).toMatchObject([{ scheduledFor: null }])
+    expect(page.checkout().timeError).toBe('')
+    expect(storedCart().placementKey).toBe(placementKey)
+  })
+
   test('retains the draft key when a reload finds no committed receipt yet', async () => {
     const placementKey = crypto.randomUUID()
     const { cart, page } = build()
     storage.setItem(CART_KEY, JSON.stringify({ placementKey, attemptPending: true, savedAt: Date.now(), lines: [{ productId: PLAIN.id, quantity: 1 }] }))
     const placements: string[] = []
     ;(globalThis as any).fetch = async (url: string, init?: RequestInit) => {
-      if (url.split('?')[0]!.endsWith('/menu'))
+      if (url === '/api/businesses/nonna-pia/menu?locale=en')
         return Response.json({ data: MENU })
       if (url === `/api/checkout/attempts/${placementKey}`)
         return Response.json({}, { status: 404 })
@@ -1263,6 +1457,53 @@ describe('walking the checkout', () => {
     expect(sent.at(-1)!.body).toMatchObject({ promoCode: '', storeTipCents: 200 })
     expect(page.quote()).not.toBe(null)
     expect(cart.storeTipLabel()).toBe('Give $2.00 to the kitchen')
+  })
+
+  test('keeps delivery photos private and ready for retry until the entire receipt arrives', async () => {
+    const page = { ...shop().page, doorPhotos: signal([]) }
+    const cart = cartHandlers(page)
+    const uploads: string[] = []
+    const keys: string[] = []
+    const receipts = [
+      { trackingToken: 'incomplete' },
+      { orderId: 7 },
+      { orderId: 7, trackingToken: '  ' },
+      { orderId: 7, trackingToken: 'confirmed' },
+    ]
+    ;(globalThis as any).fetch = async (url: string, init?: RequestInit) => {
+      if (url === '/api/orders') {
+        keys.push(JSON.parse(String(init?.body)).placementKey)
+        return Response.json({ data: { ...receipts.shift(), fulfilment: 'delivery' } })
+      }
+      if (url.endsWith('/photos')) {
+        uploads.push(url)
+        return Response.json({ data: { id: 'p1', url: '/x', kind: 'instruction' } }, { status: 201 })
+      }
+      return Response.json({ data: url.endsWith('/quote') ? { totalCents: 600 } : null })
+    }
+    page.menu.set({ ...page.menu(), business: { ...page.menu().business, market: 'la' } })
+    page.checkout.set({ ...page.checkout(), fulfilment: 'delivery' })
+    cart.addOne(PLAIN.id)
+    cart.chooseAddress({ id: 5, line: '10 Sample Avenue', city: 'Santa Monica', postalCode: '90401', latitude: 34.0245, longitude: -118.4912, verifiedMarket: 'la' })
+    cart.openCart()
+    cart.addDoorPhotos({ target: { files: [new Blob(['door'], { type: 'image/jpeg' })], value: '' } })
+    const photo = page.doorPhotos()[0]
+    await settle()
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await cart.placeOrder()
+      expect(uploads).toEqual([])
+      expect(page.doorPhotos()).toEqual([photo])
+      expect(page.placed()).toBeNull()
+      expect(page.checkout().attemptPending).toBe(true)
+    }
+
+    await cart.placeOrder()
+    expect(keys[0]).toBeTruthy()
+    expect(keys).toEqual(Array(4).fill(keys[0]))
+    expect(uploads).toEqual(['/api/orders/track/confirmed/photos'])
+    expect(page.doorPhotos()).toEqual([])
+    expect(page.placed()).toMatchObject({ orderId: 7, trackingToken: 'confirmed' })
   })
 
   test('photographs of the door wait for the order, go with it, and are counted when they do not', async () => {

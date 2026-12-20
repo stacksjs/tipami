@@ -204,6 +204,25 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
     page.cart.set(cart.basketFrom(myLines(group)))
   }
 
+  // Two diners can share a name. Keep a member's row while any of their
+  // lines survives, without exposing account identifiers to the invitation.
+  function withMemberKeys(group: GroupView) {
+    const previous = page.group()
+    const keys = new Map<number, number>()
+    if (previous?.code === group.code) {
+      for (const member of previous.members) {
+        for (const line of member.lines)
+          keys.set(line.id, member.rowKey)
+      }
+    }
+
+    const members = group.members.map((member) => {
+      const retained = member.lines.find(line => keys.has(line.id))
+      return { ...member, rowKey: retained ? keys.get(retained.id) : member.lines[0]!.id }
+    })
+    return { ...group, members }
+  }
+
   /**
    * Take the server's word for the group.
    *
@@ -216,7 +235,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
     const wasJoined = joined()
     if (group?.myName)
       myName = group.myName
-    page.group.set({ ...group, myName: group.myName || myName })
+    page.group.set(withMemberKeys({ ...group, myName: group.myName || myName }))
 
     if (wasJoined && !live(group)) {
       // Placed: these lines are on the host's order now, not in a basket.
@@ -417,7 +436,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
         return
       }
 
-      page.group.set(payload.data)
+      page.group.set(withMemberKeys(payload.data))
       setAddress(payload.data.code)
       enter(name)
       setFlow({ sheet: 'share', busy: false, copied: false })
@@ -531,12 +550,12 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
     return live(group) ? group.members.filter((member: any) => !member.mine) : []
   }
 
-  function groupCheckoutLines(): Array<GroupLineView & { memberName: string }> {
+  function groupCheckoutLines(): Array<GroupLineView & { memberName: string, rowKey: string }> {
     const group = page.group() as GroupView | null
     if (!group?.isHost || !live(group))
       return []
 
-    return group.members.flatMap(member => member.lines.map(line => ({ ...line, memberName: member.name })))
+    return group.members.flatMap(member => member.lines.map(line => ({ ...line, memberName: member.name, rowKey: `group:${line.id}` })))
   }
 
   function groupPrice(cents: number): string {

@@ -59,7 +59,14 @@ export function tabSecretOf(request: any, tabId?: number): string {
     return header
   const cookies = String(request?.headers?.get?.('cookie') ?? '')
   const match = new RegExp(`(?:^|;\\s*)${TAB_SECRET_COOKIE}=([^;]+)`).exec(cookies)
-  return match ? secretFromCookie(decodeURIComponent(match[1]!), tabId) : ''
+  if (!match)
+    return ''
+  try {
+    return secretFromCookie(decodeURIComponent(match[1]!), tabId)
+  }
+  catch {
+    return ''
+  }
 }
 
 function tabSecretCookieHeader(tabId: number, secret: string): string {

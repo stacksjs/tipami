@@ -509,6 +509,25 @@ describe('the host checks out for everybody', () => {
     expect(group.groupCheckoutLines().some(line => line.name === 'Olives' && line.memberName === 'Chris')).toBe(true)
   })
 
+  test('member rows follow surviving dishes when the host removes the first line', async () => {
+    const { server, group } = await hosting()
+    server.others('Ana', [{ productId: 2, quantity: 1 }, { productId: 2, quantity: 1 }])
+    server.others('Jo', [{ productId: 2, quantity: 1 }])
+    await group.refresh()
+    const [ana, jo] = group.groupOthers()
+    expect(ana.rowKey).toBeDefined()
+    expect(jo.rowKey).toBeDefined()
+    expect(jo.rowKey).not.toBe(ana.rowKey)
+    await group.removeGroupLine(ana.lines[0].id)
+    expect(group.groupOthers()).toMatchObject([
+      { rowKey: ana.rowKey, lines: [{ id: ana.lines[1].id }] },
+      { rowKey: jo.rowKey, lines: [{ id: jo.lines[0].id }] },
+    ])
+    await group.removeGroupLine(ana.lines[1].id)
+    expect(group.groupOthers()).toMatchObject([{ rowKey: jo.rowKey }])
+    group.stop()
+  })
+
   test('reviews each member’s dishes, quantities and instructions together', async () => {
     const { server, group } = await hosting()
     server.others('Ana', [{ productId: 2, quantity: 3, notes: 'Pack separately' }])
@@ -518,6 +537,8 @@ describe('the host checks out for everybody', () => {
       { name: 'Focaccia', memberName: 'Chris', quantity: 1, lineCents: 600 },
       { name: 'Olives', memberName: 'Ana', quantity: 3, lineCents: 900, notes: 'Pack separately' },
     ])
+    for (const line of group.groupCheckoutLines())
+      expect(line.rowKey).toBe(`group:${line.id}`)
     expect(group.groupSummary()).toBe('2 people, 4 items')
     server.state.status = 'ordered'
     await group.refresh()

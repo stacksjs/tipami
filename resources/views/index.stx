@@ -276,7 +276,7 @@ function typeIcon(type: string) {
           :href="'/track?code=' + activeOrder().code"
         >
           <ol class="order-progress mt-3" aria-label="{{ t('tracking.active_order') }}">
-            <li :for="step in activeOrder().progress.stages" x-cloak :aria-current="step.current ? 'step' : undefined" :data-done="step.done" :data-current="step.current">
+            <li :for="step in activeOrder().progress.stages" :key="step.status" x-cloak :aria-current="step.current ? 'step' : undefined" :data-done="step.done" :data-current="step.current">
               <span class="sr-only">{{ step.label }}</span>
             </li>
           </ol>

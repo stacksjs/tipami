@@ -335,7 +335,7 @@ export function rateHandlers(page: RateSignals) {
 
   function givenTags(): string[] {
     const rated = page.rating()?.rated
-    return rated ? [...(rated.courier?.tags ?? []), ...rated.storeTags].map(tagLabel) : []
+    return rated ? [...(rated.courier?.tags ?? []), ...rated.storeTags] : []
   }
 
   /** Where "add a tip" leads: the tracking page, with its tip sheet open. */

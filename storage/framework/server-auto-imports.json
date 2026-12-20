@@ -33,6 +33,7 @@
     "CartItem": true,
     "Categorizable": true,
     "Category": true,
+    "CheckoutAttempt": true,
     "CircuitBreaker": true,
     "Claim": true,
     "ComingSoonController": true,

@@ -36,8 +36,12 @@ export async function verifyMarketplaceBalances(cdp: Cdp, origin: string, signIn
     { label: 'the operator switches to German' })
   await waitFor(hasStatement, 15_000, { label: 'the active statement stays open in German' })
   assert.equal(await currentStatement(), statementKey)
+  const beforeReload = await cdp.evaluate<number>('performance.timeOrigin')
   await cdp.send('Page.reload')
+  await waitFor(() => cdp.evaluate<boolean>(`performance.timeOrigin > ${beforeReload}`),
+    15_000, { label: 'the balances page loads a new document' })
   await waitFor(hasStatement, 15_000, { label: 'the same ledger reopens after reload' })
+  assert.equal(await currentStatement(), statementKey)
 
   await cdp.send('Page.navigate', { url: origin + statementUrl('en', 'business/9999999/usd') })
   await waitFor(() => cdp.evaluate(`document.querySelector('.marketplace-shell [role=alert]')?.textContent.includes('No statement for that party')`),

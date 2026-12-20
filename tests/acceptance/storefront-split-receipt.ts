@@ -136,7 +136,7 @@ finally {
             businessName: 'River Cafe', businessSlug: 'river', status: host ? 'locked' : tracking ? 'ordered' : 'cancelled', fulfilment: 'pickup',
             isHost: host || tracking, trackingToken: tracking ? 'fixture-tracking' : null,
             share: { uuid: '12345678', status, amountCents: 859, currency: 'eur' },
-            items: [], diners: [{ name: 'Alex', status, mine: true }],
+            items: [], diners: [{ rowKey: 'diner-a', name: 'Alex', status, mine: true }],
             receipt: { reference: '12345678', refundedCents: read === 2 ? 859 : 0 },
           } })
         }
@@ -177,8 +177,13 @@ finally {
     await cdp.send('Page.navigate', { url: origin + '/payment/group?group=' + 'c'.repeat(32) })
     const retry = 'main [role=alert] button'
     await waitFor(() => cdp.evaluate(`window.groupReceipt?.timedOut && document.querySelector('${retry}')?.getClientRects().length`), 28_000)
+    // Retry partway through the old mount-time interval. An outstanding
+    // background timer would fire early, before the new interval is due.
+    await Bun.sleep(3000)
     await click(cdp, retry)
     await waitFor(async () => (await receipt()).includes('Paid'), 5000)
+    await Bun.sleep(3000)
+    assert.equal(await cdp.evaluate('window.groupReceipt.reads'), 1, 'Retry resets the polling interval')
     await cdp.evaluate(`(() => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
       document.dispatchEvent(new Event('visibilitychange'))

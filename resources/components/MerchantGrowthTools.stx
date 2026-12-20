@@ -305,7 +305,7 @@ effect(() => {
       <div :if="analytics().topDishes?.length > 0" class="mt-4 p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
         <p class="mb-3 font-medium text-[13px]">{{ t('merchant_growth.top_dishes') }}</p>
         <div class="space-y-2">
-          <div :for="dish in analytics().topDishes.slice(0, 5)" x-cloak class="flex gap-3 items-center justify-between text-[13px]">
+          <div :for="dish in analytics().topDishes.slice(0, 5)" :key="dish.productId + ':' + dish.name" x-cloak class="flex gap-3 items-center justify-between text-[13px]">
             <span class="font-medium">{{ dish.name }}</span>
             <span class="tabular-nums web-text-ink-soft">
               {{ dish.unitsSold }} {{ t('merchant_growth.sold') }}
@@ -430,7 +430,7 @@ effect(() => {
       <p :if="waitlistNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ waitlistNotice() }}</p>
 
       <div :if="waitlistEntries().length > 0" class="mt-4 space-y-2">
-        <div :for="entry in waitlistEntries()" x-cloak class="flex flex-wrap gap-3 items-center justify-between p-3.5 rounded-xl web-bg-paper web-bordered-panel">
+        <div :for="entry in waitlistEntries()" :key="entry.uuid" x-cloak class="flex flex-wrap gap-3 items-center justify-between p-3.5 rounded-xl web-bg-paper web-bordered-panel">
           <div>
             <p class="font-semibold text-[14px]">{{ partyLabel(entry) }}</p>
             <p class="text-[12px] web-text-ink-soft">{{ quotedLabel(entry) }} · {{ waitlistStatusLabel(entry.status) }}</p>

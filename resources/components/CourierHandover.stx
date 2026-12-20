@@ -49,14 +49,14 @@ const clientStrings = JSON.stringify(courierHandoverStrings())
       <p :if="!thread().loading && !thread().messages.length" class="text-[14px] web-text-ink-soft">{{ t('order_messages.empty_courier') }}</p>
 
       <ol ref="threadList" class="order-thread" aria-live="polite">
-        <li :for="message in thread().messages" x-cloak :data-mine="message.mine">
+        <li :for="message in thread().messages" :key="message.id" x-cloak :data-mine="message.mine">
           <span class="order-thread-line">{{ message.body }}</span>
           <span class="order-thread-time tabular-nums">{{ clock(message.at) }}</span>
         </li>
       </ol>
 
       <div class="order-thread-quick">
-        <button :for="reply in quickReplies()" x-cloak type="button" @click="sendLine(reply)" :disabled="thread().sending" class="pill">{{ reply }}</button>
+        <button :for="reply in quickReplies()" :key="reply.key" x-cloak type="button" @click="sendLine(reply.text)" :disabled="thread().sending" class="pill">{{ reply.text }}</button>
       </div>
       <form class="order-thread-form" @submit.prevent="sendDraft()">
         <label class="sr-only" for="courier-thread-draft">{{ t('order_messages.write') }}</label>
@@ -143,9 +143,9 @@ function clock(instant) {
 
 function quickReplies() {
   return [
-    say('order_messages.quick_on_my_way', 'On my way'),
-    say('order_messages.quick_outside', 'I\'m outside'),
-    say('order_messages.quick_left', 'I left it at your door'),
+    { key: 'on_my_way', text: say('order_messages.quick_on_my_way', 'On my way') },
+    { key: 'outside', text: say('order_messages.quick_outside', 'I\'m outside') },
+    { key: 'left', text: say('order_messages.quick_left', 'I left it at your door') },
   ]
 }
 

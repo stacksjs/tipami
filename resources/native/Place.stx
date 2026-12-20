@@ -44,7 +44,7 @@ let checkout = nativeCheckout(api, craft, slug)
 const checkoutReady = state(false)
 const place = state<any>(null)
 // Keep public preview data separate from partner eligibility and cart actions.
-const preview = state<{ name: string, photo?: string, dishes: string[] } | null>(null)
+const preview = state<{ name: string, photo?: string, dishes: Array<{ id: number, name: string }> } | null>(null)
 const menu = state<Menu | null>(null)
 // Delivery or pickup, chosen on the store page the way the reference flow
 // does and carried into checkout, which still lets the buyer change it.
@@ -1997,7 +1997,7 @@ async function load() {
         return null
       const business = data.business
       if (!denied && currentLoad() && !place() && business.slug === slug && business.name) {
-        const dishes = data.sections.flatMap(section => section.items || []).slice(0, 3).map(item => item.name)
+        const dishes = data.sections.flatMap(section => section.items || []).slice(0, 3).map(item => ({ id: item.id, name: item.name }))
         preview.set({ name: business.name, photo: business.photo, dishes })
       }
       return data
@@ -2335,7 +2335,7 @@ onMount(() => {
       <Image :show="photo(preview()?.photo)" :source="{ uri: photo(preview()?.photo) }" class="h-56 w-full" objectFit="cover" />
       <View class="gap-2 p-4">
         <Text :text="preview()?.name" class="font-semibold text-[26px] text-fg" />
-        <Text :for="name in preview()?.dishes || []" :text="name" :class="ui.body" />
+        <Text :for="dish in preview()?.dishes || []" :key="dish.id" :text="dish.name" :class="ui.body" />
         <Text :show="loading" :text="copy.t('common.loading')" :class="ui.caption" />
       </View>
     </View>
@@ -2613,7 +2613,7 @@ onMount(() => {
             <Text :show="billOpen() && bill()?.placeBy" :class="ui.caption" :text="copy.t('group_order.place_by') + ' ' + billDeadline()" testID="native-share-deadline" />
             <View :show="share()" class="gap-1">
               <Text :class="ui.titleStrong" :text="copy.t('group_order.my_bill') + ' · ' + billMoney(share()?.amountCents)" testID="native-share-total" />
-              <Text :for="item in bill()?.items || []" :class="ui.body" :text="item.quantity + ' × ' + item.name + ' · ' + billMoney(item.totalCents)" />
+              <Text :for="item in bill()?.items || []" :key="item.rowKey" :class="ui.body" :text="item.quantity + ' × ' + item.name + ' · ' + billMoney(item.totalCents)" />
               <Text :show="bill()?.discountCents" :class="ui.caption" :text="copy.t('group_order.savings') + ' · ' + billMoney(-(bill()?.discountCents ?? 0))" />
               <Text :show="share()?.feeShareCents" :class="ui.caption" :text="copy.t('group_order.fees') + ' · ' + billMoney((share()?.feeShareCents ?? 0))" />
               <Text :show="share()?.taxShareCents" :class="ui.caption" :text="copy.t('group_order.share_tax') + ' · ' + billMoney((share()?.taxShareCents ?? 0))" />
@@ -2629,7 +2629,7 @@ onMount(() => {
               <Button :class="ui.secondary" :disabled="groupUpdating()" :title="copy.t('group_order.stop_card')" @click="billAction('cancel')" testID="native-share-cancel" />
             </View>
             <Text :class="ui.titleStrong" :text="copy.t('group_order.progress')" />
-            <Text :for="diner in bill()?.diners || []" :class="ui.body" :text="diner.name + (diner.mine ? ' (' + copy.t('group_order.you') + ')' : '') + ' · ' + copy.t(diner.status === 'refunded' ? 'group_order.returned' : 'group_order.' + diner.status)" />
+            <Text :for="diner in bill()?.diners || []" :key="diner.rowKey" :class="ui.body" :text="diner.name + (diner.mine ? ' (' + copy.t('group_order.you') + ')' : '') + ' · ' + copy.t(diner.status === 'refunded' ? 'group_order.returned' : 'group_order.' + diner.status)" />
             <Text :show="bill()?.isHost" :class="ui.titleStrong" :text="copy.t('group_order.whole') + ' · ' + billMoney(bill()?.checkout?.pricing.totalCents)" />
             <Text :show="billOpen() && !readyToPlace()" :class="ui.caption" :text="copy.t(bill()?.isHost ? 'group_order.host_wait' : 'group_order.wait')" />
             <View :show="bill()?.canReopen">

@@ -575,6 +575,7 @@ referrals:
   first_order: "Eine Empfehlung gilt nur für deine erste berechtigte Bestellung."
   order_number: "Bestellung Nr. {id}"
   currency: "Währung auswählen"
+  request_verification: "Fordere einen Code an, um den Bestätigungslink per E-Mail zu erhalten."
   verified_required: "Bestätige deine E-Mail-Adresse, um Empfehlungsprämien zu nutzen."
   verification_sent: "Wir haben dir einen Link zur Bestätigung deiner E-Mail-Adresse geschickt. Öffne ihn und hol dir dann deinen Code."
   referrer_unverified: "Dieser Empfehlungscode kann noch nicht verwendet werden."
@@ -1298,6 +1299,8 @@ marketplace:
   groups_shares_paid: "Bezahlte Anteile:"
   groups_paid: "Bezahlt"
   groups_unconfirmed: "Unbestätigter Betrag"
+  groups_card_amount: "Davon offene Kartenzahlungen"
+  groups_no_cards: "Keine offenen Kartenzahlungen"
   groups_pending: "Unbestätigte Karten"
   payment_review_title: "Zahlungsprüfung"
   payment_review_refresh: "Aktualisieren"
@@ -1792,6 +1795,7 @@ checkout:
   go_back: "Zurück"
   attempt_heading: "Bestellung prüfen"
   checking_attempt: "Deine Bestellung wird bestätigt…"
+  other_attempt_pending: "Eine Bestellung aus einem anderen Tab wartet auf Bestätigung. Lade diese Seite neu, um sie zu prüfen, bevor du erneut bestellst."
   attempt_pending: "Deine Bestellung wurde noch nicht bestätigt. Versuche es erneut, um zu prüfen, ob deine Bestellung eingegangen ist."
   retry_attempt: "Erneut versuchen"
   invalid_attempt: "Dieser Bestellversuch konnte nicht gelesen werden."
@@ -2444,6 +2448,8 @@ order_support:
   cancel: Abbrechen
   submit: Meldung senden
   load_failed: Wir konnten die Hilfe zu deiner Bestellung nicht laden. Versuch es bitte erneut.
+  refresh_failed: Wir konnten den Status nicht aktualisieren. Du siehst den zuletzt gespeicherten Stand.
+  refresh_status: Status aktualisieren
   submit_error: Deine Meldung konnte nicht gesendet werden. Versuch es bitte erneut.
   received: Wir haben deine Meldung erhalten.
   credited: Wir haben deinem Tipami-Konto Guthaben gutgeschrieben.
@@ -3248,6 +3254,9 @@ desktop_app:
   save_stamp_card: "Stempelkarte speichern"
 
 carts_screen:
+  load_failed: Deine Warenkörbe konnten nicht geladen werden.
+  save_failed: Deine Änderungen konnten nicht gespeichert werden. Versuche es erneut.
+  rejoin_table: Öffne deine Tischeinladung erneut, um zu diesem Warenkorb zurückzukehren.
   title: Warenkörbe
   lede: Alle aktiven Warenkörbe an einem Ort ansehen und verwalten.
   empty_title: Noch keine aktiven Warenkörbe
@@ -3257,6 +3266,10 @@ carts_screen:
   view_cart: Warenkorb ansehen
   view_store: Lokal ansehen
   remove_cart: Warenkorb entfernen
+  store_one: "Lokal"
+  store_many: "Lokale"
+  pending: "Bestellung noch nicht bestätigt"
+  changed: "Dieser Warenkorb hat sich geändert. Prüfe die Artikel, bevor du es erneut versuchst."
   item_one: Artikel
   item_many: Artikel
   in_cart: Artikel im Warenkorb

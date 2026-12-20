@@ -161,6 +161,7 @@ describe('the board', () => {
     const board = await boardFor('a-shop')
     const [line] = board!.active[0]!.items
 
+    expect(line!.id).toBe(itemId)
     expect(line!.name).toBe('Pizza')
     expect(line!.quantity).toBe(2)
     // Group and option, not just the option: "Olives" alone leaves a cook

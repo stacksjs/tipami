@@ -118,6 +118,9 @@ jobs:
           - suite: buyer
             journey: buyer
             artifacts: tipami-ios-discover-acceptance
+          - suite: referral
+            journey: referral
+            artifacts: tipami-ios-referral-acceptance
           - suite: Community
             journey: community
             artifacts: tipami-ios-community-acceptance
@@ -171,6 +174,11 @@ jobs:
           TIPAMI_IOS_TEST_LOCALE: ${{ matrix.locale }}
         run: |
           set -euo pipefail
+          if [ "$TIPAMI_IOS_TEST_JOURNEY" = referral ] || [ "$TIPAMI_IOS_TEST_JOURNEY" = order-support ]; then
+            # Same isolated wallet-only environment as the Android wallet journey.
+            export STRIPE_SECRET_KEY=sk_test_wallet_acceptance_fixture
+            export STRIPE_PUBLISHABLE_KEY=pk_test_wallet_acceptance_fixture
+          fi
           logs="$RUNNER_TEMP/tipami-ios-acceptance"
           mkdir -p "$logs"
           cp .env.example .env
@@ -202,6 +210,7 @@ jobs:
             ${{ runner.temp }}/tipami-ios-acceptance/discover-requests.json
             ${{ runner.temp }}/tipami-ios-acceptance/tracking-stream.json
             ${{ runner.temp }}/tipami-ios-acceptance/buyer-session.json
+            ${{ runner.temp }}/tipami-ios-acceptance/referral.json
             ${{ runner.temp }}/tipami-ios-acceptance/group-order.json
             ${{ runner.temp }}/tipami-ios-acceptance/share-sheet-diagnostics.json
             ${{ runner.temp }}/tipami-ios-acceptance/localized-orders.json

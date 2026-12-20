@@ -49,8 +49,12 @@ export async function verifyMarketplaceCoverage(cdp: Cdp, origin: string, signIn
   await waitFor(() => cdp.evaluate(`document.querySelector('${coverage}')?.closest('[lang]')?.lang === 'de'`), 15_000)
   await selected('Nordrhein-Westfalen')
   assert.equal(await currentMarket(), nrw)
+  const beforeReload = await cdp.evaluate<number>('performance.timeOrigin')
   await cdp.send('Page.reload')
+  await waitFor(() => cdp.evaluate<boolean>(`performance.timeOrigin > ${beforeReload}`),
+    15_000, { label: 'the coverage page loads a new document' })
   await selected('Nordrhein-Westfalen')
+  assert.equal(await currentMarket(), nrw)
 
   await cdp.send('Page.navigate', { url: origin + url('en', 'unavailable-market') })
   await waitFor(() => cdp.evaluate(`document.querySelector('${selectMarket} option[value="${la}"]')

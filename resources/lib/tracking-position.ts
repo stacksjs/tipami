@@ -29,8 +29,20 @@ export function applyTrackingPosition<T extends PositionedSnapshot>(snapshot: T 
   // its own change, read with everything that comes with it.
   if ((shown?.assignment ?? null) !== (next?.assignment ?? null))
     return null
-  if (shown?.lastPingAt && next?.lastPingAt && Date.parse(next.lastPingAt) < Date.parse(shown.lastPingAt))
-    return snapshot
+  if (next?.lastPingAt) {
+    // A hidden position has no timestamp to compare with a delayed event.
+    // Confirm sharing on the order before displaying coordinates again.
+    const previous = Date.parse(shown?.lastPingAt ?? '')
+    const received = Date.parse(next.lastPingAt)
+    if (!Number.isFinite(previous) || !Number.isFinite(received))
+      return null
+    // A replay must never restart the map's visibility timer.
+    if (received <= previous)
+      return snapshot
+  }
+  else if (next && (next.latitude !== null || next.longitude !== null)) {
+    return null
+  }
 
   return {
     ...snapshot,

@@ -5,8 +5,8 @@
  */
 import type { ReorderCart } from '../../app/Actions/Order/reorder'
 import type { MerchantCartSnapshot, MerchantCartSummary } from '../../app/Shared/commerce-extensions'
-import { summarizeMerchantCarts, totalCartItemCount } from '../../app/Shared/commerce-extensions'
-import { BROWSER_RECENT_SEARCHES, browserCartKey, browserCartSlug } from '../lib/buyer-storage'
+import { hasPendingPlacement, summarizeMerchantCarts, totalCartItemCount } from '../../app/Shared/commerce-extensions'
+import { BROWSER_RECENT_SEARCHES, browserCartKey, browserCartIdentity } from '../lib/buyer-storage'
 import { placePath } from './activity'
 
 export const CART_CHANGED = 'tipami:cart-changed'
@@ -75,33 +75,51 @@ export interface ActiveCartBadge {
   storeCount: number
 }
 
-/** Read and summarize every non-empty, non-expired merchant cart stored locally. */
-export function readAllActiveCarts(): MerchantCartSummary[] {
+export interface ActiveCart extends MerchantCartSummary {
+  storageKey: string
+  tabId: number | null
+}
+
+/** Read and summarize active baskets and pending attempts, including those awaiting a receipt without any lines. */
+export function readAllActiveCarts(): ActiveCart[] {
   try {
     const storage = globalThis.localStorage
     if (!storage)
       return []
 
     const snapshots: MerchantCartSnapshot[] = []
+    const identities = new Map<string, NonNullable<ReturnType<typeof browserCartIdentity>>>()
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)
-      // A table tab's basket belongs to that table, not to the Carts list.
-      const slug = key ? browserCartSlug(key) : null
-      if (!key || !slug)
+      const identity = key ? browserCartIdentity(key) : null
+      if (!key || !identity)
         continue
+      const slug = identity.storageKey
+      identities.set(slug, identity)
       const raw = storage.getItem(key)
       if (!raw)
         continue
-      const parsed = JSON.parse(raw) as {
+      let parsed: {
+        fulfilment?: 'delivery' | 'pickup'
+        attemptPending?: boolean
+        placementKey?: string
         savedAt?: number
         businessName?: string
         photo?: string
         currency?: string
         lines?: Array<{ productId?: number, name?: string, quantity?: number, unitCents?: number }>
       } | null
+      try {
+        parsed = JSON.parse(raw)
+      }
+      catch {
+        continue
+      }
       const lines = Array.isArray(parsed?.lines) ? parsed.lines : []
       snapshots.push({
         slug,
+        fulfilment: parsed?.fulfilment,
+        attemptPending: hasPendingPlacement(parsed),
         businessName: parsed?.businessName,
         photo: parsed?.photo,
         currency: parsed?.currency,
@@ -115,41 +133,45 @@ export function readAllActiveCarts(): MerchantCartSummary[] {
       })
     }
 
-    return summarizeMerchantCarts(snapshots)
+    return summarizeMerchantCarts(snapshots).map(cart => ({ ...cart, ...identities.get(cart.slug)! }))
   }
   catch {
     return []
   }
 }
 
-/** Read the raw stored cart JSON for one merchant (used to support 1-tap Undo after removal). */
-export function readStoredCartRaw(slug: string): string | null {
+// Recheck storage when the buyer acts. Another tab can change the basket
+// after this page renders, including while the Undo notice is visible.
+export function restoreStoredCartRaw(slug: string, rawJson: string): boolean {
   try {
-    return globalThis.localStorage?.getItem(browserCartKey(slug)) ?? null
+    const storage = globalThis.localStorage
+    const key = browserCartKey(slug)
+    if (!slug || !rawJson || !storage || storage.getItem(key) !== null)
+      return false
+    storage.setItem(key, rawJson)
+    globalThis.dispatchEvent?.(new CustomEvent(CART_CHANGED))
+    return true
+  }
+  catch {
+    return false
+  }
+}
+
+/** Return the actual removed snapshot for Undo, or null if nothing was removed. */
+export function removeStoredCart(slug: string): string | null {
+  try {
+    const storage = globalThis.localStorage
+    const key = browserCartKey(slug)
+    const raw = storage?.getItem(key)
+    if (!raw || hasPendingPlacement(JSON.parse(raw)))
+      return null
+    storage.removeItem(key)
+    globalThis.dispatchEvent?.(new CustomEvent(CART_CHANGED))
+    return raw
   }
   catch {
     return null
   }
-}
-
-/** Restore a previously removed merchant cart snapshot and notify listeners. */
-export function restoreStoredCartRaw(slug: string, rawJson: string): void {
-  try {
-    if (!slug || !rawJson)
-      return
-    globalThis.localStorage?.setItem(browserCartKey(slug), rawJson)
-    globalThis.dispatchEvent?.(new CustomEvent(CART_CHANGED))
-  }
-  catch {}
-}
-
-/** Remove one merchant's stored cart and notify listeners. */
-export function removeStoredCart(slug: string): void {
-  try {
-    globalThis.localStorage?.removeItem(browserCartKey(slug))
-    globalThis.dispatchEvent?.(new CustomEvent(CART_CHANGED))
-  }
-  catch {}
 }
 
 /** Stage the server-rebuilt basket, then open the merchant’s checkout drawer. */
@@ -164,7 +186,7 @@ export function openReorderBasket(cart: ReorderCart): 'opened' | 'pending' | 'fa
 
     const key = browserCartKey(cart.businessSlug)
     const existing = JSON.parse(storage.getItem(key) ?? 'null')
-    if (existing?.attemptPending && existing.placementKey)
+    if (hasPendingPlacement(existing))
       return 'pending'
 
     storage.setItem(key, JSON.stringify({
@@ -199,7 +221,7 @@ export function readActiveCartBadge(): ActiveCartBadge | null {
   return {
     slug: carts[0]!.slug,
     count: totalCartItemCount(carts),
-    storeCount: carts.length,
+    storeCount: new Set(carts.map(cart => cart.slug)).size,
   }
 }
 

@@ -222,6 +222,8 @@ export function reportPaymentAccessibility(snapshot: string) {
   // Craft tapid resolves the first exact identifier in the app hierarchy.
   // Preserve candidate order, including native controls outside the web view.
   const closeTargets: Array<{ inWebView: boolean, button: boolean, frame: AccessibilityRect | null }> = []
+  const trackingButtons: Array<{ enabled: boolean, frame: AccessibilityRect | null }> = []
+  const paymentControls: Record<'pay' | 'done' | 'keyboard', AccessibilityRect | null> = { pay: null, done: null, keyboard: null }
   const outsideWebView = { progressIndicator: false, stopButton: false }
   const safariErrorIndicators: SafariErrorIndicators = {
     cannotOpenPage: false,
@@ -248,7 +250,15 @@ export function reportPaymentAccessibility(snapshot: string) {
     }
     if (identifierPattern.exec(line)?.[1] === 'Close')
       closeTargets.push({ inWebView: webViewIndent !== undefined, button: role === 'Button', frame: parseFrameFromLine(line) })
+    if (role === 'Button' && webViewIndent !== undefined && /, label: 'Pay in test mode'(?=,|$)/.test(line))
+      paymentControls.pay ??= parseFrameFromLine(line)
     if (webViewIndent === undefined) {
+      if (role === 'Button' && identifierPattern.exec(line)?.[1] === 'native-checkout-track-order')
+        trackingButtons.push({ enabled: !/, Disabled(?=,|$)/.test(line), frame: parseFrameFromLine(line) })
+      if (role === 'Keyboard')
+        paymentControls.keyboard ??= parseFrameFromLine(line)
+      if (role === 'Button' && /, label: 'Done'(?=,|$)/.test(line))
+        paymentControls.done ??= parseFrameFromLine(line)
       if (role === 'ProgressIndicator')
         outsideWebView.progressIndicator = true
       if (role === 'Button' && /, label: 'Stop loading'(?=,|$)/i.test(line))
@@ -309,6 +319,8 @@ export function reportPaymentAccessibility(snapshot: string) {
     surfaceState,
     safariErrorIndicators,
     closeTargets,
+    paymentControls,
+    trackingButtons,
     outsideWebView,
     labels,
     editableRolesInWebViews,

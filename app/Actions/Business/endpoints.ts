@@ -7,6 +7,9 @@ import { checkoutPromos } from '../Merchant/promos'
 import { catalogLocale, t } from '../Locale/translate'
 import { detectVisitorLocation, locationCookieHeader, searchLocations } from './locations'
 import { LOCATION_COOKIE, REGIONS, buildCustomRegion, regionBySlug, resolveVisitorRegion } from './regions'
+import { tabSecretOf } from '../Dine/endpoints'
+import { openCartTable } from '../Dine/tables'
+import { privateNoStore } from '../Request/replies'
 import { hydrateCartStores, mostBookedDineOut } from '../Dine/reservations'
 import { publicFarmPlans } from '../Csa/membership'
 import { readMediaPhoto } from '../Media/photos'
@@ -252,7 +255,19 @@ export async function getCartsHydrate(request: any) {
   const query = new URL(request.url).searchParams
   const raw = String(query.get('slugs') ?? '')
   const slugs = raw.split(',').map(s => s.trim()).filter(Boolean)
-  return Response.json({ data: await hydrateCartStores(slugs) }, { headers: { 'Cache-Control': 'no-store' } })
+  const data = await hydrateCartStores(slugs)
+  const tabs = new Set((query.get('tabs') ?? '').split(',', 25).map(Number))
+  for (const id of tabs) {
+    if (!Number.isSafeInteger(id) || id <= 0)
+      continue
+    const secret = tabSecretOf(request, id)
+    if (!secret)
+      continue
+    const table = await openCartTable(id, secret)
+    if (table && Object.hasOwn(data, table.slug))
+      return Response.json({ data, table }, { headers: privateNoStore })
+  }
+  return Response.json({ data, table: null }, { headers: privateNoStore })
 }
 
 export async function getTile(request: any) {

@@ -2,9 +2,10 @@ import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { createSessionHandoff, redeemSessionHandoff } from '@stacksjs/auth'
 import { compileNativeBundle } from '@stacksjs/stx/native'
-import { mountNativeScreen, status } from '@stacksjs/stx/native/testing'
+import { status } from '@stacksjs/stx/native/testing'
 import { createNativeHandoffPkce, NATIVE_SOCIAL_RETURN, nativeHandoffCode, nativeSocialSignIn, readNativeSessionAnswer, verifyNativeTwoFactor } from '../../resources/functions/native-social-sign-in'
 import { refreshDatabase } from '../support/database'
+import { mountNativeScreen } from '../support/native-screen'
 
 /**
  * Native social sign-in follows the framework's handoff: the callback lands on
@@ -129,15 +130,13 @@ describe('native social sign-in', () => {
       minify: true,
     })
     const code = 'e'.repeat(64)
-    const posted: Array<{ path: string, body: any }> = []
+    const posted: Array<{ path: string, body: any, headers: Headers }> = []
     let signedIn = false
     const screen = mountNativeScreen(compiled.code, 'Account', {
       appURL: origin,
       apiBase: origin,
       sessionTokenKey: sessionKey,
-      // An expired session: the sign-in shows, and requests carry the stale
-      // bearer instead of fetching a guest CSRF cookie the harness cannot set.
-      secureStorage: { [sessionKey]: 'expired-session', 'tipami.visitor': 'nativesocialfixture1' },
+      secureStorage: { 'tipami.visitor': 'nativesocialfixture1' },
       capabilities: ['browser', 'crypto'],
       native(module, method, args) {
         if (module === 'Crypto' && method === 'randomUUID')
@@ -149,9 +148,7 @@ describe('native social sign-in', () => {
       },
       api(path, init) {
         if (init.method === 'POST')
-          posted.push({ path, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body })
-        if (path === '/api/csrf')
-          return { data: {} }
+          posted.push({ path, headers: new Headers(init.headers), body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body })
         if (path === '/api/account')
           return { data: { providers: [{ name: 'google', configured: true }] } }
         if (path === '/api/me')
@@ -179,6 +176,13 @@ describe('native social sign-in', () => {
       screen.press(screen.byTestID('native-account-two-factor-verify')!)
       await screen.waitFor(() => screen.texts().includes('Social Buyer'), 'the account loads after the code')
       expect(posted.find(entry => entry.path === '/verify-two-factor-login')?.body).toEqual({ challenge_token: 'native-challenge', code: '123456' })
+      for (const path of ['/auth/handoff', '/verify-two-factor-login']) {
+        const { headers } = posted.find(entry => entry.path === path)!
+        const token = headers.get('X-CSRF-Token')
+        expect(token).toMatch(/^[a-f0-9]{32}$/)
+        expect(headers.get('Cookie')).toBe(`X-CSRF-Token=${token}`)
+        expect(headers.has('Authorization')).toBeFalse()
+      }
       expect(screen.secureStorage[sessionKey]).toBe('native-2fa-token')
     }
     finally {

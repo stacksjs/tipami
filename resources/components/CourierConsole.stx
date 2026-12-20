@@ -184,8 +184,8 @@ const operatorNothing = t('courier.not_a_courier')
     <p :if="trackingError()" role="status" class="mt-3 text-[14px] web-text-accent">{{ trackingError() }}</p>
 
     <a :href="'/earnings?party=courier:' + courierId()" class="grid gap-3 grid-cols-3 mt-8 duration-500 transition-transform hover:-translate-y-0.5">
-      <div :for="tile in earningTiles()" x-cloak class="p-5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
-        <p :for="value in tile.values" x-cloak class="font-semibold tabular-nums text-[18px] tracking-[-0.02em] sm:text-[22px]">{{ value }}</p>
+      <div :for="tile in earningTiles()" :key="tile.key" x-cloak class="p-5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
+        <p :for="value in tile.values" :key="value.key" x-cloak class="font-semibold tabular-nums text-[18px] tracking-[-0.02em] sm:text-[22px]">{{ value.text }}</p>
         <p class="mt-1 text-[12px] web-text-ink-soft">{{ tile.label }}</p>
       </div>
     </a>
@@ -227,31 +227,17 @@ const operatorNothing = t('courier.not_a_courier')
             <i class="h-4 w-4 i-hugeicons-call" aria-hidden="true"></i>{{ say('courier.call_customer', 'Call the customer') }}
             <span :if="currentStop()?.callRelay?.maskedDisplay" class="no-underline text-[12px] web-text-ink-soft">({{ currentStop()?.callRelay?.maskedDisplay }})</span>
           </a>
-          <div :if="currentStop()?.navigationLinks" class="flex flex-wrap gap-2 pt-1">
+          <div :if="currentStop()?.pinDirections?.entrance || currentStop()?.pinDirections?.parking" class="flex flex-wrap gap-x-5">
             <a
-              :href="currentStop()?.navigationLinks?.apple"
-              target="_blank"
-              rel="noreferrer"
-              class="inline-flex gap-1.5 items-center px-3.5 py-2 font-medium text-[13px] rounded-full web-bg-paper web-bordered-panel"
-            ><i class="h-4 w-4 i-hugeicons-navigation-03" aria-hidden="true"></i>Apple Maps</a>
-            <a
-              :href="currentStop()?.navigationLinks?.google"
-              target="_blank"
-              rel="noreferrer"
-              class="inline-flex gap-1.5 items-center px-3.5 py-2 font-medium text-[13px] rounded-full web-bg-paper web-bordered-panel"
-            ><i class="h-4 w-4 i-hugeicons-maps" aria-hidden="true"></i>Google Maps</a>
-          </div>
-          <div :if="currentStop()?.pins?.entrance || currentStop()?.pins?.parking" class="flex flex-wrap gap-x-5">
-            <a
-              :if="currentStop()?.pins?.entrance"
-              :href="directionsUrl(currentStop()?.pins?.entrance)"
+              :if="currentStop()?.pinDirections?.entrance"
+              :href="currentStop()?.pinDirections?.entrance"
               target="_blank"
               rel="noreferrer"
               class="inline-flex gap-1.5 items-center min-h-11 underline underline-offset-4"
             ><i class="h-4 w-4 i-hugeicons-door-01" aria-hidden="true"></i>{{ t('courier.entrance_directions') }}</a>
             <a
-              :if="currentStop()?.pins?.parking"
-              :href="directionsUrl(currentStop()?.pins?.parking)"
+              :if="currentStop()?.pinDirections?.parking"
+              :href="currentStop()?.pinDirections?.parking"
               target="_blank"
               rel="noreferrer"
               class="inline-flex gap-1.5 items-center min-h-11 underline underline-offset-4"
@@ -261,6 +247,21 @@ const operatorNothing = t('courier.not_a_courier')
         <p :if="currentStop()?.distanceMeters !== null" class="mt-2 text-[13px] web-text-ink-soft">
           {{ awayLine(currentStop()?.distanceMeters) }}
         </p>
+
+        <div :if="currentStop()?.navigationLinks" role="group" aria-label="{{ t('courier.navigate') }}" class="flex flex-wrap gap-2 mt-3">
+          <a
+            :href="currentStop()?.navigationLinks?.apple"
+            target="_blank"
+            rel="noreferrer"
+            class="inline-flex flex-1 gap-1.5 items-center justify-center whitespace-nowrap min-h-11 px-3 py-2 font-medium text-[13px] rounded-full web-bg-paper web-bordered-panel"
+          ><i class="h-4 w-4 i-hugeicons-navigation-03" aria-hidden="true"></i>Apple Maps</a>
+          <a
+            :href="currentStop()?.navigationLinks?.google"
+            target="_blank"
+            rel="noreferrer"
+            class="inline-flex flex-1 gap-1.5 items-center justify-center whitespace-nowrap min-h-11 px-3 py-2 font-medium text-[13px] rounded-full web-bg-paper web-bordered-panel"
+          ><i class="h-4 w-4 i-hugeicons-maps" aria-hidden="true"></i>Google Maps</a>
+        </div>
 
         {{-- The buyer's pictures of the door, a photograph of where it was
           left, and the thread with the buyer. --}}
@@ -272,18 +273,7 @@ const operatorNothing = t('courier.not_a_courier')
           <input :if="pinError() !== 'courier.pin_locked'" id="handover-pin" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" aria-describedby="pin-hint pin-feedback" x-model="pin" class="mt-2 tabular-nums tracking-[0.2em] checkout-input">
           <p id="pin-feedback" role="alert" class="mt-2 text-[14px] web-text-accent">{{ pinError() ? say(pinError(), '') : '' }}</p>
         </div>
-        <div class="grid gap-2 grid-cols-1 sm:grid-cols-2 mt-6">
-          {{-- Navigation is handed to the map the courier already uses.
-            Rebuilding turn-by-turn inside a demo would be worse at the
-            one job it has. --}}
-          <a
-            :if="currentStop()?.latitude !== null && currentStop()?.longitude !== null"
-            :href="directionsUrl(currentStop())"
-            target="_blank"
-            rel="noopener"
-            class="flex items-center justify-center px-5 py-3 font-medium text-[14px] rounded-full duration-500 transition-all web-bordered-panel"
-          >{{ t('courier.navigate') }}</a>
-
+        <div class="grid mt-6">
           <button
             :if="currentStop()?.status === 'pending'"
             data-testid="courier-advance"
@@ -351,7 +341,7 @@ const operatorNothing = t('courier.not_a_courier')
     <section :if="(view()?.remaining.length ?? 0) > 0" class="mt-8">
       <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('courier.then') }}</h2>
       <ul class="mt-3 space-y-2 text-[14px]">
-        <li :for="stop in view()?.remaining" x-cloak class="flex gap-4 justify-between">
+        <li :for="stop in view()?.remaining" :key="stop.stopId" x-cloak class="flex gap-4 justify-between">
           <span>{{ stop.type === 'pickup' ? say('courier.collect_from', 'Collect from') : say('courier.deliver_to', 'Deliver to') }} {{ stop.address }}</span>
           <span :if="stop.distanceMeters !== null" class="shrink-0 tabular-nums web-text-ink-soft">{{ km(stop.distanceMeters) }}</span>
         </li>
@@ -412,15 +402,6 @@ const operatorNothing = t('courier.not_a_courier')
     if (metres == null)
       return ''
     return say('courier.away', '{distance} away').replace('{distance}', km(metres))
-  }
-
-  function directionsUrl(point?: { latitude: number | null, longitude: number | null } | null): string {
-    if (point?.latitude == null || point.longitude == null)
-      return ''
-    const url = new URL('https://www.google.com/maps/dir/')
-    url.searchParams.set('api', '1')
-    url.searchParams.set('destination', `${point.latitude},${point.longitude}`)
-    return url.href
   }
 
   const courierId = state(0)
@@ -575,13 +556,19 @@ const operatorNothing = t('courier.not_a_courier')
     if (!current)
       return []
 
-    if (current.earnings.amounts.length === 0)
-      return [{ label: say('courier.deliveries', 'Completed deliveries'), values: [String(current.earnings.deliveries)] }]
+    const deliveries = {
+      key: 'deliveries',
+      label: say('courier.deliveries', 'Completed deliveries'),
+      values: [{ key: 'count', text: String(current.earnings.deliveries) }],
+    }
+    const { amounts } = current.earnings
+    if (!amounts.length)
+      return [deliveries]
 
     return [
-      { label: say('courier.deliveries', 'Completed deliveries'), values: [String(current.earnings.deliveries)] },
-      { label: say('courier.fees', 'Fees'), values: current.earnings.amounts.map(row => money(row.feeCents, row.currency)) },
-      { label: say('courier.tips', 'Tips'), values: current.earnings.amounts.map(row => money(row.tipCents, row.currency)) },
+      deliveries,
+      { key: 'fees', label: say('courier.fees', 'Fees'), values: amounts.map(row => ({ key: row.currency, text: money(row.feeCents, row.currency) })) },
+      { key: 'tips', label: say('courier.tips', 'Tips'), values: amounts.map(row => ({ key: row.currency, text: money(row.tipCents, row.currency) })) },
     ]
   })
 

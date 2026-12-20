@@ -72,6 +72,7 @@ export async function verifyGroupPickup(origin: string) {
     await click(cdp, '[data-checkout-step=checkout] .checkout-foot button')
     await waitFor(() => cdp.evaluate(`['Alex', 'Sam'].every(name => document.querySelector('[data-checkout-step=review]')?.innerText.includes(name))`),
       15_000, { label: 'Both diners are on the final review' })
+    await click(cdp, { selector: '[data-checkout-step=review] .checkout-foot button', text: 'Confirm order' })
     await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-order-receipt] a[href^="/track?"]'))`),
       20_000, { label: 'The host receives a tracking link' })
     await waitFor(() => visitor.evaluate(`document.querySelector('[data-group-banner]')?.innerText.includes('This group order was placed.')`),

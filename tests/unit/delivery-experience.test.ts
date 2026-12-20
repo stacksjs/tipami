@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { route } from '@stacksjs/router'
 import { Storage } from '@stacksjs/storage'
 import { createImageData, decode, encode } from 'ts-images'
-import { courierStanding } from '../../app/Actions/Order/handoff'
+import { courierStanding, stampDelivered } from '../../app/Actions/Order/handoff'
 import { MESSAGE_LIMIT, MESSAGE_MAX_LENGTH } from '../../app/Actions/Order/messages'
 import { PHOTO_MAX_EDGE, PhotoRefused, PHOTOS_PER_KIND, preparePhoto, sniffImage } from '../../app/Actions/Order/photos'
 import { advanceOrder } from '../../app/Actions/Merchant/board'
@@ -590,6 +590,18 @@ describe('a few lines between the buyer and the courier', () => {
 })
 
 describe('when it arrived', () => {
+  test('a missing order reference cannot stamp another delivery', async () => {
+    const { orderId } = await delivery('carrying')
+    database.connection().query("UPDATE orders SET status = 'DELIVERED' WHERE id = ?").run(orderId)
+    const at = new Date('2026-11-29T20:27:00.000Z')
+    await stampDelivered(null, at)
+    await stampDelivered(undefined, at)
+    assertDatabaseHas('orders', { id: orderId, delivered_at: null })
+    await stampDelivered(orderId, at)
+    assertDatabaseHas('orders', { id: orderId, delivered_at: at.toISOString() })
+  })
+
+
   test('is written once, when a courier hands it over', async () => {
     const { orderId, courier, dropoff } = await delivery('carrying')
     const deliveredAt = () => database.connection().query<{ delivered_at: string | null, status: string }, [number]>('SELECT delivered_at, status FROM orders WHERE id = ?').get(orderId)!

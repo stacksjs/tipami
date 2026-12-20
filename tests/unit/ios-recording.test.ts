@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { inspectRecording } from '../acceptance/ios-recording'
+import { inspectRecording, recordingStopped } from '../acceptance/ios-recording'
 
 const target = [34.0258, -118.4916] as const
 const fix = { latitude: target[0], longitude: target[1], timestamp: 123456789, recordingId: 'sensitive' }
@@ -23,4 +23,16 @@ test('courier traces distinguish missing files, paused recording, stopped record
   expect(inspectRecording('{"active":false}', '', target).evidence.state).toBe('stopped')
   expect(inspectRecording('invalid', '', target).evidence.state).toBe('invalid')
   expect(() => inspectRecording(active, 'sensitive\n', target)).toThrow(/^Invalid courier recording at line 1$/)
+})
+
+test('a stopped courier recorder must reject the new position even if it has not uploaded yet', () => {
+  const stopped = '{"active":false}'
+  const previous = JSON.stringify({ ...fix, latitude: 34.0257 }) + '\n'
+  const newSample = JSON.stringify(fix) + '\n'
+  expect(recordingStopped(inspectRecording(stopped, null, target).evidence)).toBe(true)
+  expect(recordingStopped(inspectRecording(stopped, previous, target).evidence)).toBe(true)
+  expect(recordingStopped(inspectRecording(stopped, newSample, target).evidence)).toBe(false)
+  expect(recordingStopped(inspectRecording(stopped, '{"latitude":', target).evidence)).toBe(false)
+  expect(recordingStopped(inspectRecording(active, previous, target).evidence)).toBe(false)
+  expect(recordingStopped(inspectRecording(null, null, target).evidence)).toBe(false)
 })

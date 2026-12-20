@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { processDirectives } from '@stacksjs/stx'
 import { compileNativeBundle, compileScreenSource } from '@stacksjs/stx/native'
-import { mountNativeScreen } from '@stacksjs/stx/native/testing'
+import { mountNativeScreen } from '../support/native-screen'
 import { publicLocation } from '../../app/Actions/Business/privacy'
 import { createCsaPlan, updateCsaPlan } from '../../app/Actions/Csa/manage-plans'
 import { manageView, updateKitchenProfile } from '../../app/Actions/Merchant/manage'
@@ -241,7 +241,7 @@ describe('home kitchen and farmer native + web operator experience', () => {
           return {
             data: {
               business: { id: 5, slug: 'ammas-table', name: "Amma's Table", type: 'home_kitchen', currency: 'usd', timeZone: 'America/Los_Angeles', selfDelivery: true, isFarm: false, isHomeKitchen: true },
-              active: [{ id: 902, status: deliveryStatus, orderType: 'DELIVERY', selfDelivery: true, deliveryHandoff: { pinRequired: true }, items: [] }, { id: 901, status: 'PENDING', orderType: 'PICKUP', selfDelivery: true, deliveryHandoff: null, placedAt: null, minutesAgo: 3, scheduledFor: null, nextActionAt: null, totalCents: 1600, tableLabel: null, dispatchProgress: null, awaitingPayment: false, canCancel: true, cancellationPayment: null, csaBox: null, items: [{ name: 'Masala Dosa', quantity: 2, modifiers: [], notes: '', person: '' }], note: '', giftMessage: '', priority: false }],
+              active: [{ id: 902, status: deliveryStatus, orderType: 'DELIVERY', selfDelivery: true, deliveryHandoff: { pinRequired: true }, items: [] }, { id: 901, status: 'PENDING', orderType: 'PICKUP', selfDelivery: true, deliveryHandoff: null, placedAt: null, minutesAgo: 3, scheduledFor: null, nextActionAt: null, totalCents: 1600, tableLabel: null, dispatchProgress: null, awaitingPayment: false, canCancel: true, cancellationPayment: null, csaBox: null, items: [{ id: 201, name: 'Masala Dosa', quantity: 2, modifiers: [], notes: '', person: '' }], note: '', giftMessage: '', priority: false }],
               completed: [],
               today: { orders: 1, grossCents: 1600, netCents: 1520 },
             },

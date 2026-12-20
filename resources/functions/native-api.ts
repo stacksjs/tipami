@@ -49,6 +49,7 @@ export interface NativeResponse {
 }
 
 export interface NativeApiHost {
+  platform?: string
   crypto?: { randomUUID: () => Promise<string> }
   secureStorage?: {
     get: (key: string) => unknown
@@ -283,7 +284,7 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
       : { ...base, signal: AbortSignal.timeout(20_000) }
   }
 
-  const guestCsrfHeaders = async (): Promise<Record<string, string>> => {
+  const csrfHeaders = async (): Promise<Record<string, string>> => {
     const res = await fetch(`${origin}/api/csrf`, requestOptions({ headers: { Accept: 'application/json' } })).catch(() => null)
     const cookie = res?.headers.get('set-cookie') ?? ''
     const match = /(?:^|,\s*)X-CSRF-Token=([a-f0-9]{32,128})(?:;|$)/i.exec(cookie)
@@ -317,8 +318,11 @@ export function createNativeApi(host: NativeApiHost, origin = nativeApiOrigin(ho
     const form = isNativeForm(body)
     if (body !== undefined && !form)
       headers['Content-Type'] = 'application/json'
-    if (!token && !['GET', 'HEAD', 'OPTIONS'].includes(upper)) {
-      const csrf = await guestCsrfHeaders()
+    // Apple's URLSession keeps response cookies across requests, including
+    // login. A bearer token alone only authorizes cookie-free writes.
+    const cookieSession = !token || host.platform === 'ios' || host.platform === 'macos'
+    if (cookieSession && !['GET', 'HEAD', 'OPTIONS'].includes(upper)) {
+      const csrf = await csrfHeaders()
       Object.assign(headers, csrf)
     }
 

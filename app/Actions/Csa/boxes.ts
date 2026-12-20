@@ -71,6 +71,7 @@ export interface PackingHold {
 }
 
 interface FarmPackingHold extends PackingHold {
+  key: string
   farm: string
   market: string
   count: number
@@ -157,7 +158,7 @@ export async function marketplacePackingHolds(now = new Date(), onlyBusinesses: 
     if (group)
       group.count += 1
     else
-      groups.set(key, { farm, market, packingDate, reason, count: 1 })
+      groups.set(key, { key, farm, market, packingDate, reason, count: 1 })
   }
   return [...groups.values()].sort((left, right) => left.packingDate.localeCompare(right.packingDate)
     || left.market.localeCompare(right.market) || left.farm.localeCompare(right.farm) || left.reason.localeCompare(right.reason))

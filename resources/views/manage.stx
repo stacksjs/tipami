@@ -235,7 +235,7 @@ const includeMerchantStyles = true
           <div class="flex flex-wrap gap-3 items-center justify-between mt-4">
             <div :if="mine().length > 1" class="flex flex-wrap gap-1.5">
               <a
-                :for="place in mine()" x-cloak
+                :for="place in mine()" :key="place.slug" x-cloak
                 :href="'/manage?business=' + place.slug"
                 class="px-3 py-1.5 font-semibold text-[12px] rounded-full duration-300 transition-all"
                 :class="place.slug === slug() ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'"
@@ -380,7 +380,7 @@ const includeMerchantStyles = true
             <details :if="archivedItems().length" class="mt-5">
               <summary class="py-2 font-medium text-sm cursor-pointer">{{ t('menu_item.archived_items') }}</summary>
               <ul class="mt-2 text-sm">
-                <li :for="item in archivedItems()" x-cloak>
+                <li :for="item in archivedItems()" :key="item.id" x-cloak>
                   <a :href="menuItemPath(item.id)" class="inline-flex items-center min-h-11 underline underline-offset-4">{{ item.name }}</a>
                 </li>
               </ul>
@@ -468,7 +468,7 @@ const includeMerchantStyles = true
 
             <div class="flex flex-wrap gap-2 mt-4">
               <button
-                :for="mode in modes()" x-cloak
+                :for="mode in modes()" :key="mode.key" x-cloak
                 type="button"
                 :aria-pressed="mode.on"
                 @click="setMode(mode.key, !mode.on)"
@@ -494,7 +494,7 @@ const includeMerchantStyles = true
             <p class="mt-2 max-w-[60ch] text-[14px] web-text-ink-soft">{{ t('promos.body') }}</p>
 
             <ul :if="promos().length" class="mt-4 space-y-2">
-              <li :for="promo in promos()" x-cloak class="flex flex-wrap gap-x-4 gap-y-1 items-center justify-between px-4 py-3 rounded-2xl web-bordered-panel">
+              <li :for="promo in promos()" :key="promo.id" x-cloak class="flex flex-wrap gap-x-4 gap-y-1 items-center justify-between px-4 py-3 rounded-2xl web-bordered-panel">
                 <span class="min-w-0">
                   <span class="font-semibold tracking-[0.06em]">{{ promo.code }}</span>
                   <span class="block text-[13px] web-text-ink-soft">{{ promoSummary(promo) }}</span>
@@ -561,7 +561,7 @@ const includeMerchantStyles = true
             <p :if="dineError() && !selectedRefund()" role="alert" class="mt-4 text-[14px] web-text-accent">{{ t('dine_refunds.unavailable') }}</p>
             <p :if="!dineLoading() && !dineError() && !dinePayments().length" class="mt-4 text-[14px] web-text-ink-soft">{{ t('dine_refunds.empty') }}</p>
             <div :if="!dineLoading() && dinePayments().length" class="mt-4">
-              <article :for="check in dinePayments()" x-cloak class="py-4 border-t web-border-line">
+              <article :for="check in dinePayments()" :key="check.id" x-cloak class="py-4 border-t web-border-line">
                 <div class="flex flex-wrap gap-3 items-start justify-between">
                   <div>
                     <h3 class="font-medium text-[15px]">{{ t('dine_refunds.bill') }} #{{ check.tabId }} · {{ t('dine_refunds.share') }} {{ check.shareNumber }}</h3>

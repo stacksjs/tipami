@@ -1,3 +1,31 @@
 {{-- /t/<code>: the address printed on a table's QR code. --}}
 @nolayout
 @include('table-session')
+
+<script client lang="ts">
+import { money } from '../../functions/session'
+import { createTableSession } from '../../functions/table-session'
+
+const billHeading = useRef('billHeading')
+
+const {
+  session, bill, receipt, receiptReference, splitMode, diners, assignments, retryLoad, loading, token, billError, busy, inviteCopied,
+  load, prepare, awaitingOtherDiners, receiptBalance, refreshBill, pay, refreshReceipt, menuLink, inviteLink, copyInvite, say, currency, numberedRounds, orderedItems,
+  seatOptions, due, served, itemsForShare, assignItem, changeDiners,
+} = createTableSession(state, () => { void nextTick(() => billHeading.current?.focus()) })
+
+// Stripe returns to /t, whichever address the diner opened. Their own share
+// can be paid while the rest of the table is still checking out, so the
+// receipt is read again until the whole bill is.
+const visibility = useDocumentVisibility()
+const request = new AbortController()
+const remaining = useTimeout(() => { void refreshReceipt(request.signal) }, 5000)
+effect(() => {
+  remaining.stop()
+  if (visibility() === 'visible' && !busy() && awaitingOtherDiners())
+    remaining.start()
+})
+onDestroy(() => request.abort())
+
+load()
+</script>

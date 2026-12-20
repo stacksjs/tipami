@@ -51,13 +51,57 @@ try {
   await waitFor(() => cdp.evaluate('Boolean(localStorage.getItem("tipami.auth"))'), 15_000, { label: 'courier signed in' })
   await cdp.send('Page.navigate', { url: site.origin + '/courier' })
   await tap('On my way')
+  // A profile edit must leave both legs of the current route unchanged.
+  await waitFor(() => cdp.evaluate<boolean>(`document.querySelector('#courier-vehicle')?.value === 'motor_vehicle'`), 10_000, { label: 'assigned motor vehicle' })
+  await cdp.evaluate(`document.querySelector('#courier-vehicle').focus()`)
+  for (const type of ['keyDown', 'keyUp'])
+    await cdp.send('Input.dispatchKeyEvent', { type, key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 })
+  await waitFor(() => cdp.evaluate<boolean>(`document.querySelector('#courier-vehicle').value === 'bicycle'`), 5_000, { label: 'choose bicycle' })
+  await click(cdp, 'form:has(#courier-vehicle) button[type=submit]:not([disabled])')
+  await waitFor(() => cdp.evaluate<boolean>(`document.querySelector('form:has(#courier-vehicle) [role=status]')?.innerText.includes('Vehicle saved.')`), 10_000, { label: 'save the next vehicle' })
+  const beforeReload = await cdp.evaluate<number>('performance.timeOrigin')
+  await cdp.send('Page.reload')
+  await waitFor(() => cdp.evaluate<boolean>(`performance.timeOrigin > ${beforeReload} && document.querySelector('#courier-vehicle')?.value === 'bicycle'`), 15_000, { label: 'persist bicycle after reload' })
+  async function checkDirections() {
+    const links = await cdp.evaluate<{ href: string, fits: boolean }[]>(`Array.from(document.querySelectorAll('a[href^="https://www.google.com/maps/dir/"], a[href^="https://maps.apple.com/"]'))
+      .filter(a => a.getClientRects().length)
+      .map(a => {
+        const rect = a.getBoundingClientRect()
+        return { href: a.href, fits: rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth && a.scrollWidth <= a.clientWidth }
+      })`)
+    assert.equal(links.length, 2)
+    assert(links.every(link => link.fits), 'Both navigation targets fit the narrow screen and are at least 44px tall')
+    const urls = links.map(link => new URL(link.href))
+    const apple = urls.find(url => url.hostname === 'maps.apple.com')!
+    const google = urls.find(url => url.hostname === 'www.google.com')!
+    assert.equal(apple.searchParams.get('dirflg'), 'd')
+    assert.equal(google.searchParams.get('travelmode'), 'driving')
+    assert.equal(apple.searchParams.get('daddr'), google.searchParams.get('destination'))
+    return apple.searchParams.get('daddr')
+  }
+  const pickup = await checkDirections()
+  assert(pickup)
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] })
+  await waitFor(() => cdp.evaluate<boolean>(`document.documentElement.dataset.theme === 'dark'`), 5_000, { label: 'dark courier controls' })
   await tap('Picked it up')
   await tap('On my way')
+  assert.notEqual(await checkDirections(), pickup)
   const buyer = await launch(options)
   try {
     await buyer.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('tipami.visitor', ${JSON.stringify(visitor)})` })
     await buyer.cdp.send('Page.navigate', { url: site.origin + '/track?code=' + order.code })
     await waitFor(() => buyer.cdp.evaluate<boolean>('document.querySelector("#order-help")?.innerText.includes("0428")'), 15_000, { label: 'buyer can see the PIN' })
+    await click(cdp, { selector: 'button[aria-expanded]', text: 'Message the customer' })
+    const quickReply = '[data-order-thread] .order-thread-quick button'
+    await click(cdp, { selector: quickReply, text: 'On my way' })
+    await waitFor(() => cdp.evaluate<boolean>(`document.querySelector('[data-order-thread] .order-thread-line')?.innerText === 'On my way'`),
+      10_000, { label: 'courier sees the sent message' })
+    await click(buyer.cdp, '.courier-card-message')
+    await waitFor(() => buyer.cdp.evaluate<boolean>(`document.querySelector('[data-order-thread] .order-thread-line')?.innerText === 'On my way'`),
+      10_000, { label: 'buyer reads the courier message' })
+    await click(buyer.cdp, { selector: quickReply, text: 'The gate is open' })
+    await waitFor(() => cdp.evaluate<boolean>(`Array.from(document.querySelectorAll('[data-order-thread] .order-thread-line'), el => el.innerText).join('|') === 'On my way|The gate is open'`),
+      30_000, { label: 'buyer reply appears under the original message' })
     for (const client of [buyer, courier])
       assert(await client.cdp.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth'))
     for (const text of ['0000', '0428']) {
@@ -68,7 +112,7 @@ try {
         await waitFor(() => cdp.evaluate<boolean>('document.querySelector("#pin-feedback")?.innerText.includes("didn’t match")'), 12_000, { label: 'inline PIN mismatch' })
     }
     await waitFor(() => buyer.cdp.evaluate<boolean>('document.body.innerText.includes("Delivered") && !document.body.innerText.includes("0428")'), 30_000, { label: 'delivery clears PIN' })
-    console.log('Verified buyer and courier PIN handover at 320px.')
+    console.log('Verified the courier vehicle change, both navigation apps and buyer PIN handover at 320px.')
   }
   finally {
     await buyer.close()

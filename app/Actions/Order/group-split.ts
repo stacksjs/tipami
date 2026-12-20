@@ -1,6 +1,7 @@
 import type { NativeGroupPaymentGrant } from '../Payment/native-handoff'
 import { signNativeGroupPayment } from '../Payment/native-handoff'
 import type { GroupViewer } from './group'
+import { receiptRowKey } from './receipt-rows'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import type { VerifiedGroupPaymentIntent } from '../Payment/group-card'
 import { fullyCaptured, retrieveStripePaymentIntent } from '../Payment/group-card'
@@ -262,6 +263,7 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
     const status = order && ['CANCELLED', 'REFUNDED'].includes(String(order.status))
       ? 'cancelled' : group.status === 'locked' && !await groupPaymentOpen(code) ? 'expired' : String(group.status)
     const diners = shares.map((row, i) => ({
+      rowKey: receiptRowKey('diner', String(row.uuid)),
       name: String(row.member_name),
       mine: i === index,
       status: refunds[i]! > 0 && refunds[i]! >= Number(row.amount_cents) ? 'refunded' : shapeShare(row).status,
@@ -281,7 +283,14 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
   const own = shares[index]
   const { checkout, placeBy } = savedGroupCheckout(String(saved.checkout))
   const lines = JSON.parse(String(saved.items)) as SplitQuote['items']
-  const items = own ? lines.filter(line => line.memberKey === own.member_key).map(({ item }) => ({ ...item, totalCents: lineTotalCents(item) })) : []
+  // A saved split freezes each diner's line order. A new split gets new share UUIDs.
+  const items = own
+    ? lines.filter(line => line.memberKey === own.member_key).map(({ item }, position) => ({
+        ...item,
+        rowKey: receiptRowKey('line', String(own.uuid), position + 1),
+        totalCents: lineTotalCents(item),
+      }))
+    : []
   const share = own ? shapeShare(own) : null
   const discountCents = share ? items.reduce((sum, line) => sum + line.totalCents, 0) - share.subtotalCents : 0
   const includedTaxCents = checkout.inclusiveTax && share

@@ -35,9 +35,9 @@ try {
             ] });
           }
           if (location.search.includes('receipt=operator')) {
-            if (window.issueReads.length === 1)
+            if (window.issueReads.length === 1 || window.issueReads.length === 3)
               return Promise.resolve(new Response(null, { status: 503 }));
-            const decided = window.issueReads.length >= 3;
+            const decided = window.issueReads.length >= 4;
             return answer({ data: [{ id: 8, status: decided ? 'credit_issued' : 'needs_review',
               category: 'missing_item', approvedCents: decided ? 450 : 0, walletRestoredCents: 0, refundConfirmed: false }] });
           }
@@ -80,14 +80,18 @@ try {
   const result = () => cdp.evaluate<string>(`document.querySelector('[data-support-issue="8"]')?.innerText || ''`)
   await waitFor(async () => (await result()).includes('Report received'), 10_000, { label: 'Retry restores the report while kitchen chat is offline' })
   assert.equal(await cdp.evaluate(`Boolean(document.querySelector('${retry}')?.offsetWidth)`), false)
-  await waitFor(async () => (await result()).includes('Wallet credit issued'), 70_000, { label: 'Marketplace decision reaches the open buyer receipt' })
+  await waitFor(() => cdp.evaluate(`document.querySelector('${retry}')?.innerText.trim() === 'Refresh status'`), 70_000, { label: 'Status refresh is distinct from sending a report' })
+  assert.ok((await result()).includes('Report received'))
+  assert.ok(await cdp.evaluate(`document.querySelector('#order-help')?.innerText.includes('last saved update')`))
+  await click(cdp, retry)
+  await waitFor(async () => (await result()).includes('Wallet credit issued'), 10_000, { label: 'Marketplace decision reaches the open buyer receipt' })
   assert.ok((await result()).includes('€4.50'))
-  assert.equal((await readTimes()).length, 3)
+  assert.equal((await readTimes()).length, 4)
   assert.equal(await cdp.evaluate('document.documentElement.scrollWidth'), 320)
   console.log('Order support recovers separately from kitchen messages and refreshes the reviewed report.')
 
   await cdp.send('Page.navigate', { url: `${origin}/track?code=support-fixture&receipt=revoked` })
-  await waitFor(() => cdp.evaluate(`!!document.querySelector('[data-support-issue="1"]')?.offsetWidth`), 15_000)
+  await waitFor(() => cdp.evaluate(`!!document.querySelector('[data-support-issue="1"]')?.offsetWidth`), 15_000, { label: 'Authorized report is visible before the owner loses access' })
   await waitFor(() => cdp.evaluate(`window.issueReads.length === 2 && !document.querySelector('[data-support-issue]')?.offsetWidth`), 20_000, { label: 'access loss removes private support details' })
   assert.equal(await cdp.evaluate(`Boolean(document.querySelector('${retry}')?.offsetWidth)`), false)
 

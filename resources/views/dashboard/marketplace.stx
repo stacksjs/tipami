@@ -342,7 +342,7 @@ defineClientPayload({ operationLabels, showListingConnect })
     <h2 id="pending-claims" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('claims.waiting') }}</h2>
     <p :if="pendingClaims().length === 0" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('claims.nothing_waiting') }}</p>
     <div :if="pendingClaims().length > 0" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-      <article :for="claim in pendingClaims()" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
+      <article :for="claim in pendingClaims()" :key="claim.id" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
         <div class="min-w-0">
           <h3 class="font-medium text-gray-900 dark:text-white">{{ claim.businessName }}</h3>
           <p class="mt-1 break-words text-gray-600 text-sm dark:text-gray-400">{{ claim.claimantName }} · {{ claim.claimantEmail }}</p>
@@ -362,7 +362,7 @@ defineClientPayload({ operationLabels, showListingConnect })
     <section :if="decided().length > 0" class="mt-8" aria-labelledby="recent-decisions">
       <h2 id="recent-decisions" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.recent_decisions') }}</h2>
       <div class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-        <div :for="claim in decided()" x-cloak class="flex flex-wrap gap-2 justify-between py-3 text-sm">
+        <div :for="claim in decided()" :key="claim.id" x-cloak class="flex flex-wrap gap-2 justify-between py-3 text-sm">
           <span class="font-medium">{{ claim.businessName }}</span>
           <span :if="claim.status === 'approved'" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.approved') }}</span>
           <span :if="claim.status === 'rejected'" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.rejected') }}</span>
@@ -395,7 +395,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       <span :else>{{ t('marketplace.no_listings') }}</span>
     </p>
     <div :if="!failure() && !loading() && listings().length > 0" class="mt-4 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-      <div :for="listing in listings()" x-cloak class="flex flex-wrap gap-3 items-center justify-between py-3">
+      <div :for="listing in listings()" :key="listing.slug" x-cloak class="flex flex-wrap gap-3 items-center justify-between py-3">
         <div class="min-w-0">
           <p class="font-medium text-gray-900 dark:text-white">{{ listing.name }}</p>
           <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ listing.city }} · {{ listing.type }}</p>
@@ -419,7 +419,7 @@ defineClientPayload({ operationLabels, showListingConnect })
     <h2 id="market-order-status" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.market_order_status') }}</h2>
     <p :if="!markets().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.coverage_no_markets') }}</p>
     <ul :if="markets().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-      <li :for="entry in markets()" x-cloak :data-market-id="entry.id" class="flex flex-wrap gap-3 items-center justify-between py-3">
+      <li :for="entry in markets()" :key="entry.id" x-cloak :data-market-id="entry.id" class="flex flex-wrap gap-3 items-center justify-between py-3">
         <div>
           <h3 class="font-medium text-gray-900 dark:text-white">{{ entry.name }}</h3>
           <p :if="!entry.active" class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.market_orders_inactive') }}</p>
@@ -475,7 +475,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       <section :if="unstartedPickups().length" class="mt-6" aria-labelledby="unstarted-pickups">
         <h3 id="unstarted-pickups" class="font-semibold text-gray-900 dark:text-white">{{ t('marketplace.unstarted_pickups') }}</h3>
         <ul class="mt-2 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-          <li :for="assignment in unstartedPickups()" x-cloak :data-assignment-id="assignment.routeId" class="flex flex-wrap gap-x-5 gap-y-2 items-center justify-between py-3">
+          <li :for="assignment in unstartedPickups()" :key="assignment.routeId" x-cloak :data-assignment-id="assignment.routeId" class="flex flex-wrap gap-x-5 gap-y-2 items-center justify-between py-3">
             <div class="min-w-0">
               <p class="break-words font-medium text-gray-900 dark:text-white">{{ assignment.businessName }} · {{ labels.orderReference.replace('{id}', String(assignment.orderId)) }}</p>
               <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ assignment.courierName }} · <time :datetime="assignment.assignedAt">{{ waitingForPickup(assignment.assignedAt) }}</time></p>
@@ -486,7 +486,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       </section>
       <p :if="market() && (coverage()?.couriers.length ?? 0) === 0" class="mt-4 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.coverage_no_couriers') }}</p>
       <ul :if="market() && coverage()?.couriers.length" class="mt-5 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700" aria-label="{{ t('marketplace.coverage_assignments') }}">
-        <li :for="courier in coverage()?.couriers ?? []" x-cloak class="flex flex-wrap gap-3 items-center justify-between py-3">
+        <li :for="courier in coverage()?.couriers ?? []" :key="courier.id" x-cloak class="flex flex-wrap gap-3 items-center justify-between py-3">
           <div class="min-w-0">
             <p class="font-medium text-gray-900 dark:text-white">{{ courier.name }}</p>
             <p :if="servesMarket(courier)" class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ courierCapacity(courier.capacity) }}</p>
@@ -500,20 +500,24 @@ defineClientPayload({ operationLabels, showListingConnect })
   </section>
 
   <section :if="active() === 'deliveryIssues' && !failure() && !loading()" class="mt-7" aria-labelledby="marketplace-delivery-issues">
-    <h2 id="marketplace-delivery-issues" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.delivery_issues') }}</h2>
+    <div class="flex flex-wrap gap-3 items-center justify-between">
+      <h2 id="marketplace-delivery-issues" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('marketplace.delivery_issues') }}</h2>
+      <Button type="button" variant="secondary" :disabled="working() || refreshingDeliveries()" @click="refreshDeliveries()">{{ t('support_queue.refresh') }}</Button>
+    </div>
+    <p :if="refreshingDeliveries()" role="status" class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ t('common.loading') }}</p>
     <div :if="handovers().length" class="mt-3 border border-amber-200 divide-amber-200 divide-y rounded-xl dark:border-amber-900 dark:divide-amber-900">
-      <article :for="handover in handovers()" x-cloak class="p-4">
+      <article :for="handover in handovers()" :key="handover.orderId + ':' + handover.round" x-cloak class="p-4">
         <h3 class="font-medium text-gray-900 dark:text-white">{{ handover.businessName }} · {{ labels.orderReference.replace('{id}', String(handover.orderId)) }}</h3>
         <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.handover_locked') }}</p>
         <div class="flex flex-wrap gap-2 items-center mt-3">
-          <Button :if="canRecover()" variant="secondary" @click="askHandover(handover)">{{ t('marketplace.handover_replace') }}</Button>
+          <Button :if="canRecover()" variant="secondary" :disabled="refreshingDeliveries()" @click="askHandover(handover)">{{ t('marketplace.handover_replace') }}</Button>
           <a :href="orderQueueUrl('orderSupport', handover.orderId)" data-stx-no-router class="{{ orderQueueLink }}">{{ t('marketplace.view_order_support') }}</a>
         </div>
       </article>
     </div>
     <p :if="!deliveryIssues().length && !handovers().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.no_delivery_issues') }}</p>
     <div :if="deliveryIssues().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-      <article :for="issue in deliveryIssues()" x-cloak class="py-4">
+      <article :for="issue in deliveryIssues()" :key="issue.stopId" :data-delivery-stop="issue.stopId" x-cloak class="py-4">
         <div class="flex flex-wrap gap-x-4 gap-y-1 justify-between">
           <h3 class="font-medium text-gray-900 dark:text-white">{{ issue.businessName }} · {{ labels.orderReference.replace('{id}', String(issue.orderId)) }}</h3>
           <time :if="issue.reportedAt" :datetime="issue.reportedAt" class="text-gray-600 text-sm dark:text-gray-400">{{ issueTime(issue.reportedAt) }}</time>
@@ -527,9 +531,9 @@ defineClientPayload({ operationLabels, showListingConnect })
         <p :if="issue.paymentState === 'pending'" role="status" class="mt-3 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.cancelled_payment_pending') }}</p>
         <p :if="issue.paymentState === 'review'" role="status" class="mt-3 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.cancelled_payment_review') }}</p>
         <div class="flex flex-wrap gap-2 items-center mt-3">
-          <Button :if="issue.canRetry || issue.canReopen" variant="secondary" @click="askRetry(issue)">{{ retryLabel(issue) }}</Button>
-          <Button :if="issue.canCancel" variant="secondary" @click="askCancellation(issue)">{{ t('marketplace.cancel_delivery') }}</Button>
-          <Button :if="issue.paymentState === 'review'" variant="secondary" @click="askCancellation(issue, true)">{{ t('marketplace.retry_refund') }}</Button>
+          <Button :if="issue.canRetry || issue.canReopen" variant="secondary" :disabled="refreshingDeliveries()" @click="askRetry(issue)">{{ retryLabel(issue) }}</Button>
+          <Button :if="issue.canCancel" variant="secondary" :disabled="refreshingDeliveries()" @click="askCancellation(issue)">{{ t('marketplace.cancel_delivery') }}</Button>
+          <Button :if="issue.paymentState === 'review'" variant="secondary" :disabled="refreshingDeliveries()" @click="askCancellation(issue, true)">{{ t('marketplace.retry_refund') }}</Button>
           <a :if="issue.paymentState === 'pending' || issue.paymentState === 'review'" :href="orderQueueUrl('paymentReview', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }}">{{ t('marketplace.view_order_payment') }}</a>
           <a :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }}">{{ t('marketplace.view_order_support') }}</a>
         </div>
@@ -544,7 +548,7 @@ defineClientPayload({ operationLabels, showListingConnect })
     </div>
     <p :if="!farmBoxHolds().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('farm_holds.empty') }}</p>
     <div :if="farmBoxHolds().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-      <article :for="hold in farmBoxHolds()" x-cloak class="flex flex-wrap gap-x-6 gap-y-3 items-start justify-between py-4">
+      <article :for="hold in farmBoxHolds()" :key="hold.key" x-cloak class="flex flex-wrap gap-x-6 gap-y-3 items-start justify-between py-4">
         <div class="max-w-xl min-w-0">
           <h3 class="font-medium text-gray-900 dark:text-white">{{ labels.farmHoldCopy[hold.reason].title }}</h3>
           <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ hold.farm }} · {{ hold.market }}</p>
@@ -620,7 +624,7 @@ defineClientPayload({ operationLabels, showListingConnect })
           </tr>
         </thead>
         <tbody class="divide-gray-200 divide-y dark:divide-gray-700">
-          <tr :for="row in transferBalanceRows()" x-cloak>
+          <tr :for="row in transferBalanceRows()" :key="row.currency" x-cloak>
             <th scope="row" class="pr-3 py-2 font-medium text-left">{{ row.currency.toUpperCase() }}</th>
             <td class="px-2 py-2 tabular-nums text-right">{{ amount(row.availableCents, row.currency) }}</td>
             <td class="pl-2 py-2 tabular-nums text-gray-700 text-right dark:text-gray-300">{{ amount(row.pendingCents, row.currency) }}</td>
@@ -657,7 +661,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       <p :if="paymentPanels().wallet === 'ready' && !walletTransfers().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('marketplace.wallet_transfers_empty') }}</p>
       <a :if="paymentPanels().cancellations === 'ready' && paymentReview().length" href="#marketplace-cancellations" class="inline-flex items-center min-h-11 font-medium text-gray-900 text-sm underline underline-offset-4 dark:text-white">{{ t('marketplace.review_cancelled_orders') }}</a>
       <div :if="paymentPanels().wallet === 'ready' && walletTransfers().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-        <article :for="transfer in walletTransfers()" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
+        <article :for="transfer in walletTransfers()" :key="transfer.orderId" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
           <div>
             <h4 class="font-medium text-gray-900 dark:text-white">{{ labels.orderReference.replace('{id}', String(transfer.orderId)) }}<span :if="transfer.businessName"> · {{ transfer.businessName }}</span></h4>
             <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.wallet_transfer_proceeds') }} · {{ amount(transfer.merchantCents, transfer.currency) }}</p>
@@ -741,6 +745,8 @@ defineClientPayload({ operationLabels, showListingConnect })
             <p :if="group.state === 'waiting' || group.state === 'ready'" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.groups_shares_paid') }} {{ group.paidShares }} / {{ group.totalShares }}</p>
             <p :if="group.paidCents > 0" class="font-semibold text-gray-900 dark:text-white">{{ t('marketplace.groups_paid') }} {{ amount(group.paidCents, group.currency) }}</p>
             <p :if="group.state === 'waiting' && group.unconfirmedCents > 0" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.groups_unconfirmed') }} {{ amount(group.unconfirmedCents, group.currency) }}</p>
+            <p :if="group.state === 'waiting' && group.pendingCardCents > 0" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.groups_card_amount') }} {{ amount(group.pendingCardCents, group.currency) }}</p>
+            <p :if="group.state === 'waiting' && group.pendingCards === 0" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.groups_no_cards') }}</p>
             <p :if="group.pendingCards > 0" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.groups_pending') }} {{ group.pendingCards }}</p>
           </div>
         </article>
@@ -754,7 +760,7 @@ defineClientPayload({ operationLabels, showListingConnect })
     </div>
     <p :if="paymentPanels().dineIn === 'ready' && !dineRefunds().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('dine_refunds.operations_empty') }}</p>
     <div :if="paymentPanels().dineIn === 'ready' && dineRefunds().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-      <article :for="check in dineRefunds()" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
+      <article :for="check in dineRefunds()" :key="check.id" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
         <div>
           <h4 class="font-medium text-gray-900 dark:text-white">{{ check.businessName }} · {{ t('dine_refunds.bill') }} #{{ check.tabId }}</h4>
           <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('kitchen.table') }} {{ check.tableName }} · {{ t('dine_refunds.share') }} {{ check.shareNumber }} · {{ amount(check.amountCents, check.currency) }}</p>
@@ -773,7 +779,7 @@ defineClientPayload({ operationLabels, showListingConnect })
     <p :if="!balanceSelection() && !balanceGroups().length" class="mt-2 text-gray-600 text-sm dark:text-gray-400">{{ t('earnings.nothing_yet') }}</p>
 
     <div :if="!balanceSelection()">
-      <section :for="group in balanceGroups()" x-cloak :data-currency="group.currency" class="mt-5">
+      <section :for="group in balanceGroups()" :key="group.currency" x-cloak :data-currency="group.currency" class="mt-5">
         <h3 class="font-semibold text-gray-900 dark:text-white">{{ group.currency.toUpperCase() }}</h3>
         <dl class="grid gap-3 grid-cols-1 sm:grid-cols-3 mt-3">
           <div>
@@ -793,7 +799,7 @@ defineClientPayload({ operationLabels, showListingConnect })
           {{ t('earnings.pending_settlement') }} · {{ amount(group.pendingCents, group.currency) }}
         </p>
         <ul class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-          <li :for="row in group.rows" x-cloak>
+          <li :for="row in group.rows" :key="row.partyType + ':' + row.partyId" x-cloak>
             <button type="button" @click="openStatement(row, group.currency)" class="flex gap-4 items-center justify-between py-3 w-full text-left">
               <span class="min-w-0 break-words font-medium">{{ ledgerName(row) }}</span>
               <span class="shrink-0 tabular-nums">{{ amount(row.balanceCents, group.currency) }}</span>
@@ -811,7 +817,7 @@ defineClientPayload({ operationLabels, showListingConnect })
 
       <div :if="(ledgerStatement()?.currencies.length ?? 0) > 1" class="flex flex-wrap gap-2 mt-3" role="group" aria-label="{{ t('earnings.statement_currency') }}">
         <button
-          :for="currency in ledgerStatement()?.currencies ?? []" x-cloak
+          :for="currency in ledgerStatement()?.currencies ?? []" :key="currency" x-cloak
           type="button"
           :aria-pressed="ledgerStatement()?.currency === currency"
           @click="openStatement(ledgerStatement()?.party, currency)"
@@ -857,7 +863,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       <h4 class="mt-6 font-semibold">{{ t('earnings.activity') }}</h4>
       <p :if="!ledgerStatement()?.lines.length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('earnings.nothing_yet') }}</p>
       <ul :if="ledgerStatement()?.lines.length" :aria-busy="loadingOlder() ? 'true' : 'false'" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-        <li :for="line in ledgerStatement()?.lines ?? []" x-cloak class="flex gap-4 justify-between py-3 text-sm">
+        <li :for="line in ledgerStatement()?.lines ?? []" :key="line.id" x-cloak class="flex gap-4 justify-between py-3 text-sm">
           <span class="min-w-0 break-words">
             <span class="block">{{ labels.ledgerActivity.descriptions[line.descriptionKey] || line.description || labels.ledgerActivity.kinds[line.kind] || line.kind }}</span>
             <span :if="line.orderId" class="block text-gray-600 dark:text-gray-400">{{ labels.orderReference.replace('{id}', String(line.orderId)) }}</span>
@@ -888,7 +894,7 @@ defineClientPayload({ operationLabels, showListingConnect })
     <p :if="report()?.allPassed" class="mt-2 text-gray-600 text-sm dark:text-gray-400">{{ t('admin.all_holding') }}</p>
     <p :if="report()?.allPassed === false" class="mt-2 font-medium text-red-700 text-sm dark:text-red-300">{{ t('admin.something_wrong') }}</p>
     <div class="mt-4 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-      <div :for="check in report()?.results ?? []" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-3">
+      <div :for="check in report()?.results ?? []" :key="check.key" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-3">
         <div>
           <h3 class="font-medium text-gray-900 dark:text-white">{{ check.title }}</h3>
           <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ check.detail }}</p>
@@ -903,7 +909,7 @@ defineClientPayload({ operationLabels, showListingConnect })
     <h2 id="marketplace-review-flags" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('review_flag.queue') }}</h2>
     <p :if="!reviewFlags().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('review_flag.empty') }}</p>
     <ul :if="reviewFlags().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-      <li :for="flag in reviewFlags()" x-cloak class="py-4">
+      <li :for="flag in reviewFlags()" :key="flag.id" x-cloak class="py-4">
         <div class="flex flex-wrap gap-3 items-start justify-between">
           <div class="min-w-0 break-words">
             <h3 class="font-semibold text-gray-900 dark:text-white">{{ flag.businessName }}</h3>
@@ -925,7 +931,7 @@ defineClientPayload({ operationLabels, showListingConnect })
     <h2 id="marketplace-review-holds" class="mt-10 font-semibold text-gray-900 text-lg dark:text-white">{{ t('review_hold.queue') }}</h2>
     <p :if="!heldReviews().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('review_hold.empty') }}</p>
     <ul :if="heldReviews().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700" aria-labelledby="marketplace-review-holds">
-      <li :for="held in heldReviews()" x-cloak class="py-4">
+      <li :for="held in heldReviews()" :key="held.id" x-cloak class="py-4">
         <div class="flex flex-wrap gap-3 items-start justify-between">
           <div class="min-w-0 break-words">
             <h3 class="font-semibold text-gray-900 dark:text-white">{{ held.businessName }}</h3>
@@ -1087,7 +1093,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       <h3 class="font-semibold text-gray-900 dark:text-white">{{ t('support_queue.historical') }}</h3>
       <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ t('support_queue.historical_detail') }}</p>
       <ul class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-        <li :for="issue in historicalSupportIssues()" x-cloak class="flex flex-wrap gap-2 items-start justify-between py-3 text-sm">
+        <li :for="issue in historicalSupportIssues()" :key="issue.id" x-cloak class="flex flex-wrap gap-2 items-start justify-between py-3 text-sm">
           <div class="min-w-0 break-words">
             <a :if="supportOrderFilter() === null" :href="orderQueueUrl('orderSupport', issue.orderId)" data-stx-no-router class="{{ orderQueueLink }} -ml-2">{{ orderLabel(issue) }}</a>
             <p :else class="font-medium text-gray-900 dark:text-white">{{ orderLabel(issue) }}</p>
@@ -1171,7 +1177,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       </fieldset>
       <section :if="listingConflicts().length > 0" aria-labelledby="listing-conflict-heading" class="space-y-3">
         <h3 id="listing-conflict-heading" ref="listingConflictHeading" tabindex="-1" class="font-semibold text-gray-900 dark:text-white">{{ t('listing_editor.conflict_choose') }}</h3>
-        <fieldset :for="conflict in listingConflicts()" x-cloak :data-listing-conflict="conflict.field" class="p-3 space-y-2 min-w-0 border border-gray-300 rounded-lg dark:border-gray-700">
+        <fieldset :for="conflict in listingConflicts()" :key="conflict.field" x-cloak :data-listing-conflict="conflict.field" class="p-3 space-y-2 min-w-0 border border-gray-300 rounded-lg dark:border-gray-700">
           <legend class="px-1 font-semibold text-sm">{{ conflict.label }}</legend>
           <dl class="grid gap-2 sm:grid-cols-2 text-sm">
             <div class="min-w-0">
@@ -1232,7 +1238,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       <p :if="working()" role="status" class="text-gray-600 text-sm dark:text-gray-400">{{ t('common.loading') }}</p>
       <p :if="!working() && mergeSearched() && !mergePreview()?.candidates.length && !mutationError()" role="status" class="text-gray-600 text-sm dark:text-gray-400">{{ t('listing_merge.no_results') }}</p>
       <ul :if="!working() && mergePreview()?.candidates.length" aria-label="{{ t('listing_merge.results') }}" class="overflow-y-auto max-h-52 border border-gray-200 divide-gray-200 divide-y rounded-lg dark:border-gray-700 dark:divide-gray-700">
-        <li :for="candidate in mergePreview()?.candidates" x-cloak>
+        <li :for="candidate in mergePreview()?.candidates" :key="candidate.slug" x-cloak>
           <button type="button" :aria-pressed="mergeTarget()?.slug === candidate.slug ? 'true' : 'false'" @click="mergeTarget.set(candidate)" class="block px-3 py-2.5 w-full font-medium text-gray-900 text-left text-sm dark:text-white aria-pressed:bg-gray-100 hover:bg-gray-50 dark:aria-pressed:bg-gray-800 dark:hover:bg-gray-800 focus-visible:outline-2 -outline-offset-2">
             <span class="block break-words">{{ candidate.name }}</span>
             <span class="block break-words font-normal text-gray-600 dark:text-gray-400">{{ listingLocation(candidate) }}</span>
@@ -1266,7 +1272,7 @@ defineClientPayload({ operationLabels, showListingConnect })
         <div class="grid gap-1 text-sm">
           <label for="courier-invitation-market">{{ t('courier_invitation.market') }}</label>
           <select id="courier-invitation-market" x-model.number="inviteMarket" :disabled="working()" required class="marketplace-field storefront-select">
-            <option :for="entry in inviteMarkets()" x-cloak :value="entry.id">{{ entry.name }}</option>
+            <option :for="entry in inviteMarkets()" :key="entry.id" x-cloak :value="entry.id">{{ entry.name }}</option>
           </select>
         </div>
         <Button type="submit" :disabled="working()">{{ t('courier_invitation.create') }}</Button>
@@ -1286,7 +1292,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       <p :if="mutationError()" role="alert" class="text-red-700 text-sm dark:text-red-300">{{ mutationError() }}</p>
       <p :if="!working() && !mutationError() && !invitations().length" class="text-gray-600 text-sm dark:text-gray-400">{{ t('courier_invitation.no_invites') }}</p>
       <ul :if="invitations().length" class="overflow-y-auto max-h-64 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
-        <li :for="invite in invitations()" x-cloak class="py-3">
+        <li :for="invite in invitations()" :key="invite.id" x-cloak class="py-3">
           <div class="flex flex-wrap gap-2 items-center justify-between">
             <div class="min-w-0">
               <p class="break-words font-medium text-gray-900 text-sm dark:text-white">{{ invite.email }}</p>
@@ -1443,6 +1449,7 @@ const canManageMarket = state(false)
 const handovers = state<LockedHandover[]>([])
 const canRecover = state(false)
 const deliveryIssues = state<DeliveryIssue[]>([])
+const refreshingDeliveries = state(false)
 const groupPayments = state<GroupPayment[]>([])
 const paymentReview = state<PaymentCheck[]>([])
 const cancellationOrderParam = derived(() => active() === 'paymentReview' ? searchParams.get('orderId') : undefined)
@@ -1669,6 +1676,11 @@ watch([overviewVisibility, autoRefresh], () => {
   refreshOverview()
 })
 
+function refreshDeliveries() {
+  if (active() === 'deliveryIssues' && !refreshingDeliveries() && !working() && !task())
+    void loadQueue(true)
+}
+
 function load() {
   return loadQueue(false)
 }
@@ -1680,9 +1692,10 @@ async function loadQueue(background: boolean) {
   queueRequest?.abort()
   const controller = new AbortController()
   queueRequest = controller
-  backgroundRead = background ? controller : undefined
+  backgroundRead = background && section === 'overview' ? controller : undefined
+  refreshingDeliveries.set(background && section === 'deliveryIssues')
   settlementChecks.set({})
-  // Keep the existing links mounted while checking counts so focus stays put.
+  // Keep existing rows mounted during an in-place refresh so focus stays put.
   loading.set(!background)
   loadingOlder.set(false)
   olderFailed.set(false)
@@ -1821,6 +1834,7 @@ async function loadQueue(background: boolean) {
   finally {
     if (request === requestNumber) {
       backgroundRead = undefined
+      refreshingDeliveries.set(false)
       loading.set(false)
       if (section === 'overview' && !controller.signal.aborted && canRefreshOverview())
         overviewTimer.start()

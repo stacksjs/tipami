@@ -332,7 +332,7 @@ effect(() => {
 
       <div :if="kitchenMessages().length > 0" class="overflow-y-auto mt-3 space-y-2 max-h-48">
         <div
-          :for="msg in kitchenMessages()" x-cloak
+          :for="msg in kitchenMessages()" :key="msg.id" x-cloak
           class="px-3.5 py-2 max-w-[85%] text-[13px] rounded-2xl"
           :class="msg.mine ? 'ml-auto web-bg-accent-soft web-text-ink' : 'web-bg-paper web-bordered-panel'"
         >{{ msg.body }}</div>
@@ -377,8 +377,14 @@ effect(() => {
       </div>
 
       <div :if="supportUnavailable()" class="mt-3 space-y-2">
-        <p role="alert" class="text-sm">{{ t('order_support.load_failed') }}</p>
-        <button type="button" data-support-retry :disabled="supportLoading() || submittingIssue()" @click="retrySupport()" class="storefront-cta-small storefront-secondary">{{ t('common.retry') }}</button>
+        <p role="alert" class="text-sm">
+          <span :if="issues().length">{{ t('order_support.refresh_failed') }}</span>
+          <span :if="!issues().length">{{ t('order_support.load_failed') }}</span>
+        </p>
+        <button type="button" data-support-retry :disabled="supportLoading() || submittingIssue()" @click="retrySupport()" class="storefront-cta-small storefront-secondary">
+          <span :if="issues().length">{{ t('order_support.refresh_status') }}</span>
+          <span :if="!issues().length">{{ t('common.retry') }}</span>
+        </button>
       </div>
       <p :if="reorderNotice()" role="status" class="mt-2 text-[13px] web-text-accent">{{ reorderNotice() }}</p>
       <p :if="supportNotice() === 'failed'" role="alert" class="mt-2 text-sm">{{ t('order_support.submit_error') }}</p>

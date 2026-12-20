@@ -109,7 +109,8 @@ const openSheet = (stage: typeof consentStages[number]): SimulatorStep[] => [
   { command: 'expect', text: 'Stripe test mode', seconds: 40 },
 ]
 const isGroup = Bun.env.TIPAMI_IOS_PAYMENT_JOURNEY === 'group'
-const fillCard: SimulatorStep[] = [
+const paymentStages = ['order', 'tip', 'share'] as const
+const fillCard = (stage: typeof paymentStages[number]): SimulatorStep[] => [
   { command: 'expect', text: 'Card number', seconds: 40 },
   { command: 'tap', text: 'Card number' },
   { command: 'type', text: isGroup ? groupFundingCard : '4242424242424242' },
@@ -123,12 +124,16 @@ const fillCard: SimulatorStep[] = [
   // Craft scrolls above the software keyboard and checks that Pay is hittable.
   // Safari can remove the static amount heading from its tree during ZIP entry.
   { command: 'scrollto', text: 'Pay in test mode' },
+  // Compare the visible checkout with the system keyboard before the single tap.
+  // The controller retains only the redacted accessibility reports.
+  { command: 'tree', name: stage + '-pay-app' },
+  { command: 'systemtree', name: stage + '-pay-system' },
   { command: 'tapexact', text: 'Pay in test mode' },
   // Decline Wallet's optional prompt so the payment return can reach Tipami.
   { command: 'dismiss', text: 'Not Now' },
 ]
 const group = isGroup
-  ? await hostedGroup(origin, schedule.slot, note, fillCard)
+  ? await hostedGroup(origin, schedule.slot, note, fillCard('share'))
   : null
 const steps: SimulatorStep[] = group?.steps ?? [
   { command: 'launch' },
@@ -186,13 +191,16 @@ const steps: SimulatorStep[] = group?.steps ?? [
   { command: 'exec', name: 'verify-dismissed-order' },
   ...press('native-pay-order'),
   ...openSheet('retried-order'),
-  ...fillCard,
+  ...fillCard('order'),
   // The hosted page automatically closes on payment return.
   { command: 'expectexact', text: 'Order received', seconds: 75 },
   { command: 'expectexact', text: amount, seconds: 20 },
-  ...press('native-checkout-track-order'),
-  { command: 'expectid', text: 'native-track-scroll', seconds: 30 },
+  // Record settlement even if the subsequent receipt navigation fails.
   { command: 'exec', name: 'verify-paid-order' },
+  { command: 'scrollto', text: 'native-checkout-track-order' },
+  { command: 'tree', name: 'paid-receipt' },
+  { command: 'tapid', text: 'native-checkout-track-order' },
+  { command: 'expectid', text: 'native-track-scroll', seconds: 30 },
   ...press('native-track-change-tip'),
   ...enter('native-track-change-tip-amount', '2.00'),
   ...press('native-track-change-confirm'),
@@ -207,7 +215,7 @@ const steps: SimulatorStep[] = group?.steps ?? [
   ...openSheet('resumed-tip'),
   { command: 'tree', name: 'resumed-tip-tree' },
   { command: 'exec', name: 'verify-resumed-tip' },
-  ...fillCard,
+  ...fillCard('tip'),
   { command: 'expectid', text: 'native-track-scroll', seconds: 35 },
   { command: 'expectexact', text: 'Your order was updated.', seconds: 35 },
   { command: 'exec', name: 'verify-paid-tip' },
@@ -309,11 +317,13 @@ let lastScrollFailure: ScrollFailureDiagnostic | null = null
 let lastConsentFailure: SystemConsentFailureDiagnostic | null = null
 const snapshotNames = new Set([
   'initial-payment-tree.txt',
+  'paid-receipt.txt',
   'first-tip-tree.txt',
   'group-payment-tree.txt',
   'resumed-tip-tree.txt',
   'failed-assertion-tree.txt',
   'failed-system-tree.txt',
+  ...paymentStages.flatMap(stage => [stage + '-pay-app.txt', stage + '-pay-system.txt']),
   ...consentStages.flatMap(stage => [stage + '-consent-app.txt', stage + '-consent-springboard.txt']),
 ])
 async function writePaymentAccessibilityReport() {

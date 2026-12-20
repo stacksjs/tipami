@@ -399,7 +399,7 @@ function menuAnchor(name: string): string {
                 <div class="flex flex-wrap gap-2 items-center">
                   <div :if="fulfilmentChoices().length > 1" class="order-bar-toggle flex-1 min-w-[200px] segmented" role="group" aria-label="{{ t('cart.how') }}">
                     <button
-                      :for="mode in fulfilmentChoices()" x-cloak
+                      :for="mode in fulfilmentChoices()" :key="mode.value" x-cloak
                       type="button"
                       class="relative"
                       @click="setFulfilment(mode.value)"
@@ -627,7 +627,7 @@ function menuAnchor(name: string): string {
                               @click="addOne({{ item.id }})"
                               :disabled="!itemCanBeAdded({{ item.id }})"
                               class="flex gap-1.5 items-center px-4 h-9 font-medium text-[13px] rounded-full disabled:opacity-50 duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-all active:scale-[0.95] web-bordered-panel web-text-ink"
-                              aria-label="{{ t('cart.add_named', { name: item.name }) }}"
+                              :aria-label="addNamed(itemById({{ item.id }})?.name || '')"
                             >
                               <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
                               <span>{{ t('cart.add') }}</span>
@@ -640,7 +640,7 @@ function menuAnchor(name: string): string {
                               <button
                                 @click="removeOne({{ item.id }})"
                                 class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-paper web-bordered-control web-shadow-rest web-text-ink"
-                                aria-label="{{ t('cart.remove_one_named', { name: item.name }) }}"
+                                :aria-label="removeOneNamed(itemById({{ item.id }})?.name || '')"
                               >
                                 <i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i>
                               </button>
@@ -651,7 +651,7 @@ function menuAnchor(name: string): string {
                                 @click="addOne({{ item.id }})"
                                 :disabled="!itemCanBeAdded({{ item.id }})"
                                 class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-ink web-text-paper"
-                                aria-label="{{ t('cart.add_one_named', { name: item.name }) }}"
+                                :aria-label="addOneNamed(itemById({{ item.id }})?.name || '')"
                               >
                                 <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
                               </button>
@@ -820,7 +820,7 @@ function menuAnchor(name: string): string {
             </p>
 
             <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 mt-8">
-              <div :for="plan in plans()" x-cloak class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+              <div :for="plan in plans()" :key="plan.id" x-cloak class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
                 <div class="flex flex-col p-6 h-full rounded-[calc(1.5rem-0.375rem)]">
                   <div class="flex gap-4 items-baseline justify-between">
                     <p class="font-semibold text-[16px]">{{ plan.name }}</p>
@@ -917,7 +917,7 @@ function menuAnchor(name: string): string {
             <a :if="canReview() && !wroteOne() && !composer().ratePath" x-cloak href="#write-review" class="mt-4 storefront-cta storefront-cta-small">{{ t('review.write') }}</a>
 
             <div :if="stats() && stats().count > 0" class="mt-6 space-y-1.5 max-w-xs">
-              <div :for="bar in barsFrom(stats())" x-cloak class="flex gap-3 items-center text-[12px] web-text-ink-soft">
+              <div :for="bar in barsFrom(stats())" :key="bar.star" x-cloak class="flex gap-3 items-center text-[12px] web-text-ink-soft">
                 <span class="w-3 tabular-nums text-right">{{ bar.star }}</span>
                 <span class="overflow-hidden flex-1 h-1.5 rounded-full web-bg-paper-sunken">
                   <span class="block h-full rounded-full" :style="'width: ' + bar.percent + '%; background: var(--info-fill)'"></span>
@@ -955,7 +955,7 @@ function menuAnchor(name: string): string {
             <p :if="!loadingReviews() && reviewQuery().trim() && shownReviews().length === 0" x-cloak class="mt-5 text-[14px] web-text-ink-soft">{{ t('reviews_tools.no_match') }}</p>
 
             <div class="mt-6 space-y-4">
-              <article :for="review in shownReviews()" x-cloak class="p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+              <article :for="review in shownReviews()" :key="review.id" x-cloak class="p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
                 <div class="p-6 rounded-[calc(1.75rem-0.375rem)]">
                   <div class="flex gap-4 items-start">
                     {{-- Initials in a colour of their own. The honest version
@@ -992,7 +992,7 @@ function menuAnchor(name: string): string {
                   {{-- The words picked when rating an order. A rating can be
                     these and the stars alone, with nothing written. --}}
                   <ul :if="review.tagLabels && review.tagLabels.length" class="review-tags">
-                    <li :for="tag in review.tagLabels" x-cloak class="rate-chip-said">{{ tag }}</li>
+                    <li :for="tag in review.tagLabels" :key="tag" x-cloak class="rate-chip-said">{{ tag }}</li>
                   </ul>
 
                   <p :if="review.dishes" class="mt-3 text-[13px] web-text-ink-soft">{{ dishesLine(review.dishes) }}</p>
@@ -1052,7 +1052,7 @@ function menuAnchor(name: string): string {
 
                 <div class="flex mt-2" role="group" aria-label="{{ t('review.rating') }}">
                   <button
-                    :for="star in [1, 2, 3, 4, 5]" x-cloak
+                    :for="star in [1, 2, 3, 4, 5]" :key="star" x-cloak
                     type="button"
                     @click="setComposer('rating', star)"
                     :aria-label="starLabel(star)"
@@ -1631,7 +1631,7 @@ function menuAnchor(name: string): string {
           <p :if="cartCount() === 0" class="mt-6 text-[14px] web-text-ink-soft">{{ t('checkout.nothing_yet') }}</p>
 
           <ul :if="cartCount() > 0" class="mt-5 checkout-lines">
-            <li :for="line in cartLines()" x-cloak class="flex gap-3 items-start py-4">
+            <li :for="line in cartLines()" :key="line.rowKey" x-cloak class="flex gap-3 items-start py-4">
               <div class="flex flex-none items-center justify-center h-16 w-16 rounded-[0.85rem] cover" :data-blur="line.photoBlur" data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}">
                 <i class="h-5 w-5 cover-mark" :class="itemById(line.productId)?.iconClass" aria-hidden="true"></i>
                 <img :if="line.photo" class="cover-photo" :src="line.photo" alt="" decoding="async" width="400" height="280">
@@ -1763,7 +1763,7 @@ function menuAnchor(name: string): string {
           <h2 class="mt-2 font-semibold leading-tight text-[26px] tracking-[-0.03em]">{{ t('checkout.complete_title') }}</h2>
 
           <ul class="mt-4 checkout-lines">
-            <li :for="item in addonItems()" x-cloak class="flex gap-4 items-start py-4">
+            <li :for="item in addonItems()" :key="item.id" x-cloak class="flex gap-4 items-start py-4">
               <div class="flex-1 min-w-0">
                 <p class="font-medium leading-snug text-[15px]">{{ item.name }}</p>
                 <p class="mt-0.5 tabular-nums text-[14px]">{{ price(item.priceCents) }}</p>
@@ -1796,7 +1796,7 @@ function menuAnchor(name: string): string {
         <div :if="flow().step === 'checkout' && !checkout().attemptPending && !group()?.split" data-checkout-step="checkout">
           <div :if="fulfilmentChoices().length > 1" class="mt-2 segmented" role="group" aria-label="{{ t('cart.how') }}">
             <button
-              :for="mode in fulfilmentChoices()" x-cloak
+              :for="mode in fulfilmentChoices()" :key="mode.value" x-cloak
               type="button"
               class="relative"
               @click="setFulfilment(mode.value)"
@@ -1828,7 +1828,7 @@ function menuAnchor(name: string): string {
 
             <div :if="addresses().length > 0" class="flex flex-wrap gap-2 mt-3">
               <button
-                :for="address in addresses()" x-cloak
+                :for="address in addresses()" :key="address.id" x-cloak
                 type="button"
                 @click="chooseAddress(address)"
                 :aria-pressed="checkout().address && checkout().address.id === address.id"
@@ -1956,7 +1956,7 @@ function menuAnchor(name: string): string {
 
               <div class="time-cards">
                 <button
-                  :for="card in timeCards()" x-cloak
+                  :for="card in timeCards()" :key="card.kind" x-cloak
                   type="button"
                   @click="chooseTime(card.kind)"
                   :disabled="checkout().timingLoading || checkout().placing"
@@ -1990,7 +1990,7 @@ function menuAnchor(name: string): string {
               <i :if="flow().summaryOpen" class="h-4 w-4 i-hugeicons-arrow-up-01" aria-hidden="true"></i>
             </button>
             <ul :if="flow().summaryOpen" class="checkout-lines">
-              <li :for="line in checkoutLines()" x-cloak class="flex gap-3 items-baseline py-3 text-[14px]">
+              <li :for="line in checkoutLines()" :key="line.rowKey" x-cloak class="flex gap-3 items-baseline py-3 text-[14px]">
                 <span class="flex-none px-1.5 min-w-6 tabular-nums text-center rounded web-bg-paper web-bordered-panel">{{ line.quantity }}</span>
                 <span class="flex-1 min-w-0">
                   {{ line.name }}
@@ -2161,7 +2161,7 @@ function menuAnchor(name: string): string {
 
           <div class="tip-grid" role="group" aria-label="{{ t('order.tip') }}">
             <button
-              :for="option in tipPresets()" x-cloak
+              :for="option in tipPresets()" :key="option.percent" x-cloak
               type="button"
               @click="setTipPercent(option.percent)"
               :disabled="checkout().placing"
@@ -2220,7 +2220,7 @@ function menuAnchor(name: string): string {
               <i class="flex-none mt-0.5 h-5 w-5 i-hugeicons-shopping-basket-01" aria-hidden="true"></i>
               <span class="flex-1 min-w-0">
                 <span class="block font-medium">{{ vm.name }}</span>
-                <span :for="line in checkoutLines()" x-cloak class="flex gap-3 mt-1 text-[14px] web-text-ink-soft">
+                <span :for="line in checkoutLines()" :key="line.rowKey" x-cloak class="flex gap-3 mt-1 text-[14px] web-text-ink-soft">
                   <span class="shrink-0 w-7 tabular-nums">{{ line.quantity }}x</span>
                   <span class="min-w-0">
                     {{ line.name }}
@@ -2321,7 +2321,7 @@ function menuAnchor(name: string): string {
             <p class="text-[13px] web-text-ink-soft">{{ t('order_photos.instruction_hint') }}</p>
             <div class="order-photos mt-2">
               <ul :if="doorPhotos().length" class="order-photos-list">
-                <li :for="photo in doorPhotos()" x-cloak>
+                <li :for="photo in doorPhotos()" :key="photo.id" x-cloak>
                   <img :src="photo.src" alt="" width="96" height="96" decoding="async">
                   <button type="button" @click="removeDoorPhoto(photo.id)" class="order-photos-remove" aria-label="{{ t('order_photos.remove') }}">
                     <i class="h-3.5 w-3.5 i-hugeicons-cancel-01" aria-hidden="true"></i>
@@ -2343,14 +2343,14 @@ function menuAnchor(name: string): string {
           <p :if="checkout().fulfilment !== 'delivery'" class="checkout-sheet-title">{{ t('checkout.schedule_pickup') }}</p>
 
           <div class="day-chips" role="group" aria-label="{{ t('checkout.order_day') }}">
-            <button :for="day in scheduleDays()" x-cloak type="button" @click="pickScheduleDay(day.value)" :aria-pressed="flow().draftDay === day.value" class="day-chip">
+            <button :for="day in scheduleDays()" :key="day.value" x-cloak type="button" @click="pickScheduleDay(day.value)" :aria-pressed="flow().draftDay === day.value" class="day-chip">
               <span class="font-medium">{{ day.title }}</span>
               <span class="web-text-ink-soft">{{ day.date }}</span>
             </button>
           </div>
 
           <div class="schedule-windows" role="radiogroup" aria-label="{{ t('checkout.order_time') }}">
-            <label :for="slot in scheduleWindows()" x-cloak class="schedule-window">
+            <label :for="slot in scheduleWindows()" :key="slot.value" x-cloak class="schedule-window">
               <input type="radio" name="schedule-window" :value="slot.value" :checked="flow().draftSlot === slot.value" @change="setDraft('draftSlot', slot.value)">
               <span class="tabular-nums">{{ slot.label }}</span>
             </label>
@@ -2376,7 +2376,7 @@ function menuAnchor(name: string): string {
         <div :if="flow().sheet === 'payment'">
           <p class="checkout-sheet-title">{{ t('checkout.pay_title') }}</p>
           <div class="mt-3 checkout-rows" role="radiogroup" aria-label="{{ t('checkout.pay_title') }}">
-            <button :for="choice in paymentChoices()" x-cloak type="button" role="radio" :aria-checked="(checkout().payment || 'card') === choice.value" @click="setPayment(choice.value)" class="checkout-row">
+            <button :for="choice in paymentChoices()" :key="choice.value" x-cloak type="button" role="radio" :aria-checked="(checkout().payment || 'card') === choice.value" @click="setPayment(choice.value)" class="checkout-row">
               <i class="h-5 w-5" :class="choice.icon" aria-hidden="true"></i>
               <span class="flex-1 min-w-0">
                 <span class="checkout-row-title">{{ choice.label }}</span>
@@ -2399,7 +2399,7 @@ function menuAnchor(name: string): string {
           <div :if="flow().promos.length" class="mt-6" data-checkout-promos>
             <p class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('checkout.promotions') }}</p>
             <ul class="mt-2 space-y-2">
-              <li :for="promo in flow().promos" class="flex gap-3 items-center justify-between px-4 py-3 rounded-2xl web-bordered-panel">
+              <li :for="promo in flow().promos" :key="promo.id" class="flex gap-3 items-center justify-between px-4 py-3 rounded-2xl web-bordered-panel">
                 <span class="min-w-0">
                   <span class="block font-semibold tracking-[0.06em]">{{ promo.code }}</span>
                   <span class="block text-[13px] web-text-ink-soft">{{ promoOffer(promo) }}</span>

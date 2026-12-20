@@ -5,6 +5,7 @@ import { useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
 import { clearNativeCartAccessory } from '../functions/native-cart-accessory'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
+import { summarizeMerchantCarts } from '../../app/Shared/commerce-extensions'
 import { nativeCheckout } from '../lib/native-checkout'
 import { readNativeCartIndex } from '../lib/buyer-storage'
 
@@ -13,7 +14,8 @@ interface HydratedNativeCart {
   businessName: string
   photo: string
   currency: string
-  itemCount: number
+  pending: boolean
+  removable: boolean
   subtotalCents: number
   lineSummary: string
   statusNote: string
@@ -24,8 +26,14 @@ const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft, 'carts_screen.title')
 
 const carts = state<HydratedNativeCart[]>([])
-const deliveryLabel = state('')
-const removedBackup = state<{ slug: string, businessName: string, lines: any[] } | null>(null)
+type CartEntry = Awaited<ReturnType<ReturnType<typeof nativeCheckout>['cartEntry']>>
+let entries = new Map<string, CartEntry>()
+let restore: (() => Promise<boolean>) | null = null
+let sessionVersion = 0
+const changing = state(false)
+const notice = state('')
+const failed = state(false)
+const removedName = state('')
 const loading = state(true)
 const { refreshing, pullRefresh } = useNativePullRefresh(load)
 let active = true
@@ -35,57 +43,101 @@ function photoUrl(url: string): string {
   return nativeImageUrl(craft, url)
 }
 
-async function removeCart(slug: string) {
+function resetBuyer() {
+  sessionVersion++
+  loadVersion++
+  entries.clear()
+  restore = null
+  removedName.set('')
+  notice.set('')
+  changing.set(false)
+  carts.set([])
+  void load()
+}
+
+async function changeCart(change: () => Promise<boolean>) {
+  if (changing())
+    return
+  const version = sessionVersion
+  changing.set(true)
+  notice.set('')
   void craft.haptics?.selection?.()
-  const target = carts().find(c => c.slug === slug)
-  const checkout = nativeCheckout(api, craft, slug)
-  const stored = await checkout.read().catch(() => null)
-  if (target && stored?.basket?.length)
-    removedBackup.set({ slug, businessName: target.businessName, lines: stored.basket })
-  await checkout.saveBasket([]).catch(() => {})
-  carts.set(carts().filter(c => c.slug !== slug))
+  try {
+    const changed = await change()
+    if (version === sessionVersion && !changed)
+      notice.set('carts_screen.changed')
+  }
+  catch {
+    if (version === sessionVersion)
+      notice.set('carts_screen.save_failed')
+  }
+  finally {
+    if (active && version === sessionVersion) {
+      await load()
+      if (version === sessionVersion)
+        changing.set(false)
+    }
+  }
+}
+
+async function removeCart(slug: string) {
+  const target = carts().find(cart => cart.slug === slug)
+  const remove = entries.get(slug)?.remove
+  if (!target || !remove)
+    return
+  const version = sessionVersion
+  await changeCart(async () => {
+    const undo = await remove()
+    if (!undo || version !== sessionVersion)
+      return false
+    restore = undo
+    removedName.set(target.businessName)
+    return true
+  })
 }
 
 async function undoRemove() {
-  const prev = removedBackup()
-  if (!prev)
+  const undo = restore
+  if (!undo)
     return
-  void craft.haptics?.selection?.()
-  const checkout = nativeCheckout(api, craft, prev.slug)
-  await checkout.saveBasket(prev.lines).catch(() => {})
-  removedBackup.set(null)
-  await load()
+  await changeCart(async () => {
+    const restored = await undo()
+    if (restore === undo) {
+      restore = null
+      removedName.set('')
+    }
+    return restored
+  })
 }
 
 async function load() {
   const version = ++loadVersion
   loading.set(true)
+  failed.set(false)
   try {
     const buyer = await api.bindSession()
     if (!active || version !== loadVersion)
       return
-
-    const valid = await readNativeCartIndex(craft.secureStorage, api.origin, buyer)
-
-    const addrRes = await buyer.send('/api/addresses').catch(() => null)
-    if (active && version === loadVersion && addrRes?.ok && Array.isArray(addrRes.body?.data)) {
-      const list = addrRes.body.data
-      const primary = list.find((a: any) => a.isDefault) ?? list[0]
-      deliveryLabel.set(primary ? String(primary.label || primary.street || primary.city || '') : '')
-    }
-
-    if (valid.length === 0) {
-      if (active && version === loadVersion)
-        carts.set([])
+    const index = await readNativeCartIndex(craft.secureStorage, api.origin, buyer, { strict: true })
+    const saved = new Map(index.map(entry => [entry.slug, entry.savedAt]))
+    const owner = { origin: api.origin, bindSession: async () => buyer }
+    const snapshots = await Promise.all([...saved].map(async ([slug, savedAt]) => {
+      const entry = await nativeCheckout(owner, craft, slug).cartEntry()
+      return { slug, savedAt, entry, lines: entry.basket, attemptPending: entry.pending }
+    }))
+    if (!active || version !== loadVersion)
       return
-    }
-
-    const slugs = valid.map(v => v.slug).join(',')
-    const res = await api.readPublic(`/api/carts/hydrate?slugs=${encodeURIComponent(slugs)}`).catch(() => null)
+    // Native baskets expire with their secure storage records.
+    const valid = summarizeMerchantCarts(snapshots, { maxAgeMs: 0 })
+    const res = valid.length
+      ? await api.readPublic(`/api/carts/hydrate?slugs=${encodeURIComponent(valid.map(entry => entry.slug).join(','))}`).catch(() => null)
+      : null
+    if (!await buyer.current())
+      throw new Error('Checkout session unavailable')
     if (!active || version !== loadVersion)
       return
     const hydrated = res?.ok && res.body?.data ? res.body.data : {}
-
+    entries = new Map(snapshots.map(({ slug, entry }) => [slug, entry]))
     carts.set(valid.map((entry) => {
       const info = hydrated[entry.slug]
       return {
@@ -93,16 +145,20 @@ async function load() {
         businessName: info?.name || entry.slug,
         photo: info?.photo || '',
         currency: info?.currency || 'usd',
-        itemCount: Number(entry.itemCount || 0),
-        subtotalCents: Number(entry.subtotalCents || 0),
-        lineSummary: String(entry.lineSummary || ''),
+        pending: entry.attemptPending,
+        removable: Boolean(entries.get(entry.slug)?.remove),
+        subtotalCents: entry.subtotalCents,
+        lineSummary: entry.lineSummary,
         statusNote: info?.statusNote || '',
       }
     }))
   }
   catch {
-    if (active && version === loadVersion)
+    if (active && version === loadVersion) {
+      entries.clear()
       carts.set([])
+      failed.set(true)
+    }
   }
   finally {
     if (active && version === loadVersion)
@@ -114,7 +170,7 @@ onMount(() => {
   craft.navigation.setOptions({ title: copy.t('carts_screen.title'), largeTitle: true })
   clearNativeCartAccessory(craft)
   const unsubAppear = craft.navigation.onAppear(() => { clearNativeCartAccessory(craft); void load() })
-  const unsubSession = onNativeSessionChange(craft, () => { void load() })
+  const unsubSession = onNativeSessionChange(craft, resetBuyer)
   if (craft.navigation.isFocused())
     void load()
   return () => {
@@ -136,9 +192,18 @@ onMount(() => {
         </Pressable>
       </View>
 
-      <View :show="removedBackup()" class="flex-row gap-2 items-center justify-between mt-3 mx-4 px-4 py-3 bg-panel border border-line rounded-control" testID="native-carts-undo">
-        <Text :text="copy.t('carts_screen.removed_notice', { name: removedBackup()?.businessName || '' })" :class="ui.caption" class="flex-1" numberOfLines="1" />
-        <Pressable :class="ui.pill" @click="undoRemove()">
+      <Text :if="notice()" :text="copy.t(notice())" :class="ui.caption" class="mt-3 mx-4" />
+      <View :if="failed()" class="gap-3 mt-4 mx-4">
+        <ScreenState
+          :message="copy.t('carts_screen.load_failed')"
+          :retryLabel="copy.t('common.retry')"
+          testID="native-carts-retry"
+          @retry="load()"
+        />
+      </View>
+      <View :if="removedName() && !changing()" class="flex-row gap-2 items-center justify-between mt-3 mx-4 px-4 py-3 bg-panel border border-line rounded-control" testID="native-carts-undo">
+        <Text :text="copy.t('carts_screen.removed_notice', { name: removedName() })" :class="ui.caption" class="flex-1" numberOfLines="1" />
+        <Pressable :class="ui.pill" testID="native-carts-undo-action" @click="undoRemove()">
           <Text :class="ui.pillText" :text="copy.t('carts_screen.undo')" />
         </Pressable>
       </View>
@@ -147,7 +212,7 @@ onMount(() => {
         <LoadingScreen variant="list" />
       </View>
 
-      <View :show="!loading() && !carts().length" class="mt-4">
+      <View :if="!failed() && !loading() && !carts().length" class="mt-4">
         <EmptyStateCard
           symbol="cart"
           icon="i-hugeicons-shopping-basket-01"
@@ -164,18 +229,18 @@ onMount(() => {
             <Image :show="photoUrl(cart.photo)" :source="{ uri: photoUrl(cart.photo) }" class="h-14 w-14 bg-surface-sunken rounded-full" resizeMode="cover" />
             <View class="flex-1 gap-0.5">
               <Text :text="cart.businessName" class="font-semibold text-[18px] text-fg" numberOfLines="1" />
-              <Text :text="copy.t('carts_screen.subtotal_prefix') + ' ' + nativeMoney(cart.subtotalCents, nativeCurrencySymbol(cart.currency), copy.locale)" :class="ui.body" />
+              <Text :if="cart.pending" :text="copy.t('carts_screen.pending')" :class="ui.body" />
+              <Text :if="!cart.pending" :text="copy.t('carts_screen.subtotal_prefix') + ' ' + nativeMoney(cart.subtotalCents, nativeCurrencySymbol(cart.currency), copy.locale)" :class="ui.body" />
               <Text :show="cart.lineSummary" :text="cart.lineSummary" :class="ui.caption" numberOfLines="1" />
-              <Text :show="deliveryLabel()" :text="copy.t('carts_screen.deliver_to') + ' ' + deliveryLabel()" :class="ui.caption" />
-              <Text :show="cart.statusNote" :text="cart.statusNote" :class="ui.caption" />
+              <Text :show="!cart.pending && cart.statusNote" :text="cart.statusNote" :class="ui.caption" />
             </View>
-            <Pressable class="items-center justify-center h-9 w-9 bg-surface-raised rounded-full" :accessibilityLabel="copy.t('carts_screen.remove_cart')" @click="removeCart(cart.slug)">
+            <Pressable :if="cart.removable && !changing()" :testID="'native-cart-remove-' + cart.slug" class="items-center justify-center h-11 w-11 bg-surface-raised rounded-full" :accessibilityLabel="copy.t('carts_screen.remove_cart')" @click="removeCart(cart.slug)">
               <Icon symbol="trash" class="h-4 w-4 text-fg-muted" />
             </Pressable>
           </View>
 
-          <Button :class="ui.action" :title="copy.t('carts_screen.view_cart')" :testID="'native-cart-view-' + cart.slug" @click="craft.navigation.open('/checkout/' + encodeURIComponent(cart.slug))" />
-          <Pressable :class="ui.secondary" :testID="'native-cart-store-' + cart.slug" @click="craft.navigation.open('/places/' + encodeURIComponent(cart.slug))">
+          <Button :class="ui.action" :title="cart.pending ? copy.t('native.checkout.check_order') : copy.t('carts_screen.view_cart')" :testID="'native-cart-view-' + cart.slug" @click="craft.navigation.open('/checkout/' + encodeURIComponent(cart.slug))" />
+          <Pressable :if="!cart.pending" :class="ui.secondary" :testID="'native-cart-store-' + cart.slug" @click="craft.navigation.open('/places/' + encodeURIComponent(cart.slug))">
             <Text :class="ui.secondaryText" :text="copy.t('carts_screen.view_store')" />
           </Pressable>
         </View>

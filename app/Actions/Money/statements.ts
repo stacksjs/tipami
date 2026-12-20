@@ -22,6 +22,7 @@ export interface Balance extends Party {
 }
 
 export interface StatementLine {
+  id: number
   orderId: number
   orderType: string | null
   kind: string
@@ -168,6 +169,7 @@ export async function statementFor(
       byKind,
       ...(partyType === 'courier' && partyId > 0 ? { courierTransfer: await courierTransferSummary(partyId, selected, { reviewDetail: options.operator === true }) } : {}),
       lines: rows.slice(0, statementPageSize).map(row => ({
+        id: row.id,
         orderId: row.order_id ?? 0,
         orderType: row.order_type,
         kind: row.kind,
