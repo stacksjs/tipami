@@ -808,21 +808,3 @@ export async function settleOrderPaymentEvent(
     await publishTrackingChange(order.id)
   return reconciled
 }
-
-/** What a customer's order shows about its payment. */
-export async function paymentFor(orderId: number): Promise<{ status: string, amountCents: number, provider: string } | null> {
-  const row = await db.selectFrom('payments')
-    .where('order_id', '=', Number(orderId))
-    .orderBy('id', 'desc')
-    .selectAll()
-    .executeTakeFirst() as Record<string, unknown> | undefined
-
-  if (!row)
-    return null
-
-  return {
-    status: String(row.status),
-    amountCents: Number(row.amount ?? 0),
-    provider: String(row.payment_provider ?? ''),
-  }
-}
