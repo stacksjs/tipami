@@ -419,18 +419,50 @@ function readMarketplace(path: string) {
   }
 }
 
-test.each(['mobile', 'desktop'])('%s native build triggers cover shared buyer libraries on main and pull requests', async (target) => {
-  const yaml = await Bun.file(`.github/workflows/${target}-build.yml`).text()
+const sharedBuyerLibraries = ['order-support', 'order-progress', 'order-payment', 'order-offers', 'order-time', 'commerce-extensions', 'native-checkout', 'native-payment-return', 'rescue-reservation']
+  .map(name => `resources/lib/${name}.ts`)
+
+test('desktop build triggers cover shared buyer libraries on main and pull requests', async () => {
+  const yaml = await Bun.file('.github/workflows/desktop-build.yml').text()
   const workflow = Bun.YAML.parse(yaml) as { on: Record<'push' | 'pull_request', { branches: string[], paths: string[] }> }
   for (const event of ['push', 'pull_request'] as const) {
     const trigger = workflow.on[event]
     expect(trigger.branches).toContain('main')
     const patterns = trigger.paths.map(path => new Bun.Glob(path))
-    for (const name of ['order-support', 'order-progress', 'order-payment', 'order-offers', 'order-time', 'commerce-extensions', 'native-checkout', 'native-payment-return', 'rescue-reservation']) {
-      const file = `resources/lib/${name}.ts`
-      expect(patterns.some(pattern => pattern.match(file)), `${target} ${event} should include ${file}`).toBe(true)
-    }
+    for (const file of sharedBuyerLibraries)
+      expect(patterns.some(pattern => pattern.match(file)), `desktop ${event} should include ${file}`).toBe(true)
   }
+})
+
+test('mobile builds run for every change the apps and their journeys depend on', async () => {
+  const workflow = Bun.YAML.parse(await Bun.file('.github/workflows/mobile-build.yml').text()) as {
+    on: Record<'push' | 'pull_request', { branches: string[], paths?: string[] }>
+    jobs: Record<string, { needs?: string | string[], if?: string, steps?: Array<{ uses?: string, with?: Record<string, string> }> }>
+  }
+  // One list, read by the `changes` job, rather than one per event.
+  for (const event of ['push', 'pull_request'] as const) {
+    expect(workflow.on[event].branches).toContain('main')
+    expect(workflow.on[event].paths).toBeUndefined()
+  }
+  const filter = workflow.jobs.changes?.steps?.find(step => step.uses?.startsWith('dorny/paths-filter@'))
+  expect(filter?.with?.filters).toBe('.github/mobile-paths.yml')
+  for (const job of ['ios', 'android'])
+    expect(workflow.jobs[job]?.if).toStartWith(`needs.changes.outputs.native == 'true'`)
+
+  const { native } = Bun.YAML.parse(await Bun.file('.github/mobile-paths.yml').text()) as { native: string[] }
+  const patterns = native.map(path => new Bun.Glob(path))
+  const covered = (file: string) => patterns.some(pattern => pattern.match(file))
+  const imported = [...new Bun.Glob('resources/{functions,lib}/**/*.ts').scanSync('.')]
+  const sources = [
+    ...sharedBuyerLibraries,
+    ...imported,
+    ...[...new Bun.Glob('resources/native/**/*').scanSync('.')],
+    ...[...new Bun.Glob('app/Actions/**/*.ts').scanSync('.')],
+    'routes/api.ts',
+    '.github/workflows/mobile-build.yml',
+    '.github/mobile-paths.yml',
+  ]
+  expect(sources.filter(file => !covered(file))).toEqual([])
 })
 
 test('every store release build talks to and links the production host', async () => {

@@ -1,110 +1,12 @@
 name: Mobile builds
 
 on:
+  # Every push and pull request to main starts this workflow; the `changes`
+  # job decides from .github/mobile-paths.yml whether the builds run.
   push:
     branches: [main]
-    paths:
-      - .github/workflows/mobile-build.yml
-      - .bun-version
-      - buddy
-      - bun.lock
-      - package.json
-      - config/css.ts
-      - config/deps.ts
-      - config/desktop.ts
-      - config/mobile.ts
-      - config/site.ts
-      - locales/*.yml
-      - app/Actions/Business/**
-      - app/Actions/Courier/**
-      - app/Actions/Customer/**
-      - app/Actions/Delivery/**
-      - app/Actions/Order/**
-      - app/Actions/Payment/**
-      - app/Actions/Social/**
-      - app/Commands/Seed.ts
-      - database/data/**
-      - database/migrations/**
-      - public/images/logos/**
-      - public/offline/**
-      - resources/components/ActiveOrderBanner.stx
-      - resources/components/BuyerOrderPayment.stx
-      - resources/components/CourierConsole.stx
-      - resources/components/EmptyStateCard.stx
-      - resources/components/LoadingScreen.stx
-      - resources/components/SocialAuthButton.stx
-      - resources/components/SocialProofPill.stx
-      - resources/functions/cart.ts
-      - resources/functions/courier-tracking.ts
-      - resources/functions/courier-recording.ts
-      - resources/functions/session.ts
-      - resources/functions/native-*.ts
-      - resources/lib/commerce-extensions.ts
-      - resources/lib/native-*.ts
-      - resources/lib/order-*.ts
-      - resources/lib/rescue-reservation.ts
-      - resources/mobile-app.ts
-      - resources/native/**
-      - resources/views/payment/native.stx
-      - routes/api.ts
-      - routes/platform-extensions.ts
-      - tests/acceptance/android-*.ts
-      - tests/acceptance/ios-*.ts
-      - tests/acceptance/group-order-fixture.ts
-      - tests/acceptance/native-tracking.ts
-      - tests/acceptance/offline-catalog.ts
   pull_request:
     branches: [main]
-    paths:
-      - .github/workflows/mobile-build.yml
-      - .bun-version
-      - buddy
-      - bun.lock
-      - package.json
-      - config/css.ts
-      - config/deps.ts
-      - config/desktop.ts
-      - config/mobile.ts
-      - config/site.ts
-      - locales/*.yml
-      - app/Actions/Business/**
-      - app/Actions/Courier/**
-      - app/Actions/Customer/**
-      - app/Actions/Delivery/**
-      - app/Actions/Order/**
-      - app/Actions/Payment/**
-      - app/Actions/Social/**
-      - app/Commands/Seed.ts
-      - database/data/**
-      - database/migrations/**
-      - public/images/logos/**
-      - public/offline/**
-      - resources/components/ActiveOrderBanner.stx
-      - resources/components/BuyerOrderPayment.stx
-      - resources/components/CourierConsole.stx
-      - resources/components/EmptyStateCard.stx
-      - resources/components/LoadingScreen.stx
-      - resources/components/SocialAuthButton.stx
-      - resources/components/SocialProofPill.stx
-      - resources/functions/cart.ts
-      - resources/functions/courier-tracking.ts
-      - resources/functions/courier-recording.ts
-      - resources/functions/session.ts
-      - resources/functions/native-*.ts
-      - resources/lib/commerce-extensions.ts
-      - resources/lib/native-*.ts
-      - resources/lib/order-*.ts
-      - resources/lib/rescue-reservation.ts
-      - resources/mobile-app.ts
-      - resources/native/**
-      - resources/views/payment/native.stx
-      - routes/api.ts
-      - routes/platform-extensions.ts
-      - tests/acceptance/android-*.ts
-      - tests/acceptance/ios-*.ts
-      - tests/acceptance/group-order-fixture.ts
-      - tests/acceptance/native-tracking.ts
-      - tests/acceptance/offline-catalog.ts
   workflow_dispatch:
     inputs:
       hosted_android_payment:
@@ -139,8 +41,30 @@ env:
   APP_URL: https://tipami.org
 
 jobs:
+  changes:
+    name: Decide whether the native builds run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      # A manual run always builds.
+      native: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.native == 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          sparse-checkout: .github
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          filters: .github/mobile-paths.yml
+
   ios:
-    if: github.event_name != 'workflow_dispatch' || !inputs.hosted_android_payment
+    needs: changes
+    if: needs.changes.outputs.native == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.hosted_android_payment)
     name: Build the iOS simulator app
     runs-on: macos-15
     timeout-minutes: 35
@@ -290,6 +214,8 @@ jobs:
           retention-days: 7
 
   android:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     name: Build the Android APKs
     runs-on: ubuntu-latest
     timeout-minutes: 35

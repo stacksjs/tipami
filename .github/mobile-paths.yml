@@ -1,0 +1,43 @@
+# What the iOS and Android builds and their device journeys depend on. The
+# `changes` job in workflows/mobile-build.yml reads this with
+# dorny/paths-filter, and the builds run only when a push or pull request
+# touches one of these paths. It is the one list: GitHub's own `on.paths`
+# would need it twice, once for push and once for pull_request.
+#
+# Whole directories where the native screens reach in through imports:
+# resources/native/ imports functions and libs, which import more of each, so
+# naming files one by one is how app/Actions/Account and most of
+# resources/functions went missing before.
+native:
+  - .github/mobile-paths.yml
+  - .github/workflows/mobile-build.yml
+  - .bun-version
+  - buddy
+  - bun.lock
+  - package.json
+  - config/css.ts
+  - config/deps.ts
+  - config/desktop.ts
+  - config/mobile.ts
+  - config/site.ts
+  - locales/*.yml
+  # The API the apps call, and the demo data the journeys seed.
+  - app/**
+  - routes/**
+  - database/data/**
+  - database/migrations/**
+  - public/images/logos/**
+  - public/offline/**
+  - resources/components/**
+  - resources/functions/**
+  - resources/lib/**
+  - resources/mobile-app.ts
+  - resources/native/**
+  - resources/views/payment/native.stx
+  - scripts/acceptance-stack.sh
+  - scripts/build-mobile-assets.ts
+  - tests/acceptance/android-*.ts
+  - tests/acceptance/ios-*.ts
+  - tests/acceptance/group-order-fixture.ts
+  - tests/acceptance/native-tracking.ts
+  - tests/acceptance/offline-catalog.ts
