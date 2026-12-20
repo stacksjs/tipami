@@ -3001,6 +3001,7 @@ story:
   onboarding_skip: "Erstmal überspringen"
   place_featured_lists: "In kuratierten Listen enthalten"
   place_recent_checkins: "Aktuelle Check-ins"
+  place_social_failed: "Check-ins und Listen für diesen Ort konnten nicht geladen werden."
   place_matches_diet: "Passt zu {tag}"
   place_allergen_warn: "Enthält {allergen} (Ausschlussliste)"
   place_gallery_open: "Fotogalerie öffnen"
@@ -3069,6 +3070,7 @@ tipami_features:
   stamp_filled: "Stempel {n}, gesammelt"
   stamp_empty: "Stempel {n}, noch offen"
   stamps_redeem_failed: "Noch nicht einlösbar."
+  stamps_load_failed: "Deine Stempel konnten nicht geladen werden."
   stamps_preset_50: "Vorlage: 5 Bestellungen -> 50% Rabatt"
   stamps_sign_in: "Melde dich an, um bei jeder Bestellung automatisch Stempel zu sammeln."
   story_kicker: "Restaurant-Geschichte"
@@ -3315,6 +3317,10 @@ dine_out:
   see_all_dine_out: Alle Restaurants vor Ort ansehen
   cancel_reservation: Stornieren
   upcoming_reservations: Anstehende Reservierungen
+  load_failed: "Orte mit Tischreservierung konnten nicht geladen werden."
+  empty: "Hier nimmt noch kein Ort Tischreservierungen an."
+  empty_filtered: "Mit dieser Küche nimmt hier noch kein Ort Reservierungen an."
+  all_cuisines: "Alle Küchen zeigen"
 
 pickup_map:
   spots_near_you: Abholorte in deiner Nähe

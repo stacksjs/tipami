@@ -37,6 +37,7 @@ const cuisineFilter = state('')
 const places = state<MostBookedPlaceView[]>([])
 const regionCuisines = state<string[]>([])
 const loading = state(true)
+const failed = state(false)
 const passDismissed = state(false)
 const partyOpen = state(false)
 let dineOutController: AbortController | null = null
@@ -72,6 +73,7 @@ async function load(): Promise<void> {
     const res = await apiGet(`/api/discover/dine-out?${params.join('&')}`, 'no-store', controller.signal)
     if (controller.signal.aborted)
       return
+    failed.set(!res.ok)
     if (res.ok) {
       const body = await res.json().catch(() => ({}))
       if (controller.signal.aborted)
@@ -89,7 +91,10 @@ async function load(): Promise<void> {
       }
     }
   }
-  catch {}
+  catch {
+    if (!controller.signal.aborted)
+      failed.set(true)
+  }
   finally {
     if (dineOutController === controller)
       loading.set(false)
@@ -108,6 +113,14 @@ function setSort(next: 'booked' | 'rating' | 'distance'): void {
 
 function setCuisine(next: string): void {
   cuisineFilter.set(next)
+  void load()
+}
+
+/* Lunch or dinner narrows what the server returns, so it asks again. */
+function setTime(next: 'anytime' | 'lunch' | 'dinner'): void {
+  if (timeChoice() === next)
+    return
+  timeChoice.set(next)
   void load()
 }
 
@@ -168,9 +181,9 @@ void load()
           <button type="button" class="flex-1 py-1.5 font-semibold text-[12.5px] rounded-full" :class="dayChoice() === 'tomorrow' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="dayChoice.set('tomorrow')">{{ t('checkout.tomorrow') }}</button>
         </div>
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :class="timeChoice() === 'anytime' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="timeChoice.set('anytime')">{{ t('dine_out.anytime') }}</button>
-          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :class="timeChoice() === 'lunch' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="timeChoice.set('lunch')">{{ t('dine_out.lunch') }}</button>
-          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :class="timeChoice() === 'dinner' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="timeChoice.set('dinner')">{{ t('dine_out.dinner') }}</button>
+          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :class="timeChoice() === 'anytime' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="setTime('anytime')">{{ t('dine_out.anytime') }}</button>
+          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :class="timeChoice() === 'lunch' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="setTime('lunch')">{{ t('dine_out.lunch') }}</button>
+          <button type="button" class="px-3 py-1 font-medium text-[12px] rounded-full" :class="timeChoice() === 'dinner' ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'" @click="setTime('dinner')">{{ t('dine_out.dinner') }}</button>
         </div>
         <button type="button" class="justify-center !min-h-9 w-full !text-[13px] storefront-cta" @click="partyOpen.set(false)">{{ t('common.done') }}</button>
       </div>
@@ -217,7 +230,18 @@ void load()
         <div class="h-44 rounded-2xl skeleton"></div>
       </div>
 
-      <div :if="!loading() && places().length > 0" x-cloak class="most-booked-grid">
+      <div :if="!loading() && failed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center justify-between px-4 py-3 text-[14px] rounded-2xl web-bg-paper-raised web-bordered-panel">
+        <span>{{ t('dine_out.load_failed') }}</span>
+        <button type="button" class="!min-h-11 font-semibold text-[13px] pill" @click="load()">{{ t('common.retry') }}</button>
+      </div>
+
+      <div :if="!loading() && !failed() && places().length === 0" x-cloak class="flex flex-wrap gap-3 items-center justify-between px-4 py-3 text-[14px] rounded-2xl web-text-ink-soft web-bg-paper-raised web-bordered-panel">
+        <span :if="cuisineFilter()">{{ t('dine_out.empty_filtered') }}</span>
+        <span :if="!cuisineFilter()">{{ t('dine_out.empty') }}</span>
+        <button :if="cuisineFilter()" type="button" class="!min-h-11 font-semibold text-[13px] pill" @click="setCuisine('')">{{ t('dine_out.all_cuisines') }}</button>
+      </div>
+
+      <div :if="!loading() && !failed() && places().length > 0" x-cloak class="most-booked-grid">
         <a
           :for="place in places()"
           :key="place.slug"

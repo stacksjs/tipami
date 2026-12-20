@@ -22,6 +22,8 @@ const slots = Array.from({ length: Math.min(10, targetStamps) }, (_, idx) => idx
 const stampFilledTemplate = t('tipami_features.stamp_filled', { n: '{n}' })
 const stampEmptyTemplate = t('tipami_features.stamp_empty', { n: '{n}' })
 const redeemFailedMsg = t('tipami_features.stamps_redeem_failed')
+const loadFailedText = t('tipami_features.stamps_load_failed')
+const retryLabel = t('common.retry')
 
 defineClientPayload({ slug, targetStamps, currency, redeemedMsg, stampFilledTemplate, stampEmptyTemplate, redeemFailedMsg })
 </script>
@@ -47,10 +49,21 @@ const stamps = state(0)
 const readyToRedeem = state(false)
 const redeeming = state(false)
 const statusMsg = state('')
+const loadFailed = state(false)
+const loadingCard = state(false)
 
+/*
+ * A signed-out visitor gets 401 and simply has no stamps yet. A server or
+ * network failure is different: showing 0 of 5 would tell a regular their
+ * stamps are gone, so it says the card could not be read and offers a retry.
+ */
 async function loadCard() {
+  if (loadingCard())
+    return
+  loadingCard.set(true)
   try {
     const res = await apiGet(`/api/loyalty?currency=${encodeURIComponent(stampCurrency)}`)
+    loadFailed.set(res.status >= 500)
     if (!res.ok)
       return
     const body = await res.json().catch(() => ({}))
@@ -61,7 +74,12 @@ async function loadCard() {
       readyToRedeem.set(Boolean(mine.readyToRedeem))
     }
   }
-  catch {}
+  catch {
+    loadFailed.set(true)
+  }
+  finally {
+    loadingCard.set(false)
+  }
 }
 
 async function redeem() {
@@ -103,10 +121,15 @@ void loadCard()
         </span>
         <p class="stamp-card-reward">{{ rewardText }}</p>
       </div>
-      <span class="stamp-card-counter">{{ stamps() }} / {{ target }}</span>
+      <span :if="!loadFailed()" class="stamp-card-counter">{{ stamps() }} / {{ target }}</span>
     </div>
 
-    <div class="stamp-card-dots" role="list" aria-label="{{ titleText }}">
+    <div :if="loadFailed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center justify-between mt-3 text-[14px]">
+      <span>{{ loadFailedText }}</span>
+      <button type="button" class="storefront-cta-small" :disabled="loadingCard()" @click="loadCard()">{{ retryLabel }}</button>
+    </div>
+
+    <div :if="!loadFailed()" class="stamp-card-dots" role="list" aria-label="{{ titleText }}">
       @foreach (slots as n)
         <span
           class="stamp-dot"
@@ -121,7 +144,7 @@ void loadCard()
     </div>
 
     <div class="stamp-card-foot">
-      <p :if="!readyToRedeem() && !statusMsg()" class="stamp-card-hint">{{ signInHint }}</p>
+      <p :if="!readyToRedeem() && !statusMsg() && !loadFailed()" class="stamp-card-hint">{{ signInHint }}</p>
       <p :if="statusMsg()" x-cloak class="stamp-card-ok">{{ statusMsg() }}</p>
       <button
         :if="readyToRedeem()"

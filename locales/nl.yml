@@ -3001,6 +3001,7 @@ story:
   onboarding_skip: "Nu overslaan"
   place_featured_lists: "Opgenomen in samengestelde lijsten"
   place_recent_checkins: "Recente check-ins"
+  place_social_failed: "Check-ins en lijsten voor deze plek konden niet worden geladen."
   place_matches_diet: "Past bij {tag}"
   place_allergen_warn: "Bevat {allergen} (vermijdlijst)"
   place_gallery_open: "Fotogalerij openen"
@@ -3069,6 +3070,7 @@ tipami_features:
   stamp_filled: "Stempel {n}, verzameld"
   stamp_empty: "Stempel {n}, nog niet verzameld"
   stamps_redeem_failed: "Nog niet in te wisselen."
+  stamps_load_failed: "Je stempels konden niet worden geladen."
   stamps_preset_50: "Gebruik sjabloon: 5 bestellingen -> 50% korting"
   stamps_sign_in: "Log in om bij elke bestelling automatisch stempels te sparen."
   story_kicker: "Ons verhaal"
@@ -3315,6 +3317,10 @@ dine_out:
   see_all_dine_out: Alle restaurants bekijken
   cancel_reservation: Annuleren
   upcoming_reservations: Aankomende reserveringen
+  load_failed: "Plekken die reserveringen aannemen konden niet worden geladen."
+  empty: "Hier neemt nog geen plek tafelreserveringen aan."
+  empty_filtered: "Met deze keuken neemt hier nog geen plek reserveringen aan."
+  all_cuisines: "Alle keukens tonen"
 
 pickup_map:
   spots_near_you: Afhaalplekken in de buurt

@@ -3004,6 +3004,7 @@ story:
   onboarding_skip: "Skip for now"
   place_featured_lists: "Featured in curated lists"
   place_recent_checkins: "Recent check-ins"
+  place_social_failed: "Could not load check-ins and lists for this place."
   place_matches_diet: "Matches {tag}"
   place_allergen_warn: "Contains {allergen} (avoid list)"
   place_gallery_open: "Open photo gallery"
@@ -3072,6 +3073,7 @@ tipami_features:
   stamp_filled: "Stamp {n}, collected"
   stamp_empty: "Stamp {n}, not collected yet"
   stamps_redeem_failed: "Could not redeem yet."
+  stamps_load_failed: "Could not load your stamps."
   stamps_preset_50: "Use 5 orders -> 50% off preset"
   stamps_sign_in: "Sign in to collect stamps automatically on every order."
   story_kicker: "Kitchen story"
@@ -3318,6 +3320,10 @@ dine_out:
   see_all_dine_out: See all dine out restaurants
   cancel_reservation: Cancel
   upcoming_reservations: Upcoming reservations
+  load_failed: "Could not load places that take bookings."
+  empty: "No places here take table bookings yet."
+  empty_filtered: "No places with this cuisine take bookings here yet."
+  all_cuisines: "Show all cuisines"
 
 pickup_map:
   spots_near_you: Pickup spots near you
