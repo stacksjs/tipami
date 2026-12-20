@@ -1,0 +1,544 @@
+import { db } from '@stacksjs/database/runtime'
+import { response } from '@stacksjs/router'
+import { toSvg } from 'ts-qr-codes'
+import { menuAvailabilityEditor, saveMenuAvailability } from './menu-availability'
+import { requestDineRefund, restaurantDinePayments } from '../Dine/refunds'
+import { tableCodesFor } from '../Dine/tables'
+import { addManagedTable, bulkAddManagedTables, changeManagedTable, managedTables, saveManagedTableLayout } from '../Dine/manage-tables'
+import { closeEmptyMerchantTab, merchantTabs } from '../Dine/merchant-tabs'
+import { updateHours } from './hours'
+import { addManagedPromo, managedPromos, updateManagedPromo } from './promos'
+import { createCsaPlan, updateCsaPlan } from '../Csa/manage-plans'
+import { manageView, updateFulfilment, updateItem, updateKitchenProfile } from './manage'
+import { archiveMenuItem, menuItemEditor, saveMenuItem } from './menu-item'
+import { readMenuOptions, saveMenuOptions } from './menu-options'
+import { canActOnBusiness } from '../Account/access'
+import { mayActOn } from '../Account/demo-scope'
+import { t } from '../Locale/translate'
+import { storefrontOrigin } from '../Request/context'
+import { merchantConnectAccess, merchantConnectStatus, startMerchantConnect } from '../Payment/merchant-connect'
+import { seasonFor } from '../Csa/membership'
+import { reviewPathFor } from '../Review/link'
+import { viewerOf } from '../Request/identity'
+import { demoRefusal, refuse } from '../Request/replies'
+import type { RouteRequest } from '../Request/route-request'
+
+/**
+ * The merchant's own edits.
+ *
+ * There are no merchant accounts here, so the business is named in the path
+ * rather than resolved from a session. That is the demo's honest limitation,
+ * not a design: every action already takes the business first, so a real
+ * deployment swaps the source of that argument and nothing else.
+ */
+/**
+ * `GET /api/manage/{slug}/shares` - a farm's own view of its season.
+ *
+ * Behind `shares.manage`, which only a farm holds. Until this existed that
+ * permission opened nothing: the shares feature had a customer side and no
+ * operator side, so the one kind of business here that sells a subscription
+ * could not see the subscriptions.
+ */
+/**
+ * `GET /api/manage/{slug}/codes` - a business's table codes.
+ *
+ * Behind `business.codes` and the team that owns the business. The printable
+ * sheet used to carry these in the page itself, which made every restaurant's
+ * codes readable by anyone who guessed the URL - and a table code is what
+ * opens a tab at that table.
+ *
+ * The QR is still an SVG rendered here rather than in the browser: it prints
+ * at any size without going soft and gives a phone camera a real vector. Only
+ * the delivery changed.
+ */
+export async function getManageCodes(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+
+  if (!await canActOnBusiness(viewer, slug, 'business.codes'))
+    return refuse(viewer)
+
+  /*
+   * The site's origin, not this API's.
+   *
+   * A diner scans one of these at the table and has to land on the site.
+   * Taking the origin off the incoming request gave them the API's own port,
+   * which is a QR code pointing at a JSON endpoint.
+   */
+  const codes = await tableCodesFor(slug, storefrontOrigin())
+
+  if (!codes)
+    return response.json({ message: 'No such business.' }, 404)
+
+  return Response.json({ data: codes }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function getManageTables(request: RouteRequest<'/manage/{slug}/tables'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const data = await managedTables(slug)
+  return data
+    ? Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
+    : response.json({ code: 'missing', message: t('table_management.missing') }, 404)
+}
+
+/**
+ * A restaurant's promo codes: `GET` lists them, `POST` writes a new one, and
+ * `POST .../{id}` switches one on or off, or lists it at checkout.
+ */
+export async function getManagePromos(request: RouteRequest<'/manage/{slug}/promos'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const data = await managedPromos(slug)
+  return data
+    ? Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
+    : response.json({ message: t('promos.missing_business') }, 404)
+}
+
+export async function postManagePromos(request: RouteRequest<'/manage/{slug}/promos'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const result = await addManagedPromo(slug, await request.all())
+  return result.ok ? response.json({ data: result.data }, 201) : response.json({ message: result.reason }, result.status)
+}
+
+export async function postManagePromo(request: RouteRequest<'/manage/{slug}/promos/{id}'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const result = await updateManagedPromo(slug, Number(request.getParam('id')), await request.all())
+  return result.ok ? response.json({ data: result.data }) : response.json({ message: result.reason }, result.status)
+}
+
+const merchantConnectHeaders = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' }
+
+export async function getManageStripeConnect(request: RouteRequest<'/manage/{slug}/stripe-connect'>) {
+  const viewer = await viewerOf(request)
+  const merchant = await merchantConnectAccess(viewer, String(request.getParam('slug') ?? ''))
+  if (!merchant)
+    return refuse(viewer)
+  // Operations reads any place's payout account; the public demo operator only the demo's.
+  if (!merchant.canOnboard && !await mayActOn(viewer, { business: merchant.id }))
+    return demoRefusal()
+
+  return Response.json({ data: await merchantConnectStatus(merchant) }, { headers: merchantConnectHeaders })
+}
+
+export async function postManageStripeConnectOnboarding(request: RouteRequest<'/manage/{slug}/stripe-connect/onboarding'>) {
+  const viewer = await viewerOf(request)
+  const merchant = await merchantConnectAccess(viewer, String(request.getParam('slug') ?? ''))
+  if (!merchant?.canOnboard)
+    return refuse(viewer)
+
+  const body = await request.all()
+  const result = await startMerchantConnect(merchant, body?.resume === true)
+  if (result.data)
+    return Response.json(result, { headers: merchantConnectHeaders })
+  if (result.reason === 'forbidden')
+    return refuse(viewer)
+
+  const status = result.reason === 'missing' ? 404 : result.reason === 'unavailable' ? 502 : 409
+  return Response.json({ code: result.reason, message: t(`merchant_connect.${result.reason}`) }, {
+    status, headers: merchantConnectHeaders,
+  })
+}
+
+function tableManagementReply(result: { data?: Record<string, unknown>, reason?: string }, success: 200 | 201 = 200) {
+  if (!result.reason)
+    return response.json(result, success)
+
+  const reason = result.reason
+  const status = reason === 'missing' ? 404 : reason === 'invalid' ? 422 : 409
+  return response.json({ code: reason, message: t(`table_management.${reason}`) }, status)
+}
+
+export async function postManageTables(request: RouteRequest<'/manage/{slug}/tables'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  return tableManagementReply(await addManagedTable(slug, await request.all()), 201)
+}
+
+export async function postManageTablesBulk(request: RouteRequest<'/manage/{slug}/tables/bulk'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  return tableManagementReply(await bulkAddManagedTables(slug, await request.all()), 201)
+}
+
+export async function postManageTablesLayout(request: RouteRequest<'/manage/{slug}/tables/layout'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  return tableManagementReply(await saveManagedTableLayout(slug, await request.all()))
+}
+
+export async function postManageTable(request: RouteRequest<'/manage/{slug}/tables/{id}'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  return tableManagementReply(await changeManagedTable(slug, Number(request.getParam('id')), await request.all()))
+}
+
+export async function getManageReviewCode(request: RouteRequest<'/manage/{slug}/review-code'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const business = await db.selectFrom('businesses').where('slug', '=', slug)
+    .where('is_partner', '=', 1).where('deleted_at', 'is', null).select('name').executeTakeFirst()
+  if (!business)
+    return response.json({ message: t('review_code.missing') }, 404)
+
+  const url = new URL(reviewPathFor(slug), storefrontOrigin()).href
+  const svg = toSvg(url, { size: 224, margin: 4 })
+  return Response.json({ data: { name: business.name, url, svg } }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function getManageShares(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+
+  if (!await canActOnBusiness(viewer, slug, 'shares.manage'))
+    return refuse(viewer)
+
+  const season = await seasonFor(slug)
+
+  if (!season)
+    return response.json({ message: 'No such business.' }, 404)
+
+  return Response.json({ data: season }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function postManageSharesPlans(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+
+  if (!await canActOnBusiness(viewer, slug, 'shares.manage'))
+    return refuse(viewer)
+
+  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
+  const result = await createCsaPlan(slug, {
+    name: body?.name,
+    description: body?.description,
+    feeds: body?.feeds,
+    priceCents: body?.priceCents,
+    cadence: body?.cadence,
+    dayOfWeek: body?.dayOfWeek,
+    offersDelivery: Boolean(body?.offersDelivery),
+    isActive: body?.isActive === undefined ? true : Boolean(body.isActive),
+  })
+
+  if (!result.ok)
+    return response.json({ message: result.reason }, 422)
+
+  return Response.json({ data: result.season, id: result.id }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function postManageSharesPlan(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+
+  if (!await canActOnBusiness(viewer, slug, 'shares.manage'))
+    return refuse(viewer)
+
+  const id = Number(request?.getParam?.('id'))
+  if (!Number.isInteger(id) || id < 1)
+    return response.json({ message: 'Invalid share plan id.' }, 422)
+
+  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
+  const result = await updateCsaPlan(slug, id, {
+    name: body?.name,
+    description: body?.description,
+    feeds: body?.feeds,
+    priceCents: body?.priceCents === undefined ? undefined : Number(body.priceCents),
+    cadence: body?.cadence,
+    dayOfWeek: body?.dayOfWeek === undefined ? undefined : Number(body.dayOfWeek),
+    offersDelivery: body?.offersDelivery === undefined ? undefined : Boolean(body.offersDelivery),
+    isActive: body?.isActive === undefined ? undefined : Boolean(body.isActive),
+  })
+
+  if (!result.ok)
+    return response.json({ message: result.reason }, 422)
+
+  return Response.json({ data: result.season }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function getManageDineTabs(request: RouteRequest<'/manage/{slug}/dine-tabs'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  return Response.json({ data: await merchantTabs(slug) }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function postManageDineTabClose(request: RouteRequest<'/manage/{slug}/dine-tabs/{id}/close'>) {
+  const slug = String(request.getParam('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  return await closeEmptyMerchantTab(slug, Number(request.getParam('id')))
+    ? response.json({ data: { closed: true } })
+    : response.json({ message: t('merchant_tabs.close_unavailable') }, 409)
+}
+
+export async function getManageDinePayments(request: RouteRequest<'/manage/{slug}/dine-payments'>) {
+  const viewer = await viewerOf(request)
+  const slug = String(request?.getParam?.('slug') ?? '')
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const tab = request.query?.tab
+  const tabId = tab === undefined ? undefined : Number(tab)
+  if (tabId !== undefined && (!Number.isSafeInteger(tabId) || tabId < 1))
+    return response.json({ message: t('dine_refunds.invalid_bill') }, 422)
+
+  return Response.json({ data: await restaurantDinePayments(slug, tabId) }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function postManageDinePaymentRefund(request: RouteRequest<'/manage/{slug}/dine-payments/{id}/refund'>) {
+  const viewer = await viewerOf(request)
+  const slug = String(request?.getParam?.('slug') ?? '')
+  if (!viewer || !await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const id = Number(request?.getParam?.('id'))
+  const state = Number.isSafeInteger(id) && id > 0 ? await requestDineRefund(slug, id, viewer.id) : null
+  if (!state)
+    return response.json({ message: t('dine_refunds.unavailable') }, 404)
+
+  return response.json({ data: { state } }, state === 'pending' ? 202 : 200)
+}
+
+export async function getManageView(request: any) {
+  const viewer = await viewerOf(request)
+
+  if (!await canActOnBusiness(viewer, String(request?.getParam?.('slug') ?? ''), 'business.manage'))
+    return refuse(viewer)
+
+  const view = await manageView(String(request?.getParam?.('slug') ?? ''))
+
+  if (!view)
+    return response.json({ message: 'No management view for that business.' }, 404)
+
+  return Response.json({ data: view }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function getManageMenuAvailability(request: RouteRequest<'/manage/{slug}/menu-availability'>) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const data = await menuAvailabilityEditor(slug)
+  return Response.json({ data }, { status: data ? 200 : 404, headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function postManageMenuAvailability(request: RouteRequest<'/manage/{slug}/menu-availability'>) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const result = await saveMenuAvailability(slug, await request.all() ?? {})
+  const headers = { 'Cache-Control': 'private, no-store' }
+  if ('reason' in result) {
+    const status = { missing: 404, conflict: 409, invalid: 422 }[result.reason]
+    return Response.json(result, { status, headers })
+  }
+
+  return Response.json({ data: result.target }, { headers })
+}
+
+export async function getManageItemEditor(request: RouteRequest<'/manage/{slug}/item-editor'>) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const id = request.query?.item === undefined ? undefined : Number(request.query.item)
+  if (id !== undefined && (!Number.isSafeInteger(id) || id < 1))
+    return response.json({ reason: 'missing' }, 404)
+
+  const data = await menuItemEditor(slug, id)
+  return data
+    ? Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
+    : response.json({ reason: 'missing' }, 404)
+}
+
+function menuItemMutation(result: Awaited<ReturnType<typeof saveMenuItem>>, successStatus: 200 | 201 = 200) {
+  if ('id' in result)
+    return response.json({ data: result }, successStatus)
+
+  const status = result.reason === 'missing' ? 404 : ['archived', 'conflict'].includes(result.reason) ? 409 : 422
+  return response.json(result, status)
+}
+
+export async function postManageItems(request: RouteRequest<'/manage/{slug}/items'>) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const body = await request.all()
+  return menuItemMutation(await saveMenuItem(slug, body, { requestId: body?.requestId }), 201)
+}
+
+export async function postManageItemDetails(request: RouteRequest<'/manage/{slug}/items/{id}/details'>) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const id = Number(request?.getParam?.('id'))
+  if (!Number.isSafeInteger(id) || id < 1)
+    return response.json({ reason: 'missing' }, 404)
+
+  return menuItemMutation(await saveMenuItem(slug, await request.all(), { id }))
+}
+
+export async function postManageItemArchive(request: RouteRequest<'/manage/{slug}/items/{id}/archive'>) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const id = Number(request?.getParam?.('id'))
+  if (!Number.isSafeInteger(id) || id < 1)
+    return response.json({ reason: 'missing' }, 404)
+
+  const body = await request.all()
+  return menuItemMutation(await archiveMenuItem(slug, id, body?.archived))
+}
+
+export async function getManageItemOptions(request: RouteRequest<'/manage/{slug}/items/{id}/options'>) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const data = await readMenuOptions(slug, Number(request?.getParam?.('id')))
+  return data
+    ? Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
+    : response.json({ reason: 'missing' }, 404)
+}
+
+export async function postManageItemOptions(request: RouteRequest<'/manage/{slug}/items/{id}/options'>) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const body = await request.all()
+  const result = await saveMenuOptions(slug, Number(request?.getParam?.('id')), body?.revision, body?.groups)
+  if ('reason' in result)
+    return response.json({ reason: result.reason }, result.reason === 'missing' ? 404 : result.reason === 'conflict' ? 409 : 422)
+  return response.json(result)
+}
+
+export async function postManageItem(request: any) {
+  const viewer = await viewerOf(request)
+
+  if (!await canActOnBusiness(viewer, String(request?.getParam?.('slug') ?? ''), 'business.manage'))
+    return refuse(viewer)
+
+  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
+
+  const result = await updateItem(
+    String(request?.getParam?.('slug') ?? ''),
+    Number(request?.getParam?.('id') ?? 0),
+    {
+      priceCents: body?.priceCents === undefined ? undefined : Number(body.priceCents),
+      description: body?.description === undefined ? undefined : String(body.description),
+      isAvailable: body?.isAvailable === undefined ? undefined : Boolean(body.isAvailable),
+      expectedPriceCents: body?.expectedPriceCents,
+    },
+  )
+
+  if (!result.ok) {
+    if (result.conflict)
+      return response.json({ code: 'menu_price_conflict', message: result.reason, data: { item: result.conflict } }, 409)
+    return response.json({ message: result.reason }, 422)
+  }
+
+  return response.json({ data: result })
+}
+
+export async function postManageHours(request: RouteRequest<'/manage/{slug}/hours'>) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const result = await updateHours(slug, await request.all() ?? {})
+  const headers = { 'Cache-Control': 'private, no-store' }
+  if ('reason' in result) {
+    const status = { missing: 404, conflict: 409, invalid: 422, overlap: 422 }[result.reason]
+    const reason = result.reason === 'missing' ? 'failed' : result.reason
+    return Response.json({ ...result, message: t(`manage.hours_${reason}`) }, { status, headers })
+  }
+
+  return Response.json({ data: { ok: true, day: result.day } }, { headers })
+}
+
+export async function postManageFulfilment(request: any) {
+  const viewer = await viewerOf(request)
+
+  if (!await canActOnBusiness(viewer, String(request?.getParam?.('slug') ?? ''), 'business.manage'))
+    return refuse(viewer)
+
+  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
+
+  const result = await updateFulfilment(String(request?.getParam?.('slug') ?? ''), {
+    delivery: body?.delivery === undefined ? undefined : Boolean(body.delivery),
+    pickup: body?.pickup === undefined ? undefined : Boolean(body.pickup),
+    dineIn: body?.dineIn === undefined ? undefined : Boolean(body.dineIn),
+    selfDelivery: typeof body?.selfDelivery === 'boolean' ? body.selfDelivery : undefined,
+  })
+
+  if (!result.ok)
+    return response.json({ message: result.reason, code: result.code }, 422)
+
+  return response.json({ data: { ok: true } })
+}
+
+export async function postManageProfile(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+
+  const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
+  const result = await updateKitchenProfile(slug, {
+    prepTimeMinutes: body?.prepTimeMinutes === undefined ? undefined : Number(body.prepTimeMinutes),
+    deliveryRadiusMeters: body?.deliveryRadiusMeters === undefined ? undefined : Number(body.deliveryRadiusMeters),
+  })
+
+  if (!result.ok)
+    return response.json({ message: result.reason }, 422)
+
+  return Response.json({ data: { ok: true, prepTimeMinutes: result.prepTimeMinutes, deliveryRadiusMeters: result.deliveryRadiusMeters } }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
