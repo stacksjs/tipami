@@ -7,13 +7,13 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
 
 # Every Screen
 
-35 of 42 screens, captured automatically across 5 viewports with @stacksjs/docs 0.75.883. Click any device frame to inspect at full resolution.
+34 of 41 screens, captured automatically across 5 viewports with @stacksjs/docs 0.75.883. Click any device frame to inspect at full resolution.
 
 <div class="bp-screens-gallery" data-bp-screens-gallery data-bp-view-mode="stage">
 
 <div class="bp-screens-summary">
-  <div class="bp-screens-stat"><span class="bp-screens-stat-value">35 / 42</span><span class="bp-screens-stat-label">Screens captured</span></div>
-  <div class="bp-screens-stat"><span class="bp-screens-stat-value">180</span><span class="bp-screens-stat-label">Total screenshots</span></div>
+  <div class="bp-screens-stat"><span class="bp-screens-stat-value">34 / 41</span><span class="bp-screens-stat-label">Screens captured</span></div>
+  <div class="bp-screens-stat"><span class="bp-screens-stat-value">175</span><span class="bp-screens-stat-label">Total screenshots</span></div>
   <div class="bp-screens-stat"><span class="bp-screens-stat-value">5</span><span class="bp-screens-stat-label">Viewports and devices</span></div>
   <div class="bp-screens-stat"><span class="bp-screens-stat-value">7</span><span class="bp-screens-stat-label">Roles</span></div>
 </div>
@@ -22,7 +22,7 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
   <div class="bp-screens-toolbar-top">
     <div class="bp-screens-search-wrap"><input type="search" class="bp-screens-search" data-bp-filter-search placeholder="Filter screens by title or route..." aria-label="Filter screens"></div>
     <div class="bp-screens-toolbar-right">
-      <span class="bp-screens-count" data-bp-screens-count>Showing 35 of 35 screens</span>
+      <span class="bp-screens-count" data-bp-screens-count>Showing 34 of 34 screens</span>
       <div class="bp-screens-view-modes" role="group" aria-label="Gallery layout">
         <button type="button" class="bp-screens-mode-btn is-active" data-bp-mode="stage">Stage</button>
         <button type="button" class="bp-screens-mode-btn" data-bp-mode="grid">Grid</button>
@@ -295,80 +295,6 @@ description: "Every Tipami view captured automatically across desktop, tablet, m
           <div class="bp-device-homebar" aria-hidden="true"></div>
         </div>
         <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Mobile (Dark)</span><span class="bp-device-caption-meta">390x844 · signed in as ops</span></figcaption>
-      </figure>
-    </div>
-  </div>
-</div>
-
-</section>
-
-<section class="bp-screen-group" data-bp-screen-group>
-
-## Attribution
-
-### Attribution
-
-<div class="bp-screen-showcase" data-screen-id="attribution" data-screen-title="Attribution" data-screen-route="/attribution">
-  <p>The Attribution screen, served at /attribution.</p>
-  <div class="bp-screen-meta">
-    <span class="bp-screen-route">Route <code>/attribution</code></span>
-    <div class="bp-screen-badges">
-      <span class="bp-screen-badge">guest</span>
-      <span class="bp-screen-badge">5 viewports</span>
-    </div>
-  </div>
-  <div class="bp-screen-profile-group" data-profile="guest">
-    <div class="bp-screen-profile-label"><span class="bp-screen-profile-dot" aria-hidden="true"></span>Signed in as guest</div>
-    <div class="bp-screen-tabs" role="tablist">
-      <button type="button" class="bp-screen-tab is-active" data-tab-viewport="desktop">Desktop</button>
-      <button type="button" class="bp-screen-tab" data-tab-viewport="tablet">Tablet</button>
-      <button type="button" class="bp-screen-tab" data-tab-viewport="mobile">Mobile</button>
-      <button type="button" class="bp-screen-tab" data-tab-viewport="desktop-dark">Desktop (Dark)</button>
-      <button type="button" class="bp-screen-tab" data-tab-viewport="mobile-dark">Mobile (Dark)</button>
-    </div>
-    <div class="bp-device-stage">
-      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop" data-viewport-label="Desktop (1440x900)" data-scheme="light" data-profile="guest" data-screen-title="Attribution" data-screen-route="/attribution" data-file-path="docs/public/screens/attribution/guest-desktop.png">
-        <div class="bp-device-shell">
-          <div class="bp-device-chrome" aria-hidden="true">
-            <span class="bp-device-dots"><span></span><span></span><span></span></span>
-            <span class="bp-device-url">/attribution</span>
-          </div>
-          <div class="bp-device-screen"><img src="/screens/attribution/guest-desktop.png" alt="Attribution, Desktop" width="1440" height="900" loading="lazy"></div>
-        </div>
-        <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Desktop</span><span class="bp-device-caption-meta">1440x900 · signed in as guest</span></figcaption>
-      </figure>
-      <figure class="bp-device-frame" data-device="tablet" data-viewport="tablet" data-viewport-label="Tablet (820x1180)" data-scheme="light" data-profile="guest" data-screen-title="Attribution" data-screen-route="/attribution" data-file-path="docs/public/screens/attribution/guest-tablet.png">
-        <div class="bp-device-shell">
-          <div class="bp-device-screen"><img src="/screens/attribution/guest-tablet.png" alt="Attribution, Tablet" width="820" height="1180" loading="lazy"></div>
-          <div class="bp-device-homebar" aria-hidden="true"></div>
-        </div>
-        <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Tablet</span><span class="bp-device-caption-meta">820x1180 · signed in as guest</span></figcaption>
-      </figure>
-      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile" data-viewport-label="Mobile (390x844)" data-scheme="light" data-profile="guest" data-screen-title="Attribution" data-screen-route="/attribution" data-file-path="docs/public/screens/attribution/guest-mobile.png">
-        <div class="bp-device-shell">
-          <div class="bp-device-notch" aria-hidden="true"></div>
-          <div class="bp-device-screen"><img src="/screens/attribution/guest-mobile.png" alt="Attribution, Mobile" width="390" height="844" loading="lazy"></div>
-          <div class="bp-device-homebar" aria-hidden="true"></div>
-        </div>
-        <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Mobile</span><span class="bp-device-caption-meta">390x844 · signed in as guest</span></figcaption>
-      </figure>
-      <figure class="bp-device-frame" data-device="desktop" data-viewport="desktop-dark" data-viewport-label="Desktop (Dark) (1440x900)" data-scheme="dark" data-profile="guest" data-screen-title="Attribution" data-screen-route="/attribution" data-file-path="docs/public/screens/attribution/guest-desktop-dark.png">
-        <div class="bp-device-shell">
-          <div class="bp-device-chrome" aria-hidden="true">
-            <span class="bp-device-dots"><span></span><span></span><span></span></span>
-            <span class="bp-device-url">/attribution</span>
-          </div>
-          <div class="bp-device-screen"><img src="/screens/attribution/guest-desktop-dark.png" alt="Attribution, Desktop (Dark)" width="1440" height="900" loading="lazy"></div>
-        </div>
-        <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Desktop (Dark)</span><span class="bp-device-caption-meta">1440x900 · signed in as guest</span></figcaption>
-      </figure>
-      <figure class="bp-device-frame" data-device="mobile" data-viewport="mobile-dark" data-viewport-label="Mobile (Dark) (390x844)" data-scheme="dark" data-profile="guest" data-screen-title="Attribution" data-screen-route="/attribution" data-file-path="docs/public/screens/attribution/guest-mobile-dark.png">
-        <div class="bp-device-shell">
-          <div class="bp-device-notch" aria-hidden="true"></div>
-          <div class="bp-device-screen"><img src="/screens/attribution/guest-mobile-dark.png" alt="Attribution, Mobile (Dark)" width="390" height="844" loading="lazy"></div>
-          <div class="bp-device-homebar" aria-hidden="true"></div>
-        </div>
-        <figcaption class="bp-device-caption"><span class="bp-device-caption-name">Mobile (Dark)</span><span class="bp-device-caption-meta">390x844 · signed in as guest</span></figcaption>
       </figure>
     </div>
   </div>
