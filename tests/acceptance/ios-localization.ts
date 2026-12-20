@@ -4,7 +4,7 @@ import type { AcceptanceLocale } from './android-checkout'
 import { strict as assert } from 'node:assert'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
 import { nativeMoney } from '../../resources/functions/native-api'
-import { orderDayLabel, orderSlotLabel } from '../../resources/lib/order-time'
+import { orderDayLabel, orderSlotLabel } from '../../app/Shared/order-time'
 import { acceptanceCopy, acceptanceLocales, buyerSchedule, dish, restaurant, slug } from './android-checkout'
 import { openIosDestination } from './ios-navigation'
 

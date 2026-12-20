@@ -21,9 +21,9 @@ import {
   applyModifierPreset,
   modifierGroupProgress,
   selectCrossSellGroups,
-} from '../lib/commerce-extensions'
-import { evaluateLineOffer, offerShowcasePrice, selectOffersForYou } from '../lib/order-offers'
-import { clockLabel, dayChip, orderDayLabel, orderSlotLabel, timeWindowLabel } from '../lib/order-time'
+} from '../../app/Shared/commerce-extensions'
+import { evaluateLineOffer, offerShowcasePrice, selectOffersForYou } from '../../app/Shared/order-offers'
+import { clockLabel, dayChip, orderDayLabel, orderSlotLabel, timeWindowLabel } from '../../app/Shared/order-time'
 import { uploadPhoto } from '../lib/order-photos'
 import { pageLocale, say } from './i18n'
 import { apiGet, money, send } from './session'

@@ -11,7 +11,7 @@
  * the server that renders this template does not know who that is.
  */
 import { currentLocale, t } from '../../../app/Actions/Locale/translate'
-import { localePrefixFor } from '../../lib/locale-path'
+import { localePrefixFor } from '../../../app/Shared/locale-path'
 
 const profileHandle = String(params.handle ?? '')
 

@@ -20,7 +20,7 @@ import { nativeLocalizedPath } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
 import { readTabSecret, saveTabSecret, tabSecretHeaders } from '../functions/native-tab'
 import { checkoutExtraFields, nativeCheckout, nativePaymentFor, nativePlacementFallback, nativeTableCode, NO_CHECKOUT_EXTRAS, openReceiptTracking, payNativeOrder, tipForPercent } from '../lib/native-checkout'
-import { clockLabel, orderDayLabel, orderSlotLabel, scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
+import { clockLabel, orderDayLabel, orderSlotLabel, scheduledTimeLabel, timeWindowLabel } from '../../app/Shared/order-time'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)

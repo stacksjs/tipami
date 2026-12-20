@@ -159,7 +159,7 @@ const canonicalPath = '/claims'
       import type { ClaimIntent, ClaimRole, ClaimRow } from '../../app/Actions/Claim/claims'
       import { say } from '../functions/i18n'
       import { apiGet, authToken, me, send } from '../functions/session'
-      import { pathLocalePrefix } from '../lib/locale-path'
+      import { pathLocalePrefix } from '../../app/Shared/locale-path'
 
       const claims = state<ClaimRow[]>([])
       const loading = state(true)

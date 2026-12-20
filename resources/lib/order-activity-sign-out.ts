@@ -1,5 +1,5 @@
 import type { NativeLiveActivities } from '@stacksjs/stx/native/live-activity'
-import { orderActivityId } from './order-activity-state'
+import { orderActivityId } from '../../app/Shared/order-activity-state'
 
 export interface OrderActivitiesSignOut {
   /** Push tokens for `/logout` to forget (`activity_tokens`). */

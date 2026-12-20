@@ -1,9 +1,9 @@
-import type { ActivityOrder } from '../../../resources/lib/order-activity-state'
+import type { ActivityOrder } from '../../Shared/order-activity-state'
 import { db } from '@stacksjs/database'
 import site from '../../../config/site'
 import { customerIdsForBuyer } from '../Visitor/identity'
-import { orderActivity, orderActivityEnd } from '../../../resources/lib/order-activity-state'
-import { LIVE_STATUSES, orderProgress } from '../../../resources/lib/order-progress'
+import { orderActivity, orderActivityEnd } from '../../Shared/order-activity-state'
+import { LIVE_STATUSES, orderProgress } from '../../Shared/order-progress'
 import { translateFor } from '../Locale/translate'
 import { trackOrder } from './api'
 

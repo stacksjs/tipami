@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { deliveryStrings } from '../../app/Actions/Locale/delivery-strings'
 import { orderProgressStrings } from '../../app/Actions/Locale/order-strings'
-import { isArriving, orderProgress } from '../../resources/lib/order-progress'
+import { isArriving, orderProgress } from '../../app/Shared/order-progress'
 
 /** English, as a page with no strings would say it. */
 const say = (_key: string, english: string) => english

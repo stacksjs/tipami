@@ -3,7 +3,7 @@ import type { MenuItem } from '../../app/Actions/Order/menu'
 import { MAX_ADDED_LINES, MAX_TIP_CENTS, MIN_TIP_CENTS } from '../../app/Actions/Order/adjustment-limits'
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { confirmOrderChange } from '../lib/order-payment'
-import { timeWindowLabel } from '../lib/order-time'
+import { timeWindowLabel } from '../../app/Shared/order-time'
 import {
   basketLine,
   basketLineCents,

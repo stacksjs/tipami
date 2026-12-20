@@ -1,6 +1,6 @@
 <script server>
 import { currentLocale, translateFor } from '../../app/Actions/Locale/translate'
-import { SITE_LOCALES } from '../lib/locale-path'
+import { SITE_LOCALES } from '../../app/Shared/locale-path'
 
 const referralLocale = currentLocale()
 const referralLabels = Object.fromEntries(SITE_LOCALES.map(locale => [locale, Object.fromEntries([

@@ -11,6 +11,8 @@ on:
       - package.json
       - config/desktop.ts
       - config/mobile.ts
+      - app/Shared/commerce-extensions.ts
+      - app/Shared/order-*.ts
       - config/site.ts
       - locales/*.yml
       - resources/components/ActiveOrderBanner.stx
@@ -21,7 +23,6 @@ on:
       - resources/components/SocialAuthButton.stx
       - resources/components/SocialProofPill.stx
       - resources/functions/native-*.ts
-      - resources/lib/commerce-extensions.ts
       - resources/lib/native-*.ts
       - resources/lib/order-*.ts
       - resources/lib/rescue-reservation.ts
@@ -37,6 +38,8 @@ on:
       - package.json
       - config/desktop.ts
       - config/mobile.ts
+      - app/Shared/commerce-extensions.ts
+      - app/Shared/order-*.ts
       - config/site.ts
       - locales/*.yml
       - resources/components/ActiveOrderBanner.stx
@@ -47,7 +50,6 @@ on:
       - resources/components/SocialAuthButton.stx
       - resources/components/SocialProofPill.stx
       - resources/functions/native-*.ts
-      - resources/lib/commerce-extensions.ts
       - resources/lib/native-*.ts
       - resources/lib/order-*.ts
       - resources/lib/rescue-reservation.ts

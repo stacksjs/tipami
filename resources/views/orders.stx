@@ -2,7 +2,7 @@
 import { orderProgressStrings } from '../../app/Actions/Locale/order-strings'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { Drawer } from '@stacksjs/components'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 const pageTitle = t('meta.orders_title')
 const pageDescription = t('meta.orders_description')
@@ -286,11 +286,11 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       import type { TableReservationView } from '../../app/Actions/Dine/reservations'
       import { placePath } from '../functions/activity'
       import { navigateClient, openReorderBasket } from '../functions/cart-badge'
-      import { filterUpcomingReservations } from '../lib/commerce-extensions'
+      import { filterUpcomingReservations } from '../../app/Shared/commerce-extensions'
       import { qrDataUri } from '../functions/qr'
       import { takePaymentReturn } from '../lib/order-payment'
-      import { LIVE_STATUSES, orderHistorySchedule, orderHistoryStatus } from '../lib/order-progress'
-      import { pickupDayLabel, placedOrderDate, scheduledTimeLabel } from '../lib/order-time'
+      import { LIVE_STATUSES, orderHistorySchedule, orderHistoryStatus } from '../../app/Shared/order-progress'
+      import { pickupDayLabel, placedOrderDate, scheduledTimeLabel } from '../../app/Shared/order-time'
       import { ACCOUNT_CHANGED, apiGet, authToken, discard, money, send } from '../functions/session'
       import { showToast } from '../functions/toast'
 

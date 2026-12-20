@@ -7,7 +7,7 @@
  * - a page that forgets renders key names. Its own import cannot be forgotten.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 const codeSheetPrefix = localePrefixFor(currentLocale())
 

@@ -20,7 +20,7 @@ defineClientPayload({ currency, locale })
 </script>
 
 <script client lang="ts">
-import { formatMoney } from '../lib/money'
+import { formatMoney } from '../../app/Shared/money'
 
 const currencyCode = useReactiveProp('currency', {{ currency }})
 const calculatorLocale = {{ locale }}

@@ -21,7 +21,7 @@ import type { RescueConfirmation } from '../lib/rescue-reservation'
 import { qrDataUri } from '../functions/qr'
 import { ACCOUNT_CHANGED, apiGet, money } from '../functions/session'
 import { showToast } from '../functions/toast'
-import { pickupDayLabel } from '../lib/order-time'
+import { pickupDayLabel } from '../../app/Shared/order-time'
 import { reserveRescueBag } from '../lib/web-rescue-reservation'
 
 const placeSlug = {{ slug }}

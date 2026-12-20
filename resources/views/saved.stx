@@ -7,7 +7,7 @@
  * script only decides what is true.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 /*
  * The strings this page's own script writes, already translated.

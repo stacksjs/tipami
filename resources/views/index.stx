@@ -21,7 +21,7 @@ import { noteFarmRegion } from '../../app/Actions/Business/farm-regions'
 import { searchBusinesses } from '../../app/Actions/Business/search'
 import { LOCATION_COOKIE, REGIONS, currencySymbol, regionQueryParams, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 /*
  * A type, in the language being served.
@@ -987,11 +987,11 @@ function typeIcon(type: string) {
 
     <script client>
       import type { ordersForBuyer, trackOrder } from '../../app/Actions/Order/api'
-      import type { OrderProgress } from '../lib/order-progress'
+      import type { OrderProgress } from '../../app/Shared/order-progress'
       import { apiGet, me, send } from '../functions/session'
       import { say } from '../functions/i18n'
       import { finishOrderActivity, orderActivity, orderActivityEnd, settleOrderActivities, syncOrderActivity } from '../lib/order-activity'
-      import { LIVE_STATUSES, orderProgress } from '../lib/order-progress'
+      import { LIVE_STATUSES, orderProgress } from '../../app/Shared/order-progress'
 
       const signedInUser = state(false)
       const tonightTab = state<'orders' | 'trending' | 'rescue' | 'open' | 'kitchens'>(initialTonightTab)

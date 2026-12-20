@@ -17,7 +17,7 @@ import { defaultChoices, TIP_PERCENTS, unansweredGroup } from '../functions/cart
 import { nativeCheckout } from '../lib/native-checkout'
 import { nativePaymentBrowserPath, rememberNativePaymentReturn } from '../lib/native-payment-return'
 import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportMixedReturnCents, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
-import { scheduledTimeLabel, timeWindowLabel } from '../lib/order-time'
+import { scheduledTimeLabel, timeWindowLabel } from '../../app/Shared/order-time'
 import { applyTrackingPosition } from '../lib/tracking-position'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft

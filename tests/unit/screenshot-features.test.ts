@@ -13,7 +13,7 @@ import {
   summarizeMerchantCarts,
   totalCartItemCount,
   validateReservationRequest,
-} from '../../resources/lib/commerce-extensions'
+} from '../../app/Shared/commerce-extensions'
 import { resolveDiningMetadata } from '../../app/Actions/Dine/dining-metadata'
 import { diningProfileFor } from '../../app/Actions/Dine/reservations'
 

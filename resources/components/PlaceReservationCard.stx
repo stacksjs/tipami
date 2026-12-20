@@ -1,6 +1,6 @@
 <script server>
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { formatMoney } from '../lib/money'
+import { formatMoney } from '../../app/Shared/money'
 
 export const slug = String($props.slug || '')
 export const currency = String($props.currency || 'usd')
@@ -26,8 +26,8 @@ defineClientPayload({
 </script>
 
 <script client lang="ts">
-import type { ReservationSlot } from '../lib/commerce-extensions'
-import { parseReservationQuery } from '../lib/commerce-extensions'
+import type { ReservationSlot } from '../../app/Shared/commerce-extensions'
+import { parseReservationQuery } from '../../app/Shared/commerce-extensions'
 import { apiGet, authToken, discard, me, send } from '../functions/session'
 import { pageLocale } from '../functions/i18n'
 import { showToast } from '../functions/toast'

@@ -16,7 +16,7 @@ export const testID = $props.testID || ''
 
 <script client>
 import { selectionHaptic } from '../functions/haptics'
-import { formatMoney } from '../lib/money'
+import { formatMoney } from '../../app/Shared/money'
 
 const emit = defineEmits(['createPlan', 'togglePlan'])
 

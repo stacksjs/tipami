@@ -1,4 +1,4 @@
-import { orderInstant } from '../../app/Actions/Order/arrival-window'
+import { orderInstant } from '../Actions/Order/arrival-window'
 
 function orderTimeLocale(): string {
   return globalThis.document?.documentElement?.lang || 'en'

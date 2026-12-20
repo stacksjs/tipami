@@ -10,7 +10,7 @@
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { storefrontOrigin } from '../../app/Actions/Request/context'
-import { localePrefixFor, SITE_LOCALES } from '../lib/locale-path'
+import { localePrefixFor, SITE_LOCALES } from '../../app/Shared/locale-path'
 
 const headLocale = currentLocale()
 const headOrigin = storefrontOrigin()

@@ -18,7 +18,7 @@
  * it forwards to.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 const pageLocale = currentLocale()
 const orderPrefix = localePrefixFor(pageLocale)
@@ -59,7 +59,7 @@ const canonicalPath = '/discover'
       </div>
     </main>
 
-    <script client>      import { pathLocalePrefix } from '../lib/locale-path'
+    <script client>      import { pathLocalePrefix } from '../../app/Shared/locale-path'
 
       /*
        * Send them on, and keep the back button usable.

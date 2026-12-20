@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { foodPreferences } from '../resources/lib/food-preferences'
+import { foodPreferences } from '../app/Shared/food-preferences'
 
 /**
  * **Marketplace Configuration**

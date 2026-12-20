@@ -1,5 +1,5 @@
 import { pageLocale } from './i18n'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 /**
  * What the activity feed and the profile page share on the client: how long

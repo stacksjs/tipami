@@ -8,7 +8,7 @@
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { Drawer as StorefrontDrawer } from '@stacksjs/components'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 import { stripeMode } from '../../app/Actions/Payment/stripe-mode'
 
 const placeLocale = currentLocale()

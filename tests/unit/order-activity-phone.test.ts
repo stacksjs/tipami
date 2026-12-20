@@ -1,4 +1,4 @@
-import type { OrderActivityFarewell, OrderActivityOptions } from '../../resources/lib/order-activity-state'
+import type { OrderActivityFarewell, OrderActivityOptions } from '../../app/Shared/order-activity-state'
 import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
 
 /*

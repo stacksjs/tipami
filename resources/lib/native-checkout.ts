@@ -2,7 +2,7 @@ import type { CheckoutQuotePricing, OrderRequestLine, PlaceOrderInput, PlacedOrd
 import type { NativeApi, NativeApiHost, NativeResponse } from '../functions/native-api'
 import { nativeLanguageOptions, nativeLocalizedPath } from '../functions/native-language'
 import { forgetSecureKey, noteSecureKey, SECURE_LIFETIMES } from '../functions/native-secure-keys'
-import { summarizeCartLines } from './commerce-extensions'
+import { summarizeCartLines } from '../../app/Shared/commerce-extensions'
 import { acknowledgeNativeBrowserCheckout, acknowledgeNativeGroupPayment, nativeBasketKey, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
 import { readRescueConfirmation, rescueAttemptRejected } from './rescue-reservation'
 

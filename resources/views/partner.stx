@@ -4,7 +4,7 @@
  * savings math and a real partner onboarding inquiry form.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 const locale = currentLocale()
 const partnerPrefix = localePrefixFor(locale)
@@ -414,7 +414,7 @@ const clientStrings = JSON.stringify({
       import { say } from '../functions/i18n'
       import { apiGet, send } from '../functions/session'
       import { showToast } from '../functions/toast'
-      import { pathLocalePrefix } from '../lib/locale-path'
+      import { pathLocalePrefix } from '../../app/Shared/locale-path'
 
       const initParams = new URLSearchParams(useRoute().query)
       const claimQuery = state('')

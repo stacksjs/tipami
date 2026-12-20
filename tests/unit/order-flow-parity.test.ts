@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { compileScreenSource } from '@stacksjs/stx/native'
 import { priceOrder } from '../../app/Actions/Order/pricing'
 import { translateFor } from '../../app/Actions/Locale/translate'
-import { formatMoney } from '../../resources/lib/money'
+import { formatMoney } from '../../app/Shared/money'
 import { checkoutExtraFields, NO_CHECKOUT_EXTRAS } from '../../resources/lib/native-checkout'
 import {
   computePassFeeSavings,
@@ -13,7 +13,7 @@ import {
   offerShowcasePrice,
   parseMerchantItemOffers,
   selectOffersForYou,
-} from '../../resources/lib/order-offers'
+} from '../../app/Shared/order-offers'
 
 const ROOT = process.cwd()
 

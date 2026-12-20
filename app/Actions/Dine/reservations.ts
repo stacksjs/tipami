@@ -4,8 +4,8 @@ import {
   formatStoreNextAvailable,
   generateReservationSlots,
   validateReservationRequest,
-} from '../../../resources/lib/commerce-extensions'
-import type { ReservationSlot } from '../../../resources/lib/commerce-extensions'
+} from '../../Shared/commerce-extensions'
+import type { ReservationSlot } from '../../Shared/commerce-extensions'
 import { currentLocale, translateFor } from '../Locale/translate'
 import type { DiningMetadata } from './dining-metadata'
 import { resolveDiningMetadata } from './dining-metadata'

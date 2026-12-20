@@ -103,7 +103,7 @@ const canonicalPath = '/payment/group'
 import type { myGroupCheckout } from '../../../app/Actions/Order/group-split'
 import { createPoller } from '../../functions/polling'
 import { apiGet, money, send } from '../../functions/session'
-import { scheduledTimeLabel } from '../../lib/order-time'
+import { scheduledTimeLabel } from '../../../app/Shared/order-time'
 import { groupCardPath, takeGroupCode } from '../../lib/order-payment'
 
 const code = state('')

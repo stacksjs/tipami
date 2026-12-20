@@ -16,7 +16,7 @@ defineClientPayload({ invalidCode, pickupNotFound, codeConflict, requestFailed }
 <script client lang="ts">
 import type { SurplusPickup } from '../../app/Actions/Business/surplus'
 import { ACCOUNT_CHANGED, authToken, money, send } from '../functions/session'
-import { pickupDayLabel } from '../lib/order-time'
+import { pickupDayLabel } from '../../app/Shared/order-time'
 
 const slug = useReactiveProp<string>('slug', '')
 const code = state('')

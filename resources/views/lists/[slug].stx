@@ -10,7 +10,7 @@ import { visualFor } from '../../../app/Actions/Business/identity'
 import { requestCookie } from '../../../app/Actions/Request/context'
 import { ownsPrivateCuratedList, publicCuratedList } from '../../../app/Actions/Social/lists'
 import { ensureProfile } from '../../../app/Actions/Social/profile'
-import { localePrefixFor } from '../../lib/locale-path'
+import { localePrefixFor } from '../../../app/Shared/locale-path'
 
 const includeMapStyles = true
 const listSlug = String(params.slug ?? '')

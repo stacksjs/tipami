@@ -419,8 +419,10 @@ function readMarketplace(path: string) {
   }
 }
 
-const sharedBuyerLibraries = ['order-support', 'order-progress', 'order-payment', 'order-offers', 'order-time', 'commerce-extensions', 'native-checkout', 'native-payment-return', 'rescue-reservation']
-  .map(name => `resources/lib/${name}.ts`)
+const sharedBuyerLibraries = [
+  ...['order-support', 'order-payment', 'native-checkout', 'native-payment-return', 'rescue-reservation'].map(name => `resources/lib/${name}.ts`),
+  ...['order-progress', 'order-offers', 'order-time', 'order-activity-state', 'commerce-extensions'].map(name => `app/Shared/${name}.ts`),
+]
 
 test('desktop build triggers cover shared buyer libraries on main and pull requests', async () => {
   const yaml = await Bun.file('.github/workflows/desktop-build.yml').text()

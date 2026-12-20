@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import site from '../../config/site'
-import { DEFAULT_LOCALE, localeFromPath, localePrefixFor, pathLocalePrefix, SITE_LOCALES, stripLocalePrefix } from '../../resources/lib/locale-path'
+import { DEFAULT_LOCALE, localeFromPath, localePrefixFor, pathLocalePrefix, SITE_LOCALES, stripLocalePrefix } from '../../app/Shared/locale-path'
 
 describe('locale paths', () => {
   test('follow the configured languages', () => {
@@ -37,7 +37,7 @@ describe('locale paths', () => {
     const { Glob } = await import('bun')
     const offenders: string[] = []
     for (const file of new Glob('{resources,app}/**/*.{ts,stx}').scanSync('.')) {
-      if (file.includes('/native/') || file.endsWith('lib/locale-path.ts'))
+      if (file.includes('/native/') || file.endsWith('Shared/locale-path.ts'))
         continue
       const source = await Bun.file(file).text()
       if (/===\s*'en'\s*\?\s*''|\(\?:(?:en\|)?de\|nl\)|\\\/\(de\|nl\)|\['en', 'de', 'nl'\]\.map/.test(source))

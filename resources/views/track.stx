@@ -12,7 +12,7 @@ import { orderProgressStrings } from '../../app/Actions/Locale/order-strings'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { supportMailto } from '../../app/Actions/Account/support-contact'
 import { Drawer } from '@stacksjs/components'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 /*
  * The strings this page's own script writes, already translated.
@@ -313,9 +313,9 @@ const supportHref = supportMailto(t('tracking.help_mail_subject'))
 
     <script client>
       import type { trackOrder } from '../../app/Actions/Order/api'
-      import { scheduledTimeLabel } from '../lib/order-time'
+      import { scheduledTimeLabel } from '../../app/Shared/order-time'
       import { finishOrderActivity, orderActivity, orderActivityEnd, syncOrderActivity } from '../lib/order-activity'
-      import { orderProgress } from '../lib/order-progress'
+      import { orderProgress } from '../../app/Shared/order-progress'
       import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
       import { ACCOUNT_CHANGED, apiGet, money, send } from '../functions/session'
       import { setupTrackingMap } from '../lib/tracking-map'

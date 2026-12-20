@@ -2,7 +2,7 @@
 import { LOCATION_COOKIE, REGIONS, regionQueryParams, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 declare const canonicalPath: string
 
@@ -386,7 +386,7 @@ import {
 import { pageLocale, say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, me, send } from '../functions/session'
 import { observeStorefrontCovers } from '../lib/storefront-covers'
-import { stripLocalePrefix } from '../lib/locale-path'
+import { stripLocalePrefix } from '../../app/Shared/locale-path'
 
 const accountName = state('')
 const navigating = state(false)

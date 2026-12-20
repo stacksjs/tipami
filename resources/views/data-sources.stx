@@ -1,7 +1,7 @@
 <script server>
 import { loadAttributionSummary } from '../../app/Actions/Business/attribution'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 const locale = currentLocale()
 const localePrefix = localePrefixFor(locale)

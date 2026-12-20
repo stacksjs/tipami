@@ -2,8 +2,8 @@ import type { BusinessResult } from '../../app/Actions/Business/search'
 import { formatDistance } from '../../app/Actions/Business/geo'
 import { waitLabel } from '../../app/Actions/Business/hours'
 import { deliveryFee } from '../../app/Actions/Order/pricing'
-import { foldSearchText } from './discovery-search'
-import { formatMoney } from './money'
+import { foldSearchText } from '../../app/Shared/discovery-search'
+import { formatMoney } from '../../app/Shared/money'
 
 /** The market's currency: its ISO code for amounts, its symbol for the price-tier marks. */
 export interface ListingCurrency {

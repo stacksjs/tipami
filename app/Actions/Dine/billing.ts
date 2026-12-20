@@ -9,7 +9,7 @@ import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { dineBill } from './bill'
 import { tableTabForCode } from './tables'
 import { ignoredStripeEvent, isExpectedStripeMode, isStripeCheckoutSessionId, stripeCheckoutSessionPrefix } from '../Payment/stripe-mode'
-import { localePrefixFor } from '../../../resources/lib/locale-path'
+import { localePrefixFor } from '../../Shared/locale-path'
 
 type Buyer = { visitorToken: string, userId: number | null }
 type Share = NonNullable<Awaited<ReturnType<typeof findShare>>>

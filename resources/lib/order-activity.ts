@@ -1,16 +1,16 @@
-import type { OrderActivityFarewell, OrderActivityOptions } from './order-activity-state'
+import type { OrderActivityFarewell, OrderActivityOptions } from '../../app/Shared/order-activity-state'
 import type { NativeLiveActivities, NativeLiveActivityController, NativeLiveActivityFinalState } from '@stacksjs/stx/native/live-activity'
 import { craftRoot, hasNativeMobileHost, whenBridgeReady } from '@stacksjs/mobile/browser'
 import { createLiveActivity } from '@stacksjs/stx/native/live-activity'
 import { send } from '../functions/session'
 import type { OrderActivitiesSignOut } from './order-activity-sign-out'
 import { orderActivitiesForSignOut } from './order-activity-sign-out'
-import { orderActivityId } from './order-activity-state'
+import { orderActivityId } from '../../app/Shared/order-activity-state'
 
 // The state itself is built in a module with no phone in it, which the server
 // shares. Exported from here too, where the pages have always found it.
-export { APP_SCHEME, orderActivity, orderActivityEnd, orderActivityId, trackingLink } from './order-activity-state'
-export type { OrderActivityFarewell, OrderActivityOptions } from './order-activity-state'
+export { APP_SCHEME, orderActivity, orderActivityEnd, orderActivityId, trackingLink } from '../../app/Shared/order-activity-state'
+export type { OrderActivityFarewell, OrderActivityOptions } from '../../app/Shared/order-activity-state'
 
 /**
  * An order on the lock screen and in the Dynamic Island.

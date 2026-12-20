@@ -2,7 +2,7 @@
 import { LOCATION_COOKIE, REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 const footerLocale = currentLocale()
 const footerPrefix = localePrefixFor(footerLocale)

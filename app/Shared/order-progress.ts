@@ -1,4 +1,4 @@
-import { arrivalWindow } from '../../app/Actions/Order/arrival-window'
+import { arrivalWindow } from '../Actions/Order/arrival-window'
 import { timeWindowLabel } from './order-time'
 
 /**

@@ -4,8 +4,8 @@
  * cart counts and subtotals from any page.
  */
 import type { ReorderCart } from '../../app/Actions/Order/reorder'
-import type { MerchantCartSnapshot, MerchantCartSummary } from '../lib/commerce-extensions'
-import { summarizeMerchantCarts, totalCartItemCount } from '../lib/commerce-extensions'
+import type { MerchantCartSnapshot, MerchantCartSummary } from '../../app/Shared/commerce-extensions'
+import { summarizeMerchantCarts, totalCartItemCount } from '../../app/Shared/commerce-extensions'
 import { placePath } from './activity'
 
 export const CART_CHANGED = 'tipami:cart-changed'

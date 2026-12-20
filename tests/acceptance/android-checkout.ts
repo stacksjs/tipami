@@ -5,7 +5,7 @@ import { createI18n, type Translations } from '@stacksjs/i18n/client'
 import de from '../../locales/de.yml'
 import en from '../../locales/en.yml'
 import nl from '../../locales/nl.yml'
-import { orderDayLabel, orderSlotLabel } from '../../resources/lib/order-time'
+import { orderDayLabel, orderSlotLabel } from '../../app/Shared/order-time'
 
 export const slug = 'zur-schwebenden-laterne'
 export const restaurant = 'Zur Schwebenden Laterne'

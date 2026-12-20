@@ -72,7 +72,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
 <script client>
 import { say } from '../functions/i18n'
-import { clockLabel } from '../lib/order-time'
+import { clockLabel } from '../../app/Shared/order-time'
 import { send } from '../functions/session'
 import { dropoffMap } from '../lib/dropoff-map'
 import { photoSource } from '../lib/order-photos'

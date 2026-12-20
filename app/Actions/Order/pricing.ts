@@ -7,7 +7,7 @@
 
 import type { MarketplacePricingInput } from '@stacksjs/commerce/marketplace-pricing'
 import { DEFAULT_PRIORITY_FEE_CENTS, calculatePromoDiscount, marketplaceLineTotalCents, priceMarketplaceOrder } from '@stacksjs/commerce/marketplace-pricing'
-import { computePassFeeSavings } from '../../../resources/lib/order-offers'
+import { computePassFeeSavings } from '../../Shared/order-offers'
 
 export type {
   MarketplaceDiscount as Discount,

@@ -112,7 +112,7 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
 
     <script client>
       import { apiGet, send } from '../functions/session'
-      import { localePrefixFor } from '../lib/locale-path'
+      import { localePrefixFor } from '../../app/Shared/locale-path'
 
       const params = new URLSearchParams(useRoute().query)
       const slug = params.get('business') || ''

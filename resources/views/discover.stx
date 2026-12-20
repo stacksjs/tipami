@@ -5,8 +5,8 @@ import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 import { searchBusinesses } from '../../app/Actions/Business/search'
 import { LOCATION_COOKIE, REGIONS, currencySymbol, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
-import { formatMoney } from '../lib/money'
-import { localePrefixFor } from '../lib/locale-path'
+import { formatMoney } from '../../app/Shared/money'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 const includeMapStyles = true
 const region = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE))
@@ -755,8 +755,8 @@ const discoverClientStrings = JSON.stringify({
       import { say } from '../functions/i18n'
       import { showToast } from '../functions/toast'
       import { discoveryListing as toDiscoveryListing } from '../lib/discovery-listing'
-      import { discoverySearchWords, foldSearchText, matchesDiscoveryWords } from '../lib/discovery-search'
-      import { formatMoney } from '../lib/money'
+      import { discoverySearchWords, foldSearchText, matchesDiscoveryWords } from '../../app/Shared/discovery-search'
+      import { formatMoney } from '../../app/Shared/money'
 
       type Artwork = Pick<SearchResult, 'photo' | 'photoSrcset' | 'photoBlur'>
       type Listing = ReturnType<typeof toDiscoveryListing>

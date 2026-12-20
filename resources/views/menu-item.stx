@@ -138,7 +138,7 @@ const includeMerchantStyles = true
 
 <script client>
 import { apiGet, send } from '../functions/session'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 const labels = itemCopy
 const query = new URLSearchParams(useRoute().query)

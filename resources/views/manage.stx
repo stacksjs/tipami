@@ -622,7 +622,7 @@ const includeMerchantStyles = true
       import { apiGet, authToken, may, me, money, send } from '../functions/session'
       import type { ManagedTableSetup } from '../functions/table-manager'
       import { createTableManager } from '../functions/table-manager'
-      import { localePrefixFor } from '../lib/locale-path'
+      import { localePrefixFor } from '../../app/Shared/locale-path'
 
       type SavedHoursDay = ManageView['hours'][number]
       type HoursShift = { opensAt: number | null, closesAt: number | null }

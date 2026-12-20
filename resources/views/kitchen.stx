@@ -339,7 +339,7 @@ const includeMerchantStyles = true
       import { say } from '../functions/i18n'
       import type { BoardOrder, MerchantBoard } from '../../app/Actions/Merchant/board'
       import type { MeState } from '../functions/session'
-      import { scheduledTimeLabel } from '../lib/order-time'
+      import { scheduledTimeLabel } from '../../app/Shared/order-time'
       import { ACCOUNT_CHANGED, apiGet, authToken, me, money, send } from '../functions/session'
       import { createPoller } from '../functions/polling'
 

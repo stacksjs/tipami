@@ -1,6 +1,6 @@
 <script client lang="ts">
 import type { NativeCraft } from '@stacksjs/stx/native'
-import { foodPreferences } from '../lib/food-preferences'
+import { foodPreferences } from '../../app/Shared/food-preferences'
 import { orderActivitiesForSignOut, signOutBody } from '../lib/order-activity-sign-out'
 import { createNativeApi, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'

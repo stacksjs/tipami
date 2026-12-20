@@ -1,5 +1,5 @@
 import type { NativeCraft } from '@stacksjs/stx/native'
-import { stripLocalePrefix } from '../lib/locale-path'
+import { stripLocalePrefix } from '../../app/Shared/locale-path'
 
 /**
  * Tipami macOS Desktop runtime adapter.

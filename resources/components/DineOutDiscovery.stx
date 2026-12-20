@@ -1,6 +1,6 @@
 <script server>
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
-import { localePrefixFor } from '../lib/locale-path'
+import { localePrefixFor } from '../../app/Shared/locale-path'
 
 export const regionSlug = String($props.regionSlug || 'los-angeles')
 const locale = currentLocale()
@@ -18,7 +18,7 @@ defineClientPayload({ regionSlug, pathPrefix, filterLabels })
 
 <script client lang="ts">
 import type { MostBookedPlaceView } from '../../app/Actions/Dine/reservations'
-import { buildReservationQuery } from '../lib/commerce-extensions'
+import { buildReservationQuery } from '../../app/Shared/commerce-extensions'
 import { apiGet } from '../functions/session'
 
 const activeRegion = useReactiveProp('regionSlug', {{ regionSlug }})

@@ -1,6 +1,6 @@
 <script server>
 import { currentLocale, t } from '../../../app/Actions/Locale/translate'
-import { localePrefixFor } from '../../lib/locale-path'
+import { localePrefixFor } from '../../../app/Shared/locale-path'
 
 setResponseStatus(404)
 

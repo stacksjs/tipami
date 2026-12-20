@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { formatMoney, numberLocale } from '../../resources/lib/money'
+import { formatMoney, numberLocale } from '../../app/Shared/money'
 
 describe('formatMoney', () => {
   test.each([

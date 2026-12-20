@@ -12,7 +12,7 @@ import type { JoinInput } from './membership'
 import { prepareEnrollment } from './membership'
 import { ignoredStripeEvent, isExpectedStripeMode, isStripeCheckoutSessionId } from '../Payment/stripe-mode'
 import { syncMembershipSubscription } from '../Loyalty/membership-pass'
-import { localePrefixFor } from '../../../resources/lib/locale-path'
+import { localePrefixFor } from '../../Shared/locale-path'
 
 const checkoutLifetime = 2 * 60 * 60
 const recurring = {

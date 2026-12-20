@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { orderActivity, orderActivityEnd, trackingLink } from '../../resources/lib/order-activity'
-import { orderHistorySchedule, orderHistoryStatus, orderProgress } from '../../resources/lib/order-progress'
-import { placedOrderDate } from '../../resources/lib/order-time'
+import { orderHistorySchedule, orderHistoryStatus, orderProgress } from '../../app/Shared/order-progress'
+import { placedOrderDate } from '../../app/Shared/order-time'
 
 /** English, as a page with no strings would say it. */
 const say = (_key: string, english: string) => english

@@ -1,7 +1,7 @@
 import type { SecureStorageApi } from '@stacksjs/mobile'
 import { craftRoot, hasNativeMobileHost, whenBridgeReady } from '@stacksjs/mobile/browser'
 import { readSessionHandoffCode, stripSessionHandoff } from '@stacksjs/composables/session-handoff'
-import { formatMoney } from '../lib/money'
+import { formatMoney } from '../../app/Shared/money'
 import { adoptLegacyStorage } from '../lib/storage-keys'
 
 // Before anything reads a key: carry over what a Smakelo-era build stored.

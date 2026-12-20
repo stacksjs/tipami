@@ -1,6 +1,6 @@
 import type { PaymentSetup } from '../../app/Actions/Payment/checkout'
 import { refreshCsrfCookie, send } from '../functions/session'
-import { pathLocalePrefix } from './locale-path'
+import { pathLocalePrefix } from '../../app/Shared/locale-path'
 
 type StripeElement = {
   on: (event: 'ready' | 'loaderror', listener: () => void) => void
