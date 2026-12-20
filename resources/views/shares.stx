@@ -11,9 +11,10 @@ import { searchBusinesses } from '../../app/Actions/Business/search'
 import { publicFarmPlans } from '../../app/Actions/Csa/membership'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { formatMoney } from '../lib/money'
+import { localePrefixFor } from '../lib/locale-path'
 
 const sharesLocale = currentLocale()
-const sharesPrefix = sharesLocale === 'en' ? '' : `/${sharesLocale}`
+const sharesPrefix = localePrefixFor(sharesLocale)
 
 const [rawPlans, ...regionalFarms] = await Promise.all([
   publicFarmPlans({ limit: 24 }),

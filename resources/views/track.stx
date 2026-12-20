@@ -12,6 +12,7 @@ import { orderProgressStrings } from '../../app/Actions/Locale/order-strings'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { supportMailto } from '../../app/Actions/Account/support-contact'
 import { Drawer } from '@stacksjs/components'
+import { localePrefixFor } from '../lib/locale-path'
 
 /*
  * The strings this page's own script writes, already translated.
@@ -34,7 +35,7 @@ const clientStrings = JSON.stringify({
 
 const includeMapStyles = true
 const trackLocale = currentLocale()
-const trackPrefix = trackLocale === 'en' ? '' : `/${trackLocale}`
+const trackPrefix = localePrefixFor(trackLocale)
 const pageTitle = t('meta.track_title')
 const pageDescription = t('meta.track_description')
 const canonicalPath = '/track'

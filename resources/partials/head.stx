@@ -10,10 +10,11 @@
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { storefrontOrigin } from '../../app/Actions/Request/context'
+import { localePrefixFor } from '../lib/locale-path'
 
 const headLocale = currentLocale()
 const headOrigin = storefrontOrigin()
-const headPrefix = headLocale === 'en' ? '' : `/${headLocale}`
+const headPrefix = localePrefixFor(headLocale)
 const headPath = typeof canonicalPath !== 'undefined' && canonicalPath ? String(canonicalPath) : '/'
 const normalizedHeadPath = headPath.startsWith('/') ? headPath : `/${headPath}`
 const headCanonicalUrl = `${headOrigin}${headPrefix}${normalizedHeadPath}`

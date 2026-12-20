@@ -7,9 +7,10 @@ import { LOCATION_COOKIE, REGIONS, resolveRegion } from '../../app/Actions/Busin
 import { searchBusinesses } from '../../app/Actions/Business/search'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
+import { localePrefixFor } from '../lib/locale-path'
 
 const locale = currentLocale()
-const hkPrefix = locale === 'en' ? '' : `/${locale}`
+const hkPrefix = localePrefixFor(locale)
 const region = resolveRegion(requestQuery(), locale, requestCookie(LOCATION_COOKIE))
 
 const pageTitle = t('meta.home_kitchens_title')

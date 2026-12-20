@@ -10,6 +10,7 @@ import { visualFor } from '../../../app/Actions/Business/identity'
 import { requestCookie } from '../../../app/Actions/Request/context'
 import { ownsPrivateCuratedList, publicCuratedList } from '../../../app/Actions/Social/lists'
 import { ensureProfile } from '../../../app/Actions/Social/profile'
+import { localePrefixFor } from '../../lib/locale-path'
 
 const includeMapStyles = true
 const listSlug = String(params.slug ?? '')
@@ -22,7 +23,7 @@ if (!list && !privateOwner)
   setResponseStatus(404)
 setResponseHeader('Cache-Control', 'private, no-store')
 
-const prefix = currentLocale() === 'en' ? '' : `/${currentLocale()}`
+const prefix = localePrefixFor(currentLocale())
 const authorProfile = list ? await ensureProfile(list.authorUserId) : null
 const authorHandle = authorProfile?.isPublic ? authorProfile.handle : ''
 const authorPath = authorHandle ? `${prefix}/people/${encodeURIComponent(authorHandle)}` : ''

@@ -1,8 +1,9 @@
 <script server>
 import { currentLocale, translateFor } from '../../app/Actions/Locale/translate'
+import { SITE_LOCALES } from '../lib/locale-path'
 
 const referralLocale = currentLocale()
-const referralLabels = Object.fromEntries(['en', 'de', 'nl'].map(locale => [locale, Object.fromEntries([
+const referralLabels = Object.fromEntries(SITE_LOCALES.map(locale => [locale, Object.fromEntries([
   'title', 'invite', 'invite_description', 'create', 'copy', 'copied', 'copy_failed', 'redeem', 'code_label',
   'apply', 'order', 'wait_order', 'wallet', 'redeemed', 'load_failed', 'save_failed', 'order_number',
   'currency', 'verified_required', 'loading', 'retry',

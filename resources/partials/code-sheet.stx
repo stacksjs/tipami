@@ -7,8 +7,9 @@
  * - a page that forgets renders key names. Its own import cannot be forgotten.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { localePrefixFor } from '../lib/locale-path'
 
-const codeSheetPrefix = currentLocale() === 'en' ? '' : `/${currentLocale()}`
+const codeSheetPrefix = localePrefixFor(currentLocale())
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */
 const operatorNothing = t('operator.nothing_to_manage')

@@ -620,6 +620,7 @@ const canonicalPath = '/manage'
       import { apiGet, authToken, may, me, money, send } from '../functions/session'
       import type { ManagedTableSetup } from '../functions/table-manager'
       import { createTableManager } from '../functions/table-manager'
+      import { localePrefixFor } from '../lib/locale-path'
 
       type SavedHoursDay = ManageView['hours'][number]
       type HoursShift = { opensAt: number | null, closesAt: number | null }
@@ -680,7 +681,7 @@ const canonicalPath = '/manage'
       const archivedItems = derived(() => (view()?.items ?? []).filter(item => item.archived))
 
       function menuHoursPath() {
-        const prefix = manageLocale === 'en' ? '' : '/' + manageLocale
+        const prefix = localePrefixFor(manageLocale)
         return prefix + '/menu-availability?business=' + encodeURIComponent(view()?.business.slug ?? '')
       }
 

@@ -1,4 +1,5 @@
 import { pageLocale } from './i18n'
+import { localePrefixFor } from '../lib/locale-path'
 
 /**
  * What the activity feed and the profile page share on the client: how long
@@ -9,7 +10,7 @@ import { pageLocale } from './i18n'
 /** `/de` for a German page, nothing for an English one. */
 export function localePrefix(): string {
   const locale = pageLocale()
-  return locale === 'en' ? '' : `/${locale}`
+  return localePrefixFor(locale)
 }
 
 export function personPath(handle: string): string {

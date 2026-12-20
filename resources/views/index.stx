@@ -21,6 +21,7 @@ import { noteFarmRegion } from '../../app/Actions/Business/farm-regions'
 import { searchBusinesses } from '../../app/Actions/Business/search'
 import { LOCATION_COOKIE, REGIONS, currencySymbol, regionQueryParams, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
+import { localePrefixFor } from '../lib/locale-path'
 
 /*
  * A type, in the language being served.
@@ -50,7 +51,7 @@ const regions = REGIONS
 const searchLocale = currentLocale()
 const discoverPath = searchLocale === 'en' ? '/discover' : '/' + searchLocale + '/discover'
 const discoverHref = discoverPath + '?' + regionQueryParams(region)
-const homePathPrefix = searchLocale === 'en' ? '' : '/' + searchLocale
+const homePathPrefix = localePrefixFor(searchLocale)
 const openHref = discoverHref + '&when=open'
 const farmHref = discoverHref + '&type=farm'
 

@@ -2,13 +2,14 @@
 import { LOCATION_COOKIE, REGIONS, regionQueryParams, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
+import { localePrefixFor } from '../lib/locale-path'
 
 declare const canonicalPath: string
 
 const navRegion = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE))
 const navRegions = REGIONS
 const navLocale = currentLocale()
-const navPrefix = navLocale === 'en' ? '' : '/' + navLocale
+const navPrefix = localePrefixFor(navLocale)
 const navDiscoverAction = navPrefix + '/discover'
 const navRegionQuery = regionQueryParams(navRegion)
 const showHeaderSearch = typeof canonicalPath !== 'undefined' && canonicalPath !== '/discover'
@@ -383,6 +384,7 @@ import {
 import { pageLocale, say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, me, send } from '../functions/session'
 import { observeStorefrontCovers } from '../lib/storefront-covers'
+import { stripLocalePrefix } from '../lib/locale-path'
 
 const accountName = state('')
 const navigating = state(false)
@@ -641,7 +643,7 @@ function startNavigating() {
 }
 
 function currentPage(path: string) {
-  const current = pathname().replace(/^\/(?:en|de|nl)(?=\/|$)/, '').replace(/\/$/, '') || '/'
+  const current = stripLocalePrefix(pathname()).replace(/\/$/, '') || '/'
   return current === path ? 'page' : 'false'
 }
 
@@ -649,7 +651,7 @@ const chromeDockLeading = derived(() => {
   const prefix = localePrefix()
   const region = activeRegionSlug()
   const regionSuffix = region ? `?region=${encodeURIComponent(region)}` : ''
-  const normalized = pathname().replace(/^\/(?:en|de|nl)(?=\/|$)/, '').replace(/\/$/, '') || '/'
+  const normalized = stripLocalePrefix(pathname()).replace(/\/$/, '') || '/'
   const items = [
     ...(normalized !== '/' ? [{ path: `${prefix}/`, title: say('nav.home', 'Home'), symbol: 'house', icon: 'i-hugeicons-home-01' }] : []),
     { path: `${prefix}/discover${regionSuffix}`, title: say('nav.discover', 'Discover'), symbol: 'magnifyingglass', icon: 'i-hugeicons-compass-01' },

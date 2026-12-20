@@ -136,12 +136,13 @@ defineClientPayload({ editorLocale, itemCopy })
 
 <script client>
 import { apiGet, send } from '../functions/session'
+import { localePrefixFor } from '../lib/locale-path'
 
 const labels = itemCopy
 const query = new URLSearchParams(location.search)
 const business = query.get('business') ?? ''
 const encoded = encodeURIComponent(business)
-const localePrefix = editorLocale === 'en' ? '' : '/' + editorLocale
+const localePrefix = localePrefixFor(editorLocale)
 const backPath = localePrefix + '/manage?business=' + encoded
 const requestId = crypto.randomUUID()
 const itemId = state(query.get('item'))

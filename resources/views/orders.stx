@@ -2,13 +2,14 @@
 import { orderProgressStrings } from '../../app/Actions/Locale/order-strings'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { Drawer } from '@stacksjs/components'
+import { localePrefixFor } from '../lib/locale-path'
 
 const pageTitle = t('meta.orders_title')
 const pageDescription = t('meta.orders_description')
 const canonicalPath = '/orders'
 const paymentDrawerTitle = t('orders.resume_payment')
 const historyLocale = currentLocale()
-const ordersPrefix = historyLocale === 'en' ? '' : `/${historyLocale}`
+const ordersPrefix = localePrefixFor(historyLocale)
 const historyLabels = {
   reorderError: t('buyer_loyalty.reorder_error'),
   reorderPending: t('checkout.attempt_pending'),

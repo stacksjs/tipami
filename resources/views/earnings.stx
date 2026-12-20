@@ -242,6 +242,7 @@ const canonicalPath = '/earnings'
       import { say } from '../functions/i18n'
       import { balancesByCurrency, isLedgerPayee, isPayableStatement, ledgerAmount, loadOlderStatement, payoutFor, statementPagePath } from '../functions/ledger'
       import { apiGet, may, me, send } from '../functions/session'
+      import { pathLocalePrefix } from '../lib/locale-path'
 
       const party = state('')
       const balances = state([])
@@ -253,8 +254,7 @@ const canonicalPath = '/earnings'
       }
 
       function earningsLocalePrefix() {
-        const match = /^\/(de|nl)(?:\/|$)/.exec(location.pathname)
-        return match ? `/${match[1]}` : ''
+        return pathLocalePrefix(location.pathname)
       }
 
       function statementLink(current, currency) {

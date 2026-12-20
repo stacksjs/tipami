@@ -9,6 +9,7 @@ import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { dineBill } from './bill'
 import { tableTabForCode } from './tables'
 import { ignoredStripeEvent, isExpectedStripeMode, isStripeCheckoutSessionId, stripeCheckoutSessionPrefix } from '../Payment/stripe-mode'
+import { localePrefixFor } from '../../../resources/lib/locale-path'
 
 type Buyer = { visitorToken: string, userId: number | null }
 type Share = NonNullable<Awaited<ReturnType<typeof findShare>>>
@@ -37,7 +38,7 @@ async function loadDineProvider(): Promise<DinePaymentProvider | null> {
   return {
     create(share) {
       const locale = share.checkout_locale ?? 'en'
-      const path = locale === 'en' ? '' : `/${encodeURIComponent(locale)}`
+      const path = localePrefixFor(locale)
       const page = `${origin}${path}/t`
       return stripe.checkout.sessions.create({
         mode: 'payment',

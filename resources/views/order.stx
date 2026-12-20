@@ -18,9 +18,10 @@
  * it forwards to.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { localePrefixFor } from '../lib/locale-path'
 
 const pageLocale = currentLocale()
-const orderPrefix = pageLocale === 'en' ? '' : `/${pageLocale}`
+const orderPrefix = localePrefixFor(pageLocale)
 const pageTitle = t('meta.checkout_title')
 const pageDescription = t('meta.checkout_description')
 const canonicalPath = '/discover'
@@ -58,7 +59,8 @@ const canonicalPath = '/discover'
       </div>
     </main>
 
-    <script client>
+    <script client>      import { pathLocalePrefix } from '../lib/locale-path'
+
       /*
        * Send them on, and keep the back button usable.
        *
@@ -70,8 +72,7 @@ const canonicalPath = '/discover'
        * path, because it arrives from the query string - which is to say, from
        * anyone who can get someone to click a link.
        */
-      const localeMatch = /^\/(de|nl)(?:\/|$)/.exec(location.pathname)
-      const localePrefix = localeMatch ? `/${localeMatch[1]}` : ''
+      const localePrefix = pathLocalePrefix(location.pathname)
       const asked = new URLSearchParams(location.search).get('business') || ''
       const slug = /^[a-z0-9-]{1,120}$/.test(asked) ? asked : ''
       const target = slug ? `${localePrefix}/places/${slug}` : `${localePrefix}/discover`

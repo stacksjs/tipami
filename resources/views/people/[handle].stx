@@ -11,6 +11,7 @@
  * the server that renders this template does not know who that is.
  */
 import { currentLocale, t } from '../../../app/Actions/Locale/translate'
+import { localePrefixFor } from '../../lib/locale-path'
 
 const profileHandle = String(params.handle ?? '')
 
@@ -34,9 +35,9 @@ const canonicalPath = `/people/${profileHandle}`
 const ogType = 'profile'
 const ogImage = profileHandle ? `/api/og/person/${encodeURIComponent(profileHandle)}.jpg` : '/social/community.jpg'
 const ogImageAlt = `${t('profile.account_title')} - Tipami`
-const accountPath = `${currentLocale() === 'en' ? '' : `/${currentLocale()}`}/account`
-const discoverPath = `${currentLocale() === 'en' ? '' : `/${currentLocale()}`}/discover`
-const communityHref = `${currentLocale() === 'en' ? '' : `/${currentLocale()}`}/community`
+const accountPath = `${localePrefixFor(currentLocale())}/account`
+const discoverPath = `${localePrefixFor(currentLocale())}/discover`
+const communityHref = `${localePrefixFor(currentLocale())}/community`
 
 defineClientPayload({ profileHandle })
 </script>

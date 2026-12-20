@@ -1,4 +1,5 @@
 import type { NativeCraft } from '@stacksjs/stx/native'
+import { stripLocalePrefix } from '../lib/locale-path'
 
 /**
  * Tipami macOS Desktop runtime adapter.
@@ -86,7 +87,7 @@ export function normalizeTipamiPath(raw: string, appUrl?: string): string {
   const trimmed = String(raw || '').trim()
   if (!trimmed)
     return '/'
-  const stripLocale = (path: string) => path.replace(/^\/(?:de|nl)(?=\/|$|\?)/i, '') || '/'
+  const stripLocale = (path: string) => stripLocalePrefix(path)
   if (trimmed.startsWith('/'))
     return stripLocale(trimmed)
   try {

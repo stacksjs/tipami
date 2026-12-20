@@ -2,10 +2,11 @@
 import { LOCATION_COOKIE, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
+import { localePrefixFor } from '../lib/locale-path'
 
 const pageLocale = currentLocale()
 const searchRegion = resolveRegion(requestQuery(), pageLocale, requestCookie(LOCATION_COOKIE))
-const searchPrefix = pageLocale === 'en' ? '' : `/${pageLocale}`
+const searchPrefix = localePrefixFor(pageLocale)
 const pageTitle = `${t('search_hub.title')} - Tipami`
 const pageDescription = t('meta.discover_description').replace('{region}', searchRegion.name)
 const canonicalPath = '/search'

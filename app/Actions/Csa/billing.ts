@@ -12,6 +12,7 @@ import type { JoinInput } from './membership'
 import { prepareEnrollment } from './membership'
 import { ignoredStripeEvent, isExpectedStripeMode, isStripeCheckoutSessionId } from '../Payment/stripe-mode'
 import { syncMembershipSubscription } from '../Loyalty/membership-pass'
+import { localePrefixFor } from '../../../resources/lib/locale-path'
 
 const checkoutLifetime = 2 * 60 * 60
 const recurring = {
@@ -74,7 +75,7 @@ export async function beginShareCheckout(input: JoinInput, locale: string) {
 
   const baseUrl = String(config.app.url)
   const origin = new URL(/^https?:\/\//.test(baseUrl) ? baseUrl : `https://${baseUrl}`).origin
-  const path = locale === 'en' ? '' : `/${encodeURIComponent(locale)}`
+  const path = localePrefixFor(locale)
   const { stripe, stacksIdempotencyKey } = await import('@stacksjs/payments')
 
   try {

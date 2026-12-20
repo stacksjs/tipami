@@ -4,9 +4,10 @@
  * savings math and a real partner onboarding inquiry form.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { localePrefixFor } from '../lib/locale-path'
 
 const locale = currentLocale()
-const partnerPrefix = locale === 'en' ? '' : `/${locale}`
+const partnerPrefix = localePrefixFor(locale)
 
 const pageTitle = t('meta.partner_title')
 const pageDescription = t('meta.partner_description')
@@ -413,6 +414,7 @@ const clientStrings = JSON.stringify({
       import { say } from '../functions/i18n'
       import { apiGet, send } from '../functions/session'
       import { showToast } from '../functions/toast'
+      import { pathLocalePrefix } from '../lib/locale-path'
 
       const initParams = new URLSearchParams(globalThis.location?.search || '')
       const claimQuery = state('')
@@ -470,9 +472,7 @@ const clientStrings = JSON.stringify({
         void confirmClaimEmail(claimToken)
 
       function partnerPlaceHref(slug: string) {
-        const match = globalThis.location?.pathname?.match(/^\/(de|nl)(?:\/|$)/)
-        const prefix = match ? `/${match[1]}` : ''
-        return `${prefix}/places/${encodeURIComponent(slug)}`
+        return `${pathLocalePrefix(globalThis.location?.pathname)}/places/${encodeURIComponent(slug)}`
       }
 
       async function loadClaims(term: string, signal: AbortSignal) {

@@ -498,6 +498,7 @@ const canonicalPath = '/account'
         ACCOUNT_CHANGED, apiGet, authToken, clearAuthToken, courierInvitationChallenge, discard, forgetBrowserBuyer, forgetMe, loadAuthToken, me,
         rememberSocialInvitation, safeNextPath, send, setAuthToken, socialSignInUrl, takeSocialSignInReturn,
       } from '../functions/session'
+      import { pathLocalePrefix, stripLocalePrefix } from '../lib/locale-path'
 
       type InvitationPreview = Extract<Awaited<ReturnType<typeof previewCourierInvitation>>, { data: unknown }>['data']
 
@@ -505,7 +506,7 @@ const canonicalPath = '/account'
       const invitationChallenge = courierInvitationChallenge()
       const accountParams = useSearchParams()
       const nextPath = invitationChallenge ? '' : safeNextPath(accountParams.get('next'))
-      const guestDestination = nextPath.match(/^\/(?:(?:en|de|nl)\/)?(orders|saved)\/?(?=[?#]|$)/)?.[1]
+      const guestDestination = stripLocalePrefix(nextPath).match(/^\/(orders|saved)\/?(?=[?#]|$)/)?.[1]
       const redirectPrompt = derived(() => {
         if (!nextPath)
           return ''
@@ -787,10 +788,7 @@ const canonicalPath = '/account'
         void persistDietary({ favoriteCuisines: next })
       }
 
-      const accountPrefix = (() => {
-        const match = /^\/(de|nl)(?:\/|$)/.exec(globalThis.location?.pathname ?? '')
-        return match ? `/${match[1]}` : ''
-      })()
+      const accountPrefix = pathLocalePrefix(globalThis.location?.pathname)
 
       const tiles = derived(() => [
         { label: tileLabel('saved', carries().saved, 'saved place', 'saved places'), count: carries().saved, href: `${accountPrefix}/saved`, icon: 'i-hugeicons-bookmark-02' },

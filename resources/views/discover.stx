@@ -6,6 +6,7 @@ import { searchBusinesses } from '../../app/Actions/Business/search'
 import { LOCATION_COOKIE, REGIONS, currencySymbol, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
 import { formatMoney } from '../lib/money'
+import { localePrefixFor } from '../lib/locale-path'
 
 const includeMapStyles = true
 const region = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE))
@@ -21,7 +22,7 @@ const regionHeadingLead = regionHeadingParts.length > 1 ? regionHeadingParts[0] 
 const regionHeadingRegion = regionHeadingParts.length > 1 ? regionName : ''
 const regionHeadingTail = regionHeadingParts.length > 1 ? regionHeadingParts.slice(1).join(regionName) : ''
 const pageLocale = currentLocale()
-const discoverPrefix = pageLocale === 'en' ? '' : '/' + pageLocale
+const discoverPrefix = localePrefixFor(pageLocale)
 const placeBase = discoverPrefix + '/places/'
 
 /*

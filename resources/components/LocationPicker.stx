@@ -1,5 +1,6 @@
 <script server>
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { localePrefixFor } from '../lib/locale-path'
 
 export const currentCity = String($props.currentCity || 'Los Angeles')
 export const currentCountry = String($props.currentCountry || '')
@@ -7,7 +8,7 @@ export const initialSelectedLabel = currentCountry ? `${currentCity}, ${currentC
 export const targetPath = String($props.targetPath || '/discover')
 export const compact = $props.compact === true || $props.compact === 'true'
 const locale = currentLocale()
-export const pickerPrefix = locale === 'en' ? '' : `/${locale}`
+export const pickerPrefix = localePrefixFor(locale)
 export const pickerTarget = `${pickerPrefix}${targetPath.startsWith('/') ? targetPath : `/${targetPath}`}`
 export const pickerStrings = JSON.stringify({
   'location.use_my_location': t('location.use_my_location'),

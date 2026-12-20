@@ -2,9 +2,10 @@
 import { LOCATION_COOKIE, REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
+import { localePrefixFor } from '../lib/locale-path'
 
 const footerLocale = currentLocale()
-const footerPrefix = footerLocale === 'en' ? '' : '/' + footerLocale
+const footerPrefix = localePrefixFor(footerLocale)
 const footerRegion = resolveRegion(requestQuery(), footerLocale, requestCookie(LOCATION_COOKIE))
 const footerOrdersHref = `${footerPrefix}/orders`
 const footerSavedHref = `${footerPrefix}/saved`

@@ -4,6 +4,7 @@ import { toSvg } from 'ts-qr-codes'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { storefrontOrigin } from '../../app/Actions/Request/context'
 import { appDownloadUrl, appDownloadVariables } from '../../config/downloads'
+import { localePrefixFor } from '../lib/locale-path'
 
 const releasesUrl = 'https://github.com/stacksjs/tipami/releases/latest'
 const platforms = ([
@@ -18,7 +19,7 @@ const platforms = ([
   url: appDownloadUrl(process.env[appDownloadVariables[key]]),
 }))
 const locale = currentLocale()
-const localePrefix = locale === 'en' ? '' : `/${locale}`
+const localePrefix = localePrefixFor(locale)
 const webOrderUrl = `${localePrefix}/discover`
 const qrUrl = new URL(`${localePrefix}/#get-the-app`, storefrontOrigin()).href
 const qrSvg = toSvg(qrUrl, {

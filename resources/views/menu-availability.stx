@@ -112,10 +112,11 @@ defineClientPayload({ menuHoursLocale, menuHoursCopy })
 
     <script client>
       import { apiGet, send } from '../functions/session'
+      import { localePrefixFor } from '../lib/locale-path'
 
       const params = new URLSearchParams(location.search)
       const slug = params.get('business') || ''
-      const backPath = (menuHoursLocale === 'en' ? '' : '/' + menuHoursLocale) + '/manage?business=' + encodeURIComponent(slug)
+      const backPath = localePrefixFor(menuHoursLocale) + '/manage?business=' + encodeURIComponent(slug)
       const weekdays = [1, 2, 3, 4, 5, 6, 0]
       const letters = new Intl.DateTimeFormat(menuHoursLocale, { weekday: 'long', timeZone: 'UTC' })
       const selected = state('')

@@ -8,9 +8,11 @@
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { Drawer as StorefrontDrawer } from '@stacksjs/components'
+import { localePrefixFor } from '../lib/locale-path'
 
 const placeLocale = currentLocale()
-const placeDiscoverHref = (placeLocale === 'en' ? '' : '/' + placeLocale) + '/discover'
+const placeDiscoverHref = localePrefixFor(placeLocale) + '/discover'
+const placeOrdersHref = localePrefixFor(placeLocale) + '/orders'
 
 function menuAnchor(name: string): string {
   return 'menu-section-' + String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -1216,7 +1218,7 @@ function menuAnchor(name: string): string {
           <section id="support" class="mt-6 scroll-mt-24" aria-labelledby="support-heading">
             <h2 id="support-heading" class="mb-3 font-bold text-[20px] tracking-[-0.02em]">{{ t('dine_out.tab_support') }}</h2>
             <div class="place-about-list">
-              <a href="{{ placeLocale === 'en' ? '' : '/' + placeLocale }}/orders" class="place-about-row hover:opacity-80">
+              <a href="{{ placeOrdersHref }}" class="place-about-row hover:opacity-80">
                 <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-help-circle" aria-hidden="true"></i></span>
                 <span class="flex-1 font-semibold text-[15px]">{{ t('dine_out.help') }}</span>
                 <i class="h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>

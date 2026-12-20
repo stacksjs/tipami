@@ -1,5 +1,6 @@
 import type { PaymentSetup } from '../../app/Actions/Payment/checkout'
 import { refreshCsrfCookie, send } from '../functions/session'
+import { pathLocalePrefix } from './locale-path'
 
 type StripeElement = {
   on: (event: 'ready' | 'loaderror', listener: () => void) => void
@@ -72,8 +73,7 @@ export function groupCardPath(subject: GroupPayment): string {
 }
 
 export function groupBillUrl(code: string): string {
-  const prefix = globalThis.location.pathname.match(/^\/(de|nl)(?:\/|$)/)?.[1]
-  return (prefix ? '/' + prefix : '') + '/payment/group?group=' + encodeURIComponent(code)
+  return pathLocalePrefix(globalThis.location.pathname) + '/payment/group?group=' + encodeURIComponent(code)
 }
 
 export function takeGroupCode(): string {
@@ -199,8 +199,7 @@ async function recheckBoundPayment(subject: NativeOrderPayment | GroupPayment, c
 function returnUrl(subject: PaymentSubject): string {
   if (typeof subject !== 'number' && 'groupCode' in subject)
     return new URL(groupBillUrl(subject.groupCode), globalThis.location.origin).href
-  const match = globalThis.location.pathname.match(/^\/(de|nl)(?:\/|$)/)
-  const prefix = match ? `/${match[1]}` : ''
+  const prefix = pathLocalePrefix(globalThis.location.pathname)
   // A change comes back to the page it was made on, which is the tracking page.
   const path = typeof subject === 'number'
     ? `/orders?pay=${subject}`

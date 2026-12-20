@@ -7,6 +7,7 @@
  * script only decides what is true.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { localePrefixFor } from '../lib/locale-path'
 
 /*
  * The strings this page's own script writes, already translated.
@@ -25,7 +26,7 @@ const clientStrings = JSON.stringify({
 const pageTitle = t('meta.saved_title')
 const pageDescription = t('meta.saved_description')
 const canonicalPath = '/saved'
-const savedPrefix = currentLocale() === 'en' ? '' : '/' + currentLocale()
+const savedPrefix = localePrefixFor(currentLocale())
 </script>
 
 @nolayout
