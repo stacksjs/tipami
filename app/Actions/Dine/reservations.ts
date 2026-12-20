@@ -321,7 +321,7 @@ export async function createTableReservation(
   slug: string,
   buyer: { visitorToken: unknown, userId: number | null },
   input: { guestName: string, partySize: number, date: string, time: string, guestPhone?: string, notes?: string },
-): Promise<{ ok: true, reservation: TableReservationView } | { ok: false, status: 404 | 409 | 422, reason: string }> {
+): Promise<{ ok: true, reservation: TableReservationView } | { ok: false, status: 404 | 409 | 422, reason: string, code?: 'reservation_already_that_day' | 'reservation_too_many' }> {
   const valid = validateReservationRequest(input)
   if (!valid.ok)
     return { ok: false, status: 422, reason: valid.reason }
@@ -353,6 +353,20 @@ export async function createTableReservation(
   const maxSeatsPerSlot = 24
 
   const result = await db.transaction(async () => {
+    // A booking holds seats a restaurant turns other guests away for, and it
+    // costs nothing to make: one table per place per day, and a few at a time.
+    const mine = customerId === null ? [] : [...new Set([customerId, ...await customerIdsForBuyer(buyer.visitorToken, buyer.userId)])]
+    if (mine.length > 0) {
+      const upcoming = await db.unsafe(`
+        SELECT business_id, reserved_date FROM table_reservations
+        WHERE customer_id IN (${mine.map(() => '?').join(', ')}) AND status = 'confirmed' AND reserved_date >= ?
+      `, [...mine, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10)]).execute() as unknown as Array<{ business_id: number, reserved_date: string }>
+      if (upcoming.some(booking => Number(booking.business_id) === Number(business.id) && String(booking.reserved_date) === valid.date))
+        return { ok: false as const, status: 409 as const, reason: translateFor('dine_out.reservation_already_that_day', currentLocale()), code: 'reservation_already_that_day' as const }
+      if (upcoming.length >= MAX_UPCOMING_RESERVATIONS)
+        return { ok: false as const, status: 409 as const, reason: translateFor('dine_out.reservation_too_many', currentLocale(), { count: upcoming.length }), code: 'reservation_too_many' as const }
+    }
+
     const bookedRows = await db.unsafe(`
       SELECT COALESCE(SUM(party_size), 0) AS seats
       FROM table_reservations
@@ -393,6 +407,9 @@ export async function createTableReservation(
     reservation: shapeReservation(result.row, business.slug, business.name),
   }
 }
+
+/** How many upcoming confirmed bookings one guest may hold at once, across every restaurant. */
+export const MAX_UPCOMING_RESERVATIONS = 4
 
 export async function cancelTableReservation(
   reservationId: number,

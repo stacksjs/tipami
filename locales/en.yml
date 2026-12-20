@@ -247,7 +247,7 @@ home:
   subscribe_label: Email address
   subscribe_button: Keep me posted
   subscribe_busy: One moment…
-  subscribe_done: That is on the list. Nothing else will arrive.
+  subscribe_done: Check your inbox and open the link to confirm. Until you do, nothing else will arrive.
   subscribe_note: One address, one purpose. Leave any time.
   subscribe_bad_email: That does not look like an email address.
   subscribe_failed: That did not send. Try again in a moment.
@@ -2533,6 +2533,8 @@ storefront_refresh:
   waitlist_joining: "Joining…"
   waitlist_submit: "Hold my spot"
   waitlist_error: "Could not join the waitlist. Check your details and try again."
+  waitlist_already_here: "You are already on the waitlist here."
+  waitlist_too_many: "You are already waiting at {count} places. Leave one waitlist before joining another."
 
 studio:
   local_farm: "Local farm"
@@ -2998,6 +3000,7 @@ tipami_features:
   rescue_history_code: "Pickup code"
   rescue_history_link: "View pickup details"
   rescue_error: "Could not reserve this bag."
+  rescue_too_many_holds: "You already hold {count} rescue bags. Collect one, or let its pickup window pass, before reserving another."
   rescue_unconfirmed: "Check Orders for a pickup code, or try reserving again."
   rescue_kitchen_title: "Rescue bag pickup"
   rescue_verify: "Verify pickup code"
@@ -3241,6 +3244,8 @@ dine_out:
   phone_optional: Phone (optional)
   notes_placeholder: Seating or occasion note (optional)
   confirm_cta: Confirm reservation
+  reservation_already_that_day: "You already have a table booked here that day."
+  reservation_too_many: "You already have {count} upcoming reservations. Cancel one before booking another."
   see_all_photos: See all
   tab_about: About
   tab_support: Support

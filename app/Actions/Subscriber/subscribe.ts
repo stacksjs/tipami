@@ -1,23 +1,29 @@
-import { db } from '@stacksjs/database'
+import { log } from '@stacksjs/logging'
+import { emailAddress, lists, signConfirmationToken, subscribe as joinList } from '@stacksjs/newsletter'
+import { rateLimit } from '@stacksjs/router'
+import { sendSubscriptionConfirmRequest } from '../../../storage/framework/defaults/app/Mail/SubscriptionConfirmRequest'
 
 /**
  * Take an email address for the "tell me when somewhere near me delivers" form.
  *
- * Writes to the framework's `subscribers` table rather than a table of this
- * app's own. Declaring a `Subscriber` model here would have shadowed the
- * framework's, and the generated migration for it was narrower than the table
- * that already exists - no `status`, no `unsubscribed_at`. Since the page
- * promises you can leave at any time, the columns that record leaving are the
- * ones worth keeping.
+ * The address joins one list of its own, `delivery-near-you`, through
+ * `@stacksjs/newsletter`, and only once its owner says so: the list has double
+ * opt-in on, so a signup is held as pending and the address is sent a link
+ * (`GET /api/email/confirm`, the framework's) that confirms it. Until then no
+ * campaign reaches it. Without that step anyone could put anyone's address on
+ * the list, and the first thing its owner heard from us would be mail they
+ * never asked for. A list of its own keeps the page's promise of one address,
+ * one purpose: general newsletters go to other lists.
  *
  * Deliberately hard to use as an oracle. The same answer comes back whether
- * the address was new or already on the list, because the alternative is an
- * endpoint that tells anybody who asks whether a given person signed up here -
- * and it is unauthenticated, so anybody can ask.
+ * the address was new, already waiting, already confirmed or suppressed,
+ * because the alternative is an endpoint that tells anybody who asks whether a
+ * given person signed up here, and it is unauthenticated.
  *
  * That is also why a duplicate is not an error. Somebody who submits twice
- * because they forgot is not doing anything wrong, and the honest answer to
- * "please remember this address" when it is already remembered is yes.
+ * because they forgot is not doing anything wrong. Asking again while still
+ * pending sends the link again, at most a few times a day per address, so the
+ * form cannot be used to flood somebody's inbox from many networks at once.
  */
 
 export interface SubscribeResult {
@@ -26,20 +32,49 @@ export interface SubscribeResult {
   error?: string
 }
 
+export const DELIVERY_LIST_SLUG = 'delivery-near-you'
+
 const SOURCES = new Set(['home', 'place', 'footer'])
 
-/**
- * The table's own word for "on the list", checked by a constraint on the
- * column. The others it allows are `unsubscribed`, `pending` and `bounced`,
- * and both of the last two are states somebody re-subscribing should come out
- * of - a bounced address that is offered again is worth trying again.
- */
-const ON_THE_LIST = 'subscribed'
+/** Confirmation emails one address may be sent in a day, whoever asks. */
+const CONFIRMATIONS_PER_ADDRESS_PER_DAY = 3
+
+async function deliveryList(): Promise<void> {
+  if (await lists.find(DELIVERY_LIST_SLUG))
+    return
+  try {
+    await lists.create({
+      name: 'Delivery near you',
+      slug: DELIVERY_LIST_SLUG,
+      description: 'One email when a place near you starts taking orders.',
+      doubleOptIn: true,
+      isPublic: false,
+    })
+  }
+  catch (error) {
+    // Two first signups can race to create it; the loser finds the winner's.
+    if (!await lists.find(DELIVERY_LIST_SLUG))
+      throw error
+  }
+}
+
+/** Whether this address may be sent another confirmation link today. */
+async function mayMailAddress(email: string): Promise<boolean> {
+  try {
+    await rateLimit('subscribe-confirm-mail', CONFIRMATIONS_PER_ADDRESS_PER_DAY, { identity: `email:${email}` }).over(24 * 60 * 60)
+    return true
+  }
+  catch (error) {
+    if ((error as { status?: number })?.status === 429)
+      return false
+    throw error
+  }
+}
 
 export async function subscribe(rawEmail: unknown, rawSource: unknown): Promise<SubscribeResult> {
-  const email = String(rawEmail ?? '').trim().toLowerCase()
+  const email = emailAddress(rawEmail)
 
-  if (!isPlausibleEmail(email))
+  if (!email)
     return { ok: false, error: 'That does not look like an email address.' }
 
   // An unrecognised source is recorded as unknown rather than rejected: it is
@@ -47,65 +82,26 @@ export async function subscribe(rawEmail: unknown, rawSource: unknown): Promise<
   // somebody's signup fails.
   const source = SOURCES.has(String(rawSource ?? '')) ? String(rawSource) : 'unknown'
 
-  const existing = await db
-    .selectFrom('subscribers')
-    .select(['id', 'status'])
-    .where('email', '=', email)
-    .executeTakeFirst()
-
-  // Somebody re-subscribing after leaving is the one case that has to write:
-  // their row exists, and without this they would be told yes and stay off.
-  if (existing) {
-    if (existing.status !== ON_THE_LIST) {
-      await db
-        .updateTable('subscribers')
-        .set({ status: ON_THE_LIST, unsubscribed_at: null } as never)
-        .where('id', '=', existing.id)
-        .execute()
-    }
-
-    return { ok: true }
-  }
-
   try {
-    await db
-      .insertInto('subscribers')
-      .values({ uuid: crypto.randomUUID(), email, source, status: ON_THE_LIST } as never)
-      .execute()
+    await deliveryList()
+    const result = await joinList(email, { list: DELIVERY_LIST_SLUG, source, confirmation: 'list' })
+
+    if (result.pending && await mayMailAddress(email)) {
+      const token = signConfirmationToken({ subscriptionId: result.subscriberId, email, listId: result.listId })
+      // Sent after answering, so a slow mail provider never holds up the form;
+      // a failure is logged, and asking again sends a fresh link.
+      sendSubscriptionConfirmRequest({ to: email, token }).catch((error: unknown) => {
+        log.error('[subscribe] confirmation email failed', { error: error instanceof Error ? error.message : String(error) })
+      })
+    }
   }
   catch (error) {
-    // Two submissions of the same new address can race past the check above
-    // and collide on the unique index. Both people meant "remember this", and
-    // it is remembered, so both are told yes.
-    //
-    // Anything else - the table missing, the database refusing the write - is
-    // a failure, and swallowing it would report success while dropping the
-    // address on the floor, which is the one outcome this form must not have.
-    if (!isUniqueViolation(error))
-      return { ok: false, error: 'That did not save. Try again in a moment.' }
+    // The table missing, the database refusing the write: a failure, and
+    // swallowing it would report success while dropping the address on the
+    // floor, which is the one outcome this form must not have.
+    log.error('[subscribe] signup failed', { error: error instanceof Error ? error.message : String(error) })
+    return { ok: false, error: 'That did not save. Try again in a moment.' }
   }
 
   return { ok: true }
-}
-
-/** Both spellings the drivers use; neither exposes a typed error code. */
-function isUniqueViolation(error: unknown): boolean {
-  const text = String((error as { message?: unknown })?.message ?? error).toLowerCase()
-
-  return text.includes('unique') || text.includes('duplicate')
-}
-
-/**
- * A shape check, not a validity check.
- *
- * Whether an address can receive mail is not knowable from the string, and the
- * regexes that try get longer without getting righter. This rejects the
- * things that are certainly not addresses and lets the rest through, which is
- * as far as parsing can honestly go.
- */
-function isPlausibleEmail(value: string): boolean {
-  if (value.length < 6 || value.length > 200)
-    return false
-
-  return /^[^\s@]+@[^\s@.]+\.[^\s@]+$/.test(value)
 }

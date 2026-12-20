@@ -145,6 +145,7 @@ function sanitizeConfig(merged: MarketplaceConfig, base: MarketplaceConfig): Mar
       minOriginalPriceCents: clampInt(merged.surplus?.minOriginalPriceCents, base.surplus.minOriginalPriceCents, 100, 100_000),
       minRescuePriceCents: clampInt(merged.surplus?.minRescuePriceCents, base.surplus.minRescuePriceCents, 50, 50_000),
       maxQuantityPerReservation: clampInt(merged.surplus?.maxQuantityPerReservation, base.surplus.maxQuantityPerReservation, 1, 20),
+      maxActiveHoldsPerBuyer: clampInt(merged.surplus?.maxActiveHoldsPerBuyer, base.surplus.maxActiveHoldsPerBuyer, 1, 20),
       defaultPickupStart: /^\d{2}:\d{2}$/.test(String(merged.surplus?.defaultPickupStart ?? '')) ? String(merged.surplus.defaultPickupStart) : base.surplus.defaultPickupStart,
       defaultPickupEnd: /^\d{2}:\d{2}$/.test(String(merged.surplus?.defaultPickupEnd ?? '')) ? String(merged.surplus.defaultPickupEnd) : base.surplus.defaultPickupEnd,
       autoExpirePastWindow: boolOr(merged.surplus?.autoExpirePastWindow, base.surplus.autoExpirePastWindow),

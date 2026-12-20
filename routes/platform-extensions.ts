@@ -1002,9 +1002,9 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       contactPhone: body.contactPhone ? String(body.contactPhone) : undefined,
     })
     if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
+      return response.json({ message: res.reason, code: res.code }, res.status)
     return response.json({ data: res.entry }, 201)
-  })
+  }).rateLimit(10, 'hour')
 
   route.get('/merchant/{slug}/waitlist', async (request: any) => {
     const slug = String(request?.getParam?.('slug') ?? '')
@@ -1280,7 +1280,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const body = await readJsonBody(request)
     const res = await reserveSurplusBag(bagId, buyer, Number(body.quantity ?? 1), body.attemptKey)
     if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
+      return response.json({ message: res.reason, code: res.code }, res.status)
     const { replayed, ...data } = res
     return Response.json({ data }, { status: replayed ? 200 : 201, headers: { 'Cache-Control': 'private, no-store' } })
   }).rateLimit(20, 'minute')
@@ -1440,9 +1440,9 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       notes: body.notes ? String(body.notes) : undefined,
     })
     if (!res.ok)
-      return response.json({ message: res.reason }, res.status)
+      return response.json({ message: res.reason, code: res.code }, res.status)
     return Response.json({ data: res.reservation }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } })
-  })
+  }).rateLimit(10, 'hour')
 
   route.get('/reservations/mine', async (request: any) => {
     const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }

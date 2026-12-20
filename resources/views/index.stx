@@ -947,7 +947,7 @@ function typeIcon(type: string) {
               </form>
 
               <p :if="subscribed()" role="status" class="inline-flex gap-2.5 items-center mt-5 px-4 py-3 font-medium text-[15px] rounded-[1rem] web-bg-paper web-bordered-panel web-text-ink">
-                <i class="h-5 w-5 i-hugeicons-checkmark-circle-02 web-text-info-fill" aria-hidden="true"></i>
+                <i class="h-5 w-5 i-hugeicons-mail-01 web-text-info-fill" aria-hidden="true"></i>
                 {{ t('home.subscribe_done') }}
               </p>
 

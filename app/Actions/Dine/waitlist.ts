@@ -1,6 +1,7 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
-import { customerForBuyer } from '../Visitor/identity'
+import { t } from '../Locale/translate'
+import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
 /**
  * Live dine-in waitlist ("Join the line before you walk over").
@@ -62,7 +63,7 @@ export async function joinWaitlist(
   businessSlug: string,
   buyer: { visitorToken: unknown, userId: number | null },
   input: { guestName: string, partySize: number, contactPhone?: string },
-): Promise<{ ok: true, entry: WaitlistEntryView } | { ok: false, status: 404 | 409 | 422, reason: string }> {
+): Promise<{ ok: true, entry: WaitlistEntryView } | { ok: false, status: 404 | 409 | 422, reason: string, code?: 'waitlist_already_here' | 'waitlist_too_many' }> {
   const biz = await db.selectFrom('businesses')
     .where('slug', '=', businessSlug)
     .where('deleted_at', 'is', null)
@@ -84,7 +85,22 @@ export async function joinWaitlist(
   const contactPhone = String(input.contactPhone ?? '').trim().slice(0, 32)
   const uuid = crypto.randomUUID()
 
-  const { row, position } = await db.transaction(async () => {
+  const result = await db.transaction(async () => {
+    // One place in the queue per party, and only a few queues at once: a
+    // spot costs nothing to take, and every one pushes real guests back.
+    const mine = customerId === null ? [] : [...new Set([customerId, ...await customerIdsForBuyer(buyer.visitorToken, buyer.userId)])]
+    if (mine.length > 0) {
+      const waiting = await db.selectFrom('waitlist_entries')
+        .where('customer_id', 'in', mine)
+        .where('status', 'in', ['waiting', 'notified'])
+        .select(['business_id'])
+        .execute() as unknown as Array<{ business_id: number }>
+      if (waiting.some(entry => Number(entry.business_id) === Number(biz.id)))
+        return { ok: false as const, status: 409 as const, reason: t('storefront_refresh.waitlist_already_here'), code: 'waitlist_already_here' as const }
+      if (waiting.length >= MAX_ACTIVE_WAITLISTS)
+        return { ok: false as const, status: 409 as const, reason: t('storefront_refresh.waitlist_too_many', { count: waiting.length }), code: 'waitlist_too_many' as const }
+    }
+
     const active = await db.selectFrom('waitlist_entries')
       .where('business_id', '=', Number(biz.id))
       .where('status', 'in', ['waiting', 'notified'])
@@ -111,11 +127,16 @@ export async function joinWaitlist(
       .selectAll()
       .executeTakeFirst() as Record<string, unknown>
 
-    return { row: inserted, position: pos }
+    return { ok: true as const, row: inserted, position: pos }
   }, sqliteWriteOptions())
 
-  return { ok: true, entry: shapeEntry(row, String(biz.slug), position) }
+  if (!result.ok)
+    return result
+  return { ok: true, entry: shapeEntry(result.row, String(biz.slug), result.position) }
 }
+
+/** How many live waitlists one party may stand in at once, across every place. */
+export const MAX_ACTIVE_WAITLISTS = 2
 
 async function findWaitlistBusiness(slug: string) {
   return db.selectFrom('businesses')

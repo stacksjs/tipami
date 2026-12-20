@@ -52,7 +52,8 @@ test('Android release builds accept a Play version code without changing iOS', (
 test('the hosted dashboard keeps framework admin routes on its private API service', () => {
   const { main, api, dashboard, 'dashboard-api': dashboardApi } = tsCloud.sites!
   expect(main?.env?.STACKS_DEFAULT_ROUTES).toBe('auth,social')
-  expect(api?.env?.STACKS_DEFAULT_ROUTES).toBe('auth,social')
+  // `email` carries the newsletter's confirm and unsubscribe links; no admin bundle.
+  expect(api?.env?.STACKS_DEFAULT_ROUTES).toBe('auth,social,email')
   expect(dashboard?.start?.endsWith('/serve/dashboard.js')).toBe(true)
   expect(dashboard?.env?.API_URL).toBe(`http://127.0.0.1:${dashboardApi?.port}`)
   expect(dashboardApi?.domain).toBeUndefined()

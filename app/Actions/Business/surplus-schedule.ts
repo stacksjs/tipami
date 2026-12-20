@@ -1,4 +1,4 @@
-import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { orderInstant } from '../Order/arrival-window'
 import { marketTimezone } from './business-hours'
@@ -27,6 +27,26 @@ export function parseRecurringDays(raw: unknown): number[] {
     catch {}
   }
   return []
+}
+
+/**
+ * Whether a rescue-bag hold's pickup window is over, in its market's time.
+ *
+ * A hold is a promise to keep a bag until the window closes; after that it
+ * holds nothing and stops counting against the buyer. A hold from before the
+ * pickup date was recorded is over a day after it was made.
+ */
+export function holdWindowPassed(row: { pickup_date?: unknown, pickup_end?: unknown, timezone?: unknown, created_at?: unknown }, now: Date): boolean {
+  const date = typeof row.pickup_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.pickup_date) ? row.pickup_date : null
+  if (!date) {
+    const made = parseSqlDateTime(row.created_at)
+    return made === null || now.getTime() - made.getTime() >= 24 * 60 * 60 * 1000
+  }
+  const local = localTime(now, marketTimezone(row.timezone))
+  if (date !== local.date)
+    return date < local.date
+  const end = parsePickupMinutes(String(row.pickup_end ?? ''))
+  return end !== null && local.minuteOfDay >= end
 }
 
 export function surplusScheduleFor(row: Record<string, unknown>, now: Date, autoExpirePastWindow: boolean) {

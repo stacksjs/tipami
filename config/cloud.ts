@@ -228,10 +228,14 @@ export const tsCloud: TsCloudConfig = {
         APP_URL: APP_ORIGIN,
         APP_KEY: env.APP_KEY || '',
         QUEUE_DRIVER: 'database',
-        // Storefront authentication, including configured social providers.
+        // Storefront authentication, including configured social providers,
+        // and `email`: the newsletter's confirm and unsubscribe links (the
+        // delivery signup is double opt-in, and every list email must be
+        // leavable) plus the providers' bounce webhooks, which refuse
+        // requests until their credentials are configured.
         // Naming a bundle narrows the surface: without it an app also mounts
         // the dashboard storefront, reviews, AI and voice routes it never uses.
-        STACKS_DEFAULT_ROUTES: 'auth,social',
+        STACKS_DEFAULT_ROUTES: 'auth,social,email',
         DB_CONNECTION: 'sqlite',
         /*
          * Both names, on purpose. The app reads DB_DATABASE_PATH for sqlite;

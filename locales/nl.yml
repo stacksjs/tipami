@@ -246,7 +246,7 @@ home:
   subscribe_label: E-mailadres
   subscribe_button: Houd me op de hoogte
   subscribe_busy: Momentje…
-  subscribe_done: Die staat op de lijst. Er komt verder niets.
+  subscribe_done: Kijk in je inbox en open de link om te bevestigen. Tot die tijd komt er verder niets.
   subscribe_note: Eén adres, één doel. Je kunt altijd weg.
   subscribe_bad_email: Dat lijkt geen e-mailadres.
   subscribe_failed: Dat is niet verstuurd. Probeer het zo nog eens.
@@ -2531,6 +2531,8 @@ storefront_refresh:
   waitlist_joining: "Bezig met aanmelden…"
   waitlist_submit: "Reserveer mijn plek op de lijst"
   waitlist_error: "Aanmelden is mislukt. Controleer je gegevens en probeer het opnieuw."
+  waitlist_already_here: "Je staat hier al op de wachtlijst."
+  waitlist_too_many: "Je wacht al bij {count} plekken. Verlaat een wachtlijst voordat je je bij een andere aanmeldt."
 
 studio:
   local_farm: "Lokale boerderij"
@@ -2996,6 +2998,7 @@ tipami_features:
   rescue_history_code: "Afhaalcode"
   rescue_history_link: "Afhaalgegevens bekijken"
   rescue_error: "Deze tas kon niet worden gereserveerd."
+  rescue_too_many_holds: "Je hebt al {count} reddingspakketten gereserveerd. Haal er een op of wacht tot het ophaalvenster voorbij is voordat je er nog een reserveert."
   rescue_unconfirmed: "Kijk bij Bestellingen of je een afhaalcode hebt, of probeer het opnieuw."
   rescue_kitchen_title: "Reddingspakket afhalen"
   rescue_verify: "Afhaalcode controleren"
@@ -3239,6 +3242,8 @@ dine_out:
   phone_optional: Telefoon (optioneel)
   notes_placeholder: Zitplaats- of gelegenheidsnotitie (optioneel)
   confirm_cta: Reservering bevestigen
+  reservation_already_that_day: "Je hebt hier die dag al een tafel gereserveerd."
+  reservation_too_many: "Je hebt al {count} komende reserveringen. Annuleer er een voordat je een nieuwe maakt."
   see_all_photos: Alles bekijken
   tab_about: Over
   tab_support: Support

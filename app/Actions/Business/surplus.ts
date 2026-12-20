@@ -2,7 +2,8 @@ import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { evaluateConfigurableSurplusBag, getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { normalizePlacementKey } from '../Order/placement-attempt'
 import { visualFor } from './identity'
-import { notifySaversOfSurplusDrop, parsePickupMinutes, parseRecurringDays, surplusScheduleFor } from './surplus-schedule'
+import { t } from '../Locale/translate'
+import { holdWindowPassed, notifySaversOfSurplusDrop, parsePickupMinutes, parseRecurringDays, surplusScheduleFor } from './surplus-schedule'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
 /**
@@ -472,7 +473,7 @@ export async function reserveSurplusBag(
   quantityInput = 1,
   idempotencyKey?: unknown,
   now = new Date(),
-): Promise<{ ok: true, replayed: boolean, reservation: SurplusReservationView, quantityRemaining: number } | { ok: false, status: 403 | 404 | 409 | 422, reason: string }> {
+): Promise<{ ok: true, replayed: boolean, reservation: SurplusReservationView, quantityRemaining: number } | { ok: false, status: 403 | 404 | 409 | 422, reason: string, code?: 'too_many_holds' }> {
   const config = await getMarketplaceConfig()
   if (!Number.isSafeInteger(bagId) || bagId < 1)
     return { ok: false, status: 422, reason: 'Invalid rescue bag ID.' }
@@ -509,6 +510,14 @@ export async function reserveSurplusBag(
 
     if (!config.features.rescueBags)
       return { ok: false as const, status: 403 as const, reason: 'Rescue bags are currently disabled.' }
+
+    // A hold is free, so one buyer may keep only a few at once: otherwise one
+    // person could take a whole evening's bags without meaning to collect them.
+    const holderIds = [...new Set([customerId, ...await customerIdsForBuyer(buyer.visitorToken, buyer.userId)])]
+    const heldNow = (await liveHolds(holderIds, now)).length
+    const maxHolds = Math.max(1, config.surplus.maxActiveHoldsPerBuyer)
+    if (heldNow >= maxHolds)
+      return { ok: false as const, status: 409 as const, reason: t('tipami_features.rescue_too_many_holds', { count: heldNow }), code: 'too_many_holds' as const }
 
     const rows = await db.unsafe(`
       SELECT
@@ -578,6 +587,22 @@ export async function reserveSurplusBag(
       reservation,
     }
   }, sqliteWriteOptions())
+}
+
+/** Holds these customer rows have made that still keep a bag: reserved, and their pickup window not over. */
+async function liveHolds(customerIds: number[], now: Date): Promise<number[]> {
+  if (customerIds.length === 0)
+    return []
+  const rows = await db.unsafe(`
+    SELECT sr.id, sr.created_at, details.pickup_date, COALESCE(details.pickup_end, sb.pickup_end) AS pickup_end, m.timezone
+    FROM surplus_reservations sr
+    JOIN surplus_bags sb ON sb.id = sr.surplus_bag_id
+    JOIN businesses b ON b.id = sb.business_id
+    LEFT JOIN markets m ON m.id = b.market_id
+    LEFT JOIN surplus_reservation_details details ON details.reservation_id = sr.id
+    WHERE sr.customer_id IN (${customerIds.map(() => '?').join(', ')}) AND sr.status = 'reserved'
+  `, customerIds).execute() as unknown as Array<Record<string, unknown>>
+  return rows.filter(row => !holdWindowPassed(row, now)).map(row => Number(row.id))
 }
 
 export async function businessSurplusReservations(businessSlug: string, limit = 30): Promise<SurplusReservationView[]> {

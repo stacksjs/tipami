@@ -246,7 +246,7 @@ home:
   subscribe_label: E-Mail-Adresse
   subscribe_button: Sag mir Bescheid
   subscribe_busy: Einen Moment…
-  subscribe_done: Steht auf der Liste. Mehr kommt nicht.
+  subscribe_done: Schau in dein Postfach und öffne den Link zur Bestätigung. Bis dahin kommt nichts weiter.
   subscribe_note: Eine Adresse, ein Zweck. Jederzeit abbestellbar.
   subscribe_bad_email: Das sieht nicht nach einer E-Mail-Adresse aus.
   subscribe_failed: Das ging nicht raus. Versuch es gleich noch einmal.
@@ -2531,6 +2531,8 @@ storefront_refresh:
   waitlist_joining: "Wird eingetragen…"
   waitlist_submit: "Platz sichern"
   waitlist_error: "Der Eintrag ist fehlgeschlagen. Prüfe deine Angaben und versuche es erneut."
+  waitlist_already_here: "Du stehst hier schon auf der Warteliste."
+  waitlist_too_many: "Du wartest schon an {count} Orten. Verlass eine Warteliste, bevor du dich bei einer weiteren einträgst."
 
 studio:
   local_farm: "Regionaler Hof"
@@ -2996,6 +2998,7 @@ tipami_features:
   rescue_history_code: "Abholcode"
   rescue_history_link: "Abholdetails anzeigen"
   rescue_error: "Diese Tüte konnte nicht reserviert werden."
+  rescue_too_many_holds: "Du hast schon {count} Retter-Tüten reserviert. Hol eine ab oder warte, bis ihr Abholfenster vorbei ist, bevor du eine weitere reservierst."
   rescue_unconfirmed: "Prüfe deine Bestellungen auf einen Abholcode oder versuche es erneut."
   rescue_kitchen_title: "Rettertüten-Abholung"
   rescue_verify: "Abholcode prüfen"
@@ -3239,6 +3242,8 @@ dine_out:
   phone_optional: Telefon (optional)
   notes_placeholder: Sitzplatz- oder Anlasshinweis (optional)
   confirm_cta: Reservierung bestätigen
+  reservation_already_that_day: "Du hast hier an diesem Tag schon einen Tisch reserviert."
+  reservation_too_many: "Du hast schon {count} anstehende Reservierungen. Storniere eine, bevor du eine weitere machst."
   see_all_photos: Alle ansehen
   tab_about: Info
   tab_support: Hilfe

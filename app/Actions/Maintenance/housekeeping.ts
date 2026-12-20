@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { holdWindowPassed } from '../Business/surplus-schedule'
 
 export interface HousekeepingSummary {
   waitlistNoShows: number
@@ -11,7 +12,7 @@ export interface HousekeepingSummary {
  * Periodic marketplace housekeeping:
  * 1. Mark walk-in waitlist parties notified >10 minutes ago without seating as `no_show`.
  * 2. Cancel abandoned open and locked group orders after a day or at the scheduled preparation cutoff.
- * 3. Expire uncollected surplus bag reservations whose bag is no longer active (>24h old).
+ * 3. Expire uncollected surplus bag reservations whose pickup window is over.
  * 4. Mark active membership passes whose `current_period_end` has elapsed as `expired`.
  */
 export async function runMarketplaceHousekeeping(now = new Date()): Promise<HousekeepingSummary> {
@@ -62,15 +63,20 @@ export async function runMarketplaceHousekeeping(now = new Date()): Promise<Hous
       ).execute()
     }
 
-    const surplusRows = await db.unsafe(`
-      SELECT sr.id
+    // A hold whose pickup window is over (in its market's time) keeps nothing:
+    // it expires, and stops counting against the buyer's limit on holds.
+    const heldRows = await db.unsafe(`
+      SELECT sr.id, sr.created_at, details.pickup_date, COALESCE(details.pickup_end, sb.pickup_end) AS pickup_end, m.timezone
       FROM surplus_reservations sr
       JOIN surplus_bags sb ON sb.id = sr.surplus_bag_id
+      JOIN businesses b ON b.id = sb.business_id
+      LEFT JOIN markets m ON m.id = b.market_id
+      LEFT JOIN surplus_reservation_details details ON details.reservation_id = sr.id
       WHERE sr.status = 'reserved'
-        AND sb.is_active = 0
-        AND julianday(sr.created_at) <= julianday(?)
-      LIMIT 100
-    `, [dayCutoff]).execute() as Array<{ id: number }>
+      ORDER BY sr.id ASC
+      LIMIT 500
+    `).execute() as unknown as Array<Record<string, unknown>>
+    const surplusRows = heldRows.filter(row => holdWindowPassed(row, now)).map(row => ({ id: Number(row.id) }))
 
     if (surplusRows.length > 0) {
       const placeholders = surplusRows.map(() => '?').join(', ')

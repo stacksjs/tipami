@@ -618,7 +618,9 @@ route.get('/orders/track/{token}/route', async (request) => {
   return result
     ? Response.json({ data: result.route }, { headers })
     : Response.json({ message: t('order_errors.tracking_missing') }, { status: 404, headers })
-})
+  // Each leg's road line is computed once and shared (requestRoadRoute keeps
+  // it per leg); the limit bounds how hard one client can lean on the lookup.
+}).rateLimit(60, 'minute')
 
 route.get('/orders/tracking/events', async (request) => {
   const token = request.header('x-tracking-code') ?? ''
@@ -1406,7 +1408,7 @@ route.post('/subscribe', async (request: any) => {
     return response.json({ message: result.error }, 422)
 
   return response.json({ data: { ok: true } })
-})
+}).rateLimit(10, 'minute')
 
 /** `POST /api/businesses/{slug}/claim`, `GET /api/claims/search`, `POST /api/businesses/claim-new`, `GET /api/claims`, `POST /api/claims/{id}/{decision}` */
 route.get('/claims/search', async (request: any) => {
@@ -2789,7 +2791,7 @@ route.post('/courier/{id}/ping', async (request: any) => {
     return response.json({ message: result.reason }, 422)
 
   return response.json({ data: { ok: true } })
-})
+}).rateLimit(120, 'minute')
 
 route.post('/courier/{id}/pings', async (request: any) => {
   const id = Number(request?.getParam?.('id') ?? 0)
@@ -2810,7 +2812,7 @@ route.post('/courier/{id}/pings', async (request: any) => {
   const result = await recordBatch(id, positions)
 
   return response.json({ data: result })
-})
+}).rateLimit(120, 'minute')
 
 /** `GET /api/addresses`, `POST /api/addresses`, `POST /api/addresses/{id}/remove` */
 route.get('/addresses', async (request: any) => {

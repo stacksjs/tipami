@@ -58,6 +58,8 @@ export interface MarketplaceConfig {
     minOriginalPriceCents: number
     minRescuePriceCents: number
     maxQuantityPerReservation: number
+    /** How many uncollected rescue bags one buyer may hold at once, across every kitchen. */
+    maxActiveHoldsPerBuyer: number
     defaultPickupStart: string
     defaultPickupEnd: string
     autoExpirePastWindow: boolean
@@ -144,6 +146,7 @@ export const marketplaceConfigDefaults: MarketplaceConfig = {
     minOriginalPriceCents: intEnv('TIPAMI_SURPLUS_MIN_ORIGINAL_CENTS', 300),
     minRescuePriceCents: intEnv('TIPAMI_SURPLUS_MIN_RESCUE_CENTS', 100),
     maxQuantityPerReservation: intEnv('TIPAMI_SURPLUS_MAX_QTY', 5),
+    maxActiveHoldsPerBuyer: intEnv('TIPAMI_SURPLUS_MAX_HOLDS', 2),
     defaultPickupStart: String(process.env.TIPAMI_SURPLUS_DEFAULT_START || '19:30'),
     defaultPickupEnd: String(process.env.TIPAMI_SURPLUS_DEFAULT_END || '21:00'),
     autoExpirePastWindow: boolEnv('TIPAMI_SURPLUS_AUTO_EXPIRE', true),
