@@ -104,7 +104,7 @@ export interface ProposedListing {
 }
 
 /** How long a mailed claim confirmation link works. */
-export const CLAIM_VERIFICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const CLAIM_VERIFICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 type ClaimRefusalCode
   = | 'business_missing'
@@ -239,7 +239,7 @@ function encodeClaimMessage(meta: ClaimMeta, body: string): string {
   return `${META_PREFIX}${JSON.stringify(meta)}${META_SUFFIX}${cleanBody}`
 }
 
-export function decodeClaimMessage(raw: string): { meta: ClaimMeta, body: string } {
+function decodeClaimMessage(raw: string): { meta: ClaimMeta, body: string } {
   const fallback: ClaimMeta = {
     intent: 'claim_manage',
     role: 'owner',
@@ -272,7 +272,7 @@ export function decodeClaimMessage(raw: string): { meta: ClaimMeta, body: string
   }
 }
 
-export function formatClaimReference(claimId: number): string {
+function formatClaimReference(claimId: number): string {
   return `CLM-${String(Math.max(1, claimId)).padStart(5, '0')}`
 }
 

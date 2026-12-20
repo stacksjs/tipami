@@ -2,7 +2,6 @@ import type { DeliveryPinPoint, DeliveryPins } from '@stacksjs/commerce/delivery
 import {
   encodeStoredPins,
   parseStoredPins,
-  PIN_RANGE_METERS,
   readDeliveryPins,
 } from '@stacksjs/commerce/delivery-pins'
 
@@ -15,7 +14,6 @@ import {
 export type { DeliveryPins, DeliveryPinPoint as Point }
 export {
   parseStoredPins,
-  PIN_RANGE_METERS,
   encodeStoredPins as storedPins,
 }
 

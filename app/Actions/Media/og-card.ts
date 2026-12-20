@@ -80,7 +80,7 @@ function localPublicFile(webPath: string | null | undefined): string | undefined
   return undefined
 }
 
-export async function renderTipamiOgCard(input: {
+async function renderTipamiOgCard(input: {
   cacheKey: string
   eyebrow: string
   title: string

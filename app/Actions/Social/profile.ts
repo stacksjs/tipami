@@ -24,9 +24,9 @@ export interface PersonMark {
   hue: number
 }
 
-export const ALLOWED_DIETARY_TAGS: readonly string[] = marketplaceConfigDefaults.taxonomies.dietaryTags.map(o => o.value)
-export const ALLOWED_ALLERGENS: readonly string[] = marketplaceConfigDefaults.taxonomies.allergens.map(o => o.value)
-export const ALLOWED_FAVORITE_CUISINES: readonly string[] = marketplaceConfigDefaults.taxonomies.favoriteCuisines.map(o => o.value)
+const ALLOWED_DIETARY_TAGS: readonly string[] = marketplaceConfigDefaults.taxonomies.dietaryTags.map(o => o.value)
+const ALLOWED_ALLERGENS: readonly string[] = marketplaceConfigDefaults.taxonomies.allergens.map(o => o.value)
+const ALLOWED_FAVORITE_CUISINES: readonly string[] = marketplaceConfigDefaults.taxonomies.favoriteCuisines.map(o => o.value)
 
 export interface ProfileRow {
   userId: number

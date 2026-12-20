@@ -51,7 +51,7 @@ export interface PhotoRef {
 export type PhotoAnswer<T = PhotoRef> = { ok: true, data: T } | { ok: false, status: 403 | 404 | 409 | 413 | 415 | 422, code: string, reason: string }
 
 /** What an upload may weigh before it is looked at. Phone cameras write three to six megabytes. */
-export const PHOTO_MAX_BYTES = 10 * 1024 * 1024
+const PHOTO_MAX_BYTES = 10 * 1024 * 1024
 
 /** The longest edge a stored photograph keeps. Enough for a full-screen phone, small enough to send on one. */
 export const PHOTO_MAX_EDGE = 1600

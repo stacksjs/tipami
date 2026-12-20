@@ -380,10 +380,10 @@ export async function statsFor(businessId: number): Promise<ReviewStats> {
 
 export type ReviewOrder = 'newest' | 'highest' | 'lowest' | 'helpful'
 
-export const REVIEW_ORDERS: readonly ReviewOrder[] = ['newest', 'highest', 'lowest', 'helpful']
+const REVIEW_ORDERS: readonly ReviewOrder[] = ['newest', 'highest', 'lowest', 'helpful']
 
 /** How many reviews one page of a place's list carries. */
-export const REVIEWS_PER_PAGE = 10
+const REVIEWS_PER_PAGE = 10
 
 export interface ReviewPageOptions {
   page?: unknown

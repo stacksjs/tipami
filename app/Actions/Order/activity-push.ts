@@ -174,7 +174,7 @@ export async function forgetActivityTokensByValue(tokens: unknown): Promise<numb
   return Number((result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows ?? 0)
 }
 
-export async function forgetActivityTokens(orderId: number): Promise<void> {
+async function forgetActivityTokens(orderId: number): Promise<void> {
   await db.deleteFrom('order_activity_tokens').where('order_id', '=', orderId).execute()
 }
 

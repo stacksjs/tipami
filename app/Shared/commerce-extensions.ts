@@ -182,7 +182,7 @@ export function summarizeCartLines(lines: readonly MerchantCartLine[], maxItems 
   return overflow > 0 ? `${shown.join(', ')} + ${overflow} more` : shown.join(', ')
 }
 
-export const DEFAULT_CART_MAX_AGE_MS = 24 * 60 * 60 * 1000
+const DEFAULT_CART_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 export function summarizeMerchantCarts(
   carts: MerchantCartSnapshot[],
@@ -293,7 +293,7 @@ export function classifyModifierGroupLayout(group: Pick<ModifierGroup, 'min' | '
   return group.max === 1 ? 'radio-list' : 'checkbox-list'
 }
 
-export function formatPopularPresetCount(count: number): string {
+function formatPopularPresetCount(count: number): string {
   const n = Math.max(0, Math.round(Number(count) || 0))
   if (n >= 100)
     return `${Math.floor(n / 50) * 50}+ people`

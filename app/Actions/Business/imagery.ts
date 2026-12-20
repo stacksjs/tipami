@@ -249,7 +249,7 @@ export interface PhotoInput {
 }
 
 /** The chosen photo's id, before any sizing is applied. */
-export function photoIdFor(input: PhotoInput): string {
+function photoIdFor(input: PhotoInput): string {
   const slug = String(input.slug ?? input.name ?? '')
   const cuisine = String(input.cuisine ?? '').toLowerCase()
   const type = String(input.type ?? '').toLowerCase()
@@ -291,7 +291,7 @@ export function photoSourceUrl(id: string, width: number): string {
  * restaurant's own cuisine when the name says nothing recognisable, because a
  * plausible-but-wrong photograph is worse than a generic one.
  */
-export function dishPhotoId(name: string, cuisine: string): string {
+function dishPhotoId(name: string, cuisine: string): string {
   const words = String(name ?? '').toLowerCase()
 
   for (const [needle, bucket] of DISH_BUCKETS) {
@@ -448,7 +448,7 @@ export interface ImageEntry {
 }
 
 /** What a view needs to render one photograph, by id. */
-export function imageFor(id: string): BusinessPhoto {
+function imageFor(id: string): BusinessPhoto {
   const entry = manifest[id]
 
   return {

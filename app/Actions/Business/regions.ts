@@ -142,7 +142,7 @@ export function slugifyCityName(value: string): string {
     .replace(/^-+|-+$/g, '') || 'custom'
 }
 
-export function boxAround(latitude: number, longitude: number, radiusMeters: number): RegionBox {
+function boxAround(latitude: number, longitude: number, radiusMeters: number): RegionBox {
   const latDelta = Math.max(0.03, Math.min(1.5, radiusMeters / 111_320))
   const cosLat = Math.max(0.2, Math.cos((latitude * Math.PI) / 180))
   const lngDelta = Math.max(0.04, Math.min(2.0, radiusMeters / (111_320 * cosLat)))
@@ -267,7 +267,7 @@ export const GLOBAL_CITY_PRESETS: Array<{
   { slug: 'mexico-city', name: 'Mexico City', countryCode: 'MX', latitude: 19.4326, longitude: -99.1332, radiusMeters: 25_000 },
 ]
 
-export const DEFAULT_REGION: Region = REGIONS[0] as Region
+const DEFAULT_REGION: Region = REGIONS[0] as Region
 
 /** The symbol a region or ISO currency code prints in front of a price. */
 export function currencySymbol(regionOrCode: Pick<Region, 'currency'> | string): string {

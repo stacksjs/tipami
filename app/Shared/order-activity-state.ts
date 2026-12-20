@@ -58,10 +58,10 @@ const TINT = '#fa5f2c'
 const STALE_AFTER_MS = 10 * 60_000
 
 /** A delivered order stays long enough to be seen with the bag in hand, and rated. */
-export const DELIVERED_LINGER_MS = 30 * 60_000
+const DELIVERED_LINGER_MS = 30 * 60_000
 
 /** A cancelled one only has to be noticed. */
-export const CLOSED_LINGER_MS = 15 * 60_000
+const CLOSED_LINGER_MS = 15 * 60_000
 
 type Say = (key: string, english: string) => string
 

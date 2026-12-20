@@ -20,7 +20,7 @@ export interface BusinessFeatureSettings {
   waitlistEnabled: boolean
 }
 
-export const DEFAULT_BUSINESS_FEATURES: BusinessFeatureSettings = {
+const DEFAULT_BUSINESS_FEATURES: BusinessFeatureSettings = {
   loyaltyEnabled: true,
   rescueBagsEnabled: true,
   storyEnabled: true,

@@ -78,7 +78,7 @@ export function estimateOfferTravel(
 /**
  * Compute market supply/demand peak incentive (100% paid to courier).
  */
-export async function marketPeakIncentiveCents(marketId: number): Promise<number> {
+async function marketPeakIncentiveCents(marketId: number): Promise<number> {
   const [waitingRow] = await db.unsafe(`
     SELECT COUNT(*) AS cnt
     FROM orders

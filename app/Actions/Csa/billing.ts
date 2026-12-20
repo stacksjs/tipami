@@ -143,7 +143,7 @@ export async function shareCheckoutStatus(checkoutId: string, visitorToken: stri
 }
 
 /** Use the billed subscription line for the period and the invoice payments for proof of collection. */
-export function paidShareInvoice(invoice: Stripe.Invoice, subscriptionId: string, amountCents: number, currency: string) {
+function paidShareInvoice(invoice: Stripe.Invoice, subscriptionId: string, amountCents: number, currency: string) {
   const subscription = invoice.parent?.subscription_details?.subscription
   const billedSubscription = typeof subscription === 'string' ? subscription : subscription?.id
   const paidAt = invoice.status_transitions.paid_at

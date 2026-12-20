@@ -88,7 +88,7 @@ async function findOrCreateCustomer(email: string, name: string, userId?: number
 }
 
 /** The row, if this browser has one, without creating it. */
-export async function existingCustomerFor(token: unknown): Promise<number | null> {
+async function existingCustomerFor(token: unknown): Promise<number | null> {
   if (!isVisitorToken(token))
     return null
 

@@ -14,7 +14,7 @@ const endpoints: Record<Market, Record<Profile, string>> = {
 
 const profiles: Record<CourierVehicleType, Profile> = { bicycle: 'bike', motor_vehicle: 'car' }
 
-export const roadRefreshMeters = 60
+const roadRefreshMeters = 60
 const requestTimeout = 1800
 const retryInterval = 5000
 const routeLifetime = 30_000

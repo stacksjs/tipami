@@ -22,7 +22,7 @@ export interface AdjustmentChargeRow {
 }
 
 /** The applied changes that were paid for with their own charge, oldest first. */
-export async function adjustmentCharges(orderId: number): Promise<AdjustmentChargeRow[]> {
+async function adjustmentCharges(orderId: number): Promise<AdjustmentChargeRow[]> {
   return await db.selectFrom('order_adjustments')
     .where('order_id', '=', orderId)
     .where('status', '=', 'applied')

@@ -41,9 +41,9 @@ export interface OrderHandoff {
 }
 
 /** How many ratings a courier needs before a percentage means anything. */
-export const RATINGS_TO_SHOW = 5
-export const TOP_RATED_PERCENT = 95
-export const TOP_RATED_RATINGS = 20
+const RATINGS_TO_SHOW = 5
+const TOP_RATED_PERCENT = 95
+const TOP_RATED_RATINGS = 20
 
 /** A courier's standing with the people they delivered to, from the thumbs those people gave. */
 export async function courierStanding(courierId: number): Promise<{ likedPercent: number | null, topRated: boolean }> {

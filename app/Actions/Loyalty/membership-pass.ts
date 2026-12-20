@@ -96,7 +96,7 @@ export interface MembershipStripe {
   cancelAtPeriodEnd: (id: string) => Promise<Stripe.Subscription>
 }
 
-export async function stripeMembershipProvider(): Promise<MembershipStripe> {
+async function stripeMembershipProvider(): Promise<MembershipStripe> {
   const { stripe, stacksIdempotencyKey } = await import('@stacksjs/payments')
   return {
     createCheckout: (params, key) => stripe.checkout.sessions.create(params, { idempotencyKey: stacksIdempotencyKey('tipami.membership.checkout', key) }),

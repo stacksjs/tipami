@@ -6,7 +6,6 @@
 
 export type { FulfillmentCadence, ZonedCalendarDate } from '@stacksjs/commerce/cadence'
 export {
-  addCalendarDays as addPackingDays,
   zonedCalendarDate as farmDate,
   nextCadenceDate as nextPackingCycle,
   nextWeekdayAfter as nextPackingDate,

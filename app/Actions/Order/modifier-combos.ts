@@ -10,13 +10,13 @@ export interface ModifierCombo {
 }
 
 /** How many of a dish's most recent customised order lines are counted. */
-export const COMBO_WINDOW = 200
+const COMBO_WINDOW = 200
 
 /** A combination ordered by fewer buyers than this is a preference, not a "most popular" choice. */
-export const COMBO_MIN_BUYERS = 2
+const COMBO_MIN_BUYERS = 2
 
 /** Seconds a product's counted combinations are reused before they are counted again. */
-export const COMBO_CACHE_SECONDS = 300
+const COMBO_CACHE_SECONDS = 300
 
 const cacheKey = (productId: number) => `menu:modifier-combos:${productId}`
 

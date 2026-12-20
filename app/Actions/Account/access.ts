@@ -107,7 +107,7 @@ export function isAdmin(viewer: Viewer | null): boolean {
  * `member` is staff, `viewer` sees nothing operational. A role not listed
  * here grants nothing.
  */
-export const TEAM_ROLE_GRANTS: Readonly<Record<string, readonly Permission[]>> = {
+const TEAM_ROLE_GRANTS: Readonly<Record<string, readonly Permission[]>> = {
   owner: ['business.manage', 'business.board', 'business.codes', 'shares.manage', 'earnings.read.own'],
   admin: ['business.manage', 'business.board', 'business.codes', 'shares.manage', 'earnings.read.own'],
   member: ['business.board', 'business.codes'],

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { DatabaseSchema } from '@stacksjs/database'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 
-export const TABLE_SHAPES = ['round', 'square', 'rectangle', 'booth', 'bar'] as const
+const TABLE_SHAPES = ['round', 'square', 'rectangle', 'booth', 'bar'] as const
 export type TableShape = typeof TABLE_SHAPES[number]
 
 const tableFields = ['id', 'label', 'seats', 'is_active', 'qr_token', 'zone', 'shape', 'pos_x', 'pos_y', 'notes'] as const

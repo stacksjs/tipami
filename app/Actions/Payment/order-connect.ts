@@ -127,7 +127,7 @@ export function isWalletTransferPlan(plan: OrderConnectPayment): boolean {
     && cash >= 0 && credit > 0 && cash + credit === plan.total_cents
 }
 
-export function isSplitTransferPlan(plan: OrderConnectPayment): boolean {
+function isSplitTransferPlan(plan: OrderConnectPayment): boolean {
   return 'splitGroupId' in plan && plan.wallet_credit_cents === 0 && plan.cash_cents === plan.total_cents
 }
 

@@ -40,7 +40,7 @@ export const MESSAGE_LIMIT = 12
 export const MESSAGE_WINDOW_MS = 5 * 60 * 1000
 
 /** The courier carrying an order right now, or null when nobody is. */
-export async function courierCarrying(orderId: number): Promise<{ courierId: number, stopStatus: string } | null> {
+async function courierCarrying(orderId: number): Promise<{ courierId: number, stopStatus: string } | null> {
   const [row] = await db.unsafe(`
     SELECT route.courier_id AS courier_id, stop.status AS stop_status
     FROM delivery_stops AS stop

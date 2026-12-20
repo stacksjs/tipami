@@ -163,7 +163,7 @@ async function popularProducts(businessId: number): Promise<Set<number>> {
 }
 
 /** "12 people", "50+ people": how many buyers ordered a preset, rounded down to a band once it is large. */
-export function popularPresetCountLabel(count: number, locale: string): string {
+function popularPresetCountLabel(count: number, locale: string): string {
   const n = Math.max(1, Math.round(Number(count) || 0))
   if (n === 1)
     return translateFor('dish_drawer.preset_people_one', locale)

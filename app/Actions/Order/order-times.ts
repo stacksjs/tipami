@@ -9,7 +9,7 @@ export const MINUTE_MS = 60_000
 const SLOT_MS = 15 * MINUTE_MS
 const BOOKING_DAYS = 7
 /** Stripe documents a minimum six-business-day settlement window for SEPA Direct Debit. */
-export const SEPA_MIN_BUSINESS_DAYS = 6
+const SEPA_MIN_BUSINESS_DAYS = 6
 export const ADVANCE_BOOKING_DAYS = 14
 
 interface OrderSchedule {

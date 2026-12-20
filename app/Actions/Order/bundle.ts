@@ -24,13 +24,13 @@ import { orderPaymentSettled } from './settled-payment'
  */
 
 /** How close the two drop-offs must be to count as the same door. */
-export const BUNDLE_MAX_DISTANCE_METERS = 150
+const BUNDLE_MAX_DISTANCE_METERS = 150
 
 /** How long after the parent was placed an add-on may still join it. */
-export const BUNDLE_WINDOW_MINUTES = 45
+const BUNDLE_WINDOW_MINUTES = 45
 
 /** Parent statuses in which its food has not left the kitchen, so a second pickup can still join the trip. */
-export const BUNDLE_CARRIER_STATUSES = ['PENDING', 'PROCESSING', 'SHIPPED'] as const
+const BUNDLE_CARRIER_STATUSES = ['PENDING', 'PROCESSING', 'SHIPPED'] as const
 
 type BundleRefusal = { ok: false, status: 403 | 404 | 409, reason: string }
 

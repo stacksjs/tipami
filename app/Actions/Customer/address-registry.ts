@@ -69,7 +69,7 @@ export async function addressFromRegistry(market: string, address: AddressInput)
  * Multi-city fallback backed by `ts-maps`'s zero-dependency `GeocoderChain`
  * (Photon + Nominatim) so new markets work without custom county SQLite files.
  */
-export async function openCityAddress(address: AddressInput): Promise<DeliveryAddress | null> {
+async function openCityAddress(address: AddressInput): Promise<DeliveryAddress | null> {
   const query = [address.line.trim(), address.city.trim(), address.postalCode.trim()].filter(Boolean).join(', ')
   if (!query)
     return null

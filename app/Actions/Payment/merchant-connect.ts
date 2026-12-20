@@ -38,7 +38,7 @@ export interface DestinationEligibility {
   weroEligible: boolean
 }
 
-export const WERO_SETTLEMENT_COUNTRIES = new Set<Country>(['DE'])
+const WERO_SETTLEMENT_COUNTRIES = new Set<Country>(['DE'])
 
 export interface MerchantConnectProvider {
   create: (params: Stripe.V2.Core.AccountCreateParams, idempotencyKey: string) => Promise<ConnectAccount>

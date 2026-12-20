@@ -9,5 +9,4 @@ export {
   arrivalWindow,
   firstEstimateMinutes,
   parseOrderInstant as orderInstant,
-  DEFAULT_RIDE_MINUTES as RIDE_MINUTES,
 } from '@stacksjs/commerce/arrival'

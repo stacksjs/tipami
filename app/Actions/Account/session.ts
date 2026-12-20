@@ -36,7 +36,7 @@ const SOCIAL_PROVIDERS = [
  * button that hands somebody to an error page reading as this site's fault.
  * Rendered, plainly unavailable, and not clickable.
  */
-export async function socialButtons(): Promise<SocialButton[]> {
+async function socialButtons(): Promise<SocialButton[]> {
   const configured = await configuredNames()
 
   return SOCIAL_PROVIDERS.map(provider => ({ ...provider, configured: configured.has(provider.name) }))

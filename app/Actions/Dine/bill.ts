@@ -2,7 +2,6 @@ import { allocateByWeight as allocateRound, splitEvenly } from '@stacksjs/commer
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { tableTabForCode } from './tables'
 
-export { allocateRound }
 
 export type DineSplit =
   | { mode: 'single_payer' }

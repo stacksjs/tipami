@@ -9,7 +9,7 @@ import { getMarketplaceConfig } from '../Config/marketplace'
  * both sides earn a configurable bonus booked into `ledger_entries`.
  */
 
-export const DEFAULT_MERCHANT_REFERRAL_BONUS_CENTS = 5000
+const DEFAULT_MERCHANT_REFERRAL_BONUS_CENTS = 5000
 
 async function configuredBonusCents(currency: string): Promise<number> {
   const cfg = await getMarketplaceConfig()

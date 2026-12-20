@@ -106,7 +106,7 @@ export async function resolvePromo(
  * address this order is going to. Uses given back by a cancelled order do not
  * count.
  */
-export async function promoUsesBy(couponId: number, buyer: PromoBuyer): Promise<number> {
+async function promoUsesBy(couponId: number, buyer: PromoBuyer): Promise<number> {
   const customers = await linkedBuyerCustomers(buyer.customerIds)
   const address = String(buyer.deliveryAddress ?? '').trim().toLowerCase()
   if (!customers.length && !buyer.userId && !address)

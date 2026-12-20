@@ -39,7 +39,7 @@ export function confinedToDemo(viewer: Viewer | null): boolean {
   return Boolean(viewer?.roles.includes('demo-operator') && !viewer.roles.includes('admin'))
 }
 
-export function isDemoBusinessSlug(slug: unknown): boolean {
+function isDemoBusinessSlug(slug: unknown): boolean {
   return typeof slug === 'string' && DEMO_BUSINESS_SLUGS.has(slug)
 }
 

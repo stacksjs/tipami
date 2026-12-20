@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 
 const ARCHIVE_BUCKET = 'https://btrfs.openfreemap.com'
-export const TILE_MAX_ZOOM = 14
+const TILE_MAX_ZOOM = 14
 const UPSTREAM_COOLDOWN_MS = 60_000
 const UPSTREAM_FAIL_LIMIT = 3
 const MAX_DISK_CACHE_WRITES = 10_000

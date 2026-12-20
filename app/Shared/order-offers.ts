@@ -316,14 +316,3 @@ export function selectOffersForYou<T extends OfferEligibleItem>(
   }
   return ordered
 }
-
-/**
- * Structured privacy guarantees shown in the "What delivery people see" sheet
- * on both Web and Native live order tracking screens.
- */
-export const COURIER_PRIVACY_KEYS = [
-  'tracking.privacy_point_address',
-  'tracking.privacy_point_phone',
-  'tracking.privacy_point_expiry',
-  'tracking.privacy_point_payment',
-] as const
