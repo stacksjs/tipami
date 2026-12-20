@@ -56,7 +56,7 @@ export function testDatabasePath(): string {
    *
    * This helper copies a blank schema over its file and deletes it afterwards,
    * which is safe for a scratch database and catastrophic for any other. It
-   * once pointed at `database/tipami.sqlite` - `.env` sets DB_DATABASE_PATH,
+   * once pointed at the development database - `.env` sets DB_DATABASE_PATH,
    * the env plugin loads it before tests/setup.ts, and the guard there was
    * written to defer to an existing value - and emptied the development
    * database on the first run.
@@ -234,10 +234,9 @@ async function ensureAuthTables(): Promise<void> {
 /**
  * Clear out databases left by runs that are over.
  *
- * The file is named for its test runtime and is no longer deleted when a file
- * finishes - deleting it is what broke the app's connection - so without this
- * every `bun test` leaves another three files behind, and they are a megabyte
- * each.
+ * The file is named for its test runtime and is not deleted when a file
+ * finishes - deleting it is what broke the app's connection. tests/setup.ts
+ * deletes it once its runtime is done; this catches what a killed run left.
  *
  * Age rather than liveness: another test process running right now has a file
  * it has touched in the last few seconds, and one from a run that has ended
@@ -277,6 +276,11 @@ export function refreshDatabase(options: { auth?: boolean } = {}): TestDatabase 
     // Whatever the previous file left, in case it had no `afterEach` of its
     // own - a file should open on an empty database however it got here.
     truncate()
+  }, {
+    // The first file of a fresh checkout builds the schema template from
+    // every migration, and on a busy machine that outlasts the 5 s hook
+    // default: the file then failed as a timed-out hook, not on its tests.
+    timeout: 60_000,
   })
 
   afterEach(async () => {
