@@ -13,7 +13,7 @@ import { isOfferDeviceId, registerCourierOfferDevice, revokeCourierOfferDevice }
 import { publicFarmPlans } from '../app/Actions/Csa/membership'
 import { advanceWaitlistEntry, businessWaitlist, joinWaitlist, publicWaitlistStatus, setWaitlistEnabled } from '../app/Actions/Dine/waitlist'
 import { activateMembershipPass, cancelMembershipPass, confirmMembershipCheckout } from '../app/Actions/Loyalty/membership-pass'
-import { buyerLoyaltyOverview, configureLoyaltyProgram, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview } from '../app/Actions/Loyalty/rewards'
+import { buyerLoyaltyOverview, configureLoyaltyProgram, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview, sendReferralVerification } from '../app/Actions/Loyalty/rewards'
 import { linkBundleAddOnOrder } from '../app/Actions/Order/bundle'
 import { currentLocale, t } from '../app/Actions/Locale/translate'
 import { renderListOgCard, renderPersonOgCard, renderPlaceOgCard } from '../app/Actions/Media/og-card'
@@ -1167,19 +1167,25 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     return Response.json({ data: await referralOverview(buyer) }, { headers: referralHeaders })
   })
 
-  async function referralCode(request: any, currency: string) {
+  async function referralCode(request: any, currency: string, sendVerification: boolean) {
     const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
     const res = await getOrCreateReferralCode(buyer, currency)
-    return res.ok
-      ? Response.json({ data: res }, { headers: referralHeaders })
-      : Response.json({ message: res.reason }, { status: res.status, headers: referralHeaders })
+    if (res.ok)
+      return Response.json({ data: res }, { headers: referralHeaders })
+    // Asking for a code is when an unverified account learns it needs to be
+    // verified, so that is when the link goes out (at most once a minute).
+    if (res.code === 'email_unverified' && sendVerification && buyer.userId) {
+      const sent = await sendReferralVerification(buyer.userId)
+      return Response.json({ message: sent ? t('referrals.verification_sent') : res.reason, code: res.code }, { status: res.status, headers: referralHeaders })
+    }
+    return Response.json({ message: res.reason, code: res.code }, { status: res.status, headers: referralHeaders })
   }
 
-  route.get('/referrals/code', (request: any) => referralCode(request, String(request?.query?.currency ?? 'usd')))
+  route.get('/referrals/code', (request: any) => referralCode(request, String(request?.query?.currency ?? 'usd'), false))
   route.post('/referrals/code', async (request: any) => {
     const body = await readJsonBody(request)
-    return referralCode(request, String(body.currency ?? 'usd'))
-  })
+    return referralCode(request, String(body.currency ?? 'usd'), true)
+  }).rateLimit(10, 'minute')
 
   route.post('/referrals/redeem', async (request: any) => {
     const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }

@@ -1,7 +1,10 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { log } from '@stacksjs/logging'
 import { evaluateConfigurablePunchCard, getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { t } from '../Locale/translate'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
+import { buyersShareInstrumentOrAddress, linkedBuyerCustomers } from '../Order/buyer-identity'
+import { orderPaymentSettled, settledOrderPayment } from '../Order/settled-payment'
 import { activePass } from './membership-pass'
 import { walletCreditBalance } from './wallet-credit'
 
@@ -297,15 +300,22 @@ function openReferralCodes(customerIds: number[]) {
     .select(['code', 'reward_cents', 'currency'])
 }
 
-function firstReferralOrder(customerIds: number[]) {
-  return db.selectFrom('orders')
-    .leftJoin('businesses', 'businesses.id', '=', 'orders.business_id')
-    .where('orders.customer_id', 'in', customerIds)
-    .where('orders.status', '=', 'DELIVERED')
-    .where('orders.subtotal_cents', '>=', minimumReferralSubtotal)
-    .orderBy('orders.id', 'asc')
-    .select(['orders.id', 'orders.currency', 'businesses.name as businessName'])
-    .executeTakeFirst()
+/**
+ * The buyer's first delivered order that Tipami was paid for, if it is big
+ * enough to earn a referral. An earlier delivered order of any size means the
+ * buyer is not new, so there is none.
+ */
+async function firstReferralOrder(customerIds: number[], minimumSubtotalCents: number) {
+  if (!customerIds.length)
+    return undefined
+  const marks = customerIds.map(() => '?').join(',')
+  const [first] = await db.unsafe(`
+    SELECT orders.id, orders.customer_id, orders.currency, orders.subtotal_cents, businesses.name AS businessName
+    FROM orders LEFT JOIN businesses ON businesses.id = orders.business_id
+    WHERE orders.customer_id IN (${marks}) AND orders.status = 'DELIVERED' AND ${settledOrderPayment}
+    ORDER BY orders.id ASC LIMIT 1
+  `, customerIds).execute() as Array<{ id: number, customer_id: number, currency: string | null, subtotal_cents: number, businessName: string | null }>
+  return first && Number(first.subtotal_cents) >= minimumSubtotalCents ? first : undefined
 }
 
 function priorReferralReward(customerIds: number[]) {
@@ -313,16 +323,60 @@ function priorReferralReward(customerIds: number[]) {
     .where('status', '=', 'rewarded').select('id').executeTakeFirst()
 }
 
+/**
+ * Referral credit is real money in a wallet, so it goes only to accounts with
+ * a verified email address: a guest browser or a throwaway sign-up costs
+ * nothing to make, a confirmed inbox costs something.
+ */
+async function verifiedAccount(userId: number | null | undefined): Promise<boolean> {
+  if (!userId)
+    return false
+  const [row] = await db.unsafe('SELECT email_verified_at FROM users WHERE id = ?', [userId]).execute() as Array<{ email_verified_at: string | null }>
+  return row?.email_verified_at != null && row.email_verified_at !== ''
+}
+
+/** Mail the account a link to verify its email address. False when nothing was sent (already verified, or asked within the last minute). */
+export async function sendReferralVerification(userId: number): Promise<boolean> {
+  const [user] = await db.unsafe('SELECT id, email, name, email_verified_at FROM users WHERE id = ?', [userId]).execute() as Array<{ id: number, email: string, name: string | null, email_verified_at: string | null }>
+  if (!user)
+    return false
+  try {
+    const { resendVerificationEmail } = await import('@stacksjs/auth')
+    const result = await resendVerificationEmail({ id: Number(user.id), email: user.email, name: user.name ?? undefined, email_verified_at: user.email_verified_at })
+    return result.success
+  }
+  catch (error) {
+    log.error('The referral verification email could not be sent', { userId, error })
+    return false
+  }
+}
+
+async function verifiedCustomer(customerId: number): Promise<boolean> {
+  const [row] = await db.unsafe(`
+    SELECT users.email_verified_at FROM customers JOIN users ON users.id = customers.user_id WHERE customers.id = ?
+  `, [customerId]).execute() as Array<{ email_verified_at: string | null }>
+  return row?.email_verified_at != null && row.email_verified_at !== ''
+}
+
+async function referralMinimum(): Promise<number> {
+  const config = await getMarketplaceConfig()
+  return Math.max(0, Number(config.referrals.consumerMinOrderCents ?? minimumReferralSubtotal))
+}
+
 export async function referralOverview(buyer: { visitorToken: unknown, userId: number | null }) {
   const config = await getMarketplaceConfig()
-  const minSubtotal = Math.max(0, Number(config.referrals.consumerMinOrderCents ?? minimumReferralSubtotal))
+  const minSubtotal = await referralMinimum()
   const ids = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
+  const verified = await verifiedAccount(buyer.userId)
+  const linked = ids.length ? await linkedBuyerCustomers(ids) : []
   const [codes, order, rewarded] = ids.length
-    ? await Promise.all([openReferralCodes(ids).execute(), firstReferralOrder(ids), priorReferralReward(ids)])
+    ? await Promise.all([openReferralCodes(ids).execute(), firstReferralOrder(linked, minSubtotal), priorReferralReward(linked)])
     : [[], undefined, undefined] as const
   const currency = String(order?.currency ?? '').toLowerCase()
   return {
     rewarded: Boolean(rewarded),
+    /** Whether this account can earn referral credit at all: signed in, with a verified email address. */
+    verified,
     minimumSubtotalCents: minSubtotal,
     offers: await Promise.all(referralCurrencies.map(async curr => {
       const pending = codes.find(row => row.currency.toLowerCase() === curr)
@@ -334,7 +388,9 @@ export async function referralOverview(buyer: { visitorToken: unknown, userId: n
         walletBalanceCents: await walletCreditBalance(ids, curr),
       }
     })),
-    eligibleOrder: order && currency && referralCurrency(currency) && !rewarded
+    // The first order is the buyer's own: one placed under a linked identity
+    // means they are not new.
+    eligibleOrder: verified && order && ids.includes(Number(order.customer_id)) && currency && referralCurrency(currency) && !rewarded
       ? { id: Number(order.id), currency, businessName: String(order.businessName ?? '') }
       : null,
   }
@@ -343,10 +399,14 @@ export async function referralOverview(buyer: { visitorToken: unknown, userId: n
 export async function getOrCreateReferralCode(
   buyer: { visitorToken: unknown, userId: number | null },
   currency = 'usd',
-): Promise<{ ok: true, code: string, rewardCents: number, currency: string } | { ok: false, status: 403 | 422, reason: string }> {
+): Promise<{ ok: true, code: string, rewardCents: number, currency: string } | { ok: false, status: 403 | 422, reason: string, code?: 'email_unverified' }> {
   const chosen = currency.toLowerCase()
   if (!referralCurrency(chosen))
     return { ok: false, status: 422, reason: t('referrals.wrong_currency') }
+  if (!buyer.userId)
+    return { ok: false, status: 403, reason: t('referrals.session_required') }
+  if (!await verifiedAccount(buyer.userId))
+    return { ok: false, status: 403, reason: t('referrals.verified_required'), code: 'email_unverified' }
   const customerId = await customerForBuyer(buyer.visitorToken, buyer.userId, 'Local Member')
   if (!customerId)
     return { ok: false, status: 403, reason: t('referrals.session_required') }
@@ -376,6 +436,16 @@ export async function getOrCreateReferralCode(
   }, sqliteWriteOptions())
 }
 
+/**
+ * Pay a referral: both sides get store credit once the friend's first order
+ * has been paid for and delivered.
+ *
+ * A referral is one real person bringing another, so it is refused when the
+ * two cannot be told apart: either side without a verified email address, a
+ * friend whose linked identities (account, card, address; see
+ * `linkedBuyerCustomers`) include the referrer, or the two sharing a paying
+ * card or a delivery address.
+ */
 export async function redeemReferralCode(
   code: string,
   refereeBuyer: { visitorToken: unknown, userId: number | null },
@@ -386,6 +456,9 @@ export async function redeemReferralCode(
     return { ok: false, status: 422, reason: t('referrals.code_required') }
   if (!Number.isSafeInteger(orderId) || orderId < 1)
     return { ok: false, status: 422, reason: t('referrals.choose_order') }
+  if (!await verifiedAccount(refereeBuyer.userId))
+    return { ok: false, status: 403, reason: t('referrals.verified_required') }
+  const minimum = await referralMinimum()
 
   return await db.transaction(async () => {
     const buyerIds = await customerIdsForBuyer(refereeBuyer.visitorToken, refereeBuyer.userId)
@@ -400,23 +473,29 @@ export async function redeemReferralCode(
     if (order?.customer_id == null)
       return { ok: false as const, status: 404 as const, reason: t('referrals.order_missing') }
     const subtotal = Number(order.subtotal_cents)
-    if (order.status !== 'DELIVERED' || !Number.isSafeInteger(subtotal) || subtotal < minimumReferralSubtotal)
-      return { ok: false as const, status: 422 as const, reason: t('referrals.order_not_eligible') }
+    if (order.status !== 'DELIVERED' || !Number.isSafeInteger(subtotal) || subtotal < minimum || !await orderPaymentSettled(orderId))
+      return { ok: false as const, status: 422 as const, reason: t('referrals.order_not_eligible', { minimum: (minimum / 100).toFixed(2) }) }
 
     const ref = await db.selectFrom('order_referrals').where('code', '=', cleanCode).selectAll().executeTakeFirst()
     if (!ref)
       return { ok: false as const, status: 404 as const, reason: t('referrals.code_missing') }
     if (ref.status !== 'pending' || ref.referee_customer_id != null)
       return { ok: false as const, status: 409 as const, reason: t('referrals.code_used') }
-    if (buyerIds.includes(ref.referrer_customer_id))
+
+    const friend = await linkedBuyerCustomers(buyerIds)
+    if (friend.includes(ref.referrer_customer_id))
       return { ok: false as const, status: 409 as const, reason: t('referrals.own_code') }
+    if (!await verifiedCustomer(ref.referrer_customer_id))
+      return { ok: false as const, status: 409 as const, reason: t('referrals.referrer_unverified') }
+    if (await buyersShareInstrumentOrAddress(await linkedBuyerCustomers([ref.referrer_customer_id]), friend))
+      return { ok: false as const, status: 409 as const, reason: t('referrals.same_household') }
 
     const currency = ref.currency.toLowerCase()
     if (order.currency?.toLowerCase() !== currency)
       return { ok: false as const, status: 422 as const, reason: t('referrals.wrong_currency') }
 
-    const firstOrder = await firstReferralOrder(buyerIds)
-    if (firstOrder?.id !== orderId || await priorReferralReward(buyerIds))
+    const firstOrder = await firstReferralOrder(friend, minimum)
+    if (Number(firstOrder?.id) !== orderId || await priorReferralReward(friend))
       return { ok: false as const, status: 409 as const, reason: t('referrals.first_order') }
 
     await db.updateTable('order_referrals').set({

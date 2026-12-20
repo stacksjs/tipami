@@ -7,10 +7,10 @@ import { advanceOrder } from '../../app/Actions/Merchant/board'
 import { findCancellation } from '../../app/Actions/Order/cancel'
 import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { placePaidGroupOrder, previewOrder } from '../../app/Actions/Order/place'
-import { customerForVisitor } from '../../app/Actions/Visitor/identity'
+import { customerForBuyer, customerForVisitor } from '../../app/Actions/Visitor/identity'
 import { factory, refreshDatabase } from '../support/database'
 
-const database = refreshDatabase()
+const database = refreshDatabase({ auth: true })
 
 describe('split-pay group delivery', () => {
   test('allocates food, fees, tax, and tip proportionally to the exact cent and tracks per-member payment', async () => {
@@ -165,9 +165,39 @@ describe('loyalty punch cards, store credits, Co-op Membership Pass, referrals, 
     expect(await walletCreditBalance([customerId!], 'usd', bizId!)).toBe(150)
   })
 
-  test('reads referral balances without writing and issues a separate code per currency', async () => {
-    const buyer = { visitorToken: 'marketreferrer12345', userId: null }
-    await customerForVisitor(buyer.visitorToken)
+  /** A signed-in buyer, verified unless told otherwise, with their account's customer row. */
+  async function account(name: string, verified = true) {
+    const [userId] = database.seed('users', [{
+      uuid: crypto.randomUUID(), name, email: `${name}@tipami.test`, password: 'unused',
+      email_verified_at: verified ? '2026-12-01 10:00:00' : null,
+    }])
+    const buyer = { visitorToken: `${name}browser1234567890`, userId: userId! }
+    const customerId = await customerForBuyer(buyer.visitorToken, buyer.userId)
+    return { buyer, userId: userId!, customerId: customerId! }
+  }
+
+  /** A delivered order, paid for unless told otherwise. */
+  function delivered(customerId: number, subtotal = 2500, extra: { paid?: boolean, address?: string, fingerprint?: string, status?: string } = {}): number {
+    const [orderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(), customer_id: customerId, order_type: 'DELIVERY', status: extra.status ?? 'DELIVERED', currency: 'usd',
+      subtotal_cents: subtotal, total_amount: subtotal, delivery_address: extra.address ?? `${crypto.randomUUID()} Lane`,
+    }])
+    if (extra.paid !== false) {
+      database.seed('payments', [{ uuid: crypto.randomUUID(), order_id: orderId, customer_id: customerId, amount: subtotal, currency: 'usd',
+        transaction_id: `pi_${crypto.randomUUID().slice(0, 8)}`, payment_provider: 'stripe', method: 'creditCard', status: 'succeeded',
+        payment_fingerprint: extra.fingerprint ?? null }])
+    }
+    return orderId!
+  }
+
+  test('gives referral codes only to verified accounts, one per currency, without writing on a read', async () => {
+    const guest = { visitorToken: 'marketreferrer12345', userId: null }
+    await customerForVisitor(guest.visitorToken)
+    expect(await getOrCreateReferralCode(guest, 'usd')).toMatchObject({ ok: false, status: 403 })
+    const unverified = await account('unverifiedreferrer', false)
+    expect(await getOrCreateReferralCode(unverified.buyer, 'usd')).toMatchObject({ ok: false, status: 403, code: 'email_unverified' })
+
+    const { buyer } = await account('verifiedreferrer')
     expect((await referralOverview(buyer)).offers.map(offer => offer.code)).toEqual([null, null])
     expect(database.connection().query('SELECT count(*) AS count FROM order_referrals').get()).toEqual({ count: 0 })
 
@@ -185,44 +215,64 @@ describe('loyalty punch cards, store credits, Co-op Membership Pass, referrals, 
     expect(database.connection().query('SELECT count(*) AS count FROM order_referrals').get()).toEqual({ count: 2 })
   })
 
-  test('issues referral credit once for the buyer’s first completed qualifying order', async () => {
-    const referrer = { visitorToken: 'referrervisitor12345', userId: null }
-    const friend = { visitorToken: 'friendvisitor1234567', userId: null }
-    const other = { visitorToken: 'othervisitor12345678', userId: null }
-    const issued = await getOrCreateReferralCode(referrer, 'usd')
-    const secondCode = await getOrCreateReferralCode(other, 'usd')
+  test('issues referral credit once, for a new verified friend\'s first paid and delivered order', async () => {
+    const referrer = await account('referrer')
+    const other = await account('otherreferrer')
+    const friend = await account('friend')
+    const issued = await getOrCreateReferralCode(referrer.buyer, 'usd')
+    const secondCode = await getOrCreateReferralCode(other.buyer, 'usd')
     if (!issued.ok || !secondCode.ok)
       throw new Error('The two referrers need valid codes.')
 
-    const referrerId = await customerForVisitor(referrer.visitorToken)
-    const friendId = await customerForVisitor(friend.visitorToken)
-    const [ownId, unpaidId, smallId, qualifyingId, laterId] = database.seed('orders', [
-      { customer_id: referrerId, status: 'DELIVERED', subtotal_cents: 2500 },
-      { customer_id: friendId, status: 'PENDING', subtotal_cents: 2500 },
-      { customer_id: friendId, status: 'DELIVERED', subtotal_cents: 1900 },
-      { customer_id: friendId, status: 'DELIVERED', subtotal_cents: 2500 },
-      { customer_id: friendId, status: 'DELIVERED', subtotal_cents: 2500 },
-    ].map(order => ({ uuid: crypto.randomUUID(), order_type: 'PICKUP', currency: 'usd', total_amount: order.subtotal_cents, ...order })))
+    const ownId = delivered(referrer.customerId)
+    const unpaidId = delivered(friend.customerId, 2500, { paid: false })
+    expect(await redeemReferralCode(issued.code, referrer.buyer, ownId)).toMatchObject({ ok: false, status: 409 })
+    expect(await redeemReferralCode(issued.code, friend.buyer, unpaidId)).toMatchObject({ ok: false, status: 422 })
+    database.connection().query('DELETE FROM orders WHERE id = ?').run(unpaidId)
 
-    expect((await referralOverview(friend)).eligibleOrder).toMatchObject({ id: qualifyingId, currency: 'usd' })
-    expect(await redeemReferralCode(issued.code, referrer, ownId!)).toMatchObject({ ok: false, status: 409 })
-    expect(await redeemReferralCode(issued.code, other, qualifyingId!)).toMatchObject({ ok: false, status: 404 })
-    expect(await redeemReferralCode(issued.code, friend, unpaidId!)).toMatchObject({ ok: false, status: 422 })
-    expect(await redeemReferralCode(issued.code, friend, smallId!)).toMatchObject({ ok: false, status: 422 })
-    expect(await redeemReferralCode(issued.code, friend, laterId!)).toMatchObject({ ok: false, status: 409 })
+    const pendingId = delivered(friend.customerId, 2500, { status: 'PENDING' })
+    const qualifyingId = delivered(friend.customerId)
+    const laterId = delivered(friend.customerId)
+    expect((await referralOverview(friend.buyer)).eligibleOrder).toMatchObject({ id: qualifyingId, currency: 'usd' })
+    expect(await redeemReferralCode(issued.code, other.buyer, qualifyingId)).toMatchObject({ ok: false, status: 404 })
+    expect(await redeemReferralCode(issued.code, friend.buyer, pendingId)).toMatchObject({ ok: false, status: 422 })
+    expect(await redeemReferralCode(issued.code, friend.buyer, laterId)).toMatchObject({ ok: false, status: 409 })
+
+    // A friend who has not verified their email address earns nothing yet.
+    database.connection().query('UPDATE users SET email_verified_at = NULL WHERE id = ?').run(friend.userId)
+    expect(await redeemReferralCode(issued.code, friend.buyer, qualifyingId)).toMatchObject({ ok: false, status: 403 })
+    expect((await referralOverview(friend.buyer)).eligibleOrder).toBeNull()
+    database.connection().query(`UPDATE users SET email_verified_at = '2026-12-01 10:00:00' WHERE id = ?`).run(friend.userId)
+
     const attempts = await Promise.all([
-      redeemReferralCode(issued.code, friend, qualifyingId!),
-      redeemReferralCode(issued.code, friend, qualifyingId!),
+      redeemReferralCode(issued.code, friend.buyer, qualifyingId),
+      redeemReferralCode(issued.code, friend.buyer, qualifyingId),
     ])
     expect(attempts.filter(result => result.ok)).toEqual([{ ok: true, rewardCents: 1000 }])
     expect(attempts.filter(result => !result.ok)).toMatchObject([{ ok: false, status: 409 }])
-    expect(await redeemReferralCode(secondCode.code, friend, qualifyingId!)).toMatchObject({ ok: false, status: 409 })
+    expect(await redeemReferralCode(secondCode.code, friend.buyer, qualifyingId)).toMatchObject({ ok: false, status: 409 })
 
-    expect(await referralOverview(friend)).toMatchObject({ eligibleOrder: null, rewarded: true })
-    expect((await buyerLoyaltyOverview(referrer, 'usd')).walletBalanceCents).toBe(1000)
-    expect((await buyerLoyaltyOverview(friend, 'usd')).walletBalanceCents).toBe(1000)
+    expect(await referralOverview(friend.buyer)).toMatchObject({ eligibleOrder: null, rewarded: true })
+    expect((await buyerLoyaltyOverview(referrer.buyer, 'usd')).walletBalanceCents).toBe(1000)
+    expect((await buyerLoyaltyOverview(friend.buyer, 'usd')).walletBalanceCents).toBe(1000)
     expect(database.connection().query('SELECT order_id FROM store_credits ORDER BY id').all()).toEqual([
       { order_id: qualifyingId }, { order_id: qualifyingId },
     ])
+  })
+
+  test('refuses a referral between two accounts that share a card or a delivery address', async () => {
+    for (const shared of ['card', 'address'] as const) {
+      const referrer = await account(`household${shared}referrer`)
+      const friend = await account(`household${shared}friend`)
+      const issued = await getOrCreateReferralCode(referrer.buyer, 'usd')
+      if (!issued.ok)
+        throw new Error('The referrer needs a code.')
+      const link = shared === 'card' ? { fingerprint: `card_${shared}_household` } : { address: `1 ${shared} household way` }
+      delivered(referrer.customerId, 1500, link)
+      const friendOrder = delivered(friend.customerId, 2500, link)
+
+      expect(await redeemReferralCode(issued.code, friend.buyer, friendOrder)).toMatchObject({ ok: false, status: 409 })
+    }
+    expect(database.connection().query('SELECT count(*) AS count FROM store_credits').get()).toEqual({ count: 0 })
   })
 })

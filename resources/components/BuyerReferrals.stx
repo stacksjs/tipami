@@ -5,7 +5,7 @@ const referralLocale = currentLocale()
 const referralLabels = Object.fromEntries(['en', 'de', 'nl'].map(locale => [locale, Object.fromEntries([
   'title', 'invite', 'invite_description', 'create', 'copy', 'copied', 'copy_failed', 'redeem', 'code_label',
   'apply', 'order', 'wait_order', 'wallet', 'redeemed', 'load_failed', 'save_failed', 'order_number',
-  'currency', 'loading', 'retry',
+  'currency', 'verified_required', 'loading', 'retry',
 ].map(key => [
   key,
   translateFor(key === 'loading' || key === 'retry' ? 'common.' + key : 'referrals.' + key, locale, {
@@ -40,7 +40,7 @@ let revision = 0
 
 const selected = derived(() => snapshot()?.offers.find(offer => offer.currency === currency()))
 const eligible = derived(() => snapshot()?.eligibleOrder ?? null)
-const eligibilityNote = derived(() => label(snapshot()?.rewarded ? 'redeemed' : 'wait_order'))
+const eligibilityNote = derived(() => label(snapshot()?.rewarded ? 'redeemed' : snapshot()?.verified === false ? 'verified_required' : 'wait_order'))
 const inviteDescription = derived(() => label('invite_description', {
   amount: displayMoney(selected()?.rewardCents ?? 0, currency(), false),
   minimum: displayMoney(snapshot()?.minimumSubtotalCents ?? 0, currency(), false),
