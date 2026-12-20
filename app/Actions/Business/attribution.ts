@@ -2,7 +2,7 @@ import { db } from '@stacksjs/database'
 import { currentLocale, t } from '../Locale/translate'
 
 /**
- * Live data-source and media attribution summary for `/data-sources` and `/attribution`.
+ * Live data-source and media attribution summary for `/data-sources` (`/attribution` redirects there).
  *
  * Counts active (non-deleted) directory listings grouped by `businesses.source`
  * (`osm`, `fsq`, `curated`, `partner`) and active gallery photo credits from

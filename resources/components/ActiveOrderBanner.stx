@@ -11,6 +11,7 @@ defineClientPayload({ ctaLabel, eyebrow, href, subtitle, title })
 </script>
 
 <script client>
+import { selectionHaptic } from '../functions/haptics'
 const emit = defineEmits(['open'])
 const eyebrowText = useReactiveProp('eyebrow', {{ eyebrow }})
 const titleText = useReactiveProp('title', {{ title }})
@@ -19,8 +20,7 @@ const actionText = useReactiveProp('ctaLabel', {{ ctaLabel }})
 const linkHref = useReactiveProp('href', {{ href }})
 
 function openOrder() {
-  const hostCraft = (globalThis as { craft?: { haptics?: { selection?: () => void } } }).craft
-  void hostCraft?.haptics?.selection?.()
+  selectionHaptic()
   emit('open')
 }
 </script>

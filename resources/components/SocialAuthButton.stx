@@ -23,6 +23,7 @@ defineClientPayload({ configured, disabled, href, label, setupLabel })
 </script>
 
 <script client>
+import { selectionHaptic } from '../functions/haptics'
 const emit = defineEmits(['press'])
 const buttonLabel = useReactiveProp('label', {{ label }})
 const buttonHref = useReactiveProp('href', {{ href }})
@@ -33,8 +34,7 @@ const badgeText = useReactiveProp('setupLabel', {{ setupLabel }})
 function handlePress() {
   if (!isConfigured() || isDisabled())
     return
-  const hostCraft = (globalThis as { craft?: { haptics?: { selection?: () => void } } }).craft
-  void hostCraft?.haptics?.selection?.()
+  selectionHaptic()
   emit('press')
 }
 </script>

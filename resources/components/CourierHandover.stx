@@ -71,6 +71,7 @@ const clientStrings = JSON.stringify(courierHandoverStrings())
 
 <script client>
 import { say } from '../functions/i18n'
+import { clockLabel } from '../lib/order-time'
 import { apiGet, send } from '../functions/session'
 import { photoSource, uploadPhoto } from '../lib/order-photos'
 
@@ -137,7 +138,7 @@ function unreadLine() {
 }
 
 function clock(instant) {
-  return new Intl.DateTimeFormat(globalThis.document?.documentElement?.lang || 'en', { hour: 'numeric', minute: '2-digit' }).format(new Date(instant))
+  return clockLabel(instant)
 }
 
 function quickReplies() {

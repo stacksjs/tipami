@@ -7,7 +7,7 @@ const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60
 const { cdp } = browser
 
 try {
-  for (const path of ['/de/terms', '/nl/privacy', '/de/data-sources', '/attribution', '/t', '/t/missing-shell-fixture']) {
+  for (const path of ['/de/terms', '/nl/privacy', '/de/data-sources', '/data-sources', '/t', '/t/missing-shell-fixture']) {
     const response = await fetch(origin + path, { signal: AbortSignal.timeout(15_000) })
     assert.ok(response.ok, `${path} serves its document`)
     const html = await response.text()

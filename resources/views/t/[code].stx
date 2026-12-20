@@ -1,36 +1,3 @@
-<script client lang="ts">
-import type { DineBill, DineReceipt, DineSession, DineSplit } from '../../functions/table-session'
-import { money } from '../../functions/session'
-import { tableSessionHandlers } from '../../functions/table-session'
-
-const session = state<DineSession | null>(null)
-const bill = state<DineBill | null>(null)
-const receipt = state<DineReceipt>(null)
-const receiptReference = state('')
-const splitMode = state<DineSplit['mode']>('single_payer')
-const diners = state(2)
-const assignments = state<Record<number, number>>({})
-const retryLoad = state(false)
-const loading = state(true)
-const token = state('')
-const billError = state('')
-const busy = state(false)
-const inviteCopied = state(false)
-const billHeading = useRef('billHeading')
-
-const {
-  load, prepareBill, refreshBill, pay, refreshReceipt, menuLink, inviteLink, copyInvite, say, currency, numberedRounds, orderedItems,
-  seatOptions, due, served, itemsForShare, assignItem, changeDiners,
-} = tableSessionHandlers({ session, bill, receipt, receiptReference, splitMode, diners, assignments, retryLoad, loading, token, billError, busy, inviteCopied })
-
-async function prepare() {
-  await prepareBill()
-  if (bill())
-    void nextTick(() => billHeading.current?.focus())
-}
-
-load()
-</script>
-
+{{-- /t/<code>: the address printed on a table's QR code. --}}
 @nolayout
 @include('table-session')

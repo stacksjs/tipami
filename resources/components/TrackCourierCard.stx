@@ -87,6 +87,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
 <script client>
 import { say } from '../functions/i18n'
+import { clockLabel } from '../lib/order-time'
 import { apiGet, send } from '../functions/session'
 
 const code = useReactiveProp('code', '')
@@ -142,9 +143,7 @@ function tipLink() {
 }
 
 function clock(instant) {
-  return new Intl.DateTimeFormat(globalThis.document?.documentElement?.lang || 'en', {
-    timeZone: order()?.timeZone, hour: 'numeric', minute: '2-digit',
-  }).format(new Date(instant))
+  return clockLabel(instant, order()?.timeZone)
 }
 
 function quickReplies() {

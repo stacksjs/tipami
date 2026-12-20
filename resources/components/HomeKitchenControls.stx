@@ -18,6 +18,7 @@ export const testID = $props.testID || ''
 </script>
 
 <script client>
+import { selectionHaptic } from '../functions/haptics'
 const emit = defineEmits(['toggleDay', 'selectPrep', 'selectRadius'])
 
 const cityText = useReactiveProp('city', {{ city }})
@@ -59,29 +60,24 @@ function isDayOpen(dayOfWeek: number): boolean {
   return Array.isArray(list) && list.includes(dayOfWeek)
 }
 
-function haptic() {
-  const hostCraft = (globalThis as { craft?: { haptics?: { selection?: () => void } } }).craft
-  void hostCraft?.haptics?.selection?.()
-}
-
 function onToggleDay(dayOfWeek: number) {
   if (isBusy())
     return
-  haptic()
+  selectionHaptic()
   emit('toggleDay', dayOfWeek)
 }
 
 function onSelectPrep(minutes: number) {
   if (isBusy())
     return
-  haptic()
+  selectionHaptic()
   emit('selectPrep', minutes)
 }
 
 function onSelectRadius(meters: number) {
   if (isBusy())
     return
-  haptic()
+  selectionHaptic()
   emit('selectRadius', meters)
 }
 </script>

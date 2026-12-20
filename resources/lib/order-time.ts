@@ -50,8 +50,8 @@ export function orderSlotLabel(instant: string, timeZone: string, locale = order
   }).format(new Date(instant))
 }
 
-/** A time of day and nothing else: "11:30 AM". */
-export function clockLabel(instant: string | number, timeZone: string, locale = orderTimeLocale()): string {
+/** A time of day and nothing else: "11:30 AM", in the place's zone, or the reader's without one. */
+export function clockLabel(instant: string | number, timeZone?: string, locale = orderTimeLocale()): string {
   return new Intl.DateTimeFormat(locale, { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(instant))
 }
 

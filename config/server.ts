@@ -1,6 +1,7 @@
 import type { ServerConfig } from '@stacksjs/types'
 import { env } from '@stacksjs/env'
 import { dashboardOrigin } from './dashboard'
+import site from './site'
 
 /**
  * **Server Configuration**
@@ -74,9 +75,13 @@ export default {
    *
    * `buddy dev` prints the effective rules at boot.
    */
-  redirects: env.APP_ENV === 'production'
-    ? { '/dashboard/marketplace': `${dashboardOrigin}/marketplace` }
-    : {},
+  redirects: {
+    // The sources page was also served, byte for byte, at /attribution. One
+    // address keeps one canonical page; the other keeps working through this.
+    ...Object.fromEntries(['', ...site.i18n.locales.map(locale => `/${locale}`)]
+      .map(prefix => [`${prefix}/attribution`, `${prefix}/data-sources`])),
+    ...(env.APP_ENV === 'production' ? { '/dashboard/marketplace': `${dashboardOrigin}/marketplace` } : {}),
+  },
 
   /**
    * **Security headers**

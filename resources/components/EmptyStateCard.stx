@@ -13,6 +13,7 @@ defineClientPayload({ actionLabel, actionShow, description, title })
 </script>
 
 <script client>
+import { selectionHaptic } from '../functions/haptics'
 const emit = defineEmits(['action'])
 const heading = useReactiveProp('title', {{ title }})
 const body = useReactiveProp('description', {{ description }})
@@ -20,8 +21,7 @@ const cta = useReactiveProp('actionLabel', {{ actionLabel }})
 const showCta = useReactiveProp('actionShow', {{ actionShow }})
 
 function triggerAction() {
-  const hostCraft = (globalThis as { craft?: { haptics?: { selection?: () => void } } }).craft
-  void hostCraft?.haptics?.selection?.()
+  selectionHaptic()
   emit('action')
 }
 </script>

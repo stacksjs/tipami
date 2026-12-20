@@ -72,6 +72,7 @@ import { t } from '../../app/Actions/Locale/translate'
 
 <script client>
 import { say } from '../functions/i18n'
+import { clockLabel } from '../lib/order-time'
 import { send } from '../functions/session'
 import { dropoffMap } from '../lib/dropoff-map'
 import { photoSource } from '../lib/order-photos'
@@ -155,9 +156,7 @@ function thanksLine() {
 }
 
 function deliveredLine() {
-  const at = new Intl.DateTimeFormat(globalThis.document?.documentElement?.lang || 'en', {
-    timeZone: order()?.timeZone, hour: 'numeric', minute: '2-digit',
-  }).format(new Date(deliveredAt()))
+  const at = clockLabel(deliveredAt(), order()?.timeZone)
   return (order()?.orderType === 'DELIVERY'
     ? say('delivered.at', 'Delivered at {time}')
     : say('delivered.handed_over_at', 'Handed over at {time}')).replace('{time}', at)

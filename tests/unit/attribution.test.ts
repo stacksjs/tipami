@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { enterRequestScope, installRequestScope } from '@stacksjs/config'
 import { processDirectives } from '@stacksjs/stx'
 import { loadAttributionSummary } from '../../app/Actions/Business/attribution'
+import server from '../../config/server'
 import { factory, refreshDatabase } from '../support/database'
 
 installRequestScope()
@@ -10,7 +11,7 @@ installRequestScope()
 const database = refreshDatabase({ auth: true })
 const root = resolve('resources')
 
-async function renderView(view: 'data-sources' | 'attribution', locale: 'en' | 'de' | 'nl'): Promise<string> {
+async function renderView(view: 'data-sources', locale: 'en' | 'de' | 'nl'): Promise<string> {
   const prefix = locale === 'en' ? '' : `/${locale}`
   enterRequestScope(new Request(`https://tipami.test${prefix}/${view}`)).locale = locale
   const filename = resolve(root, 'views', `${view}.stx`)
@@ -65,9 +66,6 @@ describe('data sources and attribution page', () => {
     ['en', 'data-sources', 'Data sources and attribution', 'Foursquare OS Places', '© OpenStreetMap contributors'],
     ['de', 'data-sources', 'Datenquellen und Nachweise', 'Foursquare OS Places', '© OpenStreetMap-Mitwirkende'],
     ['nl', 'data-sources', 'Gegevensbronnen en bronvermelding', 'Foursquare OS Places', '© OpenStreetMap-bijdragers'],
-    ['en', 'attribution', 'Data sources and attribution', 'Foursquare OS Places', '© OpenStreetMap contributors'],
-    ['de', 'attribution', 'Datenquellen und Nachweise', 'Foursquare OS Places', '© OpenStreetMap-Mitwirkende'],
-    ['nl', 'attribution', 'Gegevensbronnen en bronvermelding', 'Foursquare OS Places', '© OpenStreetMap-bijdragers'],
   ] as const)('compiles %s %s with live sources, Foursquare, OpenStreetMap, OpenMapTiles, and photo credits', async (locale, view, heading, fsqHeading, osmCredit) => {
     const [marketId] = database.seed('markets', [factory.market({ slug: `view-${locale}-${view}`, currency: 'eur' })])
     const [activeBizId, deletedBizId] = database.seed('businesses', [
@@ -94,5 +92,12 @@ describe('data sources and attribution page', () => {
     expect(article).toContain('Studio Tipami / CC BY-SA 4.0')
     expect(article).not.toContain('Removed Studio Credit')
     expect(article?.match(/<section>/g)).toHaveLength(5)
+  })
+
+  test('/attribution, the old address of the same page, redirects to it in every language', () => {
+    const redirects = server.redirects as Record<string, string>
+    expect(redirects['/attribution']).toBe('/data-sources')
+    expect(redirects['/de/attribution']).toBe('/de/data-sources')
+    expect(redirects['/nl/attribution']).toBe('/nl/data-sources')
   })
 })
