@@ -9,6 +9,7 @@ import {
   computePassFeeSavings,
   evaluateLineOffer,
   formatOfferBadge,
+  offerShowcasePrice,
   parseMerchantItemOffers,
   selectOffersForYou,
 } from '../../resources/lib/order-offers'
@@ -69,6 +70,23 @@ describe('End-to-end ordering, cart, checkout, tracking, and home flow parity (S
     expect(formatOfferBadge({ kind: 'percent_off', percent: 20 }, format)).toBe(percent)
     expect(formatOfferBadge({ kind: 'amount_off', amountCents: 250 }, format)).toBe(amount)
     expect(formatOfferBadge({ kind: 'percent_off', percent: 0 }, format)).toBe(other)
+  })
+
+  test('offerShowcasePrice advertises every offer kind at the price checkout charges', () => {
+    expect(offerShowcasePrice(1000, { kind: 'bogo', label: '' })).toEqual({ quantity: 2, nowCents: 1000, wasCents: 2000 })
+    expect(offerShowcasePrice(1000, { kind: 'percent_off', percent: 25, label: '' })).toEqual({ quantity: 1, nowCents: 750, wasCents: 1000 })
+    expect(offerShowcasePrice(1000, { kind: 'amount_off', amountCents: 300, label: '' })).toEqual({ quantity: 1, nowCents: 700, wasCents: 1000 })
+    expect(offerShowcasePrice(1000, null)).toEqual({ quantity: 1, nowCents: 1000, wasCents: 1000 })
+  })
+
+  test('the exclusive deals card is reachable by keyboard and names its quick add', () => {
+    const placeBody = readFileSync(join(ROOT, 'resources/partials/place-body.stx'), 'utf8')
+    const shelf = placeBody.slice(placeBody.indexOf('place-exclusives-shelf'), placeBody.indexOf('</article>', placeBody.indexOf('place-exclusives-shelf')))
+    expect(shelf).not.toMatch(/<div[^>]*@click/)
+    expect(shelf).toContain('@click="openItem(deal.id)"')
+    expect(shelf).toContain(':aria-label="qtyOf(deal.id) > 0 ? deal.addOneLabel : deal.addLabel"')
+    expect(shelf).toMatch(/h-11 w-11[^"]*"\s*:aria-label="qtyOf\(deal.id\)/)
+    expect(shelf).not.toContain('2 for')
   })
 
   test('priceOrder applies item deals, Co-op Pass fee waivers, and reports strikethrough savings cleanly', () => {

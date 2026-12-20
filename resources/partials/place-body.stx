@@ -446,36 +446,37 @@ function menuAnchor(name: string): string {
                     <span>{{ t('order_flow.exclusives_title') }}</span>
                   </h3>
                   <div class="space-y-3">
-                    <div
+                    <article
                       :for="deal in exclusiveDeals()"
                       :key="'deal-' + deal.id"
-                      class="flex gap-3 items-start justify-between p-3.5 rounded-2xl cursor-pointer web-bg-paper-raised web-bordered-panel"
-                      @click="openItem(deal.id)"
+                      class="flex relative gap-3 items-start justify-between p-3.5 rounded-2xl web-bg-paper-raised web-bordered-panel"
                     >
                       <div class="flex-1 min-w-0">
-                        <p class="font-semibold text-[15.5px]">{{ deal.name }}</p>
+                        {{-- The name opens the dish; its hit area stretches over the whole card. --}}
+                        <h4 class="font-semibold text-[15.5px]">
+                          <button type="button" class="text-left focus-visible:outline-none after:absolute after:inset-0 after:z-[1] after:rounded-2xl after:content-[''] focus-visible:after:ring-2" :aria-label="deal.openLabel" @click="openItem(deal.id)">{{ deal.name }}</button>
+                        </h4>
                         <p class="flex flex-wrap gap-1.5 items-baseline mt-1 tabular-nums text-[14px]">
-                          <span :if="deal.offer.kind === 'bogo'" class="font-semibold web-text-mint-ink">2 for {{ price(deal.priceCents) }}</span>
-                          <s :if="deal.offer.kind === 'bogo'" class="web-text-ink-soft">{{ price(deal.priceCents * 2) }}</s>
-                          <span :if="deal.offer.kind === 'percent_off'" class="font-semibold web-text-mint-ink">{{ price(Math.round(deal.priceCents * (100 - (deal.offer.percent || 20)) / 100)) }}</span>
-                          <s :if="deal.offer.kind === 'percent_off'" class="web-text-ink-soft">{{ price(deal.priceCents) }}</s>
+                          <span class="font-semibold web-text-mint-ink">{{ deal.dealNow }}</span>
+                          <s :if="deal.dealWas" class="web-text-ink-soft">{{ deal.dealWas }}</s>
                           <span :if="deal.approvalPercent" class="inline-flex gap-1 items-center text-[12.5px] web-text-ink-soft">· <i class="h-3.5 w-3.5 i-hugeicons-thumbs-up" aria-hidden="true"></i>{{ deal.approvalPercent }}% ({{ deal.approvalCount }})</span>
                         </p>
-                        <span class="mt-1.5 offer-pill-green">{{ deal.offer.label }}</span>
+                        <span :if="deal.offer.label" class="mt-1.5 offer-pill-green">{{ deal.offer.label }}</span>
                         <p :if="deal.description" class="mt-1.5 line-clamp-2 text-[13px] web-text-ink-soft">{{ deal.description }}</p>
                       </div>
                       <div class="overflow-hidden relative shrink-0 h-24 w-24 rounded-xl web-bg-paper-sunken">
                         <img :if="deal.photo" :src="deal.photo" alt="" loading="lazy" decoding="async" class="object-cover h-full w-full">
                         <button
                           type="button"
-                          class="flex absolute bottom-1.5 right-1.5 items-center justify-center h-8 w-8 font-bold text-[13px] rounded-full shadow web-bg-paper-raised web-bordered-panel web-text-ink"
-                          @click.stop="quickAddCrossSell(deal.id)"
+                          class="flex absolute bottom-1 right-1 z-10 items-center justify-center h-11 w-11 font-bold text-[13px] rounded-full shadow web-bg-paper-raised web-bordered-panel web-text-ink"
+                          :aria-label="qtyOf(deal.id) > 0 ? deal.addOneLabel : deal.addLabel"
+                          @click="quickAddCrossSell(deal.id)"
                         >
-                          <span :if="qtyOf(deal.id) > 0">{{ qtyOf(deal.id) }}</span>
+                          <span :if="qtyOf(deal.id) > 0" aria-hidden="true">{{ qtyOf(deal.id) }}</span>
                           <i :if="qtyOf(deal.id) === 0" class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
                         </button>
                       </div>
-                    </div>
+                    </article>
                   </div>
                 </div>
               </div>

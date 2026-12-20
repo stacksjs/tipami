@@ -22,7 +22,7 @@ import {
   modifierGroupProgress,
   selectCrossSellGroups,
 } from '../lib/commerce-extensions'
-import { evaluateLineOffer, selectOffersForYou } from '../lib/order-offers'
+import { evaluateLineOffer, offerShowcasePrice, selectOffersForYou } from '../lib/order-offers'
 import { clockLabel, dayChip, orderDayLabel, orderSlotLabel, timeWindowLabel } from '../lib/order-time'
 import { uploadPhoto } from '../lib/order-photos'
 import { say } from './i18n'
@@ -1778,7 +1778,21 @@ export function cartHandlers(page: CartSignals) {
     const currentMenu = page.menu()
     if (!currentMenu)
       return []
-    return [...menuItems(currentMenu).values()].filter((item: any) => Boolean(item.offer)).slice(0, 6)
+    return [...menuItems(currentMenu).values()]
+      .filter((item: any) => Boolean(item.offer))
+      .slice(0, 6)
+      .map((item: any) => {
+        const showcase = offerShowcasePrice(item.priceCents, item.offer)
+        const now = price(showcase.nowCents)
+        return {
+          ...item,
+          dealNow: showcase.quantity > 1 ? say('order_flow.two_for_price', '2 for {price}').replace('{price}', now) : now,
+          dealWas: showcase.wasCents > showcase.nowCents ? price(showcase.wasCents) : '',
+          openLabel: say('cart.open_named', 'Open {name}').replace('{name}', item.name),
+          addLabel: say('cart.add_named', 'Add {name}').replace('{name}', item.name),
+          addOneLabel: say('cart.add_one_named', 'One more {name}').replace('{name}', item.name),
+        }
+      })
   }
 
   function toggleAutonomousDelivery(): void {

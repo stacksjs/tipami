@@ -168,6 +168,20 @@ export function evaluateLineOffer(
 }
 
 /**
+ * The price an offer is advertised at on a deal card.
+ *
+ * A buy-one-get-one is shown for the pair it needs ("2 for {price}"), every
+ * other kind for one unit. Both come from `evaluateLineOffer`, the same sum
+ * checkout charges, so the card can never promise a price the basket does not
+ * give.
+ */
+export function offerShowcasePrice(unitCents: number, offer: ItemOffer | null | undefined): { quantity: number, nowCents: number, wasCents: number } {
+  const quantity = offer?.kind === 'bogo' ? 2 : 1
+  const evaluated = evaluateLineOffer(unitCents, quantity, offer)
+  return { quantity, nowCents: evaluated.discountedCents, wasCents: evaluated.originalCents }
+}
+
+/**
  * Compute audited Co-op Pass (Tipami Plus) delivery, service, and priority fee waivers.
  * Only applies when the buyer holds an active pass and meets the qualifying subtotal minimum.
  */
