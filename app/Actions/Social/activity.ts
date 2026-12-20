@@ -116,10 +116,40 @@ export async function recentActivity(query: ActivityQuery = {}): Promise<{ items
       return { items: [], nextOffset: null }
   }
 
-  const where: string[] = ['br.is_published = 1', 'br.deleted_at IS NULL', 'b.deleted_at IS NULL']
-  const params: unknown[] = []
-  const regionPlaces = query.region && await regionalBusinessIds(query.region)
+  const scope: ActivityScope = { query, followedIds, regionPlaces: (query.region && await regionalBusinessIds(query.region)) || '' }
+  const reviewRows = await reviewActivityRows(scope, reach)
+  // Filtering by a single place type (e.g. "Coffee") focuses on place reviews only.
+  const listRows = query.type ? [] : await listActivityRows(scope, reach)
+  const checkinRows = await checkinActivityRows(scope, reach)
 
+  const merged = [
+    ...reviewRows.map(row => ({ kind: 'review' as const, at: String(row.created_at ?? ''), id: Number(row.id), row })),
+    ...listRows.map(row => ({ kind: 'list' as const, at: String(row.created_at ?? ''), id: Number(row.id), row })),
+    ...checkinRows.map(row => ({ kind: 'checkin' as const, at: String(row.created_at ?? ''), id: Number(row.id), row })),
+  ].sort((a, b) => b.at.localeCompare(a.at) || a.kind.localeCompare(b.kind) || b.id - a.id)
+
+  const page = merged.slice(offset, offset + limit)
+  const hasMore = merged.length > offset + limit
+
+  const extras = await reviewExtras(page.filter(entry => entry.kind === 'review').map(entry => entry.id), query)
+  const handles = await publicHandles(page.map(entry => Number(entry.kind === 'review' ? entry.row.author_user_id : entry.row.user_id) || 0))
+  const items = page.map(entry => activityItem(entry, handles, extras))
+
+  return { items, nextOffset: hasMore ? offset + limit : null }
+}
+
+type Row = Record<string, unknown>
+
+/** Which activity a feed reads: its place filters, whose activity, and the region's places. */
+interface ActivityScope {
+  query: ActivityQuery
+  followedIds: number[] | null
+  /** The region's business ids, or empty when no region narrows the feed. */
+  regionPlaces: string
+}
+
+/** The place filters reviews and check-ins share: the region or market, and the kind of place. */
+function placeConditions({ query, regionPlaces }: ActivityScope, where: string[], params: unknown[]): void {
   if (regionPlaces) {
     where.push(regionalBusinessCondition)
     params.push(regionPlaces)
@@ -132,16 +162,27 @@ export async function recentActivity(query: ActivityQuery = {}): Promise<{ items
     where.push('b.type = ?')
     params.push(query.type)
   }
+}
+
+/** Whose activity: one profile's, or the people a reader follows. */
+function authorConditions({ query, followedIds }: ActivityScope, column: string, where: string[], params: unknown[]): void {
   if (query.authorUserId) {
-    where.push('c.user_id = ?')
+    where.push(`${column} = ?`)
     params.push(query.authorUserId)
   }
   if (followedIds) {
-    where.push(`c.user_id IN (${followedIds.map(() => '?').join(',')})`)
+    where.push(`${column} IN (${followedIds.map(() => '?').join(',')})`)
     params.push(...followedIds)
   }
+}
 
-  const reviewRows = await rows(`
+async function reviewActivityRows(scope: ActivityScope, reach: number): Promise<Row[]> {
+  const where: string[] = ['br.is_published = 1', 'br.deleted_at IS NULL', 'b.deleted_at IS NULL']
+  const params: unknown[] = []
+  placeConditions(scope, where, params)
+  authorConditions(scope, 'c.user_id', where, params)
+
+  return await rows(`
     SELECT br.id, br.rating, br.body, br.helpful_count, br.order_id, br.created_at,
       c.name AS author_name, c.user_id AS author_user_id,
       b.slug, b.name AS business_name, b.type, b.cuisine, b.city
@@ -151,21 +192,18 @@ export async function recentActivity(query: ActivityQuery = {}): Promise<{ items
     WHERE ${where.join(' AND ')}
     ORDER BY br.created_at DESC, br.id DESC
     LIMIT ?`, [...params, reach])
+}
 
-  // Public curated lists appear on the unfiltered feed, on profiles, on
-  // following feeds, and on market-scoped feeds when at least one place in
-  // the list sits in that market. Filtering by a single place type (e.g.
-  // "Coffee") focuses on place reviews only.
+/**
+ * Public curated lists appear on the unfiltered feed, on profiles, on
+ * following feeds, and on market-scoped feeds when at least one place in the
+ * list sits in that market.
+ */
+async function listActivityRows(scope: ActivityScope, reach: number): Promise<Row[]> {
+  const { query, regionPlaces } = scope
   const listWhere: string[] = ['cl.is_public = 1']
   const listParams: unknown[] = []
-  if (query.authorUserId) {
-    listWhere.push('cl.user_id = ?')
-    listParams.push(query.authorUserId)
-  }
-  if (followedIds) {
-    listWhere.push(`cl.user_id IN (${followedIds.map(() => '?').join(',')})`)
-    listParams.push(...followedIds)
-  }
+  authorConditions(scope, 'cl.user_id', listWhere, listParams)
   if (regionPlaces || query.market) {
     listWhere.push(`EXISTS (
       SELECT 1 FROM curated_list_items cli
@@ -176,41 +214,23 @@ export async function recentActivity(query: ActivityQuery = {}): Promise<{ items
     listParams.push(regionPlaces || query.market)
   }
 
-  const listRows = query.type
-    ? []
-    : await rows(`
-      SELECT cl.id, cl.slug, cl.title, cl.city, cl.created_at, cl.user_id, u.name AS author_name,
-        (SELECT COUNT(*) FROM curated_list_items cli WHERE cli.curated_list_id = cl.id) AS item_count
-      FROM curated_lists cl
-      JOIN users u ON u.id = cl.user_id
-      WHERE ${listWhere.join(' AND ')}
-      ORDER BY cl.created_at DESC, cl.id DESC
-      LIMIT ?`, [...listParams, reach])
+  return await rows(`
+    SELECT cl.id, cl.slug, cl.title, cl.city, cl.created_at, cl.user_id, u.name AS author_name,
+      (SELECT COUNT(*) FROM curated_list_items cli WHERE cli.curated_list_id = cl.id) AS item_count
+    FROM curated_lists cl
+    JOIN users u ON u.id = cl.user_id
+    WHERE ${listWhere.join(' AND ')}
+    ORDER BY cl.created_at DESC, cl.id DESC
+    LIMIT ?`, [...listParams, reach])
+}
 
+async function checkinActivityRows(scope: ActivityScope, reach: number): Promise<Row[]> {
   const checkinWhere: string[] = ['b.deleted_at IS NULL']
   const checkinParams: unknown[] = []
-  if (regionPlaces) {
-    checkinWhere.push(regionalBusinessCondition)
-    checkinParams.push(regionPlaces)
-  }
-  else if (query.market) {
-    checkinWhere.push('b.market_id IN (SELECT id FROM markets WHERE slug = ?)')
-    checkinParams.push(query.market)
-  }
-  if (query.type) {
-    checkinWhere.push('b.type = ?')
-    checkinParams.push(query.type)
-  }
-  if (query.authorUserId) {
-    checkinWhere.push('pc.user_id = ?')
-    checkinParams.push(query.authorUserId)
-  }
-  if (followedIds) {
-    checkinWhere.push(`pc.user_id IN (${followedIds.map(() => '?').join(',')})`)
-    checkinParams.push(...followedIds)
-  }
+  placeConditions(scope, checkinWhere, checkinParams)
+  authorConditions(scope, 'pc.user_id', checkinWhere, checkinParams)
 
-  const checkinRows = await rows(`
+  return await rows(`
     SELECT pc.id, pc.user_id, pc.dish_name, pc.note, pc.created_at, u.name AS author_name,
       b.slug, b.name AS business_name, b.type, b.cuisine, b.city
     FROM place_checkins pc
@@ -219,136 +239,127 @@ export async function recentActivity(query: ActivityQuery = {}): Promise<{ items
     WHERE ${checkinWhere.join(' AND ')}
     ORDER BY pc.created_at DESC, pc.id DESC
     LIMIT ?`, [...checkinParams, reach]).catch(() => [])
+}
 
-  const merged = [
-    ...reviewRows.map(row => ({ kind: 'review' as const, at: String(row.created_at ?? ''), id: Number(row.id), row })),
-    ...listRows.map(row => ({ kind: 'list' as const, at: String(row.created_at ?? ''), id: Number(row.id), row })),
-    ...checkinRows.map(row => ({ kind: 'checkin' as const, at: String(row.created_at ?? ''), id: Number(row.id), row })),
-  ].sort((a, b) => b.at.localeCompare(a.at) || a.kind.localeCompare(b.kind) || b.id - a.id)
+interface ReviewExtras {
+  photosByReview: Map<number, Array<{ url: string, alt: string }>>
+  votedReviewIds: Set<number>
+}
 
-  const page = merged.slice(offset, offset + limit)
-  const hasMore = merged.length > offset + limit
-
-  const reviewIds = page.filter(entry => entry.kind === 'review').map(entry => entry.id)
+/** The photos on the page's reviews, and which of them the reader already marked helpful. */
+async function reviewExtras(reviewIds: number[], query: ActivityQuery): Promise<ReviewExtras> {
   const photosByReview = new Map<number, Array<{ url: string, alt: string }>>()
   const votedReviewIds = new Set<number>()
+  if (reviewIds.length === 0)
+    return { photosByReview, votedReviewIds }
 
-  if (reviewIds.length > 0) {
-    const placeholders = reviewIds.map(() => '?').join(',')
-    const photoRows = await rows(
-      `SELECT business_review_id, url, alt FROM review_photos WHERE business_review_id IN (${placeholders}) ORDER BY position ASC, id ASC`,
-      reviewIds,
-    )
-    for (const photo of photoRows) {
-      const reviewId = Number(photo.business_review_id)
-      const list = photosByReview.get(reviewId) ?? []
-      list.push({ url: String(photo.url), alt: String(photo.alt ?? '') })
-      photosByReview.set(reviewId, list)
-    }
+  const placeholders = reviewIds.map(() => '?').join(',')
+  const photoRows = await rows(
+    `SELECT business_review_id, url, alt FROM review_photos WHERE business_review_id IN (${placeholders}) ORDER BY position ASC, id ASC`,
+    reviewIds,
+  )
+  for (const photo of photoRows) {
+    const reviewId = Number(photo.business_review_id)
+    const list = photosByReview.get(reviewId) ?? []
+    list.push({ url: String(photo.url), alt: String(photo.alt ?? '') })
+    photosByReview.set(reviewId, list)
+  }
 
-    if (query.viewerUserId || query.viewerVisitorToken) {
-      // Reading the feed only looks the reader up: a GET never creates a customer.
-      const viewerCustomerIds = await customerIdsForBuyer(query.viewerVisitorToken || undefined, query.viewerUserId ?? undefined).catch(() => [] as number[])
-      if (viewerCustomerIds.length > 0) {
-        const voteRows = await rows(
-          `SELECT business_review_id FROM review_votes WHERE customer_id IN (${viewerCustomerIds.map(() => '?').join(',')}) AND helpful = 1 AND business_review_id IN (${placeholders})`,
-          [...viewerCustomerIds, ...reviewIds],
-        )
-        for (const vote of voteRows)
-          votedReviewIds.add(Number(vote.business_review_id))
-      }
+  if (query.viewerUserId || query.viewerVisitorToken) {
+    // Reading the feed only looks the reader up: a GET never creates a customer.
+    const viewerCustomerIds = await customerIdsForBuyer(query.viewerVisitorToken || undefined, query.viewerUserId ?? undefined).catch(() => [] as number[])
+    if (viewerCustomerIds.length > 0) {
+      const voteRows = await rows(
+        `SELECT business_review_id FROM review_votes WHERE customer_id IN (${viewerCustomerIds.map(() => '?').join(',')}) AND helpful = 1 AND business_review_id IN (${placeholders})`,
+        [...viewerCustomerIds, ...reviewIds],
+      )
+      for (const vote of voteRows)
+        votedReviewIds.add(Number(vote.business_review_id))
     }
   }
 
-  const handles = await publicHandles(page.map(entry => Number(entry.kind === 'review' ? entry.row.author_user_id : entry.row.user_id) || 0))
+  return { photosByReview, votedReviewIds }
+}
 
-  const items = page.map(({ kind, id, at, row }): ActivityItem => {
-    const name = String(row.author_name ?? 'Guest') || 'Guest'
-    const userId = Number(kind === 'review' ? row.author_user_id : row.user_id) || 0
-    const person: ActivityPerson = { name, ...personMark(name), handle: handles.get(userId) ?? null }
+/** The place a review or a check-in is about, with its look. */
+function activityPlace(row: Row): ActivityPlace {
+  const visual = visualFor({ name: row.business_name, slug: row.slug, type: row.type, cuisine: row.cuisine })
+  return {
+    slug: String(row.slug),
+    name: String(row.business_name),
+    type: String(row.type ?? ''),
+    cuisine: String(row.cuisine ?? ''),
+    city: String(row.city ?? ''),
+    hue: visual.hue,
+    hueEnd: visual.hueEnd,
+    icon: visual.icon,
+    photo: visual.photo,
+    photoSrcset: visual.photoSrcset,
+    photoBlur: visual.photoBlur,
+  }
+}
 
-    if (kind === 'list') {
-      return {
-        id: `list-${id}`,
-        kind,
-        reviewId: null,
-        at,
-        person,
-        place: null,
-        rating: null,
-        excerpt: '',
-        truncated: false,
-        verified: false,
-        photos: [],
-        helpfulCount: 0,
-        voted: false,
-        list: { slug: String(row.slug), title: String(row.title), city: String(row.city ?? ''), itemCount: Number(row.item_count ?? 0) },
-      }
-    }
+function activityItem(
+  { kind, id, at, row }: { kind: 'review' | 'list' | 'checkin', id: number, at: string, row: Row },
+  handles: Awaited<ReturnType<typeof publicHandles>>,
+  { photosByReview, votedReviewIds }: ReviewExtras,
+): ActivityItem {
+  const name = String(row.author_name ?? 'Guest') || 'Guest'
+  const userId = Number(kind === 'review' ? row.author_user_id : row.user_id) || 0
+  const person: ActivityPerson = { name, ...personMark(name), handle: handles.get(userId) ?? null }
 
-    if (kind === 'checkin') {
-      const visual = visualFor({ name: row.business_name, slug: row.slug, type: row.type, cuisine: row.cuisine })
-      return {
-        id: `checkin-${id}`,
-        kind,
-        reviewId: null,
-        dishName: String(row.dish_name ?? ''),
-        at,
-        person,
-        place: {
-          slug: String(row.slug),
-          name: String(row.business_name),
-          type: String(row.type ?? ''),
-          cuisine: String(row.cuisine ?? ''),
-          city: String(row.city ?? ''),
-          hue: visual.hue,
-          hueEnd: visual.hueEnd,
-          icon: visual.icon,
-          photo: visual.photo,
-          photoSrcset: visual.photoSrcset,
-          photoBlur: visual.photoBlur,
-        },
-        rating: null,
-        excerpt: String(row.note ?? ''),
-        truncated: false,
-        verified: false,
-        photos: [],
-        helpfulCount: 0,
-        voted: false,
-        list: null,
-      }
-    }
-
-    const visual = visualFor({ name: row.business_name, slug: row.slug, type: row.type, cuisine: row.cuisine })
-
+  if (kind === 'list') {
     return {
-      id: `review-${id}`,
+      id: `list-${id}`,
       kind,
-      reviewId: id,
+      reviewId: null,
       at,
       person,
-      place: {
-        slug: String(row.slug),
-        name: String(row.business_name),
-        type: String(row.type ?? ''),
-        cuisine: String(row.cuisine ?? ''),
-        city: String(row.city ?? ''),
-        hue: visual.hue,
-        hueEnd: visual.hueEnd,
-        icon: visual.icon,
-        photo: visual.photo,
-        photoSrcset: visual.photoSrcset,
-        photoBlur: visual.photoBlur,
-      },
-      rating: Number(row.rating ?? 0),
-      ...excerptOf(String(row.body ?? '')),
-      verified: row.order_id != null,
-      photos: photosByReview.get(id) ?? [],
-      helpfulCount: Number(row.helpful_count ?? 0),
-      voted: votedReviewIds.has(id),
+      place: null,
+      rating: null,
+      excerpt: '',
+      truncated: false,
+      verified: false,
+      photos: [],
+      helpfulCount: 0,
+      voted: false,
+      list: { slug: String(row.slug), title: String(row.title), city: String(row.city ?? ''), itemCount: Number(row.item_count ?? 0) },
+    }
+  }
+
+  if (kind === 'checkin') {
+    return {
+      id: `checkin-${id}`,
+      kind,
+      reviewId: null,
+      dishName: String(row.dish_name ?? ''),
+      at,
+      person,
+      place: activityPlace(row),
+      rating: null,
+      excerpt: String(row.note ?? ''),
+      truncated: false,
+      verified: false,
+      photos: [],
+      helpfulCount: 0,
+      voted: false,
       list: null,
     }
-  })
+  }
 
-  return { items, nextOffset: hasMore ? offset + limit : null }
+  return {
+    id: `review-${id}`,
+    kind,
+    reviewId: id,
+    at,
+    person,
+    place: activityPlace(row),
+    rating: Number(row.rating ?? 0),
+    ...excerptOf(String(row.body ?? '')),
+    verified: row.order_id != null,
+    photos: photosByReview.get(id) ?? [],
+    helpfulCount: Number(row.helpful_count ?? 0),
+    voted: votedReviewIds.has(id),
+    list: null,
+  }
 }
