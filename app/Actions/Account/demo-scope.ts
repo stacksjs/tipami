@@ -190,6 +190,15 @@ export async function mayActOn(viewer: Viewer | null, target: DemoTarget | null)
   return await targetIsDemo(target) !== false
 }
 
+/**
+ * Whether this viewer may read the platform's own payment account. It is the
+ * demo's while payments are in test mode and the business's real money when
+ * they are live.
+ */
+export function maySeePlatformMoney(viewer: Viewer | null): boolean {
+  return !confinedToDemo(viewer) || stripeMode() !== 'live'
+}
+
 /** The demo row behind a ledger party: a business or a courier, never the platform or the tax pile. */
 export function partyRef(partyType: string, partyId: number): DemoRef | null {
   if (partyType === 'business')

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, setSystemTime, spyOn, test } from 'bun:tes
 import { generateKeyPairSync } from 'node:crypto'
 import { resolve } from 'node:path'
 import { config } from '@stacksjs/config'
+import { env } from '@stacksjs/env'
 import { log } from '@stacksjs/logging'
 import { fcm } from '@stacksjs/push'
 import { resetRateLimiters, route } from '@stacksjs/router'
@@ -3967,6 +3968,91 @@ describe('what a signed-in stranger still may not do', () => {
     expect(await post(`/admin/issues/${realRecheck}/recheck`, {}, demo.headers)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
     expect((await post(`/admin/issues/${demoRecheck}/recheck`, {}, demo.headers)).status).toBe(202)
     expect((await post(`/admin/issues/${realRecheck}/recheck`, {}, admin)).status).toBe(202)
+  })
+
+  test('the public demo operator reviews and rechecks only the demo\'s own payments', async () => {
+    const kitchens = await realAndDemoKitchens({ status: 'PROCESSING' })
+    const { demo, admin } = kitchens
+    const sides = ['real', 'demo'] as const
+    const plans: Record<string, number> = {}
+    const cancellations: Record<string, number> = {}
+    const dineRefunds: Record<string, number> = {}
+    const cancelledOrders: Record<string, number> = {}
+    const groups: Record<string, number> = {}
+    for (const side of sides) {
+      const { businessId, customerId, orderId } = kitchens[side]
+      const [accountId] = database.seed('business_connect_accounts', [{ uuid: crypto.randomUUID(), business_id: businessId, country: 'DE', stripe_account_id: `acct_${side}` }])
+      ;[plans[side]] = database.seed('order_connect_payments', [{
+        uuid: crypto.randomUUID(), order_id: orderId, business_connect_account_id: accountId, stripe_account_id: `acct_${side}`, currency: 'eur',
+        total_cents: 1000, merchant_cents: 900, tax_cents: 0, platform_cents: 100, courier_cents: 0, wallet_credit_cents: 0, cash_cents: 1000,
+        transfer_state: 'review', transfer_review_reason: 'retries_exhausted',
+      }])
+      database.seed('payments', [{
+        uuid: crypto.randomUUID(), order_id: orderId, transaction_id: `pi_${side}`, payment_provider: 'stripe', amount: 1000,
+        currency: 'EUR', status: 'processing', method: 'creditCard', provider_captured_at: '2026-01-01 00:00:00',
+      }])
+      ;[cancelledOrders[side]] = database.seed('orders', [{
+        uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, status: 'CANCELLED', order_type: 'PICKUP',
+        total_amount: 1000, currency: 'EUR', tracking_token: crypto.randomUUID().replaceAll('-', ''),
+      }])
+      ;[cancellations[side]] = database.seed('delivery_cancellations', [{ uuid: crypto.randomUUID(), order_id: cancelledOrders[side], source: 'kitchen', payment_state: 'review' }])
+      const [tableId] = database.seed('tables', [{ uuid: crypto.randomUUID(), business_id: businessId, label: '1', seats: 2, qr_token: crypto.randomUUID() }])
+      const [tabId] = database.seed('tabs', [{ uuid: crypto.randomUUID(), business_id: businessId, table_id: tableId, status: 'closed', total_cents: 900, paid_cents: 900 }])
+      const [shareId] = database.seed('dine_tab_shares', [{
+        uuid: crypto.randomUUID(), tab_id: tabId, currency: 'eur', amount_cents: 900, share_number: 1, paid_at: 1700000000,
+        stripe_checkout_id: `cs_test_${side}`, stripe_payment_id: `pi_dine_${side}`,
+      }])
+      ;[dineRefunds[side]] = database.seed('dine_share_refunds', [{
+        uuid: crypto.randomUUID(), dine_tab_share_id: shareId, state: 'review', review_reason: 'ledger', amount_cents: 900, currency: 'eur', requested_at: 1,
+      }])
+      ;[groups[side]] = database.seed('group_orders', [{
+        uuid: crypto.randomUUID(), code: crypto.randomUUID().replaceAll('-', '').slice(0, 24), business_id: businessId, customer_id: customerId,
+        host_name: 'Host', status: 'locked', payment_mode: 'split',
+      }])
+      database.seed('group_checkouts', [{ group_order_id: groups[side], checkout: JSON.stringify({ placeBy: '2026-12-31T12:00:00Z' }), items: '[]' }])
+      database.seed('group_order_shares', [{ uuid: crypto.randomUUID(), group_order_id: groups[side], member_key: 'host', member_name: 'Host', amount_cents: 500, currency: 'eur', status: 'paid' }])
+    }
+    const refused = { status: 403, body: { code: 'demo_scope' } }
+    const field = (path: string, key: string, headers: Record<string, string>) => get(path, headers).then(({ body }) => body.data.map((row: Record<string, number>) => row[key]).sort())
+
+    // Each queue: the demo's own row for the demo operator, every row for an administrator.
+    for (const [path, key, ids] of [
+      ['/admin/wallet-transfers', 'orderId', [kitchens.real.orderId, kitchens.demo.orderId]],
+      ['/admin/destination-settlements', 'orderId', [kitchens.real.orderId, kitchens.demo.orderId]],
+      ['/admin/cancellation-payments', 'id', [cancellations.real, cancellations.demo]],
+      ['/admin/dine-refunds', 'id', [dineRefunds.real, dineRefunds.demo]],
+      ['/admin/unplaced-group-payments', 'groupId', [groups.real, groups.demo]],
+    ] as const) {
+      expect({ path, ids: await field(path, key, demo.headers) }).toEqual({ path, ids: [ids[1]] })
+      expect({ path, ids: await field(path, key, admin) }).toEqual({ path, ids: [...ids].sort() })
+    }
+
+    // Each detail and recheck: refused for a real row, the route's own answer for the demo's.
+    for (const [method, real, own] of [
+      ['GET', `/admin/cancellation-payments/by-order/${cancelledOrders.real}`, `/admin/cancellation-payments/by-order/${cancelledOrders.demo}`],
+      ['GET', `/admin/cancellation-payments/${cancellations.real}/refund-evidence`, `/admin/cancellation-payments/${cancellations.demo}/refund-evidence`],
+      ['POST', `/admin/wallet-transfers/${kitchens.real.orderId}/recheck`, `/admin/wallet-transfers/${kitchens.demo.orderId}/recheck`],
+      ['POST', `/admin/destination-settlements/${kitchens.real.orderId}/recheck`, `/admin/destination-settlements/${kitchens.demo.orderId}/recheck`],
+      ['POST', `/admin/dine-refunds/${dineRefunds.real}/recheck`, `/admin/dine-refunds/${dineRefunds.demo}/recheck`],
+    ] as const) {
+      const call = (path: string, headers: Record<string, string>) => method === 'GET' ? get(path, headers) : post(path, {}, headers)
+      expect({ real, ...await call(real, demo.headers) }).toMatchObject({ real, ...refused })
+      expect({ own, code: (await call(own, demo.headers)).body?.code }).toEqual({ own, code: undefined })
+      expect({ real, code: (await call(real, admin)).body?.code }).toEqual({ real, code: undefined })
+    }
+
+    expect((await get('/admin/connect-transfer-balance', demo.headers)).status).toBe(200)
+    const previousMode = env.TIPAMI_STRIPE_MODE
+    env.TIPAMI_STRIPE_MODE = 'live' as never
+    try {
+      // With payments live, the platform's balance and every recheck are real money, the demo's included.
+      expect(await get('/admin/connect-transfer-balance', demo.headers)).toMatchObject(refused)
+      expect(await post(`/admin/dine-refunds/${dineRefunds.demo}/recheck`, {}, demo.headers)).toMatchObject(refused)
+      expect((await get('/admin/connect-transfer-balance', admin)).status).toBe(200)
+    }
+    finally {
+      env.TIPAMI_STRIPE_MODE = previousMode as never
+    }
   })
 
   test('the public demo operator reads only the demo\'s own statements, balances, couriers and payout accounts', async () => {

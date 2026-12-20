@@ -56,7 +56,7 @@ import { listingCursor, listingDetails, listings, saveListingDetails, setHidden 
 import { mergeCandidates, mergeListing } from '../app/Actions/Admin/listing-merge'
 import type { Viewer } from '../app/Actions/Account/access'
 import { can, canActOnBusiness, canReadStatement, courierFor, viewerFor } from '../app/Actions/Account/access'
-import { confinedToDemo, demoOnly, isReservedAddress, mayActOn, partyRef } from '../app/Actions/Account/demo-scope'
+import { confinedToDemo, demoOnly, isReservedAddress, mayActOn, maySeePlatformMoney, partyRef } from '../app/Actions/Account/demo-scope'
 import { meState } from '../app/Actions/Account/surfaces'
 import { catalogLocale, currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
 import { dashboardLanguages } from '../config/dashboard'
@@ -2511,7 +2511,8 @@ route.get('/admin/unplaced-group-payments', async (request: any) => {
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
 
-  return Response.json({ data: await unplacedGroupPayments() }, { headers: { 'Cache-Control': 'private, no-store' } })
+  const groups = await demoOnly(viewer, await unplacedGroupPayments(), group => ({ group: group.groupId }))
+  return Response.json({ data: groups }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 route.get('/admin/cancellation-payments', async (request: any) => {
@@ -2519,7 +2520,8 @@ route.get('/admin/cancellation-payments', async (request: any) => {
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
 
-  return Response.json({ data: await cancellationPayments() }, { headers: { 'Cache-Control': 'private, no-store' } })
+  const payments = await demoOnly(viewer, await cancellationPayments(), payment => ({ cancellation: payment.id }))
+  return Response.json({ data: payments }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 route.get('/admin/cancellation-payments/by-order/{id}', async (request: any) => {
@@ -2528,6 +2530,8 @@ route.get('/admin/cancellation-payments/by-order/{id}', async (request: any) => 
     return refuse(viewer)
 
   const id = Number(request?.getParam?.('id'))
+  if (!await mayActOn(viewer, { order: id }))
+    return demoRefusal()
   const data = Number.isSafeInteger(id) && id > 0 ? await cancellationPaymentForOrder(id) : null
   return Response.json({ data }, { status: data ? 200 : 404, headers: { 'Cache-Control': 'private, no-store' } })
 })
@@ -2538,6 +2542,8 @@ route.get('/admin/cancellation-payments/{id}/refund-evidence', async (request: a
     return refuse(viewer)
 
   const id = Number(request?.getParam?.('id'))
+  if (!await mayActOn(viewer, { cancellation: id }))
+    return demoRefusal()
   const data = Number.isSafeInteger(id) && id > 0 ? await readCancellationRefundEvidence(id) : null
   return Response.json({ data }, { status: data ? 200 : 404, headers: { 'Cache-Control': 'private, no-store' } })
 })
@@ -2560,6 +2566,8 @@ route.get('/admin/connect-transfer-balance', async (request) => {
   const viewer = await viewerOf(request)
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
+  if (!maySeePlatformMoney(viewer))
+    return demoRefusal()
 
   return Response.json({ data: await connectTransferBalance() }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
@@ -2569,14 +2577,16 @@ route.get('/admin/wallet-transfers', async (request) => {
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
 
-  return Response.json({ data: await pendingWalletTransfers() }, { headers: { 'Cache-Control': 'private, no-store' } })
+  const transfers = await demoOnly(viewer, await pendingWalletTransfers(), transfer => ({ order: transfer.orderId }))
+  return Response.json({ data: transfers }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 route.get('/admin/destination-settlements', async (request) => {
   const viewer = await viewerOf(request)
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
-  return Response.json({ data: await pendingDestinationSettlements() }, { headers: privatePaymentHeaders })
+  const settlements = await demoOnly(viewer, await pendingDestinationSettlements(), settlement => ({ order: settlement.orderId }))
+  return Response.json({ data: settlements }, { headers: privatePaymentHeaders })
 })
 
 route.post('/admin/destination-settlements/{id}/recheck', async (request) => {
@@ -2585,6 +2595,8 @@ route.post('/admin/destination-settlements/{id}/recheck', async (request) => {
     return refuse(viewer)
 
   const orderId = Number(request.getParam('id'))
+  if (!await mayActOn(viewer, { order: orderId, money: true }))
+    return demoRefusal()
   if (!Number.isSafeInteger(orderId) || orderId < 1)
     return Response.json({ data: null }, { status: 404, headers: privatePaymentHeaders })
   try {
@@ -2602,6 +2614,8 @@ route.post('/admin/wallet-transfers/{id}/recheck', async (request) => {
     return refuse(viewer)
 
   const orderId = Number(request.getParam('id'))
+  if (!await mayActOn(viewer, { order: orderId, money: true }))
+    return demoRefusal()
   if (!Number.isSafeInteger(orderId) || orderId < 1 || !await recheckWalletTransfer(orderId))
     return response.json({ message: t('marketplace.transfer_recheck_unavailable') }, 409)
 
@@ -2613,7 +2627,8 @@ route.get('/admin/dine-refunds', async (request) => {
   if (!can(viewer, 'payments.review'))
     return refuse(viewer)
 
-  return Response.json({ data: await marketplaceDineRefunds() }, { headers: { 'Cache-Control': 'private, no-store' } })
+  const refunds = await demoOnly(viewer, await marketplaceDineRefunds(), refund => ({ dineRefund: refund.id }))
+  return Response.json({ data: refunds }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 route.post('/admin/dine-refunds/{id}/recheck', async (request) => {
@@ -2622,6 +2637,8 @@ route.post('/admin/dine-refunds/{id}/recheck', async (request) => {
     return refuse(viewer)
 
   const id = Number(request?.getParam?.('id'))
+  if (!await mayActOn(viewer, { dineRefund: id, money: true }))
+    return demoRefusal()
   if (!Number.isSafeInteger(id) || id < 1 || !await recheckDineRefund(id))
     return response.json({ message: t('dine_refunds.unavailable') }, 409)
 
