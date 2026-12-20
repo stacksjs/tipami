@@ -6,6 +6,7 @@ import { nativeUi as ui } from '../functions/native-ui'
 import { clearNativeCartAccessory } from '../functions/native-cart-accessory'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
 import { nativeCheckout } from '../lib/native-checkout'
+import { readNativeCartIndex } from '../lib/buyer-storage'
 
 interface HydratedNativeCart {
   slug: string
@@ -64,10 +65,7 @@ async function load() {
     if (!active || version !== loadVersion)
       return
 
-    const indexKey = `tipami.carts.index:${api.origin}:${buyer.scope}`
-    const raw = await craft.secureStorage?.get(indexKey)
-    const entries: Array<{ slug: string, savedAt: number, itemCount: number, subtotalCents: number, lineSummary?: string }> = raw ? JSON.parse(raw) : []
-    const valid = Array.isArray(entries) ? entries.filter(e => e?.slug && Number(e.itemCount) > 0) : []
+    const valid = await readNativeCartIndex(craft.secureStorage, api.origin, buyer)
 
     const addrRes = await buyer.send('/api/addresses').catch(() => null)
     if (active && version === loadVersion && addrRes?.ok && Array.isArray(addrRes.body?.data)) {

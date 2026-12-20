@@ -26,6 +26,7 @@ import {
 import { evaluateLineOffer, offerShowcasePrice, selectOffersForYou } from '../../app/Shared/order-offers'
 import { clockLabel, dayChip, orderDayLabel, orderSlotLabel, timeWindowLabel } from '../../app/Shared/order-time'
 import { uploadPhoto } from '../lib/order-photos'
+import { browserCartKey } from '../lib/buyer-storage'
 import { pageLocale, say } from './i18n'
 import { apiGet, money, send } from './session'
 import { scrollBehavior } from '../lib/reduced-motion'
@@ -56,14 +57,6 @@ const PRIORITY_FEE_CENTS: number = Number(DEFAULT_PRIORITY_FEE_CENTS)
  * `priceOrder` that placement runs, so the total somebody agrees to and the
  * total they are charged cannot drift apart. Nothing here adds up a bill.
  */
-
-/**
- * Where a basket waits between visits.
- *
- * Keyed by slug, because two restaurants are two baskets: half an order from
- * one appearing under another's name is worse than having lost it.
- */
-const CART_KEY_PREFIX = 'tipami.cart.'
 
 /**
  * How long a basket is worth keeping.
@@ -420,7 +413,9 @@ export function cartHandlers(page: CartSignals) {
    */
 
   function cartKey(): string {
-    return tableOrder ? `${CART_KEY_PREFIX}${slug}.tab.${tabId}` : CART_KEY_PREFIX + slug
+    // Keyed by slug, because two restaurants are two baskets: half an order
+    // from one appearing under another's name is worse than having lost it.
+    return browserCartKey(slug, tableOrder ? String(tabId) : undefined)
   }
 
   /* ---- the group-order seam: see `BasketStore` ---- */

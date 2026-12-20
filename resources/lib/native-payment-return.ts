@@ -1,5 +1,6 @@
 import type { NativeApi, NativeApiHost } from '../functions/native-api'
 import { forgetSecureKey, noteSecureKey, SECURE_LIFETIMES } from '../functions/native-secure-keys'
+import { nativeBuyerKeys } from './buyer-storage'
 
 type Buyer = NonNullable<Awaited<ReturnType<NativeApi['bindExistingSession']>>>
 type Destination = `/checkout/${string}` | `/track?${string}` | `/places/${string}?group=${string}`
@@ -15,15 +16,11 @@ interface BrowserReturn {
 }
 
 function returnKey(origin: string, buyer: Buyer, ref: string): string {
-  return `tipami.payment-return:${origin}:${buyer.scope}:${ref}`
-}
-
-export function nativeBasketKey(origin: string, buyer: Buyer, slug: string): string {
-  return `tipami.checkout:${origin}:${buyer.scope}:${slug}`
+  return nativeBuyerKeys(origin, buyer).paymentReturn(ref)
 }
 
 function checkoutKey(origin: string, buyer: Buyer): string {
-  return `tipami.pending-browser-checkout:${origin}:${buyer.scope}`
+  return nativeBuyerKeys(origin, buyer).browserCheckout
 }
 
 export async function rememberNativePaymentReturn(
@@ -119,7 +116,7 @@ async function confirmedGroupPayment(buyer: Buyer, code: string, slug: string, u
 
 /** The placed checkout's attempt, from the receipt this device keeps for it. */
 async function confirmedOrderPayment(host: NativeApiHost, api: Pick<NativeApi, 'origin'>, buyer: Buyer, slug: string, orderId: number): Promise<boolean> {
-  const basket = await host.secureStorage?.get(nativeBasketKey(api.origin, buyer, slug))
+  const basket = await host.secureStorage?.get(nativeBuyerKeys(api.origin, buyer).checkout(slug))
   const attempt = typeof basket === 'string' ? JSON.parse(basket)?.attempt : null
   if (attempt?.orderId !== orderId || typeof attempt.placementKey !== 'string' || !/^[\da-f-]{36}$/i.test(attempt.placementKey))
     return false
@@ -165,7 +162,7 @@ export function restoreNativeBrowserCheckout(host: NativeApiHost & {
       if (!uuid || !/^[\w-]+$/.test(uuid))
         return
       const relevant = async () => {
-        const basket = await host.secureStorage?.get(nativeBasketKey(api.origin, buyer, slug))
+        const basket = await host.secureStorage?.get(nativeBuyerKeys(api.origin, buyer).checkout(slug))
         return typeof basket === 'string' && JSON.parse(basket)?.group?.code === code && await unchanged()
       }
       if (await relevant() && await confirmedGroupPayment(buyer, code, slug, uuid) && await relevant())

@@ -1,6 +1,7 @@
 import type { NativeCraft } from '@stacksjs/stx/native'
 import { floatingActions } from '@stacksjs/stx/native/floating-actions'
 import type { NativeApi } from './native-api'
+import { readNativeCartIndex } from '../lib/buyer-storage'
 import { onNativeSessionChange } from './native-api'
 import { onNativeLanguageChange } from './native-language'
 
@@ -14,19 +15,11 @@ export async function readNativeCartCount(
   api: NativeApi,
 ): Promise<number> {
   try {
-    let totalCount = 0
     const buyer = await api.bindExistingSession().catch(() => null)
-    if (buyer) {
-      const raw = await craft.secureStorage?.get?.(`tipami.carts.index:${api.origin}:${buyer.scope}`)
-      if (typeof raw === 'string' && raw) {
-        const list = JSON.parse(raw)
-        if (Array.isArray(list)) {
-          for (const entry of list)
-            totalCount += Math.max(0, Number(entry?.itemCount || 0))
-        }
-      }
-    }
-    return totalCount
+    if (!buyer)
+      return 0
+    const list = await readNativeCartIndex(craft.secureStorage, api.origin, buyer)
+    return list.reduce((total, entry) => total + entry.itemCount, 0)
   }
   catch {
     return 0

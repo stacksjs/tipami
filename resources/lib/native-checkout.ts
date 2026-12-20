@@ -4,7 +4,8 @@ import type { NativeApi, NativeApiHost, NativeResponse } from '../functions/nati
 import { nativeLanguageOptions, nativeLocalizedPath } from '../functions/native-language'
 import { forgetSecureKey, noteSecureKey, SECURE_LIFETIMES } from '../functions/native-secure-keys'
 import { summarizeCartLines } from '../../app/Shared/commerce-extensions'
-import { forgetNativeBrowserCheckout, nativeBasketKey, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
+import { forgetNativeBrowserCheckout, nativePaymentBrowserPath, rememberNativePaymentReturn } from './native-payment-return'
+import { nativeBuyerKeys, readNativeCartIndex } from './buyer-storage'
 import { readRescueConfirmation, rescueAttemptRejected } from './rescue-reservation'
 
 export interface NativeBasketLine extends Required<OrderRequestLine> {
@@ -350,7 +351,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
   }
   const send: NativeApi['send'] = async (path, method, body, extraHeaders) => (await session()).send(path, method, body, extraHeaders)
   const current = async () => (await session()).current()
-  const key = async () => nativeBasketKey(api.origin, await buyer(), slug)
+  const key = async () => nativeBuyerKeys(api.origin, await buyer()).checkout(slug)
   const storage = host.secureStorage
   const read = async (): Promise<Storage> => {
     const raw = await storage?.get(await key())
@@ -385,13 +386,12 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
   async function syncCartIndex(basket: NativeBasketLine[]): Promise<void> {
     try {
       const owner = await buyer()
-      const indexKey = `tipami.carts.index:${api.origin}:${owner.scope}`
-      const raw = await storage?.get?.(indexKey)
-      const list: Array<{ slug: string, savedAt: number, itemCount: number, subtotalCents: number, lineSummary?: string }> = typeof raw === 'string' ? JSON.parse(raw) : []
+      const indexKey = nativeBuyerKeys(api.origin, owner).cartIndex
+      const list = await readNativeCartIndex(storage, api.origin, owner)
       const itemCount = basket.reduce((sum, l) => sum + Math.max(0, Number(l.quantity || 0)), 0)
       const subtotalCents = basket.reduce((sum, l) => sum + Math.max(0, Number(l.unitCents || 0)) * Math.max(0, Number(l.quantity || 0)), 0)
       const lineSummary = summarizeCartLines(basket)
-      const filtered = Array.isArray(list) ? list.filter(item => item.slug !== slug) : []
+      const filtered = list.filter(item => item.slug !== slug)
       if (itemCount > 0)
         filtered.unshift({ slug, savedAt: Date.now(), itemCount, subtotalCents, lineSummary })
       await storage?.set?.(indexKey, JSON.stringify(filtered.slice(0, 20)))
@@ -435,7 +435,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     const owner = await buyer()
     if (!storage?.setIfAbsent || !storage.delete)
       throw new Error('This device could not save the rescue reservation attempt.')
-    const slot = `tipami.rescue:${api.origin}:${owner.scope}:${bagId}`
+    const slot = nativeBuyerKeys(api.origin, owner).rescue(bagId)
     let attemptKey = await storage.get(slot)
     if (!attemptKey) {
       const fresh = await host.crypto?.randomUUID()

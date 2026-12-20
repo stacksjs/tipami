@@ -460,7 +460,7 @@ describe('prepared native tabs', () => {
           return oldCart.promise
         }
         if (args[0] === `tipami.carts.index:${origin}:session:second`)
-          return JSON.stringify([{ itemCount: 2 }])
+          return JSON.stringify([{ slug: 'fixture-kitchen', itemCount: 2 }])
       },
       api: () => ({ data: [] }),
     })
@@ -470,7 +470,7 @@ describe('prepared native tabs', () => {
       screen.setSessionToken('fixture:second')
       screen.keepSnapshot(SESSION_SNAPSHOT, { signedIn: true })
       await screen.waitFor(() => cart()?.badge === '2', 'second buyer has two items')
-      oldCart.resolve(JSON.stringify([{ itemCount: 9 }]))
+      oldCart.resolve(JSON.stringify([{ slug: 'fixture-kitchen', itemCount: 9 }]))
       await screen.settle()
       expect(cart()).toMatchObject({ badge: '2', accessibilityLabel: 'Carts, 2' })
       for (const [locale, title] of [['nl', 'Winkelwagens'], ['de', 'Warenkörbe']] as const) {

@@ -6,11 +6,12 @@
 import type { ReorderCart } from '../../app/Actions/Order/reorder'
 import type { MerchantCartSnapshot, MerchantCartSummary } from '../../app/Shared/commerce-extensions'
 import { summarizeMerchantCarts, totalCartItemCount } from '../../app/Shared/commerce-extensions'
+import { BROWSER_RECENT_SEARCHES, browserCartKey, browserCartSlug } from '../lib/buyer-storage'
 import { placePath } from './activity'
 
 export const CART_CHANGED = 'tipami:cart-changed'
 
-const RECENT_SEARCHES_KEY = 'tipami.recent-searches'
+const RECENT_SEARCHES_KEY = BROWSER_RECENT_SEARCHES
 const MAX_RECENT_SEARCHES = 8
 
 export function readRecentSearches(): string[] {
@@ -84,10 +85,9 @@ export function readAllActiveCarts(): MerchantCartSummary[] {
     const snapshots: MerchantCartSnapshot[] = []
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)
-      if (!key || !key.startsWith('tipami.cart.'))
-        continue
-      const slug = key.slice('tipami.cart.'.length)
-      if (!slug)
+      // A table tab's basket belongs to that table, not to the Carts list.
+      const slug = key ? browserCartSlug(key) : null
+      if (!key || !slug)
         continue
       const raw = storage.getItem(key)
       if (!raw)
@@ -125,7 +125,7 @@ export function readAllActiveCarts(): MerchantCartSummary[] {
 /** Read the raw stored cart JSON for one merchant (used to support 1-tap Undo after removal). */
 export function readStoredCartRaw(slug: string): string | null {
   try {
-    return globalThis.localStorage?.getItem(`tipami.cart.${slug}`) ?? null
+    return globalThis.localStorage?.getItem(browserCartKey(slug)) ?? null
   }
   catch {
     return null
@@ -137,7 +137,7 @@ export function restoreStoredCartRaw(slug: string, rawJson: string): void {
   try {
     if (!slug || !rawJson)
       return
-    globalThis.localStorage?.setItem(`tipami.cart.${slug}`, rawJson)
+    globalThis.localStorage?.setItem(browserCartKey(slug), rawJson)
     globalThis.dispatchEvent?.(new CustomEvent(CART_CHANGED))
   }
   catch {}
@@ -146,7 +146,7 @@ export function restoreStoredCartRaw(slug: string, rawJson: string): void {
 /** Remove one merchant's stored cart and notify listeners. */
 export function removeStoredCart(slug: string): void {
   try {
-    globalThis.localStorage?.removeItem(`tipami.cart.${slug}`)
+    globalThis.localStorage?.removeItem(browserCartKey(slug))
     globalThis.dispatchEvent?.(new CustomEvent(CART_CHANGED))
   }
   catch {}
@@ -162,7 +162,7 @@ export function openReorderBasket(cart: ReorderCart): 'opened' | 'pending' | 'fa
     if (!storage)
       return 'failed'
 
-    const key = `tipami.cart.${cart.businessSlug}`
+    const key = browserCartKey(cart.businessSlug)
     const existing = JSON.parse(storage.getItem(key) ?? 'null')
     if (existing?.attemptPending && existing.placementKey)
       return 'pending'

@@ -7,6 +7,7 @@ import { createNativeApi, nativeImageUrl, regionBySlug } from '../functions/nati
 import { cachedNativeRegions, watchNativeRegions } from '../functions/native-regions'
 import { useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
+import { nativeBuyerKeys, readNativeCartIndex, UNOWNED_NATIVE_RECENT_SEARCHES } from '../lib/buyer-storage'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)
@@ -30,6 +31,9 @@ const suggestionNotice = derived(() => {
 })
 let active = true
 let searchSeq = 0
+// Whose searches these are: set once the buyer is known, so a search typed
+// before then (or with no session) is not written under nobody's name.
+let recentKey = ''
 
 function photo(url: string): string {
   return nativeImageUrl(craft, url)
@@ -45,14 +49,28 @@ async function saveRecent(term: string) {
     return
   const next = [clean, ...recent().filter(t => t.toLowerCase() !== clean.toLowerCase())].slice(0, 8)
   recent.set(next)
-  await craft.secureStorage?.set('tipami.native.recent_searches', JSON.stringify(next)).catch(() => {})
+  await saveRecentList(next)
+}
+
+function parseRecent(raw: string | null | undefined): unknown {
+  try {
+    return raw ? JSON.parse(raw) : []
+  }
+  catch {
+    return []
+  }
+}
+
+async function saveRecentList(next: string[]) {
+  if (recentKey)
+    await craft.secureStorage?.set(recentKey, JSON.stringify(next)).catch(() => {})
 }
 
 async function removeRecent(term: string) {
   const target = term.trim().toLowerCase()
   const next = recent().filter(t => t.toLowerCase() !== target)
   recent.set(next)
-  await craft.secureStorage?.set('tipami.native.recent_searches', JSON.stringify(next)).catch(() => {})
+  await saveRecentList(next)
 }
 
 function openSearchQuery(term: string) {
@@ -110,20 +128,17 @@ function onInput(value: string | { text?: string }) {
 
 async function load() {
   try {
-    const rawRecent = await craft.secureStorage?.get('tipami.native.recent_searches')
-    if (rawRecent && active) {
-      const parsed = JSON.parse(rawRecent)
-      if (Array.isArray(parsed))
-        recent.set(parsed.map(String))
-    }
+    // Searches kept before they had an owner could be anyone's on this phone.
+    void Promise.resolve(craft.secureStorage?.delete?.(UNOWNED_NATIVE_RECENT_SEARCHES)).catch(() => {})
     const buyer = await api.bindExistingSession().catch(() => null)
     if (buyer && active) {
-      const rawIdx = await craft.secureStorage?.get(`tipami.carts.index:${api.origin}:${buyer.scope}`)
-      if (rawIdx) {
-        const list = JSON.parse(rawIdx)
-        if (Array.isArray(list))
-          cartSlugs.set(list.filter((c: any) => Number(c.itemCount) > 0).map((c: any) => String(c.slug)))
-      }
+      recentKey = nativeBuyerKeys(api.origin, buyer).recentSearches
+      const parsed = parseRecent(await craft.secureStorage?.get(recentKey))
+      if (Array.isArray(parsed) && active && !recent().length)
+        recent.set(parsed.map(String).slice(0, 8))
+      const carts = await readNativeCartIndex(craft.secureStorage, api.origin, buyer)
+      if (active)
+        cartSlugs.set(carts.map(cart => cart.slug))
     }
     const res = buyer
       ? await buyer.send(`/api/discover/search-hub?region=${encodeURIComponent(regionSlug())}`).catch(() => null)
