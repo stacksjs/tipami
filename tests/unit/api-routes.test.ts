@@ -1357,7 +1357,7 @@ describe('what a signed-in stranger still may not do', () => {
   test('operations can find orderable listings without an active user allowed on their kitchen board', async () => {
     const { marketId } = seedShop()
     const [staffed, inactive, customer] = database.seed('teams', ['Staffed', 'Inactive', 'Customer'].map(name => ({ name })))
-    const operator = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const operator = { authorization: `Bearer ${await signIn(['admin'])}` }
     const farmOwner = { authorization: `Bearer ${await signIn(['farmer'], 'kitchen-farmer@example.invalid')}` }
     await signIn(['merchant'], 'inactive-merchant@example.invalid')
     await signIn(['customer'], 'kitchen-customer@example.invalid')
@@ -3461,7 +3461,7 @@ describe('what a signed-in stranger still may not do', () => {
     expect(responses.map(response => response.status).sort()).toEqual([201, 409])
     const report = responses.find(response => response.status === 201)!
 
-    const operator = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const operator = { authorization: `Bearer ${await signIn(['admin'])}` }
     const merchant = { authorization: `Bearer ${await signIn(['merchant'])}` }
     const queue = '/admin/review-flags'
     const decision = `${queue}/${report.body.data.flagId}/decide`
@@ -4055,6 +4055,54 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await assign('real', admin)).status).toBe(200)
   })
 
+  test('the public demo operator curates only the demo\'s own listings and moderates only their reviews', async () => {
+    const kitchens = await realAndDemoKitchens()
+    const { demo, admin } = kitchens
+    const flags: Record<string, number> = {}
+    const held: Record<string, number> = {}
+    for (const side of ['real', 'demo'] as const) {
+      const { businessId, customerId } = kitchens[side]
+      const review = (extra: Record<string, unknown>) => ({
+        uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, rating: 1, title: 'Cold', body: `${side} words`, ...extra,
+      })
+      const [published, waiting] = database.seed('business_reviews', [review({ is_published: 1 }), review({ is_published: 0, held_at: '2026-12-01 10:00:00' })])
+      ;[flags[side]] = database.seed('review_flags', [{ uuid: crypto.randomUUID(), business_review_id: published, customer_id: customerId, reason: 'spam' }])
+      held[side] = waiting!
+    }
+    const refused = { status: 403, body: { code: 'demo_scope' } }
+    const slugs = async (headers: Record<string, string>) => (await get('/admin/listings', headers)).body.data.map((listing: { slug: string }) => listing.slug).sort()
+    expect(await slugs(demo.headers)).toEqual(['aster-and-ash'])
+    expect(await slugs(admin)).toEqual(['a-real-kitchen', 'aster-and-ash'])
+
+    const listing = '/admin/listings/a-real-kitchen'
+    const own = '/admin/listings/aster-and-ash'
+    expect(await get(`${listing}/details`, demo.headers)).toMatchObject(refused)
+    expect((await get(`${own}/details`, demo.headers)).status).toBe(200)
+    expect((await get(`${listing}/details`, admin)).status).toBe(200)
+    expect(await post(`${listing}/details`, { revision: 'stale', details: {} }, demo.headers)).toMatchObject(refused)
+    expect((await post(`${own}/details`, { revision: 'stale', details: {} }, demo.headers)).body?.code).toBeUndefined()
+    expect(await get(`${listing}/merge?q=kitchen`, demo.headers)).toMatchObject(refused)
+    expect((await get(`${own}/merge?q=kitchen`, demo.headers)).body?.code).toBeUndefined()
+    expect(await post(`${listing}/restore`, {}, demo.headers)).toMatchObject(refused)
+    expect((await post(`${own}/restore`, {}, demo.headers)).status).toBe(200)
+    expect((await post(`${listing}/restore`, {}, admin)).status).toBe(200)
+
+    const ids = async (path: string, headers: Record<string, string>) => (await get(path, headers)).body.data.map((row: { id: number }) => row.id).sort()
+    expect(await ids('/admin/review-flags', demo.headers)).toEqual([flags.demo])
+    expect(await ids('/admin/review-flags', admin)).toEqual([flags.real, flags.demo].sort())
+    expect(await ids('/admin/review-holds', demo.headers)).toEqual([held.demo])
+    expect(await ids('/admin/review-holds', admin)).toEqual([held.real, held.demo].sort())
+
+    expect(await post(`/admin/review-flags/${flags.real}/decide`, { decision: 'dismiss' }, demo.headers)).toMatchObject(refused)
+    assertDatabaseHas('review_flags', { id: flags.real, status: 'pending' })
+    expect((await post(`/admin/review-flags/${flags.demo}/decide`, { decision: 'dismiss' }, demo.headers)).status).toBe(200)
+    expect((await post(`/admin/review-flags/${flags.real}/decide`, { decision: 'dismiss' }, admin)).status).toBe(200)
+    expect(await post(`/admin/review-holds/${held.real}/decide`, { decision: 'publish' }, demo.headers)).toMatchObject(refused)
+    assertDatabaseHas('business_reviews', { id: held.real, is_published: 0 })
+    expect((await post(`/admin/review-holds/${held.demo}/decide`, { decision: 'reject' }, demo.headers)).status).toBe(200)
+    expect((await post(`/admin/review-holds/${held.real}/decide`, { decision: 'reject' }, admin)).status).toBe(200)
+  })
+
   test('the public demo operator reviews and rechecks only the demo\'s own payments', async () => {
     const kitchens = await realAndDemoKitchens({ status: 'PROCESSING' })
     const { demo, admin } = kitchens
@@ -4211,7 +4259,8 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await get(path)).status).toBe(401)
     expect((await get(path, merchant)).status).toBe(403)
     expect((await post(path, {}, merchant)).status).toBe(403)
-    expect((await get(path, demo)).body.data.canConfirm).toBe(false)
+    // The public demo operator curates the demo's own listings, and this is a real one.
+    expect(await get(path, demo)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
     const preview = (await get(path + '?q=meadow', admin)).body.data
     expect(preview.canConfirm).toBe(true)
     expect(preview.source).toMatchObject({ name: 'Garden Cafe', address: '42 Meadow Lane', source: 'osm' })
@@ -5065,7 +5114,7 @@ describe('what a signed-in stranger still may not do', () => {
     // Nobody can vote a review up before anybody can read it.
     expect((await post(`/reviews/${reviewId}/helpful`, {}, { 'x-visitor': 'heldreviewvoterfixture01' })).status).toBe(422)
 
-    const operator = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const operator = { authorization: `Bearer ${await signIn(['admin'])}` }
     const merchant = { authorization: `Bearer ${await signIn(['merchant'])}` }
     expect((await get('/admin/review-holds')).status).toBe(401)
     expect((await get('/admin/review-holds', merchant)).status).toBe(403)
@@ -5083,7 +5132,7 @@ describe('what a signed-in stranger still may not do', () => {
 
   test('a held review is published once a moderator approves it, or its author rates a delivered order', async () => {
     const { businessId } = seedShop()
-    const operator = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const operator = { authorization: `Bearer ${await signIn(['admin'])}` }
     const path = '/businesses/a-shop/reviews'
     const first = await post(path, { rating: 4, authorName: 'First Guest', body: 'Lovely bread and a warm welcome at the counter.' }, { 'x-visitor': 'heldreviewapprovefixture1' })
     expect(first.body.data.held).toBe(true)

@@ -244,6 +244,11 @@ export async function demoOnly<T>(viewer: Viewer | null, rows: T[], refOf: (row:
   })
 }
 
+/** For a confined viewer, the slugs of the demo's listings; null for anybody else. */
+export function demoListingSlugs(viewer: Viewer | null): string[] | null {
+  return confinedToDemo(viewer) ? [...DEMO_BUSINESS_SLUGS] : null
+}
+
 /** For a confined viewer, the ids of the demo's businesses; null for anybody else. */
 export async function demoBusinessIds(viewer: Viewer | null): Promise<Set<number> | null> {
   if (!confinedToDemo(viewer))

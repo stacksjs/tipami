@@ -51,7 +51,7 @@ export function listingCursor(value: unknown): ListingCursor | undefined {
     : undefined
 }
 
-async function listingBatch(limit: number, after: ListingCursor | undefined, missingKitchenAccess: boolean) {
+async function listingBatch(limit: number, after: ListingCursor | undefined, missingKitchenAccess: boolean, onlySlugs: readonly string[] | null) {
   return await db.unsafe(`
     WITH listings AS (
       SELECT businesses.id, businesses.slug, businesses.name, businesses.city, businesses.type,
@@ -73,10 +73,11 @@ async function listingBatch(limit: number, after: ListingCursor | undefined, mis
     )
     SELECT * FROM listings
     WHERE (? = 0 OR kitchen_access = 'missing')
+      ${onlySlugs ? `AND slug IN (${onlySlugs.map(() => '?').join(', ') || 'NULL'})` : ''}
       ${after ? 'AND (name, id) > (?, ?)' : ''}
     ORDER BY name, id
     LIMIT ?
-  `, [...kitchenRoles, Number(missingKitchenAccess), ...(after ? [after.name, after.id] : []), limit]).execute() as Array<ListingCursor & {
+  `, [...kitchenRoles, Number(missingKitchenAccess), ...(onlySlugs ?? []), ...(after ? [after.name, after.id] : []), limit]).execute() as Array<ListingCursor & {
     slug: string
     city: string | null
     type: string
@@ -91,7 +92,12 @@ async function listingBatch(limit: number, after: ListingCursor | undefined, mis
   }>
 }
 
-export async function listings(query = '', after?: ListingCursor, missingKitchenAccess = false): Promise<{ data: CurationRow[], nextCursor: string | null }> {
+/**
+ * A page of the directory for curation. `onlySlugs` narrows it to those
+ * listings (the public demo operator's, see Account/demo-scope.ts) in the
+ * query itself, so pages and cursors stay whole.
+ */
+export async function listings(query = '', after?: ListingCursor, missingKitchenAccess = false, onlySlugs: readonly string[] | null = null): Promise<{ data: CurationRow[], nextCursor: string | null }> {
   const term = String(query).trim().toLowerCase()
   const batchSize = term ? 240 : listingPageSize + 1
   const matches: Awaited<ReturnType<typeof listingBatch>> = []
@@ -99,7 +105,7 @@ export async function listings(query = '', after?: ListingCursor, missingKitchen
 
   // Keep Unicode case matching while fetching bounded batches in listing order.
   while (true) {
-    const rows = await listingBatch(batchSize, cursor, missingKitchenAccess)
+    const rows = await listingBatch(batchSize, cursor, missingKitchenAccess, onlySlugs)
     matches.push(...rows.filter(row => !term || `${row.name} ${row.city} ${row.slug}`.toLowerCase().includes(term)))
     if (matches.length > listingPageSize || rows.length < batchSize)
       break

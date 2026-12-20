@@ -565,7 +565,9 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const viewer = await viewerOf(request)
     if (!viewer || !can(viewer, 'listings.curate'))
       return refuse(viewer)
-    return Response.json({ data: await pendingReviewFlags() }, { headers: { 'Cache-Control': 'private, no-store' } })
+    // A real review carries its author's words about a real place: the public demo operator moderates the demo's own.
+    const flags = await demoOnly(viewer, await pendingReviewFlags(), flag => ({ business: flag.businessId }))
+    return Response.json({ data: flags }, { headers: { 'Cache-Control': 'private, no-store' } })
   })
 
   route.post('/admin/review-flags/{id}/decide', async (request: any) => {
@@ -576,6 +578,8 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const body = await readJsonBody(request)
     if (!Number.isSafeInteger(flagId) || flagId < 1 || (body.decision !== 'hide_review' && body.decision !== 'dismiss'))
       return response.json({ message: 'Choose a valid review report and decision.' }, 422)
+    if (!await mayActOn(viewer, { flag: flagId }))
+      return demoRefusal()
     const res = await decideReviewFlag(flagId, body.decision)
     if (!res.ok)
       return response.json({ message: res.reason }, 422)
@@ -587,7 +591,8 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const viewer = await viewerOf(request)
     if (!viewer || !can(viewer, 'listings.curate'))
       return refuse(viewer)
-    return Response.json({ data: await heldReviews() }, { headers: { 'Cache-Control': 'private, no-store' } })
+    const held = await demoOnly(viewer, await heldReviews(), review => ({ business: review.businessId }))
+    return Response.json({ data: held }, { headers: { 'Cache-Control': 'private, no-store' } })
   })
 
   route.post('/admin/review-holds/{id}/decide', async (request: any) => {
@@ -598,6 +603,8 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const body = await readJsonBody(request)
     if (!Number.isSafeInteger(reviewId) || reviewId < 1 || (body.decision !== 'publish' && body.decision !== 'reject'))
       return response.json({ message: 'Choose a held review and a decision.' }, 422)
+    if (!await mayActOn(viewer, { review: reviewId }))
+      return demoRefusal()
     const res = await decideHeldReview(reviewId, body.decision)
     if (!res.ok)
       return response.json({ message: res.reason }, 422)

@@ -56,7 +56,7 @@ import { listingCursor, listingDetails, listings, saveListingDetails, setHidden 
 import { mergeCandidates, mergeListing } from '../app/Actions/Admin/listing-merge'
 import type { Viewer } from '../app/Actions/Account/access'
 import { can, canActOnBusiness, canReadStatement, courierFor, viewerFor } from '../app/Actions/Account/access'
-import { confinedToDemo, demoCourierIds, demoOnly, isReservedAddress, mayActOn, maySeePlatformMoney, partyRef } from '../app/Actions/Account/demo-scope'
+import { confinedToDemo, demoCourierIds, demoListingSlugs, demoOnly, isReservedAddress, mayActOn, maySeePlatformMoney, partyRef } from '../app/Actions/Account/demo-scope'
 import { meState } from '../app/Actions/Account/surfaces'
 import { catalogLocale, currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
 import { dashboardLanguages } from '../config/dashboard'
@@ -2336,13 +2336,17 @@ route.get('/admin/listings', async (request: any) => {
     return response.json({ message: t('marketplace.invalid_listing_cursor') }, 422)
 
   const missingKitchenAccess = request?.query?.kitchen === 'missing'
-  return Response.json(await listings(String(request?.query?.q ?? ''), after, missingKitchenAccess), { headers: { 'Cache-Control': 'private, no-store' } })
+  // The public demo operator curates the demo's own listings, never a real place's.
+  const page = await listings(String(request?.query?.q ?? ''), after, missingKitchenAccess, demoListingSlugs(viewer))
+  return Response.json(page, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 route.get('/admin/listings/{slug}/details', async (request) => {
   const viewer = await viewerOf(request)
   if (!can(viewer, 'listings.curate'))
     return refuse(viewer)
+  if (!await mayActOn(viewer, { listing: String(request.getParam('slug') ?? '') }))
+    return demoRefusal()
 
   const data = await listingDetails(String(request.getParam('slug') ?? ''))
   return data
@@ -2354,6 +2358,8 @@ route.post('/admin/listings/{slug}/details', async (request) => {
   const viewer = await viewerOf(request)
   if (!can(viewer, 'listings.curate'))
     return refuse(viewer)
+  if (!await mayActOn(viewer, { listing: String(request.getParam('slug') ?? '') }))
+    return demoRefusal()
 
   const body = await request.all()
   const result = await saveListingDetails(String(request.getParam('slug') ?? ''), body?.revision, body?.details)
@@ -2366,11 +2372,14 @@ route.get('/admin/listings/{slug}/merge', async (request) => {
   const viewer = await viewerOf(request)
   if (!can(viewer, 'listings.curate'))
     return refuse(viewer)
+  if (!await mayActOn(viewer, { listing: String(request.getParam('slug') ?? '') }))
+    return demoRefusal()
 
   const result = await mergeCandidates(String(request.getParam('slug') ?? ''), String(request.query?.q ?? ''))
   if ('reason' in result)
     return response.json({ message: t(`listing_merge.${result.reason}`) }, result.reason === 'missing' ? 404 : 422)
-  return Response.json({ data: { ...result.data, canConfirm: can(viewer, 'listings.merge') } }, { headers: { 'Cache-Control': 'private, no-store' } })
+  const candidates = await demoOnly(viewer, [...result.data.candidates], candidate => ({ listing: candidate.slug }))
+  return Response.json({ data: { ...result.data, candidates, canConfirm: can(viewer, 'listings.merge') } }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 route.post('/admin/listings/{slug}/merge', async (request) => {
@@ -2398,6 +2407,8 @@ route.post('/admin/listings/{slug}/{action}', async (request: any) => {
 
   if (!['hide', 'restore'].includes(action))
     return response.json({ message: 'A listing is hidden or restored.' }, 422)
+  if (!await mayActOn(viewer, { listing: String(request?.getParam?.('slug') ?? '') }))
+    return demoRefusal()
 
   const result = await setHidden(String(request?.getParam?.('slug') ?? ''), action === 'hide')
 
