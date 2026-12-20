@@ -3,7 +3,14 @@ import { offerReadyDeliveries, withdrawCourierOffer } from '../Delivery/dispatch
 import { dispatchableOrders } from '../Delivery/issues'
 import { unstartedAssignments } from '../Delivery/release'
 
-export async function courierCoverage() {
+/**
+ * Which couriers serve which markets, and who is free.
+ *
+ * `onlyCouriers` narrows the roster to those couriers (the public demo
+ * operator's seeded ones, see Account/demo-scope.ts) before the per-market
+ * counts are taken, so the counts describe the couriers shown.
+ */
+export async function courierCoverage(onlyCouriers: ReadonlySet<number> | null = null) {
   const markets = await db.unsafe(`
     WITH dispatchable AS (${dispatchableOrders})
     SELECT markets.id, markets.slug, markets.name, markets.is_active AS active,
@@ -34,7 +41,7 @@ export async function courierCoverage() {
     .select(['courier_id', 'market_id'])
     .execute() as Array<{ courier_id: number, market_id: number }>
 
-  const couriers = roster.map(courier => ({
+  const couriers = roster.filter(courier => !onlyCouriers || onlyCouriers.has(Number(courier.id))).map(courier => ({
     ...courier,
     marketIds: memberships.filter(row => row.courier_id === courier.id).map(row => row.market_id),
   }))

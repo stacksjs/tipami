@@ -3970,6 +3970,91 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post(`/admin/issues/${realRecheck}/recheck`, {}, admin)).status).toBe(202)
   })
 
+  /** For each side, a courier of that side, a failed delivery, a locked handover and an unstarted assignment. */
+  async function deliveriesAtBothKitchens() {
+    const kitchens = await realAndDemoKitchens({ status: 'SHIPPED' })
+    const made = {} as Record<'real' | 'demo', { courierId: number, stopId: number, handoverOrderId: number, routeId: number, assignedOrderId: number }>
+    for (const side of ['real', 'demo'] as const) {
+      const { businessId, customerId, orderId } = kitchens[side]
+      const [userId] = database.seed('users', [{ uuid: crypto.randomUUID(), name: `${side} rider`, email: side === 'demo' ? 'rider@tipami.test' : 'rider@example.com', password: 'x' }])
+      const [courierId] = database.seed('couriers', [factory.courier({ name: `${side} rider`, user_id: userId })])
+      database.seed('courier_markets', [{ courier_id: courierId, market_id: kitchens.marketId }])
+      const route = (status: string) => ({
+        uuid: crypto.randomUUID(), courier: `${side} rider`, courier_id: courierId, vehicle: 'Bike', stops: 2, delivery_time: 15,
+        total_distance: 2, last_active: Date.now(), status,
+      })
+      const stop = (routeId: number, order: number, type: string, status: string) => ({
+        uuid: crypto.randomUUID(), delivery_route_id: routeId, order_id: order, type, sequence: type === 'pickup' ? 1 : 2,
+        address: '1 Main', latitude: 34.02, longitude: -118.49, status,
+      })
+      const [failedRoute, plannedRoute] = database.seed('delivery_routes', [route('completed'), route('planned')])
+      const [, stopId] = database.seed('delivery_stops', [stop(failedRoute!, orderId, 'pickup', 'completed'), stop(failedRoute!, orderId, 'dropoff', 'failed')])
+      const order = (extra: Record<string, unknown>) => ({
+        uuid: crypto.randomUUID(), business_id: businessId, customer_id: customerId, order_type: 'DELIVERY', total_amount: 1000,
+        currency: 'eur', tracking_token: crypto.randomUUID().replaceAll('-', ''), ...extra,
+      })
+      const [handoverOrderId, assignedOrderId] = database.seed('orders', [
+        order({ status: 'OUT_FOR_DELIVERY', merchant_delivery: 1, dropoff_pin_code: '0345', dropoff_pin_failures: 5 }),
+        order({ status: 'SHIPPED', market_id: kitchens.marketId }),
+      ])
+      database.seed('delivery_stops', [stop(plannedRoute!, assignedOrderId!, 'pickup', 'pending'), stop(plannedRoute!, assignedOrderId!, 'dropoff', 'pending')])
+      made[side] = { courierId: courierId!, stopId: stopId!, handoverOrderId: handoverOrderId!, routeId: plannedRoute!, assignedOrderId: assignedOrderId! }
+    }
+    return { ...kitchens, deliveries: made }
+  }
+
+  test('the public demo operator sees and retries only the demo\'s own deliveries', async () => {
+    const { demo, admin, deliveries } = await deliveriesAtBothKitchens()
+    const issues = async (headers: Record<string, string>) => {
+      const { body } = await get('/admin/delivery-issues', headers)
+      return {
+        stops: body.data.map((issue: { stopId: number }) => issue.stopId).sort(),
+        handovers: body.handovers.map((handover: { orderId: number }) => handover.orderId).sort(),
+      }
+    }
+    expect(await issues(demo.headers)).toEqual({ stops: [deliveries.demo.stopId], handovers: [deliveries.demo.handoverOrderId] })
+    expect(await issues(admin)).toEqual({
+      stops: [deliveries.real.stopId, deliveries.demo.stopId].sort(),
+      handovers: [deliveries.real.handoverOrderId, deliveries.demo.handoverOrderId].sort(),
+    })
+
+    const retry = (side: 'real' | 'demo', headers: Record<string, string>) => post(`/admin/delivery-issues/${deliveries[side].stopId}/retry`, {}, headers)
+    expect(await retry('real', demo.headers)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
+    expect((await retry('demo', demo.headers)).status).toBe(422)
+    expect((await retry('real', admin)).status).toBe(422)
+
+    const release = (side: 'real' | 'demo', headers: Record<string, string>) =>
+      post(`/admin/delivery-assignments/${deliveries[side].routeId}/release`, { reason: 'Courier did not start' }, headers)
+    expect(await release('real', demo.headers)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
+    assertDatabaseCount('delivery_assignment_releases', 0)
+    expect((await release('demo', demo.headers)).body?.code).toBeUndefined()
+    expect((await release('real', admin)).body?.code).toBeUndefined()
+  })
+
+  test('the public demo operator sees and assigns only the seeded couriers', async () => {
+    const { demo, admin, deliveries, marketId } = await deliveriesAtBothKitchens()
+    const coverage = async (headers: Record<string, string>) => {
+      const { body } = await get('/admin/courier-coverage', headers)
+      return {
+        couriers: body.data.couriers.map((courier: { id: number }) => courier.id).sort(),
+        assignments: body.data.assignments.map((assignment: { orderId: number }) => assignment.orderId).sort(),
+        available: body.data.markets.find((market: { id: number }) => market.id === marketId)?.available,
+      }
+    }
+    expect(await coverage(demo.headers)).toEqual({ couriers: [deliveries.demo.courierId], assignments: [deliveries.demo.assignedOrderId], available: 1 })
+    expect(await coverage(admin)).toEqual({
+      couriers: [deliveries.real.courierId, deliveries.demo.courierId].sort(),
+      assignments: [deliveries.real.assignedOrderId, deliveries.demo.assignedOrderId].sort(),
+      available: 2,
+    })
+
+    const assign = (side: 'real' | 'demo', headers: Record<string, string>) => post(`/admin/courier-coverage/${deliveries[side].courierId}/${marketId}`, { enabled: false }, headers)
+    expect(await assign('real', demo.headers)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
+    assertDatabaseHas('courier_markets', { courier_id: deliveries.real.courierId, market_id: marketId })
+    expect((await assign('demo', demo.headers)).status).toBe(200)
+    expect((await assign('real', admin)).status).toBe(200)
+  })
+
   test('the public demo operator reviews and rechecks only the demo\'s own payments', async () => {
     const kitchens = await realAndDemoKitchens({ status: 'PROCESSING' })
     const { demo, admin } = kitchens

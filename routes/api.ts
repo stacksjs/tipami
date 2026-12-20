@@ -56,7 +56,7 @@ import { listingCursor, listingDetails, listings, saveListingDetails, setHidden 
 import { mergeCandidates, mergeListing } from '../app/Actions/Admin/listing-merge'
 import type { Viewer } from '../app/Actions/Account/access'
 import { can, canActOnBusiness, canReadStatement, courierFor, viewerFor } from '../app/Actions/Account/access'
-import { confinedToDemo, demoOnly, isReservedAddress, mayActOn, maySeePlatformMoney, partyRef } from '../app/Actions/Account/demo-scope'
+import { confinedToDemo, demoCourierIds, demoOnly, isReservedAddress, mayActOn, maySeePlatformMoney, partyRef } from '../app/Actions/Account/demo-scope'
 import { meState } from '../app/Actions/Account/surfaces'
 import { catalogLocale, currentLocale, t, translateFor } from '../app/Actions/Locale/translate'
 import { dashboardLanguages } from '../config/dashboard'
@@ -2413,9 +2413,10 @@ route.get('/admin/delivery-issues', async (request: any) => {
   if (!can(viewer, 'deliveries.read.issues'))
     return refuse(viewer)
 
+  // A real delivery names its buyer's kitchen and courier: the public demo operator sees the demo's own.
   return Response.json({
-    data: await openDeliveryIssues(),
-    handovers: await lockedHandovers(),
+    data: await demoOnly(viewer, await openDeliveryIssues(), issue => ({ stop: issue.stopId })),
+    handovers: await demoOnly(viewer, await lockedHandovers(), handover => ({ order: handover.orderId })),
     canRecover: can(viewer, 'deliveries.recover'),
   }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
@@ -2446,6 +2447,8 @@ route.post('/admin/delivery-issues/{stop}/retry', async (request: any) => {
   const stopId = Number(request?.getParam?.('stop'))
   if (!Number.isSafeInteger(stopId) || stopId < 1)
     return response.json({ message: t('marketplace.delivery_retry_unavailable') }, 404)
+  if (!await mayActOn(viewer, { stop: stopId }))
+    return demoRefusal()
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const priorRetryId = body?.priorRetryId
@@ -2651,8 +2654,12 @@ route.get('/admin/courier-coverage', async (request: any) => {
   if (!can(viewer, 'couriers.manage'))
     return refuse(viewer)
 
+  // Real couriers are people, and an assignment names a real kitchen: the
+  // public demo operator sees the seeded couriers and the demo's own orders.
+  const coverage = await courierCoverage(await demoCourierIds(viewer))
+  const assignments = await demoOnly(viewer, coverage.assignments, assignment => ({ order: assignment.orderId }))
   return Response.json({
-    data: { ...await courierCoverage(), canInvite: can(viewer, 'couriers.invite') },
+    data: { ...coverage, assignments, canInvite: can(viewer, 'couriers.invite') },
   }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
@@ -2769,6 +2776,8 @@ route.post('/admin/delivery-assignments/{id}/release', async (request: any) => {
   const routeId = Number(request?.getParam?.('id') ?? 0)
   if (!Number.isSafeInteger(routeId) || routeId < 1)
     return response.json({ message: t('marketplace.release_unavailable') }, 404)
+  if (!await mayActOn(viewer, { route: routeId }))
+    return demoRefusal()
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const released = await releaseAssignment(routeId, viewer.id, body?.reason)
@@ -2795,6 +2804,8 @@ route.post('/admin/courier-coverage/{courier}/{market}', async (request: any) =>
   if (!Number.isSafeInteger(courierId) || courierId < 1 || !Number.isSafeInteger(marketId) || marketId < 1
     || typeof body?.enabled !== 'boolean')
     return response.json({ message: t('marketplace.coverage_invalid') }, 422)
+  if (!await mayActOn(viewer, { courier: courierId }))
+    return demoRefusal()
 
   if (!await setCourierMarket(courierId, marketId, body.enabled))
     return response.json({ message: t('marketplace.coverage_unavailable') }, 422)
