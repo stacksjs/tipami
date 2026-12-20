@@ -24,7 +24,7 @@ defineClientPayload({ currentCity, currentCountry, pickerTarget })
   <button
     ref="pickerButton"
     type="button"
-    class="inline-flex gap-1.5 items-center px-3 min-h-11 font-semibold text-[13.5px] rounded-full transition-colors cursor-pointer web-bg-paper-sunken web-text-ink web-bordered-panel"
+    class="inline-flex gap-1.5 items-center px-3 min-h-11 font-semibold text-[13.5px] rounded-full transition-colors cursor-pointer web-bg-paper-sunken web-bordered-panel web-text-ink"
     :aria-expanded="open() ? 'true' : 'false'"
     aria-haspopup="dialog"
     @click="toggleOpen()"

@@ -164,7 +164,7 @@ function onSelectRadius(meters: number) {
       <p :if="statusNotice()" role="status" class="px-3 py-1.5 font-medium text-[13px] rounded-full web-bg-mint-soft web-text-mint-ink" :text="statusNotice()">{{ notice }}</p>
     </div>
 
-    <div class="flex gap-3 items-start mt-5 p-4 rounded-2xl web-bg-mint-soft [border:1px_solid_color-mix(in_srgb,_var(--mint-ink)_20%,_transparent)]">
+    <div class="flex gap-3 items-start mt-5 p-4 rounded-2xl [border:1px_solid_color-mix(in_srgb,_var(--mint-ink)_20%,_transparent)] web-bg-mint-soft">
       <span class="flex items-center justify-center shrink-0 h-9 w-9 rounded-xl web-bg-paper-raised web-text-mint-ink">
         <i class="h-4 w-4 i-hugeicons-shield-01" aria-hidden="true"></i>
       </span>

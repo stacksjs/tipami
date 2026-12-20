@@ -424,7 +424,7 @@ function onTogglePlan(plan: any) {
               type="button"
               :disabled="isSaving()"
               @click="onTogglePlan(plan)"
-              class="px-3 py-1.5 font-semibold text-[12px] rounded-full transition-colors web-bordered-panel web-bg-paper-raised"
+              class="px-3 py-1.5 font-semibold text-[12px] rounded-full transition-colors web-bg-paper-raised web-bordered-panel"
             >{{ plan.isActive !== false ? L('pause_plan', 'Pause plan') : L('activate_plan', 'Activate') }}</button>
           </div>
         </div>

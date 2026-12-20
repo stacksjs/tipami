@@ -41,7 +41,7 @@ import { t } from '../../app/Actions/Locale/translate'
   <p :if="deliveredAt()" class="mt-1 tabular-nums text-[14px] web-text-ink-soft">{{ deliveredLine() }}</p>
 
   <div :if="mine()" class="mt-4 checkout-rows">
-    <div :if="courier()" class="checkout-row cursor-default">
+    <div :if="courier()" class="cursor-default checkout-row">
       <span class="courier-card-face courier-card-face-small" aria-hidden="true"><span class="courier-card-initials">{{ initials() }}</span></span>
       <span class="flex-1 min-w-0">
         <span class="checkout-row-title">{{ deliveredByLine() }}</span>

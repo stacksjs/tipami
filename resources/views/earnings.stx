@@ -179,7 +179,7 @@ const canonicalPath = '/earnings'
           </section>
 
           <p :if="choosePayoutCurrency()" class="mt-8 text-[14px] web-text-ink-soft">{{ t('earnings.payout_error_select_currency') }}</p>
-          <div :if="canPayOut()" class="mt-8 p-6 rounded-[1.5rem] web-bg-accent-soft [border:1px_solid_color-mix(in_srgb,_var(--action)_20%,_transparent)]">
+          <div :if="canPayOut()" class="mt-8 p-6 rounded-[1.5rem] [border:1px_solid_color-mix(in_srgb,_var(--action)_20%,_transparent)] web-bg-accent-soft">
             <p class="leading-relaxed text-[14px] web-text-ink">
               {{ t('earnings.payout_note') }}
             </p>

@@ -318,7 +318,7 @@ onMount(() => {
             <p class="text-sm web-text-ink-soft" :text="orderLabel()"></p>
             <label for="referral-code-entry" class="block font-medium text-sm" :text="label('code_label')"></label>
             <input id="referral-code-entry" type="text" maxlength="24" autocapitalize="characters" spellcheck="false"
-              x-model="draft" class="px-3 min-h-11 w-full text-sm border rounded-xl web-text-ink web-bg-paper-raised web-border-line">
+              x-model="draft" class="px-3 min-h-11 w-full text-sm border rounded-xl web-bg-paper-raised web-border-line web-text-ink">
             <button type="submit" class="min-h-11 storefront-cta storefront-cta-small"
               :disabled="Boolean(activity()) || !draft().trim()" :text="label('apply')"></button>
           </form>

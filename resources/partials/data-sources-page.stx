@@ -20,7 +20,7 @@
             </p>
 
             @if (attribution.hasLiveData && attribution.sources.length > 0)
-              <div class="mt-5 p-4 border rounded-xl web-border-line web-bg-paper">
+              <div class="mt-5 p-4 border rounded-xl web-bg-paper web-border-line">
                 <div class="flex flex-wrap gap-2 items-baseline justify-between pb-3 border-b web-border-line">
                   <h3 class="font-semibold text-[14px]">{{ t('data_sources.listings_breakdown_title') }}</h3>
                   <span class="tabular-nums text-[13px] web-text-ink-soft">{{ attribution.totalListingsLabel }}</span>
@@ -69,7 +69,7 @@
             </p>
 
             @if (attribution.photoCredits.length > 0)
-              <div class="mt-5 p-4 border rounded-xl web-border-line web-bg-paper">
+              <div class="mt-5 p-4 border rounded-xl web-bg-paper web-border-line">
                 <h3 class="pb-3 font-semibold text-[14px] border-b web-border-line">{{ t('data_sources.photos_credits_heading') }}</h3>
                 <ul class="divide-y web-border-line">
                   @foreach (attribution.photoCredits as entry)

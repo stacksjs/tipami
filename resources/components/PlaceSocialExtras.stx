@@ -120,7 +120,7 @@ void load()
             :for="list in featuredLists()"
             :key="list.slug"
             :href="listPath(list.slug)"
-            class="flex flex-col gap-2 p-4 rounded-2xl duration-300 transition-transform hover:-translate-y-0.5 web-bg-paper-raised web-bordered-panel web-shadow-rest"
+            class="flex flex-col gap-2 p-4 rounded-2xl duration-300 transition-transform web-bg-paper-raised web-bordered-panel web-shadow-rest hover:-translate-y-0.5"
           >
             <div class="flex gap-2 items-center justify-between text-[12px] web-text-ink-soft">
               <span>{{ list.city || listCountLabel(list.itemCount) }}</span>

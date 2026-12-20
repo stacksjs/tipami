@@ -114,7 +114,7 @@ const supportHref = supportMailto(t('tracking.help_mail_subject'))
             <a
               href="{{ trackPrefix }}/discover"
               aria-label="{{ t('nav.discover') }}"
-              class="flex absolute left-4 top-4 z-[700] items-center justify-center h-10 w-10 rounded-full shadow-sm web-bg-paper-raised web-text-ink web-bordered-panel"
+              class="flex absolute left-4 top-4 z-[700] items-center justify-center h-10 w-10 rounded-full shadow-sm web-bg-paper-raised web-bordered-panel web-text-ink"
               data-testid="tracking-map-close"
             >
               <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>

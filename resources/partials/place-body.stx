@@ -456,7 +456,7 @@ function menuAnchor(name: string): string {
                       <div class="flex-1 min-w-0">
                         {{-- The name opens the dish; its hit area stretches over the whole card. --}}
                         <h4 class="font-semibold text-[15.5px]">
-                          <button type="button" class="text-left focus-visible:outline-none after:absolute after:inset-0 after:z-[1] after:rounded-2xl after:content-[''] focus-visible:after:ring-2" :aria-label="deal.openLabel" @click="openItem(deal.id)">{{ deal.name }}</button>
+                          <button type="button" class="after:absolute after:inset-0 after:z-[1] after:content-[''] text-left after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2" :aria-label="deal.openLabel" @click="openItem(deal.id)">{{ deal.name }}</button>
                         </h4>
                         <p class="flex flex-wrap gap-1.5 items-baseline mt-1 tabular-nums text-[14px]">
                           <span class="font-semibold web-text-mint-ink">{{ deal.dealNow }}</span>

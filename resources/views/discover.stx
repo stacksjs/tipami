@@ -206,7 +206,7 @@ const discoverClientStrings = JSON.stringify({
             <select
               :value="when()"
               @change="when.set($event.target.value)"
-              class="font-medium text-[14px] outline-none appearance-none cursor-pointer [-webkit-appearance:none] [background:transparent] bg-none"
+              class="font-medium text-[14px] bg-none outline-none appearance-none cursor-pointer [-webkit-appearance:none] [background:transparent]"
             >
               <option value="open">{{ t('search.open_now') }}</option>
               <option value="any">{{ t('discover.when_later') }}</option>
@@ -602,7 +602,7 @@ const discoverClientStrings = JSON.stringify({
               <label class="discover-sort">
                 <i class="h-4 w-4 i-hugeicons-sort-by-down-01" aria-hidden="true"></i>
                 <span class="sr-only">{{ t('discover.order_results') }}</span>
-                <select :value="sort()" @change="sort.set($event.target.value)" class="appearance-none [-webkit-appearance:none] [background:transparent] bg-none">
+                <select :value="sort()" @change="sort.set($event.target.value)" class="bg-none appearance-none [-webkit-appearance:none] [background:transparent]">
                   <option value="recommended">{{ t('storefront_refresh.recommended') }}</option>
                   <option value="distance">{{ t('search.sort_distance') }}</option>
                   <option value="eta">{{ t('filters_ux.sort_fastest') }}</option>

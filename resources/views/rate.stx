@@ -193,7 +193,7 @@ const canonicalPath = '/rate'
           <div :if="rating().rated" class="order-card mt-6">
             <p class="text-[13px] web-text-ink-soft">{{ t('rating.your_rating') }} · {{ rating().business.name }}</p>
             <p class="mt-1 text-[22px] tracking-[0.12em] web-text-accent" :aria-label="rating().rated.stars + ' / 5'">{{ givenStars() }}</p>
-            <ul :if="givenTags().length" class="rate-chips mt-[.6rem]">
+            <ul :if="givenTags().length" class="mt-[.6rem] rate-chips">
               <li :for="tag in givenTags()" x-cloak class="rate-chip-said">{{ tag }}</li>
             </ul>
             <p :if="rating().rated.body" class="mt-3 leading-relaxed text-[15px] whitespace-pre-line">{{ rating().rated.body }}</p>

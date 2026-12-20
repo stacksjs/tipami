@@ -84,7 +84,7 @@ const chromeStrings = JSON.stringify({
           <label class="storefront-header-region">
             <i class="flex-none h-3.5 w-3.5 i-hugeicons-location-01 web-text-action" aria-hidden="true"></i>
             <span class="sr-only">{{ t('region.label') }}</span>
-            <select name="region" class="appearance-none storefront-header-select [-webkit-appearance:none] [background:transparent] bg-none">
+            <select name="region" class="bg-none appearance-none [-webkit-appearance:none] [background:transparent] storefront-header-select">
               @if (navRegion.isCustom)
                 <option value="{{ navRegion.slug }}" selected>{{ navRegion.name }}</option>
               @endif

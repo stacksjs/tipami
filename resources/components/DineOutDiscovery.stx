@@ -236,7 +236,7 @@ void load()
         <button type="button" class="!min-h-11 font-semibold text-[13px] pill" @click="load()">{{ t('common.retry') }}</button>
       </div>
 
-      <div :if="!loading() && !failed() && places().length === 0" x-cloak class="flex flex-wrap gap-3 items-center justify-between px-4 py-3 text-[14px] rounded-2xl web-text-ink-soft web-bg-paper-raised web-bordered-panel">
+      <div :if="!loading() && !failed() && places().length === 0" x-cloak class="flex flex-wrap gap-3 items-center justify-between px-4 py-3 text-[14px] rounded-2xl web-bg-paper-raised web-bordered-panel web-text-ink-soft">
         <span :if="cuisineFilter()">{{ t('dine_out.empty_filtered') }}</span>
         <span :if="!cuisineFilter()">{{ t('dine_out.empty') }}</span>
         <button :if="cuisineFilter()" type="button" class="!min-h-11 font-semibold text-[13px] pill" @click="setCuisine('')">{{ t('dine_out.all_cuisines') }}</button>
