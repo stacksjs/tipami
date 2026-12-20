@@ -58,7 +58,7 @@ relevant `SKILL.md` before doing non-trivial work in that area rather than guess
 | `storage/` | Also holds all machine-local runtime state: `framework/stx/` (stx build cache), `framework/runtime/` (migration lock, temp bundles), `cloud/` (cloud driver state). All gitignored, all safe to delete |
 | `tests/` | Test suites (Bun test) |
 | `cloud/` | Road-routing service files (`cloud/road-routing/`: the OSRM image and its systemd unit). The deploy itself is a Hetzner server over SSH, configured in `config/cloud.ts` |
-| `content/`, `docs/`, `locales/`, `public/` | CMS/markdown content, docs site, i18n strings, static assets |
+| `docs/`, `locales/`, `public/` | Docs site, i18n strings, static assets |
 
 ### The `app/` override model
 Stacks resolves files from `app/` first and falls back to `storage/framework/defaults/app/`. To
