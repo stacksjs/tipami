@@ -3289,6 +3289,8 @@ order_flow:
   pass_demo_title: Demo Co-op Pass
   pass_demo_terms: Free for 30 days in this demo. The pass ends automatically.
   pass_demo_benefits: "The pass waives the base delivery fee on eligible orders of {min} or more. Distance fees can still apply."
+  pass_title: Co-op Pass
+  pass_terms: "{price} a month, paid through Stripe. Cancel anytime."
   pass_activation_failed: Could not activate the Co-op Pass. Try again.
   pass_switch_cta: Switch
   pass_join_cta: Join
@@ -3497,3 +3499,11 @@ merchant_growth:
   waitlist_enabled: Live waitlist enabled.
   waitlist_paused: Waitlist paused.
   action_error: Could not save changes. Please try again.
+
+membership_pass:
+  unavailable: The Co-op Pass is not available right now.
+  disabled: The Co-op Pass is turned off right now.
+  checkout_failed: Could not start the Co-op Pass checkout. Try again.
+  not_confirmed: Stripe has not confirmed the Co-op Pass payment yet.
+  subscription_taken: That subscription belongs to another account.
+  cancel_failed: Could not cancel the Co-op Pass. Try again.

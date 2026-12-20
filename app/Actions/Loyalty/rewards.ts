@@ -3,6 +3,7 @@ import { evaluateMembershipPass } from '@stacksjs/commerce/loyalty'
 import { evaluateConfigurablePunchCard, getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { t } from '../Locale/translate'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
+import { activePass } from './membership-pass'
 import { walletCreditBalance } from './wallet-credit'
 
 export { walletCreditBalance } from './wallet-credit'
@@ -34,15 +35,9 @@ export interface LoyaltyCardView {
   lifetimeRedemptions: number
 }
 
-export interface MembershipPassView {
-  active: boolean
-  planCode: string
-  monthlyCents: number
-  currency: string
-  waiveServiceFee: boolean
-  waivePriorityFee: boolean
-  currentPeriodEnd: string | null
-}
+import type { MembershipPassView } from './membership-pass'
+
+export type { MembershipPassView }
 
 export async function configureLoyaltyProgram(
   businessSlug: string,
@@ -283,153 +278,6 @@ export async function previewCheckoutLoyaltyDiscount(
     expired: evaluated.expired,
     allowStackingWithPromos,
   }
-}
-
-function currentMembershipPass(row: Record<string, unknown> | undefined): MembershipPassView | null {
-  if (!row)
-    return null
-  const currentPeriodEnd = row.current_period_end ? String(row.current_period_end) : null
-  if (currentPeriodEnd && !(Date.parse(currentPeriodEnd) > Date.now()))
-    return null
-  return {
-    active: true,
-    planCode: String(row.plan_code ?? 'local_coop_monthly'),
-    monthlyCents: Number(row.monthly_cents ?? 799),
-    currency: String(row.currency ?? 'usd'),
-    waiveServiceFee: Number(row.waive_service_fee) === 1,
-    waivePriorityFee: Number(row.waive_priority_fee) === 1,
-    currentPeriodEnd,
-  }
-}
-
-export interface VerifiedMembershipSubscription {
-  id: string
-  status: string
-  userId?: string | null
-  currentPeriodEnd?: string | null
-}
-
-export interface ActivateMembershipPassOptions {
-  stripeSubscriptionId?: string | null
-  verifySubscription?: (subscriptionId: string) => Promise<VerifiedMembershipSubscription | null>
-}
-
-async function verifyStripeSubscription(subscriptionId: string): Promise<VerifiedMembershipSubscription | null> {
-  try {
-    const { stripe } = await import('@stacksjs/payments')
-    const sub = await stripe.subscriptions.retrieve(subscriptionId)
-    const rawEnd = (sub as unknown as { current_period_end?: number }).current_period_end
-    return {
-      id: sub.id,
-      status: sub.status,
-      userId: sub.metadata?.userId ?? null,
-      currentPeriodEnd: typeof rawEnd === 'number' && Number.isFinite(rawEnd) ? new Date(rawEnd * 1000).toISOString() : null,
-    }
-  }
-  catch {
-    return null
-  }
-}
-
-export async function activateMembershipPass(
-  userId: number,
-  currency = 'usd',
-  options?: ActivateMembershipPassOptions,
-): Promise<{ ok: true, pass: MembershipPassView } | { ok: false, status: 402 | 409 | 422, reason: string }> {
-  const config = await getMarketplaceConfig()
-  const normalizedCurrency = currency.toLowerCase() === 'eur' ? 'eur' : 'usd'
-  const monthlyCents = Number(config.membershipPass.monthlyCents[normalizedCurrency] ?? (normalizedCurrency === 'eur' ? 699 : 799))
-  const planCode = config.membershipPass.planCode || 'local_coop_monthly'
-  const rawSubId = options?.stripeSubscriptionId ? String(options.stripeSubscriptionId).trim() : ''
-  const requireStripeVerification = Boolean(
-    options?.verifySubscription
-    || (process.env.NODE_ENV === 'production' && process.env.TIPAMI_ALLOW_DEMO_PASS !== 'true' && process.env.STRIPE_SECRET_KEY),
-  )
-
-  let verifiedPeriodEnd: string | null = null
-  if (requireStripeVerification) {
-    if (!/^sub_[a-zA-Z0-9_]+$/.test(rawSubId))
-      return { ok: false, status: 402, reason: 'Membership Pass activation requires a valid Stripe subscription.' }
-
-    const verified = await (options?.verifySubscription ?? verifyStripeSubscription)(rawSubId)
-    if (!verified || verified.id !== rawSubId || (verified.status !== 'active' && verified.status !== 'trialing'))
-      return { ok: false, status: 402, reason: 'The Stripe subscription is not active.' }
-    if (verified.userId && String(verified.userId) !== String(userId))
-      return { ok: false, status: 402, reason: 'The Stripe subscription does not belong to this account.' }
-    verifiedPeriodEnd = verified.currentPeriodEnd ?? null
-  }
-
-  const periodEnd = verifiedPeriodEnd ?? new Date(Date.now() + 30 * 86_400_000).toISOString()
-
-  const outcome = await db.transaction(async (): Promise<{ ok: true, pass: MembershipPassView } | { ok: false, status: 409, reason: string }> => {
-    if (rawSubId) {
-      const claimedByOther = await db.selectFrom('membership_passes')
-        .where('stripe_subscription_id', '=', rawSubId)
-        .where('user_id', '!=', userId)
-        .select(['id'])
-        .executeTakeFirst()
-      if (claimedByOther)
-        return { ok: false, status: 409, reason: 'That subscription is already linked to another account.' }
-    }
-
-    const existing = await db.selectFrom('membership_passes')
-      .where('user_id', '=', userId)
-      .where('status', '=', 'active')
-      .selectAll()
-      .executeTakeFirst() as Record<string, unknown> | undefined
-    const current = currentMembershipPass(existing)
-    if (current)
-      return { ok: true, pass: current }
-
-    const details = {
-      plan_code: planCode,
-      monthly_cents: monthlyCents,
-      currency: normalizedCurrency,
-      waive_service_fee: 1,
-      waive_priority_fee: 1,
-      current_period_end: periodEnd,
-      ...(rawSubId ? { stripe_subscription_id: rawSubId } : {}),
-    }
-
-    if (existing) {
-      await db.updateTable('membership_passes').set({
-        ...details,
-        updated_at: new Date().toISOString(),
-      } as never).where('id', '=', Number(existing.id)).execute()
-    }
-    else {
-      await db.insertInto('membership_passes').values({
-        uuid: crypto.randomUUID(),
-        user_id: userId,
-        status: 'active',
-        ...details,
-      } as never).executeTakeFirst()
-    }
-
-    return {
-      ok: true,
-      pass: {
-        active: true,
-        planCode,
-        monthlyCents,
-        currency: normalizedCurrency,
-        waiveServiceFee: true,
-        waivePriorityFee: true,
-        currentPeriodEnd: periodEnd,
-      },
-    }
-  }, sqliteWriteOptions())
-
-  return outcome
-}
-
-export async function cancelMembershipPass(userId: number): Promise<{ ok: true }> {
-  await db.updateTable('membership_passes')
-    .set({ status: 'cancelled', updated_at: new Date().toISOString() } as never)
-    .where('user_id', '=', userId)
-    .where('status', '=', 'active')
-    .execute()
-  return { ok: true }
 }
 
 export async function activeMembershipBenefits(
@@ -678,15 +526,7 @@ export async function buyerLoyaltyOverview(
     }
   }
 
-  let membership: MembershipPassView | null = null
-  if (buyer.userId) {
-    const pass = await db.selectFrom('membership_passes')
-      .where('user_id', '=', buyer.userId)
-      .where('status', '=', 'active')
-      .selectAll()
-      .executeTakeFirst() as Record<string, unknown> | undefined
-    membership = currentMembershipPass(pass)
-  }
+  const membership = await activePass(buyer.userId, Date.now())
 
   const pendingReferral = customerIds.length
     ? (await openReferralCodes(customerIds).execute()).find(row => row.currency.toLowerCase() === currency.toLowerCase())

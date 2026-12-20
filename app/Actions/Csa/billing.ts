@@ -11,6 +11,7 @@ import { nextPackingDay } from './calendar'
 import type { JoinInput } from './membership'
 import { prepareEnrollment } from './membership'
 import { ignoredStripeEvent, isExpectedStripeMode, isStripeCheckoutSessionId } from '../Payment/stripe-mode'
+import { syncMembershipSubscription } from '../Loyalty/membership-pass'
 
 const checkoutLifetime = 2 * 60 * 60
 const recurring = {
@@ -19,6 +20,7 @@ const recurring = {
   monthly: { interval: 'month', interval_count: 1 },
 } as const
 
+/** Stripe keys plus the signed subscription endpoint, which also bills the Co-op Pass (`Loyalty/membership-pass.ts`). */
 export function shareBillingConfigured(): boolean {
   return config.payment.driver === 'stripe' && !('reason' in sandboxKeys())
     && /^whsec_[a-z0-9]+$/i.test(process.env.STRIPE_CSA_WEBHOOK_SECRET ?? '')
@@ -253,6 +255,19 @@ async function collectShareInvoice(invoice: Stripe.Invoice): Promise<void> {
   }, sqliteWriteOptions())
 }
 
+/** The Co-op Pass subscription an event is about, if it is about one. */
+function membershipPassSubscription(event: Stripe.Event): string | null {
+  if (event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted')
+    return event.data.object.metadata?.tipamiMembershipPass ? event.data.object.id : null
+  if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
+    const details = event.data.object.parent?.subscription_details
+    const subscription = details?.subscription
+    const id = typeof subscription === 'string' ? subscription : subscription?.id
+    return details?.metadata?.tipamiMembershipPass && id ? id : null
+  }
+  return null
+}
+
 export async function receiveShareBillingWebhook(request: Request): Promise<Response> {
   const secret = process.env.STRIPE_CSA_WEBHOOK_SECRET
   if (!shareBillingConfigured() || !secret)
@@ -275,6 +290,15 @@ export async function receiveShareBillingWebhook(request: Request): Promise<Resp
     return Response.json({ ok: true })
 
   try {
+    // The Co-op Pass is billed through the same subscription endpoint. The
+    // subscription is read back fresh, so a late or repeated event cannot roll
+    // a pass back to an older state.
+    const passSubscription = membershipPassSubscription(event)
+    if (passSubscription) {
+      await syncMembershipSubscription(await stripe.subscriptions.retrieve(passSubscription))
+      return Response.json({ ok: true })
+    }
+
     if (event.type === 'customer.subscription.deleted') {
       const { id, metadata, status } = event.data.object
       if (status === 'canceled' && metadata.tipamiCsaEnrollment) {

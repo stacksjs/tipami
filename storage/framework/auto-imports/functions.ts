@@ -11,6 +11,7 @@ export { newFlow, unansweredGroup, requestLines, groupRuleLabel, optionPriceLabe
 export type { CartSignals, DoorPhoto, BasketStore, CheckoutStep, CheckoutSheet, PinKind } from '../../../resources/functions/cart'
 export { codeSheet } from '../../../resources/functions/code-sheet'
 export type { SheetSignals } from '../../../resources/functions/code-sheet'
+export { coopPassReturnPath, openCoopPassCheckout, takeCoopPassReturn } from '../../../resources/functions/coop-pass'
 export { increment, decrement, reset, count } from '../../../resources/functions/counter'
 export { uploadCourierRecording, courierPing } from '../../../resources/functions/courier-recording'
 export type { CourierFix } from '../../../resources/functions/courier-recording'

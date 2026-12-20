@@ -12,8 +12,10 @@ import { courierStripeTransferTotals } from '../app/Actions/Courier/transfer'
 import { isOfferDeviceId, registerCourierOfferDevice, revokeCourierOfferDevice } from '../app/Actions/Courier/offer-notifications'
 import { publicFarmPlans } from '../app/Actions/Csa/membership'
 import { advanceWaitlistEntry, businessWaitlist, joinWaitlist, publicWaitlistStatus, setWaitlistEnabled } from '../app/Actions/Dine/waitlist'
-import { activateMembershipPass, buyerLoyaltyOverview, cancelMembershipPass, configureLoyaltyProgram, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview } from '../app/Actions/Loyalty/rewards'
+import { activateMembershipPass, cancelMembershipPass, confirmMembershipCheckout } from '../app/Actions/Loyalty/membership-pass'
+import { buyerLoyaltyOverview, configureLoyaltyProgram, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview } from '../app/Actions/Loyalty/rewards'
 import { linkBundleAddOnOrder } from '../app/Actions/Order/bundle'
+import { currentLocale, t } from '../app/Actions/Locale/translate'
 import { renderListOgCard, renderPersonOgCard, renderPlaceOgCard } from '../app/Actions/Media/og-card'
 import { readMediaPhoto, uploadBusinessPhoto, uploadReviewPhoto } from '../app/Actions/Media/photos'
 import { activeSurplusBags, businessSurplusReservations, collectSurplusPickup, createSurplusBag, redeemSurplusReservation, reserveSurplusBag, verifySurplusPickup } from '../app/Actions/Business/surplus'
@@ -1132,11 +1134,17 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
       return response.json({ message: 'Sign in first.' }, 401)
     const cfg = await getMarketplaceConfig()
     if (!cfg.features.membershipPass)
-      return response.json({ message: 'Co-op Membership Pass is currently disabled.' }, 403)
+      return response.json({ message: t('membership_pass.disabled') }, 403)
     const body = await readJsonBody(request)
-    const res = await activateMembershipPass(userId, String(body.currency ?? 'usd'), {
-      stripeSubscriptionId: body.stripeSubscriptionId ? String(body.stripeSubscriptionId) : undefined,
-    })
+    // Coming back from Stripe Checkout confirms the session Tipami opened for
+    // this account; otherwise the buyer is sent to pay for one.
+    const res = body.checkoutSessionId
+      ? await confirmMembershipCheckout(userId, String(body.checkoutSessionId))
+      : await activateMembershipPass(userId, {
+          currency: String(body.currency ?? 'usd'),
+          returnPath: body.returnPath ? String(body.returnPath) : undefined,
+          locale: currentLocale(),
+        })
     if (!res.ok)
       return response.json({ message: res.reason }, res.status)
     return response.json({ data: res })
@@ -1146,8 +1154,11 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const userId = await signedInUserId(request)
     if (!userId)
       return response.json({ message: 'Sign in first.' }, 401)
-    return response.json({ data: await cancelMembershipPass(userId) })
-  })
+    const res = await cancelMembershipPass(userId)
+    if (!res.ok)
+      return response.json({ message: res.reason }, res.status)
+    return response.json({ data: res })
+  }).rateLimit(10, 'minute')
 
   const referralHeaders = { 'Cache-Control': 'private, no-store' }
 

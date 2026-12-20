@@ -73,7 +73,8 @@ On release startup (`preStart`), `main` runs:
 | `TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION` | Optional | Separate sandbox configuration ID (`pmc_…`) with card, iDEAL and SEPA Direct Debit for advance EUR orders. Requires Connect and the order webhook. Leave unset to keep the standard booking window. |
 | `TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION` | Optional | Dedicated Stripe sandbox [Connect parent configuration](https://docs.stripe.com/connect/multiple-payment-method-configurations) ID (`pmc_…`) for standalone Wero. Requires Connect, the signed order webhook and a configuration distinct from regular EUR and advance SEPA. Only opted-in eligible German partners use it. |
 | `STRIPE_ORDER_WEBHOOK_SECRET` | Required for hosted checkout | Sandbox platform signing secret (`whsec_...`) for `POST /api/payment/order-webhook`. Subscribe to `payment_intent.processing`, `payment_intent.payment_failed`, `payment_intent.succeeded`, `payment_intent.canceled`, `charge.updated`, `refund.updated` and `refund.failed`. |
-| `STRIPE_CSA_WEBHOOK_SECRET` | Optional | Signing secret (`whsec_...`) for `POST /api/csa/billing/webhook` |
+| `STRIPE_CSA_WEBHOOK_SECRET` | Optional | Signing secret (`whsec_...`) for `POST /api/csa/billing/webhook`, the subscription endpoint for farm shares and the Co-op Pass. Subscribe to `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. Without it the Co-op Pass is not sold. |
+| `TIPAMI_ALLOW_DEMO_PASS` | Optional | `true` gives every signed-in buyer a free 30-day Co-op Pass instead of selling the subscription. Ignored unless `TIPAMI_STRIPE_MODE` is `test`. Defaults to `false`. |
 | `STRIPE_DINE_WEBHOOK_SECRET` | Optional | Signing secret (`whsec_...`) for `POST /api/dine/billing/webhook` |
 
 ### Private Loopback OSRM Routing

@@ -40,6 +40,16 @@ const envSchema = defineEnv({
     default: 'test',
   },
 
+  /**
+   * Hand out a free 30-day Co-op Pass instead of selling the subscription.
+   * For demonstrations only: ignored unless TIPAMI_STRIPE_MODE is `test`. See
+   * app/Actions/Loyalty/membership-pass.ts.
+   */
+  TIPAMI_ALLOW_DEMO_PASS: {
+    validation: schema.boolean(),
+    default: false,
+  },
+
   TIPAMI_STRIPE_CONNECT_ENABLED: {
     validation: schema.boolean(),
     default: false,

@@ -14,7 +14,7 @@ import { recordBatch, recordPing } from '../../app/Actions/Courier/pings'
 import { verifyDropoffPin } from '../../app/Actions/Delivery/phone-mask'
 import { cancelTableReservation } from '../../app/Actions/Dine/reservations'
 import { advanceWaitlistEntry } from '../../app/Actions/Dine/waitlist'
-import { activateMembershipPass } from '../../app/Actions/Loyalty/rewards'
+import { confirmMembershipCheckout } from '../../app/Actions/Loyalty/membership-pass'
 import { registerPushDevice, unregisterPushDevice } from '../../app/Actions/Notify/dispatch'
 import { enableGroupSplitPay, markGroupSharePaid } from '../../app/Actions/Order/group-split'
 import { setGroupStatus } from '../../app/Actions/Order/group'
@@ -112,33 +112,15 @@ describe('Round 2 security, financial, maps, and ops regressions', () => {
     expect(alloc!.merchant_cents + alloc!.platform_cents + alloc!.courier_cents + alloc!.tax_cents).toBe(pricing.totalCents)
   })
 
-  test('activateMembershipPass rejects invalid or mismatched Stripe subscriptions and prevents replay', async () => {
+  test('a buyer cannot switch a Co-op Pass on by naming a Checkout Session Tipami did not open for them', async () => {
     const userA = await seedUser('pass-a@tipami.test')
-    const userB = await seedUser('pass-b@tipami.test')
-
-    const rejectedFake = await activateMembershipPass(userA, 'usd', {
-      stripeSubscriptionId: 'sub_fake',
-      verifySubscription: async () => null,
+    const confirmed = await confirmMembershipCheckout(userA, 'cs_test_someoneelsessession', {
+      createCheckout: async () => { throw new Error('unused') },
+      retrieveCheckout: async () => { throw new Error('must not reach Stripe') },
+      retrieveSubscription: async () => { throw new Error('must not reach Stripe') },
+      cancelAtPeriodEnd: async () => { throw new Error('unused') },
     })
-    expect(rejectedFake).toMatchObject({ ok: false, status: 402 })
-
-    const rejectedForeign = await activateMembershipPass(userA, 'usd', {
-      stripeSubscriptionId: 'sub_real_123',
-      verifySubscription: async id => ({ id, status: 'active', userId: String(userB) }),
-    })
-    expect(rejectedForeign).toMatchObject({ ok: false, status: 402 })
-
-    const accepted = await activateMembershipPass(userA, 'usd', {
-      stripeSubscriptionId: 'sub_real_123',
-      verifySubscription: async id => ({ id, status: 'active', userId: String(userA) }),
-    })
-    expect(accepted.ok).toBe(true)
-
-    const replayed = await activateMembershipPass(userB, 'usd', {
-      stripeSubscriptionId: 'sub_real_123',
-      verifySubscription: async id => ({ id, status: 'active', userId: String(userB) }),
-    })
-    expect(replayed).toMatchObject({ ok: false, status: 409 })
+    expect(confirmed).toMatchObject({ ok: false, status: 422 })
   })
 
   test('markGroupSharePaid verifies Stripe PaymentIntent and blocks unlocking/cancelling after payment', async () => {

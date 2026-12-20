@@ -4,6 +4,8 @@ import type { ItemOffer } from '../../../resources/lib/order-offers'
 import { classifyModifierGroupLayout, rankPopularModifierPresets, selectCrossSellGroups } from '../../../resources/lib/commerce-extensions'
 import { parseMerchantItemOffers, selectOffersForYou } from '../../../resources/lib/order-offers'
 import { getMarketplaceConfig } from '../Config/marketplace'
+import type { MembershipPassBilling } from '../Loyalty/membership-pass'
+import { membershipPassBilling } from '../Loyalty/membership-pass'
 import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
 import { dishIcon, visualFor } from '../Business/identity'
@@ -113,6 +115,8 @@ export interface Menu {
   crossSell: CrossSellGroups<MenuItem>
   offersForYou: MenuItem[]
   passConfig: {
+    /** How the pass is sold here, or null when it cannot be bought. See `Loyalty/membership-pass.ts`. */
+    billing: MembershipPassBilling | null
     minOrderCents: number
     monthlyCents: number
     annualDiscountPercent: number
@@ -373,6 +377,7 @@ export async function menuFor(slug: string, at = new Date(), locale?: string): P
     crossSell: selectCrossSellGroups(orderedSections, -1),
     offersForYou: selectOffersForYou(allItems, new Set(), 6),
     passConfig: {
+      billing: membershipPassBilling(),
       minOrderCents: marketplaceCfg.membershipPass.minOrderCents,
       monthlyCents,
       annualDiscountPercent: marketplaceCfg.membershipPass.annualDiscountPercent,

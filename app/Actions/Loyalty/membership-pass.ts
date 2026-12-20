@@ -1,0 +1,415 @@
+import type { Stripe } from '@stacksjs/payments'
+import { config } from '@stacksjs/config'
+import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { env } from '@stacksjs/env'
+import { log } from '@stacksjs/logging'
+import { getMarketplaceConfig } from '../Config/marketplace'
+import { shareBillingConfigured } from '../Csa/billing'
+import { t } from '../Locale/translate'
+import { isExpectedStripeMode, isStripeCheckoutSessionId, stripeMode } from '../Payment/stripe-mode'
+
+/**
+ * The Local Co-op Membership Pass: a monthly Stripe subscription that waives
+ * Tipami's own fees on eligible orders.
+ *
+ * A pass is only ever switched on by Stripe. The buyer starts a subscription
+ * Checkout Session that Tipami creates for their account, and the pass becomes
+ * active when Stripe confirms it, either on the buyer's return
+ * (`confirmMembershipCheckout`) or through the signed subscription webhook
+ * (`syncMembershipSubscription`), whichever comes first. Nothing the buyer
+ * sends names a subscription: the Checkout Session is looked up from the pass
+ * row Tipami saved for that account, and the subscription and Stripe customer
+ * it produced are recorded against that row and no other. Renewals move the
+ * period end forward, and a subscription that lapses or is cancelled takes the
+ * pass with it.
+ *
+ * The one exception is an explicit demo: `TIPAMI_ALLOW_DEMO_PASS=true` hands
+ * out a free 30-day pass, and only while Stripe runs in test mode.
+ */
+
+export interface MembershipPassView {
+  active: boolean
+  planCode: string
+  monthlyCents: number
+  currency: string
+  waiveServiceFee: boolean
+  waivePriorityFee: boolean
+  currentPeriodEnd: string | null
+}
+
+export type MembershipPassBilling = 'subscription' | 'demo'
+
+const DEMO_PASS_DAYS = 30
+const CHECKOUT_LIFETIME_SECONDS = 60 * 60
+
+/** How this deployment sells the pass, or null when it cannot be bought at all. */
+export function membershipPassBilling(): MembershipPassBilling | null {
+  if (env.TIPAMI_ALLOW_DEMO_PASS === true && stripeMode() === 'test')
+    return 'demo'
+  // Subscriptions confirm through the signed subscription endpoint the farm
+  // shares use, so the pass is sold when that endpoint is configured.
+  if (shareBillingConfigured())
+    return 'subscription'
+  return null
+}
+
+type PassRow = Record<string, unknown>
+
+/** The pass that applies to this account at this instant, or null. A missing or unreadable period end never counts as current. */
+export async function activePass(userId: number | null | undefined, at: number): Promise<MembershipPassView | null> {
+  if (!userId)
+    return null
+  const rows = await db.selectFrom('membership_passes')
+    .where('user_id', '=', userId)
+    .where('status', '=', 'active')
+    .selectAll()
+    .orderBy('id', 'desc')
+    .execute() as PassRow[]
+  for (const row of rows) {
+    const view = passView(row, at)
+    if (view)
+      return view
+  }
+  return null
+}
+
+function passView(row: PassRow, at: number): MembershipPassView | null {
+  const end = parseSqlDateTime(row.current_period_end)
+  if (String(row.status) !== 'active' || !end || end.valueOf() <= at)
+    return null
+  return {
+    active: true,
+    planCode: String(row.plan_code ?? 'local_coop_monthly'),
+    monthlyCents: Number(row.monthly_cents ?? 0),
+    currency: String(row.currency ?? 'usd'),
+    waiveServiceFee: Number(row.waive_service_fee) === 1,
+    waivePriorityFee: Number(row.waive_priority_fee) === 1,
+    currentPeriodEnd: end.toISOString(),
+  }
+}
+
+/** The Stripe calls the pass makes, injectable so the rules can be tested without the network. */
+export interface MembershipStripe {
+  createCheckout: (params: Stripe.Checkout.SessionCreateParams, idempotencyKey: string) => Promise<Stripe.Checkout.Session>
+  retrieveCheckout: (id: string) => Promise<Stripe.Checkout.Session>
+  retrieveSubscription: (id: string) => Promise<Stripe.Subscription>
+  cancelAtPeriodEnd: (id: string) => Promise<Stripe.Subscription>
+}
+
+export async function stripeMembershipProvider(): Promise<MembershipStripe> {
+  const { stripe, stacksIdempotencyKey } = await import('@stacksjs/payments')
+  return {
+    createCheckout: (params, key) => stripe.checkout.sessions.create(params, { idempotencyKey: stacksIdempotencyKey('tipami.membership.checkout', key) }),
+    retrieveCheckout: id => stripe.checkout.sessions.retrieve(id),
+    retrieveSubscription: id => stripe.subscriptions.retrieve(id),
+    cancelAtPeriodEnd: id => stripe.subscriptions.update(id, { cancel_at_period_end: true }),
+  }
+}
+
+type PassResult =
+  | { ok: true, pass: MembershipPassView }
+  | { ok: true, checkoutUrl: string }
+  | { ok: false, status: 402 | 409 | 422 | 502 | 503, reason: string }
+
+function failure(status: 402 | 409 | 422 | 502 | 503, key: string): { ok: false, status: 402 | 409 | 422 | 502 | 503, reason: string } {
+  return { ok: false, status, reason: t(`membership_pass.${key}`) }
+}
+
+async function passPlan(currency: string) {
+  const cfg = await getMarketplaceConfig()
+  const normalized = currency.toLowerCase() === 'eur' ? 'eur' : 'usd'
+  return {
+    currency: normalized,
+    planCode: cfg.membershipPass.planCode || 'local_coop_monthly',
+    monthlyCents: Number(cfg.membershipPass.monthlyCents[normalized] ?? (normalized === 'eur' ? 699 : 799)),
+  }
+}
+
+/**
+ * Start (or resume) buying a pass. Returns the pass when the account already
+ * has one, a Stripe Checkout URL to pay at otherwise, or the demo pass when
+ * the deployment explicitly gives those away.
+ */
+export async function activateMembershipPass(
+  userId: number,
+  input: { currency?: string, returnPath?: string, locale?: string },
+  stripe?: MembershipStripe,
+  now = Date.now(),
+): Promise<PassResult> {
+  const current = await activePass(userId, now)
+  if (current)
+    return { ok: true, pass: current }
+
+  const billing = membershipPassBilling()
+  if (!billing)
+    return failure(503, 'unavailable')
+
+  const plan = await passPlan(String(input.currency ?? 'usd'))
+  if (billing === 'demo')
+    return await grantDemoPass(userId, plan, now)
+
+  if (!Number.isSafeInteger(plan.monthlyCents) || plan.monthlyCents < 50)
+    return failure(503, 'unavailable')
+
+  const provider = stripe ?? await stripeMembershipProvider()
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const row = await reserveCheckout(userId, plan, now)
+      const reference = String(row.uuid)
+      const session = row.stripe_checkout_id
+        ? await provider.retrieveCheckout(String(row.stripe_checkout_id))
+        : await provider.createCheckout(checkoutParams(reference, userId, plan, row, input, now), reference)
+
+      if (!isExpectedStripeMode(session) || session.mode !== 'subscription' || session.client_reference_id !== reference)
+        break
+      if (session.status === 'complete')
+        return await confirmMembershipCheckout(userId, session.id, provider, now)
+      if (session.status === 'expired' || session.status !== 'open' || !session.url) {
+        await db.updateTable('membership_passes').set({ status: 'expired', updated_at: sqlNow(now) } as never)
+          .where('id', '=', Number(row.id)).where('status', '=', 'pending').execute()
+        continue
+      }
+      await db.updateTable('membership_passes').set({ stripe_checkout_id: session.id } as never)
+        .where('id', '=', Number(row.id)).where('status', '=', 'pending').execute()
+      return { ok: true, checkoutUrl: session.url }
+    }
+  }
+  catch (error) {
+    log.error('Co-op Pass checkout could not be started', { userId, error })
+    return failure(502, 'checkout_failed')
+  }
+  return failure(409, 'checkout_failed')
+}
+
+async function reserveCheckout(userId: number, plan: { currency: string, planCode: string, monthlyCents: number }, now: number): Promise<PassRow> {
+  return await db.transaction(async () => {
+    const pending = await db.selectFrom('membership_passes').selectAll()
+      .where('user_id', '=', userId).where('status', '=', 'pending')
+      .orderBy('id', 'desc').executeTakeFirst() as PassRow | undefined
+    if (pending && pending.currency === plan.currency && Number(pending.monthly_cents) === plan.monthlyCents
+      && (pending.stripe_checkout_id || Number(parseSqlDateTime(pending.created_at)?.valueOf() ?? 0) > now - CHECKOUT_LIFETIME_SECONDS * 1000))
+      return pending
+    if (pending) {
+      await db.updateTable('membership_passes').set({ status: 'expired', updated_at: sqlNow(now) } as never)
+        .where('id', '=', Number(pending.id)).execute()
+    }
+    const customer = await db.selectFrom('membership_passes').select(['stripe_customer_id'])
+      .where('user_id', '=', userId).where('stripe_customer_id', 'is not', null)
+      .orderBy('id', 'desc').executeTakeFirst() as { stripe_customer_id: string | null } | undefined
+    return await db.insertInto('membership_passes').values({
+      uuid: crypto.randomUUID(),
+      user_id: userId,
+      status: 'pending',
+      plan_code: plan.planCode,
+      currency: plan.currency,
+      monthly_cents: plan.monthlyCents,
+      waive_service_fee: 1,
+      waive_priority_fee: 1,
+      stripe_customer_id: customer?.stripe_customer_id ?? null,
+      created_at: sqlNow(now),
+      updated_at: sqlNow(now),
+    } as never).returningAll().executeTakeFirstOrThrow() as PassRow
+  }, sqliteWriteOptions())
+}
+
+function checkoutParams(
+  reference: string,
+  userId: number,
+  plan: { currency: string, monthlyCents: number },
+  row: PassRow,
+  input: { returnPath?: string, locale?: string },
+  now: number,
+): Stripe.Checkout.SessionCreateParams {
+  const baseUrl = String(config.app.url)
+  const origin = new URL(/^https?:\/\//.test(baseUrl) ? baseUrl : `https://${baseUrl}`).origin
+  const back = safeReturnPath(input.returnPath, input.locale)
+  const join = back.includes('?') ? '&' : '?'
+  const metadata = { tipamiMembershipPass: reference, tipamiUser: String(userId) }
+  return {
+    mode: 'subscription',
+    client_reference_id: reference,
+    metadata,
+    subscription_data: { metadata },
+    ...(row.stripe_customer_id ? { customer: String(row.stripe_customer_id) } : {}),
+    expires_at: Math.floor(now / 1000) + CHECKOUT_LIFETIME_SECONDS,
+    success_url: `${origin}${back}${join}membership={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}${back}`,
+    line_items: [{
+      quantity: 1,
+      price_data: {
+        product_data: { name: 'Tipami Co-op Pass' },
+        currency: plan.currency,
+        unit_amount: plan.monthlyCents,
+        recurring: { interval: 'month', interval_count: 1 },
+      },
+    }],
+  }
+}
+
+/** A same-site path to come back to after Stripe, never another origin. */
+function safeReturnPath(path: string | undefined, locale: string | undefined): string {
+  const value = String(path ?? '')
+  if (/^\/(?!\/)[\w\-./~%]{0,200}$/.test(value) && !value.includes('..'))
+    return value
+  return locale === 'de' || locale === 'nl' ? `/${locale}/account` : '/account'
+}
+
+/** Switch the pass on after the buyer returns from a Checkout Session Tipami opened for them. */
+export async function confirmMembershipCheckout(
+  userId: number,
+  checkoutSessionId: string,
+  stripe?: MembershipStripe,
+  now = Date.now(),
+): Promise<PassResult> {
+  if (!isStripeCheckoutSessionId(checkoutSessionId))
+    return failure(422, 'not_confirmed')
+  const row = await db.selectFrom('membership_passes').selectAll()
+    .where('user_id', '=', userId).where('stripe_checkout_id', '=', checkoutSessionId)
+    .executeTakeFirst() as PassRow | undefined
+  if (!row)
+    return failure(422, 'not_confirmed')
+
+  const provider = stripe ?? await stripeMembershipProvider()
+  try {
+    const session = await provider.retrieveCheckout(checkoutSessionId)
+    const subscriptionId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id
+    if (!isExpectedStripeMode(session) || session.mode !== 'subscription' || session.client_reference_id !== String(row.uuid)
+      || session.status !== 'complete' || session.payment_status !== 'paid' || !subscriptionId)
+      return failure(402, 'not_confirmed')
+    const synced = await syncMembershipSubscription(await provider.retrieveSubscription(subscriptionId), now)
+    if (synced !== 'active')
+      return synced === 'conflict' ? failure(409, 'subscription_taken') : failure(402, 'not_confirmed')
+  }
+  catch (error) {
+    log.error('Co-op Pass checkout could not be confirmed', { userId, checkoutSessionId, error })
+    return failure(502, 'not_confirmed')
+  }
+
+  const pass = await activePass(userId, now)
+  return pass ? { ok: true, pass } : failure(402, 'not_confirmed')
+}
+
+/**
+ * Bring a pass in line with its Stripe subscription. Called on the buyer's
+ * return and from the signed subscription webhook with a freshly retrieved
+ * subscription, so events arriving out of order cannot roll a pass back.
+ */
+export async function syncMembershipSubscription(
+  subscription: Stripe.Subscription,
+  now = Date.now(),
+): Promise<'active' | 'inactive' | 'ignored' | 'conflict'> {
+  const reference = subscription.metadata?.tipamiMembershipPass
+  if (!reference || !isExpectedStripeMode(subscription) || !/^sub_[A-Za-z0-9_]+$/.test(subscription.id))
+    return 'ignored'
+  const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer?.id
+  if (!customerId)
+    return 'ignored'
+
+  return await db.transaction(async () => {
+    const row = await db.selectFrom('membership_passes').selectAll()
+      .where('uuid', '=', reference).executeTakeFirst() as PassRow | undefined
+    if (!row || String(subscription.metadata?.tipamiUser ?? '') !== String(row.user_id))
+      return 'ignored'
+    // The subscription and the Stripe customer are bound to the first pass
+    // that sees them and never move to another account.
+    if ((row.stripe_subscription_id && row.stripe_subscription_id !== subscription.id)
+      || (row.stripe_customer_id && row.stripe_customer_id !== customerId))
+      return 'conflict'
+    const claimed = await db.selectFrom('membership_passes').select('id')
+      .where('stripe_subscription_id', '=', subscription.id).where('id', '!=', Number(row.id)).executeTakeFirst()
+    const foreignCustomer = await db.selectFrom('membership_passes').select('id')
+      .where('stripe_customer_id', '=', customerId).where('user_id', '!=', Number(row.user_id)).executeTakeFirst()
+    if (claimed || foreignCustomer)
+      return 'conflict'
+
+    const periodEnd = subscriptionPeriodEnd(subscription)
+    const live = (subscription.status === 'active' || subscription.status === 'trialing') && periodEnd != null && periodEnd > now
+    const status = live
+      ? 'active'
+      : subscription.status === 'canceled' || subscription.status === 'incomplete_expired' ? 'cancelled' : 'suspended'
+
+    await db.updateTable('membership_passes').set({
+      status,
+      stripe_subscription_id: subscription.id,
+      stripe_customer_id: customerId,
+      ...(periodEnd != null ? { current_period_end: new Date(periodEnd).toISOString() } : {}),
+      updated_at: sqlNow(now),
+    } as never).where('id', '=', Number(row.id)).execute()
+
+    if (live) {
+      // One account, one current pass: an older one this replaces stops counting.
+      await db.updateTable('membership_passes').set({ status: 'cancelled', updated_at: sqlNow(now) } as never)
+        .where('user_id', '=', Number(row.user_id)).where('id', '!=', Number(row.id))
+        .where('status', 'in', ['active', 'pending']).execute()
+    }
+    return live ? 'active' : 'inactive'
+  }, sqliteWriteOptions())
+}
+
+/** The end of the period the subscription has been paid for, from its items (where Stripe keeps it). */
+function subscriptionPeriodEnd(subscription: Stripe.Subscription): number | null {
+  const ends = (subscription.items?.data ?? []).map(item => Number(item.current_period_end)).filter(end => Number.isFinite(end) && end > 0)
+  return ends.length ? Math.min(...ends) * 1000 : null
+}
+
+async function grantDemoPass(userId: number, plan: { currency: string, planCode: string, monthlyCents: number }, now: number): Promise<PassResult> {
+  const periodEnd = new Date(now + DEMO_PASS_DAYS * 86_400_000)
+  await db.transaction(async () => {
+    if (await activePass(userId, now))
+      return
+    await db.insertInto('membership_passes').values({
+      uuid: crypto.randomUUID(),
+      user_id: userId,
+      status: 'active',
+      plan_code: plan.planCode,
+      currency: plan.currency,
+      monthly_cents: plan.monthlyCents,
+      waive_service_fee: 1,
+      waive_priority_fee: 1,
+      current_period_end: periodEnd.toISOString(),
+      created_at: sqlNow(now),
+      updated_at: sqlNow(now),
+    } as never).execute()
+  }, sqliteWriteOptions())
+  const pass = await activePass(userId, now)
+  return pass ? { ok: true, pass } : failure(503, 'unavailable')
+}
+
+/**
+ * Stop the pass. A paid pass is cancelled at Stripe at the end of the period
+ * already paid for, and keeps its benefits until then; the subscription
+ * webhook ends it. A demo pass ends at once.
+ */
+export async function cancelMembershipPass(
+  userId: number,
+  stripe?: MembershipStripe,
+  now = Date.now(),
+): Promise<{ ok: true, endsAt: string | null } | { ok: false, status: 502, reason: string }> {
+  const rows = await db.selectFrom('membership_passes').selectAll()
+    .where('user_id', '=', userId).where('status', 'in', ['active', 'pending', 'suspended'])
+    .execute() as PassRow[]
+  let endsAt: string | null = null
+  for (const row of rows) {
+    const subscriptionId = row.stripe_subscription_id ? String(row.stripe_subscription_id) : ''
+    if (subscriptionId && String(row.status) !== 'pending') {
+      try {
+        const provider = stripe ?? await stripeMembershipProvider()
+        const updated = await provider.cancelAtPeriodEnd(subscriptionId)
+        await syncMembershipSubscription(updated, now)
+        endsAt = passView({ ...row, status: 'active' }, now)?.currentPeriodEnd ?? endsAt
+      }
+      catch (error) {
+        log.error('Co-op Pass subscription could not be cancelled at Stripe', { userId, subscriptionId, error })
+        return { ok: false, status: 502, reason: t('membership_pass.cancel_failed') }
+      }
+      continue
+    }
+    await db.updateTable('membership_passes').set({ status: 'cancelled', updated_at: sqlNow(now) } as never)
+      .where('id', '=', Number(row.id)).execute()
+  }
+  return { ok: true, endsAt }
+}
+
+function sqlNow(now: number): string {
+  return new Date(now).toISOString()
+}

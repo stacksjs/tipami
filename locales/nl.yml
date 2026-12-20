@@ -3287,6 +3287,8 @@ order_flow:
   pass_demo_title: Demo Co-op Pass
   pass_demo_terms: Deze demopas is 30 dagen gratis en stopt automatisch.
   pass_demo_benefits: "Bij bestellingen vanaf {min} die in aanmerking komen, vervallen de basisbezorgkosten. Er kunnen nog wel afstandskosten gelden."
+  pass_title: Co-op Pass
+  pass_terms: "{price} per maand, betaald via Stripe. Altijd opzegbaar."
   pass_activation_failed: De Co-op Pass kon niet worden geactiveerd. Probeer het opnieuw.
   pass_switch_cta: Wisselen
   pass_join_cta: Lid worden
@@ -3495,3 +3497,11 @@ merchant_growth:
   waitlist_enabled: Live wachtlijst ingeschakeld.
   waitlist_paused: Wachtlijst gepauzeerd.
   action_error: Kon wijzigingen niet opslaan. Probeer het opnieuw.
+
+membership_pass:
+  unavailable: De Co-op Pass is nu niet beschikbaar.
+  disabled: De Co-op Pass staat nu uit.
+  checkout_failed: De betaling voor de Co-op Pass kon niet starten. Probeer het opnieuw.
+  not_confirmed: Stripe heeft de betaling voor de Co-op Pass nog niet bevestigd.
+  subscription_taken: Dat abonnement hoort bij een ander account.
+  cancel_failed: De Co-op Pass kon niet worden opgezegd. Probeer het opnieuw.

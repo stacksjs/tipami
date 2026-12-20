@@ -1,6 +1,6 @@
 import { reserveOrderWalletCredit } from '../../app/Actions/Loyalty/wallet-credit'
 import { describe, expect, test } from 'bun:test'
-import { activateMembershipPass, activeMembershipBenefits, buyerLoyaltyOverview, cancelMembershipPass, configureLoyaltyProgram, getOrCreateReferralCode, recordLoyaltyStamp, redeemLoyaltyCard, redeemReferralCode, referralOverview, walletCreditBalance } from '../../app/Actions/Loyalty/rewards'
+import { buyerLoyaltyOverview, configureLoyaltyProgram, getOrCreateReferralCode, recordLoyaltyStamp, redeemLoyaltyCard, redeemReferralCode, referralOverview, walletCreditBalance } from '../../app/Actions/Loyalty/rewards'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
 import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout } from '../../app/Actions/Order/group-split'
 import { advanceOrder } from '../../app/Actions/Merchant/board'
@@ -163,49 +163,6 @@ describe('loyalty punch cards, store credits, Co-op Membership Pass, referrals, 
     }])
     expect(await reserveOrderWalletCredit(orderId!, { visitorToken: visitor, userId: null }, 450)).toBe(450)
     expect(await walletCreditBalance([customerId!], 'usd', bizId!)).toBe(150)
-  })
-
-  test('activates Local Co-op Membership Pass to waive platform fees without touching merchant share', async () => {
-    const [userId] = database.seed('users', [{
-      uuid: crypto.randomUUID(),
-      name: 'Co-op Member',
-      email: 'coop@demo.tipami.invalid',
-      password: 'hash',
-    }])
-
-    const activated = await activateMembershipPass(userId!, 'usd')
-    expect(activated.ok).toBe(true)
-    expect(activated.pass.monthlyCents).toBe(799)
-
-    const benefits = await activeMembershipBenefits(userId!, { serviceFeeCents: 199, priorityFeeCents: 299 })
-    expect(benefits.active).toBe(true)
-    expect(benefits.totalSavedCents).toBe(498)
-
-    await cancelMembershipPass(userId!)
-    const afterCancel = await activeMembershipBenefits(userId!, { serviceFeeCents: 199, priorityFeeCents: 299 })
-    expect(afterCancel.active).toBe(false)
-  })
-
-  test('keeps an active demo pass on retry and allows a new period after expiry', async () => {
-    const [userId] = database.seed('users', [{
-      uuid: crypto.randomUUID(),
-      name: 'Co-op Member',
-      email: 'coop-retry@demo.tipami.invalid',
-      password: 'hash',
-    }])
-    const buyer = { visitorToken: 'coopretryvisitortoken', userId: userId! }
-    const first = await activateMembershipPass(userId!, 'usd')
-    const retry = await activateMembershipPass(userId!, 'eur')
-    expect(retry.pass).toEqual(first.pass)
-    expect((await buyerLoyaltyOverview(buyer, 'eur')).membership).toEqual(first.pass)
-
-    database.connection().query('UPDATE membership_passes SET current_period_end = ? WHERE user_id = ?')
-      .run('2020-01-01T00:00:00.000Z', userId!)
-    expect((await buyerLoyaltyOverview(buyer, 'eur')).membership).toBeNull()
-
-    const restarted = await activateMembershipPass(userId!, 'eur')
-    expect(restarted.pass.currency).toBe('eur')
-    expect((await buyerLoyaltyOverview(buyer, 'eur')).membership).toEqual(restarted.pass)
   })
 
   test('reads referral balances without writing and issues a separate code per currency', async () => {
