@@ -702,12 +702,13 @@ defineClientPayload({ operationLabels, showListingConnect })
         <article :for="group in groupPayments()" :key="group.groupId" :data-group-payment="group.groupId" x-cloak class="flex flex-wrap gap-3 items-start justify-between py-4">
           <div class="min-w-0">
             <h4 class="break-words font-medium text-gray-900 dark:text-white">{{ group.businessName }} · {{ t('marketplace.groups_number') }} #{{ group.groupId }}</h4>
-            <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.groups_deadline') }} <time :datetime="group.placeBy">{{ issueTime(group.placeBy) }}</time></p>
+            <p class="mt-1 text-gray-700 text-sm dark:text-gray-300">{{ t('marketplace.groups_deadline') }} <time :datetime="group.placeBy">{{ groupDeadline(group) }}</time></p>
             <p :if="group.state === 'waiting'" class="mt-1 text-sm">{{ t('marketplace.groups_waiting') }}</p>
             <p :if="group.state === 'ready'" class="mt-1 text-sm">{{ t('marketplace.groups_ready') }}</p>
             <p :if="group.state === 'expired' || group.state === 'cancelled'" class="mt-1 font-medium text-amber-900 text-sm dark:text-amber-200">{{ t('marketplace.groups_checking') }}</p>
           </div>
           <div class="tabular-nums text-sm">
+            <p :if="group.state === 'waiting' || group.state === 'ready'" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.groups_shares_paid') }} {{ group.paidShares }} / {{ group.totalShares }}</p>
             <p :if="group.paidCents > 0" class="font-semibold text-gray-900 dark:text-white">{{ t('marketplace.groups_paid') }} {{ amount(group.paidCents, group.currency) }}</p>
             <p :if="group.pendingCards > 0" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.groups_pending') }} {{ group.pendingCards }}</p>
           </div>
@@ -1506,6 +1507,17 @@ const relativeTime = new Intl.RelativeTimeFormat(labels.numberLocale)
 let requestNumber = 0
 let queueRequest: AbortController | undefined
 let loadedListingFilters = ''
+
+function groupDeadline(group: GroupPayment) {
+  const date = new Date(group.placeBy)
+  if (Number.isNaN(date.getTime()))
+    return ''
+  return new Intl.DateTimeFormat(labels.numberLocale, {
+    timeZone: group.timeZone || 'UTC',
+    year: 'numeric', month: 'short', day: 'numeric',
+    hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
+  }).format(date)
+}
 
 function issueTime(value: string | null | undefined) {
   const date = new Date(value ?? '')

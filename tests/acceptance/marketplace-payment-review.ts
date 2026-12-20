@@ -207,10 +207,11 @@ try {
               return response;
             });
           }
-          const shared = { businessName: 'Fixture Bistro', placeBy: '2026-12-18T12:37:46.000Z', currency: 'eur' };
+          const shared = { businessName: 'Fixture Bistro', totalShares: 2, timeZone: 'Europe/Berlin', placeBy: '2026-12-18T12:37:46.000Z', currency: 'eur' };
           return Promise.resolve(Response.json({ data: [
-            { ...shared, groupId: 12, state: 'ready', paidCents: 2577, pendingCards: 0 },
-            { ...shared, groupId: 13, state: 'cancelled', paidCents: 0, pendingCards: 1 },
+            { ...shared, groupId: 12, paidShares: 2, state: 'ready', paidCents: 2577, pendingCards: 0 },
+            { ...shared, groupId: 13, paidShares: 0, state: 'cancelled', paidCents: 0, pendingCards: 1 },
+            { ...shared, groupId: 14, paidShares: 1, state: 'waiting', paidCents: 859, pendingCards: 0 },
           ] }));
         }
         if (['/api/admin/cancellation-payments/321/retry', '/api/admin/cancellation-payments/322/retry'].includes(url.pathname)) {
@@ -302,6 +303,11 @@ try {
       && pending?.innerText.includes('Unconfirmed cards 1') && pending.innerText.includes('Group closed')
       && !pending.innerText.includes('Paid') && paid.getBoundingClientRect().right <= innerWidth;
   })()`), 10_000, { label: 'Narrow Payment Review distinguishes paid groups from unsettled cards' })
+  const partial = '[data-group-payment="14"]'
+  assert.ok(await hasText(partial, 'Shares paid: 1 / 2'))
+  assert.ok(await hasText(partial + ' time', 'GMT+1'))
+  assert.ok(await hasText(partial + ' time', '1:37'))
+  assert.ok(await cdp.evaluate(`document.querySelector('${partial}').scrollWidth <= innerWidth`))
   assert.equal(await cdp.evaluate('window.paymentReviewFixture.calls'), 1, 'Group retry preserves the order lookup')
   const walletReads = await cdp.evaluate<number>('window.paymentReviewFixture.walletReads')
   const retryFits = await waitFor(() => cdp.evaluate(`(() => {
@@ -497,6 +503,9 @@ try {
     await verifyQueueSearch(locale === 'de' ? 'Kurierabdeckung' : locale === 'nl' ? 'Koeriersdekking' : 'Courier coverage')
     await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=paymentReview&locale=${locale}` })
     await waitFor(() => hasText('#marketplace-group-payments', locale === 'de' ? 'Gruppenzahlungen vor der Bestellung' : locale === 'nl' ? 'Groepsbetalingen vóór het bestellen' : 'Group payments before placement'), 10_000)
+    await click(cdp, `${groups} button`)
+    const sharesLabel = locale === 'de' ? 'Bezahlte Anteile' : locale === 'nl' ? 'Betaalde delen' : 'Shares paid'
+    await waitFor(() => hasText(partial, sharesLabel + ': 1 / 2'), 10_000)
   }
   assert.deepEqual(recordSearches, [], 'Operator navigation does not query admin-only records')
   console.log('Marketplace sidebar labels match the operator’s English, German, or Dutch locale.')

@@ -1242,6 +1242,7 @@ marketplace:
   groups_waiting: "Waiting for the remaining payments."
   groups_ready: "All shares paid. Waiting for the host to place the order."
   groups_checking: "Group closed. Automatic card checks and refunds are pending."
+  groups_shares_paid: "Shares paid:"
   groups_paid: "Paid"
   groups_pending: "Unconfirmed cards"
   payment_review_title: "Payment review"

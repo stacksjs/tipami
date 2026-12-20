@@ -1241,6 +1241,7 @@ marketplace:
   groups_waiting: "Wachten op de overige betalingen."
   groups_ready: "Iedereen heeft betaald. De organisator moet de bestelling nog plaatsen."
   groups_checking: "Groep gesloten. Automatische kaartcontroles en terugbetalingen zijn nog in behandeling."
+  groups_shares_paid: "Betaalde delen:"
   groups_paid: "Betaald"
   groups_pending: "Onbevestigde kaarten"
   payment_review_title: "Betalingscontrole"

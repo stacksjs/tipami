@@ -154,6 +154,9 @@ export async function unplacedGroupPayments() {
   return await db.unsafe(`
     SELECT g.id AS groupId, b.name AS businessName, s.currency,
       json_extract(c.checkout, '$.placeBy') AS placeBy,
+      json_extract(c.checkout, '$.timeZone') AS timeZone,
+      COUNT(*) AS totalShares,
+      COUNT(*) FILTER (WHERE s.status = 'paid') AS paidShares,
       SUM(CASE WHEN s.status = 'paid' THEN s.amount_cents ELSE 0 END) AS paidCents,
       COUNT(*) FILTER (WHERE s.status = 'pending' AND s.stripe_payment_intent_id IS NOT NULL) AS pendingCards,
       CASE WHEN g.status = 'cancelled' THEN 'cancelled'
@@ -167,6 +170,9 @@ export async function unplacedGroupPayments() {
     businessName: string
     currency: string
     placeBy: string
+    timeZone: string | null
+    totalShares: number
+    paidShares: number
     paidCents: number
     pendingCards: number
     state: 'cancelled' | 'expired' | 'ready' | 'waiting'

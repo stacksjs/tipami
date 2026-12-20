@@ -1241,6 +1241,7 @@ marketplace:
   groups_waiting: "Weitere Zahlungen stehen aus."
   groups_ready: "Alle Anteile bezahlt. Die Bestellung muss noch aufgegeben werden."
   groups_checking: "Gruppe geschlossen. Automatische Kartenprüfungen und Erstattungen stehen aus."
+  groups_shares_paid: "Bezahlte Anteile:"
   groups_paid: "Bezahlt"
   groups_pending: "Unbestätigte Karten"
   payment_review_title: "Zahlungsprüfung"
