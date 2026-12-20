@@ -2296,7 +2296,10 @@ route.get('/admin/marketplace-overview', async (request: any) => {
     || !can(viewer, 'shares.review_holds') || !can(viewer, 'claims.read') || !can(viewer, 'listings.curate'))
     return refuse(viewer)
 
-  return Response.json({ data: await marketplaceOverview() }, { headers: { 'Cache-Control': 'private, no-store' } })
+  // The public demo operator's badges count what its queues show: the demo's own rows.
+  const businesses = await demoBusinessIds(viewer)
+  const overview = await marketplaceOverview(businesses ? { businesses, claimant: isReservedAddress } : null)
+  return Response.json({ data: overview }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
 /**

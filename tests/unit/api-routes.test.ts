@@ -3898,6 +3898,8 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post(`/claims/${real.body.data.claimId}/rejected`, {}, demo)).status).toBe(403)
     assertDatabaseHas('claims', { id: real.body.data.claimId, status: 'pending' })
     expect((await get('/claims', demo)).body.data.map((claim: { id: number }) => claim.id)).toEqual([demoClaim.body.data.claimId])
+    expect((await get('/admin/marketplace-overview', demo)).body.data.claims).toBe(1)
+    expect((await get('/admin/marketplace-overview', admin)).body.data.claims).toBe(2)
 
     expect((await post(`/claims/${demoClaim.body.data.claimId}/rejected`, {}, demo)).status).toBe(200)
     expect((await post(`/claims/${real.body.data.claimId}/rejected`, {}, admin)).status).toBe(200)
@@ -3960,6 +3962,8 @@ describe('what a signed-in stranger still may not do', () => {
     expect(ids((await get('/admin/issues', demo.headers)).body)).toEqual([demoIssue, demoRecheck].sort())
     expect(ids((await get(`/admin/issues?orderId=${kitchens.real.orderId}`, demo.headers)).body)).toEqual([])
     expect(ids((await get('/admin/issues', admin)).body)).toEqual([realIssue, demoIssue, realRecheck, demoRecheck].sort())
+    expect((await get('/admin/marketplace-overview', demo.headers)).body.data.orderSupport).toBe(2)
+    expect((await get('/admin/marketplace-overview', admin)).body.data.orderSupport).toBe(4)
 
     expect(await get(`/admin/issues/${realIssue}/settlement`, demo.headers)).toMatchObject({ status: 403, body: { code: 'demo_scope' } })
     expect((await get(`/admin/issues/${demoIssue}/settlement`, demo.headers)).status).toBe(404)
@@ -4013,6 +4017,8 @@ describe('what a signed-in stranger still may not do', () => {
       }
     }
     expect(await issues(demo.headers)).toEqual({ stops: [deliveries.demo.stopId], handovers: [deliveries.demo.handoverOrderId] })
+    expect((await get('/admin/marketplace-overview', demo.headers)).body.data.deliveryIssues).toBe(2)
+    expect((await get('/admin/marketplace-overview', admin)).body.data.deliveryIssues).toBe(4)
     expect(await issues(admin)).toEqual({
       stops: [deliveries.real.stopId, deliveries.demo.stopId].sort(),
       handovers: [deliveries.real.handoverOrderId, deliveries.demo.handoverOrderId].sort(),
@@ -4092,6 +4098,8 @@ describe('what a signed-in stranger still may not do', () => {
     expect(await ids('/admin/review-flags', admin)).toEqual([flags.real, flags.demo].sort())
     expect(await ids('/admin/review-holds', demo.headers)).toEqual([held.demo])
     expect(await ids('/admin/review-holds', admin)).toEqual([held.real, held.demo].sort())
+    expect((await get('/admin/marketplace-overview', demo.headers)).body.data.reviewFlags).toBe(2)
+    expect((await get('/admin/marketplace-overview', admin)).body.data.reviewFlags).toBe(4)
 
     expect(await post(`/admin/review-flags/${flags.real}/decide`, { decision: 'dismiss' }, demo.headers)).toMatchObject(refused)
     assertDatabaseHas('review_flags', { id: flags.real, status: 'pending' })
@@ -4147,6 +4155,9 @@ describe('what a signed-in stranger still may not do', () => {
     }
     const refused = { status: 403, body: { code: 'demo_scope' } }
     const field = (path: string, key: string, headers: Record<string, string>) => get(path, headers).then(({ body }) => body.data.map((row: Record<string, number>) => row[key]).sort())
+    const counts = { paymentReview: 1, groups: 1, destination: 1, wallet: 1, dineIn: 1 }
+    expect((await get('/admin/marketplace-overview', demo.headers)).body.data).toMatchObject(counts)
+    expect((await get('/admin/marketplace-overview', admin)).body.data).toMatchObject(Object.fromEntries(Object.keys(counts).map(key => [key, 2])))
 
     // Each queue: the demo's own row for the demo operator, every row for an administrator.
     for (const [path, key, ids] of [

@@ -10,22 +10,41 @@ import { pendingDestinationRows } from '../Payment/destination-settlement'
 import { pendingWalletTransferRows } from '../Payment/wallet-transfer'
 import { heldReviewRows, pendingFlagRows } from '../Review/moderation'
 
+/**
+ * Narrows every count to some businesses' rows, and the claims to some
+ * claimants: the public demo operator's scope (see Account/demo-scope.ts),
+ * so its badges count what its queues show.
+ */
+export interface OverviewScope {
+  businesses: ReadonlySet<number>
+  claimant: (email: string) => boolean
+}
+
 // Count the same rows as the work queues without loading buyer details,
 // review text, or the recent and historical refund records.
-export async function marketplaceOverview() {
+export async function marketplaceOverview(scope: OverviewScope | null = null) {
+  // Ids read from the database, inlined as integers so each fragment can carry its own copy.
+  const ids = scope ? [...scope.businesses].filter(id => Number.isSafeInteger(id) && id > 0) : []
+  const only = (column: string) => scope ? ` AND ${column} IN (${ids.join(', ') || 'NULL'})` : ''
+  const scopedIssues = scope ? ` AND order_id IN (SELECT id FROM orders WHERE business_id IN (${ids.join(', ') || 'NULL'}))` : ''
   const [counts] = await db.unsafe(`
     SELECT
-      (SELECT COUNT(*) ${openDeliveryRows}) + (SELECT COUNT(*) ${lockedHandoverRows}) AS deliveryIssues,
-      (SELECT COUNT(*) FROM order_issues WHERE ${supportNeedsAttention}) AS orderSupport,
-      (SELECT COUNT(*) ${openCancellationPaymentRows}) AS paymentReview,
-      (SELECT COUNT(*) FROM (SELECT 1 ${unplacedGroupPaymentRows})) AS groups,
-      (SELECT COUNT(*) ${pendingDestinationRows}) AS destination,
-      (SELECT COUNT(*) FROM order_issues WHERE ${supportProcessing}) AS processing,
+      (SELECT COUNT(*) ${openDeliveryRows}${only('businesses.id')}) + (SELECT COUNT(*) ${lockedHandoverRows}${only('businesses.id')}) AS deliveryIssues,
+      (SELECT COUNT(*) FROM order_issues WHERE (${supportNeedsAttention})${scopedIssues}) AS orderSupport,
+      (SELECT COUNT(*) ${openCancellationPaymentRows}${only('orders.business_id')}) AS paymentReview,
+      (SELECT COUNT(*) FROM (SELECT g.business_id AS business ${unplacedGroupPaymentRows}) WHERE 1 = 1${only('business')}) AS groups,
+      (SELECT COUNT(*) ${pendingDestinationRows}${only('o.business_id')}) AS destination,
+      (SELECT COUNT(*) FROM order_issues WHERE (${supportProcessing})${scopedIssues}) AS processing,
       (SELECT COUNT(*) FROM claims WHERE status = 'pending') AS claims,
-      (SELECT COUNT(*) ${pendingFlagRows}) + (SELECT COUNT(*) ${heldReviewRows}) AS reviewFlags
+      (SELECT COUNT(*) ${pendingFlagRows}${only('b.id')}) + (SELECT COUNT(*) ${heldReviewRows}${only('b.id')}) AS reviewFlags
   `).execute() as Array<{ deliveryIssues: number, orderSupport: number, paymentReview: number, groups: number, destination: number, processing: number, claims: number, reviewFlags: number }>
-  const wallet = await pendingWalletTransferRows().count()
-  const dineIn = await marketplaceDineRefundRows().count()
-  const holds = await marketplacePackingHolds()
-  return { ...counts, wallet, dineIn, farmBoxHolds: holds.reduce((sum, hold) => sum + hold.count, 0) }
+  // A claim belongs to its claimant, not a business, so the scope decides it by address.
+  const claims = scope
+    ? (await db.selectFrom('claims').where('status', '=', 'pending').select(['claimant_email']).execute() as Array<{ claimant_email: string }>)
+        .filter(claim => scope.claimant(claim.claimant_email)).length
+    : Number(counts?.claims ?? 0)
+  const wallet = scope && !ids.length ? 0 : await (scope ? pendingWalletTransferRows().where('orders.business_id', 'in', ids) : pendingWalletTransferRows()).count()
+  const dineIn = scope && !ids.length ? 0 : await (scope ? marketplaceDineRefundRows().where('businesses.id', 'in', ids) : marketplaceDineRefundRows()).count()
+  const holds = await marketplacePackingHolds(new Date(), scope?.businesses ?? null)
+  return { ...counts, claims, wallet, dineIn, farmBoxHolds: holds.reduce((sum, hold) => sum + hold.count, 0) }
 }
