@@ -145,8 +145,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
       - uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
@@ -175,7 +175,7 @@ jobs:
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
           tar -czf "$RUNNER_TEMP/tipami-ios-acceptance-app.tar.gz" \
             -C "$RUNNER_TEMP/tipami-ios/Build/Products/Debug-iphonesimulator" Tipami.app
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tipami-ios-acceptance-app
           path: ${{ runner.temp }}/tipami-ios-acceptance-app.tar.gz
@@ -221,8 +221,8 @@ jobs:
             locale: nl
             artifacts: tipami-ios-courier-nl-acceptance
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
       - uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
@@ -231,7 +231,7 @@ jobs:
           install: 'false'
       - run: bun install --frozen-lockfile
       - run: ./buddy setup:ios
-      - uses: actions/download-artifact@v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: tipami-ios-acceptance-app
           path: ${{ runner.temp }}
@@ -277,7 +277,7 @@ jobs:
             "$DB_DATABASE_PATH" "$logs"
       - name: Upload iOS acceptance evidence
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifacts }}
           path: |
@@ -307,11 +307,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -322,7 +322,7 @@ jobs:
           gradle-version: '8.11.1'
           # Reuse downloaded dependencies across runners while compiling each APK.
           gradle-home-cache-includes: caches/modules-2
-      - uses: android-actions/setup-android@v4.0.4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: platform-tools
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
@@ -339,7 +339,7 @@ jobs:
             printf 'ANDROID_GOOGLE_SERVICES_FILE=%s\n' "$config_file" >> "$GITHUB_ENV"
           fi
       - run: ./buddy build:android
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tipami-android-debug
           path: storage/framework/mobile/android/app/build/outputs/apk/debug/app-debug.apk
@@ -351,7 +351,7 @@ jobs:
           APP_URL: http://localhost:47227
           ANDROID_OUTPUT: ${{ runner.temp }}/tipami-android-test
         run: ./buddy build:android
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'workflow_dispatch' || !inputs.hosted_android_payment
         with:
           name: tipami-android-test
@@ -412,19 +412,19 @@ jobs:
             readiness_path: /api/courier/1/console
             readiness_status: '401'
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v4.0.4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: platform-tools
       - run: bun install --frozen-lockfile
-      - uses: actions/download-artifact@v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: tipami-android-test
           path: ${{ runner.temp }}/tipami-android-apk
@@ -478,7 +478,7 @@ jobs:
             "$DB_DATABASE_PATH" "$logs"
       - name: Upload Android acceptance logs
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifacts }}
           path: ${{ runner.temp }}/${{ matrix.artifacts }}
@@ -493,19 +493,19 @@ jobs:
     concurrency:
       group: tipami-hosted-android-payment
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v4.0.4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: platform-tools
       - run: bun install --frozen-lockfile
-      - uses: actions/download-artifact@v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: tipami-android-debug
           path: ${{ runner.temp }}/tipami-hosted-android-apk
@@ -523,7 +523,7 @@ jobs:
             "$RUNNER_TEMP/tipami-hosted-payment" "${PAYMENT_METHOD:-card}" "${PAYMENT_RETURN:-retained}"
       - name: Upload hosted payment device logs
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tipami-hosted-android-payment
           path: ${{ runner.temp }}/tipami-hosted-payment

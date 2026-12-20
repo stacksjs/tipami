@@ -29,8 +29,8 @@ jobs:
       APP_URL: https://tipami.org
       TIPAMI_IOS_PAYMENT_JOURNEY: ${{ inputs.journey }}
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
       - uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
@@ -70,7 +70,7 @@ jobs:
             "$RUNNER_TEMP/tipami-hosted-ios-payment"
       - name: Upload sandbox verification result
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tipami-hosted-ios-payment
           path: |
