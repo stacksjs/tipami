@@ -756,15 +756,32 @@ export async function priceLines(
 ): Promise<{ lines: PricedLine[] } | Pick<RejectedOrder, 'reason' | 'code'>> {
   const lines: PricedLine[] = []
 
+  // Three reads for the whole order, however many lines it has: this runs
+  // inside the placement's write transaction, where every query holds the
+  // database's write lock a little longer.
+  const productIds = [...new Set(requested.map(line => Number(line.productId)).filter(id => Number.isSafeInteger(id) && id > 0))]
+  const optionIds = [...new Set(requested.flatMap(line => (line.modifierIds ?? []).map(Number)).filter(id => Number.isSafeInteger(id) && id > 0))]
+  const [productRows, groupRows, optionRows] = await Promise.all([
+    productIds.length ? db.selectFrom('products').where('id', 'in', productIds).selectAll().execute() : Promise.resolve([]),
+    productIds.length
+      ? db.selectFrom('modifier_groups').where('product_id', 'in', productIds).where('deleted_at', 'is', null).orderBy('id').selectAll().execute()
+      : Promise.resolve([]),
+    optionIds.length
+      ? db.selectFrom('modifiers').where('id', 'in', optionIds).where('deleted_at', 'is', null).where('is_available', '=', 1).selectAll().execute()
+      : Promise.resolve([]),
+  ])
+  const productsById = new Map((productRows as Array<Record<string, unknown>>).map(product => [Number(product.id), product]))
+  const groupsByProduct = new Map<number, typeof groupRows>()
+  for (const group of groupRows)
+    groupsByProduct.set(Number(group.product_id), [...(groupsByProduct.get(Number(group.product_id)) ?? []), group])
+  const byOptionId = new Map(optionRows.map(option => [option.id, option]))
+
   for (const line of requested) {
     const quantity = lineQuantity(line.quantity)
     if (quantity === null)
       return { reason: t('checkout.line_quantity', { max: MAX_LINE_QUANTITY }), code: 'line_quantity' }
 
-    const product = await db.selectFrom('products')
-      .where('id', '=', Number(line.productId))
-      .selectAll()
-      .executeTakeFirst() as Record<string, unknown> | undefined
+    const product = productsById.get(Number(line.productId))
 
     if (!product)
       return { reason: 'One of those items is no longer on the menu.' }
@@ -780,8 +797,7 @@ export async function priceLines(
     if (!available(Number(product.id), Number(product.category_id)))
       return { reason: t('menu_availability.checkout_issue', { name: String(product.name) }), code: 'menu_item_time_unavailable' }
 
-    const groups = await db.selectFrom('modifier_groups').where('product_id', '=', Number(product.id))
-      .where('deleted_at', 'is', null).selectAll().execute()
+    const groups = groupsByProduct.get(Number(product.id)) ?? []
     const byGroupId = new Map(groups.map(group => [group.id, group]))
     const quantityByOption = new Map<number, number>()
     for (const rawId of line.modifierIds ?? []) {
@@ -791,11 +807,6 @@ export async function priceLines(
       quantityByOption.set(id, (quantityByOption.get(id) ?? 0) + 1)
     }
 
-    const options = quantityByOption.size
-      ? await db.selectFrom('modifiers').where('id', 'in', [...quantityByOption.keys()])
-          .where('deleted_at', 'is', null).where('is_available', '=', 1).selectAll().execute()
-      : []
-    const byOptionId = new Map(options.map(option => [option.id, option]))
     const quantitiesByGroup = new Map<number, number>()
     const modifiers: PricedLine['modifiers'] = []
     for (const [id, count] of quantityByOption) {
@@ -853,39 +864,37 @@ export async function priceLines(
  * rewrite what somebody was charged.
  */
 export async function writeLines(orderId: number, priced: PricedLine[], requested: OrderRequestLine[]): Promise<void> {
-  for (let index = 0; index < priced.length; index++) {
-    const line = priced[index]!
-    const modifierTotal = line.modifiers.reduce((sum, modifier) => sum + modifier.priceDeltaCents * modifier.quantity, 0)
+  if (!priced.length)
+    return
 
-    // No uuid: the framework's OrderItem carries only `useTimestamps`, so the
-    // column does not exist on this table.
-    await db.insertInto('order_items').values({
-      order_id: orderId,
-      product_id: line.productId,
-      product_name: line.name,
-      quantity: line.quantity,
-      price: line.unitPriceCents + modifierTotal,
-      special_instructions: requested[index]?.notes ?? '',
-    } as never).executeTakeFirst()
+  // No uuid: the framework's OrderItem carries only `useTimestamps`, so the
+  // column does not exist on this table.
+  const inserted = await db.insertInto('order_items').values(priced.map((line, index) => ({
+    order_id: orderId,
+    product_id: line.productId,
+    product_name: line.name,
+    quantity: line.quantity,
+    price: line.unitPriceCents + line.modifiers.reduce((sum, modifier) => sum + modifier.priceDeltaCents * modifier.quantity, 0),
+    special_instructions: requested[index]?.notes ?? '',
+  })) as never).returning('id').execute() as Array<{ id: number }>
 
-    const item = await db.selectFrom('order_items')
-      .where('order_id', '=', orderId)
-      .select(['id'])
-      .orderBy('id', 'desc')
-      .executeTakeFirst() as { id: number }
+  // One statement inserts the rows in the order given, so their ids ascend in
+  // that order. RETURNING itself promises no order, so sort before pairing.
+  const itemIds = inserted.map(row => Number(row.id)).sort((left, right) => left - right)
+  if (itemIds.length !== priced.length)
+    throw new Error(`Expected ${priced.length} order lines for order ${orderId}, wrote ${itemIds.length}.`)
 
-    for (const modifier of line.modifiers) {
-      await db.insertInto('order_item_modifiers').values({
-        uuid: crypto.randomUUID(),
-        order_item_id: Number(item.id),
-        modifier_id: modifier.modifierId,
-        group_name: modifier.groupName,
-        name: modifier.name,
-        price_delta_cents: modifier.priceDeltaCents,
-        quantity: modifier.quantity,
-      } as never).executeTakeFirst()
-    }
-  }
+  const modifiers = priced.flatMap((line, index) => line.modifiers.map(modifier => ({
+    uuid: crypto.randomUUID(),
+    order_item_id: itemIds[index]!,
+    modifier_id: modifier.modifierId,
+    group_name: modifier.groupName,
+    name: modifier.name,
+    price_delta_cents: modifier.priceDeltaCents,
+    quantity: modifier.quantity,
+  })))
+  if (modifiers.length)
+    await db.insertInto('order_item_modifiers').values(modifiers as never).execute()
 }
 
 /** Unassigned marketplace fees and tips use party ID zero until acceptance. */

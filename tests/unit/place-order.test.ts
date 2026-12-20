@@ -1,8 +1,8 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { createOrder, ordersForBuyer, quoteOrder, readOrderInput, trackOrder, updateTrackedDelivery } from '../../app/Actions/Order/api'
-import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
+import { MAX_LINE_QUANTITY, MAX_ORDER_LINES } from '../../app/Actions/Order/order-limits'
 import { recordOrderCancellation } from '../../app/Actions/Order/cancel'
 import { expireWalletCheckout } from '../../app/Actions/Order/wallet-checkout'
 import { PRIORITY_FEE_CENTS } from '../../app/Actions/Order/pricing'
@@ -458,6 +458,42 @@ describe('the options on an item', () => {
 
     expect(result.ok).toBe(false)
     expect((result as any).reason).toMatch(/Too many choices for "Size"/)
+  })
+
+  test('a fifty-line order takes as many queries as a one-line order, and every line keeps its own options', async () => {
+    const { productId, regular, large } = seedSized()
+    const counted = ['selectFrom', 'insertInto', 'updateTable', 'unsafe'] as const
+    async function queriesFor(lines: Array<Record<string, unknown>>) {
+      const spies = counted.map(name => spyOn(db as any, name))
+      try {
+        const result = await placeOrder(order({}, lines))
+        expect(result.ok).toBe(true)
+        return { result: result as any, queries: spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0) }
+      }
+      finally {
+        spies.forEach(spy => spy.mockRestore())
+      }
+    }
+
+    // The first order of a run also does one-time work (reading settings),
+    // so it is not the one compared.
+    await queriesFor([{ productId, quantity: 1, modifierIds: [large] }])
+    const one = await queriesFor([{ productId, quantity: 1, modifierIds: [large] }])
+    const lines = Array.from({ length: MAX_ORDER_LINES }, (_, index) => ({
+      productId, quantity: (index % 3) + 1, modifierIds: [index % 2 ? large : regular], notes: `line ${index}`,
+    }))
+    const fifty = await queriesFor(lines)
+    expect(fifty.queries).toBe(one.queries)
+
+    const orderId = Number(fifty.result.orderId ?? fifty.result.order?.id)
+    const written = database.connection().query(`
+      SELECT order_items.special_instructions AS notes, order_items.quantity, order_items.price, order_item_modifiers.modifier_id
+      FROM order_items JOIN order_item_modifiers ON order_item_modifiers.order_item_id = order_items.id
+      WHERE order_items.order_id = ? ORDER BY order_items.id
+    `).all(orderId)
+    expect(written).toEqual(lines.map((line, index) => ({
+      notes: `line ${index}`, quantity: line.quantity, price: index % 2 ? 1500 : 1000, modifier_id: index % 2 ? large : regular,
+    })))
   })
 
   test('a valid choice goes through and is charged for', async () => {
