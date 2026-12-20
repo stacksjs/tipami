@@ -624,6 +624,78 @@ describe('placing an order over HTTP', () => {
     assertDatabaseCount('orders', 2)
   })
 
+  test('a checkout attempt answers where checkout stands, for its own buyer only', async () => {
+    const { businessId, productId } = shopWithADish()
+    const owner = { 'x-visitor': 'attemptresourceowner1234' }
+    const stranger = { 'x-visitor': 'attemptresourcestranger1' }
+    const placementKey = crypto.randomUUID()
+    const request = { placementKey, businessSlug: 'a-shop', fulfilment: 'pickup', lines: [{ productId, quantity: 1 }] }
+
+    // Never sent: the same 404 a stranger gets.
+    expect(await get(`/checkout/attempts/${placementKey}`, owner)).toMatchObject({ status: 404, body: { code: 'attempt_not_found' } })
+    expect((await get('/checkout/attempts/not-a-key', owner)).status).toBe(404)
+
+    // Refused: failed, with the reason, and nothing placed.
+    database.seed('business_hours', Array.from({ length: 7 }, (_, day) => ({ uuid: crypto.randomUUID(), business_id: businessId, day_of_week: day, opens_at: 0, closes_at: 0, is_closed: 1 })))
+    expect(await post('/orders', request, owner)).toMatchObject({ status: 422, body: { code: 'order_closed' } })
+    expect(await get(`/checkout/attempts/${placementKey}`, owner)).toMatchObject({
+      status: 200, body: { data: { state: 'failed', receipt: null, failure: { code: 'order_closed', message: expect.any(String) } } },
+    })
+    expect((await get(`/checkout/attempts/${placementKey}`, stranger)).status).toBe(404)
+    expect((await get(`/orders/attempts/${placementKey}`, owner)).status).toBe(404)
+    assertDatabaseCount('orders', 0)
+
+    // The same key, corrected and sent again, places the order once.
+    database.connection().query('DELETE FROM business_hours WHERE business_id = ?').run(businessId)
+    const corrected = { ...request, lines: [{ productId, quantity: 2 }] }
+    const placed = await post('/orders', corrected, owner)
+    expect(placed.status).toBe(201)
+    const attempt = await get(`/checkout/attempts/${placementKey}`, owner)
+    expect(attempt).toEqual({ status: 200, body: { data: { state: 'succeeded', receipt: placed.body.data, failure: null } } })
+    expect(await get(`/orders/attempts/${placementKey}`, owner)).toEqual({ status: 200, body: placed.body })
+    expect((await get(`/checkout/attempts/${placementKey}`, stranger)).status).toBe(404)
+    expect(await post('/orders', request, owner)).toMatchObject({ status: 409, body: { code: 'order_attempt_conflict' } })
+    expect(await post('/orders', corrected, stranger)).toMatchObject({ status: 409, body: { code: 'order_attempt_conflict' } })
+    assertDatabaseCount('orders', 1)
+    assertDatabaseCount('checkout_attempts', 1)
+    assertDatabaseHas('checkout_attempts', { status: 'placed', order_id: placed.body.data.orderId })
+    // Only a hash of the key is kept.
+    expect(database.connection().query<{ n: number }, [string]>('SELECT count(*) AS n FROM checkout_attempts WHERE key_hash LIKE ?').get(`%${placementKey}%`)!.n).toBe(0)
+  })
+
+  test('an attempt the server stopped answering for reads as created, then as interrupted', async () => {
+    const { productId } = shopWithADish()
+    const owner = { 'x-visitor': 'attemptinterruptedowner1' }
+    const placementKey = crypto.randomUUID()
+    const request = { placementKey, businessSlug: 'a-shop', fulfilment: 'pickup', lines: [{ productId, quantity: 1 }] }
+    const start = new Date('2026-12-01T12:00:00Z')
+    const { beginCheckoutAttempt, STALE_AFTER_MS } = await import('../../app/Actions/Order/checkout-attempt')
+    const { placementFingerprint } = await import('../../app/Actions/Order/placement-attempt')
+    const { customerForVisitor } = await import('../../app/Actions/Visitor/identity')
+    const buyer = { visitorToken: owner['x-visitor'], userId: null }
+    const customerId = (await customerForVisitor(buyer.visitorToken))!
+    const fingerprint = placementFingerprint({ ...request, ...buyer } as never)
+
+    setSystemTime(start)
+    try {
+      expect(await beginCheckoutAttempt(placementKey, buyer, customerId, fingerprint, start.getTime())).toBe('started')
+      expect(await get(`/checkout/attempts/${placementKey}`, owner)).toMatchObject({ status: 200, body: { data: { state: 'created', receipt: null } } })
+      // Still in flight for another basket: refused rather than overwritten.
+      expect(await post('/orders', { ...request, lines: [{ productId, quantity: 3 }] }, owner)).toMatchObject({ status: 409, body: { code: 'order_attempt_conflict' } })
+
+      setSystemTime(new Date(start.getTime() + STALE_AFTER_MS + 1_000))
+      expect(await get(`/checkout/attempts/${placementKey}`, owner)).toMatchObject({
+        status: 200, body: { data: { state: 'failed', failure: { code: 'attempt_interrupted' } } },
+      })
+      const placed = await post('/orders', request, owner)
+      expect(placed.status).toBe(201)
+      expect(await get(`/checkout/attempts/${placementKey}`, owner)).toMatchObject({ status: 200, body: { data: { state: 'succeeded', receipt: placed.body.data } } })
+    }
+    finally {
+      setSystemTime()
+    }
+  })
+
   test('offers a market-local future pickup while closed, with the same time on the receipt', async () => {
     const { businessId, productId } = shopWithADish()
     const timeZone = 'Europe/Berlin'

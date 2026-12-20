@@ -23964,10 +23964,124 @@
             "type": "unique"
           }
         ]
+      },
+      {
+        "table": "checkout_attempts",
+        "columns": [
+          {
+            "name": "id",
+            "type": "bigint",
+            "isPrimaryKey": true,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false
+          },
+          {
+            "name": "key_hash",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": true,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 64
+          },
+          {
+            "name": "customer_id",
+            "type": "bigint",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "references": {
+              "table": "customers",
+              "column": "id",
+              "onDelete": "cascade"
+            }
+          },
+          {
+            "name": "request_fingerprint",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": false,
+            "maxLength": 64
+          },
+          {
+            "name": "status",
+            "type": "enum",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "created",
+            "enumValues": [
+              "created",
+              "placed",
+              "failed"
+            ]
+          },
+          {
+            "name": "order_id",
+            "type": "bigint",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "references": {
+              "table": "orders",
+              "column": "id",
+              "onDelete": "cascade"
+            }
+          },
+          {
+            "name": "failure_code",
+            "type": "string",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false,
+            "maxLength": 64
+          },
+          {
+            "name": "failure_reason",
+            "type": "text",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": false,
+            "hasDefault": true,
+            "defaultValue": "UTC_TIMESTAMP"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
+          }
+        ],
+        "indexes": [
+          {
+            "name": "checkout_attempts_key_hash_unique",
+            "columns": [
+              "key_hash"
+            ],
+            "type": "unique"
+          }
+        ]
       }
     ]
   },
-  "hash": "a73c0412e78b38c58fb5f43fa83a3fd70bfe7cf6f7a9196cfc38b4808e31d8b9",
+  "hash": "6e1e720db5cd1e9a5fb253de9fa42586235f4db2c33e0cb8c2e59d0bd18c7f39",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T15:44:31.326Z"
+  "updatedAt": "2026-12-20T22:31:27.846Z"
 }

@@ -2,7 +2,7 @@ import { response, route } from '@stacksjs/router'
 import { putGroupLines, readGroupOrder, removeGroupLine, renameGroupMember, startGroupOrder } from '../app/Actions/Order/group'
 import { nativeGroupCard } from '../app/Actions/Order/group-split'
 import { recentReorderShortcuts } from '../app/Actions/Order/reorder'
-import { deleteOrdersTrackPhoto, getOrderIssues, getOrderKitchenMessages, getOrdersAttempt, getOrdersMine, getOrdersPhoto, getOrdersTrack, getOrdersTrackAdjustments, getOrdersTrackMessages, getOrdersTrackRating, getOrdersTrackReviewCode, getOrdersTrackRoute, getOrdersTrackingEvents, postOrderBundle, postOrderIssues, postOrderKitchenMessages, postOrderNativeSheet, postOrderQuickRate, postOrderReorder, postOrderSubstitutionRespond, postOrders, postOrdersQuote, postOrdersTrackActivity, postOrdersTrackAdjustmentConfirm, postOrdersTrackAdjustmentNative, postOrdersTrackAdjustmentPay, postOrdersTrackAdjustments, postOrdersTrackAdjustmentsQuote, postOrdersTrackDelivery, postOrdersTrackGuidePhoto, postOrdersTrackMessages, postOrdersTrackPhotos, postOrdersTrackRating } from '../app/Actions/Order/endpoints'
+import { deleteOrdersTrackPhoto, getCheckoutAttempt, getOrderIssues, getOrderKitchenMessages, getOrdersAttempt, getOrdersMine, getOrdersPhoto, getOrdersTrack, getOrdersTrackAdjustments, getOrdersTrackMessages, getOrdersTrackRating, getOrdersTrackReviewCode, getOrdersTrackRoute, getOrdersTrackingEvents, postOrderBundle, postOrderIssues, postOrderKitchenMessages, postOrderNativeSheet, postOrderQuickRate, postOrderReorder, postOrderSubstitutionRespond, postOrders, postOrdersQuote, postOrdersTrackActivity, postOrdersTrackAdjustmentConfirm, postOrdersTrackAdjustmentNative, postOrdersTrackAdjustmentPay, postOrdersTrackAdjustments, postOrdersTrackAdjustmentsQuote, postOrdersTrackDelivery, postOrdersTrackGuidePhoto, postOrdersTrackMessages, postOrdersTrackPhotos, postOrdersTrackRating } from '../app/Actions/Order/endpoints'
 import { getGroupSplit, getGroupSplitMine, groupReply, groupViewer, postGroupSplit, postGroupSplitCard, postGroupSplitPaid, postGroupSplitPlace, postGroupStatus } from '../app/Actions/Order/group-endpoints'
 import { signedInUserId, visitorOf } from '../app/Actions/Request/identity'
 
@@ -40,6 +40,7 @@ route.post('/groups/{code}/lines/{id}/remove', async (request: any) => {
 })
 
 route.post('/groups/{code}/status', postGroupStatus)
+route.get('/checkout/attempts/{key}', getCheckoutAttempt)
 route.get('/orders/attempts/{key}', getOrdersAttempt)
 route.post('/orders/quote', postOrdersQuote).rateLimit(60, 'minute')
 route.get('/orders/track/{token}', getOrdersTrack)

@@ -75,7 +75,8 @@ type CheckoutIntent = Pick<Stripe.PaymentIntent, 'id' | 'livemode' | 'amount' | 
   & { last_payment_error?: { code?: string, payment_method?: { type: string } | null } | null }
 type CheckedFunds = Awaited<ReturnType<typeof verifyConnectFunds>>
 type CheckoutPayment = { transaction_id: string | null, status: string, amount: number, currency: string }
-type Confirmation = { ok: true, processing?: true, sepaDebit?: true } | { ok: false, status: 404 | 409 | 422 | 502, reason: string, walletPending?: true }
+type Confirmation = { ok: true, processing?: true, sepaDebit?: true }
+  | { ok: false, status: 404 | 409 | 422 | 502, reason: string, walletPending?: true, intentStatus?: CheckoutIntent['status'] }
 
 interface CheckoutConfiguration {
   active: boolean
@@ -338,44 +339,83 @@ function walletExpired(value: unknown): boolean {
   return typeof value === 'number' && value <= Date.now()
 }
 
-/** Describe an owned order, reconciling an existing intent even if its confirmation has not arrived. */
-export async function nativeOrderPayment(
+/**
+ * Where an owned order's own payment stands, reconciling an existing intent
+ * even if its confirmation has not arrived.
+ *
+ * - `settled`: nothing is left to pay (paid, or an order that takes no card).
+ * - `closed`: it can no longer be paid (cancelled, refunded, expired).
+ * - `unpaid`: the buyer still has to pay, and `intent` says how far they got:
+ *   `none` before any intent exists, `requires_payment_method` once one does
+ *   (or after a decline), `requires_action` while the bank wants 3-D Secure or
+ *   a redirect, `processing` while a debit clears.
+ */
+export type OrderPaymentProgress
+  = | { state: 'settled' | 'closed' }
+    | { state: 'unpaid', intent: 'none' | 'requires_payment_method' | 'requires_action' | 'processing', grant: NativePaymentGrant }
+
+export async function orderPaymentProgress(
   orderId: number,
   buyer: Buyer,
   loadProvider = stripeSandbox,
-): Promise<{ state: 'complete' | 'closed' } | { state: 'payment', grant: NativePaymentGrant } | null> {
+): Promise<OrderPaymentProgress | null> {
   const order = await buyerOrder(orderId, buyer)
   if (!order)
     return null
   if (order.status === 'CANCELLED' || order.status === 'REFUNDED')
     return { state: 'closed' }
   if (order.checkout_wallet_cents && order.total_amount <= 0)
-    return { state: await walletPaid(order) ? 'complete' : 'closed' }
+    return { state: await walletPaid(order) ? 'settled' : 'closed' }
   if (paymentBlock(order) || order.requires_checkout_payment === 0
     || (order.order_type !== 'PICKUP' && order.order_type !== 'DELIVERY'))
-    return { state: 'complete' }
+    return { state: 'settled' }
 
+  const grant = { orderId, customerId: order.customer_id, uuid: order.uuid }
   const payment = await db.selectFrom('payments').where('order_id', '=', order.id)
     .where('payment_provider', '=', 'stripe').select(['status', 'transaction_id', 'provider_captured_at']).executeTakeFirst()
   if (payment?.status === 'succeeded' || payment?.status === 'completed')
-    return { state: 'complete' }
-  if (walletExpired(order.checkout_wallet_expires_at) || (payment && refunded(String(payment.status))))
+    return { state: 'settled' }
+  // A failed row is an intent Stripe cancelled: it can never be confirmed,
+  // and checkout refuses to start another for the same order.
+  if (walletExpired(order.checkout_wallet_expires_at) || (payment && (refunded(String(payment.status)) || payment.status === 'failed')))
     return { state: 'closed' }
+  let intent: 'none' | 'requires_payment_method' | 'requires_action' | 'processing' = payment?.transaction_id ? 'requires_payment_method' : 'none'
   if (payment?.transaction_id && (payment.status === 'pending' || payment.status === 'processing')) {
     // A captured card can be processing locally while the merchant's
     // destination transfer and fee reconcile. The buyer can leave checkout.
     if (payment.provider_captured_at && !order.checkout_wallet_cents)
-      return { state: 'complete' }
+      return { state: 'settled' }
     const confirmed = await confirmPayment(payment.transaction_id, buyer, loadProvider)
     if (confirmed.ok && !confirmed.processing)
-      return { state: 'complete' }
+      return { state: 'settled' }
     if (!confirmed.ok && confirmed.status === 409 && !confirmed.walletPending)
       return { state: 'closed' }
+    if (!confirmed.ok && confirmed.intentStatus === 'canceled')
+      return { state: 'closed' }
+    intent = confirmed.ok || (!confirmed.ok && (confirmed.walletPending || confirmed.intentStatus === 'processing'))
+      ? 'processing'
+      : !confirmed.ok && (confirmed.intentStatus === 'requires_action' || confirmed.intentStatus === 'requires_confirmation')
+          ? 'requires_action'
+          : 'requires_payment_method'
   }
   if (order.requires_checkout_payment == null && 'reason' in sandboxKeys())
-    return { state: 'complete' }
+    return { state: 'settled' }
 
-  return { state: 'payment', grant: { orderId, customerId: order.customer_id, uuid: order.uuid } }
+  return { state: 'unpaid', intent, grant }
+}
+
+/** The same answer, in the three states the native payment hand-off speaks. */
+export async function nativeOrderPayment(
+  orderId: number,
+  buyer: Buyer,
+  loadProvider = stripeSandbox,
+): Promise<{ state: 'complete' | 'closed' } | { state: 'payment', grant: NativePaymentGrant } | null> {
+  const progress = await orderPaymentProgress(orderId, buyer, loadProvider)
+  if (!progress)
+    return null
+  if (progress.state === 'unpaid')
+    return { state: 'payment', grant: progress.grant }
+  return { state: progress.state === 'settled' ? 'complete' : 'closed' }
 }
 
 /** History offers the payment form only for eligible orders with unsettled Stripe payments. */
@@ -745,7 +785,7 @@ export async function confirmPayment(
     return { ok: false, status: 422, reason: t('payment_errors.mismatch') }
 
   if (intent.status !== 'succeeded' && !(intent.status === 'processing' && !order.checkout_wallet_cents))
-    return { ok: false, status: 422, reason: t('payment_errors.not_succeeded') }
+    return { ok: false, status: 422, reason: t('payment_errors.not_succeeded'), intentStatus: intent.status }
 
   const funds = await checkedFunds(plan, intent, provider)
   return await db.transaction(async () => {

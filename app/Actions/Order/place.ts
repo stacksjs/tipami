@@ -26,6 +26,7 @@ import { menuAvailability } from './menu-availability'
 import { ADVANCE_BOOKING_DAYS, immediateOrderState, isOrderTimeAvailable, kitchenPrepMinutes, MINUTE_MS, orderSchedule, sepaAdvanceBookingEnabled } from './order-times'
 import { lineQuantity, MAX_LINE_QUANTITY } from './order-limits'
 import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlacementAttempt } from './placement-attempt'
+import { beginCheckoutAttempt, failCheckoutAttempt, settleCheckoutAttempt } from './checkout-attempt'
 import type { Promo } from './promo'
 import { firstEstimateMinutes } from './arrival-window'
 import { readPins, storedPins } from './pins'
@@ -243,7 +244,39 @@ export async function placeDemoOrder(input: PlaceOrderInput, now: Date): Promise
   return await writeOrder(input, false, now)
 }
 
+/**
+ * Placement, recorded as a checkout attempt when the buyer sent a placement
+ * key (see ./checkout-attempt.ts): begun before the write, settled inside it,
+ * failed when placement refuses or throws.
+ */
 async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: Date, checkDestination = destinationIsReady, settlement?: GroupSettlement): Promise<PlacedOrder | RejectedOrder> {
+  const key = normalizePlacementKey(input.placementKey)
+  if (!key || (!input.userId && !isVisitorToken(input.visitorToken)))
+    return await writeOrderOnce(input, cardCheckout, now, checkDestination, settlement)
+
+  const fingerprint = placementFingerprint(input)
+  const owner = await customerForBuyer(input.visitorToken, input.userId, input.customerName)
+  if (owner === null)
+    return { ok: false, reason: t('checkout.buyer_session_required') }
+  if (await beginCheckoutAttempt(key, input, owner, fingerprint) === 'conflict')
+    return { ok: false, reason: t('checkout.attempt_conflict'), code: 'order_attempt_conflict' }
+
+  let result: PlacedOrder | RejectedOrder
+  try {
+    result = await writeOrderOnce(input, cardCheckout, now, checkDestination, settlement)
+  }
+  catch (error) {
+    await failCheckoutAttempt(key, fingerprint, 'placement_error', t('checkout.could_not_place')).catch(() => {})
+    throw error
+  }
+  if (!result.ok)
+    await failCheckoutAttempt(key, fingerprint, result.code ?? 'placement_refused', result.reason)
+  else if (result.replayed)
+    await settleCheckoutAttempt(key, owner, fingerprint, result.orderId)
+  return result
+}
+
+async function writeOrderOnce(input: PlaceOrderInput, cardCheckout: boolean, now?: Date, checkDestination = destinationIsReady, settlement?: GroupSettlement): Promise<PlacedOrder | RejectedOrder> {
   const credit = input.walletCreditCents ?? 0
   if (!Number.isSafeInteger(credit) || credit < 0)
     return { ok: false, reason: t('checkout.wallet_credit_amount'), code: 'wallet_credit_amount' }
@@ -433,8 +466,10 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
       },
       ...(walletExpiresAt !== null ? { walletPaymentExpiresAt: new Date(walletExpiresAt).toISOString() } : {}),
     }
-    if (key && fingerprint)
+    if (key && fingerprint) {
       await savePlacementAttempt(key, fingerprint, placed)
+      await settleCheckoutAttempt(key, Number(customerId), fingerprint, orderId)
+    }
     return placed
   }, sqliteWriteOptions()).catch((error: unknown): RejectedOrder => {
     if (error instanceof WalletReservationLost)

@@ -1817,6 +1817,7 @@ checkout:
   native_payment_return: "Zurück zu Tipami"
   attempt_conflict: "Dieser Bestellversuch gehört zu einem anderen Warenkorb oder Konto. Prüfe zuerst deine Bestellungen."
   attempt_not_found: "Für diesen Bestellversuch wurde keine bestätigte Bestellung gefunden."
+  attempt_interrupted: "Diese Bestellung ist nicht durchgegangen, und es wurde nichts berechnet. Bestelle erneut, wenn du so weit bist."
   view_orders: "Deine Bestellungen ansehen"
   payment_form_unavailable: "Das Zahlungsformular konnte nicht geladen werden. Versuche es erneut."
   payment_retry_message: "Die Zahlung konnte nicht überprüft werden. Versuche es erneut."

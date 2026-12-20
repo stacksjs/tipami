@@ -1,6 +1,7 @@
 import { response } from '@stacksjs/router'
 import { toSvg } from 'ts-qr-codes'
-import { normalizePlacementKey, placementAttempt } from './placement-attempt'
+import { normalizePlacementKey } from './placement-attempt'
+import { readCheckoutAttempt } from './checkout-attempt'
 import type { PlacedOrder } from './place'
 import { registerActivityToken } from './activity-push'
 import { confirmAdjustment, listAdjustments, nativeAdjustmentGrant, payAdjustment, quoteAdjustment, requestAdjustment } from './adjustments'
@@ -24,7 +25,7 @@ import { prepareNativePaymentSheet } from '../Payment/native-wallet'
 import { tabSecretOf } from '../Dine/endpoints'
 import { readJsonBody, uploadedPhoto } from '../Request/body'
 import { buyerOf, signedInUserId, viewerOf, visitorOf } from '../Request/identity'
-import { privateNoStore } from '../Request/replies'
+import { errorReply, privateNoStore } from '../Request/replies'
 import type { RouteRequest } from '../Request/route-request'
 
 /**
@@ -66,15 +67,38 @@ function orderReceipt({ orderId, trackingToken, fulfilment, scheduledFor, timeZo
   })
 }
 
-/** Recover the result of a submitted checkout after browser navigation. */
+/**
+ * A checkout attempt, by the placement key its buyer chose.
+ *
+ * `GET /api/checkout/attempts/{key}`
+ *
+ * The one place a client asks where its checkout stands after anything that
+ * interrupted it: a lost response, a payment in the system browser, an app
+ * restart. See ./checkout-attempt.ts for the states. A key that was never
+ * sent and a key that is somebody else's are the same 404.
+ */
+export async function getCheckoutAttempt(request: any) {
+  const key = normalizePlacementKey(request?.getParam?.('key'))
+  const attempt = key ? await readCheckoutAttempt(key, { visitorToken: visitorOf(request), userId: await signedInUserId(request) }) : null
+  if (!attempt)
+    return errorReply(404, 'attempt_not_found', t('checkout.attempt_not_found'), { headers: privateNoStore })
+  return Response.json({ data: attempt }, { headers: privateNoStore })
+}
+
+/**
+ * The receipt of a placed checkout attempt.
+ *
+ * `GET /api/orders/attempts/{key}`
+ *
+ * Kept for app builds already installed, which read only the receipt and
+ * treat anything else as not placed. Current clients read the attempt itself.
+ */
 export async function getOrdersAttempt(request: any) {
   const key = normalizePlacementKey(request?.getParam?.('key'))
-  const result = key && await placementAttempt(key, { visitorToken: visitorOf(request), userId: await signedInUserId(request) })
-
-  if (!result || result === 'conflict')
-    return Response.json({ message: t('checkout.attempt_not_found') }, { status: 404, headers: privateNoStore })
-
-  return orderReceipt(result)
+  const attempt = key ? await readCheckoutAttempt(key, { visitorToken: visitorOf(request), userId: await signedInUserId(request) }) : null
+  if (!attempt?.receipt)
+    return errorReply(404, 'attempt_not_found', t('checkout.attempt_not_found'), { headers: privateNoStore })
+  return Response.json({ data: attempt.receipt }, { headers: privateNoStore })
 }
 
 /**

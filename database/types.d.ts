@@ -523,6 +523,19 @@ declare module '@stacksjs/database' {
       categorizable_id: number
       categorizable_type: string
     }
+    checkout_attempts: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      key_hash: string
+      customer_id: number
+      request_fingerprint: string
+      status: "created" | "placed" | "failed"
+      order_id: number | null
+      failure_code: string | null
+      failure_reason: string | null
+    }
     claims: {
       // columns
       id: number

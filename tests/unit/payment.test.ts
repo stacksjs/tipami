@@ -23,6 +23,7 @@ import { placeDemoOrder, placeOrder, placePaidGroupOrder, previewOrder } from '.
 import { readCancellationRefundEvidence, reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { readSupportRefundSettlement, resolveSupportRefundSettlement } from '../../app/Actions/Order/support-refund-settlement'
 import { expireWalletCheckout } from '../../app/Actions/Order/wallet-checkout'
+import { readCheckoutAttempt } from '../../app/Actions/Order/checkout-attempt'
 import { assessKeys, confirmPayment, connectCheckoutMethods, isOrderSepaEligible, nativeOrderPayment, preparePayment, resumableOrderPayments, settleOrderPaymentEvent } from '../../app/Actions/Payment/checkout'
 import { connectTransferBalance } from '../../app/Actions/Payment/connect-transfer-balance'
 import { pendingDestinationSettlements, recheckDestinationSettlement } from '../../app/Actions/Payment/destination-settlement'
@@ -588,6 +589,42 @@ describe('card checkout and the kitchen', () => {
     }
     return async () => provider
   }
+
+  test('a checkout attempt follows its order through the Stripe intent to settlement', async () => {
+    stripeConfigured(true)
+    const { input } = pickup()
+    const placementKey = crypto.randomUUID()
+    const placed = await placeOrder({ ...input, ...buyer, placementKey })
+    if (!placed.ok)
+      throw new Error(placed.reason)
+    const load = checkoutProvider()
+    const read = () => readCheckoutAttempt(placementKey, buyer, load)
+
+    expect(await read()).toMatchObject({ state: 'order_placed', receipt: { orderId: placed.orderId, trackingToken: placed.trackingToken }, failure: null })
+    expect(await readCheckoutAttempt(placementKey, { visitorToken: 'someoneelsesbrowser12345', userId: null }, load)).toBeNull()
+
+    expect(await preparePayment(placed.orderId, buyer, load)).toMatchObject({ configured: true })
+    expect(await read()).toMatchObject({ state: 'payment_intent_created' })
+    const intent = await (await load()).retrieve('pi_kitchencheckout')
+    intent.status = 'requires_action'
+    expect(await read()).toMatchObject({ state: 'awaiting_payment_action' })
+    expect(await nativeOrderPayment(placed.orderId, buyer, load)).toMatchObject({ state: 'payment' })
+    intent.status = 'succeeded'
+    intent.amount_received = intent.amount
+    expect(await read()).toMatchObject({ state: 'succeeded', receipt: { orderId: placed.orderId } })
+    assertDatabaseHas('payments', { order_id: placed.orderId, transaction_id: intent.id, status: 'succeeded' })
+  })
+
+  test('a checkout attempt for an order cancelled before payment reads as cancelled', async () => {
+    stripeConfigured(true)
+    const { input } = pickup()
+    const placementKey = crypto.randomUUID()
+    const placed = await placeOrder({ ...input, ...buyer, placementKey })
+    if (!placed.ok)
+      throw new Error(placed.reason)
+    await db.updateTable('orders').set({ status: 'CANCELLED' }).where('id', '=', placed.orderId).execute()
+    expect(await readCheckoutAttempt(placementKey, buyer, checkoutProvider())).toMatchObject({ state: 'cancelled', receipt: { orderId: placed.orderId } })
+  })
 
   test('keeps a card order waiting until Stripe confirms payment', async () => {
     stripeConfigured(true)
