@@ -164,9 +164,13 @@ function apnsPushConfigured(): boolean {
 async function deliverPushToDevices(
   devices: Array<{ id: number, platform: string, token: string, locale: string }>,
   payload: PushPayload,
-): Promise<{ sent: number, deactivated: number }> {
+): Promise<{ sent: number, deactivated: number, failed: number }> {
   let sent = 0
   let deactivated = 0
+  // Devices a send was attempted to and did not reach, for a reason other than
+  // the token being gone: a transport error, a refusal, a timeout. Unlike an
+  // unconfigured platform or a dead token, trying again later can succeed.
+  let failed = 0
   const nowSec = Math.floor(Date.now() / 1000)
 
   for (const device of devices) {
@@ -175,6 +179,8 @@ async function deliverPushToDevices(
         const res = await customPushTransport(device, payload)
         if (res.delivered)
           sent++
+        else if (!res.invalid)
+          failed++
         if (res.invalid) {
           await db.updateTable('push_devices').set({ active: 0 } as never).where('id', '=', device.id).execute()
           deactivated++
@@ -216,6 +222,9 @@ async function deliverPushToDevices(
             .where('id', '=', device.id).where('token', '=', device.token).execute()
           deactivated++
         }
+        else {
+          failed++
+        }
       }
       else if (device.platform === 'ios') {
         if (!apnsPushConfigured())
@@ -240,15 +249,19 @@ async function deliverPushToDevices(
               .where('id', '=', device.id).where('token', '=', device.token).execute()
             deactivated++
           }
+          else {
+            failed++
+          }
         }
       }
     }
     catch (err) {
+      failed++
       log.warn('[tipami:push] delivery failed', { category: payload.category, platform: device.platform, error: String(err) })
     }
   }
 
-  return { sent, deactivated }
+  return { sent, deactivated, failed }
 }
 
 export async function notifyCourierOffer(courierId: number, summary: {
@@ -297,7 +310,7 @@ export async function notifyKitchenOrder(businessId: number, order: {
   orderType: string
   itemCount: number
   escalated?: boolean
-}): Promise<{ sent: number }> {
+}): Promise<{ sent: number, failed: number }> {
   const devices = await db.selectFrom('push_devices')
     .where('business_id', '=', businessId)
     .where('active', '=', 1)
@@ -305,7 +318,7 @@ export async function notifyKitchenOrder(businessId: number, order: {
     .execute() as Array<{ id: number, platform: string, token: string, locale: string }>
 
   if (devices.length === 0)
-    return { sent: 0 }
+    return { sent: 0, failed: 0 }
 
   const res = await deliverPushToDevices(devices, {
     title: order.escalated ? `Action needed: Order #${order.orderId} waiting` : `New ${order.orderType} order #${order.orderId}`,
@@ -316,7 +329,7 @@ export async function notifyKitchenOrder(businessId: number, order: {
     sound: order.escalated ? 'urgent_kitchen.caf' : 'kitchen_bell.caf',
     data: { orderId: order.orderId, businessId },
   })
-  return { sent: res.sent }
+  return { sent: res.sent, failed: res.failed }
 }
 
 export async function notifyBuyerOrderMilestone(input: {

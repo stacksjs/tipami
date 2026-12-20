@@ -1,5 +1,6 @@
 import { isKitchenPaused, pauseUntilForMinutes } from '@stacksjs/commerce/kitchen-status'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { storeJob } from '@stacksjs/queue/utils'
 import { notifyKitchenOrder } from '../Notify/dispatch'
 import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 
@@ -296,8 +297,7 @@ export async function escalateUnacknowledgedOrders(
   const cutoffIso = new Date(now.getTime() - thresholdSeconds * 1000).toISOString()
 
   const stale = await db.unsafe(`
-    SELECT orders.id, orders.business_id, orders.order_type,
-      (SELECT COALESCE(SUM(quantity), 1) FROM order_items WHERE order_id = orders.id) AS item_count
+    SELECT orders.id
     FROM orders
     LEFT JOIN order_connect_payments AS destination ON destination.order_id = orders.id
     WHERE orders.status = 'PENDING'
@@ -310,34 +310,89 @@ export async function escalateUnacknowledgedOrders(
       AND COALESCE((${unconfirmedOrderPayment}), 0) = 0
     ORDER BY orders.id ASC
     LIMIT 25
-  `, [cutoffIso, nowIso]).execute() as Array<{
-    id: number
-    business_id: number
-    order_type: string
-    item_count: number
-  }>
+  `, [cutoffIso, nowIso]).execute() as Array<{ id: number }>
 
   const escalatedOrderIds: number[] = []
 
+  /*
+   * Each order is escalated once, and its alert is never lost.
+   *
+   * The conditional UPDATE is the claim: of two sweeps that both saw the order
+   * stale, only one changes the row, and only that one pages the kitchen. The
+   * page itself is a queued job written in the same transaction as the claim,
+   * so the claim cannot commit without the job that delivers it, and a send
+   * that fails is retried by the queue rather than forgotten
+   * (`sendKitchenEscalation`).
+   */
   for (const order of stale) {
-    await db.transaction(async () => {
-      await db.updateTable('orders')
-        .set({ kitchen_escalated_at: nowIso } as never)
-        .where('id', '=', Number(order.id))
-        .where('kitchen_escalated_at' as never, 'is', null as never)
-        .execute()
+    const claimed = await db.transaction(async () => {
+      const rows = await db.unsafe(`
+        UPDATE orders SET kitchen_escalated_at = ?
+        WHERE id = ? AND status = 'PENDING'
+          AND kitchen_acknowledged_at IS NULL AND kitchen_escalated_at IS NULL
+        RETURNING id
+      `, [nowIso, Number(order.id)]).execute() as unknown[]
+      if (rows.length === 0)
+        return false
+
+      await storeJob('SendKitchenEscalation', {
+        queue: KITCHEN_ESCALATION_QUEUE,
+        payload: { orderId: Number(order.id) } satisfies KitchenEscalationPayload,
+        maxTries: KITCHEN_ESCALATION_TRIES,
+        backoff: [15, 30, 60, 120],
+      })
+      return true
     }, sqliteWriteOptions())
 
-    await notifyKitchenOrder(Number(order.business_id), {
-      orderId: Number(order.id),
-      orderType: String(order.order_type ?? 'PICKUP'),
-      itemCount: Math.max(1, Number(order.item_count ?? 1)),
-      escalated: true,
-    })
-    escalatedOrderIds.push(Number(order.id))
+    if (claimed)
+      escalatedOrderIds.push(Number(order.id))
   }
 
   return { escalatedOrderIds }
+}
+
+/** The queue that carries pushes about a live order to phones. */
+export const KITCHEN_ESCALATION_QUEUE = 'order-activity'
+export const KITCHEN_ESCALATION_TRIES = 5
+
+export interface KitchenEscalationPayload {
+  orderId: number
+}
+
+/**
+ * Page the kitchen about an order it has not acknowledged.
+ *
+ * Run by the `SendKitchenEscalation` job that `escalateUnacknowledgedOrders`
+ * queued with its claim. An order the kitchen has acknowledged, or that is no
+ * longer waiting, needs no page by the time this runs. When the kitchen has
+ * devices and the send reached none of them for a reason that can pass (a
+ * transport error, a refusal, a timeout), this throws so the queue tries again
+ * with backoff. An unconfigured platform or a dead token is not retried: no
+ * later attempt would reach it.
+ */
+export async function sendKitchenEscalation(payload: KitchenEscalationPayload): Promise<{ sent: number, skipped?: 'resolved' }> {
+  const order = await db.selectFrom('orders')
+    .where('id', '=', Number(payload.orderId))
+    .select(['id', 'business_id', 'order_type', 'status', 'kitchen_acknowledged_at'] as never)
+    .executeTakeFirst() as { id: number, business_id: number, order_type: string | null, status: string, kitchen_acknowledged_at: string | null } | undefined
+  if (!order || order.status !== 'PENDING' || order.kitchen_acknowledged_at)
+    return { sent: 0, skipped: 'resolved' }
+
+  const items = await db.unsafe(
+    'SELECT COALESCE(SUM(quantity), 1) AS item_count FROM order_items WHERE order_id = ?',
+    [Number(order.id)],
+  ).execute() as Array<{ item_count: number | null }>
+
+  const result = await notifyKitchenOrder(Number(order.business_id), {
+    orderId: Number(order.id),
+    orderType: String(order.order_type ?? 'PICKUP'),
+    itemCount: Math.max(1, Number(items[0]?.item_count ?? 1)),
+    escalated: true,
+  })
+  if (result.sent === 0 && result.failed > 0)
+    throw new Error(`Kitchen escalation for order ${order.id} reached none of ${result.failed} device(s); retrying`)
+
+  return { sent: result.sent }
 }
 
 export async function merchantAnalytics(slug: string, windowDays = 30): Promise<MerchantAnalyticsReport | null> {
