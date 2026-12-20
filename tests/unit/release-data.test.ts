@@ -432,3 +432,21 @@ test.each(['mobile', 'desktop'])('%s native build triggers cover shared buyer li
     }
   }
 })
+
+test('every store release build talks to and links the production host', async () => {
+  // config/mobile.ts derives the API host and the App Links / universal-link
+  // domain from APP_URL, so a release built without it would carry whatever
+  // host the local .env names.
+  const production = 'https://tipami.org'
+  const scripts = (await Bun.file('package.json').json() as { scripts: Record<string, string> }).scripts
+  expect(scripts['release:ios']).toStartWith(`APP_URL=${production} `)
+  expect(scripts['release:desktop']).toStartWith(`APP_URL=${production} `)
+
+  const android = Bun.YAML.parse(await Bun.file('.github/workflows/android-release.yml').text()) as {
+    jobs: Record<string, { env?: Record<string, string>, steps: Array<{ run?: string }> }>
+  }
+  const builds = Object.values(android.jobs).filter(job => job.steps.some(step => step.run?.includes('buddy build:android')))
+  expect(builds.length).toBeGreaterThan(0)
+  for (const job of builds)
+    expect(job.env?.APP_URL).toBe(production)
+})
