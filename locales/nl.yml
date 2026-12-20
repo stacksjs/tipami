@@ -496,6 +496,7 @@ review:
   dishes_placeholder: Wat je besteld hebt (optioneel)
   dishes_label: "Besteld: {dishes}"
   stars_of_five: "{count} van 5"
+  held: "Alleen jij ziet deze review tot Tipami hem heeft bekeken. Een review bij een hier bezorgde bestelling verschijnt meteen."
 
 review_flag:
   report: Review melden
@@ -515,6 +516,15 @@ review_flag:
   harassment: Intimidatie
   fake: Nepreview
   conflict_of_interest: Belangenverstrengeling
+
+review_hold:
+  queue: "Reviews die wachten op goedkeuring"
+  empty: "Er wachten geen reviews op goedkeuring."
+  no_order: "Geschreven zonder bezorgde bestelling van deze plek."
+  publish: "Review publiceren"
+  publish_confirm: "Deze review verschijnt op de pagina van de plek en telt mee in de beoordeling."
+  reject: "Review afwijzen"
+  reject_confirm: "Deze review blijft verborgen voor iedereen behalve de schrijver en telt niet mee in de beoordeling."
 
 saved:
   title: Bewaard

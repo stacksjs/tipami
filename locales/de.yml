@@ -496,6 +496,7 @@ review:
   dishes_placeholder: Was du bestellt hast (optional)
   dishes_label: "Bestellt: {dishes}"
   stars_of_five: "{count} von 5"
+  held: "Nur du siehst diese Bewertung, bis Tipami sie prüft. Eine Bewertung zu einer hier gelieferten Bestellung erscheint sofort."
 
 review_flag:
   report: Bewertung melden
@@ -515,6 +516,15 @@ review_flag:
   harassment: Belästigung
   fake: Gefälschte Bewertung
   conflict_of_interest: Interessenkonflikt
+
+review_hold:
+  queue: "Bewertungen zur Freigabe"
+  empty: "Keine Bewertungen warten auf Freigabe."
+  no_order: "Ohne gelieferte Bestellung von diesem Ort geschrieben."
+  publish: "Bewertung veröffentlichen"
+  publish_confirm: "Diese Bewertung erscheint auf der Seite des Orts und zählt zu seiner Wertung."
+  reject: "Bewertung ablehnen"
+  reject_confirm: "Diese Bewertung bleibt für alle außer ihrer Autorin oder ihrem Autor verborgen und zählt nicht zur Wertung."
 
 saved:
   title: Gemerkt

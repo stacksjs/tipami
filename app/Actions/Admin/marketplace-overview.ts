@@ -8,7 +8,7 @@ import { unplacedGroupPaymentRows } from '../Order/group-abandonment'
 import { supportNeedsAttention, supportProcessing } from '../Order/issues'
 import { pendingDestinationRows } from '../Payment/destination-settlement'
 import { pendingWalletTransferRows } from '../Payment/wallet-transfer'
-import { pendingFlagRows } from '../Review/moderation'
+import { heldReviewRows, pendingFlagRows } from '../Review/moderation'
 
 // Count the same rows as the work queues without loading buyer details,
 // review text, or the recent and historical refund records.
@@ -22,7 +22,7 @@ export async function marketplaceOverview() {
       (SELECT COUNT(*) ${pendingDestinationRows}) AS destination,
       (SELECT COUNT(*) FROM order_issues WHERE ${supportProcessing}) AS processing,
       (SELECT COUNT(*) FROM claims WHERE status = 'pending') AS claims,
-      (SELECT COUNT(*) ${pendingFlagRows}) AS reviewFlags
+      (SELECT COUNT(*) ${pendingFlagRows}) + (SELECT COUNT(*) ${heldReviewRows}) AS reviewFlags
   `).execute() as Array<{ deliveryIssues: number, orderSupport: number, paymentReview: number, groups: number, destination: number, processing: number, claims: number, reviewFlags: number }>
   const wallet = await pendingWalletTransferRows().count()
   const dineIn = await marketplaceDineRefundRows().count()

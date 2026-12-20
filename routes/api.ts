@@ -1311,7 +1311,13 @@ route.get('/businesses/{slug}/reviews', async (request: any) => {
   return Response.json({ data: { reviews, pagination, stats, canReview, ratePath, wroteOne } }, { headers: { 'Cache-Control': 'private, no-store' } })
 })
 
-/** `POST /api/businesses/{slug}/reviews` */
+/**
+ * `POST /api/businesses/{slug}/reviews`
+ *
+ * Published at once only with a delivered or completed order from here behind
+ * it; otherwise held for a moderator (`held: true`). A browser token is free
+ * to mint, so writing is also paced per address.
+ */
 route.post('/businesses/{slug}/reviews', async (request: any) => {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
 
@@ -1330,8 +1336,8 @@ route.post('/businesses/{slug}/reviews', async (request: any) => {
   if (!result.ok)
     return response.json({ message: result.reason }, 422)
 
-  return response.json({ data: { reviewId: result.reviewId, verified: result.verified } })
-})
+  return response.json({ data: { reviewId: result.reviewId, verified: result.verified, held: result.held === true } })
+}).rateLimit(10, 'hour')
 
 /** `POST /api/reviews/{id}/helpful` */
 route.post('/reviews/{id}/helpful', async (request: any) => {
@@ -1341,7 +1347,7 @@ route.post('/reviews/{id}/helpful', async (request: any) => {
     return response.json({ message: result.reason }, 422)
 
   return response.json({ data: { voted: result.voted, helpfulCount: result.helpfulCount } })
-})
+}).rateLimit(30, 'minute')
 
 /** `POST /api/reviews/{id}/respond` */
 route.post('/reviews/{id}/respond', async (request: any) => {

@@ -36,7 +36,7 @@ import { buildReorderCart, recentReorderShortcuts } from '../app/Actions/Order/r
 import { proposeSubstitution, respondToSubstitution } from '../app/Actions/Order/substitutions'
 import { readSupportRefundSettlement, resolveSupportRefundSettlement } from '../app/Actions/Order/support-refund-settlement'
 import { prepareNativePaymentSheet } from '../app/Actions/Payment/native-wallet'
-import { decideReviewFlag, flagReview, pendingReviewFlags } from '../app/Actions/Review/moderation'
+import { decideHeldReview, decideReviewFlag, flagReview, heldReviews, pendingReviewFlags } from '../app/Actions/Review/moderation'
 import { addBusinessToList, cloneCuratedList, createCuratedList, deleteCuratedList, followedTasterRecommendations, followTaster, publicCuratedList, publicListsFeaturingBusiness, removeBusinessFromList, unfollowTaster, updateCuratedList, userCuratedLists } from '../app/Actions/Social/lists'
 import { recentActivity } from '../app/Actions/Social/activity'
 import { createPlaceCheckin, placeCheckinsFor } from '../app/Actions/Social/checkins'
@@ -539,7 +539,7 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!res.ok)
       return response.json({ message: res.reason }, res.status)
     return response.json({ data: res }, 201)
-  })
+  }).rateLimit(20, 'hour')
 
   route.get('/admin/review-flags', async (request: any) => {
     const viewer = await viewerOf(request)
@@ -557,6 +557,28 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     if (!Number.isSafeInteger(flagId) || flagId < 1 || (body.decision !== 'hide_review' && body.decision !== 'dismiss'))
       return response.json({ message: 'Choose a valid review report and decision.' }, 422)
     const res = await decideReviewFlag(flagId, body.decision)
+    if (!res.ok)
+      return response.json({ message: res.reason }, 422)
+    return response.json({ data: res })
+  })
+
+  // Reviews written without an order that proves the visit, waiting to be published or rejected.
+  route.get('/admin/review-holds', async (request: any) => {
+    const viewer = await viewerOf(request)
+    if (!viewer || !can(viewer, 'listings.curate'))
+      return refuse(viewer)
+    return Response.json({ data: await heldReviews() }, { headers: { 'Cache-Control': 'private, no-store' } })
+  })
+
+  route.post('/admin/review-holds/{id}/decide', async (request: any) => {
+    const viewer = await viewerOf(request)
+    if (!viewer || !can(viewer, 'listings.curate'))
+      return refuse(viewer)
+    const reviewId = Number(request?.getParam?.('id') ?? 0)
+    const body = await readJsonBody(request)
+    if (!Number.isSafeInteger(reviewId) || reviewId < 1 || (body.decision !== 'publish' && body.decision !== 'reject'))
+      return response.json({ message: 'Choose a held review and a decision.' }, 422)
+    const res = await decideHeldReview(reviewId, body.decision)
     if (!res.ok)
       return response.json({ message: res.reason }, 422)
     return response.json({ data: res })

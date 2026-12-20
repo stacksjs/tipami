@@ -1,5 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { customerForBuyer } from '../Visitor/identity'
+import { recomputeRating } from './write'
 
 /**
  * Community review moderation: diners or owners flag abusive, fake, or
@@ -162,4 +163,83 @@ export async function decideReviewFlag(
 
     return { ok: true as const, status: nextStatus }
   }, sqliteWriteOptions())
+}
+
+/**
+ * Reviews held for want of an order.
+ *
+ * A review written with no delivered or completed order from the business it
+ * describes is held: unpublished, out of the rating, visible to its author.
+ * Operations reads them here, oldest first, and publishes or rejects each.
+ */
+export interface HeldReviewRecord {
+  id: number
+  businessId: number
+  businessName: string
+  businessSlug: string
+  authorName: string
+  rating: number
+  title: string
+  body: string
+  heldAt: string | null
+}
+
+export const heldReviewRows = `
+    FROM business_reviews br
+    JOIN businesses b ON b.id = br.business_id
+    WHERE br.held_at IS NOT NULL AND br.is_published = 0 AND br.deleted_at IS NULL
+`
+
+export async function heldReviews(): Promise<HeldReviewRecord[]> {
+  const rows = await db.unsafe(`
+    SELECT br.id, br.business_id, br.rating, br.title, br.body, br.held_at,
+      b.name AS business_name, b.slug AS business_slug, c.name AS author_name
+    FROM business_reviews br
+    JOIN businesses b ON b.id = br.business_id
+    LEFT JOIN customers c ON c.id = br.customer_id
+    WHERE br.held_at IS NOT NULL AND br.is_published = 0 AND br.deleted_at IS NULL
+    ORDER BY br.id ASC
+    LIMIT 100
+  `).execute() as Array<Record<string, unknown>>
+
+  return rows.map(r => ({
+    id: Number(r.id),
+    businessId: Number(r.business_id),
+    businessName: String(r.business_name ?? ''),
+    businessSlug: String(r.business_slug ?? ''),
+    authorName: String(r.author_name ?? ''),
+    rating: Number(r.rating),
+    title: String(r.title ?? ''),
+    body: String(r.body ?? ''),
+    heldAt: r.held_at ? String(r.held_at) : null,
+  }))
+}
+
+export async function decideHeldReview(
+  reviewId: number,
+  decision: 'publish' | 'reject',
+): Promise<{ ok: true, status: 'published' | 'rejected' } | { ok: false, reason: string }> {
+  const result = await db.transaction(async () => {
+    const review = await db.selectFrom('business_reviews')
+      .where('id', '=', reviewId)
+      .select(['id', 'business_id', 'held_at', 'is_published'])
+      .executeTakeFirst() as { id: number, business_id: number, held_at: string | null, is_published: number } | undefined
+    if (!review)
+      return { ok: false as const, reason: 'Review not found.' }
+    if (!review.held_at || Number(review.is_published) === 1)
+      return { ok: false as const, reason: 'This review is not waiting for a decision.' }
+
+    await db.updateTable('business_reviews')
+      .set({ is_published: decision === 'publish' ? 1 : 0, held_at: null } as never)
+      .where('id', '=', reviewId)
+      .execute()
+
+    return { ok: true as const, status: decision === 'publish' ? 'published' as const : 'rejected' as const, businessId: Number(review.business_id) }
+  }, sqliteWriteOptions())
+
+  if (!result.ok)
+    return result
+  if (result.status === 'published')
+    await recomputeRating(result.businessId)
+  return { ok: true, status: result.status }
 }

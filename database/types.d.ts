@@ -260,6 +260,7 @@ declare module '@stacksjs/database' {
       helpful_count: number
       is_published: number
       visited_at: string
+      held_at: string
       business_id: number
       customer_id: number
       order_id: number

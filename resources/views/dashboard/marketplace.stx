@@ -26,6 +26,12 @@ export const operationLabels = {
       conflict_of_interest: t('review_flag.conflict_of_interest'),
     },
   },
+  reviewHolds: {
+    publish: t('review_hold.publish'),
+    publishConfirm: t('review_hold.publish_confirm'),
+    reject: t('review_hold.reject'),
+    rejectConfirm: t('review_hold.reject_confirm'),
+  },
   orderSupport: {
     categories: {
       missing_item: t('order_support.missing_item'),
@@ -915,6 +921,28 @@ defineClientPayload({ operationLabels, showListingConnect })
         <p :if="flag.details" class="mt-3 break-words text-gray-700 text-sm dark:text-gray-300">{{ flag.details }}</p>
       </li>
     </ul>
+
+    <h2 id="marketplace-review-holds" class="mt-10 font-semibold text-gray-900 text-lg dark:text-white">{{ t('review_hold.queue') }}</h2>
+    <p :if="!heldReviews().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('review_hold.empty') }}</p>
+    <ul :if="heldReviews().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700" aria-labelledby="marketplace-review-holds">
+      <li :for="held in heldReviews()" x-cloak class="py-4">
+        <div class="flex flex-wrap gap-3 items-start justify-between">
+          <div class="min-w-0 break-words">
+            <h3 class="font-semibold text-gray-900 dark:text-white">{{ held.businessName }}</h3>
+            <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ held.authorName }} · {{ held.rating }}/5<time :if="held.heldAt" :datetime="held.heldAt"> · {{ issueTime(held.heldAt) }}</time></p>
+            <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ t('review_hold.no_order') }}</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" :disabled="working()" @click="askHeldReviewDecision(held, 'reject')">{{ t('review_hold.reject') }}</Button>
+            <Button type="button" variant="secondary" :disabled="working()" @click="askHeldReviewDecision(held, 'publish')">{{ t('review_hold.publish') }}</Button>
+          </div>
+        </div>
+        <blockquote :if="held.title || held.body" class="mt-3 pl-3 break-words text-sm border-gray-300 border-l-2 dark:border-gray-700">
+          <p :if="held.title" class="font-medium text-gray-900 dark:text-gray-100">{{ held.title }}</p>
+          <p :if="held.body" class="text-gray-700 dark:text-gray-300">{{ held.body }}</p>
+        </blockquote>
+      </li>
+    </ul>
   </section>
 
   <section :if="active() === 'orderSupport' && failure()?.status !== 401 && failure()?.status !== 403" class="mt-7" aria-labelledby="marketplace-order-support">
@@ -1323,7 +1351,7 @@ import type { connectTransferBalance } from '../../../app/Actions/Payment/connec
 import type { pendingDestinationSettlements } from '../../../app/Actions/Payment/destination-settlement'
 import type { merchantConnectStatus } from '../../../app/Actions/Payment/merchant-connect'
 import type { pendingWalletTransfers } from '../../../app/Actions/Payment/wallet-transfer'
-import type { ReviewFlagRecord } from '../../../app/Actions/Review/moderation'
+import type { HeldReviewRecord, ReviewFlagRecord } from '../../../app/Actions/Review/moderation'
 import { dashboardApi, DashboardApiError } from '@stacksjs/defaults/functions/dashboard-api'
 import { useClipboard } from '@stacksjs/stx/composables/use-clipboard'
 import { checkedGuardReport } from '../../functions/demo-checks'
@@ -1390,6 +1418,7 @@ function overviewBadge(key: keyof WorkCounts) {
 const claims = state<ClaimRow[]>([])
 const listings = state<CurationRow[]>([])
 const reviewFlags = state<ReviewFlagRecord[]>([])
+const heldReviews = state<HeldReviewRecord[]>([])
 const supportIssues = state<SupportIssue[]>([])
 const supportOrderParam = derived(() => active() === 'orderSupport' ? searchParams.get('orderId') : undefined)
 const supportOrderFilter = derived(() => supportOrderNumber(supportOrderParam()))
@@ -1681,7 +1710,10 @@ async function loadQueue(background: boolean) {
         await receive(read<Data<ClaimRow[]>>('/api/claims'), ({ data }) => claims.set(data))
         break
       case 'reviewFlags':
-        await receive(read<Data<ReviewFlagRecord[]>>('/api/admin/review-flags'), ({ data }) => reviewFlags.set(data))
+        await Promise.all([
+          receive(read<Data<ReviewFlagRecord[]>>('/api/admin/review-flags'), ({ data }) => reviewFlags.set(data)),
+          receive(read<Data<HeldReviewRecord[]>>('/api/admin/review-holds'), ({ data }) => heldReviews.set(data)),
+        ])
         break
       case 'orderSupport': {
         const query = new URLSearchParams({ includeResolved: '1' })
@@ -2034,6 +2066,21 @@ function askReviewDecision(flag: ReviewFlagRecord, decision: 'dismiss' | 'hide_r
     label: title,
     description: hide ? labelsForReview.hideConfirm : labelsForReview.dismissConfirm,
     danger: hide,
+  })
+}
+
+function askHeldReviewDecision(review: HeldReviewRecord, decision: 'publish' | 'reject') {
+  const publish = decision === 'publish'
+  const holdLabels = labels.reviewHolds
+  const title = publish ? holdLabels.publish : holdLabels.reject
+  mutationError.set('')
+  task.set({
+    path: `/api/admin/review-holds/${review.id}/decide`,
+    body: { decision },
+    title,
+    label: title,
+    description: publish ? holdLabels.publishConfirm : holdLabels.rejectConfirm,
+    danger: !publish,
   })
 }
 

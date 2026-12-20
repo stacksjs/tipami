@@ -1885,6 +1885,8 @@ describe('what a signed-in stranger still may not do', () => {
       expect((await response.json()).data).toMatchObject({
         orderId,
         paymentState: index === 3 ? 'none' : 'refunded',
+        reviewReason: null,
+        reviewDetail: null,
         refund: index === 3 ? null : expected[index],
       })
     }
@@ -4736,6 +4738,63 @@ describe('what a signed-in stranger still may not do', () => {
     expect((await post(path, review, buyer)).status).toBe(422)
   })
 
+  test('a review with no delivered order here waits for a moderator, seen only by its author', async () => {
+    const { businessId, productId } = shopWithADish()
+    const author = { 'x-visitor': 'heldreviewauthorfixture1' }
+    const path = '/businesses/a-shop/reviews'
+    const review = { rating: 1, authorName: 'Sam Rival', title: 'Awful', body: 'Never went, but I hear it is terrible here.' }
+
+    // An order that is ready but not yet collected does not prove the visit.
+    const placed = await post('/orders', { businessSlug: 'a-shop', fulfilment: 'pickup', lines: [{ productId, quantity: 1 }] }, author)
+    database.connection().query("UPDATE orders SET status = 'SHIPPED' WHERE id = ?").run(placed.body.data.orderId)
+
+    expect((await post(path, review, author)).body.data).toMatchObject({ verified: false, held: true })
+    assertDatabaseHas('business_reviews', { business_id: businessId, is_published: 0, order_id: null })
+    assertDatabaseHas('businesses', { id: businessId, rating_count: 0 })
+    const reviewId = Number(database.connection().query('SELECT id FROM business_reviews WHERE business_id = ?').get(businessId)!.id)
+
+    const seen = await get(path, author)
+    expect(seen.body.data).toMatchObject({ wroteOne: true, stats: { count: 0 }, reviews: [{ id: reviewId, held: true, mine: true }] })
+    const stranger = await get(path)
+    expect(stranger.body.data.reviews).toEqual([])
+    expect(stranger.body.data.stats.count).toBe(0)
+    // Nobody can vote a review up before anybody can read it.
+    expect((await post(`/reviews/${reviewId}/helpful`, {}, { 'x-visitor': 'heldreviewvoterfixture01' })).status).toBe(422)
+
+    const operator = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const merchant = { authorization: `Bearer ${await signIn(['merchant'])}` }
+    expect((await get('/admin/review-holds')).status).toBe(401)
+    expect((await get('/admin/review-holds', merchant)).status).toBe(403)
+    expect((await post(`/admin/review-holds/${reviewId}/decide`, { decision: 'publish' }, merchant)).status).toBe(403)
+    expect((await get('/admin/review-holds', operator)).body.data).toMatchObject([{ id: reviewId, businessName: 'A Shop', rating: 1, title: 'Awful' }])
+    expect((await get('/admin/marketplace-overview', operator)).body.data.reviewFlags).toBe(1)
+    expect((await post(`/admin/review-holds/${reviewId}/decide`, { decision: 'invalid' }, operator)).status).toBe(422)
+
+    expect((await post(`/admin/review-holds/${reviewId}/decide`, { decision: 'reject' }, operator)).body.data.status).toBe('rejected')
+    assertDatabaseHas('business_reviews', { id: reviewId, is_published: 0, held_at: null })
+    expect((await get(path, author)).body.data.reviews).toEqual([])
+    expect((await post(`/admin/review-holds/${reviewId}/decide`, { decision: 'publish' }, operator)).status).toBe(422)
+    expect((await get('/admin/review-holds', operator)).body.data).toEqual([])
+  })
+
+  test('a held review is published once a moderator approves it, or its author rates a delivered order', async () => {
+    const { businessId } = seedShop()
+    const operator = { authorization: `Bearer ${await signIn(['demo-operator'])}` }
+    const path = '/businesses/a-shop/reviews'
+    const first = await post(path, { rating: 4, authorName: 'First Guest', body: 'Lovely bread and a warm welcome at the counter.' }, { 'x-visitor': 'heldreviewapprovefixture1' })
+    expect(first.body.data.held).toBe(true)
+
+    expect((await post(`/admin/review-holds/${first.body.data.reviewId}/decide`, { decision: 'publish' }, operator)).body.data.status).toBe('published')
+    assertDatabaseHas('businesses', { id: businessId, rating_average: 4, rating_count: 1 })
+    expect((await get(path)).body.data.reviews).toMatchObject([{ id: first.body.data.reviewId, held: false, verified: false }])
+
+    // Writing is paced per address: a browser token costs nothing to mint.
+    for (let index = 0; index < 9; index++)
+      await post(path, { rating: 5, authorName: 'Sock Puppet', body: 'Best place in town, everybody should go.' }, { 'x-visitor': `heldreviewflood${String(index).padStart(10, '0')}` })
+    expect((await post(path, { rating: 5, authorName: 'Sock Puppet', body: 'Best place in town, everybody should go.' }, { 'x-visitor': 'heldreviewflood9999999999' })).status).toBe(429)
+    assertDatabaseHas('businesses', { id: businessId, rating_count: 1 })
+  })
+
   test('a made-up token is nobody', async () => {
     const { status } = await get('/admin/guards', { authorization: 'Bearer not-a-real-token' })
 
@@ -4796,7 +4855,8 @@ describe('the open endpoints stay open', () => {
     expect(first.status).toBe(200)
     expect(first.body.data.reviews).toHaveLength(10)
     expect(first.body.data.pagination).toMatchObject({ current_page: 1, per_page: 10, has_more_pages: true })
-    expect(first.body.data.stats.count).toBe(23)
+    // Their review has no order behind it, so it waits for a moderator: on their pages, not in the count.
+    expect(first.body.data.stats.count).toBe(22)
     // Whether the reader has written one does not depend on the page it is on.
     expect(first.body.data.wroteOne).toBe(true)
     expect(first.body.data.reviews.some((review: { mine: boolean }) => review.mine)).toBe(false)
@@ -4804,8 +4864,9 @@ describe('the open endpoints stay open', () => {
     const last = await get(`${path}?page=3`, { 'x-visitor': writer })
     expect(last.body.data.reviews).toHaveLength(3)
     expect(last.body.data.pagination.has_more_pages).toBe(false)
-    expect(last.body.data.reviews.at(-1)).toMatchObject({ mine: true, authorName: 'Pat Reader' })
-    const ids = [first, await get(`${path}?page=2`), last].flatMap(page => page.body.data.reviews.map((review: { id: number }) => review.id))
+    expect(last.body.data.reviews.at(-1)).toMatchObject({ mine: true, held: true, authorName: 'Pat Reader' })
+    expect((await get(`${path}?page=3`)).body.data.reviews).toHaveLength(2)
+    const ids = [first, await get(`${path}?page=2`, { 'x-visitor': writer }), last].flatMap(page => page.body.data.reviews.map((review: { id: number }) => review.id))
     expect(new Set(ids).size).toBe(23)
 
     expect((await get(`${path}?sort=helpful`)).body.data.reviews[0].helpfulCount).toBe(9)

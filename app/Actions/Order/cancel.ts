@@ -256,6 +256,9 @@ export async function cancellationPaymentForOrder(orderId: number) {
     orderId: payment.orderId,
     businessName: payment.businessName,
     paymentState: payment.paymentState,
+    // Why a refund is in review, which the operations lookup shows beside it.
+    reviewReason: payment.reviewReason,
+    reviewDetail: payment.reviewDetail,
     refund: payment.paymentState === 'refunded' ? await cancellationRefundTenders(orderId, payment.id) : null,
   }
 }

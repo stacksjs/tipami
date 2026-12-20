@@ -2108,6 +2108,14 @@
             "hasDefault": true,
             "defaultValue": "[]",
             "maxLength": 500
+          },
+          {
+            "name": "held_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -23887,7 +23895,7 @@
       }
     ]
   },
-  "hash": "6cc6144b02715c43f8c4af436d5dea9247818a90f0d61af84bbfc3f09b44be72",
+  "hash": "556e865310222790a248198cf41fed947ca75f6224e4c9b361fc8fd2e1539592",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T14:38:04.305Z"
+  "updatedAt": "2026-12-20T14:40:32.692Z"
 }

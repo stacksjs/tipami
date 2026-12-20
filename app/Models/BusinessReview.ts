@@ -142,6 +142,20 @@ export default defineModel({
       validation: { rule: schema.timestamp() },
       factory: () => null,
     },
+
+    /**
+     * Set while a review waits for a moderator: one written with no delivered
+     * or completed order from this business to prove the visit. It is not
+     * published and not counted in the rating, its author still sees it, and
+     * it is cleared when a moderator publishes or rejects it, or when the
+     * author rates an order from here and the review is tied to it.
+     */
+    heldAt: {
+      order: 13,
+      fillable: true,
+      validation: { rule: schema.timestamp() },
+      factory: () => null,
+    },
   },
 
   dashboard: {

@@ -1,4 +1,4 @@
-import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { db, sqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import type { SimplePaginator } from '@stacksjs/pagination'
 import { toSimplePaginator } from '@stacksjs/pagination'
 import type { Viewer } from '../Account/access'
@@ -35,6 +35,8 @@ export interface ReviewResult {
   ok: boolean
   reviewId?: number
   verified?: boolean
+  /** Written without an order that proves the visit: waiting for a moderator, seen only by its author. */
+  held?: boolean
   reason?: string
 }
 
@@ -82,10 +84,15 @@ export async function submitReview(input: ReviewInput): Promise<ReviewResult> {
   if (already)
     return { ok: false, reason: 'You have already reviewed this place.' }
 
+  // A review is published, and marked as from a customer, only when an order
+  // from this business that reached its buyer proves the visit. Anyone can
+  // mint browser tokens, so a review without one waits for a moderator: its
+  // author sees it, nobody else does, and it does not move the rating.
   const order = await verifiedOrderFor(customerIds, Number(business.id))
+  const uuid = crypto.randomUUID()
 
   await db.insertInto('business_reviews').values({
-    uuid: crypto.randomUUID(),
+    uuid,
     business_id: Number(business.id),
     customer_id: customerId,
     order_id: order,
@@ -96,20 +103,20 @@ export async function submitReview(input: ReviewInput): Promise<ReviewResult> {
     owner_response: '',
     owner_responded_at: null,
     helpful_count: 0,
-    is_published: 1,
+    is_published: order === null ? 0 : 1,
+    held_at: order === null ? sqlDateTime() : null,
     visited_at: input.visitedAt ? String(input.visitedAt).slice(0, 10) : null,
   } as never).executeTakeFirst()
 
   const created = await db.selectFrom('business_reviews')
-    .where('business_id', '=', Number(business.id))
-    .where('customer_id', '=', customerId)
+    .where('uuid', '=', uuid)
     .select(['id'])
-    .orderBy('id', 'desc')
     .executeTakeFirst() as { id: number } | undefined
 
-  await recomputeRating(Number(business.id))
+  if (order !== null)
+    await recomputeRating(Number(business.id))
 
-  return { ok: true, reviewId: Number(created?.id ?? 0), verified: order !== null }
+  return { ok: true, reviewId: Number(created?.id ?? 0), verified: order !== null, held: order === null }
 }
 
 export interface OrderReviewInput {
@@ -171,20 +178,22 @@ export async function saveOrderReview(input: OrderReviewInput): Promise<ReviewRe
   const customerIds = input.customerIds.length ? input.customerIds : [input.customerId]
   const forOrder = await db.selectFrom('business_reviews')
     .where('order_id', '=', Number(input.orderId))
-    .select(['id', 'body', 'is_published'])
-    .executeTakeFirst() as { id: number, body: string, is_published?: number } | undefined
+    .select(['id', 'body', 'is_published', 'held_at'])
+    .executeTakeFirst() as { id: number, body: string, is_published?: number, held_at?: string | null } | undefined
   const existing = forOrder ?? await db.selectFrom('business_reviews')
     .where('business_id', '=', Number(business.id))
     .where('customer_id', 'in', customerIds)
-    .select(['id', 'body', 'is_published'])
+    .select(['id', 'body', 'is_published', 'held_at'])
     .orderBy('id', 'desc')
-    .executeTakeFirst() as { id: number, body: string, is_published?: number } | undefined
+    .executeTakeFirst() as { id: number, body: string, is_published?: number, held_at?: string | null } | undefined
 
   const tags = JSON.stringify(input.tags)
 
   if (existing) {
-    // Do not auto-republish a review that a moderator explicitly hid (`is_published === 0`).
-    const keepPublished = Number(existing.is_published ?? 1) === 0 ? 0 : 1
+    // A review held for want of an order is published now that one proves the
+    // visit. One a moderator hid (unpublished and not held) stays hidden.
+    const held = Boolean(existing.held_at)
+    const keepPublished = held || Number(existing.is_published ?? 1) !== 0 ? 1 : 0
     await db.updateTable('business_reviews')
       .set({
         order_id: Number(input.orderId),
@@ -193,6 +202,7 @@ export async function saveOrderReview(input: OrderReviewInput): Promise<ReviewRe
         body: body || String(existing.body ?? ''),
         tags,
         is_published: keepPublished,
+        held_at: null,
       } as never)
       .where('id', '=', Number(existing.id))
       .execute()
@@ -238,8 +248,10 @@ export async function saveOrderReview(input: OrderReviewInput): Promise<ReviewRe
  * what the button's own state implies it does.
  */
 export async function voteOnReview(reviewId: number, visitorToken: unknown, helpful = true, userId?: number | null): Promise<{ ok: boolean, voted?: boolean, helpfulCount?: number, reason?: string }> {
+  // Only a review everyone can read can be found useful.
   const review = await db.selectFrom('business_reviews')
     .where('id', '=', Number(reviewId))
+    .where('is_published', '=', 1)
     .select(['id', 'business_id', 'customer_id'])
     .executeTakeFirst() as { id: number, business_id: number, customer_id: number } | undefined
 
@@ -404,18 +416,24 @@ export async function reviewsFor(businessId: number, visitorToken?: unknown, use
   const needle = String(options.query ?? '').trim().slice(0, 80)
   const like = `%${needle.replace(/[\\%_]/g, '\\$&')}%`
 
+  // The reader's own review waiting for a moderator is shown to them, and to nobody else.
+  const customerIds = await customerIdsForBuyer(visitorToken, userId)
+  const own = customerIds.length > 0
+    ? `OR (r.held_at IS NOT NULL AND r.customer_id IN (${customerIds.map(() => '?').join(',')}))`
+    : ''
+
   const rows = await db.unsafe(`
     SELECT r.*, c.name AS author_name, c.user_id AS author_user_id
     FROM business_reviews r
     LEFT JOIN customers c ON c.id = r.customer_id
-    WHERE r.business_id = ? AND r.is_published = 1
+    WHERE r.business_id = ? AND (r.is_published = 1 ${own})
       ${needle ? "AND (r.title LIKE ? ESCAPE '\\' OR r.body LIKE ? ESCAPE '\\' OR r.dishes LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\')" : ''}
     ORDER BY ${REVIEW_ORDER_SQL[sort]}
     LIMIT ? OFFSET ?
-  `, [Number(businessId), ...(needle ? [like, like, like, like] : []), perPage + 1, (page - 1) * perPage]).execute() as unknown as Array<Record<string, unknown>>
+  `, [Number(businessId), ...customerIds, ...(needle ? [like, like, like, like] : []), perPage + 1, (page - 1) * perPage]).execute() as unknown as Array<Record<string, unknown>>
 
   const hasMore = rows.length > perPage
-  const data = await reviewViews(rows.slice(0, perPage), await customerIdsForBuyer(visitorToken, userId))
+  const data = await reviewViews(rows.slice(0, perPage), customerIds)
 
   return toSimplePaginator({ data, meta: { perPage, page, hasMore } })
 }
@@ -487,6 +505,7 @@ async function reviewViews(rows: Array<Record<string, unknown>>, customerIds: nu
       createdAt: row.created_at ?? null,
       votedByMe: mine.has(Number(row.id)),
       mine: customerIds.includes(Number(row.customer_id)),
+      held: Number(row.is_published) !== 1 && Boolean(row.held_at),
     }
   })
 }
@@ -498,12 +517,12 @@ async function countVotes(reviewId: number): Promise<number> {
   return Number(rows[0]?.total ?? 0)
 }
 
-/** An order this customer placed at this business that actually happened. */
+/** An order this customer placed at this business that reached them: delivered, collected or served. */
 async function verifiedOrderFor(customerIds: number[], businessId: number): Promise<number | null> {
   const row = await db.selectFrom('orders')
     .where('customer_id', 'in', customerIds)
     .where('business_id', '=', businessId)
-    .where('status', 'in', ['SHIPPED', 'DELIVERED', 'COMPLETED'])
+    .where('status', 'in', ['DELIVERED', 'COMPLETED'])
     .orderBy('id', 'desc')
     .select(['id'])
     .executeTakeFirst() as { id: number } | undefined
@@ -511,7 +530,8 @@ async function verifiedOrderFor(customerIds: number[], businessId: number): Prom
   return row ? Number(row.id) : null
 }
 
-async function recomputeRating(businessId: number): Promise<void> {
+/** The business's average and count, worked out again from its published reviews. */
+export async function recomputeRating(businessId: number): Promise<void> {
   const stats = await statsFor(businessId)
 
   await db.updateTable('businesses')

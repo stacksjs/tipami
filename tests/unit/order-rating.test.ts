@@ -302,6 +302,33 @@ describe('a rating is the restaurant\'s review', () => {
     assertDatabaseHas('businesses', { id: order.businessId, rating_average: 5, rating_count: 1 })
   })
 
+  test('a review held for want of an order is published by rating one', async () => {
+    const order = await delivered()
+    const connection = database.connection()
+    const customerId = Number(connection.query('SELECT customer_id FROM orders WHERE id = ?').get(order.orderId)!.customer_id)
+    const [held] = database.seed('business_reviews', [{
+      uuid: crypto.randomUUID(), business_id: order.businessId, customer_id: customerId, rating: 2, title: 'Before',
+      body: 'Written before the order arrived, with nothing to prove it.', dishes: '', owner_response: '', helpful_count: 0,
+      is_published: 0, held_at: '2026-11-28T10:00:00.000',
+    }])
+
+    expect((await rateOrder(order.token, buyer, { stars: 4 }) as any).ok).toBe(true)
+    assertDatabaseHas('business_reviews', { id: held, order_id: order.orderId, rating: 4, is_published: 1, held_at: null })
+    assertDatabaseHas('businesses', { id: order.businessId, rating_count: 1 })
+  })
+
+  test('a review a moderator rejected is not brought back by rating an order', async () => {
+    const order = await delivered()
+    const customerId = Number(database.connection().query('SELECT customer_id FROM orders WHERE id = ?').get(order.orderId)!.customer_id)
+    const [hidden] = database.seed('business_reviews', [{
+      uuid: crypto.randomUUID(), business_id: order.businessId, customer_id: customerId, rating: 1, title: 'Rejected',
+      body: 'A review operations decided to keep off the page.', dishes: '', owner_response: '', helpful_count: 0, is_published: 0,
+    }])
+
+    expect((await rateOrder(order.token, buyer, { stars: 5 }) as any).ok).toBe(true)
+    assertDatabaseHas('business_reviews', { id: hidden, rating: 5, is_published: 0 })
+  })
+
   test('its words are shown under it on the place page, in the reader\'s language', async () => {
     const order = await delivered()
     await rateOrder(order.token, buyer, { stars: 5, storeTags: ['well_packed', 'fresh'] })

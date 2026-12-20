@@ -497,6 +497,7 @@ review:
   dishes_placeholder: What you ordered (optional)
   dishes_label: "Ordered: {dishes}"
   stars_of_five: "{count} of 5"
+  held: "Only you can see this review until Tipami checks it. A review from an order delivered here appears straight away."
 
 review_flag:
   report: Report review
@@ -516,6 +517,15 @@ review_flag:
   harassment: Harassment
   fake: Fake review
   conflict_of_interest: Conflict of interest
+
+review_hold:
+  queue: "Reviews waiting for approval"
+  empty: "No reviews are waiting for approval."
+  no_order: "Written without a delivered order from this place."
+  publish: "Publish review"
+  publish_confirm: "This review will appear on the place page and count in its rating."
+  reject: "Reject review"
+  reject_confirm: "This review will stay hidden from everyone but its author, and will not count in the rating."
 
 saved:
   title: Saved

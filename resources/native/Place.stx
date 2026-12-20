@@ -3095,6 +3095,7 @@ onMount(() => {
             <Text :text="review.authorName" class="font-semibold text-[13px] text-link" />
             <Text :text="review.verified ? ' · ' + copy.t('native.basket.verified_order') : ''" :class="ui.caption" />
           </Pressable>
+          <Text :show="review.held" :text="copy.t('review.held')" :class="ui.caption" class="mt-1" :testID="'native-place-review-held-' + review.id" />
           <Text :show="review.body" :text="review.body" :class="ui.body" class="mt-1" />
           <ScrollView :show="review.photos && review.photos.length" horizontal class="mt-1.5" showsHorizontalScrollIndicator="false">
             <View class="flex-row gap-2">
