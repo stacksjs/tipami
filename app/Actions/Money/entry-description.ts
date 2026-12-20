@@ -11,6 +11,7 @@ const descriptions = {
   delivery_tax_inside: { kind: 'tax_withheld', text: 'Tax included in the delivery fee' },
   order_cancellation: { kind: 'refund', text: 'Order cancellation' },
   checkout_wallet_funding: { kind: 'adjustment', text: 'Wallet credit applied' },
+  bundled_delivery: { kind: 'adjustment', text: 'Bundled delivery covered by Tipami' },
   dine_share_refund: { kind: 'refund', text: 'Dine-in share refund' },
   dine_refund_failed: { kind: 'refund', text: 'Dine-in refund failed' },
   stripe_merchant_transfer: { kind: 'payout', text: 'Stripe transfer to merchant balance' },

@@ -1,5 +1,4 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
-import { distanceInMeters } from '@stacksjs/commerce/shippings/tracking/geo'
 import { evaluateMembershipPass } from '@stacksjs/commerce/loyalty'
 import { evaluateConfigurablePunchCard, getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { t } from '../Locale/translate'
@@ -19,8 +18,7 @@ export { walletCreditBalance } from './wallet-credit'
  *   and priority fees while keeping 100% of menu revenue for restaurants and
  *   100% of delivery fees + tips for couriers.
  * - Dual-sided referrals ("Give $10, Get $10") on a friend's first qualifying order.
- * - Neighborhood multi-stop / CSA add-on bundles (second stop rides with the
- *   same courier at zero extra delivery fee).
+ * - Neighborhood add-on bundles live in `Order/bundle.ts`.
  */
 
 export interface LoyaltyCardView {
@@ -632,112 +630,6 @@ export async function redeemReferralCode(
     }
 
     return { ok: true as const, rewardCents: ref.reward_cents }
-  }, sqliteWriteOptions())
-}
-
-export async function linkBundleAddOnOrder(
-  parentOrderId: number,
-  addOnOrderId: number,
-  buyer: { visitorToken: unknown, userId: number | null },
-): Promise<{ ok: true, waivedDeliveryFeeCents: number } | { ok: false, status: 403 | 404 | 409, reason: string }> {
-  const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
-  if (customerIds.length === 0)
-    return { ok: false, status: 403, reason: 'Not authorized.' }
-
-  if (!Number.isSafeInteger(parentOrderId) || !Number.isSafeInteger(addOnOrderId) || parentOrderId < 1 || addOnOrderId < 1)
-    return { ok: false, status: 404, reason: 'Order not found.' }
-  if (parentOrderId === addOnOrderId)
-    return { ok: false, status: 409, reason: 'An order cannot be bundled with itself.' }
-
-  return await db.transaction(async () => {
-    const [rawParent, rawAddOn] = await Promise.all([
-      db.selectFrom('orders').where('id', '=', parentOrderId).select([
-        'id', 'customer_id', 'status', 'order_type', 'market_id', 'currency',
-        'delivery_latitude', 'delivery_longitude', 'created_at',
-      ]).executeTakeFirst(),
-      db.selectFrom('orders').where('id', '=', addOnOrderId).select([
-        'id', 'customer_id', 'status', 'order_type', 'market_id', 'currency',
-        'delivery_latitude', 'delivery_longitude', 'delivery_fee', 'total_amount',
-        'bundle_parent_order_id', 'checkout_wallet_cents', 'merchant_delivery',
-      ]).executeTakeFirst(),
-    ])
-    const parent = rawParent as unknown as Record<string, unknown> | undefined
-    const addOn = rawAddOn as unknown as Record<string, unknown> | undefined
-
-    if (!parent || !addOn)
-      return { ok: false as const, status: 404 as const, reason: 'Order not found.' }
-    if (!customerIds.includes(Number(parent.customer_id)) || !customerIds.includes(Number(addOn.customer_id)))
-      return { ok: false as const, status: 403 as const, reason: 'Both orders must belong to the same buyer.' }
-    if (String(parent.order_type) !== 'DELIVERY' || String(addOn.order_type) !== 'DELIVERY')
-      return { ok: false as const, status: 409 as const, reason: 'Only delivery orders can be bundled together.' }
-    if (!['PENDING', 'PROCESSING'].includes(String(parent.status)))
-      return { ok: false as const, status: 409 as const, reason: 'The parent delivery has already left the neighborhood.' }
-    if (String(addOn.status) !== 'PENDING')
-      return { ok: false as const, status: 409 as const, reason: 'Only pending add-on orders can be bundled.' }
-    if (addOn.bundle_parent_order_id != null)
-      return { ok: false as const, status: 409 as const, reason: 'This add-on order is already bundled.' }
-    if (parent.market_id != null && addOn.market_id != null && Number(parent.market_id) !== Number(addOn.market_id))
-      return { ok: false as const, status: 409 as const, reason: 'Bundled orders must be in the same delivery market.' }
-    if (String(parent.currency ?? 'usd').toLowerCase() !== String(addOn.currency ?? 'usd').toLowerCase())
-      return { ok: false as const, status: 409 as const, reason: 'Bundled orders must share the same currency.' }
-
-    const pLat = Number(parent.delivery_latitude)
-    const pLng = Number(parent.delivery_longitude)
-    const aLat = Number(addOn.delivery_latitude)
-    const aLng = Number(addOn.delivery_longitude)
-    if (parent.delivery_latitude != null && addOn.delivery_latitude != null && Number.isFinite(pLat) && Number.isFinite(pLng) && Number.isFinite(aLat) && Number.isFinite(aLng)) {
-      if (distanceInMeters({ latitude: pLat, longitude: pLng }, { latitude: aLat, longitude: aLng }) > 150)
-        return { ok: false as const, status: 409 as const, reason: 'Bundled orders must go to the same delivery address.' }
-    }
-
-    const parentCreatedMs = parent.created_at ? Date.parse(String(parent.created_at)) : Number.NaN
-    if (Number.isFinite(parentCreatedMs) && Date.now() - parentCreatedMs > 45 * 60_000)
-      return { ok: false as const, status: 409 as const, reason: 'The bundle window for the parent delivery has closed.' }
-
-    if (Number(addOn.checkout_wallet_cents ?? 0) > 0)
-      return { ok: false as const, status: 409 as const, reason: 'Orders with reserved wallet credit cannot have their delivery fee altered.' }
-
-    const activePayment = await db.selectFrom('payments')
-      .where('order_id', '=', addOnOrderId)
-      .where('status', 'in', ['pending', 'processing', 'succeeded', 'completed', 'paid'])
-      .select(['id'])
-      .executeTakeFirst()
-    if (activePayment)
-      return { ok: false as const, status: 409 as const, reason: 'Orders with an active or paid card checkout cannot have their delivery fee altered.' }
-
-    const waived = Math.max(0, Number(addOn.delivery_fee ?? 0))
-    const nextTotal = Math.max(0, Number(addOn.total_amount ?? 0) - waived)
-
-    await db.updateTable('orders').set({
-      bundle_parent_order_id: parentOrderId,
-      delivery_fee: 0,
-      total_amount: nextTotal,
-    } as never).where('id', '=', addOnOrderId).execute()
-
-    if (waived > 0) {
-      await db.updateTable('ledger_entries')
-        .set({ amount_cents: 0 } as never)
-        .where('order_id', '=', addOnOrderId)
-        .where('kind', '=', 'delivery_fee')
-        .execute()
-
-      const connectPlan = await db.selectFrom('order_connect_payments')
-        .where('order_id', '=', addOnOrderId)
-        .select(['id', 'total_cents', 'cash_cents', 'courier_cents', 'merchant_cents'])
-        .executeTakeFirst() as { id: number, total_cents: number, cash_cents: number | null, courier_cents: number, merchant_cents: number } | undefined
-      if (connectPlan) {
-        const isMerchantDelivery = Number(addOn.merchant_delivery ?? 0) === 1
-        await db.updateTable('order_connect_payments').set({
-          total_cents: nextTotal,
-          cash_cents: Math.max(0, Number(connectPlan.cash_cents ?? connectPlan.total_cents) - waived),
-          ...(isMerchantDelivery
-            ? { merchant_cents: Math.max(0, Number(connectPlan.merchant_cents) - waived) }
-            : { courier_cents: Math.max(0, Number(connectPlan.courier_cents) - waived) }),
-        } as never).where('id', '=', Number(connectPlan.id)).execute()
-      }
-    }
-
-    return { ok: true as const, waivedDeliveryFeeCents: waived }
   }, sqliteWriteOptions())
 }
 

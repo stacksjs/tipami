@@ -1,6 +1,6 @@
 import { reserveOrderWalletCredit } from '../../app/Actions/Loyalty/wallet-credit'
 import { describe, expect, test } from 'bun:test'
-import { activateMembershipPass, activeMembershipBenefits, buyerLoyaltyOverview, cancelMembershipPass, configureLoyaltyProgram, getOrCreateReferralCode, linkBundleAddOnOrder, recordLoyaltyStamp, redeemLoyaltyCard, redeemReferralCode, referralOverview, walletCreditBalance } from '../../app/Actions/Loyalty/rewards'
+import { activateMembershipPass, activeMembershipBenefits, buyerLoyaltyOverview, cancelMembershipPass, configureLoyaltyProgram, getOrCreateReferralCode, recordLoyaltyStamp, redeemLoyaltyCard, redeemReferralCode, referralOverview, walletCreditBalance } from '../../app/Actions/Loyalty/rewards'
 import { putGroupLines, startGroupOrder } from '../../app/Actions/Order/group'
 import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout } from '../../app/Actions/Order/group-split'
 import { advanceOrder } from '../../app/Actions/Merchant/board'
@@ -267,44 +267,5 @@ describe('loyalty punch cards, store credits, Co-op Membership Pass, referrals, 
     expect(database.connection().query('SELECT order_id FROM store_credits ORDER BY id').all()).toEqual([
       { order_id: qualifyingId }, { order_id: qualifyingId },
     ])
-  })
-
-  test('links a neighborhood add-on order to a parent delivery and waives the second delivery fee', async () => {
-    const [marketId] = database.seed('markets', [factory.market()])
-    const [bizId] = database.seed('businesses', [factory.business({ is_partner: 1, offers_delivery: 1, market_id: marketId })])
-    const visitor = 'bundlevisitor1234567'
-    const customerId = await customerForVisitor(visitor, 'Bundle Buyer')
-
-    const [parentId, addOnId] = database.seed('orders', [
-      {
-        uuid: crypto.randomUUID(),
-        business_id: bizId,
-        customer_id: customerId,
-        status: 'PROCESSING',
-        order_type: 'DELIVERY',
-        subtotal_cents: 2400,
-        delivery_fee: 400,
-        total_amount: 2800,
-        currency: 'usd',
-        tracking_token: crypto.randomUUID().replace(/-/g, '').slice(0, 24),
-      },
-      {
-        uuid: crypto.randomUUID(),
-        business_id: bizId,
-        customer_id: customerId,
-        status: 'PENDING',
-        order_type: 'DELIVERY',
-        subtotal_cents: 900,
-        delivery_fee: 400,
-        total_amount: 1300,
-        currency: 'usd',
-        tracking_token: crypto.randomUUID().replace(/-/g, '').slice(0, 24),
-      },
-    ])
-
-    const bundled = await linkBundleAddOnOrder(parentId!, addOnId!, { visitorToken: visitor, userId: null })
-    expect(bundled.ok).toBe(true)
-    if (bundled.ok)
-      expect(bundled.waivedDeliveryFeeCents).toBe(400)
   })
 })

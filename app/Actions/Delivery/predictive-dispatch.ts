@@ -7,6 +7,7 @@ import { storeJob } from '@stacksjs/queue/utils'
 import { distanceInMeters } from '../Business/geo'
 import { queueCourierOfferPush } from '../Notify/dispatch'
 import { isCourierVehicleType } from '../Courier/vehicle-type'
+import { waitingForBundleCarrier } from './issues'
 
 /**
  * Predictive courier dispatch, route-aware order batching, pre-completion
@@ -110,13 +111,14 @@ export async function schedulePredictiveDispatch(orderId: number): Promise<{ sch
     SELECT orders.id, orders.order_type, orders.status, orders.scheduled_for,
       COALESCE(orders.merchant_delivery, businesses.self_delivery) AS merchant_delivery,
       COALESCE(orders.market_id, businesses.market_id) AS market_id, businesses.prep_time_minutes, businesses.busy_prep_bump_minutes,
-      businesses.latitude, businesses.longitude
+      businesses.latitude, businesses.longitude, ${waitingForBundleCarrier} AS rides_with_bundle
     FROM orders
     JOIN businesses ON businesses.id = orders.business_id
     WHERE orders.id = ?
   `, [orderId]).execute() as Array<Record<string, unknown>>
 
-  if (!row || row.order_type !== 'DELIVERY' || Number(row.merchant_delivery) === 1 || row.scheduled_for != null)
+  // A bundled add-on rides on its parent's courier and is never dispatched on its own.
+  if (!row || row.order_type !== 'DELIVERY' || Number(row.merchant_delivery) === 1 || row.scheduled_for != null || Number(row.rides_with_bundle) === 1)
     return { scheduled: false, delaySeconds: 0 }
 
   const effectivePrep = Math.max(5, Number(row.prep_time_minutes ?? 15) + Number(row.busy_prep_bump_minutes ?? 0))
@@ -311,14 +313,16 @@ export async function offerPredictiveDelivery(orderId: number): Promise<{ offere
         orders.dropoff_pin_latitude, orders.dropoff_pin_longitude,
         COALESCE(orders.merchant_delivery, businesses.self_delivery) AS merchant_delivery,
         markets.id AS market_id, businesses.name AS business_name, businesses.address AS pickup_address,
-        businesses.latitude AS pickup_lat, businesses.longitude AS pickup_lng
+        businesses.latitude AS pickup_lat, businesses.longitude AS pickup_lng,
+        ${waitingForBundleCarrier} AS rides_with_bundle
       FROM orders
       JOIN businesses ON businesses.id = orders.business_id
       JOIN markets ON markets.id = COALESCE(orders.market_id, businesses.market_id) AND markets.is_active = 1
       WHERE orders.id = ?
     `, [orderId]).execute() as Array<Record<string, unknown>>
 
-    if (!order || order.order_type !== 'DELIVERY' || !['PROCESSING', 'SHIPPED'].includes(String(order.status)) || Number(order.merchant_delivery) === 1)
+    if (!order || order.order_type !== 'DELIVERY' || !['PROCESSING', 'SHIPPED'].includes(String(order.status)) || Number(order.merchant_delivery) === 1
+      || Number(order.rides_with_bundle) === 1)
       return { offered: false as const }
 
     const existingStop = await db.selectFrom('delivery_stops').where('order_id', '=', orderId).select(['id']).executeTakeFirst()

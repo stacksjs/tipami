@@ -3,7 +3,7 @@ import { storeJob } from '@stacksjs/queue/utils'
 import { distanceInMeters } from '../Business/geo'
 import { isCourierVehicleType } from '../Courier/vehicle-type'
 import { queueCourierOfferPush } from '../Notify/dispatch'
-import { courierEligibleForRetry, currentInterruptedStop, currentRetry, dispatchableOrders, retryRoundExhausted, marketplaceDeliveryOrder } from './issues'
+import { courierEligibleForRetry, currentInterruptedStop, currentRetry, dispatchableOrders, retryRoundExhausted, marketplaceDeliveryOrder, waitingForBundleCarrier } from './issues'
 import { appendStopsToActiveRoute, richOfferForCourier } from './predictive-dispatch'
 import type { RichCourierOffer } from './predictive-dispatch'
 
@@ -69,9 +69,11 @@ export async function dispatchOrder(orderId: number, courierId?: number): Promis
       ORDER BY couriers.id
     `, [order.market_id ?? business.market_id, courierId ?? null, courierId ?? null]).execute() as Array<Record<string, unknown>>
     const courier = nearestCourier(business, couriers)
-    return courier
-      ? await createRoute(order, business, courier)
-      : { ok: false, reason: 'No courier is free right now.' }
+    if (!courier)
+      return { ok: false, reason: 'No courier is free right now.' }
+    const route = await createRoute(order, business, courier)
+    await attachBundledOrders(orderId)
+    return route
   }, sqliteWriteOptions())
 }
 
@@ -79,8 +81,90 @@ function unixSeconds(): number {
   return Math.floor(Date.now() / 1000)
 }
 
+/**
+ * Put every ready bundled add-on on the route of the courier carrying its parent.
+ *
+ * Joins only while that courier has not collected the parent: the add-on's
+ * pickup goes straight after the parent's and its drop-off straight after the
+ * parent's, so one trip carries both to the same door. The courier is paid the
+ * add-on's delivery share, as on any order they carry. See `Order/bundle.ts`.
+ * Run inside the dispatch write transaction.
+ */
+export async function attachBundledOrders(parentOrderId?: number): Promise<number> {
+  const rows = await db.unsafe(`
+    SELECT child.id AS order_id, child.business_id, pickup.delivery_route_id AS route_id, route.courier_id,
+      pickup.id AS parent_pickup_id, dropoff.id AS parent_dropoff_id
+    FROM orders AS child
+    JOIN orders AS parent ON parent.id = child.bundle_parent_order_id AND parent.status IN ('PENDING', 'PROCESSING', 'SHIPPED')
+    JOIN delivery_stops AS pickup ON pickup.order_id = parent.id AND pickup.type = 'pickup'
+      AND pickup.status IN ('pending', 'en_route', 'arrived')
+    JOIN delivery_stops AS dropoff ON dropoff.order_id = parent.id AND dropoff.type = 'dropoff'
+      AND dropoff.delivery_route_id = pickup.delivery_route_id AND dropoff.status = 'pending'
+    JOIN delivery_routes AS route ON route.id = pickup.delivery_route_id AND route.courier_id IS NOT NULL
+    WHERE child.order_type = 'DELIVERY' AND child.status = 'SHIPPED'
+      AND NOT EXISTS (SELECT 1 FROM delivery_stops WHERE delivery_stops.order_id = child.id)
+      AND (? IS NULL OR parent.id = ?)
+    ORDER BY child.id
+  `, [parentOrderId ?? null, parentOrderId ?? null]).execute() as Array<{
+    order_id: number
+    business_id: number
+    route_id: number
+    courier_id: number
+    parent_pickup_id: number
+    parent_dropoff_id: number
+  }>
+
+  for (const row of rows) {
+    const order = await db.selectFrom('orders').where('id', '=', row.order_id).selectAll().executeTakeFirstOrThrow()
+    const business = await db.selectFrom('businesses').where('id', '=', row.business_id).selectAll().executeTakeFirstOrThrow()
+
+    const pickupAt = await insertAfter(row.route_id, row.parent_pickup_id)
+    await createStop({
+      routeId: row.route_id,
+      orderId: row.order_id,
+      sequence: pickupAt,
+      type: 'pickup',
+      address: `${business.name}, ${business.address}`,
+      latitude: coordinate(business.latitude),
+      longitude: coordinate(business.longitude),
+      recipientName: String(business.name),
+    })
+    const dropoffAt = await insertAfter(row.route_id, row.parent_dropoff_id)
+    await createStop({
+      routeId: row.route_id,
+      orderId: row.order_id,
+      sequence: dropoffAt,
+      type: 'dropoff',
+      address: String(order.delivery_address ?? ''),
+      latitude: coordinate(order.dropoff_pin_latitude ?? order.delivery_latitude),
+      longitude: coordinate(order.dropoff_pin_longitude ?? order.delivery_longitude),
+      recipientName: 'Customer',
+      recipientPhone: String(order.contact_phone ?? ''),
+      notes: String(order.delivery_instructions ?? ''),
+    })
+
+    await db.unsafe('UPDATE delivery_routes SET stops = stops + 2 WHERE id = ?', [row.route_id]).execute()
+    await db.updateTable('ledger_entries')
+      .set({ party_id: row.courier_id } as never)
+      .where('order_id', '=', row.order_id)
+      .where('party_type', '=', 'courier')
+      .where('kind', 'in', ['delivery_fee', 'tip', 'tax_withheld'])
+      .execute()
+  }
+  return rows.length
+}
+
+/** Open a place in the route's sequence straight after this stop, and return it. */
+async function insertAfter(routeId: number, stopId: number): Promise<number> {
+  const anchor = await db.selectFrom('delivery_stops').where('id', '=', stopId).select('sequence').executeTakeFirstOrThrow()
+  const at = Number(anchor.sequence) + 1
+  await db.unsafe('UPDATE delivery_stops SET sequence = sequence + 1 WHERE delivery_route_id = ? AND sequence >= ?', [routeId, at]).execute()
+  return at
+}
+
 /** Run inside the transaction that made an order or courier available. */
 export async function offerReadyDeliveries(firstOrderId?: number): Promise<void> {
+  await attachBundledOrders()
   const orders = await db.unsafe(`
     WITH dispatchable AS (${dispatchableOrders})
     SELECT * FROM dispatchable
@@ -258,6 +342,7 @@ export async function respondToDeliveryOffer(offerId: number, courierId: number,
       ? await db.unsafe(`
           SELECT id FROM orders WHERE id = ? AND ? IS NULL
             AND NOT EXISTS (SELECT 1 FROM delivery_stops WHERE order_id = orders.id)
+            AND NOT ${waitingForBundleCarrier}
         `, [offer.order_id, offer.delivery_retry_id]).execute()
       : await db.unsafe(`
           WITH dispatchable AS (${dispatchableOrders})

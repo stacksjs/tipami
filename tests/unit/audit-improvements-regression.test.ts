@@ -6,7 +6,7 @@ import { decideClaim, searchClaimableBusinesses, submitClaim } from '../../app/A
 import { getMarketplaceConfig, saveMarketplaceConfigOverride } from '../../app/Actions/Config/marketplace'
 import { generateDropoffPin, verifyDropoffPin } from '../../app/Actions/Delivery/phone-mask'
 import { requestRoadRoute, resetRoadRoutingState } from '../../app/Actions/Delivery/road-routing'
-import { linkBundleAddOnOrder } from '../../app/Actions/Loyalty/rewards'
+import { linkBundleAddOnOrder } from '../../app/Actions/Order/bundle'
 import { runMarketplaceHousekeeping } from '../../app/Actions/Maintenance/housekeeping'
 import { escalateUnacknowledgedOrders } from '../../app/Actions/Merchant/kitchen-ops'
 import { previewMenuImport } from '../../app/Actions/Merchant/menu-import'

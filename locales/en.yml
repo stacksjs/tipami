@@ -1468,6 +1468,7 @@ earnings:
   no_statement: No statement for that party.
   food_and_drink: Food and drink
   checkout_wallet_funding: Wallet credit applied
+  bundled_delivery: Bundled delivery covered by Tipami
   delivery: Delivery
   tips: Tips
   sales_tax: Sales tax

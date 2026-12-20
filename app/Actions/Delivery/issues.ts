@@ -67,6 +67,20 @@ export const retryRoundExhausted = `
 // Older orders still read the business setting. New orders keep their checkout method.
 export const marketplaceDeliveryOrder = 'COALESCE(orders.merchant_delivery, businesses.self_delivery) = 0'
 
+/**
+ * A bundled add-on that has never been on a route while its parent's food is
+ * still in the kitchen: it rides with the parent (`attachBundledOrders`) and
+ * is not offered on its own. See `Order/bundle.ts`.
+ */
+export const waitingForBundleCarrier = `(
+  orders.bundle_parent_order_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM delivery_stops WHERE order_id = orders.id)
+  AND EXISTS (
+    SELECT 1 FROM orders AS carrier
+    WHERE carrier.id = orders.bundle_parent_order_id AND carrier.status IN ('PENDING', 'PROCESSING', 'SHIPPED')
+  )
+)`
+
 export const dispatchableOrders = `
   SELECT orders.id AS order_id, retry.id AS retry_id, markets.id AS market_id, businesses.latitude, businesses.longitude
   FROM orders
@@ -79,6 +93,7 @@ export const dispatchableOrders = `
       NOT EXISTS (SELECT 1 FROM delivery_stops WHERE order_id = orders.id)
       OR (retry.id IS NOT NULL AND ${orderHasNoOpenStops})
     )
+    AND NOT ${waitingForBundleCarrier}
 `
 
 export type DeliveryIssue = {
