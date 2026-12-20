@@ -27,6 +27,7 @@ import { clockLabel, dayChip, orderDayLabel, orderSlotLabel, timeWindowLabel } f
 import { uploadPhoto } from '../lib/order-photos'
 import { pageLocale, say } from './i18n'
 import { apiGet, money, send } from './session'
+import { scrollBehavior } from '../lib/reduced-motion'
 
 const PRIORITY_FEE_CENTS: number = Number(DEFAULT_PRIORITY_FEE_CENTS)
 
@@ -843,7 +844,7 @@ export function cartHandlers(page: CartSignals) {
     if (unanswered) {
       setConfig('error', say('cart.group_needs_choice', 'Pick an option for "{group}".').replace('{group}', unanswered.name))
       const el = globalThis.document?.getElementById?.(`dish-group-${unanswered.id}`)
-      el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+      el?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'center' })
       return
     }
 

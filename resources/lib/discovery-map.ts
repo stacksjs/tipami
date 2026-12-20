@@ -2,6 +2,7 @@ import type { ClusterPoint } from 'ts-maps'
 import { divIcon, GeoJSONClusterSource, Marker, TsMap, vectorTileLayer } from 'ts-maps'
 import { say } from '../functions/i18n'
 import { basemap } from '../functions/map'
+import { prefersReducedMotion, scrollBehavior } from './reduced-motion'
 
 interface MapListing {
   slug: string
@@ -30,7 +31,7 @@ export function setupDiscoveryMap<Listing extends MapListing>(
     zoom: 12,
     maxZoom: mapMaxZoom,
     zoomControl: false,
-    zoomAnimation: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    zoomAnimation: !prefersReducedMotion(),
     attributionControl: false,
     fadeAnimation: false,
   })
@@ -296,5 +297,5 @@ export function scrollCardIntoView(slug: string): void {
   if (!doc || !slug)
     return
   const card = doc.querySelector(`[data-discover-slug="${CSS.escape(slug)}"]`) as HTMLElement | null
-  card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  card?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' })
 }
