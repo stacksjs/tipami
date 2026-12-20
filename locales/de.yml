@@ -846,6 +846,7 @@ courier:
   reporting_pocket: "Dein Standort wird im Hintergrund aufgezeichnet und beim Öffnen der App synchronisiert."
   location_start_error: "Dein Standort konnte nicht geteilt werden. Prüfe die Standortberechtigung und versuche es erneut."
   location_stop_error: "Die Standortfreigabe konnte nicht beendet werden. Versuche es erneut."
+  location_off_shift: Die Standortfreigabe wurde beendet, weil deine Schicht vorbei ist.
   reporting_screen: "Dein Standort wird geteilt, solange dieser Bildschirm geöffnet ist."
   deliveries: Abgeschlossene Lieferungen
   fees: Gebühren

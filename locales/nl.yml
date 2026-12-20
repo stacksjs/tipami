@@ -846,6 +846,7 @@ courier:
   reporting_pocket: "Je locatie wordt op de achtergrond bijgehouden en gesynchroniseerd zodra je terugkeert naar de app."
   location_start_error: "Je locatie kon niet worden gedeeld. Controleer de locatietoegang en probeer het opnieuw."
   location_stop_error: "Het delen van je locatie kon niet worden gestopt. Probeer het opnieuw."
+  location_off_shift: Het delen van je locatie is gestopt omdat je dienst voorbij is.
   reporting_screen: "Je locatie wordt gedeeld zolang dit scherm open is."
   deliveries: Voltooide bezorgingen
   fees: Vergoedingen

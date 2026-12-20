@@ -847,6 +847,7 @@ courier:
   reporting_pocket: "Records while the app is in the background and syncs when you return."
   location_start_error: "Could not share your location. Check location permissions and try again."
   location_stop_error: "Could not stop location sharing. Try again."
+  location_off_shift: Location sharing stopped because you are off shift.
   reporting_screen: "Reporting while this screen is open."
   deliveries: Completed deliveries
   fees: Fees

@@ -1,10 +1,18 @@
 import { getNativeMobileBridge, lifecycle, location, onResume, permissions } from '@stacksjs/mobile'
-import { type CourierBatchReceipt, type CourierFix, courierPing, createCourierClock, uploadCourierRecording } from './courier-recording'
+import { createLivePings } from './courier-live-pings'
+import { type CourierBatchReceipt, type CourierFix, createCourierClock, uploadCourierRecording } from './courier-recording'
 import { send } from './session'
 
 export interface TrackingHandle {
   stop: () => Promise<void>
   native: boolean
+}
+
+export interface TrackingOptions {
+  /** The shortest gap between live fixes. */
+  minIntervalMs?: number
+  /** The server refused a fix because the courier is off shift: sharing has stopped sending. */
+  onOffShift?: () => void
 }
 
 const positionOptions = { enableHighAccuracy: true, maximumAge: 5000 }
@@ -13,13 +21,13 @@ const positionOptions = { enableHighAccuracy: true, maximumAge: 5000 }
  * Report live positions in either shell. Craft can also record positions while
  * the page is suspended and upload them with their original timestamps.
  */
-export function startTracking(courierId: number, minIntervalMs = 5000): Promise<TrackingHandle> {
-  return openTracking(courierId, minIntervalMs, false)
+export function startTracking(courierId: number, options: TrackingOptions = {}): Promise<TrackingHandle> {
+  return openTracking(courierId, options, false)
 }
 
 /** Resume the recording the signed-in courier previously started on this device. */
-export function restoreTracking(courierId: number, minIntervalMs = 5000): Promise<TrackingHandle | null> {
-  return openTracking(courierId, minIntervalMs, true)
+export function restoreTracking(courierId: number, options: TrackingOptions = {}): Promise<TrackingHandle | null> {
+  return openTracking(courierId, options, true)
 }
 
 const memoryStorage = new Map<string, string>()
@@ -49,9 +57,9 @@ function safeRemove(key: string): void {
   catch {}
 }
 
-function openTracking(courierId: number, minIntervalMs: number, restoreOnly: false): Promise<TrackingHandle>
-function openTracking(courierId: number, minIntervalMs: number, restoreOnly: true): Promise<TrackingHandle | null>
-async function openTracking(courierId: number, minIntervalMs: number, restoreOnly: boolean): Promise<TrackingHandle | null> {
+function openTracking(courierId: number, options: TrackingOptions, restoreOnly: false): Promise<TrackingHandle>
+function openTracking(courierId: number, options: TrackingOptions, restoreOnly: true): Promise<TrackingHandle | null>
+async function openTracking(courierId: number, options: TrackingOptions, restoreOnly: boolean): Promise<TrackingHandle | null> {
   if (!restoreOnly && getNativeMobileBridge()?.platform === 'android' && await permissions.request('location') !== 'granted')
     throw new Error('Location permission was denied')
 
@@ -59,13 +67,18 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
   const url = `/api/courier/${courierId}`
   const cursorKey = `tipami.track.cursor.${courierId}`
   const recordingKey = `tipami.track.recording.${courierId}`
-  const pendingWebPings: Array<ReturnType<typeof courierPing>> = []
+  const pendingKey = `tipami.track.pending.${courierId}`
   const clock = createCourierClock()
-  let lastSentAt = -Infinity
   let stopped = false
   let recordingStopped = false
   let drainInFlight: Promise<boolean> | null = null
-  let flushingWeb = false
+  const live = createLivePings({
+    url,
+    clock,
+    send,
+    minIntervalMs: options.minIntervalMs,
+    onOffShift: options.onOffShift,
+  })
 
   function drainRecording(expectedId: string): Promise<boolean> {
     if (drainInFlight)
@@ -122,47 +135,25 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
     return state.active && state.id === requestedId ? requestedId : null
   }
 
-  async function flushPendingWebPings(): Promise<void> {
-    if (flushingWeb || pendingWebPings.length === 0)
-      return
-    flushingWeb = true
-    try {
-      const batch = pendingWebPings.slice(0, 100)
-      const res = await send(`${url}/pings`, { positions: batch })
-      if (res.ok)
-        pendingWebPings.splice(0, batch.length)
-    }
-    catch {}
-    finally {
-      flushingWeb = false
-    }
-  }
-
   function report(position: CourierFix): void {
-    const now = Date.now()
-    if (stopped || now - lastSentAt < minIntervalMs)
-      return
-
-    lastSentAt = now
-    const ping = courierPing(position)
-    void send(`${url}/ping`, ping).then((res) => {
-      if (!res.ok) {
-        if (pendingWebPings.length < 200)
-          pendingWebPings.push(ping)
-      }
-      else if (pendingWebPings.length > 0) {
-        void flushPendingWebPings()
-      }
-    }).catch(() => {
-      if (pendingWebPings.length < 200)
-        pendingWebPings.push(ping)
-    })
+    if (!stopped)
+      live.report(position)
   }
 
   const currentRecording = restoreOnly ? await startRecording() : await startRecording().catch(() => null)
   if (restoreOnly && !currentRecording)
     return null
 
+  // Fixes a previous page queued and could not send go first.
+  try {
+    const saved = JSON.parse(safeGet(pendingKey) || '[]')
+    safeRemove(pendingKey)
+    if (Array.isArray(saved) && saved.length)
+      live.adopt(saved)
+  }
+  catch {
+    safeRemove(pendingKey)
+  }
   const watchId = location.watchPosition(report, positionOptions)
   if (firstPosition)
     report(firstPosition)
@@ -193,6 +184,10 @@ async function openTracking(courierId: number, minIntervalMs: number, restoreOnl
         stopListeningForResume?.()
         stopListeningForState?.()
         location.clearWatch(watchId)
+        await live.stop()
+        const unsent = live.queued()
+        if (unsent.length)
+          safeSet(pendingKey, JSON.stringify(unsent))
       }
 
       if (currentRecording && !recordingStopped) {

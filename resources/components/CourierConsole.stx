@@ -519,6 +519,17 @@ const operatorNothing = t('courier.not_a_courier')
    * A courier can be on shift while walking to their bike, and a phone that
    * reports a position nobody asked it for is a phone somebody turns off.
    */
+  // The server keeps no positions off shift: stop sharing and say why.
+  async function stopForOffShift() {
+    const current = tracker
+    if (!current)
+      return
+    tracker = null
+    sharing.set(false)
+    trackingError.set(say('courier.location_off_shift', 'Location sharing stopped because you are off shift.'))
+    await current.stop().catch(() => {})
+  }
+
   async function toggleTracking(restoreExisting = false) {
     if (trackingPending() || (restoreExisting && tracker))
       return
@@ -532,7 +543,8 @@ const operatorNothing = t('courier.not_a_courier')
         sharing.set(false)
       }
       else {
-        const started = restoreExisting ? await restoreTracking(courierId()) : await startTracking(courierId())
+        const options = { onOffShift: () => void stopForOffShift() }
+        const started = restoreExisting ? await restoreTracking(courierId(), options) : await startTracking(courierId(), options)
         if (!started)
           return
 
