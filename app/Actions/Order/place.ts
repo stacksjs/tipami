@@ -34,7 +34,8 @@ import type { GroupSettlement } from './group-settlement'
 import type { VerifiedGroupPaymentIntent } from '../Payment/group-card'
 import { paidGroupSettlement, recordGroupPayments, sameGroupMerchant, settlementMatches } from './group-settlement'
 import { groupOrderLines, markGroupOrdered } from './group'
-import { redeemPromo, resolvePromo } from './promo'
+import type { PromoRejection } from './promo'
+import { recordPromoRedemption, redeemPromo, resolvePromo } from './promo'
 import { lineTotalCents, platformFeePercent, priceOrder, promoDiscount } from './pricing'
 import { newTrackingCode } from './tracking-stream'
 import { enqueueWalletCheckoutExpiry, walletCheckoutSeconds } from './wallet-checkout'
@@ -128,6 +129,8 @@ export interface RejectedOrder {
   ok: false
   reason: string
   code?: 'address_unconfirmed' | 'address_outside_delivery' | 'market_orders_paused' | 'kitchen_paused' | 'order_closed' | 'order_time_unavailable' | 'order_attempt_conflict' | 'order_total_changed' | 'menu_item_time_unavailable' | 'promo_invalid' | 'loyalty_reward_unavailable' | 'group_unavailable' | 'destination_payment_unavailable' | 'wallet_credit_amount' | 'wallet_checkout_unavailable' | 'wallet_card_minimum' | 'line_quantity'
+  /** Why a promo code was refused, when that is the reason. Kept server-side to pace code guessing. */
+  promoRejection?: PromoRejection
 }
 
 interface PreparedOrder {
@@ -390,6 +393,9 @@ async function writeOrder(input: PlaceOrderInput, cardCheckout: boolean, now?: D
         .execute()
     }
 
+    if (promo)
+      await recordPromoRedemption(promo.couponId, orderId, customerId, input.userId ?? null)
+
     if (redemption && !await spendOrderLoyaltyReward(orderId, redemption))
       throw new LoyaltyRewardLost()
 
@@ -630,9 +636,17 @@ async function prepareOrder(input: PlaceOrderInput, cardCheckout: boolean, now?:
   // Checked against the food as priced here, never against a subtotal the
   // request claims: a code with a minimum is a code about the real bill.
   const subtotalCents = priced.lines.reduce((sum, line) => sum + lineTotalCents(line), 0)
-  const promoAnswer = await resolvePromo(input.promoCode, Number(business.id), subtotalCents, at, marketClock)
+  // A code's per-customer limit is read across everything that is this buyer.
+  const promoBuyer = input.promoCode
+    ? {
+        customerIds: await customerIdsForBuyer(input.visitorToken, input.userId),
+        userId: input.userId ?? null,
+        deliveryAddress: deliveryAddress ? deliveryAddressLine(deliveryAddress) : null,
+      }
+    : undefined
+  const promoAnswer = await resolvePromo(input.promoCode, Number(business.id), subtotalCents, at, marketClock, promoBuyer)
   if (!promoAnswer.ok)
-    return { ok: false, reason: promoAnswer.reason, code: 'promo_invalid' }
+    return { ok: false, reason: promoAnswer.reason, code: 'promo_invalid', promoRejection: promoAnswer.rejection }
 
   let loyaltyReward: OrderLoyaltyReward | null = null
   if ((includeLoyaltyReward || input.useLoyaltyReward) && Number(business.loyalty_target_stamps) > 0) {

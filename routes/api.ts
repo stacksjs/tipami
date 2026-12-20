@@ -14,6 +14,7 @@ import type { PlacedOrder } from '../app/Actions/Order/place'
 import { registerActivityToken } from '../app/Actions/Order/activity-push'
 import { confirmAdjustment, listAdjustments, nativeAdjustmentGrant, payAdjustment, quoteAdjustment, requestAdjustment } from '../app/Actions/Order/adjustments'
 import { createOrder, ordersForBuyer, quoteOrder, trackOrder, trackRoadRoute, updateTrackedDelivery } from '../app/Actions/Order/api'
+import { countPromoMiss, promoGuessesExhausted } from '../app/Actions/Order/promo-attempts'
 import { surplusReservationsForBuyer } from '../app/Actions/Business/surplus'
 import { putGroupLines, readGroupOrder, removeGroupLine, renameGroupMember, setGroupStatus, startGroupOrder } from '../app/Actions/Order/group'
 import { publishTrackingChange, publishTrackingChangeForStop, trackOrderChanges } from '../app/Actions/Order/tracking-stream'
@@ -239,10 +240,15 @@ route.get('/businesses/{slug}/order-times', async (request: any) => {
  */
 route.post('/orders', async (request: any) => {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
+  const visitor = visitorOf(request)
+  if (body?.promoCode && await promoGuessesExhausted(request, visitor))
+    return promoGuessesRefused()
 
   // Resolve the buyer from the signed-in session or the guest browser token.
-  const result = await createOrder({ ...body, visitorToken: visitorOf(request) }, await signedInUserId(request))
+  const result = await createOrder({ ...body, visitorToken: visitor }, await signedInUserId(request))
 
+  if (!result.ok && 'promoRejection' in result && result.promoRejection === 'unknown')
+    await countPromoMiss(request, visitor)
   if (!result.ok)
     return Response.json({ message: result.reason, code: 'code' in result ? result.code : undefined }, {
       status: 'code' in result && (result.code === 'order_attempt_conflict' || result.code === 'kitchen_paused') ? 409 : 422,
@@ -253,6 +259,11 @@ route.post('/orders', async (request: any) => {
 }).rateLimit(30, 'minute')
 
 const privateOrderHeaders = { 'Cache-Control': 'private, no-store' }
+
+/** Too many codes that matched nothing: say so, without looking this one up. */
+function promoGuessesRefused(): Response {
+  return Response.json({ message: t('checkout.promo_attempts'), code: 'promo_invalid' }, { status: 429, headers: privateOrderHeaders })
+}
 
 /**
  * Group orders: one order that several people fill.
@@ -333,8 +344,13 @@ route.get('/orders/attempts/{key}', async (request: any) => {
  */
 route.post('/orders/quote', async (request: any) => {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
-  const quote = await quoteOrder({ ...body, visitorToken: visitorOf(request) }, await signedInUserId(request))
+  const visitor = visitorOf(request)
+  if (body?.promoCode && await promoGuessesExhausted(request, visitor))
+    return promoGuessesRefused()
+  const quote = await quoteOrder({ ...body, visitorToken: visitor }, await signedInUserId(request))
 
+  if (!quote.ok && 'promoRejection' in quote && quote.promoRejection === 'unknown')
+    await countPromoMiss(request, visitor)
   if (!quote.ok)
     return Response.json({ message: quote.reason, code: 'code' in quote ? quote.code : undefined }, { status: 422, headers: privateOrderHeaders })
 

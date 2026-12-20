@@ -1200,6 +1200,64 @@ describe('a promo code', () => {
     assertDatabaseHas('coupons', { id: couponId, usage_count: 1 })
     assertDatabaseCount('orders', 1)
   })
+
+  test('with one use per customer is refused to the same buyer however they come back, and not to anyone else', async () => {
+    const { productId, couponId } = shopWithCode({ per_customer_limit: 1 })
+    const lines = [{ productId, quantity: 1 }]
+    const refused = async (buyer: { visitorToken: string, userId: number | null }) => {
+      expect(await previewOrder(order({ promoCode: 'ASHOP10', ...buyer }, lines))).toMatchObject({ ok: false, code: 'promo_invalid', promoRejection: 'customer_limit' })
+      const again = await placeOrder(order({ promoCode: 'ASHOP10', ...buyer }, lines)) as any
+      expect(again).toMatchObject({ ok: false, code: 'promo_invalid' })
+      expect(again.reason).toMatch(/already used this code/)
+    }
+
+    // A guest browser, again.
+    const guest = await placeOrder(order({ promoCode: 'ASHOP10', visitorToken: 'promobuyerphone1234567' }, lines)) as any
+    expect(guest.ok).toBe(true)
+    assertDatabaseHas('promo_redemptions', { coupon_id: couponId, order_id: guest.orderId, user_id: null })
+    await refused({ visitorToken: 'promobuyerphone1234567', userId: null })
+
+    // A fresh browser token that paid with the same card is the same buyer.
+    const { customer_id: guestCustomer } = database.connection().query('SELECT customer_id FROM orders WHERE id = ?').get(guest.orderId) as { customer_id: number }
+    database.seed('payments', [{ order_id: guest.orderId, customer_id: guestCustomer, payment_fingerprint: 'card_promo_regular',
+      transaction_id: 'pi_promo_guest', payment_provider: 'stripe', method: 'creditCard', amount: 1000, currency: 'usd', status: 'succeeded' }])
+    const [otherBrowserCustomer] = database.seed('customers', [{ name: 'Buyer', email: 'visitor-promobuyertablet123456@demo.tipami.invalid', avatar: '' }])
+    database.seed('payments', [{ customer_id: otherBrowserCustomer, payment_fingerprint: 'card_promo_regular', transaction_id: 'pi_promo_other',
+      payment_provider: 'stripe', method: 'creditCard', amount: 500, currency: 'usd', status: 'succeeded' }])
+    await refused({ visitorToken: 'promobuyertablet123456', userId: null })
+
+    // An account, from any browser.
+    const [userId] = database.seed('users', [{ uuid: crypto.randomUUID(), name: 'Regular', email: 'promo-regular@tipami.test', password: 'unused' }])
+    expect(await placeOrder(order({ promoCode: 'ASHOP10', visitorToken: 'promoaccountlaptop1234', userId }, lines))).toMatchObject({ ok: true })
+    await refused({ visitorToken: 'promoaccountdesktop123', userId: userId! })
+
+    expect(await placeOrder(order({ promoCode: 'ASHOP10', visitorToken: 'someoneelsebrowser12345' }, lines))).toMatchObject({ ok: true })
+    assertDatabaseHas('coupons', { id: couponId, usage_count: 3 })
+  })
+
+  test('a cancelled order gives its use of the code back', async () => {
+    const { productId, couponId } = shopWithCode({ per_customer_limit: 1, usage_limit: 1 })
+    const input = order({ promoCode: 'ASHOP10', visitorToken: 'promocancelbuyer123456' }, [{ productId, quantity: 1 }])
+    const first = await placeOrder(input) as any
+    expect(first.ok).toBe(true)
+    expect(await placeOrder(input)).toMatchObject({ ok: false, code: 'promo_invalid' })
+
+    await db.transaction(async () => {
+      await recordOrderCancellation(first.orderId, null)
+      // Released once, however often the cancellation is recorded.
+      await recordOrderCancellation(first.orderId, null)
+    }, sqliteWriteOptions())
+    assertDatabaseHas('coupons', { id: couponId, usage_count: 0 })
+    expect(await placeOrder(input)).toMatchObject({ ok: true })
+    assertDatabaseHas('coupons', { id: couponId, usage_count: 1 })
+  })
+
+  test('a code that matches nothing is told apart from one that only cannot be used now', async () => {
+    const { productId } = shopWithCode({ end_date: '2020-01-01T00:00:00.000Z' })
+    const lines = [{ productId, quantity: 1 }]
+    expect(await previewOrder(order({ promoCode: 'GUESS123' }, lines))).toMatchObject({ ok: false, promoRejection: 'unknown' })
+    expect(await previewOrder(order({ promoCode: 'ASHOP10' }, lines))).toMatchObject({ ok: false, promoRejection: 'expired' })
+  })
 })
 
 describe('a tip for the kitchen', () => {

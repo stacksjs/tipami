@@ -4,6 +4,7 @@ import { restoreOrderLoyaltyReward } from '../Loyalty/order-redemptions'
 import { releaseOrderWalletCredit } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
 import { isSeparateTransferPlan, orderConnectPayment } from '../Payment/order-connect'
+import { releasePromoRedemption } from './promo'
 import { publishTrackingChange } from './tracking-stream'
 
 export type CancellationPaymentState = 'none' | 'pending' | 'refunded' | 'review'
@@ -92,6 +93,7 @@ export async function recordOrderCancellation(
     .where('id', '=', orderId).execute()
   await releaseOrderWalletCredit(orderId)
   await restoreOrderLoyaltyReward(orderId)
+  await releasePromoRedemption(orderId)
   await db.updateTable('delivery_offers').set({ status: 'withdrawn', updated_at: new Date().toISOString() })
     .where('order_id', '=', orderId).where('status', '=', 'pending').execute()
 

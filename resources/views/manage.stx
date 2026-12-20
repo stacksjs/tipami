@@ -69,6 +69,7 @@ const clientStrings = JSON.stringify({
   'promos.summary_minimum': t('promos.summary_minimum', { amount: '{amount}' }),
   'promos.summary_used': t('promos.summary_used', { used: '{used}' }),
   'promos.summary_used_of': t('promos.summary_used_of', { used: '{used}', limit: '{limit}' }),
+  'promos.summary_per_customer': t('promos.summary_per_customer', { limit: '{limit}' }),
   'promos.failed': t('promos.failed'),
   'manage.hours_invalid': t('manage.hours_invalid'),
   'manage.hours_overlap': t('manage.hours_overlap'),
@@ -519,6 +520,9 @@ const canonicalPath = '/manage'
               <label class="block text-[13px]" for="promo-new-limit">{{ t('promos.limit') }}
                 <input id="promo-new-limit" inputmode="numeric" maxlength="6" placeholder="{{ t('promos.no_limit') }}" :value="promoDraft().limit" @input="setPromoDraft('limit', $event.target.value)" class="mt-1 checkout-input">
               </label>
+              <label class="block text-[13px]" for="promo-new-per-customer">{{ t('promos.per_customer') }}
+                <input id="promo-new-per-customer" inputmode="numeric" maxlength="4" placeholder="{{ t('promos.no_limit') }}" :value="promoDraft().perCustomer" @input="setPromoDraft('perCustomer', $event.target.value)" class="mt-1 checkout-input">
+              </label>
               <div class="flex items-end">
                 <button type="submit" :disabled="promoDraft().saving" class="w-full storefront-cta">{{ t('promos.add') }}</button>
               </div>
@@ -620,7 +624,7 @@ const canonicalPath = '/manage'
         conflict?: SavedHoursDay | null
       }
       type EditableHoursDay = SavedHoursDay & HoursDraft & { shifts: ShiftDraft[] }
-      type PromoDraftField = 'code' | 'type' | 'value' | 'minimum' | 'limit'
+      type PromoDraftField = 'code' | 'type' | 'value' | 'minimum' | 'limit' | 'perCustomer'
       type FulfilmentMode = 'delivery' | 'pickup' | 'dineIn'
 
       const slug = state('')
@@ -874,7 +878,7 @@ const canonicalPath = '/manage'
 
       const modeError = state('')
       const promos = state<ManagedPromo[]>([])
-      const promoDraft = state({ code: '', type: 'percentage', value: '', minimum: '', limit: '', error: '', saving: false })
+      const promoDraft = state({ code: '', type: 'percentage', value: '', minimum: '', limit: '', perCustomer: '1', error: '', saving: false })
       const diningTabs = state<NonNullable<Awaited<ReturnType<typeof merchantTabs>>>>([])
       const tabsLoading = state(true)
       const tabsUnavailable = state(false)
@@ -1540,7 +1544,8 @@ const canonicalPath = '/manage'
         const used = ' · ' + (promo.usageLimit
           ? say('promos.summary_used_of', 'used {used} of {limit}').replace('{used}', String(promo.used)).replace('{limit}', String(promo.usageLimit))
           : say('promos.summary_used', 'used {used}').replace('{used}', String(promo.used)))
-        return off + minimum + used
+        const perCustomer = promo.perCustomerLimit ? ' · ' + say('promos.summary_per_customer', '{limit} per customer').replace('{limit}', String(promo.perCustomerLimit)) : ''
+        return off + minimum + used + perCustomer
       }
 
       async function addPromo() {
@@ -1556,6 +1561,7 @@ const canonicalPath = '/manage'
           value: percentage ? Math.round(Number(String(draft.value).replace(',', '.'))) : centsOf(draft.value),
           minimumCents: draft.minimum ? centsOf(draft.minimum) : 0,
           usageLimit: draft.limit ? Math.round(Number(draft.limit)) : 0,
+          perCustomerLimit: draft.perCustomer ? Math.round(Number(draft.perCustomer)) : 0,
         }).catch(() => null)
         const body = response ? await response.json().catch(() => ({})) : {}
 
@@ -1565,7 +1571,7 @@ const canonicalPath = '/manage'
         }
 
         promos.set([body.data, ...promos()])
-        promoDraft.set({ code: '', type: draft.type, value: '', minimum: '', limit: '', error: '', saving: false })
+        promoDraft.set({ code: '', type: draft.type, value: '', minimum: '', limit: '', perCustomer: draft.perCustomer, error: '', saving: false })
       }
 
       async function changePromo(promo: ManagedPromo, changes: Partial<Pick<ManagedPromo, 'active' | 'showAtCheckout'>>) {

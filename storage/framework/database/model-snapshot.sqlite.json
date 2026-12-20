@@ -4382,6 +4382,14 @@
             "isNullable": true,
             "hasDefault": true,
             "defaultValue": false
+          },
+          {
+            "name": "per_customer_limit",
+            "type": "integer",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -23622,7 +23630,7 @@
       }
     ]
   },
-  "hash": "fff2ade46fc284705aff88bacf84b6671405a3a8c84067a8b3f342b1e6a01533",
+  "hash": "449e279d02070c6d81b01ca75c6caaf26de4ee4ddece7614603acf1695a9e2d9",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T09:29:25.545Z"
+  "updatedAt": "2026-12-20T09:53:29.687Z"
 }

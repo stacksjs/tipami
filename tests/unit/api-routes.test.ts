@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { config } from '@stacksjs/config'
 import { log } from '@stacksjs/logging'
 import { fcm } from '@stacksjs/push'
-import { route } from '@stacksjs/router'
+import { resetRateLimiters, route } from '@stacksjs/router'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import { mountNativeScreen, status as nativeStatus, type NativeNode, waitFor as waitForNative } from '@stacksjs/stx/native/testing'
@@ -438,6 +438,34 @@ function shopWithADish(shop: Record<string, unknown> = {}, product: Record<strin
 }
 
 describe('placing an order over HTTP', () => {
+  test('guessing promo codes is paced, while quoting with a real code or none is not', async () => {
+    const { businessId, productId } = shopWithADish()
+    database.seed('coupons', [{ uuid: crypto.randomUUID(), business_id: businessId, code: 'REALCODE', status: 'Active', is_active: 1,
+      discount_type: 'percentage', discount_value: 10, usage_count: 0 }])
+    const browser = { 'x-visitor': 'promoguessingbrowser1234' }
+    const quote = (promoCode?: string, headers = browser) => post('/orders/quote', {
+      businessSlug: 'a-shop', fulfilment: 'pickup', lines: [{ productId, quantity: 1 }], ...(promoCode ? { promoCode } : {}),
+    }, headers)
+
+    try {
+      for (let guess = 0; guess < 9; guess++)
+        expect((await quote(`GUESS${guess}`)).status).toBe(422)
+      for (let again = 0; again < 5; again++)
+        expect((await quote('REALCODE')).status).toBe(200)
+      expect((await quote('GUESS9')).status).toBe(422)
+
+      const paced = await quote('REALCODE')
+      expect(paced.status).toBe(429)
+      expect(paced.body).toMatchObject({ code: 'promo_invalid', message: expect.stringMatching(/Too many codes/) })
+      expect((await post('/orders', { businessSlug: 'a-shop', fulfilment: 'pickup', lines: [{ productId, quantity: 1 }], promoCode: 'REALCODE' }, browser)).status).toBe(429)
+      expect((await quote()).status).toBe(200)
+      expect((await quote('REALCODE', { 'x-visitor': 'promohonestbrowser123456' })).status).toBe(200)
+    }
+    finally {
+      resetRateLimiters()
+    }
+  })
+
   test('a quote prices it without writing anything', async () => {
     // The difference between quoting and ordering is the whole point of
     // having two endpoints: a quote that placed an order would charge people

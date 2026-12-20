@@ -10,7 +10,8 @@ import { evaluateRestaurantPromo, normalizePromoCode } from '../Order/promo'
  *
  * A code is the restaurant's own offer and comes out of its own revenue, so
  * the restaurant is who writes it: a percentage or an amount off the food, an
- * optional minimum order, and an optional number of uses. Codes are switched
+ * optional minimum order, an optional number of uses, and an optional number
+ * of uses per buyer (a welcome code is usually one). Codes are switched
  * off, never deleted: an order that used one still points at it.
  */
 
@@ -22,6 +23,8 @@ export interface ManagedPromo {
   value: number
   minimumCents: number
   usageLimit: number | null
+  /** How many orders one buyer may use it on, or null for no limit per buyer. */
+  perCustomerLimit: number | null
   used: number
   active: boolean
   /** Listed under Promotions at checkout, rather than handed out by the restaurant. */
@@ -57,6 +60,7 @@ function shape(row: Record<string, unknown>): ManagedPromo {
     value: Number(row.discount_value ?? 0),
     minimumCents: Number(row.min_order_amount ?? 0),
     usageLimit: row.usage_limit == null || Number(row.usage_limit) === 0 ? null : Number(row.usage_limit),
+    perCustomerLimit: row.per_customer_limit == null || Number(row.per_customer_limit) === 0 ? null : Number(row.per_customer_limit),
     used: Number(row.usage_count ?? 0),
     active: Number(row.is_active) === 1 && row.status !== 'Expired',
     showAtCheckout: Number(row.show_at_checkout) === 1,
@@ -125,6 +129,7 @@ export async function addManagedPromo(slug: string, body: any): Promise<Answer<M
 
   const minimumCents = Math.max(0, Math.min(1_000_000, Math.round(Number(body?.minimumCents ?? 0)) || 0))
   const usageLimit = Math.max(0, Math.min(1_000_000, Math.round(Number(body?.usageLimit ?? 0)) || 0))
+  const perCustomerLimit = Math.max(0, Math.min(1000, Math.round(Number(body?.perCustomerLimit ?? 0)) || 0))
 
   // Codes are unique across the marketplace, so two restaurants cannot both
   // print the same word on a flyer and have it mean two things.
@@ -144,6 +149,7 @@ export async function addManagedPromo(slug: string, body: any): Promise<Answer<M
     discount_value: value,
     min_order_amount: minimumCents || null,
     usage_limit: usageLimit || null,
+    per_customer_limit: perCustomerLimit || null,
     usage_count: 0,
     show_at_checkout: body?.showAtCheckout === true ? 1 : 0,
   } as never).executeTakeFirst()

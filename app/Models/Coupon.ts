@@ -16,6 +16,11 @@ import { schema } from '@stacksjs/validation'
  * `fixed_amount`, like every other amount in this app. `minOrderAmount` and
  * `maxDiscountAmount` are cents too.
  *
+ * `perCustomerLimit` is how many orders one buyer may use the code on, counted
+ * across everything that identifies them (account, browser, saved payment
+ * card, delivery address; see `Order/promo.ts`). Empty means no limit per
+ * buyer, which only `usageLimit` then bounds.
+ *
  * `showAtCheckout` lists the code under Promotions at checkout. It starts off:
  * a code printed on a flyer for one neighbourhood is the restaurant's to hand
  * out, and listing it to everyone would hand it out for them.
@@ -24,6 +29,13 @@ export default extendModel(FrameworkCoupon, {
   belongsTo: ['Business', 'Product'],
 
   attributes: {
+    perCustomerLimit: {
+      type: 'integer',
+      fillable: true,
+      validation: { rule: schema.number().min(1) },
+      factory: () => 1,
+    },
+
     showAtCheckout: {
       type: 'boolean',
       fillable: true,
