@@ -1,25 +1,49 @@
 <script client lang="ts">
-import type { CommunityAnswer, CommunityQuestion } from '../../app/Actions/Social/community'
+import type { CommunityQuestion } from '../../app/Actions/Social/community'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import type { Menu, MenuGroup, MenuItem } from '../../app/Actions/Order/menu'
 import type { GroupBill } from '../../app/Actions/Order/group-split'
-import type { GroupLineView, GroupView } from '../../app/Actions/Order/group'
-import type { NativeBasketLine, NativeGroupMembership } from '../lib/native-checkout'
-import type { ReviewSort, ReviewStats } from '../functions/place-details'
-import { useDebounce } from '@stacksjs/stx/composables/use-timer'
-import { agoLabel } from '../functions/activity'
-import { placeFacts, popularDishIds, ratingBars, REVIEW_FLAG_REASONS, REVIEW_SORTS, reviewComposerState } from '../functions/place-details'
-import { matchDishDietary } from '../functions/place-ux'
-import { scheduledTimeLabel } from '../../app/Shared/order-time'
-import type { GroupResumeLifecycleState, GroupResumeSkipReason, GroupResumeTrigger } from '../lib/native-group-resume'
-import { encodeGroupResumeTrace, GROUP_RESUME_TRACE_HEADER, groupLoadHeaders, normalizeLifecycleState } from '../lib/native-group-resume'
-import { nativeCheckout } from '../lib/native-checkout'
-import { basketLine, basketLineCents, configuredCents, defaultChoices, toggledChoices, unansweredGroup } from '../functions/cart'
-import { applyModifierPreset, modifierGroupProgress, parseReservationQuery, selectCrossSellGroups } from '../../app/Shared/commerce-extensions'
-import { evaluateLineOffer, selectOffersForYou } from '../../app/Shared/order-offers'
-import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import type { BusinessDiningProfile } from '../../app/Actions/Dine/reservations'
 import type { ReservationSlot } from '../../app/Shared/commerce-extensions'
+import type { NativeBasketLine } from '../lib/native-checkout'
+import type { ReviewSort, ReviewStats } from '../functions/place-details'
+import type { NativeGroup } from '../lib/native-group-order'
+import type { MenuDietFilter, PlaceExtras, ViewerDietary } from '../lib/native-place-menu'
+import type { CommunityRemoval, CommunityThread } from '../lib/native-place-community'
+import type { ReportOutcome, ReviewPageState } from '../lib/native-place-reviews'
+import type { ClaimIntent, ReservationConfirmation, SurplusBag, SurplusNotice } from '../lib/native-place-actions'
+import { useDebounce } from '@stacksjs/stx/composables/use-timer'
+import {
+  configuredSelectionCents as configuredCents,
+  defaultModifierChoices as defaultChoices,
+  firstUnansweredModifierGroup as unansweredGroup,
+  toggleModifierChoice as toggledChoices,
+} from '@stacksjs/commerce/modifiers'
+import { placeFacts, REVIEW_SORTS, reviewComposerState } from '../functions/place-details'
+import { groupLoadHeaders } from '../lib/native-group-resume'
+import { nativeCheckout } from '../lib/native-checkout'
+import { billReadyToPlace, groupBannerCopy, groupCodeFrom, groupLive, groupOthersQuantity, groupOthersWithLines, nativeGroupOrder } from '../lib/native-group-order'
+import {
+  addonSuggestions,
+  basketQuantities,
+  basketSavingsCents,
+  basketWithDish,
+  basketWithOneLess,
+  basketWithOneMore,
+  exclusiveDeals,
+  filterMenuSections,
+  lastLineOf,
+  menuItemsByIds,
+  offersForYou,
+  placeExtrasFrom,
+  placeFromListing,
+  popularMenuItems,
+  proofLabel as proofLabelFor,
+} from '../lib/native-place-menu'
+import { nativePlaceActions } from '../lib/native-place-actions'
+import { nativePlaceCommunity } from '../lib/native-place-community'
+import { nativePlaceReviews } from '../lib/native-place-reviews'
+import { applyModifierPreset, parseReservationQuery, selectCrossSellGroups } from '../../app/Shared/commerce-extensions'
 import {
   createNativeApi,
   nativeCurrencySymbol,
@@ -35,17 +59,34 @@ import { nativeLocalizedPath } from '../functions/native-language'
 import { nativeUi as ui } from '../functions/native-ui'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
 
+/*
+ * A place: its story and facts, its menu and basket, a group order, its
+ * reviews and questions. This screen holds the state and decides what happens
+ * when. The pieces it shows (menu, dish sheet, basket, add-ons, group banner
+ * and sheet, offers, reservation, about, claim, questions, reviews) are
+ * NativePlace* / NativeGroup* components that render it and say what was
+ * tapped, and the requests behind them live in resources/lib
+ * (native-group-order, native-place-community, native-place-reviews,
+ * native-place-actions, native-place-menu).
+ */
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft)
 
 const slug = String(craft.route.params?.slug || '')
 let checkout = nativeCheckout(api, craft, slug)
+let active = true
+let loadVersion = 0
+let basketVersion = 0
+let favoriteVersion = 0
 const checkoutReady = state(false)
 const place = state<any>(null)
 // Keep public preview data separate from partner eligibility and cart actions.
 const preview = state<{ name: string, photo?: string, dishes: Array<{ id: number, name: string }> } | null>(null)
 const menu = state<Menu | null>(null)
+const loading = state(true)
+const { refreshing, pullRefresh } = useNativePullRefresh(load)
+const error = state('')
 // Delivery or pickup, chosen on the store page the way the reference flow
 // does and carried into checkout, which still lets the buyer change it.
 const handoffChoice = state<'delivery' | 'pickup' | ''>('')
@@ -54,77 +95,6 @@ const handoffMode = derived(() => handoffChoice() || (menu()?.business.offersPic
 const coopPassActive = state(false)
 const coopPassBusy = state(false)
 const coopPassError = state(false)
-const nativeExclusiveDeals = derived(() => {
-  const m = menu()
-  if (!m || menuQuery().trim())
-    return []
-  return m.sections.flatMap(s => s.items).filter(item => Boolean(item.offer)).slice(0, 6)
-})
-const nativeOffersForYou = derived(() => {
-  const m = menu()
-  if (!m || menuQuery().trim())
-    return []
-  const all = Array.isArray(m.offersForYou) && m.offersForYou.length > 0 ? m.offersForYou : m.sections.flatMap(s => s.items)
-  const inCartIds = new Set(cart().map(line => Number(line.productId)))
-  return selectOffersForYou(all, inCartIds, 6)
-})
-const nativeCartSavingsCents = derived(() => {
-  const m = menu()
-  if (!m)
-    return 0
-  const byId = new Map(m.sections.flatMap(s => s.items).map(item => [item.id, item]))
-  return cart().reduce((sum, line) => {
-    const item = byId.get(line.productId)
-    if (!item?.offer)
-      return sum
-    return sum + evaluateLineOffer(line.unitCents, line.quantity, item.offer).savingsCents
-  }, 0)
-})
-async function activateNativeCoopPass() {
-  if (coopPassBusy() || coopPassActive())
-    return
-  const shopper = checkout
-  coopPassBusy.set(true)
-  coopPassError.set(false)
-  try {
-    const buyer = await api.bindSession()
-    if (!buyer.scope.startsWith('session:')) {
-      craft.navigation.open('/account')
-      return
-    }
-    const res = await buyer.send('/api/membership/activate', 'POST', { currency: menu()?.business.currency || 'usd' })
-    if (!active || shopper !== checkout || !await buyer.current())
-      return
-    // A paid pass is bought on Stripe's page; the subscription webhook switches it on.
-    if (res.ok && typeof res.body?.data?.checkoutUrl === 'string' && craft.browser)
-      await craft.browser.open(String(res.body.data.checkoutUrl), { mode: 'safari' })
-    else if (res.ok && res.body?.data?.pass?.active === true)
-      coopPassActive.set(true)
-    else if (res.status === 401)
-      craft.navigation.open('/account')
-    else
-      coopPassError.set(true)
-  }
-  catch {
-    if (active && shopper === checkout)
-      coopPassError.set(true)
-  }
-  finally {
-    if (active)
-      coopPassBusy.set(false)
-  }
-}
-
-async function loadNativeCoopPass(buyer: typeof checkout, version: number) {
-  try {
-    if (!await api.readToken())
-      return
-    const res = await buyer.send('/api/loyalty')
-    if (active && buyer === checkout && version === loadVersion && res.ok && res.body?.data?.membership?.active === true)
-      coopPassActive.set(true)
-  }
-  catch {}
-}
 const sharePlans = state<any[]>([])
 const joiningPlan = state<any>(null)
 const shareName = state('')
@@ -138,7 +108,7 @@ const reviewSort = state<ReviewSort>('newest')
 const reviewQuery = state('')
 const reviewStats = state<ReviewStats | null>(null)
 /** The server pages, sorts and searches the reviews; this is where the list is up to. */
-const reviewPage = state({ page: 1, hasMore: false, loadingMore: false, failed: false })
+const reviewPage = state<ReviewPageState>({ page: 1, hasMore: false, loadingMore: false, failed: false })
 const wroteReview = state(false)
 const canReview = state(false)
 const ratePath = state<string | null>(null)
@@ -147,7 +117,7 @@ const reportingReview = state<number | null>(null)
 const reportReason = state('')
 const reportDetails = state('')
 const reportBusy = state(false)
-const reportResults = state<Record<number, 'sent' | 'duplicate' | 'failed'>>({})
+const reportResults = state<Record<number, ReportOutcome>>({})
 const draftRating = state(0)
 const draftName = state('')
 const draftTitle = state('')
@@ -156,12 +126,7 @@ const draftDishes = state('')
 const postingReview = state(false)
 const reviewError = state('')
 // What the place detail says beyond the menu: the side panels on the web page.
-const extras = state<{ acceptsWaitlist: boolean, hasLoyalty: boolean, topDishIds: number[], dietaryTags: string[] }>({
-  acceptsWaitlist: false,
-  hasLoyalty: false,
-  topDishIds: [],
-  dietaryTags: [],
-})
+const extras = state<PlaceExtras>({ acceptsWaitlist: false, hasLoyalty: false, topDishIds: [], dietaryTags: [] })
 const questions = state<CommunityQuestion[]>([])
 const communityTitle = derived(() => `${copy.t('community.title_lead')} ${copy.t('community.title_rest')}`)
 // A cold invitation needs the public preview and join sheet first. Mounting
@@ -182,21 +147,18 @@ function jumpToPlaceSection(id: PlaceSection) {
 }
 const signedIn = state(false)
 const questionOffset = state<number | null>(null)
-const thread = state<{ id: number, replies: CommunityAnswer[], nextOffset: number | null } | null>(null)
+const thread = state<CommunityThread | null>(null)
 const askDraft = state('')
 const answeringId = state<number | null>(null)
 const answerDraft = state('')
-const questionRemoval = state<{ id: number } | { before: number | null } | null>(null)
+const questionRemoval = state<CommunityRemoval | null>(null)
 const communityBusy = state(false)
 const communityLoading = state(true)
 const communityError = state('')
-const replyPageSize = 20
-let communityVersion = 0
-let communityRequest = 0
 const saved = state(false)
 const favoriteReady = state(false)
 const proofLabel = state('')
-const viewerDietary = state<{ dietaryTags: string[], allergenExclusions: string[] }>({ dietaryTags: [], allergenExclusions: [] })
+const viewerDietary = state<ViewerDietary>({ dietaryTags: [], allergenExclusions: [] })
 const checkedIn = state(false)
 const checkinBusy = state(false)
 const listPickerOpen = state(false)
@@ -209,12 +171,12 @@ const waitlistBusy = state(false)
 const localsRecommended = state(false)
 const placeStory = state<{ ownerName: string, headline: string, body: string, teamPhotoUrl: string, favoriteDish: string } | null>(null)
 const loyaltyProgram = state<{ targetStamps: number, rewardCents: number, rewardPercent: number } | null>(null)
-const surplusBags = state<Array<{ id: number, title: string, description: string, originalPriceCents: number, rescuePriceCents: number, savingsPercent: number, quantityRemaining: number, pickupStart: string, pickupEnd: string, currency: string }>>([])
+const surplusBags = state<SurplusBag[]>([])
 const surplusCodes = state<Record<number, string>>({})
 const surplusBusyId = state<number | null>(null)
-const surplusNotice = state<{ bagId: number, uncertain: boolean, message: string } | null>(null)
+const surplusNotice = state<SurplusNotice | null>(null)
 const menuQuery = state('')
-const menuDietFilter = state<'all' | 'safe' | 'vegan' | 'vegetarian' | 'gluten_free' | 'halal'>('all')
+const menuDietFilter = state<MenuDietFilter>('all')
 const groupQrUri = state('')
 const cart = state<NativeBasketLine[]>([])
 const pendingOrder = state(false)
@@ -237,7 +199,10 @@ const resSelectedSlot = state('')
 const resGuestName = state('')
 const resBusy = state(false)
 const resError = state('')
-const resConfirmed = state<{ confirmationCode: string, reservedDate: string, timeLabel: string, partySize: number } | null>(null)
+const resConfirmed = state<ReservationConfirmation | null>(null)
+const nativeExclusiveDeals = derived(() => exclusiveDeals(menu(), menuQuery()))
+const nativeOffersForYou = derived(() => offersForYou(menu(), menuQuery(), cart()))
+const nativeCartSavingsCents = derived(() => basketSavingsCents(menu(), cart()))
 const dishCrossSell = derived(() => {
   const item = dish()
   const currentMenu = menu()
@@ -251,177 +216,21 @@ const dishLiveCents = derived(() => {
     return 0
   return configuredCents({ item, quantity: dishQty(), choices: choices() })
 })
+const dishIncomplete = derived(() => Boolean(dish() && unansweredGroup(dish()!, choices())))
 const savingBasket = state(false)
 const orderError = state('')
-const loading = state(true)
-const { refreshing, pullRefresh } = useNativePullRefresh(load)
-const error = state('')
-let active = true
-let loadVersion = 0
-let reviewVersion = 0
-let basketVersion = 0
-let favoriteVersion = 0
 
 const cartCount = derived(() => cart().reduce((sum, line) => sum + line.quantity, 0))
+const cartSubtotal = derived(() => cart().reduce((sum, line) => sum + line.unitCents * line.quantity, 0))
+/** How many of each dish the basket holds, for the counts beside it on the menu. */
+const quantities = derived(() => basketQuantities(cart()))
 
-/*
- * Group orders, as the web page runs them (resources/functions/group-order.ts):
- * somebody starts one here and shares its link, everybody who opens it adds
- * what they want under their own name, and the person who started it checks
- * out once for all of it. For a member the basket on this screen is their
- * part of the group: every change is written to the group, and what the group
- * holds for them is what the basket shows.
- */
-const GROUP_POLL_MS = 5000
-const group = state<(GroupView & { myName: string }) | null>(null)
+// A group order: see resources/lib/native-group-order.ts.
+const group = state<NativeGroup | null>(null)
 const bill = state<GroupBill | null>(null)
-const share = derived(() => bill()?.share)
-const billOpen = derived(() => bill()?.status === 'locked')
-const shareReceipt = derived(() => {
-  const current = share()
-  const receipt = bill()?.receipt
-  if (!current || !receipt || current.uuid !== receipt.reference)
-    return ''
-  const refunded = current.status === 'refunded' || (receipt.refundedCents > 0 && receipt.refundedCents >= current.amountCents)
-  return copy.t(refunded ? 'group_order.returned' : 'group_order.paid') + ' · ' + receipt.reference.slice(0, 8)
-})
-const billHandoff = derived(() => {
-  const current = bill()
-  if (!current || (current.fulfilment !== 'delivery' && current.fulfilment !== 'pickup'))
-    return ''
-  const method = copy.t(current.fulfilment === 'delivery' ? 'order.delivery' : 'order.pickup')
-  return current.scheduledFor
-    ? method + ' · ' + scheduledTimeLabel(current.scheduledFor, current.timeZone || 'UTC', copy.locale)
-    : method
-})
-const billDeadline = derived(() => {
-  const current = bill()
-  return current?.placeBy ? scheduledTimeLabel(current.placeBy, current.timeZone || 'UTC', copy.locale) : ''
-})
 const processingShare = state(false)
-const sharePending = derived(() => !processingShare() && billOpen() && share()?.status === 'pending')
-const readyToPlace = derived(() => billOpen() && bill()?.isHost && bill()?.diners.length && bill()?.diners.every(diner => diner.status === 'paid'))
-let billRead = 0
-let billReadInFlight: number | undefined
-let checkedShare = ''
-
-function billMoney(cents = 0) {
-  return nativeMoney(cents, nativeCurrencySymbol(share()?.currency ?? bill()?.checkout?.currency), copy.locale)
-}
-
-function clearBill() {
-  billRead++
-  bill.set(null)
-  processingShare.set(false)
-  checkedShare = ''
-}
-
-async function loadBill(code: string) {
-  const owner = checkout
-  const request = ++billRead
-  billReadInFlight = request
-  const valid = () => active && owner === checkout && request === billRead && group()?.code === code && group()?.split
-  const path = '/api/groups/' + encodeURIComponent(code) + '/split'
-  try {
-    const res = await owner.send(path + '/mine')
-    if (!valid())
-      return
-    const next: GroupBill = res.body?.data
-    if (!res.ok || next?.businessSlug !== slug) {
-      bill.set(null)
-      throw new Error()
-    }
-    // Reconcile the existing Stripe intent on cold start and browser return.
-    // Loading a bill alone must never create an intent.
-    let processing = false
-    if (next.status === 'locked' && next.hasCard && next.share?.status === 'pending' && checkedShare !== next.share.uuid) {
-      const verified = await owner.send(path + '/' + encodeURIComponent(next.share.uuid) + '/card', 'POST', { verify: true })
-      if (!valid())
-        return
-      if (!verified.ok)
-        throw new Error()
-      processing = verified.body?.data?.processing === true
-      if (!processing)
-        checkedShare = next.share.uuid
-      if (verified.body?.data?.paid || verified.body?.data?.canceled)
-        return void loadBill(code)
-    }
-    processingShare.set(processing)
-    const previousReceipt = bill()?.receipt?.reference
-    bill.set(next)
-    if (next.receipt && next.share && next.receipt.reference === next.share.uuid && previousReceipt !== next.receipt.reference) {
-      if (next.status === 'locked' && next.share.status === 'paid')
-        jumpToPlaceSection('native-group-banner')
-      void owner.acknowledgeGroupPayment(code, next.share.uuid).catch(() => {})
-    }
-    if (groupError() === copy.t('group_order.unavailable'))
-      groupError.set('')
-  }
-  catch {
-    if (valid())
-      groupError.set(copy.t('group_order.unavailable'))
-  }
-  finally {
-    if (billReadInFlight === request)
-      billReadInFlight = undefined
-  }
-}
-
-async function billAction(action: 'pay' | 'cancel' | 'place') {
-  const code = group()?.code
-  const uuid = share()?.uuid
-  if (!code || groupUpdating() || (action === 'place' ? !readyToPlace() : !uuid || !sharePending()))
-    return
-  const owner = checkout
-  const membership = groupMembership
-  const valid = () => active && owner === checkout && membership === groupMembership && group()?.code === code
-  const path = '/api/groups/' + encodeURIComponent(code) + '/split/'
-  groupRead++
-  billRead++
-  groupBusy.set(true)
-  groupError.set('')
-  try {
-    const suffix = action === 'place' ? 'place' : encodeURIComponent(uuid!) + (action === 'pay' ? '/native' : '/card')
-    const res = await owner.send(path + suffix, 'POST', action === 'cancel' ? { cancel: true } : {})
-    if (!valid())
-      return
-    if (!res.ok)
-      throw new Error()
-    if (action === 'pay') {
-      if (!craft.browser)
-        throw new Error()
-      const url = await owner.groupPaymentBrowserPath(res.body.data.path, code, uuid!)
-      if (!await owner.current() || !valid() || !groupIsVisible())
-        return
-      const result = await craft.browser.open(api.origin + nativeLocalizedPath(url, copy.locale), { mode: 'auth', callbackScheme: 'tipami' })
-      if (result?.error)
-        throw new Error()
-    }
-    else if (action === 'place' && res.body.data.trackingToken) {
-      await refreshPlacedGroup(owner, code)
-      if (valid() && await owner.current())
-        await craft.navigation.open('/track?code=' + encodeURIComponent(res.body.data.trackingToken))
-    }
-  }
-  catch {
-    if (valid())
-      groupError.set(copy.t('group_order.failed'))
-  }
-  finally {
-    if (valid()) {
-      checkedShare = ''
-      groupBusy.set(false)
-      void refreshGroup()
-    }
-  }
-}
-
-async function refreshPlacedGroup(owner: typeof checkout, code: string) {
-  const result = await fetchGroup(owner, code)
-  if (active && checkout === owner && group()?.code === code && result.ok && result.body?.data?.status === 'ordered')
-    acceptGroup(result.body.data)
-}
-
+const sharePending = derived(() => !processingShare() && bill()?.status === 'locked' && bill()?.share?.status === 'pending')
+const readyToPlace = derived(() => billReadyToPlace(bill()))
 const groupSheet = state<'' | 'start' | 'join'>('')
 effect(() => {
   if (coldInvitation() && !loading() && groupSheet() !== 'join')
@@ -430,70 +239,32 @@ effect(() => {
 const groupName = state('')
 const groupError = state('')
 const groupLinkError = state<'' | 'missing' | 'unavailable'>('')
-let retryGroupCode = ''
 const groupBusy = state(false)
 const groupSaving = state(false)
-let groupMyName = ''
-let groupQueued: NativeBasketLine[] | null = null
-let groupLastSent = ''
-let groupMembership = 0
-let groupRead = 0
-let groupReadInFlight: number | undefined
-let groupLinkRequest = 0
-let openingGroup = false
-let pendingGroupResume: {
-  foregroundAt: number
-  activeFocused: boolean
-  activeState: GroupResumeLifecycleState
-  activeGroupLive: boolean
-  skipReason: GroupResumeSkipReason
-} | null = null
-const refreshGroupLater = useDebounce(() => refreshVisibleGroup('poll'), GROUP_POLL_MS)
 const groupJoined = derived(() => groupLive(group()) && Boolean(group()?.myName))
 const groupHost = derived(() => groupJoined() && Boolean(group()?.isHost))
 const groupGuest = derived(() => groupJoined() && !group()?.isHost)
 const groupUpdating = derived(() => groupBusy() || groupSaving())
-const groupOthers = derived(() => groupJoined() ? group()!.members.filter(member => !member.mine && member.lines.length > 0) : [])
+const groupOthers = derived(() => groupJoined() ? groupOthersWithLines(group()) : [])
 // What the person checking out pays for beyond their own lines.
-const groupOthersCount = derived(() => groupHost()
-  ? groupOthers().reduce((total, member) => total + member.lines.reduce((sum, line) => sum + line.quantity, 0), 0)
-  : 0)
+const groupOthersCount = derived(() => groupHost() ? groupOthersQuantity(groupOthers()) : 0)
 const groupClosedForMe = derived(() => (groupGuest() || group()?.split === true) && group()?.status === 'locked')
 const groupBanner = derived(() => {
-  const current = group()
-  if (!current)
-    return ''
-  if (current.split && (current.status === 'expired' || current.status === 'cancelled'))
-    return copy.t('group_order.payment_closed')
-  if (current.status === 'ordered')
-    return copy.t(bill()?.status === 'cancelled' ? 'group_order.cancelled' : 'group_order.placed')
-  if (current.status === 'cancelled')
-    return copy.t('group_order.cancelled')
-  if (current.status === 'expired')
-    return copy.t('group_order.expired')
-  if (current.split)
-    return copy.t('group_order.split_banner')
-  if (current.isHost)
-    return copy.t('group_order.banner_host')
-  if (current.status === 'locked')
-    return copy.t('group_order.banner_locked', { name: current.hostName })
-  return copy.t('group_order.banner_guest', { name: current.hostName })
+  const banner = groupBannerCopy(group(), bill()?.status)
+  return banner ? copy.t(banner.key, banner.values) : ''
 })
-const cartSubtotal = derived(() => cart().reduce((sum, line) => sum + line.unitCents * line.quantity, 0))
 const addonsOpen = state(false)
 const addonIds = state<number[]>([])
 let addonsSeen = false
-const addonItems = derived(() => {
-  const byId = new Map((menu()?.sections ?? []).flatMap(section => section.items).map(item => [item.id, item]))
-  return addonIds().map(id => byId.get(id)).filter((item): item is MenuItem => Boolean(item))
-})
-const addonsTaken = derived(() => addonIds().some(id => qtyOf(id) > 0))
+const addonItems = derived(() => menuItemsByIds(menu(), addonIds()))
+const addonsTaken = derived(() => addonIds().some(id => (quantities()[id] ?? 0) > 0))
 // These action bars replace the floating tabs so their controls stay reachable.
 const orderCount = derived(() => cartCount() + groupOthersCount())
 const basketBarShown = derived(() => orderCount() > 0 || pendingOrder() || addonsOpen())
 effect(() => {
   craft.navigation.setOptions({ tabBarHidden: Boolean(dish()) || basketBarShown() })
 })
+const basketBarOpen = derived(() => !groupClosedForMe() && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet() && (orderCount() > 0 || pendingOrder()))
 const basketAction = derived(() => pendingOrder()
   ? copy.t('native.basket.continue_order')
   : copy.t('native.basket.view', { count: orderCount() }))
@@ -519,17 +290,126 @@ const facts = derived(() => {
     dietaryTags: extras().dietaryTags,
   })
 })
-// Only dishes the place's own orders made popular: the whole menu is right below.
-const popularItems = derived(() => {
-  const items: MenuItem[] = (menu()?.sections ?? []).flatMap(section => section.items)
-  const byId = new Map(items.map(item => [item.id, item]))
-  return popularDishIds(extras().topDishIds, items.map(item => ({ id: item.id, favourite: item.popular })))
-    .map(id => byId.get(id)!)
-})
+const popularItems = derived(() => popularMenuItems(menu(), extras().topDishIds))
+const menuSections = derived(() => filterMenuSections(menu()?.sections ?? [], menuQuery(), menuDietFilter(), viewerDietary()))
 const reviewSorts = derived(() => REVIEW_SORTS.filter(sort => sort !== 'helpful' || reviews().some(review => Number(review.helpfulCount) > 0)))
 const visibleReviews = derived(() => reviews())
-const ratingChart = derived(() => ratingBars(reviewStats()))
 const composerState = derived(() => reviewComposerState({ canReview: canReview(), ratePath: ratePath(), reviews: reviews(), wroteOne: wroteReview() }))
+
+const {
+  billAction,
+  refreshVisibleGroup,
+  stopGroupPoll,
+  saveGroupLines,
+  resetGroup,
+  clearGroupLinkError,
+  invalidateGroupLink,
+  retryGroupLink,
+  openGroup,
+  openGroupStart,
+  closeGroupSheet,
+  startGroup,
+  joinGroup,
+  shareGroup,
+  toggleGroupLock,
+  removeGroupLine,
+  cancelGroup,
+  opening: openingGroup,
+  foreground: groupForeground,
+  background: groupBackground,
+} = nativeGroupOrder({
+  craft,
+  api,
+  copy,
+  slug,
+  checkout: () => checkout,
+  active: () => active,
+  checkoutReady,
+  placeName: () => place()?.name || '',
+  canStartGroup,
+  showBanner: () => jumpToPlaceSection('native-group-banner'),
+  cart,
+  group,
+  bill,
+  processingShare,
+  groupSheet,
+  groupName,
+  groupError,
+  groupLinkError,
+  groupBusy,
+  groupSaving,
+  groupJoined,
+  groupHost,
+  groupUpdating,
+  sharePending,
+})
+
+const {
+  loadQuestions,
+  moreQuestions,
+  toggleThread,
+  moreReplies,
+  sendCommunity,
+  withdrawCommunity,
+  openAnswer,
+  reset: resetCommunity,
+} = nativePlaceCommunity({
+  craft,
+  api,
+  copy,
+  slug,
+  send: (path, method, body, extraHeaders) => checkout.send(path, method, body, extraHeaders),
+  active: () => active,
+  signedIn,
+  questions,
+  questionOffset,
+  thread,
+  askDraft,
+  answeringId,
+  answerDraft,
+  questionRemoval,
+  communityBusy,
+  communityLoading,
+  communityError,
+})
+
+const { loadReviews, loadMoreReviews, voteReview, toggleReport, sendReport, postReview, openRateOrder } = nativePlaceReviews({
+  craft,
+  api,
+  copy,
+  slug,
+  active: () => active,
+  loadVersion: () => loadVersion,
+  shopper: () => checkout,
+  reviews,
+  reviewSort,
+  reviewQuery,
+  reviewStats,
+  reviewPage,
+  wroteReview,
+  canReview,
+  ratePath,
+  votingReview,
+  reportingReview,
+  reportReason,
+  reportDetails,
+  reportBusy,
+  reportResults,
+  draftRating,
+  draftName,
+  draftTitle,
+  draftBody,
+  draftDishes,
+  postingReview,
+  reviewError,
+})
+
+const reviewDrafts = { name: draftName, title: draftTitle, body: draftBody, dishes: draftDishes }
+
+function setReviewDraft(change: { name: keyof typeof reviewDrafts, value: string }) {
+  reviewDrafts[change.name]?.set(change.value)
+}
+
 // A new order or search starts the list again from its first page, once the reader pauses.
 let reviewFilter = 'newest|'
 const reloadReviewsLater = useDebounce(() => void loadReviews(), 300)
@@ -539,34 +419,6 @@ effect(() => {
     return
   reviewFilter = filter
   reloadReviewsLater()
-})
-const flagReasons = [...REVIEW_FLAG_REASONS]
-const maxLineQuantity = MAX_LINE_QUANTITY
-const menuSections = derived(() => {
-  const raw = menu()?.sections ?? []
-  const needle = menuQuery().trim().toLowerCase()
-  const diet = menuDietFilter()
-  if (!needle && diet === 'all')
-    return raw
-  return raw
-    .map((sec: any) => ({
-      ...sec,
-      items: (sec.items || []).filter((item: any) => {
-        if (needle && !`${item.name} ${item.description || ''}`.toLowerCase().includes(needle))
-          return false
-        if (diet === 'safe')
-          return !nativeDishHasWarning(item)
-        if (diet !== 'all') {
-          const norm = (s: unknown) => String(s ?? '').toLowerCase().replace(/[-_\s]+/g, '-')
-          const tags: string[] = Array.isArray(item.dietaryTags) ? item.dietaryTags.map(norm) : []
-          const text = norm(`${item.name} ${item.description || ''}`)
-          const target = norm(diet)
-          return tags.includes(target) || text.includes(target)
-        }
-        return true
-      }),
-    }))
-    .filter((sec: any) => sec.items.length > 0)
 })
 
 effect(() => {
@@ -582,20 +434,8 @@ effect(() => {
   }).catch(() => {})
 })
 
-/*
- * Who wrote a review, and whether they ordered. A review with no title is
- * headed by its author's name, so the line under it does not say it again.
- */
-function reviewByline(review: { title?: string, authorName: string, verified?: boolean }): string {
-  return [review.title ? review.authorName : '', review.verified ? copy.t('native.basket.verified_order') : ''].filter(Boolean).join(' · ')
-}
-
 function photo(url: string | null | undefined): string {
   return nativeImageUrl(craft, url)
-}
-
-function qtyOf(itemId: number): number {
-  return cart().reduce((count, line) => count + (line.productId === itemId ? line.quantity : 0), 0)
 }
 
 function openDish(item: MenuItem) {
@@ -633,71 +473,17 @@ function quickAddNativeCrossSell(item: MenuItem) {
 function quickRemoveNativeCrossSell(item: MenuItem) {
   if (!checkoutReady() || savingBasket())
     return
-  const existing = [...cart()].reverse().find(line => line.productId === item.id)
+  const existing = lastLineOf(cart(), item.id)
   if (!existing)
     return
   void craft.haptics?.selection?.()
-  const lines = cart().flatMap(line => line.key === existing.key
-    ? (line.quantity > 1 ? [{ ...line, quantity: line.quantity - 1 }] : [])
-    : [line])
-  void changeBasket(lines, true)
+  void changeBasket(basketWithOneLess(cart(), existing.key), true)
 }
 
-async function loadReservationSlots() {
-  try {
-    const date = new Date(Date.now() + resDayOffset() * 86400 * 1000).toISOString().slice(0, 10)
-    const res = await api.readPublic(`/api/businesses/${encodeURIComponent(slug)}/reservations?date=${encodeURIComponent(date)}&partySize=${resPartySize()}`)
-    if (active && res.ok && Array.isArray(res.body?.data?.slots)) {
-      resSlots.set(res.body.data.slots)
-      if (!resSelectedSlot() && res.body.data.slots[0])
-        resSelectedSlot.set(res.body.data.slots[0].time)
-    }
-  }
-  catch {}
-}
-
-async function submitNativeReservation() {
-  if (resBusy())
-    return
-  resError.set('')
-  if (resGuestName().trim().length < 2) {
-    resError.set('Enter your name to reserve a table.')
-    return
-  }
-  resBusy.set(true)
-  try {
-    const buyer = await api.bindSession()
-    const date = new Date(Date.now() + resDayOffset() * 86400 * 1000).toISOString().slice(0, 10)
-    const res = await buyer.send(`/api/businesses/${encodeURIComponent(slug)}/reservations`, 'POST', {
-      guestName: resGuestName().trim(),
-      partySize: resPartySize(),
-      date,
-      time: resSelectedSlot() || resSlots()[0]?.time || '18:30',
-    })
-    if (!active)
-      return
-    if (!res.ok || !res.body?.data) {
-      resError.set(String(res.body?.message || 'Could not complete reservation.'))
-      return
-    }
-    resConfirmed.set({
-      confirmationCode: String(res.body.data.confirmationCode),
-      reservedDate: String(res.body.data.reservedDate),
-      timeLabel: String(res.body.data.timeLabel),
-      partySize: Number(res.body.data.partySize),
-    })
-    resBookingOpen.set(false)
-  }
-  finally {
-    if (active)
-      resBusy.set(false)
-  }
-}
-
-function chooseOption(group: MenuGroup, optionId: number) {
-  const selected = toggledChoices(group, choices()[group.id] ?? [], optionId)
+function chooseOption(change: { group: MenuGroup, optionId: number }) {
+  const selected = toggledChoices(change.group, choices()[change.group.id] ?? [], change.optionId)
   if (selected)
-    choices.set({ ...choices(), [group.id]: selected })
+    choices.set({ ...choices(), [change.group.id]: selected })
 }
 
 function resetAddons() {
@@ -747,43 +533,22 @@ function addDish() {
 }
 
 function addItem(item: MenuItem, picked: Record<number, number[]>, notes: string, quantity = 1, keepDishOpen = false) {
-  const qty = Math.max(1, Math.min(MAX_LINE_QUANTITY, quantity))
-  const line = basketLine(item, qty, picked, notes)
-  const key = JSON.stringify([line.productId, line.modifierIds, line.notes])
-  const existing = cart().find(entry => entry.key === key)
-  if (existing && existing.quantity + qty > MAX_LINE_QUANTITY) {
+  const lines = basketWithDish(cart(), item, picked, notes, quantity)
+  if (lines === 'limit') {
     orderError.set('native.basket.quantity_limit')
     return
   }
-  const lines = existing
-    ? cart().map(entry => entry.key === key ? { ...entry, quantity: entry.quantity + qty } : entry)
-    : [...cart(), { ...line, key, unitCents: Math.round(basketLineCents(item, { ...line, quantity: 1 })) }]
   void changeBasket(lines, keepDishOpen)
 }
 
 function addOne(key: string) {
-  const line = cart().find(entry => entry.key === key)
-  if (!line)
-    return
-  if (line.quantity >= MAX_LINE_QUANTITY) {
+  const lines = basketWithOneMore(cart(), key)
+  if (lines === 'limit') {
     orderError.set('native.basket.quantity_limit')
     return
   }
-  void changeBasket(cart().map(entry => entry.key === key ? { ...entry, quantity: entry.quantity + 1 } : entry))
-}
-
-/**
- * What to offer on the way to checkout, the same choice the web basket makes:
- * the dishes this place sells most, then the cheap end of the menu where sides
- * and drinks live. Nothing already in the basket or off the menu right now.
- */
-function addonSuggestions(): number[] {
-  const chosen = new Set(cart().map(line => line.productId))
-  const open = (menu()?.sections ?? []).flatMap(section => section.items)
-    .filter(item => !chosen.has(item.id) && item.availableAtMenuTime !== false)
-  const popular = open.filter(item => item.popular)
-  const rest = open.filter(item => !item.popular).sort((a, b) => a.priceCents - b.priceCents)
-  return [...popular, ...rest].slice(0, 5).map(item => item.id)
+  if (lines !== cart())
+    void changeBasket(lines)
 }
 
 function addAddon(item: MenuItem) {
@@ -798,7 +563,7 @@ function addAddon(item: MenuItem) {
 function reviewBasket() {
   if (!pendingOrder() && !addonsSeen) {
     addonsSeen = true
-    const ids = addonSuggestions()
+    const ids = addonSuggestions(menu(), cart())
     if (ids.length) {
       addonIds.set(ids)
       addonsOpen.set(true)
@@ -814,10 +579,7 @@ function leaveAddons() {
 }
 
 function removeDish(key: string) {
-  const lines = cart().flatMap(line => line.key === key
-    ? (line.quantity > 1 ? [{ ...line, quantity: line.quantity - 1 }] : [])
-    : [line])
-  void changeBasket(lines)
+  void changeBasket(basketWithOneLess(cart(), key))
 }
 
 async function openCheckout() {
@@ -861,1095 +623,8 @@ async function sharePlace() {
   })
 }
 
-async function checkInHere() {
-  if (!slug || !checkoutReady() || checkinBusy() || checkedIn())
-    return
-  const buyer = checkout
-  checkinBusy.set(true)
-  try {
-    const res = await buyer.send(`/api/businesses/${encodeURIComponent(slug)}/checkins`, 'POST', {})
-    if (active && buyer === checkout && res?.ok) {
-      checkedIn.set(true)
-      void craft.haptics?.notification?.('success')
-    }
-  }
-  catch {}
-  finally {
-    if (active && buyer === checkout)
-      checkinBusy.set(false)
-  }
-}
-
-async function toggleListPicker() {
-  if (!checkoutReady())
-    return
-  const next = !listPickerOpen()
-  listPickerOpen.set(next)
-  listNotice.set('')
-  if (!next)
-    return
-  const buyer = checkout
-  listBusy.set(true)
-  try {
-    const res = await buyer.send('/api/lists/mine')
-    if (active && buyer === checkout && res?.ok) {
-      const items = Array.isArray(res.body?.data) ? res.body.data : []
-      myLists.set(items.map((entry: any) => ({ slug: String(entry.slug), title: String(entry.title) })))
-    }
-  }
-  catch {}
-  finally {
-    if (active && buyer === checkout)
-      listBusy.set(false)
-  }
-}
-
-async function addPlaceToList(listSlug: string) {
-  if (!slug || !listSlug || listBusy() || !checkoutReady())
-    return
-  const buyer = checkout
-  listBusy.set(true)
-  listNotice.set('')
-  try {
-    const res = await buyer.send(`/api/lists/${encodeURIComponent(listSlug)}/items`, 'POST', { businessSlug: slug })
-    if (active && buyer === checkout && res?.ok) {
-      listNotice.set(copy.t('social.added_to_list'))
-      listPickerOpen.set(false)
-      void craft.haptics?.notification?.('success')
-    }
-  }
-  catch {}
-  finally {
-    if (active && buyer === checkout)
-      listBusy.set(false)
-  }
-}
-
-async function joinNativeWaitlist() {
-  if (!slug || !checkoutReady() || waitlistBusy() || waitlistJoined())
-    return
-  const buyer = checkout
-  waitlistBusy.set(true)
-  try {
-    const res = await buyer.send(`/api/businesses/${encodeURIComponent(slug)}/waitlist`, 'POST', {
-      guestName: draftName().trim() || 'Guest',
-      partySize: 2,
-    })
-    if (active && buyer === checkout && res?.ok) {
-      waitlistJoined.set(true)
-      void craft.haptics?.notification?.('success')
-    }
-  }
-  catch {}
-  finally {
-    if (active && buyer === checkout)
-      waitlistBusy.set(false)
-  }
-}
-
-function formatNativeProof(entry: { tasters?: Array<{ name: string }>, count?: number, people?: Array<{ name: string }>, total?: number } | undefined): string {
-  const people = Array.isArray(entry?.tasters) ? entry!.tasters : Array.isArray(entry?.people) ? entry!.people : []
-  if (!people.length)
-    return ''
-  const total = Number(entry?.count || entry?.total || people.length)
-  if (total === 1)
-    return copy.t('social.loved_by_one', { first: people[0].name })
-  if (total === 2 && people[1])
-    return copy.t('social.loved_by_two', { first: people[0].name, second: people[1].name })
-  return copy.t('social.loved_by_many', { first: people[0].name, count: Math.max(1, total - 1) })
-}
-
-function nativeDishDietLine(item: MenuItem): string {
-  const badges = matchDishDietary(item as unknown as { dietaryTags?: string[], allergens?: string[] }, viewerDietary())
-  if (badges.warnings.length > 0)
-    return copy.t('story.place_allergen_warn', { allergen: badges.warnings[0] })
-  if (badges.matches.length > 0)
-    return copy.t('story.place_matches_diet', { tag: badges.matches[0] })
-  return ''
-}
-
-function nativeDishHasWarning(item: MenuItem): boolean {
-  return matchDishDietary(item as unknown as { dietaryTags?: string[], allergens?: string[] }, viewerDietary()).warnings.length > 0
-}
-
-function openSharePlan(plan: any) {
-  if (!checkoutReady() || plan?.ordersPaused)
-    return
-  joiningPlan.set(plan)
-  shareFulfilment.set(plan?.offersPickup ? 'pickup' : 'delivery')
-  shareNote.set('')
-  shareError.set('')
-  void craft.haptics?.selection?.()
-}
-
-async function submitShareJoin() {
-  const plan = joiningPlan()
-  if (!plan || joiningShare() || !checkoutReady())
-    return
-  const buyer = checkout
-  joiningShare.set(true)
-  shareError.set('')
-  try {
-    const res = await buyer.send('/api/csa/join', 'POST', {
-      planId: plan.id,
-      name: shareName().trim() || 'Guest',
-      fulfilment: shareFulfilment(),
-      note: shareNote().trim(),
-    })
-    if (!active || buyer !== checkout)
-      return
-    const data = res?.body?.data
-    if (!res?.ok) {
-      shareError.set(res?.body?.message || copy.t('shares.request_failed'))
-      return
-    }
-    if (data?.checkoutUrl && craft.browser) {
-      await craft.browser.open(String(data.checkoutUrl), { mode: 'safari' })
-      joiningPlan.set(null)
-      return
-    }
-    joinedShare.set({ planName: plan.name, nextBoxAt: data?.nextBoxAt ?? null })
-    joiningPlan.set(null)
-    void craft.haptics?.notification?.('success')
-  }
-  catch {
-    if (active && buyer === checkout)
-      shareError.set(copy.t('shares.request_failed'))
-  }
-  finally {
-    if (active && buyer === checkout)
-      joiningShare.set(false)
-  }
-}
-
 async function openMyShares() {
   await craft.navigation.open('/shares')
-}
-
-const questionPath = `/api/businesses/${encodeURIComponent(slug)}/questions`
-
-function currentCommunity(version: number) {
-  return active && version === communityVersion
-}
-
-async function loadQuestions(offset = 0) {
-  const version = communityVersion
-  const request = ++communityRequest
-  const isCurrent = () => currentCommunity(version) && request === communityRequest
-  communityLoading.set(true)
-  questionRemoval.set(null)
-  communityError.set('')
-  try {
-    const [response, token] = await Promise.all([
-      api.send(`${questionPath}?limit=5${offset ? '&offset=' + offset : ''}`),
-      api.readToken(),
-    ])
-    if (!isCurrent())
-      return
-    signedIn.set(Boolean(token))
-    const page = response.body?.data
-    if (!response.ok || !Array.isArray(page?.questions))
-      throw new Error('Could not load questions')
-    if (offset) {
-      const loaded = new Set(questions().map(question => question.id))
-      questions.set([...questions(), ...page.questions.filter((question: CommunityQuestion) => !loaded.has(question.id))])
-    }
-    else {
-      questions.set(page.questions)
-      thread.set(null)
-    }
-    questionOffset.set(page.nextOffset)
-  }
-  catch {
-    if (isCurrent())
-      communityError.set('community.load_failed')
-  }
-  finally {
-    if (isCurrent())
-      communityLoading.set(false)
-  }
-}
-
-function moreQuestions() {
-  const offset = questionOffset()
-  if (offset !== null && !communityLoading() && !communityBusy())
-    void loadQuestions(offset)
-}
-
-async function readReplies(id: number, offset = 0) {
-  const response = await api.send(`/api/questions/${id}/answers?limit=${replyPageSize + 1}&offset=${offset}`)
-  const replies: CommunityAnswer[] = response.body?.data
-  if (!response.ok || !Array.isArray(replies))
-    throw new Error('Could not load answers')
-  return { id, replies: replies.slice(0, replyPageSize), nextOffset: replies.length > replyPageSize ? offset + replyPageSize : null }
-}
-
-async function communityAction(errorKey: string, action: (isCurrent: () => boolean) => Promise<void>) {
-  if (communityBusy() || communityLoading())
-    return
-  const version = communityVersion
-  const isCurrent = () => currentCommunity(version)
-  communityBusy.set(true)
-  questionRemoval.set(null)
-  communityError.set('')
-  try {
-    await action(isCurrent)
-  }
-  catch {
-    if (isCurrent())
-      communityError.set(errorKey)
-  }
-  finally {
-    if (isCurrent())
-      communityBusy.set(false)
-  }
-}
-
-function toggleThread(id: number) {
-  void communityAction('community.answers_failed', async (isCurrent) => {
-    if (thread()?.id === id) {
-      thread.set(null)
-      return
-    }
-    const page = await readReplies(id)
-    if (isCurrent())
-      thread.set(page)
-  })
-}
-
-function moreReplies(id: number) {
-  const current = thread()
-  const offset = current?.nextOffset
-  if (current?.id !== id || offset == null)
-    return
-  void communityAction('community.answers_failed', async (isCurrent) => {
-    const page = await readReplies(id, offset)
-    if (!isCurrent())
-      return
-    const loaded = new Set(current.replies.map(reply => reply.id))
-    thread.set({ ...page, replies: [...current.replies, ...page.replies.filter(reply => !loaded.has(reply.id))] })
-  })
-}
-
-function repliesOf(question: CommunityQuestion) {
-  const current = thread()
-  return current?.id === question.id ? current.replies : question.answers
-}
-
-async function refreshReplies(id: number, isCurrent: () => boolean, open: boolean) {
-  const page = await readReplies(id)
-  if (!isCurrent())
-    return
-  questions.set(questions().map(question => question.id === id
-    ? { ...question, answers: page.replies.slice(0, 3), answerCount: page.nextOffset === null ? page.replies.length : question.answerCount }
-    : question))
-  // Keep the full thread open only while it holds more than the card shows;
-  // otherwise the card already has every answer and "Show fewer" would do nothing.
-  if (open)
-    thread.set(page.replies.length > 3 || page.nextOffset !== null ? page : null)
-}
-
-/** Ask, or answer the question that is open. A guest is taken to sign in instead. */
-function sendCommunity(questionId: number | null) {
-  if (!signedIn()) {
-    void craft.navigation.open('/account')
-    return
-  }
-  const text = (questionId ? answerDraft() : askDraft()).trim()
-  if (text.length < (questionId ? 2 : 8))
-    return
-  void communityAction('community.failed', async (isCurrent) => {
-    const response = await checkout.send(
-      questionId ? `/api/questions/${questionId}/answers` : questionPath,
-      'POST',
-      { body: text },
-    )
-    if (!isCurrent())
-      return
-    if (!response.ok)
-      throw new Error('Post was refused')
-    void craft.haptics?.selection?.()
-    if (questionId) {
-      answerDraft.set('')
-      answeringId.set(null)
-      questions.set(questions().map(question => question.id === questionId
-        ? { ...question, answerCount: question.answerCount + 1 }
-        : question))
-      await refreshReplies(questionId, isCurrent, true).catch(() => {
-        if (isCurrent())
-          communityError.set('community.answers_failed')
-      })
-    }
-    else {
-      askDraft.set('')
-      await loadQuestions()
-    }
-  })
-}
-
-function removalTarget() {
-  const removal = questionRemoval()
-  return removal && 'id' in removal ? removal.id : null
-}
-
-function questionRemovalLabel(id: number) {
-  if (communityBusy() && removalTarget() === id)
-    return copy.t('community.removing')
-  return copy.t(communityBusy() || communityLoading() ? 'common.loading' : 'community.remove_question')
-}
-
-function removedBefore(nextId: number | null) {
-  const removal = questionRemoval()
-  return removal && 'before' in removal && removal.before === nextId
-}
-
-function withdrawCommunity(kind: 'questions' | 'answers', id: number, questionId: number) {
-  void communityAction('community.remove_failed', async (isCurrent) => {
-    if (kind === 'questions')
-      questionRemoval.set({ id })
-    const response = await checkout.send(`/api/${kind}/${id}/withdraw`, 'POST', {})
-    if (!isCurrent())
-      return
-    if (!response.ok)
-      throw new Error('Withdrawal was refused')
-    const open = thread()
-    if (kind === 'questions') {
-      // Keep confirmation where the question was, even on a later page.
-      const index = questions().findIndex(question => question.id === id)
-      questionRemoval.set({ before: questions()[index + 1]?.id ?? null })
-      questions.set(questions().filter(question => question.id !== id))
-      const offset = questionOffset()
-      if (offset !== null)
-        questionOffset.set(offset - 1)
-      if (open?.id === id)
-        thread.set(null)
-      if (answeringId() === id) {
-        answeringId.set(null)
-        answerDraft.set('')
-      }
-      return
-    }
-    questions.set(questions().map(question => question.id === questionId
-      ? { ...question, answers: question.answers.filter(reply => reply.id !== id), answerCount: Math.max(0, question.answerCount - 1) }
-      : question))
-    if (open?.id === questionId) {
-      const replies = open.replies.filter(reply => reply.id !== id)
-      thread.set({ ...open, replies, nextOffset: open.nextOffset === null ? null : replies.length })
-    }
-    await refreshReplies(questionId, isCurrent, open?.id === questionId).catch(() => {
-      if (isCurrent())
-        communityError.set('community.answers_failed')
-    })
-  })
-}
-
-function openAnswer(id: number) {
-  if (!signedIn()) {
-    void craft.navigation.open('/account')
-    return
-  }
-  answerDraft.set('')
-  communityError.set('')
-  answeringId.set(answeringId() === id ? null : id)
-}
-
-function communityMeta(name: string, at: string): string {
-  return [name, agoLabel(at, copy.t('activity.just_now'), copy.locale)].filter(Boolean).join(' · ')
-}
-
-function reviewsPath(page: number): string {
-  const query = new URLSearchParams({ page: String(page), sort: reviewSort() })
-  if (reviewQuery().trim())
-    query.set('q', reviewQuery().trim())
-  return `/api/businesses/${encodeURIComponent(slug)}/reviews?${query}`
-}
-
-/** Take in what the reviews endpoint said: the first page, the chart, and what this reader may do. */
-function applyReviews(response: { ok: boolean, body: any } | null) {
-  const data = response?.ok ? response.body?.data : null
-  reviews.set(Array.isArray(data?.reviews) ? data.reviews : [])
-  reviewPage.set({ page: 1, hasMore: data?.pagination?.has_more_pages === true, loadingMore: false, failed: false })
-  reviewStats.set(data?.stats && Number(data.stats.count) > 0 ? data.stats : null)
-  canReview.set(data?.canReview === true)
-  wroteReview.set(data?.wroteOne === true)
-  ratePath.set(typeof data?.ratePath === 'string' && data.ratePath ? data.ratePath : null)
-}
-
-async function loadReviews(clearOnFailure = false) {
-  const load = loadVersion
-  const version = ++reviewVersion
-  const response = await api.send(reviewsPath(1)).catch(() => null)
-  if (active && load === loadVersion && version === reviewVersion && (response?.ok || clearOnFailure))
-    applyReviews(response)
-}
-
-async function loadMoreReviews() {
-  const current = reviewPage()
-  if (current.loadingMore || !current.hasMore)
-    return
-  const load = loadVersion
-  const version = reviewVersion
-  reviewPage.set({ ...current, loadingMore: true, failed: false })
-  const response = await api.send(reviewsPath(current.page + 1)).catch(() => null)
-  if (!active || load !== loadVersion || version !== reviewVersion)
-    return
-  const more = response?.ok && Array.isArray(response.body?.data?.reviews) ? response.body.data.reviews as any[] : null
-  if (!more) {
-    reviewPage.set({ ...current, loadingMore: false, failed: true })
-    return
-  }
-  // A review posted meanwhile shifts the pages by one; it is shown once.
-  const shown = new Set(reviews().map(review => review.id))
-  reviews.set([...reviews(), ...more.filter(review => !shown.has(review.id))])
-  reviewPage.set({ page: current.page + 1, hasMore: response?.body?.data?.pagination?.has_more_pages === true, loadingMore: false, failed: false })
-}
-
-function ratingLine(stats: ReviewStats | null): string {
-  return stats
-    ? copy.t('place.rating_summary', { average: new Intl.NumberFormat(copy.locale, { maximumFractionDigits: 1 }).format(Number(stats.average)), count: stats.count })
-    : ''
-}
-
-async function voteReview(review: { id: number }) {
-  if (votingReview() !== null)
-    return
-  const buyer = checkout
-  votingReview.set(review.id)
-  try {
-    const response = await api.send(`/api/reviews/${review.id}/helpful`, 'POST', { helpful: true })
-    if (!active || buyer !== checkout || !response.ok)
-      return
-    reviewVersion++
-    void craft.haptics?.selection?.()
-    const voted = response.body?.data?.voted === true
-    const helpfulCount = Number(response.body?.data?.helpfulCount ?? 0)
-    reviews.set(reviews().map(entry => entry.id === review.id ? { ...entry, votedByMe: voted, helpfulCount } : entry))
-  }
-  catch {}
-  finally {
-    if (active)
-      votingReview.set(null)
-  }
-}
-
-function toggleReport(id: number) {
-  reportReason.set('')
-  reportDetails.set('')
-  reportingReview.set(reportingReview() === id ? null : id)
-}
-
-async function sendReport(id: number) {
-  if (reportBusy() || !reportReason())
-    return
-  reportBusy.set(true)
-  let outcome: 'sent' | 'duplicate' | 'failed' = 'failed'
-  try {
-    const response = await api.send(`/api/reviews/${id}/flag`, 'POST', { reason: reportReason(), details: reportDetails().trim() })
-    outcome = response.ok ? 'sent' : response.status === 409 ? 'duplicate' : 'failed'
-  }
-  catch {}
-  finally {
-    if (active) {
-      reportBusy.set(false)
-      reportResults.set({ ...reportResults(), [id]: outcome })
-      if (outcome !== 'failed')
-        reportingReview.set(null)
-    }
-  }
-}
-
-async function postReview() {
-  if (postingReview() || draftRating() < 1)
-    return
-  postingReview.set(true)
-  reviewError.set('')
-  try {
-    const response = await api.send(`/api/businesses/${encodeURIComponent(slug)}/reviews`, 'POST', {
-      rating: draftRating(),
-      authorName: draftName().trim() || 'Guest',
-      title: draftTitle().trim(),
-      body: draftBody().trim(),
-      dishes: draftDishes().trim(),
-    })
-    if (!active)
-      return
-    if (!response.ok) {
-      reviewError.set(String(response.body?.message || copy.t('common.error')))
-      return
-    }
-    void craft.haptics?.notification?.('success')
-    draftRating.set(0)
-    draftTitle.set('')
-    draftBody.set('')
-    draftDishes.set('')
-    await loadReviews()
-  }
-  catch {
-    if (active)
-      reviewError.set(copy.t('common.error'))
-  }
-  finally {
-    if (active)
-      postingReview.set(false)
-  }
-}
-
-/** Rating an order is a screen of its own, reached by the order's own link. */
-async function openRateOrder() {
-  const path = ratePath()
-  if (path)
-    await craft.navigation.open(path)
-}
-
-async function reserveSurplus(bagId: number) {
-  if (surplusBusyId() !== null)
-    return
-  const buyer = checkout
-  surplusBusyId.set(bagId)
-  surplusNotice.set(null)
-  try {
-    const { confirmation, message } = await buyer.reserveRescueBag(bagId)
-    if (!await buyer.current() || !active || buyer !== checkout)
-      return
-    if (!confirmation) {
-      surplusNotice.set({ bagId, uncertain: false, message: message || copy.t('tipami_features.rescue_error') })
-      return
-    }
-    surplusBags.set(surplusBags().map(b => b.id === bagId ? { ...b, quantityRemaining: confirmation.quantityRemaining } : b))
-    surplusCodes.set({ ...surplusCodes(), [bagId]: confirmation.pickupCode })
-    void craft.haptics?.notification?.('success')
-  }
-  catch {
-    if (active && buyer === checkout)
-      surplusNotice.set({ bagId, uncertain: true, message: copy.t('tipami_features.rescue_unconfirmed') })
-  }
-  finally {
-    if (active && buyer === checkout)
-      surplusBusyId.set(null)
-  }
-}
-
-/* ------------------------------------------------------------ group order -- */
-
-function groupLive(value: GroupView | null | undefined): boolean {
-  return Boolean(value) && (value!.status === 'open' || value!.status === 'locked')
-}
-
-/** A group's code from a link, or '' for anything that is not one. */
-function groupCodeFrom(value: unknown): string {
-  const code = typeof value === 'string' ? value : ''
-  return /^[a-z0-9]{20,40}$/i.test(code) ? code.toLowerCase() : ''
-}
-
-/** A basket as the group stores it: what was chosen, and nothing a client could misstate about its price. */
-function groupWire(lines: Array<Pick<NativeBasketLine, 'productId' | 'quantity' | 'modifierIds' | 'notes'>>) {
-  return lines.map(line => ({
-    productId: line.productId,
-    quantity: line.quantity,
-    modifierIds: [...(line.modifierIds ?? [])].map(Number).sort((a, b) => a - b),
-    notes: line.notes ?? '',
-  }))
-}
-
-function basketFromGroup(lines: GroupLineView[]): NativeBasketLine[] {
-  return lines.map(line => ({
-    productId: line.productId,
-    quantity: line.quantity,
-    modifierIds: [...line.modifierIds],
-    notes: line.notes ?? '',
-    key: JSON.stringify([line.productId, line.modifierIds, line.notes ?? '']),
-    name: line.name,
-    labels: line.labels ?? [],
-    unitCents: line.unitCents,
-  }))
-}
-
-function myGroupLines(current: GroupView | null): GroupLineView[] {
-  return current?.members.find(member => member.mine)?.lines ?? []
-}
-
-function groupLineCents(member: { lines: GroupLineView[] }): number {
-  return member.lines.reduce((sum, line) => sum + line.lineCents, 0)
-}
-
-function rememberGroup(membership: NativeGroupMembership | null) {
-  void checkout.saveGroup(membership).catch(() => {})
-}
-
-/** Put the group's copy of my lines in the basket, when it differs from what is there. */
-function adoptGroup(current: GroupView) {
-  const theirs = JSON.stringify(groupWire(myGroupLines(current)))
-  if (theirs === JSON.stringify(groupWire(cart())))
-    return
-  groupLastSent = theirs
-  const lines = basketFromGroup(myGroupLines(current))
-  cart.set(lines)
-  void checkout.saveBasket(lines).catch(() => {})
-}
-
-/**
- * Take the server's word for the group. My own lines are adopted only when
- * nothing of mine is on its way there, so a poll landing between a tap and its
- * save cannot put back the dish that was just taken out.
- */
-function acceptGroup(next: GroupView, remembered = false) {
-  const wasJoined = groupJoined() || remembered
-  if (next.myName)
-    groupMyName = next.myName
-  group.set({ ...next, myName: next.myName || groupMyName })
-  if (next.split)
-    void loadBill(next.code)
-  else
-    clearBill()
-  if (!groupLive(next)) {
-    stopGroupPoll()
-    if (next.split)
-      pollGroup()
-    if (wasJoined && next.status === 'ordered') {
-      cart.set([])
-      void checkout.completeGroup(next.code).catch(() => {})
-    }
-    else if (wasJoined) {
-      rememberGroup(null)
-    }
-    return
-  }
-  if (groupJoined() && !groupSaving() && !groupQueued)
-    adoptGroup(next)
-}
-
-function fetchGroup(buyer: typeof checkout, code: string, extraHeaders?: Record<string, string>) {
-  return buyer.send(`/api/groups/${encodeURIComponent(code)}?business=${encodeURIComponent(slug)}`, 'GET', undefined, extraHeaders)
-}
-
-function groupRefreshSkipReason(assumingActive = false): GroupResumeSkipReason {
-  if (!active)
-    return 'not-active'
-  if (!craft.navigation.isFocused())
-    return 'not-focused'
-  if (!assumingActive && craft.lifecycle.getState() !== 'active')
-    return 'state-not-active'
-  if (!groupLive(group()))
-    return 'group-not-live'
-  if (!checkoutReady())
-    return 'not-ready'
-  if (openingGroup)
-    return 'opening'
-  if (groupSaving())
-    return 'saving'
-  if (groupBusy())
-    return 'busy'
-  if (groupReadInFlight === groupRead)
-    return 'in-flight'
-  return 'none'
-}
-
-async function refreshGroup(trigger: GroupResumeTrigger = 'poll', refreshAt = Date.now(), assumingActive = false): Promise<void> {
-  const code = group()?.code
-  const skip = groupRefreshSkipReason(assumingActive)
-  if (!code || skip !== 'none') {
-    if (pendingGroupResume && trigger === 'lifecycle' && pendingGroupResume.skipReason === 'none')
-      pendingGroupResume.skipReason = skip
-    return
-  }
-  const resume = pendingGroupResume
-  pendingGroupResume = null
-  const extraHeaders = resume
-    ? {
-        [GROUP_RESUME_TRACE_HEADER]: encodeGroupResumeTrace({
-          trigger,
-          activeFocused: resume.activeFocused,
-          activeState: resume.activeState,
-          activeGroupLive: resume.activeGroupLive,
-          skipReason: resume.skipReason,
-          foregroundAt: resume.foregroundAt,
-          refreshAt,
-          dispatchAt: Date.now(),
-        }),
-      }
-    : undefined
-  const buyer = checkout
-  const membership = groupMembership
-  const read = ++groupRead
-  groupReadInFlight = read
-  try {
-    const res = await fetchGroup(buyer, code, extraHeaders)
-    if (!groupIsVisible() || buyer !== checkout || membership !== groupMembership || read !== groupRead)
-      return
-    if (res.status === 404) {
-      leaveGroup()
-      groupError.set(copy.t('group_order.missing'))
-    }
-    else if (res.ok && res.body?.data) {
-      acceptGroup(res.body.data)
-    }
-  }
-  catch {
-    // Offline for a moment: the last answer stays on the screen.
-  }
-  finally {
-    if (groupReadInFlight === read)
-      groupReadInFlight = undefined
-  }
-}
-
-function groupIsVisible(assumingActive = false): boolean {
-  return active && craft.navigation.isFocused() && (assumingActive || craft.lifecycle.getState() === 'active')
-}
-
-function stopGroupPoll() {
-  groupRead++
-  refreshGroupLater.cancel()
-}
-
-function watchGroup() {
-  return groupLive(group()) || (group()?.split && !groupLive(group())
-    && (!bill() || bill()?.diners.some(diner => diner.status === 'paid')))
-}
-
-function pollGroup(assumingActive = false) {
-  if (groupIsVisible(assumingActive) && watchGroup())
-    refreshGroupLater()
-}
-
-/** Ask what the others have added, while somebody is looking at this screen. */
-function refreshVisibleGroup(trigger: GroupResumeTrigger = 'poll', assumingActive = false) {
-  const refreshAt = Date.now()
-  if (!groupIsVisible(assumingActive) || !watchGroup()) {
-    if (pendingGroupResume && trigger === 'lifecycle' && pendingGroupResume.skipReason === 'none')
-      pendingGroupResume.skipReason = groupRefreshSkipReason(assumingActive)
-    return
-  }
-  // A slow bill or card verification must be allowed to finish between polls.
-  // Foreground refreshes and explicit actions can still supersede it.
-  if (trigger === 'poll' && billReadInFlight === billRead) {
-    pollGroup()
-    return
-  }
-  const current = group()
-  if (current?.split && !groupLive(current))
-    void loadBill(current.code)
-  else
-    void refreshGroup(trigger, refreshAt, assumingActive)
-  pollGroup(assumingActive)
-}
-
-/**
- * Write my lines to the group, one request at a time. The newest basket wins:
- * a change made while one is on its way is sent after it, since each request
- * carries the whole basket.
- */
-async function saveGroupLines(lines: NativeBasketLine[]): Promise<void> {
-  const current = group()
-  if (!groupLive(current) || !current?.myName)
-    return
-  const body = JSON.stringify(groupWire(lines))
-  if (groupSaving() || groupBusy()) {
-    groupQueued = lines
-    return
-  }
-  if (body === groupLastSent)
-    return
-  const buyer = checkout
-  const membership = groupMembership
-  groupRead++
-  groupSaving.set(true)
-  groupLastSent = body
-  try {
-    const res = await buyer.send(`/api/groups/${encodeURIComponent(current.code)}/lines`, 'POST', { name: groupMyName, lines: groupWire(lines) })
-    if (!active || buyer !== checkout || membership !== groupMembership)
-      return
-    groupSaving.set(false)
-    if (res.ok && res.body?.data) {
-      groupError.set('')
-      acceptGroup(res.body.data)
-      await saveQueuedGroupLines()
-      return
-    }
-    // Refused: closed while they were choosing, or full. Say why, and show
-    // what the group actually holds for them.
-    groupQueued = null
-    groupLastSent = ''
-    groupError.set(res.body?.message || copy.t('group_order.failed'))
-    await refreshGroup()
-  }
-  catch {
-    if (!active || buyer !== checkout || membership !== groupMembership)
-      return
-    groupSaving.set(false)
-    groupQueued = null
-    groupLastSent = ''
-    groupError.set(copy.t('group_order.failed'))
-  }
-}
-
-function saveQueuedGroupLines() {
-  const lines = groupQueued
-  groupQueued = null
-  if (lines)
-    return saveGroupLines(lines)
-}
-
-/** Become a member: the basket on this screen is now my part of the group. */
-function enterGroup(name: string) {
-  const current = group()
-  if (!current)
-    return
-  groupMyName = name
-  group.set({ ...current, myName: name })
-  rememberGroup({ code: current.code, name })
-  // What I had already picked before joining comes with me, once.
-  if (!current.split && myGroupLines(current).length === 0 && cart().length > 0)
-    void saveGroupLines(cart())
-  else
-    adoptGroup(current)
-  pollGroup()
-}
-
-/** This screen stops being a group's. The basket is this buyer's own again. */
-function resetGroup() {
-  // Ending this membership must leave a newer invitation free to finish.
-  groupMembership++
-  stopGroupPoll()
-  groupMyName = ''
-  groupLastSent = ''
-  groupQueued = null
-  groupSaving.set(false)
-  groupBusy.set(false)
-  clearBill()
-  group.set(null)
-  groupSheet.set('')
-  groupName.set('')
-  groupError.set('')
-}
-
-function leaveGroup() {
-  resetGroup()
-  rememberGroup(null)
-}
-
-function clearGroupLinkError() {
-  retryGroupCode = ''
-  groupLinkError.set('')
-}
-
-function invalidateGroupLink() {
-  groupLinkRequest++
-  openingGroup = false
-  clearGroupLinkError()
-}
-
-function retryGroupLink() {
-  if (retryGroupCode && !openingGroup && checkoutReady())
-    void openGroup(retryGroupCode)
-}
-
-/**
- * Open the group a link or this buyer's last visit named. The server knows me
- * by my lines or as the host, and this device remembers the name it gave the
- * group. Failing both, the screen asks once.
- */
-async function openGroup(code: string, remembered?: NativeGroupMembership | null, loadHeaders?: Record<string, string>) {
-  const buyer = checkout
-  const link = ++groupLinkRequest
-  clearGroupLinkError()
-  openingGroup = true
-  groupRead++
-  try {
-    const [res, stored] = await Promise.all([
-      fetchGroup(buyer, code, loadHeaders),
-      remembered === undefined ? buyer.read().then(stored => stored.group) : remembered,
-    ])
-    if (!active || buyer !== checkout || link !== groupLinkRequest)
-      return
-    if (res.status === 404) {
-      if (group()?.code === code || (!group() && stored?.code === code))
-        leaveGroup()
-      groupLinkError.set('missing')
-      return
-    }
-    if (!res.ok || res.body?.data?.code !== code) {
-      retryGroupCode = code
-      groupLinkError.set('unavailable')
-      return
-    }
-    const switching = group()?.code !== code
-    if (switching)
-      resetGroup()
-    const current: GroupView = res.body.data
-    acceptGroup(current, stored?.code === code)
-    if (!groupLive(current))
-      return
-    const name = current.myName || (stored?.code === code ? stored.name : '')
-    if (name)
-      enterGroup(name)
-    else {
-      if (switching)
-        rememberGroup(null)
-      if (current.status === 'open')
-        groupSheet.set('join')
-    }
-  }
-  catch {
-    // A later invitation or account change owns the screen now.
-    if (active && buyer === checkout && link === groupLinkRequest) {
-      retryGroupCode = code
-      groupLinkError.set('unavailable')
-    }
-  }
-  finally {
-    if (link === groupLinkRequest)
-      openingGroup = false
-  }
-}
-
-/** The group button beside Delivery and Pickup: start one, or hand the link out again. */
-function openGroupStart() {
-  if (groupLive(group())) {
-    if (groupHost())
-      void shareGroup()
-    return
-  }
-  if (!canStartGroup())
-    return
-  groupError.set('')
-  invalidateGroupLink()
-  groupSheet.set('start')
-  void craft.haptics?.selection?.()
-}
-
-function closeGroupSheet() {
-  // A guest who closes the question without answering is not in the group.
-  groupSheet.set('')
-  groupError.set('')
-}
-
-async function startGroup() {
-  const name = groupName().trim().slice(0, 40)
-  if (groupBusy() || !checkoutReady())
-    return
-  if (!name) {
-    groupError.set(copy.t('group_order.name_needed'))
-    return
-  }
-  const buyer = checkout
-  const membership = groupMembership
-  groupBusy.set(true)
-  groupError.set('')
-  try {
-    const res = await buyer.send('/api/groups', 'POST', { businessSlug: slug, name })
-    if (!active || buyer !== checkout || membership !== groupMembership)
-      return
-    if (!res.ok || !res.body?.data) {
-      groupError.set(res.body?.message || copy.t('group_order.failed_start'))
-      return
-    }
-    group.set({ ...res.body.data, myName: name })
-    enterGroup(name)
-    groupSheet.set('')
-    void craft.haptics?.notification?.('success')
-    await shareGroup()
-  }
-  catch {
-    if (active && buyer === checkout && membership === groupMembership)
-      groupError.set(copy.t('group_order.failed_start'))
-  }
-  finally {
-    if (active && buyer === checkout && membership === groupMembership) {
-      groupBusy.set(false)
-      void saveQueuedGroupLines()
-    }
-  }
-}
-
-function joinGroup() {
-  const name = groupName().trim().slice(0, 40)
-  if (!name) {
-    groupError.set(copy.t('group_order.name_needed'))
-    return
-  }
-  if (!groupLive(group()))
-    return
-  enterGroup(name)
-  groupSheet.set('')
-  groupError.set('')
-}
-
-/** The same link the web page shares: whoever opens it lands on this place, in this group. */
-function groupLink(): string {
-  const current = group()
-  return current
-    ? api.origin + nativeLocalizedPath(`/places/${encodeURIComponent(slug)}`, copy.locale) + '?group=' + current.code
-    : ''
-}
-
-async function shareGroup() {
-  const current = group()
-  if (!current)
-    return
-  const name = current.business?.name || place()?.name || ''
-  try {
-    await (craft as any).share?.share?.({
-      title: copy.t('group_order.share_title', { name }),
-      text: copy.t('group_order.share_text', { name }),
-      url: groupLink(),
-    })
-  }
-  catch {
-    // Closing the share sheet without choosing is not an error.
-  }
-}
-
-async function groupHostAction(path: string, body: Record<string, unknown>): Promise<void> {
-  const current = group()
-  if (!current?.isHost || groupUpdating())
-    return
-  const buyer = checkout
-  const membership = groupMembership
-  groupRead++
-  groupBusy.set(true)
-  let refresh = false
-  try {
-    const res = await buyer.send(`/api/groups/${encodeURIComponent(current.code)}/${path}`, 'POST', body)
-    if (!active || buyer !== checkout || membership !== groupMembership)
-      return
-    if (!res.ok || !res.body?.data) {
-      groupError.set(res.body?.message || copy.t('group_order.failed'))
-      refresh = true
-      return
-    }
-    groupError.set('')
-    acceptGroup(res.body.data)
-    if (res.body.data.status === 'cancelled')
-      leaveGroup()
-  }
-  catch {
-    if (active && buyer === checkout && membership === groupMembership)
-      groupError.set(copy.t('group_order.failed'))
-  }
-  finally {
-    if (active && buyer === checkout && membership === groupMembership) {
-      groupBusy.set(false)
-      void saveQueuedGroupLines()
-      if (refresh)
-        void refreshGroup()
-    }
-  }
-}
-
-/** Stop taking additions before checking out, or take them again. */
-function toggleGroupLock() {
-  void groupHostAction('status', { status: group()?.status === 'locked' ? 'open' : 'locked' })
-}
-
-/** Take somebody's line out. Only the person who started the group is offered this. */
-function removeGroupLine(lineId: number) {
-  void groupHostAction(`lines/${Number(lineId)}/remove`, {})
-}
-
-/** Call the group off. My own lines stay in my basket, as an order of one. */
-function cancelGroup() {
-  void groupHostAction('status', { status: 'cancelled' })
 }
 
 async function load() {
@@ -2018,30 +693,8 @@ async function load() {
     if (!currentLoad())
       return
     const restaurantMs = Date.now() - loadStarted
-    const business = detail.business
-    const p = {
-      ...business,
-      photo: catalogue?.business.photo || business.hero_image,
-      priceTier: business.price_tier,
-      ratingAverage: business.rating_average,
-      ratingCount: business.rating_count,
-      isPartner: Boolean(business.is_partner),
-      ordersPaused: detail.ordersPaused,
-      openState: detail.status?.state,
-      closesInMinutes: detail.status?.closesInMinutes,
-      currency: detail.currency,
-      offersDelivery: catalogue?.business.offersDelivery,
-      offersPickup: catalogue?.business.offersPickup,
-      offersDineIn: catalogue?.business.offersDineIn,
-    }
-    extras.set({
-      acceptsWaitlist: detail.acceptsWaitlist === true,
-      hasLoyalty: Boolean(detail.loyaltyProgram),
-      topDishIds: Array.isArray(detail.topDishes) ? detail.topDishes.map((dish: { productId: unknown }) => Number(dish.productId)) : [],
-      dietaryTags: Array.isArray(detail.menu)
-        ? detail.menu.flatMap((section: { items?: Array<{ dietaryTags?: unknown }> }) => (section.items ?? []).flatMap(item => Array.isArray(item.dietaryTags) ? item.dietaryTags.map(String) : []))
-        : [],
-    })
+    const p = placeFromListing(detail, catalogue)
+    extras.set(placeExtrasFrom(detail))
     localsRecommended.set(detail.localsRecommended === true)
     placeStory.set(detail.story ?? null)
     loyaltyProgram.set(detail.loyaltyProgram ?? null)
@@ -2087,7 +740,7 @@ async function load() {
     if (groupCode && groupJoined() && group()?.code === groupCode) {
       refreshVisibleGroup('load')
     }
-    else if (groupCode && !pendingOrder() && !openingGroup && !groupSheet()) {
+    else if (groupCode && !pendingOrder() && !openingGroup() && !groupSheet()) {
       const invitation = openGroup(groupCode, stored.group ?? null, groupLoadHeaders(buyer.origin, basketMs, restaurantMs, Date.now() - loadStarted))
       if (coldInvitation()) {
         await invitation
@@ -2102,7 +755,7 @@ async function load() {
         sharePlans.set(plans?.ok && Array.isArray(plans.body?.data) ? plans.body.data : [])
     })
     if (catalogue?.passConfig)
-      void loadNativeCoopPass(buyer, version)
+      void loadCoopPass(buyer, version)
     if (p.isPartner && !communityBusy())
       void loadQuestions()
 
@@ -2116,7 +769,7 @@ async function load() {
     })
     void buyer.send(`/api/social/proof?slugs=${encodeURIComponent(slug)}`).then((res) => {
       if (active && buyer === checkout && res?.ok)
-        proofLabel.set(formatNativeProof(res.body?.data?.[slug]))
+        proofLabel.set(proofLabelFor(copy, res.body?.data?.[slug]))
     }).catch(() => {})
     void buyer.send('/api/profile').then((res) => {
       if (active && buyer === checkout && res?.ok && res.body?.data) {
@@ -2154,7 +807,7 @@ async function load() {
 }
 
 const claimOpen = state(false)
-const claimIntent = state<'claim_orders' | 'claim_manage' | 'update_info' | 'remove_listing'>('claim_orders')
+const claimIntent = state<ClaimIntent>('claim_orders')
 const claimName = state('')
 const claimEmail = state('')
 const claimPhone = state('')
@@ -2164,37 +817,73 @@ const claimSentRef = state('')
 /** A confirmation link went to the claimant's address: they still have to open it. */
 const claimVerificationSent = state(false)
 
-async function submitNativeClaim() {
-  if (claimBusy() || !slug)
-    return
-  claimBusy.set(true)
-  claimError.set('')
-  void craft.haptics?.selection?.()
-  try {
-    const res = await api.send(`/api/businesses/${encodeURIComponent(slug)}/claim`, 'POST', {
-      name: claimName().trim(),
-      email: claimEmail().trim(),
-      phone: claimPhone().trim(),
-      intent: claimIntent(),
-      role: 'owner',
-    })
-    if (!res.ok) {
-      claimError.set(String(res.body?.message || copy.t('common.error')))
-      return
-    }
-    void craft.haptics?.notification?.('success')
-    claimVerificationSent.set(res.body?.data?.verificationSent === true)
-    claimSentRef.set(String(res.body?.data?.referenceCode || 'OK'))
-    claimOpen.set(false)
-  }
-  catch {
-    claimError.set(copy.t('common.error'))
-  }
-  finally {
-    if (active)
-      claimBusy.set(false)
-  }
-}
+const {
+  activateCoopPass,
+  loadCoopPass,
+  loadReservationSlots,
+  toggleReservation,
+  submitReservation,
+  checkIn,
+  toggleListPicker,
+  addToList,
+  joinWaitlist,
+  openSharePlan,
+  joinShare,
+  reserveSurplus,
+  setClaimField,
+  submitClaim,
+} = nativePlaceActions({
+  craft,
+  api,
+  copy,
+  slug,
+  active: () => active,
+  shopper: () => checkout,
+  loadVersion: () => loadVersion,
+  menu,
+  checkoutReady,
+  draftName,
+  coopPassActive,
+  coopPassBusy,
+  coopPassError,
+  resPartySize,
+  resDayOffset,
+  resSlots,
+  resBookingOpen,
+  resSelectedSlot,
+  resGuestName,
+  resBusy,
+  resError,
+  resConfirmed,
+  checkedIn,
+  checkinBusy,
+  listPickerOpen,
+  myLists,
+  listBusy,
+  listNotice,
+  waitlistJoined,
+  waitlistBusy,
+  joiningPlan,
+  shareName,
+  shareFulfilment,
+  shareNote,
+  joiningShare,
+  shareError,
+  joinedShare,
+  surplusBags,
+  surplusCodes,
+  surplusBusyId,
+  surplusNotice,
+  claimOpen,
+  claimIntent,
+  claimName,
+  claimEmail,
+  claimPhone,
+  claimBusy,
+  claimError,
+  claimSentRef,
+  claimVerificationSent,
+})
 
 function clearShopper() {
   checkout = nativeCheckout(api, craft, slug)
@@ -2250,37 +939,15 @@ onMount(() => {
   })
   const unsubscribeDisappear = craft.navigation.onDisappear(stopGroupPoll)
   const unsubscribeState = craft.lifecycle.onStateChange((appState) => {
-    if (appState === 'active') {
-      checkedShare = ''
-      pendingGroupResume = {
-        foregroundAt: Date.now(),
-        activeFocused: craft.navigation.isFocused(),
-        activeState: normalizeLifecycleState(craft.lifecycle.getState()),
-        activeGroupLive: groupLive(group()),
-        skipReason: 'none',
-      }
-      refreshVisibleGroup('lifecycle', true)
-    }
-    else {
-      pendingGroupResume = null
-      stopGroupPoll()
-    }
+    if (appState === 'active')
+      groupForeground()
+    else
+      groupBackground()
   })
   const unsubscribeSession = onNativeSessionChange(craft, () => {
     loadVersion++
     preview.set(null)
-    communityVersion++
-    signedIn.set(false)
-    questions.set([])
-    questionOffset.set(null)
-    thread.set(null)
-    askDraft.set('')
-    answeringId.set(null)
-    answerDraft.set('')
-    communityBusy.set(false)
-    questionRemoval.set(null)
-    communityLoading.set(true)
-    communityError.set('')
+    resetCommunity()
     clearShopper()
     loading.set(true)
     if (craft.navigation.isFocused())
@@ -2372,51 +1039,25 @@ onMount(() => {
           </View>
         </View>
 
-        <View :show="loyaltyProgram()" class="gap-1.5 mt-3 p-3.5 bg-panel border border-line rounded-2xl" testID="native-place-loyalty">
-          <Text :text="copy.t('tipami_features.stamps_title')" class="font-semibold text-[13px] text-accent" />
-          <Text
-            :text="loyaltyProgram()?.rewardPercent ? copy.t('tipami_features.stamps_reward_pct', { target: loyaltyProgram()?.targetStamps || 5, percent: loyaltyProgram()?.rewardPercent || 0 }) : copy.t('tipami_features.stamps_reward_cents', { target: loyaltyProgram()?.targetStamps || 5, reward: nativeMoney(loyaltyProgram()?.rewardCents || 0, currency()) })"
-            class="font-medium text-[14px] text-fg"
-          />
-        </View>
-
-        <View :show="surplusBags().length > 0" class="gap-2 mt-3" testID="native-place-surplus">
-          <Text :text="copy.t('tipami_features.rescue_title')" class="font-semibold text-[15px] text-fg" />
-          <View :for="bag in surplusBags()" :key="bag.id" class="gap-1.5 p-3.5 bg-panel border border-line rounded-2xl">
-            <View class="flex-row gap-2 items-center justify-between">
-              <Text :text="bag.title" class="flex-1 font-semibold text-[14px] text-fg" />
-              <Text :text="'-' + bag.savingsPercent + '%'" class="font-semibold text-[12px] text-success" />
-            </View>
-            <Text :show="bag.description" :text="bag.description" :class="ui.caption" />
-            <Text :text="copy.t('tipami_features.rescue_pickup', { start: bag.pickupStart, end: bag.pickupEnd }) + ' · ' + copy.t('tipami_features.rescue_left', { count: bag.quantityRemaining })" :class="ui.caption" />
-            <View class="flex-row gap-2 items-center justify-between mt-1">
-              <Text :text="nativeMoney(bag.rescuePriceCents, nativeCurrencySymbol(bag.currency))" class="font-bold text-[15px] text-fg" />
-              <Pressable :class="ui.chipActive" :disabled="surplusBusyId() !== null || bag.quantityRemaining < 1" @click="reserveSurplus(bag.id)">
-                <Text :class="ui.chipActiveText" :text="bag.quantityRemaining < 1 ? copy.t('tipami_features.rescue_sold_out') : copy.t('tipami_features.rescue_reserve')" />
-              </Pressable>
-            </View>
-            <Text :text="copy.t('tipami_features.rescue_pay_short')" :class="ui.caption" />
-            <Text :show="surplusCodes()[bag.id]" :text="copy.t('tipami_features.rescue_history_code') + ' ' + (surplusCodes()[bag.id] || '')" class="font-semibold text-[13px] text-success" />
-            <Text :show="surplusNotice()?.bagId === bag.id" :text="surplusNotice()?.message || ''" :class="ui.caption" />
-            <Pressable :show="surplusCodes()[bag.id] || (surplusNotice()?.bagId === bag.id && surplusNotice()?.uncertain)" :class="ui.secondary" @click="craft.navigation.open('/orders')">
-              <Text :class="ui.secondaryText" :text="copy.t('tipami_features.rescue_history_link')" />
-            </Pressable>
-          </View>
-        </View>
-
-        <View :show="placeStory()" class="gap-1.5 mt-3 p-4 bg-panel border border-line rounded-2xl" testID="native-place-story">
-          <Text :text="copy.t('tipami_features.story_kicker')" class="font-semibold text-[12px] text-accent" />
-          <Text :show="placeStory()?.headline" :text="placeStory()?.headline || ''" class="font-semibold text-[17px] text-fg" />
-          <Text :show="placeStory()?.ownerName" :text="copy.t('tipami_features.story_owner_by', { owner: placeStory()?.ownerName || '' })" :class="ui.caption" />
-          <Text :show="placeStory()?.body" :text="placeStory()?.body || ''" :class="ui.body" />
-          <Text :show="placeStory()?.favoriteDish" :text="copy.t('tipami_features.story_fav_dish') + ': ' + (placeStory()?.favoriteDish || '')" class="mt-1 font-semibold text-[13px] text-fg" />
-        </View>
+        <NativePlaceHighlights
+          :show="Boolean(loyaltyProgram() || surplusBags().length || placeStory())"
+          :copy="copy"
+          :currency="currency()"
+          :loyalty="loyaltyProgram()"
+          :bags="surplusBags()"
+          :codes="surplusCodes()"
+          :busyId="surplusBusyId()"
+          :notice="surplusNotice()"
+          :story="placeStory()"
+          @reserve="reserveSurplus($event)"
+          @history="craft.navigation.open('/orders')"
+        />
 
         <View class="flex-row flex-wrap gap-2 mt-2">
           <Pressable :class="saved() ? ui.chipActive : ui.chip" :disabled="!checkoutReady() || !favoriteReady()" @click="toggleSave()">
             <Text :class="saved() ? ui.chipActiveText : ui.chipText" :text="copy.t(saved() ? 'business.saved' : 'business.save')" />
           </Pressable>
-          <Pressable :class="checkedIn() ? ui.chipActive : ui.chip" :disabled="!checkoutReady() || checkinBusy()" testID="native-place-checkin" @click="checkInHere()">
+          <Pressable :class="checkedIn() ? ui.chipActive : ui.chip" :disabled="!checkoutReady() || checkinBusy()" testID="native-place-checkin" @click="checkIn()">
             <Text :class="checkedIn() ? ui.chipActiveText : ui.chipText" :text="copy.t(checkedIn() ? 'social.checkin_done' : 'social.checkin_button')" />
           </Pressable>
           <Pressable :class="ui.chip" :disabled="!checkoutReady()" testID="native-place-add-list" @click="toggleListPicker()">
@@ -2427,78 +1068,20 @@ onMount(() => {
           </Pressable>
         </View>
 
-        {{-- Screenshot 3: 3-column metrics strip, Co-op Pass banner, Exclusives/Deals, and Offers for you --}}
-        <View :show="menu()" class="gap-3 mt-3" testID="native-place-storefront-metrics">
-          <View class="overflow-hidden flex-row bg-panel border border-line rounded-panel">
-            <View class="flex-1 items-center px-2 py-3">
-              <Text :text="copy.t('order_flow.pass_benefits_title')" class="font-semibold text-[12.5px] text-success" numberOfLines="1" />
-              <Text :show="menu()?.passConfig" :text="copy.t('order_flow.pass_benefits_apply', { min: nativeMoney(menu()?.passConfig?.minOrderCents ?? 0, currency(), copy.locale) })" :class="ui.caption" numberOfLines="1" />
-            </View>
-            <View class="w-px bg-line" />
-            <View class="flex-1 items-center px-2 py-3">
-              <Text :text="copy.t('order_flow.delivery_fee_at_checkout')" class="font-semibold text-[13px] text-fg" numberOfLines="1" />
-              <Text :text="copy.t('order_flow.delivery_fee_label')" :class="ui.caption" numberOfLines="1" />
-            </View>
-            <View class="w-px bg-line" />
-            <View class="flex-1 items-center px-2 py-3">
-              <Text :text="(menu()?.business.prepTimeMinutes || 25) + ' min'" class="font-semibold text-[13px] text-fg" numberOfLines="1" />
-              <Text :text="copy.t('order_flow.earliest_arrival')" :class="ui.caption" numberOfLines="1" />
-            </View>
-          </View>
-
-          <View :show="menu()?.passConfig?.billing" class="flex-row gap-3 items-center p-3.5 bg-warning-soft border border-line rounded-panel" testID="native-place-coop-pass">
-            <Icon symbol="gift.fill" class="h-5 w-5 text-warning" />
-            <View class="flex-1 gap-1">
-              <Text class="font-semibold text-[13px] text-fg" :text="menu()?.passConfig?.billing === 'demo' ? copy.t('order_flow.pass_demo_title') : copy.t('order_flow.pass_title')" />
-              <Text :class="ui.caption" :text="menu()?.passConfig?.billing === 'demo' ? copy.t('order_flow.pass_demo_terms') : copy.t('order_flow.pass_terms', { price: nativeMoney(menu()?.passConfig?.monthlyCents ?? 0, currency(), copy.locale) })" />
-              <Text :class="ui.caption" :text="copy.t('order_flow.pass_demo_benefits', { min: nativeMoney(menu()?.passConfig?.minOrderCents ?? 0, currency(), copy.locale) })" />
-              <Text :show="coopPassError()" :class="ui.caption" :text="copy.t('order_flow.pass_activation_failed')" />
-            </View>
-            <Pressable :class="ui.chipActive" :disabled="coopPassBusy() || coopPassActive()" testID="native-place-coop-pass-cta" @click="activateNativeCoopPass()">
-              <Text :class="ui.chipActiveText" :text="coopPassActive() ? copy.t('order_flow.pass_active_badge') : copy.t('order_flow.pass_join_cta')" />
-            </Pressable>
-          </View>
-
-          <View :show="nativeExclusiveDeals().length > 0 && !menuQuery().trim()" class="gap-2" testID="native-place-exclusives">
-            <Text :text="copy.t('order_flow.exclusives_title')" :class="ui.titleStrong" />
-            <Pressable
-              :for="deal in nativeExclusiveDeals()"
-              :key="'ndeal-' + deal.id"
-              class="flex-row gap-3 items-center p-3 bg-panel border border-line rounded-panel"
-              @click="openDish(deal)"
-            >
-              <View class="flex-1 gap-1">
-                <Text :text="deal.name" class="font-semibold text-[15px] text-fg" numberOfLines="1" />
-                <Text :text="nativeMoney(deal.priceCents, currency(), copy.locale) + (deal.approvalPercent ? ' · ' + deal.approvalPercent + '% (' + (deal.approvalCount || 0) + ')' : '')" class="font-semibold text-[13px] text-success" />
-                <View class="self-start px-2 py-0.5 bg-success rounded-[6px]">
-                  <Text :text="deal.offer?.label || copy.t('order_flow.bogo_badge')" class="font-semibold text-[11.5px] text-inverse-ink" />
-                </View>
-              </View>
-              <Image :show="photo(deal.photo)" :source="{ uri: photo(deal.photo) }" class="h-20 w-20 rounded-[12px]" objectFit="cover" />
-            </Pressable>
-          </View>
-
-          <View :show="nativeOffersForYou().length > 0 && !menuQuery().trim()" class="gap-2" testID="native-place-offers-for-you">
-            <Text :text="copy.t('order_flow.offers_for_you')" :class="ui.titleStrong" />
-            <ScrollView horizontal showsHorizontalScrollIndicator="false">
-              <View class="flex-row gap-2.5">
-                <Pressable
-                  :for="offerItem in nativeOffersForYou()"
-                  :key="'nofy-' + offerItem.id"
-                  class="gap-1 p-2 w-[136px] bg-panel border border-line rounded-panel"
-                  @click="quickAddNativeCrossSell(offerItem)"
-                >
-                  <Image :show="photo(offerItem.photo)" :source="{ uri: photo(offerItem.photo) }" class="h-[92px] w-full rounded-[10px]" objectFit="cover" />
-                  <Text :text="offerItem.name" class="font-semibold text-[13px] text-fg" numberOfLines="2" />
-                  <Text :text="nativeMoney(offerItem.priceCents, currency(), copy.locale)" :class="ui.caption" />
-                  <View :show="offerItem.offer" class="self-start px-2 py-0.5 bg-accent-solid rounded-[6px]">
-                    <Text :text="offerItem.offer?.label || ''" class="font-semibold text-[11px] text-inverse-ink" />
-                  </View>
-                </Pressable>
-              </View>
-            </ScrollView>
-          </View>
-        </View>
+        <NativePlaceOffers
+          :show="Boolean(menu())"
+          :copy="copy"
+          :menu="menu()"
+          :currency="currency()"
+          :passActive="coopPassActive()"
+          :passBusy="coopPassBusy()"
+          :passError="coopPassError()"
+          :deals="nativeExclusiveDeals()"
+          :offers="nativeOffersForYou()"
+          @joinPass="activateCoopPass()"
+          @open="openDish($event)"
+          @quickAdd="quickAddNativeCrossSell($event)"
+        />
 
         {{-- Screenshot 1: Quick Cuisine | Price card + Coral Reservation Cashback Ticket --}}
         <View class="overflow-hidden flex-row mt-3 bg-panel border border-line rounded-panel" testID="native-place-quick-split">
@@ -2513,54 +1096,27 @@ onMount(() => {
           </View>
         </View>
 
-        <View :show="diningProfile()?.reservationOffer?.enabled" class="gap-3 mt-3 p-4 bg-panel border border-line rounded-panel" testID="native-place-reservation-ticket">
-          <View class="flex-row gap-3 items-center">
-            <View class="items-center justify-center h-10 w-10 bg-accent-soft rounded-[12px]">
-              <Icon symbol="calendar" class="h-5 w-5 text-accent" />
-            </View>
-            <View class="flex-1">
-              <Text :text="copy.t('dine_out.reservation_kicker')" :class="ui.caption" />
-              <Text :text="(diningProfile()?.reservationOffer?.cashbackPercent || 20) + '% ' + copy.t('dine_out.back_in_cash')" class="font-semibold text-[18px] text-fg" />
-              <Text :text="copy.t('dine_out.everyday_up_to', { cap: currency() + Math.round((diningProfile()?.reservationOffer?.cashbackCapCents || 2500) / 100) })" :class="ui.caption" />
-            </View>
-          </View>
-          <Button :class="ui.action" :title="copy.t('dine_out.make_reservation')" testID="native-make-reservation" @click="resBookingOpen.set(!resBookingOpen()); if (!resSlots().length) void loadReservationSlots()" />
-          <View :show="resConfirmed()" class="p-3 bg-panel border border-line rounded-control" testID="native-reservation-confirmed">
-            <Text :text="copy.t('dine_out.confirmed_title') + ' · ' + (resConfirmed()?.confirmationCode || '')" :class="ui.titleStrong" />
-            <Text :text="(resConfirmed()?.partySize || 2) + ' ' + copy.t('dine_out.guests') + ' · ' + (resConfirmed()?.reservedDate || '') + ' · ' + (resConfirmed()?.timeLabel || '')" :class="ui.caption" />
-          </View>
-          <View :show="resBookingOpen()" class="gap-2.5 pt-2 border-line border-t" testID="native-reservation-form">
-            <View class="flex-row items-center justify-between">
-              <Text :text="copy.t('dine_out.party_size') + ': ' + resPartySize()" :class="ui.titleStrong" />
-              <View class="flex-row gap-2">
-                <Pressable :class="ui.pill" @click="resPartySize.set(Math.max(1, resPartySize() - 1)); void loadReservationSlots()">
-                  <Text :class="ui.pillText" text="-" />
-                </Pressable>
-                <Pressable :class="ui.pill" @click="resPartySize.set(Math.min(12, resPartySize() + 1)); void loadReservationSlots()">
-                  <Text :class="ui.pillText" text="+" />
-                </Pressable>
-                <Pressable :class="ui.pill" @click="resDayOffset.set(resDayOffset() === 0 ? 1 : 0); void loadReservationSlots()">
-                  <Text :class="ui.pillText" :text="copy.t(resDayOffset() === 0 ? 'checkout.today' : 'checkout.tomorrow')" />
-                </Pressable>
-              </View>
-            </View>
-            <ScrollView :show="resSlots().length > 0" horizontal showsHorizontalScrollIndicator="false">
-              <View class="flex-row gap-2">
-                <Pressable
-                  :for="slot in resSlots().slice(0, 8)"
-                  :key="slot.time"
-                  :class="resSelectedSlot() === slot.time ? ui.chipActive : ui.chip"
-                  @click="resSelectedSlot.set(slot.time)"
-                >
-                  <Text :class="resSelectedSlot() === slot.time ? ui.chipActiveText : ui.chipText" :text="slot.label" />
-                </Pressable>
-              </View>
-            </ScrollView>
-            <TextInput :class="ui.input" :placeholder="copy.t('account.your_name')" x-model="resGuestName" testID="native-res-guest-name" />
-            <Text :show="resError()" :text="resError()" :class="ui.danger" />
-            <Button :class="ui.action" :disabled="resBusy()" :title="copy.t('dine_out.confirm_cta')" testID="native-res-submit" @click="submitNativeReservation()" />
-          </View>
-        </View>
+        <NativePlaceReservation
+          :show="Boolean(diningProfile()?.reservationOffer?.enabled)"
+          :copy="copy"
+          :offer="diningProfile()?.reservationOffer ?? null"
+          :currency="currency()"
+          :open="resBookingOpen()"
+          :confirmed="resConfirmed()"
+          :partySize="resPartySize()"
+          :dayOffset="resDayOffset()"
+          :slots="resSlots()"
+          :selected="resSelectedSlot()"
+          :guestName="resGuestName()"
+          :error="resError()"
+          :busy="resBusy()"
+          @toggle="toggleReservation()"
+          @partySize="resPartySize.set($event); void loadReservationSlots()"
+          @day="resDayOffset.set($event); void loadReservationSlots()"
+          @slot="resSelectedSlot.set($event)"
+          @guestName="resGuestName.set($event)"
+          @submit="submitReservation()"
+        />
 
         {{-- Screenshot 2: Section Tabs (Menu | About | Support | More to explore) --}}
         <ScrollView horizontal class="mt-3" showsHorizontalScrollIndicator="false" testID="native-place-tabs">
@@ -2604,64 +1160,31 @@ onMount(() => {
           <Text :show="handoffMode() === 'pickup' && place()?.address" :text="copy.t('tracking.pickup_address') + ' · ' + (place()?.address ?? '')" :class="ui.caption" />
         </View>
 
-        <View :show="group()" :class="ui.card" class="gap-2.5 mt-3 mx-0 border border-line" testID="native-group-banner">
-          <Text :text="groupBanner()" :class="ui.titleStrong" testID="native-group-banner-text" />
-          <View :show="bill()" class="gap-2" testID="native-group-bill">
-            <Text :show="shareReceipt()" :class="ui.titleStrong" :text="shareReceipt()" accessibilityLiveRegion="polite" testID="native-share-receipt" />
-            <Text :show="billHandoff()" :class="ui.body" :text="billHandoff()" testID="native-share-handoff" />
-            <Text :show="bill()?.fulfilment === 'pickup' && place()?.address" :text="copy.t('tracking.pickup_address') + ' · ' + (place()?.address ?? '')" :class="ui.caption" />
-            <Text :show="billOpen() && bill()?.placeBy" :class="ui.caption" :text="copy.t('group_order.place_by') + ' ' + billDeadline()" testID="native-share-deadline" />
-            <View :show="share()" class="gap-1">
-              <Text :class="ui.titleStrong" :text="copy.t('group_order.my_bill') + ' · ' + billMoney(share()?.amountCents)" testID="native-share-total" />
-              <Text :for="item in bill()?.items || []" :key="item.rowKey" :class="ui.body" :text="item.quantity + ' × ' + item.name + ' · ' + billMoney(item.totalCents)" />
-              <Text :show="bill()?.discountCents" :class="ui.caption" :text="copy.t('group_order.savings') + ' · ' + billMoney(-(bill()?.discountCents ?? 0))" />
-              <Text :show="share()?.feeShareCents" :class="ui.caption" :text="copy.t('group_order.fees') + ' · ' + billMoney((share()?.feeShareCents ?? 0))" />
-              <Text :show="share()?.taxShareCents" :class="ui.caption" :text="copy.t('group_order.share_tax') + ' · ' + billMoney((share()?.taxShareCents ?? 0))" />
-              <Text :show="bill()?.includedTaxCents" :class="ui.caption" :text="copy.t('group_order.included') + ' · ' + billMoney((bill()?.includedTaxCents ?? 0))" />
-              <Text :show="share()?.tipShareCents" :class="ui.caption" :text="copy.t('group_order.share_tip') + ' · ' + billMoney((share()?.tipShareCents ?? 0))" />
-              <Text :show="shareReceipt() && bill()?.receipt?.refundedCents" testID="native-share-refund" :class="ui.caption" :text="copy.t('group_order.returned') + ' · ' + billMoney((bill()?.receipt?.refundedCents ?? 0))" />
-            </View>
-            <Text :show="processingShare()" :class="ui.caption" :text="copy.t('group_order.checking')" accessibilityLiveRegion="polite" />
-            <View :show="sharePending()">
-              <Button :class="ui.action" :disabled="groupUpdating()" :title="copy.t('group_order.pay_share')" @click="billAction('pay')" testID="native-share-pay" />
-            </View>
-            <View :show="sharePending() && bill()?.hasCard">
-              <Button :class="ui.secondary" :disabled="groupUpdating()" :title="copy.t('group_order.stop_card')" @click="billAction('cancel')" testID="native-share-cancel" />
-            </View>
-            <Text :class="ui.titleStrong" :text="copy.t('group_order.progress')" />
-            <Text :for="diner in bill()?.diners || []" :key="diner.rowKey" :class="ui.body" :text="diner.name + (diner.mine ? ' (' + copy.t('group_order.you') + ')' : '') + ' · ' + copy.t(diner.status === 'refunded' ? 'group_order.returned' : 'group_order.' + diner.status)" />
-            <Text :show="bill()?.isHost" :class="ui.titleStrong" :text="copy.t('group_order.whole') + ' · ' + billMoney(bill()?.checkout?.pricing.totalCents)" />
-            <Text :show="billOpen() && !readyToPlace()" :class="ui.caption" :text="copy.t(bill()?.isHost ? 'group_order.host_wait' : 'group_order.wait')" />
-            <View :show="bill()?.canReopen">
-              <Button :class="ui.secondary" :disabled="groupUpdating()" :title="copy.t('group_order.reopen_bill')" @click="toggleGroupLock()" testID="native-share-reopen" />
-            </View>
-            <View :show="readyToPlace()">
-              <Button :class="ui.action" :disabled="groupUpdating()" :title="copy.t('group_order.send_order')" @click="billAction('place')" testID="native-share-place" />
-            </View>
-            <View :show="bill()?.isHost && bill()?.trackingToken">
-              <Button :class="ui.action" :title="copy.t('checkout.track_it')" @click="craft.navigation.open('/track?code=' + encodeURIComponent(bill()?.trackingToken || ''))" testID="native-share-track" />
-            </View>
-          </View>
-          <Text :show="groupJoined() && !group()?.split" :text="copy.t('group_order.adding_as') + ' ' + (group()?.myName || '')" :class="ui.caption" />
-          <Text :show="groupGuest() && !group()?.split" :text="copy.t('group_order.guest_hint')" :class="ui.caption" />
-          <Text :show="groupHost() && !group()?.split" :text="copy.t('group_order.share_body')" :class="ui.caption" />
-          <View :show="groupHost() && !group()?.split" class="flex-row flex-wrap gap-2">
-            <Pressable :class="ui.chipActive" :disabled="groupBusy()" testID="native-group-share" @click="shareGroup()">
-              <Text :class="ui.chipActiveText" :text="copy.t('group_order.share')" />
-            </Pressable>
-            <Pressable :class="ui.chip" :disabled="groupUpdating()" :accessibilityState="{ checked: group()?.status === 'locked' }" testID="native-group-lock" @click="toggleGroupLock()">
-              <Text :class="ui.chipText" :text="copy.t(group()?.status === 'locked' ? 'group_order.unlock' : 'group_order.lock')" />
-            </Pressable>
-            <Pressable :class="ui.chip" :disabled="groupUpdating()" testID="native-group-cancel" @click="cancelGroup()">
-              <Text :class="ui.chipText" :text="copy.t('group_order.cancel')" />
-            </Pressable>
-          </View>
-          <View :show="Boolean(groupQrUri())" class="flex-row gap-3 items-center pt-2 border-line border-t" testID="native-group-qr">
-            <Image :source="{ uri: groupQrUri() }" class="h-24 w-24 bg-panel rounded-control" objectFit="contain" />
-            <Text class="flex-1" :class="ui.caption" :text="copy.t('desktop_app.group_qr_hint')" />
-          </View>
-          <Text :show="groupError()" :text="groupError()" :class="ui.danger" accessibilityLiveRegion="polite" testID="native-group-error" />
-        </View>
+        <NativeGroupBanner
+          :show="Boolean(group())"
+          :copy="copy"
+          :group="group()"
+          :bill="bill()"
+          :banner="groupBanner()"
+          :pickupAddress="place()?.address ?? ''"
+          :processing="processingShare()"
+          :sharePending="sharePending()"
+          :readyToPlace="readyToPlace()"
+          :updating="groupUpdating()"
+          :busy="groupBusy()"
+          :joined="groupJoined()"
+          :guest="groupGuest()"
+          :host="groupHost()"
+          :qrUri="groupQrUri()"
+          :error="groupError()"
+          @pay="billAction('pay')"
+          @stopCard="billAction('cancel')"
+          @place="billAction('place')"
+          @lock="toggleGroupLock()"
+          @track="craft.navigation.open('/track?code=' + encodeURIComponent($event))"
+          @share="shareGroup()"
+          @cancel="cancelGroup()"
+        />
 
         <Text :show="listNotice()" :text="listNotice()" class="mt-1 font-semibold text-[13px] text-accent" />
 
@@ -2674,7 +1197,7 @@ onMount(() => {
             :class="ui.row"
             class="px-0 border-line border-t"
             :disabled="listBusy()"
-            @click="addPlaceToList(entry.slug)"
+            @click="addToList(entry.slug)"
           >
             <Text :text="entry.title" :class="ui.title" class="flex-1" />
             <Icon symbol="plus.circle" :class="ui.chevron" />
@@ -2686,7 +1209,7 @@ onMount(() => {
             <Text :text="copy.t('storefront_refresh.waitlist_title')" :class="ui.titleStrong" />
             <Text :text="(waitlistStatus()?.estimatedWaitMinutes || 10) + ' min'" :class="ui.caption" />
           </View>
-          <Pressable :class="waitlistJoined() ? ui.secondary : ui.chipActive" :disabled="!checkoutReady() || waitlistBusy() || waitlistJoined()" @click="joinNativeWaitlist()">
+          <Pressable :class="waitlistJoined() ? ui.secondary : ui.chipActive" :disabled="!checkoutReady() || waitlistBusy() || waitlistJoined()" @click="joinWaitlist()">
             <Text :class="waitlistJoined() ? ui.secondaryText : ui.chipActiveText" :text="copy.t(waitlistJoined() ? 'common.saved' : 'storefront_refresh.waitlist_join')" />
           </Pressable>
         </View>
@@ -2722,211 +1245,52 @@ onMount(() => {
         </View>
       </View>
 
-      <View :show="popularItems().length" testID="native-place-popular">
-        <Text :class="ui.sectionHeader" :text="copy.t('place_info.popular_title')" />
-        <ScrollView horizontal class="px-4" showsHorizontalScrollIndicator="false">
-          <View class="flex-row gap-3">
-            <Pressable
-              :for="item in popularItems()"
-              :key="item.id"
-              class="gap-1.5 w-[148px]"
-              :disabled="!canOrder() || pendingOrder() || !checkoutReady() || groupClosedForMe()"
-              :testID="'native-place-popular-' + item.id"
-              @click="openDish(item)"
-            >
-              <Image :show="photo(item.photo)" :source="{ uri: photo(item.photo) }" class="h-[104px] w-[148px] rounded-[16px]" resizeMode="cover" />
-              <Text :text="item.name" :class="ui.titleStrong" numberOfLines="2" />
-              <Text :text="nativeMoney(item.priceCents, currency(), copy.locale)" :class="ui.caption" />
-            </Pressable>
-          </View>
-        </ScrollView>
-      </View>
+      <NativePlaceMenu
+        :copy="copy"
+        :popular="popularItems()"
+        :searchable="Boolean(menu()?.sections.length)"
+        :sections="menuSections()"
+        :query="menuQuery()"
+        :diet="menuDietFilter()"
+        :quantities="quantities()"
+        :currency="currency()"
+        :viewer="viewerDietary()"
+        :orderable="canOrder() && !pendingOrder()"
+        :locked="!checkoutReady() || groupClosedForMe()"
+        :popularLocked="!canOrder() || pendingOrder() || !checkoutReady() || groupClosedForMe()"
+        @open="openDish($event)"
+        @query="menuQuery.set($event)"
+        @diet="menuDietFilter.set($event)"
+      />
 
-      <View :show="menu()?.sections.length" class="gap-3 mt-5 px-4">
-        <TextInput
-          :class="ui.input"
-          :placeholder="copy.t('native.basket.search_menu')"
-          :accessibilityLabel="copy.t('native.basket.search_menu')"
-          :autoCorrect="false"
-          autoCapitalize="none"
-          clearButtonMode="always"
-          returnKeyType="search"
-          x-model="menuQuery"
-          testID="native-menu-search"
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator="false" testID="native-menu-diet-filters">
-          <View class="flex-row gap-2">
-            <Pressable :class="menuDietFilter() === 'all' ? ui.chipActive : ui.chip" @click="menuDietFilter.set('all')">
-              <Text :class="menuDietFilter() === 'all' ? ui.chipActiveText : ui.chipText" :text="copy.t('studio.all')" />
-            </Pressable>
-            <Pressable :class="menuDietFilter() === 'safe' ? ui.chipActive : ui.chip" @click="menuDietFilter.set(menuDietFilter() === 'safe' ? 'all' : 'safe')">
-              <Text :class="menuDietFilter() === 'safe' ? ui.chipActiveText : ui.chipText" :text="copy.t('desktop_app.hide_my_allergens')" />
-            </Pressable>
-            <Pressable :class="menuDietFilter() === 'vegan' ? ui.chipActive : ui.chip" @click="menuDietFilter.set(menuDietFilter() === 'vegan' ? 'all' : 'vegan')">
-              <Text :class="menuDietFilter() === 'vegan' ? ui.chipActiveText : ui.chipText" :text="copy.t('desktop_app.diet_vegan')" />
-            </Pressable>
-            <Pressable :class="menuDietFilter() === 'vegetarian' ? ui.chipActive : ui.chip" @click="menuDietFilter.set(menuDietFilter() === 'vegetarian' ? 'all' : 'vegetarian')">
-              <Text :class="menuDietFilter() === 'vegetarian' ? ui.chipActiveText : ui.chipText" :text="copy.t('desktop_app.diet_vegetarian')" />
-            </Pressable>
-            <Pressable :class="menuDietFilter() === 'gluten_free' ? ui.chipActive : ui.chip" @click="menuDietFilter.set(menuDietFilter() === 'gluten_free' ? 'all' : 'gluten_free')">
-              <Text :class="menuDietFilter() === 'gluten_free' ? ui.chipActiveText : ui.chipText" :text="copy.t('desktop_app.diet_gluten_free')" />
-            </Pressable>
-            <Pressable :class="menuDietFilter() === 'halal' ? ui.chipActive : ui.chip" @click="menuDietFilter.set(menuDietFilter() === 'halal' ? 'all' : 'halal')">
-              <Text :class="menuDietFilter() === 'halal' ? ui.chipActiveText : ui.chipText" :text="copy.t('desktop_app.diet_halal')" />
-            </Pressable>
-          </View>
-        </ScrollView>
-        <Text :if="(menuQuery().trim() || menuDietFilter() !== 'all') && !menuSections().length" :text="copy.t('native.basket.search_empty')" :class="ui.caption" />
-      </View>
-
-      <View :for="section in menuSections()" :key="section.name" class="mt-5">
-        <Text :text="section.name" :class="ui.header" />
-        <View :class="ui.group">
-          <View
-            :for="item in section.items"
-            :key="item.id"
-            class="flex-row gap-3 items-center px-4 py-3 border-b border-line"
-          >
-            <Image :show="photo(item.photo)" :source="{ uri: photo(item.photo) }" class="h-16 w-16 rounded-[12px]" resizeMode="cover" />
-            <View class="flex-1 gap-1">
-              <Text :text="item.name" :class="ui.titleStrong" />
-              <Text :show="item.description" :text="item.description" :class="ui.caption" />
-              <Text
-                :show="nativeDishDietLine(item)"
-                :text="nativeDishDietLine(item)"
-                :class="nativeDishHasWarning(item) ? 'font-semibold text-[12px] text-accent' : 'font-semibold text-[12px] text-link'"
-              />
-              <Text :text="nativeMoney(item.priceCents, currency(), copy.locale)" class="font-semibold text-[15px] text-fg" />
-            </View>
-            <View :show="canOrder() && !pendingOrder()" class="flex-row gap-1.5 items-center">
-              <Text :show="qtyOf(item.id) > 0" :text="String(qtyOf(item.id))" class="px-1.5 font-semibold text-[15px] text-fg" />
-              <Pressable :class="ui.pillAccent" :disabled="!checkoutReady() || groupClosedForMe()" accessibilityRole="button"
-                :accessibilityLabel="copy.t(item.groups.length ? 'native.basket.options' : 'cart.add')"
-                :testID="'native-menu-item-action-' + item.id" @click="openDish(item)">
-                <Text :class="ui.pillAccentText" :text="copy.t(item.groups.length ? 'native.basket.options' : 'cart.add')" />
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </View>
-
-      <View :show="cartCount() > 0 || pendingOrder() || groupJoined()" :class="ui.card" class="gap-3 mt-5 border border-line">
-        <Text class="font-semibold text-[18px] text-fg" :text="copy.t('native.basket.title')" />
-        <Text :show="groupJoined() && !cartCount()" :text="copy.t('native.group.nothing_yours')" :class="ui.caption" />
-        <View :for="line in cart()" :key="line.key" class="flex-row gap-2 items-center justify-between">
-          <View class="flex-1 gap-1">
-            <Text :text="line.quantity + ' × ' + line.name" :class="ui.body" />
-            <Text :show="line.labels.length" :text="line.labels.join(', ')" :class="ui.caption" />
-          </View>
-          <Text :text="nativeMoney(line.unitCents * line.quantity, currency(), copy.locale)" :class="ui.titleStrong" />
-          <View :show="!pendingOrder()" class="flex-row gap-1 items-center px-1 py-1 bg-surface-sunken rounded-full">
-            <Pressable :disabled="savingBasket() || groupClosedForMe()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t(line.quantity > 1 ? 'cart.remove_one' : 'checkout.remove') + ' ' + line.name" :testID="'native-basket-less-' + line.productId" @click="removeDish(line.key)">
-              <Icon :symbol="line.quantity > 1 ? 'minus' : 'trash'" class="text-[16px] text-fg" />
-            </Pressable>
-            <Text :text="String(line.quantity)" class="min-w-5 font-semibold text-[15px] text-center text-fg" :testID="'native-basket-qty-' + line.productId" />
-            <Pressable :disabled="savingBasket() || groupClosedForMe() || line.quantity >= maxLineQuantity" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t('cart.add_one') + ' ' + line.name" :testID="'native-basket-more-' + line.productId" @click="addOne(line.key)">
-              <Icon symbol="plus" class="text-[16px] text-fg" />
-            </Pressable>
-          </View>
-        </View>
-        <View class="flex-row items-center justify-between pt-2 border-line border-t">
-          <Text class="font-semibold text-[16px] text-fg" :text="copy.t('order.subtotal')" />
-          <Text :text="nativeMoney(cartSubtotal(), currency(), copy.locale)" class="font-semibold text-[16px] text-fg" testID="native-basket-subtotal" />
-        </View>
-        <View :show="groupJoined()" class="gap-2 pt-2 border-line border-t" testID="native-group-members">
-          <Text :text="copy.t('group_order.everyone')" :class="ui.titleStrong" />
-          <Text :show="!groupOthers().length" :text="copy.t('group_order.nobody_yet')" :class="ui.caption" />
-          <View :for="member in groupOthers()" :key="member.name" class="gap-1">
-            <View class="flex-row gap-2 items-center justify-between">
-              <Text :text="member.name + (member.host ? ' · ' + copy.t('group_order.host_label') : '')" class="font-semibold text-[15px] text-fg" />
-              <Text :text="nativeMoney(groupLineCents(member), currency(), copy.locale)" :class="ui.caption" />
-            </View>
-            <View :for="line in member.lines" :key="line.id" class="flex-row gap-2 items-center">
-              <View class="flex-1">
-                <Text :text="line.quantity + ' × ' + line.name" :class="ui.body" :testID="'native-group-line-' + line.id" />
-                <Text :show="line.labels.length" :text="line.labels.join(', ')" :class="ui.caption" />
-              </View>
-              <Pressable :show="groupHost() && !group()?.split" :disabled="groupUpdating()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="copy.t('group_order.remove_line') + ' ' + line.name" :testID="'native-group-remove-' + line.id" @click="removeGroupLine(line.id)">
-                <Icon symbol="trash" class="text-[16px] text-fg" />
-              </Pressable>
-            </View>
-          </View>
-          <View :show="groupHost() && !group()?.split" class="flex-row items-center justify-between">
-            <Text :text="copy.t('group_order.everyone_subtotal')" class="font-semibold text-[16px] text-fg" />
-            <Text :text="nativeMoney(group()?.subtotalCents ?? 0, currency(), copy.locale)" class="font-semibold text-[16px] text-fg" testID="native-group-subtotal" />
-          </View>
-        </View>
-
-      </View>
+      <NativePlaceBasket
+        :copy="copy"
+        :lines="cart()"
+        :subtotalCents="cartSubtotal()"
+        :currency="currency()"
+        :pending="pendingOrder()"
+        :saving="savingBasket()"
+        :closed="groupClosedForMe()"
+        :joined="groupJoined()"
+        :others="groupOthers()"
+        :hostControls="groupHost() && !group()?.split"
+        :updating="groupUpdating()"
+        :groupSubtotalCents="group()?.subtotalCents ?? 0"
+        @less="removeDish($event)"
+        @more="addOne($event)"
+        @removeLine="removeGroupLine($event)"
+      />
       <Text :show="orderError" :text="orderError() && copy.t(orderError())" :class="ui.danger" class="mx-4" />
 
       {{-- Screenshot 2: Structured About, Support, and More to Explore sections --}}
-      <View :show="diningProfile()" class="mt-5" testID="native-place-about">
-        <Text :class="ui.sectionHeader" :text="copy.t('dine_out.tab_about')" />
-        <View :class="ui.group">
-          <View :show="place()?.phone" :class="ui.row" class="border-b border-line">
-            <Icon symbol="phone.fill" class="h-4 w-4 text-fg-muted" />
-            <View class="flex-1">
-              <Text :text="copy.t('dine_out.phone')" :class="ui.titleStrong" />
-              <Text :text="place()?.phone || ''" :class="ui.caption" />
-            </View>
-          </View>
-          <View :class="ui.row" class="border-b border-line">
-            <Icon symbol="banknote" class="h-4 w-4 text-fg-muted" />
-            <View class="flex-1">
-              <Text :text="copy.t('dine_out.price_range')" :class="ui.titleStrong" />
-              <Text :text="diningProfile()?.dining?.priceRange || ''" :class="ui.caption" />
-            </View>
-          </View>
-          <View :class="ui.row" class="border-b border-line">
-            <Icon symbol="creditcard" class="h-4 w-4 text-fg-muted" />
-            <View class="flex-1">
-              <Text :text="copy.t('dine_out.payment_options')" :class="ui.titleStrong" />
-              <Text :text="(diningProfile()?.dining?.paymentOptions || []).join(', ')" :class="ui.caption" numberOfLines="1" />
-            </View>
-          </View>
-          <View :class="ui.row" class="border-b border-line">
-            <Icon symbol="fork.knife" class="h-4 w-4 text-fg-muted" />
-            <View class="flex-1">
-              <Text :text="copy.t('discover.cuisine')" :class="ui.titleStrong" />
-              <Text :text="diningProfile()?.dining?.cuisine || ''" :class="ui.caption" />
-            </View>
-          </View>
-          <View :class="ui.row" class="border-b border-line">
-            <Icon symbol="tshirt" class="h-4 w-4 text-fg-muted" />
-            <View class="flex-1">
-              <Text :text="copy.t('dine_out.dress_code')" :class="ui.titleStrong" />
-              <Text :text="diningProfile()?.dining?.dressCode || ''" :class="ui.caption" />
-            </View>
-          </View>
-          <View :class="ui.row" class="border-b border-line">
-            <Icon symbol="bell.fill" class="h-4 w-4 text-fg-muted" />
-            <View class="flex-1">
-              <Text :text="copy.t('dine_out.dining_style')" :class="ui.titleStrong" />
-              <Text :text="diningProfile()?.dining?.diningStyle || ''" :class="ui.caption" />
-            </View>
-          </View>
-          <View :class="ui.row">
-            <Icon symbol="parkingsign.circle" class="h-4 w-4 text-fg-muted" />
-            <View class="flex-1">
-              <Text :text="copy.t('dine_out.parking')" :class="ui.titleStrong" />
-              <Text :text="diningProfile()?.dining?.parking || ''" :class="ui.caption" />
-            </View>
-          </View>
-        </View>
-
-        <Text :class="ui.sectionHeader" :text="copy.t('dine_out.tab_support')" />
-        <Pressable :class="ui.row" class="mx-4 bg-panel border border-line rounded-panel" @click="craft.navigation.open('/orders')">
-          <Icon symbol="lifepreserver" class="h-5 w-5 text-fg-muted" />
-          <Text :text="copy.t('dine_out.help')" :class="ui.titleStrong" class="flex-1" />
-          <Icon symbol="chevron.right" :class="ui.chevron" />
-        </Pressable>
-
-        <Text :class="ui.sectionHeader" :text="copy.t('dine_out.tab_more')" />
-        <Pressable :class="ui.secondary" class="mx-4" @click="craft.navigation.open('/discover?fulfilment=dinein')">
-          <Text :class="ui.secondaryText" :text="copy.t('dine_out.see_all_dine_out')" />
-        </Pressable>
-      </View>
+      <NativePlaceAbout
+        :show="Boolean(diningProfile())"
+        :copy="copy"
+        :profile="diningProfile()"
+        :phone="place()?.phone || ''"
+        @help="craft.navigation.open('/orders')"
+        @more="craft.navigation.open('/discover?fulfilment=dinein')"
+      />
 
       <Text :show="facts().length" :class="ui.sectionHeader" :text="copy.t('place_info.facts_title')" />
       <View :show="facts().length" :class="ui.group" testID="native-place-facts">
@@ -2936,473 +1300,139 @@ onMount(() => {
         </View>
       </View>
 
-      <View :show="place() && !place()?.isPartner && !place()?.isClaimed" :class="ui.card" class="gap-3 mt-4" testID="native-place-claim-card">
-        <View class="flex-row gap-2 items-center">
-          <View :class="ui.iconTileInfo"><Icon symbol="storefront" :class="ui.iconGlyphInfo" /></View>
-          <View class="flex-1 gap-0.5">
-            <Text :text="copy.t('claim_funnel.place_card_title')" :class="ui.titleStrong" />
-            <Text :text="copy.t('claim_funnel.takes_60_seconds')" :class="ui.caption" />
-          </View>
-        </View>
-
-        <Button
-          :show="!claimOpen() && !claimSentRef()"
-          :class="ui.action"
-          :title="copy.t('place.claim_mine')"
-          testID="native-claim-open"
-          @click="claimOpen.set(true)"
-        />
-
-        <View :show="claimOpen() && !claimSentRef()" class="gap-2.5" testID="native-claim-form">
-          <View class="flex-row flex-wrap gap-1.5">
-            <Pressable :class="claimIntent() === 'claim_orders' ? ui.chipActive : ui.chip" @click="claimIntent.set('claim_orders')">
-              <Text :class="claimIntent() === 'claim_orders' ? ui.chipActiveText : ui.chipText" :text="copy.t('claim_funnel.intent_orders')" />
-            </Pressable>
-            <Pressable :class="claimIntent() === 'claim_manage' ? ui.chipActive : ui.chip" @click="claimIntent.set('claim_manage')">
-              <Text :class="claimIntent() === 'claim_manage' ? ui.chipActiveText : ui.chipText" :text="copy.t('claim_funnel.intent_manage')" />
-            </Pressable>
-            <Pressable :class="claimIntent() === 'remove_listing' ? ui.chipActive : ui.chip" @click="claimIntent.set('remove_listing')">
-              <Text :class="claimIntent() === 'remove_listing' ? ui.chipActiveText : ui.chipText" :text="copy.t('claim_funnel.intent_remove')" />
-            </Pressable>
-          </View>
-          <TextInput :class="ui.input" :placeholder="copy.t('place.form_name')" x-model="claimName" testID="native-claim-name" />
-          <TextInput :class="ui.input" keyboardType="email-address" autoCapitalize="none" :placeholder="copy.t('place.form_reply_to')" x-model="claimEmail" testID="native-claim-email" />
-          <TextInput :class="ui.input" keyboardType="phone-pad" :placeholder="copy.t('claim_funnel.phone_placeholder')" x-model="claimPhone" testID="native-claim-phone" />
-          <Text :show="claimError()" :text="claimError()" :class="ui.danger" />
-          <Button :disabled="claimBusy()" :class="ui.action" :title="copy.t('place.claim_send')" testID="native-claim-submit" @click="submitNativeClaim()" />
-        </View>
-
-        <View :show="Boolean(claimSentRef())" class="gap-1 p-3 bg-surface rounded-xl" testID="native-claim-confirmed">
-          <Text :text="copy.t('claim_funnel.confirmed_title') + ' · ' + claimSentRef()" :class="ui.titleStrong" />
-          <Text :text="copy.t('place.claim_sent')" :class="ui.caption" />
-          <Text :show="claimVerificationSent()" :text="copy.t('claim_funnel.verification_sent_note')" :class="ui.caption" class="font-semibold" testID="native-claim-verification-sent" />
-        </View>
-      </View>
+      <NativePlaceClaim
+        :show="Boolean(place() && !place()?.isPartner && !place()?.isClaimed)"
+        :copy="copy"
+        :open="claimOpen()"
+        :intent="claimIntent()"
+        :name="claimName()"
+        :email="claimEmail()"
+        :phone="claimPhone()"
+        :error="claimError()"
+        :busy="claimBusy()"
+        :sentRef="claimSentRef()"
+        :verificationSent="claimVerificationSent()"
+        @open="claimOpen.set(true)"
+        @intent="claimIntent.set($event)"
+        @field="setClaimField($event)"
+        @submit="submitClaim()"
+      />
 
       <View :show="place()?.isPartner" testID="native-place-community">
-        <Text :class="ui.sectionHeader" :text="communityTitle()" testID="native-place-community-title" />
-        <View :show="signedIn()" :class="ui.card" class="gap-2.5">
-          <TextInput :class="ui.input" maxLength="300" :placeholder="copy.t('community.ask_placeholder')" x-model="askDraft" testID="native-community-ask-input" />
-          <Button :disabled="communityBusy() || communityLoading() || askDraft().trim().length < 8" :class="ui.action" :title="copy.t('community.ask')" testID="native-community-ask" @click="sendCommunity(null)" />
-        </View>
-        <Pressable :show="!signedIn() && !communityLoading()" :class="ui.row" class="mx-4 bg-panel border border-line rounded-panel" testID="native-community-sign-in" @click="craft.navigation.open('/account')">
-          <View :class="ui.iconTileInfo"><Icon symbol="questionmark.bubble" :class="ui.iconGlyphInfo" /></View>
-          <Text class="flex-1" :class="ui.title" :text="copy.t('community.sign_in_to_ask')" />
-          <Icon symbol="chevron.right" :class="ui.chevron" />
-        </Pressable>
-        <Text :show="communityError() && !removalTarget()" :text="communityError() && copy.t(communityError())" :class="ui.danger" class="mt-2 mx-4" />
-        <Pressable :show="communityError() === 'community.load_failed' && questionOffset() === null" :class="ui.secondary" class="mt-2 mx-4" @click="loadQuestions()">
-          <Text :text="copy.t('common.retry')" :class="ui.secondaryText" />
-        </Pressable>
-        <Text :show="communityLoading() && !questions().length" :class="ui.subtitle" class="mt-3 mx-5" :text="copy.t('common.loading')" />
-        <Text :show="!communityLoading() && !communityError() && !questions().length && !removedBefore(null)" :class="ui.subtitle" class="mt-3 mx-5" :text="copy.t('community.empty')" />
-        <View :show="questions().length" class="gap-3 mt-3">
-          <View :for="question in questions()" :key="question.id" class="gap-3">
-            <Text :if="removedBefore(question.id)" :text="copy.t('community.question_removed')" :class="ui.body" class="mx-5" />
-            <View :class="ui.card" class="gap-2.5" testID="native-community-question">
-              <Text :text="question.body" class="font-semibold text-[16px] text-fg" />
-              <View class="flex-row gap-2 items-center justify-between">
-                <Text :text="communityMeta(question.person.name, question.at)" :class="ui.caption" class="flex-1" />
-                <Pressable :show="signedIn() && question.mine" :disabled="communityBusy() || communityLoading()" class="justify-center px-2 min-h-[44px] min-w-[44px]" :accessibilityLabel="questionRemovalLabel(question.id)" :testID="'native-community-remove-question-' + question.id" @click="withdrawCommunity('questions', question.id, question.id)">
-                  <Text :text="copy.t(removalTarget() === question.id && communityBusy() ? 'community.removing' : 'community.remove')" :class="ui.danger" />
-                </Pressable>
-              </View>
-              <Text :if="removalTarget() === question.id && communityError()" :text="copy.t('community.remove_failed')" :class="ui.danger" />
-              <View :for="reply in repliesOf(question)" :key="reply.id" class="gap-1 pl-3 border-l border-line">
-                <View class="flex-row flex-wrap gap-2 items-center">
-                  <Text :text="reply.person.name" class="font-semibold text-[13px] text-fg" />
-                  <Text :show="reply.fromBusiness" :text="copy.t('community.from_business')" :class="ui.ratingBadge" />
-                </View>
-                <Text :text="reply.body" :class="ui.body" />
-                <Pressable :show="signedIn() && reply.mine" :disabled="communityBusy() || communityLoading()" class="justify-center self-start min-h-[44px]" :testID="'native-community-remove-reply-' + reply.id" @click="withdrawCommunity('answers', reply.id, question.id)">
-                  <Text :text="copy.t('community.remove')" :class="ui.danger" />
-                </Pressable>
-              </View>
-              <Text :show="question.answerCount === 0" :text="copy.t('community.no_answers')" :class="ui.caption" />
-              <View class="flex-row flex-wrap gap-x-4 items-center">
-                <Pressable :show="thread()?.id === question.id || question.answerCount > question.answers.length" :disabled="communityBusy() || communityLoading()" :accessibilityState="{ expanded: thread()?.id === question.id }" class="justify-center min-h-[44px]" :testID="'native-community-thread-' + question.id" @click="toggleThread(question.id)">
-                  <Text :text="thread()?.id === question.id ? copy.t('community.fewer_answers') : copy.t('community.more_answers', { count: question.answerCount })" class="font-semibold text-[14px] text-link" />
-                </Pressable>
-                <Pressable :show="thread()?.id === question.id && thread()?.nextOffset != null" :disabled="communityBusy()" class="justify-center min-h-[44px]" :testID="'native-community-more-replies-' + question.id" @click="moreReplies(question.id)">
-                  <Text :text="copy.t('community.show_more_answers')" class="font-semibold text-[14px] text-link" />
-                </Pressable>
-                <Pressable class="justify-center min-h-[44px]" :testID="'native-community-answer-' + question.id" @click="openAnswer(question.id)">
-                  <Text :text="copy.t(signedIn() ? 'community.answer' : 'community.sign_in_to_answer')" class="font-semibold text-[14px] text-link" />
-                </Pressable>
-              </View>
-              <View :if="answeringId() === question.id" class="gap-2">
-                <TextInput :class="ui.textarea" multiline="true" maxLength="1000" :placeholder="copy.t('community.answer_placeholder')" x-model="answerDraft" :testID="'native-community-reply-input-' + question.id" />
-                <Button :disabled="communityBusy() || communityLoading() || answerDraft().trim().length < 2" :class="ui.action" :title="copy.t('community.answer')" :testID="'native-community-reply-submit-' + question.id" @click="sendCommunity(question.id)" />
-              </View>
-            </View>
-          </View>
-        </View>
-        <Text :if="removedBefore(null)" :text="copy.t('community.question_removed')" :class="ui.body" class="mt-3 mx-5" />
-        <Pressable :show="questionOffset() !== null" :disabled="communityBusy() || communityLoading()" :class="ui.secondary" class="mt-3 mx-4" testID="native-community-more-questions" @click="moreQuestions()">
-          <Text :text="copy.t(communityLoading() ? 'common.loading' : 'community.show_more')" :class="ui.secondaryText" />
-        </Pressable>
-      </View>
-
-      <Text :class="ui.sectionHeader" :text="copy.t('business.reviews')" />
-      <Text :show="!reviews().length && !reviewQuery().trim()" :class="ui.subtitle" class="mx-4" :text="copy.t('business.no_reviews')" />
-      <View :show="reviewStats()" class="gap-1.5 mb-4 px-4" testID="native-place-rating-chart">
-        <Text :text="ratingLine(reviewStats())" :class="ui.subtitle" class="mb-1" />
-        <View :for="bar in ratingChart()" :key="bar.star" class="flex-row gap-3 items-center" :accessibilityLabel="copy.t('review.stars_of_five', { count: bar.star }) + ', ' + bar.count">
-          <Text :text="String(bar.star)" :class="ui.caption" class="w-3 text-right" />
-          <View class="overflow-hidden flex-1 h-1.5 bg-line rounded-full">
-            <View class="h-full bg-accent rounded-full" :style="{ width: bar.percent + '%' }" />
-          </View>
-          <Text :text="String(bar.count)" :class="ui.caption" class="w-6 text-right" />
-        </View>
-      </View>
-      <View :show="Number(reviewStats()?.count ?? 0) > 3" class="gap-2.5 mb-3 px-4" testID="native-place-review-tools">
-        <TextInput
-          :class="ui.input"
-          :placeholder="copy.t('reviews_tools.search_placeholder')"
-          :accessibilityLabel="copy.t('reviews_tools.search_label')"
-          clearButtonMode="always"
-          returnKeyType="search"
-          x-model="reviewQuery"
-          testID="native-place-review-search"
+        <NativePlaceCommunity
+          :copy="copy"
+          :title="communityTitle()"
+          :signedIn="signedIn()"
+          :questions="questions()"
+          :thread="thread()"
+          :nextOffset="questionOffset()"
+          :removal="questionRemoval()"
+          :busy="communityBusy()"
+          :loading="communityLoading()"
+          :error="communityError()"
+          :askDraft="askDraft()"
+          :answeringId="answeringId()"
+          :answerDraft="answerDraft()"
+          @askDraft="askDraft.set($event)"
+          @answerDraft="answerDraft.set($event)"
+          @ask="sendCommunity(null)"
+          @signIn="craft.navigation.open('/account')"
+          @retry="loadQuestions()"
+          @remove="withdrawCommunity($event.kind, $event.id, $event.questionId)"
+          @thread="toggleThread($event)"
+          @moreReplies="moreReplies($event)"
+          @answer="openAnswer($event)"
+          @reply="sendCommunity($event)"
+          @more="moreQuestions()"
         />
-        <ScrollView horizontal showsHorizontalScrollIndicator="false">
-          <View class="flex-row gap-2" :accessibilityLabel="copy.t('reviews_tools.sort_label')">
-            <Pressable
-              :for="sort in reviewSorts()"
-              :key="sort"
-              :class="reviewSort() === sort ? ui.chipActive : ui.chip"
-              :accessibilityState="{ selected: reviewSort() === sort }"
-              :testID="'native-place-review-sort-' + sort"
-              @click="reviewSort.set(sort)"
-            >
-              <Text :class="reviewSort() === sort ? ui.chipActiveText : ui.chipText" :text="copy.t('reviews_tools.sort_' + sort)" />
-            </Pressable>
-          </View>
-        </ScrollView>
-        <Text :show="reviewQuery().trim() && !visibleReviews().length" :text="copy.t('reviews_tools.no_match')" :class="ui.caption" />
       </View>
-      <View :show="visibleReviews().length" class="gap-3" testID="native-place-reviews">
-        <View :for="review in visibleReviews()" :key="review.id" :class="ui.card" class="gap-1.5 border border-line">
-          <View class="flex-row items-center justify-between">
-            <Text :text="review.title || review.authorName" :class="ui.titleStrong" />
-            <Text :text="'★ ' + review.rating" :class="ui.ratingBadge" />
-          </View>
-          <Text :show="!review.authorHandle && reviewByline(review)" :text="reviewByline(review)" :class="ui.caption" />
-          <Pressable :show="review.authorHandle" class="flex-row items-center" :testID="'native-place-review-author-' + review.id" @click="craft.navigation.open('/people/' + encodeURIComponent(review.authorHandle || ''))">
-            <Text :text="review.authorName" class="font-semibold text-[13px] text-link" />
-            <Text :text="review.verified ? ' · ' + copy.t('native.basket.verified_order') : ''" :class="ui.caption" />
-          </Pressable>
-          <Text :show="review.held" :text="copy.t('review.held')" :class="ui.caption" class="mt-1" :testID="'native-place-review-held-' + review.id" />
-          <Text :show="review.body" :text="review.body" :class="ui.body" class="mt-1" />
-          <ScrollView :show="review.photos && review.photos.length" horizontal class="mt-1.5" showsHorizontalScrollIndicator="false">
-            <View class="flex-row gap-2">
-              <Image :for="shot in review.photos || []" :key="shot.url" :source="{ uri: nativeImageUrl(craft, shot.url) }" class="h-[88px] w-[88px] rounded-[14px]" resizeMode="cover" :accessibilityLabel="shot.alt" />
-            </View>
-          </ScrollView>
-          <View :show="review.tagLabels && review.tagLabels.length" class="flex-row flex-wrap gap-1.5 mt-1.5">
-            <Text :for="tag in review.tagLabels || []" :key="tag" :text="tag" :class="ui.badge" />
-          </View>
-          <Text :show="review.dishes" :text="copy.t('review.dishes_label', { dishes: review.dishes || '' })" :class="ui.caption" class="mt-1" />
-          <View :show="review.ownerResponse" class="gap-1 mt-2 pl-3 border-l border-line" :testID="'native-place-review-response-' + review.id">
-            <Text :text="copy.t('review.owner_response')" :class="ui.caption" class="font-semibold" />
-            <Text :text="review.ownerResponse || ''" :class="ui.body" />
-          </View>
-          <View class="flex-row flex-wrap gap-x-4 gap-y-1 items-center mt-1">
-            <Text :show="review.mine" :text="copy.t('place.your_review')" :class="ui.caption" />
-            <Pressable
-              :show="!review.mine"
-              :disabled="votingReview() !== null"
-              :accessibilityState="{ selected: Boolean(review.votedByMe) }"
-              class="justify-center min-h-[44px]"
-              :testID="'native-place-review-helpful-' + review.id"
-              @click="voteReview(review)"
-            >
-              <Text :text="copy.t(review.votedByMe ? 'review.helpful_yours' : 'review.helpful')" :class="review.votedByMe ? 'font-semibold text-[13px] text-accent' : 'font-semibold text-[13px] text-link'" />
-            </Pressable>
-            <Text :show="Number(review.helpfulCount) > 0" :text="copy.t('review.helpful_count', { count: Number(review.helpfulCount) })" :class="ui.caption" />
-            <Pressable
-              :show="!review.mine && !reportResults()[review.id]"
-              class="justify-center min-h-[44px]"
-              :accessibilityState="{ expanded: reportingReview() === review.id }"
-              :testID="'native-place-review-report-' + review.id"
-              @click="toggleReport(review.id)"
-            >
-              <Text :text="copy.t('review_flag.report')" :class="ui.caption" />
-            </Pressable>
-          </View>
-          <Text :show="reportResults()[review.id] === 'sent'" :text="copy.t('review_flag.sent')" :class="ui.caption" />
-          <Text :show="reportResults()[review.id] === 'duplicate'" :text="copy.t('review_flag.already_reported')" :class="ui.caption" />
-          <View :show="reportingReview() === review.id" class="gap-2 mt-1" :testID="'native-place-review-report-form-' + review.id">
-            <Text :text="copy.t('review_flag.reason')" :class="ui.caption" class="font-semibold" />
-            <View class="flex-row flex-wrap gap-2">
-              <Pressable
-                :for="reason in flagReasons"
-                :key="reason"
-                :class="reportReason() === reason ? ui.chipActive : ui.chip"
-                :accessibilityState="{ selected: reportReason() === reason }"
-                :testID="'native-place-review-report-reason-' + reason"
-                @click="reportReason.set(reason)"
-              >
-                <Text :class="reportReason() === reason ? ui.chipActiveText : ui.chipText" :text="copy.t('review_flag.' + reason)" />
-              </Pressable>
-            </View>
-            <TextInput :class="ui.textarea" multiline="true" maxLength="600" :placeholder="copy.t('review_flag.details')" x-model="reportDetails" />
-            <Text :show="reportResults()[review.id] === 'failed'" :text="copy.t('common.error')" :class="ui.danger" />
-            <Button :class="ui.action" :disabled="reportBusy() || !reportReason()" :title="copy.t('review_flag.submit')" :testID="'native-place-review-report-submit-' + review.id" @click="sendReport(review.id)" />
-          </View>
-        </View>
-      </View>
-      <Pressable :show="reviewPage().hasMore" :disabled="reviewPage().loadingMore" :class="ui.secondary" class="mt-3 mx-4" testID="native-place-reviews-more" @click="loadMoreReviews()">
-        <Text :text="copy.t(reviewPage().loadingMore ? 'common.loading' : 'reviews_tools.show_more')" :class="ui.secondaryText" />
-      </Pressable>
-      <Text :show="reviewPage().failed" :text="copy.t('reviews_tools.more_failed')" :class="ui.danger" class="mt-2 mx-4" accessibilityLiveRegion="polite" />
 
-      <Text :show="composerState() === 'reviewed'" :text="copy.t('place.reviewed_once')" :class="ui.caption" class="mt-4 mx-4" />
-      <View :show="composerState() === 'rate_order'" :class="ui.card" class="gap-2 mt-4 border border-line" testID="native-place-rate-order">
-        <Text :text="copy.t('rating.rate_order')" :class="ui.titleStrong" />
-        <Text :text="copy.t('rating.place_prompt')" :class="ui.caption" />
-        <Button :class="ui.action" :title="copy.t('rating.rate_order')" @click="openRateOrder()" />
-      </View>
-      <View :show="composerState() === 'compose'" :class="ui.card" class="gap-2.5 mt-4 border border-line" testID="native-place-review-composer">
-        <Text :text="copy.t('review.write')" class="font-semibold text-[18px] text-fg" />
-        <Text :text="copy.t('place.review_prompt')" :class="ui.caption" />
-        <Text :text="copy.t('review.rating')" :class="ui.caption" class="mt-1 font-semibold" />
-        <View class="flex-row gap-1" :accessibilityLabel="copy.t('review.rating')">
-          <Pressable
-            :for="star in [1, 2, 3, 4, 5]"
-            :key="star"
-            class="items-center justify-center h-11 w-11"
-            :accessibilityLabel="copy.t('review.stars_of_five', { count: star })"
-            :accessibilityState="{ selected: star <= draftRating() }"
-            :testID="'native-place-review-star-' + star"
-            @click="draftRating.set(star)"
-          >
-            <Text text="★" :class="star <= draftRating() ? 'text-[26px] text-accent' : 'text-[26px] text-line'" />
-          </Pressable>
-        </View>
-        <TextInput :show="!signedIn()" :class="ui.input" maxLength="60" :placeholder="copy.t('place.form_name')" x-model="draftName" testID="native-place-review-name" />
-        <TextInput :class="ui.input" maxLength="120" :placeholder="copy.t('review.title_placeholder')" x-model="draftTitle" testID="native-place-review-title" />
-        <TextInput :class="ui.textarea" multiline="true" maxLength="4000" :placeholder="copy.t('review.body_placeholder')" x-model="draftBody" testID="native-place-review-body" />
-        <TextInput :class="ui.input" maxLength="200" :placeholder="copy.t('review.dishes_placeholder')" x-model="draftDishes" testID="native-place-review-dishes" />
-        <Text :show="reviewError" :text="reviewError()" :class="ui.danger" />
-        <Button :class="ui.action" :disabled="postingReview() || draftRating() < 1" :title="copy.t('place.review_post')" testID="native-place-review-post" @click="postReview()" />
-      </View>
+      <NativePlaceReviews
+        :copy="copy"
+        :reviews="visibleReviews()"
+        :stats="reviewStats()"
+        :query="reviewQuery()"
+        :sort="reviewSort()"
+        :sorts="reviewSorts()"
+        :page="reviewPage()"
+        :voting="votingReview()"
+        :reporting="reportingReview()"
+        :reason="reportReason()"
+        :details="reportDetails()"
+        :reportBusy="reportBusy()"
+        :reportResults="reportResults()"
+        @query="reviewQuery.set($event)"
+        @sort="reviewSort.set($event)"
+        @author="craft.navigation.open('/people/' + encodeURIComponent($event))"
+        @vote="voteReview($event)"
+        @report="toggleReport($event)"
+        @reason="reportReason.set($event)"
+        @details="reportDetails.set($event)"
+        @sendReport="sendReport($event)"
+        @more="loadMoreReviews()"
+      />
+
+      <NativeReviewComposer
+        :copy="copy"
+        :state="composerState()"
+        :signedIn="signedIn()"
+        :rating="draftRating()"
+        :name="draftName()"
+        :title="draftTitle()"
+        :body="draftBody()"
+        :dishes="draftDishes()"
+        :error="reviewError()"
+        :posting="postingReview()"
+        @rateOrder="openRateOrder()"
+        @rating="draftRating.set($event)"
+        @field="setReviewDraft($event)"
+        @post="postReview()"
+      />
     </View>
     </View>
   </ScrollView>
 
-  <NativeSheet :show="addonsOpen() && !dish()" testID="native-place-addons">
-    <View class="gap-1 pt-4 px-4">
-      <Pressable class="self-start py-2" :accessibilityLabel="copy.t('checkout.back')" testID="native-addons-back" @click="addonsOpen.set(false)">
-        <Icon symbol="chevron.left" class="text-[20px] text-fg" />
-      </Pressable>
-      <Text :text="copy.t('checkout.complete_title')" class="font-semibold text-[28px] text-fg" />
-      <Text :show="orderError()" :text="orderError() && copy.t(orderError())" :class="ui.danger" accessibilityLiveRegion="polite" />
-    </View>
-    <View :for="item in addonItems()" :key="item.id" class="flex-row gap-3 items-center px-4 py-3 border-b border-line">
-      <View class="flex-1 gap-1">
-        <Text :text="item.name" :class="ui.titleStrong" />
-        <Text :text="nativeMoney(item.priceCents, currency(), copy.locale)" :class="ui.body" />
-        <Text :show="item.description" :text="item.description" :class="ui.caption" :numberOfLines="2" />
-        <View :show="item.popular" class="self-start px-2 py-0.5 bg-accent-solid rounded-[6px]">
-          <Text :text="copy.t('checkout.popular')" class="font-semibold text-[12px] text-inverse-ink" />
-        </View>
-      </View>
-      <View class="items-center">
-        <Image :show="photo(item.photo)" :source="{ uri: photo(item.photo) }" class="h-20 w-20 rounded-[12px]" resizeMode="cover" />
-        <Pressable :disabled="savingBasket()" class="items-center justify-center h-10 w-10 bg-panel border border-line rounded-full" :accessibilityLabel="copy.t('cart.add') + ' ' + item.name" :testID="'native-addon-add-' + item.id" @click="addAddon(item)">
-          <Text :show="qtyOf(item.id) > 0" :text="String(qtyOf(item.id))" class="font-semibold text-[15px] text-fg" />
-          <Icon :show="qtyOf(item.id) === 0" symbol="plus" class="text-[18px] text-fg" />
-        </Pressable>
-      </View>
-    </View>
-  </NativeSheet>
+  <NativePlaceAddons
+    :show="addonsOpen() && !dish()"
+    :copy="copy"
+    :open="addonsOpen() && !dish()"
+    :items="addonItems()"
+    :quantities="quantities()"
+    :currency="currency()"
+    :taken="addonsTaken()"
+    :saving="savingBasket()"
+    :error="orderError()"
+    @back="addonsOpen.set(false)"
+    @add="addAddon($event)"
+    @continue="leaveAddons()"
+  />
 
-  <NativeSheet :show="Boolean(dish())" testID="native-dish-sheet">
-    <View :class="ui.card" class="gap-3.5 mt-4 border border-line">
-      <View class="flex-row items-center justify-between">
-        <Pressable class="items-center justify-center h-9 w-9 bg-surface-raised rounded-full" :accessibilityLabel="copy.t('common.cancel')" @click="dish.set(null)">
-          <Icon symbol="xmark" class="h-4 w-4 text-fg" />
-        </Pressable>
-        <Text :text="dish()?.name" :class="ui.titleStrong" class="flex-1 mx-2 text-center" numberOfLines="1" />
-        <Pressable class="items-center justify-center h-9 w-9 bg-surface-raised rounded-full" :accessibilityLabel="copy.t('native.basket.share')" @click="sharePlace()">
-          <Icon symbol="square.and.arrow.up" class="h-4 w-4 text-fg" />
-        </Pressable>
-      </View>
-
-      <Image :show="photo(dish()?.photo)" :source="{ uri: photo(dish()?.photo) }" class="h-48 w-full rounded-[16px]" resizeMode="cover" />
-
-      <View class="gap-1">
-        <Text :text="dish()?.name" class="font-semibold text-[22px] text-fg" />
-        <Text :text="dish() ? nativeMoney(dish()?.priceCents || 0, currency(), copy.locale) : ''" class="font-semibold text-[16px] text-fg" />
-        <Text :show="dish()?.description" :text="dish()?.description || ''" :class="ui.body" />
-        <Text :show="dish()?.allergens.length" :text="copy.t('native.basket.contains', { allergens: (dish()?.allergens ?? []).join(', ') })" :class="ui.caption" />
-      </View>
-
-      {{-- Calm Menu Photo Cashback Reward Card --}}
-      <View :show="Number(dish()?.photoRewardCents || 0) > 0" class="flex-row gap-3 items-center p-3 bg-surface-sunken border border-line rounded-control" testID="native-dish-photo-reward">
-        <Icon symbol="camera.fill" class="h-4 w-4 text-accent" />
-        <Text :text="copy.t('dish_drawer.photo_reward_prefix') + ' ' + nativeMoney(Number(dish()?.photoRewardCents || 300), currency(), copy.locale) + ' ' + copy.t('dish_drawer.photo_reward_body')" class="flex-1 text-[13px] text-fg-muted" />
-      </View>
-
-      {{-- Screenshot 8: Most popular presets horizontal carousel --}}
-      <View :show="Boolean(dish()?.popularPresets && dish()?.popularPresets.length > 0)" class="gap-2" testID="native-dish-presets">
-        <Text :text="copy.t('dish_drawer.most_popular')" :class="ui.titleStrong" />
-        <ScrollView horizontal showsHorizontalScrollIndicator="false">
-          <View class="flex-row gap-2.5">
-            <Pressable
-              :for="preset in dish()?.popularPresets ?? []"
-              :key="preset.rank"
-              class="gap-0.5 p-3 w-[220px] bg-page border border-line rounded-control"
-              @click="applyNativePreset(preset)"
-            >
-              <Text :text="'#' + preset.rank + ' ' + copy.t('dish_drawer.ordered_label') + ' (' + preset.countLabel + ')'" :class="ui.titleStrong" />
-              <Text :text="preset.summary" :class="ui.caption" numberOfLines="1" />
-            </Pressable>
-          </View>
-        </ScrollView>
-      </View>
-
-      {{-- Screenshots 8, 9, 10: Modifier Groups --}}
-      <View :for="modifierGroup in dish()?.groups ?? []" :key="modifierGroup.id" class="gap-2 pt-3 border-line border-t">
-        <View class="flex-row items-center justify-between">
-          <View class="flex-1">
-            <Text :text="modifierGroup.name" :class="ui.titleStrong" />
-            <Text :text="modifierGroup.max > 1 ? copy.t('dish_drawer.choose_up_to') + ' ' + modifierGroup.max + (modifierGroupProgress(modifierGroup, choices()[modifierGroup.id]).selectedCount > 0 ? ' · ' + modifierGroupProgress(modifierGroup, choices()[modifierGroup.id]).selectedCount + '/' + modifierGroup.max : '') : copy.t(modifierGroup.min ? 'native.basket.required' : 'native.basket.optional')" :class="ui.caption" />
-          </View>
-          <Text :show="modifierGroup.min > 0 && modifierGroupProgress(modifierGroup, choices()[modifierGroup.id]).satisfied" :text="'✓ ' + copy.t('common.done')" class="px-2.5 py-0.5 font-semibold text-[12px] text-success bg-surface-raised rounded-full" />
-          <Text :show="modifierGroup.min > 0 && !modifierGroupProgress(modifierGroup, choices()[modifierGroup.id]).satisfied" :text="copy.t('checkout.group_required')" :class="ui.badge" />
-        </View>
-
-        <View :show="modifierGroup.layout === 'visual-grid'" class="flex-row flex-wrap gap-2">
-          <Pressable
-            :for="option in modifierGroup.options"
-            :key="option.id"
-            class="gap-1 items-center p-2.5 w-[31%] border rounded-control"
-            :class="choices()[modifierGroup.id]?.includes(option.id) ? 'bg-surface-raised border-inverse' : 'bg-panel border-line'"
-            @click="chooseOption(modifierGroup, option.id)"
-          >
-            <Image :show="photo(option.photo)" :source="{ uri: photo(option.photo) }" class="h-12 w-12 rounded-[10px]" resizeMode="cover" />
-            <Text :text="option.name" class="font-medium text-[12px] text-center text-fg" numberOfLines="2" />
-            <Text :show="option.priceDeltaCents" :text="'+' + nativeMoney(option.priceDeltaCents, currency(), copy.locale)" :class="ui.caption" />
-          </Pressable>
-        </View>
-
-        <View :show="modifierGroup.layout !== 'visual-grid'" class="gap-2">
-          <Pressable
-            :for="option in modifierGroup.options"
-            :key="option.id"
-            :class="choices()[modifierGroup.id]?.includes(option.id) ? ui.chipActive : ui.chip"
-            @click="chooseOption(modifierGroup, option.id)"
-          >
-            <Text :class="choices()[modifierGroup.id]?.includes(option.id) ? ui.chipActiveText : ui.chipText" :text="option.name + (option.priceDeltaCents ? ' · +' + nativeMoney(option.priceDeltaCents, currency(), copy.locale) : '') + (choices()[modifierGroup.id]?.includes(option.id) ? ' · ' + copy.t('native.basket.selected') : '')" />
-          </Pressable>
-        </View>
-      </View>
-
-      {{-- Screenshot 10: Allergy policy + Kitchen note + Quantity stepper --}}
-      <View class="gap-1 pt-3 border-line border-t">
-        <Text :text="copy.t('dish_drawer.allergy_requests')" :class="ui.titleStrong" />
-        <Text :text="dish()?.allergyPolicy?.notice || copy.t('dish_drawer.allergy_default_notice')" :class="ui.caption" />
-      </View>
-
-      <Pressable :show="!dishNoteOpen() && !dishNote()" :class="ui.chip" class="self-start" @click="dishNoteOpen.set(true)">
-        <Text :class="ui.chipText" :text="'+ ' + copy.t('cart.note_label')" />
-      </Pressable>
-      <TextInput :show="dishNoteOpen() || Boolean(dishNote())" :class="ui.input" :placeholder="copy.t('native.basket.item_note')" x-model="dishNote" />
-
-      <View class="flex-row gap-3 items-center self-start px-2 py-1 bg-surface-sunken rounded-full">
-        <Pressable class="items-center justify-center h-9 w-9 rounded-full" @click="dishQty.set(Math.max(1, dishQty() - 1))">
-          <Icon symbol="minus" class="h-4 w-4 text-fg" />
-        </Pressable>
-        <Text :text="String(dishQty())" class="min-w-6 font-semibold text-[16px] text-center text-fg" />
-        <Pressable class="items-center justify-center h-9 w-9 rounded-full" @click="dishQty.set(Math.min(maxLineQuantity, dishQty() + 1))">
-          <Icon symbol="plus" class="h-4 w-4 text-fg" />
-        </Pressable>
-      </View>
-
-      {{-- Screenshots 10 & 11: Add sides, Add desserts, More to explore --}}
-      <View :show="dishCrossSell().sides.length > 0" class="gap-2 pt-3 border-line border-t" testID="native-dish-sides">
-        <Text :text="copy.t('dish_drawer.add_sides')" :class="ui.titleStrong" />
-        <View :for="side in dishCrossSell().sides" :key="'nside-' + side.id" class="flex-row gap-3 items-center py-1.5">
-          <Image :show="photo(side.photo)" :source="{ uri: photo(side.photo) }" class="h-12 w-12 rounded-[10px]" resizeMode="cover" />
-          <View class="flex-1">
-            <Text :text="side.name" :class="ui.titleStrong" numberOfLines="1" />
-            <Text :text="nativeMoney(side.priceCents, currency(), copy.locale)" :class="ui.caption" />
-          </View>
-          <View :show="qtyOf(side.id) > 0" class="flex-row gap-1.5 items-center px-2 py-1 bg-surface-sunken rounded-full">
-            <Pressable class="items-center justify-center h-7 w-7" @click="quickRemoveNativeCrossSell(side)">
-              <Text text="-" class="font-bold text-[15px] text-fg" />
-            </Pressable>
-            <Text :text="String(qtyOf(side.id))" class="min-w-4 font-bold text-[13px] text-center text-fg" />
-            <Pressable class="items-center justify-center h-7 w-7" @click="quickAddNativeCrossSell(side)">
-              <Text text="+" class="font-bold text-[15px] text-fg" />
-            </Pressable>
-          </View>
-          <Pressable :show="qtyOf(side.id) === 0" :class="ui.pill" @click="quickAddNativeCrossSell(side)">
-            <Text :class="ui.pillText" text="+" />
-          </Pressable>
-        </View>
-      </View>
-
-      <View :show="dishCrossSell().desserts.length > 0" class="gap-2 pt-3 border-line border-t" testID="native-dish-desserts">
-        <Text :text="copy.t('dish_drawer.add_desserts')" :class="ui.titleStrong" />
-        <View :for="dessert in dishCrossSell().desserts" :key="'ndessert-' + dessert.id" class="flex-row gap-3 items-center py-1.5">
-          <Image :show="photo(dessert.photo)" :source="{ uri: photo(dessert.photo) }" class="h-12 w-12 rounded-[10px]" resizeMode="cover" />
-          <View class="flex-1">
-            <Text :text="dessert.name" :class="ui.titleStrong" numberOfLines="1" />
-            <Text :text="nativeMoney(dessert.priceCents, currency(), copy.locale)" :class="ui.caption" />
-          </View>
-          <View :show="qtyOf(dessert.id) > 0" class="flex-row gap-1.5 items-center px-2 py-1 bg-surface-sunken rounded-full">
-            <Pressable class="items-center justify-center h-7 w-7" @click="quickRemoveNativeCrossSell(dessert)">
-              <Text text="-" class="font-bold text-[15px] text-fg" />
-            </Pressable>
-            <Text :text="String(qtyOf(dessert.id))" class="min-w-4 font-bold text-[13px] text-center text-fg" />
-            <Pressable class="items-center justify-center h-7 w-7" @click="quickAddNativeCrossSell(dessert)">
-              <Text text="+" class="font-bold text-[15px] text-fg" />
-            </Pressable>
-          </View>
-          <Pressable :show="qtyOf(dessert.id) === 0" :class="ui.pill" @click="quickAddNativeCrossSell(dessert)">
-            <Text :class="ui.pillText" text="+" />
-          </Pressable>
-        </View>
-      </View>
-
-      <View :show="dishCrossSell().moreToExplore.length > 0" class="gap-2 pt-3 border-line border-t" testID="native-dish-explore">
-        <Text :text="copy.t('dine_out.tab_more')" :class="ui.titleStrong" />
-        <ScrollView horizontal showsHorizontalScrollIndicator="false">
-          <View class="flex-row gap-2.5">
-            <Pressable
-              :for="extra in dishCrossSell().moreToExplore"
-              :key="'nextra-' + extra.id"
-              class="gap-1 w-[124px]"
-              @click="quickAddNativeCrossSell(extra)"
-            >
-              <Image :show="photo(extra.photo)" :source="{ uri: photo(extra.photo) }" class="h-[96px] w-[124px] rounded-[12px]" resizeMode="cover" />
-              <Text :text="extra.name" class="font-semibold text-[13px] text-fg" numberOfLines="2" />
-              <Text :text="nativeMoney(extra.priceCents, currency(), copy.locale)" :class="ui.caption" />
-            </Pressable>
-          </View>
-        </ScrollView>
-      </View>
-
-    </View>
-  </NativeSheet>
-
-  <NativeSheetFooter :open="Boolean(dish())" testID="native-dish-actions">
-    <Text :show="orderError()" :text="orderError() && copy.t(orderError())" :class="ui.danger" accessibilityLiveRegion="polite" />
-    <View class="flex-row gap-2 items-center justify-between">
-      <Text :text="copy.t('dish_drawer.add_qty_prefix') + ' ' + dishQty() + ' ' + copy.t('dish_drawer.to_cart_suffix')" :class="ui.titleStrong" class="flex-1" />
-      <Text :text="nativeMoney(dishLiveCents(), currency(), copy.locale)" class="font-semibold text-[16px] text-fg" testID="native-dish-total" />
-    </View>
-    <Button
-      :class="ui.action"
-      :disabled="savingBasket() || Boolean(dish() && unansweredGroup(dish(), choices()))"
-      :title="copy.t('native.basket.add')"
-      testID="native-dish-add-cta"
-      @click="addDish()"
-    />
-  </NativeSheetFooter>
+  <NativePlaceDishSheet
+    :show="Boolean(dish())"
+    :copy="copy"
+    :dish="dish()"
+    :choices="choices()"
+    :quantity="dishQty()"
+    :note="dishNote()"
+    :noteOpen="dishNoteOpen()"
+    :crossSell="dishCrossSell()"
+    :quantities="quantities()"
+    :currency="currency()"
+    :totalCents="dishLiveCents()"
+    :incomplete="dishIncomplete()"
+    :saving="savingBasket()"
+    :error="orderError()"
+    @close="dish.set(null)"
+    @share="sharePlace()"
+    @preset="applyNativePreset($event)"
+    @choose="chooseOption($event)"
+    @openNote="dishNoteOpen.set(true)"
+    @note="dishNote.set($event)"
+    @quantity="dishQty.set($event)"
+    @more="quickAddNativeCrossSell($event)"
+    @less="quickRemoveNativeCrossSell($event)"
+    @add="addDish()"
+  />
 
   <NativeSheet :show="Boolean(joiningPlan())" testID="native-share-join-sheet">
     <View :class="ui.card" class="gap-3 mt-5 border border-line">
@@ -3420,38 +1450,37 @@ onMount(() => {
       <TextInput :class="ui.input" :placeholder="copy.t('account.your_name')" x-model="shareName" testID="native-share-name" />
       <TextInput :class="ui.input" :placeholder="copy.t('cart.order_note')" x-model="shareNote" />
       <Text :show="shareError()" :text="shareError()" :class="ui.danger" />
-      <Button :class="ui.action" :disabled="joiningShare()" :title="joiningPlan()?.testCheckout ? copy.t(joiningPlan()?.paymentMode === 'live' ? 'shares.checkout_continue_live' : 'shares.test_checkout_continue') : copy.t('place.join_share')" @click="submitShareJoin()" testID="native-share-confirm" />
+      <Button :class="ui.action" :disabled="joiningShare()" :title="joiningPlan()?.testCheckout ? copy.t(joiningPlan()?.paymentMode === 'live' ? 'shares.checkout_continue_live' : 'shares.test_checkout_continue') : copy.t('place.join_share')" @click="joinShare()" testID="native-share-confirm" />
       <Pressable :class="ui.secondary" @click="joiningPlan.set(null)">
         <Text :class="ui.secondaryText" :text="copy.t('common.cancel')" />
       </Pressable>
     </View>
   </NativeSheet>
 
-  <NativeSheet :show="Boolean(groupSheet())" keyboard="drag" testID="native-group-sheet">
-    <View :class="ui.card" class="gap-3 mt-5 border border-line">
-      <Text :text="groupSheet() === 'join' ? copy.t('group_order.join_title') : copy.t('group_order.start_title')" :class="ui.titleStrong" />
-      <Text :show="groupSheet() === 'join' && group()" :text="copy.t('group_order.banner_guest', { name: group()?.hostName || '' })" :class="ui.body" />
-      <Text :text="groupSheet() === 'join' ? copy.t('group_order.join_body') : copy.t('group_order.start_body')" :class="ui.caption" />
-      <TextInput :class="ui.input" maxLength="40" autoCapitalize="words" :placeholder="copy.t('group_order.name_label')" :accessibilityLabel="copy.t('group_order.name_label')" returnKeyType="done" x-model="groupName" testID="native-group-name" />
-      <Text :show="groupError()" :text="groupError()" :class="ui.danger" accessibilityLiveRegion="polite" testID="native-group-sheet-error" />
-      <Button :class="ui.action" :disabled="groupBusy()" :title="groupSheet() === 'join' ? copy.t('group_order.join_cta') : copy.t('group_order.start_cta')" testID="native-group-submit" @click="groupSheet() === 'join' ? joinGroup() : startGroup()" />
-      <Pressable :class="ui.secondary" testID="native-group-close" @click="closeGroupSheet()">
-        <Text :class="ui.secondaryText" :text="copy.t('common.cancel')" />
-      </Pressable>
-    </View>
-  </NativeSheet>
+  <NativeGroupSheet
+    :show="Boolean(groupSheet())"
+    :copy="copy"
+    :mode="groupSheet()"
+    :hostName="group()?.hostName || ''"
+    :inviting="Boolean(group())"
+    :name="groupName()"
+    :error="groupError()"
+    :busy="groupBusy()"
+    @name="groupName.set($event)"
+    @submit="groupSheet() === 'join' ? joinGroup() : startGroup()"
+    @close="closeGroupSheet()"
+  />
 
-  <NativeSheetFooter :open="!groupClosedForMe() && !dish() && !joiningPlan() && !addonsOpen() && !groupSheet() && (orderCount() > 0 || pendingOrder())" testID="native-basket-bar">
-    <View :show="nativeCartSavingsCents() > 0" class="flex-row gap-2 items-center px-3.5 py-2.5 bg-success rounded-control" testID="native-place-savings-bar">
-      <Icon symbol="tag.fill" class="h-4 w-4 text-inverse-ink" />
-      <Text class="flex-1 font-semibold text-[13.5px] text-inverse-ink" :text="copy.t('order_flow.saving_headline', { amount: nativeMoney(nativeCartSavingsCents(), currency(), copy.locale) }) + ' ' + copy.t('order_flow.saving_sub_offers')" />
-    </View>
-    <View :show="!groupGuest() && !groupClosedForMe()">
-      <Button :class="ui.action" :disabled="savingBasket() || groupUpdating()" :title="basketAction()" :ariaLabel="basketAction()" @click="reviewBasket()" testID="native-review-checkout" />
-    </View>
-    <Text :show="groupGuest() && !group()?.split" :text="copy.t('group_order.guest_hint')" :class="ui.caption" class="py-2 text-center" testID="native-group-guest-bar" />
-  </NativeSheetFooter>
-  <NativeSheetFooter :open="addonsOpen() && !dish()" testID="native-addons-actions">
-    <Button :class="ui.action" :disabled="savingBasket()" :title="copy.t(addonsTaken() ? 'checkout.continue' : 'checkout.no_thanks')" testID="native-addons-continue" @click="leaveAddons()" />
-  </NativeSheetFooter>
+  <NativePlaceBasketBar
+    :show="basketBarOpen()"
+    :copy="copy"
+    :open="basketBarOpen()"
+    :savingsCents="nativeCartSavingsCents()"
+    :currency="currency()"
+    :actionShown="!groupGuest() && !groupClosedForMe()"
+    :actionLabel="basketAction()"
+    :busy="savingBasket() || groupUpdating()"
+    :guestHint="groupGuest() && !group()?.split"
+    @review="reviewBasket()"
+  />
 </View>

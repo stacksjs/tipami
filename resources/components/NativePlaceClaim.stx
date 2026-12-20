@@ -1,0 +1,77 @@
+<script client lang="ts">
+/**
+ * The card on an unclaimed place's native screen that lets its owner claim it:
+ * what they want (orders, managing it, or taking it down), how to reach them,
+ * and the reference once the claim is sent.
+ *
+ * Props: `copy` (the screen's translator), `open` (the form is showing),
+ * `intent`, `name`, `email`, `phone`, `error`, `busy`, `sentRef` (the claim's
+ * reference once sent), `verificationSent` (a link went to their address).
+ * Emits `open`, `intent`, `field` ({ name, value }), `submit`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import { nativeUi as ui } from '../functions/native-ui'
+import { nativeInputText } from '../lib/native-signal'
+
+const emit = defineEmits(['open', 'intent', 'field', 'submit'])
+const copy = useReactiveProp<I18n | null>('copy', null)
+const open = useReactiveProp<boolean>('open', false)
+const intent = useReactiveProp<string>('intent', 'claim_orders')
+const name = useReactiveProp<string>('name', '')
+const email = useReactiveProp<string>('email', '')
+const phone = useReactiveProp<string>('phone', '')
+const error = useReactiveProp<string>('error', '')
+const busy = useReactiveProp<boolean>('busy', false)
+const sentRef = useReactiveProp<string>('sentRef', '')
+const verificationSent = useReactiveProp<boolean>('verificationSent', false)
+const intents = [
+  { id: 'claim_orders', label: 'claim_funnel.intent_orders' },
+  { id: 'claim_manage', label: 'claim_funnel.intent_manage' },
+  { id: 'remove_listing', label: 'claim_funnel.intent_remove' },
+]
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+
+function field(fieldName: string, event: unknown) {
+  emit('field', { name: fieldName, value: nativeInputText(event) })
+}
+</script>
+
+<View :class="ui.card" class="gap-3 mt-4" testID="native-place-claim-card">
+  <View class="flex-row gap-2 items-center">
+    <View :class="ui.iconTileInfo"><Icon symbol="storefront" :class="ui.iconGlyphInfo" /></View>
+    <View class="flex-1 gap-0.5">
+      <Text :text="t('claim_funnel.place_card_title')" :class="ui.titleStrong" />
+      <Text :text="t('claim_funnel.takes_60_seconds')" :class="ui.caption" />
+    </View>
+  </View>
+
+  <Button
+    :show="!open() && !sentRef()"
+    :class="ui.action"
+    :title="t('place.claim_mine')"
+    testID="native-claim-open"
+    @click="emit('open')"
+  />
+
+  <View :show="open() && !sentRef()" class="gap-2.5" testID="native-claim-form">
+    <View class="flex-row flex-wrap gap-1.5">
+      <Pressable :for="option in intents" :key="option.id" :class="intent() === option.id ? ui.chipActive : ui.chip" @click="emit('intent', option.id)">
+        <Text :class="intent() === option.id ? ui.chipActiveText : ui.chipText" :text="t(option.label)" />
+      </Pressable>
+    </View>
+    <TextInput :class="ui.input" :placeholder="t('place.form_name')" :value="name()" @input="field('name', $event)" testID="native-claim-name" />
+    <TextInput :class="ui.input" keyboardType="email-address" autoCapitalize="none" :placeholder="t('place.form_reply_to')" :value="email()" @input="field('email', $event)" testID="native-claim-email" />
+    <TextInput :class="ui.input" keyboardType="phone-pad" :placeholder="t('claim_funnel.phone_placeholder')" :value="phone()" @input="field('phone', $event)" testID="native-claim-phone" />
+    <Text :show="error()" :text="error()" :class="ui.danger" />
+    <Button :disabled="busy()" :class="ui.action" :title="t('place.claim_send')" testID="native-claim-submit" @click="emit('submit')" />
+  </View>
+
+  <View :show="Boolean(sentRef())" class="gap-1 p-3 bg-surface rounded-xl" testID="native-claim-confirmed">
+    <Text :text="t('claim_funnel.confirmed_title') + ' · ' + sentRef()" :class="ui.titleStrong" />
+    <Text :text="t('place.claim_sent')" :class="ui.caption" />
+    <Text :show="verificationSent()" :text="t('claim_funnel.verification_sent_note')" :class="ui.caption" class="font-semibold" testID="native-claim-verification-sent" />
+  </View>
+</View>

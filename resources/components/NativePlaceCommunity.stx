@@ -1,0 +1,122 @@
+<script client lang="ts">
+/**
+ * The questions people ask about a place on its native screen, and the
+ * answers: asking one, a card per question with its first answers and a
+ * thread for the rest, answering, and withdrawing one's own posts.
+ *
+ * The screen owns what was read and drafted (resources/lib/native-place-
+ * community.ts loads and sends it); this renders it and says what was tapped.
+ *
+ * Props: `copy` (the screen's translator), `title`, `signedIn`, `questions`,
+ * `thread`, `nextOffset` (the next page of questions, or null), `removal`,
+ * `busy`, `loading`, `error` (a locale key, or ''), `askDraft`, `answeringId`,
+ * `answerDraft`.
+ * Emits `askDraft` and `answerDraft` (their text), `ask`, `signIn`, `retry`,
+ * `remove` ({ kind, id, questionId }), `thread`, `moreReplies`, `answer` and
+ * `reply` (each a question id), `more`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import type { CommunityQuestion } from '../../app/Actions/Social/community'
+import type { CommunityRemoval, CommunityThread } from '../lib/native-place-community'
+import { nativeUi as ui } from '../functions/native-ui'
+import { communityMeta, questionRemovalLabel, removalTarget, removedBefore, repliesOf } from '../lib/native-place-community'
+import { nativeInputText } from '../lib/native-signal'
+
+const emit = defineEmits(['askDraft', 'answerDraft', 'ask', 'signIn', 'retry', 'remove', 'thread', 'moreReplies', 'answer', 'reply', 'more'])
+const copy = useReactiveProp<I18n | null>('copy', null)
+const title = useReactiveProp<string>('title', '')
+const signedIn = useReactiveProp<boolean>('signedIn', false)
+const questions = useReactiveProp<CommunityQuestion[]>('questions', [])
+const thread = useReactiveProp<CommunityThread | null>('thread', null)
+const nextOffset = useReactiveProp<number | null>('nextOffset', null)
+const removal = useReactiveProp<CommunityRemoval | null>('removal', null)
+const busy = useReactiveProp<boolean>('busy', false)
+const loading = useReactiveProp<boolean>('loading', false)
+const error = useReactiveProp<string>('error', '')
+const askDraft = useReactiveProp<string>('askDraft', '')
+const answeringId = useReactiveProp<number | null>('answeringId', null)
+const answerDraft = useReactiveProp<string>('answerDraft', '')
+const removing = derived(() => removalTarget(removal()))
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+
+function meta(name: string, at: string): string {
+  return copy() ? communityMeta(copy()!, name, at) : name
+}
+
+function removeLabel(id: number): string {
+  return copy() ? questionRemovalLabel(copy()!, { busy: busy(), loading: loading(), removal: removal() }, id) : ''
+}
+
+function removedAt(nextId: number | null): boolean {
+  return removedBefore(removal(), nextId)
+}
+
+function replies(question: CommunityQuestion) {
+  return repliesOf(thread(), question)
+}
+</script>
+
+<Text :class="ui.sectionHeader" :text="title()" testID="native-place-community-title" />
+<View :show="signedIn()" :class="ui.card" class="gap-2.5">
+  <TextInput :class="ui.input" maxLength="300" :placeholder="t('community.ask_placeholder')" :value="askDraft()" @input="emit('askDraft', nativeInputText($event))" testID="native-community-ask-input" />
+  <Button :disabled="busy() || loading() || askDraft().trim().length < 8" :class="ui.action" :title="t('community.ask')" testID="native-community-ask" @click="emit('ask')" />
+</View>
+<Pressable :show="!signedIn() && !loading()" :class="ui.row" class="mx-4 bg-panel border border-line rounded-panel" testID="native-community-sign-in" @click="emit('signIn')">
+  <View :class="ui.iconTileInfo"><Icon symbol="questionmark.bubble" :class="ui.iconGlyphInfo" /></View>
+  <Text class="flex-1" :class="ui.title" :text="t('community.sign_in_to_ask')" />
+  <Icon symbol="chevron.right" :class="ui.chevron" />
+</Pressable>
+<Text :show="error() && !removing()" :text="error() && t(error())" :class="ui.danger" class="mt-2 mx-4" />
+<Pressable :show="error() === 'community.load_failed' && nextOffset() === null" :class="ui.secondary" class="mt-2 mx-4" @click="emit('retry')">
+  <Text :text="t('common.retry')" :class="ui.secondaryText" />
+</Pressable>
+<Text :show="loading() && !questions().length" :class="ui.subtitle" class="mt-3 mx-5" :text="t('common.loading')" />
+<Text :show="!loading() && !error() && !questions().length && !removedAt(null)" :class="ui.subtitle" class="mt-3 mx-5" :text="t('community.empty')" />
+<View :show="questions().length" class="gap-3 mt-3">
+  <View :for="question in questions()" :key="question.id" class="gap-3">
+    <Text :if="removedAt(question.id)" :text="t('community.question_removed')" :class="ui.body" class="mx-5" />
+    <View :class="ui.card" class="gap-2.5" testID="native-community-question">
+      <Text :text="question.body" class="font-semibold text-[16px] text-fg" />
+      <View class="flex-row gap-2 items-center justify-between">
+        <Text :text="meta(question.person.name, question.at)" :class="ui.caption" class="flex-1" />
+        <Pressable :show="signedIn() && question.mine" :disabled="busy() || loading()" class="justify-center px-2 min-h-[44px] min-w-[44px]" :accessibilityLabel="removeLabel(question.id)" :testID="'native-community-remove-question-' + question.id" @click="emit('remove', { kind: 'questions', id: question.id, questionId: question.id })">
+          <Text :text="t(removing() === question.id && busy() ? 'community.removing' : 'community.remove')" :class="ui.danger" />
+        </Pressable>
+      </View>
+      <Text :if="removing() === question.id && error()" :text="t('community.remove_failed')" :class="ui.danger" />
+      <View :for="reply in replies(question)" :key="reply.id" class="gap-1 pl-3 border-l border-line">
+        <View class="flex-row flex-wrap gap-2 items-center">
+          <Text :text="reply.person.name" class="font-semibold text-[13px] text-fg" />
+          <Text :show="reply.fromBusiness" :text="t('community.from_business')" :class="ui.ratingBadge" />
+        </View>
+        <Text :text="reply.body" :class="ui.body" />
+        <Pressable :show="signedIn() && reply.mine" :disabled="busy() || loading()" class="justify-center self-start min-h-[44px]" :testID="'native-community-remove-reply-' + reply.id" @click="emit('remove', { kind: 'answers', id: reply.id, questionId: question.id })">
+          <Text :text="t('community.remove')" :class="ui.danger" />
+        </Pressable>
+      </View>
+      <Text :show="question.answerCount === 0" :text="t('community.no_answers')" :class="ui.caption" />
+      <View class="flex-row flex-wrap gap-x-4 items-center">
+        <Pressable :show="thread()?.id === question.id || question.answerCount > question.answers.length" :disabled="busy() || loading()" :accessibilityState="{ expanded: thread()?.id === question.id }" class="justify-center min-h-[44px]" :testID="'native-community-thread-' + question.id" @click="emit('thread', question.id)">
+          <Text :text="thread()?.id === question.id ? t('community.fewer_answers') : t('community.more_answers', { count: question.answerCount })" class="font-semibold text-[14px] text-link" />
+        </Pressable>
+        <Pressable :show="thread()?.id === question.id && thread()?.nextOffset != null" :disabled="busy()" class="justify-center min-h-[44px]" :testID="'native-community-more-replies-' + question.id" @click="emit('moreReplies', question.id)">
+          <Text :text="t('community.show_more_answers')" class="font-semibold text-[14px] text-link" />
+        </Pressable>
+        <Pressable class="justify-center min-h-[44px]" :testID="'native-community-answer-' + question.id" @click="emit('answer', question.id)">
+          <Text :text="t(signedIn() ? 'community.answer' : 'community.sign_in_to_answer')" class="font-semibold text-[14px] text-link" />
+        </Pressable>
+      </View>
+      <View :if="answeringId() === question.id" class="gap-2">
+        <TextInput :class="ui.textarea" multiline="true" maxLength="1000" :placeholder="t('community.answer_placeholder')" :value="answerDraft()" @input="emit('answerDraft', nativeInputText($event))" :testID="'native-community-reply-input-' + question.id" />
+        <Button :disabled="busy() || loading() || answerDraft().trim().length < 2" :class="ui.action" :title="t('community.answer')" :testID="'native-community-reply-submit-' + question.id" @click="emit('reply', question.id)" />
+      </View>
+    </View>
+  </View>
+</View>
+<Text :if="removedAt(null)" :text="t('community.question_removed')" :class="ui.body" class="mt-3 mx-5" />
+<Pressable :show="nextOffset() !== null" :disabled="busy() || loading()" :class="ui.secondary" class="mt-3 mx-4" testID="native-community-more-questions" @click="emit('more')">
+  <Text :text="t(loading() ? 'common.loading' : 'community.show_more')" :class="ui.secondaryText" />
+</Pressable>

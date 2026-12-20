@@ -1,0 +1,112 @@
+<script client lang="ts">
+/**
+ * The group order this place screen is part of: what state it is in, and for
+ * a split group each diner's bill: my share and what it is made of, paying it,
+ * who has paid, and (for the host) placing the order once everybody has. The
+ * host also shares the link, stops or reopens additions, and calls it off.
+ *
+ * Props: `copy` (the screen's translator), `group`, `bill` (a split group's
+ * bill as I see it, or null), `banner` (the line that says what state the
+ * group is in), `pickupAddress`, `processing` (my payment is being checked),
+ * `sharePending` (my share is unpaid and payable), `readyToPlace`,
+ * `updating`, `busy`, `joined`, `guest`, `host`, `qrUri` (a QR code of the
+ * link, on a desktop), `error`.
+ * Emits `pay`, `stopCard`, `place`, `lock` (lock or reopen), `track` (the
+ * tracking code), `share`, `cancel`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import type { GroupBill } from '../../app/Actions/Order/group-split'
+import type { NativeGroup } from '../lib/native-group-order'
+import { nativeCurrencySymbol, nativeMoney } from '../functions/native-api'
+import { nativeUi as ui } from '../functions/native-ui'
+import { billDeadlineLabel, billHandoffLabel, shareReceiptLabel } from '../lib/native-group-order'
+
+const emit = defineEmits(['pay', 'stopCard', 'place', 'lock', 'track', 'share', 'cancel'])
+const copy = useReactiveProp<I18n | null>('copy', null)
+const group = useReactiveProp<NativeGroup | null>('group', null)
+const bill = useReactiveProp<GroupBill | null>('bill', null)
+const banner = useReactiveProp<string>('banner', '')
+const pickupAddress = useReactiveProp<string>('pickupAddress', '')
+const processing = useReactiveProp<boolean>('processing', false)
+const sharePending = useReactiveProp<boolean>('sharePending', false)
+const readyToPlace = useReactiveProp<boolean>('readyToPlace', false)
+const updating = useReactiveProp<boolean>('updating', false)
+const busy = useReactiveProp<boolean>('busy', false)
+const joined = useReactiveProp<boolean>('joined', false)
+const guest = useReactiveProp<boolean>('guest', false)
+const host = useReactiveProp<boolean>('host', false)
+const qrUri = useReactiveProp<string>('qrUri', '')
+const error = useReactiveProp<string>('error', '')
+const share = derived(() => bill()?.share)
+const billOpen = derived(() => bill()?.status === 'locked')
+const receipt = derived(() => copy() ? shareReceiptLabel(copy()!, bill()) : '')
+const handoff = derived(() => copy() ? billHandoffLabel(copy()!, bill()) : '')
+const deadline = derived(() => copy() ? billDeadlineLabel(copy()!, bill()) : '')
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+
+function billMoney(cents = 0): string {
+  return nativeMoney(cents, nativeCurrencySymbol(share()?.currency ?? bill()?.checkout?.currency), copy()?.locale)
+}
+</script>
+
+<View :show="group()" :class="ui.card" class="gap-2.5 mt-3 mx-0 border border-line" testID="native-group-banner">
+  <Text :text="banner()" :class="ui.titleStrong" testID="native-group-banner-text" />
+  <View :show="bill()" class="gap-2" testID="native-group-bill">
+    <Text :show="receipt()" :class="ui.titleStrong" :text="receipt()" accessibilityLiveRegion="polite" testID="native-share-receipt" />
+    <Text :show="handoff()" :class="ui.body" :text="handoff()" testID="native-share-handoff" />
+    <Text :show="bill()?.fulfilment === 'pickup' && pickupAddress()" :text="t('tracking.pickup_address') + ' · ' + pickupAddress()" :class="ui.caption" />
+    <Text :show="billOpen() && bill()?.placeBy" :class="ui.caption" :text="t('group_order.place_by') + ' ' + deadline()" testID="native-share-deadline" />
+    <View :show="share()" class="gap-1">
+      <Text :class="ui.titleStrong" :text="t('group_order.my_bill') + ' · ' + billMoney(share()?.amountCents)" testID="native-share-total" />
+      <Text :for="item in bill()?.items || []" :key="item.rowKey" :class="ui.body" :text="item.quantity + ' × ' + item.name + ' · ' + billMoney(item.totalCents)" />
+      <Text :show="bill()?.discountCents" :class="ui.caption" :text="t('group_order.savings') + ' · ' + billMoney(-(bill()?.discountCents ?? 0))" />
+      <Text :show="share()?.feeShareCents" :class="ui.caption" :text="t('group_order.fees') + ' · ' + billMoney((share()?.feeShareCents ?? 0))" />
+      <Text :show="share()?.taxShareCents" :class="ui.caption" :text="t('group_order.share_tax') + ' · ' + billMoney((share()?.taxShareCents ?? 0))" />
+      <Text :show="bill()?.includedTaxCents" :class="ui.caption" :text="t('group_order.included') + ' · ' + billMoney((bill()?.includedTaxCents ?? 0))" />
+      <Text :show="share()?.tipShareCents" :class="ui.caption" :text="t('group_order.share_tip') + ' · ' + billMoney((share()?.tipShareCents ?? 0))" />
+      <Text :show="receipt() && bill()?.receipt?.refundedCents" testID="native-share-refund" :class="ui.caption" :text="t('group_order.returned') + ' · ' + billMoney((bill()?.receipt?.refundedCents ?? 0))" />
+    </View>
+    <Text :show="processing()" :class="ui.caption" :text="t('group_order.checking')" accessibilityLiveRegion="polite" />
+    <View :show="sharePending()">
+      <Button :class="ui.action" :disabled="updating()" :title="t('group_order.pay_share')" @click="emit('pay')" testID="native-share-pay" />
+    </View>
+    <View :show="sharePending() && bill()?.hasCard">
+      <Button :class="ui.secondary" :disabled="updating()" :title="t('group_order.stop_card')" @click="emit('stopCard')" testID="native-share-cancel" />
+    </View>
+    <Text :class="ui.titleStrong" :text="t('group_order.progress')" />
+    <Text :for="diner in bill()?.diners || []" :key="diner.rowKey" :class="ui.body" :text="diner.name + (diner.mine ? ' (' + t('group_order.you') + ')' : '') + ' · ' + t(diner.status === 'refunded' ? 'group_order.returned' : 'group_order.' + diner.status)" />
+    <Text :show="bill()?.isHost" :class="ui.titleStrong" :text="t('group_order.whole') + ' · ' + billMoney(bill()?.checkout?.pricing.totalCents)" />
+    <Text :show="billOpen() && !readyToPlace()" :class="ui.caption" :text="t(bill()?.isHost ? 'group_order.host_wait' : 'group_order.wait')" />
+    <View :show="bill()?.canReopen">
+      <Button :class="ui.secondary" :disabled="updating()" :title="t('group_order.reopen_bill')" @click="emit('lock')" testID="native-share-reopen" />
+    </View>
+    <View :show="readyToPlace()">
+      <Button :class="ui.action" :disabled="updating()" :title="t('group_order.send_order')" @click="emit('place')" testID="native-share-place" />
+    </View>
+    <View :show="bill()?.isHost && bill()?.trackingToken">
+      <Button :class="ui.action" :title="t('checkout.track_it')" @click="emit('track', bill()?.trackingToken || '')" testID="native-share-track" />
+    </View>
+  </View>
+  <Text :show="joined() && !group()?.split" :text="t('group_order.adding_as') + ' ' + (group()?.myName || '')" :class="ui.caption" />
+  <Text :show="guest() && !group()?.split" :text="t('group_order.guest_hint')" :class="ui.caption" />
+  <Text :show="host() && !group()?.split" :text="t('group_order.share_body')" :class="ui.caption" />
+  <View :show="host() && !group()?.split" class="flex-row flex-wrap gap-2">
+    <Pressable :class="ui.chipActive" :disabled="busy()" testID="native-group-share" @click="emit('share')">
+      <Text :class="ui.chipActiveText" :text="t('group_order.share')" />
+    </Pressable>
+    <Pressable :class="ui.chip" :disabled="updating()" :accessibilityState="{ checked: group()?.status === 'locked' }" testID="native-group-lock" @click="emit('lock')">
+      <Text :class="ui.chipText" :text="t(group()?.status === 'locked' ? 'group_order.unlock' : 'group_order.lock')" />
+    </Pressable>
+    <Pressable :class="ui.chip" :disabled="updating()" testID="native-group-cancel" @click="emit('cancel')">
+      <Text :class="ui.chipText" :text="t('group_order.cancel')" />
+    </Pressable>
+  </View>
+  <View :show="Boolean(qrUri())" class="flex-row gap-3 items-center pt-2 border-line border-t" testID="native-group-qr">
+    <Image :source="{ uri: qrUri() }" class="h-24 w-24 bg-panel rounded-control" objectFit="contain" />
+    <Text class="flex-1" :class="ui.caption" :text="t('desktop_app.group_qr_hint')" />
+  </View>
+  <Text :show="error()" :text="error()" :class="ui.danger" accessibilityLiveRegion="polite" testID="native-group-error" />
+</View>

@@ -1,0 +1,72 @@
+<script client lang="ts">
+/**
+ * What makes a place more than its menu, near the top of its native screen:
+ * its stamp card, the surplus bags it has to rescue today (reserving one and
+ * the code that collects it), and its owner's story.
+ *
+ * Props: `copy` (the screen's translator), `currency`, `loyalty`, `bags`,
+ * `codes` (bag id to its collection code), `busyId` (a bag being reserved),
+ * `notice` (what happened to the last reservation), `story`.
+ * Emits `reserve` (a bag id), `history`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import type { SurplusBag, SurplusNotice } from '../lib/native-place-actions'
+import { nativeCurrencySymbol, nativeMoney } from '../functions/native-api'
+import { nativeUi as ui } from '../functions/native-ui'
+
+const emit = defineEmits(['reserve', 'history'])
+const copy = useReactiveProp<I18n | null>('copy', null)
+const currency = useReactiveProp<string>('currency', '$')
+const loyalty = useReactiveProp<{ targetStamps: number, rewardCents: number, rewardPercent: number } | null>('loyalty', null)
+const bags = useReactiveProp<SurplusBag[]>('bags', [])
+const codes = useReactiveProp<Record<number, string>>('codes', {})
+const busyId = useReactiveProp<number | null>('busyId', null)
+const notice = useReactiveProp<SurplusNotice | null>('notice', null)
+const story = useReactiveProp<{ ownerName: string, headline: string, body: string, favoriteDish: string } | null>('story', null)
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+</script>
+
+<View class="gap-2">
+  <View :show="loyalty()" class="gap-1.5 mt-3 p-3.5 bg-panel border border-line rounded-2xl" testID="native-place-loyalty">
+    <Text :text="t('tipami_features.stamps_title')" class="font-semibold text-[13px] text-accent" />
+    <Text
+      :text="loyalty()?.rewardPercent ? t('tipami_features.stamps_reward_pct', { target: loyalty()?.targetStamps || 5, percent: loyalty()?.rewardPercent || 0 }) : t('tipami_features.stamps_reward_cents', { target: loyalty()?.targetStamps || 5, reward: nativeMoney(loyalty()?.rewardCents || 0, currency()) })"
+      class="font-medium text-[14px] text-fg"
+    />
+  </View>
+
+  <View :show="bags().length > 0" class="gap-2 mt-3" testID="native-place-surplus">
+    <Text :text="t('tipami_features.rescue_title')" class="font-semibold text-[15px] text-fg" />
+    <View :for="bag in bags()" :key="bag.id" class="gap-1.5 p-3.5 bg-panel border border-line rounded-2xl">
+      <View class="flex-row gap-2 items-center justify-between">
+        <Text :text="bag.title" class="flex-1 font-semibold text-[14px] text-fg" />
+        <Text :text="'-' + bag.savingsPercent + '%'" class="font-semibold text-[12px] text-success" />
+      </View>
+      <Text :show="bag.description" :text="bag.description" :class="ui.caption" />
+      <Text :text="t('tipami_features.rescue_pickup', { start: bag.pickupStart, end: bag.pickupEnd }) + ' · ' + t('tipami_features.rescue_left', { count: bag.quantityRemaining })" :class="ui.caption" />
+      <View class="flex-row gap-2 items-center justify-between mt-1">
+        <Text :text="nativeMoney(bag.rescuePriceCents, nativeCurrencySymbol(bag.currency))" class="font-bold text-[15px] text-fg" />
+        <Pressable :class="ui.chipActive" :disabled="busyId() !== null || bag.quantityRemaining < 1" @click="emit('reserve', bag.id)">
+          <Text :class="ui.chipActiveText" :text="bag.quantityRemaining < 1 ? t('tipami_features.rescue_sold_out') : t('tipami_features.rescue_reserve')" />
+        </Pressable>
+      </View>
+      <Text :text="t('tipami_features.rescue_pay_short')" :class="ui.caption" />
+      <Text :show="codes()[bag.id]" :text="t('tipami_features.rescue_history_code') + ' ' + (codes()[bag.id] || '')" class="font-semibold text-[13px] text-success" />
+      <Text :show="notice()?.bagId === bag.id" :text="notice()?.message || ''" :class="ui.caption" />
+      <Pressable :show="codes()[bag.id] || (notice()?.bagId === bag.id && notice()?.uncertain)" :class="ui.secondary" @click="emit('history')">
+        <Text :class="ui.secondaryText" :text="t('tipami_features.rescue_history_link')" />
+      </Pressable>
+    </View>
+  </View>
+
+  <View :show="story()" class="gap-1.5 mt-3 p-4 bg-panel border border-line rounded-2xl" testID="native-place-story">
+    <Text :text="t('tipami_features.story_kicker')" class="font-semibold text-[12px] text-accent" />
+    <Text :show="story()?.headline" :text="story()?.headline || ''" class="font-semibold text-[17px] text-fg" />
+    <Text :show="story()?.ownerName" :text="t('tipami_features.story_owner_by', { owner: story()?.ownerName || '' })" :class="ui.caption" />
+    <Text :show="story()?.body" :text="story()?.body || ''" :class="ui.body" />
+    <Text :show="story()?.favoriteDish" :text="t('tipami_features.story_fav_dish') + ': ' + (story()?.favoriteDish || '')" class="mt-1 font-semibold text-[13px] text-fg" />
+  </View>
+</View>

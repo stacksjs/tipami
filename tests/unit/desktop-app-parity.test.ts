@@ -214,9 +214,12 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     expect(operator).toContain('native-operator-referrals')
     expect(operator).toContain('/surplus/reservations/redeem')
 
+    // The place screen renders its menu and its group order through components.
     const place = readFileSync(join(ROOT, 'resources/native/Place.stx'), 'utf8')
-    expect(place).toContain('native-menu-diet-filters')
-    expect(place).toContain('native-group-qr')
+    expect(place).toContain('<NativePlaceMenu')
+    expect(place).toContain('<NativeGroupBanner')
+    expect(readFileSync(join(ROOT, 'resources/components/NativePlaceMenu.stx'), 'utf8')).toContain('native-menu-diet-filters')
+    expect(readFileSync(join(ROOT, 'resources/components/NativeGroupBanner.stx'), 'utf8')).toContain('native-group-qr')
 
     const orders = readFileSync(join(ROOT, 'resources/native/Orders.stx'), 'utf8')
     expect(orders).toContain('native-orders-filters')

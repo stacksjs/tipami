@@ -1,0 +1,39 @@
+<script client lang="ts">
+/**
+ * The bar pinned under the native place screen while the basket holds
+ * something: what the offers in it save, and the action that goes on to
+ * checkout. A guest in a group order is told the host checks out instead.
+ *
+ * Props: `copy` (the screen's translator), `open`, `savingsCents`,
+ * `currency`, `actionShown`, `actionLabel`, `busy`, `guestHint`.
+ * Emits `review`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import { nativeMoney } from '../functions/native-api'
+import { nativeUi as ui } from '../functions/native-ui'
+
+const emit = defineEmits(['review'])
+const copy = useReactiveProp<I18n | null>('copy', null)
+const open = useReactiveProp<boolean>('open', false)
+const savingsCents = useReactiveProp<number>('savingsCents', 0)
+const currency = useReactiveProp<string>('currency', '$')
+const actionShown = useReactiveProp<boolean>('actionShown', true)
+const actionLabel = useReactiveProp<string>('actionLabel', '')
+const busy = useReactiveProp<boolean>('busy', false)
+const guestHint = useReactiveProp<boolean>('guestHint', false)
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+</script>
+
+<NativeSheetFooter :open="open()" testID="native-basket-bar">
+  <View :show="savingsCents() > 0" class="flex-row gap-2 items-center px-3.5 py-2.5 bg-success rounded-control" testID="native-place-savings-bar">
+    <Icon symbol="tag.fill" class="h-4 w-4 text-inverse-ink" />
+    <Text class="flex-1 font-semibold text-[13.5px] text-inverse-ink" :text="t('order_flow.saving_headline', { amount: nativeMoney(savingsCents(), currency(), copy()?.locale) }) + ' ' + t('order_flow.saving_sub_offers')" />
+  </View>
+  <View :show="actionShown()">
+    <Button :class="ui.action" :disabled="busy()" :title="actionLabel()" :ariaLabel="actionLabel()" @click="emit('review')" testID="native-review-checkout" />
+  </View>
+  <Text :show="guestHint()" :text="t('group_order.guest_hint')" :class="ui.caption" class="py-2 text-center" testID="native-group-guest-bar" />
+</NativeSheetFooter>

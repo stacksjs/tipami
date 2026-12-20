@@ -1,0 +1,144 @@
+<script client lang="ts">
+/**
+ * The menu on the native place screen: the dishes the place's own orders made
+ * popular, a search and diet filters, and every section with its dishes and
+ * how many of each the basket holds. The screen owns the menu, the search and
+ * the basket; this renders them and says what the reader did.
+ *
+ * Props: `copy` (the screen's translator), `popular`, `searchable` (the menu
+ * has sections), `sections` (already searched and filtered), `query`, `diet`,
+ * `quantities` (dish id to count in the basket), `currency`, `viewer` (the
+ * reader's diets and allergens), `orderable` (dishes can be added at all),
+ * `locked` (the basket cannot change right now), `popularLocked`.
+ * Emits `open` (a dish), `query` (the search text), `diet` (a filter).
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import type { NativeCraft } from '@stacksjs/stx/native'
+import type { MenuItem } from '../../app/Actions/Order/menu'
+import type { MenuDietFilter, MenuSection, ViewerDietary } from '../lib/native-place-menu'
+import { nativeImageUrl, nativeMoney } from '../functions/native-api'
+import { nativeUi as ui } from '../functions/native-ui'
+import { dishDietLine, dishHasWarning, MENU_DIET_FILTERS } from '../lib/native-place-menu'
+import { nativeInputText } from '../lib/native-signal'
+
+const emit = defineEmits(['open', 'query', 'diet'])
+const craft = (globalThis as typeof globalThis & { craft?: NativeCraft }).craft
+const copy = useReactiveProp<I18n | null>('copy', null)
+const popular = useReactiveProp<MenuItem[]>('popular', [])
+const searchable = useReactiveProp<boolean>('searchable', false)
+const sections = useReactiveProp<MenuSection[]>('sections', [])
+const query = useReactiveProp<string>('query', '')
+const diet = useReactiveProp<MenuDietFilter>('diet', 'all')
+const quantities = useReactiveProp<Record<number, number>>('quantities', {})
+const currency = useReactiveProp<string>('currency', '$')
+const viewer = useReactiveProp<ViewerDietary>('viewer', { dietaryTags: [], allergenExclusions: [] })
+const orderable = useReactiveProp<boolean>('orderable', false)
+const locked = useReactiveProp<boolean>('locked', true)
+const popularLocked = useReactiveProp<boolean>('popularLocked', true)
+const dietFilters = MENU_DIET_FILTERS
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+
+function money(cents: number): string {
+  return nativeMoney(cents, currency(), copy()?.locale)
+}
+
+function photo(url: string | null | undefined): string {
+  return nativeImageUrl(craft, url)
+}
+
+function qty(id: number): number {
+  return quantities()[id] ?? 0
+}
+
+function dietLine(item: MenuItem): string {
+  return copy() ? dishDietLine(copy()!, item, viewer()) : ''
+}
+
+function warns(item: MenuItem): boolean {
+  return dishHasWarning(item, viewer())
+}
+
+function pickDiet(id: MenuDietFilter) {
+  emit('diet', id === 'all' || diet() === id ? 'all' : id)
+}
+</script>
+
+<View :show="popular().length" testID="native-place-popular">
+  <Text :class="ui.sectionHeader" :text="t('place_info.popular_title')" />
+  <ScrollView horizontal class="px-4" showsHorizontalScrollIndicator="false">
+    <View class="flex-row gap-3">
+      <Pressable
+        :for="item in popular()"
+        :key="item.id"
+        class="gap-1.5 w-[148px]"
+        :disabled="popularLocked()"
+        :testID="'native-place-popular-' + item.id"
+        @click="emit('open', item)"
+      >
+        <Image :show="photo(item.photo)" :source="{ uri: photo(item.photo) }" class="h-[104px] w-[148px] rounded-[16px]" resizeMode="cover" />
+        <Text :text="item.name" :class="ui.titleStrong" numberOfLines="2" />
+        <Text :text="money(item.priceCents)" :class="ui.caption" />
+      </Pressable>
+    </View>
+  </ScrollView>
+</View>
+
+<View :show="searchable()" class="gap-3 mt-5 px-4">
+  <TextInput
+    :class="ui.input"
+    :placeholder="t('native.basket.search_menu')"
+    :accessibilityLabel="t('native.basket.search_menu')"
+    :autoCorrect="false"
+    autoCapitalize="none"
+    clearButtonMode="always"
+    returnKeyType="search"
+    :value="query()"
+    @input="emit('query', nativeInputText($event))"
+    testID="native-menu-search"
+  />
+  <ScrollView horizontal showsHorizontalScrollIndicator="false" testID="native-menu-diet-filters">
+    <View class="flex-row gap-2">
+      <Pressable :class="diet() === 'all' ? ui.chipActive : ui.chip" @click="pickDiet('all')">
+        <Text :class="diet() === 'all' ? ui.chipActiveText : ui.chipText" :text="t('studio.all')" />
+      </Pressable>
+      <Pressable :for="filter in dietFilters" :key="filter.id" :class="diet() === filter.id ? ui.chipActive : ui.chip" @click="pickDiet(filter.id)">
+        <Text :class="diet() === filter.id ? ui.chipActiveText : ui.chipText" :text="t(filter.label)" />
+      </Pressable>
+    </View>
+  </ScrollView>
+  <Text :if="(query().trim() || diet() !== 'all') && !sections().length" :text="t('native.basket.search_empty')" :class="ui.caption" />
+</View>
+
+<View :for="section in sections()" :key="section.name" class="mt-5">
+  <Text :text="section.name" :class="ui.header" />
+  <View :class="ui.group">
+    <View
+      :for="item in section.items"
+      :key="item.id"
+      class="flex-row gap-3 items-center px-4 py-3 border-b border-line"
+    >
+      <Image :show="photo(item.photo)" :source="{ uri: photo(item.photo) }" class="h-16 w-16 rounded-[12px]" resizeMode="cover" />
+      <View class="flex-1 gap-1">
+        <Text :text="item.name" :class="ui.titleStrong" />
+        <Text :show="item.description" :text="item.description" :class="ui.caption" />
+        <Text
+          :show="dietLine(item)"
+          :text="dietLine(item)"
+          :class="warns(item) ? 'font-semibold text-[12px] text-accent' : 'font-semibold text-[12px] text-link'"
+        />
+        <Text :text="money(item.priceCents)" class="font-semibold text-[15px] text-fg" />
+      </View>
+      <View :show="orderable()" class="flex-row gap-1.5 items-center">
+        <Text :show="qty(item.id) > 0" :text="String(qty(item.id))" class="px-1.5 font-semibold text-[15px] text-fg" />
+        <Pressable :class="ui.pillAccent" :disabled="locked()" accessibilityRole="button"
+          :accessibilityLabel="t(item.groups.length ? 'native.basket.options' : 'cart.add')"
+          :testID="'native-menu-item-action-' + item.id" @click="emit('open', item)">
+          <Text :class="ui.pillAccentText" :text="t(item.groups.length ? 'native.basket.options' : 'cart.add')" />
+        </Pressable>
+      </View>
+    </View>
+  </View>
+</View>

@@ -1,0 +1,174 @@
+<script client lang="ts">
+/**
+ * A place's reviews on its native screen: the rating summary and chart,
+ * searching and ordering them, each review with its photos, tags and the
+ * owner's response, voting one helpful, reporting one, and the next page.
+ *
+ * The screen owns the reviews and what is being reported
+ * (resources/lib/native-place-reviews.ts loads and sends them); this renders
+ * them and says what was tapped.
+ *
+ * Props: `copy` (the screen's translator), `reviews`, `stats`, `query`,
+ * `sort`, `sorts`, `page` (paging state), `voting` (a review id being voted,
+ * or null), `reporting` (the review whose report form is open, or null),
+ * `reason`, `details`, `reportBusy`, `reportResults` (review id to outcome).
+ * Emits `query` (its text), `sort`, `author` (a reviewer's handle), `vote` (a
+ * review), `report` (toggles a review's report form), `reason`, `details`
+ * (its text), `sendReport` (a review id), `more`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import type { NativeCraft } from '@stacksjs/stx/native'
+import type { ReviewSort, ReviewStats } from '../functions/place-details'
+import type { ReportOutcome, ReviewPageState } from '../lib/native-place-reviews'
+import { nativeImageUrl } from '../functions/native-api'
+import { nativeUi as ui } from '../functions/native-ui'
+import { ratingBars, REVIEW_FLAG_REASONS } from '../functions/place-details'
+import { ratingLine, reviewByline } from '../lib/native-place-reviews'
+import { nativeInputText } from '../lib/native-signal'
+
+const emit = defineEmits(['query', 'sort', 'author', 'vote', 'report', 'reason', 'details', 'sendReport', 'more'])
+const craft = (globalThis as typeof globalThis & { craft?: NativeCraft }).craft
+const copy = useReactiveProp<I18n | null>('copy', null)
+const reviews = useReactiveProp<any[]>('reviews', [])
+const stats = useReactiveProp<ReviewStats | null>('stats', null)
+const query = useReactiveProp<string>('query', '')
+const sort = useReactiveProp<ReviewSort>('sort', 'newest')
+const sorts = useReactiveProp<ReviewSort[]>('sorts', [])
+const page = useReactiveProp<ReviewPageState>('page', { page: 1, hasMore: false, loadingMore: false, failed: false })
+const voting = useReactiveProp<number | null>('voting', null)
+const reporting = useReactiveProp<number | null>('reporting', null)
+const reason = useReactiveProp<string>('reason', '')
+const details = useReactiveProp<string>('details', '')
+const reportBusy = useReactiveProp<boolean>('reportBusy', false)
+const reportResults = useReactiveProp<Record<number, ReportOutcome>>('reportResults', {})
+const chart = derived(() => ratingBars(stats()))
+const summary = derived(() => copy() ? ratingLine(copy()!, stats()) : '')
+const flagReasons = [...REVIEW_FLAG_REASONS]
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+
+function byline(review: { title?: string, authorName: string, verified?: boolean }): string {
+  return copy() ? reviewByline(copy()!, review) : ''
+}
+
+function photo(url: string | null | undefined): string {
+  return nativeImageUrl(craft, url)
+}
+</script>
+
+<Text :class="ui.sectionHeader" :text="t('business.reviews')" />
+<Text :show="!reviews().length && !query().trim()" :class="ui.subtitle" class="mx-4" :text="t('business.no_reviews')" />
+<View :show="stats()" class="gap-1.5 mb-4 px-4" testID="native-place-rating-chart">
+  <Text :text="summary()" :class="ui.subtitle" class="mb-1" />
+  <View :for="bar in chart()" :key="bar.star" class="flex-row gap-3 items-center" :accessibilityLabel="t('review.stars_of_five', { count: bar.star }) + ', ' + bar.count">
+    <Text :text="String(bar.star)" :class="ui.caption" class="w-3 text-right" />
+    <View class="overflow-hidden flex-1 h-1.5 bg-line rounded-full">
+      <View class="h-full bg-accent rounded-full" :style="{ width: bar.percent + '%' }" />
+    </View>
+    <Text :text="String(bar.count)" :class="ui.caption" class="w-6 text-right" />
+  </View>
+</View>
+<View :show="Number(stats()?.count ?? 0) > 3" class="gap-2.5 mb-3 px-4" testID="native-place-review-tools">
+  <TextInput
+    :class="ui.input"
+    :placeholder="t('reviews_tools.search_placeholder')"
+    :accessibilityLabel="t('reviews_tools.search_label')"
+    clearButtonMode="always"
+    returnKeyType="search"
+    :value="query()"
+    @input="emit('query', nativeInputText($event))"
+    testID="native-place-review-search"
+  />
+  <ScrollView horizontal showsHorizontalScrollIndicator="false">
+    <View class="flex-row gap-2" :accessibilityLabel="t('reviews_tools.sort_label')">
+      <Pressable
+        :for="option in sorts()"
+        :key="option"
+        :class="sort() === option ? ui.chipActive : ui.chip"
+        :accessibilityState="{ selected: sort() === option }"
+        :testID="'native-place-review-sort-' + option"
+        @click="emit('sort', option)"
+      >
+        <Text :class="sort() === option ? ui.chipActiveText : ui.chipText" :text="t('reviews_tools.sort_' + option)" />
+      </Pressable>
+    </View>
+  </ScrollView>
+  <Text :show="query().trim() && !reviews().length" :text="t('reviews_tools.no_match')" :class="ui.caption" />
+</View>
+<View :show="reviews().length" class="gap-3" testID="native-place-reviews">
+  <View :for="review in reviews()" :key="review.id" :class="ui.card" class="gap-1.5 border border-line">
+    <View class="flex-row items-center justify-between">
+      <Text :text="review.title || review.authorName" :class="ui.titleStrong" />
+      <Text :text="'★ ' + review.rating" :class="ui.ratingBadge" />
+    </View>
+    <Text :show="!review.authorHandle && byline(review)" :text="byline(review)" :class="ui.caption" />
+    <Pressable :show="review.authorHandle" class="flex-row items-center" :testID="'native-place-review-author-' + review.id" @click="emit('author', review.authorHandle || '')">
+      <Text :text="review.authorName" class="font-semibold text-[13px] text-link" />
+      <Text :text="review.verified ? ' · ' + t('native.basket.verified_order') : ''" :class="ui.caption" />
+    </Pressable>
+    <Text :show="review.held" :text="t('review.held')" :class="ui.caption" class="mt-1" :testID="'native-place-review-held-' + review.id" />
+    <Text :show="review.body" :text="review.body" :class="ui.body" class="mt-1" />
+    <ScrollView :show="review.photos && review.photos.length" horizontal class="mt-1.5" showsHorizontalScrollIndicator="false">
+      <View class="flex-row gap-2">
+        <Image :for="shot in review.photos || []" :key="shot.url" :source="{ uri: photo(shot.url) }" class="h-[88px] w-[88px] rounded-[14px]" resizeMode="cover" :accessibilityLabel="shot.alt" />
+      </View>
+    </ScrollView>
+    <View :show="review.tagLabels && review.tagLabels.length" class="flex-row flex-wrap gap-1.5 mt-1.5">
+      <Text :for="tag in review.tagLabels || []" :key="tag" :text="tag" :class="ui.badge" />
+    </View>
+    <Text :show="review.dishes" :text="t('review.dishes_label', { dishes: review.dishes || '' })" :class="ui.caption" class="mt-1" />
+    <View :show="review.ownerResponse" class="gap-1 mt-2 pl-3 border-l border-line" :testID="'native-place-review-response-' + review.id">
+      <Text :text="t('review.owner_response')" :class="ui.caption" class="font-semibold" />
+      <Text :text="review.ownerResponse || ''" :class="ui.body" />
+    </View>
+    <View class="flex-row flex-wrap gap-x-4 gap-y-1 items-center mt-1">
+      <Text :show="review.mine" :text="t('place.your_review')" :class="ui.caption" />
+      <Pressable
+        :show="!review.mine"
+        :disabled="voting() !== null"
+        :accessibilityState="{ selected: Boolean(review.votedByMe) }"
+        class="justify-center min-h-[44px]"
+        :testID="'native-place-review-helpful-' + review.id"
+        @click="emit('vote', review)"
+      >
+        <Text :text="t(review.votedByMe ? 'review.helpful_yours' : 'review.helpful')" :class="review.votedByMe ? 'font-semibold text-[13px] text-accent' : 'font-semibold text-[13px] text-link'" />
+      </Pressable>
+      <Text :show="Number(review.helpfulCount) > 0" :text="t('review.helpful_count', { count: Number(review.helpfulCount) })" :class="ui.caption" />
+      <Pressable
+        :show="!review.mine && !reportResults()[review.id]"
+        class="justify-center min-h-[44px]"
+        :accessibilityState="{ expanded: reporting() === review.id }"
+        :testID="'native-place-review-report-' + review.id"
+        @click="emit('report', review.id)"
+      >
+        <Text :text="t('review_flag.report')" :class="ui.caption" />
+      </Pressable>
+    </View>
+    <Text :show="reportResults()[review.id] === 'sent'" :text="t('review_flag.sent')" :class="ui.caption" />
+    <Text :show="reportResults()[review.id] === 'duplicate'" :text="t('review_flag.already_reported')" :class="ui.caption" />
+    <View :show="reporting() === review.id" class="gap-2 mt-1" :testID="'native-place-review-report-form-' + review.id">
+      <Text :text="t('review_flag.reason')" :class="ui.caption" class="font-semibold" />
+      <View class="flex-row flex-wrap gap-2">
+        <Pressable
+          :for="flag in flagReasons"
+          :key="flag"
+          :class="reason() === flag ? ui.chipActive : ui.chip"
+          :accessibilityState="{ selected: reason() === flag }"
+          :testID="'native-place-review-report-reason-' + flag"
+          @click="emit('reason', flag)"
+        >
+          <Text :class="reason() === flag ? ui.chipActiveText : ui.chipText" :text="t('review_flag.' + flag)" />
+        </Pressable>
+      </View>
+      <TextInput :class="ui.textarea" multiline="true" maxLength="600" :placeholder="t('review_flag.details')" :value="details()" @input="emit('details', nativeInputText($event))" />
+      <Text :show="reportResults()[review.id] === 'failed'" :text="t('common.error')" :class="ui.danger" />
+      <Button :class="ui.action" :disabled="reportBusy() || !reason()" :title="t('review_flag.submit')" :testID="'native-place-review-report-submit-' + review.id" @click="emit('sendReport', review.id)" />
+    </View>
+  </View>
+</View>
+<Pressable :show="page().hasMore" :disabled="page().loadingMore" :class="ui.secondary" class="mt-3 mx-4" testID="native-place-reviews-more" @click="emit('more')">
+  <Text :text="t(page().loadingMore ? 'common.loading' : 'reviews_tools.show_more')" :class="ui.secondaryText" />
+</Pressable>
+<Text :show="page().failed" :text="t('reviews_tools.more_failed')" :class="ui.danger" class="mt-2 mx-4" accessibilityLiveRegion="polite" />

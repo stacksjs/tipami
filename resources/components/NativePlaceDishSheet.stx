@@ -1,0 +1,271 @@
+<script client lang="ts">
+/**
+ * One dish on the native place screen, in a sheet over the menu: its photo,
+ * price and allergens, the most ordered ways to have it, its choices, a note
+ * for the kitchen, how many, and sides, desserts and more to add with it. The
+ * pinned footer says what the dish comes to and adds it to the basket.
+ *
+ * The screen owns the dish being chosen and everything picked for it; this
+ * renders them and says what was tapped.
+ *
+ * Props: `copy` (the screen's translator), `dish` (null when closed),
+ * `choices` (group id to option ids), `quantity`, `note`, `noteOpen`,
+ * `crossSell` ({ sides, desserts, moreToExplore }), `quantities` (dish id to
+ * count in the basket), `currency`, `totalCents`, `incomplete` (a required
+ * choice is missing), `saving`, `error` (a locale key, or '').
+ * Emits `close`, `share`, `preset` (a popular preset), `choose`
+ * ({ group, optionId }), `openNote`, `note` (its text), `quantity` (the new
+ * count), `more` and `less` (a dish to add or take one of), `add`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import type { NativeCraft } from '@stacksjs/stx/native'
+import type { MenuGroup, MenuItem } from '../../app/Actions/Order/menu'
+import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
+import { modifierGroupProgress } from '../../app/Shared/commerce-extensions'
+import { nativeImageUrl, nativeMoney } from '../functions/native-api'
+import { nativeUi as ui } from '../functions/native-ui'
+import { nativeInputText } from '../lib/native-signal'
+
+const emit = defineEmits(['close', 'share', 'preset', 'choose', 'openNote', 'note', 'quantity', 'more', 'less', 'add'])
+const craft = (globalThis as typeof globalThis & { craft?: NativeCraft }).craft
+const copy = useReactiveProp<I18n | null>('copy', null)
+const dish = useReactiveProp<MenuItem | null>('dish', null)
+const choices = useReactiveProp<Record<number, number[]>>('choices', {})
+const quantity = useReactiveProp<number>('quantity', 1)
+const note = useReactiveProp<string>('note', '')
+const noteOpen = useReactiveProp<boolean>('noteOpen', false)
+const crossSell = useReactiveProp<{ sides: MenuItem[], desserts: MenuItem[], moreToExplore: MenuItem[] }>('crossSell', { sides: [], desserts: [], moreToExplore: [] })
+const quantities = useReactiveProp<Record<number, number>>('quantities', {})
+const currency = useReactiveProp<string>('currency', '$')
+const totalCents = useReactiveProp<number>('totalCents', 0)
+const incomplete = useReactiveProp<boolean>('incomplete', false)
+const saving = useReactiveProp<boolean>('saving', false)
+const error = useReactiveProp<string>('error', '')
+const open = derived(() => Boolean(dish()))
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+
+function money(cents: number): string {
+  return nativeMoney(cents, currency(), copy()?.locale)
+}
+
+function photo(url: string | null | undefined): string {
+  return nativeImageUrl(craft, url)
+}
+
+function qty(id: number): number {
+  return quantities()[id] ?? 0
+}
+
+function chosen(group: MenuGroup, optionId: number): boolean {
+  return Boolean(choices()[group.id]?.includes(optionId))
+}
+
+/** "Choose up to 3 · 1/3", or whether a single choice is required. */
+function groupHint(group: MenuGroup): string {
+  if (group.max <= 1)
+    return t(group.min ? 'native.basket.required' : 'native.basket.optional')
+  const picked = modifierGroupProgress(group, choices()[group.id]).selectedCount
+  return t('dish_drawer.choose_up_to') + ' ' + group.max + (picked > 0 ? ' · ' + picked + '/' + group.max : '')
+}
+
+function groupDone(group: MenuGroup): boolean {
+  return modifierGroupProgress(group, choices()[group.id]).satisfied
+}
+
+function choose(group: MenuGroup, optionId: number) {
+  emit('choose', { group, optionId })
+}
+
+function setQuantity(next: number) {
+  emit('quantity', Math.max(1, Math.min(MAX_LINE_QUANTITY, next)))
+}
+</script>
+
+<NativeSheet :show="open()" testID="native-dish-sheet">
+  <View :class="ui.card" class="gap-3.5 mt-4 border border-line">
+    <View class="flex-row items-center justify-between">
+      <Pressable class="items-center justify-center h-9 w-9 bg-surface-raised rounded-full" :accessibilityLabel="t('common.cancel')" @click="emit('close')">
+        <Icon symbol="xmark" class="h-4 w-4 text-fg" />
+      </Pressable>
+      <Text :text="dish()?.name" :class="ui.titleStrong" class="flex-1 mx-2 text-center" numberOfLines="1" />
+      <Pressable class="items-center justify-center h-9 w-9 bg-surface-raised rounded-full" :accessibilityLabel="t('native.basket.share')" @click="emit('share')">
+        <Icon symbol="square.and.arrow.up" class="h-4 w-4 text-fg" />
+      </Pressable>
+    </View>
+
+    <Image :show="photo(dish()?.photo)" :source="{ uri: photo(dish()?.photo) }" class="h-48 w-full rounded-[16px]" resizeMode="cover" />
+
+    <View class="gap-1">
+      <Text :text="dish()?.name" class="font-semibold text-[22px] text-fg" />
+      <Text :text="dish() ? money(dish()?.priceCents || 0) : ''" class="font-semibold text-[16px] text-fg" />
+      <Text :show="dish()?.description" :text="dish()?.description || ''" :class="ui.body" />
+      <Text :show="dish()?.allergens.length" :text="t('native.basket.contains', { allergens: (dish()?.allergens ?? []).join(', ') })" :class="ui.caption" />
+    </View>
+
+    {{-- Calm Menu Photo Cashback Reward Card --}}
+    <View :show="Number(dish()?.photoRewardCents || 0) > 0" class="flex-row gap-3 items-center p-3 bg-surface-sunken border border-line rounded-control" testID="native-dish-photo-reward">
+      <Icon symbol="camera.fill" class="h-4 w-4 text-accent" />
+      <Text :text="t('dish_drawer.photo_reward_prefix') + ' ' + money(Number(dish()?.photoRewardCents || 300)) + ' ' + t('dish_drawer.photo_reward_body')" class="flex-1 text-[13px] text-fg-muted" />
+    </View>
+
+    {{-- Screenshot 8: Most popular presets horizontal carousel --}}
+    <View :show="Boolean(dish()?.popularPresets?.length)" class="gap-2" testID="native-dish-presets">
+      <Text :text="t('dish_drawer.most_popular')" :class="ui.titleStrong" />
+      <ScrollView horizontal showsHorizontalScrollIndicator="false">
+        <View class="flex-row gap-2.5">
+          <Pressable
+            :for="preset in dish()?.popularPresets ?? []"
+            :key="preset.rank"
+            class="gap-0.5 p-3 w-[220px] bg-page border border-line rounded-control"
+            @click="emit('preset', preset)"
+          >
+            <Text :text="'#' + preset.rank + ' ' + t('dish_drawer.ordered_label') + ' (' + preset.countLabel + ')'" :class="ui.titleStrong" />
+            <Text :text="preset.summary" :class="ui.caption" numberOfLines="1" />
+          </Pressable>
+        </View>
+      </ScrollView>
+    </View>
+
+    {{-- Screenshots 8, 9, 10: Modifier Groups --}}
+    <View :for="modifierGroup in dish()?.groups ?? []" :key="modifierGroup.id" class="gap-2 pt-3 border-line border-t">
+      <View class="flex-row items-center justify-between">
+        <View class="flex-1">
+          <Text :text="modifierGroup.name" :class="ui.titleStrong" />
+          <Text :text="groupHint(modifierGroup)" :class="ui.caption" />
+        </View>
+        <Text :show="modifierGroup.min > 0 && groupDone(modifierGroup)" :text="'✓ ' + t('common.done')" class="px-2.5 py-0.5 font-semibold text-[12px] text-success bg-surface-raised rounded-full" />
+        <Text :show="modifierGroup.min > 0 && !groupDone(modifierGroup)" :text="t('checkout.group_required')" :class="ui.badge" />
+      </View>
+
+      <View :show="modifierGroup.layout === 'visual-grid'" class="flex-row flex-wrap gap-2">
+        <Pressable
+          :for="option in modifierGroup.options"
+          :key="option.id"
+          class="gap-1 items-center p-2.5 w-[31%] border rounded-control"
+          :class="chosen(modifierGroup, option.id) ? 'bg-surface-raised border-inverse' : 'bg-panel border-line'"
+          @click="choose(modifierGroup, option.id)"
+        >
+          <Image :show="photo(option.photo)" :source="{ uri: photo(option.photo) }" class="h-12 w-12 rounded-[10px]" resizeMode="cover" />
+          <Text :text="option.name" class="font-medium text-[12px] text-center text-fg" numberOfLines="2" />
+          <Text :show="option.priceDeltaCents" :text="'+' + money(option.priceDeltaCents)" :class="ui.caption" />
+        </Pressable>
+      </View>
+
+      <View :show="modifierGroup.layout !== 'visual-grid'" class="gap-2">
+        <Pressable
+          :for="option in modifierGroup.options"
+          :key="option.id"
+          :class="chosen(modifierGroup, option.id) ? ui.chipActive : ui.chip"
+          @click="choose(modifierGroup, option.id)"
+        >
+          <Text :class="chosen(modifierGroup, option.id) ? ui.chipActiveText : ui.chipText" :text="option.name + (option.priceDeltaCents ? ' · +' + money(option.priceDeltaCents) : '') + (chosen(modifierGroup, option.id) ? ' · ' + t('native.basket.selected') : '')" />
+        </Pressable>
+      </View>
+    </View>
+
+    {{-- Screenshot 10: Allergy policy + Kitchen note + Quantity stepper --}}
+    <View class="gap-1 pt-3 border-line border-t">
+      <Text :text="t('dish_drawer.allergy_requests')" :class="ui.titleStrong" />
+      <Text :text="dish()?.allergyPolicy?.notice || t('dish_drawer.allergy_default_notice')" :class="ui.caption" />
+    </View>
+
+    <Pressable :show="!noteOpen() && !note()" :class="ui.chip" class="self-start" @click="emit('openNote')">
+      <Text :class="ui.chipText" :text="'+ ' + t('cart.note_label')" />
+    </Pressable>
+    <TextInput :show="noteOpen() || Boolean(note())" :class="ui.input" :placeholder="t('native.basket.item_note')" :value="note()" @input="emit('note', nativeInputText($event))" />
+
+    <View class="flex-row gap-3 items-center self-start px-2 py-1 bg-surface-sunken rounded-full">
+      <Pressable class="items-center justify-center h-9 w-9 rounded-full" @click="setQuantity(quantity() - 1)">
+        <Icon symbol="minus" class="h-4 w-4 text-fg" />
+      </Pressable>
+      <Text :text="String(quantity())" class="min-w-6 font-semibold text-[16px] text-center text-fg" />
+      <Pressable class="items-center justify-center h-9 w-9 rounded-full" @click="setQuantity(quantity() + 1)">
+        <Icon symbol="plus" class="h-4 w-4 text-fg" />
+      </Pressable>
+    </View>
+
+    {{-- Screenshots 10 & 11: Add sides, Add desserts, More to explore --}}
+    <View :show="crossSell().sides.length > 0" class="gap-2 pt-3 border-line border-t" testID="native-dish-sides">
+      <Text :text="t('dish_drawer.add_sides')" :class="ui.titleStrong" />
+      <View :for="side in crossSell().sides" :key="'nside-' + side.id" class="flex-row gap-3 items-center py-1.5">
+        <Image :show="photo(side.photo)" :source="{ uri: photo(side.photo) }" class="h-12 w-12 rounded-[10px]" resizeMode="cover" />
+        <View class="flex-1">
+          <Text :text="side.name" :class="ui.titleStrong" numberOfLines="1" />
+          <Text :text="money(side.priceCents)" :class="ui.caption" />
+        </View>
+        <View :show="qty(side.id) > 0" class="flex-row gap-1.5 items-center px-2 py-1 bg-surface-sunken rounded-full">
+          <Pressable class="items-center justify-center h-7 w-7" @click="emit('less', side)">
+            <Text text="-" class="font-bold text-[15px] text-fg" />
+          </Pressable>
+          <Text :text="String(qty(side.id))" class="min-w-4 font-bold text-[13px] text-center text-fg" />
+          <Pressable class="items-center justify-center h-7 w-7" @click="emit('more', side)">
+            <Text text="+" class="font-bold text-[15px] text-fg" />
+          </Pressable>
+        </View>
+        <Pressable :show="qty(side.id) === 0" :class="ui.pill" @click="emit('more', side)">
+          <Text :class="ui.pillText" text="+" />
+        </Pressable>
+      </View>
+    </View>
+
+    <View :show="crossSell().desserts.length > 0" class="gap-2 pt-3 border-line border-t" testID="native-dish-desserts">
+      <Text :text="t('dish_drawer.add_desserts')" :class="ui.titleStrong" />
+      <View :for="dessert in crossSell().desserts" :key="'ndessert-' + dessert.id" class="flex-row gap-3 items-center py-1.5">
+        <Image :show="photo(dessert.photo)" :source="{ uri: photo(dessert.photo) }" class="h-12 w-12 rounded-[10px]" resizeMode="cover" />
+        <View class="flex-1">
+          <Text :text="dessert.name" :class="ui.titleStrong" numberOfLines="1" />
+          <Text :text="money(dessert.priceCents)" :class="ui.caption" />
+        </View>
+        <View :show="qty(dessert.id) > 0" class="flex-row gap-1.5 items-center px-2 py-1 bg-surface-sunken rounded-full">
+          <Pressable class="items-center justify-center h-7 w-7" @click="emit('less', dessert)">
+            <Text text="-" class="font-bold text-[15px] text-fg" />
+          </Pressable>
+          <Text :text="String(qty(dessert.id))" class="min-w-4 font-bold text-[13px] text-center text-fg" />
+          <Pressable class="items-center justify-center h-7 w-7" @click="emit('more', dessert)">
+            <Text text="+" class="font-bold text-[15px] text-fg" />
+          </Pressable>
+        </View>
+        <Pressable :show="qty(dessert.id) === 0" :class="ui.pill" @click="emit('more', dessert)">
+          <Text :class="ui.pillText" text="+" />
+        </Pressable>
+      </View>
+    </View>
+
+    <View :show="crossSell().moreToExplore.length > 0" class="gap-2 pt-3 border-line border-t" testID="native-dish-explore">
+      <Text :text="t('dine_out.tab_more')" :class="ui.titleStrong" />
+      <ScrollView horizontal showsHorizontalScrollIndicator="false">
+        <View class="flex-row gap-2.5">
+          <Pressable
+            :for="extra in crossSell().moreToExplore"
+            :key="'nextra-' + extra.id"
+            class="gap-1 w-[124px]"
+            @click="emit('more', extra)"
+          >
+            <Image :show="photo(extra.photo)" :source="{ uri: photo(extra.photo) }" class="h-[96px] w-[124px] rounded-[12px]" resizeMode="cover" />
+            <Text :text="extra.name" class="font-semibold text-[13px] text-fg" numberOfLines="2" />
+            <Text :text="money(extra.priceCents)" :class="ui.caption" />
+          </Pressable>
+        </View>
+      </ScrollView>
+    </View>
+
+  </View>
+</NativeSheet>
+
+<NativeSheetFooter :open="open()" testID="native-dish-actions">
+  <Text :show="error()" :text="error() && t(error())" :class="ui.danger" accessibilityLiveRegion="polite" />
+  <View class="flex-row gap-2 items-center justify-between">
+    <Text :text="t('dish_drawer.add_qty_prefix') + ' ' + quantity() + ' ' + t('dish_drawer.to_cart_suffix')" :class="ui.titleStrong" class="flex-1" />
+    <Text :text="money(totalCents())" class="font-semibold text-[16px] text-fg" testID="native-dish-total" />
+  </View>
+  <Button
+    :class="ui.action"
+    :disabled="saving() || incomplete()"
+    :title="t('native.basket.add')"
+    testID="native-dish-add-cta"
+    @click="emit('add')"
+  />
+</NativeSheetFooter>

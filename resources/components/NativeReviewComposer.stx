@@ -1,0 +1,67 @@
+<script client lang="ts">
+/**
+ * Where a reader reviews a place on its native screen: a note that they have
+ * already, a prompt to rate the order they had there, or the form itself
+ * (stars, their name when signed out, a title, the review and the dishes).
+ *
+ * Props: `copy` (the screen's translator), `state` (closed, reviewed,
+ * rate_order or compose), `signedIn`, `rating`, `name`, `title`, `body`,
+ * `dishes`, `error`, `posting`.
+ * Emits `rateOrder`, `rating` (stars), `field` ({ name, value }), `post`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import type { ReviewComposerState } from '../functions/place-details'
+import { nativeUi as ui } from '../functions/native-ui'
+import { nativeInputText } from '../lib/native-signal'
+
+const emit = defineEmits(['rateOrder', 'rating', 'field', 'post'])
+const copy = useReactiveProp<I18n | null>('copy', null)
+const state = useReactiveProp<ReviewComposerState>('state', 'closed')
+const signedIn = useReactiveProp<boolean>('signedIn', false)
+const rating = useReactiveProp<number>('rating', 0)
+const name = useReactiveProp<string>('name', '')
+const title = useReactiveProp<string>('title', '')
+const body = useReactiveProp<string>('body', '')
+const dishes = useReactiveProp<string>('dishes', '')
+const error = useReactiveProp<string>('error', '')
+const posting = useReactiveProp<boolean>('posting', false)
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+
+function field(fieldName: string, event: unknown) {
+  emit('field', { name: fieldName, value: nativeInputText(event) })
+}
+</script>
+
+<Text :show="state() === 'reviewed'" :text="t('place.reviewed_once')" :class="ui.caption" class="mt-4 mx-4" />
+<View :show="state() === 'rate_order'" :class="ui.card" class="gap-2 mt-4 border border-line" testID="native-place-rate-order">
+  <Text :text="t('rating.rate_order')" :class="ui.titleStrong" />
+  <Text :text="t('rating.place_prompt')" :class="ui.caption" />
+  <Button :class="ui.action" :title="t('rating.rate_order')" @click="emit('rateOrder')" />
+</View>
+<View :show="state() === 'compose'" :class="ui.card" class="gap-2.5 mt-4 border border-line" testID="native-place-review-composer">
+  <Text :text="t('review.write')" class="font-semibold text-[18px] text-fg" />
+  <Text :text="t('place.review_prompt')" :class="ui.caption" />
+  <Text :text="t('review.rating')" :class="ui.caption" class="mt-1 font-semibold" />
+  <View class="flex-row gap-1" :accessibilityLabel="t('review.rating')">
+    <Pressable
+      :for="star in [1, 2, 3, 4, 5]"
+      :key="star"
+      class="items-center justify-center h-11 w-11"
+      :accessibilityLabel="t('review.stars_of_five', { count: star })"
+      :accessibilityState="{ selected: star <= rating() }"
+      :testID="'native-place-review-star-' + star"
+      @click="emit('rating', star)"
+    >
+      <Text text="★" :class="star <= rating() ? 'text-[26px] text-accent' : 'text-[26px] text-line'" />
+    </Pressable>
+  </View>
+  <TextInput :show="!signedIn()" :class="ui.input" maxLength="60" :placeholder="t('place.form_name')" :value="name()" @input="field('name', $event)" testID="native-place-review-name" />
+  <TextInput :class="ui.input" maxLength="120" :placeholder="t('review.title_placeholder')" :value="title()" @input="field('title', $event)" testID="native-place-review-title" />
+  <TextInput :class="ui.textarea" multiline="true" maxLength="4000" :placeholder="t('review.body_placeholder')" :value="body()" @input="field('body', $event)" testID="native-place-review-body" />
+  <TextInput :class="ui.input" maxLength="200" :placeholder="t('review.dishes_placeholder')" :value="dishes()" @input="field('dishes', $event)" testID="native-place-review-dishes" />
+  <Text :show="error()" :text="error()" :class="ui.danger" />
+  <Button :class="ui.action" :disabled="posting() || rating() < 1" :title="t('place.review_post')" testID="native-place-review-post" @click="emit('post')" />
+</View>

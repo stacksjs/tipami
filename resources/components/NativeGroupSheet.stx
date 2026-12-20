@@ -1,0 +1,43 @@
+<script client lang="ts">
+/**
+ * The sheet that names somebody in a group order: the host starting one, or a
+ * guest joining the one a link opened (whose host it names).
+ *
+ * Props: `copy` (the screen's translator), `mode` ('' when closed, 'start' or
+ * 'join'), `hostName` (the inviting host, joining only; '' when the group is
+ * not known yet), `inviting` (there is a group to join), `name`, `error`,
+ * `busy`.
+ * Emits `name` (its text), `submit`, `close`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import { nativeUi as ui } from '../functions/native-ui'
+import { nativeInputText } from '../lib/native-signal'
+
+const emit = defineEmits(['name', 'submit', 'close'])
+const copy = useReactiveProp<I18n | null>('copy', null)
+const mode = useReactiveProp<'' | 'start' | 'join'>('mode', '')
+const hostName = useReactiveProp<string>('hostName', '')
+const inviting = useReactiveProp<boolean>('inviting', false)
+const name = useReactiveProp<string>('name', '')
+const error = useReactiveProp<string>('error', '')
+const busy = useReactiveProp<boolean>('busy', false)
+const open = derived(() => Boolean(mode()))
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+</script>
+
+<NativeSheet :show="open()" keyboard="drag" testID="native-group-sheet">
+  <View :class="ui.card" class="gap-3 mt-5 border border-line">
+    <Text :text="mode() === 'join' ? t('group_order.join_title') : t('group_order.start_title')" :class="ui.titleStrong" />
+    <Text :show="mode() === 'join' && inviting()" :text="t('group_order.banner_guest', { name: hostName() })" :class="ui.body" />
+    <Text :text="mode() === 'join' ? t('group_order.join_body') : t('group_order.start_body')" :class="ui.caption" />
+    <TextInput :class="ui.input" maxLength="40" autoCapitalize="words" :placeholder="t('group_order.name_label')" :accessibilityLabel="t('group_order.name_label')" returnKeyType="done" :value="name()" @input="emit('name', nativeInputText($event))" testID="native-group-name" />
+    <Text :show="error()" :text="error()" :class="ui.danger" accessibilityLiveRegion="polite" testID="native-group-sheet-error" />
+    <Button :class="ui.action" :disabled="busy()" :title="mode() === 'join' ? t('group_order.join_cta') : t('group_order.start_cta')" testID="native-group-submit" @click="emit('submit')" />
+    <Pressable :class="ui.secondary" testID="native-group-close" @click="emit('close')">
+      <Text :class="ui.secondaryText" :text="t('common.cancel')" />
+    </Pressable>
+  </View>
+</NativeSheet>

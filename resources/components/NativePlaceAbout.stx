@@ -1,0 +1,91 @@
+<script client lang="ts">
+/**
+ * What a dine-in place is like, on its native screen: its phone, price range,
+ * payment options, cuisine, dress code, dining style and parking, then where
+ * to get help and more places to eat in.
+ *
+ * Props: `copy` (the screen's translator), `profile` (the place's dining
+ * profile), `phone`.
+ * Emits `help`, `more`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import type { BusinessDiningProfile } from '../../app/Actions/Dine/reservations'
+import { nativeUi as ui } from '../functions/native-ui'
+
+const emit = defineEmits(['help', 'more'])
+const copy = useReactiveProp<I18n | null>('copy', null)
+const profile = useReactiveProp<BusinessDiningProfile | null>('profile', null)
+const phone = useReactiveProp<string>('phone', '')
+const dining = derived(() => profile()?.dining)
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+</script>
+
+<View :show="profile()" class="mt-5" testID="native-place-about">
+  <Text :class="ui.sectionHeader" :text="t('dine_out.tab_about')" />
+  <View :class="ui.group">
+    <View :show="phone()" :class="ui.row" class="border-b border-line">
+      <Icon symbol="phone.fill" class="h-4 w-4 text-fg-muted" />
+      <View class="flex-1">
+        <Text :text="t('dine_out.phone')" :class="ui.titleStrong" />
+        <Text :text="phone()" :class="ui.caption" />
+      </View>
+    </View>
+    <View :class="ui.row" class="border-b border-line">
+      <Icon symbol="banknote" class="h-4 w-4 text-fg-muted" />
+      <View class="flex-1">
+        <Text :text="t('dine_out.price_range')" :class="ui.titleStrong" />
+        <Text :text="dining()?.priceRange || ''" :class="ui.caption" />
+      </View>
+    </View>
+    <View :class="ui.row" class="border-b border-line">
+      <Icon symbol="creditcard" class="h-4 w-4 text-fg-muted" />
+      <View class="flex-1">
+        <Text :text="t('dine_out.payment_options')" :class="ui.titleStrong" />
+        <Text :text="(dining()?.paymentOptions || []).join(', ')" :class="ui.caption" numberOfLines="1" />
+      </View>
+    </View>
+    <View :class="ui.row" class="border-b border-line">
+      <Icon symbol="fork.knife" class="h-4 w-4 text-fg-muted" />
+      <View class="flex-1">
+        <Text :text="t('discover.cuisine')" :class="ui.titleStrong" />
+        <Text :text="dining()?.cuisine || ''" :class="ui.caption" />
+      </View>
+    </View>
+    <View :class="ui.row" class="border-b border-line">
+      <Icon symbol="tshirt" class="h-4 w-4 text-fg-muted" />
+      <View class="flex-1">
+        <Text :text="t('dine_out.dress_code')" :class="ui.titleStrong" />
+        <Text :text="dining()?.dressCode || ''" :class="ui.caption" />
+      </View>
+    </View>
+    <View :class="ui.row" class="border-b border-line">
+      <Icon symbol="bell.fill" class="h-4 w-4 text-fg-muted" />
+      <View class="flex-1">
+        <Text :text="t('dine_out.dining_style')" :class="ui.titleStrong" />
+        <Text :text="dining()?.diningStyle || ''" :class="ui.caption" />
+      </View>
+    </View>
+    <View :class="ui.row">
+      <Icon symbol="parkingsign.circle" class="h-4 w-4 text-fg-muted" />
+      <View class="flex-1">
+        <Text :text="t('dine_out.parking')" :class="ui.titleStrong" />
+        <Text :text="dining()?.parking || ''" :class="ui.caption" />
+      </View>
+    </View>
+  </View>
+
+  <Text :class="ui.sectionHeader" :text="t('dine_out.tab_support')" />
+  <Pressable :class="ui.row" class="mx-4 bg-panel border border-line rounded-panel" @click="emit('help')">
+    <Icon symbol="lifepreserver" class="h-5 w-5 text-fg-muted" />
+    <Text :text="t('dine_out.help')" :class="ui.titleStrong" class="flex-1" />
+    <Icon symbol="chevron.right" :class="ui.chevron" />
+  </Pressable>
+
+  <Text :class="ui.sectionHeader" :text="t('dine_out.tab_more')" />
+  <Pressable :class="ui.secondary" class="mx-4" @click="emit('more')">
+    <Text :class="ui.secondaryText" :text="t('dine_out.see_all_dine_out')" />
+  </Pressable>
+</View>

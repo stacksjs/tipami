@@ -1,0 +1,94 @@
+<script client lang="ts">
+/**
+ * The basket on the native place screen: each line with one more or one less,
+ * the subtotal, and in a group order what everybody else has put in (which the
+ * host may take out again) and what the group comes to.
+ *
+ * Props: `copy` (the screen's translator), `lines`, `subtotalCents`,
+ * `currency`, `pending` (an order from this basket is on its way, so it cannot
+ * change), `saving`, `closed` (the group no longer takes changes from me),
+ * `joined` (I am in a group), `others` (the other members with lines),
+ * `hostControls` (I started the group and may take lines out), `updating`,
+ * `groupSubtotalCents`.
+ * Emits `less` and `more` (a line's key), `removeLine` (a group line's id).
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import type { GroupMemberView } from '../../app/Actions/Order/group'
+import type { NativeBasketLine } from '../lib/native-checkout'
+import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
+import { nativeMoney } from '../functions/native-api'
+import { nativeUi as ui } from '../functions/native-ui'
+import { groupLineCents } from '../lib/native-group-order'
+
+const emit = defineEmits(['less', 'more', 'removeLine'])
+const copy = useReactiveProp<I18n | null>('copy', null)
+const lines = useReactiveProp<NativeBasketLine[]>('lines', [])
+const subtotalCents = useReactiveProp<number>('subtotalCents', 0)
+const currency = useReactiveProp<string>('currency', '$')
+const pending = useReactiveProp<boolean>('pending', false)
+const saving = useReactiveProp<boolean>('saving', false)
+const closed = useReactiveProp<boolean>('closed', false)
+const joined = useReactiveProp<boolean>('joined', false)
+const others = useReactiveProp<GroupMemberView[]>('others', [])
+const hostControls = useReactiveProp<boolean>('hostControls', false)
+const updating = useReactiveProp<boolean>('updating', false)
+const groupSubtotalCents = useReactiveProp<number>('groupSubtotalCents', 0)
+const count = derived(() => lines().reduce((sum, line) => sum + line.quantity, 0))
+const maxLineQuantity = MAX_LINE_QUANTITY
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+
+function money(cents: number): string {
+  return nativeMoney(cents, currency(), copy()?.locale)
+}
+</script>
+
+<View :show="count() > 0 || pending() || joined()" :class="ui.card" class="gap-3 mt-5 border border-line">
+  <Text class="font-semibold text-[18px] text-fg" :text="t('native.basket.title')" />
+  <Text :show="joined() && !count()" :text="t('native.group.nothing_yours')" :class="ui.caption" />
+  <View :for="line in lines()" :key="line.key" class="flex-row gap-2 items-center justify-between">
+    <View class="flex-1 gap-1">
+      <Text :text="line.quantity + ' × ' + line.name" :class="ui.body" />
+      <Text :show="line.labels.length" :text="line.labels.join(', ')" :class="ui.caption" />
+    </View>
+    <Text :text="money(line.unitCents * line.quantity)" :class="ui.titleStrong" />
+    <View :show="!pending()" class="flex-row gap-1 items-center px-1 py-1 bg-surface-sunken rounded-full">
+      <Pressable :disabled="saving() || closed()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="t(line.quantity > 1 ? 'cart.remove_one' : 'checkout.remove') + ' ' + line.name" :testID="'native-basket-less-' + line.productId" @click="emit('less', line.key)">
+        <Icon :symbol="line.quantity > 1 ? 'minus' : 'trash'" class="text-[16px] text-fg" />
+      </Pressable>
+      <Text :text="String(line.quantity)" class="min-w-5 font-semibold text-[15px] text-center text-fg" :testID="'native-basket-qty-' + line.productId" />
+      <Pressable :disabled="saving() || closed() || line.quantity >= maxLineQuantity" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="t('cart.add_one') + ' ' + line.name" :testID="'native-basket-more-' + line.productId" @click="emit('more', line.key)">
+        <Icon symbol="plus" class="text-[16px] text-fg" />
+      </Pressable>
+    </View>
+  </View>
+  <View class="flex-row items-center justify-between pt-2 border-line border-t">
+    <Text class="font-semibold text-[16px] text-fg" :text="t('order.subtotal')" />
+    <Text :text="money(subtotalCents())" class="font-semibold text-[16px] text-fg" testID="native-basket-subtotal" />
+  </View>
+  <View :show="joined()" class="gap-2 pt-2 border-line border-t" testID="native-group-members">
+    <Text :text="t('group_order.everyone')" :class="ui.titleStrong" />
+    <Text :show="!others().length" :text="t('group_order.nobody_yet')" :class="ui.caption" />
+    <View :for="member in others()" :key="member.name" class="gap-1">
+      <View class="flex-row gap-2 items-center justify-between">
+        <Text :text="member.name + (member.host ? ' · ' + t('group_order.host_label') : '')" class="font-semibold text-[15px] text-fg" />
+        <Text :text="money(groupLineCents(member))" :class="ui.caption" />
+      </View>
+      <View :for="line in member.lines" :key="line.id" class="flex-row gap-2 items-center">
+        <View class="flex-1">
+          <Text :text="line.quantity + ' × ' + line.name" :class="ui.body" :testID="'native-group-line-' + line.id" />
+          <Text :show="line.labels.length" :text="line.labels.join(', ')" :class="ui.caption" />
+        </View>
+        <Pressable :show="hostControls()" :disabled="updating()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="t('group_order.remove_line') + ' ' + line.name" :testID="'native-group-remove-' + line.id" @click="emit('removeLine', line.id)">
+          <Icon symbol="trash" class="text-[16px] text-fg" />
+        </Pressable>
+      </View>
+    </View>
+    <View :show="hostControls()" class="flex-row items-center justify-between">
+      <Text :text="t('group_order.everyone_subtotal')" class="font-semibold text-[16px] text-fg" />
+      <Text :text="money(groupSubtotalCents())" class="font-semibold text-[16px] text-fg" testID="native-group-subtotal" />
+    </View>
+  </View>
+</View>

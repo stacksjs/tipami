@@ -1,0 +1,71 @@
+<script client lang="ts">
+/**
+ * The add-ons the native place screen offers once, on the way to checkout:
+ * a sheet of dishes to add with one tap, and a pinned action that goes on to
+ * checkout ("Continue" once something was added, "No thanks" otherwise).
+ *
+ * Props: `copy` (the screen's translator), `open`, `items`, `quantities`
+ * (dish id to count in the basket), `currency`, `taken` (one of them was
+ * added), `saving`, `error` (a locale key, or '').
+ * Emits `back`, `add` (a dish), `continue`.
+ */
+import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
+import type { NativeCraft } from '@stacksjs/stx/native'
+import type { MenuItem } from '../../app/Actions/Order/menu'
+import { nativeImageUrl, nativeMoney } from '../functions/native-api'
+import { nativeUi as ui } from '../functions/native-ui'
+
+const emit = defineEmits(['back', 'add', 'continue'])
+const craft = (globalThis as typeof globalThis & { craft?: NativeCraft }).craft
+const copy = useReactiveProp<I18n | null>('copy', null)
+const open = useReactiveProp<boolean>('open', false)
+const items = useReactiveProp<MenuItem[]>('items', [])
+const quantities = useReactiveProp<Record<number, number>>('quantities', {})
+const currency = useReactiveProp<string>('currency', '$')
+const taken = useReactiveProp<boolean>('taken', false)
+const saving = useReactiveProp<boolean>('saving', false)
+const error = useReactiveProp<string>('error', '')
+
+function t(key: string, values?: InterpolationValues): string {
+  return copy()?.t(key, values) ?? ''
+}
+
+function photo(url: string | null | undefined): string {
+  return nativeImageUrl(craft, url)
+}
+
+function qty(id: number): number {
+  return quantities()[id] ?? 0
+}
+</script>
+
+<NativeSheet :show="open()" testID="native-place-addons">
+  <View class="gap-1 pt-4 px-4">
+    <Pressable class="self-start py-2" :accessibilityLabel="t('checkout.back')" testID="native-addons-back" @click="emit('back')">
+      <Icon symbol="chevron.left" class="text-[20px] text-fg" />
+    </Pressable>
+    <Text :text="t('checkout.complete_title')" class="font-semibold text-[28px] text-fg" />
+    <Text :show="error()" :text="error() && t(error())" :class="ui.danger" accessibilityLiveRegion="polite" />
+  </View>
+  <View :for="item in items()" :key="item.id" class="flex-row gap-3 items-center px-4 py-3 border-b border-line">
+    <View class="flex-1 gap-1">
+      <Text :text="item.name" :class="ui.titleStrong" />
+      <Text :text="nativeMoney(item.priceCents, currency(), copy()?.locale)" :class="ui.body" />
+      <Text :show="item.description" :text="item.description" :class="ui.caption" :numberOfLines="2" />
+      <View :show="item.popular" class="self-start px-2 py-0.5 bg-accent-solid rounded-[6px]">
+        <Text :text="t('checkout.popular')" class="font-semibold text-[12px] text-inverse-ink" />
+      </View>
+    </View>
+    <View class="items-center">
+      <Image :show="photo(item.photo)" :source="{ uri: photo(item.photo) }" class="h-20 w-20 rounded-[12px]" resizeMode="cover" />
+      <Pressable :disabled="saving()" class="items-center justify-center h-10 w-10 bg-panel border border-line rounded-full" :accessibilityLabel="t('cart.add') + ' ' + item.name" :testID="'native-addon-add-' + item.id" @click="emit('add', item)">
+        <Text :show="qty(item.id) > 0" :text="String(qty(item.id))" class="font-semibold text-[15px] text-fg" />
+        <Icon :show="qty(item.id) === 0" symbol="plus" class="text-[18px] text-fg" />
+      </Pressable>
+    </View>
+  </View>
+</NativeSheet>
+
+<NativeSheetFooter :open="open()" testID="native-addons-actions">
+  <Button :class="ui.action" :disabled="saving()" :title="t(taken() ? 'checkout.continue' : 'checkout.no_thanks')" testID="native-addons-continue" @click="emit('continue')" />
+</NativeSheetFooter>
