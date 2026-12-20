@@ -4,7 +4,7 @@ import type { Viewer } from '../app/Actions/Account/access'
 import { businessesFor, can, canActOnBusiness, teamRoleCan } from '../app/Actions/Account/access'
 import { demoOnly, mayActOn } from '../app/Actions/Account/demo-scope'
 import { detectVisitorLocation, locationCookieHeader, searchLocations } from '../app/Actions/Business/locations'
-import { buildCustomRegion, LOCATION_COOKIE, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
+import { buildCustomRegion, LOCATION_COOKIE, REGIONS, regionBySlug, resolveVisitorRegion } from '../app/Actions/Business/regions'
 import { buyerReservations, cancelTableReservation, createTableReservation, hydrateCartStores, mostBookedDineOut, reservationSlotsFor } from '../app/Actions/Dine/reservations'
 import { submitMenuPhotoReward } from '../app/Actions/Media/dish-photo-rewards'
 import { quickRateOrder } from '../app/Actions/Review/order-rating'
@@ -1581,6 +1581,28 @@ export function registerPlatformExtensionRoutes(helpers: RouteHelpers): void {
     const tile = await readVectorTile(coords)
     return tileResponse(tile, request?.headers)
   }).rateLimit(300, 'minute')
+
+  /**
+   * `GET /api/regions` - the featured regions the apps offer as chips, with
+   * what a phone needs to browse one. The apps keep the last answer for when
+   * they are offline (resources/functions/native-regions.ts), so a new
+   * region reaches them without a release.
+   */
+  route.get('/regions', () => Response.json({
+    data: {
+      regions: REGIONS.map(region => ({
+        slug: region.slug,
+        name: region.name,
+        market: region.market,
+        currency: region.currency,
+        locale: region.locale,
+        countryCode: region.countryCode,
+        latitude: region.latitude,
+        longitude: region.longitude,
+        radiusMeters: region.radiusMeters,
+      })),
+    },
+  }, { headers: { 'Cache-Control': 'public, max-age=3600' } })).rateLimit(60, 'minute')
 
   // ── Global City & Country Location Discovery, Detection, and Persistence ──
   route.get('/locations/search', async (request: any) => {

@@ -4,6 +4,7 @@ import type { SearchHubPayload } from '../../app/Actions/Social/discovery'
 import type { TypeaheadResult } from '../../app/Actions/Social/typeahead'
 import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import { createNativeApi, nativeImageUrl, regionBySlug } from '../functions/native-api'
+import { cachedNativeRegions, watchNativeRegions } from '../functions/native-regions'
 import { useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
 
@@ -12,6 +13,7 @@ const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft, 'search_hub.title')
 
 const regionSlug = state('los-angeles')
+const regions = state(cachedNativeRegions(craft))
 const query = state('')
 const recent = state<string[]>([])
 const cartSlugs = state<string[]>([])
@@ -71,7 +73,7 @@ function openCategory(cat: { type: string, query: string }) {
 }
 
 async function loadSuggestions(term: string, sequence: number) {
-  const market = regionBySlug(regionSlug()).market
+  const market = regionBySlug(regionSlug(), regions()).market
   const res = await api.readPublic(`/api/search/typeahead?q=${encodeURIComponent(term)}&market=${encodeURIComponent(market)}`).catch(() => null)
   if (!active || sequence !== searchSeq)
     return
@@ -133,11 +135,13 @@ async function load() {
 }
 
 onMount(() => {
+  const stopRegions = watchNativeRegions(craft, list => regions.set(list))
   craft.navigation.setOptions({ title: copy.t('search_hub.title') })
   if (craft.route.params?.region)
     regionSlug.set(String(craft.route.params.region))
   void load()
   return () => {
+    stopRegions()
     active = false
     searchSuggestions.cancel()
   }

@@ -26,6 +26,10 @@ export interface NativeRegion {
   market: string
 }
 
+/**
+ * The regions a first launch with no signal starts from. The server's list
+ * (`GET /api/regions`, resources/functions/native-regions.ts) replaces it.
+ */
 export const NATIVE_REGIONS: NativeRegion[] = [
   { slug: 'los-angeles', name: 'Los Angeles', latitude: 34.0195, longitude: -118.4912, radiusMeters: 120_000, currency: '$', market: 'los-angeles' },
   { slug: 'wuppertal', name: 'Wuppertal', latitude: 51.2562, longitude: 7.1508, radiusMeters: 35_000, currency: '€', market: 'nordrhein-westfalen' },
@@ -165,8 +169,10 @@ export function nativeOpenLabel(business: any, t: (key: string, values?: Record<
   return t('business.hours_unknown')
 }
 
-export function regionBySlug(slug: string | undefined): NativeRegion {
-  return NATIVE_REGIONS.find(entry => entry.slug === slug) ?? NATIVE_REGIONS[0]!
+/** A region by slug among those offered (from the server, see native-regions.ts), else the first. */
+export function regionBySlug(slug: string | undefined, regions: NativeRegion[] = NATIVE_REGIONS): NativeRegion {
+  const list = regions.length ? regions : NATIVE_REGIONS
+  return list.find(entry => entry.slug === slug) ?? list[0]!
 }
 
 interface NativeBuyerSession {

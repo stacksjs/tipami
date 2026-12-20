@@ -4,7 +4,6 @@ import { floatingActions, floatingSearchBar } from '@stacksjs/stx/native/floatin
 import {
   NATIVE_ACTIVE_ORDER_STATES,
   NATIVE_CATEGORIES,
-  NATIVE_REGIONS,
   createNativeApi,
   nativeCurrencySymbol,
   nativeDeliveryFee,
@@ -18,6 +17,7 @@ import {
   onNativeSessionChange,
   regionBySlug,
 } from '../functions/native-api'
+import { cachedNativeRegions, watchNativeRegions } from '../functions/native-regions'
 import type { ActivityItem } from '../../app/Actions/Social/activity'
 import type { FeaturedCuratedList, FeaturedTaster } from '../../app/Actions/Social/discovery'
 import { nativeActivityItems, nativeActivityLine, nativeListPath, nativePersonPath } from '../functions/native-activity'
@@ -32,6 +32,7 @@ const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft)
 
 const regionSlug = state('los-angeles')
+const regions = state(cachedNativeRegions(craft))
 const loading = state(true)
 const { refreshing, pullRefresh } = useNativePullRefresh(load)
 const error = state('')
@@ -50,7 +51,7 @@ let orderBuyer: Awaited<ReturnType<typeof api.bindSession>> | null = null
 let active = true
 let loadVersion = 0
 
-const region = derived(() => regionBySlug(regionSlug()))
+const region = derived(() => regionBySlug(regionSlug(), regions()))
 const currencyFor = (place: { currency?: string }) => nativeCurrencySymbol(place.currency ?? region().currency)
 const partners = derived(() => places().filter(p => p.isPartner && !p.ordersPaused).slice(0, 8))
 const openNow = derived(() => places().filter(p => p.openState === 'open' && Number(p.ratingCount || 0) > 0).slice(0, 8))
@@ -300,6 +301,7 @@ effect(() => {
 })
 
 onMount(() => {
+  const stopRegions = watchNativeRegions(craft, list => regions.set(list))
   const stopCart = watchNativeCartCount(craft, api, (count) => {
     if (count !== cartBadgeCount())
       cartBadgeCount.set(count)
@@ -326,6 +328,7 @@ onMount(() => {
   if (craft.navigation.isFocused())
     appear()
   return () => {
+    stopRegions()
     active = false
     stopCart()
     unsubAppear()
@@ -379,7 +382,7 @@ onMount(() => {
     <ScrollView horizontal class="mt-4 px-4" showsHorizontalScrollIndicator="false">
       <View class="flex-row gap-2">
         <Pressable
-          :for="entry in NATIVE_REGIONS"
+          :for="entry in regions()"
           :key="entry.slug"
           :testID="'native-home-region-' + entry.slug"
           :class="regionSlug() === entry.slug ? ui.chipActive : ui.chip"

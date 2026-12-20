@@ -4,7 +4,6 @@ import type { BusinessResult, BusinessSearchPage } from '../../app/Actions/Busin
 import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import {
   NATIVE_CATEGORIES,
-  NATIVE_REGIONS,
   createNativeApi,
   nativeCurrencySymbol,
   nativeDeliveryFee,
@@ -17,6 +16,7 @@ import {
   onNativeSessionChange,
   regionBySlug,
 } from '../functions/native-api'
+import { cachedNativeRegions, watchNativeRegions } from '../functions/native-regions'
 import { nativeBusinessType, useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
 import { watchNativeCartAccessory } from '../functions/native-cart-accessory'
@@ -27,6 +27,7 @@ const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft, 'nav.discover')
 
 const regionSlug = state('los-angeles')
+const regions = state(cachedNativeRegions(craft))
 const customRegion = state<{ name: string, latitude: number, longitude: number, radiusMeters: number, currency: string } | null>(null)
 const locating = state(false)
 let locationRequest = 0
@@ -76,7 +77,7 @@ const region = derived(() => {
       market: 'custom',
     }
   }
-  return regionBySlug(regionSlug())
+  return regionBySlug(regionSlug(), regions())
 })
 const currencyFor = (place: { currency?: string }) => nativeCurrencySymbol(place.currency ?? region().currency)
 const hasFollowedProof = derived(() => Object.keys(followedProof()).length > 0)
@@ -385,6 +386,7 @@ function applyRoute(params: Record<string, unknown>) {
 }
 
 onMount(() => {
+  const stopRegions = watchNativeRegions(craft, list => regions.set(list))
   const stopCart = watchNativeCartAccessory(craft, api, () => copy.t('carts_screen.title'))
   const unsubParams = craft.route.onParams(applyRoute)
   const unsubAppear = craft.navigation.onAppear(loadOnAppear)
@@ -408,6 +410,7 @@ onMount(() => {
   if (craft.navigation.isFocused())
     loadOnAppear()
   return () => {
+    stopRegions()
     active = false
     scheduleSearch.cancel()
     unsubParams()
@@ -434,7 +437,7 @@ onMount(() => {
           <Text :class="customRegion() ? ui.chipActiveText : ui.chipText" :text="customRegion()?.name || copy.t('location.near_me')" />
         </Pressable>
         <Pressable
-          :for="entry in NATIVE_REGIONS"
+          :for="entry in regions()"
           :key="entry.slug"
           :testID="'native-discover-region-' + entry.slug"
           :class="!customRegion() && regionSlug() === entry.slug ? ui.chipActive : ui.chip"

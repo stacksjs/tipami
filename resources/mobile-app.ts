@@ -3,6 +3,7 @@ import { createNativeApi, SESSION_SNAPSHOT } from './functions/native-api'
 import { runNativeCourierLocation } from './functions/native-courier-location'
 import { runNativeCourierOffers } from './functions/native-courier-offers'
 import { bindMacosDesktopRouter, setupMacosDesktopChrome } from './functions/native-desktop'
+import { refreshNativeRegions } from './functions/native-regions'
 import { sweepSecureStorage, wipeSecureStorageAfterReinstall } from './functions/native-secure-keys'
 import { restoreNativeBrowserCheckout } from './lib/native-payment-return'
 
@@ -11,6 +12,8 @@ export default function app(host: NativeCraft): () => void {
   bindMacosDesktopRouter(host)
   const stopDesktop = setupMacosDesktopChrome(host)
   const api = createNativeApi(host)
+  // Which regions to offer, once a launch; screens hear it as a snapshot.
+  void refreshNativeRegions(host, api).catch(() => {})
   let stopped = false
   let stops: Array<() => void> = []
   // What a previous install left in the Keychain is cleared before anything

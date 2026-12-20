@@ -3,7 +3,8 @@ import type { NativeCraft } from '@stacksjs/stx/native'
 import type { ActivityItem } from '../../app/Actions/Social/activity'
 import type { FeaturedCuratedList, FeaturedTaster } from '../../app/Actions/Social/discovery'
 import { nativeActivityItems, nativeActivityLine, nativeListPath, nativePersonPath } from '../functions/native-activity'
-import { NATIVE_REGIONS, createNativeApi, nativeImageUrl, onNativeSessionChange, regionBySlug } from '../functions/native-api'
+import { createNativeApi, nativeImageUrl, onNativeSessionChange, regionBySlug } from '../functions/native-api'
+import { cachedNativeRegions, watchNativeRegions } from '../functions/native-regions'
 import { useNativeCopy } from '../functions/native-copy'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
 import { nativeUi as ui } from '../functions/native-ui'
@@ -18,6 +19,7 @@ const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft, 'social.community_title')
 
 const regionSlug = state(String(craft.route.params?.region || 'los-angeles'))
+const regions = state(cachedNativeRegions(craft))
 const scope = state<'everyone' | 'following'>('everyone')
 const loading = state(true)
 const error = state('')
@@ -31,7 +33,7 @@ const { refreshing, pullRefresh } = useNativePullRefresh(load)
 let active = true
 let loadVersion = 0
 
-const region = derived(() => regionBySlug(regionSlug()))
+const region = derived(() => regionBySlug(regionSlug(), regions()))
 
 async function read(path: string) {
   const session = await api.bindExistingSession().catch(() => null)
@@ -151,10 +153,12 @@ function openPlace(slug: string) {
 }
 
 onMount(() => {
+  const stopRegions = watchNativeRegions(craft, list => regions.set(list))
   const unsubAppear = craft.navigation.onAppear(() => { void load() })
   const unsubSession = onNativeSessionChange(craft, () => { void load() })
   void load()
   return () => {
+    stopRegions()
     active = false
     unsubAppear()
     unsubSession()
@@ -169,7 +173,7 @@ onMount(() => {
     <ScrollView horizontal class="mt-4 px-4" showsHorizontalScrollIndicator="false">
       <View class="flex-row gap-2">
         <Pressable
-          :for="entry in NATIVE_REGIONS"
+          :for="entry in regions()"
           :key="entry.slug"
           :testID="'native-community-region-' + entry.slug"
           :class="regionSlug() === entry.slug ? ui.chipActive : ui.chip"
