@@ -14,7 +14,7 @@ import { getMarketplaceConfig } from '../Config/marketplace'
 import { registerPushDevice, unregisterPushDevice } from '../Notify/dispatch'
 import { readJsonBody } from '../Request/body'
 import { signedInUserId, viewerOf, visitorOf } from '../Request/identity'
-import { privateNoStore, refuse } from '../Request/replies'
+import { errorReply, privateNoStore, refuse } from '../Request/replies'
 
 export async function postBusinessSave(request: any) {
   const body = await request.all()
@@ -87,7 +87,7 @@ export async function postAddressRemove(request: any) {
   const removed = await removeAddress(Number(request?.getParam?.('id') ?? 0), visitorOf(request), await signedInUserId(request))
 
   if (!removed)
-    return response.json({ message: 'Address not found.' }, 404)
+    return errorReply(404, 'address_not_found', t('replies.address_not_found'))
 
   return response.json({ data: { ok: true } })
 }
@@ -123,11 +123,11 @@ export async function postPushRegister(request: any) {
   const viewer = await viewerOf(request)
   const rawBusinessId: unknown = body.businessId
   if (rawBusinessId != null && typeof rawBusinessId !== 'number' && (typeof rawBusinessId !== 'string' || !/^\d+$/.test(rawBusinessId)))
-    return response.json({ message: 'Invalid business ID.' }, 422)
+    return errorReply(422, 'business_id_invalid', t('replies.business_id_invalid'))
   const businessId = rawBusinessId == null ? null : Number(rawBusinessId)
   if (businessId !== null) {
     if (!Number.isSafeInteger(businessId) || businessId < 1)
-      return response.json({ message: 'Invalid business ID.' }, 422)
+      return errorReply(422, 'business_id_invalid', t('replies.business_id_invalid'))
     if (!can(viewer, 'business.board') || !(await businessesFor(viewer)).some(business => business.id === businessId && teamRoleCan(business.role, 'business.board')))
       return refuse(viewer)
   }

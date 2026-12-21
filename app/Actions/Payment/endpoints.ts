@@ -12,7 +12,7 @@ import type { PartyType } from '../Money/statements'
 import { ledgerCurrency, outstandingBalances, recordPayout, statementCursor, statementFor } from '../Money/statements'
 import { settleCourierTransfer } from '../Courier/transfer'
 import { signedInUserId, viewerOf, visitorOf } from '../Request/identity'
-import { demoRefusal, privateNoStore, refuse } from '../Request/replies'
+import { demoRefusal, errorReply, privateNoStore, refuse } from '../Request/replies'
 import type { RouteRequest } from '../Request/route-request'
 
 /**
@@ -41,7 +41,7 @@ export async function getMoneyStatement(request: any) {
   const partyId = Number(request?.getParam?.('id') ?? 0)
 
   if (!['business', 'courier', 'platform', 'tax'].includes(partyType))
-    return response.json({ message: 'Party must be business, courier, platform or tax.' }, 422)
+    return errorReply(422, 'party_invalid', t('replies.party_invalid'))
 
   const viewer = await viewerOf(request)
 

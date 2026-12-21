@@ -22,6 +22,9 @@ export interface StopInput {
   reason?: unknown
 }
 
+/** Why a stop could not move on, as a client branches on it. */
+export type StopRefusalCode = 'pickup_required' | 'stop_underway' | 'stop_not_found' | 'stop_not_started' | 'stop_reason_required' | 'handover_pin_locked' | 'handover_pin_invalid'
+
 /**
  * How advancing a stop went. `not_current` means the stop is not this
  * courier's next one, which the caller answers as a refusal.
@@ -29,7 +32,7 @@ export interface StopInput {
 export type StopTransition =
   | { ok: true, stop: unknown }
   | { ok: false, refused: 'not_current' }
-  | { ok: false, status: 404 | 422, message: string, code?: 'handover_pin_locked' | 'handover_pin_invalid' }
+  | { ok: false, status: 404 | 422, message: string, code: StopRefusalCode }
 
 interface Outcome {
   transition: StopTransition
@@ -83,16 +86,16 @@ export async function advanceCourierStop(courierId: number, stopId: number, acti
         .executeTakeFirst()
 
       if (incompletePickup)
-        return { transition: { ok: false, status: 422, message: t('courier.pickup_required') }, dispatch: false }
+        return { transition: { ok: false, status: 422, code: 'pickup_required', message: t('courier.pickup_required') }, dispatch: false }
     }
 
     if (action === 'start') {
       if (current.status !== 'pending')
-        return { transition: { ok: false, status: 422, message: 'This stop is already underway.' }, dispatch: false }
+        return { transition: { ok: false, status: 422, code: 'stop_underway', message: t('replies.stop_underway') }, dispatch: false }
 
       const stop = await tracking.startStop(stopId)
       if (!stop)
-        return { transition: { ok: false, status: 404, message: 'No such stop.' }, dispatch: false }
+        return { transition: { ok: false, status: 404, code: 'stop_not_found', message: t('replies.stop_not_found') }, dispatch: false }
 
       // Tracking pings can update the ETA once the courier sets off on the pickup.
       if (current.type === 'pickup')
@@ -103,17 +106,17 @@ export async function advanceCourierStop(courierId: number, stopId: number, acti
 
     if (action === 'complete') {
       if (current.status === 'pending')
-        return { transition: { ok: false, status: 422, message: 'Start the stop before completing it.' }, dispatch: false }
+        return { transition: { ok: false, status: 422, code: 'stop_not_started', message: t('replies.stop_not_started') }, dispatch: false }
 
       if (current.type === 'dropoff' && current.order_id != null) {
         const pinCheck = await verifyDropoffPin(Number(current.order_id), input.pin ?? input.dropoffPin)
         if (!pinCheck.ok)
-          return { transition: { ok: false, status: 422, code: pinCheck.locked ? 'handover_pin_locked' : 'handover_pin_invalid', message: pinCheck.reason ?? 'Invalid dropoff PIN.' }, dispatch: false }
+          return { transition: { ok: false, status: 422, code: pinCheck.locked ? 'handover_pin_locked' : 'handover_pin_invalid', message: pinCheck.reason ?? t('replies.dropoff_pin_invalid') }, dispatch: false }
       }
 
       const stop = await tracking.completeStop(stopId, String(input.notes ?? '') || undefined)
       if (!stop)
-        return { transition: { ok: false, status: 404, message: 'No such stop.' }, dispatch: false }
+        return { transition: { ok: false, status: 404, code: 'stop_not_found', message: t('replies.stop_not_found') }, dispatch: false }
       if (current.type === 'dropoff' && current.order_id != null) {
         await recordCsaBoxHandoff(Number(current.order_id))
         await stampDelivered(Number(current.order_id))
@@ -129,7 +132,7 @@ export async function advanceCourierStop(courierId: number, stopId: number, acti
 
     const reason = typeof input.reason === 'string' ? input.reason.trim() : ''
     if (!reason || reason.length > 240)
-      return { transition: { ok: false, status: 422, message: t('courier.stop_reason_required') }, dispatch: false }
+      return { transition: { ok: false, status: 422, code: 'stop_reason_required', message: t('courier.stop_reason_required') }, dispatch: false }
 
     if (current.type === 'pickup' && current.order_id != null) {
       await db.updateTable('delivery_stops').set({ status: 'skipped' })
@@ -142,7 +145,7 @@ export async function advanceCourierStop(courierId: number, stopId: number, acti
 
     const stop = await tracking.failStop(stopId, reason)
     if (!stop)
-      return { transition: { ok: false, status: 404, message: 'No such stop.' }, dispatch: false }
+      return { transition: { ok: false, status: 404, code: 'stop_not_found', message: t('replies.stop_not_found') }, dispatch: false }
 
     return { transition: { ok: true, stop }, orderId: current.order_id, dispatch: true }
   }, sqliteWriteOptions())

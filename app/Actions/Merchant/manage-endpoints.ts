@@ -68,7 +68,7 @@ export async function getManageCodes(request: any) {
   const codes = await tableCodesFor(slug, storefrontOrigin())
 
   if (!codes)
-    return response.json({ message: 'No such business.' }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
 
   return Response.json({ data: codes }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
@@ -225,7 +225,7 @@ export async function getManageShares(request: any) {
   const season = await seasonFor(slug)
 
   if (!season)
-    return response.json({ message: 'No such business.' }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
 
   return Response.json({ data: season }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
@@ -264,7 +264,7 @@ export async function postManageSharesPlan(request: any) {
 
   const id = Number(request?.getParam?.('id'))
   if (!Number.isInteger(id) || id < 1)
-    return response.json({ message: 'Invalid share plan id.' }, 422)
+    return errorReply(422, 'share_plan_invalid', t('replies.share_plan_invalid'))
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const result = await updateCsaPlan(slug, id, {
@@ -341,7 +341,7 @@ export async function getManageView(request: any) {
   const view = await manageView(String(request?.getParam?.('slug') ?? ''))
 
   if (!view)
-    return response.json({ message: 'No management view for that business.' }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
 
   return Response.json({ data: view }, { headers: { 'Cache-Control': 'private, no-store' } })
 }

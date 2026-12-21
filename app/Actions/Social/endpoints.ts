@@ -10,7 +10,8 @@ import { markSocialNotificationsRead, socialNotificationsFor } from './notificat
 import { ensureProfile, profileByHandle, publicProfile, updateProfile } from './profile'
 import { readJsonBody } from '../Request/body'
 import { signedInUserId, visitorOf } from '../Request/identity'
-import { privateNoStore, refuse } from '../Request/replies'
+import { t } from '../Locale/translate'
+import { errorReply, privateNoStore, refuse } from '../Request/replies'
 
 export async function postTasterFollow(request: any) {
   const userId = await signedInUserId(request)
@@ -68,7 +69,7 @@ export async function getList(request: any) {
   const headers = { 'Cache-Control': 'private, no-store' }
   return list
     ? Response.json({ data: list }, { headers })
-    : Response.json({ message: 'List not found.' }, { status: 404, headers })
+    : errorReply(404, 'list_not_found', t('replies.list_not_found'), { headers })
 }
 
 export async function postListItems(request: any) {
@@ -146,7 +147,7 @@ export async function getOgPlace(request: any) {
   const raw = String(request?.getParam?.('slug') ?? '').replace(/\.jpg$/i, '')
   const bytes = raw ? await renderPlaceOgCard(raw) : null
   if (!bytes)
-    return response.json({ message: 'Not found.' }, 404)
+    return errorReply(404, 'not_found', t('replies.not_found'))
   return new Response(Buffer.from(bytes), { status: 200, headers: ogHeaders })
 }
 
@@ -154,7 +155,7 @@ export async function getOgList(request: any) {
   const raw = String(request?.getParam?.('slug') ?? '').replace(/\.jpg$/i, '')
   const bytes = raw ? await renderListOgCard(raw) : null
   if (!bytes)
-    return response.json({ message: 'Not found.' }, 404)
+    return errorReply(404, 'not_found', t('replies.not_found'))
   return new Response(Buffer.from(bytes), { status: 200, headers: ogHeaders })
 }
 
@@ -162,7 +163,7 @@ export async function getOgPerson(request: any) {
   const raw = String(request?.getParam?.('handle') ?? '').replace(/\.jpg$/i, '')
   const bytes = raw ? await renderPersonOgCard(raw) : null
   if (!bytes)
-    return response.json({ message: 'Not found.' }, 404)
+    return errorReply(404, 'not_found', t('replies.not_found'))
   return new Response(Buffer.from(bytes), { status: 200, headers: ogHeaders })
 }
 
@@ -303,7 +304,7 @@ export async function getPerson(request: any) {
   const viewerId = await signedInUserId(request)
   const profile = await publicProfile(handle, viewerId)
   if (!profile)
-    return response.json({ message: 'Nobody here by that name.' }, 404)
+    return errorReply(404, 'profile_not_found', t('replies.profile_not_found'))
   const owner = await profileByHandle(handle)
   const timeline = await recentActivity({
     authorUserId: owner!.userId,
@@ -322,7 +323,7 @@ export async function followByHandle(request: any, follow: boolean) {
     return refuse(null)
   const target = await profileByHandle(String(request?.getParam?.('handle') ?? ''))
   if (!target || (!target.isPublic && target.userId !== userId))
-    return response.json({ message: 'Nobody here by that name.' }, 404)
+    return errorReply(404, 'profile_not_found', t('replies.profile_not_found'))
   if (!follow)
     return response.json({ data: await unfollowTaster(userId, target.userId) })
   const result = await followTaster(userId, target.userId)
@@ -335,7 +336,7 @@ export async function followByHandle(request: any, follow: boolean) {
 export async function getBusinessQuestions(request: any) {
   const placeId = await placeIdBySlug(String(request?.getParam?.('slug') ?? ''))
   if (!placeId)
-    return response.json({ message: 'That place is not listed.' }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   return Response.json({
     data: await questionsFor(placeId, {
       viewerUserId: await signedInUserId(request),

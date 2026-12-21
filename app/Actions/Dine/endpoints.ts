@@ -141,7 +141,7 @@ export async function getBusinessWaitlist(request: any) {
   const status = await publicWaitlistStatus(slug)
   const headers = { 'Cache-Control': 'no-store' }
   if (!status)
-    return Response.json({ message: 'Business not found.' }, { status: 404, headers })
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'), { headers })
   return Response.json({ data: status }, { headers })
 }
 
@@ -166,7 +166,7 @@ export async function getBusinessReservations(request: any) {
   const partySize = query.get('partySize') ? Number(query.get('partySize')) : undefined
   const data = await reservationSlotsFor(slug, { date, partySize })
   if (!data)
-    return response.json({ message: 'Business not found.' }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   return Response.json({ data }, { headers: { 'Cache-Control': 'no-store' } })
 }
 

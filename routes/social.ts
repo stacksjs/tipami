@@ -2,6 +2,8 @@ import { response, route } from '@stacksjs/router'
 import { placeCheckinsFor } from '../app/Actions/Social/checkins'
 import { withdraw } from '../app/Actions/Social/community'
 import { signedInUserId } from '../app/Actions/Request/identity'
+import { errorReply } from '../app/Actions/Request/replies'
+import { t } from '../app/Actions/Locale/translate'
 import { getBusinessReviews, postBusinessReviews, postReviewFlag, postReviewHelpful, postReviewPhotos, postReviewRespond } from '../app/Actions/Review/endpoints'
 import { deleteList, deleteListItem, deleteTasterFollow, followByHandle, getActivity, getBusinessQuestions, getList, getListsMine, getOgList, getOgPerson, getOgPlace, getPerson, getProfile, getQuestionAnswers, getSocialLists, getSocialNotifications, getSocialPeople, getSocialProof, getSocialTrendingDishes, getTastersFeed, patchList, postBusinessCheckins, postBusinessQuestions, postListClone, postListItems, postLists, postProfile, postQuestionAnswers, postSocialNotificationsRead, postTasterFollow } from '../app/Actions/Social/endpoints'
 
@@ -61,10 +63,10 @@ route.post('/questions/{id}/answers', postQuestionAnswers)
 /** `POST /api/questions/{id}/withdraw` and `POST /api/answers/{id}/withdraw`: the author takes their own down. */
 route.post('/questions/{id}/withdraw', async (request: any) => {
   const result = await withdraw(await signedInUserId(request), 'question', Number(request?.getParam?.('id') ?? 0))
-  return result.ok ? response.json({ data: result }) : response.json({ message: 'Not yours to take down.' }, 404)
+  return result.ok ? response.json({ data: result }) : errorReply(404, 'withdraw_not_yours', t('replies.withdraw_not_yours'))
 })
 
 route.post('/answers/{id}/withdraw', async (request: any) => {
   const result = await withdraw(await signedInUserId(request), 'answer', Number(request?.getParam?.('id') ?? 0))
-  return result.ok ? response.json({ data: result }) : response.json({ message: 'Not yours to take down.' }, 404)
+  return result.ok ? response.json({ data: result }) : errorReply(404, 'withdraw_not_yours', t('replies.withdraw_not_yours'))
 })

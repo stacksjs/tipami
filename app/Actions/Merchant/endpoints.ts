@@ -59,7 +59,7 @@ export async function getMerchantBoard(request: any) {
   const board = await boardFor(slug)
 
   if (!board)
-    return response.json({ message: `No business with slug "${slug}".` }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
 
   return Response.json({ data: board }, { headers: privateNoStore })
 }
@@ -217,7 +217,7 @@ export async function getMerchantKitchenStatus(request: any) {
     return refuse(viewer)
   const status = await kitchenStatusFor(slug)
   if (!status)
-    return response.json({ message: 'Business not found.' }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   return response.json({ data: status })
 }
 
@@ -269,7 +269,7 @@ export async function getMerchantAnalytics(request: any) {
   const days = Number(request?.query?.days ?? 30)
   const report = await merchantAnalytics(slug, Number.isFinite(days) ? days : 30)
   if (!report)
-    return response.json({ message: 'Business not found.' }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   return response.json({ data: report })
 }
 
@@ -301,7 +301,7 @@ export async function postMerchantPhotos(request: any) {
     return refuse(viewer)
   const upload = await readUploadBytes(request)
   if (!upload)
-    return response.json({ message: 'Attach an image file.' }, 422)
+    return errorReply(422, 'image_required', t('replies.image_required'))
   const res = await uploadBusinessPhoto(slug, upload.bytes, {
     caption: upload.fields.caption,
     alt: upload.fields.alt,
@@ -434,7 +434,7 @@ export async function getMerchantReferrals(request: any) {
     return refuse(viewer)
   const summary = await merchantReferralSummary(slug)
   if (!summary)
-    return response.json({ message: 'Business not found.' }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   return response.json({ data: summary })
 }
 
@@ -480,7 +480,7 @@ export async function getMerchantFeatures(request: any) {
   const biz = await businessesFor(viewer)
   const found = biz.find(b => b.slug === slug)
   if (!found)
-    return response.json({ message: 'Business not found.' }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   const { db } = await import('@stacksjs/database/runtime')
   const rows = await db.unsafe('SELECT features_json FROM businesses WHERE slug = ? LIMIT 1', [slug]).execute() as unknown as Array<{ features_json?: string }>
   return response.json({ data: parseBusinessFeatures(rows[0]?.features_json) })

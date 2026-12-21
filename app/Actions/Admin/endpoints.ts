@@ -22,7 +22,7 @@ import { saveMarketplaceConfigOverride } from '../Config/marketplace'
 import { decideHeldReview, decideReviewFlag, heldReviews, pendingReviewFlags } from '../Review/moderation'
 import { readJsonBody } from '../Request/body'
 import { viewerOf } from '../Request/identity'
-import { demoRefusal, privateNoStore, refuse } from '../Request/replies'
+import { demoRefusal, errorReply, privateNoStore, refuse } from '../Request/replies'
 import type { RouteRequest } from '../Request/route-request'
 
 export async function getClaims(request: any) {
@@ -177,7 +177,7 @@ export async function postAdminListingAction(request: any) {
   const action = String(request?.getParam?.('action') ?? '')
 
   if (!['hide', 'restore'].includes(action))
-    return response.json({ message: 'A listing is hidden or restored.' }, 422)
+    return errorReply(422, 'listing_action_invalid', t('replies.listing_action_invalid'))
   if (!await mayActOn(viewer, { listing: String(request?.getParam?.('slug') ?? '') }))
     return demoRefusal()
 
@@ -437,7 +437,7 @@ export async function postAdminReviewFlagDecide(request: any) {
   const flagId = Number(request?.getParam?.('id') ?? 0)
   const body = await readJsonBody(request)
   if (!Number.isSafeInteger(flagId) || flagId < 1 || (body.decision !== 'hide_review' && body.decision !== 'dismiss'))
-    return response.json({ message: 'Choose a valid review report and decision.' }, 422)
+    return errorReply(422, 'review_report_invalid', t('replies.review_report_invalid'))
   if (!await mayActOn(viewer, { flag: flagId }))
     return demoRefusal()
   const res = await decideReviewFlag(flagId, body.decision)
@@ -462,7 +462,7 @@ export async function postAdminReviewHoldDecide(request: any) {
   const reviewId = Number(request?.getParam?.('id') ?? 0)
   const body = await readJsonBody(request)
   if (!Number.isSafeInteger(reviewId) || reviewId < 1 || (body.decision !== 'publish' && body.decision !== 'reject'))
-    return response.json({ message: 'Choose a held review and a decision.' }, 422)
+    return errorReply(422, 'held_review_invalid', t('replies.held_review_invalid'))
   if (!await mayActOn(viewer, { review: reviewId }))
     return demoRefusal()
   const res = await decideHeldReview(reviewId, body.decision)

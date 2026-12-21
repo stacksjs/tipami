@@ -7,7 +7,8 @@ import { uploadReviewPhoto } from '../Media/photos'
 import { flagReview } from './moderation'
 import { readJsonBody, readUploadBytes } from '../Request/body'
 import { signedInUserId, viewerOf, visitorOf } from '../Request/identity'
-import { refuse } from '../Request/replies'
+import { t } from '../Locale/translate'
+import { errorReply, refuse } from '../Request/replies'
 
 /**
  * `GET /api/businesses/{slug}/reviews?page=&sort=&q=`
@@ -19,7 +20,7 @@ export async function getBusinessReviews(request: any) {
   const place = await businessRefBySlug(String(request?.getParam?.('slug') ?? ''))
 
   if (!place)
-    return response.json({ message: 'That business is not listed.' }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
 
   const businessId = place.id
   const userId = await signedInUserId(request)
@@ -113,7 +114,7 @@ export async function postReviewPhotos(request: any) {
   const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
   const upload = await readUploadBytes(request)
   if (!upload)
-    return response.json({ message: 'Attach an image file.' }, 422)
+    return errorReply(422, 'image_required', t('replies.image_required'))
   const res = await uploadReviewPhoto(reviewId, buyer, upload.bytes, {
     alt: upload.fields.alt,
     productId: upload.fields.productId ? Number(upload.fields.productId) : null,

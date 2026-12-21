@@ -11,7 +11,7 @@ import { detectVisitorLocation, locationCookieHeader, searchLocations } from './
 import { LOCATION_COOKIE, REGIONS, buildCustomRegion, regionBySlug, resolveVisitorRegion } from './regions'
 import { tabSecretOf } from '../Dine/endpoints'
 import { openCartTable } from '../Dine/tables'
-import { privateNoStore } from '../Request/replies'
+import { errorReply, privateNoStore } from '../Request/replies'
 import { hydrateCartStores, mostBookedDineOut } from '../Dine/reservations'
 import { publicFarmPlans } from '../Csa/membership'
 import { readMediaPhoto } from '../Media/photos'
@@ -76,7 +76,7 @@ export async function getBusiness(request: any) {
         headers: { Location: `/api/businesses/${encodeURIComponent(destination)}${url.search}`, 'Cache-Control': 'no-store' },
       })
     }
-    return response.json({ message: `No business with slug "${slug}".` }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   }
 
   return new Response(JSON.stringify({ data: found }), {
@@ -112,7 +112,7 @@ export async function getBusinessMenu(request: any) {
   const menu = await menuFor(slug, value === null ? now : new Date(value), catalogLocale(request))
 
   if (!menu)
-    return response.json({ message: `No business with slug "${slug}".` }, 404)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
 
   return Response.json({ data: menu }, { headers })
 }
@@ -129,10 +129,10 @@ export async function getMedia(request: any) {
   const kind = String(request?.getParam?.('kind') ?? '')
   const uuid = String(request?.getParam?.('uuid') ?? '')
   if (kind !== 'businesses' && kind !== 'reviews')
-    return response.json({ message: 'Not found.' }, 404)
+    return errorReply(404, 'not_found', t('replies.not_found'))
   const photo = await readMediaPhoto(kind, uuid)
   if (!photo.ok)
-    return response.json({ message: 'Not found.' }, 404)
+    return errorReply(404, 'not_found', t('replies.not_found'))
   return new Response(Buffer.from(photo.bytes), {
     status: 200,
     headers: {

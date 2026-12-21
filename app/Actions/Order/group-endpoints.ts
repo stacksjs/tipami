@@ -6,7 +6,7 @@ import { sandboxKeys } from '../Payment/sandbox'
 import { placePaidGroupOrder } from './place'
 import { readJsonBody } from '../Request/body'
 import { signedInUserId, visitorOf } from '../Request/identity'
-import { privateNoStore } from '../Request/replies'
+import { errorReply, privateNoStore } from '../Request/replies'
 
 /**
  * Group orders: one order that several people fill.
@@ -52,7 +52,7 @@ export async function getGroupSplit(request: any) {
   const headers = { 'Cache-Control': 'private, no-store' }
   return summary
     ? Response.json({ data: summary }, { headers })
-    : Response.json({ message: 'Group order not found.' }, { status: 404, headers })
+    : errorReply(404, 'group_not_found', t('replies.group_not_found'), { headers })
 }
 
 export async function getGroupSplitMine(request: any) {

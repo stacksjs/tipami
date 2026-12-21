@@ -16,7 +16,7 @@ import { isOfferDeviceId, offerDevicePlatform, registerCourierOfferDevice, revok
 import { courierOfferPushConfigured } from '../Notify/dispatch'
 import { readJsonBody, uploadedPhoto } from '../Request/body'
 import { isThisCourier, viewerOf } from '../Request/identity'
-import { demoRefusal, privateNoStore, refuse } from '../Request/replies'
+import { demoRefusal, errorReply, privateNoStore, refuse } from '../Request/replies'
 import { advanceCourierStop, isStopAction } from '../Delivery/advance-stop'
 import type { RouteRequest } from '../Request/route-request'
 
@@ -49,7 +49,7 @@ export async function getCourierConsole(request: any) {
   const data = await consoleFor(id)
 
   if (!data)
-    return response.json({ message: 'No such courier.' }, 404)
+    return errorReply(404, 'courier_not_found', t('replies.courier_not_found'))
 
   return Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
@@ -159,11 +159,11 @@ export async function postDeliveryOfferRespond(request: any) {
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   if (typeof body?.accept !== 'boolean')
-    return response.json({ message: 'Choose whether to accept or decline this offer.' }, 422)
+    return errorReply(422, 'offer_decision_required', t('replies.offer_decision_required'))
 
   const result = await respondToDeliveryOffer(offerId, courier.id, body.accept)
   if (!result)
-    return response.json({ message: 'Delivery offer not found.' }, 404)
+    return errorReply(404, 'offer_not_found', t('replies.offer_not_found'))
 
   if (!result.ok)
     return response.json({ message: result.reason }, 409)
@@ -189,7 +189,7 @@ export async function postCourierStopAction(request: any) {
     return refuse(viewer)
 
   if (!isStopAction(action))
-    return response.json({ message: 'Action must be start, complete or fail.' }, 422)
+    return errorReply(422, 'stop_action_invalid', t('replies.stop_action_invalid'))
 
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const result = await advanceCourierStop(courier.id, stopId, action, body ?? {})
@@ -198,7 +198,7 @@ export async function postCourierStopAction(request: any) {
     return response.json({ data: result.stop })
   if ('refused' in result)
     return refuse(viewer)
-  return response.json(result.code ? { code: result.code, message: result.message } : { message: result.message }, result.status)
+  return errorReply(result.status, result.code, result.message)
 }
 
 function invitationReply(result: { data?: unknown, reason?: string }) {
@@ -304,10 +304,10 @@ export async function postCourierOfferNotifications(request: any) {
   const { deviceId, token, locale, platform: requested } = await readJsonBody(request)
   const platform = offerDevicePlatform(requested)
   if (!platform || !isOfferDeviceId(deviceId) || typeof token !== 'string' || !/^[A-Za-z0-9_-][A-Za-z0-9_:-]{15,511}$/.test(token))
-    return response.json({ message: 'Invalid courier notification device.' }, 422)
+    return errorReply(422, 'device_invalid', t('replies.device_invalid'))
   const language = locale === 'de' || locale === 'nl' ? locale : 'en'
   const registered = await registerCourierOfferDevice({ userId: viewer.id, courierId, deviceId: deviceId.toLowerCase() }, token, language, platform)
-  return registered ? response.json({ data: { ok: true } }) : response.json({ message: 'Device registration is unavailable.' }, 409)
+  return registered ? response.json({ data: { ok: true } }) : errorReply(409, 'device_unavailable', t('replies.device_unavailable'))
 }
 
 export async function postCourierOfferNotificationsUnsubscribe(request: any) {
@@ -319,9 +319,9 @@ export async function postCourierOfferNotificationsUnsubscribe(request: any) {
   const { deviceId, platform: requested } = await readJsonBody(request)
   const platform = offerDevicePlatform(requested)
   if (!platform || !isOfferDeviceId(deviceId))
-    return response.json({ message: 'Invalid courier notification device.' }, 422)
+    return errorReply(422, 'device_invalid', t('replies.device_invalid'))
   const revoked = await revokeCourierOfferDevice({ userId: viewer.id, courierId, deviceId: deviceId.toLowerCase() }, platform)
-  return revoked ? response.json({ data: { ok: true } }) : response.json({ message: 'Device registration is unavailable.' }, 409)
+  return revoked ? response.json({ data: { ok: true } }) : errorReply(409, 'device_unavailable', t('replies.device_unavailable'))
 }
 
 // A phone turns off the offer alerts it was left with after an offline
@@ -329,7 +329,7 @@ export async function postCourierOfferNotificationsUnsubscribe(request: any) {
 export async function postOfferDeviceRevoke(request: any) {
   const deviceId = String(request.getParam('deviceId') ?? '')
   if (!isOfferDeviceId(deviceId))
-    return response.json({ message: 'Invalid courier notification device.' }, 422)
+    return errorReply(422, 'device_invalid', t('replies.device_invalid'))
   await revokeOfferDeviceById(deviceId.toLowerCase())
   return response.json({ data: { ok: true } })
 }

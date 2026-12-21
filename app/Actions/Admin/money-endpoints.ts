@@ -15,7 +15,7 @@ import { decideAdminOrderIssue, openAdminOrderIssues } from '../Order/issues'
 import { readSupportRefundSettlement, resolveSupportRefundSettlement } from '../Order/support-refund-settlement'
 import { readJsonBody } from '../Request/body'
 import { viewerOf } from '../Request/identity'
-import { demoRefusal, privateNoStore, refuse } from '../Request/replies'
+import { demoRefusal, errorReply, privateNoStore, refuse } from '../Request/replies'
 import type { RouteRequest } from '../Request/route-request'
 
 export async function getAdminFarmBoxHolds(request: RouteRequest<'/admin/farm-box-holds'>) {
@@ -176,7 +176,7 @@ export async function getAdminIssues(request: any) {
   const orderId = order === null ? null : Number(order)
   const headers = { 'Cache-Control': 'private, no-store' }
   if (orderId !== null && (!/^[0-9]+$/.test(order ?? '') || !Number.isSafeInteger(orderId) || orderId < 1))
-    return Response.json({ message: 'Enter a valid order number.' }, { status: 422, headers })
+    return errorReply(422, 'order_number_invalid', t('replies.order_number_invalid'), { headers })
 
   // A real buyer's claim names them and their order: the public demo operator sees the demo's own.
   const issues = await openAdminOrderIssues(query.get('includeResolved') === '1', orderId ?? undefined)
@@ -239,6 +239,6 @@ export async function postAdminIssueRecheck(request: any) {
   if (!await mayActOn(viewer, { issue: id, money: true }))
     return demoRefusal()
   if (!Number.isSafeInteger(id) || id < 1 || !await recheckOrderIssueRefund(id))
-    return response.json({ message: 'There is no refund to recheck.' }, 409)
+    return errorReply(409, 'refund_recheck_none', t('replies.refund_recheck_none'))
   return Response.json({ data: { ok: true } }, { status: 202, headers: { 'Cache-Control': 'private, no-store' } })
 }
