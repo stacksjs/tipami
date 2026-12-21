@@ -42,12 +42,12 @@ const canonicalPath = '/review-code'
             <i class="h-4 w-4 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
             {{ t('menu_options.back') }}
           </a>
-          <p class="mt-4 font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ card().name }}</p>
+          <p class="mt-4 font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ card()?.name }}</p>
           <h1 class="mt-1 font-semibold text-[clamp(1.75rem,3.5vw,2.4rem)] tracking-[-0.03em]">{{ t('review_code.title') }}</h1>
           <p class="mt-3 leading-relaxed text-[15px] review-code-muted">{{ t('review_code.description') }}</p>
 
           <div class="flex flex-wrap gap-2.5 items-center mt-6">
-            <a :href="card().imageUrl" :download="filename" class="storefront-cta storefront-cta-small">
+            <a :href="card()?.imageUrl" :download="filename" class="storefront-cta storefront-cta-small">
               <i class="h-4 w-4 i-hugeicons-download-01" aria-hidden="true"></i>
               <span>{{ t('review_code.download') }}</span>
             </a>
@@ -55,13 +55,13 @@ const canonicalPath = '/review-code'
               <i class="h-4 w-4 i-hugeicons-printer" aria-hidden="true"></i>
               <span>{{ t('table.print') }}</span>
             </button>
-            <a :href="card().url" class="storefront-cta-small storefront-secondary">{{ t('review_code.open') }}</a>
+            <a :href="card()?.url" class="storefront-cta-small storefront-secondary">{{ t('review_code.open') }}</a>
           </div>
         </section>
 
         <article class="grid gap-3 justify-items-center p-6 sm:p-8 text-center rounded-[1.5rem] review-code-card">
-          <h2 class="font-semibold text-xl">{{ card().name }}</h2>
-          <img :src="card().imageUrl" width="224" height="224" alt="{{ t('review_code.alt') }}" class="p-2 max-w-full rounded-xl review-code-image">
+          <h2 class="font-semibold text-xl">{{ card()?.name }}</h2>
+          <img :src="card()?.imageUrl" width="224" height="224" alt="{{ t('review_code.alt') }}" class="p-2 max-w-full rounded-xl review-code-image">
           <p class="font-medium text-sm">{{ t('review_code.prompt') }}</p>
         </article>
       </div>
@@ -79,7 +79,14 @@ import { apiGet } from '../functions/session'
 const business = new URLSearchParams(useRoute().query).get('business') ?? ''
 const backPath = business ? '/manage?business=' + encodeURIComponent(business) : '/manage'
 const filename = business + '-review-qr.svg'
-const card = state(null)
+/* The business's review code: its name, the address it opens and the QR image made for it here. */
+interface ReviewCard {
+  name: string
+  url: string
+  imageUrl: string
+}
+
+const card = state<ReviewCard | null>(null)
 const loading = state(true)
 const failure = state('')
 
@@ -96,9 +103,10 @@ async function load() {
       failure.set(result.status === 401 || result.status === 403 ? 'access' : result.status === 404 ? 'missing' : 'network')
       return
     }
-    const { name, url, svg } = (await result.json()).data
-    if (card())
-      URL.revokeObjectURL(card().imageUrl)
+    const { name, url, svg } = (await result.json() as { data: { name: string, url: string, svg: string } }).data
+    const previous = card()
+    if (previous)
+      URL.revokeObjectURL(previous.imageUrl)
     const imageUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
     card.set({ name, url, imageUrl })
   }
