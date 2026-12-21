@@ -196,6 +196,15 @@ async function attemptTransfer(plan: ActivePlan, provider: WalletTransferProvide
   return await confirmTransfer(transfer, plan, group, funding, provider)
 }
 
+// Once an attempt starts, even a closed order needs Stripe reconciliation.
+async function closedBeforeDispatch(plan: OrderConnectPayment): Promise<boolean> {
+  if (plan.transfer_started_at !== null || plan.stripe_transfer_id !== null)
+    return false
+  const closed = await db.selectFrom('orders').where('id', '=', plan.order_id)
+    .where('status', 'in', ['CANCELLED', 'REFUNDED']).select('id').executeTakeFirst()
+  return Boolean(closed)
+}
+
 export async function reconcileWalletTransfer(
   orderId: number,
   loadProvider: () => Promise<WalletTransferProvider | null> = stripeWalletTransfers,
@@ -206,6 +215,8 @@ export async function reconcileWalletTransfer(
     return null
   if (plan.stripe_transfer_id)
     return 'settled'
+  if (await closedBeforeDispatch(plan))
+    return null
   const active = { ...plan, uuid: plan.uuid, wallet_credit_cents: plan.wallet_credit_cents, cash_cents: plan.cash_cents }
   const provider = await loadProvider()
   let failure: ProviderFailure | null = null
@@ -224,8 +235,17 @@ export async function reconcileWalletTransfer(
     const note = state === 'review'
       ? paymentReviewNote(failure, provider ? 'records_mismatch' : 'provider_unavailable')
       : failure ? { reason: null, detail: paymentReviewNote(failure, 'retries_exhausted').detail } : { reason: null, detail: null }
-    await db.updateTable('order_connect_payments').set({ transfer_state: state, transfer_review_reason: note.reason, transfer_review_detail: note.detail })
-      .where('id', '=', plan.id).where('stripe_transfer_id', 'is', null).execute()
+    // Cancellation or another dispatch can commit during the provider calls.
+    return await db.transaction(async () => {
+      const current = await orderConnectPayment(orderId)
+      if (!current || current.id !== plan.id || await closedBeforeDispatch(current))
+        return null
+      if (current.stripe_transfer_id)
+        return 'settled' as const
+      await db.updateTable('order_connect_payments').set({ transfer_state: state, transfer_review_reason: note.reason, transfer_review_detail: note.detail })
+        .where('id', '=', plan.id).where('stripe_transfer_id', 'is', null).execute()
+      return state
+    }, sqliteWriteOptions())
   }
   return state
 }
@@ -241,7 +261,8 @@ export async function runWalletTransferJob(orderId: number, attempt: number): Pr
   else {
     // The detail, if any, is the provider's message from the last attempt.
     await db.updateTable('order_connect_payments').set({ transfer_state: 'review', transfer_review_reason: 'retries_exhausted' })
-      .where('order_id', '=', orderId).where('stripe_transfer_id', 'is', null).execute()
+      .where('order_id', '=', orderId).where('stripe_transfer_id', 'is', null)
+      .where('transfer_state', 'in', ['awaiting_balance', 'awaiting_confirmation']).execute()
   }
 }
 

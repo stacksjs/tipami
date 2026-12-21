@@ -92,6 +92,12 @@ export async function recordOrderCancellation(
 
   await db.updateTable('orders').set({ status: 'CANCELLED', updated_at: new Date().toISOString() })
     .where('id', '=', orderId).execute()
+  if (plan && isSeparateTransferPlan(plan) && !merchantTransfer) {
+    await db.updateTable('order_connect_payments').set({
+      transfer_state: null, transfer_review_reason: null, transfer_review_detail: null,
+    }).where('id', '=', plan.id).where('transfer_started_at', 'is', null).where('stripe_transfer_id', 'is', null)
+      .where('transfer_state', 'in', ['awaiting_balance', 'awaiting_confirmation']).execute()
+  }
   await releaseOrderWalletCredit(orderId)
   await restoreOrderLoyaltyReward(orderId)
   await releasePromoRedemption(orderId)

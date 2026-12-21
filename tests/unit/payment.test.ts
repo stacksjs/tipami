@@ -1141,6 +1141,31 @@ describe('Stripe destination checkout', () => {
     assertDatabaseCount('jobs', 1)
   })
 
+  test('cancellation retires an unsent transfer even while a worker is checking funding', async () => {
+    const { orderId, credit } = await connectedWalletOrder('eur', true)
+    expect(await captureOrderWalletCredit(orderId, credit)).toBe(true)
+    let checks = 0
+    const provider: WalletTransferProvider = {
+      destinationReady: async () => true,
+      list: async () => ({ data: [], has_more: false }),
+      funding: async () => {
+        if (++checks === 2)
+          await db.transaction(() => recordOrderCancellation(orderId, null), sqliteWriteOptions())
+        return null
+      },
+      available: async () => 0,
+      create: async () => { throw new Error('Unexpected transfer') },
+      recipientPayment: async () => { throw new Error('No recipient payment') },
+    }
+    expect(await reconcileWalletTransfer(orderId, async () => provider)).toBe('awaiting_balance')
+    expect(await reconcileWalletTransfer(orderId, async () => provider)).toBeNull()
+    expect(await reconcileWalletTransfer(orderId, async () => { throw new Error('Unexpected provider lookup') })).toBeNull()
+    expect(await orderConnectPayment(orderId)).toMatchObject({
+      transfer_started_at: null, stripe_transfer_id: null, transfer_state: null,
+      transfer_review_reason: null, transfer_review_detail: null,
+    })
+  })
+
   test('a balance drop before dispatch leaves cancellation clear and allows a fresh FX quote', async () => {
     const { orderId, credit } = await connectedWalletOrder('eur', true)
     expect(await captureOrderWalletCredit(orderId, credit)).toBe(true)

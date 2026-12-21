@@ -133,6 +133,13 @@ with `scripts/acceptance-stack.sh`, and runs them one by one.
 | `ios-*` in the simulator, `android-*` in the emulator | `mobile-build.yml`, when mobile code changes |
 | Hosted Stripe sandbox payments | `ios-hosted-payment.yml`, `group-share-sandbox.yml` and `mobile-build.yml`, started by hand |
 
+Before running a hosted split checkout, open **Marketplace → Payment review**
+and check the available Stripe card balance. Both diners can pay successfully
+while the kitchen waits for a separate merchant transfer. A sandbox deficit
+can absorb the test payments, and pending funds cannot cover the transfer.
+If settlement times out, verify both refunds and check for a transfer or
+reversal before running the journey again.
+
 To run a storefront journey locally the way CI does:
 
 ```bash

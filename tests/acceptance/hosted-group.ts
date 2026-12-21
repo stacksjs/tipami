@@ -9,7 +9,7 @@ import { fillCard } from './stripe-elements'
 // from the diners' own payments. https://docs.stripe.com/testing#available-balance
 export const groupFundingCard = '4000000000000077'
 
-type SettlementTicket = { id: number, status: string, awaitingPayment: boolean }
+type SettlementTicket = { id: number, status: string, awaitingPayment: boolean, awaitingSettlement: boolean }
 
 export async function waitForGroupSettlement(orderId: number, fixtureOrder: () => Promise<SettlementTicket | undefined>) {
   // Report the kitchen gate before cancellation can obscure a settlement timeout.
@@ -19,7 +19,8 @@ export async function waitForGroupSettlement(orderId: number, fixtureOrder: () =
     const paid = await fixtureOrder()
     const state = paid?.id !== orderId ? 'ticket unavailable'
       : paid.status !== 'PENDING' ? 'ticket no longer pending'
-        : paid.awaitingPayment === false ? 'released' : 'awaiting payment'
+        : paid.awaitingSettlement ? 'awaiting merchant settlement'
+          : paid.awaitingPayment === false && paid.awaitingSettlement === false ? 'released' : 'awaiting payment'
     if (state !== previous) {
       console.log(`Split pickup ${orderId} merchant settlement: ${state}.`)
       previous = state
