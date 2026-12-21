@@ -1,21 +1,37 @@
 /**
- * Commerce primitives for dine-out reservations, multi-merchant carts,
- * popular modifier presets, visual modifier layouts, cross-sell rails,
- * and menu photo cashback rewards.
+ * Commerce helpers for dine-out reservations, multi-merchant carts, popular
+ * modifier presets, visual modifier layouts and cross-sell rails, shared by
+ * the server, the web storefront and the native app.
  *
- * Mirrors the exact exports contributed upstream to `@stacksjs/commerce`
- * (`reservations.ts`, `multi-cart.ts`, and `modifiers.ts`) in `~/Code/stacks`
- * so server, web storefront, and Craft native apps share one pure contract.
+ * Most are `@stacksjs/commerce`'s own (`reservations`, `multi-cart`,
+ * `modifiers`), re-exported. The few defined here differ from the framework's
+ * on purpose:
+ * - `generateReservationSlots` / `validateReservationRequest` clamp a party
+ *   size into 1-20 instead of answering nothing for one outside it.
+ * - `summarizeMerchantCarts` keeps a basket whose order is still being
+ *   confirmed (`attemptPending`), whatever its age or contents, and carries
+ *   its fulfilment.
+ * - `rankPopularModifierPresets` takes the count formatter, so the label is
+ *   translated.
+ * - `filterUpcomingReservations` keeps a reservation with no date yet.
+ * Moving those into the framework needs a Stacks release; until then they
+ * live here.
  */
 
-import type { CatalogItem, ModifierGroup, ModifierOption } from '@stacksjs/commerce/modifiers'
-import { defaultModifierChoices } from '@stacksjs/commerce/modifiers'
+import type { CatalogItem } from '@stacksjs/commerce/modifiers'
+import type { PopularModifierPreset } from '@stacksjs/commerce/modifiers'
+import { formatPopularPresetCount } from '@stacksjs/commerce/modifiers'
+import { summarizeCartLines } from '@stacksjs/commerce/multi-cart'
+import { formatReservationTime } from '@stacksjs/commerce/reservations'
 
-export interface ReservationCashbackOffer {
-  percent: number
-  capCents: number
-  cadenceLabel?: string
-}
+// The framework's own, re-exported so the app keeps one import path for its
+// commerce helpers. The functions below this list differ from the framework's
+// on purpose; each says how.
+export { applyModifierPreset, classifyModifierGroupLayout, formatPopularPresetCount, modifierGroupProgress, selectCrossSellGroups } from '@stacksjs/commerce/modifiers'
+export type { CrossSellGroups, ModifierGroupLayout, ModifierGroupProgress, PopularModifierPreset } from '@stacksjs/commerce/modifiers'
+export { formatStoreNextAvailable, summarizeCartLines, totalCartItemCount } from '@stacksjs/commerce/multi-cart'
+export { buildReservationQuery, evaluateReservationCashback, formatReservationTime, parseReservationQuery } from '@stacksjs/commerce/reservations'
+export type { ReservationCashbackOffer, ReservationLinkState } from '@stacksjs/commerce/reservations'
 
 export interface ReservationSlot {
   time: string
@@ -61,18 +77,6 @@ export type ReservationValidationResult =
     reason: string
   }
 
-export function formatReservationTime(minuteOfDay: number, use24Hour = false): { time: string, label: string } {
-  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(minuteOfDay)))
-  const hours = Math.floor(clamped / 60)
-  const minutes = clamped % 60
-  const time = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
-  if (use24Hour)
-    return { time, label: time }
-  const period = hours >= 12 ? 'PM' : 'AM'
-  const hour12 = hours % 12 === 0 ? 12 : hours % 12
-  return { time, label: `${hour12}:${String(minutes).padStart(2, '0')} ${period}` }
-}
-
 export function generateReservationSlots(input: ReservationSlotInput): ReservationSlot[] {
   const partySize = Math.max(1, Math.min(20, Math.round(Number(input.partySize) || 2)))
   const openMinute = Math.max(0, Math.min(23 * 60, Math.round(input.openMinute ?? 11 * 60 + 30)))
@@ -98,22 +102,6 @@ export function generateReservationSlots(input: ReservationSlotInput): Reservati
     }
   }
   return slots
-}
-
-export function evaluateReservationCashback(
-  billSubtotalCents: number,
-  offer: ReservationCashbackOffer,
-): { creditCents: number, appliedPercent: number, capped: boolean } {
-  const subtotal = Math.max(0, Math.round(Number(billSubtotalCents) || 0))
-  const percent = Math.max(0, Math.min(50, Math.round(Number(offer.percent) || 0)))
-  const cap = Math.max(0, Math.round(Number(offer.capCents) || 0))
-  if (subtotal <= 0 || percent <= 0)
-    return { creditCents: 0, appliedPercent: 0, capped: false }
-
-  const raw = Math.round((subtotal * percent) / 100)
-  if (cap > 0 && raw > cap)
-    return { creditCents: cap, appliedPercent: percent, capped: true }
-  return { creditCents: raw, appliedPercent: percent, capped: false }
 }
 
 export function validateReservationRequest(input: ReservationRequestInput): ReservationValidationResult {
@@ -176,20 +164,6 @@ export interface MerchantCartSummary {
   lineSummary: string
 }
 
-export function summarizeCartLines(lines: readonly MerchantCartLine[], maxItems = 2): string {
-  const clean = lines.filter(line => Number(line?.quantity ?? 0) > 0 && String(line?.name ?? '').trim().length > 0)
-  if (clean.length === 0)
-    return ''
-  const limit = Math.max(1, Math.round(maxItems))
-  const shown = clean.slice(0, limit).map((line) => {
-    const qty = Math.max(1, Math.round(Number(line.quantity)))
-    const name = String(line.name ?? '').trim()
-    return qty > 1 ? `${qty} × ${name}` : name
-  })
-  const overflow = clean.length - shown.length
-  return overflow > 0 ? `${shown.join(', ')} + ${overflow} more` : shown.join(', ')
-}
-
 const DEFAULT_CART_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 export function summarizeMerchantCarts(
@@ -238,82 +212,6 @@ export function summarizeMerchantCarts(
   }
 
   return summaries.sort((a, b) => b.savedAt - a.savedAt || a.slug.localeCompare(b.slug))
-}
-
-export function totalCartItemCount(carts: Array<Pick<MerchantCartSummary, 'itemCount'>>): number {
-  let total = 0
-  for (const cart of carts) {
-    const count = Number(cart.itemCount ?? 0)
-    if (Number.isFinite(count) && count > 0)
-      total += count
-  }
-  return total
-}
-
-export function formatStoreNextAvailable(input: {
-  openState: 'open' | 'closed' | 'unknown'
-  opensInMinutes?: number | null
-  nextOpenLabel?: string | null
-}): string {
-  if (input.openState === 'open')
-    return ''
-  const mins = typeof input.opensInMinutes === 'number' && Number.isFinite(input.opensInMinutes)
-    ? Math.round(input.opensInMinutes)
-    : null
-  if (mins !== null && mins > 0 && mins <= 90)
-    return `Closed · Available in ${mins} min`
-  const nextLabel = String(input.nextOpenLabel ?? '').trim()
-  if (nextLabel)
-    return `Closed · Available at ${nextLabel}`
-  return 'Closed'
-}
-
-export type ModifierGroupLayout = 'visual-grid' | 'checkbox-list' | 'radio-list'
-
-export interface PopularModifierPreset {
-  rank: number
-  orderCount: number
-  countLabel: string
-  summary: string
-  choices: Record<number, number[]>
-}
-
-export interface CrossSellGroups<TItem extends CatalogItem = CatalogItem> {
-  sides: TItem[]
-  desserts: TItem[]
-  moreToExplore: TItem[]
-}
-
-export function classifyModifierGroupLayout(group: Pick<ModifierGroup, 'min' | 'max' | 'options'> & { name?: string, layout?: ModifierGroupLayout }): ModifierGroupLayout {
-  if (group.layout)
-    return group.layout
-  if (group.min >= 1 && group.max === 1)
-    return 'radio-list'
-
-  const opts = (group.options ?? []) as Array<ModifierOption & { photo?: string | null }>
-  const removalLike = opts.length > 0 && opts.every(o => /^(?:no|without|remove|omit|hold)\b/i.test(o.name.trim()))
-  if (removalLike)
-    return 'checkbox-list'
-
-  const hasVisualPhotos = opts.filter(o => Boolean(o.photo)).length >= Math.min(3, opts.length)
-  const hasPricedAddons = opts.some(o => o.priceDeltaCents > 0)
-  if (group.max > 1 && opts.length >= 3 && (hasVisualPhotos || hasPricedAddons))
-    return 'visual-grid'
-
-  return group.max === 1 ? 'radio-list' : 'checkbox-list'
-}
-
-function formatPopularPresetCount(count: number): string {
-  const n = Math.max(0, Math.round(Number(count) || 0))
-  if (n >= 100)
-    return `${Math.floor(n / 50) * 50}+ people`
-  if (n >= 50)
-    return '50+ people'
-  if (n >= 20)
-    return '20+ people'
-  if (n >= 10)
-    return '10+ people'
-  return `${Math.max(1, n)} ${n === 1 ? 'person' : 'people'}`
 }
 
 export function rankPopularModifierPresets(
@@ -370,119 +268,6 @@ export function rankPopularModifierPresets(
       choices,
     }
   })
-}
-
-export function applyModifierPreset(
-  item: Pick<CatalogItem, 'groups'>,
-  preset: Pick<PopularModifierPreset, 'choices'>,
-): Record<number, number[]> {
-  const base = defaultModifierChoices(item)
-  for (const group of item.groups ?? []) {
-    const picked = preset.choices[group.id]
-    if (Array.isArray(picked) && picked.length > 0)
-      base[group.id] = picked.slice(0, Math.max(1, group.max))
-  }
-  return base
-}
-
-export function selectCrossSellGroups<TItem extends CatalogItem & { popular?: boolean }>(
-  sections: Array<{ name: string, items: TItem[] }>,
-  currentItemId: number,
-  limits: { sides?: number, desserts?: number, explore?: number } = {},
-): CrossSellGroups<TItem> {
-  const maxSides = limits.sides ?? 4
-  const maxDesserts = limits.desserts ?? 4
-  const maxExplore = limits.explore ?? 8
-  const sides: TItem[] = []
-  const desserts: TItem[] = []
-  const explore: TItem[] = []
-  const used = new Set<number>([currentItemId])
-
-  const sidePattern = /\b(side|sides|fries|potato|rice|beans|salad|soup|bread|chips|guac|salsa|appetizer|starter|bacon)\b/i
-  const dessertPattern = /\b(dessert|desserts|sweet|sweets|pastry|pastries|bakery|cake|cookie|muffin|croissant|brownie|churro|ice cream|pie|tart|donut)\b/i
-
-  for (const section of sections) {
-    const secName = String(section.name ?? '')
-    for (const item of section.items) {
-      if (used.has(item.id))
-        continue
-      const hay = `${secName} ${item.name}`
-      if (dessertPattern.test(hay) && desserts.length < maxDesserts) {
-        desserts.push(item)
-        used.add(item.id)
-      }
-      else if (sidePattern.test(hay) && sides.length < maxSides) {
-        sides.push(item)
-        used.add(item.id)
-      }
-    }
-  }
-
-  for (const section of sections) {
-    for (const item of section.items) {
-      if (used.has(item.id) || explore.length >= maxExplore)
-        continue
-      explore.push(item)
-      used.add(item.id)
-    }
-  }
-
-  const byPop = (a: TItem, b: TItem) => Number(Boolean(b.popular)) - Number(Boolean(a.popular))
-  sides.sort(byPop)
-  desserts.sort(byPop)
-  explore.sort(byPop)
-
-  return { sides, desserts, moreToExplore: explore }
-}
-
-export interface ModifierGroupProgress {
-  selectedCount: number
-  min: number
-  max: number
-  required: boolean
-  satisfied: boolean
-  remainingToMin: number
-  atMax: boolean
-}
-
-export function modifierGroupProgress(
-  group: Pick<ModifierGroup, 'min' | 'max'>,
-  chosenIds: readonly number[] | undefined,
-): ModifierGroupProgress {
-  const selectedCount = Array.isArray(chosenIds) ? chosenIds.length : 0
-  const min = Math.max(0, Math.round(Number(group.min) || 0))
-  const max = Math.max(1, Math.round(Number(group.max) || 1))
-  const required = min > 0
-  const satisfied = selectedCount >= min
-  return {
-    selectedCount,
-    min,
-    max,
-    required,
-    satisfied,
-    remainingToMin: Math.max(0, min - selectedCount),
-    atMax: max > 1 && selectedCount >= max,
-  }
-}
-
-export interface ReservationLinkState {
-  partySize: number
-  dayOffset: number
-}
-
-export function buildReservationQuery(state: Partial<ReservationLinkState>): string {
-  const party = Math.max(1, Math.min(20, Math.round(Number(state.partySize) || 2)))
-  const day = Math.max(0, Math.min(14, Math.round(Number(state.dayOffset) || 0)))
-  return `mode=dineout&party=${party}&day=${day}`
-}
-
-export function parseReservationQuery(input: { party?: string | number | null, day?: string | number | null }): ReservationLinkState {
-  const rawParty = Number(input.party)
-  const rawDay = Number(input.day)
-  return {
-    partySize: Number.isFinite(rawParty) && rawParty >= 1 && rawParty <= 20 ? Math.round(rawParty) : 2,
-    dayOffset: Number.isFinite(rawDay) && rawDay >= 0 && rawDay <= 14 ? Math.round(rawDay) : 0,
-  }
 }
 
 export function filterUpcomingReservations<T extends { status?: string, reservedDate?: string }>(
