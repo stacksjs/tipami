@@ -46,6 +46,8 @@ export { refreshNativeRegions, readNativeRegions, cachedNativeRegions, watchNati
 export { wipeSecureStorageAfterReinstall, noteSecureKey, forgetSecureKey, sweepSecureStorage, wipeSecureStorage, SECURE_LIFETIMES } from '../../../resources/functions/native-secure-keys'
 export { createNativeHandoffPkce, nativeSocialSignIn, verifyNativeTwoFactor, nativeHandoffCode, readNativeSessionAnswer, NATIVE_SOCIAL_RETURN } from '../../../resources/functions/native-social-sign-in'
 export type { NativeSocialHost, NativeSessionAnswer, NativeSocialResult, NativeHandoffPkce } from '../../../resources/functions/native-social-sign-in'
+export { consumeFreshSplashIntro, resetNativeSplashIntroForTests, prefersReducedSplashMotion, splashStageClasses, startSplashIntroTimeline, TIPAMI_MARK_PATH, SPLASH_INTRO_TIMING } from '../../../resources/functions/native-splash-intro'
+export type { SplashIntroStage, SplashIntroClasses, SplashTimelineOptions } from '../../../resources/functions/native-splash-intro'
 export { readTabSecret, saveTabSecret, tabSecretHeaders } from '../../../resources/functions/native-tab'
 export { nativeUi } from '../../../resources/functions/native-ui'
 export { newChangeSheet, orderChangeHandlers } from '../../../resources/functions/order-changes'

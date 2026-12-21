@@ -169,6 +169,13 @@ declare global {
   const nativeHandoffCode: typeof autoImports.nativeHandoffCode
   const readNativeSessionAnswer: typeof autoImports.readNativeSessionAnswer
   const NATIVE_SOCIAL_RETURN: typeof autoImports.NATIVE_SOCIAL_RETURN
+  const consumeFreshSplashIntro: typeof autoImports.consumeFreshSplashIntro
+  const resetNativeSplashIntroForTests: typeof autoImports.resetNativeSplashIntroForTests
+  const prefersReducedSplashMotion: typeof autoImports.prefersReducedSplashMotion
+  const splashStageClasses: typeof autoImports.splashStageClasses
+  const startSplashIntroTimeline: typeof autoImports.startSplashIntroTimeline
+  const TIPAMI_MARK_PATH: typeof autoImports.TIPAMI_MARK_PATH
+  const SPLASH_INTRO_TIMING: typeof autoImports.SPLASH_INTRO_TIMING
   const readTabSecret: typeof autoImports.readTabSecret
   const saveTabSecret: typeof autoImports.saveTabSecret
   const tabSecretHeaders: typeof autoImports.tabSecretHeaders
