@@ -1333,6 +1333,11 @@ onMount(() => {
 
             <Text :show="changeArrival()" :text="changeArrival()" :class="ui.body" />
             <View :show="changeQuote()" class="gap-1" testID="native-track-change-quote">
+              <Text
+                :for="row in changeQuote()?.breakdown ?? []" :key="row.key"
+                :text="copy.t('order_changes.row_' + row.key) + ' · ' + (row.cents < 0 ? '−' : '') + changeMoney(Math.abs(row.cents))"
+                :class="ui.body"
+              />
               <Text :text="copy.t((changeQuote()?.amountCents ?? 0) < 0 ? 'order_changes.row_less' : 'order_changes.row_added') + ' · ' + changeMoney(Math.abs(changeQuote()?.amountCents ?? 0))" :class="ui.body" />
               <Text :text="copy.t('order_changes.row_total') + ' · ' + changeMoney(changeQuote()?.pricing.totalCents ?? 0)" :class="ui.titleStrong" />
               <Text :show="changePaymentNote()" :text="changePaymentNote()" :class="ui.caption" />

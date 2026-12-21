@@ -1,4 +1,5 @@
 import type { CheckoutAttemptView } from '../../../app/Actions/Order/checkout-attempt'
+import type { Menu } from '../../../app/Actions/Order/menu'
 import type { OrderTimes } from '../../../app/Actions/Order/order-times'
 import { strict as assert } from 'node:assert'
 
@@ -16,6 +17,16 @@ export const confirmation = `${street}, ${city}`
 /** Both orders in the isolated buyer journey settle without a card. */
 export function recoveredBuyerOrder(attempt: CheckoutAttemptView) {
   return attempt.state === 'succeeded' ? attempt.receipt : null
+}
+
+export async function buyerAddition(origin: string) {
+  const response = await fetch(`${origin}/api/businesses/${slug}/menu`, { signal: AbortSignal.timeout(20_000) })
+  assert.equal(response.status, 200)
+  const menu: Menu = (await response.json()).data
+  const pancakes = menu.sections.flatMap(section => section.items).find(item => item.name === 'Reibekuchen')
+  const salmon = pancakes?.groups.flatMap(group => group.options).find(option => option.name === 'Lachs')
+  assert(pancakes && salmon && salmon.priceDeltaCents > 0, 'The demo menu needs potato pancakes with a paid salmon option')
+  return { pancakes, salmon, unitCents: pancakes.priceCents + salmon.priceDeltaCents }
 }
 
 /** The first slot the demo kitchen offers at least a day ahead, so a run never races closing time. */

@@ -471,7 +471,6 @@ const controller = Bun.serve({
         timing.bodyReadMs = Math.round(performance.now() - start)
         await Bun.write(join(artifacts, name), image)
         timing.savedMs = Math.round(performance.now() - start)
-        await buyer?.checkpoint(name)
         const response = new Response('ok')
         timing.responseReadyMs = Math.round(performance.now() - start)
         return response

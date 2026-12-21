@@ -2,8 +2,8 @@ import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
-import { createNativeApi } from '../../resources/functions/native-api'
-import { buyerSchedule, dish, restaurant, slug } from './support/demo-kitchen'
+import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
+import { buyerAddition, buyerSchedule, dish, restaurant, slug } from './support/demo-kitchen'
 import { openIosDestination } from './support/ios-navigation'
 import { signInOnIos } from './support/sign-in'
 
@@ -11,7 +11,7 @@ const email = 'customer@tipami.test'
 const empty = 'You have not ordered anything yet.'
 const historyPath = '/api/orders/mine'
 
-type History = { visitor: string | null, signedIn: boolean, orders: { id: number, trackingToken: string }[] }
+type History = { visitor: string | null, signedIn: boolean, orders: { id: number, trackingToken: string, totalCents: number }[] }
 
 export async function prepareBuyerSessionJourney(database: Database, origin: string) {
   function fixtureClient(visitor = crypto.randomUUID().replaceAll('-', '')) {
@@ -24,6 +24,11 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
   const guestInvitation = await fixtureClient().send('/api/referrals/code', 'POST', { currency: 'eur' })
   assert.equal(guestInvitation.status, 403, 'A guest cannot issue a referral code')
 
+  const { pancakes, salmon, unitCents } = await buyerAddition(origin)
+  const more = 'native-track-change-more-' + pancakes.id
+  const extra = 'native-dish-option-' + salmon.id
+  let quotedTotal: number | undefined
+  let confirmed = 0
   const history: History[] = []
   let original: { orderId: number, trackingToken: string, visitor: string } | undefined
   let guestBeforeRelaunch: History | undefined
@@ -76,10 +81,33 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     { command: 'expectexact', text: restaurant, seconds: 35 },
   ]
   const steps: SimulatorStep[] = [
+    { command: 'exec', name: 'buyer-create-receipt' },
     { command: 'back' },
     { command: 'expectid', text: 'native-home-scroll', seconds: 40 },
     ...guestOrders(true),
+    { command: 'exec', name: 'buyer-guest-receipt' },
     { command: 'shot', name: 'guest-receipt' },
+    { command: 'scrollto', text: 'Track order' },
+    { command: 'tapexact', text: 'Track order' },
+    { command: 'expectid', text: 'native-track-scroll', seconds: 35 },
+    { command: 'scrollto', text: 'native-track-change-items' },
+    { command: 'tapid', text: 'native-track-change-items' },
+    { command: 'scrollto', text: more },
+    { command: 'tapid', text: more },
+    { command: 'scrollto', text: extra },
+    { command: 'labelid', id: extra, text: salmon.name + ' · +' + nativeMoney(salmon.priceDeltaCents, '€') },
+    { command: 'tapid', text: extra },
+    { command: 'expectexact', text: nativeMoney(unitCents, '€'), seconds: 15 },
+    { command: 'labelid', id: 'native-dish-add-cta', text: 'Add to order' },
+    { command: 'tapid', text: 'native-dish-add-cta' },
+    { command: 'scrollto', text: 'native-track-change-confirm' },
+    { command: 'exec', name: 'buyer-review-addition' },
+    { command: 'expectexact', text: 'Food and drink · ' + nativeMoney(unitCents, '€'), seconds: 15 },
+    { command: 'expectexact', text: 'Service fee · €1.23', seconds: 15 },
+    { command: 'shot', name: 'guest-addition-quote' },
+    { command: 'tapid', text: 'native-track-change-confirm' },
+    { command: 'expectexact', text: 'Your order was updated.', seconds: 35 },
+    { command: 'shot', name: 'guest-updated-pickup' },
     { command: 'terminate' },
     { command: 'exec', name: 'buyer-history-outage' },
     { command: 'launch' },
@@ -93,6 +121,7 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     { command: 'scrollto', text: restaurant },
     { command: 'expectexact', text: restaurant, seconds: 35 },
     { command: 'absentid', text: 'native-orders-retry' },
+    { command: 'exec', name: 'buyer-guest-relaunched' },
     { command: 'shot', name: 'guest-relaunched' },
     { command: 'scrollto', text: 'native-referrals-toggle' },
     { command: 'tapexact', text: 'Referral rewards' },
@@ -104,6 +133,7 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     { command: 'expectid', text: 'native-account-scroll', seconds: 45 },
     ...signInOnIos(email),
     ...guestOrders(false),
+    { command: 'exec', name: 'buyer-account-linked-receipt' },
     { command: 'shot', name: 'account-linked-receipt' },
     { command: 'tab', text: 'Account' },
     { command: 'tab', text: 'Orders' },
@@ -135,6 +165,17 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
       return true
     },
     async observe(path: string, headers: Headers, response: Response) {
+      if (original && response.ok && path === `/api/orders/track/${original.trackingToken}/adjustments/quote`) {
+        const quote = (await response.clone().json()).data
+        assert(headers.get('x-visitor') === original.visitor, 'Quote the addition for the original guest')
+        assert.equal(quote.kind, 'items')
+        assert.deepEqual(quote.breakdown, [{ key: 'items', cents: unitCents }, { key: 'service', cents: 123 }])
+        assert.equal(quote.amountCents, unitCents + 123)
+        assert(Number.isSafeInteger(quote.pricing.totalCents))
+        quotedTotal = quote.pricing.totalCents
+      }
+      if (original && response.status === 201 && path === `/api/orders/track/${original.trackingToken}/adjustments`)
+        confirmed++
       if (path !== historyPath || !response.ok)
         return
       const read: History = {
@@ -151,6 +192,35 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
       }
     },
     async exec(name: string) {
+      // The driver acknowledges exec failures. Screenshot uploads are separate evidence
+      // and must never be responsible for creating or identifying the buyer's order.
+      if (name === 'buyer-create-receipt') {
+        await createReceipt()
+        return true
+      }
+      if (name === 'buyer-guest-receipt') {
+        guestBeforeRelaunch = history.at(-1)
+        assert(containsFixture(guestBeforeRelaunch), 'The first guest history includes the scheduled pickup')
+        return true
+      }
+      if (name === 'buyer-guest-relaunched') {
+        guestAfterRelaunch = history.slice(retryStart).at(-1)
+        assert(containsFixture(guestAfterRelaunch), 'The retry returned the scheduled pickup')
+        return true
+      }
+      if (name === 'buyer-account-linked-receipt') {
+        accountHistory = history.at(-1)
+        assert(accountHistory?.signedIn && containsFixture(accountHistory), 'Sign-in returned the linked pickup')
+        holdNext = true
+        return true
+      }
+      if (name === 'buyer-review-addition') {
+        assert(original)
+        await waitFor(() => quotedTotal, 15_000, { label: 'The guest received the price of the selected addition' })
+        const counts = database.query<{ lines: number }, [number]>('SELECT COUNT(*) AS lines FROM order_items WHERE order_id = ?').get(original.orderId)
+        assert.equal(counts?.lines, 1, 'A quote leaves the original kitchen ticket alone')
+        return true
+      }
       if (name === 'buyer-history-pending') {
         // Prove the response is held before recording the screen and signing out.
         await waitFor(() => heldHistory, 8_000, { label: 'The installed app started a second signed-in history request' })
@@ -185,23 +255,21 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     close() {
       releaseOld?.()
     },
-    async checkpoint(name: string) {
-      if (name === 'live-pickup-completed.png')
-        await createReceipt()
-      if (name === 'guest-receipt.png')
-        guestBeforeRelaunch = history.at(-1)
-      if (name === 'guest-relaunched.png')
-        guestAfterRelaunch = history.slice(retryStart).at(-1)
-      if (name === 'account-linked-receipt.png') {
-        accountHistory = history.at(-1)
-        holdNext = true
-      }
-    },
     verify() {
       for (const read of [guestBeforeRelaunch, guestAfterRelaunch])
         assert(read && !read.signedIn && read.visitor === original?.visitor && containsFixture(read), 'Both guest visits must show the same receipt')
       assert(accountHistory?.signedIn && containsFixture(accountHistory), 'Sign-in must link the exact guest receipt')
       assert(original)
+      assert.equal(confirmed, 1, 'Only one order change was created')
+      assert(quotedTotal)
+      for (const read of [guestAfterRelaunch, accountHistory])
+        assert.equal(read?.orders.find(row => row.id === original?.orderId)?.totalCents, quotedTotal, 'History keeps the confirmed total')
+      const ticket = database.query<{ price: number, quantity: number, modifier: number, portions: number }, [number, number]>(`
+        SELECT i.price, i.quantity, m.modifier_id AS modifier, m.quantity AS portions
+        FROM order_items i LEFT JOIN order_item_modifiers m ON m.order_item_id = i.id
+        WHERE i.order_id = ? AND i.product_id = ?
+      `).all(original.orderId, pancakes.id)
+      assert.deepEqual(ticket, [{ price: unitCents, quantity: 1, modifier: salmon.id, portions: 1 }])
       const buyer = database.query<{ email: string }, [number]>(`
         SELECT users.email FROM orders
         JOIN customers ON customers.id = orders.customer_id
@@ -211,7 +279,7 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
       assert.equal(buyer?.email, email)
       assert(heldHistory && oldResponseReleased, 'Release the old authenticated history response after sign-out')
       assert(newGuest, 'Observe the fresh guest’s empty history before verifying the sign-out journey')
-      return { sameGuestAfterRelaunch: true, receiptLinked: true, previousResponseReleased: true, newGuestHistoryCount: newGuest.orders.length }
+      return { configuredAddition: true, sameGuestAfterRelaunch: true, receiptLinked: true, previousResponseReleased: true, newGuestHistoryCount: newGuest.orders.length }
     },
   }
 }

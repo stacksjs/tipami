@@ -52,6 +52,8 @@ export interface AdjustmentQuote {
   kind: AdjustmentKind
   /** What the change adds to the total. Negative when it makes the order cheaper. */
   amountCents: number
+  /** Signed changes to the buyer's bill when adding food. */
+  breakdown?: { key: 'items' | 'discount' | 'service' | 'delivery' | 'priority' | 'tax', cents: number }[]
   /** The order as it would stand, every figure from `priceOrder`. */
   pricing: Pricing
   currency: string

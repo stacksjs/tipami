@@ -275,9 +275,25 @@ export function quoteOf(subject: Subject, change: Change, priced: Priced, now: D
   const { order, business } = subject
   const amountCents = priced.next.totalCents - priced.base.totalCents
 
+  const breakdown: AdjustmentQuote['breakdown'] = []
+  if (change.kind === 'items') {
+    const { base, next } = priced
+    breakdown.push(
+      { key: 'items', cents: next.subtotalCents - base.subtotalCents },
+      { key: 'discount', cents: base.discountCents - next.discountCents },
+      { key: 'service', cents: next.serviceFeeCents - base.serviceFeeCents },
+      { key: 'delivery', cents: next.deliveryFeeCents - base.deliveryFeeCents },
+      { key: 'priority', cents: next.priorityFeeCents - base.priorityFeeCents },
+    )
+    // Inclusive tax is already in the menu prices and fees above.
+    if (next.taxMode === 'exclusive')
+      breakdown.push({ key: 'tax', cents: next.taxCents - base.taxCents })
+  }
+
   return {
     kind: change.kind,
     amountCents,
+    ...(change.kind === 'items' ? { breakdown: breakdown.filter(row => row.cents !== 0) } : {}),
     pricing: priced.next,
     currency: String(order.currency ?? 'usd'),
     needsPayment: subject.payment.state === 'paid' && amountCents > 0,

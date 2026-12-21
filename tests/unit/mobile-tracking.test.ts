@@ -538,12 +538,19 @@ describe('live native order tracking', () => {
         if (path.endsWith('/menu')) {
           return { data: { business: { slug: 'fixture-kitchen' }, sections: [{ name: 'Mains', items: [
             { id: 5, name: 'Elote', priceCents: 450, availableAtMenuTime: true, groups: [] },
-            { id: 6, name: 'Taco plate', priceCents: 900, availableAtMenuTime: true, groups: [{ id: 1, name: 'Filling', min: 1, max: 1, options: [{ id: 2, name: 'Beef', priceDeltaCents: 0, isDefault: false }] }] },
+            { id: 6, name: 'Taco plate', priceCents: 900, availableAtMenuTime: true, groups: [{ id: 1, name: 'Filling', min: 1, max: 1, options: [{ id: 2, name: 'Beef', priceDeltaCents: 150, isDefault: false }] },
+              { id: 2, name: 'Sides', min: 0, max: 1, layout: 'visual-grid', options: [{ id: 3, name: 'Rice', priceDeltaCents: 0, isDefault: false }] }] },
           ] }] } }
         }
         if (path.endsWith('/adjustments/quote')) {
           const body = JSON.parse(String(request.body))
           quotes.push(body)
+          if (body.lines?.[0]?.productId === 6) {
+            return { data: {
+              kind: 'items', amountCents: 1155, needsPayment: paid, pricing: { totalCents: 2955 }, currency: 'usd', arrival: null,
+              breakdown: [{ key: 'items', cents: 1050 }, { key: 'service', cents: 105 }],
+            } }
+          }
           const amountCents = body.kind === 'tip' ? body.tipCents : 450 * body.lines[0].quantity
           return { data: { kind: body.kind, amountCents, needsPayment: paid, pricing: { totalCents: 1800 + amountCents }, currency: 'usd', arrival: null } }
         }
@@ -577,6 +584,26 @@ describe('live native order tracking', () => {
       await screen.waitFor(() => Boolean(screen.byTestID('native-track-change-more-5')), 'the menu lists what can be added')
       expect(screen.byTestID('native-track-change-more-6')?.props.accessibilityLabel).toBe('Add Taco plate')
       expect(screen.byTestID('native-track-change-confirm')?.props.disabled).toBe(true)
+      screen.press(screen.byTestID('native-track-change-more-6')!)
+      await screen.waitFor(() => Boolean(screen.byTestID('native-dish-option-2') && screen.byTestID('native-dish-option-3')), 'choose a filling')
+      expect(screen.byTestID('native-dish-add-cta')?.children.some(child =>
+        typeof child !== 'string' && child.type === 'Text' && child.children.includes('Add to order'))).toBe(true)
+      const option = (id: number) => screen.byTestID('native-dish-option-' + id)!
+      expect(option(2)?.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'Beef · +$1.50', accessibilityState: { selected: false } })
+      expect(option(3)?.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'Rice', accessibilityState: { selected: false } })
+      screen.press(option(2))
+      screen.press(option(3))
+      await screen.waitFor(() => screen.byTestID('native-dish-add-cta')?.props.disabled === false, 'the required choice enables Add to order')
+      expect(option(2).props.accessibilityState).toEqual({ selected: true })
+      expect(option(3).props.accessibilityState).toEqual({ selected: true })
+      screen.press(screen.byTestID('native-dish-add-cta')!)
+      await screen.waitFor(() => quotes.length === 1 && Boolean(screen.byTestID('native-track-remove-line-1')), 'review both choices')
+      await screen.waitFor(() => screen.texts().includes('New total · $29.55'), 'show the full cost of the configured plate')
+      expect(screen.texts()).toContain('Service fee · $1.05')
+      expect(screen.texts()).toContain('Food and drink · $10.50')
+      expect(quotes.at(-1)?.lines[0].modifierIds).toEqual([2, 3])
+      screen.press(screen.byTestID('native-track-remove-line-1')!)
+      await screen.waitFor(() => !screen.byTestID('native-track-remove-line-1'), 'remove the configured plate')
       screen.press(screen.byTestID('native-track-change-more-5')!)
       await screen.waitFor(() => screen.texts().includes('New total · $22.50'), 'the addition is priced')
       expect(quotes.at(-1)).toEqual({ kind: 'items', lines: [{ productId: 5, quantity: 1, modifierIds: [], notes: '' }] })

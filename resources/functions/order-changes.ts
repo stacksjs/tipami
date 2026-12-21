@@ -363,8 +363,11 @@ export function orderChangeHandlers(
       rows.push({ key: kind, label: say('order_changes.row_tip', 'Tip for your courier'), value: price(pricing.tipCents), strong: false })
     if (kind === 'priority')
       rows.push({ key: kind, label: say('order_changes.row_priority', 'Priority delivery'), value: price(pricing.priorityFeeCents), strong: false })
-    if (kind === 'items')
-      rows.push({ key: kind, label: say('order_changes.row_items', 'Food and drink'), value: price(pricing.subtotalCents), strong: false })
+    if (kind === 'items') {
+      const labels = { items: 'Food and drink', discount: 'Discount', service: 'Service fee', delivery: 'Delivery', priority: 'Priority delivery', tax: 'Tax' }
+      for (const { key, cents } of quote.breakdown ?? [])
+        rows.push({ key, label: say('order_changes.row_' + key, labels[key]), value: (cents < 0 ? '−' : '') + price(Math.abs(cents)), strong: false })
+    }
     if (kind === 'address')
       rows.push({ key: kind, label: say('order_changes.row_delivery', 'Delivery'), value: price(pricing.deliveryFeeCents), strong: false })
 

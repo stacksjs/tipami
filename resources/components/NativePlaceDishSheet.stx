@@ -19,7 +19,7 @@
  */
 import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
 import type { NativeCraft } from '@stacksjs/stx/native'
-import type { MenuGroup, MenuItem } from '../../app/Actions/Order/menu'
+import type { MenuGroup, MenuItem, MenuOption } from '../../app/Actions/Order/menu'
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import type { PopularModifierPreset } from '../../app/Shared/commerce-extensions'
 import { matchesPreset, modifierGroupProgress, optionCount, repeatableOptions } from '../../app/Shared/commerce-extensions'
@@ -82,6 +82,11 @@ function groupHint(group: MenuGroup): string {
 
 function groupDone(group: MenuGroup): boolean {
   return modifierGroupProgress(group, choices()[group.id]).satisfied
+}
+
+function optionLabel(option: MenuOption): string {
+  const delta = option.priceDeltaCents
+  return delta ? option.name + ' · ' + (delta > 0 ? '+' : '') + money(delta) : option.name
 }
 
 function choose(group: MenuGroup, optionId: number, step?: 1 | -1) {
@@ -192,11 +197,14 @@ function setQuantity(next: number) {
           :key="option.id"
           class="gap-1 items-center p-2.5 w-[31%] border rounded-control"
           :class="chosen(modifierGroup, option.id) ? 'bg-surface-raised border-inverse' : 'bg-panel border-line'"
+          :testID="'native-dish-option-' + option.id"
+          accessibilityRole="button" :accessibilityLabel="optionLabel(option)"
+          :accessibilityState="{ selected: chosen(modifierGroup, option.id) }"
           @click="choose(modifierGroup, option.id)"
         >
           <Image :show="photo(option.photo)" :source="{ uri: photo(option.photo) }" class="h-12 w-12 rounded-[10px]" resizeMode="cover" />
           <Text :text="option.name" class="font-medium text-[12px] text-center text-fg" numberOfLines="2" />
-          <Text :show="option.priceDeltaCents" :text="'+' + money(option.priceDeltaCents)" :class="ui.caption" />
+          <Text :show="option.priceDeltaCents" :text="(option.priceDeltaCents > 0 ? '+' : '') + money(option.priceDeltaCents)" :class="ui.caption" />
         </Pressable>
       </View>
 
@@ -205,9 +213,12 @@ function setQuantity(next: number) {
           :for="option in modifierGroup.options"
           :key="option.id"
           :class="chosen(modifierGroup, option.id) ? ui.chipActive : ui.chip"
+          :testID="'native-dish-option-' + option.id"
+          accessibilityRole="button" :accessibilityLabel="optionLabel(option)"
+          :accessibilityState="{ selected: chosen(modifierGroup, option.id) }"
           @click="choose(modifierGroup, option.id)"
         >
-          <Text :class="chosen(modifierGroup, option.id) ? ui.chipActiveText : ui.chipText" :text="option.name + (option.priceDeltaCents ? ' · +' + money(option.priceDeltaCents) : '') + (chosen(modifierGroup, option.id) ? ' · ' + t('native.basket.selected') : '')" />
+          <Text :class="chosen(modifierGroup, option.id) ? ui.chipActiveText : ui.chipText" :text="optionLabel(option) + (chosen(modifierGroup, option.id) ? ' · ' + t('native.basket.selected') : '')" />
         </Pressable>
       </View>
     </View>

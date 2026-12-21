@@ -183,6 +183,14 @@ try {
     await click(cdp, discard)
     await waitFor(() => cdp.evaluate(`!document.querySelector('${discard}') && !!document.querySelector('${keep}')`), 5000,
       { label: 'Removing the regular portion keeps the large one' })
+    await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-order-change-confirm]:not([disabled])'))`),
+      10_000, { label: 'the updated quote is ready before confirmation' })
+    const rows = await cdp.evaluate<string[][]>(`Array.from(document.querySelectorAll('.order-change-quote > div'), row =>
+      [row.querySelector('dt').innerText, row.querySelector('dd').innerText])`)
+    assert.deepEqual(rows.map(([label]) => label), ['Food and drink', 'Service fee', 'Tax', 'Added to your order', 'New total'])
+    const cents = rows.map(([, value]) => Math.round(Number(value.replace('$', '')) * 100))
+    assert.equal(cents[0] + cents[1] + cents[2], cents[3])
+    assert.equal(first.data.pricing.totalCents + cents[3], cents[4])
     await click(cdp, '[data-order-change-confirm]:not([disabled])')
     await waitFor(() => cdp.evaluate(`document.querySelector('[data-order-change="done"]')?.innerText.includes("Your order was updated.")`),
       15_000, { label: 'the buyer adds bread and the chosen pasta to the same receipt' })

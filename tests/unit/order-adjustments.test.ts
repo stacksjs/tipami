@@ -280,6 +280,18 @@ describe('an order nobody has paid for yet is simply changed', () => {
     const placed = await place(fixture, { promoCode: 'ASHOP10' })
     const before = await whole(placed.orderId)
     expect(before).toMatchObject({ subtotal_cents: 2000, discount_amount: 200, coupon_id: couponId })
+    const preview = await quoteAdjustment(placed.trackingToken, buyer, {
+      kind: 'items', lines: [{ productId: fixture.sideId, quantity: 2 }],
+    })
+    if (!preview.ok)
+      throw new Error(preview.reason)
+    const { breakdown, amountCents } = preview.quote
+    expect(breakdown).toEqual([
+      { key: 'items', cents: 800 },
+      { key: 'discount', cents: -80 },
+      { key: 'service', cents: 72 },
+      { key: 'tax', cents: amountCents - 792 },
+    ])
 
     const result = await requestAdjustment(placed.trackingToken, buyer, {
       // A request that names its own price is told what the menu says.
@@ -298,6 +310,19 @@ describe('an order nobody has paid for yet is simply changed', () => {
     // The code was counted when the order was placed, and adding to the order is not using it again.
     assertDatabaseHas('coupons', { id: couponId, usage_count: 1 })
     expect(ledger(placed.orderId).filter(row => row.description_key === 'food_and_drink').map(row => row.amount_cents)).toEqual([1800, 720])
+  })
+
+  test('tax already in the menu price is never a second charge in the breakdown', async () => {
+    const fixture = shop({ tax: 'inclusive' })
+    const placed = await place(fixture)
+    const preview = await quoteAdjustment(placed.trackingToken, buyer, {
+      kind: 'items', lines: [{ productId: fixture.sideId, quantity: 1 }],
+    })
+    if (!preview.ok)
+      throw new Error(preview.reason)
+    expect(preview.quote.pricing.taxCents).toBeGreaterThan(0)
+    expect(preview.quote.breakdown).toEqual([{ key: 'items', cents: 400 }, { key: 'service', cents: 40 }])
+    expect(preview.quote.amountCents).toBe(440)
   })
 
   test('adding food keeps the recorded stamp reward while repricing a stacked percentage promo', async () => {

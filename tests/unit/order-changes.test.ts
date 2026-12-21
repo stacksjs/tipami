@@ -384,6 +384,22 @@ describe('priority', () => {
 })
 
 describe('adding to the order', () => {
+  test('shows only the price changes that make up the amount due', async () => {
+    answers[`POST ${BASE}/quote`] = (body: any) => quoteFor(body, {
+      breakdown: [{ key: 'items', cents: 600 }, { key: 'discount', cents: -50 }, { key: 'service', cents: 55 }, { key: 'tax', cents: 95 }],
+    })
+    const { sheet } = build()
+    await sheet.open('items')
+    await settled()
+    sheet.addOne(PLAIN.id)
+    await settled()
+    expect(sheet.quoteRows().map(row => [row.label, row.value])).toEqual([
+      ['Food and drink', '$6.00'], ['Discount', '−$0.50'], ['Service fee', '$0.55'], ['Tax', '$0.95'],
+      ['Added to your order', '$7.00'], ['New total', '$38.00'],
+    ])
+  })
+
+
   test('a plain dish goes straight in, and the request names what was chosen and no price', async () => {
     const { sheet, page } = build()
     await sheet.open('items')
