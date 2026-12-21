@@ -19,7 +19,7 @@ export type OrderIssueCategory
     | 'cold_or_late'
     | 'never_delivered'
 
-export type IssueFaultParty = 'merchant' | 'courier' | 'platform'
+type IssueFaultParty = 'merchant' | 'courier' | 'platform'
 
 export interface ReportIssueInput {
   category: OrderIssueCategory
@@ -29,7 +29,7 @@ export interface ReportIssueInput {
   preferCredit?: boolean
 }
 
-export interface BuyerIssueReimbursement {
+interface BuyerIssueReimbursement {
   method: ReimbursementMethod
   amountCents: number
   currency: string
@@ -73,7 +73,7 @@ const ALLOWED_CATEGORIES: readonly OrderIssueCategory[] = [
   'never_delivered',
 ]
 
-export function faultPartyFor(category: OrderIssueCategory): IssueFaultParty {
+function faultPartyFor(category: OrderIssueCategory): IssueFaultParty {
   return faultPartyForIssue(category)
 }
 
@@ -144,13 +144,13 @@ function shapeIssue(row: Record<string, unknown>): OrderIssueRecord {
 type IssueReportError = { ok: false, status: 403 | 404 | 409 | 422, reason: string }
 
 /** A claim at or above this goes to a person, whatever the buyer's history: instant money that size is what farming is for. */
-export const ISSUE_HIGH_VALUE_CENTS = 5000
+const ISSUE_HIGH_VALUE_CENTS = 5000
 
 /** How long past its promised time an order still on the road may be reported as never delivered. */
-export const NEVER_DELIVERED_GRACE_MINUTES = 45
+const NEVER_DELIVERED_GRACE_MINUTES = 45
 
 /** Why a claim waits for a person instead of being paid now. Stored on `order_issues.review_reason`. */
-export type IssueReviewReason
+type IssueReviewReason
   = | 'claim_risk'
     | 'high_value_claim'
     | 'new_buyer'
@@ -182,7 +182,7 @@ function queueReviewReason(status: unknown, reason: unknown): IssueReviewReason 
  * score would only allow as credit goes to a person too: credit is money, and
  * an instant credit is as farmable as an instant refund.
  */
-export function issueReviewReason(claim: {
+function issueReviewReason(claim: {
   decision: 'auto_approve' | 'credit_only' | 'manual_review'
   requestedCents: number
   priorCompletedOrders: number

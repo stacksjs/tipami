@@ -120,7 +120,7 @@ export function readOrderInput(body: any): PlaceOrderInput | { reason: string, c
  * people type around them. Anything else is dropped rather than refused, since
  * a typo in an optional field is no reason to lose an order.
  */
-export function readDeliveryDetails(body: any): { dropoffOption: 'door' | 'hand', deliveryInstructions: string, contactPhone: string } {
+function readDeliveryDetails(body: any): { dropoffOption: 'door' | 'hand', deliveryInstructions: string, contactPhone: string } {
   const phone = typeof body?.contactPhone === 'string' ? body.contactPhone.trim().slice(0, 32) : ''
 
   return {

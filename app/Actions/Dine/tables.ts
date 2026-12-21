@@ -28,7 +28,7 @@ export interface TableCode {
  * Error correction is left at the library's default; there is no logo here to
  * punch a hole in the middle.
  */
-export function tableCodeSvg(url: string, size = 240): string {
+function tableCodeSvg(url: string, size = 240): string {
   return toSvg(url, {
     size,
     margin: 2,
@@ -101,9 +101,9 @@ export interface TableSession {
  *     screen; the next scan then opens a fresh tab.
  */
 export const TAB_SECRET_COOKIE = 'tipami_tab'
-export const IDLE_EMPTY_TAB_MS = 30 * 60 * 1000
+const IDLE_EMPTY_TAB_MS = 30 * 60 * 1000
 
-export function hashTabSecret(secret: string): string {
+function hashTabSecret(secret: string): string {
   return createHash('sha256').update(secret).digest('hex')
 }
 
@@ -198,7 +198,7 @@ export async function tableTabForCode(
     : null
 }
 
-export type TableSessionResult
+type TableSessionResult
   = | { ok: true, session: TableSession, joinSecret: string | null }
     | { ok: false, reason: 'table_not_found' | 'tab_private' }
 
