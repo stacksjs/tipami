@@ -233,6 +233,7 @@ defineClientPayload({ galleryPhotos })
     <script client>
       import type { ConfiguredLine } from '@stacksjs/commerce/modifiers'
       import type { Menu } from '../../../app/Actions/Order/menu'
+      import type { CheckoutQuotePricing } from '../../../app/Actions/Order/place'
       import type { reviewsFor } from '../../../app/Actions/Review/write'
       import type { PinKind } from '../../functions/cart'
       import type { PinMap } from '../../lib/pin-map'
@@ -433,9 +434,9 @@ defineClientPayload({ galleryPhotos })
       const cart = state<Array<ConfiguredLine & { rowKey: string }>>([])
       const cartOpen = state(false)
       const config = state(null)
-      const checkout = state({ fulfilment: 'pickup', tipCents: 0, tipPercent: 0, note: '', gift: '', giftTo: '', dropoffOption: 'door', instructions: '', phone: '', speed: 'standard', promo: '', promoError: '', storeTip: false, payment: 'card', pins: { dropoff: null, entrance: null, parking: null }, address: null, addressLine: '', addressLabel: '', addressError: '', orderTimes: null, orderDay: '', scheduledFor: '', timeError: '', timingLoading: false, timingFailed: false, menuTimingLoading: false, menuTimingFailed: false, attemptPending: false })
+      const checkout = state({ fulfilment: 'pickup', tipCents: 0, tipPercent: 0, note: '', gift: '', giftTo: '', dropoffOption: 'door', instructions: '', phone: '', speed: 'standard', promo: '', promoError: '', storeTip: false, payment: 'card', pins: { dropoff: null, entrance: null, parking: null }, address: null, addressLine: '', addressLabel: '', addressError: '', orderTimes: null, orderDay: '', scheduledFor: '', timeError: '', timingLoading: false, timingFailed: false, menuTimingLoading: false, menuTimingFailed: false, attemptPending: false, quoting: false, placing: false, walletCreditCents: 0, useLoyaltyReward: false, autonomousDelivery: false })
       const addresses = state([])
-      const quote = state(null)
+      const quote = state<CheckoutQuotePricing | null>(null)
       const placed = state(null)
       const cartError = state('')
       const reorderUnavailable = state<string[]>([])

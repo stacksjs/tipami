@@ -42,7 +42,7 @@ const groupStrings = JSON.stringify({
     <p class="font-medium leading-snug text-[14px]">{{ groupBanner() }}</p>
     <p :if="groupJoined() && !group()?.split" class="mt-0.5 text-[13px] web-text-ink-soft">
       {{ t('group_order.adding_as') }}
-      <button type="button" @click="askGroupName()" class="font-medium underline underline-offset-4 web-text-ink">{{ group().myName }}</button>
+      <button type="button" @click="askGroupName()" class="font-medium underline underline-offset-4 web-text-ink">{{ group()?.myName }}</button>
       <span aria-hidden="true"> · </span>{{ groupSummary() }}
     </p>
   </div>

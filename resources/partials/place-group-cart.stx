@@ -39,14 +39,14 @@ import { t } from '../../app/Actions/Locale/translate'
 
   <div :if="groupHost()" class="flex items-baseline justify-between mt-4 pt-4 font-semibold text-[15px] border-t web-border-line">
     <span>{{ t('group_order.everyone_subtotal') }}</span>
-    <span class="tabular-nums">{{ groupPrice(group().subtotalCents) }}</span>
+    <span class="tabular-nums">{{ groupPrice(group()?.subtotalCents ?? 0) }}</span>
   </div>
 
   <div :if="groupHost()" class="flex flex-wrap gap-2 mt-4">
-    <button :if="group().status === 'open'" type="button" @click="setGroupLocked(true)" :disabled="groupPending()" class="pill">
+    <button :if="group()?.status === 'open'" type="button" @click="setGroupLocked(true)" :disabled="groupPending()" class="pill">
       <i class="h-4 w-4 i-hugeicons-square-lock-02" aria-hidden="true"></i>{{ t('group_order.lock') }}
     </button>
-    <button :if="group().status === 'locked'" type="button" @click="setGroupLocked(false)" :disabled="groupPending()" aria-pressed="true" class="pill">
+    <button :if="group()?.status === 'locked'" type="button" @click="setGroupLocked(false)" :disabled="groupPending()" aria-pressed="true" class="pill">
       <i class="h-4 w-4 i-hugeicons-square-unlock-02" aria-hidden="true"></i>{{ t('group_order.unlock') }}
     </button>
     <button type="button" @click="cancelGroup()" :disabled="groupPending()" class="pill">{{ t('group_order.cancel') }}</button>
