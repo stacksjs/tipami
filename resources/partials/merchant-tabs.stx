@@ -2,7 +2,7 @@
 import { t } from '../../app/Actions/Locale/translate'
 </script>
 
-<section :if="view().business.offersDineIn || view().counts.tables" id="dine-tabs" class="mt-10 scroll-mt-24" aria-labelledby="dining-tabs-title">
+<section :if="view()?.business.offersDineIn || view()?.counts.tables" id="dine-tabs" class="mt-10 scroll-mt-24" aria-labelledby="dining-tabs-title">
   <div class="flex flex-wrap gap-3 items-center justify-between">
     <h2 id="dining-tabs-title" class="font-semibold text-[20px]">{{ t('merchant_tabs.title') }}</h2>
     <button type="button" :disabled="tabsLoading() || closingTabBusy()" @click="loadDiningTabs()" class="storefront-cta-small storefront-secondary">{{ t('merchant_tabs.refresh') }}</button>

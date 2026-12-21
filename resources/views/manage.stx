@@ -514,6 +514,7 @@ const includeMerchantStyles = true
       import { apiGet, authToken, may, me, money, send } from '../functions/session'
       import type { ManagedTableSetup } from '../functions/table-manager'
       import { createTableManager } from '../functions/table-manager'
+      import { ledgerAmount } from '../functions/ledger'
       import { localePrefixFor } from '../../app/Shared/locale-path'
 
       type SavedHoursDay = ManageView['hours'][number]
@@ -1051,6 +1052,13 @@ const includeMerchantStyles = true
 
 
 
+
+      /* A tab's amounts, in partials/merchant-tabs. It read this from the page
+         until the dine payments moved into a component that took it along,
+         and a table with an open tab then failed to render. */
+      function dineAmount(cents: number, currency: string) {
+        return ledgerAmount(cents, currency, manageLocale)
+      }
 
       function diningTabsPath() {
         return `/api/manage/${encodeURIComponent(slug())}/dine-tabs`
