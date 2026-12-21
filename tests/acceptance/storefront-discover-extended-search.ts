@@ -24,13 +24,23 @@ try {
   const fastFilter = '[data-testid="filter-pill-eta"]'
   const listing = '[data-discover-slug="il-moro"]'
   const filteredSearches = () => cdp.evaluate<number>(`window.discoverSearches?.filter(read => read.term === 'Il Moro' && read.maxEta === '30' && read.status === 200).length ?? 0`)
-  await waitFor(filteredSearches, 15_000, { label: 'Discover searches the full catalog with the delivery-speed filter' })
+  // The first result is rendered with the page. Hydration should reuse it.
+  const fastResultsReady = () => cdp.evaluate<boolean>(`(() => {
+    const count = document.querySelector('.discover-results-heading');
+    return document.readyState === 'complete'
+      && document.querySelector('.discover-query input')?.value === 'Il Moro'
+      && document.querySelector('${fastFilter}')?.getAttribute('aria-pressed') === 'true'
+      && count?.getAttribute('aria-busy') === 'false'
+      && parseInt(count.textContent.trim(), 10) === 0;
+  })()`)
+  await waitFor(fastResultsReady, 15_000, { label: 'Discover opens with the query and delivery-speed filter applied' })
+  assert.equal(await filteredSearches(), 0, 'The server-rendered search is reused')
   assert.equal(await cdp.evaluate(`Boolean(document.querySelector(${JSON.stringify(listing)}))`), false, 'Fast delivery excludes this directory listing')
   await click(cdp, fastFilter)
   await waitFor(() => cdp.evaluate(`window.discoverSearches?.some(read => read.term === 'Il Moro' && read.maxEta === null && read.status === 200)`), 10_000, { label: 'Clearing the filter searches the full catalog again with the same query' })
   await waitFor(() => cdp.evaluate(`document.querySelector(${JSON.stringify(listing)})?.textContent.includes('Il Moro')`), 10_000, { label: 'The broadened search displays the real listing outside the initial catalog page' })
   await click(cdp, fastFilter)
-  await waitFor(async () => await filteredSearches() === 2, 10_000, { label: 'Restoring the filter searches again with the same query' })
+  await waitFor(async () => await filteredSearches() === 1 && await fastResultsReady(), 10_000, { label: 'Restoring the filter searches again with the same query' })
   assert.equal(await cdp.evaluate(`Boolean(document.querySelector(${JSON.stringify(listing)}))`), false, 'Restoring fast delivery excludes the listing again')
   console.log('Discover found and filtered Il Moro as delivery-speed filters changed without retyping the search.')
 
