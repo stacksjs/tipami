@@ -1,6 +1,7 @@
 import type { AndroidNode } from '../acceptance/android-horizontal-scroll'
 import { describe, expect, test } from 'bun:test'
 import {
+  androidTapTarget,
   createHorizontalScrollController,
   isValidUiAutomatorDump,
   parseAndroidUiNodes,
@@ -265,4 +266,15 @@ describe('Android horizontal row scroll controller (#220)', () => {
       'waiting',
     ])
   })
+})
+
+test('checkout requires a usable target at the current Android display density', () => {
+  const ready = androidTapTarget('Physical density: 420\nOverride density: 480', 44)
+  expect(ready({ bounds: '[168,2147][912,2148]' })).toBe(false)
+  expect(ready({ bounds: '[168,2017][912,2148]' })).toBe(false)
+  expect(ready({ bounds: '[168,2016][912,2148]' })).toBe(true)
+  expect(ready({ bounds: '[911,1992][912,2148]' })).toBe(false)
+  expect(ready({})).toBe(false)
+  expect(androidTapTarget('Physical density: 160', 44)({ bounds: '[0,0][44,44]' })).toBe(true)
+  expect(() => androidTapTarget('unavailable', 44)).toThrow()
 })

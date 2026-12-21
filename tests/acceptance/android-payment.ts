@@ -436,12 +436,12 @@ try {
     await device.visible(guestTotal, 'up', false, undefined, undefined, 'native-place-scroll')
   }
   else {
-    await reviewBuyerCheckout(device, 'delivery', schedule, note)
+    const pressReview = await reviewBuyerCheckout(device, 'delivery', schedule, { note })
     await device.visible(`Total · ${amount}`, 'down')
     console.log(`Submitting sandbox fixture with note "${note}".`)
     submitted = true
-    await device.press('native-place-order', 'down')
-    await device.press('native-place-confirm', 'down')
+    await pressReview('order')
+    await pressReview('confirm')
     await device.visible('Payment due')
     await device.visible(amount)
 

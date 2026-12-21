@@ -1840,7 +1840,7 @@ describe('native buyer changes', () => {
     }
   }, 30_000)
 
-  test('a native order waits on its last look until confirmed, and closes it when checkout loses focus', async () => {
+  test.each([1, 12])('native checkout waits for confirmation and closes review on losing focus (dish count %i)', async (count) => {
     const stored: Record<string, string> = { 'tipami.visitor': 'nativecountdownfixture' }
     const secureStorage = {
       get: (key: string) => stored[key] ?? null,
@@ -1848,9 +1848,11 @@ describe('native buyer changes', () => {
     }
     const api = createNativeApi({ secureStorage }, origin)
     await api.saveToken('countdown-fixture-token')
-    await nativeCheckout(api, { secureStorage }, 'a-shop').saveBasket([{
-      productId: 1, quantity: 2, modifierIds: [], notes: '', key: 'dish', name: 'Fixture taco', labels: [], unitCents: 450,
-    }])
+    const dishes = Array.from({ length: count }, (_, index) => ({
+      productId: index + 1, quantity: 2, modifierIds: [], notes: '', key: 'dish-' + index,
+      name: 'Fixture taco ' + (index + 1), labels: [], unitCents: 450,
+    }))
+    await nativeCheckout(api, { secureStorage }, 'a-shop').saveBasket(dishes)
     const placed: Record<string, unknown>[] = []
     let quotes = 0
     // Anything the screen means to do a second or more from now is held here,
@@ -1876,7 +1878,7 @@ describe('native buyer changes', () => {
           return { data: [] }
         if (path.endsWith('/order-times'))
           return { data: { state: 'open', days: [] } }
-        const pricing = { subtotalCents: 900, totalCents: 900 }
+        const pricing = { subtotalCents: 900 * count, totalCents: 900 * count }
         const receipt = { orderId: 8, trackingToken: 'countdown-order', fulfilment: 'pickup', currency: 'usd', pricing }
         if (path.startsWith('/api/checkout/attempts/'))
           return { data: { state: 'succeeded', receipt, failure: null } }
@@ -1903,7 +1905,8 @@ describe('native buyer changes', () => {
       expect(screen.byTestID('native-place-review')!.props.accessibilityLiveRegion).toBeUndefined()
       expect(reviewNotice().props.accessibilityLiveRegion).toBe('polite')
       expect(reviewNotice().children).toContain('Nothing is sent until you confirm.')
-      expect(screen.texts()).toContain('2× Fixture taco')
+      for (const dish of dishes)
+        expect(screen.texts()).toContain('2× ' + dish.name)
       screen.press(screen.byTestID('native-checkout-store-tip')!)
       await screen.settle()
       expect(quotes).toBe(1)
@@ -1942,6 +1945,7 @@ describe('native buyer changes', () => {
       expect(placed).toEqual([])
       screen.press(screen.byTestID('native-place-confirm')!)
       await screen.waitFor(() => placed.length === 1, 'confirming places the order')
+      expect(placed[0]?.lines).toEqual(dishes.map(({ productId, quantity, modifierIds, notes }) => ({ productId, quantity, modifierIds, notes })))
     }
     finally {
       screen.unmount()

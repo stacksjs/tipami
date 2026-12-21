@@ -3,6 +3,7 @@ import type { AcceptanceLocale } from './locales'
 import type { buyerSchedule } from './demo-kitchen'
 import { strict as assert } from 'node:assert'
 import { orderDayLabel, orderSlotLabel } from '../../../app/Shared/order-time'
+import { androidTapTarget } from '../android-horizontal-scroll'
 import { city, confirmation, dish, restaurant, slug, street } from './demo-kitchen'
 import { acceptanceCopy } from './locales'
 
@@ -11,8 +12,7 @@ export async function reviewBuyerCheckout(
   device: Awaited<ReturnType<typeof startAndroidDevice>>,
   fulfilment: 'pickup' | 'delivery',
   { date, slot, timeZone }: Awaited<ReturnType<typeof buyerSchedule>>,
-  note?: string,
-  locale: AcceptanceLocale = 'en',
+  { note, locale = 'en', includeAddons = false }: { note?: string, locale?: AcceptanceLocale, includeAddons?: boolean } = {},
 ) {
   const copy = acceptanceCopy(locale)
   await device.open(`places/${slug}`)
@@ -26,6 +26,17 @@ export async function reviewBuyerCheckout(
   await device.press('native-dish-add-cta')
   await device.press('native-review-checkout')
   // The demo kitchen sells more than one dish, so the basket offers add-ons first.
+  const density = await device.adb('shell', 'wm', 'density')
+  if (includeAddons) {
+    const selected = new Set<string>()
+    const tappable = androidTapTarget(density, 36)
+    while (selected.size < 5) {
+      const addon = await device.visible(/^native-addon-add-\d+$/, 'down', true, undefined,
+        node => tappable(node) && !selected.has(node['resource-id']!), 'native-place-addons')
+      await device.tapNode(addon)
+      selected.add(addon['resource-id']!)
+    }
+  }
   await device.press('native-addons-continue')
   await device.visible('native-checkout-scroll')
   await device.press(copy.t('order.' + fulfilment), 'down')
@@ -94,4 +105,18 @@ export async function reviewBuyerCheckout(
   }
   await device.press('native-quote-order', 'down')
   await device.visible(copy.t('native.checkout.review_title'), 'up')
+
+  // Keep the same bounds for the visibility check and tap. A clipped edge is not a usable action.
+  const tappable = androidTapTarget(density, 44)
+  return async (action: 'order' | 'confirm' | 'back') => {
+    const button = await device.visible('native-place-' + action, 'down', true, undefined, tappable, 'native-checkout-scroll')
+    await device.tapNode(button)
+    if (action === 'order') {
+      await device.visible('native-place-notice')
+      // The six-dish review fits this emulator. The app must reveal the confirmation
+      // after every opening, before the driver makes another gesture.
+      if (includeAddons)
+        await device.visible('native-place-confirm', undefined, true, undefined, tappable)
+    }
+  }
 }

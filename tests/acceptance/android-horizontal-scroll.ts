@@ -53,6 +53,18 @@ export function verticalScrollBounds(nodes: AndroidNode[], scope?: string | { pa
     .sort((a, b) => (b[3] - b[1]) - (a[3] - a[1]))[0]
 }
 
+/** UIAutomator clips bounds to the visible portion of a control. Measure that portion in dp. */
+export function androidTapTarget(densityReport: string, minimumDp: number): (node: AndroidNode) => boolean {
+  const dpi = Number(densityReport.match(/Override density:\s*(\d+)/)?.[1] ?? densityReport.match(/Physical density:\s*(\d+)/)?.[1])
+  if (!Number.isFinite(dpi) || dpi <= 0)
+    throw new Error('Expected Android display density from wm density')
+  const minimum = Math.ceil(minimumDp * dpi / 160)
+  return (node) => {
+    const bounds = visibleBounds(node)
+    return Boolean(bounds && bounds[2] - bounds[0] >= minimum && bounds[3] - bounds[1] >= minimum)
+  }
+}
+
 export function visibleHeight(node: AndroidNode): number {
   const bounds = visibleBounds(node)
   return bounds ? bounds[3] - bounds[1] : 0

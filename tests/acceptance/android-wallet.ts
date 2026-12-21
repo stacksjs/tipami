@@ -85,7 +85,7 @@ try {
     const amount = (cents: number) => nativeMoney(cents, '€', locale)
 
     const schedule = await buyerSchedule(origin)
-    await reviewBuyerCheckout(device, 'pickup', schedule, undefined, locale)
+    const pressReview = await reviewBuyerCheckout(device, 'pickup', schedule, { locale })
     await device.visible(copy.t('checkout.wallet_credit_balance', { amount: amount(availableCents) }), 'down')
     const template = copy.t('checkout.wallet_credit_apply', { amount: '{amount}' })
     const apply = new RegExp(`^${template.split('{amount}').map(RegExp.escape).join('.+')}$`)
@@ -110,8 +110,8 @@ try {
     await device.visible(copy.t('checkout.pay_row_wallet_covered'), 'up')
     walletReview = undefined
     await device.screenshot(`pickup-review-${locale}`)
-    await device.press('native-place-order', 'down')
-    await device.press('native-place-confirm', 'down')
+    await pressReview('order')
+    await pressReview('confirm')
     await device.visible(copy.t('status.pending'))
     await device.visible(`${copy.t('checkout.wallet_card_amount')} · ${amount(0)}`, 'down')
     await device.visible(copy.t('tracking.track_order'), 'down')

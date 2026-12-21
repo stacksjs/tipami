@@ -57,7 +57,7 @@ const amount = (cents: number) => nativeMoney(cents, '€', 'en')
 
 type Fulfilment = 'pickup' | 'delivery'
 type Placement = { fulfilment: Fulfilment, key: string, visitor: string | null, orderId?: number }
-type Quote = { fulfilment: Fulfilment, deliveryFeeCents: number, totalCents: number }
+type Quote = { productIds: number[], fulfilment: Fulfilment, deliveryFeeCents: number, totalCents: number }
 type HistoryRead = { visitor: string | null, signedIn: boolean, orders: Array<{ id: number, trackingToken: string }> }
 type DiscoverPhase = 'first' | 'reset' | 'retained'
 type DiscoverRead = { phase: DiscoverPhase, partnersOnly: boolean, status: number | null, total?: number, allPartners?: boolean }
@@ -157,7 +157,12 @@ async function forward(request: IncomingMessage, reply: ServerResponse) {
     if (verifyingAddress)
       confirmedDeliveryAddress = data.line === street && data.city === city && typeof data.confirmationToken === 'string'
     if (draft && quoting)
-      quotes.push({ fulfilment: draft.fulfilment, deliveryFeeCents: data.deliveryFeeCents, totalCents: data.totalCents })
+      quotes.push({
+        productIds: draft.lines.map((line: { productId: number }) => line.productId),
+        fulfilment: draft.fulfilment,
+        deliveryFeeCents: data.deliveryFeeCents,
+        totalCents: data.totalCents,
+      })
     if (recovering) {
       const receipt = recoveredBuyerOrder(data)
       if (receipt)
@@ -197,13 +202,13 @@ const transport = createServer((request, reply) => {
 })
 
 async function review(fulfilment: Fulfilment, schedule: Awaited<ReturnType<typeof buyerSchedule>>) {
-  await reviewBuyerCheckout(device, fulfilment, schedule)
+  const pressReview = await reviewBuyerCheckout(device, fulfilment, schedule, { includeAddons: fulfilment === 'pickup' })
   if (fulfilment === 'delivery')
     assert.equal(confirmedDeliveryAddress, true, 'The registry confirmed the address on the device')
   const quote = quotes.at(-1)
   assert(quote && quote.fulfilment === fulfilment && quote.totalCents > 0)
   await device.visible(`Total · ${amount(quote.totalCents)}`, 'down')
-  return quote
+  return { ...quote, pressReview }
 }
 
 async function track(order: Order) {
@@ -265,8 +270,11 @@ async function verifyBuyerJourney() {
   const schedule = await buyerSchedule(origin)
   const { slot } = schedule
   const pickupQuote = await review('pickup', schedule)
-  await device.press('native-place-order', 'down')
-  await device.visible('native-place-confirm', 'down')
+  assert.equal(new Set(pickupQuote.productIds).size, 6, 'The pickup quote includes the original dish and five distinct add-ons')
+  await pickupQuote.pressReview('order')
+  await pickupQuote.pressReview('back')
+  assert.equal(submissions.length, 0, 'Going back from the long review sends no order')
+  await pickupQuote.pressReview('order')
   await device.adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
   await holdsFor(() => submissions.length === 0, 5_500, 'The inactive checkout never sends a placement request')
   assert.deepEqual(ownOrders(), [], 'Leaving the app on the last look places no pickup')
@@ -274,11 +282,16 @@ async function verifyBuyerJourney() {
   await device.visible('native-checkout-scroll')
   await device.visible('native-place-order', 'down')
   console.log('Android closed the last look in the background and restored the reviewed total.')
-  await device.press('native-place-order', 'down')
-  await device.press('native-place-confirm', 'down')
+  await pickupQuote.pressReview('order')
+  await pickupQuote.pressReview('confirm')
   await device.visible('Track order')
   const [pickup] = ownOrders()
   assert(pickup && pickup.order_type === 'PICKUP')
+  const items = database.query<{ product_id: number, quantity: number }, [number]>(
+    'SELECT product_id, quantity FROM order_items WHERE order_id = ? ORDER BY product_id',
+  ).all(pickup.id)
+  assert.deepEqual(items.map(item => item.product_id), pickupQuote.productIds.toSorted((a, b) => a - b))
+  assert(items.every(item => item.quantity === 1), 'Every selected dish was submitted once')
   assert.equal(pickup.total_amount, pickupQuote.totalCents)
   assert.equal(new Date(pickup.scheduled_for).toISOString(), new Date(slot).toISOString())
   assert.equal(pickup.requires_checkout_payment, 0)
@@ -295,13 +308,13 @@ async function verifyBuyerJourney() {
   assertRecovered(pickup, pickupSubmission.key, beforeReceipt)
   assert.equal(attempts.get(pickup.id)?.count, 1)
   assert.deepEqual(submissions.map(attempt => attempt.orderId), [pickup.id])
-  console.log('Android placed one scheduled pickup and reopened its receipt from Carts after relaunch.')
+  console.log('Android confirmed the same six dishes after Back and backgrounding, then reopened the pickup receipt after relaunch.')
 
   const deliveryQuote = await review('delivery', schedule)
   assert(deliveryQuote.deliveryFeeCents > 0, 'The delivery quote includes delivery')
   dropDeliveryReply = true
-  await device.press('native-place-order', 'down')
-  await device.press('native-place-confirm', 'down')
+  await deliveryQuote.pressReview('order')
+  await deliveryQuote.pressReview('confirm')
   await device.visible('native-check-submitted-order')
   await device.visible('We haven’t confirmed your order yet. Check its status before placing another.')
   assert(blockedAutomaticRecovery, 'An unavailable automatic lookup leaves the submitted order recoverable after relaunch')
