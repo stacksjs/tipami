@@ -1,4 +1,5 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test'
+import { waitFor } from '@stacksjs/testing/browser'
 import { Window } from 'very-happy-dom'
 
 const win = new Window({ url: 'https://tipami.test/' }) as any
@@ -106,8 +107,7 @@ describe('Tipami map UIs powered by ts-maps delivery style', () => {
     expect(map.getStyle()?.name).toBe('ts-maps delivery light')
 
     document.documentElement.dataset.theme = 'dark'
-    await new Promise(resolve => setTimeout(resolve, 15))
-    expect(host.classList.contains('tsmap-dark')).toBe(true)
+    await waitFor(() => host.classList.contains('tsmap-dark'), 2000, { intervalMs: 1, label: 'the map follows the page into dark mode' })
     expect(map.getStyle()?.name).toBe('ts-maps delivery dark')
 
     map.remove()

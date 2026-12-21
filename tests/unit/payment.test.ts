@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test'
 import { t } from '../../app/Actions/Locale/translate'
 import { marketplaceOverview } from '../../app/Actions/Admin/marketplace-overview'
 import { config } from '@stacksjs/config'
@@ -2522,6 +2522,9 @@ describe('Stripe destination checkout', () => {
     const { env } = await import('@stacksjs/env')
     const previousSepaConfig = env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION
     env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION = 'pmc_tipami_sepa_sandbox'
+    // Business days are counted from today, so today is fixed: a Monday with
+    // the Christmas holidays inside the two-week advance window.
+    setSystemTime(new Date('2026-12-14T10:00:00Z'))
 
     try {
       const [marketId] = database.seed('markets', [factory.market({ slug: `sepa-${mode}`, currency: 'eur', timezone: 'Europe/Berlin' })])
@@ -2693,6 +2696,7 @@ describe('Stripe destination checkout', () => {
     }
     finally {
       env.TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION = previousSepaConfig
+      setSystemTime()
     }
   })
 

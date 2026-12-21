@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
-import { forgetFarmRegions, noteFarmRegion, refreshFarmRegions, regionHasFarms } from '../../app/Actions/Business/farm-regions'
+import { farmRegionRefresh, forgetFarmRegions, noteFarmRegion, refreshFarmRegions, regionHasFarms } from '../../app/Actions/Business/farm-regions'
 import { factory, refreshDatabase } from '../support/database'
 
 /*
@@ -37,8 +37,9 @@ describe('which regions have a farm', () => {
     expect(regionHasFarms('los-angeles')).toBe(false)
 
     // That call started a count in the background. Once it lands, the next header has the link.
-    for (let turn = 0; turn < 50 && !regionHasFarms('los-angeles'); turn++)
-      await Bun.sleep(10)
+    const refresh = farmRegionRefresh()
+    expect(refresh).not.toBeNull()
+    await refresh
     expect(regionHasFarms('los-angeles')).toBe(true)
   })
 

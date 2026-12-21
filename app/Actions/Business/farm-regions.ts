@@ -78,6 +78,11 @@ export function regionHasFarms(slug: string, now = Date.now()): boolean {
   return withFarms.has(slug)
 }
 
+/** The refresh `regionHasFarms` started in the background, while it runs. For tests. */
+export function farmRegionRefresh(): Promise<void> | null {
+  return refreshing
+}
+
 /** Forget everything. For tests. */
 export function forgetFarmRegions(): void {
   withFarms.clear()
