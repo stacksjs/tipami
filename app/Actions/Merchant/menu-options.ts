@@ -83,17 +83,18 @@ async function currentGroups(id: number) {
         .orderBy('position').orderBy('id').execute()
     : []
 
+  // The runtime query builder hands back untyped rows: each column is read as what the schema stores.
   return groups.map(group => ({
-    id: group.id,
-    name: group.name,
-    description: group.description ?? '',
-    min: group.min_selections,
-    max: group.max_selections,
+    id: Number(group.id),
+    name: String(group.name),
+    description: String(group.description ?? ''),
+    min: Number(group.min_selections),
+    max: Number(group.max_selections),
     allowsQuantity: Number(group.allows_quantity) === 1,
     options: options.filter(option => option.modifier_group_id === group.id).map(option => ({
-      id: option.id,
-      name: option.name,
-      delta: option.price_delta_cents,
+      id: Number(option.id),
+      name: String(option.name),
+      delta: Number(option.price_delta_cents),
       available: Number(option.is_available) === 1,
       selected: Number(option.is_default) === 1,
     })),
@@ -110,8 +111,11 @@ async function editorView(item: EditableItem, groups: CurrentGroups) {
   const market = item.marketId === null
     ? undefined
     : await db.selectFrom('markets').where('id', '=', item.marketId).select('currency').executeTakeFirst()
-  return { item: { id: item.id, name: item.name, price: item.price }, currency: market?.currency ?? 'usd', groups, revision: revisionFor(item, groups) }
+  return { item: { id: item.id, name: item.name, price: item.price }, currency: typeof market?.currency === 'string' ? market.currency : 'usd', groups, revision: revisionFor(item, groups) }
 }
+
+/** What the options editor loads: the item, its currency and its groups of choices. */
+export type MenuOptionsView = NonNullable<Awaited<ReturnType<typeof readMenuOptions>>>
 
 export async function readMenuOptions(slug: string, id: number) {
   return await db.transaction(async () => {

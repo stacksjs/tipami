@@ -25,7 +25,7 @@ const includeMerchantStyles = true
           {{ t('menu_options.back') }}
         </a>
         <header class="mt-3">
-          <p :if="item()" class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ item().name }} · {{ basePrice() }}</p>
+          <p :if="item()" class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ item()?.name }} · {{ basePrice() }}</p>
           <h1 class="mt-1 font-semibold text-[clamp(1.75rem,3.5vw,2.35rem)] tracking-[-0.03em]">{{ t('menu_options.title') }}</h1>
         </header>
       </div>
@@ -117,6 +117,7 @@ const includeMerchantStyles = true
 </html>
 
 <script client>
+import type { MenuOptionsView } from '../../app/Actions/Merchant/menu-options'
 import { ledgerAmount } from '../functions/ledger'
 import { apiGet, send } from '../functions/session'
 
@@ -125,17 +126,41 @@ const business = query.get('business') ?? ''
 const itemId = Number(query.get('item'))
 const backPath = business ? '/manage?business=' + encodeURIComponent(business) : '/manage'
 const endpoint = '/api/manage/' + encodeURIComponent(business) + '/items/' + itemId + '/options'
-const item = state(null)
-const groups = state([])
+/* A choice as the form edits it: the price as typed, in major units. */
+interface EditedOption {
+  id?: number
+  key: string
+  name: string
+  price: string
+  available: boolean
+  selected: boolean
+}
+
+/* A group as the form edits it; its limits are what the inputs hold until saved. */
+interface EditedGroup {
+  id?: number
+  key: string
+  name: string
+  description: string
+  min: string | number
+  max: string | number
+  options: EditedOption[]
+}
+
+const item = state<MenuOptionsView['item'] | null>(null)
+const groups = state<EditedGroup[]>([])
 const currency = state('usd')
 const revision = state('')
 const loading = state(true)
 const saving = state(false)
 const saved = state(false)
 const failure = state('')
-const basePrice = derived(() => item() ? ledgerAmount(item().price, currency(), editorLocale) : '')
+const basePrice = derived(() => {
+  const current = item()
+  return current ? ledgerAmount(current.price, currency(), editorLocale) : ''
+})
 
-function accept(data) {
+function accept(data: MenuOptionsView) {
   item.set(data.item)
   currency.set(data.currency)
   revision.set(data.revision)
@@ -169,11 +194,11 @@ async function load() {
   }
 }
 
-function newOption() {
+function newOption(): EditedOption {
   return { key: crypto.randomUUID(), name: '', price: '0.00', available: true, selected: false }
 }
 
-function changeGroups(value) {
+function changeGroups(value: EditedGroup[]) {
   groups.set(value)
   saved.set(false)
   if (failure() !== 'conflict')
@@ -184,31 +209,31 @@ function addGroup() {
   changeGroups([...groups(), { key: crypto.randomUUID(), name: '', description: '', min: '0', max: '1', options: [newOption()] }])
 }
 
-function removeGroup(index) {
+function removeGroup(index: number) {
   changeGroups(groups().filter((_, position) => position !== index))
 }
 
-function editGroup(index, field, value) {
+function editGroup<K extends keyof EditedGroup>(index: number, field: K, value: EditedGroup[K]) {
   changeGroups(groups().map((group, position) => position === index ? { ...group, [field]: value } : group))
 }
 
-function addOption(index) {
+function addOption(index: number) {
   editGroup(index, 'options', [...groups()[index].options, newOption()])
 }
 
-function removeOption(group, option) {
+function removeOption(group: number, option: number) {
   editGroup(group, 'options', groups()[group].options.filter((_, position) => position !== option))
 }
 
-function editChoice(group, option, change) {
+function editChoice(group: number, option: number, change: Partial<EditedOption>) {
   editGroup(group, 'options', groups()[group].options.map((row, position) => position === option ? { ...row, ...change } : row))
 }
 
-function editOption(group, option, field, value) {
+function editOption<K extends keyof EditedOption>(group: number, option: number, field: K, value: EditedOption[K]) {
   editChoice(group, option, { [field]: value })
 }
 
-function editAvailability(group, option, available) {
+function editAvailability(group: number, option: number, available: boolean) {
   editChoice(group, option, available ? { available } : { available, selected: false })
 }
 
