@@ -134,6 +134,42 @@ describe('createPoller', () => {
     poller.stop()
   })
 
+  test('a write replaces the pending read without letting a late failure delay the next poll', async () => {
+    const clock = fakeTimers()
+    const signals: AbortSignal[] = []
+    let release: () => void = () => {}
+    const poller = createPoller({
+      async run(signal) {
+        signals.push(signal)
+        if (signals.length === 1) {
+          await new Promise<void>((resolve) => { release = resolve })
+          return false
+        }
+        return true
+      },
+      intervalMs: 8000,
+      random: () => 0.5,
+      ...clock,
+      ...visibility(),
+    })
+    poller.start()
+    const first = poller.poke()
+    void poller.poke()
+    await poller.poke({ supersede: true })
+    expect(signals).toHaveLength(2)
+    expect(signals[0]!.aborted).toBe(true)
+    expect(signals[1]!.aborted).toBe(false)
+    await clock.advance(3000)
+    release()
+    await first
+    expect(poller.failures).toBe(0)
+    expect(clock.pending()).toEqual([5000])
+    await clock.advance(5000)
+    expect(signals).toHaveLength(3)
+    poller.stop()
+    expect(clock.pending()).toEqual([])
+  })
+
   test('never overlaps a read, and stop ends it for good', async () => {
     const clock = fakeTimers()
     let release: () => void = () => {}

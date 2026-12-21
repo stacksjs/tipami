@@ -12,13 +12,14 @@
  *   - It backs off when the server fails: twice the wait after each failure,
  *     up to a ceiling, with jitter so a fleet of tablets that lost the server
  *     together does not come back in lock-step. A success resets it.
- *   - It never overlaps itself, and it stops for good when the screen goes.
+ *   - Routine reads never overlap. A write can invalidate a read in flight.
+ *     Leaving the screen stops the poller for good.
  *
  * `run` resolves `false` (or throws) for a failure; anything else is success.
  */
 
 export interface PollerOptions {
-  run: () => Promise<boolean | void>
+  run: (signal: AbortSignal) => Promise<boolean | void>
   /** The wait between successful reads. */
   intervalMs: number
   /** The longest wait after repeated failures. Defaults to eight intervals, at most five minutes. */
@@ -38,8 +39,8 @@ export interface Poller {
   start: () => void
   /** Stop scheduling reads until `start` is called again, e.g. while a screen shows a refusal. */
   pause: () => void
-  /** Read now, and count the next interval from this read. */
-  poke: () => Promise<void>
+  /** Queue behind an active read, or supersede it after a write. Check the signal before publishing results. */
+  poke: (options?: { supersede: boolean }) => Promise<void>
   /** Stop for good; the screen is gone. */
   stop: () => void
   /** Failed reads in a row so far; a success resets it. */
@@ -71,7 +72,7 @@ export function createPoller(options: PollerOptions): Poller {
   const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>))
 
   let timer: unknown = null
-  let running = false
+  let active: AbortController | undefined
   let pending = false
   let started = false
   let stopped = false
@@ -106,23 +107,26 @@ export function createPoller(options: PollerOptions): Poller {
   async function read(): Promise<void> {
     if (stopped)
       return
-    if (running) {
+    if (active) {
       pending = true
       return
     }
     clear()
-    running = true
+    const controller = new AbortController()
+    active = controller
     missedWhileHidden = false
+    let ok: boolean | void
     try {
-      const ok = await options.run()
-      failures = ok === false ? failures + 1 : 0
+      ok = await options.run(controller.signal)
     }
     catch {
-      failures += 1
+      ok = false
     }
-    finally {
-      running = false
-    }
+    // A fetch can finish even after cancellation. Only the latest read owns the timer.
+    if (controller.signal.aborted)
+      return
+    active = undefined
+    failures = ok === false ? failures + 1 : 0
     if (pending && !stopped) {
       pending = false
       return read()
@@ -140,7 +144,7 @@ export function createPoller(options: PollerOptions): Poller {
       if (stopped)
         return
       started = true
-      if (!running && timer === null)
+      if (!active && timer === null)
         schedule()
     },
     pause() {
@@ -148,11 +152,18 @@ export function createPoller(options: PollerOptions): Poller {
       missedWhileHidden = false
       clear()
     },
-    poke() {
+    poke(options) {
+      if (options?.supersede) {
+        active?.abort()
+        active = undefined
+        pending = false
+      }
       return read()
     },
     stop() {
       stopped = true
+      active?.abort()
+      active = undefined
       clear()
       unsubscribe()
     },

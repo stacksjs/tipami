@@ -374,7 +374,7 @@ const includeMerchantStyles = true
       const cancelling = state(false)
       // The board re-reads every eight seconds while it is on screen, waits in
       // a background tab, and backs off while the server is failing.
-      const boardPoll = createPoller({ run: () => load(), intervalMs: 8000 })
+      const boardPoll = createPoller({ run: load, intervalMs: 8000 })
       const reviews = state<Array<{ id: number, title: string, authorName: string, rating: number, body: string, ownerResponse?: string }>>([])
       const loading = state(true)
       const replies = state<Record<number, string>>({})
@@ -470,7 +470,6 @@ const includeMerchantStyles = true
       }
 
       let disposed = false
-      let latestLoad = 0
       const advancingOrders = new Set<number>()
       const replyingReviews = new Set<number>()
 
@@ -483,15 +482,12 @@ const includeMerchantStyles = true
       })
 
       /** One read of the board. Resolves false for a failed read, which the poller backs off from. */
-      async function load(): Promise<boolean> {
+      async function load(signal: AbortSignal): Promise<boolean> {
         if (disposed)
           return true
-        // A status update can start a new load while a background poll is pending.
-        const version = ++latestLoad
-        const isCurrent = () => !disposed && version === latestLoad
         try {
           const account = await me()
-          if (!isCurrent())
+          if (signal.aborted)
             return true
 
           signedIn.set(Boolean(account))
@@ -516,11 +512,11 @@ const includeMerchantStyles = true
             return true
           }
 
-          const response = await apiGet(`/api/merchant/${encodeURIComponent(asked)}/board`)
-          if (!isCurrent())
+          const response = await apiGet(`/api/merchant/${encodeURIComponent(asked)}/board`, undefined, signal)
+          if (signal.aborted)
             return true
           const data: MerchantBoard | null = response.ok ? (await response.json().catch(() => ({}))).data ?? null : null
-          if (!isCurrent())
+          if (signal.aborted)
             return true
 
           denied.set(response.status === 401 || response.status === 403)
@@ -545,7 +541,7 @@ const includeMerchantStyles = true
           return response.ok
         }
         catch {
-          if (!isCurrent())
+          if (signal.aborted)
             return true
           loading.set(false)
           boardPoll.start()
@@ -619,7 +615,7 @@ const includeMerchantStyles = true
             return false
           }
 
-          await boardPoll.poke()
+          await boardPoll.poke({ supersede: true })
           return true
         }
         catch {
