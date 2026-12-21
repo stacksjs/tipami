@@ -138,17 +138,17 @@ const canonicalPath = '/earnings'
 
             <div class="flex flex-wrap gap-4 items-end justify-between mt-2">
               <div>
-                <p class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ partyKind(statement().party.partyType) }} · {{ statement().currency.toUpperCase() }}</p>
-                <h1 class="mt-1 font-semibold text-[clamp(1.9rem,4vw,2.75rem)] tracking-[-0.03em]">{{ partyName(statement().party) }}</h1>
+                <p class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ partyKind(statement()?.party.partyType) }} · {{ statementCurrency().toUpperCase() }}</p>
+                <h1 class="mt-1 font-semibold text-[clamp(1.9rem,4vw,2.75rem)] tracking-[-0.03em]">{{ partyName(statement()?.party) }}</h1>
               </div>
 
-              <nav :if="statement().currencies.length > 1" class="flex flex-wrap gap-2" aria-label="{{ t('earnings.statement_currency') }}">
+              <nav :if="statementCurrencies().length > 1" class="flex flex-wrap gap-2" aria-label="{{ t('earnings.statement_currency') }}">
                 <a
-                  :for="currency in statement().currencies" :key="currency" x-cloak
-                  :href="statementLink(statement().party, currency)"
-                  :aria-current="currency === statement().currency ? 'true' : undefined"
+                  :for="currency in statementCurrencies()" :key="currency" x-cloak
+                  :href="currencyLink(currency)"
+                  :aria-current="currency === statementCurrency() ? 'true' : undefined"
                   class="px-4 py-2 font-medium text-[14px] rounded-full"
-                  :class="currency === statement().currency ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'"
+                  :class="currency === statementCurrency() ? 'web-bg-ink web-text-paper' : 'web-bordered-panel'"
                 >{{ currency.toUpperCase() }}</a>
               </nav>
             </div>
@@ -156,16 +156,16 @@ const canonicalPath = '/earnings'
             <div class="grid gap-3 grid-cols-1 sm:grid-cols-3 mt-6">
               <div :for="tile in statementTiles()" :key="tile.key" x-cloak class="console-stat-card">
                 <p class="font-medium text-[12px] web-text-ink-soft">{{ tile.label }}</p>
-                <p class="mt-1 font-semibold tabular-nums text-[26px] tracking-[-0.02em]">{{ amount(tile.cents, statement().currency) }}</p>
+                <p class="mt-1 font-semibold tabular-nums text-[26px] tracking-[-0.02em]">{{ statementAmount(tile.cents) }}</p>
               </div>
             </div>
           </div>
 
-          <p :if="statement().pendingCents > 0" class="mt-4 text-[14px] web-text-ink-soft">
-            {{ t('earnings.pending_settlement') }} · {{ amount(statement().pendingCents, statement().currency) }}
+          <p :if="(statement()?.pendingCents ?? 0) > 0" class="mt-4 text-[14px] web-text-ink-soft">
+            {{ t('earnings.pending_settlement') }} · {{ statementAmount(statement()?.pendingCents ?? 0) }}
           </p>
-          <p :if="statement().courierTransfer?.pending" role="status" class="mt-4 text-[14px] web-text-ink-soft">
-            {{ t('earnings.courier_transfer_pending') }} · {{ amount(statement().courierTransfer?.pending?.amountCents, statement().currency) }}
+          <p :if="statement()?.courierTransfer?.pending" role="status" class="mt-4 text-[14px] web-text-ink-soft">
+            {{ t('earnings.courier_transfer_pending') }} · {{ statementAmount(statement()?.courierTransfer?.pending?.amountCents ?? 0) }}
           </p>
 
           <section :if="earned().length > 0" class="mt-8 console-section-card">
@@ -173,7 +173,7 @@ const canonicalPath = '/earnings'
             <ul class="mt-4 space-y-2.5 text-[15px]">
               <li :for="row in earned()" :key="row.kind" x-cloak class="flex gap-4 justify-between">
                 <span class="font-medium">{{ label(row.kind) }}</span>
-                <span class="font-semibold tabular-nums">{{ amount(row.cents, statement().currency) }}</span>
+                <span class="font-semibold tabular-nums">{{ statementAmount(row.cents) }}</span>
               </li>
             </ul>
           </section>
@@ -184,17 +184,17 @@ const canonicalPath = '/earnings'
               {{ t('earnings.payout_note') }}
             </p>
             <button type="button" @click="askPayout()" class="mt-4 storefront-cta">
-              {{ t('earnings.record_payout') }} {{ amount(statement().outstandingCents, statement().currency) }}
+              {{ t('earnings.record_payout') }} {{ statementAmount(statement()?.outstandingCents ?? 0) }}
             </button>
           </div>
 
           <section class="mt-8 console-section-card" aria-labelledby="statement-activity">
             <h2 id="statement-activity" class="font-semibold text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('earnings.activity') }}</h2>
 
-            <p :if="statement().lines.length === 0" class="mt-4 text-[15px] web-text-ink-soft">{{ t('earnings.nothing_yet') }}</p>
+            <p :if="statementLines().length === 0" class="mt-4 text-[15px] web-text-ink-soft">{{ t('earnings.nothing_yet') }}</p>
 
             <ul class="mt-4 space-y-2 text-[14px]" :aria-busy="loadingOlder() ? 'true' : 'false'">
-              <li :for="line in statement().lines" :key="line.id" x-cloak class="flex gap-4 justify-between py-2 border-b web-border-line">
+              <li :for="line in statementLines()" :key="line.id" x-cloak class="flex gap-4 justify-between py-2 border-b web-border-line">
                 <span class="min-w-0">
                   <span class="block break-words">{{ activityLabel(line) }}</span>
                   <span :if="line.orderId" class="block text-[12px] web-text-ink-soft">{{ orderRef(line.orderId) }}</span>
@@ -208,15 +208,15 @@ const canonicalPath = '/earnings'
                   </span>
                 </span>
                 <span class="shrink-0 tabular-nums" :class="line.amountCents < 0 ? 'web-text-ink-soft' : ''">
-                  {{ amount(line.amountCents, statement().currency) }}
+                  {{ statementAmount(line.amountCents) }}
                 </span>
               </li>
             </ul>
-            <div :if="statement().lines.length > 1" class="flex flex-wrap gap-x-4 gap-y-2 items-center mt-4">
-              <button :if="statement().nextCursor" type="button" class="px-4 py-2 min-h-11 font-medium text-[14px] border rounded-full disabled:opacity-60 web-border-line" :disabled="loadingOlder()" @click="loadOlder()">
+            <div :if="statementLines().length > 1" class="flex flex-wrap gap-x-4 gap-y-2 items-center mt-4">
+              <button :if="statement()?.nextCursor" type="button" class="px-4 py-2 min-h-11 font-medium text-[14px] border rounded-full disabled:opacity-60 web-border-line" :disabled="loadingOlder()" @click="loadOlder()">
                 {{ loadingOlder() ? say('earnings.loading_older', 'Loading older entries…') : say('earnings.load_older', 'Load older entries') }}
               </button>
-              <p role="status" class="text-[13px] web-text-ink-soft">{{ entriesShown(statement().lines.length) }}</p>
+              <p role="status" class="text-[13px] web-text-ink-soft">{{ entriesShown(statementLines().length) }}</p>
             </div>
             <p :if="olderFailed()" role="alert" class="mt-2 text-[14px]">{{ t('earnings.older_failed') }}</p>
           </section>
@@ -239,17 +239,18 @@ const canonicalPath = '/earnings'
     </main>
 
     <script client>
+      import type { Balance, Statement, StatementLine } from '../../app/Actions/Money/statements'
       import { say } from '../functions/i18n'
       import { balancesByCurrency, isLedgerPayee, isPayableStatement, ledgerAmount, loadOlderStatement, payoutFor, statementPagePath } from '../functions/ledger'
       import { apiGet, may, me, send } from '../functions/session'
       import { pathLocalePrefix } from '../../app/Shared/locale-path'
 
       const party = state('')
-      const balances = state([])
+      const balances = state<Balance[]>([])
       const balanceGroups = derived(() => balancesByCurrency(balances()))
       const requestedCurrency = state('')
 
-      function amount(cents, currency) {
+      function amount(cents: number, currency: string) {
         return ledgerAmount(cents, currency, say('earnings.number_locale', 'en'))
       }
 
@@ -257,8 +258,14 @@ const canonicalPath = '/earnings'
         return pathLocalePrefix(useRoute().path)
       }
 
-      function statementLink(current, currency) {
+      function statementLink(current: Statement['party'], currency: string) {
         return earningsLocalePrefix() + '/earnings?party=' + encodeURIComponent(current.partyType + ':' + current.partyId) + '&currency=' + currency
+      }
+
+      /* The statement shown, in another of its currencies. */
+      function currencyLink(currency: string) {
+        const current = statement()
+        return current ? statementLink(current.party, currency) : `${earningsLocalePrefix()}/earnings`
       }
 
       /* Who is signed in, and whether they read everybody's ledger or one. */
@@ -280,7 +287,16 @@ const canonicalPath = '/earnings'
 
       /* What operator-empty checks for "you asked for nothing in particular". */
       const slug = derived(() => party())
-      const statement = state(null)
+      const statement = state<Statement | null>(null)
+
+      /* The statement's parts the markup reads, empty while there is none. */
+      const statementCurrency = derived(() => statement()?.currency ?? '')
+      const statementCurrencies = derived(() => statement()?.currencies ?? [])
+      const statementLines = derived(() => statement()?.lines ?? [])
+
+      function statementAmount(cents: number) {
+        return amount(cents, statementCurrency())
+      }
       /*
        * What to call a party.
        *
@@ -291,7 +307,7 @@ const canonicalPath = '/earnings'
        * row it is, so the label belongs here with the rest of the interface
        * rather than in a payload that other callers read too.
        */
-      function partyName(row) {
+      function partyName(row: Statement['party'] | undefined) {
         if (!row)
           return ''
 
@@ -307,17 +323,17 @@ const canonicalPath = '/earnings'
       /* Which side of the ledger a party sits on, in words rather than as the
          column value. */
       /* Which order a ledger row came from. */
-      function orderRef(id) {
-        return say('earnings.order_ref', 'Order #{id}').replace('{id}', id)
+      function orderRef(id: number) {
+        return say('earnings.order_ref', 'Order #{id}').replace('{id}', String(id))
       }
 
-      function partyKind(type) {
+      function partyKind(type: string | undefined) {
         return say(`earnings.type_${type}`, String(type ?? ''))
       }
 
       const loading = state(true)
       const error = state('')
-      const payout = state(null)
+      const payout = state<ReturnType<typeof payoutFor> | null>(null)
       const payoutError = state('')
       const paying = state(false)
       const notice = state('')
@@ -325,15 +341,15 @@ const canonicalPath = '/earnings'
       const olderFailed = state(false)
       let statementRequest = 0
 
-      function entriesShown(count) {
+      function entriesShown(count: number) {
         return say('earnings.entries_shown', 'Showing {count} entries').replace('{count}', count.toLocaleString(say('earnings.number_locale', 'en')))
       }
 
-      function label(kind) {
+      function label(kind: string) {
         return say(`ledger.kind.${kind}`, String(kind).replace(/_/g, ' '))
       }
 
-      function activityLabel(line) {
+      function activityLabel(line: StatementLine) {
         const description = line.description || label(line.kind)
         return line.descriptionKey ? say(`ledger.entry.${line.descriptionKey}`, description) : description
       }
@@ -452,12 +468,13 @@ const canonicalPath = '/earnings'
       }
 
       function askPayout() {
-        if (!canPayOut())
+        const current = statement()
+        if (!current || !canPayOut())
           return
 
         payoutError.set('')
         notice.set('')
-        payout.set(payoutFor(statement()))
+        payout.set(payoutFor(current))
       }
 
       function payoutDescription() {
