@@ -17,6 +17,8 @@ export const stat4Label = $props.stat4Label || ''
 export const stat4Value = $props.stat4Value ?? ''
 export const stat4Accent = Boolean($props.stat4Accent)
 export const testID = $props.testID || ''
+// The props the client script starts its reactive props from.
+defineClientPayload({ badgeLabel, businessName, businessType, stat1Accent, stat1Label, stat1Value, stat2Accent, stat2Label, stat2Value, stat3Accent, stat3Label, stat3Value, stat4Accent, stat4Label, stat4Value, subtitle, title })
 </script>
 
 <script client>

@@ -12,6 +12,8 @@ export const error = $props.error || ''
 export const notice = $props.notice || ''
 export const labels = $props.labels ?? {}
 export const testID = $props.testID || ''
+// The props the client script starts its reactive props from.
+defineClientPayload({ activeMembers, boxesNext, currency, error, labels, locale, market, members, notice, pausedMembers, plans, saving })
 </script>
 
 <script client>
