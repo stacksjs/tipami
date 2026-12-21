@@ -9588,6 +9588,28 @@
               "group_order_id"
             ],
             "type": "index"
+          },
+          {
+            "name": "orders_status_created_instant_index",
+            "columns": [
+              "status",
+              "created_at"
+            ],
+            "expressions": {
+              "created_at": "julianday"
+            },
+            "type": "index"
+          },
+          {
+            "name": "orders_business_created_instant_index",
+            "columns": [
+              "business_id",
+              "created_at"
+            ],
+            "expressions": {
+              "created_at": "julianday"
+            },
+            "type": "index"
           }
         ]
       },
@@ -20725,6 +20747,17 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "group_orders_status_created_instant_index",
+            "columns": [
+              "status",
+              "created_at"
+            ],
+            "expressions": {
+              "created_at": "julianday"
+            },
+            "type": "index"
           }
         ]
       },
@@ -24081,7 +24114,7 @@
       }
     ]
   },
-  "hash": "6e1e720db5cd1e9a5fb253de9fa42586235f4db2c33e0cb8c2e59d0bd18c7f39",
+  "hash": "b27d4df144bef604facfbf5ae0df38d3f0dfbc6e64e4a7a3de7d4395f321a497",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-20T22:31:27.846Z"
+  "updatedAt": "2026-12-21T03:03:49.308Z"
 }

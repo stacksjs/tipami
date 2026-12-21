@@ -78,6 +78,23 @@ describe('hot foreign keys are indexed', () => {
 describe('time-ordered polls and sweeps search by the instant', () => {
   const active = `'PENDING', 'PROCESSING', 'SHIPPED'`
 
+  test('the SQLite model snapshot preserves the order indexes used by the board and the sweeps', async () => {
+    const { plan } = await Bun.file(new URL('../../storage/framework/database/model-snapshot.sqlite.json', import.meta.url)).json()
+    for (const [table, column, name] of [
+      ['orders', 'business_id', 'orders_business_created_instant_index'],
+      ['orders', 'status', 'orders_status_created_instant_index'],
+      ['group_orders', 'status', 'group_orders_status_created_instant_index'],
+    ] as const) {
+      const model = plan.tables.find((entry: { table: string }) => entry.table === table)
+      expect(model.indexes).toContainEqual({
+        name,
+        columns: [column, 'created_at'],
+        expressions: { created_at: 'julianday' },
+        type: 'index',
+      })
+    }
+  })
+
   test('the merchant board\'s recent history walks the index instead of sorting the merchant\'s orders', () => {
     const detail = plan(`
       SELECT id FROM orders WHERE business_id = 1 AND (status IS NULL OR status NOT IN (${active}))

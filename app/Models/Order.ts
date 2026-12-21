@@ -48,9 +48,11 @@ export default defineModel({
     { model: 'Market', onDelete: 'restrict' },
   ],
 
-  // A tab's rounds and a group's placed order are found by these, including
-  // in the dine view and the housekeeping sweep's NOT EXISTS checks.
   indexes: [
+    // Kitchen and merchant queries compare instants across SQLite and ISO timestamp formats.
+    { name: 'orders_status_created_instant_index', columns: ['status', 'created_at'], expressions: { created_at: 'julianday' } },
+    { name: 'orders_business_created_instant_index', columns: ['business_id', 'created_at'], expressions: { created_at: 'julianday' } },
+    // Find a tab's rounds and a group's placed order without scanning orders.
     { name: 'orders_tab_id_index', columns: ['tab_id'] },
     { name: 'orders_group_order_id_index', columns: ['group_order_id'] },
   ],

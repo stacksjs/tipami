@@ -18,6 +18,10 @@ export default defineModel({
 
   traits: { useUuid: true, useTimestamps: true, useSeeder: { count: 0 } },
 
+  indexes: [
+    { name: 'group_orders_status_created_instant_index', columns: ['status', 'created_at'], expressions: { created_at: 'julianday' } },
+  ],
+
   attributes: {
     /** What the shared link carries. Long and random: it is the invitation. */
     code: {
