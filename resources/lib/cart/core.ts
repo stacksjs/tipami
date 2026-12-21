@@ -28,13 +28,22 @@ export interface StoredBasket {
   reorderUnavailable?: string[]
 }
 
+/** A page signal: read by calling it, replaced with `set`. */
+export interface PageSignal<T> {
+  (): T
+  set: (value: T) => void
+}
+
+/** Where a checkout stands: the step, the open sheet and what is being typed into it. See `newFlow`. */
+export type CheckoutFlow = ReturnType<typeof newFlow>
+
 export interface CartSignals {
   slug: string
   /** The menu as the API gives it: modifier groups, allergens, defaults. */
   menu: any
   /** Chosen lines, in the order they were added. */
   cart: any
-  cartOpen: any
+  cartOpen: PageSignal<boolean>
   /** The item being configured, or null. See `openItem`. */
   config: any
   /** Fulfilment, tip, address and the note for the whole order. */
@@ -42,20 +51,20 @@ export interface CartSignals {
   addresses: any
   quote: any
   placed: any
-  cartError: any
+  cartError: PageSignal<string>
   /** Unavailable items reported when reopening a past order. */
   reorderUnavailable?: { set: (items: string[]) => void }
   /**
    * Where in the checkout the buyer is: the step, the open sheet and what is
    * being typed into it, and the seconds left on the review. See `newFlow`.
    */
-  flow: any
+  flow: PageSignal<CheckoutFlow>
   /**
-   * Photographs of the door, chosen at checkout: `DoorPhoto[]`. They are sent
+   * Photographs of the door, chosen at checkout. They are sent
    * once there is an order to attach them to. A page with no checkout of its
    * own leaves this out.
    */
-  doorPhotos?: any
+  doorPhotos?: PageSignal<DoorPhoto[]>
 }
 
 /** A photograph the buyer picked before the order exists: the file, and a way to show it. */

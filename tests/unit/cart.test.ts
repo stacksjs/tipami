@@ -1,5 +1,6 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test'
 import { cartHandlers, newFlow } from '../../resources/functions/cart'
+import type { DoorPhoto } from '../../resources/lib/cart/core'
 
 /**
  * Ordering, now that it happens on the restaurant's own page.
@@ -1216,6 +1217,22 @@ describe('walking the checkout', () => {
       await Bun.sleep(0)
   }
 
+  /**
+   * Do `act`, then let ten minutes pass on a fake clock: every timer it set,
+   * however long, has fired. Proves nothing runs on its own, without waiting.
+   */
+  async function aLongWhileAfter(act: () => void) {
+    jest.useFakeTimers()
+    try {
+      act()
+      jest.advanceTimersByTime(10 * 60_000)
+    }
+    finally {
+      jest.useRealTimers()
+    }
+    await settle()
+  }
+
   test('offers what goes with the basket once, the best sellers first, and never what is already in it', async () => {
     const { page, cart } = shop()
 
@@ -1260,12 +1277,12 @@ describe('walking the checkout', () => {
     cart.addOne(PLAIN.id)
     cart.openCart()
     await settle()
-    cart.goToStep('checkout')
-    cart.continueCheckout()
-
-    expect(page.flow().step).toBe('review')
     // No time limit (WCAG 2.2.1): however long the buyer reads, nothing is sent.
-    await Bun.sleep(1100)
+    await aLongWhileAfter(() => {
+      cart.goToStep('checkout')
+      cart.continueCheckout()
+      expect(page.flow().step).toBe('review')
+    })
     expect(page.flow().step).toBe('review')
     expect(sent.some(request => request.url === '/api/orders')).toBe(false)
 
@@ -1283,10 +1300,11 @@ describe('walking the checkout', () => {
     cart.addOne(PLAIN.id)
     cart.openCart()
     await settle()
-    cart.goToStep('checkout')
-    cart.continueCheckout()
-    cart.cancelReview()
-    await Bun.sleep(1100)
+    await aLongWhileAfter(() => {
+      cart.goToStep('checkout')
+      cart.continueCheckout()
+      cart.cancelReview()
+    })
 
     expect(page.flow().step).toBe('checkout')
     expect(sent.some(request => request.url === '/api/orders')).toBe(false)
@@ -1299,10 +1317,11 @@ describe('walking the checkout', () => {
     cart.addOne(PLAIN.id)
     cart.openCart()
     await settle()
-    cart.goToStep('checkout')
-    cart.continueCheckout()
-    cart.closeCart()
-    await Bun.sleep(1100)
+    await aLongWhileAfter(() => {
+      cart.goToStep('checkout')
+      cart.continueCheckout()
+      cart.closeCart()
+    })
 
     expect(page.flow().step).toBe('checkout')
     expect(sent.some(request => request.url === '/api/orders')).toBe(false)
@@ -1504,6 +1523,26 @@ describe('walking the checkout', () => {
     expect(uploads).toEqual(['/api/orders/track/confirmed/photos'])
     expect(page.doorPhotos()).toEqual([])
     expect(page.placed()).toMatchObject({ orderId: 7, trackingToken: 'confirmed' })
+  })
+
+  test('leaving the page lets go of the door photos it held, and a page without any leaves cleanly', () => {
+    // Was: dispose read a field the photos do not have, so their object URLs
+    // were never revoked, and on a page with no door photos it threw.
+    expect(() => cartHandlers(shop().page).dispose()).not.toThrow()
+
+    const page = { ...shop().page, doorPhotos: signal<DoorPhoto[]>([]) }
+    const cart = cartHandlers(page)
+    cart.addDoorPhotos({ target: { files: [new Blob(['door'], { type: 'image/jpeg' }), new Blob(['gate'], { type: 'image/jpeg' })], value: '' } })
+    const sources = (page.doorPhotos() as DoorPhoto[]).map(photo => photo.src)
+    expect(sources).toHaveLength(2)
+    const revoke = spyOn(URL, 'revokeObjectURL')
+    try {
+      cart.dispose()
+      expect(revoke.mock.calls.map(([url]) => url)).toEqual(sources)
+    }
+    finally {
+      revoke.mockRestore()
+    }
   })
 
   test('photographs of the door wait for the order, go with it, and are counted when they do not', async () => {

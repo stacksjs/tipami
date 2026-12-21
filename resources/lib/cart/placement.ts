@@ -110,7 +110,6 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
       businessSlug: slug,
       fulfilment: page.checkout().fulfilment,
       scheduledFor: page.checkout().scheduledFor || null,
-      deliverySpeed: page.checkout().deliverySpeed === 'priority' ? 'priority' : 'standard',
       autonomousDelivery: Boolean(page.checkout().autonomousDelivery && page.checkout().fulfilment === 'delivery'),
       tipCents: page.checkout().fulfilment === 'delivery' && !page.checkout().autonomousDelivery ? page.checkout().tipCents : 0,
       notes: page.checkout().note,
@@ -338,7 +337,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
     if (!gone)
       return
     URL.revokeObjectURL(gone.src)
-    page.doorPhotos.set(doorPhotos().filter(photo => photo.id !== id))
+    page.doorPhotos?.set(doorPhotos().filter(photo => photo.id !== id))
   }
 
   function doorPhotosLabel(): string {
@@ -371,7 +370,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
 
     for (const photo of chosen)
       URL.revokeObjectURL(photo.src)
-    page.doorPhotos.set([])
+    page.doorPhotos?.set([])
     return unsent
   }
 
@@ -461,13 +460,9 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
 
   function dispose(): void {
     state.disposed = true
-    for (const photo of page.doorPhotos()) {
-      try {
-        if (photo.previewUrl)
-          URL.revokeObjectURL(photo.previewUrl)
-      }
-      catch {}
-    }
+    // A page with no checkout of its own has no door photos to let go of.
+    for (const photo of doorPhotos())
+      URL.revokeObjectURL(photo.src)
   }
 
   function checkoutReady(): boolean {
