@@ -124,7 +124,7 @@ export function cartDish(core: CartCore, links: CartLinks) {
     return entries.every(([gid, ids]) => {
       const current = [...(config.choices[Number(gid)] ?? [])].sort((a, b) => a - b)
       const target = [...ids].sort((a, b) => a - b)
-      return target.length === 0 || (current.length === target.length && current.every((v, idx) => v === target[idx]))
+      return current.length === target.length && current.every((v, idx) => v === target[idx])
     })
   }
 

@@ -322,6 +322,23 @@ describe('choosing options', () => {
     expect(optionSummary({ labels: ['Olives'] })).toBe('Olives')
   })
 
+  test('a popular combination is only pressed while the exact extras are selected', () => {
+    const { page, cart } = build()
+    const group = { ...TOPPED.groups[0]!, allowsQuantity: true }
+    page.menu.set({ ...MENU, sections: [{ name: 'Pizza', items: [{ ...TOPPED, groups: [group] }] }] })
+    cart.openItem(TOPPED.id)
+    const plain = { choices: { [group.id]: [] } }
+    const double = { choices: { [group.id]: [200, 200] } }
+    expect(cart.isPresetActive(plain)).toBe(true)
+    cart.toggleChoice(group, 200, 1)
+    expect(cart.isPresetActive(plain)).toBe(false)
+    expect(cart.isPresetActive(double)).toBe(false)
+    cart.toggleChoice(group, 200, 1)
+    expect(cart.isPresetActive(double)).toBe(true)
+    cart.toggleChoice(group, 200, -1)
+    expect(cart.isPresetActive(double)).toBe(false)
+  })
+
   test('repeatable extras count toward the group limits and the price of each portion', () => {
     const { page, cart } = build()
     const group = { ...TOPPED.groups[0]!, min: 2, allowsQuantity: true }
