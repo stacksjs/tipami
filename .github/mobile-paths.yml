@@ -11,6 +11,7 @@
 native:
   - .github/mobile-paths.yml
   - .github/workflows/mobile-build.yml
+  - .github/workflows/mobile-matrix.yml
   - .bun-version
   - buddy
   - bun.lock

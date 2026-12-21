@@ -438,8 +438,11 @@ test('desktop build triggers cover shared buyer libraries on main and pull reque
 
 test('mobile builds run for every change the apps and their journeys depend on', async () => {
   const workflow = Bun.YAML.parse(await Bun.file('.github/workflows/mobile-build.yml').text()) as {
-    on: Record<'push' | 'pull_request', { branches: string[], paths?: string[] }>
-    jobs: Record<string, { needs?: string | string[], if?: string, steps?: Array<{ uses?: string, with?: Record<string, string> }> }>
+    on: Record<'push' | 'pull_request', { branches: string[], paths?: string[] }> & {
+      workflow_dispatch: { inputs: Record<string, unknown> }
+    }
+    concurrency?: unknown
+    jobs: Record<string, { needs?: string | string[], if?: string, uses?: string, with?: Record<string, string>, steps?: Array<{ uses?: string, with?: Record<string, string> }> }>
   }
   // One list, read by the `changes` job, rather than one per event.
   for (const event of ['push', 'pull_request'] as const) {
@@ -448,12 +451,33 @@ test('mobile builds run for every change the apps and their journeys depend on',
   }
   const filter = workflow.jobs.changes?.steps?.find(step => step.uses?.startsWith('dorny/paths-filter@'))
   expect(filter?.with?.filters).toBe('.github/mobile-paths.yml')
-  for (const job of ['ios', 'android'])
-    expect(workflow.jobs[job]?.if).toStartWith(`needs.changes.outputs.native == 'true'`)
+  // A dashboard-only push must never take a pending device run's queue slot.
+  expect(workflow.concurrency).toBeUndefined()
+  const devices = workflow.jobs.devices
+  expect(devices?.needs).toBe('changes')
+  expect(devices?.if).toBe("needs.changes.outputs.native == 'true'")
+  expect(devices?.uses).toBe('./.github/workflows/mobile-matrix.yml')
+  const matrix = Bun.YAML.parse(await Bun.file('.github/workflows/mobile-matrix.yml').text()) as {
+    on: { workflow_call: { inputs: Record<string, unknown> } }
+    concurrency: { group: string, 'cancel-in-progress': string }
+    jobs: Record<string, { needs?: string }>
+  }
+  expect(matrix.concurrency.group).toContain('github.run_id')
+  expect(matrix.concurrency['cancel-in-progress']).toContain("github.event_name == 'pull_request'")
+  for (const job of ['ios', 'android']) {
+    expect(matrix.jobs[job]).toBeDefined()
+    expect(matrix.jobs[job + '-acceptance']?.needs).toBe(job)
+  }
+  expect(matrix.jobs['android-hosted-payment']?.needs).toBe('android')
+  const manualInputs = Object.keys(workflow.on.workflow_dispatch.inputs).sort()
+  expect(Object.keys(matrix.on.workflow_call.inputs).sort()).toEqual(manualInputs)
+  for (const key of manualInputs)
+    expect(devices?.with?.[key]).toContain('inputs.' + key)
 
   const { native } = Bun.YAML.parse(await Bun.file('.github/mobile-paths.yml').text()) as { native: string[] }
   const patterns = native.map(path => new Bun.Glob(path))
   const covered = (file: string) => patterns.some(pattern => pattern.match(file))
+  expect(covered('resources/views/dashboard/marketplace.stx')).toBe(false)
   const imported = [...new Bun.Glob('resources/{functions,lib}/**/*.ts').scanSync('.')]
   const driver = new Bun.Transpiler({ loader: 'ts' })
   const helpers = new Set<string>()
@@ -472,6 +496,7 @@ test('mobile builds run for every change the apps and their journeys depend on',
     ...[...new Bun.Glob('app/Actions/**/*.ts').scanSync('.')],
     'routes/api.ts',
     '.github/workflows/mobile-build.yml',
+    '.github/workflows/mobile-matrix.yml',
     '.github/mobile-paths.yml',
   ]
   expect(sources.filter(file => !covered(file))).toEqual([])

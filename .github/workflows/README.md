@@ -6,7 +6,7 @@
 | [Deploy](./deploy.yml) | called by CI, manual | Builds `.env` from the `production` environment's secrets and variables and deploys the site and the docs to the Hetzner server over SSH with `buddy deploy`. |
 | [Release](./release.yml) | a `v*` tag, manual | Creates the GitHub release for the tag with the changes since the previous one. |
 | [Docs screenshots and stories](./docs-media.yml) | nightly, manual | Captures every screen and records every user story against seeded demo data, and publishes them as the `docs-media` release asset the docs build fetches. |
-| [Mobile builds](./mobile-build.yml) | push and pull request to `main`, building only when they touch a path in `.github/mobile-paths.yml`; manual | Builds the iOS simulator app and the Android app and runs their acceptance journeys. |
+| [Mobile builds](./mobile-build.yml) | push and pull request to `main`, building only when they touch a path in `.github/mobile-paths.yml`; manual | Checks paths before queuing the [iOS and Android builds and installed journeys](./mobile-matrix.yml). |
 | [Desktop build](./desktop-build.yml) | push and pull request to `main`, manual | Builds the macOS Craft desktop app. |
 | [Prepare Android release bundle](./android-release.yml) | manual | Signs and verifies an Android App Bundle for Google Play. |
 | [Hosted iOS payment acceptance](./ios-hosted-payment.yml) | manual | Pays in the installed iOS app against the Stripe sandbox and checks the return. |

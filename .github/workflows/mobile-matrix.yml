@@ -1,0 +1,403 @@
+name: Mobile device matrix
+
+on:
+  workflow_call:
+    inputs:
+      hosted_android_payment:
+        type: boolean
+        default: false
+      hosted_android_payment_journey:
+        type: string
+        default: checkout
+      hosted_android_payment_method:
+        type: string
+        default: card
+      hosted_android_payment_return:
+        type: string
+        default: retained
+    secrets:
+      ANDROID_GOOGLE_SERVICES_JSON:
+        required: false
+
+concurrency:
+  group: mobile-builds-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.head_ref || github.ref }}
+  # Keep an active main device matrix running so its installed test evidence is retained.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  APP_URL: https://tipami.org
+
+jobs:
+  ios:
+    if: github.event_name != 'workflow_dispatch' || !inputs.hosted_android_payment
+    name: Build the iOS simulator app
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        with:
+          version: '0.11.231'
+          install: 'false'
+      - run: bun install --frozen-lockfile
+      - run: ./buddy setup:ios
+      - run: ./buddy build:ios
+      - name: Compile the Tipami Xcode project
+        run: >-
+          xcodebuild build -project storage/framework/mobile/ios/Tipami.xcodeproj
+          -scheme Tipami -destination 'generic/platform=iOS Simulator'
+          -configuration Debug -derivedDataPath "$RUNNER_TEMP/tipami-ios"
+          CODE_SIGNING_ALLOWED=NO
+      - name: Build and archive the acceptance app
+        env:
+          APP_URL: http://127.0.0.1:47229
+          APP_ENV: development
+        run: |
+          set -euo pipefail
+          ./buddy build:ios
+          xcodebuild build -project storage/framework/mobile/ios/Tipami.xcodeproj \
+            -scheme Tipami -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug -derivedDataPath "$RUNNER_TEMP/tipami-ios" \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
+          tar -czf "$RUNNER_TEMP/tipami-ios-acceptance-app.tar.gz" \
+            -C "$RUNNER_TEMP/tipami-ios/Build/Products/Debug-iphonesimulator" Tipami.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tipami-ios-acceptance-app
+          path: ${{ runner.temp }}/tipami-ios-acceptance-app.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  ios-acceptance:
+    name: Verify the iOS ${{ matrix.suite }} journey
+    needs: ios
+    runs-on: macos-15
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: buyer
+            journey: buyer
+            artifacts: tipami-ios-discover-acceptance
+          - suite: referral
+            journey: referral
+            artifacts: tipami-ios-referral-acceptance
+          - suite: Community
+            journey: community
+            artifacts: tipami-ios-community-acceptance
+          - suite: group order
+            journey: group-order
+            artifacts: tipami-ios-group-order-acceptance
+          - suite: checkout localization
+            journey: localization
+            artifacts: tipami-ios-localization-acceptance
+          - suite: offline catalog
+            journey: offline
+            artifacts: tipami-ios-offline-catalog-acceptance
+          - suite: order support
+            journey: order-support
+            artifacts: tipami-ios-order-support-acceptance
+          - suite: courier
+            journey: courier
+            artifacts: tipami-ios-courier-acceptance
+          - suite: courier (German)
+            journey: courier
+            locale: de
+            artifacts: tipami-ios-courier-de-acceptance
+          - suite: courier (Dutch)
+            journey: courier
+            locale: nl
+            artifacts: tipami-ios-courier-nl-acceptance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: pantry-pm/pantry/packages/action@b6c0496a304b5adadcefe6b1244b2b66e65af9ee # v0.11.231
+        with:
+          version: '0.11.231'
+          install: 'false'
+      - run: bun install --frozen-lockfile
+      - run: ./buddy setup:ios
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tipami-ios-acceptance-app
+          path: ${{ runner.temp }}
+      - name: Run the installed iOS journeys
+        env:
+          APP_URL: http://127.0.0.1:47227
+          APP_ENV: development
+          PORT: '47227'
+          PORT_API: '47228'
+          DB_CONNECTION: sqlite
+          DB_DATABASE_PATH: ${{ runner.temp }}/tipami-ios-test.sqlite
+          TIPAMI_IOS_TEST_JOURNEY: ${{ matrix.journey }}
+          TIPAMI_IOS_TEST_LOCALE: ${{ matrix.locale }}
+        run: |
+          set -euo pipefail
+          if [ "$TIPAMI_IOS_TEST_JOURNEY" = referral ] || [ "$TIPAMI_IOS_TEST_JOURNEY" = order-support ]; then
+            # Same isolated wallet-only environment as the Android wallet journey.
+            export STRIPE_SECRET_KEY=sk_test_wallet_acceptance_fixture
+            export STRIPE_PUBLISHABLE_KEY=pk_test_wallet_acceptance_fixture
+          fi
+          logs="$RUNNER_TEMP/tipami-ios-acceptance"
+          mkdir -p "$logs"
+          cp .env.example .env
+          ./buddy key:generate
+          ./buddy migrate > "$logs/migrate.log" 2>&1
+          ./buddy seed:demo > "$logs/seed.log" 2>&1
+          timing_pid=''
+          trap 'scripts/acceptance-stack.sh stop --logs "$logs"; [ -z "$timing_pid" ] || kill "$timing_pid" 2>/dev/null || true' EXIT
+          scripts/acceptance-stack.sh start --logs "$logs" --web "$PORT" --attempts 45 --ready "$APP_URL/api/businesses?partners_only=1"
+          bun tests/acceptance/ios-server-timing.ts > "$logs/ios-server-timing.jsonl" &
+          timing_pid=$!
+          tar -xzf "$RUNNER_TEMP/tipami-ios-acceptance-app.tar.gz" -C "$RUNNER_TEMP"
+          bun tests/acceptance/ios-discover.ts \
+            "$RUNNER_TEMP/Tipami.app" \
+            "$DB_DATABASE_PATH" "$logs"
+      - name: Upload iOS acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifacts }}
+          path: |
+            ${{ runner.temp }}/tipami-ios-acceptance/*.log
+            ${{ runner.temp }}/tipami-ios-acceptance/*.png
+            ${{ runner.temp }}/tipami-ios-acceptance/failed-assertion-tree.txt
+            ${{ runner.temp }}/tipami-ios-acceptance/ios-test-summary.json
+            ${{ runner.temp }}/tipami-ios-acceptance/ios-launch-diagnosis.json
+            ${{ runner.temp }}/tipami-ios-acceptance/ios-controller-timing.json
+            ${{ runner.temp }}/tipami-ios-acceptance/ios-server-timing.jsonl
+            ${{ runner.temp }}/tipami-ios-acceptance/discover-requests.json
+            ${{ runner.temp }}/tipami-ios-acceptance/tracking-stream.json
+            ${{ runner.temp }}/tipami-ios-acceptance/buyer-session.json
+            ${{ runner.temp }}/tipami-ios-acceptance/referral.json
+            ${{ runner.temp }}/tipami-ios-acceptance/group-order.json
+            ${{ runner.temp }}/tipami-ios-acceptance/share-sheet-diagnostics.json
+            ${{ runner.temp }}/tipami-ios-acceptance/localized-orders.json
+            ${{ runner.temp }}/tipami-ios-acceptance/offline-catalog.json
+            ${{ runner.temp }}/tipami-ios-acceptance/restaurant-menu-recovery.json
+            ${{ runner.temp }}/tipami-ios-acceptance/order-support.json
+            ${{ runner.temp }}/tipami-ios-acceptance/courier-journey.json
+            ${{ runner.temp }}/tipami-ios-acceptance/courier-console-requests.json
+            ${{ runner.temp }}/tipami-ios-acceptance/community.json
+          retention-days: 7
+
+  android:
+    name: Build the Android APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Craft generates its wrapper with the system Gradle on a fresh checkout.
+      # Match the version in Craft's Android Gradle wrapper template.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: '8.11.1'
+          # Reuse downloaded dependencies across runners while compiling each APK.
+          gradle-home-cache-includes: caches/modules-2
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - run: bun install --frozen-lockfile
+      - name: Configure Android Firebase when provided
+        env:
+          ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$ANDROID_GOOGLE_SERVICES_JSON" ]; then
+            umask 077
+            config_file="$RUNNER_TEMP/tipami-google-services.json"
+            printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON" > "$config_file"
+            jq -e 'any(.client[]; .client_info.android_client_info.package_name == "org.tipami.app")' "$config_file" > /dev/null
+            printf 'ANDROID_GOOGLE_SERVICES_FILE=%s\n' "$config_file" >> "$GITHUB_ENV"
+          fi
+      - run: ./buddy build:android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tipami-android-debug
+          path: storage/framework/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build the isolated Android test app
+        if: github.event_name != 'workflow_dispatch' || !inputs.hosted_android_payment
+        env:
+          APP_URL: http://localhost:47227
+          ANDROID_OUTPUT: ${{ runner.temp }}/tipami-android-test
+        run: ./buddy build:android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'workflow_dispatch' || !inputs.hosted_android_payment
+        with:
+          name: tipami-android-test
+          path: ${{ runner.temp }}/tipami-android-test/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  android-acceptance:
+    if: github.event_name != 'workflow_dispatch' || !inputs.hosted_android_payment
+    name: Verify the Android ${{ matrix.journey }} journey${{ matrix.locale && format(' ({0})', matrix.locale) || '' }}
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - journey: buyer
+            artifacts: tipami-android-buyer-acceptance
+            readiness_path: /api/businesses/zur-schwebenden-laterne/menu
+            readiness_status: '200'
+          - journey: tracking
+            artifacts: tipami-android-tracking-acceptance
+            readiness_path: /api/businesses/marisol-cocina
+            readiness_status: '200'
+          - journey: offline-catalog
+            artifacts: tipami-android-offline-catalog-acceptance
+            readiness_path: /api/businesses?partners_only=1
+            readiness_status: '200'
+          - journey: navigation
+            artifacts: tipami-android-navigation-acceptance
+            readiness_path: /api/businesses?partners_only=1
+            readiness_status: '200'
+          - journey: wallet
+            artifacts: tipami-android-wallet-acceptance
+            readiness_path: /api/businesses/zur-schwebenden-laterne/menu
+            readiness_status: '200'
+          - journey: community
+            artifacts: tipami-android-community-acceptance
+            readiness_path: /api/businesses/nonna-pia/questions
+            readiness_status: '200'
+          - journey: group-order
+            artifacts: tipami-android-group-order-acceptance
+            readiness_path: /api/businesses/zur-schwebenden-laterne/menu
+            readiness_status: '200'
+          - journey: courier
+            artifacts: tipami-android-acceptance
+            readiness_path: /api/courier/1/console
+            readiness_status: '401'
+          - journey: courier
+            locale: de
+            artifacts: tipami-android-courier-de-acceptance
+            readiness_path: /api/courier/1/console
+            readiness_status: '401'
+          - journey: courier
+            locale: nl
+            artifacts: tipami-android-courier-nl-acceptance
+            readiness_path: /api/courier/1/console
+            readiness_status: '401'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tipami-android-test
+          path: ${{ runner.temp }}/tipami-android-apk
+      - name: Run the installed app journey
+        env:
+          APP_URL: http://localhost:47227
+          APP_ENV: development
+          PORT: '47227'
+          PORT_API: '47228'
+          DB_CONNECTION: sqlite
+          DB_DATABASE_PATH: ${{ runner.temp }}/tipami-android-test.sqlite
+          TIPAMI_ANDROID_TEST_LOCALE: ${{ matrix.locale }}
+          JOURNEY: ${{ matrix.journey }}
+          ARTIFACTS: ${{ matrix.artifacts }}
+          READINESS_PATH: ${{ matrix.readiness_path }}
+          READINESS_STATUS: ${{ matrix.readiness_status }}
+        run: |
+          set -euo pipefail
+          logs="$RUNNER_TEMP/$ARTIFACTS"
+          mkdir -p "$logs"
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          cp .env.example .env
+          if [ "$JOURNEY" = wallet ]; then
+            # Wallet-only settlement requires sandbox mode and never opens a card payment.
+            export STRIPE_SECRET_KEY=sk_test_wallet_acceptance_fixture
+            export STRIPE_PUBLISHABLE_KEY=pk_test_wallet_acceptance_fixture
+          fi
+          ./buddy key:generate
+          ./buddy migrate > "$logs/migrate.log" 2>&1
+          ./buddy seed:demo > "$logs/seed.log" 2>&1
+          trap 'scripts/acceptance-stack.sh stop --logs "$logs"' EXIT
+          scripts/acceptance-stack.sh start --logs "$logs" --web "$PORT" --attempts 45 \
+            --ready "$APP_URL/account" --ready-code "$READINESS_STATUS" "$APP_URL$READINESS_PATH"
+          bun "tests/acceptance/android-$JOURNEY.ts" \
+            "$RUNNER_TEMP/tipami-android-apk/app-debug.apk" \
+            "$DB_DATABASE_PATH" "$logs"
+      - name: Upload Android acceptance logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifacts }}
+          path: ${{ runner.temp }}/${{ matrix.artifacts }}
+          retention-days: 7
+
+  android-hosted-payment:
+    name: Verify hosted Stripe payment and Android return
+    if: github.event_name == 'workflow_dispatch' && inputs.hosted_android_payment && github.ref == 'refs/heads/main'
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    concurrency:
+      group: tipami-hosted-android-payment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tipami-android-debug
+          path: ${{ runner.temp }}/tipami-hosted-android-apk
+      - name: Verify sandbox payment and return to the installed app
+        env:
+          TIPAMI_ANDROID_PAYMENT_JOURNEY: ${{ inputs.hosted_android_payment_journey }}
+          PAYMENT_METHOD: ${{ inputs.hosted_android_payment_method }}
+          PAYMENT_RETURN: ${{ inputs.hosted_android_payment_return }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tipami-hosted-payment"
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          bun tests/acceptance/android-payment.ts \
+            "$RUNNER_TEMP/tipami-hosted-android-apk/app-debug.apk" \
+            "$RUNNER_TEMP/tipami-hosted-payment" "${PAYMENT_METHOD:-card}" "${PAYMENT_RETURN:-retained}"
+      - name: Upload hosted payment device logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tipami-hosted-android-payment
+          path: ${{ runner.temp }}/tipami-hosted-payment
+          retention-days: 7

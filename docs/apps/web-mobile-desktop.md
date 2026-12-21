@@ -54,7 +54,7 @@ APP_URL=https://tipami.org ./buddy build:android
 ```
 
 - Output directories can be overridden via `IOS_OUTPUT` and `ANDROID_OUTPUT`.
-- `.github/workflows/mobile-build.yml` compiles the iOS simulator app on `macos-15`, builds the Android debug APK on `ubuntu-latest`, and runs the native Android buyer and courier journeys against isolated Tipami instances.
+- `.github/workflows/mobile-build.yml` checks which files changed before queuing the [mobile device matrix](https://github.com/stacksjs/tipami/blob/main/.github/workflows/mobile-matrix.yml). The matrix compiles the iOS simulator app on `macos-15`, builds the Android debug APK on `ubuntu-latest`, and runs the native Android buyer and courier journeys against isolated Tipami instances.
 
 For a hosted Android checkout run, dispatch the mobile workflow from `main` after the storefront deploys:
 
