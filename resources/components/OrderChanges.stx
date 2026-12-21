@@ -53,6 +53,8 @@ const clientStrings = JSON.stringify({
   'order_changes.tip_none': t('order_changes.tip_none'),
   'order_changes.tip_hint': t('order_changes.tip_hint', { min: '{min}', max: '{max}' }),
   'tracking.arrives_window': t('tracking.arrives_window', { window: '{window}' }),
+  'cart.add_named': t('cart.add_named', { name: '{name}' }),
+  'cart.remove_named': t('cart.remove_named', { name: '{name}' }),
   'cart.add_one_named': t('cart.add_one_named', { name: '{name}' }),
   'cart.remove_one_named': t('cart.remove_one_named', { name: '{name}' }),
   'cart.group_needs_choice': t('cart.group_needs_choice', { group: '{group}' }),
@@ -137,12 +139,18 @@ const clientStrings = JSON.stringify({
                   <li :for="item in section.items" :key="item.id" x-cloak class="order-change-item">
                     <span class="flex-1 min-w-0">
                       <span class="block font-medium text-[15px]">{{ item.name }}</span>
-                      <span class="block tabular-nums text-[13px] web-text-ink-soft">{{ price(item.priceCents) }}</span>
+                      <span :if="itemOptions(item.id)" class="block break-words text-[13px] web-text-ink-soft">{{ itemOptions(item.id) }}</span>
+                      <span class="block tabular-nums text-[13px] web-text-ink-soft">{{ itemPrice(item) }}</span>
+                      <button
+                        :if="item.groups?.length && qtyOf(item.id) > 0" type="button" data-add-variant
+                        class="min-h-11 font-semibold text-[13px] text-start underline disabled:opacity-50"
+                        :disabled="!canConfigure(item.id)" @click="openItem(item.id)"
+                      >{{ t('order_changes.add_variant') }}<span class="sr-only"> {{ item.name }}</span></button>
                     </span>
                     <span class="qty-pill">
-                      <button :if="qtyOf(item.id) > 0" type="button" @click="removeOne(item.id)" :disabled="sheet().saving" :aria-label="'{{ t('cart.remove_one') }}' + ' ' + item.name"><i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
+                      <button :if="qtyOf(item.id) > 0" type="button" @click="removeOne(item.id)" :disabled="sheet().saving" :aria-label="removeItemLabel(item.id)"><i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
                       <span :if="qtyOf(item.id) > 0" class="tabular-nums" aria-live="polite">{{ qtyOf(item.id) }}</span>
-                      <button type="button" @click="addOne(item.id)" :disabled="!itemCanBeAdded(item.id)" :aria-label="'{{ t('cart.add') }}' + ' ' + item.name"><i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
+                      <button type="button" @click="addOne(item.id)" :disabled="!itemCanBeAdded(item.id)" :aria-label="addItemLabel(item.id)"><i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
                     </span>
                   </li>
                 </ul>
@@ -154,8 +162,15 @@ const clientStrings = JSON.stringify({
               <ul class="mt-1 text-[14px] checkout-lines">
                 <li :for="line in cart()" :key="line.key" x-cloak class="flex gap-3 items-baseline py-2">
                   <span class="w-7 tabular-nums web-text-ink-soft">{{ line.quantity }}x</span>
-                  <span class="flex-1 min-w-0">{{ line.name }}<span :if="line.labels.length > 0" class="web-text-ink-soft"> ({{ optionSummary(line) }})</span></span>
+                  <span class="flex-1 min-w-0 break-words">
+                    {{ line.name }}<span :if="line.labels.length > 0" class="web-text-ink-soft"> ({{ optionSummary(line) }})</span>
+                    <span :if="line.notes" class="block text-[13px] web-text-ink-soft">{{ line.notes }}</span>
+                  </span>
                   <span class="tabular-nums">{{ linePrice(line) }}</span>
+                  <button
+                    :if="!sheet().payingId" type="button" class="flex items-center justify-center shrink-0 h-11 w-11 rounded-full web-bg-paper-sunken"
+                    :aria-label="removeNamed(basketLineName(line))" :disabled="sheet().saving" @click="removeLine(line.key)"
+                  ><i class="h-4 w-4 i-hugeicons-delete-02" aria-hidden="true"></i></button>
                 </li>
               </ul>
             </div>
@@ -261,7 +276,7 @@ const clientStrings = JSON.stringify({
 </div>
 
 <script client>
-import { modifierGroupProgress, optionCount, optionSummary, repeatableOptions } from '../../app/Shared/commerce-extensions'
+import { basketLineName, modifierGroupProgress, optionCount, optionSummary, repeatableOptions } from '../../app/Shared/commerce-extensions'
 import type { DishConfig } from '../functions/order-changes'
 import { newChangeSheet, orderChangeHandlers } from '../functions/order-changes'
 import { takeChangeReturn } from '../lib/order-payment'
@@ -300,7 +315,8 @@ const {
   price, quoteRows, paymentNote, confirmLabel,
   tippedLabel, tipPresets, setTipPercent, setTipDraft, tipDraftInvalid, tipHint,
   arrivalLabel,
-  sections, itemCanBeAdded, qtyOf, addOne, removeOne, closeItem, setConfig, chosenIn, toggleChoice, addOneNamed, removeOneNamed,
+  sections, itemPrice, itemOptions, itemCanBeAdded, canConfigure, openItem, addItemLabel, removeItemLabel, removeNamed, removeLine,
+  qtyOf, addOne, removeOne, closeItem, setConfig, chosenIn, toggleChoice, addOneNamed, removeOneNamed,
   setConfigQuantity, configPrice, addConfigured, linePrice, groupRule, optionPrice,
   chooseAddress, setAddressField, addressComplete, checkAddress,
 } = orderChangeHandlers({ code, order, sheet, account, quote, menu, cart, config, addresses }, () => emit('changed'))

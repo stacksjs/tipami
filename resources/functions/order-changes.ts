@@ -2,6 +2,8 @@ import type { AdjustmentKind, AdjustmentQuote } from '../../app/Actions/Order/ad
 import type { MenuItem } from '../../app/Actions/Order/menu'
 import { MAX_ADDED_LINES, MAX_TIP_CENTS, MIN_TIP_CENTS } from '../../app/Actions/Order/adjustment-limits'
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
+import { basketLineName, optionSummary } from '../../app/Shared/commerce-extensions'
+import { addNamed, addOneNamed, removeNamed, removeOneNamed } from '../lib/cart/quantity-labels'
 import { confirmOrderChange } from '../lib/order-payment'
 import { timeWindowLabel } from '../../app/Shared/order-time'
 import {
@@ -520,9 +522,44 @@ export function orderChangeHandlers(
     return menuItems(page.menu()).get(Number(id)) ?? null
   }
 
-  function itemCanBeAdded(id: number): boolean {
+  function availableForChange(id: number): boolean {
     const item = itemById(id)
     return Boolean(item && item.availableAtMenuTime !== false && !page.sheet().saving && !page.sheet().payingId)
+  }
+
+  function canConfigure(id: number): boolean {
+    return page.cart().length < MAX_ADDED_LINES && availableForChange(id)
+  }
+
+  function itemCanBeAdded(id: number): boolean {
+    const line = page.cart()[lastLineFor(id)]
+    return line ? line.quantity < MAX_LINE_QUANTITY && availableForChange(id) : canConfigure(id)
+  }
+
+  function itemPrice(item: MenuItem): string {
+    const line = page.cart()[lastLineFor(item.id)]
+    return price(line ? basketLineCents(item, { ...line, quantity: 1 }) : item.priceCents)
+  }
+
+  function itemOptions(id: number): string {
+    const line = page.cart()[lastLineFor(id)]
+    return line ? optionSummary(line) : ''
+  }
+
+  function addItemLabel(id: number): string {
+    const line = page.cart()[lastLineFor(id)]
+    return line ? addOneNamed(basketLineName(line)) : addNamed(itemById(id)?.name ?? '')
+  }
+
+  function removeItemLabel(id: number): string {
+    const line = page.cart()[lastLineFor(id)]
+    return removeOneNamed(line ? basketLineName(line) : itemById(id)?.name ?? '')
+  }
+
+  function removeLine(key: number): void {
+    const index = page.cart().findIndex((line: { key: number }) => line.key === key)
+    if (index >= 0)
+      setLineQuantity(index, 0)
   }
 
   function setCart(lines: any[]): void {
@@ -583,7 +620,7 @@ export function orderChangeHandlers(
 
   function openItem(id: number): void {
     const item = itemById(id)
-    if (item && itemCanBeAdded(id))
+    if (item && canConfigure(id))
       page.config.set({ item, quantity: 1, choices: defaultChoices(item), note: '', error: '' })
   }
 
@@ -617,7 +654,7 @@ export function orderChangeHandlers(
 
   function addConfigured(): void {
     const config = page.config()
-    if (!config || !itemCanBeAdded(config.item.id) || page.cart().length >= MAX_ADDED_LINES)
+    if (!config || !canConfigure(config.item.id))
       return
 
     const unanswered = unansweredGroup(config.item, config.choices)
@@ -731,14 +768,21 @@ export function orderChangeHandlers(
     sections,
     itemById,
     itemCanBeAdded,
+    canConfigure,
+    itemPrice,
+    itemOptions,
+    addItemLabel,
+    removeItemLabel,
+    removeLine,
+    removeNamed,
     qtyOf,
     addOne,
     removeOne,
     openItem,
     closeItem,
     setConfig,
-    addOneNamed: (name: string) => say('cart.add_one_named', 'One more {name}').replace('{name}', name),
-    removeOneNamed: (name: string) => say('cart.remove_one_named', 'One fewer {name}').replace('{name}', name),
+    addOneNamed,
+    removeOneNamed,
     chosenIn,
     toggleChoice,
     setConfigQuantity,

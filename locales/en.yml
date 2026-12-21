@@ -2404,6 +2404,7 @@ order_changes:
   priority_confirm: "Upgrade for {amount}"
   items_title: "Add items"
   items_body: "Added to this order, as long as the kitchen has not started on it."
+  add_variant: "Add another version"
   items_chosen: "Adding"
   items_choose: "Choose something to add"
   items_confirm: "Add to order for {amount}"

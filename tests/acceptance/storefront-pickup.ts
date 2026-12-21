@@ -36,7 +36,7 @@ try {
   })()`)
   assert.deepEqual(hours, [200, 200, 200, 200, 200, 200, 200])
 
-  const board = () => kitchen.evaluate<{ active: { id: number, status: string, awaitingPayment: boolean, items: { name: string, quantity: number }[] }[], completed: { id: number, status: string }[] }>(`
+  const board = () => kitchen.evaluate<{ active: { id: number, status: string, awaitingPayment: boolean, items: { name: string, quantity: number, modifiers: string[], notes: string }[] }[], completed: { id: number, status: string }[] }>(`
     fetch('/api/merchant/${slug}/board', {
       cache: 'no-store',
     }).then(async response => {
@@ -156,13 +156,46 @@ try {
     await cdp.send('Page.navigate', { url: origin + '/' })
     await click(cdp, `a[href="/track?code=${trackingToken}&edit=items"]`, { timeoutMs: 20_000 })
     await click(cdp, `[data-order-change="items"] button[aria-label="Add ${dish}"]`, { timeoutMs: 20_000 })
+    const changes = '[data-order-change="items"]'
+    const pasta = 'Cacio e Pepe'
+    const addPortion = '[data-order-change-item] button.storefront-cta'
+    await click(cdp, `${changes} button[aria-label="Add ${pasta}"]`)
+    await click(cdp, addPortion)
+    const variant = `${changes} button[data-add-variant]`
+    await waitFor(() => cdp.evaluate(`Array.from(document.querySelectorAll('${variant}')).some(button =>
+      button.getClientRects().length && button.textContent.includes('Add another version') && button.textContent.includes('${pasta}'))`),
+      5000, { label: 'The alternate configuration action names the dish' })
+    await click(cdp, variant)
+    await click(cdp, '[data-order-change-item] button[aria-pressed=false]')
+    await click(cdp, '#order-change-note')
+    await cdp.send('Input.insertText', { text: 'Extra pepper' })
+    await click(cdp, addPortion)
+    const keep = `${changes} button[aria-label="Remove ${pasta} · Large · Extra pepper"]`
+    const discard = `${changes} button[aria-label="Remove ${pasta} · Regular"]`
+    await waitFor(() => cdp.evaluate(`document.querySelector('${keep}')?.closest('li').innerText.includes('Extra pepper')`), 5000,
+      { label: 'The second portion has its own instructions' })
+    assert(await cdp.evaluate(`['${keep}', '${discard}'].every(selector => {
+      const rect = document.querySelector(selector).getBoundingClientRect()
+      return rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth
+    })`))
+    const pastaRow = await cdp.evaluate<string>(`document.querySelector('${variant}').closest('li').innerText`)
+    assert(pastaRow.includes('Large') && pastaRow.includes('$24.00'), 'Menu controls show the price of the portion they repeat')
+    await click(cdp, discard)
+    await waitFor(() => cdp.evaluate(`!document.querySelector('${discard}') && !!document.querySelector('${keep}')`), 5000,
+      { label: 'Removing the regular portion keeps the large one' })
     await click(cdp, '[data-order-change-confirm]:not([disabled])')
     await waitFor(() => cdp.evaluate(`document.querySelector('[data-order-change="done"]')?.innerText.includes("Your order was updated.")`),
-      15_000, { label: 'the buyer adds a second dish to the same receipt' })
+      15_000, { label: 'the buyer adds bread and the chosen pasta to the same receipt' })
     await click(cdp, '[data-order-change="done"] button')
     const pending = (await board()).active.filter(order => !before.has(order.id))
     assert.deepEqual(pending.map(order => order.id), [orderId])
     assert.equal(pending[0]!.items.filter(item => item.name === dish).reduce((sum, item) => sum + item.quantity, 0), 2)
+
+    const additions = pending[0]!.items.filter(item => item.name === pasta)
+    assert.equal(additions.length, 1)
+    assert.equal(additions[0]!.quantity, 1)
+    assert.deepEqual(additions[0]!.modifiers, ['Portion: Large'])
+    assert.equal(additions[0]!.notes, 'Extra pepper')
 
     await kitchen.send('Page.navigate', { url: origin + '/kitchen?business=' + slug })
     const ticket = `article[data-order-id="${orderId}"]`

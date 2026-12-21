@@ -1,6 +1,7 @@
 import { indexCatalogItems as menuItems } from '@stacksjs/commerce/modifiers'
 import { evaluateLineOffer, offerShowcasePrice, selectOffersForYou } from '../../../app/Shared/order-offers'
 import { say } from '../../functions/i18n'
+import { addNamed, addOneNamed, removeNamed, removeOneNamed } from './quantity-labels'
 import type { CartCore, CartLinks } from './core'
 
 /**
@@ -77,24 +78,6 @@ export function cartOffers(core: CartCore, links: CartLinks) {
       : [...menuItems(currentMenu).values()]
     const inCartIds = new Set<number>(page.cart().map((line: any) => Number(line.productId)))
     return selectOffersForYou(allItems, inCartIds, 6)
-  }
-
-  /*
-   * A control's accessible name, with the dish in it, in the reader's word
-   * order: "Add Pizza" reads "Pizza hinzufügen" in German, so the name goes
-   * into the translation rather than being glued onto an English verb.
-   */
-  function addNamed(name: string): string {
-    return say('cart.add_named', 'Add {name}').replace('{name}', () => name)
-  }
-  function addOneNamed(name: string): string {
-    return say('cart.add_one_named', 'One more {name}').replace('{name}', () => name)
-  }
-  function removeNamed(name: string): string {
-    return say('cart.remove_named', 'Remove {name}').replace('{name}', () => name)
-  }
-  function removeOneNamed(name: string): string {
-    return say('cart.remove_one_named', 'One fewer {name}').replace('{name}', () => name)
   }
 
   function exclusiveDeals(): any[] {

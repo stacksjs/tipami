@@ -2401,6 +2401,7 @@ order_changes:
   priority_confirm: "Für {amount} wechseln"
   items_title: "Artikel hinzufügen"
   items_body: "Kommt zu dieser Bestellung dazu, solange die Küche noch nicht angefangen hat."
+  add_variant: "Andere Variante hinzufügen"
   items_chosen: "Kommt dazu"
   items_choose: "Wähle etwas aus"
   items_confirm: "Für {amount} zur Bestellung hinzufügen"

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
+import { MAX_ADDED_LINES } from '../../app/Actions/Order/adjustment-limits'
 import { mountNativeScreen } from '../support/native-screen'
 import { status } from '@stacksjs/stx/native/testing'
 import de from '../../locales/de.yml'
@@ -417,6 +418,95 @@ describe('live native order tracking', () => {
     }
   }, 30_000)
 
+  test('tracking keeps every selected portion in the quote and blocks a new line at the limit', async () => {
+    const items = Array.from({ length: MAX_ADDED_LINES }, (_, index) => ({
+      id: index + 1, name: 'Side ' + index, priceCents: 300, groups: [],
+    }))
+    const pasta = { id: 90, name: 'Pasta', priceCents: 1000, groups: [{
+      id: 9, name: 'Extras', min: 1, max: 2, allowsQuantity: true,
+      options: [{ id: 41, name: 'Basil', priceDeltaCents: 100, isDefault: false }],
+    }] }
+    type Line = { productId: number, quantity: number, modifierIds: number[], notes: string }
+    const quotes: Line[][] = []
+    const submitted: { lines: Line[], expectedCents: number }[] = []
+    const screen = mountNativeScreen(await trackingScreen(), 'Track', {
+      appURL: origin, apiBase: origin, params: { code: firstCode },
+      sessionTokenKey: `tipami.session:${origin}`,
+      secureStorage: { [`tipami.session:${origin}`]: 'change-buyer-fixture', 'tipami.visitor': 'nativetrackingfixture' },
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get')
+          return screen.secureStorage[String(args[0])] ?? null
+      },
+      api(path, request) {
+        if (path.endsWith('/issues'))
+          return { data: [], canReport: false, reportableItems: [] }
+        if (path.endsWith('/menu'))
+          return { data: { sections: [{ name: 'Menu', items: [pasta, ...items] }] } }
+        if (path.endsWith('/adjustments/quote')) {
+          quotes.push(JSON.parse(String(request.body)).lines)
+          const amountCents = quotes.at(-1)!.reduce((total, line) =>
+            total + line.quantity * (line.productId === pasta.id ? 1000 + 100 * line.modifierIds.length : 300), 0)
+          return { data: { kind: 'items', amountCents, pricing: { totalCents: 1800 + amountCents }, currency: 'usd' } }
+        }
+        if (path.endsWith('/adjustments') && request.method === 'POST') {
+          submitted.push(JSON.parse(String(request.body)))
+          return { data: { adjustment: { needsPayment: false } } }
+        }
+        if (path.endsWith('/adjustments'))
+          return { data: { paid: false, subtotalCents: 1800, tipCents: 0, currency: 'usd' } }
+        return { data: { status: 'PROCESSING', orderType: 'PICKUP', currency: 'usd', business: { name: 'Kitchen', slug: 'kitchen' }, items: [], totalCents: 1800, changes: { items: true } } }
+      },
+    })
+    try {
+      const press = (id: string) => screen.press(screen.byTestID(id)!)
+      await screen.waitFor(() => Boolean(screen.byTestID('native-track-change-items')), 'the order can be changed')
+      press('native-track-change-items')
+      await screen.waitFor(() => Boolean(screen.byTestID('native-track-change-more-1')), 'the menu loads')
+      expect(screen.byTestID('native-track-change-more-90')).toBeTruthy()
+      press('native-track-change-more-90')
+      await screen.waitFor(() => Boolean(screen.byTestID('native-option-more-41')), 'required choices are offered')
+      expect(screen.byTestID('native-dish-add-cta')?.props.disabled).toBe(true)
+      press('native-option-more-41')
+      press('native-option-more-41')
+      await screen.waitFor(() => screen.texts().includes('$12.00'), 'two extra portions are priced')
+      press('native-dish-add-cta')
+      await screen.waitFor(() => quotes.length === 1, 'the selected extras reach pricing')
+      expect(quotes[0]).toEqual([{ productId: 90, quantity: 1, modifierIds: [41, 41], notes: '' }])
+      expect(screen.byTestID('native-track-line-price-1')?.children.join('')).toBe('$12.00')
+      press('native-track-variant-90')
+      await screen.waitFor(() => Boolean(screen.byTestID('native-option-more-41')), 'another configuration starts fresh')
+      press('native-option-more-41')
+      await screen.waitFor(() => screen.byTestID('native-dish-add-cta')?.props.disabled === false, 'a single extra satisfies the minimum')
+      press('native-dish-add-cta')
+      await screen.waitFor(() => quotes.length === 2 && Boolean(screen.byTestID('native-track-remove-line-2')), 'the single portion stays separate')
+      expect(quotes[1]![1]!.modifierIds).toEqual([41])
+      expect(screen.byTestID('native-track-remove-line-2')?.props.accessibilityLabel).toBe('Remove Pasta · Basil')
+      press('native-track-remove-line-2')
+      await screen.waitFor(() => quotes.length === 3, 'only the double portion remains')
+      expect(quotes[2]).toEqual(quotes[0])
+      for (const item of items.slice(0, -1))
+        press('native-track-change-more-' + item.id)
+      await screen.waitFor(() => quotes.at(-1)?.length === MAX_ADDED_LINES, 'the quote includes all selected dishes')
+      expect(screen.byTestID('native-track-change-more-' + MAX_ADDED_LINES)?.props.disabled).toBe(true)
+      expect(screen.byTestID('native-track-variant-90')?.props.disabled).toBe(true)
+      press('native-track-change-more-90')
+      await screen.waitFor(() => quotes.at(-1)?.some(line => line.productId === 90 && line.quantity === 2), 'repeat an existing line at the limit')
+      expect(screen.byTestID('native-track-unit-price-90')?.children.join('')).toBe('$12.00')
+      expect(screen.byTestID('native-track-line-price-1')?.children.join('')).toBe('$24.00')
+      press('native-track-change-less-1')
+      await screen.waitFor(() => screen.byTestID('native-track-change-more-' + MAX_ADDED_LINES)?.props.disabled === false, 'another dish fits again')
+      await screen.waitFor(() => screen.byTestID('native-track-change-confirm')?.props.disabled === false, 'the reduced quote is ready')
+      press('native-track-change-confirm')
+      await screen.waitFor(() => submitted.length === 1, 'the buyer confirms the exact quote')
+      expect(submitted[0]!.lines).toEqual(quotes.at(-1)!)
+      expect(submitted[0]!.lines).toHaveLength(MAX_ADDED_LINES - 1)
+      expect(submitted[0]!.expectedCents).toBe(2400 + (MAX_ADDED_LINES - 2) * 300)
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
   test('a buyer adds food and a tip to a placed order from tracking, paying a paid order separately', async () => {
     const uuid = '08bbed5d-99f1-44fe-8874-7440594d0973'
     const quotes: any[] = []
@@ -485,8 +575,7 @@ describe('live native order tracking', () => {
       await screen.settle()
       screen.newParams({ code: firstCode, edit: 'items' })
       await screen.waitFor(() => Boolean(screen.byTestID('native-track-change-more-5')), 'the menu lists what can be added')
-      // A dish that needs a choice first is not offered here.
-      expect(screen.byTestID('native-track-change-more-6')).toBeFalsy()
+      expect(screen.byTestID('native-track-change-more-6')?.props.accessibilityLabel).toBe('Add Taco plate')
       expect(screen.byTestID('native-track-change-confirm')?.props.disabled).toBe(true)
       screen.press(screen.byTestID('native-track-change-more-5')!)
       await screen.waitFor(() => screen.texts().includes('New total · $22.50'), 'the addition is priced')

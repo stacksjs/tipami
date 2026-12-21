@@ -30,6 +30,7 @@ import { nativeInputText } from '../lib/native-signal'
 const emit = defineEmits(['close', 'share', 'preset', 'choose', 'openNote', 'note', 'quantity', 'more', 'less', 'add'])
 const craft = (globalThis as typeof globalThis & { craft?: NativeCraft }).craft
 const copy = useReactiveProp<I18n | null>('copy', null)
+const addingToOrder = useReactiveProp<boolean>('addingToOrder', false)
 const dish = useReactiveProp<MenuItem | null>('dish', null)
 const choices = useReactiveProp<Record<number, number[]>>('choices', {})
 const quantity = useReactiveProp<number>('quantity', 1)
@@ -99,7 +100,7 @@ function setQuantity(next: number) {
         <Icon symbol="xmark" class="h-4 w-4 text-fg" />
       </Pressable>
       <Text :text="dish()?.name" :class="ui.titleStrong" class="flex-1 mx-2 text-center" numberOfLines="1" />
-      <Pressable class="items-center justify-center h-11 w-11 bg-surface-raised rounded-full" :accessibilityLabel="t('native.basket.share')" @click="emit('share')">
+      <Pressable :show="!addingToOrder()" class="items-center justify-center h-11 w-11 bg-surface-raised rounded-full" :accessibilityLabel="t('native.basket.share')" @click="emit('share')">
         <Icon symbol="square.and.arrow.up" class="h-4 w-4 text-fg" />
       </Pressable>
     </View>
@@ -313,13 +314,13 @@ function setQuantity(next: number) {
 <NativeSheetFooter :open="open()" testID="native-dish-actions">
   <Text :show="error()" :text="error() && t(error())" :class="ui.danger" accessibilityLiveRegion="polite" />
   <View class="flex-row gap-2 items-center justify-between">
-    <Text :text="t('dish_drawer.add_qty_prefix') + ' ' + quantity() + ' ' + t('dish_drawer.to_cart_suffix')" :class="ui.titleStrong" class="flex-1" />
+    <Text :text="addingToOrder() ? t('order_changes.items_chosen') + ' · ' + quantity() : t('dish_drawer.add_qty_prefix') + ' ' + quantity() + ' ' + t('dish_drawer.to_cart_suffix')" :class="ui.titleStrong" class="flex-1" />
     <Text :text="money(totalCents())" class="font-semibold text-[16px] text-fg" testID="native-dish-total" />
   </View>
   <Button
     :class="ui.action"
     :disabled="saving() || incomplete()"
-    :title="t('native.basket.add')"
+    :title="t(addingToOrder() ? 'cart.add_to_order' : 'native.basket.add')"
     testID="native-dish-add-cta"
     @click="emit('add')"
   />

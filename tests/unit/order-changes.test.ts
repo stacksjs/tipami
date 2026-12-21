@@ -1,4 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
+import { MAX_ADDED_LINES } from '../../app/Actions/Order/adjustment-limits'
+import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { newChangeSheet, orderChangeHandlers } from '../../resources/functions/order-changes'
 
 /**
@@ -425,6 +427,53 @@ describe('adding to the order', () => {
     await settled()
     expect(page.cart()).toEqual([first])
     expect(posted(`${BASE}/quote`).at(-1)!.body.lines).toEqual([{ productId: 2, quantity: 1, modifierIds: [101], notes: '' }])
+  })
+
+  test('another portion gets its own note, price and removal action', async () => {
+    const { sheet, page } = build()
+    await sheet.open('items')
+    await settled()
+    expect(sheet.addItemLabel(SIZED.id)).toBe('Add Cacio e Pepe')
+    sheet.addOne(SIZED.id)
+    sheet.toggleChoice(SIZED.groups[0], 100)
+    sheet.addConfigured()
+    const regular = page.cart()[0]
+    expect(sheet.linePrice(regular)).toBe('$19.00')
+    sheet.openItem(SIZED.id)
+    sheet.toggleChoice(SIZED.groups[0], 101)
+    sheet.setConfig('note', 'Box $$')
+    sheet.addConfigured()
+    const large = page.cart()[1]
+    expect(sheet.linePrice(large)).toBe('$24.00')
+    expect(sheet.addItemLabel(SIZED.id)).toBe('One more Cacio e Pepe · Large · Box $$')
+    expect(sheet.removeItemLabel(SIZED.id)).toBe('One fewer Cacio e Pepe · Large · Box $$')
+    sheet.removeLine(regular.key)
+    sheet.removeLine(regular.key)
+    await settled()
+    expect(page.cart()).toEqual([large])
+    expect(posted(`${BASE}/quote`).at(-1)!.body.lines).toEqual([{ productId: 2, quantity: 1, modifierIds: [101], notes: 'Box $$' }])
+  })
+
+  test('a full sheet can repeat a dish but cannot open a new configuration it cannot save', async () => {
+    const { sheet, page } = build()
+    await sheet.open('items')
+    await settled()
+    for (let count = 0; count < MAX_ADDED_LINES; count++) {
+      sheet.openItem(SIZED.id)
+      sheet.toggleChoice(SIZED.groups[0], 100)
+      sheet.addConfigured()
+    }
+    expect(sheet.canConfigure(SIZED.id)).toBe(false)
+    expect(sheet.itemCanBeAdded(PLAIN.id)).toBe(false)
+    sheet.openItem(SIZED.id)
+    expect(page.config()).toBeNull()
+    sheet.addOne(SIZED.id)
+    expect(sheet.qtyOf(SIZED.id)).toBe(MAX_ADDED_LINES + 1)
+    sheet.setLineQuantity(MAX_ADDED_LINES - 1, MAX_LINE_QUANTITY)
+    expect(sheet.itemCanBeAdded(SIZED.id)).toBe(false)
+    sheet.removeOne(SIZED.id)
+    expect(sheet.itemCanBeAdded(SIZED.id)).toBe(true)
+    await settled()
   })
 
   test('a dish with a choice to make is answered before it is added', async () => {

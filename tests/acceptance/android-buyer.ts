@@ -1,3 +1,4 @@
+import type { MenuItem } from '../../app/Actions/Order/menu'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
@@ -66,6 +67,7 @@ const quotes: Quote[] = []
 const recoveries: Array<{ key: string, orderId: number, trackingToken: string }> = []
 const historyReads: HistoryRead[] = []
 const trackingReads: string[] = []
+const itemChanges: Array<{ path: string, lines: unknown[], amountCents: number }> = []
 const traffic: Array<{ action: string, status: number }> = []
 const browseReads: DiscoverRead[] = []
 let dropDeliveryReply = false
@@ -151,6 +153,12 @@ async function forward(request: IncomingMessage, reply: ServerResponse) {
   const cookies = response.headers.getSetCookie()
   if (cookies.length)
     reply.setHeader('set-cookie', cookies)
+
+  if (response.ok && method === 'POST' && incoming.pathname.endsWith('/adjustments/quote')) {
+    const change = JSON.parse(body?.toString('utf8') ?? '{}')
+    if (change.kind === 'items')
+      itemChanges.push({ path: incoming.pathname, lines: change.lines, amountCents: JSON.parse(result.toString('utf8')).data.amountCents })
+  }
 
   if (response.ok && (placing || quoting || recovering || verifyingAddress)) {
     const data = JSON.parse(result.toString('utf8')).data
@@ -356,6 +364,23 @@ async function verifyBuyerJourney() {
   await device.visible('native-track-scroll')
   await device.visible('Added to this order, as long as the kitchen has not started on it.', 'down')
   assert.equal(trackingReads.at(-1), delivery.tracking_token, 'Add items opens the same scheduled delivery')
+  const menu = await fetch(`${origin}/api/businesses/${slug}/menu`).then(response => response.json())
+  const dishes = menu.data.sections.flatMap((section: { items: MenuItem[] }) => section.items) as MenuItem[]
+  const pancakes = dishes.find(item => item.name === 'Reibekuchen')
+  const salmon = pancakes?.groups.flatMap(group => group.options).find(option => option.name === 'Lachs')
+  assert(pancakes && salmon)
+  await device.press('native-track-change-more-' + pancakes.id, 'down')
+  await device.visible('native-dish-add-cta')
+  await device.tapNode(await device.visible(/^Lachs(?: ·|$)/, 'down'))
+  await device.visible(amount(pancakes.priceCents + salmon.priceDeltaCents))
+  await device.press('native-dish-add-cta')
+  const change = await waitFor(() => itemChanges.at(-1), 15_000, { label: 'The server priced the new portion' })
+  assert(change.path === `/api/orders/track/${delivery.tracking_token}/adjustments/quote`, 'The extra belongs to the scheduled delivery')
+  assert.deepEqual(change.lines, [{ productId: pancakes.id, quantity: 1, modifierIds: [salmon.id], notes: '' }])
+  assert(change.amountCents > 0)
+  await device.visible('Add to order for ' + amount(change.amountCents), 'down')
+  assert.equal(ownOrders().find(order => order.id === delivery.id)?.total_amount, delivery.total_amount)
+  console.log('Android priced the selected extra on the scheduled order without changing the ticket before confirmation.')
   await device.press('Back', 'up')
   await device.visible('native-home-scroll')
   const previousTrackingReads = trackingReads.length

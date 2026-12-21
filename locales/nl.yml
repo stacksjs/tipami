@@ -2401,6 +2401,7 @@ order_changes:
   priority_confirm: "Upgraden voor {amount}"
   items_title: "Artikelen toevoegen"
   items_body: "Komt bij deze bestelling, zolang de keuken er nog niet aan begonnen is."
+  add_variant: "Andere variant toevoegen"
   items_chosen: "Komt erbij"
   items_choose: "Kies iets om toe te voegen"
   items_confirm: "Toevoegen aan bestelling voor {amount}"
