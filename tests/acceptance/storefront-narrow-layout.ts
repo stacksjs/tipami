@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
+import { blocksDemoCrawlers, hasDemoRobotsMeta } from '../../app/Shared/demo-crawling'
 
 const origin = new URL(Bun.argv[2] ?? 'https://tipami.org').origin
 const width = 320
@@ -7,10 +8,15 @@ const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60
 const { cdp } = browser
 
 try {
+  const robots = await fetch(origin + '/robots.txt', { signal: AbortSignal.timeout(15_000) })
+  assert.equal(robots.status, 200)
+  assert.ok(blocksDemoCrawlers(await robots.text()), 'the demo blocks crawlers on every path')
+
   for (const path of ['/de/terms', '/nl/privacy', '/de/data-sources', '/data-sources', '/t', '/t/missing-shell-fixture']) {
     const response = await fetch(origin + path, { signal: AbortSignal.timeout(15_000) })
     assert.ok(response.ok, `${path} serves its document`)
     const html = await response.text()
+    assert.ok(await hasDemoRobotsMeta(html), `${path} includes active noindex and nofollow directives`)
     const counts = { html: 0, head: 0, body: 0 }
     const rewriter = new HTMLRewriter()
     for (const tag of ['html', 'head', 'body'] as const) {
@@ -22,10 +28,10 @@ try {
     assert.doesNotMatch(html, /^\s*@nolayout\s*$/m, `${path} hides the template directive`)
   }
 
-  for (const [locale, path, theme, close] of [
-    ['en', '/', 'Dark', 'Close'],
-    ['de', '/de', 'Dunkel', 'Schließen'],
-    ['nl', '/nl', 'Donker', 'Sluiten'],
+  for (const [locale, path, theme, close, noticeText, dismissNotice] of [
+    ['en', '/', 'Dark', 'Close', 'Orders are simulated.', 'Dismiss demo notice'],
+    ['de', '/de', 'Dunkel', 'Schließen', 'Bestellungen sind simuliert.', 'Demo-Hinweis schließen'],
+    ['nl', '/nl', 'Donker', 'Sluiten', 'Bestellingen zijn gesimuleerd.', 'Demomelding sluiten'],
   ] as const) {
     await cdp.send('Page.navigate', { url: origin + path })
     const layout = await waitFor(() => cdp.evaluate<{
@@ -47,6 +53,15 @@ try {
         })),
       };
     })()`), 20_000, { label: `${locale} storefront and Dine out filters` })
+    const notice = await cdp.evaluate<{ text: string, label: string, width: number, height: number }>(`(() => {
+      const region = document.querySelector('[data-demo-notice]');
+      const button = region.querySelector('button');
+      const { width, height } = button.getBoundingClientRect();
+      return { text: region.innerText, label: button.getAttribute('aria-label'), width, height };
+    })()`)
+    assert.ok(notice.text.includes(noticeText), `${locale} explains that orders are simulated`)
+    assert.equal(notice.label, dismissNotice)
+    assert.ok(notice.width >= 44 && notice.height >= 44, 'the dismiss button has a full touch target')
     assert.equal(layout.viewport, width, `${locale} storefront uses the phone viewport`)
     assert.equal(layout.document, width, `${locale} storefront fits the phone viewport`)
     assert.equal(layout.controls.length, 3, `${locale} offers party, sort and cuisine controls`)
@@ -70,6 +85,10 @@ try {
     console.log(`${locale} storefront fits ${width}px with wrapped Dine out filters.`)
   }
 
+  await click(cdp, '[data-demo-notice] button')
+  const noticeHidden = () => cdp.evaluate<boolean>(`document.querySelector('[data-demo-notice]')?.getClientRects().length === 0`)
+  await waitFor(noticeHidden, 3_000, { label: 'the demo notice closes' })
+
   const picker = '[data-testid="global-location-picker"]'
   const results = `${picker} [role=dialog] button:has(span.truncate)`
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -91,6 +110,7 @@ try {
     && document.readyState !== 'loading'
     && document.querySelector('${picker} > button')?.getAttribute('aria-expanded') === 'false'
   `), 15_000, { label: 'the English storefront location picker is ready' })
+  await waitFor(noticeHidden, 3_000, { label: 'the dismissal survives navigation in this tab' })
   const searchFocused = () => cdp.evaluate<boolean>(`document.activeElement?.matches('${picker} input[type=search]')`)
   await click(cdp, { selector: `${picker} > button` })
   await waitFor(searchFocused, 10_000, { label: 'opening the location picker focuses its search field' })

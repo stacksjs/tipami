@@ -1,6 +1,7 @@
 <script server>
 import { LOCATION_COOKIE, REGIONS, regionQueryParams, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
+import { stripeMode } from '../../app/Actions/Payment/stripe-mode'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 import { localePrefixFor } from '../../app/Shared/locale-path'
 
@@ -9,6 +10,7 @@ declare const canonicalPath: string
 const navRegion = resolveRegion(requestQuery(), currentLocale(), requestCookie(LOCATION_COOKIE))
 const navRegions = REGIONS
 const navLocale = currentLocale()
+const showDemoNotice = stripeMode() === 'test'
 const navPrefix = localePrefixFor(navLocale)
 const navDiscoverAction = navPrefix + '/discover'
 const navRegionQuery = regionQueryParams(navRegion)
@@ -352,6 +354,26 @@ const chromeStrings = JSON.stringify({
   @endif
 </header>
 
+@if (showDemoNotice)
+  <aside :show="!demoDismissed()" class="web-bg-paper-sunken" data-demo-notice aria-label="{{ t('nav.demo_title') }}">
+    <div class="flex gap-2 items-center mx-auto pl-4 pr-2 sm:px-8 max-w-7xl text-sm web-text-ink">
+      <i class="shrink-0 h-4 w-4 i-hugeicons-information-circle" aria-hidden="true"></i>
+      <p class="flex-1 py-2 leading-snug">
+        <strong class="font-semibold">{{ t('nav.demo_title') }}</strong>
+        {{ t('nav.demo_orders') }}
+      </p>
+      <button
+        type="button"
+        class="inline-flex shrink-0 items-center justify-center h-11 w-11 rounded-full web-text-ink"
+        aria-label="{{ t('nav.demo_dismiss') }}"
+        @click="demoDismissed.set(true)"
+      >
+        <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
+      </button>
+    </div>
+  </aside>
+@endif
+
 <ToastStack />
 
 @if (typeof canonicalPath !== 'undefined' && canonicalPath !== '/search')
@@ -389,6 +411,7 @@ import { ACCOUNT_CHANGED, apiGet, me, send } from '../functions/session'
 import { observeStorefrontCovers } from '../lib/storefront-covers'
 import { stripLocalePrefix } from '../../app/Shared/locale-path'
 
+const demoDismissed = useSessionStorage('tipami:demo-dismissed', false)
 const accountName = state('')
 const navigating = state(false)
 const navigationProgress = useTimeout(() => navigating.set(false), 2600)

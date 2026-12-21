@@ -151,6 +151,9 @@ native:
     delivery_count: "{count} completed delivery | {count} completed deliveries"
 
 nav:
+  demo_title: Demo
+  demo_orders: Orders are simulated.
+  demo_dismiss: Dismiss demo notice
   farms: "Farms"
   home: Home
   discover: Discover
@@ -1972,12 +1975,12 @@ guard:
   contact_reachable: "{count} customer row(s) carry an address that could reach a real inbox."
   noindex_name: Pages carry noindex
   noindex_matters: Fiction about a real restaurant, indexed and ranking, is the outcome this site exists to avoid.
-  noindex_present: The head partial emits noindex, nofollow on every page.
-  noindex_missing: The head partial no longer emits a robots meta tag.
+  noindex_present: The shared storefront header includes noindex and nofollow.
+  noindex_missing: The storefront needs both noindex and nofollow in its robots meta tag.
   robots_name: robots.txt disallows crawling
   robots_matters: "Belt and braces with the meta tag: one stops indexing, the other discourages the fetch."
-  robots_disallows: robots.txt disallows everything and explains why.
-  robots_missing: robots.txt is missing or no longer disallows crawling.
+  robots_disallows: The demo blocks all crawlers on every path.
+  robots_missing: Check robots.txt for a site-wide block without exceptions.
   holding: Passed
   broken: Failed
 

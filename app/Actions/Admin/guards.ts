@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { db } from '@stacksjs/database'
+import { blocksDemoCrawlers, hasDemoRobotsMeta } from '../../Shared/demo-crawling'
 import { sandboxKeys } from '../Payment/sandbox'
 import { stripeMode } from '../Payment/stripe-mode'
 
@@ -44,7 +45,7 @@ export async function runGuards(): Promise<{ results: GuardResult[], allPassed: 
   results.push(await reviewGuard())
   results.push(await orderGuard())
   results.push(await contactGuard())
-  results.push(noindexGuard())
+  results.push(await noindexGuard())
   results.push(robotsGuard())
 
   return { results, allPassed: results.every(result => result.ok) }
@@ -129,11 +130,11 @@ async function contactGuard(): Promise<GuardResult> {
   }
 }
 
-/** Every page asks not to be indexed. */
-function noindexGuard(): GuardResult {
+/** The storefront head declares the demo indexing policy. */
+async function noindexGuard(): Promise<GuardResult> {
   const head = join(process.cwd(), 'resources', 'partials', 'head.stx')
   const source = existsSync(head) ? readFileSync(head, 'utf8') : ''
-  const present = source.includes('noindex')
+  const present = await hasDemoRobotsMeta(source)
 
   return {
     key: 'noindex',
@@ -146,7 +147,7 @@ function noindexGuard(): GuardResult {
 function robotsGuard(): GuardResult {
   const robots = join(process.cwd(), 'public', 'robots.txt')
   const source = existsSync(robots) ? readFileSync(robots, 'utf8') : ''
-  const disallows = source.includes('Disallow: /')
+  const disallows = blocksDemoCrawlers(source)
 
   return {
     key: 'robots',

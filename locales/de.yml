@@ -150,6 +150,9 @@ native:
     delivery_count: "{count} abgeschlossene Lieferung | {count} abgeschlossene Lieferungen"
 
 nav:
+  demo_title: Demo
+  demo_orders: Bestellungen sind simuliert.
+  demo_dismiss: Demo-Hinweis schließen
   farms: "Höfe"
   home: Start
   discover: Entdecken
@@ -1970,12 +1973,12 @@ guard:
   contact_reachable: "{count} Kundendatensatz/-sätze tragen eine Adresse, die ein echtes Postfach erreichen könnte."
   noindex_name: Seiten tragen noindex
   noindex_matters: Erfundenes über ein echtes Restaurant, indexiert und weit oben, ist genau das Ergebnis, das diese Seite vermeiden soll.
-  noindex_present: Das head-Partial gibt auf jeder Seite noindex, nofollow aus.
-  noindex_missing: Das head-Partial gibt kein robots-Meta-Tag mehr aus.
+  noindex_present: Der gemeinsame Seitenkopf enthält noindex und nofollow.
+  noindex_missing: Im Robots-Meta-Tag müssen noindex und nofollow stehen.
   robots_name: robots.txt verbietet das Crawlen
   robots_matters: "Doppelt gesichert mit dem Meta-Tag: das eine verhindert die Indexierung, das andere hält vom Abruf ab."
-  robots_disallows: robots.txt verbietet alles und erklärt, warum.
-  robots_missing: robots.txt fehlt oder verbietet das Crawlen nicht mehr.
+  robots_disallows: Die Demo sperrt alle Pfade für alle Crawler.
+  robots_missing: Prüfe, ob robots.txt alle Pfade ohne Ausnahmen sperrt.
   holding: Bestanden
   broken: Fehlgeschlagen
 

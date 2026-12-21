@@ -150,6 +150,9 @@ native:
     delivery_count: "{count} voltooide bezorging | {count} voltooide bezorgingen"
 
 nav:
+  demo_title: Demo
+  demo_orders: Bestellingen zijn gesimuleerd.
+  demo_dismiss: Demomelding sluiten
   farms: "Boerderijen"
   home: Home
   discover: Ontdekken
@@ -1970,12 +1973,12 @@ guard:
   contact_reachable: "{count} klantregel(s) dragen een adres dat een echte inbox zou kunnen bereiken."
   noindex_name: "Pagina's dragen noindex"
   noindex_matters: Verzinsels over een echte zaak, geïndexeerd en hoog in de resultaten, is precies wat deze site wil voorkomen.
-  noindex_present: De head-partial geeft op elke pagina noindex, nofollow af.
-  noindex_missing: De head-partial geeft geen robots-metatag meer af.
+  noindex_present: De gedeelde paginakop bevat noindex en nofollow.
+  noindex_missing: De robots-metatag moet zowel noindex als nofollow bevatten.
   robots_name: robots.txt verbiedt crawlen
   robots_matters: "Dubbel gezekerd met de metatag: de een stopt indexering, de ander ontmoedigt het ophalen."
-  robots_disallows: robots.txt verbiedt alles en legt uit waarom.
-  robots_missing: robots.txt ontbreekt of verbiedt crawlen niet meer.
+  robots_disallows: De demo blokkeert alle crawlers op elk pad.
+  robots_missing: Controleer of robots.txt alle paden zonder uitzonderingen blokkeert.
   holding: Geslaagd
   broken: Mislukt
 
