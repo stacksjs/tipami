@@ -3265,6 +3265,23 @@ desktop_app:
   stamps_required: "Benodigde stempels"
   reward_discount: "Beloningskorting (%)"
   save_stamp_card: "Stempelkaart opslaan"
+  permissions_title: "Machtigingen op deze Mac"
+  permissions_intro: "Bekijk en beheer de macOS-toestemmingen onder Privacy en beveiliging die Tipami op deze Mac gebruikt."
+  permissions_location_title: "Locatievoorzieningen"
+  permissions_location_desc: "Vind keukens, restaurants en boerderijen in de buurt en deel live koerierslocaties."
+  permissions_notifications_title: "Meldingen"
+  permissions_notifications_desc: "Ontvang statusupdates van bestellingen en nieuwe bezorgaanbiedingen."
+  permissions_camera_title: "Camera"
+  permissions_camera_desc: "Maak foto's van je deur of ingang voor de koerier."
+  permissions_status_granted: "Toegestaan"
+  permissions_status_prompt: "Niet gevraagd"
+  permissions_status_denied: "Geweigerd"
+  permissions_status_unavailable: "Beheren in Instellingen"
+  permissions_allow: "Toestaan"
+  permissions_open_settings: "Open Systeeminstellingen"
+  permissions_refresh: "Status vernieuwen"
+  permissions_location_denied_hint: "Locatietoegang staat uit voor Tipami op deze Mac. Open Systeeminstellingen om Locatievoorzieningen toe te staan."
+  permissions_camera_denied_hint: "Cameratoegang staat uit voor Tipami op deze Mac. Open Systeeminstellingen om de camera toe te staan."
 
 carts_screen:
   load_failed: Je winkelmandjes konden niet worden geladen.

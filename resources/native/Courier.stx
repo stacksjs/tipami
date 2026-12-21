@@ -9,6 +9,8 @@ import { createNativeApi, nativeCurrencySymbol, nativeMoney, onNativeSessionChan
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { nativeCourierLocation } from '../functions/native-courier-location'
 import { nativeCourierOffers } from '../functions/native-courier-offers'
+import { isMacosDesktop } from '../functions/native-desktop'
+import { isMacPermissionDeniedError, openMacPermissionSettings } from '../functions/native-mac-permissions'
 import { nativeUi as ui } from '../functions/native-ui'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
 import type { CourierStopAction, CourierStopTrace } from '../lib/native-courier-stop'
@@ -17,6 +19,7 @@ import { classifyNativeSendError, COURIER_STOP_TRACE_HEADER, encodeCourierStopTr
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft, 'tracking.courier')
+const isMacDesktop = isMacosDesktop(craft)
 const locationSharing = nativeCourierLocation(craft, api.origin)
 const offerAlerts = nativeCourierOffers(craft, api.origin)
 
@@ -298,7 +301,7 @@ async function toggleLocation() {
   }
   catch (cause) {
     if (active && view()?.courier.id === courierId) {
-      if (cause instanceof Error && 'code' in cause && cause.code === 'PERMISSION_DENIED')
+      if (isMacPermissionDeniedError(cause))
         locationError.set('native.courier.location_denied')
       else
         locationError.set(recording() ? 'courier.location_stop_error' : 'courier.location_start_error')
@@ -678,6 +681,14 @@ onMount(() => {
         <Text :class="ui.titleStrong" :text="copy.t('native.courier.alerts_heading')" />
         <Text :class="ui.subtitle" :text="copy.t(alertsEnabled() ? 'native.courier.alerts_enabled' : 'native.courier.alerts_intro')" />
         <Text :if="alertsError()" :class="ui.danger" :text="copy.t(alertsError())" />
+        <Pressable
+          :show="isMacDesktop && alertsError() === 'native.courier.alerts_permission'"
+          :class="ui.secondary"
+          testID="native-courier-alerts-settings"
+          @click="openMacPermissionSettings(craft, 'notifications')"
+        >
+          <Text :class="ui.secondaryText" :text="copy.t('desktop_app.permissions_open_settings')" />
+        </Pressable>
         <Pressable :disabled="loading() || alertsWorking()" @click="toggleOfferAlerts()" testID="native-courier-offer-alerts" :class="ui.secondary">
           <Text :class="ui.secondaryText" :text="copy.t(alertsEnabled() ? 'native.courier.alerts_disable' : 'native.courier.alerts_enable')" />
         </Pressable>
@@ -718,6 +729,14 @@ onMount(() => {
         <Text :class="ui.titleStrong" :text="copy.t('native.courier.location')" />
         <Text :class="ui.subtitle" :text="copy.t(locationStatus())" testID="native-courier-location-status" />
         <Text :show="locationError" :text="locationError() && copy.t(locationError())" :class="ui.danger" />
+        <Pressable
+          :show="isMacDesktop && locationError() === 'native.courier.location_denied'"
+          :class="ui.secondary"
+          testID="native-courier-location-settings"
+          @click="openMacPermissionSettings(craft, 'location')"
+        >
+          <Text :class="ui.secondaryText" :text="copy.t('desktop_app.permissions_open_settings')" />
+        </Pressable>
         <Text :show="!locationSharing.supported" :class="ui.subtitle" :text="copy.t('native.courier.location_unavailable')" />
         <Pressable
           :show="locationSharing.supported"

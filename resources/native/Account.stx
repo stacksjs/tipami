@@ -711,6 +711,8 @@ onMount(() => {
       </View>
     </View>
 
+    <NativeMacPermissionsCard />
+
     <Text :class="ui.header" :text="copy.t('native.account.legal')" />
     <View :class="ui.group">
       <Pressable :class="ui.row" class="border-b border-line" @click="openPolicy('/terms')" testID="native-account-terms">

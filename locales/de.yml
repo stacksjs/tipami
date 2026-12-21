@@ -3265,6 +3265,23 @@ desktop_app:
   stamps_required: "Benötigte Stempel"
   reward_discount: "Prämien-Rabatt (%)"
   save_stamp_card: "Stempelkarte speichern"
+  permissions_title: "Berechtigungen auf diesem Mac"
+  permissions_intro: "Prüfe und verwalte die macOS-Datenschutzberechtigungen, die Tipami auf diesem Mac nutzt."
+  permissions_location_title: "Ortungsdienste"
+  permissions_location_desc: "Finde Küchen, Restaurants und Höfe in der Nähe und teile Live-Kurierstandorte."
+  permissions_notifications_title: "Mitteilungen"
+  permissions_notifications_desc: "Erhalte Bestell-Updates und neue Lieferangebote für Kuriere."
+  permissions_camera_title: "Kamera"
+  permissions_camera_desc: "Nimm Fotos deines Eingangs oder Tors für den Kurier auf."
+  permissions_status_granted: "Erlaubt"
+  permissions_status_prompt: "Nicht angefragt"
+  permissions_status_denied: "Abgelehnt"
+  permissions_status_unavailable: "In Einstellungen verwalten"
+  permissions_allow: "Erlauben"
+  permissions_open_settings: "Systemeinstellungen öffnen"
+  permissions_refresh: "Status prüfen"
+  permissions_location_denied_hint: "Der Standortzugriff ist für Tipami auf diesem Mac deaktiviert. Öffne die Systemeinstellungen, um Ortungsdienste zu erlauben."
+  permissions_camera_denied_hint: "Der Kamerazugriff ist für Tipami auf diesem Mac deaktiviert. Öffne die Systemeinstellungen, um die Kamera zu erlauben."
 
 carts_screen:
   load_failed: Deine Warenkörbe konnten nicht geladen werden.
