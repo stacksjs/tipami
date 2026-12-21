@@ -3,7 +3,7 @@ import { buildConfiguredLine as basketLine, configuredLineCents as basketLineCen
 import { hasPendingPlacement } from '../../../app/Shared/commerce-extensions'
 import { browserCartKey } from '../buyer-storage'
 import { say } from '../../functions/i18n'
-import type { CartCore, CartLinks, BasketStore, StoredBasket } from './core'
+import type { BasketStore, CartCore, CartLinks, CheckoutState, StoredBasket } from './core'
 import { CART_MAX_AGE_MS } from './core'
 
 /**
@@ -276,13 +276,14 @@ export function cartBasket(core: CartCore, links: CartLinks) {
 
     const item = itemById(id)
 
-    if (!itemCanBeAdded(id))
+    if (!item || !itemCanBeAdded(id))
       return
 
     const existing = lastLineFor(id)
+    const line = page.cart()[existing]
 
-    if (existing >= 0) {
-      setLineQuantity(existing, page.cart()[existing].quantity + 1)
+    if (line) {
+      setLineQuantity(existing, line.quantity + 1)
       return
     }
 
@@ -303,11 +304,10 @@ export function cartBasket(core: CartCore, links: CartLinks) {
    */
   function removeOne(id: number): void {
     const index = lastLineFor(id)
-
-    if (index < 0)
-      return
-
     const line = page.cart()[index]
+
+    if (!line)
+      return
 
     if (line.quantity > 1)
       setLineQuantity(index, line.quantity - 1)
@@ -319,7 +319,7 @@ export function cartBasket(core: CartCore, links: CartLinks) {
     const lines = page.cart()
 
     for (let index = lines.length - 1; index >= 0; index--) {
-      if (lines[index].productId === Number(id))
+      if (lines[index]!.productId === Number(id))
         return index
     }
 
@@ -410,7 +410,7 @@ export function cartBasket(core: CartCore, links: CartLinks) {
 
   /* ---------------------------------------------------------- the checkout -- */
 
-  function setFulfilment(value: string): void {
+  function setFulfilment(value: CheckoutState['fulfilment']): void {
     // A tip here is the courier's. Nobody carries a pickup, so it has no owner.
     page.checkout.set({ ...page.checkout(), fulfilment: value, ...(value === 'delivery' ? {} : { tipCents: 0, tipPercent: 0, speed: 'standard' }) })
     if (!tableOrder && !state.basketStore?.active() && page.cart().length && !page.checkout().attemptPending)
@@ -419,7 +419,7 @@ export function cartBasket(core: CartCore, links: CartLinks) {
   }
 
   function fulfilmentChoices(): Array<{ value: string, label: string }> {
-    const business = page.menu() ? page.menu().business : null
+    const business = page.menu()?.business ?? null
 
     if (!business)
       return []
@@ -428,7 +428,7 @@ export function cartBasket(core: CartCore, links: CartLinks) {
       !tableOrder && business.offersDelivery ? { value: 'delivery', label: say('order.delivery', 'Delivery') } : null,
       !tableOrder && business.offersPickup ? { value: 'pickup', label: say('order.pickup', 'Pickup') } : null,
       tableOrder && business.offersDineIn ? { value: 'dine_in', label: say('order.dine_in', 'Dine in') } : null,
-    ].filter(Boolean) as Array<{ value: string, label: string }>
+    ].filter(Boolean) as Array<{ value: CheckoutState['fulfilment'], label: string }>
   }
 
   function syncFromStorage(): void {

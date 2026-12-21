@@ -28,6 +28,11 @@ import type * as Cart from '../lib/cart/core'
 // Aliases rather than an `export type { ... }` list: the auto-import
 // generator reads declarations, and these are part of what this module offers.
 export type CartSignals = Cart.CartSignals
+export type CartLine = Cart.CartLine
+export type DishConfig = Cart.DishConfig
+export type CheckoutState = Cart.CheckoutState
+export type CheckoutAddress = Cart.CheckoutAddress
+export type PlacedReceipt = Cart.PlacedReceipt
 export type DoorPhoto = Cart.DoorPhoto
 export type BasketStore = Cart.BasketStore
 export type CheckoutStep = Cart.CheckoutStep

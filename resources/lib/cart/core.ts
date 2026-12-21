@@ -1,4 +1,8 @@
+import type { ConfiguredLine } from '@stacksjs/commerce/modifiers'
 import type { CheckoutPromo } from '../../../app/Actions/Merchant/promos'
+import type { Menu, MenuGroup, MenuItem, MenuOption } from '../../../app/Actions/Order/menu'
+import type { OrderTimes } from '../../../app/Actions/Order/order-times'
+import type { CheckoutQuotePricing, PlacedOrder, PlaceOrderInput } from '../../../app/Actions/Order/place'
 import { DEFAULT_PRIORITY_FEE_CENTS } from '@stacksjs/commerce/marketplace-pricing'
 import { buildConfiguredLine as basketLine, configuredLineCents as basketLineCents, parseMoneyTextToCents as centsFrom, configuredSelectionCents as configuredCents, defaultModifierChoices as defaultChoices, firstUnansweredModifierGroup, indexCatalogItems as menuItems, toggleModifierChoice as toggledChoices } from '@stacksjs/commerce/modifiers'
 import { say } from '../../functions/i18n'
@@ -20,7 +24,7 @@ export const CART_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 export interface StoredBasket {
   savedAt: number
-  lines: any[]
+  lines: CartLine[]
   placementKey?: string
   attemptPending?: boolean
   fulfilment?: 'delivery' | 'pickup'
@@ -37,20 +41,99 @@ export interface PageSignal<T> {
 /** Where a checkout stands: the step, the open sheet and what is being typed into it. See `newFlow`. */
 export type CheckoutFlow = ReturnType<typeof newFlow>
 
+/** A line in the basket: a configured dish, and a key that tells two lines of the same dish apart. */
+export type CartLine = ConfiguredLine & { rowKey: string }
+
+/** The dish being configured in the drawer: how many, which options, and a note to the kitchen. */
+export interface DishConfig {
+  item: MenuItem
+  quantity: number
+  choices: Record<number, number[]>
+  note: string
+  /** Why the dish cannot be added yet, such as a required group left unanswered. Empty when it can. */
+  error: string
+}
+
+/** An address the buyer can deliver to: one they saved, or one just confirmed for this order. */
+export interface CheckoutAddress {
+  id?: number
+  label?: string
+  line: string
+  city: string
+  postalCode: string
+  latitude?: number | null
+  longitude?: number | null
+  /** The market the address was confirmed in, or null when it has not been confirmed. */
+  verifiedMarket: string | null
+  isDefault?: boolean
+  notes?: string
+  /** Signed proof the address was confirmed, which placement and saving both require. */
+  confirmationToken?: string
+}
+
+/** Everything the buyer has chosen for the whole order, as the place page declares it. */
+export interface CheckoutState {
+  fulfilment: PlaceOrderInput['fulfilment']
+  tipCents: number
+  /** The percentage chosen, or 0 when the tip was typed as an amount. */
+  tipPercent: number
+  note: string
+  gift: string
+  giftTo: string
+  dropoffOption: 'door' | 'hand'
+  instructions: string
+  phone: string
+  speed: 'standard' | 'priority'
+  promo: string
+  promoError: string
+  storeTip: boolean
+  payment: 'card' | 'wallet'
+  pins: Partial<Record<PinKind, PinPoint | null>>
+  /** The confirmed address the order goes to. Null until one is confirmed. */
+  address: CheckoutAddress | null
+  addressLine: string
+  addressCity?: string
+  addressPostalCode?: string
+  addressLabel: string
+  addressError: string
+  addressUnavailable?: boolean
+  addressBusy?: boolean
+  orderTimes: OrderTimes | null
+  orderDay: string
+  scheduledFor: string
+  timeError: string
+  timingLoading: boolean
+  timingFailed: boolean
+  menuTimingLoading: boolean
+  menuTimingFailed: boolean
+  attemptPending: boolean
+  quoting: boolean
+  placing: boolean
+  walletCreditCents: number
+  useLoyaltyReward: boolean
+  autonomousDelivery: boolean
+}
+
+/** What the receipt shows once an order is placed: the order, where its tab is, and how it is fulfilled. */
+export type PlacedReceipt = Omit<PlacedOrder, 'ok'> & { tabUrl: string | null }
+
 export interface CartSignals {
   slug: string
-  /** The menu as the API gives it: modifier groups, allergens, defaults. */
-  menu: any
+  /** The menu as the API gives it: modifier groups, allergens, defaults. Null until it loads. */
+  menu: PageSignal<Menu | null>
   /** Chosen lines, in the order they were added. */
-  cart: any
+  cart: PageSignal<CartLine[]>
   cartOpen: PageSignal<boolean>
   /** The item being configured, or null. See `openItem`. */
-  config: any
+  config: PageSignal<DishConfig | null>
   /** Fulfilment, tip, address and the note for the whole order. */
-  checkout: any
-  addresses: any
-  quote: any
-  placed: any
+  checkout: PageSignal<CheckoutState>
+  /** The buyer's saved addresses that can be delivered to from this place. */
+  addresses: PageSignal<CheckoutAddress[]>
+  /** The server's price for the basket as it stands, or null when there is none yet. */
+  quote: PageSignal<CheckoutQuotePricing | null>
+  /** The order just placed, or null. */
+  placed: PageSignal<PlacedReceipt | null>
   cartError: PageSignal<string>
   /** Unavailable items reported when reopening a past order. */
   reorderUnavailable?: { set: (items: string[]) => void }
@@ -94,7 +177,7 @@ export interface BasketStore {
   /** The server has yet to confirm a group change. */
   pending: () => boolean
   /** Keep these lines. Called wherever the basket would be written to storage. */
-  save: (lines: any[]) => void
+  save: (lines: CartLine[]) => void
   /** How many lines the whole order holds, for deciding whether there is anything to price. */
   size: () => number
   /** What the checkout request carries in place of this browser's own lines. */
@@ -170,13 +253,13 @@ export {
   toggledChoices,
 }
 
-export function unansweredGroup(item: any, choices: Record<number, number[]>): any | null {
+export function unansweredGroup(item: Pick<MenuItem, 'groups'>, choices: Record<number, number[]>): MenuGroup | null {
   return firstUnansweredModifierGroup(item, choices)
 }
 
 /** The lines as the server takes them: what was chosen, and nothing about what it costs. */
-export function requestLines(lines: any[]): Array<Record<string, unknown>> {
-  return lines.map((line: any) => ({
+export function requestLines(lines: ReadonlyArray<Pick<ConfiguredLine, 'productId' | 'quantity' | 'modifierIds' | 'notes'>>): Array<Record<string, unknown>> {
+  return lines.map(line => ({
     productId: line.productId,
     quantity: line.quantity,
     modifierIds: line.modifierIds,
@@ -185,7 +268,7 @@ export function requestLines(lines: any[]): Array<Record<string, unknown>> {
 }
 
 /** Whether a group must be answered, and how many it takes. */
-export function groupRuleLabel(group: any, say: (key: string, english: string) => string): string {
+export function groupRuleLabel(group: Pick<MenuGroup, 'min' | 'max'>, say: (key: string, english: string) => string): string {
   const rule = group.min > 0
     ? say('checkout.group_required', 'required')
     : say('checkout.group_optional', 'optional')
@@ -193,11 +276,11 @@ export function groupRuleLabel(group: any, say: (key: string, english: string) =
   if (!(group.max > 1))
     return rule
 
-  return rule + say('checkout.group_up_to', ', up to {max}').replace('{max}', group.max)
+  return rule + say('checkout.group_up_to', ', up to {max}').replace('{max}', String(group.max))
 }
 
 /** What an option adds, when it adds anything. */
-export function optionPriceLabel(option: any, price: (cents: number) => string): string {
+export function optionPriceLabel(option: Pick<MenuOption, 'priceDeltaCents'>, price: (cents: number) => string): string {
   if (!option.priceDeltaCents)
     return ''
 
@@ -230,12 +313,12 @@ export function createCartCore(page: CartSignals, links: CartLinks) {
   const refreshQuote: CartLinks['refreshQuote'] = (...args) => links.refreshQuote(...args)
 
   /** Update one field of a grouped signal, keeping the rest. */
-  function patch(signal: any, field: string, value: unknown): void {
-    signal.set({ ...signal(), [field]: value })
+  function patch<T extends object>(signal: PageSignal<T>, field: keyof T & string, value: unknown): void {
+    signal.set({ ...signal(), [field]: value } as T)
   }
 
 
-  function setCheckout(field: string, value: unknown): void {
+  function setCheckout(field: keyof CheckoutState & string, value: unknown): void {
     if (field === 'addressLine' || field === 'addressCity' || field === 'addressPostalCode') {
       state.addressVersion += 1
       page.checkout.set({ ...page.checkout(), [field]: value, address: null, pins: NO_PINS, addressError: '', addressUnavailable: false, addressBusy: false })
@@ -244,10 +327,15 @@ export function createCartCore(page: CartSignals, links: CartLinks) {
     }
     patch(page.checkout, field, value)
   }
-  const setConfig = (field: string, value: unknown) => patch(page.config, field, value)
+  /** Change one thing about the dish in the drawer. With the drawer closed there is nothing to change. */
+  function setConfig(field: keyof DishConfig & string, value: unknown): void {
+    const config = page.config()
+    if (config)
+      page.config.set({ ...config, [field]: value } as DishConfig)
+  }
 
   function currency(): string {
-    return page.menu() ? page.menu().business.currency : 'usd'
+    return page.menu()?.business.currency ?? 'usd'
   }
 
   /** A price, in the currency this business trades in. */
@@ -264,11 +352,11 @@ export function createCartCore(page: CartSignals, links: CartLinks) {
    * maximums, and the allergens. Those come from the menu API, which is
    * fetched once when the page loads, and this is how a row's id finds them.
    */
-  function itemsById(): Map<number, any> {
+  function itemsById(): Map<number, MenuItem> {
     return menuItems(page.menu())
   }
 
-  function itemById(id: number): any {
+  function itemById(id: number): MenuItem | null {
     return itemsById().get(Number(id)) ?? null
   }
 
@@ -318,13 +406,13 @@ export type CartCore = ReturnType<typeof createCartCore>
  */
 export interface CartLinks {
   // basket
-  addLine: (item: any, quantity: number, choices: Record<number, number[]>, note: string) => void
+  addLine: (item: MenuItem, quantity: number, choices: Record<number, number[]>, note: string) => void
   basketSize: () => number
   forget: () => void
   itemCanBeAdded: (id: number) => boolean
-  lineCents: (line: any) => number
+  lineCents: (line: CartLine) => number
   qtyOf: (id: number) => number
-  remember: (lines: any[], source?: 'basket' | 'attempt') => void
+  remember: (lines: CartLine[], source?: 'basket' | 'attempt') => void
   removeOne: (id: number) => void
   storedBasket: () => StoredBasket | null
   // dish

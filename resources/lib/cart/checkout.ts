@@ -467,14 +467,15 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
 
   async function saveAddress(keep: boolean): Promise<void> {
     const draft = page.checkout()
-    if (draft.addressBusy || (keep && !draft.address?.confirmationToken))
+    const confirmationToken = draft.address?.confirmationToken
+    if (draft.addressBusy || (keep && !confirmationToken))
       return
 
     const version = ++state.addressVersion
     page.checkout.set({ ...draft, addressBusy: true, addressError: '', addressUnavailable: false })
     try {
       const response = keep ? await send('/api/addresses', {
-        confirmationToken: draft.address.confirmationToken,
+        confirmationToken,
         label: draft.addressLabel,
       }) : await send('/api/addresses/confirm', {
         businessSlug: slug,

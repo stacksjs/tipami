@@ -8,7 +8,7 @@ export { copyBrowserLink, printCurrentPage, isPageVisible, toggleFullscreenById 
 export { readRecentSearches, saveRecentSearch, removeRecentSearch, clearRecentSearches, navigateClient, readAllActiveCarts, restoreStoredCartRaw, removeStoredCart, openReorderBasket, readActiveCartBadge, readTotalCartItemCount, bindSearchShortcut, focusHeaderSearch, bindEscapeOrOutsideClose, CART_CHANGED } from '../../../resources/functions/cart-badge'
 export type { ActiveCartBadge, ActiveCart } from '../../../resources/functions/cart-badge'
 export { cartHandlers, basketLine, basketLineCents, centsFrom, configuredCents, defaultChoices, groupRuleLabel, MAX_DOOR_PHOTOS, menuItems, newFlow, optionPriceLabel, requestLines, STORE_TIP_CENTS, TIP_PERCENTS, toggledChoices, unansweredGroup } from '../../../resources/functions/cart'
-export type { CartSignals, DoorPhoto, BasketStore, CheckoutStep, CheckoutSheet, PinKind } from '../../../resources/functions/cart'
+export type { CartSignals, CartLine, DishConfig, CheckoutState, CheckoutAddress, PlacedReceipt, DoorPhoto, BasketStore, CheckoutStep, CheckoutSheet, PinKind } from '../../../resources/functions/cart'
 export { codeSheet } from '../../../resources/functions/code-sheet'
 export type { SheetSignals } from '../../../resources/functions/code-sheet'
 export { coopPassReturnPath, openCoopPassCheckout, takeCoopPassReturn } from '../../../resources/functions/coop-pass'

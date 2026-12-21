@@ -55,14 +55,14 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
 
   function walletCreditBalanceLabel(): string {
     return say('checkout.wallet_credit_balance', '{amount} available')
-      .replace('{amount}', price(page.quote().walletCreditAvailableCents))
+      .replace('{amount}', price(page.quote()?.walletCreditAvailableCents ?? 0))
   }
 
   function walletCreditActionLabel(): string {
     const quote = page.quote()
-    return quote.walletCreditAppliedCents
+    return quote?.walletCreditAppliedCents
       ? say('checkout.wallet_credit_remove', 'Remove credit')
-      : say('checkout.wallet_credit_apply', 'Apply {amount}').replace('{amount}', price(quote.walletCreditUsableCents))
+      : say('checkout.wallet_credit_apply', 'Apply {amount}').replace('{amount}', price(quote?.walletCreditUsableCents ?? 0))
   }
 
   async function toggleWalletCredit(): Promise<void> {
@@ -71,7 +71,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
     if (!quote || draft.placing || draft.quoting || draft.timingLoading || draft.attemptPending)
       return
     const cents = quote.walletCreditAppliedCents ? 0 : quote.walletCreditUsableCents
-    if (!Number.isSafeInteger(cents) || cents < 0 || cents === (draft.walletCreditCents ?? 0))
+    if (cents === undefined || !Number.isSafeInteger(cents) || cents < 0 || cents === (draft.walletCreditCents ?? 0))
       return
     patch(page.checkout, 'walletCreditCents', cents)
     await refreshQuote()
@@ -408,6 +408,9 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
       }
 
       if (!attemptRequest) {
+        // A new attempt, not one being resumed: the guard above saw the reviewed quote.
+        if (!reviewedQuote)
+          return
         state.placementKey ??= crypto.randomUUID()
         attemptRequest = { ...checkoutRequest(reviewedQuote.walletCreditAppliedCents ?? 0), placementKey: state.placementKey, expectedTotalCents: reviewedQuote.totalCents }
         patch(page.checkout, 'attemptPending', true)
@@ -473,13 +476,14 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
   async function startGroupSplit(): Promise<void> {
     const draft = page.checkout()
     const request = checkoutRequest()
-    if (!request.groupCode || !checkoutReady() || draft.attemptPending || draft.walletCreditCents || draft.payment === 'wallet' || draft.useLoyaltyReward)
+    const quote = page.quote()
+    if (!request.groupCode || !quote || !checkoutReady() || draft.attemptPending || draft.walletCreditCents || draft.payment === 'wallet' || draft.useLoyaltyReward)
       return
     patch(page.checkout, 'placing', true)
     page.cartError.set('')
     try {
       const code = String(request.groupCode)
-      const response = await send('/api/groups/' + encodeURIComponent(code) + '/split', { ...request, expectedTotalCents: page.quote().totalCents })
+      const response = await send('/api/groups/' + encodeURIComponent(code) + '/split', { ...request, expectedTotalCents: quote.totalCents })
       if (response.ok) {
         globalThis.location.assign(groupBillUrl(code))
         return

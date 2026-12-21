@@ -231,11 +231,10 @@ defineClientPayload({ galleryPhotos })
     @include('place-body')
 
     <script client>
-      import type { ConfiguredLine } from '@stacksjs/commerce/modifiers'
       import type { Menu } from '../../../app/Actions/Order/menu'
       import type { CheckoutQuotePricing } from '../../../app/Actions/Order/place'
       import type { reviewsFor } from '../../../app/Actions/Review/write'
-      import type { PinKind } from '../../functions/cart'
+      import type { CartLine, CheckoutAddress, CheckoutState, DishConfig, DoorPhoto, PinKind, PlacedReceipt } from '../../functions/cart'
       import type { PinMap } from '../../lib/pin-map'
       import { cartHandlers, newFlow } from '../../functions/cart'
       import type { GroupView } from '../../../app/Actions/Order/group'
@@ -431,13 +430,13 @@ defineClientPayload({ galleryPhotos })
        * and these signals are only what happens once somebody starts choosing.
        */
       const menu = state<Menu | null>(null)
-      const cart = state<Array<ConfiguredLine & { rowKey: string }>>([])
+      const cart = state<CartLine[]>([])
       const cartOpen = state(false)
-      const config = state(null)
-      const checkout = state({ fulfilment: 'pickup', tipCents: 0, tipPercent: 0, note: '', gift: '', giftTo: '', dropoffOption: 'door', instructions: '', phone: '', speed: 'standard', promo: '', promoError: '', storeTip: false, payment: 'card', pins: { dropoff: null, entrance: null, parking: null }, address: null, addressLine: '', addressLabel: '', addressError: '', orderTimes: null, orderDay: '', scheduledFor: '', timeError: '', timingLoading: false, timingFailed: false, menuTimingLoading: false, menuTimingFailed: false, attemptPending: false, quoting: false, placing: false, walletCreditCents: 0, useLoyaltyReward: false, autonomousDelivery: false })
-      const addresses = state([])
+      const config = state<DishConfig | null>(null)
+      const checkout = state<CheckoutState>({ fulfilment: 'pickup', tipCents: 0, tipPercent: 0, note: '', gift: '', giftTo: '', dropoffOption: 'door', instructions: '', phone: '', speed: 'standard', promo: '', promoError: '', storeTip: false, payment: 'card', pins: { dropoff: null, entrance: null, parking: null }, address: null, addressLine: '', addressLabel: '', addressError: '', orderTimes: null, orderDay: '', scheduledFor: '', timeError: '', timingLoading: false, timingFailed: false, menuTimingLoading: false, menuTimingFailed: false, attemptPending: false, quoting: false, placing: false, walletCreditCents: 0, useLoyaltyReward: false, autonomousDelivery: false })
+      const addresses = state<CheckoutAddress[]>([])
       const quote = state<CheckoutQuotePricing | null>(null)
-      const placed = state(null)
+      const placed = state<PlacedReceipt | null>(null)
       const cartError = state('')
       const reorderUnavailable = state<string[]>([])
 
@@ -454,7 +453,7 @@ defineClientPayload({ galleryPhotos })
       // the seconds left on the last look.
       const flow = state(newFlow())
       /* Pictures of the door, picked at checkout and sent once the order exists. */
-      const doorPhotos = state([])
+      const doorPhotos = state<DoorPhoto[]>([])
 
       // Handed to the sheet as a signal of its own, for the same reason as
       // `itemOpen` below.

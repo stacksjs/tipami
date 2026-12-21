@@ -349,6 +349,16 @@ describe('choosing options', () => {
     expect(page.cart().length).toBe(1)
     expect(page.config()).toBe(null)
   })
+
+  test('a quantity change that lands after the drawer closed does not bring back a half-made dish', () => {
+    const { page, cart } = build()
+
+    cart.openItem(TOPPED.id)
+    cart.closeItem()
+    cart.setConfigQuantity(2)
+
+    expect(page.config()).toBe(null)
+  })
 })
 
 describe('what the button says it costs', () => {
