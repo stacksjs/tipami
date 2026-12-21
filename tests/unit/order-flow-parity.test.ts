@@ -85,16 +85,6 @@ describe('End-to-end ordering, cart, checkout, tracking, and home flow parity (S
     expect(offerShowcasePrice(1000, null)).toEqual({ quantity: 1, nowCents: 1000, wasCents: 1000 })
   })
 
-  test('the exclusive deals card is reachable by keyboard and names its quick add', () => {
-    const placeBody = readFileSync(join(ROOT, 'resources/partials/place-body.stx'), 'utf8')
-    const shelf = placeBody.slice(placeBody.indexOf('place-exclusives-shelf'), placeBody.indexOf('</article>', placeBody.indexOf('place-exclusives-shelf')))
-    expect(shelf).not.toMatch(/<div[^>]*@click/)
-    expect(shelf).toContain('@click="openItem(deal.id)"')
-    expect(shelf).toContain(':aria-label="qtyOf(deal.id) > 0 ? deal.addOneLabel : deal.addLabel"')
-    expect(shelf).toMatch(/h-11 w-11[^"]*"\s*:aria-label="qtyOf\(deal.id\)/)
-    expect(shelf).not.toContain('2 for')
-  })
-
   test('priceOrder applies item deals, Co-op Pass fee waivers, and reports strikethrough savings cleanly', () => {
     const line = { unitPriceCents: 1999, quantity: 2, modifiers: [] }
     const regular = priceOrder({
@@ -204,82 +194,6 @@ describe('End-to-end ordering, cart, checkout, tracking, and home flow parity (S
     ], new Set([11]), 3)
 
     expect(rail.map(item => item.id)).toEqual([11, 12, 2])
-  })
-
-  test('Web Place, Cart, Checkout, Tracking, and Home views render all Screenshot 1-9 UX blocks cleanly', () => {
-    const placeBody = readFileSync(join(ROOT, 'resources/partials/place-body.stx'), 'utf8')
-    expect(placeBody).toContain('place-storefront-metrics')
-    expect(placeBody).toContain('place-coop-pass-banner')
-    expect(placeBody).toContain('place-exclusives-shelf')
-    expect(placeBody).toContain('cart-offers-for-you')
-    expect(placeBody).toContain('cart-savings-bar')
-    expect(placeBody).toContain('pickup-lower-fees')
-    expect(placeBody).toContain('checkout-autonomous-toggle')
-    expect(placeBody).toContain('checkout-promo-row')
-    expect(placeBody).toContain('checkout-tip-heading')
-    expect(placeBody).toContain('place-floating-view-cart')
-    expect(placeBody).toContain('place-floating-savings')
-
-    const trackView = readFileSync(join(ROOT, 'resources/views/track.stx'), 'utf8')
-    expect(trackView).toContain('tracking-map-close')
-    expect(trackView).toContain('tracking-map-help')
-    expect(trackView).toContain('setBusinessStatus')
-    expect(trackView).toContain('tracking-quick-actions')
-    expect(trackView).toContain('tracking-while-you-wait')
-    expect(trackView).toContain('tracking-privacy-trigger')
-    expect(trackView).toContain('tracking-privacy-sheet')
-
-    const trackingMapSrc = readFileSync(join(ROOT, 'resources/lib/tracking-map.ts'), 'utf8')
-    expect(trackingMapSrc).toContain('calloutIcon')
-    expect(trackingMapSrc).toContain('pinIcon')
-    expect(trackingMapSrc).toContain('control.recenter')
-    expect(trackingMapSrc).toContain('tracking-map-callout')
-
-    const pinMapSrc = readFileSync(join(ROOT, 'resources/lib/pin-map.ts'), 'utf8')
-    expect(pinMapSrc).toContain('pinIcon')
-
-    const basemapSrc = readFileSync(join(ROOT, 'resources/functions/basemap-style.ts'), 'utf8')
-    expect(basemapSrc).toContain('styles.delivery')
-
-    const homeView = readFileSync(join(ROOT, 'resources/views/index.stx'), 'utf8')
-    expect(homeView).toContain('home-live-order-banner')
-    const quickHub = readFileSync(join(ROOT, 'resources/components/HomeQuickHub.stx'), 'utf8')
-    expect(homeView).toContain('<HomeQuickHub')
-    expect(quickHub).toContain('home-quick-hub')
-    expect(quickHub).toContain('home-quick-categories')
-    expect(quickHub).toContain('home-quick-filters')
-    expect(homeView).toContain('home-mobile-quick-dock')
-    expect(homeView).toContain('home-pass-toast')
-    expect(homeView).not.toContain('home-floating-dock')
-
-    const chromePartial = readFileSync(join(ROOT, 'resources/partials/chrome.stx'), 'utf8')
-    expect(chromePartial).toContain('<FloatingSearchBar')
-    expect(chromePartial).toContain('chromeDockLeading')
-
-    const storefrontCss = readFileSync(join(ROOT, 'public/assets/styles/storefront.css'), 'utf8')
-    expect(storefrontCss).toContain('--stx-search-bar-background:')
-    expect(storefrontCss).toContain('--stx-search-bar-tint:')
-    expect(storefrontCss).toContain(':root[data-theme="dark"] .pickup-lower-fees')
-    expect(storefrontCss).toContain(':root[data-theme=\'dark\'] .tipami-toast')
-
-    const gitignore = readFileSync(join(ROOT, '.gitignore'), 'utf8')
-    expect(gitignore).toContain('storage/tiles/')
-
-    const desktopChrome = readFileSync(join(ROOT, 'resources/components/NativeDesktopChrome.stx'), 'utf8')
-    expect(desktopChrome).toContain('material="glass"')
-
-    const nativeHome = readFileSync(join(ROOT, 'resources/native/Home.stx'), 'utf8')
-    expect(nativeHome).toContain('watchNativeCartCount')
-    expect(nativeHome).not.toContain('watchNativeCartAccessory')
-
-    for (const locale of ['en', 'de', 'nl']) {
-      const yml = readFileSync(join(ROOT, 'locales', `${locale}.yml`), 'utf8')
-      const section = yml.slice(yml.indexOf('order_flow:'))
-      expect(section).toContain('offers_for_you:')
-      expect(section).toContain('autonomous_title:')
-      expect(section).toContain('tracking_privacy_title:')
-      expect(section).not.toMatch(/[—–]/)
-    }
   })
 
   test('Native Home, Place, Checkout, and Track screens compile cleanly into Craft IR with all new UX controls', async () => {

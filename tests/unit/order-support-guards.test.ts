@@ -1,0 +1,88 @@
+import { describe, expect, test } from 'bun:test'
+import { db } from '@stacksjs/database/runtime'
+import { proposeSubstitution, respondToSubstitution } from '../../app/Actions/Order/substitutions'
+import { reportOrderIssue } from '../../app/Actions/Order/issues'
+import { factory, refreshDatabase } from '../support/database'
+import { seedMarketAndBusiness, seedUser, seedCustomer } from '../support/fixtures'
+
+/** Substitutions and issue credits that cannot be turned into free money. */
+
+const database = refreshDatabase()
+
+describe('substitutions and issue credits', () => {
+  test('substitution rejects positive-delta swaps, duplicate proposals, and cancelled orders', async () => {
+    const { marketId, businessId } = seedMarketAndBusiness(database, 'sub-kitchen')
+    const userId = await seedUser('sub-buyer@tipami.test', 'Buyer')
+    const custId = await seedCustomer('sub-buyer@tipami.test', userId, 'Buyer')
+    const [cheapId, priceyId] = database.seed('products', [
+      factory.product({ business_id: businessId, name: 'Soup', price: 1000 }),
+      factory.product({ business_id: businessId, name: 'Steak', price: 3000 }),
+    ])
+    const order = await db.insertInto('orders').values({
+      uuid: crypto.randomUUID(), customer_id: Number(custId), business_id: businessId, market_id: marketId,
+      status: 'PROCESSING', order_type: 'DELIVERY', total_amount: 1000, currency: 'usd', tracking_token: 'sub-tok-01',
+    } as never).returning('id').executeTakeFirstOrThrow()
+    const line = await db.insertInto('order_items').values({
+      order_id: Number(order.id), product_id: Number(cheapId), product_name: 'Soup', quantity: 1, price: 1000,
+    } as never).returning('id').executeTakeFirstOrThrow()
+
+    const up = await proposeSubstitution({ businessSlug: 'sub-kitchen', orderId: Number(order.id), orderItemId: Number(line.id), replacementProductId: Number(priceyId) })
+    expect(up.ok).toBe(false)
+
+    const rem1 = await proposeSubstitution({ businessSlug: 'sub-kitchen', orderId: Number(order.id), orderItemId: Number(line.id), replacementProductId: null })
+    expect(rem1.ok).toBe(true)
+    if (!rem1.ok)
+      throw new Error(rem1.reason)
+    const rem2 = await proposeSubstitution({ businessSlug: 'sub-kitchen', orderId: Number(order.id), orderItemId: Number(line.id), replacementProductId: null })
+    expect(rem2.ok).toBe(false)
+
+    await db.updateTable('orders').set({ status: 'CANCELLED' } as never).where('id', '=', Number(order.id)).execute()
+    const res = await respondToSubstitution('sub-tok-01', { visitorToken: null, userId }, rem1.substitution.uuid, true)
+    expect(res.ok).toBe(false)
+  })
+
+  test('blocks self-serve issue credits and free substitution credits on unpaid orders', async () => {
+    const bizId = seedMarketAndBusiness(database, 'unpaid-r2').businessId
+    const [prodId] = database.seed('products', [factory.product({ business_id: bizId, name: 'Tacos', price: 1500 })])
+    const userId = await seedUser('unpaid-buyer@tipami.test')
+    const customerId = await seedCustomer('unpaid-buyer@tipami.test', userId)
+
+    const [unpaidOrderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(),
+      business_id: bizId,
+      customer_id: customerId,
+      status: 'DELIVERED',
+      order_type: 'DINE_IN',
+      subtotal_cents: 1500,
+      total_amount: 1500,
+      currency: 'usd',
+      requires_checkout_payment: 1,
+      checkout_wallet_cents: 0,
+      tracking_token: 'aaaa1111bbbb2222cccc3333',
+    }])
+    const [itemId] = database.seed('order_items', [{
+      order_id: unpaidOrderId,
+      product_id: prodId,
+      product_name: 'Tacos',
+      price: 1500,
+      quantity: 1,
+    }])
+
+    const issueRes = await reportOrderIssue('aaaa1111bbbb2222cccc3333', { visitorToken: null, userId }, {
+      category: 'missing_item',
+      affectedItems: [{ orderItemId: Number(itemId), quantity: 1 }],
+      preferCredit: true,
+    })
+    expect(issueRes).toMatchObject({ ok: false, status: 409 })
+
+    await db.updateTable('orders').set({ status: 'PENDING' } as never).where('id', '=', Number(unpaidOrderId)).execute()
+    const sub = await proposeSubstitution({ businessSlug: 'unpaid-r2', orderId: Number(unpaidOrderId), orderItemId: Number(itemId), replacementProductId: null })
+    expect(sub.ok).toBe(true)
+    if (!sub.ok)
+      return
+    const resp = await respondToSubstitution('aaaa1111bbbb2222cccc3333', { visitorToken: null, userId }, sub.substitution.uuid, true)
+    expect(resp).toMatchObject({ ok: true, creditIssuedCents: 0 })
+    const credits = await db.selectFrom('store_credits').where('order_id', '=', Number(unpaidOrderId)).selectAll().execute()
+    expect(credits).toHaveLength(0)
+  })
+})
