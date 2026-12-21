@@ -41,6 +41,8 @@ export { isMacosDesktop, normalizeTipamiPath, resolveNativeRoute, openDesktopRou
 export type { ResolvedDesktopRoute } from '../../../resources/functions/native-desktop'
 export { nativeLanguage, nativeLocalizedPath, onNativeLanguageChange, NATIVE_LANGUAGE_PREFERENCE, nativeLanguageOptions } from '../../../resources/functions/native-language'
 export type { NativeLanguage, NativeLanguageHost } from '../../../resources/functions/native-language'
+export { checkMacPermission, checkAllMacPermissions, requestMacPermission, openMacPermissionSettings, defaultMacPermissionsSnapshot, normalizePermissionStatus, isMacPermissionDeniedError, macPermissionSettingsUrl, MAC_PRIVACY_SETTINGS_URL, MAC_PERMISSIONS } from '../../../resources/functions/native-mac-permissions'
+export type { MacPermissionId, MacPermissionStatus, MacPermissionDescriptor, MacPermissionsSnapshot } from '../../../resources/functions/native-mac-permissions'
 export { useNativePullRefresh } from '../../../resources/functions/native-pull-refresh'
 export { refreshNativeRegions, readNativeRegions, cachedNativeRegions, watchNativeRegions, REGIONS_SNAPSHOT } from '../../../resources/functions/native-regions'
 export { wipeSecureStorageAfterReinstall, noteSecureKey, forgetSecureKey, sweepSecureStorage, wipeSecureStorage, SECURE_LIFETIMES } from '../../../resources/functions/native-secure-keys'

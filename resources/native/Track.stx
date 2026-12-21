@@ -7,6 +7,8 @@ import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import { createNativeApi, nativeImageUrl, nativeMoney, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { nativeLocalizedPath } from '../functions/native-language'
+import { isMacosDesktop } from '../functions/native-desktop'
+import { isMacPermissionDeniedError, openMacPermissionSettings } from '../functions/native-mac-permissions'
 import { nativeUi as ui } from '../functions/native-ui'
 import type { AdjustmentKind, AdjustmentQuote } from '../../app/Actions/Order/adjustments'
 import type { AddressRow } from '../../app/Actions/Customer/addresses'
@@ -26,6 +28,7 @@ import { applyTrackingPosition } from '../lib/tracking-position'
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)
 const { copy } = useNativeCopy(craft, 'tracking.track_order', false)
+const isMacDesktop = isMacosDesktop(craft)
 
 type OrderSnapshot = NonNullable<Awaited<ReturnType<typeof trackOrder>>>
 type TrackingBuyer = Awaited<ReturnType<typeof api.bindSession>>
@@ -1078,6 +1081,7 @@ function changeArrival(): string {
 interface InstructionPhoto { id: string, url: string }
 const photoSending = state(false)
 const photoError = state('')
+const cameraDenied = state(false)
 const localPhotos = state<Record<string, string>>({})
 const instructionPhotos = derived(() => ((handoff()?.photos?.instruction ?? []) as InstructionPhoto[]))
 const PHOTOS_PER_KIND = 3
@@ -1103,7 +1107,18 @@ async function addPhoto(source: 'camera' | 'library') {
   if (!view || !buyer || photoSending() || !craft.files)
     return
   photoError.set('')
-  const file = await craft.files.pickImage({ source, maxPixels: 2048, quality: 0.8 }).catch(() => null)
+  cameraDenied.set(false)
+  let file = null
+  try {
+    file = await craft.files.pickImage({ source, maxPixels: 2048, quality: 0.8 })
+  }
+  catch (cause) {
+    if (source === 'camera' && isMacPermissionDeniedError(cause) && tracking === view) {
+      cameraDenied.set(true)
+      photoError.set(copy.t('desktop_app.permissions_camera_denied_hint'))
+    }
+    return
+  }
   if (!file || tracking !== view)
     return
   photoSending.set(true)
@@ -1383,6 +1398,14 @@ onMount(() => {
             </Pressable>
           </View>
           <Text :show="photoError()" :text="photoError()" :class="ui.danger" testID="native-track-photo-error" />
+          <Pressable
+            :show="isMacDesktop && cameraDenied()"
+            :class="ui.secondary"
+            testID="native-track-camera-settings"
+            @click="openMacPermissionSettings(craft, 'camera')"
+          >
+            <Text :class="ui.secondaryText" :text="copy.t('desktop_app.permissions_open_settings')" />
+          </Pressable>
         </View>
 
         <View :if="editingDelivery()" class="gap-2 mt-1">

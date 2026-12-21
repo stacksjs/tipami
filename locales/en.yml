@@ -3274,6 +3274,23 @@ desktop_app:
   stamps_required: "Stamps required"
   reward_discount: "Reward discount (%)"
   save_stamp_card: "Save stamp card"
+  permissions_title: "This Mac permissions"
+  permissions_intro: "Review and manage macOS Privacy & Security access used by Tipami on this Mac."
+  permissions_location_title: "Location Services"
+  permissions_location_desc: "Find nearby kitchens, restaurants, farms, and share live courier progress."
+  permissions_notifications_title: "Notifications"
+  permissions_notifications_desc: "Receive order status updates and new courier delivery offers."
+  permissions_camera_title: "Camera"
+  permissions_camera_desc: "Take delivery entrance photos for your courier."
+  permissions_status_granted: "Allowed"
+  permissions_status_prompt: "Not requested"
+  permissions_status_denied: "Denied"
+  permissions_status_unavailable: "Manage in Settings"
+  permissions_allow: "Allow"
+  permissions_open_settings: "Open System Settings"
+  permissions_refresh: "Refresh status"
+  permissions_location_denied_hint: "Location access is turned off for Tipami on this Mac. Open System Settings to allow Location Services."
+  permissions_camera_denied_hint: "Camera access is turned off for Tipami on this Mac. Open System Settings to allow Camera access."
 
 carts_screen:
   load_failed: Could not load your carts.

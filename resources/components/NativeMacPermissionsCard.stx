@@ -1,0 +1,185 @@
+<script server>
+export const testID = $props.testID || 'native-mac-permissions'
+
+defineClientPayload({ testID })
+</script>
+
+<script client lang="ts">
+import type { NativeCraft } from '@stacksjs/stx/native'
+import { useNativeCopy } from '../functions/native-copy'
+import { isMacosDesktop } from '../functions/native-desktop'
+import {
+  checkAllMacPermissions,
+  defaultMacPermissionsSnapshot,
+  MAC_PERMISSIONS,
+  openMacPermissionSettings,
+  requestMacPermission,
+  type MacPermissionId,
+  type MacPermissionStatus,
+} from '../functions/native-mac-permissions'
+import { nativeUi as ui } from '../functions/native-ui'
+
+const craft = (globalThis as typeof globalThis & { craft?: NativeCraft }).craft
+const isDesktop = isMacosDesktop(craft)
+const { copy } = useNativeCopy(craft ?? ({} as NativeCraft))
+
+const statuses = state(defaultMacPermissionsSnapshot())
+const refreshing = state(false)
+const busyId = state<MacPermissionId | ''>('')
+let active = true
+
+const rows = derived(() => MAC_PERMISSIONS.map((item) => {
+  const status: MacPermissionStatus = statuses()[item.id]
+  return {
+    ...item,
+    status,
+    title: copy.t(item.titleKey),
+    description: copy.t(item.descriptionKey),
+    statusLabel: copy.t(`desktop_app.permissions_status_${status}`),
+  }
+}))
+
+async function refreshPermissions() {
+  if (!isDesktop || !craft || refreshing())
+    return
+  refreshing.set(true)
+  try {
+    const next = await checkAllMacPermissions(craft)
+    if (active)
+      statuses.set(next)
+  }
+  finally {
+    if (active)
+      refreshing.set(false)
+  }
+}
+
+async function allowPermission(id: MacPermissionId) {
+  if (!isDesktop || !craft || busyId())
+    return
+  void craft.haptics?.selection?.()
+  busyId.set(id)
+  try {
+    const nextStatus = await requestMacPermission(craft, id)
+    if (active)
+      statuses.set({ ...statuses(), [id]: nextStatus })
+    if (nextStatus === 'denied' || nextStatus === 'unavailable')
+      await openMacPermissionSettings(craft, id)
+  }
+  finally {
+    if (active)
+      busyId.set('')
+  }
+}
+
+async function openSettings(id?: MacPermissionId) {
+  if (!isDesktop || !craft)
+    return
+  void craft.haptics?.selection?.()
+  await openMacPermissionSettings(craft, id)
+}
+
+onMount(() => {
+  if (!isDesktop || !craft)
+    return
+  void refreshPermissions()
+  const stopAppear = craft.navigation?.onAppear?.(() => { void refreshPermissions() })
+  const stopLifecycle = craft.lifecycle?.onStateChange?.((nextState) => {
+    if (nextState === 'active')
+      void refreshPermissions()
+  })
+  return () => {
+    active = false
+    stopAppear?.()
+    stopLifecycle?.()
+  }
+})
+</script>
+
+@if ($native)
+  <div data-native="View" :if="isDesktop" @if(testID)testID="{{ testID }}"@endif>
+    <span data-native="Text" :class="ui.header" :text="copy.t('desktop_app.permissions_title').toUpperCase()"></span>
+    <div data-native="View" :class="ui.card" class="gap-3">
+      <span data-native="Text" :class="ui.caption" :text="copy.t('desktop_app.permissions_intro')"></span>
+
+      <div
+        data-native="View"
+        :for="item in rows()"
+        :key="item.id"
+        class="flex-row gap-3 items-center justify-between pt-3 border-line border-t"
+        :testID="'mac-permission-row-' + item.id"
+      >
+        <div
+          data-native="View"
+          :class="item.status === 'granted' ? ui.iconTileInfo : (item.status === 'denied' ? ui.iconTileAccent : ui.iconTileMuted)"
+        >
+          <span
+            data-native="Icon"
+            :symbol="item.symbol"
+            :class="item.status === 'granted' ? ui.iconGlyphInfo : (item.status === 'denied' ? ui.iconGlyphAccent : ui.iconGlyphMuted)"
+          ></span>
+        </div>
+
+        <div data-native="View" class="flex-1 gap-0.5">
+          <div data-native="View" class="flex-row flex-wrap gap-2 items-center">
+            <span data-native="Text" :class="ui.titleStrong" :text="item.title"></span>
+            <span
+              data-native="Text"
+              :class="item.status === 'granted' ? ui.ratingBadge : (item.status === 'denied' ? ui.badgeAccent : ui.badge)"
+              :text="item.statusLabel"
+              :testID="'mac-permission-status-' + item.id"
+            ></span>
+          </div>
+          <span data-native="Text" :class="ui.caption" :text="item.description"></span>
+        </div>
+
+        <div
+          data-native="Pressable"
+          :show="item.status === 'prompt'"
+          :class="ui.pill"
+          :disabled="busyId() === item.id"
+          :accessibilityLabel="copy.t('desktop_app.permissions_allow') + ' ' + item.title"
+          :testID="'mac-permission-allow-' + item.id"
+          @click="allowPermission(item.id)"
+        >
+          <span data-native="Text" :class="ui.pillText" :text="copy.t('desktop_app.permissions_allow')"></span>
+        </div>
+
+        <div
+          data-native="Pressable"
+          :show="item.status !== 'prompt'"
+          :class="ui.pill"
+          :accessibilityLabel="copy.t('desktop_app.permissions_open_settings') + ' ' + item.title"
+          :testID="'mac-permission-settings-' + item.id"
+          @click="openSettings(item.id)"
+        >
+          <span data-native="Text" :class="ui.pillText" :text="copy.t('desktop_app.permissions_open_settings')"></span>
+        </div>
+      </div>
+
+      <div data-native="View" class="flex-row flex-wrap gap-2 pt-3 border-line border-t">
+        <div
+          data-native="Pressable"
+          :class="ui.secondary"
+          class="flex-1"
+          :disabled="refreshing()"
+          testID="mac-permissions-refresh"
+          @click="refreshPermissions()"
+        >
+          <span data-native="Text" :class="ui.secondaryText" :text="copy.t('desktop_app.permissions_refresh')"></span>
+        </div>
+        <div
+          data-native="Pressable"
+          :class="ui.secondary"
+          class="flex-1"
+          testID="mac-permissions-open-privacy"
+          @click="openSettings()"
+        >
+          <span data-native="Text" :class="ui.secondaryText" :text="copy.t('desktop_app.permissions_open_settings')"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+@else
+  <div class="hidden" aria-hidden="true"></div>
+@endif

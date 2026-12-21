@@ -51,6 +51,7 @@ export default {
     permissions: {
       network: true,
       location: 'Find nearby kitchens, restaurants, farms, and live courier progress.',
+      camera: 'Take a photo of your door, gate, or delivery entrance for the courier.',
     },
     privacy: {
       tracking: false,

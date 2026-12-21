@@ -151,6 +151,16 @@ declare global {
   const onNativeLanguageChange: typeof autoImports.onNativeLanguageChange
   const NATIVE_LANGUAGE_PREFERENCE: typeof autoImports.NATIVE_LANGUAGE_PREFERENCE
   const nativeLanguageOptions: typeof autoImports.nativeLanguageOptions
+  const checkMacPermission: typeof autoImports.checkMacPermission
+  const checkAllMacPermissions: typeof autoImports.checkAllMacPermissions
+  const requestMacPermission: typeof autoImports.requestMacPermission
+  const openMacPermissionSettings: typeof autoImports.openMacPermissionSettings
+  const defaultMacPermissionsSnapshot: typeof autoImports.defaultMacPermissionsSnapshot
+  const normalizePermissionStatus: typeof autoImports.normalizePermissionStatus
+  const isMacPermissionDeniedError: typeof autoImports.isMacPermissionDeniedError
+  const macPermissionSettingsUrl: typeof autoImports.macPermissionSettingsUrl
+  const MAC_PRIVACY_SETTINGS_URL: typeof autoImports.MAC_PRIVACY_SETTINGS_URL
+  const MAC_PERMISSIONS: typeof autoImports.MAC_PERMISSIONS
   const useNativePullRefresh: typeof autoImports.useNativePullRefresh
   const refreshNativeRegions: typeof autoImports.refreshNativeRegions
   const readNativeRegions: typeof autoImports.readNativeRegions
