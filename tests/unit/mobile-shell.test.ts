@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { androidIconTable } from '@stacksjs/actions/build/android-icons'
+import { toCraftIosConfig } from '@stacksjs/actions/build/ios-config'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { mountNativeScreen } from '../support/native-screen'
 import { status } from '@stacksjs/stx/native/testing'
@@ -821,6 +822,19 @@ test('mobile builds use the configured app URL and default to the hosted storefr
     ], { env })
     expect(result.exitCode).toBe(0)
     expect(JSON.parse(result.stdout.toString())).toEqual([expected, expected])
+  }
+})
+
+test('iOS asks for each permission in German and Dutch as well as English', () => {
+  const english = mobile.ios.usageDescriptions ?? {}
+  const localized = toCraftIosConfig(mobile.ios).localizedUsageDescriptions as Record<string, Record<string, string>>
+  expect(Object.keys(localized).sort()).toEqual(['de', 'nl'])
+  for (const [language, copy] of Object.entries(localized)) {
+    expect(Object.keys(copy).sort()).toEqual(Object.keys(english).sort())
+    for (const [key, sentence] of Object.entries(copy)) {
+      expect(sentence.trim(), `${language} ${key}`).not.toBe('')
+      expect(sentence, `${language} ${key}`).not.toBe(english[key])
+    }
   }
 })
 

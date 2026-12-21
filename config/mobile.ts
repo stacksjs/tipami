@@ -139,9 +139,13 @@ const shells = {
     output: process.env.IOS_OUTPUT,
     deploymentTarget: '16.0',
     nativeScriptThread: 'background' as const,
-    // English in the Info.plist. German and Dutch (`locales/*.yml`) need
-    // Craft's localizedUsageDescriptions, which no released Craft has yet.
+    // English in the Info.plist, German and Dutch as `<language>.lproj/
+    // InfoPlist.strings`, so iOS asks in the language the phone is set to.
     usageDescriptions: usageDescriptions('en'),
+    localizedUsageDescriptions: {
+      de: usageDescriptions('de'),
+      nl: usageDescriptions('nl'),
+    },
     associatedDomains: [`applinks:${appHost}`],
     deviceFamilies: ['iphone'],
     orientations: ['portrait'],
