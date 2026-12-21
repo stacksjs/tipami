@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { itemOptionLabels } from '../Order/item-options'
 import { toSvg } from 'ts-qr-codes'
 
 /**
@@ -336,20 +337,8 @@ async function describeSession(table: Record<string, unknown>, business: Record<
         .select(['order_items.id', 'order_items.order_id', 'order_items.quantity', 'order_items.price', 'order_items.product_name', 'products.name as catalog_name'])
         .execute() as Array<{ id: number, order_id: number, quantity: number | null, price: number | null, product_name: string | null, catalog_name: string | null }>
   const itemIds = items.map(item => Number(item.id))
-  const modifiers = itemIds.length === 0
-    ? []
-    : await db.selectFrom('order_item_modifiers')
-        .where('order_item_id', 'in', itemIds)
-        .orderBy('id', 'asc')
-        .select(['order_item_id', 'name'])
-        .execute() as Array<{ order_item_id: number, name: string }>
+  const modifiersByItem = await itemOptionLabels(itemIds, 'table')
 
-  const modifiersByItem = new Map<number, string[]>()
-  for (const modifier of modifiers) {
-    const list = modifiersByItem.get(Number(modifier.order_item_id)) ?? []
-    list.push(String(modifier.name))
-    modifiersByItem.set(Number(modifier.order_item_id), list)
-  }
   const linesByOrder = new Map<number, TableSession['rounds'][number]['items']>()
   for (const item of items) {
     const lines = linesByOrder.get(Number(item.order_id)) ?? []

@@ -1,5 +1,6 @@
 import { groupNamesForOrder } from '../Order/group'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { itemOptionLabels } from '../Order/item-options'
 import { dispatchAsync } from '@stacksjs/events'
 import { marketTimezone } from '../Business/business-hours'
 import { MINUTE_MS, preparationMinutes, scheduledHandoff } from '../Order/order-times'
@@ -183,13 +184,6 @@ export async function boardFor(slug: string, now = new Date()): Promise<Merchant
 
   const allItems = rawItems as Array<Record<string, unknown>>
   const itemIds = allItems.map(item => Number(item.id))
-  const allModifiers = itemIds.length > 0
-    ? await db.selectFrom('order_item_modifiers')
-        .where('order_item_id', 'in', itemIds)
-        .select(['order_item_id', 'group_name', 'name'])
-        .execute() as Array<{ order_item_id: number, group_name: string, name: string }>
-    : []
-
   const itemsByOrder = new Map<number, Array<Record<string, unknown>>>()
   for (const item of allItems) {
     const orderId = Number(item.order_id)
@@ -198,13 +192,7 @@ export async function boardFor(slug: string, now = new Date()): Promise<Merchant
     itemsByOrder.set(orderId, list)
   }
 
-  const modifiersByItem = new Map<number, string[]>()
-  for (const modifier of allModifiers) {
-    const itemId = Number(modifier.order_item_id)
-    const list = modifiersByItem.get(itemId) ?? []
-    list.push(`${modifier.group_name}: ${modifier.name}`)
-    modifiersByItem.set(itemId, list)
-  }
+  const modifiersByItem = await itemOptionLabels(itemIds, 'board')
 
   const tableLabels = new Map<number, string>()
   for (const table of rawTables as Array<{ id: number, label?: string }>) {

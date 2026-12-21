@@ -30,6 +30,7 @@
     "app/Actions/Order/issue-allocation.ts": { "covered": 102, "lines": 111 },
     "app/Actions/Order/issue-refund.ts": { "covered": 328, "lines": 400 },
     "app/Actions/Order/issues.ts": { "covered": 356, "lines": 364 },
+    "app/Actions/Order/item-options.ts": { "covered": 20, "lines": 20 },
     "app/Actions/Order/ledger-shares.ts": { "covered": 1, "lines": 1 },
     "app/Actions/Order/menu-availability.ts": { "covered": 18, "lines": 18 },
     "app/Actions/Order/menu.ts": { "covered": 229, "lines": 232 },

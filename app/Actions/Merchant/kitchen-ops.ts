@@ -1,5 +1,6 @@
 import { isKitchenPaused, pauseUntilForMinutes } from '@stacksjs/commerce/kitchen-status'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { itemOptionLabels } from '../Order/item-options'
 import { storeJob } from '@stacksjs/queue/utils'
 import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
@@ -255,19 +256,7 @@ export async function kitchenTicketForOrder(
   ])
 
   const itemIds = rawItems.map(i => Number(i.id))
-  const rawMods = itemIds.length > 0
-    ? await db.selectFrom('order_item_modifiers')
-        .where('order_item_id', 'in', itemIds)
-        .select(['order_item_id', 'name'])
-        .execute() as unknown as Array<{ order_item_id: number, name: string }>
-    : []
-
-  const modsByItem = new Map<number, string[]>()
-  for (const mod of rawMods) {
-    const list = modsByItem.get(Number(mod.order_item_id)) ?? []
-    list.push(String(mod.name))
-    modsByItem.set(Number(mod.order_item_id), list)
-  }
+  const modifiersByItem = await itemOptionLabels(itemIds, 'ticket')
 
   const base: Omit<KitchenTicketPayload, 'escPosBase64'> = {
     orderId,
@@ -280,7 +269,7 @@ export async function kitchenTicketForOrder(
     items: rawItems.map(item => ({
       quantity: Math.max(1, Number(item.quantity ?? 1)),
       name: String(item.product_name ?? 'Item'),
-      modifiers: modsByItem.get(Number(item.id)) ?? [],
+      modifiers: modifiersByItem.get(Number(item.id)) ?? [],
       notes: String(item.special_instructions ?? ''),
     })),
   }

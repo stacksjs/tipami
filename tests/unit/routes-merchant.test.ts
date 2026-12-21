@@ -446,6 +446,38 @@ describe('merchants over HTTP', () => {
     expect((await post('/orders/quote', order, buyer)).status).toBe(422)
   })
 
+  test('paid extras per dish survive checkout, the kitchen board and the thermal ticket', async () => {
+    const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
+    const { productId } = shopWithADish({ team_id: teamId }, { name: 'Pizza', price: 1000 })
+    const merchant = { authorization: `Bearer ${await signIn(['merchant'])}` }
+    const { id: userId } = database.connection().query<{ id: number }, []>('SELECT id FROM users').get()!
+    database.seed('team_members', [{ team_id: teamId, user_id: userId, role: 'owner' }])
+    const [groupId] = database.seed('modifier_groups', [{ name: 'Extras', min_selections: 0, max_selections: 3, allows_quantity: 1, product_id: productId }])
+    const [olives, peppers] = database.seed('modifiers', [
+      { name: 'Olives', price_delta_cents: 150, is_available: 1, modifier_group_id: groupId },
+      { name: 'Peppers', price_delta_cents: 75, is_available: 1, modifier_group_id: groupId },
+    ])
+    const placed = await post('/orders', {
+      businessSlug: 'a-shop', fulfilment: 'pickup',
+      lines: [{ productId, quantity: 3, modifierIds: [olives, olives, peppers], notes: 'Well done' }],
+    })
+    expect(placed.status).toBe(201)
+    const { orderId, pricing } = placed.body.data
+    expect(pricing.subtotalCents).toBe(4125)
+    database.connection().query('UPDATE modifiers SET name = ? WHERE id = ?').run('Black olives', olives!)
+
+    const board = await get('/merchant/a-shop/board', merchant)
+    const ticket = await get(`/merchant/a-shop/orders/${orderId}/ticket`, merchant)
+    expect(board.status).toBe(200)
+    expect(ticket.status).toBe(200)
+    const item = { quantity: 3, name: 'Pizza', notes: 'Well done' }
+    expect(board.body.data.active).toMatchObject([{ id: orderId, items: [{ ...item, modifiers: ['Extras: 2× Olives', 'Extras: Peppers'] }] }])
+    expect(ticket.body.data.items).toEqual([{ ...item, modifiers: ['2x Olives', 'Peppers'] }])
+    const printed = Buffer.from(ticket.body.data.escPosBase64, 'base64').toString('ascii')
+    expect(printed).toContain('3x Pizza')
+    expect(printed).toContain('   + 2x Olives\n   + Peppers\n   NOTE: Well done')
+  })
+
   test('merchant options reach the menu and checkout while archived choices retain their order history', async () => {
     const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
     const { productId } = shopWithADish({ team_id: teamId }, { price: 1000 })

@@ -303,14 +303,14 @@ describe('the tab as the table sees it', () => {
       { order_id: orderId, product_id: soup, quantity: 1, price: 650, product_name: 'Tomato Soup' },
       { order_id: orderId, product_id: bread, quantity: 2, price: 300, product_name: 'Sourdough' },
     ])
-    const [groupId] = database.seed('modifier_groups', [{ name: 'Extras', min_selections: 0, max_selections: 2, product_id: soup, position: 1 }])
+    const [groupId] = database.seed('modifier_groups', [{ name: 'Extras', min_selections: 0, max_selections: 3, allows_quantity: 1, product_id: soup, position: 1 }])
     const [large, croutons] = database.seed('modifiers', [
       { name: 'Large', price_delta_cents: 0, is_default: 0, is_available: 1, modifier_group_id: groupId, position: 1 },
       { name: 'Croutons', price_delta_cents: 0, is_default: 0, is_available: 1, modifier_group_id: groupId, position: 2 },
     ])
     database.seed('order_item_modifiers', [
       { uuid: crypto.randomUUID(), order_item_id: bowl, modifier_id: large, group_name: 'Extras', name: 'Large', price_delta_cents: 0, quantity: 1 },
-      { uuid: crypto.randomUUID(), order_item_id: bowl, modifier_id: croutons, group_name: 'Extras', name: 'Croutons', price_delta_cents: 0, quantity: 1 },
+      { uuid: crypto.randomUUID(), order_item_id: bowl, modifier_id: croutons, group_name: 'Extras', name: 'Croutons', price_delta_cents: 0, quantity: 2 },
     ])
     const [secondRound] = database.seed('orders', [{
       business_id: businessId, tab_id: (await scan(code, secret))!.tab.id, order_type: 'DINE_IN', status: 'PENDING', currency: 'usd', total_amount: 300, subtotal_cents: 300,
@@ -324,7 +324,7 @@ describe('the tab as the table sees it', () => {
     const session = (await scan(code, secret))!
     expect(session.rounds).toEqual([
       expect.objectContaining({ orderId, items: [
-        { id: bowl, name: 'Tomato Soup', quantity: 1, priceCents: 650, modifiers: ['Large', 'Croutons'] },
+        { id: bowl, name: 'Tomato Soup', quantity: 1, priceCents: 650, modifiers: ['Large', '2× Croutons'] },
         { id: loaf, name: 'Sourdough', quantity: 2, priceCents: 300, modifiers: [] },
       ] }),
       expect.objectContaining({ orderId: secondRound, items: [
