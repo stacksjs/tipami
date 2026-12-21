@@ -24,7 +24,7 @@ import { loadApiRoutes } from '../support/api-routes'
  * thing people forward, so a stranger holding one must learn where the order
  * is and nothing else: not the courier's number, not the thread, not a
  * picture of somebody's porch. Real requests through the real router, like
- * `api-routes.test.ts`, because the rules live in the routes as much as in
+ * the `routes-*.test.ts` files, because the rules live in the routes as much as in
  * the actions behind them.
  */
 
