@@ -1,6 +1,6 @@
 import { MAX_LINE_QUANTITY } from '../../../app/Actions/Order/order-limits'
 import { configuredSelectionCents as configuredCents, defaultModifierChoices as defaultChoices } from '@stacksjs/commerce/modifiers'
-import { toggledChoices, applyModifierPreset, modifierGroupProgress, selectCrossSellGroups } from '../../../app/Shared/commerce-extensions'
+import { toggledChoices, applyModifierPreset, matchesPreset, modifierGroupProgress, selectCrossSellGroups } from '../../../app/Shared/commerce-extensions'
 import { pageLocale, say } from '../../functions/i18n'
 import { scrollBehavior } from '../reduced-motion'
 import type { CartCore, CartLinks } from './core'
@@ -116,16 +116,7 @@ export function cartDish(core: CartCore, links: CartLinks) {
   /** Check whether the current dish drawer selections match a popular preset. */
   function isPresetActive(preset: { choices: Record<number, number[]> }): boolean {
     const config = page.config()
-    if (!config)
-      return false
-    const entries = Object.entries(preset.choices)
-    if (entries.length === 0)
-      return false
-    return entries.every(([gid, ids]) => {
-      const current = [...(config.choices[Number(gid)] ?? [])].sort((a, b) => a - b)
-      const target = [...ids].sort((a, b) => a - b)
-      return current.length === target.length && current.every((v, idx) => v === target[idx])
-    })
+    return !!config && matchesPreset(config.choices, preset)
   }
 
   /** Cross-sell sides, desserts, and more-to-explore items for the open dish drawer. */

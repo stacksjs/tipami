@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test'
-import { optionSummary } from '../../app/Shared/commerce-extensions'
+import { matchesPreset, optionSummary } from '../../app/Shared/commerce-extensions'
 import { cartHandlers, newFlow } from '../../resources/functions/cart'
 import type { DoorPhoto } from '../../resources/lib/cart/core'
 
@@ -334,6 +334,18 @@ describe('choosing options', () => {
     expect(optionSummary({ labels: ['Hot', 'Hot', 'Hot'], modifierIds: [4, 5, 4] })).toBe('2× Hot, Hot')
     expect(optionSummary({ labels: ['Olives', 'Olives'], modifierIds: [5, 5] })).toBe('2× Olives')
     expect(optionSummary({ labels: ['Olives'] })).toBe('Olives')
+  })
+
+  test('popular combinations ignore tap order but account for every portion and group', () => {
+    const preset = { choices: { 1: [4, 5, 4], 2: [] } }
+    const chosen = { 1: [5, 4, 4] }
+    expect(matchesPreset(chosen, preset)).toBe(true)
+    expect(chosen[1]).toEqual([5, 4, 4])
+    expect(preset.choices[1]).toEqual([4, 5, 4])
+    expect(matchesPreset({ 1: [4, 5, 5] }, preset)).toBe(false)
+    expect(matchesPreset({ ...chosen, 2: [6] }, preset)).toBe(false)
+    expect(matchesPreset({ ...chosen, 3: [7] }, preset)).toBe(false)
+    expect(matchesPreset({}, { choices: {} })).toBe(false)
   })
 
   test('a popular combination is only pressed while the exact extras are selected', () => {

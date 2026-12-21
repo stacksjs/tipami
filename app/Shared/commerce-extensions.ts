@@ -47,6 +47,18 @@ export function optionCount(chosen: readonly number[] | undefined, id: number): 
   return chosen?.filter(value => value === id).length ?? 0
 }
 
+/** Compare whole configurations regardless of tap order, retaining repeated portions. */
+export function matchesPreset(choices: Record<number, number[]>, preset: Pick<PopularModifierPreset, 'choices'>): boolean {
+  const groups = Object.entries(preset.choices)
+  if (!groups.length || Object.entries(choices).some(([id, ids]) => ids.length && !preset.choices[Number(id)]))
+    return false
+  return groups.every(([id, ids]) => {
+    const current = [...(choices[Number(id)] ?? [])].sort((a, b) => a - b)
+    const target = [...ids].sort((a, b) => a - b)
+    return current.length === target.length && current.every((value, index) => value === target[index])
+  })
+}
+
 /** Count by option ID so two different groups can use the same label. */
 export function optionSummary(line: { labels: string[], modifierIds?: number[] }): string {
   const ids = line.modifierIds ?? []

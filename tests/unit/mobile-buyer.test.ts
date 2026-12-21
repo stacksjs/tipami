@@ -782,7 +782,7 @@ describe('native buyer changes', () => {
     }, 30_000)
   }
 
-  test('Place searches dish names and names the basket action in the selected language', async () => {
+  test('Place searches dish names and preserves selected extras through localized checkout', async () => {
     const slug = 'fixture-kitchen'
     let placeUnavailable = false
     let menuUnavailable = true
@@ -802,6 +802,10 @@ describe('native buyer changes', () => {
             return status(503)
           const items = ['Bergische Kartoffelsuppe', 'Reibekuchen'].map((name, index) => ({
             id: index + 1, name, description: '', priceCents: 850, allergens: [],
+            popularPresets: [
+              { rank: 1, countLabel: '3 Personen', summary: 'Brot', choices: { 7: [8] } },
+              { rank: 2, countLabel: '2 Personen', summary: '2× Brot', choices: { 7: [8, 8] } },
+            ],
             groups: [{ id: 7, name: 'Extras', min: 0, max: 2, allowsQuantity: true, options: [{ id: 8, name: 'Brot', priceDeltaCents: 125 }] }],
           }))
           return { data: { business: { currency: 'eur', offersPickup: true, offersDelivery: true }, sections: menuEmpty ? [] : [{ name: 'Menü', items }] } }
@@ -876,6 +880,28 @@ describe('native buyer changes', () => {
       const less = () => screen.byTestID('native-option-less-8')!
       expect(more().props.accessibilityLabel).toBe('Brot: eins mehr')
       expect(less().props.accessibilityLabel).toBe('Brot: eins weniger')
+      const preset = (rank: number) => screen.byTestID('native-dish-preset-' + rank)!
+      expect(preset(2)?.props).toMatchObject({
+        accessibilityRole: 'button',
+        accessibilityLabel: '#2 Bestellt (2 Personen) · 2× Brot',
+        accessibilityState: { selected: false },
+      })
+      const marked = (rank: number) => screen.ofType('Text').some(node => node.children.includes('✓') && contains(preset(rank), node))
+      expect(marked(2)).toBe(false)
+      screen.press(preset(2))
+      await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes('11,00') === true, 'the preset includes both portions')
+      expect(marked(2)).toBe(true)
+      expect(preset(2).props.accessibilityState).toEqual({ selected: true })
+      expect(preset(1).props.accessibilityState).toEqual({ selected: false })
+      screen.press(less())
+      await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes('9,75') === true, 'one extra remains')
+      expect(preset(2).props.accessibilityState).toEqual({ selected: false })
+      expect(marked(2)).toBe(false)
+      expect(marked(1)).toBe(true)
+      expect(preset(1).props.accessibilityState).toEqual({ selected: true })
+      screen.press(less())
+      await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes('8,50') === true, 'the base price returns')
+      expect(preset(1).props.accessibilityState).toEqual({ selected: false })
       for (const price of ['9,75', '11,00']) {
         screen.press(more())
         await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes(price) === true, 'the footer charges each extra')
@@ -886,15 +912,29 @@ describe('native buyer changes', () => {
         await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes(price) === true, 'the footer removes one extra')
       }
       expect(less().props.disabled).toBe(true)
+      screen.press(preset(2))
+      const moreDish = screen.byTestID('native-dish-more')!
+      const lessDish = screen.byTestID('native-dish-less')!
+      expect(lessDish?.props).toMatchObject({ disabled: true, accessibilityLabel: exact + ': eins weniger' })
+      expect(moreDish.props.accessibilityLabel).toBe(exact + ': eins mehr')
+      screen.press(moreDish)
+      await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes('22,00') === true, 'both dishes have double bread')
+      screen.press(screen.byTestID('native-dish-less')!)
+      await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes('11,00') === true, 'return to one configured dish')
       screen.press(confirmDish)
       const basket = () => screen.byTestID('native-review-checkout')
       await screen.waitFor(() => basket()?.props.accessibilityLabel === 'Warenkorb ansehen · 1', 'the basket action announces its localized count')
       const qty = () => screen.byTestID('native-basket-qty-1')?.children.join('')
       const subtotal = () => screen.byTestID('native-basket-subtotal')?.children.join('')
-      expect(subtotal()).toContain('8,50')
+      expect(subtotal()).toContain('11,00')
       await screen.settle()
-      screen.press(screen.byTestID('native-basket-more-1')!)
-      await screen.waitFor(() => qty() === '2' && subtotal()!.includes('17,00'), 'the stepper adds one and the subtotal follows')
+      const basketMore = screen.byTestID('native-basket-more-1')!
+      expect(basketMore.props.accessibilityLabel).toBe(exact + ' · 2× Brot: eins mehr')
+      expect(screen.byTestID('native-basket-less-1')!.props.accessibilityLabel).toBe(exact + ' · 2× Brot entfernen')
+      for (const target of [lessDish, moreDish, basketMore, screen.byTestID('native-basket-less-1')!])
+        expect(target.style).toMatchObject({ width: 44, height: 44 })
+      screen.press(basketMore)
+      await screen.waitFor(() => qty() === '2' && subtotal()!.includes('22,00'), 'the stepper adds one and the subtotal follows')
       await screen.settle()
       screen.press(screen.byTestID('native-basket-less-1')!)
       await screen.waitFor(() => qty() === '1', 'the stepper takes one away')
@@ -909,7 +949,7 @@ describe('native buyer changes', () => {
         'the verified menu returns')
       expect(screen.byTestID('native-menu-search')?.props.value).toBe(exact)
       expect(qty()).toBe('1')
-      expect(subtotal()).toContain('8,50')
+      expect(subtotal()).toContain('11,00')
       screen.press(basket()!)
       await screen.waitFor(() => isNativeVisible(screen, 'native-place-addons'), 'the basket offers add-ons before checkout')
       expect(screen.opened).not.toContain(`/checkout/${slug}`)
@@ -931,8 +971,10 @@ describe('native buyer changes', () => {
       const persisted: Record<string, string> = { ...screen.secureStorage, 'tipami.visitor': 'nativebuyerfixture' }
       const host = { secureStorage: { get: (key: string) => persisted[key] ?? null } }
       const checkout = nativeCheckout(createNativeApi(host, origin), host, slug)
-      expect((await checkout.read()).basket.map(({ productId, quantity, unitCents }) => ({ productId, quantity, unitCents }))).toEqual([
-        { productId: 1, quantity: 1, unitCents: 850 },
+      const saved = (await checkout.read()).basket
+      expect(saved[0]?.modifierIds).toEqual([8, 8])
+      expect(saved.map(({ productId, quantity, unitCents }) => ({ productId, quantity, unitCents }))).toEqual([
+        { productId: 1, quantity: 1, unitCents: 1100 },
         { productId: 2, quantity: 1, unitCents: 850 },
       ])
 

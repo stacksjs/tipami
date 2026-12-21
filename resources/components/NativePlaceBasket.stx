@@ -44,6 +44,11 @@ function t(key: string, values?: InterpolationValues): string {
 function money(cents: number): string {
   return nativeMoney(cents, currency(), copy()?.locale)
 }
+
+function lineName(line: NativeBasketLine): string {
+  const extras = optionSummary(line)
+  return extras ? line.name + ' · ' + extras : line.name
+}
 </script>
 
 <View :show="count() > 0 || pending() || joined()" :class="ui.card" class="gap-3 mt-5 border border-line">
@@ -53,14 +58,24 @@ function money(cents: number): string {
     <View class="flex-1 gap-1">
       <Text :text="line.quantity + ' × ' + line.name" :class="ui.body" />
       <Text :show="line.labels.length" :text="optionSummary(line)" :class="ui.caption" />
+      <Text :text="money(line.unitCents * line.quantity)" :class="ui.titleStrong" />
     </View>
-    <Text :text="money(line.unitCents * line.quantity)" :class="ui.titleStrong" />
     <View :show="!pending()" class="flex-row gap-1 items-center px-1 py-1 bg-surface-sunken rounded-full">
-      <Pressable :disabled="saving() || closed()" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="t(line.quantity > 1 ? 'cart.remove_one' : 'checkout.remove') + ' ' + line.name" :testID="'native-basket-less-' + line.productId" @click="emit('less', line.key)">
+      <Pressable
+        :testID="'native-basket-less-' + line.productId" accessibilityRole="button"
+        :accessibilityLabel="t(line.quantity > 1 ? 'cart.remove_one_named' : 'cart.remove_named', { name: lineName(line) })"
+        :disabled="saving() || closed()" class="items-center justify-center h-11 w-11 rounded-full"
+        @click="emit('less', line.key)"
+      >
         <Icon :symbol="line.quantity > 1 ? 'minus' : 'trash'" class="text-[16px] text-fg" />
       </Pressable>
       <Text :text="String(line.quantity)" class="min-w-5 font-semibold text-[15px] text-center text-fg" :testID="'native-basket-qty-' + line.productId" />
-      <Pressable :disabled="saving() || closed() || line.quantity >= maxLineQuantity" class="items-center justify-center h-9 w-9 rounded-full" :accessibilityLabel="t('cart.add_one') + ' ' + line.name" :testID="'native-basket-more-' + line.productId" @click="emit('more', line.key)">
+      <Pressable
+        :testID="'native-basket-more-' + line.productId" accessibilityRole="button"
+        :accessibilityLabel="t('cart.add_one_named', { name: lineName(line) })"
+        :disabled="saving() || closed() || line.quantity >= maxLineQuantity" class="items-center justify-center h-11 w-11 rounded-full"
+        @click="emit('more', line.key)"
+      >
         <Icon symbol="plus" class="text-[16px] text-fg" />
       </Pressable>
     </View>
