@@ -13,6 +13,7 @@ import { acceptanceLocales } from './support/locales'
 import { slug as localizationPlace } from './support/demo-kitchen'
 import { communityPlace } from './community-fixture'
 import { prepareBuyerSessionJourney } from './ios-buyer-session'
+import { readIosActivityGaps } from './ios-activity-gaps'
 import { prepareIosCommunity } from './ios-community'
 import { prepareCourierJourney } from './ios-courier'
 import { prepareIosGroupOrder } from './ios-group-order'
@@ -513,9 +514,10 @@ async function captureFailedRun(simulator: string, failedAtMs: number) {
       console.error('iOS diagnostics incomplete', attempt.reason)
   }
 
-  const [lifecycleLogText, testSummaryJsonText] = await Promise.all([
+  const [lifecycleLogText, testSummaryJsonText, activityGaps] = await Promise.all([
     readFile(join(artifacts, 'ios-simulator-lifecycle.log'), 'utf8').catch(() => ''),
     readFile(join(artifacts, 'ios-test-summary.json'), 'utf8').catch(() => ''),
+    readIosActivityGaps(testResult, bundleId).catch(() => null),
   ])
   const diagnosis = buildIosLaunchDiagnosis({
     journey: requestedJourney,
@@ -533,7 +535,7 @@ async function captureFailedRun(simulator: string, failedAtMs: number) {
     testSummaryJsonText,
     failedAtMs,
   })
-  await Bun.write(join(artifacts, 'ios-launch-diagnosis.json'), JSON.stringify(diagnosis, null, 2))
+  await Bun.write(join(artifacts, 'ios-launch-diagnosis.json'), JSON.stringify({ ...diagnosis, activityGaps }, null, 2))
   console.error(formatLaunchDiagnosisSummary(diagnosis))
 }
 

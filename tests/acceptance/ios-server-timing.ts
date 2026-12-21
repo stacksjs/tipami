@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { availableParallelism, loadavg } from 'node:os'
 import { basename } from 'node:path'
-import { isMainThread, parentPort, Worker } from 'node:worker_threads'
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 
 const storefront = new URL(Bun.env.APP_URL ?? '')
 const apiPort = Number(Bun.env.PORT_API)
@@ -51,7 +51,8 @@ async function sampleProcesses() {
     cpus: availableParallelism(),
     running: processes.filter(process => process.state?.startsWith('R')).length,
     blocked: processes.filter(process => process.state?.startsWith('U')).length,
-    topCpu: processes.sort((left, right) => right.cpu - left.cpu).slice(0, 8),
+    simulator: processes.filter(process => ['Tipami', 'CraftDriverUITests-Runner', 'xcodebuild', 'testmanagerd'].includes(process.name)),
+    topCpu: workerData?.stalled ? processes.sort((left, right) => right.cpu - left.cpu).slice(0, 8) : undefined,
   }
 }
 
@@ -66,7 +67,9 @@ if (!isMainThread) {
 else {
   let due = performance.now()
   let previous: number | undefined
+  const installedJourney = Boolean(Bun.env.TIPAMI_IOS_TEST_JOURNEY)
   let lastProcessSampleAt = -Infinity
+  let lastStallSampleAt = -Infinity
   let collecting = false
   while (true) {
     const startedAt = Date.now()
@@ -78,7 +81,13 @@ else {
     console.log(JSON.stringify({ startedAt, intervalMs: elapsed, schedulingDelayMs, oneMinuteLoad: loadavg()[0], api, storefront }))
 
     const stalled = schedulingDelayMs >= timeoutMs || api.elapsedMs >= timeoutMs || storefront.elapsedMs >= timeoutMs
-    if (stalled && !collecting && start - lastProcessSampleAt >= 30_000) {
+    // XCTest can wait for app idleness while the API remains responsive.
+    // A routine sample must not consume the next stalled-probe snapshot.
+    const dueForStall = stalled && start - lastStallSampleAt >= 30_000
+    const dueForJourney = installedJourney && start - lastProcessSampleAt >= 30_000
+    if (!collecting && (dueForStall || dueForJourney)) {
+      if (stalled)
+        lastStallSampleAt = start
       lastProcessSampleAt = start
       collecting = true
       const requestedAt = Date.now()
@@ -86,7 +95,7 @@ else {
         probeStartedAt: startedAt, sampledAt: requestedAt, elapsedMs: Date.now() - requestedAt, processes: { unavailable: true },
       }))
       try {
-        const worker = new Worker(import.meta.filename)
+        const worker = new Worker(import.meta.filename, { workerData: { stalled } })
         worker.once('message', snapshot => console.log(JSON.stringify({ probeStartedAt: startedAt, ...snapshot })))
         worker.once('error', unavailable)
         worker.once('exit', () => { collecting = false })
