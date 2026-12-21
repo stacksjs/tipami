@@ -2,6 +2,7 @@ import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { OrderIssueRecord } from '../../app/Actions/Order/issues'
 import { strict as assert } from 'node:assert'
 import { paidPickup, pickupDish, pickupExtra, pickupNote } from './support/paid-pickup'
+import { restaurant } from './support/demo-kitchen'
 import { acceptanceCopy } from './support/locales'
 import { openIosDestination } from './support/ios-navigation'
 import { signInOnIos } from './support/sign-in'
@@ -57,6 +58,7 @@ export async function prepareIosOrderSupport(databasePath: string, origin: strin
     ...openIosDestination(copy.t('nav.orders'), false),
     { command: 'expectid', text: 'native-orders-scroll', seconds: 30 },
     { command: 'scrollto', text: reorder },
+    { command: 'labelid', id: reorder, text: [copy.t('orders_screen.reorder'), restaurant, copy.t('earnings.order_ref', { id: orderId })].join(' · ') },
     { command: 'tapid', text: reorder },
     { command: 'expectid', text: 'native-checkout-scroll', seconds: 30 },
     { command: 'scrollto', text: 'native-quote-order' },

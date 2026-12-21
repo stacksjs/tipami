@@ -4,7 +4,7 @@ import type { SurplusReservationView } from '../../app/Actions/Business/surplus'
 import type { TableReservationView } from '../../app/Actions/Dine/reservations'
 import { filterUpcomingReservations } from '../../app/Shared/commerce-extensions'
 import { NATIVE_ACTIVE_ORDER_STATES, createNativeApi, nativeImageUrl, nativeMoney, onNativeSessionChange } from '../functions/native-api'
-import { nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
+import { announceNativeCopy, nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { updateDesktopDockBadge } from '../functions/native-desktop'
 import { nativeUi as ui } from '../functions/native-ui'
 import { nativeCheckout, openNativePayment } from '../lib/native-checkout'
@@ -47,6 +47,7 @@ const filterTab = state<'all' | 'active' | 'past' | 'rescue'>('all')
 const searchQuery = state('')
 const pickupQrMap = state<Record<string, string>>({})
 const reorderingId = state<number | null>(null)
+const failedReorderId = state<number | null>(null)
 const ratingId = state<number | null>(null)
 const cancellingBookingId = state<number | null>(null)
 const upcomingTables = derived(() => filterUpcomingReservations(tableBookings()))
@@ -84,20 +85,31 @@ const pastOrders = derived(() => {
   return pastOnly.filter(order => matchesSearch(`${order.businessName} #${order.id}`))
 })
 
+function orderActionLabel(order: BuyerOrder, action: string) {
+  return [action, order.businessName, copy.t('earnings.order_ref', { id: order.id })].filter(Boolean).join(' · ')
+}
+
+function reorderAction(order: BuyerOrder) {
+  if (order.canReorder === false)
+    return copy.t('carts_screen.view_store')
+  if (reorderingId() === order.id)
+    return copy.t('common.loading')
+  return copy.t(failedReorderId() === order.id ? 'common.retry' : 'orders_screen.reorder')
+}
+
 async function quickReorder(order: BuyerOrder) {
   const buyer = historyBuyer
   if (!buyer || reorderingId() !== null)
     return
   const version = sessionVersion
+  failedReorderId.set(null)
   reorderingId.set(order.id)
   try {
     const res = await buyer.send(`/api/orders/${order.id}/reorder`, 'POST', {})
     if (!active || version !== sessionVersion || !await buyer.current())
       return
-    if (!res.ok || !res.body?.data?.lines?.length) {
-      await craft.navigation.open('/places/' + encodeURIComponent(order.businessSlug))
-      return
-    }
+    if (!res.ok || !res.body?.data?.lines?.length)
+      throw new Error('Could not restore the order')
     const cart = res.body.data
     const co = nativeCheckout({ origin: api.origin, bindSession: async () => buyer }, craft, String(cart.businessSlug))
     const unavailable = Array.isArray(cart.unavailableItems) ? cart.unavailableItems.map((item: { name: string }) => item.name) : []
@@ -117,8 +129,10 @@ async function quickReorder(order: BuyerOrder) {
     }
   }
   catch {
-    if (active && version === sessionVersion)
-      await craft.navigation.open('/places/' + encodeURIComponent(order.businessSlug))
+    if (active && version === sessionVersion) {
+      failedReorderId.set(order.id)
+      announceNativeCopy(craft, copy.t('buyer_loyalty.reorder_error'))
+    }
   }
   finally {
     if (active && version === sessionVersion)
@@ -236,6 +250,7 @@ function clearHistory() {
   cancellingBookingId.set(null)
   ratingId.set(null)
   reorderingId.set(null)
+  failedReorderId.set(null)
   updateDesktopDockBadge(craft, 0)
 }
 
@@ -337,10 +352,14 @@ onMount(() => {
     <View :show="orders().length || reservations().length" class="gap-2.5 mt-4 mx-4" testID="native-orders-filters">
       {{-- Screenshot 7: Primary 2-tab bar (All orders | Reorder) --}}
       <View class="flex-row p-1 bg-panel border border-line rounded-control">
-        <Pressable class="flex-1 items-center py-2 rounded-[10px]" :class="primaryTab() === 'all' ? 'bg-inverse' : ''" testID="native-orders-tab-all" @click="primaryTab.set('all')">
+        <Pressable class="flex-1 items-center py-2 rounded-[10px]" :class="primaryTab() === 'all' ? 'bg-inverse' : ''" accessibilityRole="button"
+          :accessibilityLabel="copy.t('orders_screen.all_orders')" :accessibilityState="{ selected: primaryTab() === 'all' }"
+          testID="native-orders-tab-all" @click="primaryTab.set('all')">
           <Text :class="primaryTab() === 'all' ? 'font-semibold text-[14px] text-inverse-ink' : 'font-medium text-[14px] text-fg-muted'" :text="copy.t('orders_screen.all_orders')" />
         </Pressable>
-        <Pressable class="flex-1 items-center py-2 rounded-[10px]" :class="primaryTab() === 'reorder' ? 'bg-inverse' : ''" testID="native-orders-tab-reorder" @click="primaryTab.set('reorder')">
+        <Pressable class="flex-1 items-center py-2 rounded-[10px]" :class="primaryTab() === 'reorder' ? 'bg-inverse' : ''" accessibilityRole="button"
+          :accessibilityLabel="copy.t('orders_screen.reorder')" :accessibilityState="{ selected: primaryTab() === 'reorder' }"
+          testID="native-orders-tab-reorder" @click="primaryTab.set('reorder')">
           <Text :class="primaryTab() === 'reorder' ? 'font-semibold text-[14px] text-inverse-ink' : 'font-medium text-[14px] text-fg-muted'" :text="copy.t('orders_screen.reorder')" />
         </Pressable>
       </View>
@@ -438,14 +457,25 @@ onMount(() => {
             <Text :show="order.itemCount" :text="(order.itemCount || 0) + ' ' + copy.t(order.itemCount === 1 ? 'carts_screen.item_one' : 'carts_screen.item_many')" :class="ui.caption" />
             <Text :show="order.items && order.items.length" :text="(order.items || []).join(', ')" :class="ui.caption" numberOfLines="2" />
           </View>
+        </View>
+        <Text :if="failedReorderId() === order.id" :class="ui.danger" :text="copy.t('buyer_loyalty.reorder_error')" />
+        <View class="flex-row flex-wrap gap-2">
           <Pressable
             :show="order.businessSlug"
-            :disabled="reorderingId() === order.id"
+            :disabled="order.canReorder !== false && reorderingId() !== null"
             :class="ui.pill"
+            accessibilityRole="button"
+            :accessibilityLabel="orderActionLabel(order, reorderAction(order))"
             :testID="'native-orders-reorder-' + order.id"
             @click="order.canReorder !== false ? quickReorder(order) : craft.navigation.open('/places/' + encodeURIComponent(order.businessSlug))"
           >
-            <Text :class="ui.pillText" :text="reorderingId() === order.id ? copy.t('common.loading') : copy.t(order.canReorder !== false ? 'orders_screen.reorder' : 'carts_screen.view_store')" />
+            <Text :class="ui.pillText" :text="reorderAction(order)" />
+          </Pressable>
+          <Pressable :if="failedReorderId() === order.id" :class="ui.pill" accessibilityRole="button"
+            :accessibilityLabel="orderActionLabel(order, copy.t('carts_screen.view_store'))"
+            :testID="'native-orders-store-' + order.id"
+            @click="craft.navigation.open('/places/' + encodeURIComponent(order.businessSlug))">
+            <Text :class="ui.pillText" :text="copy.t('carts_screen.view_store')" />
           </Pressable>
         </View>
 

@@ -352,6 +352,58 @@ describe('native buyer changes', () => {
     }
   }, 45_000)
 
+  test.each([
+    ['en', 'Reorder', 'Order', 'Try again', 'Could not rebuild that basket.', 'View store'],
+    ['de', 'Erneut bestellen', 'Bestellung', 'Erneut versuchen', 'Warenkorb konnte nicht neu geladen werden.', 'Lokal ansehen'],
+    ['nl', 'Opnieuw bestellen', 'Bestelling', 'Opnieuw proberen', 'Kon dat winkelmandje niet opnieuw opbouwen.', 'Zaak bekijken'],
+  ] as const)('a failed reorder stays on the right purchase and can be retried in %s', async (locale, action, reference, retry, message, store) => {
+    let attempts = 0
+    const announced: string[] = []
+    const screen = mountNativeScreen(await screens(), 'Orders', {
+      appURL: origin,
+      apiBase: origin,
+      snapshots: { 'tipami-language': locale },
+      secureStorage: { 'tipami.visitor': 'nativebuyerfixture' },
+      craft: { accessibility: { async announce(text: string) { announced.push(text) } } },
+      api(path) {
+        if (path === '/api/orders/mine')
+          return { data: [54, 55].map(id => ({ id, businessName: 'Fixture Kitchen', businessSlug: 'fixture', status: 'DELIVERED', orderType: 'PICKUP', currency: 'eur', totalCents: 2300 })) }
+        if (path === '/api/orders/54/reorder') {
+          if (++attempts === 1)
+            return status(locale === 'de' ? 409 : 503)
+          return { data: { businessSlug: 'fixture', fulfilment: 'pickup', lines: [{ productId: 1, name: 'Soup', quantity: 1, unitPriceCents: 2300 }] } }
+        }
+        return { data: [] }
+      },
+    })
+    const button = (id: number) => screen.byTestID('native-orders-reorder-' + id)!
+    const label = (verb: string, id: number) => verb + ' · Fixture Kitchen · ' + reference + ' #' + id
+    try {
+      await screen.waitFor(() => Boolean(button(55)), 'both purchases are available')
+      screen.press(button(54))
+      await screen.waitFor(() => announced.length > 0 || screen.opened.length > 0, 'reorder failure resolved')
+      expect(screen.opened).toEqual([])
+      expect(announced).toEqual([message])
+      expect(screen.texts()).toContain(message)
+      expect(button(54).props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: label(retry, 54) })
+      expect(button(55).props.accessibilityLabel).toBe(label(action, 55))
+      expect(screen.byTestID('native-orders-store-54')?.props.accessibilityLabel).toBe(label(store, 54))
+      expect(screen.byTestID('native-orders-store-55')).toBeUndefined()
+      screen.press(screen.byTestID('native-orders-tab-reorder')!)
+      await screen.settle()
+      expect(screen.byTestID('native-orders-tab-reorder')?.props.accessibilityState?.selected).toBe(true)
+      expect(screen.byTestID('native-orders-tab-all')?.props.accessibilityState?.selected).toBe(false)
+      screen.press(button(54))
+      await screen.waitFor(() => screen.opened.length > 0, 'retry opens the rebuilt pickup')
+      expect(screen.opened).toEqual(['/checkout/fixture?fulfilment=pickup'])
+      expect(screen.texts()).not.toContain(message)
+      expect(attempts).toBe(2)
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
   test.each(['delivery', 'pickup', 'dine_in'])('Orders reopens checkout from %s without inventing a handoff', async (method) => {
     const fulfilment = method === 'dine_in' ? undefined : method
     const screen = mountNativeScreen(await screens(), 'Orders', {
