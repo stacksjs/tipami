@@ -1,10 +1,11 @@
+import type { RouteRequest } from '../Request/route-request'
 import { response } from '@stacksjs/router'
 import { regionBySlug } from '../Business/regions'
 import { renderListOgCard, renderPersonOgCard, renderPlaceOgCard } from '../Media/og-card'
 import { addBusinessToList, cloneCuratedList, createCuratedList, deleteCuratedList, followTaster, followedTasterRecommendations, publicCuratedList, removeBusinessFromList, unfollowTaster, updateCuratedList, userCuratedLists } from './lists'
 import { recentActivity } from './activity'
-import { createPlaceCheckin } from './checkins'
-import { answerQuestion, answersFor, askQuestion, placeIdBySlug, questionsFor } from './community'
+import { createPlaceCheckin, placeCheckinsFor } from './checkins'
+import { answerQuestion, answersFor, askQuestion, placeIdBySlug, questionsFor, withdraw } from './community'
 import { featuredCuratedLists, featuredTasters, followedProofForBusinesses, trendingDishes } from './discovery'
 import { markSocialNotificationsRead, socialNotificationsFor } from './notifications'
 import { ensureProfile, profileByHandle, publicProfile, updateProfile } from './profile'
@@ -373,4 +374,27 @@ export async function postQuestionAnswers(request: any) {
   if (!result.ok)
     return response.json({ message: result.reason }, result.status)
   return response.json({ data: { id: result.id, fromBusiness: result.fromBusiness } }, 201)
+}
+
+export async function getBusinessCheckins(request: RouteRequest<'/businesses/{slug}/checkins'>) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  return response.json({ data: await placeCheckinsFor(slug, Number(request?.query?.limit ?? 10)) })
+}
+
+export function postPersonFollow(request: RouteRequest<'/people/{handle}/follow'>) {
+  return followByHandle(request, true)
+}
+
+export function deletePersonFollow(request: RouteRequest<'/people/{handle}/follow'>) {
+  return followByHandle(request, false)
+}
+
+export async function postQuestionWithdraw(request: RouteRequest<'/questions/{id}/withdraw'>) {
+  const result = await withdraw(await signedInUserId(request), 'question', Number(request?.getParam?.('id') ?? 0))
+  return result.ok ? response.json({ data: result }) : errorReply(404, 'withdraw_not_yours', t('replies.withdraw_not_yours'))
+}
+
+export async function postAnswerWithdraw(request: RouteRequest<'/answers/{id}/withdraw'>) {
+  const result = await withdraw(await signedInUserId(request), 'answer', Number(request?.getParam?.('id') ?? 0))
+  return result.ok ? response.json({ data: result }) : errorReply(404, 'withdraw_not_yours', t('replies.withdraw_not_yours'))
 }

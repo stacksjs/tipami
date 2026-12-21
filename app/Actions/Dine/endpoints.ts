@@ -1,3 +1,4 @@
+import type { RouteRequest } from '../Request/route-request'
 import { response } from '@stacksjs/router'
 import type { DineSplit } from './bill'
 import { dineBill, freezeDineBill, tableBill } from './bill'
@@ -5,7 +6,7 @@ import { beginDinePayment, dineBillingConfigured, dinePaymentStatus } from './bi
 import { TAB_SECRET_COOKIE, secretFromCookie, sessionForToken, tabSecretCookie } from './tables'
 import { currentLocale, t } from '../Locale/translate'
 import { storefrontOrigin } from '../Request/context'
-import { cancelTableReservation, createTableReservation, reservationSlotsFor } from './reservations'
+import { buyerReservations, cancelTableReservation, createTableReservation, reservationSlotsFor } from './reservations'
 import { joinWaitlist, publicWaitlistStatus } from './waitlist'
 import { readJsonBody } from '../Request/body'
 import { signedInUserId, visitorOf } from '../Request/identity'
@@ -194,4 +195,9 @@ export async function deleteReservation(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return Response.json({ data: { ok: true, id: res.id } }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function getMyReservations(request: RouteRequest<'/reservations/mine'>) {
+  const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+  return Response.json({ data: await buyerReservations(buyer) }, { headers: privateNoStore })
 }

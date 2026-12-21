@@ -1,15 +1,17 @@
+import type { RouteRequest } from '../Request/route-request'
+import { accountState } from './session'
 import { response } from '@stacksjs/router'
 import { customerForBuyer, linkVisitorToUser } from '../Visitor/identity'
 import { businessesFor, can, teamRoleCan } from './access'
 import { meState } from './surfaces'
 import { currentLocale, t } from '../Locale/translate'
 import { confirmDeliveryAddress } from '../Customer/address-confirmation'
-import { removeAddress, saveAddress } from '../Customer/addresses'
-import { toggleFavorite } from '../Favorite/favorites'
+import { addressesFor, removeAddress, saveAddress } from '../Customer/addresses'
+import { favoritesFor, toggleFavorite } from '../Favorite/favorites'
 import { subscribe } from '../Subscriber/subscribe'
 import { submitMenuPhotoReward } from '../Media/dish-photo-rewards'
 import { activateMembershipPass, cancelMembershipPass, confirmMembershipCheckout } from '../Loyalty/membership-pass'
-import { getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, sendReferralVerification } from '../Loyalty/rewards'
+import { buyerLoyaltyOverview, getOrCreateReferralCode, redeemLoyaltyCard, redeemReferralCode, referralOverview, sendReferralVerification } from '../Loyalty/rewards'
 import { getMarketplaceConfig } from '../Config/marketplace'
 import { registerPushDevice, unregisterPushDevice } from '../Notify/dispatch'
 import { readJsonBody } from '../Request/body'
@@ -241,4 +243,40 @@ export async function postMenuPhotosSubmit(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return Response.json({ data: res.submission }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function getSaved(request: RouteRequest<'/saved'>) {
+  const data = await favoritesFor(visitorOf(request), await signedInUserId(request))
+  return Response.json({ data }, { headers: privateNoStore })
+}
+
+export async function getAddresses(request: RouteRequest<'/addresses'>) {
+  const data = await addressesFor(visitorOf(request), await signedInUserId(request))
+  return Response.json({ data }, { headers: privateNoStore })
+}
+
+export async function getAccount(request: RouteRequest<'/account'>) {
+  const userId = await signedInUserId(request)
+
+  return response.json({ data: await accountState(userId, visitorOf(request)) })
+}
+
+export async function getLoyalty(request: RouteRequest<'/loyalty'>) {
+  const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+  const currency = String(request?.query?.currency ?? 'usd')
+  return response.json({ data: await buyerLoyaltyOverview(buyer, currency) })
+}
+
+export async function getReferrals(request: RouteRequest<'/referrals'>) {
+  const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+  return Response.json({ data: await referralOverview(buyer) }, { headers: privateNoStore })
+}
+
+export function getReferralCode(request: RouteRequest<'/referrals/code'>) {
+  return referralCode(request, String(request?.query?.currency ?? 'usd'), false)
+}
+
+export async function postReferralCode(request: RouteRequest<'/referrals/code'>) {
+  const body = await readJsonBody(request)
+  return referralCode(request, String(body.currency ?? 'usd'), true)
 }

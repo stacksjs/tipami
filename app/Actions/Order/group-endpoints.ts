@@ -1,7 +1,8 @@
+import type { RouteRequest } from '../Request/route-request'
 import { response } from '@stacksjs/router'
-import { readGroupOrder, setGroupStatus } from './group'
+import { putGroupLines, readGroupOrder, removeGroupLine, renameGroupMember, setGroupStatus, startGroupOrder } from './group'
 import { t } from '../Locale/translate'
-import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, prepareGroupCard } from './group-split'
+import { enableGroupSplitPay, groupSplitSummary, markGroupSharePaid, myGroupCheckout, nativeGroupCard, prepareGroupCard } from './group-split'
 import { sandboxKeys } from '../Payment/sandbox'
 import { placePaidGroupOrder } from './place'
 import { readJsonBody } from '../Request/body'
@@ -100,4 +101,31 @@ export async function postGroupSplitPaid(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return Response.json({ data: { paid: true } }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function postGroups(request: RouteRequest<'/groups'>) {
+  return groupReply(await startGroupOrder(await groupViewer(request), await request.all()), true)
+}
+
+export async function getGroup(request: RouteRequest<'/groups/{code}'>) {
+  const business = new URL(request.url).searchParams.get('business') ?? ''
+  return groupReply(await readGroupOrder(request.getParam('code'), business, await groupViewer(request)))
+}
+
+export async function postGroupLines(request: RouteRequest<'/groups/{code}/lines'>) {
+  return groupReply(await putGroupLines(request.getParam('code'), await groupViewer(request), await request.all()))
+}
+
+export async function postGroupName(request: RouteRequest<'/groups/{code}/name'>) {
+  return groupReply(await renameGroupMember(request.getParam('code'), await groupViewer(request), await request.all()))
+}
+
+export async function postGroupLineRemove(request: RouteRequest<'/groups/{code}/lines/{id}/remove'>) {
+  return groupReply(await removeGroupLine(request.getParam('code'), Number(request.getParam('id')), await groupViewer(request)))
+}
+
+export async function postGroupSplitNative(request: RouteRequest<'/groups/{code}/split/{uuid}/native'>) {
+  const actor = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+  const { status, ...result } = await nativeGroupCard(String(request.getParam('code')), String(request.getParam('uuid')), actor)
+  return Response.json(result, { status, headers: privateNoStore })
 }

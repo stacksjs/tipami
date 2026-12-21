@@ -1,11 +1,6 @@
-import { response, route } from '@stacksjs/router'
-import { placeCheckinsFor } from '../app/Actions/Social/checkins'
-import { withdraw } from '../app/Actions/Social/community'
-import { signedInUserId } from '../app/Actions/Request/identity'
-import { errorReply } from '../app/Actions/Request/replies'
-import { t } from '../app/Actions/Locale/translate'
+import { route } from '@stacksjs/router'
 import { getBusinessReviews, postBusinessReviews, postReviewFlag, postReviewHelpful, postReviewPhotos, postReviewRespond } from '../app/Actions/Review/endpoints'
-import { deleteList, deleteListItem, deleteTasterFollow, followByHandle, getActivity, getBusinessQuestions, getList, getListsMine, getOgList, getOgPerson, getOgPlace, getPerson, getProfile, getQuestionAnswers, getSocialLists, getSocialNotifications, getSocialPeople, getSocialProof, getSocialTrendingDishes, getTastersFeed, patchList, postBusinessCheckins, postBusinessQuestions, postListClone, postListItems, postLists, postProfile, postQuestionAnswers, postSocialNotificationsRead, postTasterFollow } from '../app/Actions/Social/endpoints'
+import { deleteList, deleteListItem, deletePersonFollow, deleteTasterFollow, getActivity, getBusinessCheckins, getBusinessQuestions, getList, getListsMine, getOgList, getOgPerson, getOgPlace, getPerson, getProfile, getQuestionAnswers, getSocialLists, getSocialNotifications, getSocialPeople, getSocialProof, getSocialTrendingDishes, getTastersFeed, patchList, postAnswerWithdraw, postBusinessCheckins, postBusinessQuestions, postListClone, postListItems, postLists, postPersonFollow, postProfile, postQuestionAnswers, postQuestionWithdraw, postSocialNotificationsRead, postTasterFollow } from '../app/Actions/Social/endpoints'
 
 /**
  * Community.
@@ -41,10 +36,7 @@ route.get('/social/notifications', getSocialNotifications)
 route.post('/social/notifications/read', postSocialNotificationsRead)
 
 /** `GET` / `POST /api/businesses/{slug}/checkins`: lightweight 1-tap "Ate here" check-ins. */
-route.get('/businesses/{slug}/checkins', async (request: any) => {
-  const slug = String(request?.getParam?.('slug') ?? '')
-  return response.json({ data: await placeCheckinsFor(slug, Number(request?.query?.limit ?? 10)) })
-})
+route.get('/businesses/{slug}/checkins', getBusinessCheckins)
 
 route.post('/businesses/{slug}/checkins', postBusinessCheckins)
 route.get('/activity', getActivity)
@@ -53,20 +45,14 @@ route.get('/social/lists', getSocialLists)
 route.get('/profile', getProfile)
 route.post('/profile', postProfile)
 route.get('/people/{handle}', getPerson)
-route.post('/people/{handle}/follow', (request: any) => followByHandle(request, true))
-route.delete('/people/{handle}/follow', (request: any) => followByHandle(request, false))
+route.post('/people/{handle}/follow', postPersonFollow)
+route.delete('/people/{handle}/follow', deletePersonFollow)
 route.get('/businesses/{slug}/questions', getBusinessQuestions)
 route.post('/businesses/{slug}/questions', postBusinessQuestions)
 route.get('/questions/{id}/answers', getQuestionAnswers)
 route.post('/questions/{id}/answers', postQuestionAnswers)
 
 /** `POST /api/questions/{id}/withdraw` and `POST /api/answers/{id}/withdraw`: the author takes their own down. */
-route.post('/questions/{id}/withdraw', async (request: any) => {
-  const result = await withdraw(await signedInUserId(request), 'question', Number(request?.getParam?.('id') ?? 0))
-  return result.ok ? response.json({ data: result }) : errorReply(404, 'withdraw_not_yours', t('replies.withdraw_not_yours'))
-})
+route.post('/questions/{id}/withdraw', postQuestionWithdraw)
 
-route.post('/answers/{id}/withdraw', async (request: any) => {
-  const result = await withdraw(await signedInUserId(request), 'answer', Number(request?.getParam?.('id') ?? 0))
-  return result.ok ? response.json({ data: result }) : errorReply(404, 'withdraw_not_yours', t('replies.withdraw_not_yours'))
-})
+route.post('/answers/{id}/withdraw', postAnswerWithdraw)

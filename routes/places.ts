@@ -1,7 +1,5 @@
-import { response, route } from '@stacksjs/router'
-import { orderTimesFor } from '../app/Actions/Order/order-times'
-import { getMarketplaceConfig } from '../app/Actions/Config/marketplace'
-import { getBusiness, getBusinessLists, getBusinessMenu, getBusinessPromos, getBusinessSurplus, getBusinesses, getCartsHydrate, getCsaPlans, getDiscoverDineOut, getDiscoverSearchHub, getLocationsDetect, getLocationsSearch, getMedia, getRegions, getSearchTypeahead, getSurplus, getTile, postLocationsSelect, postSurplusReserve } from '../app/Actions/Business/endpoints'
+import { route } from '@stacksjs/router'
+import { getBusiness, getBusinesses, getBusinessLists, getBusinessMenu, getBusinessOrderTimes, getBusinessPromos, getBusinessSurplus, getCartsHydrate, getCsaPlans, getDiscoverDineOut, getDiscoverSearchHub, getLocationsDetect, getLocationsSearch, getMarketplaceSettings, getMedia, getRegions, getSearchTypeahead, getSurplus, getTile, postLocationsSelect, postSurplusReserve } from '../app/Actions/Business/endpoints'
 
 /**
  * Places and discovery.
@@ -17,10 +15,7 @@ route.get('/businesses/{slug}/menu', getBusinessMenu)
 route.get('/businesses/{slug}/promos', getBusinessPromos)
 
 /** Live scheduling options, before the buyer provides a delivery address. */
-route.get('/businesses/{slug}/order-times', async (request: any) => {
-  const times = await orderTimesFor(String(request?.getParam?.('slug') ?? request?.params?.slug ?? ''))
-  return response.json({ data: times }, { headers: { 'Cache-Control': 'no-store' } })
-})
+route.get('/businesses/{slug}/order-times', getBusinessOrderTimes)
 
 route.get('/media/{kind}/{uuid}', getMedia)
 route.get('/search/typeahead', getSearchTypeahead)
@@ -30,9 +25,7 @@ route.get('/surplus', getSurplus)
 route.get('/businesses/{slug}/surplus', getBusinessSurplus)
 route.post('/surplus/{id}/reserve', postSurplusReserve).rateLimit(20, 'minute')
 
-route.get('/config/marketplace', async () => {
-  return response.json({ data: await getMarketplaceConfig() })
-})
+route.get('/config/marketplace', getMarketplaceSettings)
 
 route.get('/discover/dine-out', getDiscoverDineOut)
 route.get('/discover/search-hub', getDiscoverSearchHub)

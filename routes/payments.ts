@@ -1,7 +1,6 @@
-import { response, route } from '@stacksjs/router'
-import { paymentNotice } from '../app/Actions/Payment/checkout'
+import { route } from '@stacksjs/router'
 import { receiveOrderPaymentWebhook } from '../app/Actions/Payment/order-webhook'
-import { getMoneyBalances, getMoneyStatement, postMoneyPayout, postPaymentConfirm, postPaymentIntent, postPaymentNative, postPaymentNativeConfirm, postPaymentNativeIntent } from '../app/Actions/Payment/endpoints'
+import { getMoneyBalances, getMoneyStatement, getPaymentNotice, postMoneyPayout, postPaymentConfirm, postPaymentIntent, postPaymentNative, postPaymentNativeConfirm, postPaymentNativeIntent } from '../app/Actions/Payment/endpoints'
 
 /**
  * Checkout and payments.
@@ -21,11 +20,9 @@ route.post('/money/{partyType}/{id}/payout', postMoneyPayout)
  * Sandbox only. `preparePayment` refuses a live Stripe key outright, so these
  * endpoints cannot be pointed at a real account by configuration alone.
  */
-route.post('/payment/order-webhook', request => receiveOrderPaymentWebhook(request)).skipCsrf()
+route.post('/payment/order-webhook', receiveOrderPaymentWebhook).skipCsrf()
 
-route.get('/payment/notice', async () => {
-  return response.json({ data: paymentNotice() })
-})
+route.get('/payment/notice', getPaymentNotice)
 
 route.post('/payment/{orderId}/native', postPaymentNative)
 route.post('/payment/native/intent', postPaymentNativeIntent)

@@ -14,7 +14,7 @@ export default new Action({
   name: 'LogoutAction',
   description: 'Logout from the application, revoking this device\'s alerts.',
   method: 'POST',
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const user = await optionalRequestUser(request).catch(() => null)
     if (user?.id)
       await forgetSignedOutDevice(Number(user.id), request)

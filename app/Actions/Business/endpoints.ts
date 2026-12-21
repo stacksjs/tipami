@@ -1,10 +1,12 @@
+import type { RouteRequest } from '../Request/route-request'
+import { getMarketplaceConfig } from '../Config/marketplace'
 import { response } from '@stacksjs/router'
 import { businessBySlug, searchBusinessPage, searchBusinessPins } from './search'
 import { businessSearchQueryFrom } from './search-params'
 import { ensureProfile } from '../Social/profile'
 import { mergedListingSlug } from './listing-redirect'
 import { menuFor } from '../Order/menu'
-import { isOrderTimeAvailable, orderScheduleFor } from '../Order/order-times'
+import { isOrderTimeAvailable, orderScheduleFor, orderTimesFor } from '../Order/order-times'
 import { checkoutPromos } from '../Merchant/promos'
 import { catalogLocale, t } from '../Locale/translate'
 import { detectVisitorLocation, locationCookieHeader, searchLocations } from './locations'
@@ -371,4 +373,13 @@ export async function postLocationsSelect(request: any) {
       },
     },
   )
+}
+
+export async function getBusinessOrderTimes(request: RouteRequest<'/businesses/{slug}/order-times'>) {
+  const times = await orderTimesFor(String(request?.getParam?.('slug') ?? request?.params?.slug ?? ''))
+  return response.json({ data: times }, { headers: { 'Cache-Control': 'no-store' } })
+}
+
+export async function getMarketplaceSettings() {
+  return response.json({ data: await getMarketplaceConfig() })
 }

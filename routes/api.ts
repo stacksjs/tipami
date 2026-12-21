@@ -1,6 +1,5 @@
-import { createCsrfCookie, csrfCookieToken } from '@stacksjs/defaults/app/Middleware/Csrf.ts'
 import { route } from '@stacksjs/router'
-import { storefrontOrigin } from '../app/Actions/Request/context'
+import { getCsrf } from '../app/Actions/Request/csrf'
 
 /**
  * The root of Tipami's JSON API, mounted under `/api` and answered by the API
@@ -14,19 +13,6 @@ import { storefrontOrigin } from '../app/Actions/Request/context'
  */
 
 /** `GET /api/csrf` - set the double-submit CSRF cookie a native or web client sends back. */
-route.get('/csrf', async (request: Request) => {
-  const token = csrfCookieToken(request)
-  const cookie = createCsrfCookie(request, /^[a-f0-9]{64}$/.test(token) ? token : undefined)
-  // The public storefront can terminate TLS at the gateway before reaching this listener.
-  const secure = storefrontOrigin().startsWith('https://') && !cookie.endsWith('; Secure')
-  // Native HTTP sessions may already have this cookie without exposing their cookie jar to JavaScript.
-  return new Response(null, {
-    status: 204,
-    headers: {
-      'Cache-Control': 'private, no-store',
-      'Set-Cookie': secure ? `${cookie}; Secure` : cookie,
-    },
-  })
-})
+route.get('/csrf', getCsrf)
 
 route.health()

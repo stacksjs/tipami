@@ -1,9 +1,10 @@
+import type { RouteRequest } from '../Request/route-request'
 import { response } from '@stacksjs/router'
 import { stripeMode } from '../Payment/stripe-mode'
 import { currentLocale, t } from '../Locale/translate'
 import { beginShareCheckout, shareBillingConfigured, shareCheckoutStatus } from './billing'
 import { changeBilledMembership } from './billing-state'
-import { join, plansFor, setMembershipState, updateMembershipAddress } from './membership'
+import { join, membershipsFor, plansFor, setMembershipState, updateMembershipAddress } from './membership'
 import { signedInUserId, visitorOf } from '../Request/identity'
 import { privateNoStore } from '../Request/replies'
 
@@ -85,4 +86,9 @@ export async function postCsaMembershipAction(request: any) {
     return response.json({ message: result.reason }, 422)
 
   return response.json({ data: { status: result.status, nextBoxAt: result.nextBoxAt } })
+}
+
+export async function getMyMemberships(request: RouteRequest<'/csa/mine'>) {
+  const data = await membershipsFor(visitorOf(request), await signedInUserId(request))
+  return Response.json({ data }, { headers: privateNoStore })
 }

@@ -11,6 +11,46 @@ import { routeHarness } from '../support/route-harness'
 const { database, get, CSRF, post, testAt, shopWithADish, read } = routeHarness()
 
 describe('placing an order over HTTP', () => {
+  test('the public payment notice identifies sandbox checkout without exposing either key', async () => {
+    const stripe = config.payment.stripe
+    try {
+      config.payment.stripe = { ...stripe, secretKey: '', publishableKey: '' }
+      expect(await get('/payment/notice')).toMatchObject({
+        status: 200, body: { data: { configured: false, sandbox: false } },
+      })
+      config.payment.stripe = { ...stripe, secretKey: 'sk_test_noticefixture', publishableKey: 'pk_test_noticefixture' }
+      const notice = await get('/payment/notice')
+      expect(notice).toEqual({
+        status: 200, body: { data: { configured: true, sandbox: true, message: expect.any(String) } },
+      })
+      expect(notice.body.data.message.length).toBeGreaterThan(0)
+      expect(notice.body.data.message).not.toContain('noticefixture')
+    }
+    finally {
+      config.payment.stripe = stripe
+    }
+  })
+
+  test('only the buyer sees a reorder shortcut once a pickup is complete', async () => {
+    const { productId } = shopWithADish()
+    const buyer = { 'x-visitor': 'reorderoriginalbuyer1234' }
+    const path = '/orders/reorder-shortcuts'
+    const placed = await post('/orders', {
+      businessSlug: 'a-shop', fulfilment: 'pickup', lines: [{ productId, quantity: 2 }],
+    }, buyer)
+    expect(placed.status).toBe(201)
+    expect(await get(path, buyer)).toEqual({ status: 200, body: { data: [] } })
+
+    const orderId = placed.body.data.orderId
+    database.connection().query("UPDATE orders SET status = 'DELIVERED' WHERE id = ?").run(orderId)
+    const shortcuts = await get(path, buyer)
+    expect(shortcuts.status).toBe(200)
+    expect(shortcuts.body.data).toEqual([expect.objectContaining({
+      orderId, businessSlug: 'a-shop', itemSummary: expect.stringMatching(/^2x /),
+    })])
+    expect(await get(path, { 'x-visitor': 'reorderdifferentbuyer1234' })).toEqual({ status: 200, body: { data: [] } })
+  })
+
   test('guessing promo codes is paced, while quoting with a real code or none is not', async () => {
     const { businessId, productId } = shopWithADish()
     database.seed('coupons', [{ uuid: crypto.randomUUID(), business_id: businessId, code: 'REALCODE', status: 'Active', is_active: 1,

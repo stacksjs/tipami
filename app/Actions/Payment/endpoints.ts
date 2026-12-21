@@ -4,7 +4,7 @@ import { confirmAdjustment, payAdjustment } from '../Order/adjustments'
 import { can, canReadStatement } from '../Account/access'
 import { demoOnly, mayActOn, partyRef } from '../Account/demo-scope'
 import { t } from '../Locale/translate'
-import { confirmPayment, nativeOrderPayment, preparePayment } from './checkout'
+import { confirmPayment, nativeOrderPayment, paymentNotice, preparePayment } from './checkout'
 import { prepareGroupCard } from '../Order/group-split'
 import { sandboxKeys } from './sandbox'
 import { readNativeGroupPayment, readNativePayment, signNativePayment } from './native-handoff'
@@ -227,4 +227,8 @@ export async function postPaymentConfirm(request: any) {
   return result.ok
     ? paymentConfirmed(result)
     : Response.json({ message: result.reason }, { status: result.status, headers: privateNoStore })
+}
+
+export async function getPaymentNotice() {
+  return response.json({ data: paymentNotice() })
 }

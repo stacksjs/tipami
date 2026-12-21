@@ -19,7 +19,7 @@ import { orderRating, quickRateOrder, rateOrder } from '../Review/order-rating'
 import { linkBundleAddOnOrder } from './bundle'
 import { listOrderIssues, reportOrderIssue } from './issues'
 import { buyerKitchenThread, sendBuyerKitchenMessage } from './merchant-messages'
-import { buildReorderCart } from './reorder'
+import { buildReorderCart, recentReorderShortcuts } from './reorder'
 import { respondToSubstitution } from './substitutions'
 import { prepareNativePaymentSheet } from '../Payment/native-wallet'
 import { tabSecretOf } from '../Dine/endpoints'
@@ -511,4 +511,9 @@ export async function postOrderQuickRate(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return Response.json({ data: res }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function getReorderShortcuts(request: RouteRequest<'/orders/reorder-shortcuts'>) {
+  const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+  return response.json({ data: await recentReorderShortcuts(buyer) })
 }

@@ -1,8 +1,6 @@
 import { route } from '@stacksjs/router'
 import { receiveDinePaymentWebhook } from '../app/Actions/Dine/billing'
-import { buyerReservations } from '../app/Actions/Dine/reservations'
-import { deleteReservation, getBusinessReservations, getBusinessWaitlist, getDineCheckout, getTableSession, postBusinessReservations, postBusinessWaitlist, postTabBill, postTabBillStatus, postTabShareCheckout } from '../app/Actions/Dine/endpoints'
-import { signedInUserId, visitorOf } from '../app/Actions/Request/identity'
+import { deleteReservation, getBusinessReservations, getBusinessWaitlist, getDineCheckout, getMyReservations, getTableSession, postBusinessReservations, postBusinessWaitlist, postTabBill, postTabBillStatus, postTabShareCheckout } from '../app/Actions/Dine/endpoints'
 
 /**
  * Dine-in.
@@ -23,9 +21,6 @@ route.post('/businesses/{slug}/waitlist', postBusinessWaitlist).rateLimit(10, 'h
 route.get('/businesses/{slug}/reservations', getBusinessReservations)
 route.post('/businesses/{slug}/reservations', postBusinessReservations).rateLimit(10, 'hour')
 
-route.get('/reservations/mine', async (request: any) => {
-  const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
-  return Response.json({ data: await buyerReservations(buyer) }, { headers: { 'Cache-Control': 'private, no-store' } })
-})
+route.get('/reservations/mine', getMyReservations)
 
 route.delete('/reservations/{id}', deleteReservation)
