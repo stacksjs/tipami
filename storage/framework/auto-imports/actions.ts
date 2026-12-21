@@ -30,6 +30,7 @@ export const actions = {
   'Actions/Business/discovery-facets': '../../../app/Actions/Business/discovery-facets.ts',
   'Actions/Business/endpoints': '../../../app/Actions/Business/endpoints.ts',
   'Actions/Business/farm-regions': '../../../app/Actions/Business/farm-regions.ts',
+  'Actions/Business/featured-regions': '../../../app/Actions/Business/featured-regions.ts',
   'Actions/Business/geo': '../../../app/Actions/Business/geo.ts',
   'Actions/Business/hours': '../../../app/Actions/Business/hours.ts',
   'Actions/Business/identity': '../../../app/Actions/Business/identity.ts',

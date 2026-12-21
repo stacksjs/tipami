@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { calculateDistanceDeliveryFee } from '@stacksjs/commerce/marketplace-pricing'
+import { FEATURED_REGIONS } from '../../app/Actions/Business/featured-regions'
 import { nativeLanguage } from './native-language'
 import { wipeSecureStorage } from './native-secure-keys'
 
@@ -29,12 +30,15 @@ export interface NativeRegion {
  * The regions a first launch with no signal starts from. The server's list
  * (`GET /api/regions`, resources/functions/native-regions.ts) replaces it.
  */
-export const NATIVE_REGIONS: NativeRegion[] = [
-  { slug: 'los-angeles', name: 'Los Angeles', latitude: 34.0195, longitude: -118.4912, radiusMeters: 120_000, currency: '$', market: 'los-angeles' },
-  { slug: 'wuppertal', name: 'Wuppertal', latitude: 51.2562, longitude: 7.1508, radiusMeters: 35_000, currency: '€', market: 'nordrhein-westfalen' },
-  { slug: 'gescher', name: 'Gescher', latitude: 51.9557, longitude: 7.0074, radiusMeters: 25_000, currency: '€', market: 'nordrhein-westfalen' },
-  { slug: 'nottuln', name: 'Nottuln', latitude: 51.9286, longitude: 7.3536, radiusMeters: 22_000, currency: '€', market: 'nordrhein-westfalen' },
-]
+export const NATIVE_REGIONS: NativeRegion[] = FEATURED_REGIONS.map(({ slug, name, latitude, longitude, radiusMeters, currency, market }) => ({
+  slug,
+  name,
+  latitude,
+  longitude,
+  radiusMeters,
+  currency: nativeCurrencySymbol(currency),
+  market,
+}))
 
 export const NATIVE_CATEGORIES = [
   '', 'restaurant', 'cafe', 'bakery', 'farm', 'home_kitchen', 'grocery', 'bar',

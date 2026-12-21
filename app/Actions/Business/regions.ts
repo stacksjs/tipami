@@ -7,6 +7,7 @@
  * geolocation headers, browser GPS, or OpenStreetMap geocoding.
  */
 
+import { FEATURED_REGIONS } from './featured-regions'
 import { distanceInMeters } from './geo'
 
 export interface RegionBox {
@@ -154,72 +155,7 @@ function boxAround(latitude: number, longitude: number, radiusMeters: number): R
   }
 }
 
-export const REGIONS: Region[] = [
-  {
-    slug: 'los-angeles',
-    name: 'Los Angeles',
-    market: 'los-angeles',
-    currency: 'usd',
-    locale: 'en',
-    countryCode: 'US',
-    countryName: 'United States',
-    timezone: 'America/Los_Angeles',
-    latitude: 34.0195,
-    longitude: -118.4912,
-    radiusMeters: 200_000,
-    box: { south: 33.975, west: -118.52, north: 34.06, east: -118.42 },
-    cityFallback: 'Santa Monica',
-    addressStyle: 'number-first',
-  },
-  {
-    slug: 'wuppertal',
-    name: 'Wuppertal',
-    market: 'nordrhein-westfalen',
-    currency: 'eur',
-    locale: 'de',
-    countryCode: 'DE',
-    countryName: 'Germany',
-    timezone: 'Europe/Berlin',
-    latitude: 51.2562,
-    longitude: 7.1508,
-    radiusMeters: 20_000,
-    box: { south: 51.195, west: 7.02, north: 51.315, east: 7.30 },
-    cityFallback: 'Wuppertal',
-    addressStyle: 'street-first',
-  },
-  {
-    slug: 'gescher',
-    name: 'Gescher',
-    market: 'nordrhein-westfalen',
-    currency: 'eur',
-    locale: 'de',
-    countryCode: 'DE',
-    countryName: 'Germany',
-    timezone: 'Europe/Berlin',
-    latitude: 51.9556,
-    longitude: 7.0053,
-    radiusMeters: 18_000,
-    box: { south: 51.885, west: 6.88, north: 52.03, east: 7.13 },
-    cityFallback: 'Gescher',
-    addressStyle: 'street-first',
-  },
-  {
-    slug: 'nottuln',
-    name: 'Nottuln',
-    market: 'nordrhein-westfalen',
-    currency: 'eur',
-    locale: 'de',
-    countryCode: 'DE',
-    countryName: 'Germany',
-    timezone: 'Europe/Berlin',
-    latitude: 51.9286,
-    longitude: 7.3536,
-    radiusMeters: 18_000,
-    box: { south: 51.875, west: 7.22, north: 51.995, east: 7.49 },
-    cityFallback: 'Nottuln',
-    addressStyle: 'street-first',
-  },
-]
+export const REGIONS: Region[] = [...FEATURED_REGIONS]
 
 /**
  * Additional global cities resolvable by slug or offline autocomplete.

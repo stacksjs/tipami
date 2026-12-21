@@ -32,6 +32,9 @@ test('GET /api/regions lists every featured region with what a phone needs', asy
   expect(body.data.regions.map((region: { slug: string }) => region.slug)).toEqual(REGIONS.map(region => region.slug))
   expect(body.data.regions[0]).toMatchObject({ slug: 'los-angeles', market: 'los-angeles', currency: 'usd' })
   const regions = readNativeRegions(body)!
+  // The first search must cover the same area before and after the server
+  // refreshes the snapshot, including the center and radius of each region.
+  expect(NATIVE_REGIONS).toEqual(regions)
   expect(regions[0]).toMatchObject({ slug: 'los-angeles', currency: '$' })
   expect(regions.find(region => region.slug === 'wuppertal')?.currency).toBe('€')
 })

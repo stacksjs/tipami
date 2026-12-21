@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { generateXcodeProject, resolveXcodegen } from '@stacksjs/actions/build/ios-toolchain'
 import { prepareIosSimulatorDriver, serializeSimulatorSteps } from '@stacksjs/mobile/testing'
 import mobile from '../../config/mobile'
-import { NATIVE_REGIONS } from '../../resources/functions/native-api'
+import { REGIONS } from '../../app/Actions/Business/regions'
 import { COURIER_STOP_TRACE_HEADER } from '../../resources/lib/native-courier-stop'
 import { GROUP_RESUME_TRACE_HEADER } from '../../resources/lib/native-group-resume'
 import { acceptanceLocales } from './support/locales'
@@ -48,7 +48,7 @@ const includesJourney = (journey: string) => requestedJourney === 'all' || reque
 const requestedLocale = Bun.env.TIPAMI_IOS_TEST_LOCALE
 const language = acceptanceLocales.find(locale => locale === requestedLocale)
 assert(!requestedLocale || (['localization', 'courier', 'offline'].includes(requestedJourney) && language), 'Choose en, de, or nl for a localization, courier, or offline run')
-const region = NATIVE_REGIONS.find(region => region.slug === 'los-angeles')!
+const region = REGIONS.find(region => region.slug === 'los-angeles')!
 const query = new URLSearchParams({
   lat: String(region.latitude),
   lng: String(region.longitude),
@@ -293,6 +293,7 @@ const transportOptions = {
     const params = incoming.searchParams
     if (response.ok && request.method === 'GET' && incoming.pathname === '/api/businesses'
       && params.get('lat') === String(region.latitude) && params.get('lng') === String(region.longitude)
+      && params.get('radius') === String(region.radiusMeters)
       && params.get('limit') === '20' && params.get('offset') === '0') {
       const result = await response.clone().json() as SearchPage
       traffic.push({ filtered: params.get('partners_only') === '1', total: result.total, orderable: orderable(result) })

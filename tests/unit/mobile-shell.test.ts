@@ -606,10 +606,12 @@ describe('prepared native tabs', () => {
         if (name === 'Discover') {
           const firstSearch = screen.requests.find(request => request.startsWith('GET /api/businesses?'))
           expect(firstSearch).toContain('lat=51.2562')
+          expect(firstSearch).toContain('radius=20000')
           expect(firstSearch).toContain('fulfilment=delivery')
           expect(firstSearch).toContain('q=Sushi%20%26%20Ramen')
           screen.newParams({ region: 'gescher', fulfilment: 'pickup' })
-          await screen.waitFor(() => screen.requests.some(request => request.includes('lat=51.9557')
+          await screen.waitFor(() => screen.requests.some(request => request.includes('lat=51.9556')
+            && request.includes('lng=7.0053') && request.includes('radius=18000')
             && request.includes('fulfilment=pickup') && !request.includes('&q=')), 'the open Discover tab applies a new route')
         }
       }
