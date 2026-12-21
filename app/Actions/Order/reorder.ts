@@ -4,6 +4,7 @@ import { localTime } from '../Business/hours'
 import { t } from '../Locale/translate'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { menuAvailability } from './menu-availability'
+import { MAX_GROUP_SELECTIONS } from './order-limits'
 import { prepareLinePricing } from './place'
 import { lineTotalCents } from './pricing'
 
@@ -92,7 +93,7 @@ export async function buildReorderCart(
     const ids = byItem.get(itemId) ?? []
     // A missing option must fail the line's validation, even in an optional group.
     const count = Number(modifier.quantity)
-    if (modifier.modifier_id == null || !Number.isSafeInteger(count) || count < 1 || count > 50) {
+    if (modifier.modifier_id == null || !Number.isSafeInteger(count) || count < 1 || count > MAX_GROUP_SELECTIONS) {
       invalidItems.add(itemId)
       continue
     }

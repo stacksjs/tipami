@@ -24,7 +24,7 @@ import { customerForBuyer, customerIdsForBuyer, isVisitorToken } from '../Visito
 import { orderLedgerShares } from './ledger-shares'
 import { menuAvailability } from './menu-availability'
 import { ADVANCE_BOOKING_DAYS, immediateOrderState, isOrderTimeAvailable, kitchenPrepMinutes, MINUTE_MS, orderSchedule, sepaAdvanceBookingEnabled } from './order-times'
-import { lineQuantity, MAX_LINE_QUANTITY } from './order-limits'
+import { lineQuantity, MAX_LINE_OPTIONS, MAX_LINE_QUANTITY } from './order-limits'
 import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlacementAttempt } from './placement-attempt'
 import { beginCheckoutAttempt, failCheckoutAttempt, settleCheckoutAttempt } from './checkout-attempt'
 import type { Promo } from './promo'
@@ -889,25 +889,30 @@ export async function prepareLinePricing(
   requested: OrderRequestLine[],
   available: (id: number, categoryId: number) => boolean,
 ) {
-  // Three reads for the whole order, however many lines it has: this runs
-  // inside the placement's write transaction, where every query holds the
-  // database's write lock a little longer.
+  // Read the menu once for the basket. Bound each option query by the maximum
+  // for a single dish so large baskets stay below SQLite's parameter limit.
   const productIds = [...new Set(requested.map(line => Number(line.productId)).filter(id => Number.isSafeInteger(id) && id > 0))]
   const optionIds = [...new Set(requested.flatMap(line => (line.modifierIds ?? []).map(Number)).filter(id => Number.isSafeInteger(id) && id > 0))]
-  const [productRows, groupRows, optionRows] = await Promise.all([
+  const batches: number[][] = []
+  for (let offset = 0; offset < optionIds.length; offset += MAX_LINE_OPTIONS)
+    batches.push(optionIds.slice(offset, offset + MAX_LINE_OPTIONS))
+  const [productRows, groupRows, optionBatches] = await Promise.all([
     productIds.length ? db.selectFrom('products').where('id', 'in', productIds).selectAll().execute() : Promise.resolve([]),
     productIds.length
       ? db.selectFrom('modifier_groups').where('product_id', 'in', productIds).where('deleted_at', 'is', null).orderBy('id').selectAll().execute()
       : Promise.resolve([]),
-    optionIds.length
-      ? db.selectFrom('modifiers').where('id', 'in', optionIds).where('deleted_at', 'is', null).where('is_available', '=', 1).selectAll().execute()
-      : Promise.resolve([]),
+    Promise.all(batches.map(ids => db.selectFrom('modifiers')
+      .where('id', 'in', ids)
+      .where('deleted_at', 'is', null)
+      .where('is_available', '=', 1)
+      .selectAll()
+      .execute())),
   ])
   const productsById = new Map((productRows as Array<Record<string, unknown>>).map(product => [Number(product.id), product]))
   const groupsByProduct = new Map<number, typeof groupRows>()
   for (const group of groupRows)
     groupsByProduct.set(Number(group.product_id), [...(groupsByProduct.get(Number(group.product_id)) ?? []), group])
-  const byOptionId = new Map(optionRows.map(option => [option.id, option]))
+  const byOptionId = new Map(optionBatches.flat().map(option => [option.id, option]))
 
   return (line: OrderRequestLine): PricedLine | Pick<RejectedOrder, 'reason' | 'code'> => {
     const quantity = lineQuantity(line.quantity)

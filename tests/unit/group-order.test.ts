@@ -145,6 +145,25 @@ describe('starting a group', () => {
 })
 
 describe('who reads and writes what', () => {
+  test('a complete option selection survives group checkout and invalid edits leave it unchanged', async () => {
+    const { dish } = seedShop()
+    const [group] = database.seed('modifier_groups', [{ name: 'Extras', product_id: dish, min_selections: 0, max_selections: 50, allows_quantity: 1 }])
+    const [extra] = database.seed('modifiers', [{ name: 'Sprinkles', price_delta_cents: 10, is_available: 1, modifier_group_id: group }])
+    const { code } = await start()
+    const modifierIds = Array(50).fill(extra)
+    const saved = await put(code, HOST, 'Chris', [{ productId: dish, quantity: 1, modifierIds }])
+    expect(saved.ok).toBe(true)
+    expect(saved.data.subtotalCents).toBe(1500)
+    expect(await putGroupLines(code, HOST, { name: 'Chris', lines: null })).toMatchObject({ ok: false, status: 422 })
+    for (const invalid of [['invalid'], [true], [0], '1', Array(50).fill(1234567890)]) {
+      const edit = await put(code, HOST, 'Chris', [{ productId: dish, quantity: 1, modifierIds: invalid }])
+      expect(edit).toMatchObject({ ok: false, status: 422 })
+    }
+    const placed = await placeOrder(checkout(code))
+    expect(placed).toMatchObject({ ok: true, pricing: { subtotalCents: 1500 } })
+    assertDatabaseHas('order_item_modifiers', { modifier_id: extra, quantity: 50 })
+  })
+
   test('everybody sees everybody\'s lines by name, and is told which are their own', async () => {
     const { dish, side, sized, large } = seedShop()
     const { code } = await start()
@@ -281,6 +300,7 @@ describe('limits', () => {
     const { code } = await start()
     const many = (count: number) => Array.from({ length: count }, () => ({ productId: dish, quantity: 1 }))
 
+    expect(await put(code, ANA, 'Ana', many(GROUP_LINE_LIMIT + 1))).toMatchObject({ ok: false, status: 409 })
     expect((await put(code, ANA, 'Ana', many(GROUP_LINE_LIMIT - 1))).ok).toBe(true)
     expect(await put(code, BEN, 'Ben', many(2))).toMatchObject({ ok: false, status: 409 })
     expect((await put(code, BEN, 'Ben', many(1))).data.lineCount).toBe(GROUP_LINE_LIMIT)

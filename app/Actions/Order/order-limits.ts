@@ -11,6 +11,28 @@
 /** The most of one item a single order line may carry. */
 export const MAX_LINE_QUANTITY = 50
 
+/** A dish can use every selection in every group the menu editor allows. */
+export const MAX_OPTION_GROUPS = 40
+export const MAX_GROUP_SELECTIONS = 50
+export const MAX_LINE_OPTIONS = MAX_OPTION_GROUPS * MAX_GROUP_SELECTIONS
+
+/** Selected IDs may repeat. Reject an unreadable selection before it can change the price. */
+export function lineModifierIds(value: unknown): number[] | null {
+  if (value === undefined)
+    return []
+  if (!Array.isArray(value) || value.length > MAX_LINE_OPTIONS)
+    return null
+
+  const ids: number[] = []
+  for (const raw of value) {
+    const id = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : raw
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1)
+      return null
+    ids.push(id)
+  }
+  return ids
+}
+
 /** The most lines one order may carry. */
 export const MAX_ORDER_LINES = 50
 

@@ -2,7 +2,7 @@ import { describe, expect, spyOn, test } from 'bun:test'
 import { config } from '@stacksjs/config'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { createOrder, ordersForBuyer, quoteOrder, readOrderInput, trackOrder, updateTrackedDelivery } from '../../app/Actions/Order/api'
-import { MAX_LINE_QUANTITY, MAX_ORDER_LINES } from '../../app/Actions/Order/order-limits'
+import { MAX_GROUP_SELECTIONS, MAX_LINE_QUANTITY, MAX_OPTION_GROUPS, MAX_ORDER_LINES } from '../../app/Actions/Order/order-limits'
 import { recordOrderCancellation } from '../../app/Actions/Order/cancel'
 import { readCheckoutAttempt } from '../../app/Actions/Order/checkout-attempt'
 import { expireWalletCheckout } from '../../app/Actions/Order/wallet-checkout'
@@ -534,6 +534,14 @@ describe('where the price comes from', () => {
 
     const most = await placeOrder(order({}, [{ productId, quantity: MAX_LINE_QUANTITY }]))
     expect((most as any).pricing.subtotalCents).toBe(MAX_LINE_QUANTITY * 1000)
+  })
+
+  test('the API retains numeric option IDs up to the menu editor limit and refuses larger selections', () => {
+    const input = (modifierIds: unknown[]) => readOrderInput({ businessSlug: 'a-shop', lines: [{ productId: 1, modifierIds }] })
+    const count = MAX_OPTION_GROUPS * MAX_GROUP_SELECTIONS
+    const selection = Array.from({ length: count }, (_, index) => index + 1)
+    expect(input(selection.map(String))).toMatchObject({ lines: [{ modifierIds: selection }] })
+    expect(input([...selection, 1])).toMatchObject({ code: 'option_invalid' })
   })
 
   test('the API refuses the same quantities placement refuses', () => {

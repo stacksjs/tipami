@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { MAX_GROUP_SELECTIONS, MAX_OPTION_GROUPS } from '../Order/order-limits'
 
 export interface OptionDraft {
   id?: number
@@ -48,8 +49,8 @@ function groupDraft(value: unknown): value is GroupDraft {
 
   const group = value as Partial<GroupDraft>
   return (group.id === undefined || validId(group.id)) && textWithin(group.name, 1, 120)
-    && textWithin(group.description, 0, 300) && integerWithin(group.min, 0, 50)
-    && integerWithin(group.max, Math.max(1, group.min), 50)
+    && textWithin(group.description, 0, 300) && integerWithin(group.min, 0, MAX_GROUP_SELECTIONS)
+    && integerWithin(group.max, Math.max(1, group.min), MAX_GROUP_SELECTIONS)
     && Array.isArray(group.options) && group.options.length > 0 && group.options.length <= 50
     && group.options.every(optionDraft)
 }
@@ -166,7 +167,7 @@ function validateGroups(groups: GroupDraft[], saved: CurrentGroups, basePrice: n
 
 /** Save one item's menu atomically. Archiving retains the IDs on completed orders. */
 export async function saveMenuOptions(slug: string, id: number, revision: unknown, input: unknown) {
-  if (typeof revision !== 'string' || !Array.isArray(input) || input.length > 40 || !input.every(groupDraft))
+  if (typeof revision !== 'string' || !Array.isArray(input) || input.length > MAX_OPTION_GROUPS || !input.every(groupDraft))
     return { reason: 'invalid' } as const
 
   return await db.transaction(async () => {

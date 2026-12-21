@@ -8,7 +8,7 @@ import { isMerchantDelivery } from './merchant-delivery'
 import { orderHandoff, publicHandoff } from './handoff'
 import { scheduledHandoff } from './order-times'
 import { placeOrder, previewOrder } from './place'
-import { lineQuantity, MAX_LINE_QUANTITY, MAX_ORDER_LINES } from './order-limits'
+import { lineModifierIds, lineQuantity, MAX_LINE_QUANTITY, MAX_ORDER_LINES } from './order-limits'
 import { normalizePlacementKey } from './placement-attempt'
 import { normalizeGroupCode } from './group'
 import { normalizePromoCode } from './promo'
@@ -34,7 +34,7 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 
 const FULFILMENTS = new Set(['delivery', 'pickup', 'dine_in'])
 
-export function readOrderInput(body: any): PlaceOrderInput | { reason: string, code: 'order_invalid' | 'order_empty' | 'too_many_lines' | 'order_time_unavailable' | 'wallet_credit_amount' | 'line_quantity' } {
+export function readOrderInput(body: any): PlaceOrderInput | { reason: string, code: 'order_invalid' | 'order_empty' | 'too_many_lines' | 'order_time_unavailable' | 'wallet_credit_amount' | 'line_quantity' | 'option_invalid' } {
   const businessSlug = String(body?.businessSlug ?? '').trim()
 
   if (!businessSlug)
@@ -55,15 +55,21 @@ export function readOrderInput(body: any): PlaceOrderInput | { reason: string, c
   if (rawLines.length > MAX_ORDER_LINES)
     return { reason: t('order_errors.too_many_lines', { max: MAX_ORDER_LINES }), code: 'too_many_lines' }
 
-  if ((rawLines as any[]).some((line: any) => lineQuantity(line?.quantity ?? 1) === null))
-    return { reason: t('checkout.line_quantity', { max: MAX_LINE_QUANTITY }), code: 'line_quantity' }
-
-  const lines = (rawLines as any[]).map((line: any) => ({
-    productId: Number(line?.productId),
-    quantity: lineQuantity(line?.quantity ?? 1)!,
-    modifierIds: Array.isArray(line?.modifierIds) ? line.modifierIds.slice(0, 25).map(Number).filter(Number.isFinite) : [],
-    notes: typeof line?.notes === 'string' ? line.notes.slice(0, 300) : '',
-  }))
+  const lines = []
+  for (const line of rawLines) {
+    const quantity = lineQuantity(line?.quantity ?? 1)
+    if (quantity === null)
+      return { reason: t('checkout.line_quantity', { max: MAX_LINE_QUANTITY }), code: 'line_quantity' }
+    const modifierIds = lineModifierIds(line?.modifierIds)
+    if (modifierIds === null)
+      return { reason: t('order_errors.option_unavailable'), code: 'option_invalid' }
+    lines.push({
+      productId: Number(line?.productId),
+      quantity,
+      modifierIds,
+      notes: typeof line?.notes === 'string' ? line.notes.slice(0, 300) : '',
+    })
+  }
 
   if (lines.some(line => !Number.isFinite(line.productId)))
     return { reason: t('order_errors.item_invalid'), code: 'order_invalid' }

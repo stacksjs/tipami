@@ -2,7 +2,7 @@ import type { OrderRequestLine } from './place'
 import { db, parseSqlDateTime, sqliteWriteOptions } from '@stacksjs/database'
 import { sandboxKeys } from '../Payment/sandbox'
 import { t } from '../Locale/translate'
-import { lineQuantity, MAX_LINE_QUANTITY } from './order-limits'
+import { lineModifierIds, lineQuantity, MAX_LINE_QUANTITY } from './order-limits'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
 /**
@@ -439,15 +439,30 @@ export async function putGroupLines(code: unknown, viewer: GroupViewer, body: an
   if (!name)
     return { ok: false, status: 422, reason: t('group_order.name_needed') }
 
-  const raw = Array.isArray(body?.lines) ? body.lines as any[] : []
-  if (raw.some(line => lineQuantity(line?.quantity ?? 1) === null))
-    return { ok: false, status: 422, reason: t('checkout.line_quantity', { max: MAX_LINE_QUANTITY }) }
-  const lines = raw.map(line => ({
-    productId: Number(line?.productId),
-    quantity: lineQuantity(line?.quantity ?? 1)!,
-    modifierIds: Array.isArray(line?.modifierIds) ? line.modifierIds.map(Number).filter((id: number) => Number.isSafeInteger(id) && id > 0).slice(0, 40) : [],
-    notes: typeof line?.notes === 'string' ? line.notes.slice(0, 300) : '',
-  }))
+  // Only an explicit empty basket clears a member's existing lines.
+  if (!Array.isArray(body?.lines))
+    return { ok: false, status: 422, reason: t('group_order.line_invalid') }
+  const raw = body.lines
+  if (raw.length > GROUP_LINE_LIMIT)
+    return { ok: false, status: 409, reason: t('group_order.too_many_lines', { limit: GROUP_LINE_LIMIT }) }
+  const lines: Array<{ productId: number, quantity: number, selection: string, notes: string }> = []
+  for (const line of raw) {
+    const quantity = lineQuantity(line?.quantity ?? 1)
+    if (quantity === null)
+      return { ok: false, status: 422, reason: t('checkout.line_quantity', { max: MAX_LINE_QUANTITY }) }
+    const modifierIds = lineModifierIds(line?.modifierIds)
+    // GroupOrderLine stores the complete selection in a 500-character JSON field.
+    const selection = modifierIds && JSON.stringify(modifierIds)
+    if (selection === null || selection.length > 500)
+      return { ok: false, status: 422, reason: t('order_errors.option_unavailable') }
+    lines.push({
+      productId: Number(line?.productId),
+      quantity,
+      selection,
+      notes: typeof line?.notes === 'string' ? line.notes.slice(0, 300) : '',
+    })
+  }
+
   if (lines.some(line => !Number.isSafeInteger(line.productId) || line.productId < 1))
     return { ok: false, status: 422, reason: t('group_order.line_invalid') }
 
@@ -509,7 +524,7 @@ export async function putGroupLines(code: unknown, viewer: GroupViewer, body: an
         member_key: key,
         product_id: line.productId,
         quantity: line.quantity,
-        modifier_ids: JSON.stringify(line.modifierIds),
+        modifier_ids: line.selection,
         notes: line.notes,
       } as never).executeTakeFirst()
     }

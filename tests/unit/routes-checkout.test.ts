@@ -347,6 +347,38 @@ describe('placing an order over HTTP', () => {
     assertDatabaseHas('orders', { id: placed.body.data.orderId, scheduled_for: scheduledFor })
   })
 
+  test('quote and placement charge the complete option selection across groups', async () => {
+    const { productId } = shopWithADish({}, { price: 1000 })
+    const [extras, sides] = database.seed('modifier_groups', [
+      { name: 'Extras', product_id: productId, min_selections: 0, max_selections: 50, allows_quantity: 1 },
+      { name: 'Sides', product_id: productId, min_selections: 0, max_selections: 1 },
+    ])
+    const [extra, side] = database.seed('modifiers', [
+      { name: 'Sprinkles', price_delta_cents: 10, is_available: 1, modifier_group_id: extras },
+      { name: 'Fruit', price_delta_cents: 250, is_available: 1, modifier_group_id: sides },
+    ])
+    const modifierIds = [...Array(50).fill(extra), side]
+    const draft = { businessSlug: 'a-shop', fulfilment: 'pickup', lines: [{ productId, quantity: 2, modifierIds }] }
+    const quote = await post('/orders/quote', draft)
+    const placed = await post('/orders', draft)
+    expect(quote.status).toBe(200)
+    expect(placed.status).toBe(201)
+    expect(quote.body.data.subtotalCents).toBe(3500)
+    expect(placed.body.data.pricing).toEqual(quote.body.data)
+    assertDatabaseHas('order_item_modifiers', { modifier_id: extra, quantity: 50 })
+    assertDatabaseHas('order_item_modifiers', { modifier_id: side, quantity: 1 })
+  })
+
+  test('quote and placement refuse malformed option IDs instead of ordering a plain dish', async () => {
+    const { productId } = shopWithADish()
+    for (const modifierIds of [['invalid'], [true], [0], '1', [1.5]]) {
+      const draft = { businessSlug: 'a-shop', fulfilment: 'pickup', lines: [{ productId, quantity: 1, modifierIds }] }
+      for (const path of ['/orders/quote', '/orders'])
+        expect(await post(path, draft)).toMatchObject({ status: 422, body: { code: 'option_invalid' } })
+    }
+    assertDatabaseCount('orders', 0)
+  })
+
   test('quote and placement refuse the same out-of-range quantity', async () => {
     const { productId } = shopWithADish()
     const order = {
