@@ -1,3 +1,5 @@
+import { androidExitReasons } from './android-exit-reasons'
+
 export const chromePackage = 'com.android.chrome'
 
 export function isChromeSetupPrompt(label: string) {
@@ -114,21 +116,7 @@ export function chromeProcessKills(log: string, since: number) {
 }
 
 export function chromeExitReasons(dump: string) {
-  const records = dump.split(/^\s*ApplicationExitInfo #\d+:/m).slice(1)
-  return records.flatMap((record) => {
-    const pid = /^\s*(?:timestamp=[^\r\n]*?[ \t]+)?pid=(\d+)\b/m.exec(record)?.[1]
-    const processLine = /^\s*process=(com\.android\.chrome(?::[\w.:]+)?)(?=\s|$)([^\r\n]*)/m.exec(record)
-    const process = processLine?.[1]
-    const reason = /\breason=(\d+ \([A-Z0-9_ ]+\))/.exec(processLine?.[2] ?? '')?.[1]
-      ?? /^\s*reason=(\d+ \([A-Z0-9_ ]+\))(?=\s|$)/m.exec(record)?.[1]
-    const subreason = /\bsubreason=(\d+ \([A-Z0-9_ ]+\))/.exec(processLine?.[2] ?? '')?.[1]
-      ?? /^\s*subreason=(\d+ \([A-Z0-9_ ]+\))(?=\s|$)/m.exec(record)?.[1]
-    const status = /\bstatus=(-?\d+)(?=\s|$)/.exec(processLine?.[2] ?? '')?.[1]
-      ?? /^\s*(?:(?:reason|subreason)=\d+ \([A-Z0-9_ ]+\) +)*status=(-?\d+)(?=\s|$)/m.exec(record)?.[1]
-    if (!pid || !process || !reason)
-      return []
-    return [{ pid: Number(pid), process, reason, subreason, ...(status === undefined ? {} : { status: Number(status) }) }]
-  }).slice(0, 12)
+  return androidExitReasons(dump, chromePackage)
 }
 
 /** Only retain the active Chrome build and package update time from dumpsys. */

@@ -10,6 +10,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { nativeMoney } from '../../resources/functions/native-api'
 import { buyerSchedule, city, confirmation, dish, recoveredBuyerOrder, restaurant, reviewBuyerCheckout, slug, street } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
+import { androidExitReasons } from './android-exit-reasons'
 import { forwardTrackingStream } from './android-tracking-stream'
 import { prepareTrackingJourney } from './native-tracking'
 
@@ -409,6 +410,12 @@ try {
   }
 }
 catch (error) {
+  // Capture exits before disposing the emulator, even if the UI dump is unavailable.
+  const exits = await device.adb('shell', 'dumpsys', 'activity', 'exit-info', packageName).catch(() => undefined)
+  await Bun.write(resolve(artifactsDirectory, 'buyer-exits.json'), JSON.stringify({
+    available: exits !== undefined,
+    exits: androidExitReasons(exits ?? '', packageName),
+  }, null, 2))
   const nodes = await device.uiNodes()
   await Bun.write(resolve(artifactsDirectory, 'buyer-ui.json'), JSON.stringify(nodes.map(node => ({
     packageName: node.package,
