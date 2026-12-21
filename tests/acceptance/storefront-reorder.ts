@@ -89,7 +89,25 @@ try {
   await waitFor(() => cdp.evaluate('location.pathname === "/orders" && location.search === "?reorder"'))
   const pending = { savedAt: Date.now(), placementKey: 'reorder-fixture-pending', attemptPending: true, lines: [line] }
   await cdp.evaluate(`localStorage.setItem(${basketKey}, ${JSON.stringify(JSON.stringify(pending))})`)
-  await click(cdp, { selector: shortcut, text: 'Reorder' })
+  try {
+    await click(cdp, { selector: shortcut, text: 'Reorder' })
+  }
+  catch (error) {
+    console.error('Pending reorder shortcut', await cdp.evaluate(`(() => {
+      const button = document.querySelector('${shortcut}')
+      const box = button?.getBoundingClientRect()
+      const covering = box && document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+      return {
+        path: location.pathname,
+        ready: document.readyState,
+        button: button?.outerHTML,
+        box: box?.toJSON(),
+        covering: covering?.outerHTML.slice(0, 200),
+        main: document.querySelector('main')?.innerText.slice(0, 360),
+      }
+    })()`), cdp.errors)
+    throw error
+  }
   await waitFor(() => cdp.evaluate(`document.querySelector('section[aria-labelledby="quick-reorder-title"] [role="status"]')?.textContent.includes('Retry checkout')`),
     15_000, { label: 'reorder explains the pending checkout even without a wallet balance' })
   assert.equal(await cdp.evaluate(`location.pathname`), '/orders')
@@ -149,8 +167,17 @@ try {
     await waitFor(() => cdp.evaluate(`location.pathname === ${JSON.stringify(path)}`), 15_000)
     await cdp.evaluate(`localStorage.removeItem(${basketKey})`)
     if (entry === 'shortcut') {
-      await waitFor(() => cdp.evaluate(`${buttons}.length === 1`))
-      assert(await cdp.evaluate(`document.documentElement.scrollWidth <= 320 && ${buttons}[0].getBoundingClientRect().right <= 320`),
+      // Read the populated row and its bounds together. STX replaces the loop template during hydration.
+      const bounds = await waitFor(() => cdp.evaluate<{ width: number, left: number, right: number } | null>(`(() => {
+        const rows = ${buttons}
+        const button = rows[0]
+        if (rows.length !== 1 || button.innerText.trim() !== 'Reorder'
+          || button.parentElement.querySelector('p')?.innerText.trim() !== 'Zur Schwebenden Laterne')
+          return null
+        const rect = button.getBoundingClientRect()
+        return rect.width && rect.height ? { width: document.documentElement.scrollWidth, left: rect.left, right: rect.right } : null
+      })()`))
+      assert(bounds.width <= 320 && bounds.left >= 0 && bounds.right <= 320,
         'A long restaurant name must leave the whole Reorder button inside the 320px viewport')
     }
     try {
