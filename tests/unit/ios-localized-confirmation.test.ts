@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
-import { acceptanceCopy, acceptanceLocales } from '../acceptance/android-checkout'
+import { acceptanceCopy, acceptanceLocales } from '../acceptance/support/locales'
 import { prepareIosLocalization } from '../acceptance/ios-localization'
 
 test('localized pickups confirm each submission, including the Dutch retry, and leave backgrounded review unsent', async () => {

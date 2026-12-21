@@ -1,10 +1,11 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
-import type { AcceptanceLocale } from './android-checkout'
+import type { AcceptanceLocale } from './support/locales'
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
-import { acceptanceCopy, dish, restaurant, slug } from './android-checkout'
-import { openIosDestination } from './ios-navigation'
+import { acceptanceCopy } from './support/locales'
+import { dish, restaurant, slug } from './support/demo-kitchen'
+import { openIosDestination } from './support/ios-navigation'
 import { createOfflineCatalogProbe } from './offline-catalog'
 
 export function prepareIosOfflineCatalog(locales: readonly AcceptanceLocale[]) {

@@ -2,11 +2,13 @@ import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import process from 'node:process'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
 import { nativeMoney } from '../../resources/functions/native-api'
-import { acceptanceCopy, acceptanceLocales, buyerSchedule, restaurant, reviewBuyerCheckout, slug } from './android-checkout'
+import { acceptanceCopy, acceptanceLocales } from './support/locales'
+import { buyerSchedule, restaurant, slug } from './support/demo-kitchen'
+import { reviewBuyerCheckout } from './support/android-checkout'
 import { startAndroidDevice } from './android-device'
+import { signInOnAndroid } from './support/sign-in'
 
 const [apk, databasePath, artifactsDirectory] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
@@ -52,11 +54,8 @@ try {
   await device.adb('reverse', 'tcp:47227', 'tcp:47227')
   await device.adb('install', apk)
   await device.open('account')
-  await device.enterText('native-account-email', email)
-  await device.enterText('native-account-password', DEMO_PASSWORD, false)
-  await device.press('Sign in')
   try {
-    await device.visible('Sign out', 'up')
+    await signInOnAndroid(device, email)
   }
   catch (error) {
     const copy = acceptanceCopy('en')

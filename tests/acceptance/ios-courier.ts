@@ -1,18 +1,19 @@
 import type { Database } from 'bun:sqlite'
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
-import type { AcceptanceLocale } from './android-checkout'
+import type { AcceptanceLocale } from './support/locales'
 import { strict as assert } from 'node:assert'
 import { join } from 'node:path'
 import { waitFor } from '@stacksjs/testing/browser'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import type { CourierFix } from '../../resources/functions/courier-recording'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
 import type { CourierStopTrace } from '../../resources/lib/native-courier-stop'
 import { COURIER_STOP_TRACE_HEADER, parseCourierStopTrace } from '../../resources/lib/native-courier-stop'
-import { acceptanceCopy } from './android-checkout'
+import { acceptanceCopy } from './support/locales'
 import { fixturePin, requireHandoverPin } from './handover-fixture'
-import { openIosDestination } from './ios-navigation'
+import { openIosDestination } from './support/ios-navigation'
 import { inspectRecording, recordingStopped } from './ios-recording'
+import { holdsFor } from './support/wait'
+import { signInOnIos } from './support/sign-in'
 
 const foreground = [34.0257, -118.4917] as const
 // A short move reflects the few seconds between the two simulated fixes.
@@ -199,13 +200,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
     { command: 'expectid', text: `native-language-${locale}` },
     { command: 'shot', name: `courier-account-before-sign-in-${locale}` },
     ...selectLanguage,
-    { command: 'scrollto', text: 'native-account-email' },
-    { command: 'typeid', id: 'native-account-email', text: email },
-    { command: 'typeid', id: 'native-account-password', text: DEMO_PASSWORD },
-    { command: 'return' },
-    { command: 'scrollto', text: copy.t('account.sign_in') },
-    { command: 'tapexact', text: copy.t('account.sign_in') },
-    { command: 'expectexact', text: copy.t('nav.sign_out'), seconds: 45 },
+    ...signInOnIos(email, { signIn: copy.t('account.sign_in'), signedIn: copy.t('nav.sign_out') }),
     { command: 'terminate' },
     { command: 'exec', name: 'courier-relaunch' },
     { command: 'launch' },
@@ -387,7 +382,7 @@ export function prepareCourierJourney(database: Database, simulator: () => strin
           stopChecks.push(initial)
           assert(recordingStopped(initial), 'The native recorder stopped before simulating a new position')
           await simctl(simulatorDeadline(), 'location', 'set', stopped.join(','))
-          await Bun.sleep(5_000)
+          await holdsFor(() => routeCount.get(routeId)!.count === before, 5_000, 'Stop sharing prevents new location uploads')
           const final = (await sample(stopped)).evidence
           stopChecks.push(final)
           assert(recordingStopped(final), 'A stopped recorder must not save the simulated position')

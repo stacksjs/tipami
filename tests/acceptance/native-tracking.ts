@@ -2,8 +2,7 @@ import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
-import { createNativeApi } from '../../resources/functions/native-api'
+import { signInThroughNativeApi } from './support/sign-in'
 
 const ready = 'Ready for pickup'
 const pickedUp = 'Picked up'
@@ -19,23 +18,7 @@ export async function prepareTrackingJourney(database: Database, origin: string)
   assert(order && /^[a-f0-9]{24}$/.test(order.code), 'The seed must include a ready pickup')
   const { id, code } = order
 
-  const storage = new Map<string, string>()
-  const merchant = createNativeApi({
-    crypto: { randomUUID: async () => crypto.randomUUID() },
-    secureStorage: {
-      get: key => storage.get(key),
-      set: (key, value) => { storage.set(key, value) },
-      setIfAbsent(key, value) {
-        if (storage.has(key))
-          return false
-        storage.set(key, value)
-        return true
-      },
-    },
-  }, origin)
-  const login = await merchant.send('/login', 'POST', { email: 'tworooms@tipami.test', password: DEMO_PASSWORD })
-  assert(login.ok && typeof login.body?.access_token === 'string', 'The seeded Two Rooms owner must be able to sign in')
-  await merchant.saveToken(login.body.access_token)
+  const merchant = await signInThroughNativeApi(origin, 'tworooms@tipami.test')
 
   const snapshotPath = '/api/orders/track/' + code
   const steps: SimulatorStep[] = [

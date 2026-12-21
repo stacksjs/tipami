@@ -1,45 +1,12 @@
-import type { CheckoutAttemptView } from '../../app/Actions/Order/checkout-attempt'
-import type { OrderTimes } from '../../app/Actions/Order/order-times'
-import type { startAndroidDevice } from './android-device'
+import type { startAndroidDevice } from '../android-device'
+import type { AcceptanceLocale } from './locales'
+import type { buyerSchedule } from './demo-kitchen'
 import { strict as assert } from 'node:assert'
-import { createI18n, type Translations } from '@stacksjs/i18n/client'
-import de from '../../locales/de.yml'
-import en from '../../locales/en.yml'
-import nl from '../../locales/nl.yml'
-import { orderDayLabel, orderSlotLabel } from '../../app/Shared/order-time'
+import { orderDayLabel, orderSlotLabel } from '../../../app/Shared/order-time'
+import { city, confirmation, dish, restaurant, slug, street } from './demo-kitchen'
+import { acceptanceCopy } from './locales'
 
-/** Both orders in the isolated buyer journey settle without a card. */
-export function recoveredBuyerOrder(attempt: CheckoutAttemptView) {
-  return attempt.state === 'succeeded' ? attempt.receipt : null
-}
-
-export const slug = 'zur-schwebenden-laterne'
-export const restaurant = 'Zur Schwebenden Laterne'
-export const dish = 'Bergische Kartoffelsuppe'
-export const street = 'Neumarkt 10'
-export const city = 'Wuppertal'
-export const confirmation = `${street}, ${city}`
-
-export const acceptanceLocales = ['en', 'de', 'nl'] as const
-export type AcceptanceLocale = typeof acceptanceLocales[number]
-
-export function acceptanceCopy(locale: AcceptanceLocale) {
-  return createI18n({ locale, messages: { en, de, nl } as Translations })
-}
-
-export async function buyerSchedule(origin: string) {
-  const response = await fetch(`${origin}/api/businesses/${slug}/order-times`, { signal: AbortSignal.timeout(20_000) })
-  assert.equal(response.status, 200)
-  const times: OrderTimes = (await response.json()).data
-  const cutoff = Date.now() + 24 * 60 * 60_000
-  for (const { date, slots } of times.days) {
-    const slot = slots.find(time => Date.parse(time) > cutoff)
-    if (slot)
-      return { date, slot, timeZone: times.timeZone }
-  }
-  assert.fail('The demo restaurant must have a scheduled slot at least one day away')
-}
-
+/** Take the Android app from the demo kitchen's page to the last look before placing. */
 export async function reviewBuyerCheckout(
   device: Awaited<ReturnType<typeof startAndroidDevice>>,
   fulfilment: 'pickup' | 'delivery',

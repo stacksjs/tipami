@@ -9,7 +9,7 @@ import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { GROUP_LOAD_HEADER, parseGroupLoad } from '../../resources/lib/native-group-resume'
-import { slug } from './android-checkout'
+import { slug } from './support/demo-kitchen'
 import { packageName, startAndroidDevice } from './android-device'
 import {
   buildAndroidGroupOrderDiagnostics,

@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
+import { holdsFor } from './support/wait'
 
 const origin = new URL(Bun.argv[2] ?? 'https://tipami.org').origin
 const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 720, mobile: true } })
@@ -77,16 +78,14 @@ try {
   assert.deepEqual(await editLinks(), ['/track?code=home-active-order-fixture&edit=items'])
   const preparing = await heading()
   await visibility('hidden')
-  await Bun.sleep(1250)
-  assert.equal(await cdp.evaluate('window.homeOrderFixture.listReads'), 1, 'Home pauses polling while hidden')
+  await holdsFor(async () => await cdp.evaluate('window.homeOrderFixture.listReads') === 1, 1250, 'Home pauses polling while hidden')
   await visibility('visible')
   await waitFor(() => cdp.evaluate('window.homeOrderFixture.trackingReads === 2'), 4_000, { label: 'the first refresh after returning receives 503' })
   assert.equal(await heading(), preparing, 'Home retains the last confirmed status during an outage')
   await waitFor(async () => await heading() === 'Ready for pickup', 4_000, { label: 'Home automatically recovers and shows the latest status' })
   assert.deepEqual(await editLinks(), [], 'Ready for pickup no longer offers item changes')
   await waitFor(async () => await cdp.evaluate('window.homeOrderFixture.trackingReads === 4') && !await heading(), 4_000, { label: 'Home removes an order after pickup' })
-  await Bun.sleep(1250)
-  assert.equal(await cdp.evaluate('window.homeOrderFixture.listReads'), 4, 'Home stops polling a completed order')
+  await holdsFor(async () => await cdp.evaluate('window.homeOrderFixture.listReads') === 4, 1250, 'Home stops polling a completed order')
 
   await cdp.evaluate('window.homeOrderFixture.hold = true')
   await visibility('hidden')

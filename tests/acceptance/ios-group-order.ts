@@ -5,8 +5,9 @@ import type { ShareSheetStageTiming } from './ios-share-sheet-diagnostics'
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
 import { GROUP_RESUME_TRACE_HEADER, parseGroupResumeTrace, summarizeGroupResumeStages } from '../../resources/lib/native-group-resume'
-import { dish, slug } from './android-checkout'
+import { dish, slug } from './support/demo-kitchen'
 import { createGroupOrderVisitor, guestTotal, prepareGroupOrderFixture } from './group-order-fixture'
+import { holdsFor } from './support/wait'
 
 export async function prepareIosGroupOrder(origin: string) {
   const fixture = await prepareGroupOrderFixture(origin)
@@ -123,7 +124,7 @@ export async function prepareIosGroupOrder(origin: string) {
           name: participantName, lines: [{ productId: fixture.productId, quantity: 2 }],
         })
         assert.equal(response.status, 200, 'A separate guest adds two portions to the same group through the real API')
-        await Bun.sleep(groupPollMs + 600)
+        await holdsFor(() => reads.length === startReads, groupPollMs + 600, 'The suspended host must not poll during a full refresh interval')
         backgroundReads = reads.length - startReads
         assert.equal(backgroundReads, 0, 'The suspended host must not poll during a full refresh interval')
         resumedAt = performance.now()

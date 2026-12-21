@@ -2,7 +2,7 @@ import type { GroupBill, GroupSplitSummary } from '../../app/Actions/Order/group
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
 import { createNativeApi } from '../../resources/functions/native-api'
-import { buyerSchedule, dish, slug } from './android-checkout'
+import { buyerSchedule, dish, slug } from './support/demo-kitchen'
 import { classifyGroupRefreshEndpoint } from './android-group-order-diagnostics'
 
 // One of three equal portions, with a third of the service fee and €3 tip.

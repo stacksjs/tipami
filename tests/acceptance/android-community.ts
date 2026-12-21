@@ -5,6 +5,7 @@ import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { translateFor } from '../../app/Actions/Locale/translate'
 import { startAndroidDevice } from './android-device'
 import { communityBuyer, communityMerchant, communityPlace, merchantReply, prepareCommunityFixture } from './community-fixture'
+import { signInOnAndroid } from './support/sign-in'
 
 const [apk, , artifacts] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
@@ -74,13 +75,8 @@ async function openAccount() {
 async function signIn(email: string) {
   signInStep = 'open-account'
   await openAccount()
-  signInStep = 'enter-credentials'
-  await device.enterText('native-account-email', email)
-  await device.enterText('native-account-password', DEMO_PASSWORD, false)
-  signInStep = 'submit'
-  await device.press('Sign in')
-  signInStep = 'wait-for-sign-out'
-  await device.visible('Sign out', 'up')
+  signInStep = 'sign-in'
+  await signInOnAndroid(device, email)
   signInStep = 'return-home'
   await device.press('Home')
   signInStep = ''

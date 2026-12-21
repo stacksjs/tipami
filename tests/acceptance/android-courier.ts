@@ -6,10 +6,11 @@ import { waitFor } from '@stacksjs/testing/browser'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
 import { collectAndroidAnr } from './android-anr'
-import { acceptanceCopy, acceptanceLocales } from './android-checkout'
+import { acceptanceCopy, acceptanceLocales } from './support/locales'
 import { packageName, startAndroidDevice } from './android-device'
 import { locationPermissionButton } from './android-permission'
 import { fixturePin, requireHandoverPin } from './handover-fixture'
+import { holdsFor } from './support/wait'
 
 const [apk, databasePath, artifactsDirectory] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
@@ -236,8 +237,7 @@ try {
   }, 25_000, { label: 'Acknowledged and cleared the native recording' })
   const stoppedAt = routePingCount.get(route)!.count
   await gps(34.0315, -118.4838)
-  await Bun.sleep(6000)
-  assert.equal(routePingCount.get(route)!.count, stoppedAt, 'No GPS reports should arrive after Stop sharing')
+  await holdsFor(() => routePingCount.get(route)!.count === stoppedAt, 6000, 'No GPS reports should arrive after Stop sharing')
   await press(copy.t('courier.picked_it_up'), 'up')
   await press(copy.t('courier.on_my_way'))
   if (locale === 'de') {

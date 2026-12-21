@@ -1,9 +1,8 @@
 import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
-import { createNativeApi } from '../../resources/functions/native-api'
-import { buyerSchedule, dish, slug } from './android-checkout'
+import { buyerSchedule, dish, slug } from './support/demo-kitchen'
+import { signInThroughNativeApi } from './support/sign-in'
 
 const email = 'customer@tipami.test'
 export const inviterEmail = 'nonna@tipami.test'
@@ -37,17 +36,7 @@ export async function paidPickup(databasePath: string, origin: string, journey: 
       .run(crypto.randomUUID(), customer.id, business.id, 5000)
   })()
 
-  async function signIn(account: string) {
-    const storage = new Map([['tipami.visitor', crypto.randomUUID().replaceAll('-', '')]])
-    const client = createNativeApi({
-      secureStorage: { get: key => storage.get(key), set: (key, value) => { storage.set(key, value) } },
-    }, origin)
-    const login = await client.send('/login', 'POST', { email: account, password: DEMO_PASSWORD })
-    assert(login.ok && login.body?.access_token, 'Sign in the seeded account')
-    await client.saveToken(login.body.access_token)
-    return client
-  }
-
+  const signIn = (account: string) => signInThroughNativeApi(origin, account, { visitor: crypto.randomUUID().replaceAll('-', '') })
   const api = await signIn(email)
   const merchant = await signIn('laterne@tipami.test')
   const schedule = await buyerSchedule(origin)

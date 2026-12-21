@@ -1,10 +1,10 @@
-import type { AcceptanceLocale } from './android-checkout'
+import type { AcceptanceLocale } from './support/locales'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { waitFor } from '@stacksjs/testing/browser'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
-import { acceptanceCopy, acceptanceLocales } from './android-checkout'
+import { acceptanceCopy, acceptanceLocales } from './support/locales'
 import { packageName, startAndroidDevice } from './android-device'
 
 const [apk, database, artifacts] = Bun.argv.slice(2)

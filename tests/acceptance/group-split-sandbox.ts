@@ -14,6 +14,7 @@ import { reconcileWalletTransfer } from '../../app/Actions/Payment/wallet-transf
 import { sandboxKeys } from '../../app/Actions/Payment/sandbox'
 import { factory, refreshDatabase } from '../support/database'
 import { reconcileSandboxTransfer } from '../support/sandbox-transfer'
+import { waitFor } from './support/wait'
 
 // Run explicitly from the main-only group payment workflow. This exercises the
 // provider boundary with disposable orders, never a hosted customer's basket.
@@ -258,11 +259,11 @@ for (const currency of ['usd', 'eur'] as const) {
       // are attributable to the 960-cent service fee and 1533 to food.
       assert.equal(plan.merchant_cents, country === 'DE' ? 8067 : 9600)
       assert.equal((await boardFor(businessSlug))?.active[0]?.awaitingSettlement, true)
-      let result = await reconcileSandboxTransfer(orderId)
-      for (let attempt = 0; attempt < 5 && (result.state === 'awaiting_balance' || result.state === 'awaiting_confirmation'); attempt++) {
-        await Bun.sleep(2000)
-        result = await reconcileSandboxTransfer(orderId)
-      }
+      // Stripe's sandbox settles a transfer in its own time: ask until it answers for good.
+      const result = await waitFor(async () => {
+        const answer = await reconcileSandboxTransfer(orderId)
+        return answer.state === 'awaiting_balance' || answer.state === 'awaiting_confirmation' ? null : answer
+      }, 12_000, { intervalMs: 2000, label: `the ${currency} sandbox transfer settles` })
       assert.equal(result.state, 'settled', result.reason
         ? `Stripe sandbox ${currency} transfer blocked (${result.reason}). Check test funds, pending refunds and reserves before retrying.`
         : undefined)
@@ -277,12 +278,11 @@ for (const currency of ['usd', 'eur'] as const) {
       assert(cancellation)
       const record = database.connection().query<{ uuid: string }, [number]>('SELECT uuid FROM delivery_cancellations WHERE id = ?').get(cancellation.id)
       assert(record?.uuid)
-      for (let attempt = 0; attempt < 6; attempt++) {
-        await reconcileOrderCancellation(cancellation.id, attempt)
-        if ((await findCancellation('order_id', orderId))?.payment_state !== 'pending')
-          break
-        await Bun.sleep(2000)
-      }
+      let attempt = 0
+      await waitFor(async () => {
+        await reconcileOrderCancellation(cancellation.id, attempt++)
+        return (await findCancellation('order_id', orderId))?.payment_state !== 'pending'
+      }, 14_000, { intervalMs: 2000, label: 'the cancellation refund leaves pending' })
       assert.equal((await findCancellation('order_id', orderId))?.payment_state, 'refunded')
       const reversed = await stripe.transfers.retrieve(transfer.id)
       assert(reversed.reversed && reversed.amount_reversed === transfer.amount)

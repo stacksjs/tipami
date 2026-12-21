@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
-import { DEMO_OPERATOR_EMAIL, DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
+import { DEMO_OPERATOR_EMAIL } from '../../app/Actions/Account/surfaces'
+import { signInOnWeb } from './support/sign-in'
 
 const site = new URL(Bun.argv[2] ?? 'http://127.0.0.1:47247')
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'Sign in with a seeded operator on a local demo')
@@ -18,13 +19,7 @@ async function search(term: string) {
 }
 
 try {
-  await cdp.send('Page.navigate', { url: site.origin + '/account' })
-  for (const [type, value] of [['email', DEMO_OPERATOR_EMAIL], ['password', DEMO_PASSWORD]] as const) {
-    await click(cdp, `main form input[type=${type}]`)
-    await cdp.send('Input.insertText', { text: value })
-  }
-  await click(cdp, 'main form button[type=submit]')
-  await waitFor(() => cdp.evaluate('Boolean(localStorage.getItem("tipami.auth"))'), 15_000, { label: 'the demo operator is signed in' })
+  await signInOnWeb(cdp, DEMO_OPERATOR_EMAIL, { origin: site.origin, label: 'the demo operator is signed in' })
 
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {

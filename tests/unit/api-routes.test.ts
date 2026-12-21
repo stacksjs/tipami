@@ -21,7 +21,7 @@ import type { MerchantConnectProvider } from '../../app/Actions/Payment/merchant
 import { merchantConnectAccess, merchantConnectStatus, startMerchantConnect } from '../../app/Actions/Payment/merchant-connect'
 import SendCourierOfferPush from '../../app/Jobs/SendCourierOfferPush'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
-import { recoveredBuyerOrder } from '../acceptance/android-checkout'
+import { recoveredBuyerOrder } from '../acceptance/support/demo-kitchen'
 import { loadApiRoutes } from '../support/api-routes'
 import { mailFake } from '@stacksjs/testing'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'

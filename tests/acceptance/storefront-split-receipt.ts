@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
+import { elapse, holdsFor } from './support/wait'
 
 const origin = new URL(Bun.argv[2] ?? 'http://127.0.0.1:17247').origin
 const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 720, mobile: true } })
@@ -67,8 +68,7 @@ try {
     assert.ok(await cdp.evaluate(`!document.querySelector('main [role=alert]')`))
     if (lang === 'en') {
       await cdp.evaluate('window.splitReceipt.visibility("hidden")')
-      await Bun.sleep(5600)
-      assert.equal(await reads(), 1, 'Hidden receipts make no requests')
+      await holdsFor(async () => await reads() === 1, 5600, 'Hidden receipts make no requests')
       await cdp.evaluate('window.splitReceipt.visibility("visible")')
     }
     await cdp.evaluate('window.splitReceipt.settled = true')
@@ -80,8 +80,7 @@ try {
     assert.ok(await cdp.evaluate(`!document.querySelector('${returnLink}, [data-refresh-split]') && document.documentElement.scrollWidth <= innerWidth`))
     if (lang === 'en') {
       const final = await reads()
-      await Bun.sleep(5600)
-      assert.equal(await reads(), final, 'Settled receipts stop refreshing')
+      await holdsFor(async () => await reads() === final, 5600, 'Settled receipts stop refreshing')
       await cdp.send('Page.navigate', { url: stale })
       await waitFor(async () => (await content()).includes(settled), 10_000, { label: 'A saved return link requests the original bill' })
       assert.equal(await cdp.evaluate('window.splitReceipt.billReads'), 1)
@@ -163,8 +162,7 @@ finally {
     const receipt = () => cdp.evaluate<string>(`document.querySelector('[data-share-receipt]')?.innerText || ''`)
     await waitFor(async () => (await receipt()).includes('Paid'), 12_000)
     await waitFor(() => cdp.evaluate('Boolean(window.groupReceipt.release)'), 9000)
-    await Bun.sleep(5500)
-    assert.equal(await cdp.evaluate('window.groupReceipt.reads'), 2, 'The next poll leaves a slow refund read in flight')
+    await holdsFor(async () => await cdp.evaluate('window.groupReceipt.reads') === 2, 5500, 'The next poll leaves a slow refund read in flight')
     await cdp.evaluate('window.groupReceipt.release()')
     await waitFor(async () => (await receipt()).includes('Refunded'), 5000)
     assert.ok((await receipt()).includes('12345678'))
@@ -179,17 +177,15 @@ finally {
     await waitFor(() => cdp.evaluate(`window.groupReceipt?.timedOut && document.querySelector('${retry}')?.getClientRects().length`), 28_000)
     // Retry partway through the old mount-time interval. An outstanding
     // background timer would fire early, before the new interval is due.
-    await Bun.sleep(3000)
+    await elapse(3000, 'partway through the mount-time poll interval, so a leftover timer would fire before the new one')
     await click(cdp, retry)
     await waitFor(async () => (await receipt()).includes('Paid'), 5000)
-    await Bun.sleep(3000)
-    assert.equal(await cdp.evaluate('window.groupReceipt.reads'), 1, 'Retry resets the polling interval')
+    await holdsFor(async () => await cdp.evaluate('window.groupReceipt.reads') === 1, 3000, 'Retry resets the polling interval')
     await cdp.evaluate(`(() => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
       document.dispatchEvent(new Event('visibilitychange'))
     })()`)
-    await Bun.sleep(5500)
-    assert.equal(await cdp.evaluate('window.groupReceipt.reads'), 1, 'Hidden group receipts make no background requests')
+    await holdsFor(async () => await cdp.evaluate('window.groupReceipt.reads') === 1, 5500, 'Hidden group receipts make no background requests')
     assert.equal(await cdp.evaluate('window.groupReceipt.writes'), 0)
     console.log('Group receipts recover stalled reads and display slow refunds without overlapping requests.')
   }

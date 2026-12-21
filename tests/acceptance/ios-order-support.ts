@@ -1,10 +1,11 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { OrderIssueRecord } from '../../app/Actions/Order/issues'
 import { strict as assert } from 'node:assert'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { paidPickup } from './ios-paid-pickup'
-import { acceptanceCopy, dish } from './android-checkout'
-import { openIosDestination } from './ios-navigation'
+import { acceptanceCopy } from './support/locales'
+import { dish } from './support/demo-kitchen'
+import { openIosDestination } from './support/ios-navigation'
+import { signInOnIos } from './support/sign-in'
 
 const email = 'customer@tipami.test'
 const retry = 'native-track-support-retry'
@@ -24,13 +25,7 @@ export async function prepareIosOrderSupport(databasePath: string, origin: strin
   const steps: SimulatorStep[] = [
     ...openIosDestination('Account', true),
     { command: 'expectid', text: 'native-account-scroll', seconds: 40 },
-    { command: 'scrollto', text: 'native-account-email' },
-    { command: 'typeid', id: 'native-account-email', text: email },
-    { command: 'typeid', id: 'native-account-password', text: DEMO_PASSWORD },
-    { command: 'return' },
-    { command: 'scrollto', text: 'Sign in' },
-    { command: 'tapexact', text: 'Sign in' },
-    { command: 'expectexact', text: 'Sign out', seconds: 45 },
+    ...signInOnIos(email),
     { command: 'openurl', url: `tipami://track?code=${trackingToken}` },
     { command: 'expectid', text: 'native-track-scroll', seconds: 45 },
     { command: 'expectexact', text: 'Picked up', seconds: 40 },

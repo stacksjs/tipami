@@ -2,9 +2,9 @@ import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
 import { DEMO_OPERATOR_EMAIL, DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { dashboardOrigin } from '../../config/dashboard'
-import { verifyMarketplaceBalances } from './marketplace-balances'
-import { verifyMarketplaceCoverage } from './marketplace-coverage'
-import { verifyMarketplaceListings } from './marketplace-listings'
+import { verifyMarketplaceBalances } from './support/marketplace-balances'
+import { verifyMarketplaceCoverage } from './support/marketplace-coverage'
+import { verifyMarketplaceListings } from './support/marketplace-listings'
 import { verifyMarketplaceOverview } from './marketplace-overview'
 
 const origin = new URL(Bun.argv[2] ?? dashboardOrigin).origin

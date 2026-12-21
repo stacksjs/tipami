@@ -1,8 +1,8 @@
 import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { requireHandoverPin } from './handover-fixture'
+import { signInOnWeb } from './support/sign-in'
 
 const site = new URL(Bun.argv[2]!)
 assert.equal(site.origin, process.env.APP_URL)
@@ -42,13 +42,7 @@ async function tap(title: string) {
   await click(cdp, advance + ':not([disabled])')
 }
 try {
-  await cdp.send('Page.navigate', { url: site.origin + '/account' })
-  for (const [type, value] of [['email', order.email], ['password', DEMO_PASSWORD]] as const) {
-    await click(cdp, `main form input[type=${type}]`)
-    await cdp.send('Input.insertText', { text: value })
-  }
-  await click(cdp, 'main form button[type=submit]')
-  await waitFor(() => cdp.evaluate('Boolean(localStorage.getItem("tipami.auth"))'), 15_000, { label: 'courier signed in' })
+  await signInOnWeb(cdp, order.email, { origin: site.origin, label: 'courier signed in' })
   await cdp.send('Page.navigate', { url: site.origin + '/courier' })
   await tap('On my way')
   // A profile edit must leave both legs of the current route unchanged.

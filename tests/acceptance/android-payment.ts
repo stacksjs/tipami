@@ -4,13 +4,14 @@ import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { connect, waitFor } from '@stacksjs/testing/browser'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
-import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
-import { buyerSchedule, confirmation, dish, restaurant, reviewBuyerCheckout, slug } from './android-checkout'
+import { nativeMoney } from '../../resources/functions/native-api'
+import { buyerSchedule, confirmation, dish, restaurant, slug } from './support/demo-kitchen'
+import { reviewBuyerCheckout } from './support/android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
 import { androidActivityFinishReason, androidChromeActivity, chromeCheckoutSurface, chromeExitReasons, chromePackage, chromePackageSnapshot, chromePageKind, chromeProcessKills, chromeProcessTimeline, isChromeSetupPrompt, redactCheckoutAlert, verifyNativePaymentReturn } from './android-payment-diagnostics'
 import { guestTotal } from './group-order-fixture'
 import { createHostedGroup, groupFundingCard, waitForGroupSettlement } from './hosted-group'
+import { signInThroughNativeApi } from './support/sign-in'
 
 const [apk, artifactsDirectory, method = 'card', returnMode = 'retained'] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
@@ -30,23 +31,7 @@ const notice = await fetch(`${origin}/api/payment/notice`, { redirect: 'error', 
 assert.equal(notice.status, 200)
 assert.equal((await notice.json()).data?.sandbox, true, 'This journey must run against the hosted Stripe sandbox')
 
-const storage = new Map<string, string>()
-const merchant = createNativeApi({
-  crypto: { randomUUID: async () => crypto.randomUUID() },
-  secureStorage: {
-    get: key => storage.get(key),
-    set: (key, value) => { storage.set(key, value) },
-    setIfAbsent(key, value) {
-      if (storage.has(key))
-        return false
-      storage.set(key, value)
-      return true
-    },
-  },
-}, origin)
-const login = await merchant.send('/login', 'POST', { email: 'laterne@tipami.test', password: DEMO_PASSWORD })
-assert(login.ok && typeof login.body?.access_token === 'string', 'The demo kitchen can sign in')
-await merchant.saveToken(login.body.access_token)
+const merchant = await signInThroughNativeApi(origin, 'laterne@tipami.test')
 
 async function fixtureOrder(): Promise<BoardOrder | undefined> {
   const response = await merchant.send(`/api/merchant/${slug}/board`)
@@ -951,11 +936,7 @@ finally {
       let order = await fixtureOrder()
       if (!order && !orderId) {
         // The device might have sent the request before the receipt became visible.
-        const deadline = Date.now() + 15_000
-        while (!order && Date.now() < deadline) {
-          await Bun.sleep(500)
-          order = await fixtureOrder()
-        }
+        order = await waitFor(fixtureOrder, 15_000, { intervalMs: 500, label: 'the placed order reaches the demo kitchen' }).catch(() => undefined)
       }
       assert(!orderId || order?.id === orderId, `The demo kitchen must still contain acceptance order ${orderId}`)
       if (order) {

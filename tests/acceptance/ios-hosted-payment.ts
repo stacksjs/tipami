@@ -8,8 +8,8 @@ import { prepareIosSimulatorDriver, serializeSimulatorSteps } from '@stacksjs/mo
 import { waitFor } from '@stacksjs/testing/browser'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import mobile from '../../config/mobile'
-import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
-import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } from './android-checkout'
+import { nativeMoney } from '../../resources/functions/native-api'
+import { buyerSchedule, city, confirmation, dish, restaurant, slug, street } from './support/demo-kitchen'
 import { groupFundingCard, waitForGroupSettlement } from './hosted-group'
 import { hostedGroup } from './ios-hosted-group'
 import { createHostedPaymentHandoffTracker } from './ios-hosted-payment-probes'
@@ -22,7 +22,7 @@ import {
   iosLifecycleLogPredicate,
   parseLaunchDiagnostic,
 } from './ios-launch-diagnostics'
-import { openIosDestination } from './ios-navigation'
+import { openIosDestination } from './support/ios-navigation'
 import type { ScrollFailureDiagnostic, SystemConsentFailureDiagnostic } from './ios-payment-accessibility'
 import {
   instrumentScrollFailureDiagnostics,
@@ -33,6 +33,7 @@ import {
   reportPaymentConsent,
   reportScheduleAccessibility,
 } from './ios-payment-accessibility'
+import { signInThroughNativeApi } from './support/sign-in'
 
 const [appPath, artifactPath] = Bun.argv.slice(2)
 const simulator = Bun.env.TIPAMI_IOS_TEST_DEVICE
@@ -49,29 +50,8 @@ const notice = await fetch(origin + '/api/payment/notice', { redirect: 'error', 
 assert.equal(notice.status, 200)
 assert.equal((await notice.json()).data?.sandbox, true, 'Use the hosted Stripe sandbox')
 
-async function signIn(email: string) {
-  const storage = new Map<string, string>()
-  const client = createNativeApi({
-    crypto: { randomUUID: async () => crypto.randomUUID() },
-    secureStorage: {
-      get: key => storage.get(key),
-      set: (key, value) => { storage.set(key, value) },
-      setIfAbsent(key, value) {
-        if (storage.has(key))
-          return false
-        storage.set(key, value)
-        return true
-      },
-    },
-  }, origin)
-  const result = await client.send('/login', 'POST', { email, password: DEMO_PASSWORD })
-  assert(result.ok && typeof result.body?.access_token === 'string', 'Sign into the demo fixture')
-  await client.saveToken(result.body.access_token)
-  return client
-}
-
-const merchant = await signIn('laterne@tipami.test')
-const buyer = await signIn(buyerEmail)
+const merchant = await signInThroughNativeApi(origin, 'laterne@tipami.test')
+const buyer = await signInThroughNativeApi(origin, buyerEmail)
 async function fixtureOrder() {
   const result = await merchant.send(`/api/merchant/${slug}/board`)
   assert(result.ok)

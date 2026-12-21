@@ -2,10 +2,10 @@ import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { createNativeApi } from '../../resources/functions/native-api'
-import { buyerSchedule, dish, restaurant, slug } from './android-checkout'
-import { openIosDestination } from './ios-navigation'
+import { buyerSchedule, dish, restaurant, slug } from './support/demo-kitchen'
+import { openIosDestination } from './support/ios-navigation'
+import { signInOnIos } from './support/sign-in'
 
 const email = 'customer@tipami.test'
 const empty = 'You have not ordered anything yet.'
@@ -102,13 +102,7 @@ export async function prepareBuyerSessionJourney(database: Database, origin: str
     { command: 'absentid', text: 'native-referrals-input' },
     { command: 'tab', text: 'Account' },
     { command: 'expectid', text: 'native-account-scroll', seconds: 45 },
-    { command: 'scrollto', text: 'native-account-email' },
-    { command: 'typeid', id: 'native-account-email', text: email },
-    { command: 'typeid', id: 'native-account-password', text: DEMO_PASSWORD },
-    { command: 'return' },
-    { command: 'scrollto', text: 'Sign in' },
-    { command: 'tapexact', text: 'Sign in' },
-    { command: 'expectexact', text: 'Sign out', seconds: 45 },
+    ...signInOnIos(email),
     ...guestOrders(false),
     { command: 'shot', name: 'account-linked-receipt' },
     { command: 'tab', text: 'Account' },

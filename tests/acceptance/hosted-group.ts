@@ -1,7 +1,7 @@
 import type { GroupBill, GroupSplitSummary } from '../../app/Actions/Order/group-split'
 import { strict as assert } from 'node:assert'
 import { launch, waitFor } from '@stacksjs/testing/browser'
-import { slug } from './android-checkout'
+import { slug } from './support/demo-kitchen'
 import { createGroupOrderVisitor } from './group-order-fixture'
 import { fillCard } from './stripe-elements'
 

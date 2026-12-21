@@ -26,12 +26,11 @@ async function cancelAndVerify(database: Database, groupId: number) {
   assert((await advanceOrder(orderId, 'CANCELLED')).ok)
   const cancellation = await findCancellation('order_id', orderId)
   assert(cancellation)
-  for (let attempt = 0; attempt < 6; attempt++) {
-    await reconcileOrderCancellation(cancellation.id, attempt)
-    if ((await findCancellation('order_id', orderId))?.payment_state !== 'pending')
-      break
-    await Bun.sleep(2000)
-  }
+  let attempt = 0
+  await waitFor(async () => {
+    await reconcileOrderCancellation(cancellation.id, attempt++)
+    return (await findCancellation('order_id', orderId))?.payment_state !== 'pending'
+  }, 14_000, { intervalMs: 2000, label: 'the cancellation refund leaves pending' })
   const shares = database.query<{ stripe_payment_intent_id: string, amount_cents: number }, [number]>('SELECT stripe_payment_intent_id, amount_cents FROM group_order_shares WHERE group_order_id = ?').all(groupId)
   assert.equal(shares.length, 2)
   const { stripe } = await import('@stacksjs/payments')

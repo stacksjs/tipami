@@ -1,7 +1,7 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { communityBuyer, communityMerchant, communityPlace, merchantReply, prepareCommunityFixture } from './community-fixture'
-import { openIosDestination } from './ios-navigation'
+import { openIosDestination } from './support/ios-navigation'
+import { signInOnIos } from './support/sign-in'
 
 function tapAfterScrolling(id: string): SimulatorStep[] {
   return [{ command: 'scrollto', text: id }, { command: 'tapid', text: id }]
@@ -20,16 +20,7 @@ export async function prepareIosCommunity(origin: string) {
     { command: 'scrollto', text: fixture.threadText },
   ]
   function signIn(email: string): SimulatorStep[] {
-    return [
-      { command: 'tab', text: 'Account' },
-      { command: 'scrollto', text: 'native-account-email' },
-      { command: 'typeid', id: 'native-account-email', text: email },
-      { command: 'typeid', id: 'native-account-password', text: DEMO_PASSWORD },
-      { command: 'return' },
-      { command: 'scrollto', text: 'Sign in' },
-      { command: 'tapexact', text: 'Sign in' },
-      { command: 'expectexact', text: 'Sign out', seconds: 45 },
-    ]
+    return [{ command: 'tab', text: 'Account' }, ...signInOnIos(email)]
   }
   const signOut: SimulatorStep[] = [
     { command: 'back' },

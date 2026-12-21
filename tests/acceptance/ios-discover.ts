@@ -9,7 +9,8 @@ import mobile from '../../config/mobile'
 import { NATIVE_REGIONS } from '../../resources/functions/native-api'
 import { COURIER_STOP_TRACE_HEADER } from '../../resources/lib/native-courier-stop'
 import { GROUP_RESUME_TRACE_HEADER } from '../../resources/lib/native-group-resume'
-import { acceptanceLocales, slug as localizationPlace } from './android-checkout'
+import { acceptanceLocales } from './support/locales'
+import { slug as localizationPlace } from './support/demo-kitchen'
 import { communityPlace } from './community-fixture'
 import { prepareBuyerSessionJourney } from './ios-buyer-session'
 import { prepareIosCommunity } from './ios-community'
@@ -24,7 +25,7 @@ import {
   iosLifecycleLogPredicate,
   parseLaunchDiagnostic,
 } from './ios-launch-diagnostics'
-import { openIosDestination } from './ios-navigation'
+import { openIosDestination } from './support/ios-navigation'
 import { prepareIosLocalization } from './ios-localization'
 import { prepareIosOfflineCatalog } from './ios-offline-catalog'
 import type { ShareSheetProcessDiagnostic } from './ios-share-sheet-diagnostics'

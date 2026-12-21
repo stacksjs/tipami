@@ -2,8 +2,9 @@ import type { Cdp } from '@stacksjs/testing/browser'
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
 import jsQR from 'jsqr'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
-import { verifyGroupPickup } from './storefront-group-order'
+import { verifyGroupPickup } from './support/storefront-group-order'
+import { holdsFor } from './support/wait'
+import { signInOnWeb } from './support/sign-in'
 
 const origin = new URL(Bun.argv[2] ?? 'http://127.0.0.1:47247').origin
 assert.equal(new URL(origin).hostname, '127.0.0.1', 'The pickup journey mutates only a disposable local demo')
@@ -15,27 +16,25 @@ const merchant = await launch(options)
 
 try {
   const kitchen = merchant.cdp
-  await kitchen.send('Page.navigate', { url: origin + '/account' })
-  for (const [type, value] of [['email', 'nonna@tipami.test'], ['password', DEMO_PASSWORD]] as const) {
-    await click(kitchen, `main form input[type=${type}]`)
-    await kitchen.send('Input.insertText', { text: value })
-  }
-  await click(kitchen, 'main form button[type=submit]')
-  await waitFor(() => kitchen.evaluate('Boolean(localStorage.getItem("tipami.auth"))'), 15_000, { label: 'the seeded merchant signs in' })
+  await signInOnWeb(kitchen, 'nonna@tipami.test', { origin, label: 'the seeded merchant signs in' })
 
-  // Open the disposable restaurant through its normal settings for today's local time.
-  const weekday = new Intl.DateTimeFormat('en', { timeZone: 'America/Los_Angeles', weekday: 'short' }).format(new Date())
-  const dayOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekday)
-  const hours = await kitchen.evaluate<number>(`(async () => {
+  // Open the disposable restaurant all day, every day, through its normal
+  // settings. Opening only today's weekday raced midnight in Los Angeles: a run
+  // that crossed it found the kitchen closed halfway through.
+  const hours = await kitchen.evaluate<number[]>(`(async () => {
     const token = document.cookie.match(/(?:^|;\\s*)X-CSRF-Token=([^;]+)/)?.[1];
-    const response = await fetch('/api/manage/${slug}/hours', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-csrf-token': token },
-      body: JSON.stringify({ dayOfWeek: ${dayOfWeek}, isClosed: false, opensAt: 0, closesAt: 1440 }),
-    });
-    return response.status;
+    const statuses = [];
+    for (let dayOfWeek = 0; dayOfWeek < 7; dayOfWeek++) {
+      const response = await fetch('/api/manage/${slug}/hours', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': token },
+        body: JSON.stringify({ dayOfWeek, isClosed: false, opensAt: 0, closesAt: 1440 }),
+      });
+      statuses.push(response.status);
+    }
+    return statuses;
   })()`)
-  assert.equal(hours, 200)
+  assert.deepEqual(hours, [200, 200, 200, 200, 200, 200, 200])
 
   const board = () => kitchen.evaluate<{ active: { id: number, status: string, awaitingPayment: boolean, items: { name: string, quantity: number }[] }[], completed: { id: number, status: string }[] }>(`
     fetch('/api/merchant/${slug}/board', {
@@ -113,8 +112,7 @@ try {
     await waitFor(() => cdp.evaluate<boolean>(`document.activeElement === document.querySelector('${checkout('review')} h2')`),
       5_000, { label: 'keyboard focus moves to the review heading' })
     // The previous five-second deadline must never submit an unread review.
-    await Bun.sleep(5500)
-    assert.equal(await cdp.evaluate('window.pickupSubmissions'), 0, 'review waits for explicit confirmation')
+    await holdsFor(async () => await cdp.evaluate('window.pickupSubmissions') === 0, 5500, 'review waits for explicit confirmation')
     await click(cdp, { selector: `${checkout('review')} .checkout-foot button`, text: 'Confirm order' })
     const retry = '[data-checkout-recovery] button'
     await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${retry}')?.getClientRects().length)`), 20_000)

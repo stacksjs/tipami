@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
+import { signInOnWeb } from './support/sign-in'
 
 const site = new URL(Bun.argv[2] ?? 'http://127.0.0.1:47247')
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'This test changes prices only in an isolated local demo')
@@ -11,13 +11,7 @@ const nextRow = `${menu} .space-y-2 > div:nth-child(2)`
 const activity = `document.querySelector('${row} [role=alert]')?.textContent`
 
 try {
-  await cdp.send('Page.navigate', { url: site.origin + '/account' })
-  for (const [type, value] of [['email', 'nonna@tipami.test'], ['password', DEMO_PASSWORD]] as const) {
-    await click(cdp, `main form input[type=${type}]`)
-    await cdp.send('Input.insertText', { text: value })
-  }
-  await click(cdp, 'main form button[type=submit]')
-  await waitFor(() => cdp.evaluate('Boolean(localStorage.getItem("tipami.auth"))'), 15_000)
+  await signInOnWeb(cdp, 'nonna@tipami.test', { origin: site.origin })
 
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {

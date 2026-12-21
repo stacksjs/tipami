@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
+import { signInOnWeb } from './support/sign-in'
 
 const site = new URL(Bun.argv[2] ?? 'http://127.0.0.1:47247')
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'This test creates a list in an isolated local demo')
@@ -11,17 +11,14 @@ const note = `Personal food note ${crypto.randomUUID().slice(0, 8)}`
 
 async function signIn(browser: typeof owner, email: string) {
   const tab = browser.cdp
-  await tab.send('Page.navigate', { url: site.origin + '/account' })
-  for (const [type, value] of [['email', email], ['password', DEMO_PASSWORD]] as const) {
-    await click(tab, `main form input[type=${type}]`)
-    await tab.send('Input.insertText', { text: value })
-  }
-  await tab.evaluate(`document.querySelector('main form').addEventListener('submit', () => {
-    document.cookie = 'X-CSRF-Token=; Path=/; Max-Age=0';
-    performance.clearResourceTimings();
-  }, { capture: true, once: true })`)
-  await click(tab, 'main form button[type=submit]')
-  await waitFor(() => tab.evaluate('Boolean(localStorage.getItem("tipami.auth"))'), 15_000, { label: 'signed-in account' })
+  await signInOnWeb(tab, email, {
+    origin: site.origin,
+    label: 'signed-in account',
+    beforeSubmit: () => tab.evaluate(`document.querySelector('main form').addEventListener('submit', () => {
+      document.cookie = 'X-CSRF-Token=; Path=/; Max-Age=0';
+      performance.clearResourceTimings();
+    }, { capture: true, once: true })`),
+  })
   const writes = await tab.evaluate<{ path: string, status: number }[]>(`performance.getEntriesByType('resource')
     .map(entry => ({ path: new URL(entry.name).pathname, status: entry.responseStatus }))
     .filter(entry => ['/api/csrf', '/login'].includes(entry.path))`)

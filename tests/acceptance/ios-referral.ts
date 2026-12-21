@@ -1,9 +1,9 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
-import { openIosDestination } from './ios-navigation'
+import { openIosDestination } from './support/ios-navigation'
 import { inviterEmail, paidPickup } from './ios-paid-pickup'
+import { signInOnIos } from './support/sign-in'
 
 const email = 'customer@tipami.test'
 
@@ -19,13 +19,7 @@ export async function prepareIosReferral(databasePath: string, origin: string) {
   const steps: SimulatorStep[] = [
     ...openIosDestination('Account', true),
     { command: 'expectid', text: 'native-account-scroll', seconds: 45 },
-    { command: 'scrollto', text: 'native-account-email' },
-    { command: 'typeid', id: 'native-account-email', text: email },
-    { command: 'typeid', id: 'native-account-password', text: DEMO_PASSWORD },
-    { command: 'return' },
-    { command: 'scrollto', text: 'Sign in' },
-    { command: 'tapexact', text: 'Sign in' },
-    { command: 'expectexact', text: 'Sign out', seconds: 45 },
+    ...signInOnIos(email),
     ...openIosDestination('Orders', false),
     { command: 'scrollto', text: 'native-referrals-toggle' },
     { command: 'tapexact', text: 'Referral rewards' },

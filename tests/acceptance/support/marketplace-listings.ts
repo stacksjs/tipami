@@ -1,8 +1,9 @@
 import type { Cdp } from '@stacksjs/testing/browser'
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
-import { DEMO_OPERATOR_EMAIL, DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
-import { dashboardOrigin } from '../../config/dashboard'
+import { DEMO_OPERATOR_EMAIL } from '../../../app/Actions/Account/surfaces'
+import { dashboardOrigin } from '../../../config/dashboard'
+import { signInOnWeb } from './sign-in'
 
 const listings = 'section[aria-labelledby=listing-management]'
 
@@ -166,11 +167,7 @@ if (import.meta.main) {
     })
     await cdp.send('Page.navigate', { url: `${origin}/login` })
     await waitFor(() => cdp.evaluate('Boolean(document.querySelector("form input[type=email]"))'), 15_000, { label: 'Marketplace Listings sign-in form' })
-    for (const [type, value] of [['email', DEMO_OPERATOR_EMAIL], ['password', DEMO_PASSWORD]] as const) {
-      await click(cdp, { selector: `form input[type=${type}]` })
-      await cdp.send('Input.insertText', { text: value })
-    }
-    await click(cdp, { selector: 'form button[type=submit]:not([disabled])' })
+    await signInOnWeb(cdp, DEMO_OPERATOR_EMAIL, { form: 'form', signedIn: async () => true })
     await waitFor(() => {
       assert(!loginStatus || loginStatus < 400, `Marketplace Listings sign-in returned HTTP ${loginStatus}`)
       return cdp.evaluate('location.pathname !== "/login"')

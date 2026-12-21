@@ -1,6 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
-import { createNativeApi } from '../../resources/functions/native-api'
+import { signInThroughNativeApi } from './support/sign-in'
 
 export const communityPlace = 'nonna-pia'
 export const communityBuyer = 'customer@tipami.test'
@@ -12,13 +11,7 @@ export async function prepareCommunityFixture(origin: string) {
   assert(['127.0.0.1', 'localhost'].includes(local.hostname), 'Community acceptance requires a disposable local storefront')
   const questionPath = `/api/businesses/${communityPlace}/questions`
   const visitor = crypto.randomUUID().replaceAll('-', '')
-  const storage = new Map([['tipami.visitor', visitor]])
-  const author = createNativeApi({
-    secureStorage: { get: key => storage.get(key), set: (key, value) => { storage.set(key, value) } },
-  }, origin)
-  const login = await author.send('/login', 'POST', { email: communityBuyer, password: DEMO_PASSWORD })
-  assert(login.ok && login.body?.access_token)
-  await author.saveToken(login.body.access_token)
+  const author = await signInThroughNativeApi(origin, communityBuyer, { visitor })
   const tag = crypto.randomUUID().slice(0, 8)
   const olderText = `Is the side room open on weekday afternoons? ${tag}`
   const threadText = `Can I bring six people for an early dinner? ${tag}`

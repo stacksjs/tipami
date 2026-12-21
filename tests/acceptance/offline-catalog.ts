@@ -1,4 +1,4 @@
-import type { AcceptanceLocale } from './android-checkout'
+import type { AcceptanceLocale } from './support/locales'
 import { strict as assert } from 'node:assert'
 import { waitFor } from '@stacksjs/testing/browser'
 import { NATIVE_REGIONS } from '../../resources/functions/native-api'

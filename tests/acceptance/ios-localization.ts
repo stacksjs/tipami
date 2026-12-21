@@ -1,12 +1,13 @@
 import type { Database } from 'bun:sqlite'
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
-import type { AcceptanceLocale } from './android-checkout'
+import type { AcceptanceLocale } from './support/locales'
 import { strict as assert } from 'node:assert'
 import { nativeLanguageOptions } from '../../resources/functions/native-language'
 import { nativeMoney } from '../../resources/functions/native-api'
 import { orderDayLabel, orderSlotLabel } from '../../app/Shared/order-time'
-import { acceptanceCopy, acceptanceLocales, buyerSchedule, dish, restaurant, slug } from './android-checkout'
-import { openIosDestination } from './ios-navigation'
+import { acceptanceCopy, acceptanceLocales } from './support/locales'
+import { buyerSchedule, dish, restaurant, slug } from './support/demo-kitchen'
+import { openIosDestination } from './support/ios-navigation'
 
 export async function prepareIosLocalization(database: Database, origin: string, languages: readonly AcceptanceLocale[] = acceptanceLocales) {
   const schedule = await buyerSchedule(origin)

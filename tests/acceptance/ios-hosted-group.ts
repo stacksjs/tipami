@@ -1,5 +1,5 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
-import { slug } from './android-checkout'
+import { slug } from './support/demo-kitchen'
 import { guestTotal } from './group-order-fixture'
 import { createHostedGroup } from './hosted-group'
 

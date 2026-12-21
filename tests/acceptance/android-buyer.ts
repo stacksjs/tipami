@@ -6,13 +6,15 @@ import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { waitFor } from '@stacksjs/testing/browser'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { nativeMoney } from '../../resources/functions/native-api'
-import { buyerSchedule, city, confirmation, dish, recoveredBuyerOrder, restaurant, reviewBuyerCheckout, slug, street } from './android-checkout'
+import { buyerSchedule, city, confirmation, dish, recoveredBuyerOrder, restaurant, slug, street } from './support/demo-kitchen'
+import { reviewBuyerCheckout } from './support/android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
 import { androidExitReasons } from './android-exit-reasons'
 import { forwardTrackingStream } from './android-tracking-stream'
 import { prepareTrackingJourney } from './native-tracking'
+import { holdsFor } from './support/wait'
+import { signInOnAndroid } from './support/sign-in'
 
 const [apk, databasePath, artifactsDirectory] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
@@ -266,9 +268,8 @@ async function verifyBuyerJourney() {
   await device.press('native-place-order', 'down')
   await device.visible('native-place-confirm', 'down')
   await device.adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
-  await Bun.sleep(5_500)
+  await holdsFor(() => submissions.length === 0, 5_500, 'The inactive checkout never sends a placement request')
   assert.deepEqual(ownOrders(), [], 'Leaving the app on the last look places no pickup')
-  assert.equal(submissions.length, 0, 'The inactive checkout never sends a placement request')
   await device.adb('shell', 'am', 'start', '-W', '-n', `${packageName}/.MainActivity`)
   await device.visible('native-checkout-scroll')
   await device.visible('native-place-order', 'down')
@@ -353,10 +354,7 @@ async function verifyBuyerJourney() {
   await device.visible('native-orders-scroll')
 
   await device.press('Account')
-  await device.enterText('native-account-email', demoBuyerEmail)
-  await device.enterText('native-account-password', DEMO_PASSWORD, false)
-  await device.press('Sign in')
-  await device.visible('Sign out', 'up')
+  await signInOnAndroid(device, demoBuyerEmail)
   await device.press('Orders')
   await device.visible('native-orders-scroll')
   await device.visible(amount(delivery.total_amount))

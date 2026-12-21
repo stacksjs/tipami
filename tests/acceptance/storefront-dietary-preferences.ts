@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
+import { signInOnWeb } from './support/sign-in'
 
 const site = new URL(Bun.argv[2] ?? 'http://127.0.0.1:47247')
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(site.hostname), 'This test changes preferences only in an isolated demo')
@@ -11,13 +11,8 @@ const pressed = (text: string, panel = section) => cdp.evaluate(`Array.from(docu
   .find(button => button.textContent.trim() === ${JSON.stringify(text)})?.getAttribute('aria-pressed') === 'true'`)
 
 async function signIn(email: string) {
-  for (const [type, value] of [['email', email], ['password', DEMO_PASSWORD]] as const) {
-    await click(cdp, `main form input[type=${type}]`)
-    await cdp.send('Input.insertText', { text: value })
-  }
-  await click(cdp, 'main form button[type=submit]')
   try {
-    await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('${section}'))`), 15_000, { label: 'the signed-in buyer sees Account' })
+    await signInOnWeb(cdp, email, { signedIn: () => cdp.evaluate(`Boolean(document.querySelector('${section}'))`), label: 'the signed-in buyer sees Account' })
   }
   catch (error) {
     const signInState = await cdp.evaluate(`({

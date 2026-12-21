@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
+import { holdsFor } from './support/wait'
 
 const origin = new URL(Bun.argv[2] ?? 'https://tipami.org').origin
 const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000 })
@@ -97,15 +98,13 @@ try {
 
   await cdp.send('Page.navigate', { url: `${origin}/track?code=support-fixture` })
   await waitFor(() => cdp.evaluate('location.search === "?code=support-fixture" && window.issueReads?.length >= 1'), 20_000, { label: 'tracking fetches support for the order owner' })
-  await Bun.sleep(1000)
-  assert.equal((await readTimes()).length, 1, 'Loading the first issue does not immediately trigger another request')
+  await holdsFor(async () => (await readTimes()).length === 1, 1000, 'Loading the first issue does not immediately trigger another request')
 
   await waitFor(async () => (await readTimes()).length >= 2, 20_000, { label: 'tracking refreshes the pending refund' })
   const [first, second] = await readTimes()
   assert.ok(second - first >= 15_000, 'Pending refunds are polled at intervals of at least 15 seconds')
 
-  await Bun.sleep(16_000)
-  assert.equal((await readTimes()).length, 2, 'A terminal issue stops polling')
+  await holdsFor(async () => (await readTimes()).length === 2, 16_000, 'A terminal issue stops polling')
   console.log('Tracking waits for the pending refund poll and stops after the terminal response.')
 }
 finally {

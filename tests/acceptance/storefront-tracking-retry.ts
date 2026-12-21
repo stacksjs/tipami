@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
 import { storefrontStylesheet } from './storefront-stylesheet'
+import { holdsFor } from './support/wait'
 
 const origin = new URL(Bun.argv[2] ?? 'https://tipami.org').origin
 const width = 320
@@ -123,8 +124,8 @@ try {
   await cdp.send('Page.navigate', { url: `${origin}/track?code=tracking-visible-fixture` })
   await waitFor(() => cdp.evaluate('window.trackingFixture?.reads === 1 && window.trackingFixture.streamOpened === 1'), 12_000, { label: 'the active order opens its tracking stream' })
   await cdp.evaluate(`window.trackingFixture.setVisibility('hidden')`)
-  await Bun.sleep(1_050)
-  assert.deepEqual(await cdp.evaluate('[window.trackingFixture.reads, window.trackingFixture.streamClosed]'), [1, 1], 'A hidden receipt stops polling and closes its stream')
+  await waitFor(() => cdp.evaluate('window.trackingFixture.streamClosed === 1'), 4_000, { label: 'a hidden receipt closes its stream' })
+  await holdsFor(() => cdp.evaluate('window.trackingFixture.reads === 1'), 1_050, 'A hidden receipt stops polling')
   await cdp.evaluate(`window.trackingFixture.status = 'SHIPPED'; window.trackingFixture.setVisibility('visible')`)
   await waitFor(async () => await headline() === 'Ready for pickup', 4_000, { label: 'returning to the receipt immediately refreshes the pickup status' })
   assert.equal(await cdp.evaluate('window.trackingFixture.streamOpened'), 2, 'The visible receipt reopens its stream')
@@ -133,8 +134,7 @@ try {
   const completedReads = await cdp.evaluate<number>('window.trackingFixture.reads')
   await cdp.evaluate(`window.trackingFixture.setVisibility('hidden')`)
   await cdp.evaluate(`window.trackingFixture.setVisibility('visible')`)
-  await Bun.sleep(1_050)
-  assert.equal(await cdp.evaluate('window.trackingFixture.reads'), completedReads, 'A completed order does not restart polling on return')
+  await holdsFor(async () => await cdp.evaluate('window.trackingFixture.reads') === completedReads, 1_050, 'A completed order does not restart polling on return')
 
   await cdp.send('Page.navigate', { url: `${origin}/track?code=tracking-refund-fixture` })
   const refundStatus = (text: string) => cdp.evaluate(`Array.from(document.querySelectorAll('main p[role=status]')).some(node => node.textContent.includes(${JSON.stringify(text)}))`)
@@ -144,13 +144,11 @@ try {
   await waitFor(() => refundStatus('reviewing your payment'), 3_000, { label: 'the active refund refreshes to payment review' })
   const reviewReads = await cdp.evaluate<number>('window.trackingFixture.reads')
   await cdp.evaluate(`window.trackingFixture.refund = 'refunded'`)
-  await Bun.sleep(1_050)
-  assert.equal(await cdp.evaluate('window.trackingFixture.reads'), reviewReads, 'Payment review uses the slower settlement cadence')
+  await holdsFor(async () => await cdp.evaluate('window.trackingFixture.reads') === reviewReads, 1_050, 'Payment review uses the slower settlement cadence')
   await waitFor(() => refundStatus('Refund complete'), 3_000, { label: 'a later refund confirmation reaches the receipt' })
   const refundedReads = await cdp.evaluate<number>('window.trackingFixture.reads')
   await cdp.evaluate(`window.trackingFixture.refund = 'review'; window.trackingFixture.setVisibility('hidden')`)
-  await Bun.sleep(1_750)
-  assert.equal(await cdp.evaluate('window.trackingFixture.reads'), refundedReads, 'A hidden receipt also pauses confirmed refund monitoring')
+  await holdsFor(async () => await cdp.evaluate('window.trackingFixture.reads') === refundedReads, 1_750, 'A hidden receipt also pauses confirmed refund monitoring')
   await cdp.evaluate(`window.trackingFixture.setVisibility('visible')`)
   await waitFor(() => refundStatus('reviewing your payment'), 3_000, { label: 'returning detects that a confirmed refund was put back in review' })
   console.log('Tracking recovers from an outage in all three locales and resumes a visible receipt without polling in the background.')

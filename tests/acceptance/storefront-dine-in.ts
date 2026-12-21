@@ -1,7 +1,7 @@
 import type { TableSession } from '../../app/Actions/Dine/tables'
 import { strict as assert } from 'node:assert'
 import { click, launch, waitFor } from '@stacksjs/testing/browser'
-import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
+import { signInOnWeb } from './support/sign-in'
 
 const origin = new URL(Bun.argv[2] ?? 'http://127.0.0.1:47247').origin
 assert.equal(new URL(origin).hostname, '127.0.0.1', 'The table journey mutates only a disposable local demo')
@@ -12,13 +12,7 @@ const merchant = await launch(options)
 
 try {
   const kitchen = merchant.cdp
-  await kitchen.send('Page.navigate', { url: origin + '/account' })
-  for (const [type, value] of [['email', 'tworooms@tipami.test'], ['password', DEMO_PASSWORD]] as const) {
-    await click(kitchen, `main form input[type=${type}]`)
-    await kitchen.send('Input.insertText', { text: value })
-  }
-  await click(kitchen, 'main form button[type=submit]')
-  await waitFor(() => kitchen.evaluate('Boolean(localStorage.getItem("tipami.auth"))'), 15_000, { label: 'the seeded restaurant owner signs in' })
+  await signInOnWeb(kitchen, 'tworooms@tipami.test', { origin, label: 'the seeded restaurant owner signs in' })
   await kitchen.send('Page.navigate', { url: origin + '/codes/' + slug })
   const printedUrl = await waitFor(() => kitchen.evaluate<string | undefined>(`(() => {
     const card = document.querySelector('main .code-card');
