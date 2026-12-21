@@ -16,7 +16,10 @@
  * bar (`craft.navigation.setOptions({ tabBarHidden })`), so nothing else sits
  * under the footer.
  *
- * Props: `open` (shown when true; default true), `layout` ('scroll' | 'fixed'),
+ * Set `:show` on NativeSheet itself so the flex wrapper leaves the layout
+ * when closed. Hiding just its scrolling child still reserves screen space.
+ *
+ * Props: `layout` ('scroll' | 'fixed'),
  * `testID`, `className`, `scrollTarget` (scroll only), `keyboard` ('drag' to
  * dismiss the keyboard while scrolling).
  */
@@ -27,12 +30,11 @@ export const keyboard = $props.keyboard === 'drag' ? 'on-drag' : ''
 </script>
 
 <script client lang="ts">
-const visible = useReactiveProp('open', true)
 const target = useReactiveProp<unknown>('scrollTarget', null)
 </script>
 
 @if (layout === 'fixed')
-  <header data-native="SafeAreaView" :show="visible()" :edges="['top']" class="flex-1 {{ className }}" @if(testID)testID="{{ testID }}"@endif><slot /></header>
+  <header data-native="SafeAreaView" :edges="['top']" class="flex-1 {{ className }}" @if(testID)testID="{{ testID }}"@endif><slot /></header>
 @else
-  <div data-native="ScrollView" :show="visible()" class="flex-1 pb-8 {{ className }}" :scrollTarget="target()" @if(keyboard)keyboardDismissMode="{{ keyboard }}"@endif @if(testID)testID="{{ testID }}"@endif><slot /></div>
+  <div data-native="ScrollView" class="flex-1 pb-8 {{ className }}" :scrollTarget="target()" @if(keyboard)keyboardDismissMode="{{ keyboard }}"@endif @if(testID)testID="{{ testID }}"@endif><slot /></div>
 @endif

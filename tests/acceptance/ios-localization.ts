@@ -15,7 +15,9 @@ export async function prepareIosLocalization(database: Database, origin: string,
   const orders: Array<{ locale: string, id: number, code: string, totalCents: number, scheduledFor: string }> = []
   let placementRequests = 0
   let guestSession: 'available' | 'offline' | 'refused' = 'available'
-  let dutchRecoveryReads = 0
+  let unsentReads = 0
+  const reopened = new Set<number>()
+  let resuming: number | undefined
   let interruptedOrder: number | undefined
   let recoveredOrder: number | undefined
   const tracked = new Set<number>()
@@ -111,6 +113,18 @@ export async function prepareIosLocalization(database: Database, origin: string,
     steps.push(
       ...confirm,
       { command: 'expectexact', text: copy.t('status.pending'), seconds: 40 },
+      { command: 'terminate' },
+      { command: 'launch' },
+      { command: 'expectid', text: 'native-home-scroll', seconds: 60 },
+      { command: 'tapid', text: 'craft-tab-accessory' },
+      { command: 'expectid', text: 'native-carts-scroll', seconds: 30 },
+      { command: 'expectexact', text: copy.t('checkout.order_placed'), seconds: 30 },
+      { command: 'absentid', text: 'native-cart-remove-' + slug },
+      { command: 'labelid', id: 'native-cart-view-' + slug, text: copy.t('native.orders.receipt') },
+      { command: 'shot', name: 'receipt-return-' + language },
+      { command: 'exec', name: 'reopen-placed-receipt' },
+      { command: 'tapid', text: 'native-cart-view-' + slug },
+      { command: 'expectexact', text: copy.t('status.pending'), seconds: 40 },
       { command: 'scrollto', text: 'native-checkout-track-order' },
       { command: 'labelid', id: 'native-checkout-track-order', text: copy.t('tracking.track_order') },
       { command: 'tapid', text: 'native-checkout-track-order' },
@@ -148,6 +162,11 @@ export async function prepareIosLocalization(database: Database, origin: string,
 
   return {
     steps,
+    reopenReceipt() {
+      const order = orders.at(-1)
+      assert(order && !resuming && !reopened.has(order.id), 'Reopen only the latest confirmed order')
+      resuming = order.id
+    },
     interruptGuestSession() {
       assert.equal(guestSession, 'available')
       guestSession = 'offline'
@@ -159,8 +178,12 @@ export async function prepareIosLocalization(database: Database, origin: string,
       return true
     },
     async observe(path: string, method: string, headers: Headers, response: Response) {
-      if (path.startsWith('/api/checkout/attempts/') && headers.get('accept-language') === 'nl')
-        dutchRecoveryReads++
+      const lookup = method === 'GET' && path.startsWith('/api/checkout/attempts/')
+      const language = headers.get('accept-language')
+      if (lookup && language === 'nl' && !orders.some(order => order.locale === language)) {
+        unsentReads++
+        assert.fail('An unsent order must not trigger receipt recovery')
+      }
       const placing = method === 'POST' && path === '/api/orders'
       if (placing)
         placementRequests++
@@ -180,9 +203,16 @@ export async function prepareIosLocalization(database: Database, origin: string,
           return new Response(null, { status: 502 })
         }
       }
-      if (method === 'GET' && path.startsWith('/api/checkout/attempts/') && headers.get('accept-language') === 'de') {
+      if (lookup) {
         const { data } = await response.clone().json()
-        recoveredOrder = data.receipt?.orderId
+        if (resuming) {
+          const order = orders.find(entry => entry.id === resuming)
+          assert(order && language === order.locale && data.receipt?.orderId === order.id && data.receipt.trackingToken === order.code, 'Carts reopened the original receipt in the selected language')
+          reopened.add(order.id)
+          resuming = undefined
+        }
+        else if (language === 'de')
+          recoveredOrder = data.receipt?.orderId
       }
       if (method === 'GET' && path.startsWith('/api/orders/track/')) {
         const order = orders.find(order => path === '/api/orders/track/' + order.code)
@@ -207,7 +237,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
       assert.deepEqual(orders.map(order => order.locale), [...languages], 'Place one installed pickup in each selected language')
       if (languages.includes('nl')) {
         assert.equal(guestSession, 'refused', 'The relay refused the guest session before order placement')
-        assert.equal(dutchRecoveryReads, 0, 'An unsent order must not trigger receipt recovery')
+        assert.equal(unsentReads, 0, 'An unsent order must not trigger receipt recovery')
       }
       if (languages.includes('de')) {
         assert(interruptedOrder, 'The relay lost the successful German placement response')
@@ -217,6 +247,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
         const stored = database.query<{ currency: string, total_amount: number, scheduled_for: string }, [number]>(
           'SELECT currency, total_amount, scheduled_for FROM orders WHERE id = ?',
         ).get(order.id)
+        assert(reopened.has(order.id), 'Carts opened the placed receipt after restarting the app')
         assert(stored && tracked.has(order.id), 'The app tracked the same receipt it placed')
         assert(inHistory.has(order.id), 'Order history returned the same scheduled receipt in the selected language')
         assert.equal(stored.currency, 'eur')
@@ -226,6 +257,7 @@ export async function prepareIosLocalization(database: Database, origin: string,
       }
       return orders.map(({ locale, id, totalCents, scheduledFor }) => ({
         locale, orderId: id, currency: 'eur', timeZone: schedule.timeZone, scheduledFor, total: nativeMoney(totalCents, '€', locale),
+        reopenedFromCarts: reopened.has(id),
         recoveredAfterInterruptedReply: recoveredOrder === id,
       }))
     },

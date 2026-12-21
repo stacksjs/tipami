@@ -187,8 +187,8 @@ onMount(() => {
   <NativeDesktopChrome active="carts" @refresh="load()" />
   <ScrollView class="flex-1 pb-8" :refreshing="refreshing" @refresh="pullRefresh()" testID="native-carts-scroll">
     <View :class="ui.desktopNarrow">
-      <View class="flex-row items-center justify-between mt-4 mx-4">
-        <Text :text="copy.t('carts_screen.title')" :class="ui.heading" />
+      <View class="flex-row items-center mx-4" :class="craft.platform === 'ios' ? 'justify-end' : 'justify-between mt-4'">
+        <Text :if="craft.platform !== 'ios'" :text="copy.t('carts_screen.title')" :class="ui.heading" />
         <Pressable :class="ui.pill" testID="native-carts-orders-btn" @click="craft.navigation.open('/orders')">
           <Text :class="ui.pillText" :text="copy.t('nav.orders')" />
         </Pressable>

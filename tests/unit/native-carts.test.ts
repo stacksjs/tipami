@@ -172,6 +172,9 @@ test('Carts reopens a placed order after interruption until its tracking loads',
   expect(await readNativeCartIndex(host.secureStorage, origin, buyer)).toMatchObject([{ slug: 'a-shop', itemCount: 0 }])
   const screen = await openCart(saved)
   try {
+    expect(screen.bars.some(options => options.title === 'Carts')).toBe(true)
+    expect(screen.texts()).not.toContain('Carts')
+    expect(screen.byTestID('native-carts-orders-btn')).toBeDefined()
     expect(screen.texts()).toContain('Order placed')
     expect(screen.texts()).not.toContain('Order not yet confirmed')
     expect(screen.byTestID('native-cart-remove-a-shop')).toBeFalsy()

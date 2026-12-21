@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
-import { mountNativeScreen } from '../support/native-screen'
+import { isNativeVisible, mountNativeScreen } from '../support/native-screen'
 import { createNativeApi } from '../../resources/functions/native-api'
 import { nativeCheckout } from '../../resources/lib/native-checkout'
 
@@ -147,7 +147,7 @@ test('long end-of-day delivery schedule keeps bottom clearance above the footer,
   const button = (label: string) => screen.ofType('Pressable').find(node => node.children.some(
     child => typeof child !== 'string' && child.type === 'Text' && child.children.includes(label),
   ))
-  const shown = (id: string) => Boolean(screen.byTestID(id) && screen.byTestID(id)!.style.display !== 'none')
+  const shown = (id: string) => isNativeVisible(screen, id)
 
   try {
     await screen.waitFor(

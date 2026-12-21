@@ -3191,7 +3191,7 @@ onMount(() => {
     </View>
   </ScrollView>
 
-  <NativeSheet :open="addonsOpen() && !dish()" testID="native-place-addons">
+  <NativeSheet :show="addonsOpen() && !dish()" testID="native-place-addons">
     <View class="gap-1 pt-4 px-4">
       <Pressable class="self-start py-2" :accessibilityLabel="copy.t('checkout.back')" testID="native-addons-back" @click="addonsOpen.set(false)">
         <Icon symbol="chevron.left" class="text-[20px] text-fg" />
@@ -3218,7 +3218,7 @@ onMount(() => {
     </View>
   </NativeSheet>
 
-  <NativeSheet :open="Boolean(dish())" testID="native-dish-sheet">
+  <NativeSheet :show="Boolean(dish())" testID="native-dish-sheet">
     <View :class="ui.card" class="gap-3.5 mt-4 border border-line">
       <View class="flex-row items-center justify-between">
         <Pressable class="items-center justify-center h-9 w-9 bg-surface-raised rounded-full" :accessibilityLabel="copy.t('common.cancel')" @click="dish.set(null)">
@@ -3404,7 +3404,7 @@ onMount(() => {
     />
   </NativeSheetFooter>
 
-  <NativeSheet :open="Boolean(joiningPlan())" testID="native-share-join-sheet">
+  <NativeSheet :show="Boolean(joiningPlan())" testID="native-share-join-sheet">
     <View :class="ui.card" class="gap-3 mt-5 border border-line">
       <Text :text="joiningPlan()?.name || ''" :class="ui.titleStrong" />
       <Text :text="joiningPlan() ? nativeMoney(joiningPlan().priceCents, currency(), copy.locale) + ' · ' + copy.t('shares.cadence_' + joiningPlan().cadence) : ''" :class="ui.caption" />
@@ -3427,7 +3427,7 @@ onMount(() => {
     </View>
   </NativeSheet>
 
-  <NativeSheet :open="Boolean(groupSheet())" keyboard="drag" testID="native-group-sheet">
+  <NativeSheet :show="Boolean(groupSheet())" keyboard="drag" testID="native-group-sheet">
     <View :class="ui.card" class="gap-3 mt-5 border border-line">
       <Text :text="groupSheet() === 'join' ? copy.t('group_order.join_title') : copy.t('group_order.start_title')" :class="ui.titleStrong" />
       <Text :show="groupSheet() === 'join' && group()" :text="copy.t('group_order.banner_guest', { name: group()?.hostName || '' })" :class="ui.body" />

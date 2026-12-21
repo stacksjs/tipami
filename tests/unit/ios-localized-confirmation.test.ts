@@ -34,3 +34,30 @@ test('localized pickups confirm each submission, including the Dutch retry, and 
     server.stop(true)
   }
 })
+
+test('iOS distinguishes unsent Dutch checkout from receipt reads after confirmation and relaunch', async () => {
+  const slot = new Date(Date.now() + 3 * 86400000).toISOString()
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () => Response.json({ data: { days: [{ date: slot.slice(0, 10), slots: [slot] }], timeZone: 'Europe/Amsterdam' } }),
+  })
+  const database = new Database(':memory:')
+  try {
+    const journey = await prepareIosLocalization(database, server.url.origin, ['nl'])
+    const headers = new Headers({ 'accept-language': 'nl' })
+    journey.interruptGuestSession()
+    expect(journey.refuse('/api/csrf', 'GET')).toBe(true)
+    const lookup = () => journey.observe('/api/checkout/attempts/key', 'GET', headers, Response.json({ data: { receipt: { orderId: 12 } } }))
+    await expect(lookup()).rejects.toThrow('unsent order')
+    await journey.observe('/api/orders', 'POST', headers, Response.json({ data: { orderId: 12, trackingToken: 'test', pricing: { totalCents: 900 }, scheduledFor: slot } }, { status: 201 }))
+    await lookup()
+    const commands = journey.steps.map(step => step.command)
+    expect(commands).toContain('terminate')
+    expect(commands.indexOf('launch')).toBeGreaterThan(commands.indexOf('terminate'))
+  }
+  finally {
+    database.close()
+    server.stop(true)
+  }
+})

@@ -413,6 +413,10 @@ const controller = Bun.serve({
       const name = url.searchParams.get('name') ?? ''
       execRequests.push({ name, receivedAt: Date.now() })
       try {
+        if (name === 'reopen-placed-receipt' && localization) {
+          localization.reopenReceipt()
+          return new Response('ok')
+        }
         if (name === 'interrupt-guest-session' && localization) {
           localization.interruptGuestSession()
           return new Response('ok')

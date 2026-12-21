@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { androidIconTable } from '@stacksjs/actions/build/android-icons'
 import { loadMacosDesktop, validateMacosDesktop } from '@stacksjs/desktop-build'
 import { compileNativeBundle } from '@stacksjs/stx/native'
-import { mountNativeScreen } from '../support/native-screen'
+import { isNativeVisible, mountNativeScreen } from '../support/native-screen'
 import { status } from '@stacksjs/stx/native/testing'
 import desktop from '../../config/desktop'
 import de from '../../locales/de.yml'
@@ -887,12 +887,12 @@ test('native checkout asks for a ZIP code only in the market that verifies it', 
       expect(schedule.props.accessibilityLabel).toContain('Schedule, Earliest:')
       expect(screen.byTestID('native-checkout-time-priority')?.props.accessibilityLabel).toContain('Priority')
       screen.press(schedule)
-      await screen.waitFor(() => screen.byTestID('native-schedule-sheet')?.style.display !== 'none', 'the delivery schedule opens')
+      await screen.waitFor(() => isNativeVisible(screen, 'native-schedule-sheet'), 'the delivery schedule opens')
       screen.press(screen.byTestID(`native-schedule-slot-${slot}`)!)
       await screen.waitFor(() => screen.byTestID('native-schedule-save')?.props.disabled === false, 'the delivery slot is selectable')
       screen.press(screen.byTestID('native-schedule-save')!)
       await screen.waitFor(() => screen.byTestID('native-checkout-time-schedule')?.props.accessibilityState?.selected === true, 'the scheduled delivery is selected')
-      expect(screen.byTestID('native-schedule-sheet')?.style.display).toBe('none')
+      expect(isNativeVisible(screen, 'native-schedule-sheet')).toBe(false)
       expect(screen.texts()).toContain(label)
       expect(screen.byTestID('native-checkout-time-schedule')?.props.accessibilityLabel).not.toContain('Earliest:')
     }
@@ -1537,8 +1537,7 @@ describe('native buyer changes', () => {
       expect(qty()).toBe('1')
       expect(subtotal()).toContain('8,50')
       screen.press(basket()!)
-      const addons = () => screen.byTestID('native-place-addons')
-      await screen.waitFor(() => addons()?.style.display !== 'none', 'the basket offers add-ons before checkout')
+      await screen.waitFor(() => isNativeVisible(screen, 'native-place-addons'), 'the basket offers add-ons before checkout')
       expect(screen.opened).not.toContain(`/checkout/${slug}`)
       expect(screen.texts()).toContain('Vervollständige deine Bestellung')
       expect(screen.byTestID('native-addon-add-2')).toBeDefined()
@@ -1693,7 +1692,7 @@ describe('native buyer changes', () => {
       screen.press(screen.byTestID('native-place-scroll')!, 'onRefresh')
       await screen.waitFor(() => firstLoads === 2 && firstReviewLoads === 2, 'first buyer refresh is pending')
       screen.press(screen.byTestID('native-review-checkout')!)
-      await screen.waitFor(() => screen.byTestID('native-place-addons')?.style.display !== 'none', 'the first buyer sees optional add-ons')
+      await screen.waitFor(() => isNativeVisible(screen, 'native-place-addons'), 'the first buyer sees optional add-ons')
       screen.setSessionToken('second-fixture')
       screen.keepSnapshot(SESSION_SNAPSHOT, { signedIn: true })
       await screen.waitFor(() => secondLoads === 1, 'second buyer refresh is pending')
@@ -1701,7 +1700,7 @@ describe('native buyer changes', () => {
       expect(screen.texts()).not.toContain('1 × first-fixture')
       expect(visibleButton(screen, 'Save')?.props.disabled).toBe(true)
       await screen.waitFor(() => screen.texts().includes('1 × second-fixture')
-        && screen.byTestID('native-place-addons')?.style.display === 'none', 'the second buyer gets their basket before favorites arrive')
+        && !isNativeVisible(screen, 'native-place-addons'), 'the second buyer gets their basket before favorites arrive')
       expect(visibleButton(screen, 'Save')?.props.disabled).toBe(true)
       currentFavorites.resolve({ data: [] })
       await screen.waitFor(() => visibleButton(screen, 'Save')?.props.disabled === false, 'Save enables after the current favorites arrive')
@@ -3041,7 +3040,7 @@ describe('native buyer changes', () => {
         return { data: { subtotalCents: 1000, totalCents: 1100 } }
       },
     })
-    const shown = (id: string) => screen.byTestID(id)?.style.display !== 'none'
+    const shown = (id: string) => isNativeVisible(screen, id)
     try {
       await screen.waitFor(() => Boolean(screen.byTestID('native-checkout-time-schedule')), 'the time cards load')
       const pickup = screen.byTestID('native-checkout-fulfilment-pickup')
@@ -3072,6 +3071,8 @@ describe('native buyer changes', () => {
       const holds = (node: NativeNode, target: NativeNode): boolean => node === target
         || node.children.some(child => typeof child !== 'string' && holds(child, target))
       const besideScroller = (target: NativeNode) => layout?.children.find(child => typeof child !== 'string' && holds(child, target)) as NativeNode | undefined
+      const fullHeight = () => layout!.children.filter(child => typeof child !== 'string' && child.style.display !== 'none' && Number(child.style.flex) > 0)
+      expect(fullHeight().map(child => typeof child !== 'string' && child.id)).toEqual([besideScroller(sheet)!.id])
       expect(besideScroller(sheet)).toBeDefined()
       expect(Number(besideScroller(sheet)!.style.flex)).toBeGreaterThan(0)
       expect(besideScroller(footer)).toBeDefined()
@@ -3112,6 +3113,7 @@ describe('native buyer changes', () => {
       await screen.settle()
       screen.press(screen.byTestID('native-schedule-save')!)
       await screen.waitFor(() => !shown('native-schedule-sheet'), 'saving closes the sheet')
+      expect(fullHeight().map(child => typeof child !== 'string' && child.id)).toEqual([scroller.id])
       expect(latestTabBarOptions()).toEqual({ tabBarHidden: false })
       expect(screen.byTestID('native-checkout-time-schedule')?.props.accessibilityState).toEqual({ selected: true })
       screen.press(screen.byTestID('native-checkout-time-schedule')!)
@@ -5498,10 +5500,7 @@ describe('native group orders', () => {
     return false
   }
 
-  const shown = (screen: ReturnType<typeof mountNativeScreen>, id: string) => {
-    const node = screen.byTestID(id)
-    return Boolean(node && node.style.display !== 'none')
-  }
+  const shown = isNativeVisible
 
   test('the host starts a group beside Delivery and Pickup, shares it, sees the others and checks out with its code', async () => {
     const shares: any[] = []
@@ -5576,8 +5575,14 @@ describe('native group orders', () => {
       expect(inHandoff('native-place-handoff-delivery')).toBe(true)
 
       await screen.settle()
+      const menuScroll = screen.byTestID('native-place-scroll')!
+      const layout = screen.all().find(node => node.children.includes(menuScroll))!
+      const fullHeight = () => layout.children.filter(child => typeof child !== 'string' && child.style.display !== 'none' && Number(child.style.flex) > 0)
+      expect(fullHeight().map(child => typeof child !== 'string' && child.id)).toEqual([menuScroll.id])
       screen.press(screen.byTestID('native-place-group')!)
       await screen.waitFor(() => shown(screen, 'native-group-sheet'), 'the group sheet asks for the host’s name')
+      expect(fullHeight()).toHaveLength(1)
+      expect(menuScroll.style.display).toBe('none')
       expect(screen.texts()).toContain('Start a group order')
       await screen.settle()
       screen.press(screen.byTestID('native-group-submit')!)
@@ -6245,6 +6250,58 @@ describe('native group orders', () => {
     const discoverSource = await Bun.file('resources/native/Discover.stx').text()
     expect(discoverSource).toContain('testID="native-discover-order-online"')
   })
+
+  test('a new pickup replaces the previously tracked receipt when the same checkout screen returns', async () => {
+    const compiled = await compileNativeBundle({
+      screens: { Checkout: join(process.cwd(), 'resources/native/Checkout.stx') },
+      initialScreen: 'Checkout',
+      root: process.cwd(),
+    })
+    const origin = 'https://tipami.test'
+    let stored: Record<string, string> = { 'tipami.visitor': 'mobilecheckoutfixture1' }
+    const secureStorage = {
+      get: (key: string) => stored[key] ?? null,
+      set: (key: string, value: string) => { stored[key] = value },
+    }
+    const api = createNativeApi({ secureStorage }, origin)
+    const buyer = await api.bindSession()
+    const receipt = { orderId: 21, trackingToken: 'previous-pickup', fulfilment: 'pickup', currency: 'eur', pricing: { totalCents: 759 } }
+    const placementKey = 'c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f'
+    stored[`tipami.checkout:${origin}:${buyer.scope}:a-shop`] = JSON.stringify({
+      basket: [], placement: null, attempt: { placementKey, orderId: 21, trackingToken: receipt.trackingToken },
+    })
+    const requests: string[] = []
+    const screen = mountNativeScreen(compiled.code, 'Checkout', {
+      appURL: origin, apiBase: origin, params: { slug: 'a-shop' }, secureStorage: stored,
+      api(path) {
+        requests.push(path)
+        if (path === '/api/checkout/attempts/' + placementKey)
+          return { data: { state: 'succeeded', receipt, failure: null } }
+        if (path.endsWith('/menu'))
+          return { data: { business: { name: 'Soup Shop', offersPickup: true, currency: 'eur', market: 'DE' } } }
+        return { data: [] }
+      },
+    })
+    stored = screen.secureStorage
+    try {
+      await screen.waitFor(() => screen.texts().includes('Track order'), 'the earlier receipt opens')
+      screen.disappear()
+      const checkout = nativeCheckout(api, { secureStorage }, 'a-shop')
+      await checkout.acknowledgeTrackedReceipt(receipt.trackingToken)
+      screen.appear()
+      await screen.settle()
+      expect(screen.texts()).toContain('Track order')
+      screen.disappear()
+      await checkout.saveBasket([{ productId: 3, key: 'soup', name: 'Lentil soup', quantity: 1, unitCents: 950, notes: '', labels: [], modifierIds: [] }])
+      screen.appear()
+      await screen.waitFor(() => isNativeVisible(screen, 'native-checkout-fulfilment-pickup'), 'the fresh pickup replaces the old receipt')
+      expect(screen.texts()).not.toContain('Track order')
+      expect(requests).not.toContain('/api/orders')
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
 
   test('a Dutch pickup receipt can retry tracking after a session error or leaving the receipt', async () => {
     const compiled = await compileNativeBundle({

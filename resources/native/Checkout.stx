@@ -991,9 +991,74 @@ async function track() {
   }
 }
 
+function resetCheckout() {
+  checkout = nativeCheckout(api, craft, slug)
+  paymentRecheckIndex = paymentRecheckDelays.length
+  shop.set(null)
+  basket.set([])
+  times.set(null)
+  scheduleDay.set(null)
+  scheduledFor.set('')
+  scheduling.set(false)
+  receipt.set(null)
+  payment.set(null)
+  paymentPending.set(false)
+  trackingAttempt++
+  openingTracking.set(false)
+  savedAddress.set(null)
+  verification.set(null)
+  addresses.set([])
+  confirmingAddress.set(false)
+  clearPins()
+  addressLine.set('')
+  addressCity.set('')
+  postalCode.set('')
+  tableCode.set(routedTableCode)
+  table.set(null)
+  notes.set('')
+  extras.set({ ...NO_CHECKOUT_EXTRAS })
+  tipPercent.set(0)
+  draftSlot.set('')
+  giftOpen.set(false)
+  promoError.set('')
+  instructions.set('')
+  contactPhone.set('')
+  giftMessage.set('')
+  giftRecipient.set('')
+  promoCode.set('')
+  promos.set([])
+  group.set(null)
+  edit()
+  void load()
+}
+
+// A return from tracking can reveal the old receipt. A new basket opened at
+// the same restaurant can also reuse this screen, but needs a fresh review.
+async function refreshReceiptOnReturn() {
+  const order = receipt()
+  if (!order || busy() || paymentReturnOrder)
+    return
+  const owner = checkout
+  const previousAttempt = trackingAttempt
+  try {
+    const stored = await owner.read()
+    if (!isCurrent(owner) || previousAttempt !== trackingAttempt || receipt() !== order || !craft.navigation.isFocused())
+      return
+    if (stored.attempt?.orderId === order.orderId)
+      return
+    if (stored.basket.length || stored.placement || stored.attempt || stored.group)
+      resetCheckout()
+  }
+  catch {
+    if (isCurrent(owner) && previousAttempt === trackingAttempt && receipt() === order)
+      error.set('native.checkout.load_failed')
+  }
+}
+
 onMount(() => {
   void load()
   const stopAppear = craft.navigation.onAppear(() => {
+    void refreshReceiptOnReturn()
     paymentVisible.set(craft.lifecycle.getState() === 'active')
   })
   const stopDisappear = craft.navigation.onDisappear(() => {
@@ -1007,46 +1072,7 @@ onMount(() => {
     if (state !== 'active')
       closeReview()
   })
-  const stopSession = onNativeSessionChange(craft, () => {
-    checkout = nativeCheckout(api, craft, slug)
-    paymentRecheckIndex = paymentRecheckDelays.length
-    shop.set(null)
-    basket.set([])
-    times.set(null)
-    scheduleDay.set(null)
-    scheduledFor.set('')
-    scheduling.set(false)
-    receipt.set(null)
-    payment.set(null)
-    paymentPending.set(false)
-    trackingAttempt++
-    openingTracking.set(false)
-    savedAddress.set(null)
-    verification.set(null)
-    addresses.set([])
-    confirmingAddress.set(false)
-    clearPins()
-    addressLine.set('')
-    addressCity.set('')
-    postalCode.set('')
-    tableCode.set(routedTableCode)
-    table.set(null)
-    notes.set('')
-    extras.set({ ...NO_CHECKOUT_EXTRAS })
-    tipPercent.set(0)
-    draftSlot.set('')
-    giftOpen.set(false)
-    promoError.set('')
-    instructions.set('')
-    contactPhone.set('')
-    giftMessage.set('')
-    giftRecipient.set('')
-    promoCode.set('')
-    promos.set([])
-    group.set(null)
-    edit()
-    void load()
-  })
+  const stopSession = onNativeSessionChange(craft, resetCheckout)
   return () => {
     active = false
     closeReview()
@@ -1416,7 +1442,7 @@ onMount(() => {
     </View>
     </View>
   </ScrollView>
-  <NativeSheet :open="scheduling()" layout="fixed" className="gap-3 pt-4 px-4" testID="native-schedule-sheet">
+  <NativeSheet :show="scheduling()" layout="fixed" className="gap-3 pt-4 px-4" testID="native-schedule-sheet">
     <Text :text="copy.t(fulfilment() === 'delivery' ? 'checkout.schedule_delivery' : 'checkout.schedule_pickup')" class="font-semibold text-[20px] text-fg" />
     <ScrollView testID="native-schedule-days" horizontal showsHorizontalScrollIndicator="false" class="shrink-0">
       <View class="flex-row gap-2">

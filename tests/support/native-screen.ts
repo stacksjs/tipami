@@ -13,3 +13,18 @@ export function mountNativeScreen(code: string, name: string, options: NativeScr
     },
   })
 }
+
+/** The native host hides a whole subtree when a parent is hidden. */
+export function isNativeVisible(screen: ReturnType<typeof mountNativeScreen>, id: string): boolean {
+  let node = screen.byTestID(id)
+  if (!node)
+    return false
+  const nodes = screen.all()
+  while (node) {
+    if (node.style.display === 'none')
+      return false
+    const child = node
+    node = nodes.find(parent => parent.children.includes(child))
+  }
+  return true
+}
