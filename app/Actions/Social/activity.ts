@@ -41,19 +41,14 @@ export interface ActivityPlace {
   photoBlur: string
 }
 
-export interface ActivityItem {
+interface ActivityEntry {
   /** Stable across pages: `review-12`, `list-4`, `checkin-7`. */
   id: string
-  kind: 'review' | 'list' | 'checkin'
-  /** Numeric id of the review when `kind === 'review'`, for helpful voting. */
-  reviewId: number | null
   /** Recommended dish on a lightweight check-in, when provided. */
   dishName?: string
   /** When it happened, as the database wrote it. */
   at: string
   person: ActivityPerson
-  place: ActivityPlace | null
-  rating: number | null
   excerpt: string
   /** The review is longer than the excerpt. */
   truncated: boolean
@@ -63,8 +58,42 @@ export interface ActivityItem {
   helpfulCount: number
   /** Whether the current viewer has already marked this review helpful. */
   voted: boolean
-  list: { slug: string, title: string, city: string, itemCount: number } | null
 }
+
+/** Somebody reviewed a place: it has the place and the stars. */
+export interface ReviewActivity extends ActivityEntry {
+  kind: 'review'
+  /** Numeric id of the review, for helpful voting. */
+  reviewId: number
+  place: ActivityPlace
+  rating: number
+  list: null
+}
+
+/** Somebody published a list: no single place. */
+export interface ListActivity extends ActivityEntry {
+  kind: 'list'
+  reviewId: null
+  place: null
+  rating: null
+  list: { slug: string, title: string, city: string, itemCount: number }
+}
+
+/** Somebody ate somewhere, without writing a review. */
+export interface CheckinActivity extends ActivityEntry {
+  kind: 'checkin'
+  reviewId: null
+  place: ActivityPlace
+  rating: null
+  list: null
+}
+
+/**
+ * One entry of the feed. Its `kind` decides which of `place`, `rating` and
+ * `list` it has, so a template that shows a review's place under
+ * `item.kind === 'review'` reads a place, not a possible null.
+ */
+export type ActivityItem = ReviewActivity | ListActivity | CheckinActivity
 
 export interface ActivityQuery {
   region?: Region
