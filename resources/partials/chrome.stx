@@ -394,7 +394,7 @@ import type { TypeaheadResult } from '../../app/Actions/Social/typeahead'
 import type { NotificationRow } from '../lib/header-notifications'
 import { deepLinks, followDeepLinks, hasNativeMobileHost } from '@stacksjs/mobile/browser'
 import { pathWithQuery } from '../lib/route-path'
-import { agoLabel, communityPath, listPath, localePrefix, personPath, placePath } from '../functions/activity'
+import { communityPath, listPath, localePrefix, personPath, placePath } from '../functions/activity'
 import {
   bindEscapeOrOutsideClose,
   bindSearchShortcut,
@@ -534,7 +534,6 @@ const notificationRows = state<NotificationRow[]>([])
 const unreadNotifs = state(0)
 const notifOpen = state(false)
 let notificationModule: Promise<typeof import('../lib/header-notifications')> | null = null
-const notificationHelpers = { say, agoLabel, placePath, personPath, communityPath: () => communityPath() }
 
 function setNotifications(items: SocialNotification[], unread: number) {
   notifications = items
@@ -550,7 +549,7 @@ function setNotifications(items: SocialNotification[], unread: number) {
   void notificationModule.then((mod) => {
     // A newer answer may have replaced these items while the module loaded.
     if (notifications === items)
-      notificationRows.set(mod.notificationRows(items, notificationHelpers))
+      notificationRows.set(mod.notificationRows(items))
   }).catch(() => {
     notificationModule = null
   })
@@ -589,7 +588,7 @@ const requestTypeahead = useDebounce(async (term: string) => {
     const { fetchTypeahead } = await typeaheadModule
     if (controller.signal.aborted)
       return
-    const result = await fetchTypeahead(apiGet, term, navQuery.get('region') || '', controller.signal)
+    const result = await fetchTypeahead(term, navQuery.get('region') || '', controller.signal)
     if (result)
       typeahead.set(result)
   }
