@@ -98,34 +98,71 @@ try {
   assert.equal(new URL(invitation).origin, origin)
   await click(cdp, { selector: '[data-group-sheet] button', text: 'Done' })
   const guest = await launch(browser)
-  try {
-    const visitor = guest.cdp
+  const remove = '[data-group-lines] .group-line-remove'
+  const configure = async (visitor: typeof cdp, double: boolean) => {
+    await click(visitor, `button[aria-label="Add ${dish}"]`)
+    await click(visitor, more)
+    if (double) {
+      await click(visitor, more)
+      await click(visitor, { selector: 'button', text: 'Anything the kitchen should know?' })
+      await click(visitor, '#item-note')
+      await visitor.send('Input.insertText', { text: 'On the side' })
+    }
+    await click(visitor, add)
+  }
+  const joinAsSam = async (visitor: typeof cdp, double: boolean) => {
     await visitor.send('Page.navigate', { url: invitation })
     await click(visitor, '#group-member-name')
     await visitor.send('Input.insertText', { text: 'Sam' })
     await click(visitor, '[data-group-sheet] form button[type=submit]')
-    await click(visitor, `button[aria-label="Add ${dish}"]`)
-    await click(visitor, more)
-    await click(visitor, more)
-    await click(visitor, { selector: 'button', text: 'Anything the kitchen should know?' })
-    await click(visitor, '#item-note')
-    await visitor.send('Input.insertText', { text: 'On the side' })
-    await click(visitor, add)
-    const remove = '[data-group-lines] .group-line-remove'
+    await configure(visitor, double)
+  }
+  try {
+    await joinAsSam(guest.cdp, true)
     await waitFor(() => cdp.evaluate(`document.querySelector('${remove}')?.disabled === false`), 15_000, { label: 'Host receives the guest dish' })
     assert.deepEqual(await cdp.evaluate(`(() => {
       const button = document.querySelector('${remove}')
       const rect = button.getBoundingClientRect()
       return [button.getAttribute('aria-label'), button.closest('li').innerText.includes('2× Olives'), rect.width >= 44 && rect.height >= 44]
     })()`), [`Remove from the group order: Sam · ${dish} · 2× Olives · On the side`, true, true])
-    await click(cdp, remove)
-    await waitFor(() => cdp.evaluate(`!document.querySelector('${remove}')`), 10_000, { label: 'Remove only Sam’s dish' })
+    const secondGuest = await launch(browser)
+    try {
+      await joinAsSam(secondGuest.cdp, false)
+      const single = `${remove}[aria-label="Remove from the group order: Sam · ${dish} · Olives"]`
+      await waitFor(() => cdp.evaluate(`document.querySelector('${single}')?.disabled === false`), 15_000, { label: 'Host sees the second Sam' })
+      await cdp.evaluate(`document.querySelector('${single}').focus()`)
+      const stillFocused = () => cdp.evaluate(`document.activeElement === document.querySelector('${single}')`)
+      await click(guest.cdp, `button[aria-label="One more ${dish}"]`)
+      await waitFor(() => cdp.evaluate(`document.querySelector('${remove}')?.closest('li').innerText.includes('2 × ${dish}')`),
+        15_000, { label: 'A quantity change keeps the original join order' })
+      assert.ok(await stillFocused(), 'Refreshing the other guest preserves focus')
+      // A diner gets a new join time only after their last line disappears.
+      for (let remaining = 1; remaining >= 0; remaining--) {
+        await click(guest.cdp, `button[aria-label="One fewer ${dish}"]`)
+        await waitFor(() => cdp.evaluate(`document.querySelectorAll('${remove}').length === ${remaining + 1} &&
+          document.querySelector('${remove}').closest('li').innerText.includes('1 × ${dish}')`),
+          15_000, { label: 'Guest portions left in the host basket: ' + remaining })
+      }
+      assert.ok(await stillFocused(), 'Removing the first guest preserves focus')
+      await configure(guest.cdp, true)
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('${remove}').length === 2 && document.querySelector('${remove}').matches('${single}')`),
+        15_000, { label: 'A returning guest follows the remaining guest' })
+      assert.ok(await stillFocused(), 'Focus follows the second Sam')
+      await click(cdp, single)
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('${remove}').length === 1 && document.querySelector('${remove}').ariaLabel.includes('On the side')`),
+        10_000, { label: 'Removing the single portion keeps the other Sam’s dish' })
+      await click(cdp, remove)
+      await waitFor(() => cdp.evaluate(`!document.querySelector('${remove}')`), 10_000, { label: 'Remove the remaining guest dish' })
+    }
+    finally {
+      await secondGuest.close()
+    }
     assert.equal(await cdp.evaluate(`document.querySelectorAll('${actions}').length`), 2)
   }
   finally {
     await guest.close()
   }
-  console.log('A buyer priced, saved and independently edited two versions of one dish at 320px.')
+  console.log('At 320px the basket kept both configurations distinct and focus stayed with the right diner across group changes.')
 }
 finally {
   await buyer.close()

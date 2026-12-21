@@ -1,3 +1,5 @@
+import type { GroupWithRows } from './group-member-rows'
+import { withMemberKeys } from './group-member-rows'
 import type { I18n } from '@stacksjs/i18n/client'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import type { GroupLineView, GroupView } from '../../app/Actions/Order/group'
@@ -30,7 +32,7 @@ import { encodeGroupResumeTrace, GROUP_RESUME_TRACE_HEADER, normalizeLifecycleSt
  */
 
 type NativeCheckout = ReturnType<typeof nativeCheckout>
-export type NativeGroup = GroupView & { myName: string }
+export type NativeGroup = GroupWithRows
 
 /** How often the screen asks what the others have added, while somebody is looking at it. */
 export const GROUP_POLL_MS = 5000
@@ -81,7 +83,7 @@ export function groupLineCents(member: { lines: GroupLineView[] }): number {
 }
 
 /** The other members who have put something in, as the person checking out sees them. */
-export function groupOthersWithLines(current: GroupView | null): GroupView['members'] {
+export function groupOthersWithLines(current: NativeGroup | null): NativeGroup['members'] {
   return current ? current.members.filter(member => !member.mine && member.lines.length > 0) : []
 }
 
@@ -336,7 +338,7 @@ export function nativeGroupOrder(page: NativeGroupPage) {
     const wasJoined = page.groupJoined() || remembered
     if (next.myName)
       groupMyName = next.myName
-    group.set({ ...next, myName: next.myName || groupMyName })
+    group.set(withMemberKeys({ ...next, myName: next.myName || groupMyName }, group()))
     if (next.split)
       void loadBill(next.code)
     else
@@ -703,7 +705,7 @@ export function nativeGroupOrder(page: NativeGroupPage) {
         groupError.set(res.body?.message || copy.t('group_order.failed_start'))
         return
       }
-      group.set({ ...res.body.data, myName: name })
+      group.set(withMemberKeys({ ...res.body.data, myName: name }, null))
       enterGroup(name)
       groupSheet.set('')
       void craft.haptics?.notification?.('success')

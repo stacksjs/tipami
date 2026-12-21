@@ -14,7 +14,7 @@
  */
 import { basketLineName, optionSummary } from '../../app/Shared/commerce-extensions'
 import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
-import type { GroupMemberView } from '../../app/Actions/Order/group'
+import type { GroupMemberRow } from '../lib/group-member-rows'
 import type { NativeBasketLine } from '../lib/native-checkout'
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { nativeMoney } from '../functions/native-api'
@@ -30,7 +30,7 @@ const pending = useReactiveProp<boolean>('pending', false)
 const saving = useReactiveProp<boolean>('saving', false)
 const closed = useReactiveProp<boolean>('closed', false)
 const joined = useReactiveProp<boolean>('joined', false)
-const others = useReactiveProp<GroupMemberView[]>('others', [])
+const others = useReactiveProp<GroupMemberRow[]>('others', [])
 const hostControls = useReactiveProp<boolean>('hostControls', false)
 const updating = useReactiveProp<boolean>('updating', false)
 const groupSubtotalCents = useReactiveProp<number>('groupSubtotalCents', 0)
@@ -83,7 +83,7 @@ function money(cents: number): string {
   <View :show="joined()" class="gap-2 pt-2 border-line border-t" testID="native-group-members">
     <Text :text="t('group_order.everyone')" :class="ui.titleStrong" />
     <Text :show="!others().length" :text="t('group_order.nobody_yet')" :class="ui.caption" />
-    <View :for="member in others()" :key="member.name" class="gap-1">
+    <View :for="member in others()" :key="member.rowKey" class="gap-1">
       <View class="flex-row gap-2 items-center justify-between">
         <Text :text="member.name + (member.host ? ' · ' + t('group_order.host_label') : '')" class="font-semibold text-[15px] text-fg" />
         <Text :text="money(groupLineCents(member))" :class="ui.caption" />

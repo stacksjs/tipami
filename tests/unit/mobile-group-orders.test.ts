@@ -568,6 +568,52 @@ describe('native group orders', () => {
     })
   }
 
+  test('two diners named Ben keep separate rows and removal actions when the group changes order', async () => {
+    const removed: number[] = []
+    const screen = await invitationScreen((path) => {
+      const match = path.match(/\/lines\/(\d+)\/remove$/)
+      if (match)
+        removed.push(Number(match[1]))
+      const group = view({ viewer: 'Ada', ada: 1, ben: 0 })
+      const guests = [[7, 10], [8]].map(ids => ids.filter(id => !removed.includes(id)))
+        .filter(ids => ids.length).sort((a, b) => a[0]! - b[0]!)
+      for (const ids of guests) {
+        group.members.push({
+          name: 'Ben', mine: false, host: false, subtotalCents: 900 * ids.length,
+          lines: ids.map(id => ({ ...line(id, 1), notes: 'Dish ' + id })),
+        })
+        group.memberCount++
+        group.lineCount += ids.length
+        group.subtotalCents += 900 * ids.length
+      }
+      return { data: group }
+    })
+    try {
+      const remove = (id: number) => screen.byTestID('native-group-remove-' + id)!
+      const row = (id: number) => {
+        const members = screen.byTestID('native-group-members')!
+        return members.children.find((child): child is NativeNode => typeof child !== 'string' && contains(child, remove(id)))!
+      }
+      await screen.waitFor(() => Boolean(remove(10)), 'the host sees both guests')
+      const first = row(7).id
+      const second = row(8).id
+      expect(first).not.toBe(second)
+      expect(row(10).id).toBe(first)
+      screen.press(remove(7))
+      await screen.waitFor(() => !remove(7), 'the first guest now follows the other guest')
+      expect(row(8).id).toBe(second)
+      expect(row(10).id).toBe(first)
+      expect(remove(8).props.accessibilityLabel).toContain('Ben · Pizza Margherita · Dish 8')
+      screen.press(remove(8))
+      await screen.waitFor(() => !remove(8), 'the second guest leaves')
+      expect(removed).toEqual([7, 8])
+      expect(row(10).id).toBe(first)
+    }
+    finally {
+      screen.unmount()
+    }
+  })
+
   test('the compiled invitation screen reports load timing only to the local relay', async () => {
     for (const appOrigin of ['http://localhost:17227', origin]) {
       const readings: (string | null)[] = []

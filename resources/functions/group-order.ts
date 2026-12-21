@@ -1,3 +1,4 @@
+import { withMemberKeys } from '../lib/group-member-rows'
 import { groupBillUrl } from '../lib/order-payment'
 import type { GroupLineView, GroupView } from '../../app/Actions/Order/group'
 import type { BasketStore } from './cart'
@@ -204,25 +205,6 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
     page.cart.set(cart.basketFrom(myLines(group)))
   }
 
-  // Two diners can share a name. Keep a member's row while any of their
-  // lines survives, without exposing account identifiers to the invitation.
-  function withMemberKeys(group: GroupView) {
-    const previous = page.group()
-    const keys = new Map<number, number>()
-    if (previous?.code === group.code) {
-      for (const member of previous.members) {
-        for (const line of member.lines)
-          keys.set(line.id, member.rowKey)
-      }
-    }
-
-    const members = group.members.map((member) => {
-      const retained = member.lines.find(line => keys.has(line.id))
-      return { ...member, rowKey: retained ? keys.get(retained.id) : member.lines[0]!.id }
-    })
-    return { ...group, members }
-  }
-
   /**
    * Take the server's word for the group.
    *
@@ -235,7 +217,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
     const wasJoined = joined()
     if (group?.myName)
       myName = group.myName
-    page.group.set(withMemberKeys({ ...group, myName: group.myName || myName }))
+    page.group.set(withMemberKeys({ ...group, myName: group.myName || myName }, before))
 
     if (wasJoined && !live(group)) {
       // Placed: these lines are on the host's order now, not in a basket.
@@ -436,7 +418,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
         return
       }
 
-      page.group.set(withMemberKeys(payload.data))
+      page.group.set(withMemberKeys(payload.data, null))
       setAddress(payload.data.code)
       enter(name)
       setFlow({ sheet: 'share', busy: false, copied: false })
