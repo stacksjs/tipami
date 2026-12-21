@@ -484,11 +484,11 @@ function menuAnchor(name: string): string {
                   <div class="mt-4 space-y-3">
                     @foreach (section.items as item)
                       <div :if="matchesMenuFilter({{ item.id }})" data-menu-timed="{{ item.timed }}" data-menu-available="{{ item.availableAtMenuTime }}" class="place-dish-card p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
-                        <div class="flex gap-4 items-start sm:gap-5 p-4 sm:p-5 rounded-[calc(1.5rem-0.375rem)]">
+                        <div class="flex flex-wrap gap-4 items-start sm:gap-5 p-4 sm:p-5 rounded-[calc(1.5rem-0.375rem)]">
                           <button
                             type="button"
                             @click="openItem({{ item.id }})"
-                            class="flex flex-1 gap-4 items-start sm:gap-5 min-w-0 text-left rounded-[1rem] hover:opacity-80 motion-safe:transition-opacity"
+                            class="flex grow basis-60 gap-4 items-start sm:gap-5 min-w-0 text-left rounded-[1rem] hover:opacity-80 motion-safe:transition-opacity"
                             aria-labelledby="dish-name-{{ item.id }}"
                             aria-describedby="dish-details-{{ item.id }}"
                           >
@@ -501,7 +501,7 @@ function menuAnchor(name: string): string {
                               <i class="cover-mark w-6 h-6 {{ vm.iconClass }}" aria-hidden="true"></i>
                               <img class="cover-photo" src="{{ item.photo }}" srcset="{{ item.photoSrcset }}" sizes="96px" alt="" loading="lazy" decoding="async" width="400" height="280">
                             </span>
-                            <span class="min-w-0">
+                            <span class="min-w-0 break-words">
                               <span id="dish-name-{{ item.id }}" class="block font-medium text-[15px]">{{ item.name }}</span>
                               <span id="dish-details-{{ item.id }}" class="block">
                                 <span class="mt-1.5 leading-relaxed line-clamp-2 text-[14px] web-text-ink-soft">{{ item.description }}</span>
@@ -546,12 +546,12 @@ function menuAnchor(name: string): string {
                             modifier groups these buttons need are not in the
                             server-rendered row - a button pressed before then
                             would look ordinary and do nothing. --}}
-                          <div class="flex-none self-center" :if="menuReady() && !menu().business.ordersPaused">
+                          <div class="flex-none self-center ms-auto" :if="menuReady() && !menu().business.ordersPaused">
                             <button
                               :if="qtyOf({{ item.id }}) === 0"
                               @click="addOne({{ item.id }})"
                               :disabled="!itemCanBeAdded({{ item.id }})"
-                              class="flex gap-1.5 items-center px-4 h-9 font-medium text-[13px] rounded-full disabled:opacity-50 duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-all active:scale-[0.95] web-bordered-panel web-text-ink"
+                              class="flex gap-1.5 items-center px-4 min-h-11 font-medium text-[13px] rounded-full disabled:opacity-50 duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-all active:scale-[0.95] web-bordered-panel web-text-ink"
                               :aria-label="addNamed(itemById({{ item.id }})?.name || '')"
                             >
                               <i class="h-3.5 w-3.5 i-hugeicons-plus-sign" aria-hidden="true"></i>
@@ -564,7 +564,7 @@ function menuAnchor(name: string): string {
                             >
                               <button
                                 @click="removeOne({{ item.id }})"
-                                class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-paper web-bordered-control web-shadow-rest web-text-ink"
+                                class="flex items-center justify-center h-11 w-11 rounded-full duration-500 transition-all active:scale-90 web-bg-paper web-bordered-control web-shadow-rest web-text-ink"
                                 :aria-label="removeOneNamed(itemById({{ item.id }})?.name || '')"
                               >
                                 <i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i>
@@ -575,7 +575,7 @@ function menuAnchor(name: string): string {
                               <button
                                 @click="addOne({{ item.id }})"
                                 :disabled="!itemCanBeAdded({{ item.id }})"
-                                class="flex items-center justify-center h-9 w-9 rounded-full duration-500 transition-all active:scale-90 web-bg-ink web-text-paper"
+                                class="flex items-center justify-center h-11 w-11 rounded-full duration-500 transition-all active:scale-90 web-bg-ink web-text-paper"
                                 :aria-label="addOneNamed(itemById({{ item.id }})?.name || '')"
                               >
                                 <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
@@ -936,13 +936,13 @@ function menuAnchor(name: string): string {
         </div>
       </div>
 
-      <div :if="!placed()" class="place-drawer-content checkout" :data-step="flow().step">
+      <div :if="!placed()" ref="checkoutStart" class="place-drawer-content checkout" :data-step="flow().step">
         {{-- Where you are, and the way back. --}}
         <div :if="flow().step !== 'cart' && !checkout().attemptPending" class="checkout-bar">
           <button type="button" @click="backStep()" :disabled="checkout().placing" class="checkout-back" aria-label="{{ t('checkout.back') }}">
             <i class="h-5 w-5 i-hugeicons-arrow-left-02" aria-hidden="true"></i>
           </button>
-          <p :if="flow().step === 'checkout'" class="checkout-bar-title">{{ t('checkout.title') }}</p>
+          <h2 :if="flow().step === 'checkout'" ref="checkoutHeading" tabindex="-1" class="checkout-bar-title outline-none">{{ t('checkout.title') }}</h2>
           <p :if="flow().step === 'addons' || flow().step === 'tip' || flow().step === 'review'" class="checkout-bar-title">{{ vm.name }}</p>
         </div>
 
@@ -958,7 +958,7 @@ function menuAnchor(name: string): string {
         {{-- 1. The basket. --}}
         <div :if="flow().step === 'cart' && !checkout().attemptPending && !group()?.split" data-checkout-step="cart">
           <div class="flex gap-3 items-start justify-between">
-            <h2 class="font-semibold leading-tight text-[26px] tracking-[-0.03em]">{{ vm.name }}</h2>
+            <h2 ref="basketHeading" tabindex="-1" class="outline-none font-semibold leading-tight text-[26px] tracking-[-0.03em]">{{ vm.name }}</h2>
             <button :if="canStartGroup() || (groupJoined() && !group()?.split)" type="button" @click="openGroupStart()" class="checkout-back" aria-label="{{ t('group_order.start') }}">
               <i class="h-5 w-5 i-hugeicons-user-add-01" aria-hidden="true"></i>
             </button>
@@ -970,14 +970,14 @@ function menuAnchor(name: string): string {
 
           <p :if="cartCount() === 0" class="mt-6 text-[14px] web-text-ink-soft">{{ t('checkout.nothing_yet') }}</p>
 
-          <ul :if="cartCount() > 0" class="mt-5 checkout-lines">
-            <li :for="line in cartLines()" :key="line.rowKey" x-cloak class="flex gap-3 items-start py-4">
+          <ul :if="cartCount() > 0" class="mt-5 checkout-lines basket-items">
+            <li :for="line in cartLines()" :key="line.rowKey" x-cloak class="basket-item gap-3 items-start py-4">
               <div class="flex flex-none items-center justify-center h-16 w-16 rounded-[0.85rem] cover" :data-blur="line.photoBlur" data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}">
                 <i class="h-5 w-5 cover-mark" :class="itemById(line.productId)?.iconClass" aria-hidden="true"></i>
                 <img :if="line.photo" class="cover-photo" :src="line.photo" alt="" decoding="async" width="400" height="280">
               </div>
 
-              <div class="flex-1 min-w-0">
+              <div class="min-w-0 break-words">
                 <p class="font-medium leading-snug text-[15px]">{{ line.name }}</p>
                 <p :if="line.labels.length > 0" class="mt-0.5 text-[12px] web-text-ink-soft">{{ optionSummary(line) }}</p>
                 <p :if="line.notes" class="mt-0.5 italic text-[12px] web-text-ink-soft">{{ line.notes }}</p>
@@ -1100,7 +1100,7 @@ function menuAnchor(name: string): string {
 
         {{-- 2. What goes with it. Offered once, and easy to decline. --}}
         <div :if="flow().step === 'addons' && !checkout().attemptPending && !group()?.split" data-checkout-step="addons">
-          <h2 class="mt-2 font-semibold leading-tight text-[26px] tracking-[-0.03em]">{{ t('checkout.complete_title') }}</h2>
+          <h2 ref="addonsHeading" tabindex="-1" class="outline-none mt-2 font-semibold leading-tight text-[26px] tracking-[-0.03em]">{{ t('checkout.complete_title') }}</h2>
 
           <ul class="mt-4 checkout-lines">
             <li :for="item in addonItems()" :key="item.id" x-cloak class="flex gap-4 items-start py-4">
@@ -1275,7 +1275,7 @@ function menuAnchor(name: string): string {
           </fieldset>
 
           <fieldset :if="checkout().fulfilment !== 'dine_in'" class="mt-6 min-w-0" aria-labelledby="order-timing-heading">
-            <div class="flex gap-3 items-baseline justify-between">
+            <div class="flex flex-wrap gap-x-3 gap-y-1 items-baseline justify-between">
               <p id="order-timing-heading" class="flex gap-2 items-center font-semibold text-[15px]">
                 <i class="h-5 w-5 i-hugeicons-clock-01" aria-hidden="true"></i>
                 <span :if="checkout().fulfilment === 'delivery'">{{ t('checkout.delivery_time') }}</span>
@@ -1496,7 +1496,7 @@ function menuAnchor(name: string): string {
 
         {{-- 4. A tip, for an order somebody carries. --}}
         <div :if="flow().step === 'tip' && !checkout().attemptPending && !group()?.split" data-checkout-step="tip">
-          <h2 class="mt-2 font-semibold leading-tight text-[24px] tracking-[-0.03em]" data-testid="checkout-tip-heading">{{ tipHeadingLabel() }}</h2>
+          <h2 ref="tipHeadingElement" tabindex="-1" class="outline-none mt-2 font-semibold leading-tight text-[24px] tracking-[-0.03em]" data-testid="checkout-tip-heading">{{ tipHeadingLabel() }}</h2>
           <p class="mt-2 leading-relaxed text-[14px] web-text-ink-soft">{{ t('checkout.tip_body') }}</p>
 
           <div class="tip-grid" role="group" aria-label="{{ t('order.tip') }}">

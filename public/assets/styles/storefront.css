@@ -1534,6 +1534,8 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
  * One drawer: a bar that says where you are, the step, and a foot that keeps
  * the one button that moves you on under the thumb however long the step is.
  */
+.checkout { scroll-margin-block-start: 3rem; }
+
 .checkout-bar {
   position: sticky;
   top: 0;
@@ -1630,6 +1632,22 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
 .checkout-sheet-title { display: block; font-size: 1.125rem; font-weight: 600; letter-spacing: -.015em; }
 
 /* One count, with the way down and the way up either side of it. */
+.basket-items { container-type: inline-size; }
+
+.basket-item {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+}
+
+@container (max-width: 22rem) {
+  .basket-item { grid-template-columns: 4rem minmax(0, 1fr); }
+  .basket-item .qty-pill { grid-column: 2; justify-self: start; }
+}
+
+@container (max-width: 13rem) {
+  .basket-item .qty-pill { grid-column: 1 / -1; justify-self: end; }
+}
+
 .qty-pill {
   display: inline-flex;
   align-items: center;
@@ -1649,8 +1667,8 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 999px;
   color: var(--ink);
   transition: transform 120ms ease, background-color 150ms ease;
@@ -1666,8 +1684,8 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--paper-raised);
@@ -1691,7 +1709,7 @@ body :where(a, button, select, input, summary, textarea):focus-visible {
 }
 
 .segmented > button {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: .4rem .75rem;
   border-radius: .75rem;
   font-size: .875rem;
@@ -2762,7 +2780,19 @@ html::view-transition-group(stx-content) {
 @media (max-width: 767px) {
   body { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
   .storefront-nav-links { display: none; }
-  .storefront-nav { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'brand account'; min-height: 3.75rem; }
+  .storefront-nav { grid-template-columns: minmax(2.75rem, 1fr) minmax(0, auto); grid-template-areas: 'brand account'; min-height: 3.75rem; }
+  .storefront-account { padding-inline: .5rem; }
+  .storefront-brand-group { container: brand / inline-size; }
+  .storefront-brand { min-height: 2.75rem; min-width: 2.75rem; }
+  @container brand (max-width: 7.25rem) {
+    .storefront-brand span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
   .storefront-mobile-tabs {
     position: fixed;
     right: 0;
@@ -4413,8 +4443,9 @@ html::view-transition-group(stx-content) {
   gap: .35rem;
   align-items: center;
   justify-content: center;
-  min-height: 2.45rem;
-  min-width: 2.45rem;
+  flex: none;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
   padding: .35rem .65rem;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -6626,8 +6657,8 @@ select.checkout-input,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--paper-raised);

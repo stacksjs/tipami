@@ -116,6 +116,20 @@ function build() {
   return { page, cart: cartHandlers(page) }
 }
 
+test('closed kitchens never promise immediate pickup or delivery before the buyer chooses a slot', () => {
+  const { cart, page } = build()
+  const slot = '2026-11-29T19:30:00.000Z'
+  for (const fulfilment of ['pickup', 'delivery']) {
+    const orderTimes = { state: 'closed', timeZone: 'America/Los_Angeles', days: [{ date: '2026-11-29', slots: [slot] }] }
+    page.checkout.set({ ...page.checkout(), fulfilment, scheduledFor: '', orderTimes })
+    expect(cart.timeLabel()).toBe('Choose a time')
+    page.checkout.set({ ...page.checkout(), scheduledFor: slot })
+    expect(cart.timeLabel()).toContain('11:30 AM')
+    page.checkout.set({ ...page.checkout(), scheduledFor: '', orderTimes: { ...orderTimes, days: [] } })
+    expect(cart.timeLabel()).toBe('')
+  }
+})
+
 /** localStorage, small enough to read and to assert against. */
 function fakeStorage() {
   const held = new Map<string, string>()

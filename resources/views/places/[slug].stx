@@ -506,13 +506,26 @@ defineClientPayload({ galleryPhotos })
         load: loadCart, dispose: disposeCart, syncFromStorage,
       } = cartHandlers({ slug: placePoint.slug, menu, cart, cartOpen, config, checkout, addresses, quote, placed, cartError, reorderUnavailable, flow, doorPhotos })
 
-      // The button that opened the last look goes away with the step it was
-      // on, so focus moves to the review's heading rather than to the page.
-      const reviewHeading = useRef('reviewHeading')
+      // Each step replaces its trigger inside the same scrollable drawer.
+      const checkoutStart = useRef('checkoutStart')
+      const stepHeadings = {
+        cart: useRef('basketHeading'),
+        addons: useRef('addonsHeading'),
+        checkout: useRef('checkoutHeading'),
+        tip: useRef('tipHeadingElement'),
+        review: useRef('reviewHeading'),
+      }
       const checkoutStep = derived(() => flow().step)
       watch(checkoutStep, (step) => {
-        if (step === 'review')
-          void nextTick(() => (reviewHeading.current as HTMLElement | null)?.focus())
+        void nextTick(() => {
+          if (!cartOpen() || flow().step !== step)
+            return
+          const heading = stepHeadings[step]?.current as HTMLElement | null
+          if (!heading)
+            return
+          heading.focus({ preventScroll: true })
+          checkoutStart.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
+        })
       })
 
       effect(() => {

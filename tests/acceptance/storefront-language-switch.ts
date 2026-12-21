@@ -48,6 +48,61 @@ async function checkMenuControls() {
   }
 }
 
+async function checkCheckoutLayout() {
+  for (const path of ['', '/de', '/nl']) {
+    await cdp.send('Page.navigate', { url: site.origin + path + '/places/nonna-pia' })
+    const dish = '.place-dish-card button[aria-label*="Bread and Oil"]'
+    await click(cdp, dish, { timeoutMs: 25_000 })
+    await waitFor(() => cdp.evaluate(`document.querySelectorAll('${dish}').length === 2`), 5000)
+    await waitFor(() => cdp.evaluate("!!document.querySelector('[data-testid=header-carts-link]')?.offsetWidth"), 5000)
+    assert.ok(await cdp.evaluate(`(() => {
+      const brand = document.querySelector('.storefront-brand')
+      const signIn = document.querySelector('#account-link span')
+      const controls = [...document.querySelectorAll('.storefront-header .header-icon-pill')].filter(el => el.offsetWidth)
+      return signIn.scrollWidth <= signIn.clientWidth
+        && brand.getBoundingClientRect().right <= Math.min(...controls.map(button => button.getBoundingClientRect().left))
+        && controls.every(button => button.offsetWidth >= 44 && button.offsetHeight >= 44)
+    })()`), path + ' header leaves the brand and cart controls unobstructed')
+    const menuFits = await cdp.evaluate(`(() => {
+      const controls = [...document.querySelectorAll('${dish}')]
+      const name = controls[0].closest('.place-dish-card').querySelector('[id^=dish-name-]')
+      return name.clientWidth >= 120 && controls.every(button => button.offsetHeight >= 44 && button.offsetWidth >= 44)
+    })()`)
+    await click(cdp, '[data-testid="place-floating-view-cart"]')
+    const row = '[data-checkout-step=cart] li:has(.qty-pill)'
+    await waitFor(() => cdp.evaluate(`!!document.querySelector('${row}')?.offsetWidth`), 5000)
+    const menuPrice = await cdp.evaluate(`document.querySelector('${dish}').closest('.place-dish-card').querySelector('.tabular-nums').textContent.trim()`)
+    assert.ok(menuPrice)
+    assert.equal(await cdp.evaluate(`document.querySelector('${row} .tabular-nums').textContent.trim()`), menuPrice, path + ' basket retains the menu price format')
+    const basketFits = await cdp.evaluate(`(() => {
+      const item = document.querySelector('${row}')
+      const title = item.querySelector('p')
+      const price = item.querySelector('.tabular-nums')
+      const pill = item.querySelector('.qty-pill')
+      return title.clientWidth >= 120 && item.scrollWidth <= item.clientWidth
+        && [title, price].every(el => el.scrollWidth <= el.clientWidth)
+        && [...pill.querySelectorAll('button')].every(button => button.offsetHeight >= 44 && button.offsetWidth >= 44)
+    })()`)
+    await click(cdp, '[data-checkout-step=cart] .checkout-foot button')
+    await click(cdp, '[data-checkout-step=addons] .checkout-foot button')
+    await waitFor(() => cdp.evaluate("!!document.querySelector('[data-checkout-step=checkout] .segmented')?.offsetWidth"), 5000)
+    await waitFor(() => cdp.evaluate("document.activeElement.matches('.checkout-bar-title')"), 5000, { label: 'Checkout receives keyboard focus' })
+    const choicesVisible = await cdp.evaluate(`(() => {
+      const bar = document.querySelector('.checkout-bar')
+      const modes = [...document.querySelectorAll('[data-checkout-step=checkout] .segmented button')]
+      return modes.length === 2 && modes.every(button => {
+        const rect = button.getBoundingClientRect()
+        return rect.top >= bar.getBoundingClientRect().bottom && rect.bottom <= innerHeight && rect.height >= 44
+      })
+    })()`)
+    assert.deepEqual({ menuFits, basketFits, choicesVisible }, { menuFits: true, basketFits: true, choicesVisible: true }, path + ' quantity controls and fulfilment fit at 320px')
+    await click(cdp, '.checkout-bar .checkout-back')
+    await waitFor(() => cdp.evaluate("document.activeElement.matches('[data-checkout-step=cart] h2')"), 5000, { label: 'Back returns to the basket heading' })
+    await click(cdp, row + ' .qty-pill button:first-child')
+    await waitFor(() => cdp.evaluate(`!document.querySelector('${row}')`), 5000)
+  }
+}
+
 async function checkReceipt() {
   const state = `?code=${fixtureCode}#main-content`
   await cdp.send('Page.navigate', { url: site.origin + '/de/track' + state })
@@ -63,13 +118,13 @@ async function checkReceipt() {
 
 try {
   const failures: unknown[] = []
-  for (const check of [checkDiscover, checkReceipt, checkMenuControls]) {
+  for (const check of [checkDiscover, checkReceipt, checkMenuControls, checkCheckoutLayout]) {
     try { await check() }
     catch (error) { failures.push(error) }
   }
   if (failures.length)
     throw new AggregateError(failures, failures.map(error => String(error)).join('\n'))
-  console.log('Discover and tracking retain their existing URL state through Tipami’s footer language picker.')
+  console.log('Discover and tracking retain URL state. Menu controls, basket quantities and checkout navigation fit at 320px in all three languages.')
 }
 finally {
   await browser.close()

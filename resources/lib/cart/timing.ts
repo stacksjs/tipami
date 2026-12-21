@@ -320,7 +320,9 @@ export function cartTiming(core: CartCore, links: CartLinks) {
   /** The chosen time in a few words, beside the heading. */
   function timeLabel(): string {
     const draft = page.checkout()
-    if (draft.timeError)
+    if (draft.orderTimes?.state === 'closed' && !draft.orderTimes.days.length)
+      return ''
+    if (draft.timeError || (draft.orderTimes?.state === 'closed' && !draft.scheduledFor))
       return say('checkout.choose_order_time', 'Choose a time')
     if (draft.scheduledFor)
       return scheduledLabel(draft.scheduledFor)

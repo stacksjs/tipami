@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { placeViewModel } from '../../app/Actions/Business/place-view'
 import { formatMoney, numberLocale } from '../../app/Shared/money'
 
 describe('formatMoney', () => {
@@ -9,6 +10,14 @@ describe('formatMoney', () => {
     ['en', 'eur', '€38.00'],
   ])('writes %s %s amounts the way that language reads them', (locale, currency, expected) => {
     expect(formatMoney(3800, currency, locale)).toBe(expected)
+  })
+
+  test.each(['en', 'de', 'nl'])('renders menu prices in %s with the basket format and market currency', (locale) => {
+    for (const currency of ['usd', 'eur']) {
+      const menu = [{ section: 'Sides', items: [{ id: 1, name: 'Bread', price: 625 }] }]
+      const place = placeViewModel({ business: {}, currency, menu, hours: [], reviews: [], status: { state: 'unknown' } }, locale)
+      expect(place.menu[0]?.items[0]?.price).toBe(formatMoney(625, currency, locale))
+    }
   })
 
   test('drops zero cents only when asked, and only from whole amounts', () => {

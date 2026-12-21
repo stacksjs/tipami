@@ -1,6 +1,7 @@
 import type { BusinessDiningProfile } from '../Dine/reservations'
 import { diningProfileFor } from '../Dine/reservations'
 import { popularDishIds, placeFacts as sharedPlaceFacts } from '../../../resources/functions/place-details'
+import { formatMoney } from '../../Shared/money'
 import { currencySymbol } from './regions'
 import { translateFor } from '../Locale/translate'
 import { businessPhone, businessWebsite } from './contact'
@@ -301,7 +302,7 @@ function baseViewModel(found: any, locale: string): Omit<PlaceViewModel, 'popula
         id: Number(item.id ?? 0),
         name: String(item.name),
         description: String(item.description ?? ''),
-        price: money(item.price, currency),
+        price: formatMoney(Number(item.price ?? 0), currency, locale),
         priceCents: Number(item.price ?? 0),
         timed: item.timed === true,
         availableAtMenuTime: item.availableAtMenuTime !== false,
@@ -370,18 +371,6 @@ function placeFacts(found: any, vm: Omit<PlaceViewModel, 'popularItems' | 'facts
     hasLoyalty: Boolean(vm.loyaltyLabel),
     dietaryTags: vm.menu.flatMap(section => section.items.flatMap(item => item.dietaryTags)),
   }).map(fact => ({ label: say(fact.key, locale), yes: fact.yes }))
-}
-
-/**
- * A price, in the currency of the market the business belongs to.
- *
- * The symbol used to be a literal dollar sign, which was true of every
- * business on the site until there were businesses in Germany. A euro menu
- * priced in dollars is not a cosmetic slip - it is the page stating the wrong
- * amount of money.
- */
-function money(cents: unknown, currency: string): string {
-  return symbolFor(currency) + (Number(cents ?? 0) / 100).toFixed(2)
 }
 
 function symbolFor(currency: string): string {
