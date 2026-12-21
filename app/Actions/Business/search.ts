@@ -3,7 +3,8 @@ import type { BusinessVisual } from './identity'
 import { isKitchenPaused } from '@stacksjs/commerce/kitchen-status'
 import { scoreDiscoveryCandidate } from '@stacksjs/commerce/ranking'
 import { db } from '@stacksjs/database'
-import { discoverySearchWords, foldSearchText, matchesDiscoveryWords } from '../../Shared/discovery-search'
+import type { DiscoveryBounds, DiscoveryService } from '../../Shared/discovery-filters'
+import { discoverySearchWords, foldSearchText, matchesDiscoveryWords, matchesTaste } from '../../Shared/discovery-search'
 import type { BusinessFeatureSettings } from '../Config/marketplace'
 import { evaluateConfigurableLocalsSeal, getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
 import { diningProfileFor } from '../Dine/reservations'
@@ -45,7 +46,24 @@ export interface BusinessSearchQuery {
   openNow?: boolean | 'confirmed'
   /** Only businesses that can actually take an order. */
   partnersOnly?: boolean
+  /** Only partners that can take an order for this service through Tipami. */
   fulfilment?: 'delivery' | 'pickup' | 'dinein'
+  /**
+   * Only places offering this service, partner or not, leaving out a partner
+   * whose kitchen or market has paused orders: the web Discover tabs.
+   */
+  service?: DiscoveryService
+  /** Any of these cuisines, matched inside the free-text cuisine (`mexican` finds "Mexican, Tacos"). */
+  cuisines?: string[]
+  /**
+   * A map view. When given it replaces the radius: the places inside the
+   * view, wherever it has been panned to, still measured from the centre.
+   */
+  bounds?: DiscoveryBounds | null
+  /** Only these places; an empty list matches none. */
+  onlySlugs?: string[]
+  /** Only places matching any of these favourite cuisines or dietary tags (see matchesTaste). */
+  tasteTerms?: string[]
   /** Filter to places offering dishes matching all requested dietary tags (e.g. vegan, gluten-free). */
   dietary?: string[]
   /** Filter to places offering dishes free of all listed allergens (e.g. peanuts, dairy). */
@@ -54,9 +72,9 @@ export interface BusinessSearchQuery {
   maxPriceTier?: number
   /** Minimum average rating (1..5). */
   minRating?: number
-  /** Maximum estimated delivery/pickup ETA in minutes. */
+  /** Maximum estimated delivery/pickup ETA in minutes, for places taking orders. */
   maxEtaMinutes?: number
-  /** Maximum estimated delivery fee in cents (0 = free / waived delivery). */
+  /** Maximum estimated delivery fee in cents (0 = free / waived delivery), for places delivering now. */
   maxDeliveryFeeCents?: number
   /** Only show places with an active coupon/promo. */
   hasPromo?: boolean
@@ -129,12 +147,40 @@ const DISCOVERY_COLUMNS = [
   'accepts_waitlist',
 ]
 const MAX_LIMIT = 400
+/** A map draws every place in its view; pins are small, so it may ask for more of them than for cards. */
+const MAX_PINS = 1000
+const MAX_CUISINES = 20
+const MAX_ONLY_SLUGS = 500
 const FULFILMENT_COLUMNS = { delivery: 'offers_delivery', pickup: 'offers_pickup', dinein: 'offers_dine_in' } as const
 
 export interface BusinessSearchPage {
   data: BusinessResult[]
   total: number
   nextOffset: number | null
+  /**
+   * With an open-now filter, how many more places every other filter would
+   * have kept but whose hours say they are closed: the "show N more places
+   * outside current hours" offer. 0 without one.
+   */
+  closedCount: number
+}
+
+/** A place as a map pin: where it is and what its popup says, without the card's text. */
+export interface DiscoveryPin {
+  slug: string
+  name: string
+  type: string
+  cuisine: string
+  priceTier: number
+  rating: number
+  ratingCount: number
+  acceptsOrders: boolean
+  lat: number
+  lng: number
+  photo: string
+  photoBlur: string
+  hue: number
+  hueEnd: number
 }
 
 function parseJsonStringArray(raw: unknown): string[] {
@@ -193,6 +239,52 @@ function chunkIds(ids: number[], size = 450): number[][] {
 }
 
 export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promise<BusinessSearchPage> {
+  const { results, closedCount } = await rankedMatches(query)
+  const limit = Math.max(1, Math.min(Math.trunc(query.limit ?? 60), MAX_LIMIT))
+  const offset = Math.max(0, Math.trunc(query.offset ?? 0))
+
+  const data = await pageCards(results.slice(offset, offset + limit))
+  const next = offset + data.length
+  return { data, total: results.length, nextOffset: data.length > 0 && next < results.length ? next : null, closedCount }
+}
+
+/**
+ * The same search as map pins: up to `limit` of the matches in their order,
+ * each with only what a pin and its popup draw, so a map can ask for every
+ * place in its view without the cards' text.
+ */
+export async function searchBusinessPins(query: BusinessSearchQuery = {}): Promise<{ data: DiscoveryPin[], total: number }> {
+  const { results } = await rankedMatches(query)
+  const limit = Math.max(1, Math.min(Math.trunc(query.limit ?? MAX_PINS), MAX_PINS))
+  const slice = results.slice(0, limit)
+  const heroes = await heroPhotos(slice.map(place => place.id))
+
+  return {
+    total: results.length,
+    data: slice.map((place) => {
+      const visual = visualFor(place)
+      return {
+        slug: place.slug,
+        name: place.name,
+        type: place.type,
+        cuisine: place.cuisine,
+        priceTier: place.priceTier,
+        rating: place.ratingAverage,
+        ratingCount: place.ratingCount,
+        acceptsOrders: place.isPartner && !place.ordersPaused,
+        lat: place.latitude,
+        lng: place.longitude,
+        photo: heroes.get(place.id) ?? visual.photo,
+        photoBlur: visual.photoBlur,
+        hue: visual.hue,
+        hueEnd: visual.hueEnd,
+      }
+    }),
+  }
+}
+
+/** Every match for a query, filtered and in its order, and how many the open-now filter alone left out. */
+async function rankedMatches(query: BusinessSearchQuery): Promise<{ results: BusinessSearchMatch[], closedCount: number }> {
   const marketplaceCfg = await getMarketplaceConfig()
   const now = new Date()
   const rawLat = query.latitude
@@ -203,18 +295,21 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
     ? { latitude: rawLat, longitude: rawLng }
     : null
   const radius = Math.max(500, Math.min(250_000, Number(query.radiusMeters ?? DEFAULT_RADIUS_METERS) || DEFAULT_RADIUS_METERS))
-  const limit = Math.max(1, Math.min(Math.trunc(query.limit ?? 60), MAX_LIMIT))
-  const offset = Math.max(0, Math.trunc(query.offset ?? 0))
   const orderableOnly = query.partnersOnly || Boolean(query.fulfilment)
   const words = discoverySearchWords(query.q ?? '')
 
+  if (query.onlySlugs && query.onlySlugs.length === 0)
+    return { results: [], closedCount: 0 }
+
   const rows = await candidateRows(query, centre, radius, words, orderableOnly, now)
-  const inRadius = withinRadius(rows, centre, radius)
+  const inRadius = withinRadius(rows, centre, query.bounds ? null : radius)
 
   const filters: ProductFilters = {
     words,
     wantedDietary: (query.dietary ?? []).map(d => d.trim().toLowerCase().replace(/[-_\s]+/g, '-')).filter(Boolean),
     excludedAllergens: (query.excludeAllergens ?? []).map(a => a.trim().toLowerCase()).filter(Boolean),
+    tasteTerms: (query.tasteTerms ?? []).map(term => String(term).trim()).filter(Boolean),
+    cuisines: (query.cuisines ?? []).map(value => value.trim().toLowerCase()).filter(Boolean).slice(0, MAX_CUISINES),
   }
   const signals = await candidateSignals(inRadius.map(({ row }) => Number(row.id)), filters, now, marketplaceCfg)
   const candidates = inRadius.filter(({ row }) => passesCandidateFilters(row, query, filters, signals, marketplaceCfg))
@@ -224,18 +319,30 @@ export async function searchBusinessPage(query: BusinessSearchQuery = {}): Promi
     markets(),
   ])
 
+  // The open-now filter is applied last and counted, so the page can say
+  // what the time alone is holding back.
+  const anyTime = { ...query, openNow: false }
   const results: BusinessSearchMatch[] = []
+  let closedCount = 0
   for (const candidate of candidates) {
-    const match = searchMatch(candidate, query, orderableOnly, signals, hoursByBusiness, marketContexts, marketplaceCfg, now)
-    if (match)
+    const match = searchMatch(candidate, anyTime, orderableOnly, signals, hoursByBusiness, marketContexts, marketplaceCfg, now)
+    if (!match)
+      continue
+    if (closedNow(match.openState, query.openNow))
+      closedCount += 1
+    else
       results.push(match)
   }
 
   sortResults(results, query.sort ?? (centre ? 'distance' : 'rating'))
+  return { results, closedCount }
+}
 
-  const data = await pageCards(results.slice(offset, offset + limit))
-  const next = offset + data.length
-  return { data, total: results.length, nextOffset: data.length > 0 && next < results.length ? next : null }
+/** Whether the open-now filter leaves a place out: `true` drops the closed, `confirmed` also the unknown. */
+function closedNow(state: OpenState, openNow: BusinessSearchQuery['openNow']): boolean {
+  if (openNow === 'confirmed')
+    return state !== 'open'
+  return Boolean(openNow) && state === 'closed'
 }
 
 type Row = Record<string, unknown>
@@ -245,6 +352,8 @@ interface ProductFilters {
   words: ReturnType<typeof discoverySearchWords>
   wantedDietary: string[]
   excludedAllergens: string[]
+  tasteTerms: string[]
+  cuisines: string[]
 }
 
 /** What the menus, coupons, reviews and rescue bags say about each candidate. */
@@ -280,16 +389,27 @@ async function candidateRows(
   const where: string[] = ['deleted_at IS NULL']
   const params: unknown[] = []
 
-  if (centre) {
+  if (query.bounds) {
+    where.push('latitude >= ? AND latitude <= ? AND longitude >= ? AND longitude <= ?')
+    params.push(query.bounds.south, query.bounds.north, query.bounds.west, query.bounds.east)
+  }
+  else if (centre) {
     const box = boundingBox(centre, radius)
     where.push('latitude >= ? AND latitude <= ? AND longitude >= ? AND longitude <= ?')
     params.push(box.minLatitude, box.maxLatitude, box.minLongitude, box.maxLongitude)
+  }
+
+  if (query.onlySlugs) {
+    const slugs = query.onlySlugs.slice(0, MAX_ONLY_SLUGS)
+    where.push(`slug IN (${slugs.map(() => '?').join(', ')})`)
+    params.push(...slugs)
   }
 
   if (query.type) {
     where.push('type = ?')
     params.push(query.type)
   }
+
 
   if (orderableOnly) {
     where.push('is_partner = 1')
@@ -306,8 +426,12 @@ async function candidateRows(
   if (query.fulfilment)
     where.push(`${FULFILMENT_COLUMNS[query.fulfilment]} = 1`)
 
+  if (query.service)
+    where.push(`${FULFILMENT_COLUMNS[query.service]} = 1`)
+
   if (typeof query.maxPriceTier === 'number' && Number.isFinite(query.maxPriceTier)) {
-    where.push('price_tier <= ?')
+    // A place with no tier recorded reads as the middle one, as its card does.
+    where.push('COALESCE(NULLIF(price_tier, 0), 2) <= ?')
     params.push(Math.max(1, Math.min(4, Math.round(query.maxPriceTier))))
   }
 
@@ -325,21 +449,24 @@ async function candidateRows(
     params.push(nowIso)
   }
 
-  const columns = words.length > 0 ? [...DISCOVERY_COLUMNS, 'description'] : DISCOVERY_COLUMNS
+  const columns = words.length > 0 || (query.tasteTerms?.length ?? 0) > 0 ? [...DISCOVERY_COLUMNS, 'description'] : DISCOVERY_COLUMNS
   return await db.unsafe(
     `SELECT ${columns.join(', ')} FROM businesses WHERE ${where.join(' AND ')}`,
     params,
   ).execute() as Row[]
 }
 
-/** The exact circle, with each place's distance. Narrowed first so any product scan stays local. */
-function withinRadius(rows: Row[], centre: { latitude: number, longitude: number } | null, radius: number): Array<{ row: Row, distanceMeters: number | null }> {
+/**
+ * The exact circle, with each place's distance. Narrowed first so any product
+ * scan stays local. A null radius (a map view) measures without cutting.
+ */
+export function withinRadius(rows: Row[], centre: { latitude: number, longitude: number } | null, radius: number | null): Array<{ row: Row, distanceMeters: number | null }> {
   const inRadius: Array<{ row: Row, distanceMeters: number | null }> = []
   for (const row of rows) {
     let distanceMeters: number | null = null
     if (centre) {
       distanceMeters = Math.round(distanceInMeters(centre, { latitude: Number(row.latitude), longitude: Number(row.longitude) }))
-      if (distanceMeters > radius)
+      if (radius !== null && distanceMeters > radius)
         continue
     }
     inRadius.push({ row, distanceMeters })
@@ -479,8 +606,8 @@ async function readOfferSignals(idChunks: number[][], now: Date, marketplaceCfg:
     signals.surplusCountByBiz.set(businessId, (signals.surplusCountByBiz.get(businessId) ?? 0) + 1)
 }
 
-/** The filters that need the menus, coupons, reviews or the words: dietary, promos, rescue bags, locals' seal, text. */
-function passesCandidateFilters(row: Row, query: BusinessSearchQuery, { words, wantedDietary, excludedAllergens }: ProductFilters, signals: CandidateSignals, marketplaceCfg: MarketplaceConfig): boolean {
+/** The filters that need the menus, coupons, reviews or the words: dietary, promos, rescue bags, locals' seal, taste, text. */
+function passesCandidateFilters(row: Row, query: BusinessSearchQuery, { words, wantedDietary, excludedAllergens, tasteTerms, cuisines }: ProductFilters, signals: CandidateSignals, marketplaceCfg: MarketplaceConfig): boolean {
   const bizId = Number(row.id)
   if ((wantedDietary.length > 0 || excludedAllergens.length > 0) && !signals.dietaryQualifiedBizIds.has(bizId))
     return false
@@ -501,6 +628,22 @@ function passesCandidateFilters(row: Row, query: BusinessSearchQuery, { words, w
       return false
   }
 
+  // Any of the cuisines, not all: checking Italian and Chinese means either
+  // would do. In code rather than SQL, whose LOWER folds ASCII alone and
+  // would miss "Ägyptisch" for "ägyptisch".
+  if (cuisines.length > 0) {
+    const written = String(row.cuisine ?? '').toLowerCase()
+    if (!cuisines.some(value => written.includes(value)))
+      return false
+  }
+
+  if (tasteTerms.length > 0) {
+    const tags = [...(signals.dietaryTagsByBiz.get(bizId) ?? [])]
+    const haystack = foldSearchText([row.name, row.cuisine, row.city, row.description, ...tags].map(value => String(value ?? '')).join(' '))
+    if (!matchesTaste(tasteTerms, haystack))
+      return false
+  }
+
   if (words.length > 0) {
     const haystack = foldSearchText([row.name, row.cuisine, row.description, row.city].map(value => String(value ?? '')).join(' '))
     const textMatch = matchesDiscoveryWords(words, haystack)
@@ -513,8 +656,8 @@ function passesCandidateFilters(row: Row, query: BusinessSearchQuery, { words, w
 }
 
 /**
- * One candidate as a search result, or null when the open-now, ETA, delivery
- * fee or orderable filter leaves it out.
+ * One candidate as a search result, or null when the ETA, delivery fee,
+ * service or orderable filter leaves it out. Open now is the caller's.
  */
 function searchMatch(
   { row, distanceMeters }: { row: Row, distanceMeters: number | null },
@@ -534,12 +677,12 @@ function searchMatch(
   if (orderableOnly && ordersPaused)
     return null
 
-  const status = openStatus(hoursByBusiness.get(bizId) ?? [], market?.timezone ?? marketTimezone(), now)
+  const isPartner = Number(row.is_partner) === 1
+  // A tab for a service hides the partner that has stopped taking orders.
+  if (query.service && isPartner && ordersPaused)
+    return null
 
-  if (query.openNow && status.state === 'closed')
-    return null
-  if (query.openNow === 'confirmed' && status.state !== 'open')
-    return null
+  const status = openStatus(hoursByBusiness.get(bizId) ?? [], market?.timezone ?? marketTimezone(), now)
 
   const basePrep = Number(row.prep_time_minutes ?? 0)
   const busyBump = Math.max(0, Number(row.busy_prep_bump_minutes ?? 0))
@@ -547,11 +690,12 @@ function searchMatch(
   const travelMin = distanceMeters != null ? Math.max(6, Math.round((distanceMeters / 1000) * 3.5)) : 12
   const estimatedEtaMinutes = (effectivePrep || 20) + (query.fulfilment === 'pickup' ? 0 : travelMin)
 
-  if (typeof query.maxEtaMinutes === 'number' && Number.isFinite(query.maxEtaMinutes) && estimatedEtaMinutes > query.maxEtaMinutes)
+  // An arrival time is a promise only a place taking orders can make.
+  if (typeof query.maxEtaMinutes === 'number' && Number.isFinite(query.maxEtaMinutes) && query.maxEtaMinutes > 0
+    && (!isPartner || ordersPaused || estimatedEtaMinutes > query.maxEtaMinutes))
     return null
 
   const point = publicCoordinates(row.latitude, row.longitude, row.type)
-  const isPartner = Number(row.is_partner) === 1
   const isClaimed = isPartner || Number(row.is_claimed ?? 0) === 1
   const offersDelivery = Number(row.offers_delivery) === 1
   const computedDeliveryFeeCents = isPartner && offersDelivery && distanceMeters !== null
@@ -559,7 +703,7 @@ function searchMatch(
     : 0
 
   if (typeof query.maxDeliveryFeeCents === 'number' && Number.isFinite(query.maxDeliveryFeeCents)) {
-    if (!isPartner || !offersDelivery || computedDeliveryFeeCents > query.maxDeliveryFeeCents)
+    if (!isPartner || ordersPaused || !offersDelivery || computedDeliveryFeeCents > query.maxDeliveryFeeCents)
       return null
   }
 
@@ -612,7 +756,7 @@ function searchMatch(
 /** The page's cards: the description and address read for these places alone, the look, and an uploaded hero photo. */
 async function pageCards(pageSlice: BusinessSearchMatch[]) {
   const sliceIds = pageSlice.map(r => r.id)
-  const heroPhotos = new Map<number, string>()
+  const heroes = await heroPhotos(sliceIds)
   if (sliceIds.length > 0) {
     const texts = await db.selectFrom('businesses')
       .where('id', 'in', sliceIds)
@@ -626,28 +770,35 @@ async function pageCards(pageSlice: BusinessSearchMatch[]) {
       place.description = String(row.description ?? '')
       place.address = publicAddress(row.address, row.type)
     }
-
-    const photos = await db.selectFrom('business_photos')
-      .where('business_id', 'in', sliceIds)
-      .orderBy('position', 'asc')
-      .orderBy('id', 'asc')
-      .select(['business_id', 'url'])
-      .execute() as unknown as Array<{ business_id: number, url: string }>
-    for (const p of photos) {
-      if (!heroPhotos.has(Number(p.business_id)))
-        heroPhotos.set(Number(p.business_id), String(p.url))
-    }
   }
 
   return pageSlice.map((place) => {
     const visual = visualFor(place)
-    const uploadedHero = heroPhotos.get(place.id)
+    const uploadedHero = heroes.get(place.id)
     return {
       ...place,
       ...visual,
       ...(uploadedHero ? { photo: uploadedHero, photoSrcset: '' } : {}),
     }
   })
+}
+
+/** Each place's first uploaded photo, for the places that have one. */
+async function heroPhotos(ids: number[]): Promise<Map<number, string>> {
+  const heroes = new Map<number, string>()
+  for (const chunk of chunkIds(ids)) {
+    const photos = await db.selectFrom('business_photos')
+      .where('business_id', 'in', chunk)
+      .orderBy('position', 'asc')
+      .orderBy('id', 'asc')
+      .select(['business_id', 'url'])
+      .execute() as unknown as Array<{ business_id: number, url: string }>
+    for (const photo of photos) {
+      if (!heroes.has(Number(photo.business_id)))
+        heroes.set(Number(photo.business_id), String(photo.url))
+    }
+  }
+  return heroes
 }
 
 function sortResults(results: BusinessSearchMatch[], sort: 'distance' | 'rating' | 'name' | 'recommended' | 'eta' | 'delivery_fee'): void {

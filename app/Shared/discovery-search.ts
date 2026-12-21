@@ -22,3 +22,12 @@ export function matchesDiscoveryWords(words: string[], foldedText: string): bool
     return variants ? variants.some(term => foldedText.includes(term)) : foldedText.includes(word)
   })
 }
+
+/**
+ * Whether a place suits a buyer's taste: any of their favourite cuisines or
+ * dietary tags (`farm_fresh`, `vegan`) appears in the place's folded text.
+ * The endpoint filters on it and the card badge shows it, from this one rule.
+ */
+export function matchesTaste(terms: readonly string[], foldedText: string): boolean {
+  return terms.some(term => foldedText.includes(foldSearchText(String(term).replace(/_/g, ' '))))
+}

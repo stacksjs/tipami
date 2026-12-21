@@ -44,15 +44,18 @@ function deliveryEstimate(business: BusinessResult): string {
   return `${low}-${low + 15} min`
 }
 
+/** A price tier in the market's marks: `$$` where the symbol is one character, `CHF ··` where it is not. A missing tier is the middle one. */
+export function priceMark(priceTier: unknown, symbol: string): string {
+  const tier = Math.max(1, Math.min(4, Number(priceTier) || 2))
+  const mark = symbol.trim()
+  return mark.length <= 1 ? mark.repeat(tier) : `${mark} ${'·'.repeat(tier)}`
+}
+
 export function discoveryListing(business: BusinessResult, money: ListingCurrency, locale: string, translate: Translate) {
-  const currency = money.symbol
   const eta = deliveryEstimate(business)
   const feeCents = eta ? deliveryFee(business.distanceMeters ?? 0) : null
   const tier = Math.max(1, Math.min(4, Number(business.priceTier) || 2))
-  const shortMark = currency.trim().length <= 1 ? currency.trim() : currency.trim()
-  const priceLabel = shortMark.length <= 1
-    ? shortMark.repeat(tier)
-    : `${shortMark} ${'·'.repeat(tier)}`
+  const priceLabel = priceMark(tier, money.symbol)
   const dishNames = (business.matchingDishes ?? []).map(d => d.name).join(' ')
 
   return {

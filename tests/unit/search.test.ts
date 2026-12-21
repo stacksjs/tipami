@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { businessBySlug, invalidateMarketsCache, searchBusinesses, searchBusinessPage } from '../../app/Actions/Business/search'
+import { businessBySlug, invalidateMarketsCache, searchBusinesses, searchBusinessPage, searchBusinessPins } from '../../app/Actions/Business/search'
+import { discoveryFacets } from '../../app/Actions/Business/discovery-facets'
+import { getBusinesses } from '../../app/Actions/Business/endpoints'
 import { factory, refreshDatabase } from '../support/database'
 
 /**
@@ -337,5 +339,201 @@ describe('paging through a neighbourhood', () => {
     const found = await searchBusinesses({ hasPromo: true })
 
     expect(found.map(place => place.slug)).toEqual(['with-code'])
+  })
+})
+
+/*
+ * The Discover page filters, counts and pages on the server: what used to be
+ * read four hundred places at a time and sifted in the browser. Each filter
+ * here is the one the page's chips and rail used to apply, so the answers
+ * below are what the page showed before.
+ */
+describe('the Discover filters', () => {
+  test('open now keeps the open and counts what the hours alone held back', async () => {
+    // Neither place has hours recorded: "confirmed" open leaves both out,
+    // and says so, so the page can offer to show them.
+    database.seed('businesses', [factory.business({ slug: 'no-hours-a' }), factory.business({ slug: 'no-hours-b' })])
+
+    const confirmed = await searchBusinessPage({ openNow: 'confirmed' })
+    const lenient = await searchBusinessPage({ openNow: true })
+    const anyTime = await searchBusinessPage({})
+
+    expect(confirmed.total).toBe(0)
+    expect(confirmed.closedCount).toBe(2)
+    expect(lenient.total).toBe(2)
+    expect(lenient.closedCount).toBe(0)
+    expect(anyTime.closedCount).toBe(0)
+  })
+
+  test('a service tab shows every place offering it, but not a partner that paused orders', async () => {
+    database.seed('businesses', [
+      factory.business({ slug: 'listing-pickup', name: 'a', offers_pickup: 1 }),
+      factory.business({ slug: 'partner-pickup', name: 'b', offers_pickup: 1, is_partner: 1 }),
+      factory.business({ slug: 'paused-pickup', name: 'c', offers_pickup: 1, is_partner: 1, orders_paused_until: new Date(Date.now() + 3_600_000).toISOString() }),
+      factory.business({ slug: 'delivery-only', name: 'd', offers_delivery: 1 }),
+    ])
+
+    const found = await searchBusinesses({ service: 'pickup', sort: 'name' })
+
+    expect(found.map(place => place.slug)).toEqual(['listing-pickup', 'partner-pickup'])
+  })
+
+  test('cuisines match any of them, inside the free text, whatever the case', async () => {
+    database.seed('businesses', [
+      factory.business({ slug: 'tacos', name: 'a', cuisine: 'Mexican, Tacos' }),
+      factory.business({ slug: 'sushi', name: 'b', cuisine: 'Japanese, Sushi' }),
+      factory.business({ slug: 'egyptian', name: 'c', cuisine: 'Ägyptisch' }),
+      factory.business({ slug: 'burgers', name: 'd', cuisine: 'Burgers' }),
+    ])
+
+    const found = await searchBusinesses({ cuisines: ['mexican', 'sushi', 'ägyptisch'], sort: 'name' })
+
+    expect(found.map(place => place.slug)).toEqual(['tacos', 'sushi', 'egyptian'])
+  })
+
+  test('a missing price tier reads as the middle one, as its card does', async () => {
+    database.seed('businesses', [
+      factory.business({ slug: 'cheap', name: 'a', price_tier: 1 }),
+      factory.business({ slug: 'unknown', name: 'b', price_tier: null }),
+      factory.business({ slug: 'dear', name: 'c', price_tier: 4 }),
+    ])
+
+    expect((await searchBusinesses({ maxPriceTier: 2, sort: 'name' })).map(place => place.slug)).toEqual(['cheap', 'unknown'])
+    expect((await searchBusinesses({ maxPriceTier: 1 })).map(place => place.slug)).toEqual(['cheap'])
+  })
+
+  test('an arrival time is only promised by a place taking orders', async () => {
+    database.seed('businesses', [
+      factory.business({ slug: 'listing', name: 'a', prep_time_minutes: 5 }),
+      factory.business({ slug: 'partner', name: 'b', prep_time_minutes: 5, is_partner: 1 }),
+      factory.business({ slug: 'paused', name: 'c', prep_time_minutes: 5, is_partner: 1, orders_paused_until: new Date(Date.now() + 3_600_000).toISOString() }),
+    ])
+
+    expect((await searchBusinesses({ maxEtaMinutes: 30 })).map(place => place.slug)).toEqual(['partner'])
+  })
+
+  test('a map view replaces the radius and still measures from the centre', async () => {
+    database.seed('businesses', [
+      factory.business({ slug: 'in-view-far-away', ...north(20_000) }),
+      factory.business({ slug: 'near-but-out-of-view', ...north(500) }),
+    ])
+    const far = north(20_000)
+    const bounds = { south: far.latitude - 0.01, north: far.latitude + 0.01, west: far.longitude - 0.01, east: far.longitude + 0.01 }
+
+    const [found, ...rest] = await searchBusinesses({ ...CENTRE, radiusMeters: 2000, bounds })
+
+    expect(rest).toEqual([])
+    expect(found?.slug).toBe('in-view-far-away')
+    expect(found?.distanceMeters).toBeGreaterThan(19_000)
+  })
+
+  test('only the named places, and none for an empty list', async () => {
+    database.seed('businesses', [factory.business({ slug: 'kept' }), factory.business({ slug: 'other' })])
+
+    expect((await searchBusinesses({ onlySlugs: ['kept'] })).map(place => place.slug)).toEqual(['kept'])
+    expect(await searchBusinesses({ onlySlugs: [] })).toEqual([])
+  })
+
+  test('taste matches a favourite cuisine or dietary tag anywhere in the place', async () => {
+    database.seed('businesses', [
+      factory.business({ slug: 'farm', name: 'a', description: 'Farm fresh eggs every morning' }),
+      factory.business({ slug: 'ramen', name: 'Ramen Bar' }),
+      factory.business({ slug: 'neither', name: 'c', description: 'Steak' }),
+    ])
+
+    const found = await searchBusinesses({ tasteTerms: ['farm_fresh', 'ramen'], sort: 'name' })
+
+    expect(found.map(place => place.slug)).toEqual(['farm', 'ramen'])
+  })
+
+  test('map pins carry what a pin and its popup draw, in the search order', async () => {
+    database.seed('businesses', [
+      factory.business({ slug: 'second', name: 'Second', ...north(900), rating_average: 4.5, rating_count: 12, is_partner: 1 }),
+      factory.business({ slug: 'first', name: 'First', ...north(100), price_tier: 3 }),
+    ])
+
+    const pins = await searchBusinessPins({ ...CENTRE, radiusMeters: 5000 })
+
+    expect(pins.total).toBe(2)
+    expect(pins.data.map(pin => pin.slug)).toEqual(['first', 'second'])
+    expect(pins.data[0]).toMatchObject({ name: 'First', priceTier: 3, acceptsOrders: false })
+    expect(pins.data[1]).toMatchObject({ rating: 4.5, ratingCount: 12, acceptsOrders: true })
+    expect(typeof pins.data[0]?.photo).toBe('string')
+    expect(pins.data[0]?.lat).toBeCloseTo(north(100).latitude, 4)
+  })
+})
+
+describe('the counts behind the Discover filters', () => {
+  test('types, cuisines and price tiers over the exact circle, unfiltered', async () => {
+    const metres = 900
+    database.seed('businesses', [
+      factory.business({ type: 'cafe', cuisine: 'Coffee, Breakfast', price_tier: 1, ...north(100) }),
+      factory.business({ type: 'cafe', cuisine: 'coffee', price_tier: null, ...north(200) }),
+      factory.business({ type: 'bakery', cuisine: 'Breakfast', price_tier: 3, ...north(300) }),
+      factory.business({ type: 'bar', cuisine: 'Cocktails', price_tier: 4, ...north(400) }),
+      // Inside the box, outside the circle: not counted, as the list leaves it out.
+      factory.business({
+        type: 'bar',
+        cuisine: 'Cocktails',
+        latitude: CENTRE.latitude + metres / 111_320,
+        longitude: CENTRE.longitude + metres / (111_320 * Math.cos(CENTRE.latitude * Math.PI / 180)),
+      }),
+      factory.business({ type: 'bar', deleted_at: '2026-01-01 00:00:00', ...north(100) }),
+    ])
+
+    const facets = await discoveryFacets({ ...CENTRE, radiusMeters: 1000 })
+
+    expect(facets.total).toBe(4)
+    expect(facets.types).toEqual([{ type: 'cafe', count: 2 }, { type: 'bakery', count: 1 }, { type: 'bar', count: 1 }])
+    // A cuisine one place names is not offered as a filter.
+    expect(facets.cuisines).toEqual([
+      { value: 'breakfast', label: 'Breakfast', count: 2 },
+      { value: 'coffee', label: 'Coffee', count: 2 },
+    ])
+    expect(facets.priceTiers).toEqual([{ tier: 1, count: 1 }, { tier: 2, count: 1 }, { tier: 3, count: 1 }, { tier: 4, count: 1 }])
+    expect(facets.averagePriceTier).toBe(3)
+  })
+
+  test('an empty region has no average', async () => {
+    const facets = await discoveryFacets({ ...CENTRE, radiusMeters: 1000 })
+
+    expect(facets.total).toBe(0)
+    expect(facets.averagePriceTier).toBeNull()
+  })
+})
+
+describe('the discovery endpoint', () => {
+  function get(query: Record<string, string>) {
+    return getBusinesses({ query, headers: new Headers() })
+  }
+
+  test('a page says how many there are and what the hours held back, and may be cached', async () => {
+    database.seed('businesses', [factory.business({ slug: 'one' }), factory.business({ slug: 'two' })])
+
+    const response = await get({ open_now: 'confirmed', limit: '1' })
+    const body = await response.json()
+
+    expect(body).toMatchObject({ total: 0, closedCount: 2, nextOffset: null })
+    expect(response.headers.get('Cache-Control')).toContain('public')
+  })
+
+  test('pins for a map view', async () => {
+    database.seed('businesses', [factory.business({ slug: 'pinned', name: 'Pinned' })])
+
+    const body = await (await get({ view: 'pins' })).json()
+
+    expect(body.total).toBe(1)
+    expect(body.data[0]).toMatchObject({ slug: 'pinned', name: 'Pinned' })
+    expect(body.data[0].description).toBeUndefined()
+  })
+
+  test('the buyer\'s own filters match nothing for a visitor, and are never cached', async () => {
+    database.seed('businesses', [factory.business({ slug: 'somewhere' })])
+
+    for (const filter of ['followed', 'taste']) {
+      const response = await get({ [filter]: '1' })
+      expect((await response.json()).total).toBe(0)
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+    }
   })
 })

@@ -313,6 +313,9 @@ discover:
   reset_search: "Suche und Filter zurücksetzen"
   save_failed: "Die Merkliste konnte nicht aktualisiert werden. Versuch es noch einmal."
   load_more: "Weitere Orte anzeigen"
+  load_failed: "Orte konnten nicht geladen werden. Versuch es noch einmal."
+  more_failed: "Weitere Orte konnten nicht geladen werden. Versuch es noch einmal."
+  loading: "Orte werden geladen"
 
 place:
   link_copy_manually: "Kopiere diesen Link, um den Ort zu teilen."

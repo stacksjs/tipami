@@ -313,6 +313,9 @@ discover:
   reset_search: "Zoekopdracht en filters wissen"
   save_failed: "Je bewaarlijst kon niet worden bijgewerkt. Probeer het opnieuw."
   load_more: "Toon meer plekken"
+  load_failed: "Plekken konden niet worden geladen. Probeer het opnieuw."
+  more_failed: "Meer plekken konden niet worden geladen. Probeer het opnieuw."
+  loading: "Plekken laden"
 
 place:
   link_copy_manually: "Kopieer deze link om de plek te delen."

@@ -1,5 +1,7 @@
 import { response } from '@stacksjs/router'
-import { businessBySlug, searchBusinessPage } from './search'
+import { businessBySlug, searchBusinessPage, searchBusinessPins } from './search'
+import { businessSearchQueryFrom } from './search-params'
+import { ensureProfile } from '../Social/profile'
 import { mergedListingSlug } from './listing-redirect'
 import { menuFor } from '../Order/menu'
 import { isOrderTimeAvailable, orderScheduleFor } from '../Order/order-times'
@@ -15,58 +17,46 @@ import { publicFarmPlans } from '../Csa/membership'
 import { readMediaPhoto } from '../Media/photos'
 import { activeSurplusBags, reserveSurplusBag } from './surplus'
 import { publicListsFeaturingBusiness } from '../Social/lists'
-import { searchHubData } from '../Social/discovery'
+import { followedProofForBusinesses, searchHubData } from '../Social/discovery'
 import { globalTypeahead } from '../Social/typeahead'
 import { parseTileCoords, readVectorTile, tileResponse } from '../Tiles/serve'
 import { readJsonBody } from '../Request/body'
 import { signedInUserId, visitorOf } from '../Request/identity'
 
-/** `GET /api/businesses?lat=&lng=&radius=&q=&type=&open_now=&partners_only=&fulfilment=&sort=&limit=&offset=` */
+/**
+ * `GET /api/businesses?lat=&lng=&radius=&bounds=&q=&type=&open_now=&partners_only=&fulfilment=&service=&cuisines=&sort=&limit=&offset=`
+ *
+ * A page of places, or with `view=pins` every place for a map. `followed=1`
+ * and `taste=1` narrow to what the signed-in buyer follows or likes; those
+ * answers are the buyer's own and are never cached on the way.
+ */
 export async function getBusinesses(request: any) {
-  const number = (value: unknown): number | undefined => {
-    const parsed = Number(value)
-    return Number.isFinite(parsed) ? parsed : undefined
+  const params: Record<string, unknown> = request?.query ?? {}
+  const query = businessSearchQueryFrom(params)
+  const followed = params.followed === '1'
+  const taste = params.taste === '1'
+
+  if (followed || taste) {
+    const userId = await signedInUserId(request)
+    if (followed)
+      query.onlySlugs = userId ? Object.keys(await followedProofForBusinesses(userId)) : []
+    if (taste) {
+      const profile = userId ? await ensureProfile(userId) : null
+      query.tasteTerms = profile ? [...profile.favoriteCuisines, ...profile.dietaryTags] : []
+      if (query.tasteTerms.length === 0)
+        query.onlySlugs = []
+    }
   }
 
-  const flag = (value: unknown): boolean => value === '1' || value === 'true'
-  const csv = (value: unknown): string[] | undefined => {
-    const raw = String(value ?? '').trim()
-    if (!raw)
-      return undefined
-    return raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
-  }
-  const fulfilment = request?.query?.fulfilment
-  const openNow = request?.query?.open_now
+  const body = params.view === 'pins'
+    ? await searchBusinessPins(query)
+    : await searchBusinessPage(query).then(page => ({ ...page, count: page.data.length }))
 
-  const page = await searchBusinessPage({
-    latitude: number(request?.query?.lat),
-    longitude: number(request?.query?.lng),
-    radiusMeters: number(request?.query?.radius),
-    q: request?.query?.q ? String(request.query.q) : undefined,
-    type: request?.query?.type ? String(request.query.type) : undefined,
-    openNow: openNow === 'confirmed' ? openNow : flag(openNow),
-    partnersOnly: flag(request?.query?.partners_only),
-    fulfilment: fulfilment === 'delivery' || fulfilment === 'pickup' || fulfilment === 'dinein' ? fulfilment : undefined,
-    dietary: csv(request?.query?.dietary),
-    excludeAllergens: csv(request?.query?.exclude_allergens),
-    maxPriceTier: number(request?.query?.max_price_tier),
-    minRating: number(request?.query?.min_rating),
-    maxEtaMinutes: number(request?.query?.max_eta),
-    maxDeliveryFeeCents: number(request?.query?.max_delivery_fee),
-    hasPromo: flag(request?.query?.has_promo) || undefined,
-    offersOnly: flag(request?.query?.offers_only) || undefined,
-    localsOnly: flag(request?.query?.locals_only) || undefined,
-    rescueOnly: flag(request?.query?.rescue_only) || flag(request?.query?.rescue) || undefined,
-    sort: request?.query?.sort as 'distance' | 'rating' | 'name' | 'recommended' | 'eta' | 'delivery_fee' | undefined,
-    limit: number(request?.query?.limit),
-    offset: number(request?.query?.offset),
-  })
-
-  return new Response(JSON.stringify({ ...page, count: page.data.length }), {
+  return new Response(JSON.stringify(body), {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=0, s-maxage=30, stale-while-revalidate=60',
+      'Cache-Control': followed || taste ? 'private, no-store' : 'public, max-age=0, s-maxage=30, stale-while-revalidate=60',
       'Vary': 'Accept-Language',
     },
   })

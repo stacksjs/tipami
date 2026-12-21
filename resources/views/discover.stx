@@ -1,8 +1,9 @@
 <script server>
-import type { BusinessResult } from '../../app/Actions/Business/search'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
-import { searchBusinesses } from '../../app/Actions/Business/search'
+import { discoveryFirstPage } from '../../app/Actions/Business/discovery-facets'
+import { businessSearchQueryFrom } from '../../app/Actions/Business/search-params'
+import { discoveryApiParams, discoveryFiltersFromPage } from '../../app/Shared/discovery-filters'
 import { LOCATION_COOKIE, REGIONS, currencySymbol, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
 import { formatMoney as formatPromoMoney } from '../../app/Shared/money'
@@ -58,7 +59,6 @@ const structuredDataJson = JSON.stringify({
 })
 
 const CENTRE = { latitude: region.latitude, longitude: region.longitude, radiusMeters: region.radiusMeters }
-const listingLimit = 400
 
 /*
  * The currency this region prices in, as the symbol a card prints.
@@ -71,40 +71,52 @@ const listingLimit = 400
 const CURRENCY_SYMBOL = currencySymbol(region)
 const CURRENCY = { code: region.currency, symbol: CURRENCY_SYMBOL }
 const pickupPromoBadge = `${formatPromoMoney(500, region.currency, pageLocale, { trimZeroCents: true })} ${t('pickup_map.off_minimum', { min: `${formatPromoMoney(2500, region.currency, pageLocale, { trimZeroCents: true })}+` })}`
+
 /*
- * One query, sliced two ways.
+ * The first page of results, for the filters in the address, and the
+ * region's counts for the filter controls.
  *
- * A second top-level `await` in this file prevents the server script values from reaching the
- * template at all: every variable comes through undefined and the page renders
- * its full layout around empty values, in the dev server and in the build
- * alike. So the count and the cards come from one call rather than two.
+ * The server filters, counts and pages (app/Shared/discovery-filters.ts);
+ * the browser asks the same endpoint after every change. The first page is
+ * read here with the very request the browser would make for this address,
+ * so the browser recognises it and does not ask again. The buyer's own
+ * filters (followed, taste) need the signed-in user, which the endpoint
+ * resolves: the page renders without them and the browser asks for them.
+ *
+ * One call, because a second top-level `await` in this file prevents the
+ * server script values from reaching the template at all: every variable
+ * comes through undefined and the page renders its full layout around empty
+ * values, in the dev server and in the build alike.
  */
-const everything = await searchBusinesses({
-  latitude: CENTRE.latitude,
-  longitude: CENTRE.longitude,
-  radiusMeters: region.radiusMeters,
-  sort: 'distance',
-  limit: listingLimit,
-})
-
-const artwork: Record<string, Pick<BusinessResult, 'photo' | 'photoSrcset' | 'photoBlur'>> = {}
-
-for (const business of everything) {
-  artwork[business.photoId] = {
-    photo: business.photo,
-    photoSrcset: business.photoSrcset,
-    photoBlur: business.photoBlur,
-  }
-}
+const pageFilters = discoveryFiltersFromPage(requestQuery())
+const firstPageParams = discoveryApiParams({ ...pageFilters, followed: false, taste: false }, CENTRE)
+const { page: firstPage, facets } = await discoveryFirstPage(businessSearchQueryFrom(Object.fromEntries(firstPageParams)), CENTRE)
 
 function translate(key: string, fallback: string) {
   const value = t(key)
   return value === key ? fallback : value
 }
 
+const firstCards = []
+
+for (const business of firstPage.data) {
+  firstCards.push({
+    ...discoveryListing(business, CURRENCY, pageLocale, translate),
+    photo: business.photo,
+    photoSrcset: business.photoSrcset,
+    photoBlur: business.photoBlur,
+  })
+}
+
 const discoveryPage = {
-  listings: everything.map(business => discoveryListing(business, CURRENCY, pageLocale, translate)),
-  artwork,
+  firstPage: {
+    params: firstPageParams.toString(),
+    cards: firstCards,
+    total: firstPage.total,
+    nextOffset: firstPage.nextOffset,
+    closedCount: firstPage.closedCount,
+  },
+  facets,
   centre: CENTRE,
   placeBase,
   pageLocale,
@@ -130,6 +142,8 @@ const discoverClientStrings = JSON.stringify({
   'tipami_features.discover_mood_locals': t('tipami_features.discover_mood_locals'),
   'tipami_features.rescue_tab': t('tipami_features.rescue_tab'),
   'tipami_features.matches_my_profile': t('tipami_features.matches_my_profile'),
+  'discover.load_more': t('discover.load_more'),
+  'discover.loading': t('discover.loading'),
 })
 </script>
 
@@ -221,7 +235,7 @@ const discoverClientStrings = JSON.stringify({
         <div :if="!(fulfilment() === 'dinein' && !query().trim() && !mapView())" class="discover-toolbar">
           <div class="discover-categories" role="group" aria-label="{{ t('discover.category') }}">
             <button
-              :for="entry in typeFilters()" :key="'type:' + entry.type" x-cloak
+              :for="entry in typeFilters" :key="'type:' + entry.type" x-cloak
               type="button"
               class="pill"
               :aria-pressed="type() === entry.type ? 'true' : 'false'"
@@ -394,7 +408,7 @@ const discoverClientStrings = JSON.stringify({
               </button>
             </div>
             <button type="button" class="mt-2 py-2 min-h-11 w-full font-semibold text-[13px] rounded-xl web-bg-ink web-text-paper" @click="openPopover.set('')">
-              {{ say('filters_ux.show_results', 'Show {count} places').replace('{count}', String(shown().length)) }}
+              {{ say('filters_ux.show_results', 'Show {count} places').replace('{count}', String(total())) }}
             </button>
           </div>
         </div>
@@ -415,7 +429,7 @@ const discoverClientStrings = JSON.stringify({
               </button>
             </div>
             <div class="flex overflow-x-auto gap-3 pb-1">
-              <a :for="spot in visibleCards().slice(0, 6)" :key="'pickup-' + spot.slug" :href="placeBase + spot.slug" class="overflow-hidden flex-none w-56 border rounded-xl web-bg-paper web-border-line">
+              <a :for="spot in cards().slice(0, 6)" :key="'pickup-' + spot.slug" :href="placeBase + spot.slug" class="overflow-hidden flex-none w-56 border rounded-xl web-bg-paper web-border-line">
                 <div class="aspect-[16/9] relative cover" :data-blur="spot.photoBlur" :data-hue="spot.hue" :data-hue-end="spot.hueEnd">
                   <img class="cover-photo" :src="spot.photo" :srcset="spot.photoSrcset" sizes="240px" alt="" loading="lazy" decoding="async" width="320" height="180">
                 </div>
@@ -449,7 +463,7 @@ const discoverClientStrings = JSON.stringify({
                   <div class="mt-3 max-h-[188px] fade-list">
                     <div class="flex flex-col gap-1 pr-1">
                       <button
-                        :for="entry in cuisineFilters()" :key="entry.value" x-cloak
+                        :for="entry in cuisineFilters" :key="entry.value" x-cloak
                         type="button"
                         class="flex gap-3 items-center justify-between py-2 text-left"
                         :aria-pressed="cuisines().includes(entry.value) ? 'true' : 'false'"
@@ -472,7 +486,7 @@ const discoverClientStrings = JSON.stringify({
                     you would widen the range again. --}}
                   <div class="flex gap-1.5 items-end mt-4 h-12">
                     <span
-                      :for="bar in priceHistogram()" :key="bar.tier" x-cloak
+                      :for="bar in priceHistogram" :key="bar.tier" x-cloak
                       class="flex-1 rounded-t-[6px] discover-price-bar"
                       :data-in="bar.tier <= maxPrice() ? 'true' : 'false'"
                       :style="'height: ' + Math.max(6, bar.share * 100) + '%'"
@@ -492,7 +506,7 @@ const discoverClientStrings = JSON.stringify({
 
                   <div class="flex items-baseline justify-between mt-1 text-[12px]">
                     <span class="font-medium">{{ maxPrice() >= 4 ? say('discover.any_price', 'Any price') : currency + ' - ' + currency.repeat(maxPrice()) }}</span>
-                    <span class="web-text-ink-soft">{{ say('discover.average', 'Average') }}: {{ averagePrice() }}</span>
+                    <span class="web-text-ink-soft">{{ say('discover.average', 'Average') }}: {{ averagePrice }}</span>
                   </div>
                 </div>
               </div>
@@ -535,7 +549,7 @@ const discoverClientStrings = JSON.stringify({
               <div class="flex items-center justify-between pt-3 border-t web-border-line">
                 <button type="button" class="storefront-link" @click="resetAdvanced()">{{ t('discover.reset') }}</button>
                 <button type="button" class="storefront-cta storefront-cta-small" @click="moreFilters.set(false)">
-                  {{ say('filters_ux.show_results', 'Show {count} places').replace('{count}', String(shown().length)) }}
+                  {{ say('filters_ux.show_results', 'Show {count} places').replace('{count}', String(total())) }}
                 </button>
               </div>
 
@@ -597,7 +611,7 @@ const discoverClientStrings = JSON.stringify({
             </div>
 
             <div class="flex flex-wrap gap-3 items-center justify-between pb-4">
-              <h2 class="discover-results-heading" role="status">{{ shown().length }} <span>{{ shown().length === 1 ? say('discover.result', 'Result') : say('discover.results', 'Results') }}</span></h2>
+              <h2 class="discover-results-heading" role="status" :aria-busy="loading() ? 'true' : 'false'">{{ total() }} <span>{{ total() === 1 ? say('discover.result', 'Result') : say('discover.results', 'Results') }}</span></h2>
 
               <label class="discover-sort">
                 <i class="h-4 w-4 i-hugeicons-sort-by-down-01" aria-hidden="true"></i>
@@ -617,16 +631,16 @@ const discoverClientStrings = JSON.stringify({
             {{-- What the time picker is holding back, and the one click that
               lets it go. Only when it is actually hiding something. --}}
             <button
-              :if="closedRightNow() > 0"
+              :if="closedCount() > 0"
               type="button"
               @click="when.set('any')"
               class="discover-closed-note"
             >
               <i class="flex-none h-4 w-4 i-hugeicons-clock-01" aria-hidden="true"></i>
-              <span>{{ closedNote(closedRightNow()) }}</span>
+              <span>{{ closedNote(closedCount()) }}</span>
             </button>
 
-            <div :if="shown().length === 0 && cards().length === 0" class="storefront-empty" data-testid="discover-empty-city">
+            <div :if="facets.total === 0" class="storefront-empty" data-testid="discover-empty-city">
               <i class="h-8 w-8 i-hugeicons-location-01" aria-hidden="true"></i>
               <h3>{{ t('location.city_empty_title', { city: region.name }) }}</h3>
               <p>{{ t('location.city_empty_body', { city: region.name }) }}</p>
@@ -639,7 +653,11 @@ const discoverClientStrings = JSON.stringify({
               </div>
             </div>
 
-            <div :if="shown().length === 0 && cards().length > 0" class="storefront-empty">
+            <div :if="loadFailed()" x-cloak>
+              <ScreenState icon="i-hugeicons-search-01" message="{{ t('discover.load_failed') }}" retryLabel="{{ t('common.retry') }}" :busy="loading()" testID="discover-retry" @retry="retryResults()" />
+            </div>
+
+            <div :if="!loading() && !loadFailed() && total() === 0 && facets.total > 0" class="storefront-empty">
               <i class="h-8 w-8 i-hugeicons-search-01" aria-hidden="true"></i>
               <h3>{{ t('discover.empty_title') }}</h3>
               <p>{{ t('discover.no_matches') }}</p>
@@ -647,7 +665,7 @@ const discoverClientStrings = JSON.stringify({
             </div>
 
             <p :if="saveFailed()" class="mb-4 storefront-message" role="alert">{{ t('discover.save_failed') }}</p>
-            <div class="discover-results">
+            <div class="discover-results" :class="loading() ? 'opacity-60 transition-opacity' : 'transition-opacity'" :aria-busy="loading() ? 'true' : 'false'">
               {{-- What stands in the grid until the script has drawn it. The
                 cards are rendered in the browser, so without these the first
                 paint is a heading over an empty page. `:if="false"` is the
@@ -659,7 +677,7 @@ const discoverClientStrings = JSON.stringify({
               <div :if="false" x-no-cloak class="discover-skeleton skeleton" aria-hidden="true"></div>
               <div :if="false" x-no-cloak class="discover-skeleton skeleton" aria-hidden="true"></div>
               <article
-                :for="card in visibleCards()" :key="card.slug"
+                :for="card in cards()" :key="card.slug"
                 x-cloak
                 class="discover-card group storefront-listing"
                 :data-discover-slug="card.slug"
@@ -738,7 +756,15 @@ const discoverClientStrings = JSON.stringify({
               </article>
             </div>
 
-            <button :if="visibleCards().length < shown().length" type="button" class="discover-load-more pill" @click="loadMore()">{{ t('discover.load_more') }}</button>
+            <p :if="moreFailed()" x-cloak class="mt-4 storefront-message" role="alert">{{ t('discover.more_failed') }}</p>
+            <button
+              :if="hasMore() && !loadFailed()"
+              type="button"
+              class="discover-load-more pill"
+              :disabled="loadingMore()"
+              :aria-busy="loadingMore() ? 'true' : 'false'"
+              @click="loadMore()"
+            >{{ loadingMore() ? say('discover.loading', 'Loading places') : say('discover.load_more', 'Show more places') }}</button>
           </div>
         </div>
 
@@ -748,101 +774,95 @@ const discoverClientStrings = JSON.stringify({
 
     <script client>
       import type { TsMap } from 'ts-maps'
-      import type { BusinessResult as SearchResult } from '../../app/Actions/Business/search'
+      import type { BusinessResult as SearchResult, BusinessSearchPage, DiscoveryPin } from '../../app/Actions/Business/search'
       import type { SavedPlace } from '../../app/Actions/Favorite/favorites'
       import type { FollowedPlaceProof } from '../../app/Actions/Social/discovery'
+      import type { DiscoveryBounds, DiscoveryFilters, DiscoveryService, DiscoverySort } from '../../app/Shared/discovery-filters'
       import { ACCOUNT_CHANGED, apiGet, authToken, send } from '../functions/session'
       import { say } from '../functions/i18n'
       import { showToast } from '../functions/toast'
-      import { discoveryListing as toDiscoveryListing } from '../lib/discovery-listing'
-      import { discoverySearchWords, foldSearchText, matchesDiscoveryWords } from '../../app/Shared/discovery-search'
+      import { discoveryListing as toDiscoveryListing, priceMark } from '../lib/discovery-listing'
+      import { advancedFilterCount, discoveryApiParams, discoveryFiltersFromPage, writeDiscoveryFiltersToPage } from '../../app/Shared/discovery-filters'
+      import { matchesTaste as tasteMatches } from '../../app/Shared/discovery-search'
       import { formatMoney } from '../../app/Shared/money'
 
       type Artwork = Pick<SearchResult, 'photo' | 'photoSrcset' | 'photoBlur'>
       type Listing = ReturnType<typeof toDiscoveryListing>
       type Card = Listing & Partial<Artwork>
-      type MapBounds = { south: number, north: number, west: number, east: number }
+      type Pin = DiscoveryPin & { price: string }
       type PlaceProof = Partial<FollowedPlaceProof> & { people?: { name: string }[], total?: number }
       type FilterChip = { kind: string, value: string, label: string }
+      type Results = { params: string, cards: Card[], total: number, nextOffset: number | null, closedCount: number }
 
-      const { listings, artwork, centre, placeBase, pageLocale, currency, currencyCode } = discoveryPage
+      const { firstPage, facets, centre, placeBase, pageLocale, currency, currencyCode } = discoveryPage
 
       /** A fee ceiling as a person reads it here: "Under €2" on a German page is "Unter 2 €". */
       function feeCap(cents: number): string {
         return formatMoney(cents, currencyCode, pageLocale, { trimZeroCents: true })
       }
-      const cards = state<Card[]>(listings.map(card => ({ ...card, ...artwork[card.photoId] })))
 
-      function withinBounds(card: Card, box: MapBounds) {
-        return card.lat >= box.south && card.lat <= box.north && card.lng >= box.west && card.lng <= box.east
-      }
-
-      const searchResults = state<{ params: string, cards: Card[] } | null>(null)
-      const query = state('')
-      const type = state('')
-      const sort = state('distance')
+      /*
+       * The filters, one signal each, starting from the address so a shared
+       * link and the Back button restore them. The server filters, counts and
+       * pages; this page sends the filters and draws what comes back.
+       */
+      const initial = discoveryFiltersFromPage(new URLSearchParams(useRoute().query))
+      const query = state(initial.q)
+      const type = state(initial.type)
+      const sort = state<DiscoverySort>(initial.sort)
 
       /* The two pickers in the bar above the panes. `when` folds in what the
          old "Open now" toggle did, so there is one control for time rather
          than a toggle and a picker disagreeing about it. */
-      const fulfilment = state('')
-      const when = state('any')
+      const fulfilment = state<DiscoveryService | ''>(initial.fulfilment)
+      const when = state(initial.openNow ? 'open' : 'any')
 
-      const initialFilters = new URLSearchParams(useRoute().query)
-      const mapView = state(initialFilters.get('map') === '1')
+      const mapView = state(new URLSearchParams(useRoute().query).get('map') === '1')
       const moreFilters = state(false)
-      const partnersOnly = state(initialFilters.get('partners') === '1')
-      const followedOnly = state(initialFilters.get('followed') === '1')
-      const localsOnly = state(initialFilters.get('locals') === '1')
-      const rescueOnly = state(initialFilters.get('rescue') === '1')
-      const myTasteOnly = state(initialFilters.get('taste') === '1')
-      const offersOnly = state(initialFilters.get('offers') === '1' || initialFilters.get('has_promo') === '1')
-      const maxEta = state(Number(initialFilters.get('maxEta')) > 0 ? Number(initialFilters.get('maxEta')) : 0)
-      const maxDeliveryFee = state(Number(initialFilters.get('maxFee')) > 0 ? Number(initialFilters.get('maxFee')) : 0)
-      const selectedDietary = state<string[]>(
-        (initialFilters.get('dietary') || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
-      )
+      const partnersOnly = state(initial.partners)
+      const followedOnly = state(initial.followed)
+      const localsOnly = state(initial.locals)
+      const rescueOnly = state(initial.rescue)
+      const myTasteOnly = state(initial.taste)
+      const offersOnly = state(initial.offers)
+      const maxEta = state(initial.maxEta)
+      const maxDeliveryFee = state(initial.maxFee)
+      const selectedDietary = state<string[]>(initial.dietary)
+      const cuisines = state<string[]>(initial.cuisines)
+      const maxPrice = state(initial.maxPrice)
+      const minRating = state(initial.minRating)
       const openPopover = state('')
       const followedProof = state<Record<string, PlaceProof>>({})
       const favoriteCuisines = state<string[]>([])
       const dietaryTags = state<string[]>([])
-      const cuisines = state<string[]>([])
-      const maxPrice = state(Number(initialFilters.get('maxPrice')) >= 1 && Number(initialFilters.get('maxPrice')) <= 4 ? Number(initialFilters.get('maxPrice')) : 4)
-      const minRating = state(Number(initialFilters.get('minRating')) > 0 ? Number(initialFilters.get('minRating')) : 0)
+      const hoveredSlug = state('')
+      const selectedPinSlug = state('')
+      const followMap = state(false)
 
-      const additionalSearch = derived(() => {
-        const term = query().trim()
-        if (term.length < 3)
-          return ''
-        const params = new URLSearchParams({
-          q: term,
-          lat: String(centre.latitude),
-          lng: String(centre.longitude),
-          radius: String(centre.radiusMeters),
-        })
-        if (selectedDietary().length)
-          params.set('dietary', selectedDietary().join(','))
-        if (maxEta() > 0)
-          params.set('max_eta', String(maxEta()))
-        if (maxDeliveryFee() > 0)
-          params.set('max_delivery_fee', String(maxDeliveryFee()))
-        if (offersOnly())
-          params.set('offers_only', '1')
-        return params.toString()
-      })
+      /* Where the map is looking, published on every move while it is open:
+         the pins are asked for by view. The list follows it only while the
+         switch is on. */
+      const viewport = state<DiscoveryBounds | null>(null)
 
-      const searchCards = derived(() => {
-        const current = searchResults()
-        const remote = current && current.params === additionalSearch() ? current.cards : []
-        const verifiedSlugs = new Set(remote.map(card => card.slug))
-        if (!remote.length)
-          return { candidates: cards(), verifiedSlugs }
-
-        const bySlug = new Map(cards().map(card => [card.slug, card]))
-        for (const card of remote)
-          bySlug.set(card.slug, card)
-        return { candidates: [...bySlug.values()], verifiedSlugs }
-      })
+      const filters = derived<DiscoveryFilters>(() => ({
+        q: query(),
+        type: type(),
+        fulfilment: fulfilment(),
+        openNow: when() === 'open',
+        partners: partnersOnly(),
+        followed: followedOnly(),
+        locals: localsOnly(),
+        rescue: rescueOnly(),
+        taste: myTasteOnly(),
+        offers: offersOnly(),
+        maxEta: maxEta(),
+        maxFee: maxDeliveryFee(),
+        dietary: selectedDietary(),
+        cuisines: cuisines(),
+        maxPrice: maxPrice(),
+        minRating: minRating(),
+        sort: sort(),
+      }))
 
       const quickRatingOptions = [
         { value: 0, label: say('filters_ux.any_rating', 'Any rating') },
@@ -875,12 +895,6 @@ const discoverClientStrings = JSON.stringify({
             : [...selectedDietary(), value],
         )
       }
-      const hoveredSlug = state('')
-      const selectedPinSlug = state('')
-      const followMap = state(false)
-      const bounds = state<MapBounds | null>(null)
-      const pageSize = 18
-      const limit = state(pageSize)
 
       const hasFollowedProof = derived(() => Object.keys(followedProof()).length > 0)
       const hasTastePreferences = derived(() => favoriteCuisines().length > 0 || dietaryTags().length > 0)
@@ -902,11 +916,9 @@ const discoverClientStrings = JSON.stringify({
           .replace('{count}', String(Math.max(1, total - 1)))
       }
 
+      /* The badge on a card, by the rule the endpoint's taste filter uses. */
       function matchesTaste(card: Card) {
-        const favs = [...favoriteCuisines(), ...dietaryTags()]
-        if (!favs.length)
-          return false
-        return favs.some(tag => card.haystack.includes(foldSearchText(String(tag).replace(/_/g, ' '))))
+        return tasteMatches([...favoriteCuisines(), ...dietaryTags()], card.haystack)
       }
 
       async function loadFollowedProof() {
@@ -939,25 +951,6 @@ const discoverClientStrings = JSON.stringify({
       useEventListener(ACCOUNT_CHANGED, () => { void loadFollowedProof() })
       void loadFollowedProof()
 
-      // Hydrate all initial filters from the URL BEFORE installing the URL-sync effect.
-      query.set(initialFilters.get('q') || '')
-      type.set(initialFilters.get('type') || '')
-
-      const requestedSort = initialFilters.get('sort')
-      if (requestedSort && ['recommended', 'distance', 'eta', 'delivery_fee', 'rating', 'name'].includes(requestedSort))
-        sort.set(requestedSort)
-
-      if (initialFilters.get('when') === 'open')
-        when.set('open')
-
-      const requestedFulfilment = initialFilters.get('fulfilment')
-      if (requestedFulfilment && ['delivery', 'pickup', 'dinein'].includes(requestedFulfilment))
-        fulfilment.set(requestedFulfilment)
-
-      const requestedCuisines = (initialFilters.get('cuisines') || '').split(',').map(v => v.trim().toLowerCase()).filter(Boolean)
-      if (requestedCuisines.length)
-        cuisines.set(requestedCuisines)
-
       useEventListener('keydown', (event: KeyboardEvent) => {
         if (event.key === 'Escape' && openPopover())
           openPopover.set('')
@@ -972,46 +965,128 @@ const discoverClientStrings = JSON.stringify({
 
       // Keep active filters reflected in the URL so Back navigation and shared links restore state cleanly.
       effect(() => {
-        const params = new URLSearchParams(useRoute().query)
-        const setOrDelete = (key: string, val: string | number) => {
-          if (val)
-            params.set(key, String(val))
-          else
-            params.delete(key)
-        }
-        setOrDelete('q', query().trim())
-        setOrDelete('type', type())
-        setOrDelete('fulfilment', fulfilment())
-        setOrDelete('map', mapView() ? '1' : '')
-        setOrDelete('when', when() === 'open' ? 'open' : '')
-        setOrDelete('partners', partnersOnly() ? '1' : '')
-        setOrDelete('followed', followedOnly() ? '1' : '')
-        setOrDelete('locals', localsOnly() ? '1' : '')
-        setOrDelete('rescue', rescueOnly() ? '1' : '')
-        setOrDelete('taste', myTasteOnly() ? '1' : '')
-        setOrDelete('offers', offersOnly() ? '1' : '')
-        setOrDelete('maxEta', maxEta() > 0 ? maxEta() : '')
-        setOrDelete('maxFee', maxDeliveryFee() > 0 ? maxDeliveryFee() : '')
-        setOrDelete('dietary', selectedDietary().join(','))
-        setOrDelete('cuisines', cuisines().join(','))
-        setOrDelete('sort', sort() !== 'distance' ? sort() : '')
-        setOrDelete('maxPrice', maxPrice() < 4 ? maxPrice() : '')
-        setOrDelete('minRating', minRating() > 0 ? minRating() : '')
+        const params = writeDiscoveryFiltersToPage(new URLSearchParams(useRoute().query), filters())
+        if (mapView())
+          params.set('map', '1')
+        else
+          params.delete('map')
         const qs = params.toString()
         if (qs !== new URLSearchParams(useRoute().query).toString())
           history.replaceState(history.state, '', `${useRoute().path}${qs ? `?${qs}` : ''}`)
       })
 
-      const filterCount = derived(() =>
-        cuisines().length
-        + selectedDietary().length
-        + Number(maxPrice() < 4)
-        + Number(minRating() > 0)
-        + Number(offersOnly())
-        + Number(maxEta() > 0)
-        + Number(maxDeliveryFee() > 0),
-      )
-      const visibleCards = derived(() => shown().slice(0, limit()))
+      const filterCount = derived(() => advancedFilterCount(filters()))
+
+      /*
+       * The results: the page the server rendered, until a filter changes.
+       *
+       * `params` is the request the cards answer. The server rendered the
+       * first page with the request this page would make for its address, so
+       * an unchanged address asks for nothing; every change asks the
+       * endpoint for the first page again, and "Show more places" for the
+       * next one after the cards already here.
+       */
+      const results = state<Results>(firstPage)
+      const loading = state(false)
+      const loadFailed = state(false)
+      const loadingMore = state(false)
+      const moreFailed = state(false)
+      const cards = derived(() => results().cards)
+      const total = derived(() => results().total)
+      const closedCount = derived(() => results().closedCount)
+      const hasMore = derived(() => results().nextOffset !== null)
+      const listBounds = derived(() => followMap() ? viewport() : null)
+      const listParams = derived(() => discoveryApiParams(filters(), centre, { bounds: listBounds() }).toString())
+
+      function toCard(business: SearchResult): Card {
+        return {
+          ...toDiscoveryListing(business, { code: currencyCode, symbol: currency }, pageLocale, say),
+          photo: business.photo,
+          photoSrcset: business.photoSrcset,
+          photoBlur: business.photoBlur,
+        }
+      }
+
+      async function readPage(params: string, signal?: AbortSignal): Promise<BusinessSearchPage> {
+        // apiGet carries the native session; a browser's rides in its cookie.
+        const response = await apiGet(`/api/businesses?${params}`, undefined, signal)
+        if (!response.ok)
+          throw new Error('Places are unavailable')
+        return await response.json() as BusinessSearchPage
+      }
+
+      let listRequest: AbortController | undefined
+
+      async function loadResults(params: string) {
+        listRequest?.abort()
+        const request = new AbortController()
+        listRequest = request
+        loading.set(true)
+        loadFailed.set(false)
+        moreFailed.set(false)
+        try {
+          const page = await readPage(params, request.signal)
+          if (request.signal.aborted || params !== listParams())
+            return
+          results.set({ params, cards: page.data.map(toCard), total: page.total, nextOffset: page.nextOffset, closedCount: page.closedCount })
+        }
+        catch {
+          if (!request.signal.aborted)
+            loadFailed.set(true)
+        }
+        finally {
+          if (listRequest === request && params === listParams())
+            loading.set(false)
+        }
+      }
+
+      // Typing asks once the buyer pauses, not on every letter.
+      const loadResultsSoon = useDebounce((params: string) => {
+        if (params === listParams())
+          void loadResults(params)
+      }, 250)
+
+      watch(listParams, (params) => {
+        listRequest?.abort()
+        if (params === results().params && !loadFailed()) {
+          loading.set(false)
+          return
+        }
+        loading.set(true)
+        loadResultsSoon(params)
+      }, { immediate: true })
+
+      function retryResults() {
+        void loadResults(listParams())
+      }
+
+      async function loadMore() {
+        const current = results()
+        if (current.nextOffset === null || loadingMore())
+          return
+        loadingMore.set(true)
+        moreFailed.set(false)
+        try {
+          const next = new URLSearchParams(current.params)
+          next.set('offset', String(current.nextOffset))
+          const page = await readPage(next.toString())
+          if (results() !== current)
+            return
+          const seen = new Set(current.cards.map(card => card.slug))
+          results.set({
+            ...current,
+            cards: [...current.cards, ...page.data.map(toCard).filter(card => !seen.has(card.slug))],
+            total: page.total,
+            nextOffset: page.nextOffset,
+          })
+        }
+        catch {
+          moreFailed.set(true)
+        }
+        finally {
+          loadingMore.set(false)
+        }
+      }
 
       const activeChips = derived(() => {
         const list: FilterChip[] = []
@@ -1060,8 +1135,10 @@ const discoverClientStrings = JSON.stringify({
         if (minRating() > 0)
           list.push({ kind: 'rating', value: String(minRating()), label: minRating() + '+ ★' })
 
-        for (const item of cuisines())
-          list.push({ kind: 'cuisine', value: item, label: item.charAt(0).toUpperCase() + item.slice(1) })
+        for (const item of cuisines()) {
+          const facet = cuisineFilters.find(entry => entry.value === item)
+          list.push({ kind: 'cuisine', value: item, label: facet ? facet.label : item.charAt(0).toUpperCase() + item.slice(1) })
+        }
 
         return list
       })
@@ -1095,10 +1172,6 @@ const discoverClientStrings = JSON.stringify({
           minRating.set(0)
         else if (chip.kind === 'cuisine')
           toggleCuisine(chip.value)
-      }
-
-      function loadMore() {
-        limit.update(value => value + pageSize)
       }
 
       function resetAdvanced() {
@@ -1138,8 +1211,8 @@ const discoverClientStrings = JSON.stringify({
        * Saves, against the same endpoint the place page and the saved list use.
        *
        * Held as one array of slugs rather than a flag per card, because the
-       * cards are re-derived on every keystroke and per-card state would not
-       * survive the re-render.
+       * cards are replaced on every filter change and per-card state would
+       * not survive the re-render.
        *
        * The write is optimistic: the heart fills on click and the request
        * follows. A save is small and idempotent, and a heart that waits for a
@@ -1211,211 +1284,24 @@ const discoverClientStrings = JSON.stringify({
       ]
 
       /*
-       * Built from what is actually here rather than a hand-kept list. The seed
-       * has bakeries, bars and grocers alongside the restaurants, cafes and
-       * farms, and a hardcoded row of three would strand them: visible under
-       * "All" and reachable by no filter.
+       * The region's counts, from the server: one tile per type actually
+       * here (the seed has bakeries, bars and grocers alongside the
+       * restaurants, cafes and farms, and a hand-kept row of three would
+       * strand them), the cuisines more than one place names, and the price
+       * tiers as bars. Counted over the whole region rather than the
+       * results, so a filter never hides the way back out of another.
        */
-      const typeFilters = derived(() => {
-        const counts: { type: string, count: number, label: string, icon: string }[] = []
-
-        for (const card of cards()) {
-          const seen = counts.find(entry => entry.type === card.type)
-
-          if (seen)
-            seen.count += 1
-          else
-            counts.push({ type: card.type, count: 1, label: label(card.type), icon: typeIcon(card.type) })
-        }
-
-        counts.sort((a, b) => b.count - a.count)
-
-        return [
-          { type: '', label: say('search.all_types', 'All'), count: cards().length, icon: 'dashboard-square-01' },
-          ...counts,
-        ]
-      })
-
-      /*
-       * The cuisine facets, counted off the results rather than listed by hand.
-       *
-       * A business's `cuisine` is free text out of open data - "Mexican, Tacos",
-       * "Coffee", "Japanese, Sushi" - so it is split on commas and the parts
-       * counted separately. Anything appearing once is dropped: the tail is
-       * hundreds of one-off spellings, and a filter that narrows to a single
-       * result is a filter nobody wants twice.
-       */
-      const cuisineFilters = derived(() => {
-        const tally = new Map<string, { value: string, label: string, count: number }>()
-
-        for (const card of cards()) {
-          for (const part of String(card.cuisine || '').split(',')) {
-            const written = part.trim()
-
-            if (!written)
-              continue
-
-            const token = written.toLowerCase()
-
-            tally.set(token, { value: token, label: written, count: (tally.get(token)?.count || 0) + 1 })
-          }
-        }
-
-        return [...tally.values()]
-          .filter(entry => entry.count > 1)
-          .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
-      })
+      const typeFilters = [
+        { type: '', label: say('search.all_types', 'All'), count: facets.total, icon: 'dashboard-square-01' },
+        ...facets.types.map(entry => ({ ...entry, label: label(entry.type), icon: typeIcon(entry.type) })),
+      ]
+      const cuisineFilters = facets.cuisines
 
       /* Bars for the four price tiers, as a share of the tallest, so the shape
-         is readable whether the set is sixty places or six. */
-      const priceHistogram = derived(() => {
-        const tiers = [1, 2, 3, 4].map(tier => ({ tier, count: 0 }))
-
-        for (const card of cards())
-          tiers[Math.max(1, Math.min(4, Number(card.priceTier) || 2)) - 1].count += 1
-
-        const tallest = Math.max(1, ...tiers.map(entry => entry.count))
-
-        return tiers.map(entry => ({ ...entry, share: entry.count / tallest }))
-      })
-
-      const averagePrice = derived(() => {
-        const list = cards()
-
-        if (!list.length)
-          return currency.trim().length <= 1 ? currency.repeat(2) : `${currency.trim()} ··`
-
-        const mean = list.reduce((sum, card) => sum + Math.max(1, Math.min(4, Number(card.priceTier) || 2)), 0) / list.length
-        const rounded = Math.max(1, Math.min(4, Math.round(mean)))
-
-        return currency.trim().length <= 1 ? currency.repeat(rounded) : `${currency.trim()} ${'·'.repeat(rounded)}`
-      })
-
-      const closedRightNow = derived(() => {
-        if (when() === 'any')
-          return 0
-
-        return matches({ ignoreTime: true }).length - matches({}).length
-      })
-
-      /*
-       * Every filter except the sort, in one place.
-       *
-       * A function rather than a derived value because two callers need it
-       * with one clause switched off: the list wants the real answer, and the
-       * closed-right-now count wants to know what the time picker alone is
-       * costing. Written twice, the two would drift and the count would start
-       * advertising places the list would not show.
-       */
-      function matches(options: { ignoreTime?: boolean }) {
-        const words = discoverySearchWords(query())
-        const wanted = cuisines()
-        const viewBox = followMap() ? bounds() : null
-        const { candidates, verifiedSlugs } = searchCards()
-
-        return candidates.filter((card) => {
-          if (type() && card.type !== type())
-            return false
-
-          if (partnersOnly() && !card.acceptsOrders)
-            return false
-
-          if (followedOnly() && !followedProof()[card.slug])
-            return false
-
-          if (localsOnly() && !card.localsRecommended)
-            return false
-
-          if (rescueOnly() && !(Number(card.activeSurplusCount || 0) > 0))
-            return false
-
-          if (myTasteOnly() && !matchesTaste(card))
-            return false
-
-          if (offersOnly() && !card.hasActivePromo && !(Number(card.activeSurplusCount || 0) > 0))
-            return false
-
-          if (maxEta() > 0 && (!card.acceptsOrders || Number(card.estimatedEtaMinutes || 99) > maxEta()))
-            return false
-
-          if (maxDeliveryFee() > 0 && (!card.acceptsOrders || !card.offersDelivery || card.hasDeliveryFee === false || Number(card.deliveryFeeCents || 0) > maxDeliveryFee()))
-            return false
-
-          if (selectedDietary().length > 0 && !verifiedSlugs.has(card.slug)) {
-            const norm = (s: string) => foldSearchText(s).replace(/[-_\s]+/g, '-')
-            const tags = (Array.isArray(card.dietaryTags) ? card.dietaryTags : []).map(norm)
-            const hay = norm(String(card.haystack || ''))
-            if (!selectedDietary().every(tag => tags.includes(norm(tag)) || hay.includes(norm(tag))))
-              return false
-          }
-
-          if (!options.ignoreTime && when() !== 'any' && card.openState !== 'open')
-            return false
-
-          if (fulfilment() && card.ordersPaused)
-            return false
-
-          if (fulfilment() === 'delivery' && !card.offersDelivery)
-            return false
-
-          if (fulfilment() === 'pickup' && !card.offersPickup)
-            return false
-
-          if (fulfilment() === 'dinein' && !card.offersDineIn)
-            return false
-
-          if (Math.max(1, Math.min(4, Number(card.priceTier) || 2)) > maxPrice())
-            return false
-
-          // A place with no rating is not a bad place, but it cannot answer
-          // "at least four stars" either, so it drops out of the answer.
-          if (minRating() && Number(card.rating || 0) < minRating())
-            return false
-
-          // Any of the checked cuisines, not all: checking Italian and Chinese
-          // means either would do, which is what a list of checkboxes reads as.
-          if (wanted.length && !wanted.some(value => String(card.cuisine || '').toLowerCase().includes(value)))
-            return false
-
-          if (viewBox && !withinBounds(card, viewBox))
-            return false
-
-          // The directory also searches menu descriptions that the cards do not carry.
-          return verifiedSlugs.has(card.slug) || matchesDiscoveryWords(words, card.haystack)
-        })
-      }
-
-      function recommendedRank(card: Card) {
-        const count = Number(card.ratingCount || 0)
-        const avg = Number(card.rating || 0)
-        const bayesian = ((count / (count + 8)) * avg + (8 / (count + 8)) * 4.2) / 5
-        const km = card.distanceMeters != null ? card.distanceMeters / 1000 : 2
-        const proximity = 1 / (1 + km / 3)
-        const openBoost = card.openState === 'open' ? 0.25 : card.openState === 'unknown' ? 0.08 : -0.35
-        const orderBoost = card.acceptsOrders && !card.ordersPaused ? 0.22 : 0
-        return bayesian * 0.5 + proximity * 0.3 + openBoost + orderBoost
-      }
-
-      const shown = derived(() => {
-        return matches({}).sort((a, b) => {
-          if (sort() === 'recommended')
-            return recommendedRank(b) - recommendedRank(a) || a.name.localeCompare(b.name)
-
-          if (sort() === 'eta')
-            return Number(b.acceptsOrders) - Number(a.acceptsOrders) || Number(a.estimatedEtaMinutes || 99) - Number(b.estimatedEtaMinutes || 99)
-
-          if (sort() === 'delivery_fee')
-            return Number(b.acceptsOrders && b.offersDelivery) - Number(a.acceptsOrders && a.offersDelivery) || Number(a.deliveryFeeCents || 0) - Number(b.deliveryFeeCents || 0)
-
-          if (sort() === 'rating')
-            return Number(b.rating) - Number(a.rating)
-
-          if (sort() === 'name')
-            return a.name.localeCompare(b.name)
-
-          return (a.distanceMeters ?? Infinity) - (b.distanceMeters ?? Infinity)
-        })
-      })
+         is readable whether the region is sixty places or six. */
+      const priceTallest = Math.max(1, ...facets.priceTiers.map(entry => entry.count))
+      const priceHistogram = facets.priceTiers.map(entry => ({ ...entry, share: entry.count / priceTallest }))
+      const averagePrice = priceMark(facets.averagePriceTier ?? 2, currency)
 
       // The tile icons, which are the category icons the covers use so the two
       // read as one vocabulary rather than two.
@@ -1458,45 +1344,6 @@ const discoverClientStrings = JSON.stringify({
         return say('discover.show_closed', 'Show {count} more places outside current hours').replace('{count}', String(count))
       }
 
-      let searchRequest: AbortController | undefined
-
-      const loadAdditionalMatches = useDebounce(async (params: string) => {
-        if (!params || params !== additionalSearch())
-          return
-        const request = new AbortController()
-        searchRequest = request
-        try {
-          const response = await fetch(`/api/businesses?${params}`, { signal: request.signal })
-          if (!response.ok)
-            return
-
-          const { data }: { data: SearchResult[] } = await response.json()
-          if (request.signal.aborted || params !== additionalSearch())
-            return
-
-          searchResults.set({ params, cards: data.map(business => ({
-            ...toDiscoveryListing(business, { code: currencyCode, symbol: currency }, pageLocale, say),
-            photo: business.photo,
-            photoSrcset: business.photoSrcset,
-            photoBlur: business.photoBlur,
-          })) })
-        }
-        catch {
-          // The local results remain usable if the additional search fails.
-        }
-      }, 250)
-
-      watch(additionalSearch, (params) => {
-        searchRequest?.abort()
-        searchResults.set(null)
-        loadAdditionalMatches(params)
-      }, { immediate: true })
-
-      effect(() => {
-        void shown()
-        limit.set(pageSize)
-      })
-
       /*
        * The map owns its own DOM, so it is imperative where the rest of this
        * file is declarative: set up once, then told what to show.
@@ -1506,10 +1353,40 @@ const discoverClientStrings = JSON.stringify({
        * arriving as a second design; the attribution moves to a line of text
        * under the section, which is where the licence wants it and where it is
        * not sitting on top of a result.
+       *
+       * Its pins are every place in its view that the filters keep, asked for
+       * by view as it moves, so a zoomed-in map is not drawing the region and
+       * a panned one finds what is there.
        */
       const mapRef = useRef('discoveryMap')
       let map: TsMap | null = null
       let disposeMap: (() => void) | null = null
+      const pins = state<Pin[]>([])
+      const pinParams = derived(() => mapView() && viewport()
+        ? discoveryApiParams(filters(), centre, { bounds: viewport(), view: 'pins', limit: 1000 }).toString()
+        : '')
+      let pinRequest: AbortController | undefined
+
+      const loadPins = useDebounce(async (params: string) => {
+        if (!params || params !== pinParams())
+          return
+        pinRequest?.abort()
+        const request = new AbortController()
+        pinRequest = request
+        try {
+          const response = await apiGet(`/api/businesses?${params}`, undefined, request.signal)
+          if (!response.ok)
+            return
+          const { data }: { data: DiscoveryPin[] } = await response.json()
+          if (!request.signal.aborted && params === pinParams())
+            pins.set(data.map(pin => ({ ...pin, price: priceMark(pin.priceTier, currency) })))
+        }
+        catch {
+          // The pins already drawn stay until the next move asks again.
+        }
+      }, 200)
+
+      watch(pinParams, params => loadPins(params))
 
       effect(() => {
         if (mapView())
@@ -1517,7 +1394,8 @@ const discoverClientStrings = JSON.stringify({
       })
 
       onDestroy(() => {
-        searchRequest?.abort()
+        listRequest?.abort()
+        pinRequest?.abort()
         disposeMap?.()
         disposeMap = null
       })
@@ -1566,10 +1444,10 @@ const discoverClientStrings = JSON.stringify({
         if (!mapView() || map)
           return
 
-        const discoveryMap = setupDiscoveryMap<Card>(mapEl, centre, {
+        const discoveryMap = setupDiscoveryMap<Pin>(mapEl, centre, {
           locale: pageLocale,
           placeBase,
-          popupFor: card => buildDiscoveryPopup(card, placeBase, label),
+          popupFor: pin => buildDiscoveryPopup(pin, placeBase, label),
           onSelectListing(slug) {
             selectedPinSlug.set(slug)
             scrollCardIntoView(slug)
@@ -1577,17 +1455,10 @@ const discoverClientStrings = JSON.stringify({
         })
         map = discoveryMap.map
 
-        /* Only published while the switch is on. The read is cheap; the
-           consequence is not - writing bounds on every pan with the switch off
-           would invalidate `shown()` on every pan, and re-derive and re-render
-           sixty cards for a filter nobody asked to apply. */
-        function publishBounds() {
-          if (!followMap())
-            return
-
+        function publishViewport() {
           const edge = discoveryMap.map.getBounds()
 
-          bounds.set({
+          viewport.set({
             north: edge.getNorth(),
             south: edge.getSouth(),
             east: edge.getEast(),
@@ -1595,21 +1466,19 @@ const discoverClientStrings = JSON.stringify({
           })
         }
 
-        map.on('moveend', publishBounds)
-        map.on('zoomend', publishBounds)
+        map.on('moveend', publishViewport)
+        map.on('zoomend', publishViewport)
+        publishViewport()
 
-        // Switching it on has to take effect where the map already is, rather
-        // than waiting for the next pan to notice.
-        const stopFollowing = effect(() => followMap() ? publishBounds() : bounds.set(null))
-        const stopListings = effect(() => discoveryMap.setListings(shown()))
+        const stopPins = effect(() => discoveryMap.setListings(pins()))
         const stopHover = effect(() => discoveryMap.setHighlightedSlug(hoveredSlug() || selectedPinSlug() || null))
 
         disposeMap = () => {
-          stopFollowing()
-          stopListings()
+          stopPins()
           stopHover()
           discoveryMap.map.remove()
           map = null
+          viewport.set(null)
         }
       }
 

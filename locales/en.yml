@@ -314,6 +314,9 @@ discover:
   reset_search: "Clear search and filters"
   save_failed: "We couldn’t update your saved places. Try again."
   load_more: "Show more places"
+  load_failed: "Could not load places. Try again."
+  more_failed: "Could not load more places. Try again."
+  loading: "Loading places"
 
 place:
   link_copy_manually: "Copy this link to share the place."
