@@ -34,6 +34,7 @@ let active = true
 const fulfilment = state<NativeOrderDraft['fulfilment']>('pickup')
 const shop = state<Menu['business'] | null>(null)
 const basket = state<NativeBasketLine[]>([])
+const reorderUnavailable = state<string[]>([])
 const times = state<OrderTimes | null>(null)
 const scheduleDay = state<string | null>(null)
 const scheduledFor = state('')
@@ -218,6 +219,7 @@ async function load() {
       return
     }
     basket.set(stored.basket)
+    reorderUnavailable.set(stored.group || routedTableCode ? [] : stored.reorderUnavailable ?? [])
     group.set(null)
     receipt.set(null)
     paymentPending.set(Boolean(stored.placement))
@@ -1000,6 +1002,7 @@ function resetCheckout() {
   paymentRecheckIndex = paymentRecheckDelays.length
   shop.set(null)
   basket.set([])
+  reorderUnavailable.set([])
   times.set(null)
   scheduleDay.set(null)
   scheduledFor.set('')
@@ -1141,6 +1144,10 @@ onMount(() => {
     </View>
 
     <View :show="shop() && basket().length && !paymentPending() && !receipt()" :class="ui.card" class="gap-4">
+      <View :show="!group() && reorderUnavailable().length > 0" class="p-3 bg-accent-soft rounded-panel" testID="native-checkout-reorder-unavailable">
+        <Text accessibilityLiveRegion="polite" class="font-semibold text-[15px] text-accent-soft-ink"
+          :text="copy.t('buyer_loyalty.reorder_unavailable') + ' ' + reorderUnavailable().join(', ')" />
+      </View>
       <View :show="group()" class="gap-1 p-3 bg-surface-sunken rounded-panel" testID="native-checkout-group">
         <Text :text="copy.t('group_order.start') + ' · ' + groupSummary()" class="font-semibold text-[15px] text-fg" />
         <Text :text="copy.t('native.group.checkout_hint')" :class="ui.caption" />

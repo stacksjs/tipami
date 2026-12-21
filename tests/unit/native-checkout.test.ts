@@ -85,6 +85,31 @@ test('a failed guest security request leaves an unsent order editable and preser
   }
 })
 
+test('a partial reorder warning belongs to the saved basket, buyer and restaurant', async () => {
+  const host = hostFixture()
+  const reopen = (scope = 'guest:buyer', slug = 'a-shop') => nativeCheckout({
+    origin: 'https://tipami.example',
+    bindSession: bind(async () => { throw new Error('No request expected') }, scope),
+  }, host, slug)
+  const basket = [{ ...draft.lines[0]!, key: 'pizza', name: 'Pizza', labels: [], unitCents: 900 }]
+  await reopen().saveBasket(basket, ['Garlic bread'])
+  expect((await reopen().read()).reorderUnavailable).toEqual(['Garlic bread'])
+  expect((await reopen('guest:another').read()).reorderUnavailable).toBeUndefined()
+  expect((await reopen('guest:buyer', 'b-shop').read()).reorderUnavailable).toBeUndefined()
+
+  const entry = await reopen().cartEntry()
+  const undo = await entry.remove!()
+  expect((await reopen().read()).reorderUnavailable).toBeUndefined()
+  expect(await undo!()).toBe(true)
+  expect((await reopen().read()).reorderUnavailable).toEqual(['Garlic bread'])
+  await reopen().saveBasket(basket)
+  expect((await reopen().read()).reorderUnavailable).toBeUndefined()
+
+  await reopen().saveBasket(basket, ['Fries'])
+  await reopen().saveGroup({ code: 'my-group', name: 'Sam' })
+  expect((await reopen().read()).reorderUnavailable).toBeUndefined()
+})
+
 test('a group placed while offline clears its basket on restart and leaves a newer invitation intact', async () => {
   const host = hostFixture()
   const reopen = () => nativeCheckout(createNativeApi(host, 'https://tipami.example'), host, 'a-shop')

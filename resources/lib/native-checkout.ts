@@ -136,6 +136,8 @@ export function nativeTableCode(input: string, origin: string): string {
 
 interface Storage {
   basket: NativeBasketLine[]
+  /** Dishes left out by the server when rebuilding this buyer’s last order. */
+  reorderUnavailable?: string[]
   /**
    * Sent, and not yet confirmed by the server: posted again unchanged, with
    * the same key, only when the server says it never received it.
@@ -380,6 +382,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     const saved = JSON.parse(raw) as Partial<Storage>
     return {
       basket: Array.isArray(saved.basket) ? saved.basket : [],
+      ...(Array.isArray(saved.reorderUnavailable) ? { reorderUnavailable: saved.reorderUnavailable.filter(name => typeof name === 'string' && name.trim()) } : {}),
       placement: saved.placement ?? null,
       attempt: saved.attempt ?? null,
       ...(saved.group !== undefined ? { group: saved.group } : {}),
@@ -411,7 +414,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     const pending = Boolean(stored.placement || stored.attempt)
     const editable = !pending && !stored.group && stored.basket.length > 0
     const remove = async () => {
-      const empty = { ...stored, basket: [] }
+      const empty = { ...stored, basket: [], reorderUnavailable: undefined }
       let removed = false
       await update((current) => {
         if (!editable || JSON.stringify(current) !== JSON.stringify(stored))
@@ -459,17 +462,17 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     catch {}
   }
 
-  async function saveBasket(basket: NativeBasketLine[]): Promise<void> {
+  async function saveBasket(basket: NativeBasketLine[], unavailable: string[] = []): Promise<void> {
     await update((stored) => {
       if (stored.placement)
         throw new Error('Check your submitted order before changing the basket.')
-      return { ...stored, basket }
+      return { ...stored, basket, reorderUnavailable: basket.length && unavailable.length && !stored.group ? unavailable : undefined }
     })
   }
 
   /** Remember the group this buyer joined here, or forget it with null. */
   async function saveGroup(group: NativeGroupMembership | null): Promise<void> {
-    await update(stored => ({ ...stored, group }))
+    await update(stored => ({ ...stored, group, reorderUnavailable: group ? undefined : stored.reorderUnavailable }))
   }
 
   /** An old invitation must not empty a newer basket at the same restaurant. */
@@ -477,7 +480,7 @@ export function nativeCheckout(api: Pick<NativeApi, 'origin' | 'bindSession'>, h
     await update((stored) => {
       if (stored.group?.code !== code || stored.placement)
         return stored
-      return { ...stored, basket: [], group: null }
+      return { ...stored, basket: [], group: null, reorderUnavailable: undefined }
     })
   }
 

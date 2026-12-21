@@ -363,7 +363,7 @@ describe('native buyer changes', () => {
         if (path === '/api/orders/mine')
           return { data: [{ id: 54, businessName: 'Fixture Kitchen', businessSlug: 'fixture', status: 'DELIVERED', orderType: method.toUpperCase(), currency: 'eur', totalCents: 2300 }] }
         if (path === '/api/orders/54/reorder')
-          return { data: { businessSlug: 'fixture', fulfilment, lines: [{ productId: 1, name: 'Soup', unitPriceCents: 2300, quantity: 1, notes: 'No onions' }] } }
+          return { data: { businessSlug: 'fixture', fulfilment, unavailableItems: [{ name: 'Garlic bread', reason: 'Sold out' }], lines: [{ productId: 1, name: 'Soup', unitPriceCents: 2300, quantity: 1, notes: 'No onions' }] } }
         return { data: [] }
       },
     })
@@ -372,6 +372,29 @@ describe('native buyer changes', () => {
       screen.press(screen.byTestID('native-orders-reorder-54')!)
       await screen.waitFor(() => screen.opened.length > 0, 'reorder opens checkout')
       expect(screen.opened).toEqual([fulfilment ? `/checkout/fixture?fulfilment=${fulfilment}` : '/checkout/fixture'])
+      const checkout = mountNativeScreen(await screens(), 'Checkout', {
+        appURL: origin,
+        apiBase: origin,
+        sessionTokenKey: sessionKey,
+        secureStorage: screen.secureStorage,
+        params: { slug: 'fixture', ...(fulfilment ? { fulfilment } : {}) },
+        api(path) {
+          if (path.endsWith('/menu'))
+            return { data: { business: { name: 'Fixture Kitchen', offersPickup: true, offersDelivery: true, currency: 'eur' } } }
+          if (path.endsWith('/order-times'))
+            return { data: { state: 'open', days: [] } }
+          return { data: [] }
+        },
+      })
+      try {
+        await checkout.waitFor(() => checkout.texts().includes('Fixture Kitchen'), 'checkout restores the reordered basket')
+        expect(checkout.byTestID('native-checkout-fulfilment-' + (fulfilment ?? 'pickup'))?.props.accessibilityState?.selected).toBe(true)
+        expect(isNativeVisible(checkout, 'native-checkout-reorder-unavailable')).toBe(true)
+        expect(checkout.texts()).toContain('These items could not be added: Garlic bread')
+      }
+      finally {
+        checkout.unmount()
+      }
     }
     finally {
       screen.unmount()
