@@ -570,6 +570,80 @@ describe('the native community and own profile', () => {
     }, 75_000)
   }
 
+  test('reply drafts stay with their question and buyer when the composer moves', async () => {
+    const fallback = placeApi([])
+    const published = Promise.withResolvers<{ data: { id: number } }>()
+    const second = { ...question, id: 8, body: 'Is there a patio?' }
+    const screen = mountNativeScreen(await placeBundle(), 'Place', {
+      appURL: origin,
+      apiBase: origin,
+      params: { slug: 'nonna-pia' },
+      sessionTokenKey: sessionKey,
+      secureStorage: { [sessionKey]: 'first-fixture', 'tipami.visitor': 'communitymemberfixture' },
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get')
+          return screen.secureStorage[String(args[0])] ?? null
+      },
+      api(path, request) {
+        if (path.endsWith('/questions?limit=5'))
+          return { data: { questions: [question, second], total: 2, nextOffset: null } }
+        if (path === '/api/questions/8/answers' && request.method === 'POST')
+          return published.promise
+        if (path.startsWith('/api/questions/8/answers?'))
+          return { data: [{ ...question.answers[0], id: 98, body: 'The patio is covered.' }] }
+        return fallback(path, request)
+      },
+    })
+    const toggle = (id: number) => screen.press(screen.byTestID(`native-community-answer-${id}`)!)
+    const input = (id: number) => screen.byTestID(`native-community-reply-input-${id}`)
+    const target = () => screen.byTestID('native-place-scroll')?.props.scrollTarget
+    try {
+      await screen.waitFor(() => screen.texts().includes(second.body), 'both questions appear')
+      toggle(3)
+      await screen.waitFor(() => Boolean(input(3)), 'the first editor opens')
+      screen.type(input(3)!, 'Book a table on Fridays.')
+      await screen.settle()
+      toggle(8)
+      await screen.waitFor(() => Boolean(input(8)), 'the second editor opens')
+      expect(input(8)?.props.value).toBe('')
+      expect(input(3)).toBeFalsy()
+      screen.type(input(8)!, 'The patio is covered.')
+      await screen.settle()
+      toggle(3)
+      await screen.waitFor(() => Boolean(input(3)), 'the first editor reopens')
+      expect(input(3)?.props.value).toBe('Book a table on Fridays.')
+      expect(target()).toEqual({ id: 'native-community-reply-input-3', key: 3, animated: false })
+      toggle(3)
+      await screen.waitFor(() => !input(3), 'close hides the editor')
+      expect(target()).toBeNull()
+      toggle(8)
+      await screen.waitFor(() => Boolean(input(8)), 'the second draft reopens')
+      expect(input(8)?.props.value).toBe('The patio is covered.')
+      expect(screen.requests.filter(path => path.startsWith('POST '))).toEqual([])
+      screen.press(screen.byTestID('native-community-reply-submit-8')!)
+      await screen.waitFor(() => screen.requests.includes('POST /api/questions/8/answers'), 'the second reply is sending')
+      toggle(3)
+      await screen.waitFor(() => Boolean(input(3)), 'the first editor stays available')
+      published.resolve({ data: { id: 98 } })
+      await screen.waitFor(() => screen.texts().includes('The patio is covered.'), 'the second reply appears')
+      expect(input(3)?.props.value).toBe('Book a table on Fridays.')
+      toggle(8)
+      await screen.waitFor(() => Boolean(input(8)), 'a published draft is cleared')
+      expect(input(8)?.props.value).toBe('')
+      screen.setSessionToken('second-fixture')
+      screen.keepSnapshot(SESSION_SNAPSHOT, { signedIn: true })
+      await screen.waitFor(() => !input(8) && screen.texts().includes(second.body), 'questions reload for a new buyer')
+      toggle(3)
+      await screen.waitFor(() => Boolean(input(3)), 'new buyer opens an editor')
+      expect(input(3)?.props.value).toBe('')
+      expect(screen.requests.filter(path => path.startsWith('POST '))).toEqual(['POST /api/questions/8/answers'])
+    }
+    finally {
+      published.resolve({ data: { id: 98 } })
+      screen.unmount()
+    }
+  }, 75_000)
+
   test('pages questions and replies, then refreshes the open thread after withdrawal', async () => {
     const fallback = placeApi([])
     const removal = Promise.withResolvers<void>()

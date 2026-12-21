@@ -105,8 +105,8 @@ function replies(question: CommunityQuestion) {
         <Pressable :show="thread()?.id === question.id && thread()?.nextOffset != null" :disabled="busy()" class="justify-center min-h-[44px]" :testID="'native-community-more-replies-' + question.id" @click="emit('moreReplies', question.id)">
           <Text :text="t('community.show_more_answers')" class="font-semibold text-[14px] text-link" />
         </Pressable>
-        <Pressable class="justify-center min-h-[44px]" :testID="'native-community-answer-' + question.id" @click="emit('answer', question.id)">
-          <Text :text="t(signedIn() ? 'community.answer' : 'community.sign_in_to_answer')" class="font-semibold text-[14px] text-link" />
+        <Pressable class="justify-center min-h-[44px]" :accessibilityState="{ expanded: answeringId() === question.id }" :testID="'native-community-answer-' + question.id" @click="emit('answer', question.id)">
+          <Text :text="t(answeringId() === question.id ? 'common.close' : signedIn() ? 'community.answer' : 'community.sign_in_to_answer')" class="font-semibold text-[14px] text-link" />
         </Pressable>
       </View>
       <View :if="answeringId() === question.id" class="gap-2">

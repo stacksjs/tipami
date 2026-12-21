@@ -132,13 +132,16 @@ const communityTitle = derived(() => `${copy.t('community.title_lead')} ${copy.t
 // A cold invitation needs the public preview and join sheet first. Mounting
 // the whole restaurant here makes the native host build a hidden menu.
 const coldInvitation = state(Boolean(groupCodeFrom(craft.route.params?.group)))
-type PlaceSection = 'native-place-community' | 'native-menu-search' | 'native-group-banner'
+const answeringId = state<number | null>(null)
+type PlaceSection = 'native-place-community' | 'native-menu-search' | 'native-group-banner' | `native-community-reply-input-${number}`
 const placeJump = state<{ id: PlaceSection, key: number, animated: boolean } | null>(null)
 const placeScrollTarget = derived(() => {
   // Craft consumes each scroll key once. Publish it only with its destination.
   if (!place() || coldInvitation())
     return null
   const target = placeJump()
+  if (target?.id.startsWith('native-community-reply-input-') && target.id !== 'native-community-reply-input-' + answeringId())
+    return null
   return target?.id === 'native-menu-search' && !menu()?.sections.length ? null : target
 })
 
@@ -149,7 +152,6 @@ const signedIn = state(false)
 const questionOffset = state<number | null>(null)
 const thread = state<CommunityThread | null>(null)
 const askDraft = state('')
-const answeringId = state<number | null>(null)
 const answerDraft = state('')
 const questionRemoval = state<CommunityRemoval | null>(null)
 const communityBusy = state(false)
@@ -365,6 +367,7 @@ const {
   questionOffset,
   thread,
   askDraft,
+  showAnswer: id => jumpToPlaceSection(`native-community-reply-input-${id}`),
   answeringId,
   answerDraft,
   questionRemoval,

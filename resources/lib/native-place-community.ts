@@ -32,6 +32,7 @@ export interface NativeCommunityPage {
   questionOffset: NativeWritable<number | null>
   thread: NativeWritable<CommunityThread | null>
   askDraft: NativeWritable<string>
+  showAnswer: (id: number) => void
   answeringId: NativeWritable<number | null>
   answerDraft: NativeWritable<string>
   questionRemoval: NativeWritable<CommunityRemoval | null>
@@ -81,6 +82,8 @@ export function communityMeta(copy: I18n, name: string, at: string): string {
 export function nativePlaceCommunity(page: NativeCommunityPage) {
   const { craft, api, copy, signedIn, questions, questionOffset, thread, askDraft, answeringId, answerDraft, questionRemoval, communityBusy, communityLoading, communityError } = page
   const questionPath = `/api/businesses/${encodeURIComponent(page.slug)}/questions`
+  // Closed editors belong to this place and buyer. Never persist their text.
+  const drafts = new Map<number, string>()
   let communityVersion = 0
   let communityRequest = 0
 
@@ -204,6 +207,8 @@ export function nativePlaceCommunity(page: NativeCommunityPage) {
       void craft.navigation.open('/account')
       return
     }
+    if (questionId !== null && questionId !== answeringId())
+      return
     const text = (questionId ? answerDraft() : askDraft()).trim()
     if (text.length < (questionId ? 2 : 8))
       return
@@ -219,8 +224,13 @@ export function nativePlaceCommunity(page: NativeCommunityPage) {
         throw new Error('Post was refused')
       void craft.haptics?.selection?.()
       if (questionId) {
-        answerDraft.set('')
-        answeringId.set(null)
+        // A response can arrive after the buyer moved to a different editor.
+        if (answeringId() === questionId && answerDraft().trim() === text) {
+          answerDraft.set('')
+          answeringId.set(null)
+        }
+        if (drafts.get(questionId)?.trim() === text)
+          drafts.delete(questionId)
         questions.set(questions().map(question => question.id === questionId
           ? { ...question, answerCount: question.answerCount + 1 }
           : question))
@@ -256,6 +266,7 @@ export function nativePlaceCommunity(page: NativeCommunityPage) {
           questionOffset.set(offset - 1)
         if (open?.id === id)
           thread.set(null)
+        drafts.delete(id)
         if (answeringId() === id) {
           answeringId.set(null)
           answerDraft.set('')
@@ -281,14 +292,23 @@ export function nativePlaceCommunity(page: NativeCommunityPage) {
       void craft.navigation.open('/account')
       return
     }
-    answerDraft.set('')
+    const previous = answeringId()
+    if (previous !== null && answerDraft())
+      drafts.set(previous, answerDraft())
+    const next = previous === id ? null : id
     communityError.set('')
-    answeringId.set(answeringId() === id ? null : id)
+    answeringId.set(next)
+    answerDraft.set(next === null ? '' : drafts.get(next) ?? '')
+    if (next !== null) {
+      drafts.delete(next)
+      page.showAnswer(next)
+    }
   }
 
   /** The account changed: what was read and drafted belonged to the last one. */
   function reset() {
     communityVersion++
+    drafts.clear()
     signedIn.set(false)
     questions.set([])
     questionOffset.set(null)
