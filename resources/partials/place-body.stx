@@ -250,7 +250,7 @@ function menuAnchor(name: string): string {
           :topDishes="vm.topDishes"
           name="{{ vm.name }}"
           @photo="openLightbox($event)"
-          @dish="menuFilter.set($event); if (globalThis.location) globalThis.location.hash = 'menu'"
+          @dish="showDishInMenu($event)"
         />
       @endif
 

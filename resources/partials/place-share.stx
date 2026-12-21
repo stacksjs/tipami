@@ -26,7 +26,8 @@ const copyStatus = state('')
 const linkToCopy = state('')
 
 async function copyPlaceLink() {
-  const url = new URL(location.pathname, location.origin).href
+  const route = useRoute()
+  const url = new URL(route.path, route.origin).href
   const copied = await clipboard.copy(url).catch(() => false)
 
   linkToCopy.set(copied ? '' : url)

@@ -152,7 +152,7 @@ const headStructuredData = typeof structuredDataJson !== 'undefined' && structur
 
 <script client>
 onMount(() => {
-  if (location.protocol === 'https:' && 'serviceWorker' in navigator && !('craft' in globalThis))
+  if (useRoute().protocol === 'https:' && 'serviceWorker' in navigator && !('craft' in globalThis))
     void navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {})
 })
 </script>

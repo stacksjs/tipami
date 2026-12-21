@@ -616,8 +616,14 @@ defineClientPayload({ galleryPhotos })
         placeMode.set(mode)
         if (mode === 'delivery' || mode === 'pickup')
           setFulfilment(mode)
-        else if (mode === 'dineout' && globalThis.location)
-          globalThis.location.hash = 'reservations'
+        else if (mode === 'dineout')
+          useRoute().setHash('reservations')
+      }
+
+      // A dish picked in the gallery filters the menu and moves to it.
+      function showDishInMenu(dish: string) {
+        menuFilter.set(dish)
+        useRoute().setHash('menu')
       }
 
       const {
