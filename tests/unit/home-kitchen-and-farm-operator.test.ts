@@ -158,6 +158,92 @@ describe('home kitchen and farmer native + web operator experience', () => {
     expect(rejectedNonFarm.ok).toBe(false)
   })
 
+  test('owner insights keep real sales and repeat rates attached to the selected period', async () => {
+    const compiled = await compileNativeBundle({
+      screens: { Operator: join(ROOT, 'resources/native/Operator.stx') },
+      initialScreen: 'Operator', root: ROOT, minify: true,
+    })
+    const business = { id: 5, slug: 'ammas-table', name: 'Amma', type: 'home_kitchen', currency: 'usd', role: 'owner' }
+    const report = (windowDays: number) => ({
+      slug: business.slug, windowDays, grossRevenueCents: windowDays * 1200, orderCount: windowDays,
+      averageOrderCents: 1200, repeatBuyerRatePercent: 42, estimatedCommissionSavedCents: windowDays * 300,
+      topDishes: [
+        { productId: 9, name: 'Dosa', unitsSold: 5, revenueCents: 6000 },
+        { productId: 3, name: 'Dosa', unitsSold: 2, revenueCents: 2400 },
+      ],
+      peakHours: [{ hour: 19, orders: 2 }], timeZone: 'America/Los_Angeles',
+    })
+    const slow = Promise.withResolvers<{ data: object }>()
+    let weeks = 0
+    const screen = mountNativeScreen(compiled.code, 'Operator', {
+      appURL: 'https://tipami.example.invalid', apiBase: 'https://tipami.example.invalid',
+      params: { slug: business.slug },
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get' && String(args[0]).startsWith('tipami.session:'))
+          return 'owner-fixture'
+        if (module === 'SecureStorage' && method === 'get' && args[0] === 'tipami.visitor')
+          return 'owneranalyticsvisitorfixture'
+      },
+      api(path) {
+        if (path === '/api/me')
+          return { data: { businesses: [business], permissions: ['business.manage'] } }
+        if (path === '/api/manage/ammas-table')
+          return { data: { business, items: [], hours: [], counts: {} } }
+        if (path.endsWith('/analytics?days=7')) {
+          weeks++
+          if (weeks === 1)
+            return slow.promise
+          if (weeks === 2)
+            return { status: 503, data: null }
+          return { data: report(7) }
+        }
+        if (path.includes('/analytics?days='))
+          return { data: report(Number(path.split('days=')[1])) }
+        return { data: null }
+      },
+    })
+    try {
+      await screen.waitFor(() => !!screen.byTestID('native-operator-tab-insights'), 'owner tabs')
+      screen.press(screen.byTestID('native-operator-tab-insights')!)
+      await screen.settle()
+      expect(screen.texts()).toContain('$360.00')
+      expect(screen.texts()).toContain('42%')
+      expect(screen.texts()).toContain('$90.00')
+      expect(screen.texts()).toContain('2 orders')
+      expect(screen.texts()).toContain('5 sold · $60.00')
+      expect(screen.texts()).toContain('2 sold · $24.00')
+      const range = (days: number) => screen.byTestID('native-analytics-days-' + days)!
+      screen.press(range(7))
+      await screen.waitFor(() => weeks === 1, 'weekly request starts')
+      expect(screen.texts()).not.toContain('$360.00')
+      screen.press(range(90))
+      await screen.waitFor(() => screen.texts().includes('$1,080.00'), 'quarterly results')
+      slow.resolve({ data: report(7) })
+      await screen.settle()
+      expect(screen.texts()).toContain('$1,080.00')
+      expect(range(90).props.accessibilityState).toEqual({ selected: true })
+      screen.press(range(7))
+      await screen.waitFor(() => !!screen.byTestID('native-analytics-retry'), 'failed report can be retried')
+      expect(screen.texts()).not.toContain('$1,080.00')
+      screen.press(screen.byTestID('native-analytics-retry')!)
+      await screen.waitFor(() => screen.texts().includes('$84.00'), 'retry loads only the selected week')
+      expect(screen.texts()).toContain('Gross revenue (7 days)')
+      for (const [locale, period, title, count] of [
+        ['de', '7 Tage', 'Umsatz (7 Tage)', '2 Bestellungen'],
+        ['nl', '7 dagen', 'Omzet (7 dagen)', '2 bestellingen'],
+      ] as const) {
+        screen.keepSnapshot('tipami-language', locale)
+        await screen.waitFor(() => screen.texts().includes(title), 'the weekly report follows the saved language')
+        expect(range(7).props.accessibilityLabel).toBe(period)
+        expect(screen.texts()).toContain(count)
+      }
+      expect(weeks).toBe(3)
+    }
+    finally {
+      screen.unmount()
+    }
+  })
+
   test('native Operator screen mounts and handles both Home Kitchen and Farmer workflows', async () => {
     const origin = 'https://tipami.example.invalid'
     const compiled = await compileNativeBundle({

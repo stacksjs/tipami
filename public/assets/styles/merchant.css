@@ -153,6 +153,9 @@
 /* Merchant Owner Dashboard KPIs & Peak Hours Bar Chart */
 .owner-kpi-card {
   display: flex;
+  min-width: 0;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
   flex-direction: column;
   gap: .3rem;
   padding: .95rem 1rem;
@@ -173,7 +176,7 @@
 }
 
 .owner-kpi-val {
-  font-size: 1.25rem;
+  font-size: clamp(1rem, 4.8vw, 1.25rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--ink);

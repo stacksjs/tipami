@@ -3138,14 +3138,16 @@ tipami_features:
   dash_tab_rescue: "Reddingspakketten"
   dash_tab_loyalty: "Stempelkaart"
   dash_tab_referrals: "Restaurant aanbevelen"
-  dash_revenue: "Omzet (30 dagen)"
-  dash_orders: "Bestellingen (30 dagen)"
+  dash_revenue: "Omzet ({days} dagen)"
+  dash_orders: "Bestellingen ({days} dagen)"
   dash_avg_order: "Gem. bestelling"
   dash_repeat: "Terugkerende gasten"
-  dash_saved_comm: "Bespaarde commissie"
+  dash_saved_comm: "Geschatte besparing bij 25% commissie"
   dash_top_dishes: "Topgerechten"
   dash_peak_hours: "Piekuren"
   dash_peak_empty: "Piekuren verschijnen zodra bestellingen binnenkomen."
+  dash_report_error: "Het verkooprapport kon niet worden geladen."
+  dash_dishes_empty: "Populaire gerechten verschijnen na de eerste verkoop."
   read_aloud: "Voorlezen"
   stop_reading: "Stop voorlezen"
   read_aloud_aria: "Pagina voorlezen"
@@ -3627,7 +3629,7 @@ merchant_growth:
   orders: Bestellingen
   gross_sales: Bruto menu-omzet
   repeat_diners: Terugkerende gasten
-  saved_vs_apps: Bespaard vs. 25%-apps
+  saved_vs_apps: "Geschatte besparing bij 25% commissie"
   top_dishes: Topgerechten op bestellingen & waardering
   sold: verkocht
   liked: positief

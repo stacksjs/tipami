@@ -3141,14 +3141,16 @@ tipami_features:
   dash_tab_rescue: "Rescue bags"
   dash_tab_loyalty: "Stamp card"
   dash_tab_referrals: "Refer a kitchen"
-  dash_revenue: "Gross revenue (30d)"
-  dash_orders: "Orders (30d)"
+  dash_revenue: "Gross revenue ({days} days)"
+  dash_orders: "Orders ({days} days)"
   dash_avg_order: "Average basket"
   dash_repeat: "Repeat guests"
-  dash_saved_comm: "Commission saved"
+  dash_saved_comm: "Estimated savings vs. a 25% commission"
   dash_top_dishes: "Top dishes"
   dash_peak_hours: "Peak hours"
   dash_peak_empty: "Peak hour data appears as soon as orders roll in."
+  dash_report_error: "Could not load this sales report."
+  dash_dishes_empty: "Top dishes will appear after the first sale."
   read_aloud: "Read aloud"
   stop_reading: "Stop reading"
   read_aloud_aria: "Read page aloud"
@@ -3630,7 +3632,7 @@ merchant_growth:
   orders: Orders
   gross_sales: Gross menu sales
   repeat_diners: Repeat diners
-  saved_vs_apps: Saved vs 25% apps
+  saved_vs_apps: "Estimated savings vs. a 25% commission"
   top_dishes: Top dishes by orders & diner thumbs-up
   sold: sold
   liked: liked

@@ -23,6 +23,8 @@ const board = state<MerchantBoard | null>(null)
 const kitchenStatus = state<KitchenStatusSummary | null>(null)
 const season = state<Season | null>(null)
 const analytics = state<MerchantAnalyticsReport | null>(null)
+const analyticsLoading = state(false)
+let analyticsVersion = 0
 const analyticsDays = state<7 | 30 | 90>(30)
 const surplusBags = state<SurplusBagView[]>([])
 const surplusReservations = state<SurplusReservationView[]>([])
@@ -112,7 +114,7 @@ const stat3Value = derived(() => isFarm()
 const stat4Label = derived(() => isHomeKitchen() ? copy.t('studio.prep_lead') : copy.t('studio.today_net'))
 const stat4Value = derived(() => isHomeKitchen()
   ? `${biz()?.prepTimeMinutes ?? 45} min`
-  : nativeMoney(board()?.today.netCents ?? 0, biz()?.currency === 'eur' ? '€' : '$', copy.locale))
+  : nativeMoney(board()?.today.netCents ?? 0, biz()?.currency || 'usd', copy.locale))
 
 const studioTabLabel = derived(() => isFarm() ? copy.t('studio.tab_season') : isHomeKitchen() ? copy.t('studio.tab_kitchen') : copy.t('studio.tab_modes'))
 const menuTabLabel = derived(() => isFarm() ? copy.t('studio.tab_stand') : isHomeKitchen() ? copy.t('studio.tab_dishes') : copy.t('studio.tab_menu'))
@@ -207,8 +209,12 @@ function orderBadgeText(order: BoardOrder): string {
 
 async function load(refresh = false) {
   const version = ++loadVersion
-  if (!refresh)
+  const reportVersion = ++analyticsVersion
+  const days = analyticsDays()
+  if (!refresh) {
+    analytics.set(null)
     loading.set(true)
+  }
   error.set('')
   denied.set(false)
 
@@ -244,7 +250,7 @@ async function load(refresh = false) {
       session.send(`/api/merchant/${encSlug}/board`).catch(() => null),
       session.send(`/api/merchant/${encSlug}/kitchen-status`).catch(() => null),
       canManageShares ? session.send(`/api/manage/${encSlug}/shares`).catch(() => null) : Promise.resolve(null),
-      session.send(`/api/merchant/${encSlug}/analytics?days=${analyticsDays()}`).catch(() => null),
+      session.send(`/api/merchant/${encSlug}/analytics?days=${days}`).catch(() => null),
       session.send(`/api/businesses/${encSlug}`).catch(() => null),
       session.send(`/api/businesses/${encSlug}/surplus?all=1`).catch(() => null),
       session.send(`/api/merchant/${encSlug}/surplus/reservations`).catch(() => null),
@@ -269,7 +275,8 @@ async function load(refresh = false) {
     board.set(boardRes?.ok ? (boardRes.body?.data as MerchantBoard) : null)
     kitchenStatus.set(statusRes?.ok ? (statusRes.body?.data as KitchenStatusSummary) : null)
     season.set(sharesRes?.ok ? (sharesRes.body?.data as Season) : null)
-    analytics.set(analyticsRes?.ok ? (analyticsRes.body?.data as MerchantAnalyticsReport) : null)
+    if (reportVersion === analyticsVersion)
+      showReport(analyticsRes?.ok ? analyticsRes.body?.data : null, targetSlug, days)
     surplusBags.set(bagsRes?.ok && Array.isArray(bagsRes.body?.data) ? bagsRes.body.data : [])
     surplusReservations.set(resvRes?.ok && Array.isArray(resvRes.body?.data) ? resvRes.body.data : [])
     merchantReferrals.set(refRes?.ok ? (refRes.body?.data as MerchantReferralSummary) : null)
@@ -294,6 +301,8 @@ async function load(refresh = false) {
   finally {
     if (active && version === loadVersion)
       loading.set(false)
+    if (active && reportVersion === analyticsVersion)
+      analyticsLoading.set(false)
   }
 }
 
@@ -312,15 +321,24 @@ function selectTab(next: 'orders' | 'menu' | 'insights' | 'growth' | 'studio') {
   tab.set(next)
 }
 
+function showReport(report: MerchantAnalyticsReport | null, slug: string, days: number) {
+  analytics.set(report?.slug === slug && report.windowDays === days ? report : null)
+}
+
 async function switchAnalyticsRange(days: 7 | 30 | 90) {
   const session = operatorSession
   const slug = activeSlug()
-  analyticsDays.set(days)
   if (!session || !slug)
     return
+  const version = ++analyticsVersion
+  analyticsDays.set(days)
+  analyticsLoading.set(true)
+  analytics.set(null)
   const res = await session.send(`/api/merchant/${encodeURIComponent(slug)}/analytics?days=${days}`).catch(() => null)
-  if (active && res?.ok)
-    analytics.set(res.body?.data ?? null)
+  if (!active || version !== analyticsVersion || activeSlug() !== slug)
+    return
+  showReport(res?.ok ? res.body?.data : null, slug, days)
+  analyticsLoading.set(false)
 }
 
 async function saveStory() {
@@ -941,7 +959,7 @@ onMount(() => {
         >
           <View class="flex-1 gap-0.5">
             <Text :class="item.isAvailable ? 'font-semibold text-[16px] text-fg' : 'font-semibold text-[16px] text-fg-soft'" :text="item.name" />
-            <Text :class="ui.caption" :text="[item.section, nativeMoney(item.priceCents, biz()?.currency === 'eur' ? '€' : '$', copy.locale)].filter(Boolean).join(' · ')" />
+            <Text :class="ui.caption" :text="[item.section, nativeMoney(item.priceCents, biz()?.currency || 'usd', copy.locale)].filter(Boolean).join(' · ')" />
           </View>
           <Button
             variant="outline"
@@ -956,50 +974,64 @@ onMount(() => {
 
       <View :show="tab() === 'insights'" class="gap-4 mt-4" testID="native-operator-insights">
         <View :class="ui.card" class="gap-3 border border-line">
-          <View class="flex-row gap-2 items-center justify-between">
-            <Text :text="copy.t('tipami_features.dash_title')" class="font-semibold text-[18px] text-fg" />
-            <View class="flex-row gap-1.5">
-              <Pressable :class="analyticsDays() === 7 ? ui.chipActive : ui.chip" @click="switchAnalyticsRange(7)">
-                <Text :class="analyticsDays() === 7 ? ui.chipActiveText : ui.chipText" text="7d" />
-              </Pressable>
-              <Pressable :class="analyticsDays() === 30 ? ui.chipActive : ui.chip" @click="switchAnalyticsRange(30)">
-                <Text :class="analyticsDays() === 30 ? ui.chipActiveText : ui.chipText" text="30d" />
-              </Pressable>
-              <Pressable :class="analyticsDays() === 90 ? ui.chipActive : ui.chip" @click="switchAnalyticsRange(90)">
-                <Text :class="analyticsDays() === 90 ? ui.chipActiveText : ui.chipText" text="90d" />
-              </Pressable>
-            </View>
+          <Text :text="copy.t('tipami_features.dash_title')" class="font-semibold text-[18px] text-fg" />
+          <View class="flex-row flex-wrap gap-2">
+            <Pressable
+              :for="days in [7, 30, 90]" :key="days" :testID="'native-analytics-days-' + days"
+              accessibilityRole="button" :accessibilityLabel="copy.t('owner_dash.range_days', { days })"
+              :accessibilityState="{ selected: analyticsDays() === days }"
+              :class="analyticsDays() === days ? ui.chipActive : ui.chip" @click="switchAnalyticsRange(days)"
+            >
+              <Text :class="analyticsDays() === days ? ui.chipActiveText : ui.chipText" :text="copy.t('owner_dash.range_days', { days })" />
+            </Pressable>
           </View>
-          <View :show="analytics()" class="flex-row flex-wrap gap-2">
+          <Text :show="analyticsLoading()" :text="copy.t('common.loading')" :class="ui.caption" />
+          <View :if="!analyticsLoading() && !analytics()" class="gap-2">
+            <Text :text="copy.t('tipami_features.dash_report_error')" :class="ui.body" />
+            <Pressable
+              testID="native-analytics-retry" accessibilityRole="button" :accessibilityLabel="copy.t('common.retry')"
+              :class="ui.secondary" @click="switchAnalyticsRange(analyticsDays())"
+            >
+              <Text :text="copy.t('common.retry')" :class="ui.secondaryText" />
+            </Pressable>
+          </View>
+          <View :show="analytics()" class="flex-row gap-2">
             <View :class="ui.statTile">
-              <Text :text="nativeMoney(analytics()?.revenueCents ?? 0, biz()?.currency === 'eur' ? '€' : '$', copy.locale)" :class="ui.statFigure" />
-              <Text :text="copy.t('tipami_features.dash_revenue')" :class="ui.caption" />
+              <Text :text="nativeMoney(analytics()?.grossRevenueCents ?? 0, biz()?.currency || 'usd', copy.locale)" :class="ui.statFigure" />
+              <Text :text="copy.t('tipami_features.dash_revenue', { days: analyticsDays() })" :class="ui.caption" />
             </View>
             <View :class="ui.statTile">
               <Text :text="String(analytics()?.orderCount ?? 0)" :class="ui.statFigure" />
-              <Text :text="copy.t('tipami_features.dash_orders')" :class="ui.caption" />
+              <Text :text="copy.t('tipami_features.dash_orders', { days: analyticsDays() })" :class="ui.caption" />
             </View>
+          </View>
+          <View :show="analytics()" class="flex-row gap-2">
             <View :class="ui.statTile">
-              <Text :text="nativeMoney(analytics()?.averageOrderCents ?? 0, biz()?.currency === 'eur' ? '€' : '$', copy.locale)" :class="ui.statFigure" />
+              <Text :text="nativeMoney(analytics()?.averageOrderCents ?? 0, biz()?.currency || 'usd', copy.locale)" :class="ui.statFigure" />
               <Text :text="copy.t('tipami_features.dash_avg_order')" :class="ui.caption" />
             </View>
             <View :class="ui.statTile">
-              <Text :text="String(analytics()?.repeatCustomerRate ?? 0) + '%'" :class="ui.statFigure" />
+              <Text :text="String(analytics()?.repeatBuyerRatePercent ?? 0) + '%'" :class="ui.statFigure" />
               <Text :text="copy.t('tipami_features.dash_repeat')" :class="ui.caption" />
             </View>
           </View>
+          <View :show="analytics()" class="gap-1 p-3 bg-panel border border-line rounded-control">
+            <Text :text="copy.t('tipami_features.dash_saved_comm')" :class="ui.caption" />
+            <Text :text="nativeMoney(analytics()?.estimatedCommissionSavedCents ?? 0, biz()?.currency || 'usd', copy.locale)" :class="ui.statFigure" />
+          </View>
+          <Text :show="analytics() && !analytics()?.orderCount" :text="copy.t('tipami_features.dash_dishes_empty')" :class="ui.caption" />
           <View :show="analytics()?.topDishes?.length" class="gap-1.5 pt-2 border-line border-t">
             <Text :text="copy.t('tipami_features.dash_top_dishes')" class="font-semibold text-[15px] text-fg" />
-            <View :for="dish in analytics()?.topDishes ?? []" :key="dish.name" class="flex-row items-center justify-between py-1">
+            <View :for="dish in analytics()?.topDishes ?? []" :key="dish.productId + ':' + dish.name" class="flex-row items-center justify-between py-1">
               <Text :text="dish.name" class="flex-1 text-[14px] text-fg" />
-              <Text :text="String(dish.quantity) + 'x · ' + nativeMoney(dish.revenueCents, biz()?.currency === 'eur' ? '€' : '$', copy.locale)" :class="ui.caption" />
+              <Text :text="copy.t('owner_dash.units_sold', { count: dish.unitsSold }) + ' · ' + nativeMoney(dish.revenueCents, biz()?.currency || 'usd', copy.locale)" :class="ui.caption" />
             </View>
           </View>
           <View :show="analytics()?.peakHours?.length" class="gap-1.5 pt-2 border-line border-t">
             <Text :text="copy.t('tipami_features.dash_peak_hours')" class="font-semibold text-[15px] text-fg" />
             <View :for="slot in analytics()?.peakHours ?? []" :key="slot.hour" class="flex-row items-center justify-between py-0.5">
               <Text :text="String(slot.hour).padStart(2, '0') + ':00'" class="text-[13px] text-fg-muted" />
-              <Text :text="String(slot.orders) + ' orders'" :class="ui.badge" />
+              <Text :text="copy.t(slot.orders === 1 ? 'account.carry_orders_one' : 'account.carry_orders_many', { count: slot.orders })" :class="ui.badge" />
             </View>
           </View>
         </View>
@@ -1055,7 +1087,7 @@ onMount(() => {
             <View :for="bag in surplusBags()" :key="bag.id" class="flex-row gap-2 items-center justify-between py-1">
               <View class="flex-1">
                 <Text :text="bag.title" class="font-semibold text-[14px] text-fg" />
-                <Text :text="nativeMoney(bag.rescuePriceCents, biz()?.currency === 'eur' ? '€' : '$', copy.locale) + ' · ' + bag.quantityRemaining + '/' + bag.quantityTotal" :class="ui.caption" />
+                <Text :text="nativeMoney(bag.rescuePriceCents, biz()?.currency || 'usd', copy.locale) + ' · ' + bag.quantityRemaining + '/' + bag.quantityTotal" :class="ui.caption" />
               </View>
               <Pressable :class="ui.pill" @click="duplicateRescueBag(bag)">
                 <Text :class="ui.pillText" :text="copy.t('desktop_app.rescue_duplicate')" />
@@ -1096,7 +1128,7 @@ onMount(() => {
               <Text :class="ui.secondaryText" :text="copy.t('tipami_features.b2b_ref_invite_btn')" />
             </Pressable>
           </View>
-          <Text :show="merchantReferrals()" :text="copy.t('tipami_features.b2b_ref_earned') + ': ' + nativeMoney(merchantReferrals()?.totalEarnedCents ?? 0, biz()?.currency === 'eur' ? '€' : '$', copy.locale)" :class="ui.caption" />
+          <Text :show="merchantReferrals()" :text="copy.t('tipami_features.b2b_ref_earned') + ': ' + nativeMoney(merchantReferrals()?.totalEarnedCents ?? 0, biz()?.currency || 'usd', copy.locale)" :class="ui.caption" />
         </View>
       </View>
 

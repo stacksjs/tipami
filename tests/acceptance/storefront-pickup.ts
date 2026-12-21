@@ -230,6 +230,7 @@ try {
   assert.equal(shared.length, 1, 'The group sends one ticket to the kitchen')
   assert.equal(shared[0]!.items.filter(item => item.name === dish).reduce((sum, item) => sum + item.quantity, 0), 2,
     'The kitchen receives one dish from each diner')
+  await verifyOwnerReport(kitchen)
 }
 finally {
   await merchant.close()
@@ -326,4 +327,58 @@ async function expectReview(reader: Cdp, body: string, verified: boolean, stars:
     return matches.length === 1 && matches[0].innerText.includes(${JSON.stringify(stars)})
       && matches[0].innerText.includes('ordered through Tipami') === ${verified}
   })()`), 15_000, { label: verified ? 'verified pickup review' : 'public guest review' })
+}
+
+async function verifyOwnerReport(kitchen: Cdp) {
+  await kitchen.send('Page.navigate', { url: origin + '/manage?business=' + slug })
+  const cards = '#owner-dashboard .owner-kpi-card'
+  await waitFor(() => kitchen.evaluate(`document.querySelectorAll('${cards}').length === 5`), 20_000,
+    { label: 'the owner sees the report for the kitchen that received both tickets' })
+  const report = await kitchen.evaluate<{ windowDays: number, orderCount: number, grossRevenueCents: number }>(`
+    fetch('/api/merchant/${slug}/analytics?days=7').then(r => r.json()).then(body => body.data)`)
+  assert.equal(report.windowDays, 7)
+  assert(report.orderCount >= 2 && report.grossRevenueCents > 0)
+  await click(kitchen, { selector: '#owner-dashboard button', text: '7 days' })
+  await waitFor(() => kitchen.evaluate(`document.querySelector('${cards} .owner-kpi-label')?.innerText.includes('7 days')`), 10_000,
+    { label: 'revenue belongs to the selected week' })
+  const figures = await kitchen.evaluate<string[]>(`Array.from(document.querySelectorAll('${cards} .owner-kpi-val'), el => el.innerText)`)
+  assert.equal(figures[0], '$' + (report.grossRevenueCents / 100).toFixed(2))
+  assert.equal(figures[1], String(report.orderCount))
+  assert(await kitchen.evaluate(`Array.from(document.querySelectorAll('${cards}')).every(card =>
+    card.getBoundingClientRect().right <= innerWidth && card.scrollWidth <= card.clientWidth)`))
+
+  // Delay a real report, then refuse the next request for the same period.
+  await kitchen.evaluate(`(() => {
+    const send = window.fetch.bind(window)
+    let attempts = 0
+    window.fetch = async (url, init) => {
+      if (!String(url).endsWith('/api/merchant/${slug}/analytics?days=90'))
+        return send(url, init)
+      if (++attempts === 1) {
+        const response = await send(url, init)
+        await new Promise(resolve => { window.releaseReport = resolve })
+        return response
+      }
+      if (attempts === 2)
+        return new Response(null, { status: 503 })
+      return send(url, init)
+    }
+    return true
+  })()`)
+  const choose = (days: number) => click(kitchen, { selector: '#owner-dashboard button', text: days + ' days' })
+  const shows = (days: number) => kitchen.evaluate<boolean>(
+    `document.querySelector('${cards} .owner-kpi-label')?.innerText.includes('${days} days') === true`)
+  await choose(90)
+  await waitFor(() => kitchen.evaluate('typeof window.releaseReport === "function"'), 10_000)
+  assert.equal(await kitchen.evaluate(`document.querySelectorAll('${cards}').length`), 0)
+  await choose(30)
+  await waitFor(() => shows(30), 10_000)
+  await kitchen.evaluate('window.releaseReport()')
+  await holdsFor(() => shows(30), 500, 'the late report cannot replace the current selection')
+  await choose(90)
+  const retry = '#owner-dashboard [role="alert"] button'
+  await waitFor(() => kitchen.evaluate(`Boolean(document.querySelector('${retry}'))`), 10_000)
+  assert.equal(await kitchen.evaluate(`document.querySelectorAll('${cards}').length`), 0)
+  await click(kitchen, retry)
+  await waitFor(() => shows(90), 10_000, { label: 'retry loads the selected owner report' })
 }

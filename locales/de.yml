@@ -3138,14 +3138,16 @@ tipami_features:
   dash_tab_rescue: "Retter-Tüten"
   dash_tab_loyalty: "Stempelkarte"
   dash_tab_referrals: "Empfehlungsprogramm"
-  dash_revenue: "Umsatz (30 Tage)"
-  dash_orders: "Bestellungen (30 Tage)"
+  dash_revenue: "Umsatz ({days} Tage)"
+  dash_orders: "Bestellungen ({days} Tage)"
   dash_avg_order: "Ø Warenkorb"
   dash_repeat: "Stammgäste"
-  dash_saved_comm: "Gesparte Provision"
+  dash_saved_comm: "Geschätzte Ersparnis gegenüber 25 % Provision"
   dash_top_dishes: "Top-Gerichte"
   dash_peak_hours: "Stoßzeiten"
   dash_peak_empty: "Stoßzeiten erscheinen automatisch, sobald Bestellungen eingehen."
+  dash_report_error: "Der Umsatzbericht konnte nicht geladen werden."
+  dash_dishes_empty: "Top-Gerichte erscheinen nach dem ersten Verkauf."
   read_aloud: "Vorlesen lassen"
   stop_reading: "Vorlesen stoppen"
   read_aloud_aria: "Seite vorlesen lassen"
@@ -3627,7 +3629,7 @@ merchant_growth:
   orders: Bestellungen
   gross_sales: Brutto-Speisekartenumsatz
   repeat_diners: Stammgäste
-  saved_vs_apps: Gespart vs. 25%-Apps
+  saved_vs_apps: "Geschätzte Ersparnis gegenüber 25 % Provision"
   top_dishes: Beliebteste Gerichte nach Bestellungen & Bewertungen
   sold: verkauft
   liked: positiv
