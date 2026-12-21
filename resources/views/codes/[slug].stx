@@ -59,9 +59,11 @@ const includeMerchantStyles = true
     <script client>
       import { printCurrentPage } from '../../functions/browser-actions'
       import { codeSheet } from '../../functions/code-sheet'
+      import type { TableCode } from '../../../app/Actions/Dine/tables'
+      import type { ManagedTableSetup } from '../../functions/table-manager'
       import { createTableManager } from '../../functions/table-manager'
 
-      const sheet = state([])
+      const sheet = state<TableCode[]>([])
       const loading = state(true)
 
       /* Who is signed in; see functions/session.ts. */
@@ -79,7 +81,7 @@ const includeMerchantStyles = true
       const operatorLink: (slug: string) => string = () => `/codes/${encodeURIComponent(codePageSlug)}`
 
       const { load } = codeSheet(codePageSlug, { sheet, loading, signedIn, denied, slug })
-      const tableSetup = state(null)
+      const tableSetup = state<ManagedTableSetup | null>(null)
       const tableDraft = state(null)
       const tableConfirmation = state(null)
       const tableBulkOpen = state(false)

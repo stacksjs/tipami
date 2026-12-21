@@ -1,3 +1,4 @@
+import type { TableCode } from '../../app/Actions/Dine/tables'
 import { apiGet, authToken, me } from './session'
 
 /**
@@ -12,7 +13,7 @@ import { apiGet, authToken, me } from './session'
 
 export interface SheetSignals {
   /** The codes displayed on the print sheet. */
-  sheet: { set: (value: unknown[]) => void }
+  sheet: { set: (value: TableCode[]) => void }
   loading: { set: (value: boolean) => void }
   signedIn: { set: (value: boolean) => void }
   denied: { set: (value: boolean) => void }
