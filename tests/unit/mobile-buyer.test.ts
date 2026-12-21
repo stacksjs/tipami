@@ -8,6 +8,47 @@ import { SESSION_SNAPSHOT, createNativeApi } from '../../resources/functions/nat
 import { nativeCheckout } from '../../resources/lib/native-checkout'
 import { expectReadableAction } from '../support/native-contrast'
 
+/**
+ * Timers a screen sets, held instead of run when `holds(delay)` says so.
+ * `elapse(ms)` lets that much time pass for them: each held timeout that falls
+ * due runs once, each held interval runs once per period. `pending()` counts
+ * what is still held. Everything else runs on the real clock.
+ */
+function manualTimers(holds: (delay: number) => boolean) {
+  const held = new Map<number, { delay: number, repeat: boolean, run: () => void }>()
+  let next = -1
+  function hold(callback: () => void, delay: number, repeat: boolean): number {
+    const id = next--
+    held.set(id, { delay, repeat, run: callback })
+    return id
+  }
+  function release(timer: ReturnType<typeof setTimeout> | number | undefined, real: (timer: any) => void): void {
+    if (typeof timer === 'number' && timer < 0)
+      held.delete(timer)
+    else
+      real(timer)
+  }
+  return {
+    globals: {
+      setTimeout: (callback: () => void, delay = 0) => holds(delay) ? hold(callback, delay, false) : setTimeout(callback, delay),
+      clearTimeout: (timer?: ReturnType<typeof setTimeout> | number) => release(timer, clearTimeout),
+      setInterval: (callback: () => void, delay = 0) => holds(delay) ? hold(callback, delay, true) : setInterval(callback, delay),
+      clearInterval: (timer?: ReturnType<typeof setInterval> | number) => release(timer, clearInterval),
+    },
+    pending: () => held.size,
+    elapse(ms = 10 * 60_000) {
+      for (const [id, timer] of [...held]) {
+        if (!held.has(id) || timer.delay > ms)
+          continue
+        if (!timer.repeat)
+          held.delete(id)
+        for (let tick = 0; tick < (timer.repeat ? Math.floor(ms / Math.max(1, timer.delay)) : 1) && (held.has(id) || !timer.repeat); tick++)
+          timer.run()
+      }
+    },
+  }
+}
+
 test('native checkout asks for a ZIP code only in the market that verifies it', async () => {
   const origin = 'https://tipami.example.invalid'
   const compiled = await compileNativeBundle({
@@ -1155,9 +1196,13 @@ describe('native buyer changes', () => {
 
   test('Discover resumes the latest typed search after returning to the tab', async () => {
     const directory: URLSearchParams[] = []
+    // The typed search waits 250 ms before it loads. That wait is held here and
+    // let run on demand, so "it never loads" is checked by running it, not by sleeping past it.
+    const typedSearch = manualTimers(delay => delay === 250)
     const screen = mountNativeScreen(await screens(), 'Discover', {
       appURL: origin,
       apiBase: origin,
+      globals: typedSearch.globals,
       api(path) {
         const url = new URL(path, origin)
         if (url.pathname === '/api/businesses')
@@ -1170,8 +1215,10 @@ describe('native buyer changes', () => {
       await screen.waitFor(() => directory.length === 1 && Boolean(input()), 'the first Discover page loads')
       screen.type(input(), 'piz')
       screen.type(input(), 'pizza')
+      expect(typedSearch.pending()).toBe(1)
       screen.disappear()
-      await Bun.sleep(350)
+      typedSearch.elapse()
+      await screen.settle()
       expect(directory.map(query => query.get('q'))).toEqual([null])
 
       screen.appear()
@@ -1181,7 +1228,8 @@ describe('native buyer changes', () => {
       screen.type(input(), 'pasta')
       screen.press(screen.byTestID('native-discover-pickup')!)
       await screen.waitFor(() => directory.at(-1)?.get('fulfilment') === 'pickup', 'a filter loads the current search immediately')
-      await Bun.sleep(350)
+      typedSearch.elapse()
+      await screen.settle()
       expect(directory.map(query => query.get('q'))).toEqual([null, 'pizza', 'pasta'])
     }
     finally {
@@ -1805,12 +1853,16 @@ describe('native buyer changes', () => {
     }])
     const placed: Record<string, unknown>[] = []
     let quotes = 0
+    // Anything the screen means to do a second or more from now is held here,
+    // so the buyer can read the review for ten minutes without waiting ten minutes.
+    const later = manualTimers(delay => delay >= 1_000)
     const screen = mountNativeScreen(await screens(), 'Checkout', {
       appURL: origin,
       apiBase: origin,
       params: { slug: 'a-shop' },
       secureStorage: stored,
       capabilities: ['crypto'],
+      globals: later.globals,
       native(module, method, args) {
         if (module === 'SecureStorage' && method === 'get')
           return screen.secureStorage[String(args[0])] ?? null
@@ -1856,13 +1908,15 @@ describe('native buyer changes', () => {
       await screen.settle()
       expect(quotes).toBe(1)
       // No time limit (WCAG 2.2.1): reading the review for longer sends nothing.
-      await Bun.sleep(1_500)
+      later.elapse()
+      await screen.settle()
       expect(placed).toEqual([])
       expect(shown('native-place-review')).toBe(true)
       screen.press(screen.byTestID('native-place-back')!)
       await screen.waitFor(() => !shown('native-place-review') && Boolean(visibleButton(screen, 'Place order')), 'going back returns to the review')
       expect(scrollTarget()).toBeNull()
-      await Bun.sleep(1_500)
+      later.elapse()
+      await screen.settle()
       expect(placed).toEqual([])
       await screen.settle()
       screen.press(screen.byTestID('native-place-order')!)
