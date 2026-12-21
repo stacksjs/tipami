@@ -120,7 +120,9 @@ describe('reading a confirmation back', () => {
     const moved = Buffer.from(JSON.stringify({ ...fresh(), latitude: 34.1 })).toString('base64url')
 
     expect(readConfirmedAddress(`${moved}.${signature}`, { visitorToken: browser })).toBeNull()
-    expect(readConfirmedAddress(`${payload}.${signature!.slice(0, -1)}A`, { visitorToken: browser })).toBeNull()
+    const altered = `${payload}.${signature!.startsWith('A') ? 'B' : 'A'}${signature!.slice(1)}`
+    expect(altered).not.toBe(token)
+    expect(readConfirmedAddress(altered, { visitorToken: browser })).toBeNull()
     expect(readConfirmedAddress(sign(fresh(), buyer, 'tipami:something-else:v1'), { visitorToken: browser })).toBeNull()
     for (const junk of [undefined, 42, '', 'no-dot', `${'a'.repeat(1800)}.${signature}`])
       expect(readConfirmedAddress(junk, { visitorToken: browser })).toBeNull()
