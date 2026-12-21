@@ -41,3 +41,10 @@ native:
   - tests/acceptance/group-order-fixture.ts
   - tests/acceptance/native-tracking.ts
   - tests/acceptance/offline-catalog.ts
+  # Shared steps imported by the installed app journeys.
+  - tests/acceptance/support/android-*.ts
+  - tests/acceptance/support/ios-*.ts
+  - tests/acceptance/support/demo-kitchen.ts
+  - tests/acceptance/support/locales.ts
+  - tests/acceptance/support/sign-in.ts
+  - tests/acceptance/support/wait.ts

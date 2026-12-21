@@ -455,8 +455,18 @@ test('mobile builds run for every change the apps and their journeys depend on',
   const patterns = native.map(path => new Bun.Glob(path))
   const covered = (file: string) => patterns.some(pattern => pattern.match(file))
   const imported = [...new Bun.Glob('resources/{functions,lib}/**/*.ts').scanSync('.')]
+  const driver = new Bun.Transpiler({ loader: 'ts' })
+  const helpers = new Set<string>()
+  for (const file of new Bun.Glob('tests/acceptance/{ios,android}-*.ts').scanSync('.')) {
+    for (const { path } of driver.scanImports(await Bun.file(file).text())) {
+      if (path.startsWith('./support/'))
+        helpers.add('tests/acceptance/' + path.slice(2) + '.ts')
+    }
+  }
+  expect(helpers.has('tests/acceptance/support/android-checkout.ts')).toBe(true)
   const sources = [
     ...sharedBuyerLibraries,
+    ...helpers,
     ...imported,
     ...[...new Bun.Glob('resources/native/**/*').scanSync('.')],
     ...[...new Bun.Glob('app/Actions/**/*.ts').scanSync('.')],
