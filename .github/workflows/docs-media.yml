@@ -88,14 +88,17 @@ jobs:
           set -euo pipefail
           archive="$RUNNER_TEMP/docs-media.tar.gz"
           bun scripts/docs-media.ts pack "$archive"
+          # The release is made once, by a maintainer, tagged at the
+          # repository's first commit so `git describe --tags` on main still
+          # finds the newest app release tag. This job's token could not make
+          # it: creating the release was refused (403, "Resource not
+          # accessible by integration"), most likely because a tag on a commit
+          # whose workflow files differ from main's needs the workflows
+          # permission, which GITHUB_TOKEN never has. Uploading an asset to the
+          # release once it exists needs only `contents: write`.
           if ! gh release view docs-media > /dev/null 2>&1; then
-            # Tagged at the repository's first commit, so `git describe
-            # --tags` on main still finds the newest app release tag.
-            gh release create docs-media \
-              --target 392f4c6676985774f5d5699dc846d24400093e97 \
-              --prerelease --latest=false \
-              --title 'Generated docs media' \
-              --notes 'Screenshots and user story recordings from the docs-media workflow, fetched by scripts/docs-media.ts when the docs are built. Not an app release.'
+            echo "::error::There is no docs-media release to upload to. Create it once with a maintainer's token, then run this workflow again: gh release create docs-media --target 392f4c6676985774f5d5699dc846d24400093e97 --prerelease --latest=false --title 'Generated docs media' --notes 'Screenshots and user story recordings from the docs-media workflow, fetched by scripts/docs-media.ts when the docs are built. Not an app release.'"
+            exit 1
           fi
           gh release upload docs-media "$archive" --clobber
 
