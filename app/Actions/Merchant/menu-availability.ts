@@ -53,7 +53,11 @@ export async function menuAvailabilityEditor(slug: string) {
   }
 }
 
-type MenuTarget = ReturnType<typeof targetView>
+/** One section or item, with the windows it is served in. */
+export type MenuTarget = ReturnType<typeof targetView>
+
+/** What the menu hours editor loads: the business and every target. */
+export type MenuAvailabilityView = NonNullable<Awaited<ReturnType<typeof menuAvailabilityEditor>>>
 type SaveResult = { target: MenuTarget } | { reason: 'missing' | 'invalid' } | { reason: 'conflict', target: MenuTarget }
 
 export async function saveMenuAvailability(slug: string, input: {
