@@ -126,7 +126,10 @@ describe('a group order, request by request', () => {
     const invitation = await get(group + '?business=a-shop', ANA)
     expect(invitation.body.data.split).toBe(true)
     const native = group + '/split/' + guest.share.uuid + '/native'
-    expect((await post(native, { visitorToken: ANA['x-visitor'] }, HOST)).status).toBe(403)
+    expect(await post(native, { visitorToken: ANA['x-visitor'] }, HOST)).toMatchObject({
+      status: 403,
+      body: { code: 'group_payment_not_yours', message: 'Only the diner can start this payment.' },
+    })
     const handoff = await post(native, {}, ANA)
     expect(handoff.status).toBe(200)
     const token = handoff.body.data.path.split('#')[1]

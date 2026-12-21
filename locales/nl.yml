@@ -933,6 +933,9 @@ common:
   done: Klaar
   close: Sluiten
   info: Info
+  # The two refusals every protected route can give.
+  sign_in_first: "Log eerst in."
+  not_yours: "Dat mag jij hier niet doen."
 
 claims:
   title: Claims
@@ -2191,6 +2194,9 @@ rating:
   tag_poor_packaging: "Slecht verpakt"
   tag_long_wait: "Lang wachten"
 group_order:
+  native_card_not_yours: "Alleen degene die dit deel bestelde kan het betalen."
+  native_card_closed: "Deze betaling is niet meer mogelijk."
+  native_card_unavailable: "Betalen kan nu even niet. Probeer het zo opnieuw."
   place_by: "De organisator moet de bestelling plaatsen vóór"
   payment_closed: "De betaaltermijn is verstreken. Betaalde delen worden terugbetaald."
   split: "Per gerecht splitsen"

@@ -935,6 +935,9 @@ common:
   done: Done
   close: Close
   info: Info
+  # The two refusals every protected route can give.
+  sign_in_first: "Sign in first."
+  not_yours: "That is not yours to do."
 
 claims:
   title: Claims
@@ -2194,6 +2197,9 @@ rating:
   tag_poor_packaging: "Poor packaging"
   tag_long_wait: "Long wait"
 group_order:
+  native_card_not_yours: "Only the diner can start this payment."
+  native_card_closed: "This payment is no longer available."
+  native_card_unavailable: "Payment is unavailable right now. Try again in a moment."
   place_by: "The host must place the order by"
   payment_closed: "The payment window has closed. Any paid shares will be refunded."
   split: "Split by dishes"

@@ -16,6 +16,7 @@ import { lineTotalCents } from './pricing'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { isExpectedStripeMode } from '../Payment/stripe-mode'
 import { reportProviderFailure } from '../Payment/provider-error'
+import { t } from '../Locale/translate'
 
 /**
  * Split-pay group delivery (fusing Tipami's group order builder with
@@ -383,13 +384,13 @@ export async function nativeGroupCard(code: string, shareUuid: string, viewer: G
   const share = await cardShare(code, shareUuid)
   const customerId = (await cardCustomers(viewer, code, shareUuid)).find(id => share?.member_key === `c${id}`)
   if (!share || !customerId)
-    return { status: 403, message: 'Only the diner can start this payment.' }
+    return { status: 403, code: 'group_payment_not_yours', message: t('group_order.native_card_not_yours') }
   if (share.status !== 'pending' || !await groupPaymentOpen(code))
-    return { status: 409, message: 'This payment is no longer available.' }
+    return { status: 409, code: 'group_payment_closed', message: t('group_order.native_card_closed') }
   const token = signNativeGroupPayment({ code, shareUuid, customerId })
   return token
     ? { status: 200, data: { state: 'payment', path: `/payment/native#${token}` } }
-    : { status: 503, message: 'Payment is unavailable.' }
+    : { status: 503, code: 'payment_unavailable', message: t('group_order.native_card_unavailable') }
 }
 
 /** Only the diner gets the client secret. Bind the unconfirmed intent before

@@ -1,6 +1,7 @@
 import { db } from '@stacksjs/database/runtime'
 import { marketplaceConfigDefaults } from '../../../config/marketplace'
 import { visualFor } from '../Business/identity'
+import { t } from '../Locale/translate'
 import { rows } from './rows'
 
 /**
@@ -225,7 +226,7 @@ export async function updateProfile(
 ): Promise<{ ok: true, profile: ProfileRow } | { ok: false, reason: string }> {
   const profile = await ensureProfile(userId)
   if (!profile)
-    return { ok: false, reason: 'Sign in first.' }
+    return { ok: false, reason: t('common.sign_in_first') }
 
   const bio = input.bio === undefined ? profile.bio : String(input.bio ?? '').trim()
   const city = input.city === undefined ? profile.city : String(input.city ?? '').trim()
@@ -249,7 +250,7 @@ export async function updateProfile(
     `UPDATE profiles SET ${assignments.join(', ')} WHERE user_id = ? RETURNING *`,
     [...Object.values(changes), userId],
   )
-  return saved ? { ok: true, profile: toProfile(saved) } : { ok: false, reason: 'Sign in first.' }
+  return saved ? { ok: true, profile: toProfile(saved) } : { ok: false, reason: t('common.sign_in_first') }
 }
 
 /** The account behind a handle, whatever its visibility. For the follow routes, which check that themselves. */

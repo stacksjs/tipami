@@ -1,12 +1,14 @@
-import { response } from '@stacksjs/router'
 import type { Viewer } from '../Account/access'
 import { t } from '../Locale/translate'
 
-/** A request that needs someone signed in (401) or someone else (403). */
+/**
+ * A request that needs someone signed in (401, `sign_in_required`) or someone
+ * else (403, `forbidden`), in the language of the request.
+ */
 export function refuse(viewer: Viewer | null) {
   return viewer
-    ? response.json({ message: 'That is not yours to do.' }, 403)
-    : response.json({ message: 'Sign in first.' }, 401)
+    ? errorReply(403, 'forbidden', t('common.not_yours'))
+    : errorReply(401, 'sign_in_required', t('common.sign_in_first'))
 }
 
 /** Headers for a reply about one person or one order: never stored by a shared cache. */

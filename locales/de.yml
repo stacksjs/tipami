@@ -933,6 +933,9 @@ common:
   done: Fertig
   close: Schließen
   info: Info
+  # The two refusals every protected route can give.
+  sign_in_first: "Melde dich zuerst an."
+  not_yours: "Das darfst du hier nicht tun."
 
 claims:
   title: Ansprüche
@@ -2191,6 +2194,9 @@ rating:
   tag_poor_packaging: "Schlecht verpackt"
   tag_long_wait: "Lange Wartezeit"
 group_order:
+  native_card_not_yours: "Nur die Person, die diesen Anteil bestellt hat, kann ihn bezahlen."
+  native_card_closed: "Diese Zahlung ist nicht mehr möglich."
+  native_card_unavailable: "Bezahlen ist gerade nicht möglich. Versuche es gleich noch einmal."
   place_by: "Die Bestellung muss bis zu diesem Zeitpunkt aufgegeben werden"
   payment_closed: "Die Zahlungsfrist ist abgelaufen. Bereits bezahlte Anteile werden erstattet."
   split: "Nach Gerichten aufteilen"

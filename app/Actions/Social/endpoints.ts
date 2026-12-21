@@ -10,12 +10,12 @@ import { markSocialNotificationsRead, socialNotificationsFor } from './notificat
 import { ensureProfile, profileByHandle, publicProfile, updateProfile } from './profile'
 import { readJsonBody } from '../Request/body'
 import { signedInUserId, visitorOf } from '../Request/identity'
-import { privateNoStore } from '../Request/replies'
+import { privateNoStore, refuse } from '../Request/replies'
 
 export async function postTasterFollow(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const targetId = Number(request?.getParam?.('id') ?? 0)
   const res = await followTaster(userId, targetId)
   if (!res.ok)
@@ -26,7 +26,7 @@ export async function postTasterFollow(request: any) {
 export async function deleteTasterFollow(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const targetId = Number(request?.getParam?.('id') ?? 0)
   return response.json({ data: await unfollowTaster(userId, targetId) })
 }
@@ -34,21 +34,21 @@ export async function deleteTasterFollow(request: any) {
 export async function getTastersFeed(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   return response.json({ data: await followedTasterRecommendations(userId) })
 }
 
 export async function getListsMine(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   return Response.json({ data: await userCuratedLists(userId) }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 export async function postLists(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const body = await readJsonBody(request)
   const res = await createCuratedList(userId, {
     title: String(body.title ?? ''),
@@ -74,7 +74,7 @@ export async function getList(request: any) {
 export async function postListItems(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const slug = String(request?.getParam?.('slug') ?? '')
   const body = await readJsonBody(request)
   const res = await addBusinessToList(userId, slug, String(body.businessSlug ?? ''), {
@@ -89,7 +89,7 @@ export async function postListItems(request: any) {
 export async function deleteListItem(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const slug = String(request?.getParam?.('slug') ?? '')
   const businessSlug = String(request?.getParam?.('businessSlug') ?? '')
   const res = await removeBusinessFromList(userId, slug, businessSlug)
@@ -101,7 +101,7 @@ export async function deleteListItem(request: any) {
 export async function patchList(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const slug = String(request?.getParam?.('slug') ?? '')
   const body = await readJsonBody(request)
   const res = await updateCuratedList(userId, slug, {
@@ -118,7 +118,7 @@ export async function patchList(request: any) {
 export async function deleteList(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const slug = String(request?.getParam?.('slug') ?? '')
   const res = await deleteCuratedList(userId, slug)
   if (!res.ok)
@@ -129,7 +129,7 @@ export async function deleteList(request: any) {
 export async function postListClone(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const slug = String(request?.getParam?.('slug') ?? '')
   const res = await cloneCuratedList(userId, slug)
   if (!res.ok)
@@ -196,14 +196,14 @@ export async function getSocialNotifications(request: any) {
 export async function postSocialNotificationsRead(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   return response.json({ data: await markSocialNotificationsRead(userId) })
 }
 
 export async function postBusinessCheckins(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const slug = String(request?.getParam?.('slug') ?? '')
   const body = await readJsonBody(request)
   const res = await createPlaceCheckin(userId, slug, {
@@ -270,10 +270,10 @@ export async function getSocialLists(request: any) {
 export async function getProfile(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const profile = await ensureProfile(userId)
   if (!profile)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   return response.json({ data: await publicProfile(profile.handle, userId) })
 }
 
@@ -281,7 +281,7 @@ export async function getProfile(request: any) {
 export async function postProfile(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const body = await readJsonBody(request)
   const saved = await updateProfile(userId, {
     bio: body.bio,
@@ -319,7 +319,7 @@ export async function getPerson(request: any) {
 export async function followByHandle(request: any, follow: boolean) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const target = await profileByHandle(String(request?.getParam?.('handle') ?? ''))
   if (!target || (!target.isPublic && target.userId !== userId))
     return response.json({ message: 'Nobody here by that name.' }, 404)

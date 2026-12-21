@@ -103,7 +103,7 @@ export async function getMe(request: any) {
   const state = await meState(viewer)
 
   if (!state)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
 
   return response.json({ data: state })
 }
@@ -113,7 +113,7 @@ export async function postAccountLink(request: any) {
   const userId = await signedInUserId(request)
 
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
 
   return response.json({ data: await linkVisitorToUser(userId, visitorOf(request)) })
 }
@@ -176,7 +176,7 @@ export async function postLoyaltyRedeem(request: any) {
 export async function postMembershipActivate(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const cfg = await getMarketplaceConfig()
   if (!cfg.features.membershipPass)
     return response.json({ message: t('membership_pass.disabled') }, 403)
@@ -198,7 +198,7 @@ export async function postMembershipActivate(request: any) {
 export async function postMembershipCancel(request: any) {
   const userId = await signedInUserId(request)
   if (!userId)
-    return response.json({ message: 'Sign in first.' }, 401)
+    return refuse(null)
   const res = await cancelMembershipPass(userId)
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
