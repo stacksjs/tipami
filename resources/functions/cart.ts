@@ -122,7 +122,7 @@ export function cartHandlers(page: Cart.CartSignals) {
   const joined: CartLinks = { ...basket, ...dish, ...timing, ...placement, ...checkout, ...offers }
   Object.assign(links, joined)
   const { price, setCheckout, setConfig, itemById } = core
-  const { addOne, basketFrom, cartSubtotal, clearCart, closeCart, dropoffLabel, forget, fulfilmentChoices, itemCanBeAdded, itemsLabel, linePrice, openCart, qtyOf, removeLine, removeOne, setCart, setFulfilment, setLineNote, setLineQuantity, syncFromStorage, unavailableItemInCart, useBasketStore } = basket
+  const { addOne, basketFrom, cartSubtotal, clearCart, closeCart, dropoffLabel, forget, fulfilmentChoices, itemCanBeAdded, itemsLabel, linePrice, menuQuantityName, openCart, qtyOf, removeLine, removeOne, setCart, setFulfilment, setLineNote, setLineQuantity, syncFromStorage, unavailableItemInCart, useBasketStore } = basket
   const { addConfigured, allergenLine, applyPreset, chosenIn, closeItem, configCrossSell, configPrice, firstMissingGroup, groupProgress, groupRule, isPresetActive, openItem, optionPrice, quickAddCrossSell, quickRemoveCrossSell, setConfigQuantity, toggleChoice } = dish
   const { chooseTime, orderDays, orderFacts, orderSlots, pickScheduleDay, reloadCheckoutTimes, scheduleDays, scheduleSummary, scheduleWindows, setOrderDay, setOrderTime, timeCards, timeLabel } = timing
   const { addonItems, addonsTaken, addressPoint, applyPromo, backStep, cancelReview, chooseAddress, choosePinKind, closeSheet, confirmReview, continueCheckout, customTip, draftPinPoint, goToStep, openPins, openSheet, paymentChoices, paymentLabel, pinHelp, pinPoint, promoOffer, promoSummaryTitle, removePromo, saveAddress, savePins, saveSheet, setDraft, setPayment, setSummaryOpen, setTip, setTipPercent, startCheckout, startReview, storeTipLabel, tipHeadingLabel, tipPresets, toggleAutonomousDelivery, toggleStoreTip } = checkout
@@ -137,6 +137,7 @@ export function cartHandlers(page: Cart.CartSignals) {
     itemCanBeAdded,
     menuCanSchedule,
     unavailableItemInCart,
+    menuQuantityName,
     qtyOf,
     addOne,
     removeOne,

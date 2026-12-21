@@ -73,6 +73,12 @@ try {
   await click(cdp, add)
   const stored = `JSON.parse(localStorage.getItem('tipami.cart.${slug}')).lines`
   await waitFor(() => cdp.evaluate(`${stored}.length === 2`), 5000, { label: 'save both configurations of the same dish' })
+  const menuMore = `#menu button[aria-label="One more ${dish} · Olives"]`
+  const menuLess = `#menu button[aria-label="One fewer ${dish} · Olives"]`
+  await click(cdp, menuMore)
+  await waitFor(() => cdp.evaluate(`JSON.stringify(${stored}.map(line => line.quantity)) === '[1,2]'`), 5000, { label: 'Menu plus repeats the named variant' })
+  await click(cdp, menuLess)
+  await waitFor(() => cdp.evaluate(`JSON.stringify(${stored}.map(line => line.quantity)) === '[1,1]'`), 5000, { label: 'Menu minus removes the named portion' })
   await click(cdp, '[data-testid="place-floating-view-cart"]')
   await waitFor(() => cdp.evaluate(`Array.from(document.querySelectorAll('.checkout-lines')).some(list =>
     list.getClientRects().length && list.innerText.includes('2× Olives'))`), 5000, { label: 'the basket shows the purchased quantity' })
@@ -132,13 +138,14 @@ try {
       await waitFor(() => cdp.evaluate(`document.querySelector('${single}')?.disabled === false`), 15_000, { label: 'Host sees the second Sam' })
       await cdp.evaluate(`document.querySelector('${single}').focus()`)
       const stillFocused = () => cdp.evaluate(`document.activeElement === document.querySelector('${single}')`)
-      await click(guest.cdp, `button[aria-label="One more ${dish}"]`)
+      const guestDish = `${dish} · 2× Olives · On the side`
+      await click(guest.cdp, `#menu button[aria-label="One more ${guestDish}"]`)
       await waitFor(() => cdp.evaluate(`document.querySelector('${remove}')?.closest('li').innerText.includes('2 × ${dish}')`),
         15_000, { label: 'A quantity change keeps the original join order' })
       assert.ok(await stillFocused(), 'Refreshing the other guest preserves focus')
       // A diner gets a new join time only after their last line disappears.
       for (let remaining = 1; remaining >= 0; remaining--) {
-        await click(guest.cdp, `button[aria-label="One fewer ${dish}"]`)
+        await click(guest.cdp, `#menu button[aria-label="One fewer ${guestDish}"]`)
         await waitFor(() => cdp.evaluate(`document.querySelectorAll('${remove}').length === ${remaining + 1} &&
           document.querySelector('${remove}').closest('li').innerText.includes('1 × ${dish}')`),
           15_000, { label: 'Guest portions left in the host basket: ' + remaining })

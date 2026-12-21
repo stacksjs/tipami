@@ -1,6 +1,6 @@
 import { MAX_LINE_QUANTITY } from '../../../app/Actions/Order/order-limits'
 import { buildConfiguredLine as basketLine, configuredLineCents as basketLineCents, defaultModifierChoices as defaultChoices } from '@stacksjs/commerce/modifiers'
-import { hasPendingPlacement } from '../../../app/Shared/commerce-extensions'
+import { basketLineName, hasPendingPlacement } from '../../../app/Shared/commerce-extensions'
 import { browserCartKey } from '../buyer-storage'
 import { say } from '../../functions/i18n'
 import type { BasketStore, CartCore, CartLinks, CheckoutState, StoredBasket } from './core'
@@ -320,6 +320,12 @@ export function cartBasket(core: CartCore, links: CartLinks) {
       removeLine(index)
   }
 
+  /** The menu count includes every variant, but both buttons adjust only the last one. */
+  function menuQuantityName(id: number): string {
+    const line = page.cart()[lastLineFor(id)]
+    return line ? basketLineName(line) : itemById(id)?.name ?? ''
+  }
+
   function lastLineFor(id: number): number {
     const lines = page.cart()
 
@@ -472,6 +478,7 @@ export function cartBasket(core: CartCore, links: CartLinks) {
     addOne,
     removeOne,
     lastLineFor,
+    menuQuantityName,
     addLine,
     setLineQuantity,
     setLineNote,

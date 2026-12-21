@@ -565,7 +565,7 @@ function menuAnchor(name: string): string {
                               <button
                                 @click="removeOne({{ item.id }})"
                                 class="flex items-center justify-center h-11 w-11 rounded-full duration-500 transition-all active:scale-90 web-bg-paper web-bordered-control web-shadow-rest web-text-ink"
-                                :aria-label="removeOneNamed(itemById({{ item.id }})?.name || '')"
+                                :aria-label="removeOneNamed(menuQuantityName({{ item.id }}))"
                               >
                                 <i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i>
                               </button>
@@ -576,7 +576,7 @@ function menuAnchor(name: string): string {
                                 @click="addOne({{ item.id }})"
                                 :disabled="!itemCanBeAdded({{ item.id }})"
                                 class="flex items-center justify-center h-11 w-11 rounded-full duration-500 transition-all active:scale-90 web-bg-ink web-text-paper"
-                                :aria-label="addOneNamed(itemById({{ item.id }})?.name || '')"
+                                :aria-label="addOneNamed(menuQuantityName({{ item.id }}))"
                               >
                                 <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
                               </button>

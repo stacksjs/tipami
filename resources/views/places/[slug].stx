@@ -484,7 +484,7 @@ defineClientPayload({ galleryPhotos })
       const cartLines = derived(() => cart().map((line, index) => ({ ...line, index })))
 
       const {
-        loadMenu, itemById, itemCanBeAdded, menuCanSchedule, unavailableItemInCart, qtyOf, addOne, removeOne,
+        loadMenu, itemById, itemCanBeAdded, menuCanSchedule, unavailableItemInCart, qtyOf, menuQuantityName, addOne, removeOne,
         openItem, closeItem, chosenIn, toggleChoice, setConfig, setConfigQuantity, configPrice, addConfigured,
         openCart, closeCart, setLineQuantity, setLineNote, removeLine, clearCart, linePrice,
         setCheckout, setFulfilment, setOrderDay, setOrderTime, orderDays, orderSlots, reloadCheckoutTimes,

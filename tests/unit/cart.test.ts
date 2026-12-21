@@ -273,11 +273,18 @@ describe('taking one back off', () => {
 
     cart.removeOne(TOPPED.id)
 
+    expect(cart.menuQuantityName(TOPPED.id)).toBe('Margherita · Anchovy')
+
     // Pressing plus then minus should undo what was just done, rather than
     // quietly editing an older line configured some other way.
     expect(page.cart()[0].labels).toEqual(['Olives'])
     expect(page.cart()[0].quantity).toBe(1)
     expect(page.cart()[1].quantity).toBe(1)
+
+    cart.removeOne(TOPPED.id)
+    expect(cart.menuQuantityName(TOPPED.id)).toBe('Margherita · Olives')
+    cart.removeOne(TOPPED.id)
+    expect(cart.menuQuantityName(TOPPED.id)).toBe('Margherita')
   })
 
   test('the last one removes the line rather than leaving a zero', () => {
