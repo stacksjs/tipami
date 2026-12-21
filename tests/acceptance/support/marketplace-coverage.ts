@@ -66,6 +66,10 @@ export async function verifyMarketplaceCoverage(cdp: Cdp, origin: string, signIn
   await rosaAction('Remove courier')
   assert.equal(await currentMarket(), la)
 
+  // Only a seeded run owns the roster. A courier can start a hosted pickup at any moment.
+  if (new URL(origin).hostname === '127.0.0.1')
+    await verifySeededPickupSupport(cdp, origin)
+
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
       const original = window.fetch.bind(window);
@@ -96,4 +100,53 @@ export async function verifyMarketplaceCoverage(cdp: Cdp, origin: string, signIn
   await selected('Nordrhein-Westfalen')
   assert.equal(await currentMarket(), nrw)
   console.log('Marketplace retains the authorized courier market through history, language, reload, and sign-in, and hides actions for an unavailable market.')
+}
+
+async function verifySeededPickupSupport(cdp: Cdp, origin: string) {
+  const pickup = '[data-assignment-id]'
+  for (const [locale, order, support, release] of [
+    ['en', 'Order', 'View order support', 'Release assignment'],
+    ['de', 'Bestellung', 'Bestellsupport öffnen', 'Zuweisung aufheben'],
+    ['nl', 'Bestelling', 'Bestelhulp bekijken', 'Toewijzing opheffen'],
+  ] as const) {
+    if (locale !== 'en') {
+      await click(cdp, '.marketplace-language[lang=' + locale + ']')
+      await waitFor(() => cdp.evaluate(`document.querySelector('${pickup}')?.closest('[lang]')?.lang === '${locale}'`), 15_000)
+    }
+    const waiting = await cdp.evaluate<Array<{ id: string, text: string, link: string, support: string, release: string }>>(`
+      Array.from(document.querySelectorAll('${pickup}'), row => ({
+        id: row.dataset.assignmentId,
+        text: row.querySelector('p').innerText,
+        link: row.querySelector('a')?.getAttribute('href') ?? '',
+        support: row.querySelector('a')?.textContent.trim() ?? '',
+        release: row.querySelector('button')?.textContent.trim() ?? '',
+      }))`)
+    assert(waiting.length > 0, 'The seeded market has a pickup awaiting its courier')
+    for (const row of waiting) {
+      const reference = row.text.match(new RegExp(order + ' #(\\d+)'))
+      assert(reference)
+      assert.equal(row.link, '/marketplace?section=orderSupport&locale=' + locale + '&orderId=' + reference[1])
+      assert(row.support.includes(support) && row.support.includes(reference[0]), 'The support link names the order')
+      assert(row.release.includes(release) && row.release.includes(reference[0]), 'The release button names the affected order')
+    }
+    const first = waiting[0]!
+    const orderId = new URL(first.link, origin).searchParams.get('orderId')
+    const assignment = `[data-assignment-id="${first.id}"]`
+    await click(cdp, assignment + ' a')
+    await waitFor(() => cdp.evaluate<boolean>(`(() => {
+      const query = new URLSearchParams(location.search);
+      const input = document.querySelector('#marketplace-support-order');
+      return query.get('section') === 'orderSupport' && query.get('orderId') === '${orderId}'
+        && input?.closest('[lang]')?.lang === '${locale}' && input.value === '${orderId}'
+        && performance.getEntriesByType('resource').some(entry => {
+          const url = new URL(entry.name);
+          return url.pathname === '/api/admin/issues' && url.searchParams.get('orderId') === '${orderId}' && entry.responseStatus === 200;
+        });
+    })()`), 15_000, { label: 'The assignment opens support for its order in ' + locale })
+    await cdp.evaluate('history.back()')
+    await waitFor(() => cdp.evaluate<boolean>(`document.querySelector('${assignment} a')?.getAttribute('href') === ${JSON.stringify(first.link)}`),
+      15_000, { label: 'Reading support leaves the courier assignment intact' })
+    assert.equal(await cdp.evaluate('new URLSearchParams(location.search).get("market")'), la)
+  }
+  console.log('Waiting pickups link to the correct support records in English, German and Dutch without releasing the courier.')
 }

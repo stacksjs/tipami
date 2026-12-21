@@ -439,7 +439,16 @@ defineClientPayload({ operationLabels, showListingConnect })
               <p class="break-words font-medium text-gray-900 dark:text-white">{{ assignment.businessName }} · {{ labels.orderReference.replace('{id}', String(assignment.orderId)) }}</p>
               <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ assignment.courierName }} · <time :datetime="assignment.assignedAt">{{ waitingForPickup(assignment.assignedAt) }}</time></p>
             </div>
-            <Button variant="secondary" @click="askRelease(assignment)">{{ t('marketplace.release_assignment') }}</Button>
+            <div class="flex flex-wrap gap-2 items-center">
+              <a :href="orderQueueUrl('orderSupport', assignment.orderId)" data-stx-no-router class="{{ orderQueueLink }}">
+                {{ t('marketplace.view_order_support') }}
+                <span class="sr-only"> · {{ labels.orderReference.replace('{id}', String(assignment.orderId)) }}</span>
+              </a>
+              <Button variant="secondary" @click="askRelease(assignment)">
+                {{ t('marketplace.release_assignment') }}
+                <span class="sr-only"> · {{ labels.orderReference.replace('{id}', String(assignment.orderId)) }}</span>
+              </Button>
+            </div>
           </li>
         </ul>
       </section>

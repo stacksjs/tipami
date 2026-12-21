@@ -50,7 +50,9 @@ Order links carry the selected order between **Delivery Issues**, **Order Suppor
 
 **Balances** keeps the open statement’s party and currency in the URL. Bookmark the statement to reopen it later, or use the browser’s Back button to return to the list. Changing the dashboard language or signing in again keeps the same statement selected.
 
-**Courier Coverage** keeps the selected market in the URL. Operators can share a link to that market or return to it after changing languages or signing in again. If the market is unavailable, select another market to see its courier roster and assignment controls.
+**Courier Coverage** lists pickups that couriers have yet to start. Choose **View order support** to check reports and resolutions for that order. Use Back to return to the selected market. Viewing support leaves the assignment in place.
+
+Courier Coverage keeps the selected market in the URL. Operators can share a link to that market or return to it after changing languages or signing in again. If the market is unavailable, select another market to see its courier roster and assignment controls.
 
 ## Dashboard Sidebar Configuration
 
