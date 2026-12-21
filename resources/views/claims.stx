@@ -202,9 +202,8 @@ const canonicalPath = '/claims'
       const mine = state([])
       const slug = state('')
 
-      function operatorLink() {
-        return '/claims'
-      }
+      /* operator-empty links each business it lists by slug; this screen lists none. */
+      const operatorLink: (slug: string) => string = () => '/claims'
 
       const pending = derived(() => claims().filter(claim => claim.status === 'pending'))
       const decided = derived(() => claims().filter(claim => claim.status !== 'pending'))

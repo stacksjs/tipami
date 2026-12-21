@@ -75,9 +75,8 @@ const includeMerchantStyles = true
       /* What this page resolved; see partials/operator-empty.stx. */
       const allowed = derived(() => sheet().length > 0)
 
-      function operatorLink() {
-        return `/codes/${encodeURIComponent(codePageSlug)}`
-      }
+      /* operator-empty links each business it lists by slug; this screen is about one code. */
+      const operatorLink: (slug: string) => string = () => `/codes/${encodeURIComponent(codePageSlug)}`
 
       const { load } = codeSheet(codePageSlug, { sheet, loading, signedIn, denied, slug })
       const tableSetup = state(null)

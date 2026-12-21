@@ -268,9 +268,8 @@ const includeMerchantStyles = true
       const slug = state('')
       const allowed = state(false)
 
-      function operatorLink() {
-        return '/admin'
-      }
+      /* operator-empty links each business it lists by slug; this screen lists none. */
+      const operatorLink: (slug: string) => string = () => '/admin'
 
       let active = true
       const scheduleListings = useDebounce(loadListings, 250)

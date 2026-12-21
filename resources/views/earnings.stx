@@ -275,9 +275,8 @@ const canonicalPath = '/earnings'
          the screens that do. */
       const mine = state([])
 
-      function operatorLink() {
-        return earningsLocalePrefix() + '/earnings'
-      }
+      /* operator-empty links each business it lists by slug; this screen lists none. */
+      const operatorLink: (slug: string) => string = () => `${earningsLocalePrefix()}/earnings`
 
       /* What operator-empty checks for "you asked for nothing in particular". */
       const slug = derived(() => party())

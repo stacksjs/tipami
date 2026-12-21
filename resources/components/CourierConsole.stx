@@ -381,9 +381,8 @@ const operatorNothing = t('courier.not_a_courier')
      that do have several. */
   const mine = state([])
 
-  function operatorLink() {
-    return '/courier'
-  }
+  /* operator-empty links each business it lists by slug; this screen lists none. */
+  const operatorLink: (slug: string) => string = () => '/courier'
   const loading = state(true)
   const error = state('')
 
