@@ -41,7 +41,7 @@ const artifacts = resolve(artifactPath)
 await mkdir(artifacts, { recursive: true })
 const testResult = join(artifacts, 'discover.xcresult')
 
-const origin = new URL(Bun.env.APP_URL || 'http://127.0.0.1:47227').origin
+const origin = new URL(Bun.env.APP_URL || 'http://127.0.0.1:17227').origin
 const requestedJourney = Bun.env.TIPAMI_IOS_TEST_JOURNEY ?? 'all'
 assert(['all', 'buyer', 'community', 'courier', 'group-order', 'localization', 'offline', 'referral', 'order-support'].includes(requestedJourney), 'Choose all, buyer, community, courier, group-order, localization, offline, referral, or order-support for iOS acceptance')
 const includesJourney = (journey: string) => requestedJourney === 'all' || requestedJourney === journey
@@ -204,7 +204,7 @@ const script = serializeSimulatorSteps([
 const upstreamTimeoutMs = 20_000
 const transportOptions = {
   hostname: '127.0.0.1',
-  port: 47229,
+  port: 17229,
   // Keep pooled HTTP/1.1 connections alive past Bun's 10s default so iOS
   // URLSession does not send non-idempotent POST stop updates onto a socket
   // the test relay just closed (#206).

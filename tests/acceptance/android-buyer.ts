@@ -20,7 +20,7 @@ const [apk, databasePath, artifactsDirectory] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
 assert(apk && databasePath && artifactsDirectory && sdk, 'Supply the QA APK, seeded database, artifact directory, and Android SDK')
 
-const origin = 'http://localhost:47227'
+const origin = 'http://localhost:17227'
 const environment = await fetch(`${origin}/api/payment/notice`, { signal: AbortSignal.timeout(20_000) })
 assert.equal(environment.status, 200)
 assert.equal((await environment.json()).data?.sandbox, false, 'Use the isolated demo storefront for this acceptance run')
@@ -405,7 +405,7 @@ try {
   await new Promise<void>((resolve, reject) => transport.once('error', reject).listen(0, '127.0.0.1', resolve))
   const proxy = transport.address()
   assert(proxy && typeof proxy !== 'string')
-  await device.adb('reverse', 'tcp:47227', `tcp:${proxy.port}`)
+  await device.adb('reverse', 'tcp:17227', `tcp:${proxy.port}`)
   await device.adb('install', apk)
 
   if (liveTracking) {

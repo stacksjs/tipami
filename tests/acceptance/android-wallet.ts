@@ -13,7 +13,7 @@ import { signInOnAndroid } from './support/sign-in'
 
 const [apk, databasePath, artifactsDirectory] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
-const origin = 'http://localhost:47227'
+const origin = 'http://localhost:17227'
 assert(apk && databasePath && artifactsDirectory && sdk, 'Supply the QA APK, seeded database, artifact directory, and Android SDK')
 assert(process.env.APP_ENV === 'development' && process.env.APP_URL === origin
   && resolve(process.env.DB_DATABASE_PATH ?? '') === resolve(databasePath), 'Use the isolated wallet acceptance environment')
@@ -52,7 +52,7 @@ let availableCents = fixtureCreditCents
 const device = await startAndroidDevice(sdk, artifactsDirectory)
 let walletReview: { locale: typeof acceptanceLocales[number], stage: string, labels: RegExp[] } | undefined
 try {
-  await device.adb('reverse', 'tcp:47227', 'tcp:47227')
+  await device.adb('reverse', 'tcp:17227', 'tcp:17227')
   await device.adb('install', apk)
   await device.open('account')
   try {

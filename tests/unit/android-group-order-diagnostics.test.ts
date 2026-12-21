@@ -197,7 +197,7 @@ describe('Android group order diagnostics (#325)', () => {
 
 describe('Android invitation timing (#314)', () => {
   it('only sends relative load times to a local acceptance relay', () => {
-    for (const origin of ['http://localhost:47227', 'http://127.0.0.1:47227']) {
+    for (const origin of ['http://localhost:17227', 'http://127.0.0.1:17227']) {
       const headers = groupLoadHeaders(origin, 7, 34, 42)
       expect(parseGroupLoad(headers?.[GROUP_LOAD_HEADER])).toEqual({ basketMs: 7, restaurantMs: 34, readyMs: 42 })
     }

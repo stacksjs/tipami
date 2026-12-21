@@ -9,7 +9,7 @@ import { packageName, startAndroidDevice } from './android-device'
 
 const [apk, database, artifacts] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
-const port = '47227'
+const port = '17227'
 assert(apk && database && artifacts && sdk, 'Supply the QA APK, seeded database, artifact directory, and Android SDK')
 assert(process.env.APP_ENV === 'development' && process.env.APP_URL === `http://localhost:${port}`
   && resolve(process.env.DB_DATABASE_PATH ?? '') === resolve(database), 'Use the isolated Android acceptance environment')

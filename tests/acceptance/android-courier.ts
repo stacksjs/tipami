@@ -22,7 +22,7 @@ assert(locale && language, 'Choose en, de, or nl for Android courier acceptance'
 const copy = acceptanceCopy(locale)
 const locationToggle = 'native-courier-location-toggle'
 
-const origin = 'http://localhost:47227'
+const origin = 'http://localhost:17227'
 const activity = `${packageName}/.MainActivity`
 const recordingPath = 'files/craft-location-recording.jsonl'
 
@@ -169,7 +169,7 @@ function countFix(fix: Fix) {
 }
 
 try {
-  await adb('reverse', 'tcp:47227', `tcp:${upstream.port}`)
+  await adb('reverse', 'tcp:17227', `tcp:${upstream.port}`)
   await adb('install', apk)
   await open('account')
   await visible(`native-language-${locale}`)

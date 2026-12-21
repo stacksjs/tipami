@@ -436,6 +436,32 @@ test('desktop build triggers cover shared buyer libraries on main and pull reque
   }
 })
 
+test('installed app listeners use distinct ports outside the Linux ephemeral range', async () => {
+  const matrix = Bun.YAML.parse(await Bun.file('.github/workflows/mobile-matrix.yml').text()) as {
+    jobs: Record<string, { steps: { env?: Record<string, string> }[] }>
+  }
+  for (const platform of ['android', 'ios']) {
+    const build = matrix.jobs[platform]?.steps.find(step => step.env?.APP_URL?.startsWith('http://'))?.env
+    const run = matrix.jobs[platform + '-acceptance']?.steps.find(step => step.env?.PORT_API)?.env
+    expect(build?.APP_URL).toBeTruthy()
+    expect(run?.APP_URL).toBeTruthy()
+    const app = new URL(build!.APP_URL!)
+    const web = new URL(run!.APP_URL!)
+    expect(web.port).toBe(run!.PORT!)
+    expect(app.hostname).toBe(web.hostname)
+    const ports = [Number(web.port), Number(run!.PORT_API)]
+    if (platform === 'ios')
+      ports.push(Number(app.port)) // iOS connects through its own relay.
+    else
+      expect(app.origin).toBe(web.origin)
+    expect(new Set(ports).size).toBe(ports.length)
+    for (const port of ports) {
+      expect(port).toBeGreaterThan(1023)
+      expect(port).toBeLessThan(32768)
+    }
+  }
+})
+
 test('mobile builds run for every change the apps and their journeys depend on', async () => {
   const workflow = Bun.YAML.parse(await Bun.file('.github/workflows/mobile-build.yml').text()) as {
     on: Record<'push' | 'pull_request', { branches: string[], paths?: string[] }> & {

@@ -22,7 +22,7 @@ import { guestTotal, prepareGroupOrderFixture } from './group-order-fixture'
 const [apk, , artifacts] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
 assert(apk && artifacts && sdk, 'Supply the QA APK, seeded database, artifact directory, and Android SDK')
-const origin = Bun.env.APP_URL ?? 'http://localhost:47227'
+const origin = Bun.env.APP_URL ?? 'http://localhost:17227'
 const fixture = await prepareGroupOrderFixture(origin)
 const device = await startAndroidDevice(sdk, artifacts)
 
@@ -136,7 +136,7 @@ async function currentProcessState(): Promise<AndroidGroupOrderDiagnostics['proc
 }
 
 try {
-  await device.adb('reverse', 'tcp:47227', `tcp:${relay.port}`)
+  await device.adb('reverse', 'tcp:17227', `tcp:${relay.port}`)
   await device.adb('install', apk)
   stage = 'first-invitation'
   await openInvitation(fixture.first)

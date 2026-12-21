@@ -172,7 +172,7 @@ export function summarizeGroupResumeStages(
 export const GROUP_LOAD_HEADER = 'x-tipami-group-load'
 
 export function groupLoadHeaders(origin: string, basketMs: number, restaurantMs: number, readyMs: number) {
-  if (!/^http:\/\/(?:localhost|127\.0\.0\.1):47227$/.test(origin))
+  if (!/^http:\/\/(?:localhost|127\.0\.0\.1):17227$/.test(origin))
     return undefined
   return { [GROUP_LOAD_HEADER]: [basketMs, restaurantMs, readyMs].join(',') }
 }

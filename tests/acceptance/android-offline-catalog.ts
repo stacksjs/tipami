@@ -14,7 +14,7 @@ import { createOfflineCatalogProbe } from './offline-catalog'
 
 const [apk, database, artifacts] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
-const origin = 'http://localhost:47227'
+const origin = 'http://localhost:17227'
 assert(apk && database && artifacts && sdk, 'Supply the QA APK, seeded database, artifact directory, and Android SDK')
 assert(process.env.APP_ENV === 'development' && process.env.APP_URL === origin
   && resolve(process.env.DB_DATABASE_PATH ?? '') === resolve(database), 'Use the isolated catalog acceptance environment')
@@ -244,14 +244,14 @@ async function verifyNarrowCards() {
 try {
   await device.adb('install', apk)
   // No host listener is forwarded to the emulator on the initial launch.
-  assert.doesNotMatch(await device.adb('reverse', '--list'), /\btcp:47227\b/)
+  assert.doesNotMatch(await device.adb('reverse', '--list'), /\btcp:17227\b/)
   await device.adb('shell', 'am', 'start', '-W', '-n', `${packageName}/.MainActivity`)
   const initial = acceptanceCopy('en')
   await device.visible(initial.t('native.browse.load_failed'))
   await device.visible(initial.t('common.retry'))
   await device.screenshot('disconnected-launch')
   probe.beginColdRecovery()
-  await device.adb('reverse', 'tcp:47227', `tcp:${transport.port}`)
+  await device.adb('reverse', 'tcp:17227', `tcp:${transport.port}`)
   await device.press('native-home-retry')
   await probe.finish()
   await device.visible('native-home-partner-card', 'down', false, undefined, undefined, 'native-home-scroll')

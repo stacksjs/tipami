@@ -566,7 +566,7 @@ describe('native group orders', () => {
   }
 
   test('the compiled invitation screen reports load timing only to the local relay', async () => {
-    for (const appOrigin of ['http://localhost:47227', origin]) {
+    for (const appOrigin of ['http://localhost:17227', origin]) {
       const readings: (string | null)[] = []
       const screen = await invitationScreen((path, headers) => {
         expect(path.startsWith(`/api/groups/${code}?`)).toBe(true)

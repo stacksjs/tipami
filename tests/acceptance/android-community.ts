@@ -10,7 +10,7 @@ import { signInOnAndroid } from './support/sign-in'
 const [apk, , artifacts] = Bun.argv.slice(2)
 const sdk = process.env.ANDROID_HOME
 assert(apk && artifacts && sdk, 'Supply the QA APK, seeded database, artifact directory, and Android SDK')
-const origin = 'http://localhost:47227'
+const origin = 'http://localhost:17227'
 const fixture = await prepareCommunityFixture(origin)
 const device = await startAndroidDevice(sdk, artifacts)
 const authTrace: {
@@ -83,7 +83,7 @@ async function signIn(email: string) {
 }
 
 try {
-  await device.adb('reverse', 'tcp:47227', `tcp:${upstream.port}`)
+  await device.adb('reverse', 'tcp:17227', `tcp:${upstream.port}`)
   await device.adb('install', apk)
   await openPlace()
   await device.press(`native-community-thread-${fixture.threadId}`, 'down')

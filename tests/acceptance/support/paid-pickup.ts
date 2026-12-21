@@ -17,8 +17,8 @@ export async function paidPickup(databasePath: string, origin: string, journey: 
   const android = journey === 'android-wallet'
   assert(APP_ENV === 'development' && APP_URL === origin && RUNNER_TEMP && DB_DATABASE_PATH
     && (android
-      ? origin === 'http://localhost:47227' && Bun.env.JOURNEY === 'wallet'
-      : origin === 'http://127.0.0.1:47227' && TIPAMI_IOS_TEST_JOURNEY === journey)
+      ? origin === 'http://localhost:17227' && Bun.env.JOURNEY === 'wallet'
+      : origin === 'http://127.0.0.1:17227' && TIPAMI_IOS_TEST_JOURNEY === journey)
     && resolve(databasePath) === resolve(RUNNER_TEMP, android ? 'tipami-android-test.sqlite' : 'tipami-ios-test.sqlite')
     && resolve(DB_DATABASE_PATH) === resolve(databasePath), 'Use the isolated wallet acceptance database')
   const notice = await fetch(origin + '/api/payment/notice')
