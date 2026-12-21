@@ -1,0 +1,163 @@
+<script server>
+/**
+ * A restaurant's own promo codes: the ones it has, each switched on or off
+ * and listed at checkout or not, and the form for a new one.
+ *
+ * Owns its state and its requests. Client props: `slug` (the business, empty
+ * until the page has loaded it) and `currency` (what an amount off is in).
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+import type { ManagedPromo } from '../../app/Actions/Merchant/promos'
+import { say } from '../functions/i18n'
+import { apiGet, money, send } from '../functions/session'
+
+type PromoDraftField = 'code' | 'type' | 'value' | 'minimum' | 'limit' | 'perCustomer'
+
+const slug = useReactiveProp('slug', '')
+const currency = useReactiveProp('currency', 'usd')
+
+const promos = state<ManagedPromo[]>([])
+const promoDraft = state({ code: '', type: 'percentage', value: '', minimum: '', limit: '', perCustomer: '1', error: '', saving: false })
+
+/*
+ * Promo codes.
+ *
+ * Money fields are typed as money and sent as cents; a percentage is sent
+ * as it is typed. The server decides what is a valid code.
+ */
+async function loadPromos() {
+  const response = await apiGet(`/api/manage/${encodeURIComponent(slug())}/promos`).catch(() => null)
+  if (response?.ok)
+    promos.set((await response.json()).data)
+}
+
+function setPromoDraft(field: PromoDraftField, value: string) {
+  promoDraft.set({ ...promoDraft(), [field]: value, error: '' })
+}
+
+function centsOf(text: string) {
+  const amount = Number(String(text).trim().replace(',', '.'))
+  return Number.isFinite(amount) ? Math.round(amount * 100) : Number.NaN
+}
+
+function promoSummary(promo: ManagedPromo) {
+  const currencyCode = currency()
+  const off = promo.type === 'percentage'
+    ? say('promos.summary_percent', '{value}% off').replace('{value}', String(promo.value))
+    : say('promos.summary_amount', '{amount} off').replace('{amount}', money(promo.value, currencyCode))
+  const minimum = promo.minimumCents ? ' · ' + say('promos.summary_minimum', 'from {amount}').replace('{amount}', money(promo.minimumCents, currencyCode)) : ''
+  const used = ' · ' + (promo.usageLimit
+    ? say('promos.summary_used_of', 'used {used} of {limit}').replace('{used}', String(promo.used)).replace('{limit}', String(promo.usageLimit))
+    : say('promos.summary_used', 'used {used}').replace('{used}', String(promo.used)))
+  const perCustomer = promo.perCustomerLimit ? ' · ' + say('promos.summary_per_customer', '{limit} per customer').replace('{limit}', String(promo.perCustomerLimit)) : ''
+  return off + minimum + used + perCustomer
+}
+
+async function addPromo() {
+  const draft = promoDraft()
+  if (draft.saving)
+    return
+
+  const percentage = draft.type === 'percentage'
+  promoDraft.set({ ...draft, saving: true, error: '' })
+  const response = await send(`/api/manage/${encodeURIComponent(slug())}/promos`, {
+    code: draft.code,
+    type: draft.type,
+    value: percentage ? Math.round(Number(String(draft.value).replace(',', '.'))) : centsOf(draft.value),
+    minimumCents: draft.minimum ? centsOf(draft.minimum) : 0,
+    usageLimit: draft.limit ? Math.round(Number(draft.limit)) : 0,
+    perCustomerLimit: draft.perCustomer ? Math.round(Number(draft.perCustomer)) : 0,
+  }).catch(() => null)
+  const body = response ? await response.json().catch(() => ({})) : {}
+
+  if (!response?.ok) {
+    promoDraft.set({ ...promoDraft(), saving: false, error: body.message || say('promos.failed', 'That code could not be saved. Try again.') })
+    return
+  }
+
+  promos.set([body.data, ...promos()])
+  promoDraft.set({ code: '', type: draft.type, value: '', minimum: '', limit: '', perCustomer: draft.perCustomer, error: '', saving: false })
+}
+
+async function changePromo(promo: ManagedPromo, changes: Partial<Pick<ManagedPromo, 'active' | 'showAtCheckout'>>) {
+  const response = await send(`/api/manage/${encodeURIComponent(slug())}/promos/${promo.id}`, changes).catch(() => null)
+  if (!response?.ok)
+    return
+  const { data } = await response.json()
+  promos.set(promos().map(entry => entry.id === data.id ? data : entry))
+}
+
+function togglePromo(promo: ManagedPromo) {
+  return changePromo(promo, { active: !promo.active })
+}
+
+function listPromo(promo: ManagedPromo) {
+  return changePromo(promo, { showAtCheckout: !promo.showAtCheckout })
+}
+
+let loadedFor = ''
+effect(() => {
+  const current = slug()
+  if (!current || loadedFor === current)
+    return
+  loadedFor = current
+  void loadPromos()
+})
+</script>
+
+<section id="promo-codes" class="mt-12 scroll-mt-24" aria-labelledby="promo-codes-title">
+  <h2 id="promo-codes-title" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('promos.title') }}</h2>
+  <p class="mt-2 max-w-[60ch] text-[14px] web-text-ink-soft">{{ t('promos.body') }}</p>
+
+  <ul :if="promos().length" class="mt-4 space-y-2">
+    <li :for="promo in promos()" :key="promo.id" x-cloak class="flex flex-wrap gap-x-4 gap-y-1 items-center justify-between px-4 py-3 rounded-2xl web-bordered-panel">
+      <span class="min-w-0">
+        <span class="font-semibold tracking-[0.06em]">{{ promo.code }}</span>
+        <span class="block text-[13px] web-text-ink-soft">{{ promoSummary(promo) }}</span>
+      </span>
+      <span class="flex flex-wrap gap-2">
+        <button type="button" :aria-pressed="promo.showAtCheckout" @click="listPromo(promo)" class="pill" data-promo-listed>
+          <span :if="promo.showAtCheckout">{{ t('promos.listed') }}</span>
+          <span :if="!promo.showAtCheckout">{{ t('promos.unlisted') }}</span>
+        </button>
+        <button type="button" :aria-pressed="promo.active" @click="togglePromo(promo)" class="pill">
+          <span :if="promo.active">{{ t('promos.on') }}</span>
+          <span :if="!promo.active">{{ t('promos.off') }}</span>
+        </button>
+      </span>
+    </li>
+  </ul>
+
+  <form class="grid gap-3 sm:grid-cols-2 mt-5 max-w-xl" @submit.prevent="addPromo()">
+    <label class="block text-[13px]" for="promo-new-code">{{ t('promos.code') }}
+      <input id="promo-new-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" :value="promoDraft().code" @input="setPromoDraft('code', $event.target.value)" class="mt-1 uppercase checkout-input">
+    </label>
+    <label class="block text-[13px]" for="promo-new-type">{{ t('promos.kind') }}
+      <select id="promo-new-type" :value="promoDraft().type" @change="setPromoDraft('type', $event.target.value)" class="mt-1 checkout-input">
+        <option value="percentage">{{ t('promos.percent_off') }}</option>
+        <option value="fixed_amount">{{ t('promos.amount_off') }}</option>
+      </select>
+    </label>
+    <label class="block text-[13px]" for="promo-new-value">
+      <span :if="promoDraft().type === 'percentage'">{{ t('promos.percent') }}</span>
+      <span :if="promoDraft().type !== 'percentage'">{{ t('promos.amount') }}</span>
+      <input id="promo-new-value" inputmode="decimal" maxlength="7" :value="promoDraft().value" @input="setPromoDraft('value', $event.target.value)" class="mt-1 checkout-input">
+    </label>
+    <label class="block text-[13px]" for="promo-new-minimum">{{ t('promos.minimum') }}
+      <input id="promo-new-minimum" inputmode="decimal" maxlength="7" placeholder="0.00" :value="promoDraft().minimum" @input="setPromoDraft('minimum', $event.target.value)" class="mt-1 checkout-input">
+    </label>
+    <label class="block text-[13px]" for="promo-new-limit">{{ t('promos.limit') }}
+      <input id="promo-new-limit" inputmode="numeric" maxlength="6" placeholder="{{ t('promos.no_limit') }}" :value="promoDraft().limit" @input="setPromoDraft('limit', $event.target.value)" class="mt-1 checkout-input">
+    </label>
+    <label class="block text-[13px]" for="promo-new-per-customer">{{ t('promos.per_customer') }}
+      <input id="promo-new-per-customer" inputmode="numeric" maxlength="4" placeholder="{{ t('promos.no_limit') }}" :value="promoDraft().perCustomer" @input="setPromoDraft('perCustomer', $event.target.value)" class="mt-1 checkout-input">
+    </label>
+    <div class="flex items-end">
+      <button type="submit" :disabled="promoDraft().saving" class="w-full storefront-cta">{{ t('promos.add') }}</button>
+    </div>
+  </form>
+  <p :if="promoDraft().error" role="alert" class="mt-3 text-[13px] web-text-accent">{{ promoDraft().error }}</p>
+</section>

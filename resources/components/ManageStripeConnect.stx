@@ -1,0 +1,112 @@
+<script server>
+/**
+ * The Stripe account a restaurant's payouts go to: whether it is connected,
+ * and the button that opens or resumes Stripe's own onboarding.
+ *
+ * Owns its state and its requests. Client props: `slug` (the business, empty
+ * until the page has loaded it), `owner` (only an owner may connect, so
+ * nobody else asks), `resume` (the reader came back from Stripe with
+ * `?connect=refresh`, so onboarding reopens where it stopped). Renders
+ * nothing until the status is known, and nothing when connecting is off.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+import type { merchantConnectStatus } from '../../app/Actions/Payment/merchant-connect'
+import { say } from '../functions/i18n'
+import { apiGet, send } from '../functions/session'
+
+const slug = useReactiveProp('slug', '')
+const owner = useReactiveProp('owner', false)
+const resume = useReactiveProp('resume', false)
+
+const connect = state<Awaited<ReturnType<typeof merchantConnectStatus>> | null>(null)
+const connectError = state('')
+const connectWorking = state(false)
+const connectStatus = derived(() => say('merchant_connect.' + connect()?.state, ''))
+
+function connectPath() {
+  return `/api/manage/${encodeURIComponent(slug())}/stripe-connect`
+}
+
+async function loadConnect(resume = false) {
+  if (connectWorking())
+    return
+
+  connectWorking.set(true)
+  connectError.set('')
+  try {
+    const response = await apiGet(connectPath())
+    if (response.ok)
+      connect.set((await response.json()).data)
+  }
+  catch {
+    const status = connect()
+    if (status)
+      connect.set({ ...status, state: 'unavailable' })
+  }
+  finally {
+    connectWorking.set(false)
+  }
+
+  const status = connect()
+  if (resume && status?.connected && status.canOnboard && status.state === 'onboarding')
+    await openStripe(true)
+}
+
+async function openStripe(resume: boolean) {
+  if (connectWorking())
+    return
+
+  connectWorking.set(true)
+  connectError.set('')
+  try {
+    const response = await send(connectPath() + '/onboarding', { resume })
+    const payload = await response.json()
+    if (!response.ok) {
+      connectError.set(payload.message || say('merchant_connect.unavailable', 'Stripe connection status is temporarily unavailable.'))
+      return
+    }
+    if (payload.data.url)
+      navigate(payload.data.url, { reload: true })
+    else {
+      const status = connect()
+      if (status)
+        connect.set({ ...status, state: payload.data.state })
+    }
+  }
+  catch {
+    connectError.set(say('merchant_connect.unavailable', 'Stripe connection status is temporarily unavailable.'))
+  }
+  finally {
+    connectWorking.set(false)
+  }
+}
+
+/* Asked once per business, and only by its owner: anybody else was refused. */
+let askedFor = ''
+effect(() => {
+  const current = slug()
+  if (!current || !owner() || askedFor === current)
+    return
+  askedFor = current
+  void loadConnect(resume())
+})
+</script>
+
+<section :if="connect() && connect()?.state !== 'disabled'" id="stripe-connect" class="mt-10 p-5 rounded-2xl scroll-mt-24 web-bg-paper-raised web-bordered-panel"
+  aria-labelledby="stripe-connect-title">
+  <h2 id="stripe-connect-title" class="font-semibold text-[20px]">{{ t('merchant_connect.title') }}</h2>
+  <p role="status" class="mt-2 text-[14px] web-text-ink-soft">{{ connectStatus() }}</p>
+  <p :if="connect()?.canOnboard && !connect()?.connected" class="mt-2 text-[14px] web-text-ink-soft">{{ t('merchant_connect.contact_email') }}</p>
+  <p :if="connectError()" role="alert" class="mt-2 text-[14px] web-text-accent">{{ connectError() }}</p>
+  <div class="flex gap-3 mt-4">
+    <button :if="connect()?.canOnboard && (connect()?.state === 'new' || connect()?.state === 'onboarding')"
+      type="button" :disabled="connectWorking()" @click="openStripe(false)" class="storefront-secondary">
+      {{ t('merchant_connect.open') }}
+    </button>
+    <button :if="connect()?.state === 'unavailable'" type="button" :disabled="connectWorking()"
+      @click="loadConnect()" class="storefront-secondary">{{ t('merchant_connect.check_again') }}</button>
+  </div>
+</section>

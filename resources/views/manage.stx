@@ -489,118 +489,14 @@ const includeMerchantStyles = true
 
           {{-- The restaurant's own offers. What a code takes off comes out
             of the restaurant's revenue, so the restaurant writes it. --}}
-          <section id="promo-codes" class="mt-12 scroll-mt-24" aria-labelledby="promo-codes-title">
-            <h2 id="promo-codes-title" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('promos.title') }}</h2>
-            <p class="mt-2 max-w-[60ch] text-[14px] web-text-ink-soft">{{ t('promos.body') }}</p>
-
-            <ul :if="promos().length" class="mt-4 space-y-2">
-              <li :for="promo in promos()" :key="promo.id" x-cloak class="flex flex-wrap gap-x-4 gap-y-1 items-center justify-between px-4 py-3 rounded-2xl web-bordered-panel">
-                <span class="min-w-0">
-                  <span class="font-semibold tracking-[0.06em]">{{ promo.code }}</span>
-                  <span class="block text-[13px] web-text-ink-soft">{{ promoSummary(promo) }}</span>
-                </span>
-                <span class="flex flex-wrap gap-2">
-                  <button type="button" :aria-pressed="promo.showAtCheckout" @click="listPromo(promo)" class="pill" data-promo-listed>
-                    <span :if="promo.showAtCheckout">{{ t('promos.listed') }}</span>
-                    <span :if="!promo.showAtCheckout">{{ t('promos.unlisted') }}</span>
-                  </button>
-                  <button type="button" :aria-pressed="promo.active" @click="togglePromo(promo)" class="pill">
-                    <span :if="promo.active">{{ t('promos.on') }}</span>
-                    <span :if="!promo.active">{{ t('promos.off') }}</span>
-                  </button>
-                </span>
-              </li>
-            </ul>
-
-            <form class="grid gap-3 sm:grid-cols-2 mt-5 max-w-xl" @submit.prevent="addPromo()">
-              <label class="block text-[13px]" for="promo-new-code">{{ t('promos.code') }}
-                <input id="promo-new-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" :value="promoDraft().code" @input="setPromoDraft('code', $event.target.value)" class="mt-1 uppercase checkout-input">
-              </label>
-              <label class="block text-[13px]" for="promo-new-type">{{ t('promos.kind') }}
-                <select id="promo-new-type" :value="promoDraft().type" @change="setPromoDraft('type', $event.target.value)" class="mt-1 checkout-input">
-                  <option value="percentage">{{ t('promos.percent_off') }}</option>
-                  <option value="fixed_amount">{{ t('promos.amount_off') }}</option>
-                </select>
-              </label>
-              <label class="block text-[13px]" for="promo-new-value">
-                <span :if="promoDraft().type === 'percentage'">{{ t('promos.percent') }}</span>
-                <span :if="promoDraft().type !== 'percentage'">{{ t('promos.amount') }}</span>
-                <input id="promo-new-value" inputmode="decimal" maxlength="7" :value="promoDraft().value" @input="setPromoDraft('value', $event.target.value)" class="mt-1 checkout-input">
-              </label>
-              <label class="block text-[13px]" for="promo-new-minimum">{{ t('promos.minimum') }}
-                <input id="promo-new-minimum" inputmode="decimal" maxlength="7" placeholder="0.00" :value="promoDraft().minimum" @input="setPromoDraft('minimum', $event.target.value)" class="mt-1 checkout-input">
-              </label>
-              <label class="block text-[13px]" for="promo-new-limit">{{ t('promos.limit') }}
-                <input id="promo-new-limit" inputmode="numeric" maxlength="6" placeholder="{{ t('promos.no_limit') }}" :value="promoDraft().limit" @input="setPromoDraft('limit', $event.target.value)" class="mt-1 checkout-input">
-              </label>
-              <label class="block text-[13px]" for="promo-new-per-customer">{{ t('promos.per_customer') }}
-                <input id="promo-new-per-customer" inputmode="numeric" maxlength="4" placeholder="{{ t('promos.no_limit') }}" :value="promoDraft().perCustomer" @input="setPromoDraft('perCustomer', $event.target.value)" class="mt-1 checkout-input">
-              </label>
-              <div class="flex items-end">
-                <button type="submit" :disabled="promoDraft().saving" class="w-full storefront-cta">{{ t('promos.add') }}</button>
-              </div>
-            </form>
-            <p :if="promoDraft().error" role="alert" class="mt-3 text-[13px] web-text-accent">{{ promoDraft().error }}</p>
-          </section>
+          <ManagePromoCodes :slug="slug()" :currency="businessCurrency()" />
 
           @include('table-manager')
 
           @include('merchant-tabs')
 
-          <section :if="view().business.offersDineIn || view().counts.tables" id="dine-payments" class="mt-10 scroll-mt-24" aria-labelledby="dine-payments-title">
-            <h2 id="dine-payments-title" class="font-semibold text-[20px]">{{ t('dine_refunds.title') }}</h2>
-            <form @submit.prevent="loadDinePayments()" class="flex flex-wrap gap-2 items-end mt-4">
-              <label class="flex flex-col gap-1 text-[14px]">
-                {{ t('dine_refunds.bill_number') }}
-                <input x-model.trim="dineBillNumber" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="16" class="px-3 py-2 min-h-11 w-40 rounded-xl web-bg-paper-raised web-bordered-control" />
-              </label>
-              <button type="submit" :disabled="dineLoading() || refundWorking()" class="storefront-cta storefront-cta-small">{{ t('dine_refunds.find') }}</button>
-              <button :if="dineBillNumber()" type="button" :disabled="refundWorking()" @click="clearDineLookup()" class="storefront-cta-small storefront-secondary">{{ t('dine_refunds.recent') }}</button>
-            </form>
-            <p :if="dineLoading()" role="status" class="mt-4 text-[14px]">{{ t('common.loading') }}</p>
-            <p :if="dineError() && !selectedRefund()" role="alert" class="mt-4 text-[14px] web-text-accent">{{ t('dine_refunds.unavailable') }}</p>
-            <p :if="!dineLoading() && !dineError() && !dinePayments().length" class="mt-4 text-[14px] web-text-ink-soft">{{ t('dine_refunds.empty') }}</p>
-            <div :if="!dineLoading() && dinePayments().length" class="mt-4">
-              <article :for="check in dinePayments()" :key="check.id" x-cloak class="py-4 border-t web-border-line">
-                <div class="flex flex-wrap gap-3 items-start justify-between">
-                  <div>
-                    <h3 class="font-medium text-[15px]">{{ t('dine_refunds.bill') }} #{{ check.tabId }} · {{ t('dine_refunds.share') }} {{ check.shareNumber }}</h3>
-                    <p class="mt-1 text-[14px] web-text-ink-soft">{{ t('kitchen.table') }} {{ check.tableName }} · {{ dinePaymentTime(check.paidAt) }}</p>
-                  </div>
-                  <div class="flex flex-wrap gap-3 items-center">
-                    <span class="font-medium tabular-nums">{{ dineAmount(check.amountCents, check.currency) }}</span>
-                    <button :if="!check.refundState" type="button" :disabled="refundWorking()" :aria-expanded="selectedRefund() === check.id" @click="chooseDineRefund(selectedRefund() === check.id ? 0 : check.id)" class="storefront-cta-small storefront-secondary">{{ t('dine_refunds.action') }}</button>
-                    <span :if="check.refundState === 'pending'" role="status" class="text-[14px]">{{ t('dine_refunds.pending') }}</span>
-                    <span :if="check.refundState === 'review'" role="status" class="text-[14px]">{{ t('dine_refunds.review') }}</span>
-                    <span :if="check.refundState === 'refunded'" role="status" class="text-[14px]">{{ t('dine_refunds.refunded') }}</span>
-                  </div>
-                </div>
-                <div :if="!check.refundState && selectedRefund() === check.id" class="mt-3 px-4 py-3 rounded-xl web-bg-paper-raised web-bordered-panel">
-                  <p class="text-[14px]">{{ t('dine_refunds.confirm') }} <strong class="tabular-nums">{{ dineAmount(check.amountCents, check.currency) }}</strong></p>
-                  <p :if="dineError()" role="alert" class="mt-2 text-[14px] web-text-accent">{{ t('dine_refunds.unavailable') }}</p>
-                  <div class="flex flex-wrap gap-2 mt-3">
-                    <button type="button" :disabled="refundWorking()" @click="refundDinePayment(check.id)" class="storefront-cta storefront-cta-small">{{ t('dine_refunds.confirm_action') }}</button>
-                    <button type="button" :disabled="refundWorking()" @click="chooseDineRefund(0)" class="storefront-cta-small storefront-secondary">{{ t('common.cancel') }}</button>
-                  </div>
-                </div>
-              </article>
-            </div>
-          </section>
-          <section :if="connect() && connect()?.state !== 'disabled'" id="stripe-connect" class="mt-10 p-5 rounded-2xl scroll-mt-24 web-bg-paper-raised web-bordered-panel"
-            aria-labelledby="stripe-connect-title">
-            <h2 id="stripe-connect-title" class="font-semibold text-[20px]">{{ t('merchant_connect.title') }}</h2>
-            <p role="status" class="mt-2 text-[14px] web-text-ink-soft">{{ connectStatus() }}</p>
-            <p :if="connect()?.canOnboard && !connect()?.connected" class="mt-2 text-[14px] web-text-ink-soft">{{ t('merchant_connect.contact_email') }}</p>
-            <p :if="connectError()" role="alert" class="mt-2 text-[14px] web-text-accent">{{ connectError() }}</p>
-            <div class="flex gap-3 mt-4">
-              <button :if="connect()?.canOnboard && (connect()?.state === 'new' || connect()?.state === 'onboarding')"
-                type="button" :disabled="connectWorking()" @click="openStripe(false)" class="storefront-secondary">
-                {{ t('merchant_connect.open') }}
-              </button>
-              <button :if="connect()?.state === 'unavailable'" type="button" :disabled="connectWorking()"
-                @click="loadConnect()" class="storefront-secondary">{{ t('merchant_connect.check_again') }}</button>
-            </div>
-          </section>
+          <ManageDinePayments :slug="slug()" :enabled="dineInManaged()" :lookup="paymentsLookup()" />
+          <ManageStripeConnect :slug="slug()" :owner="ownsBusiness()" :resume="resumeConnect" />
 
           <MerchantGrowthTools :slug="view().business.slug" :currency="view().business.currency" />
         </div>
@@ -611,13 +507,9 @@ const includeMerchantStyles = true
       import type { Season, SeasonMember, SeasonPlan } from '../../app/Actions/Csa/membership'
       import type { CsaPlanInput } from '../../app/Actions/Csa/manage-plans'
       import type { merchantTabs } from '../../app/Actions/Dine/merchant-tabs'
-      import type { restaurantDinePayments } from '../../app/Actions/Dine/refunds'
       import type { ManageItem, ManageView, SavedMenuItem } from '../../app/Actions/Merchant/manage'
-      import type { ManagedPromo } from '../../app/Actions/Merchant/promos'
-      import type { merchantConnectStatus } from '../../app/Actions/Payment/merchant-connect'
       import { parseMoneyTextToCents } from '@stacksjs/commerce/modifiers'
       import { say } from '../functions/i18n'
-      import { ledgerAmount } from '../functions/ledger'
       import type { MeState } from '../functions/session'
       import { apiGet, authToken, may, me, money, send } from '../functions/session'
       import type { ManagedTableSetup } from '../functions/table-manager'
@@ -638,7 +530,6 @@ const includeMerchantStyles = true
         conflict?: SavedHoursDay | null
       }
       type EditableHoursDay = SavedHoursDay & HoursDraft & { shifts: ShiftDraft[] }
-      type PromoDraftField = 'code' | 'type' | 'value' | 'minimum' | 'limit' | 'perCustomer'
       type FulfilmentMode = 'delivery' | 'pickup' | 'dineIn'
 
       const slug = state('')
@@ -679,6 +570,11 @@ const includeMerchantStyles = true
       }
 
       const view = state<ManageView | null>(null)
+      /* What the sections that load themselves need to know. */
+      const ownsBusiness = derived(() => mine().some(place => place.slug === slug() && place.role === 'owner'))
+      const resumeConnect = new URLSearchParams(useRoute().query).get('connect') === 'refresh'
+      const dineInManaged = derived(() => Boolean(view()?.business.offersDineIn || view()?.counts.tables))
+      const businessCurrency = derived(() => view()?.business.currency ?? 'usd')
       const activeItems = derived(() => (view()?.items ?? []).filter(item => !item.archived))
       const archivedItems = derived(() => (view()?.items ?? []).filter(item => item.archived))
 
@@ -693,10 +589,6 @@ const includeMerchantStyles = true
       }
 
       const loading = state(true)
-      const connect = state<Awaited<ReturnType<typeof merchantConnectStatus>> | null>(null)
-      const connectError = state('')
-      const connectWorking = state(false)
-      const connectStatus = derived(() => say('merchant_connect.' + connect()?.state, ''))
 
       /* A farm's season, or null for a business that does not sell one. */
       const season = state<Season | null>(null)
@@ -891,21 +783,12 @@ const includeMerchantStyles = true
       let nextShiftKey = 0
 
       const modeError = state('')
-      const promos = state<ManagedPromo[]>([])
-      const promoDraft = state({ code: '', type: 'percentage', value: '', minimum: '', limit: '', perCustomer: '1', error: '', saving: false })
       const diningTabs = state<NonNullable<Awaited<ReturnType<typeof merchantTabs>>>>([])
       const tabsLoading = state(true)
       const tabsUnavailable = state(false)
       const closingTab = state(0)
       const closingTabBusy = state(false)
       const closingTabFailed = state(false)
-      const dineBillNumber = state('')
-      const dinePayments = state<NonNullable<Awaited<ReturnType<typeof restaurantDinePayments>>>>([])
-      const dineLoading = state(false)
-      const dineError = state(false)
-      const selectedRefund = state(0)
-      const refundWorking = state(false)
-      const dineTimeFormat = new Intl.DateTimeFormat(manageLocale, { dateStyle: 'medium', timeStyle: 'short' })
 
       const tableSetup = state<ManagedTableSetup | null>(null)
       const tableDraft = state(null)
@@ -1154,79 +1037,20 @@ const includeMerchantStyles = true
         loading.set(false)
 
         if (response.ok) {
-          void loadPromos()
           // Asked only by an account that holds the permission. A restaurant
           // does not, and asking anyway was a refused request on every load.
           if (may(account, 'shares.manage'))
             loadSeason(asked)
-          if (mine().some(place => place.slug === asked && place.role === 'owner'))
-            void loadConnect(new URLSearchParams(useRoute().query).get('connect') === 'refresh')
           const current = view()
           if (current && (current.business.offersDineIn || current.counts.tables)) {
             void loadTableSetup()
             void loadDiningTabs()
-            void loadDinePayments()
           }
         }
       }
 
-      function connectPath() {
-        return `/api/manage/${encodeURIComponent(slug())}/stripe-connect`
-      }
 
-      async function loadConnect(resume = false) {
-        if (connectWorking())
-          return
 
-        connectWorking.set(true)
-        connectError.set('')
-        try {
-          const response = await apiGet(connectPath())
-          if (response.ok)
-            connect.set((await response.json()).data)
-        }
-        catch {
-          const status = connect()
-          if (status)
-            connect.set({ ...status, state: 'unavailable' })
-        }
-        finally {
-          connectWorking.set(false)
-        }
-
-        const status = connect()
-        if (resume && status?.connected && status.canOnboard && status.state === 'onboarding')
-          await openStripe(true)
-      }
-
-      async function openStripe(resume: boolean) {
-        if (connectWorking())
-          return
-
-        connectWorking.set(true)
-        connectError.set('')
-        try {
-          const response = await send(connectPath() + '/onboarding', { resume })
-          const payload = await response.json()
-          if (!response.ok) {
-            connectError.set(payload.message || say('merchant_connect.unavailable', 'Stripe connection status is temporarily unavailable.'))
-            return
-          }
-          if (payload.data.url)
-            navigate(payload.data.url, { reload: true })
-          else {
-            const status = connect()
-            if (status)
-              connect.set({ ...status, state: payload.data.state })
-          }
-        }
-        catch {
-          connectError.set(say('merchant_connect.unavailable', 'Stripe connection status is temporarily unavailable.'))
-        }
-        finally {
-          connectWorking.set(false)
-        }
-      }
 
       function diningTabsPath() {
         return `/api/manage/${encodeURIComponent(slug())}/dine-tabs`
@@ -1278,77 +1102,18 @@ const includeMerchantStyles = true
         }
       }
 
+      /* The payments on one bill, asked of ManageDinePayments from a tab's own row. */
+      const paymentsLookup = state({ tab: '', asked: 0 })
       function showDiningPayments(id: number) {
-        dineBillNumber.set(String(id))
-        void loadDinePayments()
+        paymentsLookup.set({ tab: String(id), asked: paymentsLookup().asked + 1 })
       }
 
-      function dinePaymentsPath() {
-        return `/api/manage/${encodeURIComponent(slug())}/dine-payments`
-      }
 
-      function dinePaymentTime(paidAt: number) {
-        return dineTimeFormat.format(paidAt * 1000)
-      }
 
-      function dineAmount(cents: number, currency: string) {
-        return ledgerAmount(cents, currency, manageLocale)
-      }
 
-      async function loadDinePayments() {
-        if (dineLoading() || refundWorking())
-          return
 
-        dineLoading.set(true)
-        dineError.set(false)
-        selectedRefund.set(0)
-        const tab = dineBillNumber()
-        try {
-          const result = await apiGet(dinePaymentsPath() + (tab ? '?tab=' + encodeURIComponent(tab) : ''))
-          if (!result.ok)
-            throw new Error('Could not load dine-in payments')
-          dinePayments.set((await result.json()).data)
-        }
-        catch {
-          dinePayments.set([])
-          dineError.set(true)
-        }
-        finally {
-          dineLoading.set(false)
-        }
-      }
 
-      function clearDineLookup() {
-        dineBillNumber.set('')
-        loadDinePayments()
-      }
 
-      function chooseDineRefund(id: number) {
-        dineError.set(false)
-        selectedRefund.set(id)
-      }
-
-      async function refundDinePayment(id: number) {
-        if (refundWorking() || selectedRefund() !== id)
-          return
-
-        refundWorking.set(true)
-        dineError.set(false)
-        try {
-          const result = await send(`${dinePaymentsPath()}/${id}/refund`, {})
-          if (!result.ok)
-            throw new Error('Could not request dine-in refund')
-          const { data } = await result.json()
-          dinePayments.set(dinePayments().map(check => check.id === id ? { ...check, refundState: data.state } : check))
-          selectedRefund.set(0)
-        }
-        catch {
-          dineError.set(true)
-        }
-        finally {
-          refundWorking.set(false)
-        }
-      }
 
       /*
        * The season, for a business that has one.
@@ -1528,81 +1293,13 @@ const includeMerchantStyles = true
         }
       }
 
-      /*
-       * Promo codes.
-       *
-       * Money fields are typed as money and sent as cents; a percentage is sent
-       * as it is typed. The server decides what is a valid code.
-       */
-      async function loadPromos() {
-        const response = await apiGet(`/api/manage/${encodeURIComponent(slug())}/promos`).catch(() => null)
-        if (response?.ok)
-          promos.set((await response.json()).data)
-      }
 
-      function setPromoDraft(field: PromoDraftField, value: string) {
-        promoDraft.set({ ...promoDraft(), [field]: value, error: '' })
-      }
 
-      function centsOf(text: string) {
-        const amount = Number(String(text).trim().replace(',', '.'))
-        return Number.isFinite(amount) ? Math.round(amount * 100) : Number.NaN
-      }
 
-      function promoSummary(promo: ManagedPromo) {
-        const currency = view()?.business?.currency
-        const off = promo.type === 'percentage'
-          ? say('promos.summary_percent', '{value}% off').replace('{value}', String(promo.value))
-          : say('promos.summary_amount', '{amount} off').replace('{amount}', money(promo.value, currency))
-        const minimum = promo.minimumCents ? ' · ' + say('promos.summary_minimum', 'from {amount}').replace('{amount}', money(promo.minimumCents, currency)) : ''
-        const used = ' · ' + (promo.usageLimit
-          ? say('promos.summary_used_of', 'used {used} of {limit}').replace('{used}', String(promo.used)).replace('{limit}', String(promo.usageLimit))
-          : say('promos.summary_used', 'used {used}').replace('{used}', String(promo.used)))
-        const perCustomer = promo.perCustomerLimit ? ' · ' + say('promos.summary_per_customer', '{limit} per customer').replace('{limit}', String(promo.perCustomerLimit)) : ''
-        return off + minimum + used + perCustomer
-      }
 
-      async function addPromo() {
-        const draft = promoDraft()
-        if (draft.saving)
-          return
 
-        const percentage = draft.type === 'percentage'
-        promoDraft.set({ ...draft, saving: true, error: '' })
-        const response = await send(`/api/manage/${encodeURIComponent(slug())}/promos`, {
-          code: draft.code,
-          type: draft.type,
-          value: percentage ? Math.round(Number(String(draft.value).replace(',', '.'))) : centsOf(draft.value),
-          minimumCents: draft.minimum ? centsOf(draft.minimum) : 0,
-          usageLimit: draft.limit ? Math.round(Number(draft.limit)) : 0,
-          perCustomerLimit: draft.perCustomer ? Math.round(Number(draft.perCustomer)) : 0,
-        }).catch(() => null)
-        const body = response ? await response.json().catch(() => ({})) : {}
 
-        if (!response?.ok) {
-          promoDraft.set({ ...promoDraft(), saving: false, error: body.message || say('promos.failed', 'That code could not be saved. Try again.') })
-          return
-        }
 
-        promos.set([body.data, ...promos()])
-        promoDraft.set({ code: '', type: draft.type, value: '', minimum: '', limit: '', perCustomer: draft.perCustomer, error: '', saving: false })
-      }
-
-      async function changePromo(promo: ManagedPromo, changes: Partial<Pick<ManagedPromo, 'active' | 'showAtCheckout'>>) {
-        const response = await send(`/api/manage/${encodeURIComponent(slug())}/promos/${promo.id}`, changes).catch(() => null)
-        if (!response?.ok)
-          return
-        const { data } = await response.json()
-        promos.set(promos().map(entry => entry.id === data.id ? data : entry))
-      }
-
-      function togglePromo(promo: ManagedPromo) {
-        return changePromo(promo, { active: !promo.active })
-      }
-
-      function listPromo(promo: ManagedPromo) {
-        return changePromo(promo, { showAtCheckout: !promo.showAtCheckout })
-      }
 
       async function setMode(key: FulfilmentMode, on: boolean) {
         const response = await send(`/api/manage/${slug()}/fulfilment`, { [key]: on })

@@ -1,0 +1,171 @@
+<script server>
+/**
+ * Dine-in payments a restaurant can refund: the recent ones, or the ones on
+ * one bill, each with a refund that asks to be confirmed first.
+ *
+ * Owns its state and its requests. Client props: `slug` (the business, empty
+ * until the page has loaded it), `enabled` (the place seats people, so there
+ * is something to list), `lookup` ({ tab, asked }: a bill to show, asked
+ * again each time `asked` changes, from a tab's "Payments" link).
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+import { pageLocale } from '../functions/i18n'
+import { ledgerAmount } from '../functions/ledger'
+import { apiGet, send } from '../functions/session'
+
+/** One paid share of a closed bill, as `/api/manage/:slug/dine-payments` lists it (restaurantDinePayments). */
+interface DinePayment {
+  id: number
+  tabId: number
+  shareNumber: number
+  amountCents: number
+  currency: string
+  paidAt: number
+  tableName: string
+  refundState: 'pending' | 'review' | 'refunded' | null
+}
+
+const slug = useReactiveProp('slug', '')
+const enabled = useReactiveProp('enabled', false)
+const lookup = useReactiveProp('lookup', { tab: '', asked: 0 })
+
+const manageLocale = pageLocale()
+const dineBillNumber = state('')
+const dinePayments = state<DinePayment[]>([])
+const dineLoading = state(false)
+const dineError = state(false)
+const selectedRefund = state(0)
+const refundWorking = state(false)
+const dineTimeFormat = new Intl.DateTimeFormat(manageLocale, { dateStyle: 'medium', timeStyle: 'short' })
+
+function dinePaymentsPath() {
+  return `/api/manage/${encodeURIComponent(slug())}/dine-payments`
+}
+
+function dinePaymentTime(paidAt: number) {
+  return dineTimeFormat.format(paidAt * 1000)
+}
+
+function dineAmount(cents: number, currency: string) {
+  return ledgerAmount(cents, currency, manageLocale)
+}
+
+async function loadDinePayments() {
+  if (dineLoading() || refundWorking())
+    return
+
+  dineLoading.set(true)
+  dineError.set(false)
+  selectedRefund.set(0)
+  const tab = dineBillNumber()
+  try {
+    const result = await apiGet(dinePaymentsPath() + (tab ? '?tab=' + encodeURIComponent(tab) : ''))
+    if (!result.ok)
+      throw new Error('Could not load dine-in payments')
+    dinePayments.set((await result.json()).data)
+  }
+  catch {
+    dinePayments.set([])
+    dineError.set(true)
+  }
+  finally {
+    dineLoading.set(false)
+  }
+}
+
+function clearDineLookup() {
+  dineBillNumber.set('')
+  loadDinePayments()
+}
+
+function chooseDineRefund(id: number) {
+  dineError.set(false)
+  selectedRefund.set(id)
+}
+
+async function refundDinePayment(id: number) {
+  if (refundWorking() || selectedRefund() !== id)
+    return
+
+  refundWorking.set(true)
+  dineError.set(false)
+  try {
+    const result = await send(`${dinePaymentsPath()}/${id}/refund`, {})
+    if (!result.ok)
+      throw new Error('Could not request dine-in refund')
+    const { data } = await result.json()
+    dinePayments.set(dinePayments().map(check => check.id === id ? { ...check, refundState: data.state } : check))
+    selectedRefund.set(0)
+  }
+  catch {
+    dineError.set(true)
+  }
+  finally {
+    refundWorking.set(false)
+  }
+}
+
+/* The recent payments once the business is known and seats people. */
+let listedFor = ''
+effect(() => {
+  const current = slug()
+  if (!current || !enabled() || listedFor === current)
+    return
+  listedFor = current
+  void loadDinePayments()
+})
+
+/* One bill's payments, each time a tab's row asks. */
+let answered = 0
+effect(() => {
+  const asked = lookup()
+  if (!asked.asked || asked.asked === answered)
+    return
+  answered = asked.asked
+  dineBillNumber.set(asked.tab)
+  void loadDinePayments()
+})
+</script>
+
+<section :if="enabled()" id="dine-payments" class="mt-10 scroll-mt-24" aria-labelledby="dine-payments-title">
+  <h2 id="dine-payments-title" class="font-semibold text-[20px]">{{ t('dine_refunds.title') }}</h2>
+  <form @submit.prevent="loadDinePayments()" class="flex flex-wrap gap-2 items-end mt-4">
+    <label class="flex flex-col gap-1 text-[14px]">
+      {{ t('dine_refunds.bill_number') }}
+      <input x-model.trim="dineBillNumber" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="16" class="px-3 py-2 min-h-11 w-40 rounded-xl web-bg-paper-raised web-bordered-control" />
+    </label>
+    <button type="submit" :disabled="dineLoading() || refundWorking()" class="storefront-cta storefront-cta-small">{{ t('dine_refunds.find') }}</button>
+    <button :if="dineBillNumber()" type="button" :disabled="refundWorking()" @click="clearDineLookup()" class="storefront-cta-small storefront-secondary">{{ t('dine_refunds.recent') }}</button>
+  </form>
+  <p :if="dineLoading()" role="status" class="mt-4 text-[14px]">{{ t('common.loading') }}</p>
+  <p :if="dineError() && !selectedRefund()" role="alert" class="mt-4 text-[14px] web-text-accent">{{ t('dine_refunds.unavailable') }}</p>
+  <p :if="!dineLoading() && !dineError() && !dinePayments().length" class="mt-4 text-[14px] web-text-ink-soft">{{ t('dine_refunds.empty') }}</p>
+  <div :if="!dineLoading() && dinePayments().length" class="mt-4">
+    <article :for="check in dinePayments()" :key="check.id" x-cloak class="py-4 border-t web-border-line">
+      <div class="flex flex-wrap gap-3 items-start justify-between">
+        <div>
+          <h3 class="font-medium text-[15px]">{{ t('dine_refunds.bill') }} #{{ check.tabId }} · {{ t('dine_refunds.share') }} {{ check.shareNumber }}</h3>
+          <p class="mt-1 text-[14px] web-text-ink-soft">{{ t('kitchen.table') }} {{ check.tableName }} · {{ dinePaymentTime(check.paidAt) }}</p>
+        </div>
+        <div class="flex flex-wrap gap-3 items-center">
+          <span class="font-medium tabular-nums">{{ dineAmount(check.amountCents, check.currency) }}</span>
+          <button :if="!check.refundState" type="button" :disabled="refundWorking()" :aria-expanded="selectedRefund() === check.id" @click="chooseDineRefund(selectedRefund() === check.id ? 0 : check.id)" class="storefront-cta-small storefront-secondary">{{ t('dine_refunds.action') }}</button>
+          <span :if="check.refundState === 'pending'" role="status" class="text-[14px]">{{ t('dine_refunds.pending') }}</span>
+          <span :if="check.refundState === 'review'" role="status" class="text-[14px]">{{ t('dine_refunds.review') }}</span>
+          <span :if="check.refundState === 'refunded'" role="status" class="text-[14px]">{{ t('dine_refunds.refunded') }}</span>
+        </div>
+      </div>
+      <div :if="!check.refundState && selectedRefund() === check.id" class="mt-3 px-4 py-3 rounded-xl web-bg-paper-raised web-bordered-panel">
+        <p class="text-[14px]">{{ t('dine_refunds.confirm') }} <strong class="tabular-nums">{{ dineAmount(check.amountCents, check.currency) }}</strong></p>
+        <p :if="dineError()" role="alert" class="mt-2 text-[14px] web-text-accent">{{ t('dine_refunds.unavailable') }}</p>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <button type="button" :disabled="refundWorking()" @click="refundDinePayment(check.id)" class="storefront-cta storefront-cta-small">{{ t('dine_refunds.confirm_action') }}</button>
+          <button type="button" :disabled="refundWorking()" @click="chooseDineRefund(0)" class="storefront-cta-small storefront-secondary">{{ t('common.cancel') }}</button>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
