@@ -49,6 +49,21 @@ describe('web templates', () => {
     }
     expect(offenders).toEqual([])
   })
+
+  test('every <i> icon is hidden from assistive technology or named', () => {
+    // Icons are decoration: the text or the control's name says what they
+    // mean. An icon a screen reader can reach is read as an empty or garbled
+    // graphic, so it is hidden unless it is given a name of its own.
+    const offenders: string[] = []
+    for (const file of webTemplates) {
+      const source = readFileSync(file, 'utf8')
+      for (const match of source.matchAll(/<i\b((?:[^>"]|"[^"]*")*)>/g)) {
+        if (!/aria-hidden|aria-label|role=/.test(match[1]!))
+          offenders.push(`${file}:${lineOf(source, match.index!)}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
 })
 
 describe('locales', () => {

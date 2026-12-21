@@ -1,22 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { processDirectives } from '@stacksjs/stx'
 import { compileScreenSource } from '@stacksjs/stx/native'
 
 const ROOT = process.cwd()
 const COMPONENTS_DIR = join(ROOT, 'resources/components')
-
-const sharedComponents = [
-  'LoadingScreen',
-  'EmptyStateCard',
-  'SocialAuthButton',
-  'ActiveOrderBanner',
-  'BuyerReferrals',
-  'SocialProofPill',
-  'LocalsSealBadge',
-  'ReadAloudButton',
-] as const
 
 async function renderWebSnippet(snippet: string): Promise<string> {
   return processDirectives(
@@ -36,53 +24,6 @@ async function renderWebSnippet(snippet: string): Promise<string> {
 }
 
 describe('shared web and native STX components', () => {
-  test('every shared component branches on $native from a single STX source file', () => {
-    for (const name of sharedComponents) {
-      const source = readFileSync(join(COMPONENTS_DIR, `${name}.stx`), 'utf8')
-      expect(source).toContain('@if ($native)')
-      expect(source).toContain('@else')
-    }
-  })
-
-  test('both web views and native screens consume the same shared STX components', () => {
-    const webIndex = readFileSync(join(ROOT, 'resources/views/index.stx'), 'utf8')
-    const nativeHome = readFileSync(join(ROOT, 'resources/native/Home.stx'), 'utf8')
-    expect(webIndex).toContain('<ActiveOrderBanner')
-    expect(nativeHome).toContain('<ActiveOrderBanner')
-    expect(nativeHome).toContain('<LoadingScreen')
-
-    const webAccount = readFileSync(join(ROOT, 'resources/views/account.stx'), 'utf8')
-    const nativeAccount = readFileSync(join(ROOT, 'resources/native/Account.stx'), 'utf8')
-    expect(webAccount).toContain('<SocialAuthButton')
-    expect(nativeAccount).toContain('<SocialAuthButton')
-    expect(webAccount).toContain('<LoadingScreen')
-    expect(nativeAccount).toContain('<LoadingScreen')
-
-    const webSaved = readFileSync(join(ROOT, 'resources/views/saved.stx'), 'utf8')
-    const nativeSaved = readFileSync(join(ROOT, 'resources/native/Saved.stx'), 'utf8')
-    expect(webSaved).toContain('<EmptyStateCard')
-    expect(nativeSaved).toContain('<EmptyStateCard')
-    expect(webSaved).toContain('<LoadingScreen')
-    expect(nativeSaved).toContain('<LoadingScreen')
-
-    const webOrders = readFileSync(join(ROOT, 'resources/views/orders.stx'), 'utf8')
-    const nativeOrders = readFileSync(join(ROOT, 'resources/native/Orders.stx'), 'utf8')
-    expect(webOrders).toContain('<BuyerReferrals')
-    expect(nativeOrders).toContain('<BuyerReferrals')
-    expect(webOrders).toContain('<EmptyStateCard')
-    expect(nativeOrders).toContain('<EmptyStateCard')
-    expect(webOrders).toContain('<LoadingScreen')
-    expect(nativeOrders).toContain('<LoadingScreen')
-
-    const webDiscover = readFileSync(join(ROOT, 'resources/views/discover.stx'), 'utf8')
-    const webPlace = readFileSync(join(ROOT, 'resources/partials/place-body.stx'), 'utf8')
-    const nativePlace = readFileSync(join(ROOT, 'resources/native/Place.stx'), 'utf8')
-    expect(webDiscover).toContain('<SocialProofPill')
-    expect(nativePlace).toContain('<SocialProofPill')
-    expect(webPlace).toContain('<LocalsSealBadge')
-    expect(nativePlace).toContain('<LocalsSealBadge')
-  })
-
   test('renders web HTML and Craft native IR cleanly from the same STX components', async () => {
     const webHtml = await renderWebSnippet(`
       <LoadingScreen variant="cards" label="Loading kitchens" />

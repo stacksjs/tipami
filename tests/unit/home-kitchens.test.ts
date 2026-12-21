@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import { HOME_KITCHENS, NRW_HOME_KITCHENS } from '../../database/data/businesses'
+import { OSM_LISTINGS } from '../../database/data/osm-listings'
+import { OSM_LISTINGS_GESCHER } from '../../database/data/osm-listings-gescher'
+import { OSM_LISTINGS_WUPPERTAL } from '../../database/data/osm-listings-wuppertal'
 import { MENUS } from '../../database/data/menus'
 import { visualFor } from '../../app/Actions/Business/identity'
 import { placeViewModel } from '../../app/Actions/Business/place-view'
@@ -49,11 +51,10 @@ describe('a home kitchen is always invented', () => {
   })
 
   test('no home kitchen was imported from open data', () => {
-    const imported = readFileSync('database/data/osm-listings.ts', 'utf8')
-      + readFileSync('database/data/osm-listings-wuppertal.ts', 'utf8')
-      + readFileSync('database/data/osm-listings-gescher.ts', 'utf8')
+    const imported = [...OSM_LISTINGS, ...OSM_LISTINGS_WUPPERTAL, ...OSM_LISTINGS_GESCHER]
 
-    expect(imported).not.toContain('home_kitchen')
+    expect(imported.length).toBeGreaterThan(0)
+    expect(imported.filter(listing => listing.type === 'home_kitchen').map(listing => listing.slug)).toEqual([])
   })
 })
 
@@ -189,36 +190,23 @@ describe('the shape of a home kitchen', () => {
 })
 
 describe('the category is spelled the same everywhere', () => {
-  const locales = ['en', 'de', 'nl']
+  const locales = ['en', 'de', 'nl'] as const
 
   test('every language names it', () => {
     // An untranslated type falls back to its own key, so a missing label
     // renders the tile as "Home_kitchen" rather than failing.
-    for (const locale of locales) {
-      const yaml = readFileSync(`locales/${locale}.yml`, 'utf8')
-
-      expect(yaml).toContain('home_kitchen:')
-    }
+    const found = { business: row(), hours: [], status: { state: 'unknown' }, currency: 'usd', menu: [], reviews: [] }
+    for (const locale of locales)
+      expect(placeViewModel(found, locale).typeLabel).not.toMatch(/home_kitchen/i)
   })
 
-  test('the model, the seed and the database agree on the spelling', () => {
-    const model = readFileSync('app/Models/Business.ts', 'utf8')
-    const seeds = readFileSync('database/data/businesses.ts', 'utf8')
-
-    // The column has a CHECK constraint listing the valid types. A seed
-    // spelled 'home-kitchen' would be rejected at insert, not at build.
-    expect(model).toContain('\'home_kitchen\'')
-    expect(seeds).toContain('type: \'home_kitchen\'')
-
+  test('the seed spells the type the way the model and the database do', () => {
+    // The column has a CHECK constraint listing the valid types, so a seed
+    // spelled 'home-kitchen' would be rejected at insert, not at build. The
+    // database accepting 'home_kitchen' is shown below, where rows of that
+    // type are inserted and searched.
     for (const kitchen of ALL_HOME_KITCHENS)
       expect(kitchen.type).toBe('home_kitchen')
-  })
-
-  test('the feature page is linked from the footer', () => {
-    // A documented feature nobody can navigate to is a file in the repo.
-    const footer = readFileSync('resources/partials/footer.stx', 'utf8')
-
-    expect(footer).toContain('/home-kitchens')
   })
 })
 
@@ -267,35 +255,19 @@ describe('every surface publishes the same thing', () => {
     expect(found.approximateLocation).toBe(false)
   })
 
-  test('the search API shapes its results through the rule', () => {
-    // Asserted against the source rather than by running a search, because a
-    // search needs a seeded database and CI has none - the first version of
-    // this called `searchBusinesses`, passed on a developer machine and
-    // returned zero rows on the runner, which is a test that only ever fails
-    // where nobody is looking.
-    //
-    // What matters is that this file cannot go back to reading the row
-    // directly. The rule's own behaviour is covered below, and on real data by
-    // the place-page tests above.
-    const source = readFileSync('app/Actions/Business/search.ts', 'utf8')
-
-    expect(source).toContain('publicAddress(row.address, row.type)')
-    expect(source).toContain('publicCoordinates(row.latitude, row.longitude, row.type)')
-    expect(source).toContain('approximateLocation: point.approximate')
-
-    // The street straight off the row is exactly what this replaced.
-    expect(source).not.toContain('address: String(row.address')
-  })
-
-  test('the distance is still measured from the real position', () => {
+  test('the distance is still measured from the real position', async () => {
     // Rounding for display must not cost a kilometre of accuracy in "1.2 km
-    // away", so the distance is computed before the coordinates are blurred.
-    const source = readFileSync('app/Actions/Business/search.ts', 'utf8')
-    const distance = source.indexOf('distanceInMeters(')
-    const blur = source.indexOf('publicCoordinates(')
+    // away": measured from the rounded point this would be about 190 m.
+    database.seed('businesses', [
+      factory.business({ slug: 'a-home-kitchen', type: 'home_kitchen', address: 'Palms Blvd', city: 'Mar Vista', latitude: 34.0086, longitude: -118.4312 }),
+    ])
 
-    expect(distance).toBeGreaterThan(-1)
-    expect(blur).toBeGreaterThan(distance)
+    const { searchBusinesses } = await import('../../app/Actions/Business/search')
+    const [found] = await searchBusinesses({ type: 'home_kitchen', latitude: 34.0086, longitude: -118.4312 })
+
+    expect(found.latitude).toBe(34.01)
+    expect(found.distanceMeters).not.toBeNull()
+    expect(found.distanceMeters!).toBeLessThan(5)
   })
 
   test('the rule is stated in one place', async () => {

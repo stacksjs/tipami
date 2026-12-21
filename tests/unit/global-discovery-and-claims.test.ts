@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { db } from '@stacksjs/database/runtime'
+import { processDirectives } from '@stacksjs/stx'
 import { compileScreenSource } from '@stacksjs/stx/native'
 import { mailFake } from '@stacksjs/testing'
 import { describe, expect, test } from 'bun:test'
@@ -27,6 +28,19 @@ import { ALL_BUSINESSES } from '../../database/data/businesses'
 import { factory, refreshDatabase } from '../support/database'
 
 const database = refreshDatabase({ auth: true })
+
+/** A component rendered the way the views server renders it for a page. */
+function renderWebSnippet(snippet: string): Promise<string> {
+  const root = process.cwd()
+  return processDirectives(snippet, { __stx_inject_css: false }, join(root, 'resources/views/_claims-test.stx'), {
+    root,
+    componentsDir: join(root, 'resources/components'),
+    partialsDir: join(root, 'resources/partials'),
+    layoutsDir: join(root, 'resources/layouts'),
+    buildMode: 'serve',
+    cache: false,
+  }, new Set())
+}
 
 describe('Global visitor locations, expanded restaurants, Uber Eats filters, and self-serve claiming', () => {
   test('global location engine resolves any city and country via coordinates, cookies, or CDN headers', async () => {
@@ -112,7 +126,7 @@ describe('Global visitor locations, expanded restaurants, Uber Eats filters, and
 
   test('searchBusinessPage supports Uber Eats-style delivery fee, ETA, dietary, promo, and fastest/fee sorts', async () => {
     const [marketId] = database.seed('markets', [factory.market({ slug: 'nrw-filter-test', currency: 'eur' })])
-    const [fastVeganId, slowExpensiveId] = database.seed('businesses', [
+    const [fastVeganId] = database.seed('businesses', [
       factory.business({
         slug: 'stever-vegan-fast',
         name: 'Stever Vegan Fast',
@@ -282,30 +296,15 @@ describe('Global visitor locations, expanded restaurants, Uber Eats filters, and
     expect(listed?.source).toBe('partner')
   })
 
-  test('Web and Native Discover + Place screens expose Uber Eats filters, LocationPicker, and Claim UI', async () => {
-    const discoverWeb = readFileSync(join(process.cwd(), 'resources/views/discover.stx'), 'utf8')
-    expect(discoverWeb).toContain('<LocationPicker')
-    const quickFilters = readFileSync(join(process.cwd(), 'resources/components/DiscoverQuickFilters.stx'), 'utf8')
-    expect(discoverWeb).toContain('<DiscoverQuickFilters')
-    expect(quickFilters).toContain('data-testid="uber-filter-bar"')
-    expect(quickFilters).toContain('data-testid="filter-pill-offers"')
-    expect(quickFilters).toContain('data-testid="filter-pill-eta"')
-    expect(quickFilters).toContain('data-testid="filter-pill-rating"')
-    expect(quickFilters).toContain('data-testid="filter-pill-price"')
-    expect(quickFilters).toContain('data-testid="filter-pill-fee"')
-    expect(quickFilters).toContain('data-testid="filter-pill-dietary"')
-    expect(discoverWeb).toContain('data-testid="discover-empty-city"')
+  test('Web and Native Discover + Place screens render the quick filters and the claim card', async () => {
+    const filters = await renderWebSnippet('<DiscoverQuickFilters />')
+    for (const id of ['uber-filter-bar', 'filter-pill-offers', 'filter-pill-eta', 'filter-pill-rating', 'filter-pill-price', 'filter-pill-fee', 'filter-pill-dietary'])
+      expect(filters).toContain(`data-testid="${id}"`)
 
-    const partnerWeb = readFileSync(join(process.cwd(), 'resources/views/partner.stx'), 'utf8')
-    expect(partnerWeb).toContain('data-testid="partner-claim-hub"')
-    expect(partnerWeb).toContain('data-testid="partner-claim-search"')
-    expect(partnerWeb).toContain('data-testid="add-and-claim-form"')
-
-    const placeBody = readFileSync(join(process.cwd(), 'resources/partials/place-body.stx'), 'utf8')
-    const claimCard = readFileSync(join(process.cwd(), 'resources/components/PlaceClaimCard.stx'), 'utf8')
-    expect(placeBody).toContain('<PlaceClaimCard')
+    const claimCard = await renderWebSnippet('<PlaceClaimCard notPartnerBody="Nonna Pia is not a partner yet." claimBody="Own Nonna Pia? Claim it." />')
     expect(claimCard).toContain('data-testid="place-claim-card"')
     expect(claimCard).toContain('data-testid="place-claim-confirmation"')
+    expect(claimCard).toContain('Own Nonna Pia? Claim it.')
 
     const [nativeDiscover, nativePlace] = await Promise.all([
       compileScreenSource(

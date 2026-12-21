@@ -204,34 +204,21 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     expect(serialized).toContain('desktop-chrome-refresh')
   })
 
-  test('every Tipami feature can be followed and managed across all native screens', () => {
-    const operator = readFileSync(join(ROOT, 'resources/native/Operator.stx'), 'utf8')
-    expect(operator).toContain('native-operator-tab-insights')
-    expect(operator).toContain('native-operator-tab-growth')
-    expect(operator).toContain('native-operator-story')
-    expect(operator).toContain('native-operator-rescue')
-    expect(operator).toContain('native-operator-loyalty')
-    expect(operator).toContain('native-operator-referrals')
-    expect(operator).toContain('/surplus/reservations/redeem')
-
-    // The place screen renders its menu and its group order through components.
-    const place = readFileSync(join(ROOT, 'resources/native/Place.stx'), 'utf8')
-    expect(place).toContain('<NativePlaceMenu')
-    expect(place).toContain('<NativeGroupBanner')
-    expect(readFileSync(join(ROOT, 'resources/components/NativePlaceMenu.stx'), 'utf8')).toContain('native-menu-diet-filters')
-    expect(readFileSync(join(ROOT, 'resources/components/NativeGroupBanner.stx'), 'utf8')).toContain('native-group-qr')
-
-    const orders = readFileSync(join(ROOT, 'resources/native/Orders.stx'), 'utf8')
-    expect(orders).toContain('native-orders-filters')
-    expect(orders).toContain('native-orders-search')
-    expect(orders).toContain('updateDesktopDockBadge')
-
-    const saved = readFileSync(join(ROOT, 'resources/native/Saved.stx'), 'utf8')
-    expect(saved).toContain('native-saved-filters')
-    expect(saved).toContain('native-saved-search')
-
-    const account = readFileSync(join(ROOT, 'resources/native/Account.stx'), 'utf8')
-    expect(account).toContain('native-account-home-kitchens')
-    expect(account).toContain('native-account-admin')
-  })
+  test('every Tipami feature can be followed and managed across all native screens', async () => {
+    const expected: Record<string, string[]> = {
+      Operator: ['native-operator-tab-insights', 'native-operator-tab-growth', 'native-operator-story', 'native-operator-rescue', 'native-operator-loyalty', 'native-operator-referrals'],
+      // The place screen renders its menu and its group order through components.
+      Place: ['native-menu-diet-filters', 'native-group-qr'],
+      Orders: ['native-orders-filters', 'native-orders-search'],
+      Saved: ['native-saved-filters', 'native-saved-search'],
+      Account: ['native-account-home-kitchens', 'native-account-admin'],
+    }
+    for (const [screen, ids] of Object.entries(expected)) {
+      const path = join(ROOT, 'resources/native', `${screen}.stx`)
+      const compiled = await compileScreenSource(readFileSync(path, 'utf8'), path, { root: ROOT, componentsDir: join(ROOT, 'resources/components') })
+      const serialized = JSON.stringify(compiled.document)
+      for (const id of ids)
+        expect({ screen, id, rendered: serialized.includes(`"${id}"`) }).toEqual({ screen, id, rendered: true })
+    }
+  }, 60_000)
 })

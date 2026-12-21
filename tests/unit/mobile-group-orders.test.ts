@@ -8,6 +8,13 @@ import { createNativeApi } from '../../resources/functions/native-api'
 import { nativeCheckout } from '../../resources/lib/native-checkout'
 import { GROUP_LOAD_HEADER, parseGroupLoad } from '../../resources/lib/native-group-resume'
 
+/** Whether `node` is `target` or holds it somewhere below. */
+function contains(node: NativeNode | string, target: NativeNode): boolean {
+  if (typeof node === 'string')
+    return false
+  return node === target || node.children.some(child => contains(child, target))
+}
+
 describe('native group orders', () => {
   function groupClock(schedule: (callback?: () => void) => void) {
     const groupTimerId = -1
@@ -836,14 +843,24 @@ describe('native group orders', () => {
       globalThis.fetch = originalFetch
     }
 
-    const homeSource = await Bun.file('resources/native/Home.stx').text()
-    expect(homeSource.indexOf('testID="native-home-retry"')).toBeGreaterThan(-1)
-    expect(homeSource.indexOf('testID="native-home-scroll"')).toBeGreaterThan(-1)
-    expect(homeSource.indexOf('testID="native-home-retry"')).toBeLessThan(homeSource.indexOf('testID="native-home-scroll"'))
-
-    const discoverSource = await Bun.file('resources/native/Discover.stx').text()
-    expect(discoverSource).toContain('testID="native-discover-order-online"')
-  })
+    // A Retry inside the catalog's ScrollView scrolls away with the empty
+    // catalog it is offered for; it stays above it, where it can be reached.
+    const { code: home } = await compileNativeBundle({
+      screens: { Home: join(process.cwd(), 'resources/native/Home.stx') },
+      initialScreen: 'Home',
+      root: process.cwd(),
+    })
+    const screen = mountNativeScreen(home, 'Home', { platform: 'ios', api: () => status(503, {}) })
+    try {
+      await screen.waitFor(() => Boolean(screen.byTestID('native-home-retry')), 'a failed catalog offers Retry')
+      const scroll = screen.byTestID('native-home-scroll')
+      expect(scroll).toBeTruthy()
+      expect(contains(scroll!, screen.byTestID('native-home-retry')!)).toBe(false)
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
 
   test('a new pickup replaces the previously tracked receipt when the same checkout screen returns', async () => {
     const compiled = await compileNativeBundle({

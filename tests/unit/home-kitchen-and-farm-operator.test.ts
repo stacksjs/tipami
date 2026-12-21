@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { processDirectives } from '@stacksjs/stx'
 import { compileNativeBundle, compileScreenSource } from '@stacksjs/stx/native'
@@ -46,13 +45,7 @@ describe('home kitchen and farmer native + web operator experience', () => {
     expect(publicLocation('123 Private Ln', 'Mar Vista', 'home_kitchen')).toBe('Mar Vista')
   })
 
-  test('shared studio STX components branch on $native and render cleanly on both targets', async () => {
-    for (const name of ['OperatorHeaderCard', 'HomeKitchenControls', 'FarmSeasonPanel']) {
-      const src = readFileSync(join(COMPONENTS_DIR, `${name}.stx`), 'utf8')
-      expect(src).toContain('@if ($native)')
-      expect(src).toContain('@else')
-    }
-
+  test('shared studio STX components render cleanly on web and native', async () => {
     const webHtml = await renderWebSnippet(`
       <OperatorHeaderCard businessName="Amma's Table" businessType="home_kitchen" badgeLabel="Home kitchen" subtitle="Home address hidden" title="Manage" stat1Label="Orders" stat1Value="2" stat2Label="Dishes" stat2Value="6" stat3Label="Cooking days" stat3Value="3 / 7" stat4Label="Prep lead" stat4Value="45 min" />
       <HomeKitchenControls city="Mar Vista" prepTimeMinutes="45" deliveryRadiusMeters="3000" />
