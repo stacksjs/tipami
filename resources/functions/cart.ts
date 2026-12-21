@@ -23,9 +23,16 @@ import {
   toggledChoices,
   unansweredGroup,
 } from '../lib/cart/core'
-import type { BasketStore, CartSignals, CheckoutSheet, CheckoutStep, DoorPhoto, PinKind } from '../lib/cart/core'
+import type * as Cart from '../lib/cart/core'
 
-export type { BasketStore, CartSignals, CheckoutSheet, CheckoutStep, DoorPhoto, PinKind }
+// Aliases rather than an `export type { ... }` list: the auto-import
+// generator reads declarations, and these are part of what this module offers.
+export type CartSignals = Cart.CartSignals
+export type DoorPhoto = Cart.DoorPhoto
+export type BasketStore = Cart.BasketStore
+export type CheckoutStep = Cart.CheckoutStep
+export type CheckoutSheet = Cart.CheckoutSheet
+export type PinKind = Cart.PinKind
 
 /** Pure basket, modifier selection, and line-total helpers delegated to `@stacksjs/commerce/modifiers`. */
 export {
@@ -70,7 +77,7 @@ export {
  * `priceOrder` that placement runs, so the total somebody agrees to and the
  * total they are charged cannot drift apart. Nothing here adds up a bill.
  */
-export function cartHandlers(page: CartSignals) {
+export function cartHandlers(page: Cart.CartSignals) {
   // Filled once every part exists; the parts only reach it when called.
   const links = {} as CartLinks
   const core = createCartCore(page, links)
