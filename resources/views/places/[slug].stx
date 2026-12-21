@@ -236,7 +236,7 @@ defineClientPayload({ galleryPhotos })
       import type { reviewsFor } from '../../../app/Actions/Review/write'
       import type { CartLine, CheckoutAddress, CheckoutState, DishConfig, DoorPhoto, PinKind, PlacedReceipt } from '../../functions/cart'
       import type { PinMap } from '../../lib/pin-map'
-      import { optionCount, optionSummary, repeatableOptions } from '../../../app/Shared/commerce-extensions'
+      import { basketLineName, optionCount, optionSummary, repeatableOptions } from '../../../app/Shared/commerce-extensions'
       import { cartHandlers, newFlow } from '../../functions/cart'
       import type { GroupView } from '../../../app/Actions/Order/group'
       import { groupHandlers, newGroupFlow, othersInGroup } from '../../functions/group-order'

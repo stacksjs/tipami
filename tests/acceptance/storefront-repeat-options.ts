@@ -68,10 +68,64 @@ try {
   await click(cdp, add)
   const ids = await waitFor(() => cdp.evaluate<number[] | null>(`JSON.parse(localStorage.getItem('tipami.cart.${slug}'))?.lines[0]?.modifierIds`))
   assert.deepEqual(ids, [option.id, option.id])
+  await click(cdp, `button[aria-labelledby="dish-name-${item.id}"]`)
+  await click(cdp, more)
+  await click(cdp, add)
+  const stored = `JSON.parse(localStorage.getItem('tipami.cart.${slug}')).lines`
+  await waitFor(() => cdp.evaluate(`${stored}.length === 2`), 5000, { label: 'save both configurations of the same dish' })
   await click(cdp, '[data-testid="place-floating-view-cart"]')
   await waitFor(() => cdp.evaluate(`Array.from(document.querySelectorAll('.checkout-lines')).some(list =>
     list.getClientRects().length && list.innerText.includes('2× Olives'))`), 5000, { label: 'the basket shows the purchased quantity' })
-  console.log('A merchant enabled repeatable extras and a buyer priced and saved two portions at 320px.')
+  const actions = '.basket-items .qty-pill button'
+  const names = await cdp.evaluate<string[]>(`Array.from(document.querySelectorAll('${actions}'), button => button.getAttribute('aria-label'))`)
+  assert.deepEqual(names, [
+    `Remove ${dish} · 2× Olives`, `One more ${dish} · 2× Olives`,
+    `Remove ${dish} · Olives`, `One more ${dish} · Olives`,
+  ], 'Each quantity control names its exact configuration')
+  const change = async (label: string, quantities: number[]) => {
+    await click(cdp, `${actions}[aria-label="${label}"]`)
+    await waitFor(() => cdp.evaluate(`JSON.stringify(${stored}.map(line => line.quantity)) === '${JSON.stringify(quantities)}'`), 5000, { label })
+  }
+  await change(`One more ${dish} · 2× Olives`, [2, 1])
+  await change(`One fewer ${dish} · 2× Olives`, [1, 1])
+  await change(`Remove ${dish} · Olives`, [1])
+  assert.deepEqual(await cdp.evaluate(`${stored}[0].modifierIds`), [option.id, option.id])
+  await click(cdp, '[data-checkout-step=cart] button[aria-label="Group order"]')
+  await click(cdp, '#group-host-name')
+  await cdp.send('Input.insertText', { text: 'Alex' })
+  await click(cdp, '[data-group-sheet] form button[type=submit]')
+  const invitation = await waitFor(() => cdp.evaluate<string>("document.querySelector('#group-link')?.value"), 10_000)
+  assert.equal(new URL(invitation).origin, origin)
+  await click(cdp, { selector: '[data-group-sheet] button', text: 'Done' })
+  const guest = await launch(browser)
+  try {
+    const visitor = guest.cdp
+    await visitor.send('Page.navigate', { url: invitation })
+    await click(visitor, '#group-member-name')
+    await visitor.send('Input.insertText', { text: 'Sam' })
+    await click(visitor, '[data-group-sheet] form button[type=submit]')
+    await click(visitor, `button[aria-label="Add ${dish}"]`)
+    await click(visitor, more)
+    await click(visitor, more)
+    await click(visitor, { selector: 'button', text: 'Anything the kitchen should know?' })
+    await click(visitor, '#item-note')
+    await visitor.send('Input.insertText', { text: 'On the side' })
+    await click(visitor, add)
+    const remove = '[data-group-lines] .group-line-remove'
+    await waitFor(() => cdp.evaluate(`document.querySelector('${remove}')?.disabled === false`), 15_000, { label: 'Host receives the guest dish' })
+    assert.deepEqual(await cdp.evaluate(`(() => {
+      const button = document.querySelector('${remove}')
+      const rect = button.getBoundingClientRect()
+      return [button.getAttribute('aria-label'), button.closest('li').innerText.includes('2× Olives'), rect.width >= 44 && rect.height >= 44]
+    })()`), [`Remove from the group order: Sam · ${dish} · 2× Olives · On the side`, true, true])
+    await click(cdp, remove)
+    await waitFor(() => cdp.evaluate(`!document.querySelector('${remove}')`), 10_000, { label: 'Remove only Sam’s dish' })
+    assert.equal(await cdp.evaluate(`document.querySelectorAll('${actions}').length`), 2)
+  }
+  finally {
+    await guest.close()
+  }
+  console.log('A buyer priced, saved and independently edited two versions of one dish at 320px.')
 }
 finally {
   await buyer.close()

@@ -997,7 +997,7 @@ function menuAnchor(name: string): string {
                   type="button"
                   @click="setLineQuantity(line.index, line.quantity - 1)"
                   :disabled="checkout().placing"
-                  :aria-label="line.quantity === 1 ? removeNamed(line.name) : removeOneNamed(line.name)"
+                  :aria-label="line.quantity === 1 ? removeNamed(basketLineName(line)) : removeOneNamed(basketLineName(line))"
                 >
                   <i :if="line.quantity === 1" class="h-4 w-4 i-hugeicons-delete-02" aria-hidden="true"></i>
                   <i :if="line.quantity > 1" class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i>
@@ -1007,7 +1007,7 @@ function menuAnchor(name: string): string {
                   type="button"
                   @click="setLineQuantity(line.index, line.quantity + 1)"
                   :disabled="checkout().placing || !itemCanBeAdded(line.productId)"
-                  :aria-label="addOneNamed(line.name)"
+                  :aria-label="addOneNamed(basketLineName(line))"
                 >
                   <i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>
                 </button>

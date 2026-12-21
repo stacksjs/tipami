@@ -85,16 +85,16 @@ export function cartOffers(core: CartCore, links: CartLinks) {
    * into the translation rather than being glued onto an English verb.
    */
   function addNamed(name: string): string {
-    return say('cart.add_named', 'Add {name}').replace('{name}', name)
+    return say('cart.add_named', 'Add {name}').replace('{name}', () => name)
   }
   function addOneNamed(name: string): string {
-    return say('cart.add_one_named', 'One more {name}').replace('{name}', name)
+    return say('cart.add_one_named', 'One more {name}').replace('{name}', () => name)
   }
   function removeNamed(name: string): string {
-    return say('cart.remove_named', 'Remove {name}').replace('{name}', name)
+    return say('cart.remove_named', 'Remove {name}').replace('{name}', () => name)
   }
   function removeOneNamed(name: string): string {
-    return say('cart.remove_one_named', 'One fewer {name}').replace('{name}', name)
+    return say('cart.remove_one_named', 'One fewer {name}').replace('{name}', () => name)
   }
 
   function exclusiveDeals(): any[] {
@@ -111,9 +111,9 @@ export function cartOffers(core: CartCore, links: CartLinks) {
           ...item,
           dealNow: showcase.quantity > 1 ? say('order_flow.two_for_price', '2 for {price}').replace('{price}', now) : now,
           dealWas: showcase.wasCents > showcase.nowCents ? price(showcase.wasCents) : '',
-          openLabel: say('cart.open_named', 'Open {name}').replace('{name}', item.name),
-          addLabel: say('cart.add_named', 'Add {name}').replace('{name}', item.name),
-          addOneLabel: say('cart.add_one_named', 'One more {name}').replace('{name}', item.name),
+          openLabel: say('cart.open_named', 'Open {name}').replace('{name}', () => item.name),
+          addLabel: addNamed(item.name),
+          addOneLabel: addOneNamed(item.name),
         }
       })
   }

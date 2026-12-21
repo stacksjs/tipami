@@ -210,6 +210,9 @@ describe('native group orders', () => {
       expect(sentLines[0]).toEqual({ name: 'Ada', lines: [{ productId: 1, quantity: 1, modifierIds: [], notes: '' }] })
       expect(screen.texts()).toContain('Ben')
       await screen.waitFor(() => screen.byTestID('native-review-checkout')?.props.accessibilityLabel === 'View basket · 3', 'the basket counts everybody’s items')
+      const removeGuestLine = screen.byTestID('native-group-remove-7')!
+      expect(removeGuestLine.props.accessibilityLabel).toBe('Remove from the group order: Ben · Pizza Margherita')
+      expect(removeGuestLine.style).toMatchObject({ width: 44, height: 44 })
       expect(screen.byTestID('native-group-subtotal')?.children.join('')).toContain('27')
 
       await screen.waitFor(() => Boolean(pollGroup), 'the visible group basket schedules its next refresh')

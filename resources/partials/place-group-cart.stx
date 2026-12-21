@@ -26,11 +26,11 @@ import { t } from '../../app/Actions/Locale/translate'
       <li :for="line in member.lines" :key="line.id" x-cloak class="flex gap-3 items-center py-2.5 text-[14px]">
         <span class="flex-1 min-w-0">
           {{ groupLineLabel(line) }}
-          <span :if="line.labels.length > 0" class="block text-[12px] web-text-ink-soft">{{ line.labels.join(', ') }}</span>
+          <span :if="line.labels.length > 0" class="block text-[12px] web-text-ink-soft">{{ optionSummary(line) }}</span>
           <span :if="line.notes" class="block italic text-[12px] web-text-ink-soft">{{ line.notes }}</span>
         </span>
         <span class="tabular-nums">{{ groupPrice(line.lineCents) }}</span>
-        <button :if="groupHost()" type="button" @click="removeGroupLine(line.id)" :disabled="groupPending()" class="group-line-remove" :aria-label="'{{ t('group_order.remove_line') }} ' + line.name">
+        <button :if="groupHost()" type="button" @click="removeGroupLine(line.id)" :disabled="groupPending()" class="group-line-remove" :aria-label="'{{ t('group_order.remove_line') }} ' + basketLineName(line, member.name)">
           <i class="h-4 w-4 i-hugeicons-delete-02" aria-hidden="true"></i>
         </button>
       </li>

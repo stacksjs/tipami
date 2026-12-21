@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test'
-import { matchesPreset, optionSummary } from '../../app/Shared/commerce-extensions'
+import { basketLineName, matchesPreset, optionSummary } from '../../app/Shared/commerce-extensions'
 import { cartHandlers, newFlow } from '../../resources/functions/cart'
 import type { DoorPhoto } from '../../resources/lib/cart/core'
 
@@ -334,6 +334,15 @@ describe('choosing options', () => {
     expect(optionSummary({ labels: ['Hot', 'Hot', 'Hot'], modifierIds: [4, 5, 4] })).toBe('2× Hot, Hot')
     expect(optionSummary({ labels: ['Olives', 'Olives'], modifierIds: [5, 5] })).toBe('2× Olives')
     expect(optionSummary({ labels: ['Olives'] })).toBe('Olives')
+  })
+
+  test('quantity controls describe the configured dish and any kitchen instructions', () => {
+    const line = { name: 'Pizza', labels: ['Basil', 'Basil'], modifierIds: [7, 7], notes: 'No garlic' }
+    const { cart } = build()
+    expect(cart.addOneNamed(basketLineName({ ...line, notes: 'Box $$' }))).toBe('One more Pizza · 2× Basil · Box $$')
+    expect(basketLineName(line)).toBe('Pizza · 2× Basil · No garlic')
+    expect(basketLineName(line, 'Lou')).toBe('Lou · Pizza · 2× Basil · No garlic')
+    expect(basketLineName({ name: 'Pizza', labels: [], notes: '  ' })).toBe('Pizza')
   })
 
   test('popular combinations ignore tap order but account for every portion and group', () => {

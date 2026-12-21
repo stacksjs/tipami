@@ -2386,8 +2386,8 @@ html::view-transition-group(stx-content) {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   margin-inline-end: -.5rem;
   border-radius: 999px;
   color: var(--ink-soft);

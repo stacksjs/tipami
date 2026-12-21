@@ -76,6 +76,10 @@ export function optionSummary(line: { labels: string[], modifierIds?: number[] }
   return Array.from(entries.values(), ({ name, count }) => count > 1 ? `${count}× ${name}` : name).join(', ')
 }
 
+export function basketLineName(line: { name: string, labels: string[], modifierIds?: number[], notes?: string }, diner?: string): string {
+  return [diner, line.name, optionSummary(line), line.notes?.trim()].filter(Boolean).join(' · ')
+}
+
 /** A repeatable choice takes one slot per portion. The minimum applies when adding the dish. */
 export function toggledChoices(group: DishOptionGroup, chosen: number[], optionId: number, step?: 1 | -1): number[] | null {
   if (!repeatableOptions(group))
