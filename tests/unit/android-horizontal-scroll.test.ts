@@ -20,6 +20,14 @@ test('searching for a browser return link never swipes the reopened native recei
   expect(verticalScrollBounds([{ ...native, scrollable: 'false' }], 'native-place-scroll')).toEqual([0, 275, 1080, 2337])
 })
 
+test('a dish option scrolls inside the lower sheet while the taller tracking screen remains visible', () => {
+  const tracking = { class: 'android.widget.ScrollView', scrollable: 'true', bounds: '[0,275][1080,1212]' }
+  const sheet = { 'resource-id': 'native-dish-sheet', scrollable: 'false', bounds: '[0,1212][1080,1875]' }
+  const body = { class: 'android.widget.ScrollView', scrollable: 'true', bounds: sheet.bounds }
+  expect(verticalScrollBounds([tracking, sheet, body], 'native-dish-sheet')).toEqual([0, 1212, 1080, 1875])
+  expect(verticalScrollBounds([tracking], 'native-dish-sheet')).toBeUndefined()
+})
+
 test('a clipped Discover input is shorter than the field before scrolling', () => {
   const full = visibleHeight({ bounds: '[42,392][903,518]' })
   expect(full).toBe(126)
