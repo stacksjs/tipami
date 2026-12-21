@@ -24,7 +24,11 @@ export async function verifyMarketplaceListings(cdp: Cdp, origin: string) {
             }, { once: true }));
           const matched = q === 'Nook' && kitchen === 'missing';
           const name = matched ? (after ? 'Second Fixture Kitchen' : 'First Fixture Kitchen') : 'Initial Fixture Kitchen';
-          const data = [{ name, slug: 'fixture-kitchen', city: 'Fixture City', type: 'restaurant', kitchenAccess: matched ? 'missing' : null }];
+          const data = [{ name, slug: 'fixture-kitchen', city: 'Fixture City', type: 'restaurant', mergeEligible: true, kitchenAccess: matched ? 'missing' : null }];
+          if (!matched) {
+            data.push({ ...data[0], slug: 'other-kitchen', city: 'Other City', hidden: true, mergeEligible: false });
+            data.push({ ...data[0], slug: 'home-kitchen', name: 'Ada', type: 'home_kitchen', isPartner: true, mergeEligible: false });
+          }
           return Promise.resolve(Response.json({ data, nextCursor: matched && !after ? 'page-2' : null }));
         }
         if (url.pathname !== '/api/admin/listings/fixture-kitchen/details')
@@ -66,6 +70,16 @@ export async function verifyMarketplaceListings(cdp: Cdp, origin: string) {
     await click(cdp, { selector: '[data-dashboard-onboarding] button', text: 'Skip' })
   const row = (name: string) => cdp.evaluate(`document.querySelector('${listings}')?.textContent.includes(${JSON.stringify(name)})`)
   await waitFor(() => row('Initial Fixture Kitchen'), 20_000)
+  const actionNames = async () => {
+    type AccessibleNode = { role: { value: string }, name?: { value: string } }
+    const { nodes } = await cdp.send<{ nodes: AccessibleNode[] }>('Accessibility.getFullAXTree')
+    return nodes.filter(node => node.role.value === 'button').map(node => node.name?.value)
+  }
+  const initialActions = await actionNames()
+  for (const action of ['Edit listing', 'Merge duplicate', 'Take it down'])
+    assert.ok(initialActions.includes(action + ' · Initial Fixture Kitchen · Fixture City'), action + ' identifies the listing and city')
+  assert.ok(initialActions.includes('Put it back · Initial Fixture Kitchen · Other City'), 'Restore identifies the other location')
+  assert.ok(await row('Fixture City · Home kitchen'), 'Use the localized business type instead of the database value')
   const search = `${listings} input[type=search]`
   const submit = `${listings} button[type=submit]`
   await click(cdp, search)
@@ -83,8 +97,13 @@ export async function verifyMarketplaceListings(cdp: Cdp, origin: string) {
   await click(cdp, submit)
   await waitFor(() => cdp.evaluate('window.listingFixture.superseded === 1'), 10_000, { label: 'The superseded Listings request is canceled' })
   await waitFor(() => row('First Fixture Kitchen'), 15_000, { label: 'the first filtered kitchen appears' })
+  assert.ok((await actionNames()).includes('Edit listing · First Fixture Kitchen · Fixture City'), 'Search identifies the new listing')
   await click(cdp, { selector: `${listings} nav button`, text: 'Next page' })
   await waitFor(() => row('Second Fixture Kitchen'), 15_000, { label: 'the second filtered kitchen appears' })
+  const nextActions = await actionNames()
+  const editAction = 'Edit listing · Second Fixture Kitchen · Fixture City'
+  assert.ok(nextActions.includes(editAction), 'Paging updates the accessible name')
+  assert.ok(!nextActions.includes('Edit listing · First Fixture Kitchen · Fixture City'), 'Paging removes the previous name')
   assert.deepEqual(await cdp.evaluate('window.listingFixture.reads'), [
     { q: '', kitchen: null, after: null },
     { q: 'Slow', kitchen: null, after: null },
@@ -93,7 +112,7 @@ export async function verifyMarketplaceListings(cdp: Cdp, origin: string) {
   ], 'Pagination preserves the submitted search and kitchen filter')
   assert.ok(await cdp.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth'), 'Listings fit a 320px viewport')
 
-  const openEditor = () => click(cdp, { selector: `${listings} button`, text: 'Edit listing' })
+  const openEditor = () => click(cdp, { selector: `${listings} button`, text: editAction })
   await openEditor()
   await waitFor(() => cdp.evaluate('window.listingFixture.details === 1 && Boolean(document.querySelector("dialog[open]"))'), 10_000)
   assert.ok(await cdp.evaluate(`Array.from(document.querySelectorAll('dialog[open] button')).some(button =>
@@ -146,6 +165,12 @@ export async function verifyMarketplaceListings(cdp: Cdp, origin: string) {
     { revision: 'fixture-revision', details: { name: 'Draft Fixture Kitchen', description: 'Draft seasonal description', cuisine: 'Seasonal', phone: '', website: '' } },
     { revision: 'latest-revision', details: { name: 'Saved Fixture Kitchen', description: 'Draft seasonal description', cuisine: 'Seasonal', phone: '+1 213 555 0103', website: '' } },
   ])
+  for (const [locale, kitchen, edit] of [['de', 'Hausküche', 'Eintrag bearbeiten'], ['nl', 'Thuiskeuken', 'Vermelding bewerken']]) {
+    await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=listings&locale=${locale}` })
+    await waitFor(() => row('Fixture City · ' + kitchen), 15_000, { label: locale + ' business type' })
+    assert.ok((await actionNames()).includes(edit + ' · Initial Fixture Kitchen · Fixture City'), locale + ' action identifies the location')
+    assert.ok(await cdp.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth'), locale + ' listings fit at 320px')
+  }
   console.log('Marketplace Listings recovers search, editor reads, and concurrent edits at 320px.')
 }
 

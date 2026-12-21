@@ -177,6 +177,15 @@ export const operationLabels = {
   },
   entriesShown: t('earnings.entries_shown', { count: '{count}' }),
   listingPage: t('marketplace.listing_page', { page: '{page}' }),
+  listingTypes: {
+    restaurant: t('type.restaurant'),
+    cafe: t('type.cafe'),
+    farm: t('type.farm'),
+    bakery: t('type.bakery'),
+    bar: t('type.bar'),
+    grocery: t('type.grocery'),
+    home_kitchen: t('type.home_kitchen'),
+  },
   listingConflictFields: {
     name: t('listing_editor.name'),
     description: t('listing_editor.description_label'),
@@ -371,7 +380,7 @@ defineClientPayload({ operationLabels, showListingConnect })
       <div :for="listing in listings()" :key="listing.slug" x-cloak class="flex flex-wrap gap-3 items-center justify-between py-3">
         <div class="min-w-0">
           <p class="font-medium text-gray-900 dark:text-white">{{ listing.name }}</p>
-          <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ listing.city }} · {{ listing.type }}</p>
+          <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ listingSummary(listing) }}</p>
           <p :if="listing.kitchenAccess === 'missing'" class="mt-1 font-medium text-amber-900 text-sm dark:text-amber-200">{{ t('marketplace.missing_kitchen_access') }}</p>
         </div>
         <div class="flex flex-wrap gap-2 items-center text-sm">
@@ -379,10 +388,10 @@ defineClientPayload({ operationLabels, showListingConnect })
           <span :if="listing.merged" class="text-gray-700 dark:text-gray-300">{{ t('listing_merge.merged') }}</span>
           <span :if="listing.isPartner" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.partner') }}</span>
           <span :if="listing.isClaimed && !listing.isPartner" class="text-gray-700 dark:text-gray-300">{{ t('marketplace.claimed') }}</span>
-          <Button :if="!listing.merged && listing.type !== 'home_kitchen'" variant="secondary" :disabled="working()" @click="editListing(listing)">{{ t('listing_editor.edit') }}</Button>
-          <Button :if="listing.mergeEligible" variant="secondary" :disabled="working()" @click="openMerge(listing)">{{ t('listing_merge.open') }}</Button>
-          <Button :if="listing.hidden && !listing.merged" variant="secondary" @click="ask('restore', listing)">{{ t('admin.put_back') }}</Button>
-          <Button :if="!listing.hidden && !listing.isPartner" variant="secondary" @click="ask('hide', listing)">{{ t('admin.take_down') }}</Button>
+          <Button :if="!listing.merged && listing.type !== 'home_kitchen'" variant="secondary" :disabled="working()" @click="editListing(listing)">{{ t('listing_editor.edit') }}<span class="sr-only"> · {{ listingIdentity(listing) }}</span></Button>
+          <Button :if="listing.mergeEligible" variant="secondary" :disabled="working()" @click="openMerge(listing)">{{ t('listing_merge.open') }}<span class="sr-only"> · {{ listingIdentity(listing) }}</span></Button>
+          <Button :if="listing.hidden && !listing.merged" variant="secondary" @click="ask('restore', listing)">{{ t('admin.put_back') }}<span class="sr-only"> · {{ listingIdentity(listing) }}</span></Button>
+          <Button :if="!listing.hidden && !listing.isPartner" variant="secondary" @click="ask('hide', listing)">{{ t('admin.take_down') }}<span class="sr-only"> · {{ listingIdentity(listing) }}</span></Button>
         </div>
       </div>
     </div>
@@ -2082,6 +2091,16 @@ function askSupport(issue: SupportIssue, decision: 'approve_refund' | 'approve_c
     description: `${orderLabel(issue)}. ${action.description}`,
     danger: decision === 'reject',
   })
+}
+
+function listingSummary(listing: CurationRow): string {
+  const types: Record<string, string> = labels.listingTypes
+  const type = types[listing.type] ?? listing.type.replaceAll('_', ' ')
+  return [listing.city, type].filter(Boolean).join(' · ')
+}
+
+function listingIdentity(listing: CurationRow): string {
+  return [listing.name, listing.city].filter(Boolean).join(' · ')
 }
 
 function editListing(listing: CurationRow) {
