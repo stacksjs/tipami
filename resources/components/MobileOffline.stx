@@ -1,4 +1,30 @@
 @nolayout
+<script server>
+/*
+ * The page a phone shows when Tipami cannot be reached, rendered once at build
+ * time by scripts/build-mobile-assets.ts with these values rather than by a
+ * request: the names below are its whole context.
+ */
+interface OfflinePage {
+  code: string
+  heading: string
+  detail: string
+  retryLabel: string
+  languageLabel: string
+}
+
+interface InheritedContext {
+  title: string
+  brand: string
+  /** The Tipami mark as inline SVG. */
+  mark: string
+  defaultLocale: string
+  languages: Array<{ code: string, label: string }>
+  pages: OfflinePage[]
+  stylesheet: string
+  retryHref: string
+}
+</script>
 <!doctype html>
 <html lang="{{ defaultLocale }}">
   <head>
