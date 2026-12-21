@@ -1,0 +1,40 @@
+<script server>
+/**
+ * The screens an account runs (a kitchen, a farm, a courier console), one
+ * link each. Client prop `surfaces`: { href, label, where, icon } per link,
+ * already worded by the page. The page shows this only when there is one.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+interface SurfaceLink {
+  href: string
+  label: string
+  where: string
+  icon: string
+}
+
+const surfaces = useReactiveProp<SurfaceLink[]>('surfaces', [])
+</script>
+
+<section class="mt-12">
+  <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('account.operator_head') }}</h2>
+  <p class="mt-2 text-[14px] web-text-ink-soft">{{ t('account.operator_body') }}</p>
+
+  <div class="grid gap-2 grid-cols-1 sm:grid-cols-2 mt-5">
+    <a
+      :for="surface in surfaces()" :key="surface.href" x-cloak
+      :href="surface.href"
+      class="flex gap-3 items-center p-4 rounded-[1.25rem] duration-500 transition-transform web-bg-paper-raised web-bordered-panel web-shadow-rest hover:-translate-y-0.5"
+    >
+      <span class="flex items-center justify-center shrink-0 h-9 w-9 rounded-[0.7rem] web-bg-accent-soft web-text-accent">
+        <i class="h-4 w-4" :class="surface.icon" aria-hidden="true"></i>
+      </span>
+      <span class="min-w-0">
+        <span class="block font-medium text-[14px] truncate">{{ surface.label }}</span>
+        <span :if="surface.where" class="block text-[12px] truncate web-text-ink-soft">{{ surface.where }}</span>
+      </span>
+    </a>
+  </div>
+</section>

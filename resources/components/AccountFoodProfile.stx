@@ -1,0 +1,98 @@
+<script server>
+/**
+ * The account's food profile: dietary tags, allergens to avoid and favourite
+ * cuisines, each a row of chips that saves on tap.
+ *
+ * Presentational. The page owns the state, because the onboarding card
+ * edits the same tags. Client props: `dietaryTags`, `allergens`, `cuisines`
+ * (the chosen values), `status` ('loading' | 'ready' | 'unavailable'),
+ * `busy`, `saved`, `saveFailed`. Emits `dietary`, `allergen` and `cuisine`
+ * with the tapped value, and `retry`.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+import { say } from '../functions/i18n'
+import { foodPreferences } from '../../app/Shared/food-preferences'
+
+const dietaryTags = useReactiveProp<string[]>('dietaryTags', [])
+const allergens = useReactiveProp<string[]>('allergens', [])
+const cuisines = useReactiveProp<string[]>('cuisines', [])
+const status = useReactiveProp<'loading' | 'ready' | 'unavailable'>('status', 'loading')
+const busy = useReactiveProp('busy', false)
+const saved = useReactiveProp('saved', false)
+const saveFailed = useReactiveProp('saveFailed', false)
+const emit = defineEmits(['dietary', 'allergen', 'cuisine', 'retry'])
+
+const DIETARY_OPTIONS = foodPreferences.dietaryTags
+const ALLERGEN_OPTIONS = foodPreferences.allergens
+const CUISINE_OPTIONS = foodPreferences.favoriteCuisines
+</script>
+
+<section aria-labelledby="dietary-profile-heading" class="mt-10 p-5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
+  <div class="flex flex-wrap gap-2 items-center justify-between">
+    <h2 id="dietary-profile-heading" class="font-semibold text-[17px]">{{ t('social.dietary_title') }}</h2>
+    <span :if="busy()" x-cloak role="status" class="font-semibold text-[12.5px]">{{ t('common.saving') }}</span>
+    <span :if="saved()" x-cloak role="status" class="font-semibold text-[12.5px] web-text-mint-ink">{{ t('common.saved') }}</span>
+  </div>
+  <p class="mt-1 text-[13.5px] web-text-ink-soft">{{ t('social.dietary_hint') }}</p>
+  <p :if="status() === 'loading'" role="status" class="mt-2 text-sm">{{ t('common.loading') }}</p>
+  <div :if="status() === 'unavailable'" class="mt-2">
+    <p role="alert" class="text-sm">{{ t('social.dietary_load_failed') }}</p>
+    <button type="button" class="mt-2 storefront-secondary" @click="emit('retry')">{{ t('common.retry') }}</button>
+  </div>
+  <p :if="saveFailed()" role="alert" class="mt-2 text-sm">{{ t('social.dietary_save_failed') }}</p>
+
+  <div class="mt-4">
+    <p class="mb-2 font-semibold text-[12px] tracking-[0.12em] uppercase web-text-ink-soft">{{ t('social.dietary_tags_label') }}</p>
+    <div class="flex flex-wrap gap-2">
+      <button
+        :for="tag in DIETARY_OPTIONS"
+        :key="tag.value"
+        type="button"
+        class="dietary-chip"
+        :aria-pressed="dietaryTags().includes(tag.value) ? 'true' : 'false'"
+        :disabled="status() !== 'ready' || busy()"
+        @click="emit('dietary', tag.value)"
+      >
+        <span>{{ say('food_choices.dietaryTags.' + tag.value) }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="mt-4">
+    <p class="mb-2 font-semibold text-[12px] tracking-[0.12em] uppercase web-text-ink-soft">{{ t('social.allergens_label') }}</p>
+    <div class="flex flex-wrap gap-2">
+      <button
+        :for="item in ALLERGEN_OPTIONS"
+        :key="item.value"
+        type="button"
+        class="dietary-chip"
+        :aria-pressed="allergens().includes(item.value) ? 'true' : 'false'"
+        :disabled="status() !== 'ready' || busy()"
+        @click="emit('allergen', item.value)"
+      >
+        <span>{{ say('food_choices.allergens.' + item.value) }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="mt-5 pt-4 border-t web-border-line">
+    <p class="font-semibold text-[12px] tracking-[0.12em] uppercase web-text-ink-soft">{{ t('tipami_features.prefs_cuisines_title') }}</p>
+    <p class="mb-2.5 mt-1 text-[13px] web-text-ink-soft">{{ t('tipami_features.prefs_cuisines_hint') }}</p>
+    <div class="flex flex-wrap gap-2">
+      <button
+        :for="cuisine in CUISINE_OPTIONS"
+        :key="cuisine.value"
+        type="button"
+        class="dietary-chip"
+        :aria-pressed="cuisines().includes(cuisine.value) ? 'true' : 'false'"
+        :disabled="status() !== 'ready' || busy()"
+        @click="emit('cuisine', cuisine.value)"
+      >
+        <span>{{ say('food_choices.favoriteCuisines.' + cuisine.value) }}</span>
+      </button>
+    </div>
+  </div>
+</section>

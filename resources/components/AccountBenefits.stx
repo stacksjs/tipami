@@ -1,0 +1,53 @@
+<script server>
+/**
+ * What an account is for, beside the sign-in form: the benefits, and a line
+ * on what this browser would carry over. Client props: `invited` (a courier
+ * invitation is waiting, so the intro says sign in to accept it) and
+ * `carries` (the page's worded list of what is saved here).
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+const invited = useReactiveProp('invited', false)
+const carries = useReactiveProp('carries', '')
+</script>
+
+<aside class="account-aside-card">
+  <div class="flex gap-3 items-center">
+    <img src="/images/logos/tipami.svg" alt="" width="44" height="44" class="storefront-mark">
+    <div>
+      <p class="font-semibold text-[18px] tracking-[-0.04em]">Tipami</p>
+      <p class="text-[12px] web-text-ink-soft">{{ t('account.benefits_heading') }}</p>
+    </div>
+  </div>
+
+  <h2 class="mt-6 font-semibold leading-[1.12] text-[clamp(1.4rem,2.6vw,1.85rem)] tracking-[-0.03em]">
+    {{ t('account.home_join_title') }}
+  </h2>
+
+  <p :if="invited" class="mt-3 leading-relaxed text-[14px] web-text-ink-soft">{{ t('courier_invitation.sign_in') }}</p>
+  <p :if="!invited" class="mt-3 leading-relaxed text-[14px] web-text-ink-soft">
+    {{ t('account.intro_head') }}{{ carries() }}.
+    {{ t('account.intro_tail') }}
+  </p>
+
+  <ul class="account-benefit-list">
+    <li class="account-benefit-item">
+      <span class="account-benefit-icon"><i class="h-4 w-4 i-hugeicons-bookmark-02" aria-hidden="true"></i></span>
+      <span>{{ t('account.benefit_sync') }}</span>
+    </li>
+    <li class="account-benefit-item">
+      <span class="account-benefit-icon"><i class="h-4 w-4 i-hugeicons-delivery-truck-01" aria-hidden="true"></i></span>
+      <span>{{ t('account.benefit_orders') }}</span>
+    </li>
+    <li class="account-benefit-item">
+      <span class="account-benefit-icon"><i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i></span>
+      <span>{{ t('account.benefit_tables') }}</span>
+    </li>
+    <li class="account-benefit-item">
+      <span class="account-benefit-icon"><i class="h-4 w-4 i-hugeicons-store-01" aria-hidden="true"></i></span>
+      <span>{{ t('account.benefit_operators') }}</span>
+    </li>
+  </ul>
+</aside>
