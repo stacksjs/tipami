@@ -416,13 +416,25 @@ const structuredDataJson = JSON.stringify({
     <script client>
       import { confirmShareAddress } from '../functions/csa-address'
       import { say } from '../functions/i18n'
+      import type { MembershipRow } from '../../app/Actions/Csa/membership'
       import { apiGet, money, send } from '../functions/session'
 
-      function boxCount(boxes) {
-        return say('shares.boxes_so_far', '{count} boxes so far').replace('{count}', boxes)
+      /* The address form under one share: what has been typed, and how confirming it went. */
+      interface AddressDraft {
+        id: number
+        line: string
+        city: string
+        postalCode: string
+        busy: boolean
+        error: string
+        unavailable: boolean
       }
 
-      const shares = state([])
+      function boxCount(boxes: number) {
+        return say('shares.boxes_so_far', '{count} boxes so far').replace('{count}', String(boxes))
+      }
+
+      const shares = state<MembershipRow[]>([])
       const queryParams = useSearchParams()
       const checkoutId = queryParams.get('checkout') || ''
       const checkoutStatus = state('pending')
@@ -432,13 +444,13 @@ const structuredDataJson = JSON.stringify({
       const erroredOn = state(0)
       const until = state('')
       const cityFilter = state('')
-      const address = state({ id: 0, line: '', city: '', postalCode: '', busy: false, error: '', unavailable: false })
+      const address = state<AddressDraft>({ id: 0, line: '', city: '', postalCode: '', busy: false, error: '', unavailable: false })
       const savedAddress = state(0)
 
       const live = derived(() => shares().filter(share => share.status !== 'cancelled' || share.paidBoxPending))
       const past = derived(() => shares().filter(share => share.status === 'cancelled' && !share.paidBoxPending))
 
-      function cadence(value) {
+      function cadence(value: string) {
         return say('shares.cadence_' + value, '')
       }
 
@@ -480,7 +492,7 @@ const structuredDataJson = JSON.stringify({
         }
       }
 
-      async function act(id, action) {
+      async function act(id: number, action: 'pause' | 'resume' | 'cancel') {
         const response = await send(`/api/csa/${id}/${action}`, { until: until() })
 
         if (!response.ok) {
@@ -493,24 +505,24 @@ const structuredDataJson = JSON.stringify({
         load()
       }
 
-      function openAddress(id) {
+      function openAddress(id: number) {
         address.set({ id: address().id === id ? 0 : id, line: '', city: '', postalCode: '', busy: false, error: '', unavailable: false })
         savedAddress.set(0)
       }
 
       /* A change to the address clears the last complaint about it; a complaint is the change itself. */
-      function setAddress(field, value) {
+      function setAddress<K extends keyof AddressDraft>(field: K, value: AddressDraft[K]) {
         address.set({ ...address(), error: '', unavailable: false, [field]: value })
       }
 
-      async function saveAddress(share) {
+      async function saveAddress(share: MembershipRow) {
         const { id, line, city, postalCode, busy } = address()
         if (busy || id !== share.id)
           return
         address.set({ ...address(), busy: true, error: '', unavailable: false })
         try {
           const confirmation = await confirmShareAddress(share.farmSlug, { line, city, postalCode })
-          if (!confirmation.token) {
+          if (confirmation.token === undefined) {
             setAddress('error', confirmation.error)
             return
           }
