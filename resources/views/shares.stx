@@ -498,8 +498,9 @@ const structuredDataJson = JSON.stringify({
         savedAddress.set(0)
       }
 
+      /* A change to the address clears the last complaint about it; a complaint is the change itself. */
       function setAddress(field, value) {
-        address.set({ ...address(), [field]: value, error: '', unavailable: false })
+        address.set({ ...address(), error: '', unavailable: false, [field]: value })
       }
 
       async function saveAddress(share) {
