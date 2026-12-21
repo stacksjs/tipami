@@ -20,21 +20,21 @@ import { t } from '../../app/Actions/Locale/translate'
     <div class="courier-card">
       <div class="courier-card-face" aria-hidden="true">
         <span class="courier-card-initials">{{ initials() }}</span>
-        <span :if="courier().likedPercent !== null" class="tabular-nums courier-card-liked">{{ courier().likedPercent }}% <i class="h-3.5 w-3.5 i-hugeicons-thumbs-up" aria-hidden="true"></i></span>
+        <span :if="typeof courier()?.likedPercent === 'number'" class="tabular-nums courier-card-liked">{{ courier()?.likedPercent }}% <i class="h-3.5 w-3.5 i-hugeicons-thumbs-up" aria-hidden="true"></i></span>
       </div>
 
       <div class="min-w-0">
         <p id="courier-card-name" class="font-semibold leading-snug text-[17px]">
-          <span class="web-text-accent">{{ courier().name }}</span><span :if="courier().plate"> · <span class="tabular-nums">{{ courier().plate }}</span></span>
+          <span class="web-text-accent">{{ courier()?.name }}</span><span :if="courier()?.plate"> · <span class="tabular-nums">{{ courier()?.plate }}</span></span>
         </p>
-        <p :if="courier().vehicle" class="leading-snug text-[16px]">{{ courier().vehicle }}</p>
-        <p :if="courier().likedPercent !== null" class="sr-only">{{ likedLine() }}</p>
-        <p :if="courier().topRated" class="courier-card-badge"><i class="h-3.5 w-3.5 i-hugeicons-award-01" aria-hidden="true"></i>{{ t('courier_card.top_rated') }}</p>
+        <p :if="courier()?.vehicle" class="leading-snug text-[16px]">{{ courier()?.vehicle }}</p>
+        <p :if="typeof courier()?.likedPercent === 'number'" class="sr-only">{{ likedLine() }}</p>
+        <p :if="courier()?.topRated" class="courier-card-badge"><i class="h-3.5 w-3.5 i-hugeicons-award-01" aria-hidden="true"></i>{{ t('courier_card.top_rated') }}</p>
       </div>
     </div>
 
     <div :if="mine()" class="courier-card-actions">
-      <a :if="courier().phone" :href="telLink()" class="courier-card-call" aria-label="{{ t('courier_card.call') }}">
+      <a :if="courier()?.phone" :href="telLink()" class="courier-card-call" aria-label="{{ t('courier_card.call') }}">
         <i class="h-5 w-5 i-hugeicons-call" aria-hidden="true"></i>
       </a>
       <button :if="canWrite()" type="button" @click="openThread()" class="courier-card-message">
@@ -86,30 +86,44 @@ import { t } from '../../app/Actions/Locale/translate'
 </template>
 
 <script client>
+import type { trackOrder } from '../../app/Actions/Order/api'
+import type { OrderMessage, OrderThread } from '../../app/Actions/Order/messages'
 import { say } from '../functions/i18n'
 import { clockLabel } from '../../app/Shared/order-time'
 import { apiGet, send } from '../functions/session'
 
 const code = useReactiveProp('code', '')
-const order = useReactiveProp('order', null)
+type TrackingSnapshot = Awaited<ReturnType<typeof trackOrder>>
+
+const order = useReactiveProp<TrackingSnapshot>('order', null)
 const emit = defineEmits(['changed'])
 
 const CLOSED = ['DELIVERED', 'CANCELLED', 'REFUNDED']
 
 const courier = derived(() => order()?.handoff?.courier ?? null)
-const visible = derived(() => Boolean(courier()) && !CLOSED.includes(order()?.status))
+const visible = derived(() => Boolean(courier()) && !CLOSED.includes(order()?.status ?? ''))
 const mine = derived(() => Boolean(order()?.handoff?.mine))
 const canWrite = derived(() => Boolean(order()?.handoff?.messaging))
 const unread = derived(() => Number(order()?.handoff?.unread ?? 0))
 
-const thread = state({ open: false, loading: false, messages: [], canSend: false, draft: '', sending: false, error: '' })
+interface ThreadView {
+  open: boolean
+  loading: boolean
+  messages: OrderMessage[]
+  canSend: boolean
+  draft: string
+  sending: boolean
+  error: string
+}
+
+const thread = state<ThreadView>({ open: false, loading: false, messages: [], canSend: false, draft: '', sending: false, error: '' })
 
 /* Handed to the sheet as a signal of its own: a prop given an expression is
    read once, at hydration, and the sheet would never open. */
 const threadOpen = derived(() => thread().open)
-const threadList = useRef('threadList')
+const threadList = useRef<HTMLElement>('threadList')
 
-function patchThread(fields) {
+function patchThread(fields: Partial<ThreadView>) {
   thread.set({ ...thread(), ...fields })
 }
 
@@ -122,11 +136,11 @@ function firstName() {
 }
 
 function likedLine() {
-  return say('courier_card.liked', '{percent}% of buyers gave a thumbs up').replace('{percent}', courier()?.likedPercent ?? 0)
+  return say('courier_card.liked', '{percent}% of buyers gave a thumbs up').replace('{percent}', String(courier()?.likedPercent ?? 0))
 }
 
 function unreadLine() {
-  return say('order_messages.unread', '{count} new').replace('{count}', unread())
+  return say('order_messages.unread', '{count} new').replace('{count}', String(unread()))
 }
 
 function threadTitle() {
@@ -142,7 +156,7 @@ function tipLink() {
   return `/track?code=${encodeURIComponent(code())}&tip=1`
 }
 
-function clock(instant) {
+function clock(instant: string) {
   return clockLabel(instant, order()?.timeZone)
 }
 
@@ -158,7 +172,7 @@ function path() {
   return `/api/orders/track/${encodeURIComponent(code())}/messages`
 }
 
-function showThread(data) {
+function showThread(data: OrderThread) {
   patchThread({ messages: data.messages, canSend: data.open, loading: false })
   // The newest line is the one that matters, and it is at the bottom.
   void nextTick(() => {
@@ -202,11 +216,11 @@ function closeThread() {
   patchThread({ open: false, error: '' })
 }
 
-function setDraft(value) {
+function setDraft(value: string) {
   patchThread({ draft: value, error: '' })
 }
 
-async function sendLine(body) {
+async function sendLine(body: string) {
   const text = String(body).trim()
   if (!text || thread().sending)
     return
@@ -222,7 +236,7 @@ async function sendLine(body) {
     showThread(payload.data)
   }
   catch (error) {
-    patchThread({ sending: false, error: error.message || say('order_messages.send_failed', 'That did not send. Try again.') })
+    patchThread({ sending: false, error: (error instanceof Error && error.message) || say('order_messages.send_failed', 'That did not send. Try again.') })
   }
 }
 
@@ -259,7 +273,7 @@ const arrival = new URLSearchParams(useRoute().query)
 let wantsCall = arrival.get('call') === '1'
 let wantsThread = arrival.get('message') === '1'
 
-function forgetIntent(name) {
+function forgetIntent(name: string) {
   useSearchParams().delete(name, { replace: true })
 }
 
