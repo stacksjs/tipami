@@ -108,6 +108,6 @@ export function photoSource(url: string): Promise<string> {
 }
 
 /** Every photograph in a list, resolved to something showable, in order. */
-export async function photoSources(photos: PhotoRef[]): Promise<Array<PhotoRef & { src: string }>> {
+export async function photoSources<T extends PhotoRef>(photos: T[]): Promise<Array<T & { src: string }>> {
   return (await Promise.all(photos.map(async photo => ({ ...photo, src: await photoSource(photo.url) })))).filter(photo => photo.src)
 }
