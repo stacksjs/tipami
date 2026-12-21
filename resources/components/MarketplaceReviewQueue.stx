@@ -1,0 +1,77 @@
+<script server>
+/**
+ * The reviews tab of the marketplace console: reviews readers flagged,
+ * to dismiss or hide, and reviews held because no order backs them, to
+ * publish or reject.
+ *
+ * Client props: `flags`, `held`, `working` (a decision is being sent),
+ * `reasons` (the worded flag reasons), `locale`. Emits `flag` with
+ * { flag, decision: 'dismiss' | 'hide_review' } and `held` with
+ * { review, decision: 'publish' | 'reject' }; the page asks to confirm.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+import type { HeldReviewRecord, ReviewFlagRecord } from '../../app/Actions/Review/moderation'
+
+const flags = useReactiveProp<ReviewFlagRecord[]>('flags', [])
+const held = useReactiveProp<HeldReviewRecord[]>('held', [])
+const working = useReactiveProp('working', false)
+const reasons = useReactiveProp<Partial<Record<ReviewFlagRecord['reason'], string>>>('reasons', {})
+const locale = useReactiveProp('locale', 'en')
+const emit = defineEmits(['flag', 'held'])
+
+const issueDate = derived(() => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }))
+
+function issueTime(value: string | null | undefined) {
+  const date = new Date(value ?? '')
+  return Number.isNaN(date.getTime()) ? '' : issueDate().format(date)
+}
+</script>
+
+<section class="mt-7" aria-labelledby="marketplace-review-flags">
+  <h2 id="marketplace-review-flags" class="font-semibold text-gray-900 text-lg dark:text-white">{{ t('review_flag.queue') }}</h2>
+  <p :if="!flags().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('review_flag.empty') }}</p>
+  <ul :if="flags().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700">
+    <li :for="flag in flags()" :key="flag.id" x-cloak class="py-4">
+      <div class="flex flex-wrap gap-3 items-start justify-between">
+        <div class="min-w-0 break-words">
+          <h3 class="font-semibold text-gray-900 dark:text-white">{{ flag.businessName }}</h3>
+          <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ reasons()[flag.reason] ?? flag.reason }}<time :if="flag.createdAt" :datetime="flag.createdAt"> · {{ issueTime(flag.createdAt) }}</time></p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" :disabled="working()" @click="emit('flag', { flag, decision: 'dismiss' })">{{ t('review_flag.dismiss') }}</Button>
+          <Button type="button" variant="secondary" :disabled="working()" @click="emit('flag', { flag, decision: 'hide_review' })">{{ t('review_flag.hide') }}</Button>
+        </div>
+      </div>
+      <blockquote :if="flag.reviewTitle || flag.reviewBody" class="mt-3 pl-3 break-words text-sm border-gray-300 border-l-2 dark:border-gray-700">
+        <p :if="flag.reviewTitle" class="font-medium text-gray-900 dark:text-gray-100">{{ flag.reviewTitle }}</p>
+        <p :if="flag.reviewBody" class="text-gray-700 dark:text-gray-300">{{ flag.reviewBody }}</p>
+      </blockquote>
+      <p :if="flag.details" class="mt-3 break-words text-gray-700 text-sm dark:text-gray-300">{{ flag.details }}</p>
+    </li>
+  </ul>
+
+  <h2 id="marketplace-review-holds" class="mt-10 font-semibold text-gray-900 text-lg dark:text-white">{{ t('review_hold.queue') }}</h2>
+  <p :if="!held().length" class="mt-3 text-gray-600 text-sm dark:text-gray-400">{{ t('review_hold.empty') }}</p>
+  <ul :if="held().length" class="mt-3 border-gray-200 border-y divide-gray-200 divide-y dark:border-gray-700 dark:divide-gray-700" aria-labelledby="marketplace-review-holds">
+    <li :for="entry in held()" :key="entry.id" x-cloak class="py-4">
+      <div class="flex flex-wrap gap-3 items-start justify-between">
+        <div class="min-w-0 break-words">
+          <h3 class="font-semibold text-gray-900 dark:text-white">{{ entry.businessName }}</h3>
+          <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ entry.authorName }} · {{ entry.rating }}/5<time :if="entry.heldAt" :datetime="entry.heldAt"> · {{ issueTime(entry.heldAt) }}</time></p>
+          <p class="mt-1 text-gray-600 text-sm dark:text-gray-400">{{ t('review_hold.no_order') }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" :disabled="working()" @click="emit('held', { review: entry, decision: 'reject' })">{{ t('review_hold.reject') }}</Button>
+          <Button type="button" variant="secondary" :disabled="working()" @click="emit('held', { review: entry, decision: 'publish' })">{{ t('review_hold.publish') }}</Button>
+        </div>
+      </div>
+      <blockquote :if="entry.title || entry.body" class="mt-3 pl-3 break-words text-sm border-gray-300 border-l-2 dark:border-gray-700">
+        <p :if="entry.title" class="font-medium text-gray-900 dark:text-gray-100">{{ entry.title }}</p>
+        <p :if="entry.body" class="text-gray-700 dark:text-gray-300">{{ entry.body }}</p>
+      </blockquote>
+    </li>
+  </ul>
+</section>
