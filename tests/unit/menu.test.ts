@@ -217,6 +217,25 @@ describe('modifier groups', () => {
   })
 })
 
+describe('dietary tags', () => {
+  test('come with each dish, so a buyer\'s diet can be matched against what the merchant tagged', async () => {
+    const businessId = seedBusiness()
+    const category = seedCategory('Mains', 1)
+
+    database.seed('products', [
+      factory.product({ name: 'Lentil curry', business_id: businessId, category_id: category, dietary_tags: '["vegan","gluten-free"]' }),
+      factory.product({ name: 'Untagged', business_id: businessId, category_id: category }),
+      factory.product({ name: 'Broken', business_id: businessId, category_id: category, dietary_tags: 'vegan' }),
+    ])
+
+    const items = (await menuFor('a-kitchen'))!.sections[0]!.items
+
+    expect(items.find(item => item.name === 'Lentil curry')!.dietaryTags).toEqual(['vegan', 'gluten-free'])
+    expect(items.find(item => item.name === 'Untagged')!.dietaryTags).toEqual([])
+    expect(items.find(item => item.name === 'Broken')!.dietaryTags).toEqual([])
+  })
+})
+
 describe('allergens', () => {
   test('are parsed out of the column', async () => {
     const businessId = seedBusiness()

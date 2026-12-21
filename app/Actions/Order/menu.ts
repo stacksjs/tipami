@@ -56,6 +56,8 @@ export interface MenuItem {
   /** Among the dishes this place sells most. Counted from its own orders, never set by hand. */
   popular: boolean
   allergens: string[]
+  /** What the dish is (vegan, gluten-free, halal...), as the merchant tagged it. A buyer's diet is matched against these. */
+  dietaryTags: string[]
   /** A glyph for the dish, so a menu of twenty rows can be scanned. */
   iconClass: string
   /**
@@ -403,7 +405,8 @@ function menuItem(row: Record<string, unknown>, context: MenuItemContext): MenuI
     availableAtMenuTime: context.availability.available(productId, Number(row.category_id)),
     timed: context.availability.timed(productId, Number(row.category_id)),
     popular,
-    allergens: parseAllergens(row.allergens),
+    allergens: parseStringList(row.allergens),
+    dietaryTags: parseStringList(row.dietary_tags),
     iconClass: `i-hugeicons-${dishIcon(row.name, row.description, context.businessIcon)}`,
     ...dishPhoto(String(row.name), context.businessCuisine),
     groups: itemGroups,
@@ -417,13 +420,13 @@ function menuItem(row: Record<string, unknown>, context: MenuItemContext): MenuI
 }
 
 /**
- * Allergens are stored as a JSON string.
+ * Allergens and dietary tags are stored as JSON strings.
  *
  * Parsed defensively: the column is a plain string, and a row written by hand
  * or by an older seed can hold anything. An allergen list that throws would
  * take down the whole menu, which is a worse outcome than showing none.
  */
-function parseAllergens(value: unknown): string[] {
+function parseStringList(value: unknown): string[] {
   if (typeof value !== 'string' || value.trim() === '')
     return []
 
