@@ -600,9 +600,9 @@ export function orderChangeHandlers(
     return (page.config()?.choices[groupId] ?? []).includes(optionId)
   }
 
-  function toggleChoice(group: any, optionId: number): void {
+  function toggleChoice(group: any, optionId: number, step?: 1 | -1): void {
     const config = page.config()
-    const next = config && toggledChoices(group, config.choices[group.id] ?? [], optionId)
+    const next = config && toggledChoices(group, config.choices[group.id] ?? [], optionId, step)
     if (next)
       setConfig('choices', { ...config.choices, [group.id]: next })
   }
@@ -737,6 +737,8 @@ export function orderChangeHandlers(
     openItem,
     closeItem,
     setConfig,
+    addOneNamed: (name: string) => say('cart.add_one_named', 'One more {name}').replace('{name}', name),
+    removeOneNamed: (name: string) => say('cart.remove_one_named', 'One fewer {name}').replace('{name}', name),
     chosenIn,
     toggleChoice,
     setConfigQuantity,

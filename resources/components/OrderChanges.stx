@@ -53,6 +53,8 @@ const clientStrings = JSON.stringify({
   'order_changes.tip_none': t('order_changes.tip_none'),
   'order_changes.tip_hint': t('order_changes.tip_hint', { min: '{min}', max: '{max}' }),
   'tracking.arrives_window': t('tracking.arrives_window', { window: '{window}' }),
+  'cart.add_one_named': t('cart.add_one_named', { name: '{name}' }),
+  'cart.remove_one_named': t('cart.remove_one_named', { name: '{name}' }),
   'cart.group_needs_choice': t('cart.group_needs_choice', { group: '{group}' }),
   'checkout.group_required': t('checkout.group_required'),
   'checkout.group_optional': t('checkout.group_optional'),
@@ -152,7 +154,7 @@ const clientStrings = JSON.stringify({
               <ul class="mt-1 text-[14px] checkout-lines">
                 <li :for="line in cart()" :key="line.key" x-cloak class="flex gap-3 items-baseline py-2">
                   <span class="w-7 tabular-nums web-text-ink-soft">{{ line.quantity }}x</span>
-                  <span class="flex-1 min-w-0">{{ line.name }}<span :if="line.labels.length > 0" class="web-text-ink-soft"> ({{ line.labels.join(', ') }})</span></span>
+                  <span class="flex-1 min-w-0">{{ line.name }}<span :if="line.labels.length > 0" class="web-text-ink-soft"> ({{ optionSummary(line) }})</span></span>
                   <span class="tabular-nums">{{ linePrice(line) }}</span>
                 </li>
               </ul>
@@ -166,21 +168,7 @@ const clientStrings = JSON.stringify({
             <p class="mt-4 checkout-sheet-title">{{ config().item.name }}</p>
             <p :if="config().item.description" class="mt-1 leading-relaxed text-[14px] web-text-ink-soft">{{ config().item.description }}</p>
 
-            <div :for="group in configGroups()" :key="group.id" x-cloak class="mt-4 pt-4 border-t web-border-line">
-              <p class="font-medium text-[13px]">
-                {{ group.name }}
-                <span class="ml-1 text-[12px] web-text-ink-soft">{{ groupRule(group) }}</span>
-              </p>
-              <div class="flex flex-wrap gap-2 mt-3">
-                <button
-                  :for="option in group.options" :key="option.id" x-cloak
-                  type="button"
-                  @click="toggleChoice(group, option.id)"
-                  :aria-pressed="chosenIn(group.id, option.id)"
-                  class="pill"
-                >{{ option.name }}{{ optionPrice(option) }}</button>
-              </div>
-            </div>
+            @include('dish-option-groups')
 
             <label class="block mt-4 text-[13px]" for="order-change-note">{{ t('cart.note_label') }}
               <textarea id="order-change-note" rows="2" maxlength="300" placeholder="{{ t('cart.note_placeholder') }}" :value="config().note" @input="setConfig('note', $event.target.value)" class="mt-1 resize-none checkout-input"></textarea>
@@ -273,6 +261,7 @@ const clientStrings = JSON.stringify({
 </div>
 
 <script client>
+import { modifierGroupProgress, optionCount, optionSummary, repeatableOptions } from '../../app/Shared/commerce-extensions'
 import type { DishConfig } from '../functions/order-changes'
 import { newChangeSheet, orderChangeHandlers } from '../functions/order-changes'
 import { takeChangeReturn } from '../lib/order-payment'
@@ -302,16 +291,16 @@ const sheetOpen = derived(() => sheet().kind !== '')
 // order's figures under it would read as the price of the dish.
 const changing = derived(() => ['tip', 'priority', 'items', 'address'].includes(sheet().kind) && !sheet().loading && config() === null)
 
-// The groups of the dish being configured, and an empty list once it is added.
-// The loop over them outlives the dish by a moment, and has to have a list to read.
-const configGroups = derived(() => config()?.item.groups ?? [])
+function groupProgress(group: { id: number, min: number, max: number }) {
+  return modifierGroupProgress(group, config()?.choices[group.id])
+}
 
 const {
   can, open, close, arrive, resume, ready, confirm, paid,
   price, quoteRows, paymentNote, confirmLabel,
   tippedLabel, tipPresets, setTipPercent, setTipDraft, tipDraftInvalid, tipHint,
   arrivalLabel,
-  sections, itemCanBeAdded, qtyOf, addOne, removeOne, closeItem, setConfig, chosenIn, toggleChoice,
+  sections, itemCanBeAdded, qtyOf, addOne, removeOne, closeItem, setConfig, chosenIn, toggleChoice, addOneNamed, removeOneNamed,
   setConfigQuantity, configPrice, addConfigured, linePrice, groupRule, optionPrice,
   chooseAddress, setAddressField, addressComplete, checkAddress,
 } = orderChangeHandlers({ code, order, sheet, account, quote, menu, cart, config, addresses }, () => emit('changed'))

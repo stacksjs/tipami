@@ -17,7 +17,6 @@ import {
   configuredSelectionCents as configuredCents,
   defaultModifierChoices as defaultChoices,
   firstUnansweredModifierGroup as unansweredGroup,
-  toggleModifierChoice as toggledChoices,
 } from '@stacksjs/commerce/modifiers'
 import { placeFacts, REVIEW_SORTS, reviewComposerState } from '../functions/place-details'
 import { groupLoadHeaders } from '../lib/native-group-resume'
@@ -43,7 +42,7 @@ import {
 import { nativePlaceActions } from '../lib/native-place-actions'
 import { nativePlaceCommunity } from '../lib/native-place-community'
 import { nativePlaceReviews } from '../lib/native-place-reviews'
-import { applyModifierPreset, parseReservationQuery, selectCrossSellGroups } from '../../app/Shared/commerce-extensions'
+import { toggledChoices, applyModifierPreset, parseReservationQuery, selectCrossSellGroups } from '../../app/Shared/commerce-extensions'
 import {
   createNativeApi,
   nativeCurrencySymbol,
@@ -483,8 +482,8 @@ function quickRemoveNativeCrossSell(item: MenuItem) {
   void changeBasket(basketWithOneLess(cart(), existing.key), true)
 }
 
-function chooseOption(change: { group: MenuGroup, optionId: number }) {
-  const selected = toggledChoices(change.group, choices()[change.group.id] ?? [], change.optionId)
+function chooseOption(change: { group: MenuGroup, optionId: number, step?: 1 | -1 }) {
+  const selected = toggledChoices(change.group, choices()[change.group.id] ?? [], change.optionId, change.step)
   if (selected)
     choices.set({ ...choices(), [change.group.id]: selected })
 }

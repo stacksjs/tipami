@@ -1,4 +1,5 @@
 <script client lang="ts">
+import { optionSummary } from '../../app/Shared/commerce-extensions'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import { useDebounce } from '@stacksjs/stx/composables/use-timer'
 import type { AddressRow } from '../../app/Actions/Customer/addresses'
@@ -284,7 +285,7 @@ function useGroup(shared: GroupView) {
     notes: line.notes,
     key: 'group-' + line.id,
     name: line.name,
-    labels: [member.name, ...line.labels],
+    labels: [member.name, ...(line.labels.length ? [optionSummary(line)] : [])],
     unitCents: line.unitCents,
   }))))
 }
@@ -1339,7 +1340,7 @@ onMount(() => {
             <Text :text="line.quantity + '×'" class="w-7 font-semibold text-[15px] text-fg" />
             <View class="flex-1">
               <Text :text="line.name" :class="ui.body" />
-              <Text :show="line.labels.length" :text="line.labels.join(', ')" :class="ui.caption" />
+              <Text :show="line.labels.length" :text="group() ? line.labels.join(', ') : optionSummary(line)" :class="ui.caption" />
               <Text :show="line.notes" :text="line.notes" :class="ui.caption" />
             </View>
             <Text :text="format(line.unitCents * line.quantity)" :class="ui.body" />

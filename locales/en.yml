@@ -1056,6 +1056,7 @@ menu_options:
   description: Instructions (optional)
   minimum: Minimum choices
   maximum: Maximum choices
+  allow_repeats: Let customers choose the same option more than once
   choices_title: Choices
   new_choice: New choice
   choice_name: Choice name

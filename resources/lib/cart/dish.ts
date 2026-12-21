@@ -1,6 +1,6 @@
 import { MAX_LINE_QUANTITY } from '../../../app/Actions/Order/order-limits'
-import { configuredSelectionCents as configuredCents, defaultModifierChoices as defaultChoices, toggleModifierChoice as toggledChoices } from '@stacksjs/commerce/modifiers'
-import { applyModifierPreset, modifierGroupProgress, selectCrossSellGroups } from '../../../app/Shared/commerce-extensions'
+import { configuredSelectionCents as configuredCents, defaultModifierChoices as defaultChoices } from '@stacksjs/commerce/modifiers'
+import { toggledChoices, applyModifierPreset, modifierGroupProgress, selectCrossSellGroups } from '../../../app/Shared/commerce-extensions'
 import { pageLocale, say } from '../../functions/i18n'
 import { scrollBehavior } from '../reduced-motion'
 import type { CartCore, CartLinks } from './core'
@@ -79,13 +79,13 @@ export function cartDish(core: CartCore, links: CartLinks) {
   }
 
   /** Tick or untick one option, within the group's own rules. See `toggledChoices`. */
-  function toggleChoice(group: any, optionId: number): void {
+  function toggleChoice(group: any, optionId: number, step?: 1 | -1): void {
     const config = page.config()
 
     if (!config)
       return
 
-    const next = toggledChoices(group, config.choices[group.id] ?? [], optionId)
+    const next = toggledChoices(group, config.choices[group.id] ?? [], optionId, step)
 
     if (next)
       page.config.set({ ...config, choices: { ...config.choices, [group.id]: next }, error: '' })

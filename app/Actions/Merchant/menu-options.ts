@@ -16,6 +16,7 @@ export interface GroupDraft {
   description: string
   min: number
   max: number
+  allowsQuantity?: boolean
   options: OptionDraft[]
 }
 
@@ -51,6 +52,7 @@ function groupDraft(value: unknown): value is GroupDraft {
   return (group.id === undefined || validId(group.id)) && textWithin(group.name, 1, 120)
     && textWithin(group.description, 0, 300) && integerWithin(group.min, 0, MAX_GROUP_SELECTIONS)
     && integerWithin(group.max, Math.max(1, group.min), MAX_GROUP_SELECTIONS)
+    && (group.allowsQuantity === undefined || typeof group.allowsQuantity === 'boolean')
     && Array.isArray(group.options) && group.options.length > 0 && group.options.length <= 50
     && group.options.every(optionDraft)
 }
@@ -154,7 +156,7 @@ function validateGroups(groups: GroupDraft[], saved: CurrentGroups, basePrice: n
       return 'invalid'
 
     const available = group.options.filter(option => option.available)
-    const distinct = !prior?.allowsQuantity
+    const distinct = !group.allowsQuantity
     if (distinct ? available.length < group.min : group.min > 0 && available.length === 0)
       return 'choices'
     if (group.options.filter(option => option.selected).length > group.max || group.options.some(option => option.selected && !option.available))
@@ -178,7 +180,12 @@ export async function saveMenuOptions(slug: string, id: number, revision: unknow
     if (revision !== revisionFor(item, saved))
       return { reason: 'conflict' } as const
 
-    const error = validateGroups(input, saved, item.price)
+    // Older editors omit this field. Preserve the saved rule for those updates.
+    const groups = input.map(group => ({
+      ...group,
+      allowsQuantity: group.allowsQuantity ?? saved.find(entry => entry.id === group.id)?.allowsQuantity ?? false,
+    }))
+    const error = validateGroups(groups, saved, item.price)
     if (error)
       return { reason: error } as const
 
@@ -190,8 +197,8 @@ export async function saveMenuOptions(slug: string, id: number, revision: unknow
         .where('deleted_at', 'is', null).execute()
     }
 
-    for (const [position, group] of input.entries()) {
-      const values = { name: group.name.trim(), description: group.description.trim(), min_selections: group.min, max_selections: group.max, position }
+    for (const [position, group] of groups.entries()) {
+      const values = { name: group.name.trim(), description: group.description.trim(), min_selections: group.min, max_selections: group.max, allows_quantity: Number(group.allowsQuantity), position }
       const groupId = group.id ?? Number((await db.insertInto('modifier_groups').values({
         ...values, uuid: crypto.randomUUID(), product_id: item.id,
       }).returning('id').executeTakeFirstOrThrow()).id)

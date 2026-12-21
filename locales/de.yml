@@ -1054,6 +1054,7 @@ menu_options:
   description: Hinweise (optional)
   minimum: Mindestauswahl
   maximum: Höchstauswahl
+  allow_repeats: Mehrfachauswahl derselben Option erlauben
   choices_title: Auswahlmöglichkeiten
   new_choice: Neue Option
   choice_name: Name der Option

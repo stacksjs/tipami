@@ -41,6 +41,7 @@ export interface MenuGroup {
   description: string
   min: number
   max: number
+  allowsQuantity?: boolean
   layout: ModifierGroupLayout
   options: MenuOption[]
 }
@@ -354,6 +355,7 @@ async function modifierGroupsByProduct(productIds: number[], businessCuisine: st
       description: String(group.description ?? ''),
       min: Number(group.min_selections ?? 0),
       max: Number(group.max_selections ?? 1),
+      allowsQuantity: Number(group.allows_quantity) === 1,
       options: groupOptions,
     }
     list.push({

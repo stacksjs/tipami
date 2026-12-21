@@ -1,0 +1,103 @@
+{{-- Screenshots 8, 9, 10: Modifier Groups (radio-list, 3-column visual-grid, checkbox-list) --}}
+<div :for="group in config()?.item.groups ?? []" :key="group.id" :id="'dish-group-' + group.id" x-cloak class="mt-5 pt-5 border-t web-border-line">
+  <div class="flex gap-2 items-center justify-between">
+    <div>
+      <p class="font-bold text-[17px] tracking-[-0.02em]">{{ group.name }}</p>
+      <p class="mt-0.5 text-[13px] web-text-ink-soft">
+        <span :if="group.max > 1">
+          <span :if="group.min > 1">{{ t('dish_drawer.choose_required_prefix') }} {{ group.min }}<span :if="group.min !== group.max">–{{ group.max }}</span></span>
+          <span :if="group.min <= 1">{{ t('dish_drawer.choose_up_to') }} {{ group.max }}</span>
+          <span :if="groupProgress(group).selectedCount > 0"> · {{ groupProgress(group).selectedCount }}/{{ group.max }}</span>
+        </span>
+        <span :if="group.max <= 1">{{ groupRule(group) }}</span>
+      </p>
+    </div>
+    <span
+      :if="group.min > 0 && groupProgress(group).satisfied"
+      class="inline-flex gap-1 items-center px-2.5 py-1 font-semibold text-[12px] rounded-full web-bg-mint-soft web-text-mint-ink"
+    ><i class="h-3.5 w-3.5 i-hugeicons-tick-02" aria-hidden="true"></i>{{ t('common.done') }}</span>
+    <span
+      :if="group.min > 0 && !groupProgress(group).satisfied"
+      class="px-2.5 py-1 font-semibold text-[12px] rounded-full"
+      :class="config()?.error ? 'web-bg-accent-soft web-text-accent' : 'web-bg-paper-sunken web-text-ink'"
+    >{{ t('checkout.group_required') }}</span>
+  </div>
+  <p :if="group.description" class="mt-1 text-[13px] web-text-ink-soft">{{ group.description }}</p>
+
+  <div :if="repeatableOptions(group)" class="mt-2">
+    <div :for="option in group.options" :key="option.id" x-cloak class="flex gap-3 items-center justify-between py-2">
+      <div class="min-w-0 break-words">
+        <p class="font-medium text-[15px]">{{ option.name }}</p>
+        <p :if="option.priceDeltaCents !== 0" class="tabular-nums text-[13px] web-text-ink-soft">{{ optionPrice(option) }}</p>
+      </div>
+      <div class="flex shrink-0 items-center rounded-full web-bg-paper-sunken">
+        <button
+          type="button" class="inline-flex items-center justify-center h-11 w-11 rounded-full disabled:opacity-40"
+          :aria-label="removeOneNamed(option.name)" :disabled="!chosenIn(group.id, option.id)"
+          @click="toggleChoice(group, option.id, -1)"
+        ><i class="h-4 w-4 i-hugeicons-minus-sign" aria-hidden="true"></i></button>
+        <span class="min-w-6 font-semibold tabular-nums text-center" aria-live="polite">{{ optionCount(config()?.choices[group.id], option.id) }}</span>
+        <button
+          type="button" class="inline-flex items-center justify-center h-11 w-11 rounded-full disabled:opacity-40"
+          :aria-label="addOneNamed(option.name)" :disabled="(config()?.choices[group.id] || []).length >= group.max"
+          @click="toggleChoice(group, option.id, 1)"
+        ><i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i></button>
+      </div>
+    </div>
+  </div>
+
+  {{-- 3-column Visual Add-on Grid (Screenshot 9) --}}
+  <div :if="!repeatableOptions(group) && group.layout === 'visual-grid'" class="modifier-visual-grid">
+    <button
+      :for="option in group.options"
+      :key="option.id"
+      type="button"
+      class="modifier-visual-card"
+      :aria-pressed="chosenIn(group.id, option.id) ? 'true' : 'false'"
+      :class="groupProgress(group).atMax && !chosenIn(group.id, option.id) ? 'opacity-[0.48]' : ''"
+      @click="toggleChoice(group, option.id)"
+    >
+      <span class="modifier-visual-thumb">
+        <img :if="option.photo" :src="option.photo" alt="" loading="lazy" decoding="async" width="80" height="80">
+        <i :if="!option.photo" class="h-5 w-5 i-hugeicons-restaurant-01" aria-hidden="true"></i>
+      </span>
+      <span class="font-medium leading-tight line-clamp-2 text-[12.5px]">{{ option.name }}</span>
+      <span :if="option.priceDeltaCents !== 0" class="tabular-nums text-[12px] web-text-ink-soft">{{ optionPrice(option) }}</span>
+    </button>
+  </div>
+
+  {{-- Checkbox / Removal List (Screenshots 9 & 10) --}}
+  <div :if="!repeatableOptions(group) && group.layout === 'checkbox-list'" class="mt-2">
+    <button
+      :for="option in group.options"
+      :key="option.id"
+      type="button"
+      class="modifier-check-row"
+      :aria-pressed="chosenIn(group.id, option.id) ? 'true' : 'false'"
+      @click="toggleChoice(group, option.id)"
+    >
+      <div class="flex gap-3 items-center min-w-0">
+        <span :if="option.photo && option.priceDeltaCents > 0" class="shrink-0 !h-11 !w-11 modifier-visual-thumb">
+          <img :src="option.photo" alt="" loading="lazy" decoding="async" width="64" height="64">
+        </span>
+        <div class="min-w-0">
+          <p class="font-medium text-[15px]">{{ option.name }}</p>
+          <p :if="option.priceDeltaCents !== 0" class="tabular-nums text-[13px] web-text-ink-soft">{{ optionPrice(option) }}</p>
+        </div>
+      </div>
+      <span class="modifier-checkbox-box" aria-hidden="true"><i class="h-3.5 w-3.5 i-hugeicons-tick-02" aria-hidden="true"></i></span>
+    </button>
+  </div>
+
+  {{-- Required / Single-choice Radio List (Screenshot 8) --}}
+  <div :if="!repeatableOptions(group) && group.layout !== 'visual-grid' && group.layout !== 'checkbox-list'" class="flex flex-wrap gap-2 mt-3">
+    <button
+      :for="option in group.options"
+      :key="option.id"
+      type="button"
+      @click="toggleChoice(group, option.id)"
+      :aria-pressed="chosenIn(group.id, option.id) ? 'true' : 'false'"
+      class="!min-h-10 !rounded-full pill"
+    >{{ option.name }}{{ optionPrice(option) }}</button>
+  </div>
+</div>

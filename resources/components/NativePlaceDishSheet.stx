@@ -14,14 +14,14 @@
  * count in the basket), `currency`, `totalCents`, `incomplete` (a required
  * choice is missing), `saving`, `error` (a locale key, or '').
  * Emits `close`, `share`, `preset` (a popular preset), `choose`
- * ({ group, optionId }), `openNote`, `note` (its text), `quantity` (the new
+ * ({ group, optionId, step? }), `openNote`, `note` (its text), `quantity` (the new
  * count), `more` and `less` (a dish to add or take one of), `add`.
  */
 import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import type { MenuGroup, MenuItem } from '../../app/Actions/Order/menu'
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
-import { modifierGroupProgress } from '../../app/Shared/commerce-extensions'
+import { modifierGroupProgress, optionCount, repeatableOptions } from '../../app/Shared/commerce-extensions'
 import { nativeImageUrl, nativeMoney } from '../functions/native-api'
 import { nativeUi as ui } from '../functions/native-ui'
 import { nativeInputText } from '../lib/native-signal'
@@ -68,15 +68,18 @@ function groupHint(group: MenuGroup): string {
   if (group.max <= 1)
     return t(group.min ? 'native.basket.required' : 'native.basket.optional')
   const picked = modifierGroupProgress(group, choices()[group.id]).selectedCount
-  return t('dish_drawer.choose_up_to') + ' ' + group.max + (picked > 0 ? ' · ' + picked + '/' + group.max : '')
+  const hint = group.min > 1
+    ? t('dish_drawer.choose_required_prefix') + ' ' + group.min + (group.min === group.max ? '' : '–' + group.max)
+    : t('dish_drawer.choose_up_to') + ' ' + group.max
+  return hint + (picked > 0 ? ' · ' + picked + '/' + group.max : '')
 }
 
 function groupDone(group: MenuGroup): boolean {
   return modifierGroupProgress(group, choices()[group.id]).satisfied
 }
 
-function choose(group: MenuGroup, optionId: number) {
-  emit('choose', { group, optionId })
+function choose(group: MenuGroup, optionId: number, step?: 1 | -1) {
+  emit('choose', { group, optionId, step })
 }
 
 function setQuantity(next: number) {
@@ -140,7 +143,36 @@ function setQuantity(next: number) {
         <Text :show="modifierGroup.min > 0 && !groupDone(modifierGroup)" :text="t('checkout.group_required')" :class="ui.badge" />
       </View>
 
-      <View :show="modifierGroup.layout === 'visual-grid'" class="flex-row flex-wrap gap-2">
+      <View :show="repeatableOptions(modifierGroup)" class="gap-2">
+        <View :for="option in modifierGroup.options" :key="option.id" class="flex-row gap-2 items-center">
+          <View class="flex-1">
+            <Text :text="option.name" :class="ui.body" />
+            <Text :show="option.priceDeltaCents" :text="(option.priceDeltaCents > 0 ? '+' : '') + money(option.priceDeltaCents)" :class="ui.caption" />
+          </View>
+          <View class="flex-row items-center bg-surface-sunken rounded-full">
+            <Pressable
+              :testID="'native-option-less-' + option.id" accessibilityRole="button"
+              :accessibilityLabel="t('cart.remove_one_named', { name: option.name })"
+              :disabled="!chosen(modifierGroup, option.id)" :class="chosen(modifierGroup, option.id) ? 'opacity-100' : 'opacity-40'"
+              class="items-center justify-center h-11 w-11" @click="choose(modifierGroup, option.id, -1)"
+            >
+              <Icon symbol="minus" class="h-4 w-4 text-fg" />
+            </Pressable>
+            <Text :text="String(optionCount(choices()[modifierGroup.id], option.id))" class="min-w-6 font-semibold text-center text-fg" />
+            <Pressable
+              :testID="'native-option-more-' + option.id" accessibilityRole="button"
+              :accessibilityLabel="t('cart.add_one_named', { name: option.name })"
+              :disabled="(choices()[modifierGroup.id] || []).length >= modifierGroup.max"
+              :class="(choices()[modifierGroup.id] || []).length >= modifierGroup.max ? 'opacity-40' : 'opacity-100'"
+              class="items-center justify-center h-11 w-11" @click="choose(modifierGroup, option.id, 1)"
+            >
+              <Icon symbol="plus" class="h-4 w-4 text-fg" />
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      <View :show="!repeatableOptions(modifierGroup) && modifierGroup.layout === 'visual-grid'" class="flex-row flex-wrap gap-2">
         <Pressable
           :for="option in modifierGroup.options"
           :key="option.id"
@@ -154,7 +186,7 @@ function setQuantity(next: number) {
         </Pressable>
       </View>
 
-      <View :show="modifierGroup.layout !== 'visual-grid'" class="gap-2">
+      <View :show="!repeatableOptions(modifierGroup) && modifierGroup.layout !== 'visual-grid'" class="gap-2">
         <Pressable
           :for="option in modifierGroup.options"
           :key="option.id"

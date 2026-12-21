@@ -487,6 +487,40 @@ describe('merchants over HTTP', () => {
     expect(printed).toContain('   + 2x Olives\n   + Peppers\n   NOTE: Well done')
   })
 
+  test('merchants set repeat quantities and the public menu and quote enforce the same limits', async () => {
+    const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
+    const { productId } = shopWithADish({ team_id: teamId }, { price: 1000 })
+    const merchant = { authorization: `Bearer ${await signIn(['merchant'])}` }
+    const { id: userId } = database.connection().query<{ id: number }, []>('SELECT id FROM users').get()!
+    database.seed('team_members', [{ team_id: teamId, user_id: userId, role: 'owner' }])
+    const path = `/manage/a-shop/items/${productId}/options`
+    const save = (revision: string, group: object) => post(path, { revision, groups: [group] }, merchant)
+    const menuGroup = async () => (await get('/businesses/a-shop/menu')).body.data.sections.flatMap((section: any) => section.items)[0].groups[0]
+    const { revision } = (await get(path, merchant)).body.data
+    const option = { name: 'Olives', delta: 150, available: true, selected: false }
+    const draft = { name: 'Toppings', description: '', min: 2, max: 3, allowsQuantity: true, options: [option] }
+    expect((await save(revision, { ...draft, allowsQuantity: 'false' })).body.code).toBe('invalid')
+    expect((await save(revision, { ...draft, allowsQuantity: false })).body.code).toBe('choices')
+    expect((await save(revision, { ...draft, options: [{ ...option, delta: -350 }] })).body.code).toBe('price')
+    const created = (await save(revision, draft)).body.data
+    const [group] = created.groups
+    expect(group.allowsQuantity).toBe(true)
+    expect(await menuGroup()).toMatchObject({ allowsQuantity: true, min: 2, max: 3 })
+    const quote = (count: number) => post('/orders/quote', {
+      businessSlug: 'a-shop', fulfilment: 'pickup',
+      lines: [{ productId, quantity: 2, modifierIds: Array(count).fill(group.options[0].id) }],
+    })
+    expect((await quote(1)).status).toBe(422)
+    expect((await quote(2)).body.data.subtotalCents).toBe(2600)
+    expect((await quote(4)).status).toBe(422)
+
+    const legacy = (await save(created.revision, { ...group, allowsQuantity: undefined, min: 1 })).body.data
+    expect(legacy.groups[0].allowsQuantity).toBe(true)
+    expect((await save(legacy.revision, { ...legacy.groups[0], allowsQuantity: false })).status).toBe(200)
+    expect((await menuGroup()).allowsQuantity).toBe(false)
+    expect((await quote(2)).status).toBe(422)
+  })
+
   test('merchant options reach the menu and checkout while archived choices retain their order history', async () => {
     const [teamId] = database.seed('teams', [{ name: 'A Shop', uuid: crypto.randomUUID() }])
     const { productId } = shopWithADish({ team_id: teamId }, { price: 1000 })

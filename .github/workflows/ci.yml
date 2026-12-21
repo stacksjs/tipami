@@ -254,6 +254,7 @@ jobs:
           bun tests/acceptance/storefront-operations-listings.ts "$APP_URL"
           bun tests/acceptance/storefront-handover.ts "$APP_URL"
           bun tests/acceptance/storefront-on-demand-modules.ts "$APP_URL"
+          bun tests/acceptance/storefront-repeat-options.ts "$APP_URL"
 
       # Each browser suite signs in through the real API. Keep their database
       # and process-local login limits isolated from the storefront sessions.

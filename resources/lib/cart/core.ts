@@ -1,10 +1,11 @@
+import { toggledChoices } from '../../../app/Shared/commerce-extensions'
 import type { ConfiguredLine } from '@stacksjs/commerce/modifiers'
 import type { CheckoutPromo } from '../../../app/Actions/Merchant/promos'
 import type { Menu, MenuGroup, MenuItem, MenuOption } from '../../../app/Actions/Order/menu'
 import type { OrderTimes } from '../../../app/Actions/Order/order-times'
 import type { CheckoutQuotePricing, PlacedOrder, PlaceOrderInput } from '../../../app/Actions/Order/place'
 import { DEFAULT_PRIORITY_FEE_CENTS } from '@stacksjs/commerce/marketplace-pricing'
-import { buildConfiguredLine as basketLine, configuredLineCents as basketLineCents, parseMoneyTextToCents as centsFrom, configuredSelectionCents as configuredCents, defaultModifierChoices as defaultChoices, firstUnansweredModifierGroup, indexCatalogItems as menuItems, toggleModifierChoice as toggledChoices } from '@stacksjs/commerce/modifiers'
+import { buildConfiguredLine as basketLine, configuredLineCents as basketLineCents, parseMoneyTextToCents as centsFrom, configuredSelectionCents as configuredCents, defaultModifierChoices as defaultChoices, firstUnansweredModifierGroup, indexCatalogItems as menuItems } from '@stacksjs/commerce/modifiers'
 import { say } from '../../functions/i18n'
 import { money } from '../../functions/session'
 

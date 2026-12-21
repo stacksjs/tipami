@@ -452,7 +452,7 @@ describe('native buyer changes', () => {
           checkout.press(checkout.byTestID('native-checkout-summary')!)
           await checkout.settle()
           expect(isNativeVisible(checkout, 'native-checkout-summary-lines')).toBe(true)
-          expect(checkout.texts()).toEqual(expect.arrayContaining(['2×', 'Tofu, Tofu', 'No onions']))
+          expect(checkout.texts()).toEqual(expect.arrayContaining(['2×', '2× Tofu', 'No onions']))
         }
       }
       finally {
@@ -801,7 +801,8 @@ describe('native buyer changes', () => {
           if (menuUnavailable)
             return status(503)
           const items = ['Bergische Kartoffelsuppe', 'Reibekuchen'].map((name, index) => ({
-            id: index + 1, name, description: '', priceCents: 850, groups: [], allergens: [],
+            id: index + 1, name, description: '', priceCents: 850, allergens: [],
+            groups: [{ id: 7, name: 'Extras', min: 0, max: 2, allowsQuantity: true, options: [{ id: 8, name: 'Brot', priceDeltaCents: 125 }] }],
           }))
           return { data: { business: { currency: 'eur', offersPickup: true, offersDelivery: true }, sections: menuEmpty ? [] : [{ name: 'Menü', items }] } }
         }
@@ -864,13 +865,27 @@ describe('native buyer changes', () => {
       await screen.settle()
       expect(screen.byTestID('native-menu-search')?.props.value).toBe(exact)
       const addDish = screen.byTestID('native-menu-item-action-1')!
-      expect(addDish.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'Hinzufügen' })
+      expect(addDish.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'Optionen' })
       screen.press(addDish)
       await screen.waitFor(() => Boolean(visibleButton(screen, 'In den Warenkorb')), 'the dish confirmation is visible')
       const confirmDish = screen.byTestID('native-dish-add-cta')!
       expect(contains(screen.byTestID('native-dish-actions')!, confirmDish)).toBe(true)
       expect(screen.bars.findLast(options => 'tabBarHidden' in options)).toEqual({ tabBarHidden: true })
       await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes('8,50') === true, 'the fixed footer shows the configured price')
+      const more = () => screen.byTestID('native-option-more-8')!
+      const less = () => screen.byTestID('native-option-less-8')!
+      expect(more().props.accessibilityLabel).toBe('Brot: eins mehr')
+      expect(less().props.accessibilityLabel).toBe('Brot: eins weniger')
+      for (const price of ['9,75', '11,00']) {
+        screen.press(more())
+        await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes(price) === true, 'the footer charges each extra')
+      }
+      expect(more().props.disabled).toBe(true)
+      for (const price of ['9,75', '8,50']) {
+        screen.press(less())
+        await screen.waitFor(() => screen.byTestID('native-dish-total')?.children.join('').includes(price) === true, 'the footer removes one extra')
+      }
+      expect(less().props.disabled).toBe(true)
       screen.press(confirmDish)
       const basket = () => screen.byTestID('native-review-checkout')
       await screen.waitFor(() => basket()?.props.accessibilityLabel === 'Warenkorb ansehen · 1', 'the basket action announces its localized count')

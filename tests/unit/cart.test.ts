@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test'
+import { optionSummary } from '../../app/Shared/commerce-extensions'
 import { cartHandlers, newFlow } from '../../resources/functions/cart'
 import type { DoorPhoto } from '../../resources/lib/cart/core'
 
@@ -313,6 +314,34 @@ describe('choosing options', () => {
     // Emptying it would leave a basket the server refuses, and the refusal
     // would arrive at placement rather than here.
     expect(page.config().choices[10]).toEqual([100])
+  })
+
+  test('basket summaries distinguish different options with the same name', () => {
+    expect(optionSummary({ labels: ['Hot', 'Hot', 'Hot'], modifierIds: [4, 5, 4] })).toBe('2× Hot, Hot')
+    expect(optionSummary({ labels: ['Olives', 'Olives'], modifierIds: [5, 5] })).toBe('2× Olives')
+    expect(optionSummary({ labels: ['Olives'] })).toBe('Olives')
+  })
+
+  test('repeatable extras count toward the group limits and the price of each portion', () => {
+    const { page, cart } = build()
+    const group = { ...TOPPED.groups[0]!, min: 2, allowsQuantity: true }
+    page.menu.set({ ...MENU, sections: [{ name: 'Pizza', items: [{ ...TOPPED, groups: [group] }] }] })
+    cart.openItem(TOPPED.id)
+    cart.toggleChoice(group, 200, 1)
+    expect(cart.firstMissingGroup()?.id).toBe(group.id)
+    cart.toggleChoice(group, 200, 1)
+    cart.toggleChoice(group, 201, 1)
+    expect(page.config().choices[group.id]).toEqual([200, 200])
+    expect(cart.groupProgress(group).atMax).toBe(true)
+    cart.toggleChoice(group, 200, -1)
+    cart.toggleChoice(group, 201, -1)
+    expect(page.config().choices[group.id]).toEqual([200])
+    cart.toggleChoice(group, 200, 1)
+    cart.setConfigQuantity(2)
+    expect(cart.configPrice()).toBe('$34.00')
+    cart.addConfigured()
+    expect(page.cart()[0]).toMatchObject({ quantity: 2, modifierIds: [200, 200] })
+    expect(cart.cartSubtotal()).toBe('$34.00')
   })
 
   test('an optional group can be emptied', () => {

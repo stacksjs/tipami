@@ -722,83 +722,7 @@ function menuAnchor(name: string): string {
           </div>
         </div>
 
-        {{-- Screenshots 8, 9, 10: Modifier Groups (radio-list, 3-column visual-grid, checkbox-list) --}}
-        <div :for="group in config().item.groups" :key="group.id" :id="'dish-group-' + group.id" x-cloak class="mt-5 pt-5 border-t web-border-line">
-          <div class="flex gap-2 items-center justify-between">
-            <div>
-              <p class="font-bold text-[17px] tracking-[-0.02em]">{{ group.name }}</p>
-              <p class="mt-0.5 text-[13px] web-text-ink-soft">
-                <span :if="group.max > 1">{{ t('dish_drawer.choose_up_to') }} {{ group.max }}<span :if="groupProgress(group).selectedCount > 0"> · {{ groupProgress(group).selectedCount }}/{{ group.max }}</span></span>
-                <span :if="group.max <= 1">{{ groupRule(group) }}</span>
-              </p>
-            </div>
-            <span
-              :if="group.min > 0 && groupProgress(group).satisfied"
-              class="inline-flex gap-1 items-center px-2.5 py-1 font-semibold text-[12px] rounded-full web-bg-mint-soft web-text-mint-ink"
-            ><i class="h-3.5 w-3.5 i-hugeicons-tick-02" aria-hidden="true"></i>{{ t('common.done') }}</span>
-            <span
-              :if="group.min > 0 && !groupProgress(group).satisfied"
-              class="px-2.5 py-1 font-semibold text-[12px] rounded-full"
-              :class="config().error ? 'web-bg-accent-soft web-text-accent' : 'web-bg-paper-sunken web-text-ink'"
-            >{{ t('checkout.group_required') }}</span>
-          </div>
-          <p :if="group.description" class="mt-1 text-[13px] web-text-ink-soft">{{ group.description }}</p>
-
-          {{-- 3-column Visual Add-on Grid (Screenshot 9) --}}
-          <div :if="group.layout === 'visual-grid'" class="modifier-visual-grid">
-            <button
-              :for="option in group.options"
-              :key="option.id"
-              type="button"
-              class="modifier-visual-card"
-              :aria-pressed="chosenIn(group.id, option.id) ? 'true' : 'false'"
-              :class="groupProgress(group).atMax && !chosenIn(group.id, option.id) ? 'opacity-[0.48]' : ''"
-              @click="toggleChoice(group, option.id)"
-            >
-              <span class="modifier-visual-thumb">
-                <img :if="option.photo" :src="option.photo" alt="" loading="lazy" decoding="async" width="80" height="80">
-                <i :if="!option.photo" class="h-5 w-5 i-hugeicons-restaurant-01" aria-hidden="true"></i>
-              </span>
-              <span class="font-medium leading-tight line-clamp-2 text-[12.5px]">{{ option.name }}</span>
-              <span :if="option.priceDeltaCents !== 0" class="tabular-nums text-[12px] web-text-ink-soft">{{ optionPrice(option) }}</span>
-            </button>
-          </div>
-
-          {{-- Checkbox / Removal List (Screenshots 9 & 10) --}}
-          <div :if="group.layout === 'checkbox-list'" class="mt-2">
-            <button
-              :for="option in group.options"
-              :key="option.id"
-              type="button"
-              class="modifier-check-row"
-              :aria-pressed="chosenIn(group.id, option.id) ? 'true' : 'false'"
-              @click="toggleChoice(group, option.id)"
-            >
-              <div class="flex gap-3 items-center min-w-0">
-                <span :if="option.photo && option.priceDeltaCents > 0" class="shrink-0 !h-11 !w-11 modifier-visual-thumb">
-                  <img :src="option.photo" alt="" loading="lazy" decoding="async" width="64" height="64">
-                </span>
-                <div class="min-w-0">
-                  <p class="font-medium text-[15px]">{{ option.name }}</p>
-                  <p :if="option.priceDeltaCents !== 0" class="tabular-nums text-[13px] web-text-ink-soft">{{ optionPrice(option) }}</p>
-                </div>
-              </div>
-              <span class="modifier-checkbox-box" aria-hidden="true"><i class="h-3.5 w-3.5 i-hugeicons-tick-02" aria-hidden="true"></i></span>
-            </button>
-          </div>
-
-          {{-- Required / Single-choice Radio List (Screenshot 8) --}}
-          <div :if="group.layout !== 'visual-grid' && group.layout !== 'checkbox-list'" class="flex flex-wrap gap-2 mt-3">
-            <button
-              :for="option in group.options"
-              :key="option.id"
-              type="button"
-              @click="toggleChoice(group, option.id)"
-              :aria-pressed="chosenIn(group.id, option.id) ? 'true' : 'false'"
-              class="!min-h-10 !rounded-full pill"
-            >{{ option.name }}{{ optionPrice(option) }}</button>
-          </div>
-        </div>
+        @include('dish-option-groups')
 
         {{-- Screenshot 10: Allergy requests policy + collapsible Kitchen note --}}
         <div class="mt-5 pt-5 border-t web-border-line">
@@ -1055,7 +979,7 @@ function menuAnchor(name: string): string {
 
               <div class="flex-1 min-w-0">
                 <p class="font-medium leading-snug text-[15px]">{{ line.name }}</p>
-                <p :if="line.labels.length > 0" class="mt-0.5 text-[12px] web-text-ink-soft">{{ line.labels.join(', ') }}</p>
+                <p :if="line.labels.length > 0" class="mt-0.5 text-[12px] web-text-ink-soft">{{ optionSummary(line) }}</p>
                 <p :if="line.notes" class="mt-0.5 italic text-[12px] web-text-ink-soft">{{ line.notes }}</p>
                 <p class="flex flex-wrap gap-1.5 items-baseline mt-1 tabular-nums text-[14px]">
                   <span :if="lineOfferEval(line).eval.savingsCents > 0" class="font-semibold web-text-mint-ink">{{ price(lineOfferEval(line).eval.discountedCents) }}</span>
@@ -1411,7 +1335,7 @@ function menuAnchor(name: string): string {
                 <span class="flex-1 min-w-0">
                   {{ line.name }}
                   <span :if="line.memberName" class="block break-words font-medium text-[12px] web-text-ink-soft">{{ line.memberName }}</span>
-                  <span :if="line.labels.length > 0" class="block text-[12px] web-text-ink-soft">{{ line.labels.join(', ') }}</span>
+                  <span :if="line.labels.length > 0" class="block text-[12px] web-text-ink-soft">{{ optionSummary(line) }}</span>
                   <span :if="line.memberName && line.notes" class="block break-words text-[12px] web-text-ink-soft">{{ line.notes }}</span>
                 </span>
                 <span class="shrink-0 tabular-nums">{{ line.memberName ? groupPrice(line.lineCents) : linePrice(line) }}</span>
@@ -1641,7 +1565,7 @@ function menuAnchor(name: string): string {
                   <span class="min-w-0">
                     {{ line.name }}
                     <span :if="line.memberName" class="block break-words font-medium text-[12px]">{{ line.memberName }}</span>
-                    <span :if="line.memberName && line.labels.length > 0" class="block text-[12px]">{{ line.labels.join(', ') }}</span>
+                    <span :if="line.memberName && line.labels.length > 0" class="block text-[12px]">{{ optionSummary(line) }}</span>
                     <span :if="line.memberName && line.notes" class="block break-words text-[12px]">{{ line.notes }}</span>
                   </span>
                 </span>

@@ -1054,6 +1054,7 @@ menu_options:
   description: Instructies (optioneel)
   minimum: Minimumaantal keuzes
   maximum: Maximumaantal keuzes
+  allow_repeats: Klanten mogen dezelfde optie meerdere keren kiezen
   choices_title: Keuzes
   new_choice: Nieuwe keuze
   choice_name: Naam van de keuze

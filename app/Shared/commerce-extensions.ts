@@ -20,7 +20,7 @@
 
 import type { CatalogItem } from '@stacksjs/commerce/modifiers'
 import type { PopularModifierPreset } from '@stacksjs/commerce/modifiers'
-import { formatPopularPresetCount } from '@stacksjs/commerce/modifiers'
+import { formatPopularPresetCount, toggleModifierChoice } from '@stacksjs/commerce/modifiers'
 import { summarizeCartLines } from '@stacksjs/commerce/multi-cart'
 import { formatReservationTime } from '@stacksjs/commerce/reservations'
 
@@ -32,6 +32,48 @@ export type { CrossSellGroups, ModifierGroupLayout, ModifierGroupProgress, Popul
 export { formatStoreNextAvailable, summarizeCartLines, totalCartItemCount } from '@stacksjs/commerce/multi-cart'
 export { buildReservationQuery, evaluateReservationCashback, formatReservationTime, parseReservationQuery } from '@stacksjs/commerce/reservations'
 export type { ReservationCashbackOffer, ReservationLinkState } from '@stacksjs/commerce/reservations'
+
+interface DishOptionGroup {
+  min: number
+  max: number
+  allowsQuantity?: boolean
+}
+
+export function repeatableOptions(group: DishOptionGroup): boolean {
+  return group.allowsQuantity === true && group.max > 1
+}
+
+export function optionCount(chosen: readonly number[] | undefined, id: number): number {
+  return chosen?.filter(value => value === id).length ?? 0
+}
+
+/** Count by option ID so two different groups can use the same label. */
+export function optionSummary(line: { labels: string[], modifierIds?: number[] }): string {
+  const ids = line.modifierIds ?? []
+  if (ids.length < 2 || ids.length !== line.labels.length)
+    return line.labels.join(', ')
+
+  const entries = new Map<number, { name: string, count: number }>()
+  ids.forEach((id, index) => {
+    const entry = entries.get(id)
+    if (entry)
+      entry.count++
+    else
+      entries.set(id, { name: line.labels[index]!, count: 1 })
+  })
+  return Array.from(entries.values(), ({ name, count }) => count > 1 ? `${count}× ${name}` : name).join(', ')
+}
+
+/** A repeatable choice takes one slot per portion. The minimum applies when adding the dish. */
+export function toggledChoices(group: DishOptionGroup, chosen: number[], optionId: number, step?: 1 | -1): number[] | null {
+  if (!repeatableOptions(group))
+    return toggleModifierChoice(group, chosen, optionId)
+  if (step === -1) {
+    const index = chosen.lastIndexOf(optionId)
+    return index < 0 ? null : chosen.toSpliced(index, 1)
+  }
+  return chosen.length < group.max ? [...chosen, optionId] : null
+}
 
 export interface ReservationSlot {
   time: string
