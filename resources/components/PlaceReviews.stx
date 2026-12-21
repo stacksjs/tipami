@@ -1,0 +1,265 @@
+<script server>
+/**
+ * The reviews on a place page: the rating summary and its bars, sort and
+ * search, the reviews themselves with helpful votes and reports, and the
+ * composer for somebody who may write one.
+ *
+ * Presentational: the page owns the reviews, their paging and the composer
+ * (resources/functions/place-page.ts) and hands them in; this draws them and
+ * says what the reader did.
+ *
+ * Server props: `isPartner` (only the invented partners can be reviewed),
+ * `reviewsClosed` (why a listing cannot be). Client props: `reviews`,
+ * `stats`, `page`, `query`, `sort`, `loading`, `canReview`, `wroteOne`,
+ * `composer`. Emits `search` (text), `sort` (key), `vote` (review id),
+ * `more`, `field` ({ name, value } for the composer) and `post`.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+
+export const isPartner = $props.isPartner === true || $props.isPartner === 'true'
+export const reviewsClosed = String($props.reviewsClosed || '')
+</script>
+
+<script client>
+import { personPath } from '../functions/activity'
+import { say } from '../functions/i18n'
+import { barsFrom, dishesLine, helpfulCount, ratingSummary, starLabel, stars } from '../lib/place-copy'
+
+interface Review {
+  id: number
+  title: string
+  rating: number
+  body: string
+  dishes: string
+  mine: boolean
+  votedByMe: boolean
+  helpfulCount: number
+  held: boolean
+  verified: boolean
+  ownerResponse: string
+  authorName: string
+  authorHandle: string
+  authorHue: number
+  authorInitials: string
+  photos: Array<{ url: string, alt?: string }>
+  tagLabels: string[]
+}
+
+const emit = defineEmits(['search', 'sort', 'vote', 'more', 'field', 'post'])
+const shownReviews = useReactiveProp<Review[]>('reviews', [])
+const stats = useReactiveProp<{ count: number, average: number, distribution?: number[] } | null>('stats', null)
+const reviewPage = useReactiveProp('page', { page: 1, hasMore: false, loadingMore: false, error: '' })
+const reviewQuery = useReactiveProp('query', '')
+const reviewSort = useReactiveProp('sort', 'newest')
+const loadingReviews = useReactiveProp('loading', true)
+const canReview = useReactiveProp('canReview', false)
+const wroteOne = useReactiveProp('wroteOne', false)
+const statCount = derived(() => stats()?.count ?? 0)
+const composer = useReactiveProp('composer', { posting: false, ratePath: '', rating: 0, authorName: '', title: '', body: '', dishes: '', error: '' })
+</script>
+
+<div class="flex flex-wrap gap-4 items-baseline justify-between">
+  <h2 id="reviews-heading" class="font-semibold text-[28px] tracking-[-0.03em]">{{ t('business.reviews') }}</h2>
+  <p :if="statCount() > 0" class="text-[14px] web-text-ink-soft">
+    {{ ratingSummary(stats()) }}
+  </p>
+</div>
+
+{{-- Somebody whose order from here has arrived rates that order:
+  the same review, with the courier and the dishes beside it. --}}
+<div :if="canReview() && composer().ratePath" class="order-card mt-8">
+  <p class="font-semibold text-[15px]">{{ t('rating.rate_order') }}</p>
+  <p class="mt-1 leading-relaxed text-[13px] web-text-ink-soft">{{ t('rating.place_prompt') }}</p>
+  <a :href="composer().ratePath" class="mt-4 storefront-cta storefront-cta-small">{{ t('rating.rate_order') }}</a>
+</div>
+
+<a :if="canReview() && !wroteOne() && !composer().ratePath" x-cloak href="#write-review" class="mt-4 storefront-cta storefront-cta-small">{{ t('review.write') }}</a>
+
+<div :if="statCount() > 0" class="mt-6 space-y-1.5 max-w-xs">
+  <div :for="bar in barsFrom(stats())" :key="bar.star" x-cloak class="flex gap-3 items-center text-[12px] web-text-ink-soft">
+    <span class="w-3 tabular-nums text-right">{{ bar.star }}</span>
+    <span class="overflow-hidden flex-1 h-1.5 rounded-full web-bg-paper-sunken">
+      <span class="block h-full rounded-full" :style="'width: ' + bar.percent + '%; background: var(--info-fill)'"></span>
+    </span>
+    <span class="w-5 tabular-nums text-right">{{ bar.count }}</span>
+  </div>
+</div>
+
+<div :if="loadingReviews()" class="mt-6 space-y-3" aria-hidden="true">
+  <div class="h-24 rounded-2xl skeleton"></div>
+  <div class="h-24 rounded-2xl skeleton"></div>
+</div>
+
+<p :if="!loadingReviews() && shownReviews().length === 0 && !reviewQuery().trim()" class="mt-6 text-[15px] web-text-ink-soft">{{ t('place.no_reviews_yet') }}</p>
+
+{{-- Sort and search, once there are enough reviews to need them. --}}
+<div :if="statCount() > 2" x-cloak class="reviews-tools">
+  <label class="reviews-search">
+    <i class="h-4 w-4 i-hugeicons-search-01" aria-hidden="true"></i>
+    <span class="sr-only">{{ t('reviews_tools.search_label') }}</span>
+    <input type="search" placeholder="{{ t('reviews_tools.search_placeholder') }}" :value="reviewQuery()" @input="emit('search', $event.target.value)">
+  </label>
+  <label class="discover-sort">
+    <i class="h-4 w-4 i-hugeicons-sort-by-down-01" aria-hidden="true"></i>
+    <span class="sr-only">{{ t('reviews_tools.sort_label') }}</span>
+    <select :value="reviewSort()" @change="emit('sort', $event.target.value)" class="bg-none appearance-none [-webkit-appearance:none] [background:transparent]">
+      <option value="newest">{{ t('reviews_tools.sort_newest') }}</option>
+      <option value="highest">{{ t('reviews_tools.sort_highest') }}</option>
+      <option value="lowest">{{ t('reviews_tools.sort_lowest') }}</option>
+      <option value="helpful">{{ t('reviews_tools.sort_helpful') }}</option>
+    </select>
+    <i class="h-3.5 w-3.5 select-caret i-hugeicons-arrow-down-01" aria-hidden="true"></i>
+  </label>
+</div>
+<p :if="!loadingReviews() && reviewQuery().trim() && shownReviews().length === 0" x-cloak class="mt-5 text-[14px] web-text-ink-soft">{{ t('reviews_tools.no_match') }}</p>
+
+<div class="mt-6 space-y-4">
+  <article :for="review in shownReviews()" :key="review.id" x-cloak class="p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+    <div class="p-6 rounded-[calc(1.75rem-0.375rem)]">
+      <div class="flex gap-4 items-start">
+        {{-- Initials in a colour of their own. The honest version
+          of a face: a stock portrait would be somebody who never
+          wrote this. --}}
+        <a :if="review.authorHandle" :href="personPath(review.authorHandle)" class="person-mark" :data-hue="review.authorHue" :aria-label="review.authorName">{{ review.authorInitials }}</a>
+        <span :if="!review.authorHandle" class="person-mark" :data-hue="review.authorHue" aria-hidden="true">{{ review.authorInitials }}</span>
+
+        <div class="flex-1 min-w-0">
+          <div class="flex flex-wrap gap-3 items-baseline justify-between">
+            <p class="font-semibold text-[15px]">{{ review.title || say('review.untitled', 'Untitled') }}</p>
+            <span class="shrink-0 text-[13px] tracking-[0.1em] web-text-info-fill">{{ stars(review.rating) }}</span>
+          </div>
+
+          <p class="mt-1 text-[12px] web-text-ink-soft">
+            <a :if="review.authorHandle" :href="personPath(review.authorHandle)" class="font-semibold underline-offset-4 hover:underline web-text-ink">{{ review.authorName }}</a><span :if="!review.authorHandle">{{ review.authorName }}</span>{{ review.verified ? ' · ' + say('review.verified', 'ordered through Tipami') : '' }}
+          </p>
+        </div>
+      </div>
+
+      <p :if="review.held" role="note" class="flex gap-2 items-start mt-3 text-[13px] web-text-ink-soft">
+        <i class="shrink-0 mt-0.5 h-4 w-4 i-hugeicons-view-off" aria-hidden="true"></i>
+        <span>{{ t('review.held') }}</span>
+      </p>
+
+      <p :if="review.body" class="mt-3 leading-relaxed text-[15px] web-text-ink-soft">{{ review.body }}</p>
+
+      <ul :if="review.photos && review.photos.length" class="activity-photos">
+        <li :for="photo in review.photos" :key="photo.url">
+          <img :src="photo.url" :alt="photo.alt || '{{ t('reviews_tools.photo_alt') }}'" loading="lazy" decoding="async" width="240" height="240">
+        </li>
+      </ul>
+
+      {{-- The words picked when rating an order. A rating can be
+        these and the stars alone, with nothing written. --}}
+      <ul :if="review.tagLabels && review.tagLabels.length" class="review-tags">
+        <li :for="tag in review.tagLabels" :key="tag" x-cloak class="rate-chip-said">{{ tag }}</li>
+      </ul>
+
+      <p :if="review.dishes" class="mt-3 text-[13px] web-text-ink-soft">{{ dishesLine(review.dishes) }}</p>
+
+      <div :if="review.ownerResponse" class="mt-5 pl-4 border-l web-border-line">
+        <p class="font-medium text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('review.owner_response') }}</p>
+        <p class="mt-2 leading-relaxed text-[14px] web-text-ink-soft">{{ review.ownerResponse }}</p>
+      </div>
+
+      <div class="flex gap-4 items-center mt-5">
+        <span :if="review.mine" class="text-[12px] web-text-ink-soft">{{ t('place.your_review') }}</span>
+        <button
+          :if="!review.mine"
+          @click="emit('vote', review.id)"
+          class="text-[12px] hover:opacity-70 duration-500 transition-opacity"
+          :class="review.votedByMe ? 'web-text-accent' : 'web-text-ink-soft'"
+        >{{ review.votedByMe ? say('review.helpful_yours', 'You found this helpful') : say('review.helpful', 'Helpful') }}</button>
+        <span class="text-[12px] web-text-ink-soft">{{ helpfulCount(review.helpfulCount) }}</span>
+      </div>
+      <ReportReview :if="!review.mine" :reviewId="review.id" />
+    </div>
+  </article>
+</div>
+
+<div :if="reviewPage().hasMore || reviewPage().error" x-cloak class="flex flex-col gap-3 items-start mt-6">
+  <button type="button" :if="reviewPage().hasMore" @click="emit('more')" :disabled="reviewPage().loadingMore" :aria-busy="reviewPage().loadingMore" class="storefront-cta-small storefront-secondary">
+    <i class="h-4 w-4 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
+    <span>{{ t('reviews_tools.show_more') }}</span>
+  </button>
+  <p :if="reviewPage().error" role="alert" class="text-[13px] web-text-accent">{{ reviewPage().error }}</p>
+</div>
+
+{{-- Only the invented partners can be reviewed. A real place listed
+  from open data agreed to nothing, and the page says so rather than
+  hiding the composer without explanation. --}}
+@if (!isPartner)
+  <p class="mt-8 max-w-lg leading-relaxed text-[14px] web-text-ink-soft">
+    {{ reviewsClosed }}
+  </p>
+@endif
+
+<p role="status" :if="canReview() && wroteOne()" class="mt-8 text-[14px] web-text-ink-soft">
+  {{ t('place.reviewed_once') }}
+</p>
+
+<div id="write-review" tabindex="-1" :if="canReview() && !wroteOne() && !composer().ratePath" class="mt-10 p-1.5 rounded-[1.75rem] scroll-mt-32 web-bg-paper-raised web-bordered-panel web-shadow-card">
+  <div class="p-4 sm:p-7 rounded-[calc(1.75rem-0.375rem)]">
+    <h3 class="font-semibold text-[18px] tracking-[-0.02em]">{{ t('review.write') }}</h3>
+    <p class="mt-2 leading-relaxed text-[13px] web-text-ink-soft">
+      {{ t('place.review_prompt') }}
+    </p>
+
+    {{-- Five bare stars said nothing to a screen reader and named
+      nothing on the page. The label is what the group is for, and
+      each star says which one it is. --}}
+    <p class="mt-5 font-medium text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ t('review.rating') }}</p>
+
+    <div class="flex mt-2" role="group" aria-label="{{ t('review.rating') }}">
+      <button
+        :for="star in [1, 2, 3, 4, 5]" :key="star" x-cloak
+        type="button"
+        @click="emit('field', { name: 'rating', value: star })"
+        :aria-label="starLabel(star)"
+        :aria-pressed="star <= composer().rating ? 'true' : 'false'"
+        class="inline-flex items-center justify-center h-11 w-11 duration-500 transition-transform hover:scale-110"
+        :class="star <= composer().rating ? 'web-text-action' : 'opacity-45 web-text-ink-soft'"
+      ><i class="h-6 w-6 i-hugeicons-star" aria-hidden="true"></i></button>
+    </div>
+
+    <label for="review-name" class="block mt-4 font-medium text-sm">{{ t('place.form_name') }}</label>
+    <input
+      id="review-name"
+      maxlength="60"
+      :value="composer().authorName"
+      @input="emit('field', { name: 'authorName', value: $event.target.value })"
+      class="mt-1 px-4 py-3 w-full text-base rounded-[1rem] web-bg-paper web-bordered-panel"
+    >
+    <label for="review-title" class="block mt-4 font-medium text-sm">{{ t('review.title_placeholder') }}</label>
+    <input
+      id="review-title"
+      maxlength="120"
+      :value="composer().title"
+      @input="emit('field', { name: 'title', value: $event.target.value })"
+      class="mt-1 px-4 py-3 w-full text-base rounded-[1rem] web-bg-paper web-bordered-panel"
+    >
+    <label for="review-body" class="block mt-4 font-medium text-sm">{{ t('review.body_placeholder') }}</label>
+    <textarea
+      rows="4"
+      id="review-body"
+      maxlength="4000"
+      :value="composer().body"
+      @input="emit('field', { name: 'body', value: $event.target.value })"
+      class="mt-1 px-4 py-3 w-full text-base rounded-[1rem] web-bg-paper web-bordered-panel"
+    ></textarea>
+    <label for="review-dishes" class="block mt-4 font-medium text-sm">{{ t('review.dishes_placeholder') }}</label>
+    <input
+      id="review-dishes"
+      maxlength="200"
+      :value="composer().dishes"
+      @input="emit('field', { name: 'dishes', value: $event.target.value })"
+      class="mt-1 px-4 py-3 w-full text-base rounded-[1rem] web-bg-paper web-bordered-panel"
+    >
+
+    <p :if="composer().error" role="alert" class="mt-3 text-[13px] web-text-accent">{{ composer().error }}</p>
+
+    <button :disabled="composer().posting" @click="emit('post')" class="mt-5 storefront-cta">
+      <span :if="composer().posting">{{ t('rating.submitting') }}</span>
+      <span :if="!composer().posting">{{ t('place.review_post') }}</span>
+    </button>
+  </div>
+</div>

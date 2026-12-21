@@ -1,0 +1,62 @@
+<script server>
+/**
+ * The owner's story on a place page: who runs it, in their words, beside a
+ * photo of the team, with their favourite dish one tap from the menu.
+ *
+ * Server props: `story` (the place's story), `photo` and `name` (the place's
+ * own, when the story has no team photo), `hasMenu`. Emits `dish` (the
+ * favourite dish's name) when the reader jumps to it.
+ */
+import type { PlaceViewModel } from '../../app/Actions/Business/place-view'
+import { t } from '../../app/Actions/Locale/translate'
+
+type Story = NonNullable<PlaceViewModel['story']>
+
+export const story: Story = { ownerName: '', headline: '', body: '', teamPhotoUrl: '', favoriteDish: '', ...($props.story as Partial<Story> | null) }
+export const photo = String($props.photo || '')
+export const name = String($props.name || '')
+export const hasMenu = $props.hasMenu === true || $props.hasMenu === 'true'
+</script>
+
+<script client>
+const emit = defineEmits(['dish'])
+</script>
+
+<section class="restaurant-story-card" aria-labelledby="restaurant-story-heading">
+  <div class="restaurant-story-media">
+    @if (story.teamPhotoUrl)
+      <img src="{{ story.teamPhotoUrl }}" alt="{{ story.ownerName || name }}" loading="lazy" decoding="async" />
+    @else
+      <img src="{{ photo }}" alt="{{ story.ownerName || name }}" loading="lazy" decoding="async" />
+    @endif
+  </div>
+  <div class="restaurant-story-body">
+    <span class="restaurant-story-kicker">
+      <i class="h-3.5 w-3.5 i-hugeicons-book-open-01" aria-hidden="true"></i>
+      {{ t('tipami_features.story_kicker') }}
+    </span>
+    @if (story.headline)
+      <h2 id="restaurant-story-heading" class="restaurant-story-title">{{ story.headline }}</h2>
+    @endif
+    @if (story.ownerName)
+      <p class="restaurant-story-owner">{{ t('tipami_features.story_owner_by', { owner: story.ownerName }) }}</p>
+    @endif
+    @if (story.body)
+      <p class="restaurant-story-copy">{{ story.body }}</p>
+    @endif
+    @if (story.favoriteDish)
+      <div class="restaurant-story-fav">
+        <div>
+          <span class="restaurant-story-fav-label">{{ t('tipami_features.story_fav_dish') }}</span>
+          <strong>{{ story.favoriteDish }}</strong>
+        </div>
+        @if (hasMenu)
+          <a href="#menu" class="pill" data-fav-dish="{{ story.favoriteDish }}" @click="emit('dish', $event.currentTarget.dataset.favDish || '')">
+            <i class="h-3.5 w-3.5 i-hugeicons-restaurant-01" aria-hidden="true"></i>
+            {{ t('tipami_features.story_jump_dish') }}
+          </a>
+        @endif
+      </div>
+    @endif
+  </div>
+</section>

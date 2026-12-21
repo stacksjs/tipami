@@ -160,6 +160,7 @@ describe('All 11 screenshot features across commerce primitives, web UI, and nat
       'resources/components/DineOutDiscovery.stx',
       'resources/components/PlaceReservationCard.stx',
       'resources/partials/place-body.stx',
+      'resources/components/PlaceAside.stx',
       'resources/views/orders.stx',
       'resources/views/discover.stx',
     ]
@@ -168,7 +169,8 @@ describe('All 11 screenshot features across commerce primitives, web UI, and nat
 
     const placeBody = readFileSync(join(ROOT, 'resources/partials/place-body.stx'), 'utf8')
     expect(placeBody).toContain('PlaceReservationCard')
-    expect(placeBody).toContain('place-about-section')
+    expect(placeBody).toContain('<PlaceAside')
+    expect(readFileSync(join(ROOT, 'resources/components/PlaceAside.stx'), 'utf8')).toContain('place-about-section')
     expect(placeBody).toContain('dish-photo-reward')
     expect(placeBody).toContain('dish-popular-presets')
     expect(placeBody).toContain('modifier-visual-grid')

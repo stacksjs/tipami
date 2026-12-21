@@ -88,7 +88,16 @@ describe('locale keys', () => {
         shipped.add(match[1]!)
     }
     const missing: string[] = []
-    for (const file of ['resources/functions/cart.ts', 'resources/partials/place-body.stx', 'resources/views/places/[slug].stx']) {
+    const storefrontScripts = [
+      'resources/functions/cart.ts',
+      'resources/functions/place-page.ts',
+      'resources/lib/place-copy.ts',
+      'resources/partials/place-body.stx',
+      'resources/components/PlaceReviews.stx',
+      'resources/components/PlaceSharePlans.stx',
+      'resources/views/places/[slug].stx',
+    ]
+    for (const file of storefrontScripts) {
       for (const match of (await read(file)).matchAll(/\bsay\(\s*(['"])([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)\1/g)) {
         if (!shipped.has(match[2]!))
           missing.push(`${match[2]} (${file})`)

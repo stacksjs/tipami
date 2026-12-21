@@ -1,0 +1,154 @@
+<script server>
+/**
+ * The side column of a place page: its hours and how to get the food, what
+ * people order, plain facts, what it is like to eat there, and where to get
+ * help or find more places.
+ *
+ * Server only. Props: `week`, `fulfilment`, `popularItems`, `facts`,
+ * `phone`, `phoneLink`, `dining` (the dining profile's details),
+ * `discoverHref`, `ordersHref`.
+ */
+import type { PlaceViewModel } from '../../app/Actions/Business/place-view'
+import { t } from '../../app/Actions/Locale/translate'
+
+type Dining = PlaceViewModel['diningProfile']['dining']
+
+export const week: PlaceViewModel['week'] = Array.isArray($props.week) ? $props.week : []
+export const fulfilment: PlaceViewModel['fulfilment'] = Array.isArray($props.fulfilment) ? $props.fulfilment : []
+export const popularItems: PlaceViewModel['popularItems'] = Array.isArray($props.popularItems) ? $props.popularItems : []
+export const facts: PlaceViewModel['facts'] = Array.isArray($props.facts) ? $props.facts : []
+export const phone = String($props.phone || '')
+export const phoneLink = String($props.phoneLink || '')
+export const dining: Dining = $props.dining as Dining
+export const discoverHref = String($props.discoverHref || '')
+export const ordersHref = String($props.ordersHref || '')
+</script>
+
+<div class="p-1.5 rounded-[2rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+  <div class="p-7 rounded-[calc(2rem-0.375rem)]">
+    <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('business.hours') }}</h2>
+
+    <dl class="mt-4 space-y-2 text-[14px]">
+      @foreach (week as day)
+        <div class="flex gap-6 justify-between">
+          <dt class="web-text-ink-soft">{{ day.name }}</dt>
+          <dd class="tabular-nums text-right">{{ day.text }}</dd>
+        </div>
+      @endforeach
+    </dl>
+
+    @if (fulfilment.length > 0)
+      <div class="mt-6 pt-6 border-t web-border-line">
+        <h3 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('place.how_to_get') }}</h3>
+        <ul class="mt-3 space-y-1.5 text-[14px] web-text-ink-soft">
+          @foreach (fulfilment as option)
+            <li>{{ option }}</li>
+          @endforeach
+        </ul>
+      </div>
+    @endif
+  </div>
+</div>
+@if (popularItems.length > 0)
+  <section class="place-panel mt-5" aria-labelledby="popular-heading">
+    <h2 id="popular-heading" class="place-panel-title">{{ t('place_info.popular_title') }}</h2>
+    <ul class="price-list">
+      @foreach (popularItems as popular)
+        <li><span>{{ popular.name }}</span><span aria-hidden="true"></span><strong>{{ popular.price }}</strong></li>
+      @endforeach
+    </ul>
+    <a href="#menu" class="mt-4 storefront-link">{{ t('place_info.popular_menu') }}</a>
+  </section>
+@endif
+
+<section class="place-panel mt-5" aria-labelledby="facts-heading">
+  <h2 id="facts-heading" class="place-panel-title">{{ t('place_info.facts_title') }}</h2>
+  <dl class="price-list">
+    @foreach (facts as fact)
+      <div class="fact-row" data-yes="{{ fact.yes }}"><dt>{{ fact.label }}</dt><span aria-hidden="true"></span><dd>
+        @if (fact.yes)
+          {{ t('place_info.yes') }}
+        @else
+          {{ t('place_info.no') }}
+        @endif
+      </dd></div>
+    @endforeach
+  </dl>
+</section>
+
+<section id="about" class="mt-5 scroll-mt-24" aria-labelledby="about-heading" data-testid="place-about-section">
+  <h2 id="about-heading" class="mb-3 font-bold text-[20px] tracking-[-0.02em]">{{ t('dine_out.tab_about') }}</h2>
+  <div class="place-about-list">
+    @if (phone)
+      <a href="{{ phoneLink || ('tel:' + phone) }}" class="place-about-row hover:opacity-80">
+        <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-call" aria-hidden="true"></i></span>
+        <div class="flex-1 min-w-0">
+          <p class="font-semibold text-[14.5px]">{{ t('dine_out.phone') }}</p>
+          <p class="tabular-nums text-[13.5px] web-text-ink-soft">{{ phone }}</p>
+        </div>
+        <i class="h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
+      </a>
+    @endif
+    <div class="place-about-row">
+      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-money-03" aria-hidden="true"></i></span>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-[14.5px]">{{ t('dine_out.price_range') }}</p>
+        <p class="text-[13.5px] web-text-ink-soft">{{ dining.priceRange }}</p>
+      </div>
+    </div>
+    <div class="place-about-row">
+      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-credit-card" aria-hidden="true"></i></span>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-[14.5px]">{{ t('dine_out.payment_options') }}</p>
+        <p class="text-[13.5px] truncate web-text-ink-soft">{{ dining.paymentOptions.join(', ') }}</p>
+      </div>
+    </div>
+    <div class="place-about-row">
+      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-restaurant-01" aria-hidden="true"></i></span>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-[14.5px]">{{ t('discover.cuisine') }}</p>
+        <p class="text-[13.5px] web-text-ink-soft">{{ dining.cuisine }}</p>
+      </div>
+    </div>
+    <div class="place-about-row">
+      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-t-shirt" aria-hidden="true"></i></span>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-[14.5px]">{{ t('dine_out.dress_code') }}</p>
+        <p class="text-[13.5px] web-text-ink-soft">{{ dining.dressCode }}</p>
+      </div>
+    </div>
+    <div class="place-about-row">
+      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-serving-food" aria-hidden="true"></i></span>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-[14.5px]">{{ t('dine_out.dining_style') }}</p>
+        <p class="text-[13.5px] web-text-ink-soft">{{ dining.diningStyle }}</p>
+      </div>
+    </div>
+    <div class="place-about-row">
+      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-parking-area-circle" aria-hidden="true"></i></span>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-[14.5px]">{{ t('dine_out.parking') }}</p>
+        <p class="text-[13.5px] web-text-ink-soft">{{ dining.parking }}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="support" class="mt-6 scroll-mt-24" aria-labelledby="support-heading">
+  <h2 id="support-heading" class="mb-3 font-bold text-[20px] tracking-[-0.02em]">{{ t('dine_out.tab_support') }}</h2>
+  <div class="place-about-list">
+    <a href="{{ ordersHref }}" class="place-about-row hover:opacity-80">
+      <span class="place-about-icon"><i class="h-5 w-5 i-hugeicons-help-circle" aria-hidden="true"></i></span>
+      <span class="flex-1 font-semibold text-[15px]">{{ t('dine_out.help') }}</span>
+      <i class="h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
+    </a>
+  </div>
+</section>
+
+<section id="more-to-explore" class="mt-6 scroll-mt-24" aria-labelledby="more-explore-heading">
+  <h2 id="more-explore-heading" class="mb-3 font-bold text-[20px] tracking-[-0.02em]">{{ t('dine_out.tab_more') }}</h2>
+  <a href="{{ discoverHref }}?fulfilment=dinein" class="multi-cart-secondary">
+    {{ t('dine_out.see_all_dine_out') }}
+  </a>
+</section>
+

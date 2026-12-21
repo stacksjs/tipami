@@ -47,6 +47,9 @@ const clientStrings = JSON.stringify({
   'storefront_refresh.waitlist_error': t('storefront_refresh.waitlist_error'),
   'business.save': t('business.save'),
   'business.saved': t('business.saved'),
+  'story.toast_saved': t('story.toast_saved'),
+  'story.toast_removed': t('story.toast_removed'),
+  'common.error': t('common.error'),
   'review.untitled': t('review.untitled'),
   'review.submit_failed': t('review.submit_failed'),
   'review.helpful': t('review.helpful'),
@@ -233,7 +236,6 @@ defineClientPayload({ galleryPhotos })
       import type { reviewsFor } from '../../../app/Actions/Review/write'
       import type { PinKind } from '../../functions/cart'
       import type { PinMap } from '../../lib/pin-map'
-      import { personPath } from '../../functions/activity'
       import { cartHandlers, newFlow } from '../../functions/cart'
       import type { GroupView } from '../../../app/Actions/Order/group'
       import { groupHandlers, newGroupFlow, othersInGroup } from '../../functions/group-order'
@@ -415,9 +417,7 @@ defineClientPayload({ galleryPhotos })
 
       const {
         setComposer, setShare, setClaim,
-        toggleSave, postReview, vote, loadReviews, loadMoreReviews, searchReviews, joinShare, sendClaim,
-        stars, cadence, barsFrom, helpfulCount, joinedLine, everyDay, boxLine,
-        ratingSummary, dishesLine, starLabel, load,
+        toggleSave, postReview, vote, loadReviews, loadMoreReviews, searchReviews, joinShare, sendClaim, load,
       } = placeHandlers({ slug: placePoint.slug, saved, reviews, reviewPage, reviewSort, reviewQuery, wroteOne, stats, canReview, loadingReviews, composer, plans, share, claim })
 
       /*

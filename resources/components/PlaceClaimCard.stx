@@ -1,0 +1,193 @@
+<script server>
+/**
+ * The card on an unclaimed listing that lets its owner claim it: what
+ * claiming means, then a short form, then the confirmation with a reference.
+ *
+ * Presentational: the page holds the form and sends it
+ * (resources/functions/place-page.ts).
+ *
+ * Server props: `notPartnerBody`, `claimBody` (the place's own sentences).
+ * Client prop: `claim` (the form). Emits `field` ({ name, value }) and `send`.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+
+export const notPartnerBody = String($props.notPartnerBody || '')
+export const claimBody = String($props.claimBody || '')
+</script>
+
+<script client>
+interface ClaimForm {
+  open: boolean
+  intent: string
+  role: string
+  name: string
+  email: string
+  phone: string
+  website: string
+  message: string
+  error: string
+  busy: boolean
+  sent: boolean
+  referenceCode: string
+  verificationSent: boolean
+}
+
+const emit = defineEmits(['field', 'send'])
+const claim = useReactiveProp<ClaimForm>('claim', {
+  open: false,
+  intent: 'claim_orders',
+  role: 'owner',
+  name: '',
+  email: '',
+  phone: '',
+  website: '',
+  message: '',
+  error: '',
+  busy: false,
+  sent: false,
+  referenceCode: '',
+  verificationSent: false,
+})
+</script>
+
+<section id="claim-listing" class="p-1.5 rounded-[2rem] web-bg-paper-raised web-bordered-panel web-shadow-card" data-testid="place-claim-card">
+  <div class="p-6 sm:p-8 rounded-[calc(2rem-0.375rem)]">
+    <div class="flex flex-wrap gap-3 items-start justify-between">
+      <div>
+        <span class="inline-flex gap-1.5 items-center mb-2 px-2.5 py-1 font-semibold text-[11.5px] rounded-full web-bg-accent-soft web-text-accent">
+          <i class="h-3.5 w-3.5 i-hugeicons-store-01" aria-hidden="true"></i>
+          <span>{{ t('claim_funnel.badge_free') }}</span>
+        </span>
+        <h2 class="font-semibold text-[21px] tracking-[-0.02em]">{{ t('claim_funnel.place_card_title') }}</h2>
+        <p class="mt-2 max-w-2xl leading-relaxed text-[14.5px] web-text-ink-soft">
+          {{ notPartnerBody }}
+        </p>
+      </div>
+    </div>
+
+    <div :if="!claim().open && !claim().sent" class="flex flex-wrap gap-3 items-center mt-5">
+      <button
+        type="button"
+        @click="emit('field', { name: 'open', value: true })"
+        class="group storefront-cta"
+        data-testid="open-claim-form-btn"
+      >
+        <span>{{ t('place.claim_mine') }}</span>
+        <span class="flex items-center justify-center h-7 w-7 rounded-full duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] transition-transform group-hover:translate-x-0.5 [background:rgba(255,255,255,0.14)] group-hover:-translate-y-px">
+          <i class="h-3.5 w-3.5 i-hugeicons-arrow-up-right-01" aria-hidden="true"></i>
+        </span>
+      </button>
+      <span class="text-[13px] web-text-ink-soft">{{ t('claim_funnel.takes_60_seconds') }}</span>
+    </div>
+
+    <div :if="claim().open && !claim().sent" class="mt-6 p-5 sm:p-6 rounded-[1.5rem] web-bg-paper web-bordered-panel" data-testid="place-claim-form">
+      <p class="leading-relaxed text-[14px] web-text-ink-soft">
+        {{ claimBody }}
+      </p>
+
+      <p class="mt-4 font-semibold text-[12.5px] tracking-wider uppercase web-text-ink-soft">{{ t('claim_funnel.goal_label') }}</p>
+      <div class="grid gap-2 sm:grid-cols-2 mt-2">
+        <button
+          type="button"
+          class="px-3.5 py-2.5 font-medium text-[13.5px] text-left rounded-xl transition-colors"
+          :class="claim().intent === 'claim_orders' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-raised web-bordered-panel web-text-ink'"
+          @click="emit('field', { name: 'intent', value: 'claim_orders' })"
+        >{{ t('claim_funnel.intent_orders') }}</button>
+        <button
+          type="button"
+          class="px-3.5 py-2.5 font-medium text-[13.5px] text-left rounded-xl transition-colors"
+          :class="claim().intent === 'claim_manage' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-raised web-bordered-panel web-text-ink'"
+          @click="emit('field', { name: 'intent', value: 'claim_manage' })"
+        >{{ t('claim_funnel.intent_manage') }}</button>
+        <button
+          type="button"
+          class="px-3.5 py-2.5 font-medium text-[13.5px] text-left rounded-xl transition-colors"
+          :class="claim().intent === 'update_info' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-raised web-bordered-panel web-text-ink'"
+          @click="emit('field', { name: 'intent', value: 'update_info' })"
+        >{{ t('claim_funnel.intent_update') }}</button>
+        <button
+          type="button"
+          class="px-3.5 py-2.5 font-medium text-[13.5px] text-left rounded-xl transition-colors"
+          :class="claim().intent === 'remove_listing' ? 'web-bg-ink web-text-paper' : 'web-bg-paper-raised web-bordered-panel web-text-ink'"
+          @click="emit('field', { name: 'intent', value: 'remove_listing' })"
+        >{{ t('claim_funnel.intent_remove') }}</button>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2 mt-4">
+        <input aria-label="{{ t('place.form_name') }}" autocomplete="name"
+          placeholder="{{ t('place.form_name') }}"
+          maxlength="120"
+          :value="claim().name"
+          @input="emit('field', { name: 'name', value: $event.target.value })"
+          class="px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
+        >
+        <select
+          :value="claim().role"
+          @change="emit('field', { name: 'role', value: $event.target.value })"
+          class="px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
+          aria-label="{{ t('claim_funnel.role_label') }}"
+        >
+          <option value="owner">{{ t('claim_funnel.role_owner') }}</option>
+          <option value="manager">{{ t('claim_funnel.role_manager') }}</option>
+          <option value="chef">{{ t('claim_funnel.role_chef') }}</option>
+          <option value="representative">{{ t('claim_funnel.role_rep') }}</option>
+        </select>
+        <input aria-label="{{ t('place.form_reply_to') }}" autocomplete="email"
+          type="email"
+          placeholder="{{ t('place.form_reply_to') }}"
+          maxlength="200"
+          :value="claim().email"
+          @input="emit('field', { name: 'email', value: $event.target.value })"
+          class="px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
+        >
+        <input aria-label="{{ t('claim_funnel.phone_placeholder') }}" autocomplete="tel"
+          type="tel"
+          placeholder="{{ t('claim_funnel.phone_placeholder') }}"
+          maxlength="40"
+          :value="claim().phone"
+          @input="emit('field', { name: 'phone', value: $event.target.value })"
+          class="px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
+        >
+      </div>
+
+      <input aria-label="{{ t('claim_funnel.website_placeholder') }}" autocomplete="url"
+        type="url"
+        placeholder="{{ t('claim_funnel.website_placeholder') }}"
+        maxlength="200"
+        :value="claim().website"
+        @input="emit('field', { name: 'website', value: $event.target.value })"
+        class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
+      >
+
+      <textarea aria-label="{{ t('place.form_what_happens') }}"
+        rows="2"
+        placeholder="{{ t('place.form_what_happens') }}"
+        maxlength="1800"
+        :value="claim().message"
+        @input="emit('field', { name: 'message', value: $event.target.value })"
+        class="mt-3 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
+      ></textarea>
+
+      <p :if="claim().error" class="mt-3 text-[13px] web-text-accent">{{ claim().error }}</p>
+
+      <div class="flex flex-wrap gap-3 items-center mt-4">
+        <button type="button" :disabled="claim().busy" @click="emit('send')" class="storefront-cta" data-testid="submit-claim-btn">
+          {{ t('place.claim_send') }}
+        </button>
+        <span class="text-[12.5px] web-text-ink-soft">{{ t('claim_funnel.domain_fast_track_hint') }}</span>
+      </div>
+    </div>
+
+    <div :if="claim().sent" class="mt-6 p-6 space-y-2.5 rounded-[1.5rem] web-bg-mint-soft web-text-mint-ink" data-testid="place-claim-confirmation">
+      <div class="flex flex-wrap gap-2 items-center justify-between">
+        <strong class="text-[15.5px]">{{ t('claim_funnel.confirmed_title') }}</strong>
+        <span :if="claim().referenceCode" class="px-2.5 py-0.5 font-mono font-semibold text-[12px] rounded-full web-bg-paper-raised web-text-ink">{{ claim().referenceCode }}</span>
+      </div>
+      <p class="leading-relaxed text-[14px]">{{ t('place.claim_sent') }}</p>
+      <p :if="claim().verificationSent" class="inline-flex gap-1.5 items-center font-semibold text-[13px]">
+        <i class="h-4 w-4 i-hugeicons-mail-01" aria-hidden="true"></i>
+        <span>{{ t('claim_funnel.verification_sent_note') }}</span>
+      </p>
+    </div>
+  </div>
+</section>

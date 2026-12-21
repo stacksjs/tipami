@@ -1,0 +1,64 @@
+<script server>
+/**
+ * A place's photos and its most ordered dishes, above the menu.
+ *
+ * Server props: `photos`, `topDishes`, `name`. Emits `photo` (which photo to
+ * open, by index) and `dish` (a top dish's name, for the menu to find).
+ */
+import type { PlaceViewModel } from '../../app/Actions/Business/place-view'
+import { t } from '../../app/Actions/Locale/translate'
+
+export const photos: PlaceViewModel['photos'] = Array.isArray($props.photos) ? $props.photos : []
+export const topDishes: PlaceViewModel['topDishes'] = Array.isArray($props.topDishes) ? $props.topDishes : []
+export const name = String($props.name || '')
+</script>
+
+<script client>
+const emit = defineEmits(['photo', 'dish'])
+</script>
+
+<section class="mb-8 space-y-5">
+
+  @if (photos.length > 1)
+    <div class="flex overflow-x-auto gap-3 pb-1">
+      @foreach (photos as galleryPhoto, photoIdx)
+        <button
+          type="button"
+          class="overflow-hidden flex-none w-52 text-left rounded-2xl cursor-pointer group web-bg-paper-raised web-bordered-panel"
+          aria-label="{{ t('story.place_gallery_open') }}: {{ galleryPhoto.alt || name }}"
+          @click="emit('photo', {{ photoIdx }})"
+        >
+          <img src="{{ galleryPhoto.url }}" alt="{{ galleryPhoto.alt }}" width="320" height="210" loading="lazy" decoding="async" class="object-cover h-32 w-full duration-500 transition-transform group-hover:scale-105">
+        </button>
+      @endforeach
+    </div>
+  @endif
+
+  @if (topDishes.length > 0)
+    <div class="p-5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
+      <div class="flex gap-2 items-center mb-3">
+        <i class="h-4 w-4 i-hugeicons-star web-text-action" aria-hidden="true"></i>
+        <h2 class="font-semibold text-[14px] tracking-[0.06em] uppercase web-text-ink-soft">{{ t('storefront_refresh.top_dishes') }}</h2>
+      </div>
+      <div class="flex overflow-x-auto gap-3 pb-1 no-scrollbar">
+        @foreach (topDishes as topDish)
+          <button
+            type="button"
+            class="flex-none p-3.5 min-w-[200px] text-left rounded-xl hover:opacity-85 transition-opacity cursor-pointer web-bg-paper web-bordered-panel"
+            data-top-dish="{{ topDish.name }}"
+            @click="emit('dish', $event.currentTarget.dataset.topDish || '')"
+          >
+            <p class="font-semibold text-[14px] truncate">{{ topDish.name }}</p>
+            <p class="mt-1 tabular-nums text-[12px] web-text-ink-soft">
+              @if (topDish.approvalLabel)
+                <span class="font-semibold web-text-mint-ink">{{ topDish.approvalLabel }}</span>
+                <span> · </span>
+              @endif
+              <span>{{ topDish.orderCountLabel }}</span>
+            </p>
+          </button>
+        @endforeach
+      </div>
+    </div>
+  @endif
+</section>

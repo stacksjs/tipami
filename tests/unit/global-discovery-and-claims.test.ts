@@ -300,8 +300,10 @@ describe('Global visitor locations, expanded restaurants, Uber Eats filters, and
     expect(partnerWeb).toContain('data-testid="add-and-claim-form"')
 
     const placeBody = readFileSync(join(process.cwd(), 'resources/partials/place-body.stx'), 'utf8')
-    expect(placeBody).toContain('data-testid="place-claim-card"')
-    expect(placeBody).toContain('data-testid="place-claim-confirmation"')
+    const claimCard = readFileSync(join(process.cwd(), 'resources/components/PlaceClaimCard.stx'), 'utf8')
+    expect(placeBody).toContain('<PlaceClaimCard')
+    expect(claimCard).toContain('data-testid="place-claim-card"')
+    expect(claimCard).toContain('data-testid="place-claim-confirmation"')
 
     const [nativeDiscover, nativePlace] = await Promise.all([
       compileScreenSource(

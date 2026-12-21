@@ -1,0 +1,136 @@
+<script server>
+/**
+ * A farm's shares on its place page: the plans it runs, and the form for
+ * joining one, collected at the farm or delivered.
+ *
+ * Presentational: the page loads the plans and holds the form
+ * (resources/functions/place-page.ts). Renders nothing until there is a plan.
+ *
+ * Server prop: `liveMoney` (test-mode wording only where no real money
+ * moves). Client props: `plans`, `share` (the form). Emits `plan` (the plan
+ * chosen), `field` ({ name, value }) and `join`.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+
+export const placeLiveMoney = $props.liveMoney === true || $props.liveMoney === 'true'
+</script>
+
+<script client>
+import { money } from '../functions/session'
+import { boxLine, cadence, everyDay, joinedLine } from '../lib/place-copy'
+
+interface SharePlan {
+  id: number
+  name: string
+  description: string
+  priceCents: number
+  cadence: string
+  dayOfWeek: number
+  feeds: string
+  market: string
+  ordersPaused: boolean
+  offersPickup: boolean
+  offersDelivery: boolean
+  testCheckout: boolean
+}
+
+interface ShareForm {
+  plan: SharePlan | null
+  name: string
+  fulfilment: string
+  address: string
+  city?: string
+  postalCode?: string
+  error: string
+  unavailable?: boolean
+  busy?: boolean
+  joined: { nextBoxAt: string } | null
+}
+
+const emit = defineEmits(['plan', 'field', 'join'])
+const plans = useReactiveProp<SharePlan[]>('plans', [])
+const share = useReactiveProp<ShareForm>('share', { plan: null, name: '', fulfilment: 'pickup', address: '', error: '', joined: null })
+const chosen = derived(() => share().plan)
+</script>
+
+<section :if="plans().length > 0" class="mt-16">
+  <h2 class="font-semibold text-[28px] tracking-[-0.03em]">{{ t('place.take_share') }}</h2>
+  <p class="mt-3 max-w-xl leading-relaxed text-[15px] web-text-ink-soft">
+    {{ t('place.share_lede') }}
+  </p>
+  <p :if="plans()[0]?.ordersPaused" class="mt-3 font-medium text-[14px] web-text-ink-soft">
+    {{ t('shares.market_signups_paused') }}
+  </p>
+
+  <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 mt-8">
+    <div :for="plan in plans()" :key="plan.id" x-cloak class="p-1.5 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
+      <div class="flex flex-col p-6 h-full rounded-[calc(1.5rem-0.375rem)]">
+        <div class="flex gap-4 items-baseline justify-between">
+          <p class="font-semibold text-[16px]">{{ plan.name }}</p>
+          <p class="shrink-0 tabular-nums text-[15px]">{{ money(plan.priceCents) }}</p>
+        </div>
+
+        <p class="mt-2 leading-relaxed text-[14px] web-text-ink-soft">{{ plan.description }}</p>
+
+        <div class="flex flex-wrap gap-2 items-center mt-auto pt-5">
+          <span class="px-2.5 py-1 text-[11px] rounded-full web-bg-accent-soft web-text-accent">{{ cadence(plan.cadence) }}</span>
+          <span class="px-2.5 py-1 text-[11px] rounded-full web-bordered-panel web-text-ink-soft">{{ everyDay(plan.dayOfWeek) }}</span>
+          <span :if="plan.feeds" class="px-2.5 py-1 text-[11px] rounded-full web-bordered-panel web-text-ink-soft">{{ plan.feeds }}</span>
+          <button @click="emit('plan', plan)" :disabled="share().busy || plan.ordersPaused || (!plan.offersPickup && !plan.offersDelivery)" class="ml-auto storefront-cta storefront-cta-small">{{ t('place.join') }}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <fieldset :if="chosen() && !share().joined" :disabled="share().busy" class="mt-4 p-6 min-w-0 w-full rounded-[1.5rem] web-bg-paper web-bordered-panel">
+    <p class="font-semibold text-[15px]">{{ chosen()?.name }}</p>
+    <p class="mt-1 text-[13px] web-text-ink-soft">
+      {{ boxLine(chosen()) }}
+    </p>
+
+    <input aria-label="{{ t('place.form_name') }}" autocomplete="name"
+      placeholder="{{ t('place.form_name') }}"
+      maxlength="60"
+      :value="share().name"
+      @input="emit('field', { name: 'name', value: $event.target.value })"
+      class="mt-4 px-4 py-3 w-full text-[15px] rounded-[1rem] web-bg-paper-raised web-bordered-panel"
+    >
+
+    <div class="flex flex-wrap gap-4 mt-3 text-[14px]">
+      <label :if="chosen()?.offersPickup" class="flex gap-2 items-center">
+        <input type="radio" name="fulfilment" :checked="share().fulfilment === 'pickup'" @change="emit('field', { name: 'fulfilment', value: 'pickup' })"> {{ t('place.collect_from_farm') }}
+      </label>
+      <label :if="chosen()?.offersDelivery" class="flex gap-2 items-center">
+        <input type="radio" name="fulfilment" :checked="share().fulfilment === 'delivery'" @change="emit('field', { name: 'fulfilment', value: 'delivery' })"> {{ t('shares.delivered') }}
+      </label>
+    </div>
+
+    <div :if="share().fulfilment === 'delivery'" class="grid gap-3 sm:grid-cols-2 mt-4">
+      <label class="grid gap-1 sm:col-span-2 text-[13px]">{{ t('checkout.street_number') }}
+        <input autocomplete="address-line1" maxlength="120" :value="share().address" @input="emit('field', { name: 'address', value: $event.target.value })" class="px-4 py-3 w-full text-[14px] rounded-xl web-bg-paper-raised web-bordered-panel">
+      </label>
+      <label class="grid gap-1 text-[13px]">{{ t('checkout.address_city') }}
+        <input autocomplete="address-level2" maxlength="80" :value="share().city || ''" @input="emit('field', { name: 'city', value: $event.target.value })" class="px-4 py-3 w-full text-[14px] rounded-xl web-bg-paper-raised web-bordered-panel">
+      </label>
+      <label :if="chosen()?.market === 'los-angeles'" class="grid gap-1 text-[13px]">{{ t('checkout.address_postal_code') }}
+        <input autocomplete="postal-code" inputmode="numeric" maxlength="5" :value="share().postalCode || ''" @input="emit('field', { name: 'postalCode', value: $event.target.value })" class="px-4 py-3 w-full text-[14px] rounded-xl web-bg-paper-raised web-bordered-panel">
+      </label>
+    </div>
+
+    <p :if="share().error" role="alert" class="mt-3 text-[13px] web-text-accent">{{ share().error }}</p>
+    <p :if="share().unavailable" role="alert" class="mt-3 text-[13px] web-text-accent">{{ t('shares.request_failed') }}</p>
+    <p :if="chosen()?.testCheckout" class="mt-4 text-[13px] web-text-ink-soft">{{ t(placeLiveMoney ? 'shares.checkout_notice_live' : 'shares.test_checkout_notice') }}</p>
+
+    <button type="button" @click="emit('join')" class="mt-4 storefront-cta">
+      <span :if="share().busy">{{ t('common.loading') }}</span>
+      <span :if="!share().busy && chosen()?.testCheckout">{{ t(placeLiveMoney ? 'shares.checkout_continue_live' : 'shares.test_checkout_continue') }}</span>
+      <span :if="!share().busy && !chosen()?.testCheckout">{{ t('place.join_share') }}</span>
+    </button>
+  </fieldset>
+
+  <p :if="share().joined" class="mt-4 p-6 leading-relaxed text-[14px] rounded-[1.5rem] web-bg-accent-soft web-text-ink">
+    {{ joinedLine(share().joined?.nextBoxAt ?? '') }}
+    <StxLink to="/shares" class="underline underline-offset-4">{{ t('place.your_shares') }}</StxLink>.
+    {{ t('place.joined_tail') }}
+  </p>
+</section>
