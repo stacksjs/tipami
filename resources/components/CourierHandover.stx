@@ -21,7 +21,7 @@ const clientStrings = JSON.stringify(courierHandoverStrings())
   <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
   <div :if="serving()" class="mt-4 pt-4 border-t web-border-line">
-    <DeliveryInstructionPhotos :photos="stop().instructionPhotos" :guide="stop().guidePhoto" />
+    <DeliveryInstructionPhotos :photos="stop()?.instructionPhotos ?? []" :guide="stop()?.guidePhoto ?? ''" />
 
     {{-- Where it was left. Asked for when nobody will be there to take it. --}}
     <div :if="wantsProof()" class="mt-4">
@@ -70,34 +70,45 @@ const clientStrings = JSON.stringify(courierHandoverStrings())
 </template>
 
 <script client>
+import type { CourierRun } from '../../app/Actions/Courier/console'
+import type { OrderMessage, OrderThread } from '../../app/Actions/Order/messages'
 import { say } from '../functions/i18n'
 import { clockLabel } from '../../app/Shared/order-time'
 import { apiGet, send } from '../functions/session'
 import { photoSource, uploadPhoto } from '../lib/order-photos'
 
 const courierId = useReactiveProp('courierId', 0)
-const stop = useReactiveProp('stop', null)
+const stop = useReactiveProp<CourierRun | null>('stop', null)
 const emit = defineEmits(['changed'])
 
 /* Only a drop-off has a buyer at the other end of it. */
 const serving = derived(() => stop()?.type === 'dropoff')
-const wantsProof = derived(() => serving() && stop().dropoffOption === 'door' && stop().status !== 'pending')
+const wantsProof = derived(() => serving() && stop()?.dropoffOption === 'door' && stop()?.status !== 'pending')
 const unread = derived(() => Number(stop()?.unreadMessages ?? 0))
 
 const proof = state('')
 const sending = state(false)
 const photoError = state('')
-const thread = state({ open: false, loading: false, messages: [], draft: '', sending: false, error: '' })
-const threadList = useRef('threadList')
+interface ThreadView {
+  open: boolean
+  loading: boolean
+  messages: OrderMessage[]
+  draft: string
+  sending: boolean
+  error: string
+}
 
-function patchThread(fields) {
+const thread = state<ThreadView>({ open: false, loading: false, messages: [], draft: '', sending: false, error: '' })
+const threadList = useRef<HTMLElement>('threadList')
+
+function patchThread(fields: Partial<ThreadView>) {
   thread.set({ ...thread(), ...fields })
 }
 
 let proofVersion = 0
 
 effect(() => {
-  const url = serving() ? stop().proofPhoto : ''
+  const url = serving() ? stop()?.proofPhoto ?? '' : ''
   const version = ++proofVersion
   if (!url) {
     proof.set('')
@@ -115,15 +126,16 @@ function proofLabel() {
   return proof() ? say('order_photos.proof_retake', 'Take it again') : say('order_photos.proof_take', 'Take a photo')
 }
 
-async function photograph(event) {
-  const input = event.target
+async function photograph(event: Event) {
+  const input = event.target as HTMLInputElement
   const file = input.files?.[0]
-  if (!file || sending())
+  const current = stop()
+  if (!file || !current || sending())
     return
 
   sending.set(true)
   photoError.set('')
-  const answer = await uploadPhoto(`/api/courier/${courierId()}/stops/${stop().stopId}/photo`, file)
+  const answer = await uploadPhoto(`/api/courier/${courierId()}/stops/${current.stopId}/photo`, file)
   // The same picture can be chosen again after a failure.
   input.value = ''
   sending.set(false)
@@ -134,10 +146,10 @@ async function photograph(event) {
 }
 
 function unreadLine() {
-  return say('order_messages.unread', '{count} new').replace('{count}', unread())
+  return say('order_messages.unread', '{count} new').replace('{count}', String(unread()))
 }
 
-function clock(instant) {
+function clock(instant: string) {
   return clockLabel(instant)
 }
 
@@ -150,10 +162,10 @@ function quickReplies() {
 }
 
 function path() {
-  return `/api/courier/${courierId()}/orders/${stop().orderId}/messages`
+  return `/api/courier/${courierId()}/orders/${stop()?.orderId ?? 0}/messages`
 }
 
-function showThread(data) {
+function showThread(data: OrderThread) {
   patchThread({ messages: data.messages, loading: false })
   // The newest line is the one that matters, and it is at the bottom.
   void nextTick(() => {
@@ -196,11 +208,11 @@ function toggleThread() {
   void loadThread()
 }
 
-function setDraft(value) {
+function setDraft(value: string) {
   patchThread({ draft: value, error: '' })
 }
 
-async function sendLine(body) {
+async function sendLine(body: string) {
   const text = String(body).trim()
   if (!text || thread().sending)
     return
@@ -216,7 +228,7 @@ async function sendLine(body) {
     showThread(payload.data)
   }
   catch (error) {
-    patchThread({ sending: false, error: error.message || say('order_messages.send_failed', 'That did not send. Try again.') })
+    patchThread({ sending: false, error: (error instanceof Error && error.message) || say('order_messages.send_failed', 'That did not send. Try again.') })
   }
 }
 
@@ -252,7 +264,6 @@ effect(() => {
 })
 
 onDestroy(() => {
-  photosVersion += 1
   proofVersion += 1
   loadVersion += 1
 })
