@@ -103,6 +103,8 @@ describe('locale keys', () => {
       'resources/components/PlaceReviews.stx',
       'resources/components/PlaceSharePlans.stx',
       'resources/views/places/[slug].stx',
+      // Loaded by the header on demand: its words ship with chrome.stx.
+      'resources/lib/header-notifications.ts',
     ]
     for (const file of storefrontScripts) {
       for (const match of (await read(file)).matchAll(/\bsay\(\s*(['"])([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)\1/g)) {

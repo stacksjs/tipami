@@ -270,16 +270,16 @@ const chromeStrings = JSON.stringify({
               {{ t('social.notifications_mark_read') }}
             </button>
           </div>
-          <p :if="notifications().length === 0" class="py-4 text-[13px] web-text-ink-soft">
+          <p :if="notificationRows().length === 0" class="py-4 text-[13px] web-text-ink-soft">
             {{ t('social.notifications_empty') }}
           </p>
-          <ul :if="notifications().length > 0" class="mt-1 divide-y web-border-line">
-            <li :for="note in notifications()" :key="note.id" class="py-2.5 text-[13px]" :class="note.unread ? 'font-medium' : ''">
-              <a :href="notifHref(note)" class="flex gap-2.5 items-start hover:opacity-80" @click="notifOpen.set(false)">
-                <span class="flex-none person-mark person-mark-small" :data-hue="note.actor.hue" aria-hidden="true">{{ note.actor.initials }}</span>
+          <ul :if="notificationRows().length > 0" class="mt-1 divide-y web-border-line">
+            <li :for="note in notificationRows()" :key="note.id" class="py-2.5 text-[13px]" :class="note.unread ? 'font-medium' : ''">
+              <a :href="note.href" class="flex gap-2.5 items-start hover:opacity-80" @click="notifOpen.set(false)">
+                <span class="flex-none person-mark person-mark-small" :data-hue="note.hue" aria-hidden="true">{{ note.initials }}</span>
                 <span class="flex-1 min-w-0 leading-snug">
-                  <strong>{{ note.actor.name }}</strong> {{ notifText(note) }}
-                  <span class="block mt-0.5 text-[11.5px] web-text-ink-soft">{{ notifWhen(note.at) }}</span>
+                  <strong>{{ note.actorName }}</strong> {{ note.text }}
+                  <span class="block mt-0.5 text-[11.5px] web-text-ink-soft">{{ note.when }}</span>
                 </span>
               </a>
             </li>
@@ -369,6 +369,7 @@ const chromeStrings = JSON.stringify({
 <script client>
 import type { SocialNotification } from '../../app/Actions/Social/notifications'
 import type { TypeaheadResult } from '../../app/Actions/Social/typeahead'
+import type { NotificationRow } from '../lib/header-notifications'
 import { deepLinks, followDeepLinks, hasNativeMobileHost } from '@stacksjs/mobile/browser'
 import { pathWithQuery } from '../lib/route-path'
 import { agoLabel, communityPath, listPath, localePrefix, personPath, placePath } from '../functions/activity'
@@ -502,9 +503,35 @@ function toggleMobileSearch() {
   notifOpen.set(false)
 }
 const cartBadge = state(readActiveCartBadge())
-const notifications = state<SocialNotification[]>([])
+
+// The latest notifications, read on every page for the unread dot. What the
+// popover shows for them is built by a module loaded the first time it opens.
+let notifications: SocialNotification[] = []
+const notificationRows = state<NotificationRow[]>([])
 const unreadNotifs = state(0)
 const notifOpen = state(false)
+let notificationModule: Promise<typeof import('../lib/header-notifications')> | null = null
+const notificationHelpers = { say, agoLabel, placePath, personPath, communityPath: () => communityPath() }
+
+function setNotifications(items: SocialNotification[], unread: number) {
+  notifications = items
+  unreadNotifs.set(unread)
+  if (items.length === 0) {
+    notificationRows.set([])
+    return
+  }
+  if (!notifOpen())
+    return
+  if (!notificationModule)
+    notificationModule = import('../lib/header-notifications')
+  void notificationModule.then((mod) => {
+    // A newer answer may have replaced these items while the module loaded.
+    if (notifications === items)
+      notificationRows.set(mod.notificationRows(items, notificationHelpers))
+  }).catch(() => {
+    notificationModule = null
+  })
+}
 
 /** The bell's name says how many are unread, so a screen reader hears what the dot shows. */
 function notifButtonLabel() {
@@ -526,29 +553,26 @@ function hasTypeahead() {
 
 let typeaheadController: AbortController | null = null
 
+let typeaheadModule: Promise<typeof import('../lib/header-typeahead')> | null = null
+
+// The suggestions request lives in a module loaded the first time someone
+// types a query, so pages where nobody searches never fetch it.
 const requestTypeahead = useDebounce(async (term: string) => {
   const controller = new AbortController()
   typeaheadController = controller
-  const region = navQuery.get('region') || ''
-  const params = new URLSearchParams({ q: term })
-  if (region)
-    params.set('region', region)
+  if (!typeaheadModule)
+    typeaheadModule = import('../lib/header-typeahead')
   try {
-    const response = await apiGet(`/api/search/typeahead?${params.toString()}`, 'no-store', controller.signal)
-    if (controller.signal.aborted || !response.ok)
-      return
-    const payload = await response.json().catch(() => ({}))
+    const { fetchTypeahead } = await typeaheadModule
     if (controller.signal.aborted)
       return
-    const data = payload?.data || {}
-    typeahead.set({
-      places: Array.isArray(data.places) ? data.places : [],
-      dishes: Array.isArray(data.dishes) ? data.dishes : [],
-      lists: Array.isArray(data.lists) ? data.lists : [],
-      tasters: Array.isArray(data.tasters) ? data.tasters : [],
-    })
+    const result = await fetchTypeahead(apiGet, term, navQuery.get('region') || '', controller.signal)
+    if (result)
+      typeahead.set(result)
   }
-  catch {}
+  catch {
+    typeaheadModule = null
+  }
 }, 180)
 
 function onSearchInput(value: string) {
@@ -573,8 +597,7 @@ function syncCartBadge() {
 
 async function loadNotifications() {
   if (!accountName()) {
-    notifications.set([])
-    unreadNotifs.set(0)
+    setNotifications([], 0)
     return
   }
   try {
@@ -583,8 +606,7 @@ async function loadNotifications() {
       return
     const payload = await response.json()
     const data = payload?.data || {}
-    notifications.set(Array.isArray(data.items) ? data.items : [])
-    unreadNotifs.set(Number(data.unreadCount || 0))
+    setNotifications(Array.isArray(data.items) ? data.items : [], Number(data.unreadCount || 0))
   }
   catch {}
 }
@@ -593,40 +615,21 @@ async function toggleNotifications() {
   const next = !notifOpen()
   notifOpen.set(next)
   searchOpen.set(false)
-  if (next)
-    await loadNotifications()
+  if (!next)
+    return
+  // Show what the header already has while the fresh list loads.
+  setNotifications(notifications, unreadNotifs())
+  await loadNotifications()
 }
 
 async function markNotifsRead() {
   try {
     const response = await send('/api/social/notifications/read', {})
     if (response.ok) {
-      unreadNotifs.set(0)
-      notifications.set(notifications().map(item => ({ ...item, unread: false })))
+      setNotifications(notifications.map(item => ({ ...item, unread: false })), 0)
     }
   }
   catch {}
-}
-
-function notifHref(note: SocialNotification) {
-  if (note.kind !== 'follow' && note.placeSlug)
-    return placePath(note.placeSlug)
-  return note.actor.handle ? personPath(note.actor.handle) : communityPath()
-}
-
-function notifText(note: SocialNotification) {
-  const place = note.placeName || ''
-  if (note.kind === 'follow')
-    return say('social.notif_follow', 'started following you')
-  if (note.kind === 'answer')
-    return `${say('social.notif_answer', 'answered your question at')} ${place}`.trim()
-  if (note.kind === 'helpful')
-    return `${say('social.notif_helpful', 'found your review helpful at')} ${place}`.trim()
-  return place ? `${say('social.notif_owner_reply', 'replied to your review')} (${place})` : say('social.notif_owner_reply', 'replied to your review')
-}
-
-function notifWhen(at: string) {
-  return agoLabel(at, say('activity.just_now', 'just now'))
 }
 
 function syncPathname() {
@@ -729,8 +732,7 @@ async function loadAccountName() {
   if (account?.user)
     await loadNotifications()
   else {
-    notifications.set([])
-    unreadNotifs.set(0)
+    setNotifications([], 0)
   }
 }
 
