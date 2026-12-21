@@ -17,13 +17,17 @@ import { t } from '../../app/Actions/Locale/translate'
 </template>
 
 <script client>
+import type { PhotoRef } from '../lib/order-photos'
 import { photoSources } from '../lib/order-photos'
 
-const photos = useReactiveProp('photos', [])
+/* A photo of the door; the guide is one the buyer kept from an earlier delivery here. */
+type DoorPhoto = PhotoRef & { guide?: boolean }
+
+const photos = useReactiveProp<PhotoRef[]>('photos', [])
 const guide = useReactiveProp('guide', '')
-const loaded = state([])
-const requested = derived(() => [
-  ...(guide() ? [{ id: 'guide', url: guide(), kind: 'dropoff', guide: true }] : []),
+const loaded = state<Array<DoorPhoto & { src: string }>>([])
+const requested = derived((): DoorPhoto[] => [
+  ...(guide() ? [{ id: 'guide', url: guide(), kind: 'dropoff' as const, guide: true }] : []),
   ...(photos() ?? []),
 ])
 const visiblePhotos = derived(() => loaded().filter(photo => requested().some(current => current.url === photo.url)))
