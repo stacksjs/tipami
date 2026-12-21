@@ -1,0 +1,132 @@
+<script server>
+/**
+ * The courier's vehicle on the courier console: the kind (bicycle or motor
+ * vehicle, which decides the jobs offered) and the model a buyer looks out
+ * for. Each saves on its own.
+ *
+ * Client props: `courierId`, `vehicleType` and `vehicleModel` (what is
+ * saved). Emits `saved` with { vehicleType } or { vehicleModel } as the
+ * server kept it, so the console shows it.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+import type { CourierVehicleType } from '../../app/Actions/Courier/vehicle-type'
+import { say } from '../functions/i18n'
+import { send } from '../functions/session'
+
+const courierId = useReactiveProp('courierId', 0)
+const vehicleType = useReactiveProp<CourierVehicleType | ''>('vehicleType', '')
+const vehicleModel = useReactiveProp('vehicleModel', '')
+const emit = defineEmits(['saved'])
+
+const vehicleDraft = state<CourierVehicleType | null>(null)
+const vehicleSaving = state(false)
+const vehicleSaved = state(false)
+const vehicleError = state('')
+const selectedVehicle = derived(() => vehicleDraft() ?? vehicleType())
+const modelDraft = state<string | null>(null)
+const modelSaving = state(false)
+const modelSaved = state(false)
+const modelError = state('')
+const selectedModel = derived(() => modelDraft() ?? vehicleModel())
+
+function chooseVehicle(vehicle: string) {
+  if (vehicle !== 'bicycle' && vehicle !== 'motor_vehicle')
+    return
+  vehicleDraft.set(vehicle)
+  vehicleSaved.set(false)
+  vehicleError.set('')
+}
+
+async function saveVehicle() {
+  if (vehicleSaving() || !vehicleDraft() || vehicleDraft() === vehicleType())
+    return
+
+  vehicleSaving.set(true)
+  vehicleError.set('')
+  try {
+    const response = await send(`/api/courier/${courierId()}/vehicle`, { vehicleType: vehicleDraft() })
+    if (!response.ok)
+      throw new Error('Vehicle update failed')
+
+    emit('saved', { vehicleType: vehicleDraft() })
+    vehicleDraft.set(null)
+    vehicleSaved.set(true)
+  }
+  catch {
+    vehicleError.set(say('courier.vehicle_save_error', 'Could not save the vehicle. Try again.'))
+  }
+  finally {
+    vehicleSaving.set(false)
+  }
+}
+
+function chooseModel(model: string) {
+  modelDraft.set(model)
+  modelSaved.set(false)
+  modelError.set('')
+}
+
+async function saveVehicleModel() {
+  if (modelSaving() || modelDraft() === null)
+    return
+
+  modelSaving.set(true)
+  modelError.set('')
+  try {
+    const response = await send(`/api/courier/${courierId()}/vehicle`, { vehicleModel: modelDraft() })
+    if (!response.ok)
+      throw new Error('Vehicle update failed')
+
+    // The server tidies what was typed; show what it kept.
+    const { vehicleModel } = (await response.json()).data
+    emit('saved', { vehicleModel })
+    modelDraft.set(null)
+    modelSaved.set(true)
+  }
+  catch {
+    modelError.set(say('courier_card.model_save_error', 'Could not save that. Try again.'))
+  }
+  finally {
+    modelSaving.set(false)
+  }
+}
+</script>
+
+<section class="mt-8 p-5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
+  <form @submit.prevent="saveVehicle()">
+    <label for="courier-vehicle" class="block font-semibold text-[15px]">{{ t('courier.vehicle_type') }}</label>
+    <p id="courier-vehicle-note" class="mt-1 text-[13px] web-text-ink-soft">{{ t('courier.vehicle_applies') }}</p>
+    <div class="flex flex-wrap gap-3 mt-3">
+      <select id="courier-vehicle" aria-describedby="courier-vehicle-note" :value="selectedVehicle()"
+        @change="chooseVehicle($event.target.value)" :disabled="vehicleSaving()" required
+        class="flex-1 min-h-11 min-w-[12rem] text-[16px] rounded-xl storefront-select">
+        <option value="" disabled>{{ t('courier.vehicle_placeholder') }}</option>
+        <option value="bicycle">{{ t('courier.vehicle_bicycle') }}</option>
+        <option value="motor_vehicle">{{ t('courier.vehicle_motor') }}</option>
+      </select>
+      <button type="submit" :disabled="vehicleSaving() || !selectedVehicle() || selectedVehicle() === vehicleType()"
+        class="whitespace-nowrap storefront-secondary">{{ t('courier.vehicle_save') }}</button>
+    </div>
+    <p :if="vehicleError()" role="alert" class="mt-2 text-[13px] web-text-accent">{{ vehicleError() }}</p>
+    <p :if="vehicleSaved()" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('courier.vehicle_saved') }}</p>
+  </form>
+
+  {{-- What a buyer looking out of a window should look for. --}}
+  <form @submit.prevent="saveVehicleModel()" class="mt-5">
+    <label for="courier-vehicle-model" class="block font-semibold text-[15px]">{{ t('courier_card.model_label') }}</label>
+    <p id="courier-vehicle-model-note" class="mt-1 text-[13px] web-text-ink-soft">{{ t('courier_card.model_hint') }}</p>
+    <div class="flex flex-wrap gap-3 mt-3">
+      <input id="courier-vehicle-model" maxlength="60" autocomplete="off" aria-describedby="courier-vehicle-model-note"
+        placeholder="{{ t('courier_card.model_placeholder') }}" :value="selectedModel()"
+        @input="chooseModel($event.target.value)" :disabled="modelSaving()"
+        class="flex-1 px-3 min-h-11 min-w-[12rem] text-[16px] border rounded-xl web-bg-paper web-border-line web-text-ink">
+      <button type="submit" :disabled="modelSaving() || selectedModel().trim() === vehicleModel()"
+        class="whitespace-nowrap storefront-secondary">{{ t('courier_card.model_save') }}</button>
+    </div>
+    <p :if="modelError()" role="alert" class="mt-2 text-[13px] web-text-accent">{{ modelError() }}</p>
+    <p :if="modelSaved()" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('courier_card.model_saved') }}</p>
+  </form>
+</section>

@@ -190,22 +190,7 @@ const operatorNothing = t('courier.not_a_courier')
       </div>
     </a>
 
-    <section :if="payoutStatus() && payoutStatus()?.state !== 'disabled'" class="mt-5 p-5 rounded-2xl web-bg-paper-raised web-bordered-panel" aria-labelledby="courier-payout-title">
-      <h2 id="courier-payout-title" class="font-semibold text-[17px]">{{ t('courier_payout.title') }}</h2>
-      <p :if="payoutStatus()?.state === 'new'" role="status" class="mt-2 text-sm">{{ t('courier_payout.new') }}</p>
-      <p :if="payoutStatus()?.state === 'onboarding'" role="status" class="mt-2 text-sm">{{ t('courier_payout.onboarding') }}</p>
-      <p :if="payoutStatus()?.state === 'ready'" role="status" class="mt-2 text-sm">{{ t('courier_payout.ready') }}</p>
-      <p :if="payoutStatus()?.state === 'unavailable'" role="status" class="mt-2 text-sm">{{ t('courier_payout.unavailable') }}</p>
-      <p :if="payoutError()" role="alert" class="mt-2 text-sm">{{ payoutError() }}</p>
-      <div class="flex flex-wrap gap-3 mt-3">
-        <button :if="payoutStatus()?.state === 'new' || payoutStatus()?.state === 'onboarding'" type="button" :disabled="payoutWorking()" @click="openCourierStripe()" class="px-4 min-h-11 storefront-cta">
-          {{ t('merchant_connect.open') }}
-        </button>
-        <button :if="payoutStatus()?.state !== 'new'" type="button" :disabled="payoutWorking()" @click="loadCourierPayout()" class="px-4 min-h-11 text-sm border rounded-full web-border-line">
-          {{ t('merchant_connect.check_again') }}
-        </button>
-      </div>
-    </section>
+    <CourierPayout :courierId="payoutCourier()" :resume="payoutResume" />
 
     {{-- The job in hand. --}}
     <div :if="currentStop()" class="mt-8 p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
@@ -348,41 +333,12 @@ const operatorNothing = t('courier.not_a_courier')
       </ul>
     </section>
 
-    <section class="mt-8 p-5 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel">
-      <form @submit.prevent="saveVehicle()">
-        <label for="courier-vehicle" class="block font-semibold text-[15px]">{{ t('courier.vehicle_type') }}</label>
-        <p id="courier-vehicle-note" class="mt-1 text-[13px] web-text-ink-soft">{{ t('courier.vehicle_applies') }}</p>
-        <div class="flex flex-wrap gap-3 mt-3">
-          <select id="courier-vehicle" aria-describedby="courier-vehicle-note" :value="selectedVehicle()"
-            @change="chooseVehicle($event.target.value)" :disabled="vehicleSaving()" required
-            class="flex-1 min-h-11 min-w-[12rem] text-[16px] rounded-xl storefront-select">
-            <option value="" disabled>{{ t('courier.vehicle_placeholder') }}</option>
-            <option value="bicycle">{{ t('courier.vehicle_bicycle') }}</option>
-            <option value="motor_vehicle">{{ t('courier.vehicle_motor') }}</option>
-          </select>
-          <button type="submit" :disabled="vehicleSaving() || !selectedVehicle() || selectedVehicle() === view()?.courier.vehicleType"
-            class="whitespace-nowrap storefront-secondary">{{ t('courier.vehicle_save') }}</button>
-        </div>
-        <p :if="vehicleError()" role="alert" class="mt-2 text-[13px] web-text-accent">{{ vehicleError() }}</p>
-        <p :if="vehicleSaved()" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('courier.vehicle_saved') }}</p>
-      </form>
-
-      {{-- What a buyer looking out of a window should look for. --}}
-      <form @submit.prevent="saveVehicleModel()" class="mt-5">
-        <label for="courier-vehicle-model" class="block font-semibold text-[15px]">{{ t('courier_card.model_label') }}</label>
-        <p id="courier-vehicle-model-note" class="mt-1 text-[13px] web-text-ink-soft">{{ t('courier_card.model_hint') }}</p>
-        <div class="flex flex-wrap gap-3 mt-3">
-          <input id="courier-vehicle-model" maxlength="60" autocomplete="off" aria-describedby="courier-vehicle-model-note"
-            placeholder="{{ t('courier_card.model_placeholder') }}" :value="selectedModel()"
-            @input="chooseModel($event.target.value)" :disabled="modelSaving()"
-            class="flex-1 px-3 min-h-11 min-w-[12rem] text-[16px] border rounded-xl web-bg-paper web-border-line web-text-ink">
-          <button type="submit" :disabled="modelSaving() || selectedModel().trim() === view()?.courier.vehicleModel"
-            class="whitespace-nowrap storefront-secondary">{{ t('courier_card.model_save') }}</button>
-        </div>
-        <p :if="modelError()" role="alert" class="mt-2 text-[13px] web-text-accent">{{ modelError() }}</p>
-        <p :if="modelSaved()" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('courier_card.model_saved') }}</p>
-      </form>
-    </section>
+    <CourierVehicle
+      :courierId="courierId()"
+      :vehicleType="view()?.courier.vehicleType ?? ''"
+      :vehicleModel="view()?.courier.vehicleModel ?? ''"
+      @saved="vehicleChanged($event)"
+    />
   </div>
 </div>
 </template>
@@ -391,7 +347,6 @@ const operatorNothing = t('courier.not_a_courier')
   import type { CourierConsole } from '../../app/Actions/Courier/console'
   import type { CourierVehicleType } from '../../app/Actions/Courier/vehicle-type'
   import type { TrackingHandle } from '../functions/courier-tracking'
-  import type { CourierConnectStatus } from '../../app/Actions/Courier/connect'
   import { useInterval } from '@stacksjs/stx/browser-composables'
   import { say } from '../functions/i18n'
   import { restoreTracking, startTracking } from '../functions/courier-tracking'
@@ -405,9 +360,9 @@ const operatorNothing = t('courier.not_a_courier')
   }
 
   const courierId = state(0)
-  const payoutStatus = state<CourierConnectStatus | null>(null)
-  const payoutWorking = state(false)
-  const payoutError = state('')
+  /* The courier CourierPayout asks about: set once the console is this courier's own. */
+  const payoutCourier = state(0)
+  const payoutResume = new URLSearchParams(useRoute().query).get('connect') === 'refresh'
   const view = state<CourierConsole | null>(null)
 
   /* Who is signed in; see functions/session.ts. */
@@ -436,11 +391,6 @@ const operatorNothing = t('courier.not_a_courier')
   const responding = state(false)
   const shifting = state(false)
   const updatingStop = state(false)
-  const vehicleDraft = state<CourierVehicleType | null>(null)
-  const vehicleSaving = state(false)
-  const vehicleSaved = state(false)
-  const vehicleError = state('')
-  const selectedVehicle = derived(() => vehicleDraft() ?? view()?.courier.vehicleType ?? '')
   const vehicleLabel = derived(() => {
     const courier = view()?.courier
     if (courier?.vehicleType === 'bicycle')
@@ -449,11 +399,6 @@ const operatorNothing = t('courier.not_a_courier')
       return say('courier.vehicle_motor', 'Motor vehicle')
     return courier?.vehicle ?? ''
   })
-  const modelDraft = state<string | null>(null)
-  const modelSaving = state(false)
-  const modelSaved = state(false)
-  const modelError = state('')
-  const selectedModel = derived(() => modelDraft() ?? view()?.courier.vehicleModel ?? '')
   /* The stop in hand, as a signal of its own for the hand-over component. */
   const currentStop = derived(() => view()?.current ?? null)
   const pin = state('')
@@ -576,56 +521,7 @@ const operatorNothing = t('courier.not_a_courier')
     return `${(meters / 1000).toFixed(1)} km`
   }
 
-  async function loadCourierPayout(resume = false) {
-    if (payoutWorking() || !courierId())
-      return
-    payoutWorking.set(true)
-    payoutError.set('')
-    try {
-      const response = await apiGet(`/api/courier/${courierId()}/connect`)
-      if (!response.ok)
-        throw new Error('Stripe payout status unavailable')
-      if (!consoleClosed)
-        payoutStatus.set((await response.json()).data)
-    }
-    catch {
-      if (!consoleClosed)
-        payoutStatus.set({ state: 'unavailable', payoutsEnabled: false, stripeAccountId: null })
-    }
-    finally {
-      payoutWorking.set(false)
-    }
 
-    const status = payoutStatus()
-    if (resume && !consoleClosed && status?.state === 'onboarding' && status.stripeAccountId)
-      await openCourierStripe(true)
-  }
-
-  async function openCourierStripe(resume = false) {
-    if (payoutWorking() || !courierId())
-      return
-    payoutWorking.set(true)
-    payoutError.set('')
-    try {
-      const response = await send(`/api/courier/${courierId()}/connect`, { resume })
-      const payload = await response.json()
-      if (!response.ok || !payload.data?.url)
-        throw new Error('Stripe onboarding link unavailable')
-      if (!consoleClosed) {
-        if (resume)
-          navigate(payload.data.url, { reload: true, replace: true })
-        else
-          navigate(payload.data.url, { reload: true })
-      }
-    }
-    catch {
-      if (!consoleClosed)
-        payoutError.set(say('courier_payout.unavailable', 'Stripe payout status is temporarily unavailable.'))
-    }
-    finally {
-      payoutWorking.set(false)
-    }
-  }
 
   async function load() {
     const account = await me()
@@ -652,7 +548,7 @@ const operatorNothing = t('courier.not_a_courier')
       await refreshConsole()
       if (view() && account?.courier?.id === asked && !consoleClosed) {
         void toggleTracking(true)
-        void loadCourierPayout(params.get('connect') === 'refresh')
+        payoutCourier.set(asked)
       }
     }
     finally {
@@ -713,72 +609,16 @@ const operatorNothing = t('courier.not_a_courier')
     }
   }
 
-  function chooseVehicle(vehicle: string) {
-    if (vehicle !== 'bicycle' && vehicle !== 'motor_vehicle')
-      return
-    vehicleDraft.set(vehicle)
-    vehicleSaved.set(false)
-    vehicleError.set('')
-  }
 
-  async function saveVehicle() {
-    if (vehicleSaving() || !vehicleDraft() || vehicleDraft() === view()?.courier.vehicleType)
-      return
 
-    vehicleSaving.set(true)
-    vehicleError.set('')
-    try {
-      const response = await send(`/api/courier/${courierId()}/vehicle`, { vehicleType: vehicleDraft() })
-      if (!response.ok)
-        throw new Error('Vehicle update failed')
 
-      refreshVersion++
-      const current = view()
-      if (current)
-        view.set({ ...current, courier: { ...current.courier, vehicleType: vehicleDraft() } })
-      vehicleDraft.set(null)
-      vehicleSaved.set(true)
-    }
-    catch {
-      vehicleError.set(say('courier.vehicle_save_error', 'Could not save the vehicle. Try again.'))
-    }
-    finally {
-      vehicleSaving.set(false)
-    }
-  }
 
-  function chooseModel(model: string) {
-    modelDraft.set(model)
-    modelSaved.set(false)
-    modelError.set('')
-  }
-
-  async function saveVehicleModel() {
-    if (modelSaving() || modelDraft() === null)
-      return
-
-    modelSaving.set(true)
-    modelError.set('')
-    try {
-      const response = await send(`/api/courier/${courierId()}/vehicle`, { vehicleModel: modelDraft() })
-      if (!response.ok)
-        throw new Error('Vehicle update failed')
-
-      // The server tidies what was typed; show what it kept.
-      const { vehicleModel } = (await response.json()).data
-      refreshVersion++
-      const current = view()
-      if (current)
-        view.set({ ...current, courier: { ...current.courier, vehicleModel } })
-      modelDraft.set(null)
-      modelSaved.set(true)
-    }
-    catch {
-      modelError.set(say('courier_card.model_save_error', 'Could not save that. Try again.'))
-    }
-    finally {
-      modelSaving.set(false)
-    }
+  /* CourierVehicle saved a change: show it, and drop any refresh already on its way with the old one. */
+  function vehicleChanged(change: { vehicleType?: CourierVehicleType, vehicleModel?: string }) {
+    refreshVersion++
+    const current = view()
+    if (current)
+      view.set({ ...current, courier: { ...current.courier, ...change } })
   }
 
   async function answerOffer(accept: boolean) {

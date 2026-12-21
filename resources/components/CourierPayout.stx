@@ -1,0 +1,108 @@
+<script server>
+/**
+ * A courier's Stripe payout account on the courier console: its state, and
+ * the button that opens or resumes Stripe's onboarding.
+ *
+ * Owns its state and its requests. Client props: `courierId` (0 until the
+ * console is this courier's own; the status is asked for once it is set)
+ * and `resume` (the courier came back from Stripe with `?connect=refresh`,
+ * so onboarding reopens where it stopped). Renders nothing while connecting
+ * is off.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+import type { CourierConnectStatus } from '../../app/Actions/Courier/connect'
+import { say } from '../functions/i18n'
+import { apiGet, send } from '../functions/session'
+
+const courierId = useReactiveProp('courierId', 0)
+const resume = useReactiveProp('resume', false)
+
+const payoutStatus = state<CourierConnectStatus | null>(null)
+const payoutWorking = state(false)
+const payoutError = state('')
+let closed = false
+
+async function loadCourierPayout(resume = false) {
+  if (payoutWorking() || !courierId())
+    return
+  payoutWorking.set(true)
+  payoutError.set('')
+  try {
+    const response = await apiGet(`/api/courier/${courierId()}/connect`)
+    if (!response.ok)
+      throw new Error('Stripe payout status unavailable')
+    if (!closed)
+      payoutStatus.set((await response.json()).data)
+  }
+  catch {
+    if (!closed)
+      payoutStatus.set({ state: 'unavailable', payoutsEnabled: false, stripeAccountId: null })
+  }
+  finally {
+    payoutWorking.set(false)
+  }
+
+  const status = payoutStatus()
+  if (resume && !closed && status?.state === 'onboarding' && status.stripeAccountId)
+    await openCourierStripe(true)
+}
+
+async function openCourierStripe(resume = false) {
+  if (payoutWorking() || !courierId())
+    return
+  payoutWorking.set(true)
+  payoutError.set('')
+  try {
+    const response = await send(`/api/courier/${courierId()}/connect`, { resume })
+    const payload = await response.json()
+    if (!response.ok || !payload.data?.url)
+      throw new Error('Stripe onboarding link unavailable')
+    if (!closed) {
+      if (resume)
+        navigate(payload.data.url, { reload: true, replace: true })
+      else
+        navigate(payload.data.url, { reload: true })
+    }
+  }
+  catch {
+    if (!closed)
+      payoutError.set(say('courier_payout.unavailable', 'Stripe payout status is temporarily unavailable.'))
+  }
+  finally {
+    payoutWorking.set(false)
+  }
+}
+
+let askedFor = 0
+effect(() => {
+  const courier = courierId()
+  if (!courier || askedFor === courier)
+    return
+  askedFor = courier
+  void loadCourierPayout(resume())
+})
+
+onDestroy(() => {
+  closed = true
+})
+</script>
+
+<section :if="payoutStatus() && payoutStatus()?.state !== 'disabled'" class="mt-5 p-5 rounded-2xl web-bg-paper-raised web-bordered-panel" aria-labelledby="courier-payout-title">
+  <h2 id="courier-payout-title" class="font-semibold text-[17px]">{{ t('courier_payout.title') }}</h2>
+  <p :if="payoutStatus()?.state === 'new'" role="status" class="mt-2 text-sm">{{ t('courier_payout.new') }}</p>
+  <p :if="payoutStatus()?.state === 'onboarding'" role="status" class="mt-2 text-sm">{{ t('courier_payout.onboarding') }}</p>
+  <p :if="payoutStatus()?.state === 'ready'" role="status" class="mt-2 text-sm">{{ t('courier_payout.ready') }}</p>
+  <p :if="payoutStatus()?.state === 'unavailable'" role="status" class="mt-2 text-sm">{{ t('courier_payout.unavailable') }}</p>
+  <p :if="payoutError()" role="alert" class="mt-2 text-sm">{{ payoutError() }}</p>
+  <div class="flex flex-wrap gap-3 mt-3">
+    <button :if="payoutStatus()?.state === 'new' || payoutStatus()?.state === 'onboarding'" type="button" :disabled="payoutWorking()" @click="openCourierStripe()" class="px-4 min-h-11 storefront-cta">
+      {{ t('merchant_connect.open') }}
+    </button>
+    <button :if="payoutStatus()?.state !== 'new'" type="button" :disabled="payoutWorking()" @click="loadCourierPayout()" class="px-4 min-h-11 text-sm border rounded-full web-border-line">
+      {{ t('merchant_connect.check_again') }}
+    </button>
+  </div>
+</section>
