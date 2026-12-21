@@ -1,0 +1,43 @@
+<script server>
+/**
+ * Three steps on the home page: find a place, share it, order from it.
+ * Server only. Prop `orderBody`: the third step's line, which counts the
+ * region's partner kitchens.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+
+export const orderBody = String($props.orderBody || '')
+</script>
+
+<section class="home-section">
+  <h2 class="storefront-heading">{{ t('home.how_lead') }} <span>{{ t('home.how_rest') }}</span></h2>
+
+  <div class="home-how">
+    <div class="home-how-step">
+      <div class="home-how-step-top">
+        <span class="icon-tile"><i class="h-5 w-5 i-hugeicons-search-01" aria-hidden="true"></i></span>
+        <span class="home-how-step-number" aria-hidden="true">01</span>
+      </div>
+      <h3>{{ t('home.how_find_title') }}</h3>
+      <p>{{ t('home.how_find_body') }}</p>
+    </div>
+
+    <div class="home-how-step">
+      <div class="home-how-step-top">
+        <span class="icon-tile icon-tile-info"><i class="h-5 w-5 i-hugeicons-link-01" aria-hidden="true"></i></span>
+        <span class="home-how-step-number" aria-hidden="true">02</span>
+      </div>
+      <h3>{{ t('home.how_share_title') }}</h3>
+      <p>{{ t('home.how_share_body') }}</p>
+    </div>
+
+    <div class="home-how-step">
+      <div class="home-how-step-top">
+        <span class="icon-tile"><i class="h-5 w-5 i-hugeicons-delivery-truck-01" aria-hidden="true"></i></span>
+        <span class="home-how-step-number" aria-hidden="true">03</span>
+      </div>
+      <h3>{{ t('home.how_order_title') }}</h3>
+      <p>{{ orderBody }}</p>
+    </div>
+  </div>
+</section>

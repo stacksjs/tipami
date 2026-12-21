@@ -1,0 +1,79 @@
+<script server>
+/**
+ * The strip under the header on the home page: the location picker, the
+ * ways to order (delivery, pickup, dine out, farms, home kitchens), the
+ * category tiles and the quick filters. Every link is a Discover search.
+ *
+ * Server only. Props: `regionName`, `regionCountry`, `homePathPrefix`
+ * (the locale prefix, empty for English), `discoverHref` (Discover for this
+ * region, with its query already started).
+ */
+import { t } from '../../app/Actions/Locale/translate'
+
+export const regionName = String($props.regionName || '')
+export const regionCountry = String($props.regionCountry || '')
+export const homePathPrefix = String($props.homePathPrefix || '')
+export const discoverHref = String($props.discoverHref || '')
+</script>
+
+<div class="mt-3 space-y-3" data-testid="home-quick-hub">
+  <div class="flex flex-wrap gap-2 items-center justify-between">
+    <LocationPicker currentCity="{{ regionName }}" currentCountry="{{ regionCountry }}" targetPath="/" />
+    <a href="{{ homePathPrefix }}/partner#claim" class="inline-flex gap-1.5 items-center px-3 py-1.5 font-semibold text-[12.5px] rounded-full hover:opacity-80 transition-opacity web-bg-paper-sunken web-bordered-panel web-text-ink-soft">
+      <i class="h-3.5 w-3.5 i-hugeicons-store-01" aria-hidden="true"></i>
+      <span>{{ t('claim_funnel.own_a_restaurant') }}</span>
+    </a>
+  </div>
+  <nav class="home-mode-tabs no-scrollbar" aria-label="{{ t('discover.fulfilment_label') }}">
+    <a href="{{ discoverHref }}&amp;fulfilment=delivery" class="home-mode-tab" data-active="true">
+      <i class="h-4 w-4 i-hugeicons-bicycle-01" aria-hidden="true"></i>
+      <span>{{ t('order_flow.home_mode_delivery') }}</span>
+    </a>
+    <a href="{{ discoverHref }}&amp;fulfilment=pickup&amp;map=1" class="home-mode-tab">
+      <i class="h-4 w-4 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
+      <span>{{ t('order_flow.home_mode_pickup') }}</span>
+    </a>
+    <a href="#dine-out-showcase" class="home-mode-tab">
+      <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
+      <span>{{ t('order_flow.home_mode_dine_out') }}</span>
+    </a>
+    <a href="{{ homePathPrefix }}/shares" class="home-mode-tab">
+      <i class="h-4 w-4 i-hugeicons-plant-01" aria-hidden="true"></i>
+      <span>{{ t('order_flow.home_mode_farms') }}</span>
+    </a>
+    <a href="{{ homePathPrefix }}/home-kitchens" class="home-mode-tab">
+      <i class="h-4 w-4 i-hugeicons-pot-01" aria-hidden="true"></i>
+      <span>{{ t('order_flow.home_mode_kitchens') }}</span>
+    </a>
+  </nav>
+
+  <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" data-testid="home-quick-categories">
+    <a href="{{ homePathPrefix }}/shares" class="hover:opacity-80 home-cat-tile">
+      <span class="[background:color-mix(in_srgb,_var(--mint)_16%,_var(--paper-raised))] home-cat-icon web-text-mint-ink"><i class="h-6 w-6 i-hugeicons-plant-01" aria-hidden="true"></i></span>
+      <span>{{ t('order_flow.home_cat_grocery') }}</span>
+    </a>
+    <a href="{{ discoverHref }}&amp;rescue=1" class="hover:opacity-80 home-cat-tile">
+      <span class="home-cat-icon web-bg-accent-soft web-text-action"><i class="h-6 w-6 i-hugeicons-shopping-bag-02" aria-hidden="true"></i></span>
+      <span>{{ t('order_flow.home_cat_deals') }}</span>
+    </a>
+    <a href="{{ discoverHref }}&amp;partners=1" class="hover:opacity-80 home-cat-tile">
+      <span class="home-cat-icon web-bg-paper-sunken web-text-ink"><i class="h-6 w-6 i-hugeicons-discount-tag-01" aria-hidden="true"></i></span>
+      <span>{{ t('order_flow.home_cat_offers') }}</span>
+    </a>
+    <a href="{{ discoverHref }}&amp;locals=1" class="hover:opacity-80 home-cat-tile">
+      <span class="home-cat-icon web-bg-paper-sunken web-text-action"><i class="h-6 w-6 i-hugeicons-star" aria-hidden="true"></i></span>
+      <span>{{ t('order_flow.home_cat_favorites') }}</span>
+    </a>
+    <a href="{{ homePathPrefix }}/community" class="hover:opacity-80 home-cat-tile">
+      <span class="home-cat-icon web-bg-paper-sunken web-text-ink"><i class="h-6 w-6 i-hugeicons-user-group" aria-hidden="true"></i></span>
+      <span>{{ t('order_flow.home_cat_group') }}</span>
+    </a>
+  </div>
+
+  <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" data-testid="home-quick-filters">
+    <a href="{{ homePathPrefix }}/account?tab=pass" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-ticket-02 web-text-mint-ink" aria-hidden="true"></i>{{ t('order_flow.home_filter_pass') }}</a>
+    <a href="{{ discoverHref }}&amp;rescue=1" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-discount-tag-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_offers') }}</a>
+    <a href="{{ discoverHref }}&amp;when=open" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-clock-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_fast') }}</a>
+    <a href="{{ discoverHref }}&amp;locals=1" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-award-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_best') }}</a>
+  </div>
+</div>

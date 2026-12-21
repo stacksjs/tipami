@@ -1,0 +1,206 @@
+<script server>
+/**
+ * The first screen of the home page: the headline and the region pills,
+ * the search console with its mode shortcuts and craving pills, the trust
+ * strip, and the stage beside it (the feast photo, how many places are open,
+ * and one real place to start from).
+ *
+ * Server only. Props: `localCount` (the eyebrow's worded count),
+ * `regionLinks` ({ slug, name, href, current } per region), `lede`,
+ * `discoverPath`, `discoverHref`, `regions` and `regionSlug` (the market
+ * select), `hasFarms`, `openHref`, `openCount`, `place` (the listing the
+ * stage shows, or null; read with `?.` because the checker does not narrow
+ * through `@if`), `placeMeta`, `placeEta`, `homePathPrefix`.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+
+interface RegionLink {
+  slug: string
+  name: string
+  href: string
+  current: string
+}
+
+interface Market {
+  slug: string
+  name: string
+}
+
+interface Cover {
+  slug: string
+  name: string
+  icon: string
+  hue: number
+  hueEnd: number
+  photo: string | null
+  photoSrcset: string
+  photoBlur: string
+  ratingCount: number
+  ratingAverage: number | string
+}
+
+export const localCount = String($props.localCount || '')
+export const regionLinks: RegionLink[] = Array.isArray($props.regionLinks) ? $props.regionLinks : []
+export const lede = String($props.lede || '')
+export const discoverPath = String($props.discoverPath || '')
+export const discoverHref = String($props.discoverHref || '')
+export const regions: Market[] = Array.isArray($props.regions) ? $props.regions : []
+export const regionSlug = String($props.regionSlug || '')
+export const hasFarms = $props.hasFarms === true || $props.hasFarms === 'true'
+export const openHref = String($props.openHref || '')
+export const openCount = Number($props.openCount) || 0
+export const place: Cover | null = ($props.place as Cover | null) || null
+export const placeMeta = String($props.placeMeta || '')
+export const placeEta = String($props.placeEta || '')
+export const homePathPrefix = String($props.homePathPrefix || '')
+</script>
+
+<section class="home-hero">
+  <div class="home-hero-copy">
+    <div class="flex flex-wrap gap-2 items-center">
+      <p class="storefront-eyebrow">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>{{ t('home.claim') }} · {{ localCount }}</span>
+      </p>
+      <nav class="flex flex-wrap gap-1 items-center" aria-label="{{ t('region.label') }}">
+        @foreach (regionLinks as entry)
+          <a href="{{ entry.href }}" class="hero-region-pill" aria-current="{{ entry.current }}">{{ entry.name }}</a>
+        @endforeach
+      </nav>
+    </div>
+
+    <h1>{{ t('home.title') }}</h1>
+    <p class="home-hero-lede">{{ lede }}</p>
+
+    <form action="{{ discoverPath }}" method="get" role="search" class="home-search">
+      <div class="home-console">
+        <label class="home-console-query">
+          <i class="flex-none h-6 w-6 i-hugeicons-search-01" aria-hidden="true"></i>
+          <span class="sr-only">{{ t('search.label') }}</span>
+          <input type="search" name="q" placeholder="{{ t('home.search_hint') }}" autocomplete="off">
+        </label>
+        <div class="home-console-foot">
+          <label class="home-market">
+            <span class="icon-tile icon-tile-small"><i class="h-[18px] w-[18px] i-hugeicons-location-01" aria-hidden="true"></i></span>
+            <span class="sr-only">{{ t('region.label') }}</span>
+            <select name="region">
+              @foreach (regions as market)
+                @if (market.slug === regionSlug)
+                  <option value="{{ market.slug }}" selected>{{ market.name }}</option>
+                @else
+                  <option value="{{ market.slug }}">{{ market.name }}</option>
+                @endif
+              @endforeach
+            </select>
+            <i class="h-4 w-4 home-market-caret i-hugeicons-arrow-down-01" aria-hidden="true"></i>
+          </label>
+          <button type="submit" class="storefront-cta">
+            {{ t('search.submit') }}
+            <span class="cta-arrow"><i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="home-search-shortcuts">
+        <button type="submit" name="fulfilment" value="delivery" class="home-mode-chip">
+          <i class="h-4 w-4 i-hugeicons-bicycle-01" aria-hidden="true"></i>
+          {{ t('order.delivery') }}
+        </button>
+        <button type="submit" name="fulfilment" value="pickup" class="home-mode-chip">
+          <i class="h-4 w-4 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
+          {{ t('order.pickup') }}
+        </button>
+        <button type="submit" name="fulfilment" value="dinein" class="home-mode-chip">
+          <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
+          {{ t('order.dine_in') }}
+        </button>
+        <button type="submit" name="when" value="open" class="home-mode-chip">
+          <i class="h-4 w-4 i-hugeicons-clock-01" aria-hidden="true"></i>
+          {{ t('search.open_now') }}
+        </button>
+        @if (hasFarms)
+          <button type="submit" name="type" value="farm" class="home-mode-chip home-mode-chip-farm">
+            <i class="h-4 w-4 i-hugeicons-plant-01" aria-hidden="true"></i>
+            {{ t('home.from_farm') }}
+          </button>
+        @endif
+      </div>
+    </form>
+
+    {{-- Dish-level shortcuts: a search already typed. --}}
+    <div class="home-cravings">
+      <span>{{ t('storefront_refresh.search_ideas') }}</span>
+      <a href="{{ discoverHref }}&amp;q=tacos" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-taco-01" aria-hidden="true"></i>{{ t('storefront_refresh.tacos') }}</a>
+      <a href="{{ discoverHref }}&amp;q=ramen" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-noodles" aria-hidden="true"></i>{{ t('storefront_refresh.ramen') }}</a>
+      <a href="{{ discoverHref }}&amp;q=pizza" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-pizza-01" aria-hidden="true"></i>{{ t('storefront_refresh.pizza') }}</a>
+      <a href="{{ discoverHref }}&amp;q=coffee" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-coffee-01" aria-hidden="true"></i>{{ t('storefront_refresh.coffee') }}</a>
+      <a href="{{ discoverHref }}&amp;q=bakery" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-croissant" aria-hidden="true"></i>{{ t('storefront_refresh.bakery') }}</a>
+      <a href="{{ discoverHref }}&amp;dietary=vegan" class="home-craving-pill"><i class="h-3.5 w-3.5 i-hugeicons-vegetarian-food" aria-hidden="true"></i>{{ t('storefront_refresh.vegan') }}</a>
+    </div>
+
+    <ul class="home-trust-strip" aria-label="{{ t('home.commitments_label') }}">
+      <li><i class="h-4 w-4 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i><span>{{ t('story.trust_zero_commission') }}</span></li>
+      <li><i class="h-4 w-4 i-hugeicons-bicycle-01" aria-hidden="true"></i><span>{{ t('story.trust_direct_couriers') }}</span></li>
+      <li><i class="h-4 w-4 i-hugeicons-star" aria-hidden="true"></i><span>{{ t('story.trust_local_reviews') }}</span></li>
+    </ul>
+  </div>
+
+  <div class="home-hero-stage">
+    <figure class="hero-card hero-card-photo">
+      <picture>
+        <source
+          type="image/avif"
+          srcset="/images/editorial/hero-feast-md.avif 960w, /images/editorial/hero-feast.avif 1279w"
+          sizes="(min-width: 1024px) 620px, calc(100vw - 32px)"
+        >
+        <source
+          type="image/webp"
+          srcset="/images/editorial/hero-feast-md.webp 960w, /images/editorial/hero-feast.webp 1279w"
+          sizes="(min-width: 1024px) 620px, calc(100vw - 32px)"
+        >
+        <img
+          src="/images/editorial/hero-feast.jpg"
+          alt="{{ t('home.hero_alt') }}"
+          width="1279" height="714" fetchpriority="high" decoding="async"
+        >
+      </picture>
+    </figure>
+
+    <a href="{{ openHref }}" class="hero-card hero-card-open">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span><strong>{{ openCount }}</strong> {{ t('search.open_now') }}</span>
+    </a>
+
+    @if (place)
+      <h2 class="sr-only">{{ t('home.browse_lead') }}</h2>
+      <a href="{{ homePathPrefix }}/places/{{ place?.slug }}" class="group hero-card hero-card-place">
+        <div class="flex items-center justify-center cover" data-blur="{{ place?.photoBlur }}" data-hue="{{ place?.hue }}" data-hue-end="{{ place?.hueEnd }}">
+          <i class="cover-mark w-8 h-8 i-hugeicons-{{ place?.icon }}" aria-hidden="true"></i>
+          @if (place?.photo)
+            <img class="cover-photo" src="{{ place?.photo }}" srcset="{{ place?.photoSrcset }}" sizes="320px" alt="" loading="lazy" decoding="async" width="800" height="560">
+          @endif
+        </div>
+        <div class="hero-card-place-copy">
+          <div class="flex gap-2 items-start justify-between">
+            <h3>{{ place?.name }}</h3>
+            @if ((place?.ratingCount ?? 0) > 0)
+              <span class="flex-none rating-chip"><i class="h-3 w-3 i-hugeicons-star" aria-hidden="true"></i>{{ place?.ratingAverage }}</span>
+            @endif
+          </div>
+          <p>{{ placeMeta }}</p>
+          <span class="hero-card-links">{{ t('business.menu') }} <span aria-hidden="true"></span> {{ t('place.order') }}</span>
+        </div>
+      </a>
+    @endif
+
+    @if (placeEta)
+      <div class="hero-card hero-card-eta">
+        <span class="icon-tile icon-tile-info icon-tile-small"><i class="h-[18px] w-[18px] i-hugeicons-time-04" aria-hidden="true"></i></span>
+        <span>
+          <strong>{{ placeEta }}</strong>
+          <small>{{ t('order.delivery') }}</small>
+        </span>
+      </div>
+    @endif
+  </div>
+</section>

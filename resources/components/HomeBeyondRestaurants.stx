@@ -1,0 +1,79 @@
+<script server>
+/**
+ * The farms and home kitchens chapter of the home page: what a share is,
+ * and up to three of the region's farms.
+ *
+ * Server only. Props: `farms` (the farm listings, possibly none: the page
+ * shows this when there are farms or home kitchens), `homePathPrefix`.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+
+interface Cover {
+  slug: string
+  name: string
+  icon: string
+  hue: number
+  hueEnd: number
+  photo: string | null
+  photoSrcset: string
+  photoBlur: string
+  city: string
+}
+
+export const farms: Cover[] = Array.isArray($props.farms) ? $props.farms : []
+export const homePathPrefix = String($props.homePathPrefix || '')
+</script>
+
+<section class="home-section" aria-labelledby="home-beyond">
+  <div class="overflow-hidden p-6 sm:p-10 lg:p-14 home-farms">
+    <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center">
+      <div>
+        <p class="mb-4 storefront-eyebrow">
+          <i class="h-3.5 w-3.5 i-hugeicons-plant-01" aria-hidden="true"></i>
+          <span>{{ t('story.beyond_eyebrow') }}</span>
+        </p>
+        <h2 id="home-beyond" class="text-[clamp(1.6rem,2.7vw,2.125rem)] storefront-heading">{{ t('story.beyond_lead') }} <span>{{ t('story.beyond_rest') }}</span></h2>
+        <p class="mt-3 max-w-[46ch] leading-relaxed text-[15px] web-text-ink-soft">
+          {{ t('story.beyond_body') }}
+        </p>
+        <ul class="home-farm-facts">
+          <li><i class="h-4 w-4 i-hugeicons-package" aria-hidden="true"></i>{{ t('home.farms_fact_box') }}</li>
+          <li><i class="h-4 w-4 i-hugeicons-delivery-truck-01" aria-hidden="true"></i>{{ t('home.farms_fact_handover') }}</li>
+          <li><i class="h-4 w-4 i-hugeicons-calendar-03" aria-hidden="true"></i>{{ t('home.farms_fact_pause') }}</li>
+        </ul>
+        <div class="flex flex-wrap gap-3 items-center mt-8">
+          @if (farms.length > 0)
+            <a href="{{ homePathPrefix }}/shares" class="storefront-cta">
+              {{ t('home.farms_cta') }}
+              <span class="cta-arrow"><i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i></span>
+            </a>
+          @endif
+          <a href="{{ homePathPrefix }}/home-kitchens" class="storefront-secondary">
+            <i class="h-4 w-4 i-hugeicons-pot-01" aria-hidden="true"></i>
+            {{ t('story.home_kitchens_cta') }}
+          </a>
+        </div>
+      </div>
+
+      @if (farms.length > 0)
+        <div class="grid gap-4 grid-cols-1 sm:grid-cols-3">
+          @foreach (farms as place)
+            <a href="{{ homePathPrefix }}/places/{{ place.slug }}" class="group home-farm-card">
+              <div class="flex items-center justify-center cover" data-blur="{{ place.photoBlur }}" data-hue="{{ place.hue }}" data-hue-end="{{ place.hueEnd }}">
+                <i class="cover-mark w-7 h-7 i-hugeicons-{{ place.icon }}" aria-hidden="true"></i>
+                @if (place.photo)
+                  <img class="cover-photo" src="{{ place.photo }}" srcset="{{ place.photoSrcset }}" sizes="(min-width: 1280px) 25vw, (min-width: 640px) 45vw, 92vw" alt="" loading="lazy" decoding="async" width="800" height="560">
+                @endif
+                <span class="cover-scrim"></span>
+              </div>
+              <div>
+                <h3 class="font-semibold leading-snug text-[15px] tracking-[-0.01em] truncate">{{ place.name }}</h3>
+                <p class="mt-0.5 text-[13px] truncate web-text-ink-soft">{{ place.city }}</p>
+              </div>
+            </a>
+          @endforeach
+        </div>
+      @endif
+    </div>
+  </div>
+</section>

@@ -1,0 +1,63 @@
+<script server>
+/**
+ * The fairness story on the home page: what a kitchen keeps on a typical
+ * app against Tipami, and a worked delivery receipt for this market.
+ *
+ * Server only. Props: `receipt` (exampleDeliveryReceipt's answer; the page
+ * renders this only when there is one), `marketLabel`, `scenario`,
+ * `homePathPrefix`.
+ */
+import type { exampleDeliveryReceipt } from '../../app/Actions/Order/example-receipt'
+import { t } from '../../app/Actions/Locale/translate'
+
+type Receipt = NonNullable<Awaited<ReturnType<typeof exampleDeliveryReceipt>>>
+
+export const receipt = $props.receipt as Receipt
+export const marketLabel = String($props.marketLabel || '')
+export const scenario = String($props.scenario || '')
+export const homePathPrefix = String($props.homePathPrefix || '')
+</script>
+
+<section class="home-section" aria-labelledby="home-fair-math">
+  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-center p-6 sm:p-10 lg:p-14 home-receipt-panel">
+    <div class="max-w-lg">
+      <span class="icon-tile icon-tile-info"><i class="h-5 w-5 i-hugeicons-invoice-03" aria-hidden="true"></i></span>
+      <h2 id="home-fair-math" class="mt-6 storefront-heading">{{ t('storefront_refresh.receipt_title') }}</h2>
+      <p class="mt-4 leading-relaxed text-[16px] web-text-ink-soft">{{ t('storefront_refresh.receipt_body') }}</p>
+
+      <div class="grid gap-3 sm:grid-cols-2 mt-6" aria-label="{{ t('story.receipt_compare_label') }}">
+        <div class="p-4 rounded-2xl web-bg-paper web-bordered-panel">
+          <p class="font-semibold text-[11.5px] tracking-[0.1em] uppercase web-text-ink-soft">{{ t('story.receipt_typical_app') }}</p>
+          <p class="mt-1.5 font-semibold tabular-nums text-[22px] web-text-ink-soft">70%</p>
+          <p class="text-[12.5px] web-text-ink-soft">{{ t('story.receipt_kitchen_keeps') }}</p>
+        </div>
+        <div class="p-4 rounded-2xl [border:1px_solid_color-mix(in_srgb,_var(--action)_28%,_var(--line))] web-bg-accent-soft">
+          <p class="font-semibold text-[11.5px] tracking-[0.1em] uppercase web-text-action">{{ t('story.receipt_tipami') }}</p>
+          <p class="mt-1.5 font-semibold tabular-nums text-[22px] web-text-ink">100%</p>
+          <p class="text-[12.5px] web-text-ink">{{ t('story.receipt_kitchen_keeps') }}</p>
+        </div>
+      </div>
+
+      <a href="{{ homePathPrefix }}/partner" class="mt-6 storefront-link">
+        {{ t('calculator.eyebrow') }}
+        <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+      </a>
+    </div>
+    <figure class="home-receipt">
+      <figcaption>{{ marketLabel }}</figcaption>
+      <p>{{ scenario }}</p>
+      <dl>
+        <div><dt>{{ t('order.subtotal') }}</dt><dd>{{ receipt.meal }}</dd></div>
+        <div><dt>{{ t('earnings.service_fee') }}</dt><dd>{{ receipt.service }}</dd></div>
+        <div><dt>{{ t('order.delivery_fee') }}</dt><dd>{{ receipt.delivery }}</dd></div>
+        @if (!receipt.taxIncluded)
+          <div><dt>{{ t('order.tax') }}</dt><dd>{{ receipt.tax }}</dd></div>
+        @endif
+        <div class="home-receipt-total"><dt>{{ t('order.total') }}</dt><dd>{{ receipt.total }}</dd></div>
+        @if (receipt.taxIncluded)
+          <div class="home-receipt-note"><dt>{{ t('storefront_refresh.included_tax') }}</dt><dd>{{ receipt.tax }}</dd></div>
+        @endif
+      </dl>
+    </figure>
+  </div>
+</section>

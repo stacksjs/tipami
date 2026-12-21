@@ -1,0 +1,44 @@
+<script server>
+/**
+ * The three people Tipami is for, on the home page: couriers, merchants
+ * and the app. Server only. Prop `homePathPrefix`.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+
+export const homePathPrefix = String($props.homePathPrefix || '')
+</script>
+
+<section class="home-section" aria-labelledby="home-pillars">
+  <div class="home-section-heading">
+    <h2 id="home-pillars" class="storefront-heading">{{ t('storefront_refresh.pillars_title') }}</h2>
+  </div>
+
+  <div class="home-pillars">
+    <article class="home-pillar-card">
+      <img src="/images/editorial/pillar-courier.jpg" alt="{{ t('storefront_refresh.courier_alt') }}" width="900" height="672" loading="lazy" decoding="async">
+      <div>
+        <h3>{{ t('storefront_refresh.courier_title') }}</h3>
+        <p>{{ t('storefront_refresh.courier_body') }}</p>
+        <a href="{{ homePathPrefix }}/courier" class="storefront-link">{{ t('storefront_refresh.courier_link') }} <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i></a>
+      </div>
+    </article>
+
+    <article class="home-pillar-card">
+      <img src="/images/editorial/pillar-merchant.jpg" alt="{{ t('storefront_refresh.merchant_alt') }}" width="900" height="672" loading="lazy" decoding="async">
+      <div>
+        <h3>{{ t('storefront_refresh.merchant_title') }}</h3>
+        <p>{{ t('storefront_refresh.merchant_body') }}</p>
+        <a href="{{ homePathPrefix }}/partner" class="storefront-link">{{ t('storefront_refresh.merchant_link') }} <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i></a>
+      </div>
+    </article>
+
+    <article class="home-pillar-card">
+      <img src="/images/editorial/pillar-app.jpg" alt="{{ t('storefront_refresh.app_alt') }}" width="900" height="672" loading="lazy" decoding="async">
+      <div>
+        <h3>{{ t('storefront_refresh.app_title') }}</h3>
+        <p>{{ t('storefront_refresh.app_body') }}</p>
+        <a href="#get-the-app" class="storefront-link">{{ t('storefront_refresh.app_link') }} <i class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></i></a>
+      </div>
+    </article>
+  </div>
+</section>
