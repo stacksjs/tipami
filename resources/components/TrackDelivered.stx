@@ -45,9 +45,9 @@ import { t } from '../../app/Actions/Locale/translate'
       <span class="courier-card-face courier-card-face-small" aria-hidden="true"><span class="courier-card-initials">{{ initials() }}</span></span>
       <span class="flex-1 min-w-0">
         <span class="checkout-row-title">{{ deliveredByLine() }}</span>
-        <span :if="courier().phone" class="checkout-row-detail">{{ callLine() }}</span>
+        <span :if="courier()?.phone" class="checkout-row-detail">{{ callLine() }}</span>
       </span>
-      <a :if="courier().phone" :href="telLink()" class="courier-card-call" aria-label="{{ t('courier_card.call') }}">
+      <a :if="courier()?.phone" :href="telLink()" class="courier-card-call" aria-label="{{ t('courier_card.call') }}">
         <i class="h-5 w-5 i-hugeicons-call" aria-hidden="true"></i>
       </a>
     </div>
@@ -71,6 +71,8 @@ import { t } from '../../app/Actions/Locale/translate'
 </template>
 
 <script client>
+import type { trackOrder } from '../../app/Actions/Order/api'
+import type { OrderPhotos } from '../../app/Actions/Order/photos'
 import { say } from '../functions/i18n'
 import { clockLabel } from '../../app/Shared/order-time'
 import { send } from '../functions/session'
@@ -78,10 +80,12 @@ import { dropoffMap } from '../lib/dropoff-map'
 import { photoSource } from '../lib/order-photos'
 
 const code = useReactiveProp('code', '')
-const order = useReactiveProp('order', null)
+type TrackingSnapshot = Awaited<ReturnType<typeof trackOrder>>
+
+const order = useReactiveProp<TrackingSnapshot>('order', null)
 const emit = defineEmits(['changed'])
 
-const NO_PHOTOS = { dropoff: null, instruction: [], dish: [], canSaveGuide: false, guideSaved: false }
+const NO_PHOTOS: OrderPhotos = { dropoff: null, instruction: [], dish: [], canSaveGuide: false, guideSaved: false }
 
 const visible = derived(() => order()?.status === 'DELIVERED')
 const mine = derived(() => Boolean(order()?.handoff?.mine))
@@ -98,8 +102,8 @@ const dishEditable = derived(() => mine() && visible())
 const proof = state('')
 const savingGuide = state(false)
 const guideError = state('')
-const doorMap = useRef('doorMap')
-let map = null
+const doorMap = useRef<HTMLElement>('doorMap')
+let map: ReturnType<typeof dropoffMap> = null
 let proofVersion = 0
 
 effect(() => {
@@ -183,7 +187,7 @@ function changed() {
   emit('changed')
 }
 
-async function saveGuide(save) {
+async function saveGuide(save: boolean) {
   if (savingGuide())
     return
 
