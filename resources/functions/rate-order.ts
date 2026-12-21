@@ -1,3 +1,4 @@
+import type { OrderRating } from '../../app/Actions/Review/order-rating'
 import { courierTagsFor, storeTagsFor } from '../../app/Actions/Review/rating-tags'
 import { tipPath } from '../lib/order-links'
 import { say } from './i18n'
@@ -16,17 +17,27 @@ import { apiGet, discard, money, send, upload } from './session'
  * script, and a signal made in here would be invisible to it.
  */
 
+/** A page signal as this module uses it: read by calling it, written with `set`. */
+export interface RateCell<T> {
+  (): T
+  set: (value: T) => void
+}
+
+/** Where the page is: 'loading', then 'missing', 'refused', 'ready' or 'done'. */
+export type RatePhase = 'loading' | 'missing' | 'refused' | 'ready' | 'done'
+
+/** What has been chosen so far. See `newRatingForm`. */
+export type RatingForm = ReturnType<typeof newRatingForm>
+
 export interface RateSignals {
   /** The tracking code from the address bar. */
-  code: any
-  /** 'loading', then 'missing', 'refused', 'ready' or 'done'. */
-  phase: any
+  code: RateCell<string>
+  phase: RateCell<RatePhase>
   /** What the server said, when it refused. */
-  notice: any
-  /** The order as the rating endpoint describes it. */
-  rating: any
-  /** What has been chosen so far. See `newRatingForm`. */
-  form: any
+  notice: RateCell<string>
+  /** The order as the rating endpoint describes it, once it has been read. */
+  rating: RateCell<OrderRating | null>
+  form: RateCell<RatingForm>
 }
 
 /** The most photographs one rating carries. */
@@ -52,7 +63,7 @@ export function newRatingForm() {
 }
 
 export function rateHandlers(page: RateSignals) {
-  function patch(fields: Record<string, unknown>): void {
+  function patch(fields: Partial<RatingForm>): void {
     page.form.set({ ...page.form(), ...fields })
   }
 
