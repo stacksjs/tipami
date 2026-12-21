@@ -2,8 +2,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { TranslationMessages } from '@stacksjs/i18n'
 import { addTranslations, configure, resolveRequestLocale, t as translateKey } from '@stacksjs/i18n'
-import { config } from '@stacksjs/config'
+import { config, scopedRequestSnapshot } from '@stacksjs/config'
 import { projectPath } from '@stacksjs/path'
+import { getCurrentRequest } from '@stacksjs/router'
 import { requestLocale } from '../Request/context'
 
 /**
@@ -84,8 +85,26 @@ function loadTranslations(): void {
   }
 }
 
-/** The locale this render is for; see Request/context.ts. */
+/**
+ * The locale this render or request is for.
+ *
+ * A page has it on its scope: the views server resolves it and stx publishes
+ * it (see Request/context.ts). An API request has no views server in front of
+ * it, so nothing puts a locale there, and every reply would be in the app's
+ * default language. For those it is read off the request the router is
+ * handling, the way a page's is: a locale prefix, `?locale=`, the `locale`
+ * cookie, then Accept-Language.
+ */
 export function currentLocale(): string {
+  if (scopedRequestSnapshot()?.locale)
+    return requestLocale()
+
+  const apiRequest = getCurrentRequest()
+  if (apiRequest) {
+    loadTranslations()
+    return resolveRequestLocale(apiRequest)
+  }
+
   return requestLocale()
 }
 

@@ -186,6 +186,13 @@ describe('a profile is read and written by its own account', () => {
     expect((await post('/profile', { bio: 'Hello' })).status).toBe(401)
   })
 
+  test('the refusal is in the language the request asks for, by cookie, header or prefix', async () => {
+    expect(await get('/profile', { 'accept-language': 'de-DE,de;q=0.9,en;q=0.5' })).toMatchObject({ status: 401, body: { code: 'sign_in_required', message: 'Melde dich zuerst an.' } })
+    expect(await get('/profile', { 'accept-language': 'de', 'cookie': 'locale=nl' })).toMatchObject({ body: { message: 'Log eerst in.' } })
+    expect(await get('/profile?locale=nl')).toMatchObject({ body: { message: 'Log eerst in.' } })
+    expect(await get('/profile', { 'accept-language': 'fr' })).toMatchObject({ body: { message: 'Sign in first.' } })
+  })
+
   test('the account gets its own profile, made on first read', async () => {
     const { headers, userId } = await signedIn('profile-owner@example.invalid')
 
