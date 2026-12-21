@@ -1,8 +1,11 @@
 import { db } from '@stacksjs/database/runtime'
 import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
+import { t } from '../Locale/translate'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { menuAvailability } from './menu-availability'
+import { prepareLinePricing } from './place'
+import { lineTotalCents } from './pricing'
 
 /**
  * One-tap "Order Again" cart reconstruction.
@@ -16,6 +19,7 @@ export interface ReorderLine {
   productId: number
   name: string
   quantity: number
+  /** Current per-portion price including selected extras. */
   unitPriceCents: number
   modifierIds: number[]
   modifierNames: string[]
@@ -75,83 +79,57 @@ export async function buildReorderCart(
   if (rawItems.length === 0)
     return { ok: false, status: 409, reason: 'This order has no items to reorder.' }
 
-  const productIds = [...new Set(rawItems.map(i => Number(i.product_id ?? 0)).filter(id => id > 0))]
-  const itemIds = rawItems.map(i => Number(i.id))
-
-  const [rawProducts, rawItemModifiers, availability] = await Promise.all([
-    productIds.length > 0
-      ? db.selectFrom('products')
-          .where('id', 'in', productIds)
-          .select(['id', 'name', 'price', 'category_id', 'is_available', 'archived_at'])
-          .execute()
-      : Promise.resolve([]),
-    itemIds.length > 0
-      ? db.selectFrom('order_item_modifiers')
-          .where('order_item_id', 'in', itemIds)
-          .select(['order_item_id', 'modifier_id', 'name'])
-          .execute()
-      : Promise.resolve([]),
-    menuAvailability(Number(business.id), localTime(now, marketTimezone(business.timezone))),
-  ])
-
-  const products = rawProducts as unknown as Array<Record<string, unknown>>
-  const itemModifiers = rawItemModifiers as unknown as Array<{ order_item_id: number, modifier_id: number | null, name: string }>
-
-  const productMap = new Map(products.map(p => [Number(p.id), p]))
-  const modifiersByItem = new Map<number, Array<{ modifierId: number, name: string }>>()
-  for (const mod of itemModifiers) {
-    if (!mod.modifier_id)
+  const businessId = Number(business.id)
+  const modifiers = await db.selectFrom('order_item_modifiers')
+    .where('order_item_id', 'in', rawItems.map(item => item.id))
+    .orderBy('id')
+    .select(['order_item_id', 'modifier_id', 'quantity'])
+    .execute()
+  const byItem = new Map<number, number[]>()
+  const invalidItems = new Set<number>()
+  for (const modifier of modifiers) {
+    const itemId = Number(modifier.order_item_id)
+    const ids = byItem.get(itemId) ?? []
+    // A missing option must fail the line's validation, even in an optional group.
+    const count = Number(modifier.quantity)
+    if (modifier.modifier_id == null || !Number.isSafeInteger(count) || count < 1 || count > 50) {
+      invalidItems.add(itemId)
       continue
-    const list = modifiersByItem.get(Number(mod.order_item_id)) ?? []
-    list.push({ modifierId: Number(mod.modifier_id), name: String(mod.name ?? '') })
-    modifiersByItem.set(Number(mod.order_item_id), list)
+    }
+    ids.push(...Array.from({ length: count }, () => Number(modifier.modifier_id)))
+    byItem.set(itemId, ids)
   }
 
-  const allModIds = [...new Set(itemModifiers.map(m => Number(m.modifier_id ?? 0)).filter(id => id > 0))]
-  const liveMods = allModIds.length > 0
-    ? await db.selectFrom('modifiers')
-        .where('id', 'in', allModIds)
-        .where('deleted_at', 'is', null)
-        .where('is_available', '=', 1)
-        .select(['id', 'price_delta_cents'])
-        .execute() as Array<{ id: number, price_delta_cents: number }>
-    : []
-  const liveModMap = new Map(liveMods.map(m => [Number(m.id), Number(m.price_delta_cents ?? 0)]))
-
+  const requested = rawItems.map(item => ({
+    productId: Number(item.product_id),
+    quantity: Number(item.quantity),
+    invalid: invalidItems.has(Number(item.id)),
+    modifierIds: byItem.get(Number(item.id)) ?? [],
+    notes: String(item.special_instructions ?? ''),
+    name: String(item.product_name ?? 'Menu item'),
+  }))
+  const availability = await menuAvailability(businessId, localTime(now, marketTimezone(business.timezone)))
+  const price = await prepareLinePricing(businessId, requested, availability.available)
   const lines: ReorderLine[] = []
   const unavailableItems: Array<{ name: string, reason: string }> = []
   let estimatedSubtotalCents = 0
-
-  for (const item of rawItems) {
-    const productId = Number(item.product_id ?? 0)
-    const product = productMap.get(productId)
-    const fallbackName = String(item.product_name ?? 'Menu item')
-
-    if (!product || product.archived_at != null || Number(product.is_available) !== 1) {
-      unavailableItems.push({ name: fallbackName, reason: 'Currently sold out or removed from menu' })
+  for (const item of requested) {
+    const priced = item.invalid ? { reason: t('order_errors.option_unavailable') } : price(item)
+    if ('reason' in priced) {
+      unavailableItems.push({ name: item.name, reason: priced.reason })
       continue
     }
-
-    if (!availability.available(productId, Number(product.category_id ?? 0))) {
-      unavailableItems.push({ name: String(product.name ?? fallbackName), reason: 'Outside serving hours right now' })
-      continue
-    }
-
-    const chosenMods = (modifiersByItem.get(Number(item.id)) ?? []).filter(m => liveModMap.has(m.modifierId))
-    const modDelta = chosenMods.reduce((sum, m) => sum + (liveModMap.get(m.modifierId) ?? 0), 0)
-    const unitPriceCents = Number(product.price ?? 0)
-    const quantity = Math.max(1, Number(item.quantity ?? 1))
-
+    const total = lineTotalCents(priced)
     lines.push({
-      productId,
-      name: String(product.name ?? fallbackName),
-      quantity,
-      unitPriceCents,
-      modifierIds: chosenMods.map(m => m.modifierId),
-      modifierNames: chosenMods.map(m => m.name),
-      notes: String(item.special_instructions ?? ''),
+      productId: item.productId,
+      name: priced.name,
+      quantity: priced.quantity,
+      unitPriceCents: total / priced.quantity,
+      modifierIds: item.modifierIds,
+      modifierNames: priced.modifiers.flatMap(option => Array.from({ length: option.quantity }, () => option.name)),
+      notes: item.notes,
     })
-    estimatedSubtotalCents += (unitPriceCents + modDelta) * quantity
+    estimatedSubtotalCents += total
   }
 
   if (lines.length === 0)

@@ -363,7 +363,7 @@ describe('native buyer changes', () => {
         if (path === '/api/orders/mine')
           return { data: [{ id: 54, businessName: 'Fixture Kitchen', businessSlug: 'fixture', status: 'DELIVERED', orderType: method.toUpperCase(), currency: 'eur', totalCents: 2300 }] }
         if (path === '/api/orders/54/reorder')
-          return { data: { businessSlug: 'fixture', fulfilment, unavailableItems: [{ name: 'Garlic bread', reason: 'Sold out' }], lines: [{ productId: 1, name: 'Soup', unitPriceCents: 2300, quantity: 1, notes: 'No onions' }] } }
+          return { data: { businessSlug: 'fixture', fulfilment, unavailableItems: [{ name: 'Garlic bread', reason: 'Sold out' }], lines: [{ productId: 1, name: 'Soup', unitPriceCents: 1150, quantity: 2, modifierIds: [4, 4], modifierNames: ['Tofu', 'Tofu'], notes: 'No onions' }] } }
         return { data: [] }
       },
     })
@@ -383,6 +383,8 @@ describe('native buyer changes', () => {
             return { data: { business: { name: 'Fixture Kitchen', offersPickup: true, offersDelivery: true, currency: 'eur' } } }
           if (path.endsWith('/order-times'))
             return { data: { state: 'open', days: [] } }
+          if (path === '/api/orders/quote')
+            return { data: { subtotalCents: 2300, totalCents: 2300 } }
           return { data: [] }
         },
       })
@@ -391,6 +393,15 @@ describe('native buyer changes', () => {
         expect(checkout.byTestID('native-checkout-fulfilment-' + (fulfilment ?? 'pickup'))?.props.accessibilityState?.selected).toBe(true)
         expect(isNativeVisible(checkout, 'native-checkout-reorder-unavailable')).toBe(true)
         expect(checkout.texts()).toContain('These items could not be added: Garlic bread')
+        if (method === 'pickup') {
+          await checkout.settle()
+          checkout.press(checkout.byTestID('native-quote-order')!)
+          await checkout.waitFor(() => isNativeVisible(checkout, 'native-checkout-summary'), 'pickup review')
+          checkout.press(checkout.byTestID('native-checkout-summary')!)
+          await checkout.settle()
+          expect(isNativeVisible(checkout, 'native-checkout-summary-lines')).toBe(true)
+          expect(checkout.texts()).toEqual(expect.arrayContaining(['2×', 'Tofu, Tofu', 'No onions']))
+        }
       }
       finally {
         checkout.unmount()

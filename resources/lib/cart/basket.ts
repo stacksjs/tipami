@@ -91,7 +91,8 @@ export function cartBasket(core: CartCore, links: CartLinks) {
         businessName: biz?.name || slug,
         photo: biz?.photo || '',
         currency: biz?.currency || 'usd',
-        lines,
+        // Cart summaries have no menu to look up the current option prices.
+        lines: lines.map(line => ({ ...line, unitCents: basketLineCents(itemById(line.productId), { ...line, quantity: 1 }) })),
         placementKey: state.placementKey,
         attemptPending: Boolean(page.checkout().attemptPending),
         ...(!tableOrder ? { fulfilment: page.checkout().fulfilment } : {}),
@@ -160,12 +161,16 @@ export function cartBasket(core: CartCore, links: CartLinks) {
     const modifierIds: number[] = []
     const labels: string[] = []
 
+    const names = new Map<number, string>()
     for (const group of item.groups ?? []) {
-      for (const option of group.options) {
-        if (wanted.includes(option.id)) {
-          modifierIds.push(option.id)
-          labels.push(option.name)
-        }
+      for (const option of group.options)
+        names.set(option.id, option.name)
+    }
+    for (const id of wanted) {
+      const name = names.get(id)
+      if (name !== undefined) {
+        modifierIds.push(id)
+        labels.push(name)
       }
     }
 

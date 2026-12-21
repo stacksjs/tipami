@@ -2,7 +2,7 @@ import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { openIosDestination } from './support/ios-navigation'
-import { inviterEmail, paidPickup } from './ios-paid-pickup'
+import { inviterEmail, paidPickup } from './support/paid-pickup'
 import { signInOnIos } from './support/sign-in'
 
 const email = 'customer@tipami.test'

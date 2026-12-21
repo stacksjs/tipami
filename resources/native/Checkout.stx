@@ -1340,6 +1340,7 @@ onMount(() => {
             <View class="flex-1">
               <Text :text="line.name" :class="ui.body" />
               <Text :show="line.labels.length" :text="line.labels.join(', ')" :class="ui.caption" />
+              <Text :show="line.notes" :text="line.notes" :class="ui.caption" />
             </View>
             <Text :text="format(line.unitCents * line.quantity)" :class="ui.body" />
           </View>

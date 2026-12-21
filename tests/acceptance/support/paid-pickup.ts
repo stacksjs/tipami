@@ -1,17 +1,23 @@
 import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
-import { buyerSchedule, dish, slug } from './support/demo-kitchen'
-import { signInThroughNativeApi } from './support/sign-in'
+import { buyerSchedule, dish, slug } from './demo-kitchen'
+import { signInThroughNativeApi } from './sign-in'
 
+export const pickupDish = 'Reibekuchen'
+export const pickupExtra = 'Lachs'
+export const pickupNote = 'Salmon on the side'
 const email = 'customer@tipami.test'
 export const inviterEmail = 'nonna@tipami.test'
 
-export async function paidPickup(databasePath: string, origin: string, journey: 'referral' | 'order-support') {
+export async function paidPickup(databasePath: string, origin: string, journey: 'referral' | 'order-support' | 'android-wallet') {
   const { APP_ENV, APP_URL, DB_DATABASE_PATH, RUNNER_TEMP, TIPAMI_IOS_TEST_JOURNEY } = Bun.env
-  assert(APP_ENV === 'development' && origin === 'http://127.0.0.1:47227' && APP_URL === origin
-    && TIPAMI_IOS_TEST_JOURNEY === journey && RUNNER_TEMP && DB_DATABASE_PATH
-    && resolve(databasePath) === resolve(RUNNER_TEMP, 'tipami-ios-test.sqlite')
+  const android = journey === 'android-wallet'
+  assert(APP_ENV === 'development' && APP_URL === origin && RUNNER_TEMP && DB_DATABASE_PATH
+    && (android
+      ? origin === 'http://localhost:47227' && Bun.env.JOURNEY === 'wallet'
+      : origin === 'http://127.0.0.1:47227' && TIPAMI_IOS_TEST_JOURNEY === journey)
+    && resolve(databasePath) === resolve(RUNNER_TEMP, android ? 'tipami-android-test.sqlite' : 'tipami-ios-test.sqlite')
     && resolve(DB_DATABASE_PATH) === resolve(databasePath), 'Use the isolated wallet acceptance database')
   const notice = await fetch(origin + '/api/payment/notice')
   assert(notice.ok && (await notice.json()).data.sandbox === true)
@@ -46,13 +52,24 @@ export async function paidPickup(databasePath: string, origin: string, journey: 
   assert(hours.ok, 'Open the disposable kitchen through its merchant settings')
   const menu = await api.send(`/api/businesses/${slug}/menu`)
   assert(menu.ok)
-  const item = menu.body?.data?.sections.flatMap((section: { items: { id: number, name: string }[] }) => section.items)
-    .find((row: { name: string }) => row.name === dish) as { id: number } | undefined
+  type Option = { id: number, name: string, priceDeltaCents: number }
+  type Item = { id: number, name: string, priceCents: number, groups: { options: Option[] }[] }
+  const items: Item[] = menu.body.data.sections.flatMap((section: { items: Item[] }) => section.items)
+  const referral = journey === 'referral'
+  const item = items.find(row => row.name === (referral ? dish : pickupDish))
   assert(item)
-  const draft = { businessSlug: slug, fulfilment: 'pickup', lines: [{ productId: item.id, quantity: journey === 'referral' ? 4 : 2 }], placementKey: crypto.randomUUID() }
+  const extra = referral ? undefined : item.groups.flatMap(group => group.options).find(option => option.name === pickupExtra)
+  if (!referral)
+    assert(extra && extra.priceDeltaCents > 0, 'Reorder a paid extra from the demo menu')
+  const line = extra
+    ? { productId: item.id, quantity: 2, notes: pickupNote, modifierIds: [extra.id] }
+    : { productId: item.id, quantity: 4 }
+  const draft = { businessSlug: slug, fulfilment: 'pickup', lines: [line], placementKey: crypto.randomUUID() }
   const quote = await api.send('/api/orders/quote', 'POST', draft)
   const total = quote.body?.data?.totalCents
   assert(quote.ok && total > 0 && quote.body.data.walletCreditUsableCents === total, 'The wallet must cover the whole order')
+  if (extra)
+    assert.equal(quote.body.data.subtotalCents, (item.priceCents + extra.priceDeltaCents) * line.quantity)
   const placed = await api.send('/api/orders', 'POST', { ...draft, expectedTotalCents: total, walletCreditCents: total })
   assert.equal(placed.status, 201)
   const { orderId, trackingToken } = placed.body.data
@@ -63,5 +80,5 @@ export async function paidPickup(databasePath: string, origin: string, journey: 
     const result = await merchant.send(`/api/merchant/orders/${orderId}/status`, 'POST', { status })
     assert(result.ok, 'Complete the qualifying pickup through the merchant API')
   }
-  return { buyer: api, orderId, trackingToken, signIn }
+  return { buyer: api, orderId, trackingToken, signIn, subtotal: quote.body.data.subtotalCents }
 }

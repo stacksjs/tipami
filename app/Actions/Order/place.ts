@@ -872,8 +872,23 @@ export async function priceLines(
   requested: OrderRequestLine[],
   available: (id: number, categoryId: number) => boolean,
 ): Promise<{ lines: PricedLine[] } | Pick<RejectedOrder, 'reason' | 'code'>> {
+  const price = await prepareLinePricing(businessId, requested, available)
   const lines: PricedLine[] = []
+  for (const line of requested) {
+    const result = price(line)
+    if ('reason' in result)
+      return result
+    lines.push(result)
+  }
+  return { lines }
+}
 
+/** Share one menu snapshot. Placement rejects the first invalid line, while reorder reports each omission. */
+export async function prepareLinePricing(
+  businessId: number,
+  requested: OrderRequestLine[],
+  available: (id: number, categoryId: number) => boolean,
+) {
   // Three reads for the whole order, however many lines it has: this runs
   // inside the placement's write transaction, where every query holds the
   // database's write lock a little longer.
@@ -894,7 +909,7 @@ export async function priceLines(
     groupsByProduct.set(Number(group.product_id), [...(groupsByProduct.get(Number(group.product_id)) ?? []), group])
   const byOptionId = new Map(optionRows.map(option => [option.id, option]))
 
-  for (const line of requested) {
+  return (line: OrderRequestLine): PricedLine | Pick<RejectedOrder, 'reason' | 'code'> => {
     const quantity = lineQuantity(line.quantity)
     if (quantity === null)
       return { reason: t('checkout.line_quantity', { max: MAX_LINE_QUANTITY }), code: 'line_quantity' }
@@ -962,16 +977,14 @@ export async function priceLines(
     if (unitPriceCents + modifiers.reduce((sum, option) => sum + option.priceDeltaCents * option.quantity, 0) < 1)
       return { reason: t('order_errors.option_price'), code: 'option_invalid' }
 
-    lines.push({
+    return {
       productId: Number(product.id),
       name: String(product.name),
       unitPriceCents,
       quantity,
       modifiers,
-    })
+    }
   }
-
-  return { lines }
 }
 
 /**

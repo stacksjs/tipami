@@ -706,6 +706,19 @@ describe('a basket kept between visits', () => {
     expect(page.cart()[0].labels).toEqual(['Olives'])
   })
 
+  test('a reordered dish retains repeated extras and counts each surcharge once after reopening', () => {
+    writeStoredCart([{ productId: TOPPED.id, quantity: 2, unitCents: 1700, modifierIds: [200, 200], notes: 'No salt' }])
+    for (let visit = 0; visit < 2; visit++) {
+      const { page, cart } = build()
+      cart.restoreCart()
+      expect(page.cart()[0].modifierIds).toEqual([200, 200])
+      expect(page.cart()[0].labels).toEqual(['Olives', 'Olives'])
+      expect(page.cart()[0].unitCents).toBe(1400)
+      expect(storedCart().lines[0].unitCents).toBe(1700)
+      expect(cart.cartSubtotal()).toBe('$34.00')
+    }
+  })
+
   test('leaves nothing behind when every dish has gone', () => {
     const { page, cart } = build()
 

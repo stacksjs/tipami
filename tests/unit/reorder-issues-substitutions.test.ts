@@ -176,6 +176,52 @@ describe('one-tap reorder', () => {
       expect(result.fulfilment).toBe(orderType === 'DINE_IN' ? undefined : orderType.toLowerCase())
   })
 
+  test('repeated extras use current menu names and prices for every portion', async () => {
+    const seeded = await seedBuyerOrder()
+    const [group] = database.seed('modifier_groups', [{ name: 'Extras', min_selections: 0, max_selections: 2, allows_quantity: 1, product_id: seeded.prodA }])
+    const [option] = database.seed('modifiers', [{ name: 'Roasted tofu', price_delta_cents: 175, is_available: 1, modifier_group_id: group }])
+    database.seed('order_item_modifiers', [{
+      uuid: crypto.randomUUID(), order_item_id: seeded.itemA, modifier_id: option,
+      group_name: 'Toppings', name: 'Tofu', price_delta_cents: 100, quantity: 2,
+    }])
+    database.connection().query('UPDATE order_items SET quantity = 3 WHERE id = ?').run(seeded.itemA)
+    expect(await buildReorderCart(seeded.orderId, seeded.buyer)).toMatchObject({
+      ok: true, estimatedSubtotalCents: 5850,
+      lines: [{ unitPriceCents: 1950, quantity: 3, modifierIds: [option, option], modifierNames: ['Roasted tofu', 'Roasted tofu'] }],
+    })
+    database.connection().query('UPDATE modifier_groups SET allows_quantity = 0 WHERE id = ?').run(group!)
+    expect(await buildReorderCart(seeded.orderId, seeded.buyer)).toMatchObject({ ok: false, status: 409 })
+  })
+
+  test.each([0, 51])('invalid stored option quantity %i blocks reordering the dish', async (quantity) => {
+    const seeded = await seedBuyerOrder()
+    const [group] = database.seed('modifier_groups', [{ name: 'Extras', min_selections: 0, max_selections: 1, product_id: seeded.prodA }])
+    const [option] = database.seed('modifiers', [{ name: 'Tofu', price_delta_cents: 175, is_available: 1, modifier_group_id: group }])
+    database.seed('order_item_modifiers', [{
+      uuid: crypto.randomUUID(), order_item_id: seeded.itemA, modifier_id: option,
+      group_name: 'Extras', name: 'Tofu', price_delta_cents: 100, quantity,
+    }])
+    expect(await buildReorderCart(seeded.orderId, seeded.buyer)).toMatchObject({ ok: false, status: 409 })
+  })
+
+  test('changed options omit the affected dish rather than ordering it plain', async () => {
+    const seeded = await seedBuyerOrder()
+    const [group] = database.seed('modifier_groups', [{ name: 'Extras', min_selections: 0, max_selections: 1, product_id: seeded.prodA }])
+    const [option] = database.seed('modifiers', [{ name: 'Tofu', price_delta_cents: 175, is_available: 0, modifier_group_id: group }])
+    database.seed('order_item_modifiers', [{
+      uuid: crypto.randomUUID(), order_item_id: seeded.itemA, modifier_id: option,
+      group_name: 'Extras', name: 'Tofu', price_delta_cents: 100, quantity: 1,
+    }])
+    database.seed('order_items', [{ order_id: seeded.orderId, product_id: seeded.prodB, product_name: 'Miso Soup', price: 1100, quantity: 1 }])
+    const result = await buildReorderCart(seeded.orderId, seeded.buyer)
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.lines.map(line => line.name)).toEqual(['Miso Soup'])
+      expect(result.unavailableItems.map(item => item.name)).toEqual(['Spicy Ramen', 'Sold Out Special'])
+      expect(result.estimatedSubtotalCents).toBe(1100)
+    }
+  })
+
   test('reconstructs available lines and flags unavailable items cleanly', async () => {
     const seeded = await seedBuyerOrder()
     const result = await buildReorderCart(seeded.orderId, seeded.buyer)

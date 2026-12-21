@@ -1,9 +1,8 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { OrderIssueRecord } from '../../app/Actions/Order/issues'
 import { strict as assert } from 'node:assert'
-import { paidPickup } from './ios-paid-pickup'
+import { paidPickup, pickupDish, pickupExtra, pickupNote } from './support/paid-pickup'
 import { acceptanceCopy } from './support/locales'
-import { dish } from './support/demo-kitchen'
 import { openIosDestination } from './support/ios-navigation'
 import { signInOnIos } from './support/sign-in'
 
@@ -15,12 +14,14 @@ const copy = acceptanceCopy('en')
 const unavailable = copy.t('order_support.load_failed')
 
 export async function prepareIosOrderSupport(databasePath: string, origin: string) {
-  const { buyer, orderId, trackingToken } = await paidPickup(databasePath, origin, 'order-support')
+  const { buyer, orderId, trackingToken, subtotal } = await paidPickup(databasePath, origin, 'order-support')
   const path = `/api/orders/${trackingToken}/issues`
+  const reorder = `native-orders-reorder-${orderId}`
+  const reorderPath = `/api/orders/${orderId}/reorder`
   const ready = await buyer.send(path)
   assert(ready.ok && ready.body?.canReport === true && ready.body.data.length === 0, 'The completed pickup can accept its first support report')
   const [line] = ready.body.reportableItems as { id: number, name: string, quantity: number }[]
-  assert(line?.name === dish && line.quantity === 2)
+  assert(line?.name === pickupDish && line.quantity === 2)
   const addItem = `native-track-issue-more-${line.id}`
   const steps: SimulatorStep[] = [
     ...openIosDestination('Account', true),
@@ -53,8 +54,25 @@ export async function prepareIosOrderSupport(databasePath: string, origin: strin
     { command: 'expectid', text: report, seconds: 30 },
     { command: 'absentid', text: retry },
     { command: 'expect', text: 'Missing item · ', seconds: 15 },
+    ...openIosDestination(copy.t('nav.orders'), false),
+    { command: 'expectid', text: 'native-orders-scroll', seconds: 30 },
+    { command: 'scrollto', text: reorder },
+    { command: 'tapid', text: reorder },
+    { command: 'expectid', text: 'native-checkout-scroll', seconds: 30 },
+    { command: 'scrollto', text: 'native-quote-order' },
+    { command: 'tapid', text: 'native-quote-order' },
+    { command: 'expectexact', text: copy.t('native.checkout.review_title'), seconds: 35 },
+    { command: 'scrollto', text: 'native-checkout-summary' },
+    { command: 'tapid', text: 'native-checkout-summary' },
+    { command: 'expectexact', text: pickupDish, seconds: 15 },
+    { command: 'expectexact', text: '2×', seconds: 15 },
+    { command: 'expectexact', text: pickupExtra, seconds: 15 },
+    { command: 'expectexact', text: pickupNote, seconds: 15 },
+    { command: 'shot', name: 'reordered-pickup-review' },
   ]
 
+  let placements = 0
+  const reorders: number[] = []
   const reads: number[] = []
   const writes: number[] = []
   let saved: OrderIssueRecord | undefined
@@ -62,6 +80,7 @@ export async function prepareIosOrderSupport(databasePath: string, origin: strin
   return {
     steps,
     observedRoutes: [
+      [`POST ${reorderPath}`, 'pickup-reorder'],
       [`GET ${path}`, 'support-read'],
       [`POST ${path}`, 'support-report'],
     ] as const,
@@ -72,6 +91,21 @@ export async function prepareIosOrderSupport(databasePath: string, origin: strin
       return true
     },
     async observe(pathname: string, method: string, response: Response) {
+      if (pathname === '/api/orders' && method === 'POST')
+        placements++
+      if (pathname === reorderPath && method === 'POST') {
+        reorders.push(response.status)
+        const { data } = await response.clone().json()
+        assert.equal(data.fulfilment, 'pickup')
+        assert.equal(data.estimatedSubtotalCents, subtotal)
+        assert.equal(data.lines.length, 1)
+        const [item] = data.lines
+        assert.equal(item.name, pickupDish)
+        assert.deepEqual(item.modifierNames, [pickupExtra])
+        assert.equal(item.quantity, 2)
+        assert.equal(item.notes, pickupNote)
+        assert.equal(item.unitPriceCents * item.quantity, subtotal)
+      }
       if (pathname !== path)
         return
       if (method === 'GET') {
@@ -86,6 +120,8 @@ export async function prepareIosOrderSupport(databasePath: string, origin: strin
       }
     },
     async verify() {
+      assert.deepEqual(reorders, [200])
+      assert.equal(placements, 0, 'Review must not place a second order')
       assert.deepEqual(reads, [503, 200, 503, 200], 'Both support outages were followed by a successful Retry')
       assert.deepEqual(writes, [201], 'The installed screen submitted exactly one report')
       assert(saved && saved.orderId === orderId && saved.category === 'missing_item')
@@ -93,7 +129,7 @@ export async function prepareIosOrderSupport(databasePath: string, origin: strin
       assert.equal(recovered[0].id, saved.id, 'The authorized API returned the same report after retry')
       const persisted = await buyer.send(path)
       assert(persisted.ok && persisted.body.data.length === 1 && persisted.body.data[0].id === saved.id)
-      return { supportReads: reads, reportResponses: writes, reportStatus: saved.status, reportPersisted: true }
+      return { reorders, placements, supportReads: reads, reportResponses: writes, reportStatus: saved.status, reportPersisted: true }
     },
   }
 }

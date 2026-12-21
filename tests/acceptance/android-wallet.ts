@@ -8,6 +8,7 @@ import { acceptanceCopy, acceptanceLocales } from './support/locales'
 import { buyerSchedule, restaurant, slug } from './support/demo-kitchen'
 import { reviewBuyerCheckout } from './support/android-checkout'
 import { startAndroidDevice } from './android-device'
+import { paidPickup, pickupDish, pickupExtra, pickupNote } from './support/paid-pickup'
 import { signInOnAndroid } from './support/sign-in'
 
 const [apk, databasePath, artifactsDirectory] = Bun.argv.slice(2)
@@ -146,6 +147,27 @@ try {
     await device.visible(restaurant, 'down')
     console.log(JSON.stringify({ locale, ...order }))
   }
+
+  // The scheduled orders are still active. Complete a fresh pickup through the kitchen.
+  const { orderId } = await paidPickup(databasePath, origin, 'android-wallet')
+  const orderCount = () => db.query('SELECT COUNT(*) AS count FROM orders').get()
+  const before = orderCount()
+  const copy = acceptanceCopy(acceptanceLocales.at(-1)!)
+  await device.open('account')
+  await device.visible('native-account-scroll')
+  await device.press(copy.t('nav.orders'))
+  await device.visible('native-orders-scroll')
+  await device.press(`native-orders-reorder-${orderId}`, 'down')
+  await device.visible('native-checkout-scroll')
+  await device.press('native-quote-order', 'down')
+  await device.visible(copy.t('native.checkout.review_title'), 'up')
+  await device.press('native-checkout-summary', 'down')
+  await device.visible(pickupDish, 'down')
+  await device.visible('2×')
+  await device.visible(pickupExtra)
+  await device.visible(pickupNote)
+  await device.screenshot('reordered-pickup-review')
+  assert.deepEqual(orderCount(), before, 'Review must not place a second order')
 }
 catch (error) {
   if (walletReview) {

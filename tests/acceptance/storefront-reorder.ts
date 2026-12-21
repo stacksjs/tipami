@@ -53,7 +53,7 @@ try {
             totalCents: cart.estimatedSubtotalCents, currency: cart.currency, itemSummary: cart.lines[0].name,
           })) });
         if (pathname === '/api/orders/reorder-shortcuts')
-          return respond({ data: [{ orderId, businessSlug: cart.businessSlug, businessName: cart.businessName, totalCents: cart.estimatedSubtotalCents, currency: cart.currency, itemSummary: cart.lines[0].name }] });
+          return respond({ data: [{ orderId, businessSlug: cart.businessSlug, businessName: 'Zur Schwebenden Laterne', totalCents: cart.estimatedSubtotalCents, currency: cart.currency, itemSummary: cart.lines[0].name }] });
         if (pathname === '/api/orders/track/reorder-fixture')
           return respond({ data: {
             id: orderId, status: 'DELIVERED', orderType: 'PICKUP', placedAt: '2026-12-10T17:00:00Z',
@@ -148,6 +148,11 @@ try {
     const path = page.split('?')[0]
     await waitFor(() => cdp.evaluate(`location.pathname === ${JSON.stringify(path)}`), 15_000)
     await cdp.evaluate(`localStorage.removeItem(${basketKey})`)
+    if (entry === 'shortcut') {
+      await waitFor(() => cdp.evaluate(`${buttons}.length === 1`))
+      assert(await cdp.evaluate(`document.documentElement.scrollWidth <= 320 && ${buttons}[0].getBoundingClientRect().right <= 320`),
+        'A long restaurant name must leave the whole Reorder button inside the 320px viewport')
+    }
     try {
       await click(cdp, { selector, text: label })
     }

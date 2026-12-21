@@ -46,5 +46,6 @@ native:
   - tests/acceptance/support/ios-*.ts
   - tests/acceptance/support/demo-kitchen.ts
   - tests/acceptance/support/locales.ts
+  - tests/acceptance/support/paid-pickup.ts
   - tests/acceptance/support/sign-in.ts
   - tests/acceptance/support/wait.ts
