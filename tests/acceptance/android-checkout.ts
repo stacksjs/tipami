@@ -1,3 +1,4 @@
+import type { CheckoutAttemptView } from '../../app/Actions/Order/checkout-attempt'
 import type { OrderTimes } from '../../app/Actions/Order/order-times'
 import type { startAndroidDevice } from './android-device'
 import { strict as assert } from 'node:assert'
@@ -6,6 +7,11 @@ import de from '../../locales/de.yml'
 import en from '../../locales/en.yml'
 import nl from '../../locales/nl.yml'
 import { orderDayLabel, orderSlotLabel } from '../../app/Shared/order-time'
+
+/** Both orders in the isolated buyer journey settle without a card. */
+export function recoveredBuyerOrder(attempt: CheckoutAttemptView) {
+  return attempt.state === 'succeeded' ? attempt.receipt : null
+}
 
 export const slug = 'zur-schwebenden-laterne'
 export const restaurant = 'Zur Schwebenden Laterne'

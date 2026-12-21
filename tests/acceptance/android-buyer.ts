@@ -8,7 +8,7 @@ import process from 'node:process'
 import { waitFor } from '@stacksjs/testing/browser'
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import { nativeMoney } from '../../resources/functions/native-api'
-import { buyerSchedule, city, confirmation, dish, restaurant, reviewBuyerCheckout, slug, street } from './android-checkout'
+import { buyerSchedule, city, confirmation, dish, recoveredBuyerOrder, restaurant, reviewBuyerCheckout, slug, street } from './android-checkout'
 import { packageName, startAndroidDevice } from './android-device'
 import { forwardTrackingStream } from './android-tracking-stream'
 import { prepareTrackingJourney } from './native-tracking'
@@ -60,7 +60,7 @@ type DiscoverPhase = 'first' | 'reset' | 'retained'
 type DiscoverRead = { phase: DiscoverPhase, partnersOnly: boolean, status: number | null, total?: number, allPartners?: boolean }
 const submissions: Placement[] = []
 const quotes: Quote[] = []
-const recoveries: Array<{ key: string, orderId: number }> = []
+const recoveries: Array<{ key: string, orderId: number, trackingToken: string }> = []
 const historyReads: HistoryRead[] = []
 const trackingReads: string[] = []
 const traffic: Array<{ action: string, status: number }> = []
@@ -155,8 +155,11 @@ async function forward(request: IncomingMessage, reply: ServerResponse) {
       confirmedDeliveryAddress = data.line === street && data.city === city && typeof data.confirmationToken === 'string'
     if (draft && quoting)
       quotes.push({ fulfilment: draft.fulfilment, deliveryFeeCents: data.deliveryFeeCents, totalCents: data.totalCents })
-    if (recovering)
-      recoveries.push({ key: incoming.pathname.split('/').at(-1)!, orderId: data.orderId })
+    if (recovering) {
+      const receipt = recoveredBuyerOrder(data)
+      if (receipt)
+        recoveries.push({ key: incoming.pathname.split('/').at(-1)!, orderId: receipt.orderId, trackingToken: receipt.trackingToken })
+    }
     if (placement) {
       placement.orderId = data.orderId
       if (dropDeliveryReply && placement.fulfilment === 'delivery') {
@@ -226,6 +229,20 @@ async function openOrderableDiscover(phase: 'first' | 'retained') {
   return filtered.total
 }
 
+async function relaunchHome() {
+  await device.adb('shell', 'am', 'force-stop', packageName)
+  const launcherIntent = ['-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER']
+  const launcher = (await device.adb('shell', 'cmd', 'package', 'resolve-activity', '--brief', ...launcherIntent, '-p', packageName)).split('\n').at(-1)
+  assert(launcher?.startsWith(`${packageName}/`), 'Android resolved the installed app’s launcher activity')
+  await device.adb('shell', 'am', 'start', '-W', ...launcherIntent, '-n', launcher)
+  await device.visible('native-home-scroll')
+}
+
+function assertRecovered(order: Order, key: string, from: number) {
+  assert(recoveries.slice(from).some(receipt => receipt.key === key && receipt.orderId === order.id && receipt.trackingToken === order.tracking_token),
+    'Checkout reopened the original receipt and tracking reference after relaunch')
+}
+
 async function verifyBuyerJourney() {
   for (const launch of ['cold', 'warm']) {
     await device.open(`places/${slug}`)
@@ -250,7 +267,7 @@ async function verifyBuyerJourney() {
   await device.adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
   await Bun.sleep(5_500)
   assert.deepEqual(ownOrders(), [], 'Leaving the app on the last look places no pickup')
-  assert.deepEqual(submissions, [], 'The inactive checkout never sends a placement request')
+  assert.equal(submissions.length, 0, 'The inactive checkout never sends a placement request')
   await device.adb('shell', 'am', 'start', '-W', '-n', `${packageName}/.MainActivity`)
   await device.visible('native-checkout-scroll')
   await device.visible('native-place-order', 'down')
@@ -263,8 +280,20 @@ async function verifyBuyerJourney() {
   assert.equal(pickup.total_amount, pickupQuote.totalCents)
   assert.equal(new Date(pickup.scheduled_for).toISOString(), new Date(slot).toISOString())
   assert.equal(pickup.requires_checkout_payment, 0)
+  const pickupSubmission = submissions[0]
+  assert(pickupSubmission && pickupSubmission.orderId === pickup.id)
+  await relaunchHome()
+  await device.press('Carts')
+  await device.visible('native-carts-scroll')
+  await device.visible('Order placed')
+  await device.visible('Receipt')
+  const beforeReceipt = recoveries.length
+  await device.press('native-cart-view-' + slug)
   await track(pickup)
-  console.log('Android reviewed, placed and tracked the scheduled pickup.')
+  assertRecovered(pickup, pickupSubmission.key, beforeReceipt)
+  assert.equal(attempts.get(pickup.id)?.count, 1)
+  assert.deepEqual(submissions.map(attempt => attempt.orderId), [pickup.id])
+  console.log('Android placed one scheduled pickup and reopened its receipt from Carts after relaunch.')
 
   const deliveryQuote = await review('delivery', schedule)
   assert(deliveryQuote.deliveryFeeCents > 0, 'The delivery quote includes delivery')
@@ -287,13 +316,13 @@ async function verifyBuyerJourney() {
   await device.open(`places/${slug}`)
   await device.visible('Continue order')
   await device.press('native-review-checkout')
+  const beforeRecovery = recoveries.length
   await device.press('native-check-submitted-order')
   await track(delivery)
   assert.deepEqual(ownOrders().map(order => order.id), [pickup.id, delivery.id])
   assert.equal(attempts.get(delivery.id)?.count, 1)
   assert.deepEqual(submissions.map(attempt => attempt.orderId), [pickup.id, delivery.id])
-  assert(recoveries.some(receipt => receipt.key === interrupted?.key && receipt.orderId === delivery.id),
-    'Checkout recovered the committed delivery by its original attempt key')
+  assertRecovered(delivery, interrupted.key, beforeRecovery)
   console.log('Android recovered and tracked the same scheduled delivery after the response was lost and the app relaunched.')
 
   const originalVisitor = submissions[0]?.visitor
@@ -307,14 +336,7 @@ async function verifyBuyerJourney() {
   for (const order of [pickup, delivery])
     assert(history.orders.some(item => item.id === order.id && item.trackingToken === order.tracking_token), 'Guest history contains both checkout receipts')
 
-  // Relaunch from the launcher so Home starts at its root, independent of the
-  // tracking screen on the Home tab's navigation stack.
-  await device.adb('shell', 'am', 'force-stop', packageName)
-  const launcherIntent = ['-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER']
-  const launcher = (await device.adb('shell', 'cmd', 'package', 'resolve-activity', '--brief', ...launcherIntent, '-p', packageName)).split('\n').at(-1)
-  assert(launcher?.startsWith(`${packageName}/`), 'Android resolved the installed app’s launcher activity')
-  await device.adb('shell', 'am', 'start', '-W', ...launcherIntent, '-n', launcher)
-  await device.visible('native-home-scroll')
+  await relaunchHome()
   await device.press('native-home-active-add-items', 'up')
   await device.visible('native-track-scroll')
   await device.visible('Added to this order, as long as the kitchen has not started on it.', 'down')

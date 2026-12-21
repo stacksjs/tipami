@@ -21,6 +21,7 @@ import type { MerchantConnectProvider } from '../../app/Actions/Payment/merchant
 import { merchantConnectAccess, merchantConnectStatus, startMerchantConnect } from '../../app/Actions/Payment/merchant-connect'
 import SendCourierOfferPush from '../../app/Jobs/SendCourierOfferPush'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
+import { recoveredBuyerOrder } from '../acceptance/android-checkout'
 import { loadApiRoutes } from '../support/api-routes'
 import { mailFake } from '@stacksjs/testing'
 import { createNativeApi, nativeMoney } from '../../resources/functions/native-api'
@@ -652,6 +653,9 @@ describe('placing an order over HTTP', () => {
     expect(placed.status).toBe(201)
     const attempt = await get(`/checkout/attempts/${placementKey}`, owner)
     expect(attempt).toEqual({ status: 200, body: { data: { state: 'succeeded', receipt: placed.body.data, failure: null } } })
+    expect(recoveredBuyerOrder(attempt.body.data)).toEqual(placed.body.data)
+    expect(recoveredBuyerOrder({ ...attempt.body.data, state: 'payment_processing' })).toBeNull()
+    expect(recoveredBuyerOrder({ state: 'created', receipt: null, failure: null })).toBeNull()
     expect(await get(`/orders/attempts/${placementKey}`, owner)).toEqual({ status: 200, body: placed.body })
     expect((await get(`/checkout/attempts/${placementKey}`, stranger)).status).toBe(404)
     expect(await post('/orders', request, owner)).toMatchObject({ status: 409, body: { code: 'order_attempt_conflict' } })
