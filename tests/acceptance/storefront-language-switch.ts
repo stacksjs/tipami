@@ -96,6 +96,22 @@ async function checkCheckoutLayout() {
       })
     })()`)
     assert.deepEqual({ menuFits, basketFits, choicesVisible }, { menuFits: true, basketFits: true, choicesVisible: true }, path + ' quantity controls and fulfilment fit at 320px')
+
+    const locale = path.slice(1) || 'en'
+    const messages = Bun.YAML.parse(await Bun.file(`locales/${locale}.yml`).text()) as { checkout: { closed_schedule: string } }
+    await click(cdp, '.time-cards .time-card:last-child')
+    await click(cdp, '.day-chips .day-chip:nth-of-type(2)')
+    await waitFor(() => cdp.evaluate("document.querySelector('.day-chip:nth-of-type(2)')?.getAttribute('aria-pressed') === 'true'"), 5000)
+    await click(cdp, '.schedule-window:nth-of-type(2)')
+    await waitFor(() => cdp.evaluate("document.querySelector('.schedule-window:nth-of-type(2) input')?.checked === true"), 5000)
+    const summary = await cdp.evaluate<string>("document.querySelector('.schedule-windows ~ [aria-live]').textContent.trim()")
+    assert.ok(summary.includes(await cdp.evaluate<string>("document.querySelector('.schedule-window:nth-of-type(2) span').textContent.trim()")))
+    await click(cdp, '.schedule-windows ~ button.storefront-cta')
+    await waitFor(() => cdp.evaluate("!!document.querySelector('[data-checkout-step=checkout] .checkout-foot button:enabled')?.offsetWidth"), 5000)
+    assert.equal(await cdp.evaluate("document.querySelector('#order-timing-heading + p').textContent.trim()"), summary)
+    const timing = await cdp.evaluate<string>("document.querySelector('[aria-labelledby=order-timing-heading]').innerText")
+    assert.ok(!timing.includes(messages.checkout.closed_schedule), locale + ' no longer asks for a time after scheduling')
+
     await click(cdp, '.checkout-bar .checkout-back')
     await waitFor(() => cdp.evaluate("document.activeElement.matches('[data-checkout-step=cart] h2')"), 5000, { label: 'Back returns to the basket heading' })
     await click(cdp, row + ' .qty-pill button:first-child')
@@ -124,7 +140,7 @@ try {
   }
   if (failures.length)
     throw new AggregateError(failures, failures.map(error => String(error)).join('\n'))
-  console.log('Discover and tracking retain URL state. Menu controls, basket quantities and checkout navigation fit at 320px in all three languages.')
+  console.log('Discover and tracking retain URL state. Menu controls, basket quantities, pickup scheduling and checkout navigation fit at 320px in all three languages.')
 }
 finally {
   await browser.close()

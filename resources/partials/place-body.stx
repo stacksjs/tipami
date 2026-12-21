@@ -1291,7 +1291,7 @@ function menuAnchor(name: string): string {
             </div>
 
             <div :if="checkout().orderTimes && !checkout().timingFailed">
-              <p :if="checkout().orderTimes.state === 'closed' && checkout().orderTimes.days.length" class="mt-2 text-[13px] web-text-ink-soft">{{ t('checkout.closed_schedule') }}</p>
+              <p :if="checkout().orderTimes.state === 'closed' && checkout().orderTimes.days.length && !checkout().scheduledFor" class="mt-2 text-[13px] web-text-ink-soft">{{ t('checkout.closed_schedule') }}</p>
               <p :if="checkout().orderTimes.state === 'closed' && !checkout().orderTimes.days.length" role="status" class="mt-2 text-[13px] web-text-ink-soft">{{ t('checkout.no_order_times') }}</p>
 
               <div class="time-cards">
