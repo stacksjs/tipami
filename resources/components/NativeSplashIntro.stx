@@ -1,0 +1,79 @@
+<script server>
+export const testID = $props.testID || 'native-splash-intro'
+</script>
+
+<script client lang="ts">
+import type { NativeCraft } from '@stacksjs/stx/native'
+import { useNativeCopy } from '../functions/native-copy'
+import {
+  TIPAMI_MARK_PATH,
+  consumeFreshSplashIntro,
+  prefersReducedSplashMotion,
+  splashStageClasses,
+  startSplashIntroTimeline,
+} from '../functions/native-splash-intro'
+
+const craft = (globalThis as typeof globalThis & { craft?: NativeCraft }).craft
+const { copy } = useNativeCopy((craft ?? ({} as NativeCraft)))
+const reducedMotion = prefersReducedSplashMotion(craft)
+const shouldShow = consumeFreshSplashIntro(craft)
+
+const visible = state(shouldShow)
+const classes = state(splashStageClasses(0, reducedMotion))
+let stopTimeline: (() => void) | null = null
+
+function dismiss() {
+  stopTimeline?.()
+  stopTimeline = null
+  if (visible())
+    visible.set(false)
+}
+
+onMount(() => {
+  if (!visible())
+    return
+  stopTimeline = startSplashIntroTimeline({
+    reducedMotion,
+    onStage: next => classes.set(next),
+    onDone: () => visible.set(false),
+  })
+  return () => {
+    stopTimeline?.()
+    stopTimeline = null
+  }
+})
+</script>
+
+@if ($native)
+  <div
+    data-native="Pressable"
+    :if="visible()"
+    class="absolute inset-0 z-50 items-center justify-center px-8 bg-surface transition-opacity duration-200"
+    :class="classes().overlay"
+    accessibilityLabel="Tipami"
+    @if(testID)testID="{{ testID }}"@endif
+    @click="dismiss()"
+  >
+    <div data-native="View" class="items-center gap-5">
+      <div
+        data-native="View"
+        class="items-center justify-center h-24 w-24 bg-accent-solid rounded-[26px] duration-200"
+        :class="classes().mark"
+        testID="native-splash-intro-mark"
+      >
+        <svg data-native="Svg" viewBox="0 0 48 48" class="h-24 w-24">
+          <path data-native="Path" :d="TIPAMI_MARK_PATH" fill="#ffffff" fillRule="evenodd" />
+        </svg>
+      </div>
+      <div
+        data-native="View"
+        class="items-center gap-1.5 duration-200"
+        :class="classes().wordmark"
+        testID="native-splash-intro-wordmark"
+      >
+        <span data-native="Text" class="font-bold text-[34px] text-fg tracking-[-0.045em]" text="Tipami"></span>
+        <span data-native="Text" class="text-[16px] text-fg-soft tracking-[-0.01em]" :text="copy.t('home.title')"></span>
+      </div>
+    </div>
+  </div>
+@endif
