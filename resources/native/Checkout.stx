@@ -73,7 +73,9 @@ const paymentVisible = state(craft.navigation.isFocused() && craft.lifecycle.get
 const paymentRecheckDelays = [2_000, 5_000, 10_000]
 let paymentRecheckIndex = paymentRecheckDelays.length
 /** The last look is open. Nothing is sent until the buyer confirms it. */
-const reviewOpen = state(false)
+const reviewTarget = state<{ id: 'native-place-review', key: number, animated: false } | null>(null)
+const reviewOpen = derived(() => reviewTarget() !== null)
+let reviewSequence = 0
 const error = state('')
 const extras = state<NativeCheckoutExtras>({ ...NO_CHECKOUT_EXTRAS })
 const tipPercent = state(0)
@@ -701,7 +703,7 @@ async function review() {
  * seconds: a time limit nobody could turn off or extend (WCAG 2.2.1).
  */
 function closeReview() {
-  reviewOpen.set(false)
+  reviewTarget.set(null)
 }
 
 function canPlaceFromReview(): boolean {
@@ -756,7 +758,9 @@ async function splitCheckout() {
 function startPlace() {
   if (reviewOpen() || !canPlaceFromReview())
     return
-  reviewOpen.set(true)
+  // Start at the heading so a long basket can be read before confirming.
+  // Craft consumes a scroll key once, including across background transitions.
+  reviewTarget.set({ id: 'native-place-review', key: ++reviewSequence, animated: false })
 }
 
 function confirmPlace() {
@@ -1086,7 +1090,12 @@ onMount(() => {
 
 <View :class="ui.screen">
   <NativeDesktopChrome active="orders" :showBack="true" />
-  <ScrollView :show="!scheduling()" class="flex-1 pb-8" testID="native-checkout-scroll">
+  <ScrollView
+    :show="!scheduling()"
+    class="flex-1 pb-8"
+    :scrollTarget="reviewTarget()"
+    testID="native-checkout-scroll"
+  >
     <View :class="ui.desktopNarrow">
     <Text :show="shop()" :text="shop()?.name" :class="ui.sectionHeader" />
     <View :if="busy() && !shop() && !receipt() && !paymentPending()">
