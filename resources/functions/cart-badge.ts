@@ -193,6 +193,7 @@ export function openReorderBasket(cart: ReorderCart): 'opened' | 'pending' | 'fa
       savedAt: Date.now(),
       businessName: cart.businessName,
       currency: cart.currency,
+      fulfilment: cart.fulfilment,
       reorderUnavailable: cart.unavailableItems?.map(item => item.name) ?? [],
       lines: cart.lines.map(line => ({
         productId: line.productId,

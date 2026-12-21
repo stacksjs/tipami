@@ -22,7 +22,7 @@ const line = {
 }
 const cart = {
   ok: true, sourceOrderId: orderId, businessSlug, businessName: menu.business.name,
-  currency: menu.business.currency, fulfilment: 'pickup', lines: [line], unavailableItems: [{ name: excluded, reason: 'Sold out' }],
+  currency: menu.business.currency, fulfilment: 'delivery', lines: [line], unavailableItems: [{ name: excluded, reason: 'Sold out' }],
   estimatedSubtotalCents: line.quantity * line.unitPriceCents,
 }
 const browser = await launch({ shared: false, headless: true, startTimeoutMs: 60_000, viewport: { width: 320, height: 720, mobile: true } })
@@ -43,7 +43,7 @@ try {
         }
         if (pathname === '/api/orders/mine')
           return respond({ data: [{
-            id: orderId, status: 'DELIVERED', orderType: 'PICKUP', placedAt: '2026-12-10T17:00:00Z',
+            id: orderId, status: 'DELIVERED', orderType: 'DELIVERY', placedAt: '2026-12-10T17:00:00Z',
             businessSlug: cart.businessSlug, businessName: cart.businessName, items: [cart.lines[0].name],
             itemCount: 2, totalCents: cart.estimatedSubtotalCents, currency: cart.currency, canReorder: true,
           }] });
@@ -66,7 +66,7 @@ try {
         if (pathname === '/api/orders/' + orderId + '/reorder') {
           if (options?.method !== 'POST')
             return Promise.resolve(new Response(null, { status: 405 }));
-          return respond({ data: cart });
+          return respond({ data: location.pathname === '/de/track' ? { ...cart, fulfilment: 'pickup' } : cart });
         }
         return request(resource, options);
       };
@@ -138,15 +138,16 @@ try {
   assert.deepEqual(await cdp.evaluate(`JSON.parse(localStorage.getItem(${basketKey}))`), pending)
   console.log('Carts preserves an unconfirmed order through Reorder, Remove and Undo in a 320px browser.')
 
-  for (const { page, label, selector, destination } of [
-    { page: '/orders', label: 'Reorder', selector: shortcut, destination: '/places/' },
-    { page: '/orders', label: 'Reorder', selector: `[data-testid="orders-reorder-${orderId}"]`, destination: '/places/' },
-    { page: '/de/track?code=reorder-fixture', label: 'Erneut bestellen', selector: 'button', destination: '/de/places/' },
+  for (const { entry, page, label, selector, destination } of [
+    { entry: 'shortcut', page: '/orders', label: 'Reorder', selector: shortcut, destination: '/places/' },
+    { entry: 'history', page: '/orders', label: 'Reorder', selector: `[data-testid="orders-reorder-${orderId}"]`, destination: '/places/' },
+    { entry: 'tracking', page: '/de/track?code=reorder-fixture', label: 'Erneut bestellen', selector: 'button', destination: '/de/places/' },
   ]) {
+    console.log(`Reorder journey from ${entry}`)
     await cdp.send('Page.navigate', { url: origin + page })
     const path = page.split('?')[0]
     await waitFor(() => cdp.evaluate(`location.pathname === ${JSON.stringify(path)}`), 15_000)
-    await cdp.evaluate(`localStorage.removeItem(${JSON.stringify(`tipami.cart.${businessSlug}`)})`)
+    await cdp.evaluate(`localStorage.removeItem(${basketKey})`)
     try {
       await click(cdp, { selector, text: label })
     }
@@ -164,8 +165,8 @@ try {
     }
 
     await waitFor(() => cdp.evaluate(`location.pathname === ${JSON.stringify(destination + businessSlug)}`), 20_000, { label: 'reorder opens the correct store in the original language' })
-    const stored = await cdp.evaluate<{ lines: Array<{ productId: number, quantity: number, unitCents: number, notes: string }>, currency: string } | null>(
-      `JSON.parse(localStorage.getItem(${JSON.stringify(`tipami.cart.${businessSlug}`)}))`,
+    const stored = await cdp.evaluate<{ lines: Array<{ productId: number, quantity: number, unitCents: number, notes: string }>, currency: string, fulfilment: string } | null>(
+      `JSON.parse(localStorage.getItem(${basketKey}))`,
     )
     assert(stored, 'Reorder prepares the cart that the store reads')
     assert.equal(stored.currency, cart.currency)
@@ -173,7 +174,26 @@ try {
     assert.equal(stored.lines[0]!.productId, line.productId)
     assert.equal(stored.lines[0]!.quantity, line.quantity)
     assert.equal(stored.lines[0]!.unitCents, line.unitPriceCents)
-    await waitFor(() => cdp.evaluate(`Array.from(document.querySelectorAll('.checkout-lines')).some(list => list.getClientRects().length && list.textContent.includes(${JSON.stringify(line.notes)}))`), 15_000, { label: 'the restored basket opens with the original item note' })
+    assert.equal(stored.lines[0]!.notes, line.notes)
+    const pickup = entry === 'tracking'
+    assert.equal(stored.fulfilment, pickup ? 'pickup' : 'delivery', `${entry} keeps the original handoff`)
+    try {
+      await waitFor(() => cdp.evaluate(`Array.from(document.querySelectorAll('.checkout-lines')).some(list => list.getClientRects().length && list.textContent.includes(${JSON.stringify(line.notes)}))`), 15_000, { label: `${entry} opens the restored basket with the original item note` })
+    }
+    catch (error) {
+      console.error('Reorder basket diagnostics', entry, await cdp.evaluate(`(() => {
+        const lists = Array.from(document.querySelectorAll('.checkout-lines'))
+        return {
+          openCart: new URLSearchParams(location.search).get('openCart') === '1',
+          menuResponses: performance.getEntriesByType('resource').filter(item => new URL(item.name).pathname === '/api/businesses/nonna-pia/menu').map(item => item.responseStatus),
+          visibleLists: lists.filter(list => list.getClientRects().length).length,
+          renderedNote: lists.some(list => list.textContent.includes(${JSON.stringify(line.notes)})),
+        }
+      })()`))
+      throw error
+    }
+    const selected = await cdp.evaluate(`document.querySelector('.order-bar-toggle button[aria-pressed="true"] span:last-child')?.textContent.trim()`)
+    assert.equal(selected, pickup ? 'Abholung' : 'Delivery', `${entry} selects the previous handoff`)
     const unavailableHeading = path.startsWith('/de') ? 'Diese Artikel konnten nicht hinzugefügt werden:' : 'These items could not be added:'
     const unavailable = await waitFor(() => cdp.evaluate<string>(`document.querySelector('[data-testid="cart-reorder-unavailable"]')?.textContent.trim()`))
     assert(unavailable.includes(unavailableHeading) && unavailable.includes(excluded), 'The basket identifies the unavailable item in the buyer’s language')

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { readActiveCartBadge, readAllActiveCarts, removeStoredCart, restoreStoredCartRaw } from '../../resources/functions/cart-badge'
+import { openReorderBasket, readActiveCartBadge, readAllActiveCarts, removeStoredCart, restoreStoredCartRaw } from '../../resources/functions/cart-badge'
 
 const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
 const carts = new Map<string, string>()
@@ -69,4 +69,20 @@ test('a table round stays distinct from pickup at the same restaurant', () => {
   expect(readActiveCartBadge()).toMatchObject({ storeCount: 1, count: 2 })
   expect(visible.find(cart => cart.tabId === 41)).toMatchObject({ slug, storageKey: `${slug}.tab.41`, attemptPending: true })
   expect(visible.find(cart => cart.tabId === null)).toMatchObject({ slug, storageKey: slug, attemptPending: false })
+})
+
+test('reorder keeps the previous fulfilment and item note without reusing checkout details', () => {
+  carts.set(key, JSON.stringify({ ...draft, scheduledFor: '2026-12-21T18:00:00Z', placementKey: 'old-draft' }))
+  for (const fulfilment of ['delivery', 'pickup'] as const) {
+    expect(openReorderBasket({
+      ok: true, sourceOrderId: 91, businessSlug: slug, businessName: 'Nonna Pia', currency: 'eur',
+      fulfilment, estimatedSubtotalCents: 500, unavailableItems: [],
+      lines: [{ productId: 1, name: 'Soup', quantity: 1, unitPriceCents: 500, modifierIds: [], modifierNames: [], notes: 'No onions' }],
+    })).toBe('opened')
+    const saved = JSON.parse(carts.get(key)!)
+    expect(saved.fulfilment).toBe(fulfilment)
+    expect(saved.lines[0].notes).toBe('No onions')
+    expect(saved).not.toHaveProperty('scheduledFor')
+    expect(saved).not.toHaveProperty('placementKey')
+  }
 })

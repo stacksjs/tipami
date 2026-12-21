@@ -168,6 +168,14 @@ async function seedBuyerOrder(opts: {
 }
 
 describe('one-tap reorder', () => {
+  test.each(['DELIVERY', 'PICKUP', 'DINE_IN'] as const)('rebuilding %s carries over only a repeatable handoff', async (orderType) => {
+    const seeded = await seedBuyerOrder({ orderType })
+    const result = await buildReorderCart(seeded.orderId, seeded.buyer)
+    expect(result.ok).toBe(true)
+    if (result.ok)
+      expect(result.fulfilment).toBe(orderType === 'DINE_IN' ? undefined : orderType.toLowerCase())
+  })
+
   test('reconstructs available lines and flags unavailable items cleanly', async () => {
     const seeded = await seedBuyerOrder()
     const result = await buildReorderCart(seeded.orderId, seeded.buyer)

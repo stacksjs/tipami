@@ -28,6 +28,7 @@ Every partner merchant can configure a direct loyalty punch card from `/manage` 
 Returning buyers see their recent favorite orders in a dedicated **Order again in one tap** strip at the top of `/orders` (`GET /api/orders/reorder-shortcuts`):
 
 - Clicking **Reorder** calls `POST /api/orders/{id}/reorder`, which checks live menu item availability and current server prices before rebuilding the basket lines.
+- The basket keeps your item notes and your previous delivery or pickup choice when the restaurant still offers it. Reordering a table meal uses the restaurant’s current checkout options. Choose a new time for scheduled orders.
 - Any discontinued or out-of-stock item is clearly flagged instead of failing silently at checkout.
 
 ## Split-Pay Group Delivery Orders

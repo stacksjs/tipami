@@ -352,6 +352,32 @@ describe('native buyer changes', () => {
     }
   }, 45_000)
 
+  test.each(['delivery', 'pickup', 'dine_in'])('Orders reopens checkout from %s without inventing a handoff', async (method) => {
+    const fulfilment = method === 'dine_in' ? undefined : method
+    const screen = mountNativeScreen(await screens(), 'Orders', {
+      appURL: origin,
+      apiBase: origin,
+      sessionTokenKey: sessionKey,
+      secureStorage: { 'tipami.visitor': 'nativebuyerfixture' },
+      api(path) {
+        if (path === '/api/orders/mine')
+          return { data: [{ id: 54, businessName: 'Fixture Kitchen', businessSlug: 'fixture', status: 'DELIVERED', orderType: method.toUpperCase(), currency: 'eur', totalCents: 2300 }] }
+        if (path === '/api/orders/54/reorder')
+          return { data: { businessSlug: 'fixture', fulfilment, lines: [{ productId: 1, name: 'Soup', unitPriceCents: 2300, quantity: 1, notes: 'No onions' }] } }
+        return { data: [] }
+      },
+    })
+    try {
+      await screen.waitFor(() => Boolean(screen.byTestID('native-orders-reorder-54')), 'Orders offers reorder')
+      screen.press(screen.byTestID('native-orders-reorder-54')!)
+      await screen.waitFor(() => screen.opened.length > 0, 'reorder opens checkout')
+      expect(screen.opened).toEqual([fulfilment ? `/checkout/fixture?fulfilment=${fulfilment}` : '/checkout/fixture'])
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
+
   test.each([false, true])('Orders only offers a verification request to signed-in buyers (signed in %s)', async (signedIn) => {
     const screen = mountNativeScreen(await screens(), 'Orders', {
       appURL: origin,

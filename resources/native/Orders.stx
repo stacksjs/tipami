@@ -110,8 +110,10 @@ async function quickReorder(order: BuyerOrder) {
       labels: Array.isArray(line.modifierNames) ? line.modifierNames : [],
       notes: String(line.notes || ''),
     })))
-    if (active && version === sessionVersion)
-      await craft.navigation.open('/checkout/' + encodeURIComponent(String(cart.businessSlug)))
+    if (active && version === sessionVersion) {
+      const suffix = cart.fulfilment === 'delivery' || cart.fulfilment === 'pickup' ? '?fulfilment=' + cart.fulfilment : ''
+      await craft.navigation.open('/checkout/' + encodeURIComponent(String(cart.businessSlug)) + suffix)
+    }
   }
   catch {
     if (active && version === sessionVersion)

@@ -28,7 +28,8 @@ export interface ReorderCart {
   businessSlug: string
   businessName: string
   currency: string
-  fulfilment: 'delivery' | 'pickup'
+  /** A table order has no pickup or delivery preference to repeat. */
+  fulfilment?: 'delivery' | 'pickup'
   lines: ReorderLine[]
   unavailableItems: Array<{ name: string, reason: string }>
   estimatedSubtotalCents: number
@@ -162,7 +163,7 @@ export async function buildReorderCart(
     businessSlug: String(business.slug),
     businessName: String(business.name),
     currency: String(business.currency ?? 'usd'),
-    fulfilment: order.order_type === 'PICKUP' ? 'pickup' : 'delivery',
+    fulfilment: order.order_type === 'PICKUP' ? 'pickup' : order.order_type === 'DELIVERY' ? 'delivery' : undefined,
     lines,
     unavailableItems,
     estimatedSubtotalCents,
