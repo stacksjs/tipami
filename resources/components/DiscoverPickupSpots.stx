@@ -1,0 +1,63 @@
+<script server>
+/**
+ * The pickup places nearest the reader, as a strip of cards above the
+ * results on Discover's pickup tab, with the switch that shows them on the
+ * map.
+ *
+ * Client props: `cards` (the results; the first six are shown), `placeBase`
+ * (the localized path a slug is appended to), `mapOn`. Emits `map`.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+interface PickupSpot {
+  slug: string
+  name: string
+  city: string
+  distance: string
+  rating: number
+  photo?: string
+  photoSrcset?: string
+  photoBlur?: string
+  hue: number
+  hueEnd: number
+}
+
+const emit = defineEmits(['map'])
+const cards = useReactiveProp<PickupSpot[]>('cards', [])
+const placeBase = useReactiveProp('placeBase', '/places/')
+const mapOn = useReactiveProp('mapOn', false)
+const spots = derived(() => cards().slice(0, 6))
+</script>
+
+<div class="overflow-hidden mb-6 rounded-2xl web-bg-paper-raised web-bordered-panel" data-testid="pickup-spots-sheet">
+  <div class="p-4">
+    <div class="flex gap-2 items-center justify-between mb-3">
+      <h2 class="font-bold text-[19px] tracking-[-0.02em]">{{ t('pickup_map.spots_near_you') }}</h2>
+      <button type="button" class="!px-3 !min-h-8 font-semibold text-[12.5px] pill" @click="emit('map')">
+        <i class="h-3.5 w-3.5 i-hugeicons-maps-location-01" aria-hidden="true"></i>
+        <span :if="mapOn()">{{ t('pickup_map.hide_map') }}</span>
+        <span :if="!mapOn()">{{ t('dine_out.view_map') }}</span>
+      </button>
+    </div>
+    <div class="flex overflow-x-auto gap-3 pb-1">
+      <a :for="spot in spots()" :key="'pickup-' + spot.slug" :href="placeBase() + spot.slug" class="overflow-hidden flex-none w-56 border rounded-xl web-bg-paper web-border-line">
+        <div class="aspect-[16/9] relative cover" :data-blur="spot.photoBlur" :data-hue="spot.hue" :data-hue-end="spot.hueEnd">
+          <img class="cover-photo" :src="spot.photo" :srcset="spot.photoSrcset" sizes="240px" alt="" loading="lazy" decoding="async" width="320" height="180">
+        </div>
+        <div class="p-2.5">
+          <p class="font-semibold text-[14px] truncate">{{ spot.name }}</p>
+          <p class="flex gap-1 items-center tabular-nums text-[12px] truncate web-text-ink-soft">
+            <span :if="spot.rating > 0" class="inline-flex gap-0.5 items-center shrink-0">
+              <span>{{ spot.rating }}</span>
+              <i class="h-3 w-3 i-hugeicons-star web-text-accent" aria-hidden="true"></i>
+              <span>·</span>
+            </span>
+            <span class="truncate">{{ spot.distance || spot.city }}</span>
+          </p>
+        </div>
+      </a>
+    </div>
+  </div>
+</div>

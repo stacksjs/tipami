@@ -268,149 +268,31 @@ const discoverClientStrings = JSON.stringify({
         </div>
 
         <div :if="!(fulfilment() === 'dinein' && !query().trim() && !mapView())" class="relative discover-popover-anchor">
-          <div class="discover-moods no-scrollbar" role="group" aria-label="{{ t('discover.filters') }}" data-testid="uber-filter-bar">
-            <button type="button" class="discover-mood-chip" :aria-pressed="offersOnly() ? 'true' : 'false'" @click="offersOnly.set(!offersOnly())" data-testid="filter-pill-offers">
-              <i class="h-3.5 w-3.5 i-hugeicons-discount-tag-01" aria-hidden="true"></i>
-              <span>{{ t('filters_ux.offers') }}</span>
-            </button>
-
-            <button type="button" class="discover-mood-chip" :aria-pressed="maxEta() === 30 ? 'true' : 'false'" @click="maxEta.set(maxEta() === 30 ? 0 : 30)" data-testid="filter-pill-eta">
-              <i class="h-3.5 w-3.5 i-hugeicons-clock-01" aria-hidden="true"></i>
-              <span>{{ t('filters_ux.under_30_min') }}</span>
-            </button>
-
-            <button
-              type="button"
-              class="discover-mood-chip"
-              :aria-pressed="minRating() > 0 ? 'true' : 'false'"
-              :aria-expanded="openPopover() === 'rating' ? 'true' : 'false'"
-              @click="togglePopover('rating')"
-              data-testid="filter-pill-rating"
-            >
-              <i class="h-3.5 w-3.5 i-hugeicons-star" aria-hidden="true"></i>
-              <span>{{ minRating() > 0 ? minRating() + '+ ★' : say('filters_ux.rating', 'Rating') }}</span>
-              <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
-            </button>
-
-            <button
-              type="button"
-              class="discover-mood-chip"
-              :aria-pressed="maxPrice() < 4 ? 'true' : 'false'"
-              :aria-expanded="openPopover() === 'price' ? 'true' : 'false'"
-              @click="togglePopover('price')"
-              data-testid="filter-pill-price"
-            >
-              <i class="h-3.5 w-3.5 i-hugeicons-coins-01" aria-hidden="true"></i>
-              <span>{{ maxPrice() < 4 ? (currency.trim().length <= 1 ? currency.repeat(maxPrice()) : currency.trim() + ' ' + '·'.repeat(maxPrice())) : say('filters_ux.price', 'Price') }}</span>
-              <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
-            </button>
-
-            <button
-              type="button"
-              class="discover-mood-chip"
-              :aria-pressed="maxDeliveryFee() > 0 ? 'true' : 'false'"
-              :aria-expanded="openPopover() === 'fee' ? 'true' : 'false'"
-              @click="togglePopover('fee')"
-              data-testid="filter-pill-fee"
-            >
-              <i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>
-              <span>{{ maxDeliveryFee() > 0 ? say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(maxDeliveryFee())) : say('filters_ux.delivery_fee', 'Delivery fee') }}</span>
-              <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
-            </button>
-
-            <button
-              type="button"
-              class="discover-mood-chip"
-              :aria-pressed="selectedDietary().length > 0 ? 'true' : 'false'"
-              :aria-expanded="openPopover() === 'dietary' ? 'true' : 'false'"
-              @click="togglePopover('dietary')"
-              data-testid="filter-pill-dietary"
-            >
-              <i class="h-3.5 w-3.5 i-hugeicons-vegetarian-food" aria-hidden="true"></i>
-              <span>{{ selectedDietary().length > 0 ? say('filters_ux.dietary', 'Dietary') + ' (' + selectedDietary().length + ')' : say('filters_ux.dietary', 'Dietary') }}</span>
-              <i class="h-3 w-3 i-hugeicons-arrow-down-01" aria-hidden="true"></i>
-            </button>
-
-          <button type="button" class="discover-mood-chip" :aria-pressed="localsOnly() ? 'true' : 'false'" @click="localsOnly.set(!localsOnly())">
-            <i class="h-3.5 w-3.5 i-hugeicons-award-01" aria-hidden="true"></i>
-            <span>{{ t('tipami_features.discover_mood_locals') }}</span>
-          </button>
-          <button type="button" class="discover-mood-chip" :aria-pressed="rescueOnly() ? 'true' : 'false'" @click="rescueOnly.set(!rescueOnly())">
-            <i class="h-3.5 w-3.5 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
-            <span>{{ t('tipami_features.rescue_tab') }}</span>
-          </button>
-          <button :if="hasTastePreferences()" x-cloak type="button" class="discover-mood-chip" :aria-pressed="myTasteOnly() ? 'true' : 'false'" @click="myTasteOnly.set(!myTasteOnly())">
-            <i class="h-3.5 w-3.5 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
-            <span>{{ t('tipami_features.matches_my_profile') }}</span>
-          </button>
-          </div>
-
-          <div :if="openPopover() === 'rating'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-2.5 max-w-[92vw] w-56 rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel" role="dialog" aria-label="{{ t('filters_ux.rating') }}">
-            <div class="flex flex-col gap-1">
-              <button
-                :for="opt in quickRatingOptions"
-                :key="'r-' + opt.value"
-                type="button"
-                class="flex items-center justify-between px-3 py-2 min-h-11 font-medium text-[13.5px] text-left rounded-xl"
-                :class="minRating() === opt.value ? 'web-bg-ink web-text-paper' : 'web-text-ink'"
-                @click="minRating.set(opt.value); openPopover.set('')"
-              >
-                <span>{{ opt.label }}</span>
-                <i :if="minRating() === opt.value" class="h-3.5 w-3.5 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
-              </button>
-            </div>
-          </div>
-
-          <div :if="openPopover() === 'price'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-3 max-w-[92vw] w-64 rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel" role="dialog" aria-label="{{ t('filters_ux.max_price') }}">
-            <p class="mb-2 font-semibold text-[12px] tracking-wider uppercase web-text-ink-soft">{{ t('filters_ux.max_price') }}</p>
-            <div class="grid gap-1.5 grid-cols-4">
-              <button
-                :for="tier in [1, 2, 3, 4]"
-                :key="'tier-' + tier"
-                type="button"
-                class="py-2 min-h-11 font-semibold text-[13px] rounded-xl"
-                :class="maxPrice() === tier ? 'web-bg-ink web-text-paper' : 'web-bg-paper-sunken web-text-ink'"
-                @click="maxPrice.set(maxPrice() === tier ? 4 : tier); openPopover.set('')"
-              >
-                {{ currency.trim().length <= 1 ? currency.repeat(tier) : currency.trim() + ' ' + '·'.repeat(tier) }}
-              </button>
-            </div>
-          </div>
-
-          <div :if="openPopover() === 'fee'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-2.5 max-w-[92vw] w-56 rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel" role="dialog" aria-label="{{ t('filters_ux.delivery_fee') }}">
-            <div class="flex flex-col gap-1">
-              <button
-                :for="opt in deliveryFeeOptions"
-                :key="'f-' + opt.value"
-                type="button"
-                class="flex items-center justify-between px-3 py-2 min-h-11 font-medium text-[13.5px] text-left rounded-xl"
-                :class="maxDeliveryFee() === opt.value ? 'web-bg-ink web-text-paper' : 'web-text-ink'"
-                @click="maxDeliveryFee.set(opt.value); openPopover.set('')"
-              >
-                <span>{{ opt.label }}</span>
-                <i :if="maxDeliveryFee() === opt.value" class="h-3.5 w-3.5 i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
-              </button>
-            </div>
-          </div>
-
-          <div :if="openPopover() === 'dietary'" x-cloak class="absolute left-0 top-full z-40 mt-2 p-3 max-w-[92vw] w-64 rounded-2xl shadow-xl web-bg-paper-raised web-bordered-panel" role="dialog" aria-label="{{ t('filters_ux.dietary') }}">
-            <div class="flex flex-col gap-1">
-              <button
-                :for="opt in dietaryOptions"
-                :key="'d-' + opt.value"
-                type="button"
-                class="flex items-center justify-between px-3 py-2 min-h-11 font-medium text-[13.5px] text-left rounded-xl"
-                :class="selectedDietary().includes(opt.value) ? 'web-bg-accent-soft web-text-accent' : 'web-text-ink'"
-                @click="toggleDietary(opt.value)"
-              >
-                <span>{{ opt.label }}</span>
-                <span class="check" :aria-pressed="selectedDietary().includes(opt.value) ? 'true' : 'false'" aria-hidden="true"><i class="h-3.5 w-3.5 i-hugeicons-tick-02" aria-hidden="true"></i></span>
-              </button>
-            </div>
-            <button type="button" class="mt-2 py-2 min-h-11 w-full font-semibold text-[13px] rounded-xl web-bg-ink web-text-paper" @click="openPopover.set('')">
-              {{ say('filters_ux.show_results', 'Show {count} places').replace('{count}', String(total())) }}
-            </button>
-          </div>
+          <DiscoverQuickFilters
+            :offers="offersOnly()"
+            :maxEta="maxEta()"
+            :minRating="minRating()"
+            :maxPrice="maxPrice()"
+            :maxFee="maxDeliveryFee()"
+            :dietary="selectedDietary()"
+            :locals="localsOnly()"
+            :rescue="rescueOnly()"
+            :taste="myTasteOnly()"
+            :hasTaste="hasTastePreferences()"
+            :popover="openPopover()"
+            :total="total()"
+            :currency="currency"
+            :currencyCode="currencyCode"
+            :locale="pageLocale"
+            @toggle="toggleQuickFilter($event)"
+            @eta="maxEta.set($event)"
+            @popover="togglePopover($event)"
+            @rating="minRating.set($event); openPopover.set('')"
+            @price="maxPrice.set($event); openPopover.set('')"
+            @fee="maxDeliveryFee.set($event); openPopover.set('')"
+            @dietary="toggleDietary($event)"
+            @close="openPopover.set('')"
+          />
         </div>
 
         <div :if="fulfilment() === 'dinein' && !mapView()" x-cloak class="mb-8">
@@ -418,142 +300,31 @@ const discoverClientStrings = JSON.stringify({
         </div>
 
         {{-- Nearby pickup listings for this market. --}}
-        <div :if="fulfilment() === 'pickup'" x-cloak class="overflow-hidden mb-6 rounded-2xl web-bg-paper-raised web-bordered-panel" data-testid="pickup-spots-sheet">
-          <div class="p-4">
-            <div class="flex gap-2 items-center justify-between mb-3">
-              <h2 class="font-bold text-[19px] tracking-[-0.02em]">{{ t('pickup_map.spots_near_you') }}</h2>
-              <button type="button" class="!px-3 !min-h-8 font-semibold text-[12.5px] pill" @click="toggleMap()">
-                <i class="h-3.5 w-3.5 i-hugeicons-maps-location-01" aria-hidden="true"></i>
-                <span :if="mapView()">{{ t('pickup_map.hide_map') }}</span>
-                <span :if="!mapView()">{{ t('dine_out.view_map') }}</span>
-              </button>
-            </div>
-            <div class="flex overflow-x-auto gap-3 pb-1">
-              <a :for="spot in cards().slice(0, 6)" :key="'pickup-' + spot.slug" :href="placeBase + spot.slug" class="overflow-hidden flex-none w-56 border rounded-xl web-bg-paper web-border-line">
-                <div class="aspect-[16/9] relative cover" :data-blur="spot.photoBlur" :data-hue="spot.hue" :data-hue-end="spot.hueEnd">
-                  <img class="cover-photo" :src="spot.photo" :srcset="spot.photoSrcset" sizes="240px" alt="" loading="lazy" decoding="async" width="320" height="180">
-                </div>
-                <div class="p-2.5">
-                  <p class="font-semibold text-[14px] truncate">{{ spot.name }}</p>
-                  <p class="flex gap-1 items-center tabular-nums text-[12px] truncate web-text-ink-soft">
-                    <span :if="spot.rating > 0" class="inline-flex gap-0.5 items-center shrink-0">
-                      <span>{{ spot.rating }}</span>
-                      <i class="h-3 w-3 i-hugeicons-star web-text-accent" aria-hidden="true"></i>
-                      <span>·</span>
-                    </span>
-                    <span class="truncate">{{ spot.distance || spot.city }}</span>
-                  </p>
-                </div>
-              </a>
-            </div>
-          </div>
+        <div :if="fulfilment() === 'pickup'" x-cloak>
+          <DiscoverPickupSpots :cards="cards()" :placeBase="placeBase" :mapOn="mapView()" @map="toggleMap()" />
         </div>
 
         <div class="discover" :data-map="mapView() ? 'on' : 'off'">
           <aside id="discover-filters" class="discover-rail" hidden :hidden="!moreFilters()">
-            <div class="filter-panel">
-              <div class="flex gap-2 items-center justify-between">
-                <h2 class="font-semibold text-[17px] tracking-[-0.02em]">{{ t('discover.filters') }}</h2>
-                <button type="button" class="storefront-link" @click="resetAdvanced()">{{ t('discover.reset') }}</button>
-              </div>
-
-              <div class="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <h2 class="rail-head"><i class="i-hugeicons-restaurant-01" aria-hidden="true"></i>{{ t('discover.cuisine') }}</h2>
-                  <div class="mt-3 max-h-[188px] fade-list">
-                    <div class="flex flex-col gap-1 pr-1">
-                      <button
-                        :for="entry in cuisineFilters" :key="entry.value" x-cloak
-                        type="button"
-                        class="flex gap-3 items-center justify-between py-2 text-left"
-                        :aria-pressed="cuisines().includes(entry.value) ? 'true' : 'false'"
-                        @click="toggleCuisine(entry.value)"
-                      >
-                        <span class="text-[14px] truncate">{{ entry.label }}</span>
-                        <span class="check" :aria-pressed="cuisines().includes(entry.value) ? 'true' : 'false'" aria-hidden="true"><i class="h-3.5 w-3.5 i-hugeicons-tick-02" aria-hidden="true"></i></span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <h2 class="rail-head"><i class="i-hugeicons-money-03" aria-hidden="true"></i>{{ t('discover.price_lead') }} <span>{{ t('discover.price_rest') }}</span></h2>
-
-                  {{-- The bars are the results, counted per tier, so the
-                    control shows you where the places actually are before you
-                    move it. The ones outside the range dim rather than vanish:
-                    a bar that disappears when excluded takes away the reason
-                    you would widen the range again. --}}
-                  <div class="flex gap-1.5 items-end mt-4 h-12">
-                    <span
-                      :for="bar in priceHistogram" :key="bar.tier" x-cloak
-                      class="flex-1 rounded-t-[6px] discover-price-bar"
-                      :data-in="bar.tier <= maxPrice() ? 'true' : 'false'"
-                      :style="'height: ' + Math.max(6, bar.share * 100) + '%'"
-                    ></span>
-                  </div>
-
-                  <input
-                    type="range"
-                    min="1"
-                    max="4"
-                    step="1"
-                    class="mt-2 w-full price-range"
-                    :value="maxPrice()"
-                    @input="maxPrice.set(Number($event.target.value))"
-                    aria-label="{{ t('discover.highest_price') }}"
-                  >
-
-                  <div class="flex items-baseline justify-between mt-1 text-[12px]">
-                    <span class="font-medium">{{ maxPrice() >= 4 ? say('discover.any_price', 'Any price') : currency + ' - ' + currency.repeat(maxPrice()) }}</span>
-                    <span class="web-text-ink-soft">{{ say('discover.average', 'Average') }}: {{ averagePrice }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h2 class="rail-head"><i class="i-hugeicons-star" aria-hidden="true"></i>{{ t('discover.rating_lead') }} <span>{{ t('discover.rating_rest') }}</span></h2>
-                <div class="mt-3 seg">
-                  <button
-                    :for="entry in ratingFilters" :key="entry.value" x-cloak
-                    type="button"
-                    :aria-pressed="minRating() === entry.value ? 'true' : 'false'"
-                    @click="minRating.set(minRating() === entry.value ? 0 : entry.value)"
-                  >{{ entry.label }}</button>
-                </div>
-              </div>
-
-              <div class="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <h2 class="rail-head"><i class="i-hugeicons-vegetarian-food" aria-hidden="true"></i>{{ t('filters_ux.dietary') }}</h2>
-                  <div class="flex flex-wrap gap-1.5 mt-3">
-                    <button
-                      :for="opt in dietaryOptions" :key="opt.value" x-cloak
-                      type="button"
-                      class="!px-3 !min-h-8 !text-[12.5px] pill"
-                      :aria-pressed="selectedDietary().includes(opt.value) ? 'true' : 'false'"
-                      @click="toggleDietary(opt.value)"
-                    >{{ opt.label }}</button>
-                  </div>
-                </div>
-                <div>
-                  <h2 class="rail-head"><i class="i-hugeicons-flash" aria-hidden="true"></i>{{ t('filters_ux.delivery_time') }}</h2>
-                  <div class="mt-3 seg">
-                    <button type="button" :aria-pressed="maxEta() === 25 ? 'true' : 'false'" @click="maxEta.set(maxEta() === 25 ? 0 : 25)">&le; 25m</button>
-                    <button type="button" :aria-pressed="maxEta() === 30 ? 'true' : 'false'" @click="maxEta.set(maxEta() === 30 ? 0 : 30)">&le; 30m</button>
-                    <button type="button" :aria-pressed="maxEta() === 45 ? 'true' : 'false'" @click="maxEta.set(maxEta() === 45 ? 0 : 45)">&le; 45m</button>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex items-center justify-between pt-3 border-t web-border-line">
-                <button type="button" class="storefront-link" @click="resetAdvanced()">{{ t('discover.reset') }}</button>
-                <button type="button" class="storefront-cta storefront-cta-small" @click="moreFilters.set(false)">
-                  {{ say('filters_ux.show_results', 'Show {count} places').replace('{count}', String(total())) }}
-                </button>
-              </div>
-
-            </div>
+            <DiscoverFilterPanel
+              :cuisineFilters="cuisineFilters"
+              :cuisines="cuisines()"
+              :priceHistogram="priceHistogram"
+              :averagePrice="averagePrice"
+              :maxPrice="maxPrice()"
+              :minRating="minRating()"
+              :dietary="selectedDietary()"
+              :maxEta="maxEta()"
+              :total="total()"
+              :currency="currency"
+              @cuisine="toggleCuisine($event)"
+              @price="maxPrice.set($event)"
+              @rating="minRating.set($event)"
+              @dietary="toggleDietary($event)"
+              @eta="maxEta.set($event)"
+              @reset="resetAdvanced()"
+              @close="moreFilters.set(false)"
+            />
           </aside>
 
           {{-- A pin per result, and a popup that links through. --}}
@@ -784,7 +555,7 @@ const discoverClientStrings = JSON.stringify({
       import { discoveryListing as toDiscoveryListing, priceMark } from '../lib/discovery-listing'
       import { advancedFilterCount, discoveryApiParams, discoveryFiltersFromPage, writeDiscoveryFiltersToPage } from '../../app/Shared/discovery-filters'
       import { matchesTaste as tasteMatches } from '../../app/Shared/discovery-search'
-      import { formatMoney } from '../../app/Shared/money'
+      import { dietaryOptions as listDietaryOptions, underFee } from '../lib/discover-filter-options'
 
       type Artwork = Pick<SearchResult, 'photo' | 'photoSrcset' | 'photoBlur'>
       type Listing = ReturnType<typeof toDiscoveryListing>
@@ -796,10 +567,8 @@ const discoverClientStrings = JSON.stringify({
 
       const { firstPage, facets, centre, placeBase, pageLocale, currency, currencyCode } = discoveryPage
 
-      /** A fee ceiling as a person reads it here: "Under €2" on a German page is "Unter 2 €". */
-      function feeCap(cents: number): string {
-        return formatMoney(cents, currencyCode, pageLocale, { trimZeroCents: true })
-      }
+      /** Fees read the way this page's language writes money: "Unter 2 €" on a German page. */
+      const feeFormat = { currencyCode, locale: pageLocale }
 
       /*
        * The filters, one signal each, starting from the address so a shared
@@ -864,25 +633,13 @@ const discoverClientStrings = JSON.stringify({
         sort: sort(),
       }))
 
-      const quickRatingOptions = [
-        { value: 0, label: say('filters_ux.any_rating', 'Any rating') },
-        { value: 4.5, label: '4.5+ ★' },
-        { value: 4, label: '4.0+ ★' },
-        { value: 3.5, label: '3.5+ ★' },
-      ]
-      const deliveryFeeOptions = [
-        { value: 0, label: say('filters_ux.any_fee', 'Any fee') },
-        { value: 200, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(200)) },
-        { value: 400, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(400)) },
-        { value: 600, label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(600)) },
-      ]
-      const dietaryOptions = [
-        { value: 'vegan', label: say('storefront_refresh.vegan', 'Vegan') },
-        { value: 'vegetarian', label: say('filters_ux.vegetarian', 'Vegetarian') },
-        { value: 'gluten-free', label: say('filters_ux.gluten_free', 'Gluten-free') },
-        { value: 'halal', label: say('filters_ux.halal', 'Halal') },
-        { value: 'dairy-free', label: say('filters_ux.dairy_free', 'Dairy-free') },
-      ]
+      const dietaryOptions = listDietaryOptions()
+
+      /** The one-tap chips above the results, by the name DiscoverQuickFilters gives them. */
+      function toggleQuickFilter(name: string) {
+        const flag = { offers: offersOnly, locals: localsOnly, rescue: rescueOnly, taste: myTasteOnly }[name]
+        flag?.set(!flag())
+      }
 
       function togglePopover(name: string) {
         openPopover.set(openPopover() === name ? '' : name)
@@ -1122,7 +879,7 @@ const discoverClientStrings = JSON.stringify({
           list.push({ kind: 'eta', value: String(maxEta()), label: `<= ${maxEta()} min` })
 
         if (maxDeliveryFee() > 0)
-          list.push({ kind: 'fee', value: String(maxDeliveryFee()), label: say('filters_ux.under_fee', 'Under {fee}').replace('{fee}', feeCap(maxDeliveryFee())) })
+          list.push({ kind: 'fee', value: String(maxDeliveryFee()), label: underFee(maxDeliveryFee(), feeFormat) })
 
         for (const tag of selectedDietary()) {
           const match = dietaryOptions.find(opt => opt.value === tag)
@@ -1276,12 +1033,6 @@ const discoverClientStrings = JSON.stringify({
       function toggleCuisine(value: string) {
         cuisines.set(cuisines().includes(value) ? cuisines().filter(entry => entry !== value) : [...cuisines(), value])
       }
-
-      const ratingFilters = [
-        { value: 3, label: '3+' },
-        { value: 4, label: '4+' },
-        { value: 4.5, label: '4.5+' },
-      ]
 
       /*
        * The region's counts, from the server: one tile per type actually

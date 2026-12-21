@@ -1,0 +1,142 @@
+<script server>
+/**
+ * The full filter panel on Discover: cuisines, a price range drawn over how
+ * many places sit at each tier, minimum rating, dietary needs and delivery
+ * time.
+ *
+ * Presentational: the page holds the filters and the region's counts. Client
+ * props: `cuisineFilters` (the cuisines more than one place names, with
+ * counts), `cuisines` (chosen), `priceHistogram`, `averagePrice`,
+ * `maxPrice`, `minRating`, `dietary`, `maxEta`, `total`, `currency`. Emits
+ * `cuisine` and `dietary` (a value to toggle), `price` (tier), `rating`,
+ * `eta` (minutes, 0 for any), `reset` and `close`.
+ */
+import { t } from '../../app/Actions/Locale/translate'
+</script>
+
+<script client>
+import { say } from '../functions/i18n'
+import { dietaryOptions, RATING_FILTERS, showResultsLabel } from '../lib/discover-filter-options'
+
+interface CuisineFacet { value: string, label: string, count: number }
+interface PriceBar { tier: number, count: number, share: number }
+
+const emit = defineEmits(['cuisine', 'price', 'rating', 'dietary', 'eta', 'reset', 'close'])
+const cuisineFilters = useReactiveProp<CuisineFacet[]>('cuisineFilters', [])
+const cuisines = useReactiveProp<string[]>('cuisines', [])
+const priceHistogram = useReactiveProp<PriceBar[]>('priceHistogram', [])
+const averagePrice = useReactiveProp('averagePrice', '')
+const maxPrice = useReactiveProp('maxPrice', 4)
+const minRating = useReactiveProp('minRating', 0)
+const selectedDietary = useReactiveProp<string[]>('dietary', [])
+const maxEta = useReactiveProp('maxEta', 0)
+const total = useReactiveProp('total', 0)
+const currency = useReactiveProp('currency', '$')
+
+const ratingFilters = RATING_FILTERS
+const dietaryChoices = dietaryOptions()
+</script>
+
+<div class="filter-panel">
+  <div class="flex gap-2 items-center justify-between">
+    <h2 class="font-semibold text-[17px] tracking-[-0.02em]">{{ t('discover.filters') }}</h2>
+    <button type="button" class="storefront-link" @click="emit('reset')">{{ t('discover.reset') }}</button>
+  </div>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <div>
+      <h2 class="rail-head"><i class="i-hugeicons-restaurant-01" aria-hidden="true"></i>{{ t('discover.cuisine') }}</h2>
+      <div class="mt-3 max-h-[188px] fade-list">
+        <div class="flex flex-col gap-1 pr-1">
+          <button
+            :for="entry in cuisineFilters()" :key="entry.value" x-cloak
+            type="button"
+            class="flex gap-3 items-center justify-between py-2 text-left"
+            :aria-pressed="cuisines().includes(entry.value) ? 'true' : 'false'"
+            @click="emit('cuisine', entry.value)"
+          >
+            <span class="text-[14px] truncate">{{ entry.label }}</span>
+            <span class="check" :aria-pressed="cuisines().includes(entry.value) ? 'true' : 'false'" aria-hidden="true"><i class="h-3.5 w-3.5 i-hugeicons-tick-02" aria-hidden="true"></i></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2 class="rail-head"><i class="i-hugeicons-money-03" aria-hidden="true"></i>{{ t('discover.price_lead') }} <span>{{ t('discover.price_rest') }}</span></h2>
+
+      {{-- The bars are the results, counted per tier, so the
+        control shows you where the places actually are before you
+        move it. The ones outside the range dim rather than vanish:
+        a bar that disappears when excluded takes away the reason
+        you would widen the range again. --}}
+      <div class="flex gap-1.5 items-end mt-4 h-12">
+        <span
+          :for="bar in priceHistogram()" :key="bar.tier" x-cloak
+          class="flex-1 rounded-t-[6px] discover-price-bar"
+          :data-in="bar.tier <= maxPrice() ? 'true' : 'false'"
+          :style="'height: ' + Math.max(6, bar.share * 100) + '%'"
+        ></span>
+      </div>
+
+      <input
+        type="range"
+        min="1"
+        max="4"
+        step="1"
+        class="mt-2 w-full price-range"
+        :value="maxPrice()"
+        @input="emit('price', Number($event.target.value))"
+        aria-label="{{ t('discover.highest_price') }}"
+      >
+
+      <div class="flex items-baseline justify-between mt-1 text-[12px]">
+        <span class="font-medium">{{ maxPrice() >= 4 ? say('discover.any_price', 'Any price') : currency() + ' - ' + currency().repeat(maxPrice()) }}</span>
+        <span class="web-text-ink-soft">{{ say('discover.average', 'Average') }}: {{ averagePrice() }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <h2 class="rail-head"><i class="i-hugeicons-star" aria-hidden="true"></i>{{ t('discover.rating_lead') }} <span>{{ t('discover.rating_rest') }}</span></h2>
+    <div class="mt-3 seg">
+      <button
+        :for="entry in ratingFilters" :key="entry.value" x-cloak
+        type="button"
+        :aria-pressed="minRating() === entry.value ? 'true' : 'false'"
+        @click="emit('rating', minRating() === entry.value ? 0 : entry.value)"
+      >{{ entry.label }}</button>
+    </div>
+  </div>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <div>
+      <h2 class="rail-head"><i class="i-hugeicons-vegetarian-food" aria-hidden="true"></i>{{ t('filters_ux.dietary') }}</h2>
+      <div class="flex flex-wrap gap-1.5 mt-3">
+        <button
+          :for="opt in dietaryChoices" :key="opt.value" x-cloak
+          type="button"
+          class="!px-3 !min-h-8 !text-[12.5px] pill"
+          :aria-pressed="selectedDietary().includes(opt.value) ? 'true' : 'false'"
+          @click="emit('dietary', opt.value)"
+        >{{ opt.label }}</button>
+      </div>
+    </div>
+    <div>
+      <h2 class="rail-head"><i class="i-hugeicons-flash" aria-hidden="true"></i>{{ t('filters_ux.delivery_time') }}</h2>
+      <div class="mt-3 seg">
+        <button type="button" :aria-pressed="maxEta() === 25 ? 'true' : 'false'" @click="emit('eta', maxEta() === 25 ? 0 : 25)">&le; 25m</button>
+        <button type="button" :aria-pressed="maxEta() === 30 ? 'true' : 'false'" @click="emit('eta', maxEta() === 30 ? 0 : 30)">&le; 30m</button>
+        <button type="button" :aria-pressed="maxEta() === 45 ? 'true' : 'false'" @click="emit('eta', maxEta() === 45 ? 0 : 45)">&le; 45m</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex items-center justify-between pt-3 border-t web-border-line">
+    <button type="button" class="storefront-link" @click="emit('reset')">{{ t('discover.reset') }}</button>
+    <button type="button" class="storefront-cta storefront-cta-small" @click="emit('close')">
+      {{ showResultsLabel(total()) }}
+    </button>
+  </div>
+
+</div>
