@@ -35,15 +35,6 @@ const stxOptions = {
   cache: false,
 } as never
 
-/*
- * Mounting a view as written, its imports resolved from its own file, needs
- * `mount({ filePath })`, which stx has on main after 0.2.1058. Before that the
- * view's relative imports resolve from the working directory and it cannot
- * load, so these wait for the release instead of testing a copy of the view.
- */
-const stxVersion = (JSON.parse(readFileSync(join(ROOT, 'node_modules/@stacksjs/stx/package.json'), 'utf8')) as { version: string }).version
-const mountsViews = Bun.semver.satisfies(stxVersion, '>=0.2.1059')
-
 type Reply = Response | Promise<Response> | Error
 type Route = (url: string, init?: RequestInit) => Reply | undefined
 
@@ -91,7 +82,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-describe.skipIf(!mountsViews)('farm share delivery address (resources/views/shares.stx)', () => {
+describe('farm share delivery address (resources/views/shares.stx)', () => {
   const share = {
     id: 5,
     status: 'active',
@@ -153,7 +144,7 @@ describe.skipIf(!mountsViews)('farm share delivery address (resources/views/shar
   })
 })
 
-describe.skipIf(!mountsViews)('dining tabs on the merchant page (resources/views/manage.stx)', () => {
+describe('dining tabs on the merchant page (resources/views/manage.stx)', () => {
   test('each open tab shows what is left to pay, in the market\'s money', async () => {
     seedMarketAndBusiness(database, 'pico-tabs', { name: 'Pico Tabs', type: 'restaurant', offers_dine_in: 1 })
     const view = await manageView('pico-tabs')
