@@ -52,6 +52,9 @@ export async function menuSectionsFor(businessId: number) {
   `, [businessId, businessId]).execute() as Array<{ id: number, name: string, display_order: number }>
 }
 
+/** What the item editor loads: the business, its menu sections and the item when there is one. */
+export type MenuItemEditorView = NonNullable<Awaited<ReturnType<typeof menuItemEditor>>>
+
 export async function menuItemEditor(slug: string, itemId?: number) {
   const business = await partner(slug)
   if (!business)
@@ -65,7 +68,7 @@ export async function menuItemEditor(slug: string, itemId?: number) {
   const market = await db.selectFrom('markets').where('id', '=', Number(business.market_id)).select('currency').executeTakeFirst()
   const sections = await menuSectionsFor(businessId)
   return {
-    business: { name: business.name, currency: market?.currency ?? 'usd' },
+    business: { name: String(business.name), currency: typeof market?.currency === 'string' ? market.currency : 'usd' },
     sections: sections.map(({ id, name }) => ({ id, name })),
     item: item ? {
       id: Number(item.id), name: String(item.name), description: String(item.description ?? ''), priceCents: Number(item.price),

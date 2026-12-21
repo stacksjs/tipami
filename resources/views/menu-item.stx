@@ -48,17 +48,17 @@ const includeMerchantStyles = true
 
         <div class="flex flex-wrap gap-4 items-end justify-between mt-3">
           <header>
-            <p :if="view()" class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ view().business.name }}</p>
+            <p :if="view()" class="font-semibold text-[12px] tracking-[0.14em] uppercase web-text-ink-soft">{{ view()?.business.name }}</p>
             <h1 class="mt-1 font-semibold text-[clamp(1.75rem,3.5vw,2.35rem)] tracking-[-0.03em]">{{ editing() ? labels.edit : labels.add }}</h1>
           </header>
 
-          <div :if="view()?.item" class="flex flex-wrap gap-2 items-center">
+          <div :if="editedItem()" class="flex flex-wrap gap-2 items-center">
             <span
               class="px-3 py-1 font-semibold text-[12px] rounded-full"
-              :class="view().item.isAvailable && !view().item.archived ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bg-paper web-bordered-panel web-text-ink-soft'"
+              :class="editedItem()?.isAvailable && !editedItem()?.archived ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bg-paper web-bordered-panel web-text-ink-soft'"
             >{{ statusLabel() }}</span>
-            <a :if="!view().item.archived" :href="optionsPath()" class="storefront-cta-small storefront-secondary">{{ t('menu_options.title') }}</a>
-            <a :if="!view().item.archived" :href="hoursPath()" class="storefront-cta-small storefront-secondary">{{ t('menu_availability.title') }}</a>
+            <a :if="!editedItem()?.archived" :href="optionsPath()" class="storefront-cta-small storefront-secondary">{{ t('menu_options.title') }}</a>
+            <a :if="!editedItem()?.archived" :href="hoursPath()" class="storefront-cta-small storefront-secondary">{{ t('menu_availability.title') }}</a>
           </div>
         </div>
       </div>
@@ -66,18 +66,18 @@ const includeMerchantStyles = true
       <div :if="loading()" class="mt-6" role="status">
         <LoadingScreen variant="list" compact="true" label="{{ t('common.loading') }}" />
       </div>
-      <p :if="loadError()" role="alert" class="mt-6 text-sm">{{ labels[loadError()] }}</p>
+      <p :if="loadError()" role="alert" class="mt-6 text-sm">{{ loadErrorText() }}</p>
       <button :if="loadError() === 'network'" type="button" @click="load()" class="mt-3 storefront-cta-small storefront-secondary">{{ t('menu_options.reload') }}</button>
 
       <div :if="view()" class="mt-6">
 
-        <div :if="view().item?.archived" class="p-5 border rounded-2xl menu-item-panel">
-          <h2 class="break-words font-semibold text-lg">{{ view().item.name }}</h2>
+        <div :if="editedItem()?.archived" class="p-5 border rounded-2xl menu-item-panel">
+          <h2 class="break-words font-semibold text-lg">{{ editedItem()?.name }}</h2>
           <p class="mt-2 text-sm web-text-ink-soft">{{ t('menu_item.restore_first') }}</p>
           <button ref="restoreItem" type="button" @click="setArchived(false)" :disabled="working()" class="mt-4 storefront-cta-small storefront-secondary">{{ t('menu_item.restore') }}</button>
         </div>
 
-        <form :if="!view().item?.archived" @submit.prevent="save()" class="p-5 sm:p-6 border rounded-2xl menu-item-panel">
+        <form :if="!editedItem()?.archived" @submit.prevent="save()" class="p-5 sm:p-6 border rounded-2xl menu-item-panel">
           <fieldset :disabled="working()" class="grid gap-4 min-w-0">
             <label>
               {{ t('menu_item.name') }}
@@ -89,7 +89,7 @@ const includeMerchantStyles = true
             </label>
             <div class="grid gap-4 sm:grid-cols-2">
               <label>
-                <span>{{ t('menu_item.price') }} ({{ view().business.currency.toUpperCase() }})</span>
+                <span>{{ t('menu_item.price') }} ({{ view()?.business.currency.toUpperCase() }})</span>
                 <input :value="draft().price" @input="edit('price', $event.target.value)" type="number" inputmode="decimal" min="0.01" max="1000" step="0.01" required>
               </label>
               <label>
@@ -101,7 +101,7 @@ const includeMerchantStyles = true
               <span id="menu-item-section-label">{{ t('menu_item.section') }}</span>
               <select aria-labelledby="menu-item-section-label" :value="draft().section" @change="edit('section', $event.target.value)" class="storefront-select">
                 <option value="">{{ t('menu_item.general_section') }}</option>
-                <option :for="section in view().sections" :key="section.id" x-cloak :value="section.id">{{ section.name }}</option>
+                <option :for="section in view()?.sections ?? []" :key="section.id" x-cloak :value="section.id">{{ section.name }}</option>
                 <option value="new">{{ t('menu_item.new_section') }}</option>
               </select>
             </label>
@@ -115,8 +115,8 @@ const includeMerchantStyles = true
           </button>
         </form>
 
-        <div :if="view().item && !view().item.archived" class="flex flex-wrap gap-3 items-center mt-5">
-          <button type="button" @click="changeAvailability()" :disabled="working() || dirty()" class="storefront-cta-small storefront-secondary">{{ view().item.isAvailable ? labels.hide : labels.publish }}</button>
+        <div :if="editedItem() && !editedItem()?.archived" class="flex flex-wrap gap-3 items-center mt-5">
+          <button type="button" @click="changeAvailability()" :disabled="working() || dirty()" class="storefront-cta-small storefront-secondary">{{ editedItem()?.isAvailable ? labels.hide : labels.publish }}</button>
           <button :if="!confirmingArchive()" ref="archiveItemTrigger" type="button" @click="askArchive()" :disabled="working() || dirty()" class="storefront-cta-small storefront-secondary">{{ t('menu_item.archive') }}</button>
           <p :if="dirty()" class="w-full text-sm web-text-ink-soft">{{ t('menu_item.save_first') }}</p>
         </div>
@@ -129,7 +129,7 @@ const includeMerchantStyles = true
           </div>
         </section>
         <p :if="notice()" role="status" class="mt-4 text-sm">{{ notice() }}</p>
-        <p :if="actionError()" role="alert" class="mt-4 text-sm">{{ labels[actionError()] }}</p>
+        <p :if="actionError()" role="alert" class="mt-4 text-sm">{{ actionErrorText() }}</p>
       </div>
     </main>
     @include('footer')
@@ -137,8 +137,14 @@ const includeMerchantStyles = true
 </html>
 
 <script client>
+import type { MenuItemEditorView } from '../../app/Actions/Merchant/menu-item'
 import { apiGet, send } from '../functions/session'
 import { localePrefixFor } from '../../app/Shared/locale-path'
+
+/* The ways loading or changing the item can fail, each with its sentence in itemCopy. */
+const failures = ['access', 'archived', 'conflict', 'invalid', 'invalid_price', 'missing', 'network', 'section'] as const
+type Failure = typeof failures[number]
+type DraftField = keyof typeof blankDraft
 
 const labels = itemCopy
 const query = new URLSearchParams(useRoute().query)
@@ -154,16 +160,28 @@ const blankDraft = { name: '', description: '', price: '', prepMinutes: '', sect
 const draft = state(blankDraft)
 const original = state(blankDraft)
 const dirty = derived(() => JSON.stringify(draft()) !== JSON.stringify(original()))
-const view = state(null)
+const view = state<MenuItemEditorView | null>(null)
+const editedItem = derived(() => view()?.item ?? null)
 const loading = state(true)
 const working = state(false)
-const loadError = state('')
-const actionError = state('')
+const loadError = state<Failure | ''>('')
+const actionError = state<Failure | ''>('')
+const loadErrorText = derived(() => failureText(loadError()))
+const actionErrorText = derived(() => failureText(actionError()))
 const notice = state('')
 const confirmingArchive = state(false)
 const archiveItemTrigger = useRef('archiveItemTrigger')
 const archiveItemTitle = useRef('archiveItemTitle')
 const restoreItem = useRef('restoreItem')
+
+function failureText(failure: Failure | '') {
+  return failure ? itemCopy[failure] : ''
+}
+
+/* A refusal the API names, when the editor has words for it. */
+function isFailure(code: unknown): code is Failure {
+  return failures.some(failure => failure === code)
+}
 
 function statusLabel() {
   const item = view()?.item
@@ -178,7 +196,7 @@ function optionsPath() {
   return localePrefix + '/menu-options?business=' + encoded + '&item=' + itemId()
 }
 
-function edit(field, value) {
+function edit(field: DraftField, value: string) {
   draft.set({ ...draft(), [field]: value })
   notice.set('')
 }
@@ -192,12 +210,13 @@ async function load() {
       return
     }
     const path = '/api/manage/' + encoded + '/item-editor'
-    const reply = await apiGet(editing() ? path + '?item=' + encodeURIComponent(itemId()) : path)
+    const id = itemId()
+    const reply = await apiGet(id === null ? path : path + '?item=' + encodeURIComponent(id))
     if (!reply.ok) {
       loadError.set(reply.status === 401 || reply.status === 403 ? 'access' : reply.status === 404 ? 'missing' : 'network')
       return
     }
-    const { data } = await reply.json()
+    const { data } = await reply.json() as { data: MenuItemEditorView }
     view.set(data)
     const item = data.item
     const initial = item ? {
@@ -215,7 +234,7 @@ async function load() {
   }
 }
 
-async function change(path, body, complete) {
+async function change(path: string, body: Record<string, unknown>, complete: (data: { id: number }) => Promise<void>) {
   if (working())
     return
   working.set(true)
@@ -226,7 +245,7 @@ async function change(path, body, complete) {
     const result = await reply.json()
     if (!reply.ok) {
       const code = reply.status === 401 || reply.status === 403 ? 'access' : result.code
-      actionError.set(Object.hasOwn(itemCopy, code) ? code : 'network')
+      actionError.set(isFailure(code) ? code : 'network')
       return
     }
     await complete(result.data)
@@ -279,7 +298,7 @@ function dismissArchive() {
   void nextTick(() => archiveItemTrigger.current?.focus())
 }
 
-async function setArchived(archived) {
+async function setArchived(archived: boolean) {
   if (!view()?.item || dirty())
     return
   let saved = false
