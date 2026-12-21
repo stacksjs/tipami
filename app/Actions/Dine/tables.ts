@@ -337,7 +337,7 @@ async function describeSession(table: Record<string, unknown>, business: Record<
         .select(['order_items.id', 'order_items.order_id', 'order_items.quantity', 'order_items.price', 'order_items.product_name', 'products.name as catalog_name'])
         .execute() as Array<{ id: number, order_id: number, quantity: number | null, price: number | null, product_name: string | null, catalog_name: string | null }>
   const itemIds = items.map(item => Number(item.id))
-  const modifiersByItem = await itemOptionLabels(itemIds, 'table')
+  const modifiersByItem = await itemOptionLabels(itemIds, 'receipt')
 
   const linesByOrder = new Map<number, TableSession['rounds'][number]['items']>()
   for (const item of items) {

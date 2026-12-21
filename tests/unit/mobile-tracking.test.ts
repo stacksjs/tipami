@@ -161,6 +161,7 @@ describe('live native order tracking', () => {
             business: { name: 'Fixture Kitchen', slug: 'fixture-kitchen' },
             delivery: { editable: false },
             handoff: { mine: true },
+            items: [{ name: 'Pizza', quantity: 3, modifiers: ['2× Olives', 'Peppers'] }],
             dropoffPinCode: orderStatus === 'OUT_FOR_DELIVERY' ? '0428' : undefined,
           } }
         : { data: [] },
@@ -187,12 +188,15 @@ describe('live native order tracking', () => {
       current.end()
       await screen.waitFor(() => screen.streams.length === 2 && screen.texts().includes('On the way'), 'reconnect reads through a missed change')
       expect(screen.texts()).toContain('0428')
+      expect(screen.texts()).toContain('2× Olives, Peppers')
       screen.background()
       await screen.waitFor(() => !screen.streams.some(stream => stream.open), 'backgrounding tracking closes its stream')
       expect(screen.texts()).not.toContain('0428')
+      expect(screen.texts()).not.toContain('2× Olives, Peppers')
       screen.resume()
       await screen.waitFor(() => screen.streams.length === 3 && screen.streams[2]!.open, 'foregrounding tracking reconnects once')
 
+      expect(screen.texts()).toContain('2× Olives, Peppers')
       screen.disappear()
       await screen.waitFor(() => !screen.streams.some(stream => stream.open), 'leaving tracking closes its stream')
       screen.appear()
@@ -1012,8 +1016,8 @@ describe('live native order tracking', () => {
   test('does not submit an old buyer’s delivery draft after the secure session changes', async () => {
     const sessionKey = `tipami.session:${origin}`
     const privateDetails = { dropoffOption: 'door', instructions: 'Private handoff instructions', phone: '+12025550110', editable: true }
-    const snapshot = { status: 'PROCESSING', orderType: 'DELIVERY', delivery: privateDetails, deliveryAddress: '10 Market Square' }
-    const publicSnapshot = { ...snapshot, delivery: { ...privateDetails, instructions: '', phone: '', editable: false } }
+    const snapshot = { status: 'PROCESSING', orderType: 'DELIVERY', delivery: privateDetails, deliveryAddress: '10 Market Square', items: [{ name: 'Soup', quantity: 1, modifiers: ['Basil'] }] }
+    const publicSnapshot = { ...snapshot, items: [{ name: 'Soup', quantity: 1 }], delivery: { ...privateDetails, instructions: '', phone: '', editable: false } }
     const stale = Promise.withResolvers<{ data: typeof snapshot }>()
     const mutations: string[] = []
     let delayOld = false
@@ -1063,6 +1067,7 @@ describe('live native order tracking', () => {
       expect(mutations).toEqual([])
       expect(screen.texts()).not.toContain(privateDetails.instructions)
       expect(screen.texts()).not.toContain(privateDetails.phone)
+      expect(screen.texts()).not.toContain('Basil')
       expect(screen.byTestID('native-track-edit-delivery')).toBeUndefined()
     }
     finally {

@@ -457,14 +457,23 @@ describe('merchants over HTTP', () => {
       { name: 'Olives', price_delta_cents: 150, is_available: 1, modifier_group_id: groupId },
       { name: 'Peppers', price_delta_cents: 75, is_available: 1, modifier_group_id: groupId },
     ])
+    const buyer = { 'x-visitor': 'receiptbuyerwithoptions123' }
     const placed = await post('/orders', {
       businessSlug: 'a-shop', fulfilment: 'pickup',
       lines: [{ productId, quantity: 3, modifierIds: [olives, olives, peppers], notes: 'Well done' }],
-    })
+    }, buyer)
     expect(placed.status).toBe(201)
     const { orderId, pricing } = placed.body.data
     expect(pricing.subtotalCents).toBe(4125)
     database.connection().query('UPDATE modifiers SET name = ? WHERE id = ?').run('Black olives', olives!)
+
+    const path = `/orders/track/${placed.body.data.trackingToken}`
+    const receipt = (await get(path, buyer)).body.data.items
+    const line = { rowKey: expect.any(String), name: 'Pizza', quantity: 3 }
+    expect(receipt).toEqual([{ ...line, modifiers: ['2× Olives', 'Peppers'] }])
+    expect((await get(path)).body.data.items).toEqual([line])
+    expect((await get(path, { 'x-visitor': 'unrelatedreceiptviewer123' })).body.data.items).toEqual([line])
+    expect((await get(path, buyer)).body.data.items).toEqual(receipt)
 
     const board = await get('/merchant/a-shop/board', merchant)
     const ticket = await get(`/merchant/a-shop/orders/${orderId}/ticket`, merchant)

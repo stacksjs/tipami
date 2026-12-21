@@ -1,7 +1,7 @@
 import { db } from '@stacksjs/database/runtime'
 
 /** Read the choices as sold. Counts are per dish, independent of the number of portions on the line. */
-export async function itemOptionLabels(itemIds: number[], display: 'board' | 'ticket' | 'table'): Promise<Map<number, string[]>> {
+export async function itemOptionLabels(itemIds: number[], display: 'board' | 'ticket' | 'receipt'): Promise<Map<number, string[]>> {
   const byItem = new Map<number, string[]>()
   if (itemIds.length === 0)
     return byItem

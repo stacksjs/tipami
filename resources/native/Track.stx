@@ -101,7 +101,13 @@ function stopTracking() {
   savingDelivery.set(false)
   const snapshot = order()
   if (snapshot)
-    order.set({ ...snapshot, dropoffPinCode: undefined, pendingChanges: [], delivery: snapshot.delivery ? { ...snapshot.delivery, instructions: '', phone: '', editable: false } : null })
+    order.set({
+      ...snapshot,
+      items: (snapshot.items ?? []).map(({ rowKey, name, quantity }) => ({ rowKey, name, quantity })),
+      dropoffPinCode: undefined,
+      pendingChanges: [],
+      delivery: snapshot.delivery ? { ...snapshot.delivery, instructions: '', phone: '', editable: false } : null,
+    })
   loading.set(false)
   pullRefreshing.set(false)
 }
@@ -1300,6 +1306,7 @@ onMount(() => {
         <Text class="font-semibold text-[16px] text-fg" :text="copy.t('native.tracking.items')" />
         <View :for="(item, index) in order()?.items ?? []" :key="index" class="py-1">
           <Text :text="item.quantity + ' × ' + item.name" :class="ui.body" />
+          <Text :show="!!item.modifiers?.length" :text="(item.modifiers || []).join(', ')" :class="ui.caption" />
         </View>
         <View class="flex-row items-center justify-between mt-2 pt-2 border-line border-t">
           <Text class="font-semibold text-[16px] text-fg" :text="copy.t('order.total')" />

@@ -5,6 +5,7 @@ import { NO_CHANGES, trackingChangesFor } from './adjustments'
 import { arrivalWindow } from './arrival-window'
 import { cancellationRefundTenders } from './cancel'
 import { isMerchantDelivery } from './merchant-delivery'
+import { itemOptionLabels } from './item-options'
 import { orderHandoff, publicHandoff } from './handoff'
 import { scheduledHandoff } from './order-times'
 import { placeOrder, previewOrder } from './place'
@@ -199,7 +200,8 @@ export async function trackOrder(token: string, buyer?: { visitorToken: unknown,
     ? await cancellationRefundTenders(tracked.orderId, tracked.cancellationId)
     : null
   const dropoffPinCode = own ? tracked.dropoffPinCode : undefined
-  const seen = { ...snapshot, dropoffPinCode, cancellationRefund, ...changeDetails, rateable, ratePath: own && rateable ? ratePathFor(token) : null }
+  const items = await trackedOrderItems(tracked.orderId, tracked.orderUuid, own)
+  const seen = { ...snapshot, items, dropoffPinCode, cancellationRefund, ...changeDetails, rateable, ratePath: own && rateable ? ratePathFor(token) : null }
   if (own)
     return seen
 
@@ -396,13 +398,10 @@ async function readTrackedOrder(token: string) {
   const handingOver = isMerchantDelivery(order, business?.self_delivery)
     ? isActive && order.status === 'OUT_FOR_DELIVERY'
     : delivered && openStop?.type === 'dropoff'
-  const items = await trackedOrderItems(Number(order.id), String(order.uuid))
   const scheduledFor = csaBox ? null : scheduledHandoff(order.scheduled_for, order.order_type)
 
   const snapshot = {
     status: String(order.status),
-    // What was ordered, so the page a buyer watches can say what is coming.
-    items,
     tipCents: Number(order.tip_amount ?? 0),
     priority: order.delivery_speed === 'priority',
     delivery: delivered ? trackedDelivery(order, isActive, openStop) : null,
@@ -449,6 +448,7 @@ async function readTrackedOrder(token: string) {
   }
   return {
     snapshot,
+    orderUuid: String(order.uuid),
     // Keep the code out of shared snapshots, notifications and completed orders.
     dropoffPinCode: handingOver && order.dropoff_pin_code
       ? String(order.dropoff_pin_code)
@@ -476,14 +476,16 @@ async function trackedOrderBusiness(orderId: number): Promise<Record<string, unk
 }
 
 /** What was ordered, by the name it had when it was ordered. */
-async function trackedOrderItems(orderId: number, orderUuid: string): Promise<Array<{ rowKey: string, name: string, quantity: number }>> {
+async function trackedOrderItems(orderId: number, orderUuid: string, own: boolean): Promise<Array<{ rowKey: string, name: string, quantity: number, modifiers?: string[] }>> {
   const items = await db.selectFrom('order_items')
     .leftJoin('products', 'products.id', '=', 'order_items.product_id')
     .where('order_items.order_id', '=', orderId)
     .orderBy('order_items.id')
     .select(['order_items.id', 'order_items.quantity', 'order_items.product_name', 'products.name as catalog_name'])
     .execute() as Array<Record<string, unknown>>
+  const choices = own ? await itemOptionLabels(items.map(item => Number(item.id)), 'receipt') : null
   return items.map(item => ({
+    ...(choices?.has(Number(item.id)) ? { modifiers: choices.get(Number(item.id)) } : {}),
     rowKey: receiptRowKey('item', orderUuid, Number(item.id)),
     name: String(item.product_name ?? item.catalog_name ?? ''),
     quantity: Number(item.quantity ?? 1),
