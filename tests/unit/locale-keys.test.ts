@@ -90,6 +90,13 @@ describe('locale keys', () => {
     const missing: string[] = []
     const storefrontScripts = [
       'resources/functions/cart.ts',
+      'resources/lib/cart/basket.ts',
+      'resources/lib/cart/checkout.ts',
+      'resources/lib/cart/core.ts',
+      'resources/lib/cart/dish.ts',
+      'resources/lib/cart/offers.ts',
+      'resources/lib/cart/placement.ts',
+      'resources/lib/cart/timing.ts',
       'resources/functions/place-page.ts',
       'resources/lib/place-copy.ts',
       'resources/partials/place-body.stx',

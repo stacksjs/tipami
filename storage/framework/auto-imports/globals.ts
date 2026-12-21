@@ -40,22 +40,22 @@ declare global {
   const focusHeaderSearch: typeof autoImports.focusHeaderSearch
   const bindEscapeOrOutsideClose: typeof autoImports.bindEscapeOrOutsideClose
   const CART_CHANGED: typeof autoImports.CART_CHANGED
-  const newFlow: typeof autoImports.newFlow
-  const unansweredGroup: typeof autoImports.unansweredGroup
-  const requestLines: typeof autoImports.requestLines
-  const groupRuleLabel: typeof autoImports.groupRuleLabel
-  const optionPriceLabel: typeof autoImports.optionPriceLabel
   const cartHandlers: typeof autoImports.cartHandlers
-  const MAX_DOOR_PHOTOS: typeof autoImports.MAX_DOOR_PHOTOS
-  const TIP_PERCENTS: typeof autoImports.TIP_PERCENTS
-  const STORE_TIP_CENTS: typeof autoImports.STORE_TIP_CENTS
   const basketLine: typeof autoImports.basketLine
   const basketLineCents: typeof autoImports.basketLineCents
   const centsFrom: typeof autoImports.centsFrom
   const configuredCents: typeof autoImports.configuredCents
   const defaultChoices: typeof autoImports.defaultChoices
+  const groupRuleLabel: typeof autoImports.groupRuleLabel
+  const MAX_DOOR_PHOTOS: typeof autoImports.MAX_DOOR_PHOTOS
   const menuItems: typeof autoImports.menuItems
+  const newFlow: typeof autoImports.newFlow
+  const optionPriceLabel: typeof autoImports.optionPriceLabel
+  const requestLines: typeof autoImports.requestLines
+  const STORE_TIP_CENTS: typeof autoImports.STORE_TIP_CENTS
+  const TIP_PERCENTS: typeof autoImports.TIP_PERCENTS
   const toggledChoices: typeof autoImports.toggledChoices
+  const unansweredGroup: typeof autoImports.unansweredGroup
   const codeSheet: typeof autoImports.codeSheet
   const coopPassReturnPath: typeof autoImports.coopPassReturnPath
   const openCoopPassCheckout: typeof autoImports.openCoopPassCheckout
