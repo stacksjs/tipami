@@ -333,7 +333,9 @@ defineClientPayload({ operationLabels, showListingConnect })
         </a>
       @endforeach
     </div>
-    <a :if="(overview()?.processing ?? 0) > 0" href="/marketplace?section=orderSupport&locale={{ marketplaceLanguage }}" data-stx-no-router class="inline-flex gap-2 items-center mt-3 min-h-11 text-gray-700 text-sm underline underline-offset-4 dark:text-gray-300">
+    <a :if="refundsFocused() || (overview()?.processing ?? 0) > 0"
+      @focus="refundsFocused.set(true)" @blur="refundsFocused.set(false)"
+      href="/marketplace?section=orderSupport&locale={{ marketplaceLanguage }}" data-stx-no-router class="inline-flex gap-2 items-center mt-3 min-h-11 text-gray-700 text-sm underline underline-offset-4 dark:text-gray-300">
       {{ t('support_queue.processing_heading') }} <span :text="overviewCount('processing')"></span>
     </a>
   </section>
@@ -1272,6 +1274,7 @@ const overview = state<WorkCounts | null>(null)
 const overviewTime = state('')
 const hideEmptyQueues = state(false)
 const focusedQueue = state<keyof WorkCounts | null>(null)
+const refundsFocused = state(false)
 
 // A background update can clear the last item while the operator is on its link.
 function showQueue(key: keyof WorkCounts) {

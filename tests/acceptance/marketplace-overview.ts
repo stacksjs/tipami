@@ -184,8 +184,10 @@ async function verifyOverviewRefresh(cdp: Cdp) {
       reads.push(request.signal)
       if (reads.length === 1)
         return new Promise(resolve => { window.releaseOverview = () => resolve(Response.json({ data: { ...window.liveCounts, deliveryIssues: 99 } })) })
-      if (reads.length === 4) {
+      if (reads.length === 4 || reads.length === 5) {
         const counts = Object.fromEntries(Object.keys(window.liveCounts).map(key => [key, 0]))
+        if (reads.length === 5)
+          return Response.json({ data: counts })
         return new Promise(resolve => {
           window.clearLastItem = () => resolve(Response.json({ data: { ...counts, processing: 1 } }))
         })
@@ -226,6 +228,17 @@ async function verifyOverviewRefresh(cdp: Cdp) {
   await waitFor(() => cdp.evaluate(`!document.querySelector('[data-work]')
     && document.querySelector('section[aria-labelledby=marketplace-overview] > a span')?.innerText === '1'`),
     5000, { label: 'Cleared queue disappears on blur and processing refunds remain visible' })
+  const refunds = 'section[aria-labelledby=marketplace-overview] > a'
+  await cdp.evaluate(`document.querySelector('${refunds}').focus()`)
+  assert.ok(await cdp.evaluate(`document.activeElement.matches('${refunds}')`))
+  await cdp.evaluate('window.setOverviewVisibility("hidden")')
+  await cdp.evaluate('window.setOverviewVisibility("visible")')
+  await waitFor(() => cdp.evaluate(`window.overviewReads.length === 5
+    && document.querySelector('${refunds} span')?.innerText !== '1'`), 5000, { label: 'Final refund finished in the background' })
+  assert.ok(await cdp.evaluate(`document.activeElement.matches('${refunds}')`), 'The last refund clearing must not move keyboard focus')
+  assert.equal(await cdp.evaluate(`document.activeElement.querySelector('span')?.innerText`), '0')
+  await cdp.evaluate("document.querySelector('#marketplace-hide-empty').focus()")
+  await waitFor(() => cdp.evaluate(`!document.querySelector('${refunds}')`), 5000, { label: 'Completed refunds disappear on blur' })
   await cdp.evaluate(`(() => {
     const fetch = window.fetch.bind(window)
     window.expiredReads = 0
