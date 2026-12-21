@@ -1,8 +1,9 @@
 import type { SimulatorStep } from '@stacksjs/mobile/testing'
 import type { OrderIssueRecord } from '../../app/Actions/Order/issues'
 import { strict as assert } from 'node:assert'
-import { paidPickup, pickupDish, pickupExtra, pickupNote } from './support/paid-pickup'
-import { restaurant } from './support/demo-kitchen'
+import { nativeMoney } from '../../resources/functions/native-api'
+import { paidPickup, pickupDish, pickupExtra, pickupExtraLabel, pickupNote } from './support/paid-pickup'
+import { restaurant, slug } from './support/demo-kitchen'
 import { acceptanceCopy } from './support/locales'
 import { openIosDestination } from './support/ios-navigation'
 import { signInOnIos } from './support/sign-in'
@@ -15,7 +16,10 @@ const copy = acceptanceCopy('en')
 const unavailable = copy.t('order_support.load_failed')
 
 export async function prepareIosOrderSupport(databasePath: string, origin: string) {
-  const { buyer, orderId, trackingToken, subtotal } = await paidPickup(databasePath, origin, 'order-support')
+  const { buyer, orderId, trackingToken, subtotal, choice } = await paidPickup(databasePath, origin, 'order-support')
+  assert(choice)
+  const more = `native-option-more-${choice.optionId}`
+  const less = `native-option-less-${choice.optionId}`
   const path = `/api/orders/${trackingToken}/issues`
   const reorder = `native-orders-reorder-${orderId}`
   const reorderPath = `/api/orders/${orderId}/reorder`
@@ -31,6 +35,8 @@ export async function prepareIosOrderSupport(databasePath: string, origin: strin
     { command: 'openurl', url: `tipami://track?code=${trackingToken}` },
     { command: 'expectid', text: 'native-track-scroll', seconds: 45 },
     { command: 'expectexact', text: 'Picked up', seconds: 40 },
+    { command: 'scrollto', text: pickupExtraLabel },
+    { command: 'expectexact', text: pickupExtraLabel, seconds: 15 },
     { command: 'scrollto', text: retry },
     { command: 'expectexact', text: unavailable, seconds: 25 },
     { command: 'labelid', id: retry, text: copy.t('common.retry') },
@@ -68,9 +74,23 @@ export async function prepareIosOrderSupport(databasePath: string, origin: strin
     { command: 'tapid', text: 'native-checkout-summary' },
     { command: 'expectexact', text: pickupDish, seconds: 15 },
     { command: 'expectexact', text: '2×', seconds: 15 },
-    { command: 'expectexact', text: pickupExtra, seconds: 15 },
+    { command: 'expectexact', text: pickupExtraLabel, seconds: 15 },
     { command: 'expectexact', text: pickupNote, seconds: 15 },
     { command: 'shot', name: 'reordered-pickup-review' },
+    { command: 'openurl', url: `tipami://places/${slug}?dish=${encodeURIComponent(pickupDish)}` },
+    { command: 'expectid', text: 'native-place-scroll', seconds: 30 },
+    { command: 'scrollto', text: 'native-menu-item-action-' + choice.productId },
+    { command: 'tapid', text: 'native-menu-item-action-' + choice.productId },
+    { command: 'scrollto', text: more },
+    { command: 'labelid', id: more, text: copy.t('cart.add_one_named', { name: pickupExtra }) },
+    { command: 'tapid', text: more },
+    { command: 'expectexact', text: nativeMoney(choice.single, '€'), seconds: 15 },
+    { command: 'tapid', text: more },
+    { command: 'expectexact', text: nativeMoney(choice.double, '€'), seconds: 15 },
+    { command: 'shot', name: 'repeatable-extra-limit' },
+    { command: 'labelid', id: less, text: copy.t('cart.remove_one_named', { name: pickupExtra }) },
+    { command: 'tapid', text: less },
+    { command: 'expectexact', text: nativeMoney(choice.single, '€'), seconds: 15 },
   ]
 
   let placements = 0
@@ -103,7 +123,8 @@ export async function prepareIosOrderSupport(databasePath: string, origin: strin
         assert.equal(data.lines.length, 1)
         const [item] = data.lines
         assert.equal(item.name, pickupDish)
-        assert.deepEqual(item.modifierNames, [pickupExtra])
+        assert.deepEqual(item.modifierIds, [choice.optionId, choice.optionId])
+        assert.deepEqual(item.modifierNames, [pickupExtra, pickupExtra])
         assert.equal(item.quantity, 2)
         assert.equal(item.notes, pickupNote)
         assert.equal(item.unitPriceCents * item.quantity, subtotal)

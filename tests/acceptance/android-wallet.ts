@@ -8,7 +8,7 @@ import { acceptanceCopy, acceptanceLocales } from './support/locales'
 import { buyerSchedule, restaurant, slug } from './support/demo-kitchen'
 import { reviewBuyerCheckout } from './support/android-checkout'
 import { startAndroidDevice } from './android-device'
-import { paidPickup, pickupDish, pickupExtra, pickupNote } from './support/paid-pickup'
+import { paidPickup, pickupDish, pickupExtraLabel, pickupNote } from './support/paid-pickup'
 import { signInOnAndroid } from './support/sign-in'
 
 const [apk, databasePath, artifactsDirectory] = Bun.argv.slice(2)
@@ -149,7 +149,8 @@ try {
   }
 
   // The scheduled orders are still active. Complete a fresh pickup through the kitchen.
-  const { orderId } = await paidPickup(databasePath, origin, 'android-wallet')
+  const { orderId, choice } = await paidPickup(databasePath, origin, 'android-wallet')
+  assert(choice)
   const orderCount = () => db.query('SELECT COUNT(*) AS count FROM orders').get()
   const before = orderCount()
   const copy = acceptanceCopy(acceptanceLocales.at(-1)!)
@@ -164,9 +165,22 @@ try {
   await device.press('native-checkout-summary', 'down')
   await device.visible(pickupDish, 'down')
   await device.visible('2×')
-  await device.visible(pickupExtra)
+  await device.visible(pickupExtraLabel)
   await device.visible(pickupNote)
   await device.screenshot('reordered-pickup-review')
+  await device.open(`places/${slug}?dish=${encodeURIComponent(pickupDish)}`)
+  await device.visible('native-place-scroll')
+  await device.press('native-menu-item-action-' + choice.productId, 'down', 'native-place-scroll')
+  const more = 'native-option-more-' + choice.optionId
+  const less = 'native-option-less-' + choice.optionId
+  const amount = (cents: number) => nativeMoney(cents, '€', acceptanceLocales.at(-1)!)
+  await device.press(more, 'down')
+  await device.visible(amount(choice.single))
+  await device.press(more)
+  await device.visible(amount(choice.double))
+  await device.screenshot('repeatable-extra-limit')
+  await device.press(less)
+  await device.visible(amount(choice.single))
   assert.deepEqual(orderCount(), before, 'Review must not place a second order')
 }
 catch (error) {

@@ -1,3 +1,4 @@
+import type { MenuOptionsView } from '../../../app/Actions/Merchant/menu-options'
 import { Database } from 'bun:sqlite'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
@@ -6,6 +7,7 @@ import { signInThroughNativeApi } from './sign-in'
 
 export const pickupDish = 'Reibekuchen'
 export const pickupExtra = 'Lachs'
+export const pickupExtraLabel = `2× ${pickupExtra}`
 export const pickupNote = 'Salmon on the side'
 const email = 'customer@tipami.test'
 export const inviterEmail = 'nonna@tipami.test'
@@ -59,26 +61,48 @@ export async function paidPickup(databasePath: string, origin: string, journey: 
   const item = items.find(row => row.name === (referral ? dish : pickupDish))
   assert(item)
   const extra = referral ? undefined : item.groups.flatMap(group => group.options).find(option => option.name === pickupExtra)
-  if (!referral)
+  if (!referral) {
     assert(extra && extra.priceDeltaCents > 0, 'Reorder a paid extra from the demo menu')
+    const path = `/api/manage/${slug}/items/${item.id}/options`
+    const editor = await merchant.send(path)
+    assert(editor.ok)
+    const { revision, groups } = editor.body.data as MenuOptionsView
+    const group = groups.find(group => group.options.some(option => option.id === extra.id))
+    assert(group && group.max === 2)
+    group.allowsQuantity = true
+    const updated = await merchant.send(path, 'POST', { revision, groups })
+    assert(updated.ok, 'Enable the second portion through merchant menu settings')
+  }
   const line = extra
-    ? { productId: item.id, quantity: 2, notes: pickupNote, modifierIds: [extra.id] }
+    ? { productId: item.id, quantity: 2, notes: pickupNote, modifierIds: [extra.id, extra.id] }
     : { productId: item.id, quantity: 4 }
   const draft = { businessSlug: slug, fulfilment: 'pickup', lines: [line], placementKey: crypto.randomUUID() }
   const quote = await api.send('/api/orders/quote', 'POST', draft)
   const total = quote.body?.data?.totalCents
   assert(quote.ok && total > 0 && quote.body.data.walletCreditUsableCents === total, 'The wallet must cover the whole order')
   if (extra)
-    assert.equal(quote.body.data.subtotalCents, (item.priceCents + extra.priceDeltaCents) * line.quantity)
+    assert.equal(quote.body.data.subtotalCents, (item.priceCents + 2 * extra.priceDeltaCents) * line.quantity)
   const placed = await api.send('/api/orders', 'POST', { ...draft, expectedTotalCents: total, walletCreditCents: total })
   assert.equal(placed.status, 201)
   const { orderId, trackingToken } = placed.body.data
   assert(/^[a-f0-9]{24}$/.test(trackingToken))
   assert.equal(placed.body.data.pricing.walletCreditAppliedCents, total)
   assert(Number.isSafeInteger(orderId))
+  if (extra) {
+    const ticket = await merchant.send(`/api/merchant/${slug}/orders/${orderId}/ticket`)
+    assert(ticket.ok)
+    assert.deepEqual(ticket.body.data.items[0].modifiers, [`2x ${pickupExtra}`])
+    assert.equal(ticket.body.data.items[0].quantity, 2)
+  }
   for (const status of ['PROCESSING', 'SHIPPED', 'DELIVERED']) {
     const result = await merchant.send(`/api/merchant/orders/${orderId}/status`, 'POST', { status })
     assert(result.ok, 'Complete the qualifying pickup through the merchant API')
   }
-  return { buyer: api, orderId, trackingToken, signIn, subtotal: quote.body.data.subtotalCents }
+  const choice = extra && {
+    productId: item.id,
+    optionId: extra.id,
+    single: item.priceCents + extra.priceDeltaCents,
+    double: item.priceCents + 2 * extra.priceDeltaCents,
+  }
+  return { buyer: api, orderId, trackingToken, signIn, subtotal: quote.body.data.subtotalCents, choice }
 }
