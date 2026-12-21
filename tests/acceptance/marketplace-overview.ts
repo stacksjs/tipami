@@ -144,6 +144,10 @@ export async function verifyMarketplaceOverview(cdp: Cdp, origin: string) {
       return rect.top >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth
         && title.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
     })()`), 20_000, { label: 'Overview focuses the visible ' + key + ' queue' })
+    await click(cdp, '.marketplace-language[hreflang=nl]')
+    await waitFor(() => cdp.evaluate(`new URLSearchParams(location.search).get('panel') === '${key}'
+      && document.activeElement?.id === '${heading}'
+      && document.activeElement.closest('[lang]')?.lang === 'nl'`), 20_000, { label: 'Changing language keeps focus on the ' + key + ' queue' })
     await cdp.send('Page.navigate', { url: origin + '/marketplace?section=overview&orderId=123&locale=de' })
     await ready('Offene Aufgaben')
   }

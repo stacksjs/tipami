@@ -1481,8 +1481,18 @@ function selectCoverageMarket(slug: string) {
     searchParams.set('market', slug)
 }
 
+function selectedPaymentPanel() {
+  const panel = searchParams.get('panel')
+  return active() === 'paymentReview' && panel && Object.hasOwn(paymentHeadings, panel)
+    ? panel as keyof typeof paymentHeadings
+    : undefined
+}
+
 function marketplaceLanguageUrl(locale: string) {
   const query = new URLSearchParams({ section: active(), locale })
+  const panel = selectedPaymentPanel()
+  if (panel)
+    query.set('panel', panel)
   const order = supportOrderFilter() ?? supportOrderNumber(cancellationOrderParam())
   if (order !== null)
     query.set('orderId', String(order))
@@ -2727,12 +2737,12 @@ watch([active, supportOrderParam, listingSearchParam, listingKitchenMissing, bal
   const loadingQueue = load()
   const request = requestNumber
   await loadingQueue
-  const panel = searchParams.get('panel')
-  if (active() === 'paymentReview' && panel && Object.hasOwn(paymentHeadings, panel)) {
+  const panel = selectedPaymentPanel()
+  if (panel) {
     void nextTick(() => {
       if (request !== requestNumber || failure())
         return
-      const heading = paymentHeadings[panel as keyof typeof paymentHeadings].current
+      const heading = paymentHeadings[panel].current
       heading?.focus({ preventScroll: true })
       heading?.scrollIntoView({ block: 'start' })
     })

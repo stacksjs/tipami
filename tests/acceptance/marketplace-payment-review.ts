@@ -13,7 +13,7 @@ const { cdp } = browser
 const review = 'section[aria-labelledby=marketplace-payment-review]'
 const orderSupport = 'section[aria-labelledby=marketplace-order-support]'
 const orderSupportPath = '/marketplace?section=orderSupport&locale=de&orderId=123'
-const paymentReviewUrl = `${origin}/marketplace?section=paymentReview&orderId=123&locale=en`
+const paymentReviewUrl = `${origin}/marketplace?section=paymentReview&orderId=123&locale=en&panel=destination`
 // Sidebar entries the demo operator works. The generic model pages are an
 // administrator's alone (config/dashboard.ts), so the demo operator never sees them.
 const marketplaceLinks = ['/marketplace?section=deliveryIssues', '/marketplace?section=coverage', '/marketplace?section=listings']
@@ -466,7 +466,9 @@ try {
   const retrySignIn = await waitFor(() => cdp.evaluate<string | null>('document.querySelector("div[role=alert] a")?.getAttribute("href") ?? null'), 15_000)
   const retryTarget = new URL(retrySignIn, origin)
   assert.equal(retryTarget.pathname, '/login')
-  assert.equal(new URL(retryTarget.searchParams.get('next') ?? '', origin).searchParams.get('section'), 'paymentReview')
+  const returnQuery = new URL(retryTarget.searchParams.get('next') ?? '', origin).searchParams
+  assert.equal(returnQuery.get('section'), 'paymentReview')
+  assert.equal(returnQuery.get('panel'), 'destination')
 
   await cdp.send('Page.navigate', { url: `${origin}/marketplace?section=orderSupport&locale=en&orderId=789` })
   const supportRow = '#support-report-987'
