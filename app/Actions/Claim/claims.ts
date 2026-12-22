@@ -4,6 +4,7 @@ import { mail } from '@stacksjs/email'
 import { log } from '@stacksjs/logging'
 import type { Viewer } from '../Account/access'
 import { mayActOn } from '../Account/demo-scope'
+import { hidesAddress, publicAddress } from '../Business/privacy'
 import { buildCustomRegion, countryDefaultsFor, regionBySlug, slugifyCityName } from '../Business/regions'
 import { t, translateFor } from '../Locale/translate'
 import { requestLocale, storefrontOrigin } from '../Request/context'
@@ -498,7 +499,7 @@ export async function searchClaimableBusinesses(rawQuery: string, limit = 10, op
       AND (
         LOWER(b.name) LIKE ? ESCAPE '\\'
         OR LOWER(b.city) LIKE ? ESCAPE '\\'
-        OR LOWER(COALESCE(b.address, '')) LIKE ? ESCAPE '\\'
+        OR (b.type != 'home_kitchen' AND LOWER(COALESCE(b.address, '')) LIKE ? ESCAPE '\\')
         OR LOWER(COALESCE(b.cuisine, '')) LIKE ? ESCAPE '\\'
       )
     ORDER BY
@@ -513,9 +514,9 @@ export async function searchClaimableBusinesses(rawQuery: string, limit = 10, op
     name: String(row.name ?? ''),
     type: String(row.type ?? 'restaurant'),
     cuisine: String(row.cuisine ?? ''),
-    address: String(row.address ?? ''),
+    address: publicAddress(row.address, row.type),
     city: String(row.city ?? ''),
-    website: String(row.website ?? ''),
+    website: hidesAddress(row.type) ? '' : String(row.website ?? ''),
     isPartner: Number(row.is_partner) === 1,
     isClaimed: Number(row.is_claimed ?? 0) === 1,
     hasPendingClaim: Number(row.has_pending_claim ?? 0) === 1,

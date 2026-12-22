@@ -5,6 +5,7 @@ import { businessBySlug, searchBusinessPage, searchBusinessPins } from './search
 import { businessSearchQueryFrom } from './search-params'
 import { ensureProfile } from '../Social/profile'
 import { mergedListingSlug } from './listing-redirect'
+import { publicListing } from './privacy'
 import { menuFor } from '../Order/menu'
 import { isOrderTimeAvailable, orderScheduleFor, orderTimesFor } from '../Order/order-times'
 import { checkoutPromos } from '../Merchant/promos'
@@ -81,7 +82,7 @@ export async function getBusiness(request: any) {
     return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   }
 
-  return new Response(JSON.stringify({ data: found }), {
+  return new Response(JSON.stringify({ data: { ...found, business: publicListing(found.business) } }), {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',

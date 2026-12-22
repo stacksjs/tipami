@@ -3940,3 +3940,4 @@ replies:
   list_not_found: "Liste nicht gefunden."
   profile_not_found: "Unter diesem Namen gibt es hier niemanden."
   withdraw_not_yours: "Das kannst du nicht zurückziehen."
+  demo_account_locked: "Dies ist ein gemeinsames Demo-Konto, daher lassen sich seine Anmeldedaten nicht ändern. Erstelle ein eigenes Konto, um das auszuprobieren."

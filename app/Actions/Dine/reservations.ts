@@ -13,6 +13,7 @@ import { loadHours, marketTimezone } from '../Business/business-hours'
 import { distanceInMeters, formatDistance } from '../Business/geo'
 import { localTime, openStatus } from '../Business/hours'
 import { visualFor } from '../Business/identity'
+import { hidesAddress, publicAddress, publicCoordinates } from '../Business/privacy'
 import type { Region } from '../Business/regions'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
@@ -139,7 +140,7 @@ export function diningProfileFor(business: Record<string, unknown>, currency = '
     dressCode: typeof details.dressCode === 'string' ? details.dressCode : null,
     diningStyle: typeof details.diningStyle === 'string' ? details.diningStyle : null,
     parking: typeof details.parking === 'string' ? details.parking : null,
-    phone: typeof business.phone === 'string' ? business.phone : null,
+    phone: typeof business.phone === 'string' && !hidesAddress(business.type) ? business.phone : null,
   }, locale)
 
   const acceptsInAppAllergy = details.acceptsInAppAllergyRequests === true
@@ -518,6 +519,7 @@ export async function mostBookedDineOut(options: {
       cuisine: row.cuisine,
     })
 
+    const point = publicCoordinates(row.latitude, row.longitude, row.type)
     mapped.push({
       id: Number(row.id),
       slug: String(row.slug),
@@ -525,12 +527,12 @@ export async function mostBookedDineOut(options: {
       cuisine: rowCuisine,
       type: String(row.type ?? 'restaurant'),
       city: String(row.city ?? ''),
-      address: String(row.address ?? ''),
+      address: publicAddress(row.address, row.type),
       priceTier: Math.max(1, Math.min(4, Number(row.price_tier ?? 2))),
       ratingAverage: Number(Number(row.rating_average ?? 0).toFixed(1)),
       ratingCount: Number(row.rating_count ?? 0),
-      latitude: Number(row.latitude),
-      longitude: Number(row.longitude),
+      latitude: point.latitude,
+      longitude: point.longitude,
       distanceMeters: dist,
       distanceLabel: formatDistance(dist, options.region.market === 'los-angeles' ? 'en-US' : 'de-DE'),
       photo: visual.photo,

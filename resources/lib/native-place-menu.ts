@@ -5,7 +5,7 @@ import { buildConfiguredLine, configuredLineCents } from '@stacksjs/commerce/mod
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { evaluateLineOffer, selectOffersForYou } from '../../app/Shared/order-offers'
 import { popularDishIds } from '../functions/place-details'
-import { matchDishDietary } from '../functions/place-ux'
+import { dishSuitsDiet, matchDishDietary } from '../functions/place-ux'
 
 /*
  * What the native place screen works out from a menu and a basket, with no
@@ -50,7 +50,6 @@ export function filterMenuSections(sections: MenuSection[], query: string, diet:
   const needle = query.trim().toLowerCase()
   if (!needle && diet === 'all')
     return sections
-  const norm = (value: unknown) => String(value ?? '').toLowerCase().replace(/[-_\s]+/g, '-')
   return sections
     .map(section => ({
       ...section,
@@ -59,14 +58,7 @@ export function filterMenuSections(sections: MenuSection[], query: string, diet:
           return false
         if (diet === 'safe')
           return !dishHasWarning(item, viewer)
-        if (diet !== 'all') {
-          const raw = (item as { dietaryTags?: unknown }).dietaryTags
-          const tags: string[] = Array.isArray(raw) ? raw.map(norm) : []
-          const text = norm(`${item.name} ${item.description || ''}`)
-          const target = norm(diet)
-          return tags.includes(target) || text.includes(target)
-        }
-        return true
+        return diet === 'all' || dishSuitsDiet(dietary(item), diet, `${item.name} ${item.description || ''}`)
       }),
     }))
     .filter(section => section.items.length > 0)

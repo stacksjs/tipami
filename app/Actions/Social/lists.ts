@@ -1,4 +1,5 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { publicCoordinates } from '../Business/privacy'
 import { visualFor } from '../Business/identity'
 import { personMark, publicHandles } from './profile'
 
@@ -371,8 +372,8 @@ async function loadListView(listSlug: string, viewerUserId: number | null): Prom
         type: String(i.type ?? ''),
         cuisine: String(i.cuisine ?? ''),
         city: String(i.city ?? ''),
-        latitude: i.latitude == null ? null : Number(i.latitude),
-        longitude: i.longitude == null ? null : Number(i.longitude),
+        latitude: i.latitude == null ? null : publicCoordinates(i.latitude, i.longitude, i.type).latitude,
+        longitude: i.longitude == null ? null : publicCoordinates(i.latitude, i.longitude, i.type).longitude,
         ratingAverage: Number(i.rating_average ?? 0),
         priceTier: Number(i.price_tier ?? 2),
         note: String(i.note ?? ''),

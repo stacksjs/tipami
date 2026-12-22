@@ -186,7 +186,7 @@ const structuredDataJson = found
           url: placeCanonicalUrl,
           description: pageDescription,
           image: `${placeOrigin}${ogImage}`,
-          telephone: found.business.phone ? String(found.business.phone) : undefined,
+          telephone: vm.phone || undefined,
           servesCuisine: vm.cuisine || undefined,
           hasMenu: vm.menu.length > 0 ? `${placeCanonicalUrl}#menu` : undefined,
           address: vm.city
@@ -242,7 +242,7 @@ defineClientPayload({ galleryPhotos })
       import { groupHandlers, newGroupFlow, othersInGroup } from '../../functions/group-order'
       import { placeHandlers, placeMap } from '../../functions/place-page'
       import { pathWithQuery } from '../../lib/route-path'
-      import { bindLightboxKeyboard, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
+      import { bindLightboxKeyboard, dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
       import { say } from '../../functions/i18n'
       import { qrDataUri } from '../../functions/qr'
       import { ACCOUNT_CHANGED, WALLET_CHANGED, apiGet, authToken, money, send } from '../../functions/session'
@@ -374,25 +374,13 @@ defineClientPayload({ galleryPhotos })
         const item = itemById(id)
         if (!item)
           return true
-        const tags = Array.isArray(item.dietaryTags) ? item.dietaryTags.map((t: unknown) => String(t).toLowerCase()) : []
-        const allergens = Array.isArray(item.allergens) ? item.allergens.map((a: unknown) => String(a).toLowerCase()) : []
-        const hay = String(menuSearchIndex[id] || '')
-
-        const normDiet = (value: string) => String(value || '').toLowerCase().replace(/[-_\s]+/g, '-')
-        const normTags = tags.map(normDiet)
-        if (diet === 'my_diet') {
-          const wanted = viewerDietary().dietaryTags
-          if (wanted.length === 0)
-            return true
-          return wanted.some((w) => normTags.includes(normDiet(w)) || normDiet(hay).includes(normDiet(w)))
-        }
-        if (diet === 'hide_allergens') {
-          const avoid = viewerDietary().allergenExclusions
-          if (avoid.length === 0)
-            return true
-          return !avoid.some((a) => allergens.map(normDiet).includes(normDiet(a)))
-        }
-        return normTags.includes(normDiet(diet)) || normDiet(hay).includes(normDiet(diet))
+        const text = String(menuSearchIndex[id] || '')
+        // Somebody who follows several diets wants the dishes that suit all of them.
+        if (diet === 'my_diet')
+          return dishSuitsDiets(item, viewerDietary().dietaryTags, text)
+        if (diet === 'hide_allergens')
+          return dishAvoidsAllergens(item, viewerDietary().allergenExclusions)
+        return dishSuitsDiet(item, diet, text)
       }
       const composer = state({ posting: false, ratePath: '', rating: 0, authorName: '', title: '', body: '', dishes: '', error: '' })
       const plans = state([])

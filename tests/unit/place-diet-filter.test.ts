@@ -1,0 +1,54 @@
+import { describe, expect, test } from 'bun:test'
+import { dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets } from '../../resources/functions/place-ux'
+import { filterMenuSections } from '../../resources/lib/native-place-menu'
+
+/** What the menu hides for somebody with an allergy, and what it offers somebody on a diet. */
+
+describe('hiding my allergens', () => {
+  test('finds an allergen under whichever name the menu used', () => {
+    expect(dishAvoidsAllergens({ allergens: ['egg'] }, ['eggs'])).toBe(false)
+    expect(dishAvoidsAllergens({ allergens: ['Tree nuts'] }, ['nuts'])).toBe(false)
+    expect(dishAvoidsAllergens({ allergens: ['milk'] }, ['dairy'])).toBe(false)
+    expect(dishAvoidsAllergens({ allergens: ['wheat'] }, ['gluten'])).toBe(false)
+    expect(dishAvoidsAllergens({ allergens: ['crustaceans'] }, ['shellfish'])).toBe(false)
+  })
+
+  test('keeps a dish that lists none of them', () => {
+    expect(dishAvoidsAllergens({ allergens: ['egg'] }, ['nuts'])).toBe(true)
+    expect(dishAvoidsAllergens({ allergens: [] }, ['eggs'])).toBe(true)
+    expect(dishAvoidsAllergens({ allergens: ['egg'] }, [])).toBe(true)
+  })
+})
+
+describe('eating to a diet', () => {
+  test('reads the tag, or a description that says so', () => {
+    expect(dishSuitsDiet({ dietaryTags: ['gluten-free'] }, 'gluten_free')).toBe(true)
+    expect(dishSuitsDiet({ dietaryTags: [] }, 'vegan', 'Pasta e Ceci Kichererbsen, Rosmarin. Vegan.')).toBe(true)
+    expect(dishSuitsDiet({ dietaryTags: ['vegan'] }, 'vegetarian')).toBe(true)
+  })
+
+  test('is not fooled by a description that says the opposite', () => {
+    for (const text of ['Contains honey, not vegan', 'Nicht vegan', 'Niet vegan', 'Non-vegan option', 'Not strictly vegan'])
+      expect(dishSuitsDiet({ dietaryTags: [] }, 'vegan', text)).toBe(false)
+    expect(dishSuitsDiet({ dietaryTags: ['vegetarian'] }, 'vegan')).toBe(false)
+  })
+
+  test('has to suit every diet somebody follows, while a taste alone rules nothing out', () => {
+    const veganOnly = { dietaryTags: ['vegan'] }
+    expect(dishSuitsDiets(veganOnly, ['vegan', 'halal'])).toBe(false)
+    expect(dishSuitsDiets({ dietaryTags: ['vegan', 'halal'] }, ['vegan', 'halal'])).toBe(true)
+    expect(dishSuitsDiets(veganOnly, ['vegan', 'spicy'])).toBe(true)
+    expect(dishSuitsDiets(veganOnly, ['spicy'])).toBe(false)
+  })
+
+  test('the native menu applies the same rules', () => {
+    const sections = [{ name: 'Mains', items: [
+      { id: 1, name: 'Tofu', description: 'Vegan.' },
+      { id: 2, name: 'Honey toast', description: 'Not vegan', allergens: ['egg'] },
+    ] }] as never
+    const viewer = { dietaryTags: [], allergenExclusions: ['eggs'] }
+    const ids = (diet: 'vegan' | 'safe') => filterMenuSections(sections, '', diet, viewer).flatMap(entry => entry.items.map(item => item.id))
+    expect(ids('vegan')).toEqual([1])
+    expect(ids('safe')).toEqual([1])
+  })
+})

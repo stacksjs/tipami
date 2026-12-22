@@ -3943,3 +3943,4 @@ replies:
   list_not_found: "List not found."
   profile_not_found: "Nobody here by that name."
   withdraw_not_yours: "Not yours to take down."
+  demo_account_locked: "This is a shared demo account, so its sign-in details cannot be changed. Create your own account to try this."

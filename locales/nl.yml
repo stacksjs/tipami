@@ -3940,3 +3940,4 @@ replies:
   list_not_found: "Lijst niet gevonden."
   profile_not_found: "Er is hier niemand met die naam."
   withdraw_not_yours: "Dat kun je niet intrekken."
+  demo_account_locked: "Dit is een gedeeld demo-account, dus de inloggegevens kunnen niet worden gewijzigd. Maak een eigen account om dit te proberen."

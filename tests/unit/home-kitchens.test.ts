@@ -270,6 +270,18 @@ describe('every surface publishes the same thing', () => {
     expect(found.distanceMeters!).toBeLessThan(5)
   })
 
+  test('a public list pins the kitchen on the same rounded point', async () => {
+    const [businessId] = database.seed('businesses', [
+      factory.business({ slug: 'a-home-kitchen', type: 'home_kitchen', address: 'Palms Blvd', city: 'Mar Vista', latitude: 34.0086, longitude: -118.4312 }),
+    ])
+    const [userId] = database.seed('users', [{ name: 'Maya', email: 'maya@example.invalid', password: 'x', uuid: crypto.randomUUID() }])
+    const [listId] = database.seed('curated_lists', [{ uuid: crypto.randomUUID(), user_id: userId, slug: 'home-cooks', title: 'Home cooks', is_public: 1 }])
+    database.seed('curated_list_items', [{ curated_list_id: listId, business_id: businessId, position: 0 }])
+
+    const { publicCuratedList } = await import('../../app/Actions/Social/lists')
+    expect((await publicCuratedList('home-cooks'))?.items[0]).toMatchObject({ latitude: 34.01, longitude: -118.43 })
+  })
+
   test('the rule is stated in one place', async () => {
     const { hidesAddress, publicAddress, publicCoordinates } = await import('../../app/Actions/Business/privacy')
 

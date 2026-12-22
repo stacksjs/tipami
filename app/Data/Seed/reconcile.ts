@@ -2,7 +2,8 @@ import { syncRoles } from '@stacksjs/auth'
 import { log } from '@stacksjs/cli'
 import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
-import { makeHash } from '@stacksjs/security'
+import { makeHash, verifyHash } from '@stacksjs/security'
+import { TASTERS } from '../../../database/data/social'
 import { DEMO_OPERATOR_EMAIL, DEMO_PASSWORD } from '../../Actions/Account/surfaces'
 import { offerReadyDeliveries } from '../../Actions/Delivery/dispatch'
 import { demoKitchenRoster, seedDemoKitchenAccess } from '../../Actions/Merchant/demo-kitchen-access'
@@ -36,6 +37,42 @@ export async function migrateDemoAccounts(): Promise<void> {
       .where('id', '=', Number(user.id))
       .execute()
   }
+}
+
+/**
+ * Put the published accounts back to the sign-in the docs print.
+ *
+ * The app refuses to change them (app/Actions/Account/demo-account-guard.ts).
+ * This repairs one that was changed before that, or by hand: its password, a
+ * second factor and any passkey nobody else holds. The kitchen roster is left
+ * out, because each of those has a password of its own.
+ */
+export async function restoreDemoCredentials(): Promise<number> {
+  const emails = [...ACCOUNTS, ...TASTERS].map(account => account.email)
+  const users = await db.selectFrom('users').where('email', 'in', emails)
+    .select(['id', 'password', 'two_factor_enabled', 'disabled_at']).execute() as Array<{ id: number, password: string, two_factor_enabled: unknown, disabled_at: string | null }>
+
+  let restored = 0
+  for (const user of users) {
+    const removed = await db.deleteFrom('passkeys').where('user_id', '=', Number(user.id)).executeTakeFirst() as { numDeletedRows?: bigint | number } | undefined
+    const passwordKept = await verifyHash(DEMO_PASSWORD, String(user.password)).catch(() => false)
+    if (passwordKept && !Number(user.two_factor_enabled) && !user.disabled_at) {
+      restored += Number(removed?.numDeletedRows ?? 0) > 0 ? 1 : 0
+      continue
+    }
+
+    await db.updateTable('users').set({
+      ...(passwordKept ? {} : { password: await makeHash(DEMO_PASSWORD) }),
+      two_factor_enabled: 0,
+      two_factor_secret: null,
+      two_factor_last_used_step: null,
+      disabled_at: null,
+    } as never).where('id', '=', Number(user.id)).execute()
+    restored += 1
+  }
+  if (restored)
+    log.info(`Restored the published sign-in of ${restored} demo accounts.`)
+  return restored
 }
 
 export async function reconcileDemoOperator(): Promise<void> {

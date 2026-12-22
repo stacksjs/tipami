@@ -230,7 +230,7 @@ function baseViewModel(found: any, locale: string): Omit<PlaceViewModel, 'popula
     typeLabel: typeLabel(business.type, locale),
     description: String(business.description ?? ''),
     cuisine: String(business.cuisine ?? ''),
-    phone: String(business.phone ?? ''),
+    phone: hidesAddress(business.type) ? '' : String(business.phone ?? ''),
     phoneLink: hidesAddress(business.type) ? '' : businessPhone(business.phone),
     website: hidesAddress(business.type) ? '' : businessWebsite(business.website),
     address: publicAddress(business.address, business.type),
