@@ -1167,7 +1167,7 @@ manage:
   share_plan_created: "Abonnementspakket aangemaakt."
   share_plan_update_failed: "Het abonnementspakket kon niet worden gewijzigd."
   share_plan_opened: "Abonnement geopend voor leden."
-  share_plan_paused: "Abonnement gepauzeerd."
+  share_plan_paused: "Gesloten voor nieuwe leden. Huidige leden krijgen hun pakket gewoon."
 
 admin:
   title: Bedrijfsvoering
@@ -2655,8 +2655,8 @@ studio:
   save_share_box: "Oogstbox opslaan"
   save_share_plan: "Aandeel opslaan"
   open_for_members: "Open voor leden"
-  pause_plan: "Pauzeren"
-  activate_plan: "Activeren"
+  pause_plan: "Sluiten voor nieuwe leden"
+  activate_plan: "Openen voor nieuwe leden"
   members_roster: "Leden & inpaklijst"
   share_members: "CSA-leden"
   no_members_match: "Geen leden gevonden voor dit filter."
@@ -2712,13 +2712,14 @@ studio:
   order_updated: "Bestelling #{id} bijgewerkt."
   plan_added: "Oogstbox toegevoegd."
   plan_opened: "Aandeel geopend voor leden."
-  plan_paused: "Aandeel gepauzeerd."
+  plan_paused: "Gesloten voor nieuwe leden. Huidige leden krijgen hun pakket gewoon."
   not_found_title: "We konden deze pagina niet vinden"
   not_found_body: "De link is mogelijk verplaatst of deze plek staat niet meer vermeld. Ga terug om keukens, restaurants en boerderijen in de buurt te ontdekken."
   server_error_title: "Er ging iets mis aan onze kant"
   server_error_body: "Deze pagina kon nu niet worden geladen. Vernieuw over een moment of ga terug naar Ontdekken."
   back_home: "Terug naar home"
   browse_discover: "Ontdek plekken"
+  closed_to_new: "Gesloten voor nieuwe leden"
 
 activity:
   title_lead: "Recente"
@@ -3204,6 +3205,7 @@ tipami_features:
   admin_ref_usd: "B2B-bonus USD (cent)"
   admin_ref_eur: "B2B-bonus EUR (cent)"
   admin_ref_ledger: "Tweezijdige B2B-bonus automatisch in grootboek boeken"
+  admin_config_load_failed: "De opgeslagen instellingen konden niet worden geladen en zijn nu niet te wijzigen."
 
 farms_page:
   headline: "Seizoenskisten rechtstreeks van boerderijen uit de regio."
@@ -3708,12 +3710,6 @@ merchant_growth:
   set_hero: Instellen als hoofdfoto
   uploading: Uploaden...
   upload_photo: Foto uploaden
-  loyalty_title: Stempelkaart
-  loyalty_hint: Beloon vaste buurtgasten direct zonder platformopslag.
-  orders_needed: Aantal bestellingen
-  reward_label: Beloning
-  min_order_label: Min. bestelling
-  save_program: Stempelkaart opslaan
   printer_title: Keukenbonprinter
   printer_hint: Stuur nieuwe bestelbonnen direct naar je ESC/POS-bonprinter.
   save_printer: Printer opslaan
@@ -3727,7 +3723,6 @@ merchant_growth:
   photo_failed: "Het uploaden van de foto is mislukt."
   photo_published: "Foto gepubliceerd op je pagina."
   printer_saved: "Keukenprinter opgeslagen."
-  loyalty_saved: "Stempelkaart opgeslagen."
   waitlist_party: "#{position} {name}, {size} personen"
   waitlist_quoted: "Opgegeven: {minutes} min"
   waitlist_status_waiting: "Wacht"
@@ -3738,6 +3733,8 @@ merchant_growth:
   notify_ready: "Tafel is klaar"
   seat: "Plaatsen"
   remove: "Verwijderen"
+  printer_host: "Printeradres"
+  printer_port: "Poort"
 
 membership_pass:
   unavailable: De Co-op Pass is nu niet beschikbaar.
@@ -3925,6 +3922,7 @@ owner_dash:
   feature_group_hint: "Groepen bestellen vanaf meerdere telefoons en betalen apart"
   feature_waitlist: "Live wachtlijst in het restaurant"
   feature_waitlist_hint: "Gasten zonder reservering kunnen zich online op de wachtlijst zetten"
+  load_failed: "Je opgeslagen verhaal en stempelkaart konden niet worden geladen en zijn nu niet te wijzigen."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:

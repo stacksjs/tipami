@@ -156,6 +156,7 @@ const farmPanelLabels = {
   save_share_plan: t('studio.save_share_plan'),
   open_for_members: t('studio.open_for_members'),
   pause_plan: t('studio.pause_plan'),
+  closed_to_new: t('studio.closed_to_new'),
   activate_plan: t('studio.activate_plan'),
   members_roster: t('studio.members_roster'),
   share_members: t('studio.share_members'),

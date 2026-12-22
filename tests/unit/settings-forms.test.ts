@@ -1,0 +1,108 @@
+import { afterEach, describe, expect, spyOn, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { db } from '@stacksjs/database/runtime'
+import { getMarketplaceConfig, invalidateMarketplaceConfigCache, saveMarketplaceConfigOverride } from '../../app/Actions/Config/marketplace'
+import { refreshDatabase } from '../support/database'
+import { installTemplateDom } from '../support/template-dom'
+
+/**
+ * A settings form starts with example values. Until the saved ones have been
+ * read into it, saving would write the examples over them.
+ */
+
+const ROOT = process.cwd()
+refreshDatabase()
+installTemplateDom()
+const { cleanup, mount } = await import('@stacksjs/stx/testing')
+const stxOptions = {
+  root: ROOT,
+  componentsDir: join(ROOT, 'resources/components'),
+  partialsDir: join(ROOT, 'resources/partials'),
+  layoutsDir: join(ROOT, 'resources/layouts'),
+  buildMode: 'serve',
+  cache: false,
+} as never
+
+let fetched: ReturnType<typeof spyOn> | undefined
+afterEach(() => {
+  cleanup()
+  fetched?.mockRestore()
+  invalidateMarketplaceConfigCache()
+})
+
+const settle = (ms = 120) => new Promise(resolve => setTimeout(resolve, ms))
+
+async function show(markup: string, answer: (url: string) => Response) {
+  document.cookie = 'X-CSRF-Token=test-csrf; path=/'
+  const writes: string[] = []
+  fetched = spyOn(globalThis, 'fetch').mockImplementation((async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input)
+    if (init?.method && init.method !== 'GET')
+      writes.push(`${url} ${init.body}`)
+    return answer(url)
+  }) as unknown as typeof fetch)
+  await mount(markup, { filePath: join(ROOT, 'resources/views/_settings-test.stx'), runScripts: true, stxOptions } as never)
+  await settle()
+  return writes
+}
+
+const buttons = (text: RegExp) => Array.from(document.querySelectorAll('button')).filter(candidate => text.test(candidate.textContent ?? '')) as HTMLButtonElement[]
+
+describe('marketplace settings', () => {
+  test('cannot be saved when the saved ones could not be loaded, and can be once they are', async () => {
+    let up = false
+    const saved = { features: { loyalty: false }, loyalty: { defaultTargetStamps: 9 } }
+    const writes = await show('<AdminMarketplaceConfig />', () => up ? Response.json({ data: saved }) : Response.json({}, { status: 500 }))
+    const [save] = buttons(/Save configuration/)
+    expect(save!.disabled).toBe(true)
+    expect(document.querySelector('[role="alert"]')!.textContent).toContain('Could not load the saved settings')
+    save!.click()
+    await settle()
+    expect(writes).toEqual([])
+
+    up = true
+    buttons(/Try again/)[0]!.click()
+    await settle()
+    expect(buttons(/Save configuration/)[0]!.disabled).toBe(false)
+    buttons(/Save configuration/)[0]!.click()
+    await settle()
+    expect(writes).toHaveLength(1)
+    expect(writes[0]).toContain('"defaultTargetStamps":9')
+  })
+
+  test('a save that cannot read the saved settings changes nothing', async () => {
+    await saveMarketplaceConfigOverride({ loyalty: { defaultTargetStamps: 9 } } as never)
+    const unsafe = db.unsafe.bind(db)
+    const read = spyOn(db, 'unsafe').mockImplementation(((sql: string, values?: unknown[]) => {
+      if (sql.includes('SELECT value_json'))
+        throw new Error('database is locked')
+      return unsafe(sql, values as never)
+    }) as never)
+    try {
+      await expect(saveMarketplaceConfigOverride({ features: { readAloud: false } } as never)).rejects.toThrow('locked')
+    }
+    finally {
+      read.mockRestore()
+    }
+    expect((await getMarketplaceConfig()).loyalty.defaultTargetStamps).toBe(9)
+  })
+})
+
+describe('the stamp card and story editor', () => {
+  test('has one stamp card form on the page, which waits for the saved card', async () => {
+    const pages = ['MerchantGrowthTools', 'MerchantOwnerDashboard'].map(name => readFileSync(join(ROOT, `resources/components/${name}.stx`), 'utf8'))
+    expect(pages.filter(source => source.includes('/loyalty`'))).toHaveLength(1)
+
+    const writes = await show('<MerchantOwnerDashboard slug="a-shop" currency="usd" />', () => Response.json({}, { status: 500 }))
+    for (const [tab, save] of [[/Story/, /Save (?:story|restaurant)/i], [/Stamp card/, /Save stamp card/]] as const) {
+      buttons(tab)[0]!.click()
+      await settle(40)
+      const [submit] = buttons(save)
+      expect(submit?.disabled, String(save)).toBe(true)
+      submit!.click()
+    }
+    expect(document.querySelector('[role="alert"]')!.textContent).toContain('could not be loaded')
+    expect(writes).toEqual([])
+  })
+})

@@ -1167,7 +1167,7 @@ manage:
   share_plan_created: "Abo-Kisten-Plan angelegt."
   share_plan_update_failed: "Der Abo-Kisten-Plan konnte nicht geändert werden."
   share_plan_opened: "Abo-Plan für Mitglieder geöffnet."
-  share_plan_paused: "Abo-Plan pausiert."
+  share_plan_paused: "Für neue Mitglieder geschlossen. Bestehende Mitglieder bekommen ihre Kisten weiter."
 
 admin:
   title: Betrieb
@@ -2655,8 +2655,8 @@ studio:
   save_share_box: "Anteilskiste speichern"
   save_share_plan: "Anteilspaket speichern"
   open_for_members: "Offen für Mitglieder"
-  pause_plan: "Paket pausieren"
-  activate_plan: "Aktivieren"
+  pause_plan: "Für neue Mitglieder schließen"
+  activate_plan: "Für neue Mitglieder öffnen"
   members_roster: "Mitglieder & Packliste"
   share_members: "Ernteanteil-Mitglieder"
   no_members_match: "Keine Mitglieder passen zu diesem Filter."
@@ -2712,13 +2712,14 @@ studio:
   order_updated: "Bestellung #{id} aktualisiert."
   plan_added: "Anteilskiste hinzugefügt."
   plan_opened: "Anteilspaket für Mitglieder geöffnet."
-  plan_paused: "Anteilspaket pausiert."
+  plan_paused: "Für neue Mitglieder geschlossen. Bestehende Mitglieder bekommen ihre Kisten weiter."
   not_found_title: "Diese Seite wurde nicht gefunden"
   not_found_body: "Der Link hat sich geändert oder dieser Ort ist nicht mehr gelistet. Entdecke Küchen, Restaurants und Höfe in deiner Nähe."
   server_error_title: "Auf unserer Seite ist etwas schiefgelaufen"
   server_error_body: "Diese Seite konnte gerade nicht geladen werden. Lade sie kurz neu oder kehre zum Entdecken zurück."
   back_home: "Zur Startseite"
   browse_discover: "Orte entdecken"
+  closed_to_new: "Für neue Mitglieder geschlossen"
 
 activity:
   title_lead: "Neues"
@@ -3204,6 +3205,7 @@ tipami_features:
   admin_ref_usd: "B2B-Bonus USD (Cent)"
   admin_ref_eur: "B2B-Bonus EUR (Cent)"
   admin_ref_ledger: "Beidseitigen B2B-Bonus automatisch im Ledger buchen"
+  admin_config_load_failed: "Die gespeicherten Einstellungen konnten nicht geladen werden und lassen sich gerade nicht ändern."
 
 farms_page:
   headline: "Saisonale Erntekisten direkt von Höfen aus der Region."
@@ -3708,12 +3710,6 @@ merchant_growth:
   set_hero: Als Titelbild festlegen
   uploading: Lädt hoch...
   upload_photo: Foto hochladen
-  loyalty_title: Stempelkarte
-  loyalty_hint: Belohne treue Stammgäste aus der Nachbarschaft direkt ohne Plattformaufschläge.
-  orders_needed: Benötigte Bestellungen
-  reward_label: Bonus
-  min_order_label: Mindestbestellung
-  save_program: Stempelkarte speichern
   printer_title: Küchen-Bondrucker
   printer_hint: Sende eingehende Bestellbons direkt an deinen ESC/POS-Thermodrucker.
   save_printer: Drucker speichern
@@ -3727,7 +3723,6 @@ merchant_growth:
   photo_failed: "Das Foto konnte nicht hochgeladen werden."
   photo_published: "Foto auf deiner Seite veröffentlicht."
   printer_saved: "Küchendrucker gespeichert."
-  loyalty_saved: "Stempelkarte gespeichert."
   waitlist_party: "#{position} {name}, {size} Personen"
   waitlist_quoted: "Genannt: {minutes} Min."
   waitlist_status_waiting: "Wartet"
@@ -3738,6 +3733,8 @@ merchant_growth:
   notify_ready: "Tisch ist frei"
   seat: "Platzieren"
   remove: "Entfernen"
+  printer_host: "Druckeradresse"
+  printer_port: "Port"
 
 membership_pass:
   unavailable: Der Co-op-Pass ist gerade nicht verfügbar.
@@ -3925,6 +3922,7 @@ owner_dash:
   feature_group_hint: "Gruppen bestellen von mehreren Handys und zahlen getrennt"
   feature_waitlist: "Live-Warteliste vor Ort"
   feature_waitlist_hint: "Laufkundschaft kann sich online auf die Warteliste setzen"
+  load_failed: "Deine gespeicherte Geschichte und Stempelkarte konnten nicht geladen werden und lassen sich gerade nicht ändern."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:

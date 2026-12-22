@@ -364,6 +364,15 @@ describe('packing and handing off real boxes', () => {
     expect((await membershipsFor(VISITOR))[0]).toMatchObject({ boxesDelivered: 1, latestBox: { packingDate: '2026-08-26' } })
   })
 
+  test('a plan closed to new members is still packed for the ones it has', async () => {
+    const { planId } = seedFarm({ day_of_week: 3 })
+    const joined = await join({ planId, visitorToken: VISITOR, name: 'A member', fulfilment: 'pickup' })
+    database.connection().query("UPDATE csa_subscriptions SET next_box_at = '2026-08-26' WHERE id = ?").run(joined.subscriptionId!)
+    database.connection().query('UPDATE csa_plans SET is_active = 0 WHERE id = ?').run(planId)
+    expect((await join({ planId, visitorToken: SOMEBODY_ELSE, name: 'Too late', fulfilment: 'pickup' })).ok).toBe(false)
+    expect((await packCsaBoxes(packingAt)).packed).toBe(1)
+  })
+
   test('a paused share skips a packing day and resumes on its next farm-local date', async () => {
     const { planId } = seedFarm({ day_of_week: 3 })
     const joined = await join({ planId, visitorToken: VISITOR, name: 'A member', fulfilment: 'pickup' })

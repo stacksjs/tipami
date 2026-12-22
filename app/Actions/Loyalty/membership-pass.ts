@@ -55,6 +55,9 @@ export function membershipPassBilling(): MembershipPassBilling | null {
 
 type PassRow = Record<string, unknown>
 
+/** Stripe subscription states that can never bill again. */
+const ENDED = new Set<string>(['canceled', 'incomplete_expired'])
+
 /** The pass that applies to this account at this instant, or null. A missing or unreadable period end never counts as current. */
 export async function activePass(userId: number | null | undefined, at: number): Promise<MembershipPassView | null> {
   if (!userId)
@@ -94,6 +97,8 @@ export interface MembershipStripe {
   retrieveCheckout: (id: string) => Promise<Stripe.Checkout.Session>
   retrieveSubscription: (id: string) => Promise<Stripe.Subscription>
   cancelAtPeriodEnd: (id: string) => Promise<Stripe.Subscription>
+  /** End it now. `credit` puts the unused part of a paid period on the customer's Stripe balance. */
+  cancelNow: (id: string, credit: boolean) => Promise<Stripe.Subscription>
 }
 
 async function stripeMembershipProvider(): Promise<MembershipStripe> {
@@ -103,6 +108,7 @@ async function stripeMembershipProvider(): Promise<MembershipStripe> {
     retrieveCheckout: id => stripe.checkout.sessions.retrieve(id),
     retrieveSubscription: id => stripe.subscriptions.retrieve(id),
     cancelAtPeriodEnd: id => stripe.subscriptions.update(id, { cancel_at_period_end: true }),
+    cancelNow: (id, credit) => stripe.subscriptions.cancel(id, credit ? { prorate: true, invoice_now: true } : {}),
   }
 }
 
@@ -153,6 +159,13 @@ export async function activateMembershipPass(
 
   const provider = stripe ?? await stripeMembershipProvider()
   try {
+    // A suspended pass may still have a payment Stripe is retrying. Settle it
+    // first, or its recovery would bill the buyer beside the pass they buy now.
+    await endSuspendedPasses(userId, provider, now)
+    const recovered = await activePass(userId, now)
+    if (recovered)
+      return { ok: true, pass: recovered }
+
     for (let attempt = 0; attempt < 2; attempt++) {
       const row = await reserveCheckout(userId, plan, now)
       const reference = String(row.uuid)
@@ -179,6 +192,18 @@ export async function activateMembershipPass(
     return failure(502, 'checkout_failed')
   }
   return failure(409, 'checkout_failed')
+}
+
+/** Bring suspended passes up to date with Stripe, and end the subscriptions still waiting for a payment. */
+async function endSuspendedPasses(userId: number, provider: MembershipStripe, now: number): Promise<void> {
+  const rows = await db.selectFrom('membership_passes').select('stripe_subscription_id')
+    .where('user_id', '=', userId).where('status', '=', 'suspended').where('stripe_subscription_id', 'is not', null)
+    .execute() as Array<{ stripe_subscription_id: string }>
+  for (const row of rows) {
+    const subscription = await provider.retrieveSubscription(row.stripe_subscription_id)
+    if (await syncMembershipSubscription(subscription, now, provider) === 'inactive' && !ENDED.has(subscription.status))
+      await syncMembershipSubscription(await provider.cancelNow(subscription.id, false), now, provider)
+  }
 }
 
 async function reserveCheckout(userId: number, plan: { currency: string, planCode: string, monthlyCents: number }, now: number): Promise<PassRow> {
@@ -276,7 +301,7 @@ export async function confirmMembershipCheckout(
     if (!isExpectedStripeMode(session) || session.mode !== 'subscription' || session.client_reference_id !== String(row.uuid)
       || session.status !== 'complete' || session.payment_status !== 'paid' || !subscriptionId)
       return failure(402, 'not_confirmed')
-    const synced = await syncMembershipSubscription(await provider.retrieveSubscription(subscriptionId), now)
+    const synced = await syncMembershipSubscription(await provider.retrieveSubscription(subscriptionId), now, provider)
     if (synced !== 'active')
       return synced === 'conflict' ? failure(409, 'subscription_taken') : failure(402, 'not_confirmed')
   }
@@ -293,11 +318,39 @@ export async function confirmMembershipCheckout(
  * Bring a pass in line with its Stripe subscription. Called on the buyer's
  * return and from the signed subscription webhook with a freshly retrieved
  * subscription, so events arriving out of order cannot roll a pass back.
+ *
+ * An account pays for one pass. When two of its subscriptions are live, the
+ * newer pass stays and the older one is ended at Stripe with its unused days
+ * credited. A pass is only marked cancelled once Stripe has ended it, so a
+ * call that fails is repeated by the next event.
  */
 export async function syncMembershipSubscription(
   subscription: Stripe.Subscription,
   now = Date.now(),
+  stripe?: MembershipStripe,
 ): Promise<'active' | 'inactive' | 'ignored' | 'conflict'> {
+  const outcome = await recordMembershipSubscription(subscription, now)
+  if (typeof outcome === 'string')
+    return outcome
+
+  const live = await db.selectFrom('membership_passes').select(['id', 'uuid', 'stripe_subscription_id'])
+    .where('user_id', '=', outcome.userId).where('status', '=', 'active').where('stripe_subscription_id', 'is not', null)
+    .orderBy('id', 'desc').execute() as Array<{ id: number, uuid: string, stripe_subscription_id: string }>
+  const [current, ...replaced] = live
+  for (const pass of replaced) {
+    const provider = stripe ?? await stripeMembershipProvider()
+    await provider.cancelNow(pass.stripe_subscription_id, true)
+    await db.updateTable('membership_passes').set({ status: 'cancelled', updated_at: sqlNow(now) } as never)
+      .where('id', '=', Number(pass.id)).execute()
+  }
+  return current?.stripe_subscription_id === subscription.id ? 'active' : 'inactive'
+}
+
+/** Write what Stripe says about one subscription to its pass. An object means the pass is live. */
+async function recordMembershipSubscription(
+  subscription: Stripe.Subscription,
+  now: number,
+): Promise<'inactive' | 'ignored' | 'conflict' | { userId: number }> {
   const reference = subscription.metadata?.tipamiMembershipPass
   if (!reference || !isExpectedStripeMode(subscription) || !/^sub_[A-Za-z0-9_]+$/.test(subscription.id))
     return 'ignored'
@@ -326,7 +379,7 @@ export async function syncMembershipSubscription(
     const live = (subscription.status === 'active' || subscription.status === 'trialing') && periodEnd != null && periodEnd > now
     const status = live
       ? 'active'
-      : subscription.status === 'canceled' || subscription.status === 'incomplete_expired' ? 'cancelled' : 'suspended'
+      : ENDED.has(subscription.status) ? 'cancelled' : 'suspended'
 
     await db.updateTable('membership_passes').set({
       status,
@@ -337,12 +390,12 @@ export async function syncMembershipSubscription(
     } as never).where('id', '=', Number(row.id)).execute()
 
     if (live) {
-      // One account, one current pass: an older one this replaces stops counting.
+      // A demo pass or an unfinished checkout has nothing at Stripe to end.
       await db.updateTable('membership_passes').set({ status: 'cancelled', updated_at: sqlNow(now) } as never)
         .where('user_id', '=', Number(row.user_id)).where('id', '!=', Number(row.id))
-        .where('status', 'in', ['active', 'pending']).execute()
+        .where('status', 'in', ['active', 'pending']).where('stripe_subscription_id', 'is', null).execute()
     }
-    return live ? 'active' : 'inactive'
+    return live ? { userId: Number(row.user_id) } : 'inactive'
   }, sqliteWriteOptions())
 }
 
@@ -378,7 +431,8 @@ async function grantDemoPass(userId: number, plan: { currency: string, planCode:
 /**
  * Stop the pass. A paid pass is cancelled at Stripe at the end of the period
  * already paid for, and keeps its benefits until then; the subscription
- * webhook ends it. A demo pass ends at once.
+ * webhook ends it. A pass whose payment failed ends at once, so Stripe stops
+ * trying to collect it, and so does a demo pass.
  */
 export async function cancelMembershipPass(
   userId: number,
@@ -394,8 +448,12 @@ export async function cancelMembershipPass(
     if (subscriptionId && String(row.status) !== 'pending') {
       try {
         const provider = stripe ?? await stripeMembershipProvider()
+        if (String(row.status) === 'suspended') {
+          await syncMembershipSubscription(await provider.cancelNow(subscriptionId, false), now, provider)
+          continue
+        }
         const updated = await provider.cancelAtPeriodEnd(subscriptionId)
-        await syncMembershipSubscription(updated, now)
+        await syncMembershipSubscription(updated, now, provider)
         endsAt = passView({ ...row, status: 'active' }, now)?.currentPeriodEnd ?? endsAt
       }
       catch (error) {

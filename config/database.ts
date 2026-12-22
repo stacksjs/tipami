@@ -11,6 +11,16 @@ import { env } from '@stacksjs/env'
 export default {
   default: env.DB_CONNECTION as SupportedDialect || 'sqlite',
 
+  /**
+   * DB_BACKUP_DESTINATION (s3://bucket/prefix) sends each backup off the
+   * server. A copy that leaves it holds customers' addresses and orders, so
+   * it must be encrypted: DB_BACKUP_KEY is required with it.
+   */
+  backups: {
+    destination: env.DB_BACKUP_DESTINATION || undefined,
+    encrypt: Boolean(env.DB_BACKUP_DESTINATION),
+  },
+
   connections: {
     sqlite: {
       // SQLite requires a file path, not a database name

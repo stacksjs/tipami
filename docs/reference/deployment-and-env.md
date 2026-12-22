@@ -61,6 +61,8 @@ On release startup (`preStart`), `main` runs:
 | `STORAGE_ROOT` | Production | Persistent uploads directory outside the release directory (`/var/lib/smakelo/uploads`; local dev defaults to `storage/app`) |
 | `QUEUE_DRIVER` | Production | `database` |
 | `SQLITE_BACKUP_DIR` | Production | Directory for the nightly `VACUUM INTO` snapshot (`/var/lib/smakelo/backups`). Unset, no backup is taken. |
+| `DB_BACKUP_DESTINATION` | Recommended | Bucket for encrypted copies of the database and uploads (`s3://bucket/prefix`). Unset, every backup is on the server's own disk. See [Backups and restore](/reference/backups). |
+| `DB_BACKUP_KEY` | With a destination | Encrypts the copies that leave the server, and is needed to open them. Make one with `./buddy db:backup-key`. |
 | `SUPPORT_EMAIL` | Optional | Customer support mailbox linked from tracking and the policies (defaults to `support@tipami.org`) |
 | `DASHBOARD_DOMAIN` | Optional | Host of the operations dashboard (defaults to `smakelo-ops.stacksjs.com`) |
 | `COURIER_PING_RETENTION_DAYS` | Optional | Days a courier's GPS fixes are kept, 1 to 365 (default 30) |

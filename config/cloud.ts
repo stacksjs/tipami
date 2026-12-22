@@ -144,7 +144,10 @@ export const tsCloud: TsCloudConfig = {
       preStart: [
         'bun install --frozen-lockfile',
         `mkdir -p ${DATA_DIR} ${UPLOADS_DIR} ${BACKUPS_DIR}`,
-        `if [ -f ${DATABASE_FILE} ] && command -v sqlite3 >/dev/null 2>&1; then sqlite3 ${DATABASE_FILE} ".timeout 5000" "VACUUM INTO '${BACKUPS_DIR}/pre-release-$(date +%Y%m%d%H%M%S).sqlite'" && ls -1t ${BACKUPS_DIR}/pre-release-*.sqlite 2>/dev/null | tail -n +8 | xargs -r rm -f; fi`,
+        // Before migrations, and it fails the release rather than migrate a
+        // database nobody has a copy of. Needs no sqlite3 binary. Kept apart
+        // from the nightly copies, which a busy day of releases would push out.
+        `bun node_modules/@stacksjs/buddy/dist/cli.js db:backup --before-migrations --out ${BACKUPS_DIR}/releases`,
         'bun node_modules/@stacksjs/buddy/dist/cli.js migrate --no-generate',
         'bun node_modules/@stacksjs/buddy/dist/cli.js seed:demo --if-empty',
         /*
@@ -204,6 +207,10 @@ export const tsCloud: TsCloudConfig = {
          * (seven kept). Without it the job only optimizes and checkpoints, and
          * the only copies are the pre-release ones above. The scheduler unit
          * reads this service's environment, and preStart creates the directory.
+         *
+         * These are on the same disk as the database. DB_BACKUP_DESTINATION
+         * and DB_BACKUP_KEY send encrypted copies elsewhere; see
+         * docs/reference/backups.md.
          */
         SQLITE_BACKUP_DIR: BACKUPS_DIR,
       },

@@ -12,7 +12,6 @@ const growthStrings = JSON.stringify({
   'merchant_growth.photo_failed': t('merchant_growth.photo_failed'),
   'merchant_growth.photo_published': t('merchant_growth.photo_published'),
   'merchant_growth.printer_saved': t('merchant_growth.printer_saved'),
-  'merchant_growth.loyalty_saved': t('merchant_growth.loyalty_saved'),
   'merchant_growth.waitlist_party': t('merchant_growth.waitlist_party', { position: '{position}', name: '{name}', size: '{size}' }),
   'merchant_growth.waitlist_quoted': t('merchant_growth.waitlist_quoted', { minutes: '{minutes}' }),
   'merchant_growth.waitlist_status_waiting': t('merchant_growth.waitlist_status_waiting'),
@@ -45,17 +44,11 @@ const printerHost = state('')
 const printerPort = state(9100)
 const printerNotice = state('')
 
-const loyaltyStamps = state(8)
-const loyaltyRewardDollars = state(10)
-const loyaltyMinDollars = state(15)
-const loyaltyNotice = state('')
-
 const waitlistEnabled = state(false)
 const waitlistEntries = state<any[]>([])
 const waitlistNotice = state('')
 const waitlistBusy = state(false)
 const savingPrinter = state(false)
-const savingLoyalty = state(false)
 const previewing = state(false)
 
 /** A waitlist status as words, never the stored enum. */
@@ -199,28 +192,6 @@ async function savePrinter() {
   }
   finally {
     savingPrinter.set(false)
-  }
-}
-
-async function saveLoyalty() {
-  const currentSlug = slug()
-  if (!currentSlug || savingLoyalty())
-    return
-  savingLoyalty.set(true)
-  loyaltyNotice.set('')
-  try {
-    const res = await send(`/api/merchant/${encodeURIComponent(currentSlug)}/loyalty`, {
-      targetStamps: Number(loyaltyStamps()) || 0,
-      rewardCents: Math.round((Number(loyaltyRewardDollars()) || 0) * 100),
-      minOrderCents: Math.round((Number(loyaltyMinDollars()) || 0) * 100),
-    })
-    loyaltyNotice.set(res.ok ? say('merchant_growth.loyalty_saved', 'Punch card program saved.') : say('merchant_growth.action_error', 'Could not save changes. Please try again.'))
-  }
-  catch {
-    loyaltyNotice.set(say('merchant_growth.action_error', 'Could not save changes. Please try again.'))
-  }
-  finally {
-    savingLoyalty.set(false)
   }
 }
 
@@ -371,50 +342,25 @@ effect(() => {
       <p :if="photoNotice()" role="status" class="mt-2 text-[13px] web-text-accent">{{ photoNotice() }}</p>
     </section>
 
-    {{-- Loyalty Punch Card & Thermal Printer --}}
-    <div class="grid gap-6 md:grid-cols-2">
-      <section class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
-        <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.loyalty_title') }}</h2>
-        <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('merchant_growth.loyalty_hint') }}</p>
+    {{-- Thermal printer --}}
+    <section class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
+      <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.printer_title') }}</h2>
+      <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('merchant_growth.printer_hint') }}</p>
 
-        <div class="grid gap-2 grid-cols-3 mt-4">
-          <label class="text-[12px]">
-            <span class="web-text-ink-soft">{{ t('merchant_growth.orders_needed') }}</span>
-            <input type="number" min="0" max="30" :value="loyaltyStamps()" @input="loyaltyStamps.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
-          </label>
-          <label class="text-[12px]">
-            <span class="web-text-ink-soft">{{ t('merchant_growth.reward_label') }}</span>
-            <input type="number" min="0" max="100" :value="loyaltyRewardDollars()" @input="loyaltyRewardDollars.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
-          </label>
-          <label class="text-[12px]">
-            <span class="web-text-ink-soft">{{ t('merchant_growth.min_order_label') }}</span>
-            <input type="number" min="0" max="200" :value="loyaltyMinDollars()" @input="loyaltyMinDollars.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
-          </label>
-        </div>
+      <div class="grid gap-2 grid-cols-3 mt-4">
+        <label class="col-span-2 text-[12px]">
+          <span class="web-text-ink-soft">{{ t('merchant_growth.printer_host') }}</span>
+          <input type="text" :value="printerHost()" @input="printerHost.set($event.target.value)" placeholder="192.168.1.50" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
+        </label>
+        <label class="text-[12px]">
+          <span class="web-text-ink-soft">{{ t('merchant_growth.printer_port') }}</span>
+          <input type="number" :value="printerPort()" @input="printerPort.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
+        </label>
+      </div>
 
-        <button type="button" :disabled="savingLoyalty()" @click="saveLoyalty()" class="mt-4 storefront-cta-small storefront-secondary">{{ t('merchant_growth.save_program') }}</button>
-        <p :if="loyaltyNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ loyaltyNotice() }}</p>
-      </section>
-
-      <section class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
-        <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.printer_title') }}</h2>
-        <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('merchant_growth.printer_hint') }}</p>
-
-        <div class="grid gap-2 grid-cols-3 mt-4">
-          <label class="col-span-2 text-[12px]">
-            <span class="web-text-ink-soft">Printer IP / host</span>
-            <input type="text" :value="printerHost()" @input="printerHost.set($event.target.value)" placeholder="192.168.1.50" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
-          </label>
-          <label class="text-[12px]">
-            <span class="web-text-ink-soft">Port</span>
-            <input type="number" :value="printerPort()" @input="printerPort.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
-          </label>
-        </div>
-
-        <button type="button" :disabled="savingPrinter()" @click="savePrinter()" class="mt-4 storefront-cta-small storefront-secondary">{{ t('merchant_growth.save_printer') }}</button>
-        <p :if="printerNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ printerNotice() }}</p>
-      </section>
-    </div>
+      <button type="button" :disabled="savingPrinter()" @click="savePrinter()" class="mt-4 storefront-cta-small storefront-secondary">{{ t('merchant_growth.save_printer') }}</button>
+      <p :if="printerNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ printerNotice() }}</p>
+    </section>
 
     {{-- Live Dine-In Waitlist Host Stand --}}
     <section class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">

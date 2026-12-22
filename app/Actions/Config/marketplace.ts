@@ -66,18 +66,22 @@ function deepMergeConfig(base: MarketplaceConfig, patch: Partial<MarketplaceConf
   }
 }
 
+async function readSavedConfig(): Promise<Partial<MarketplaceConfig>> {
+  const rows = await db.unsafe(
+    'SELECT value_json FROM marketplace_settings WHERE key = ? LIMIT 1',
+    ['marketplace_config'],
+  ).execute() as unknown as Array<{ value_json?: string }>
+  const raw = rows[0]?.value_json
+  return raw ? JSON.parse(raw) as Partial<MarketplaceConfig> : {}
+}
+
 export async function getMarketplaceConfig(): Promise<MarketplaceConfig> {
   const now = Date.now()
   if (cachedOverride && (now - cachedOverride.at) < CACHE_TTL_MS)
     return deepMergeConfig(marketplaceConfigDefaults, cachedOverride.patch)
 
   try {
-    const rows = await db.unsafe(
-      'SELECT value_json FROM marketplace_settings WHERE key = ? LIMIT 1',
-      ['marketplace_config'],
-    ).execute() as unknown as Array<{ value_json?: string }>
-    const raw = rows[0]?.value_json
-    const patch = raw ? (JSON.parse(raw) as Partial<MarketplaceConfig>) : {}
+    const patch = await readSavedConfig()
     cachedOverride = { at: now, patch }
     return deepMergeConfig(marketplaceConfigDefaults, patch)
   }
@@ -190,7 +194,9 @@ function sanitizeConfig(merged: MarketplaceConfig, base: MarketplaceConfig): Mar
 export async function saveMarketplaceConfigOverride(
   patch: Partial<MarketplaceConfig>,
 ): Promise<MarketplaceConfig> {
-  const current = await getMarketplaceConfig()
+  // Read afresh, and let a failed read fail the save: merging into the cached
+  // or default settings would write those over the saved ones.
+  const current = deepMergeConfig(marketplaceConfigDefaults, await readSavedConfig())
   const safePatch = patch && typeof patch === 'object' ? patch : {}
   const merged = sanitizeConfig(deepMergeConfig(current, safePatch), marketplaceConfigDefaults)
   const serialized = JSON.stringify({

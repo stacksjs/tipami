@@ -251,7 +251,7 @@ function onTogglePlan(plan: any) {
           <span
             data-native="Text"
             :class="plan.isActive !== false ? 'px-2.5 py-1 rounded-full bg-success-soft text-[12px] font-semibold text-success' : 'px-2.5 py-1 rounded-full bg-surface-sunken text-[12px] font-semibold text-fg-muted'"
-            :text="plan.isActive !== false ? L('open_for_members', 'Open for members') : L('paused', 'Paused')"
+            :text="plan.isActive !== false ? L('open_for_members', 'Open for members') : L('closed_to_new', 'Closed to new members')"
           ></span>
           <button
             data-native="Button"
@@ -259,7 +259,7 @@ function onTogglePlan(plan: any) {
             :disabled="isSaving()"
             :testID="'native-farm-plan-toggle-' + plan.id"
             class="px-3 py-1.5 font-semibold text-[13px] text-fg bg-surface-sunken rounded-full"
-            :title="plan.isActive !== false ? L('pause_plan', 'Pause plan') : L('activate_plan', 'Activate')"
+            :title="plan.isActive !== false ? L('pause_plan', 'Close to new members') : L('activate_plan', 'Open to new members')"
             @click="onTogglePlan(plan)"
           ></button>
         </div>
@@ -421,13 +421,13 @@ function onTogglePlan(plan: any) {
             <span
               class="px-2.5 py-1 font-semibold text-[11px] rounded-full"
               :class="plan.isActive !== false ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bg-paper-raised web-text-ink-soft web-bordered-panel'"
-            >{{ plan.isActive !== false ? L('open_for_members', 'Open for members') : L('paused', 'Paused') }}</span>
+            >{{ plan.isActive !== false ? L('open_for_members', 'Open for members') : L('closed_to_new', 'Closed to new members') }}</span>
             <button
               type="button"
               :disabled="isSaving()"
               @click="onTogglePlan(plan)"
               class="px-3 py-1.5 font-semibold text-[12px] rounded-full transition-colors web-bg-paper-raised web-bordered-panel"
-            >{{ plan.isActive !== false ? L('pause_plan', 'Pause plan') : L('activate_plan', 'Activate') }}</button>
+            >{{ plan.isActive !== false ? L('pause_plan', 'Close to new members') : L('activate_plan', 'Open to new members') }}</button>
           </div>
         </div>
       </div>

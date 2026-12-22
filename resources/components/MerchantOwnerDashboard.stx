@@ -143,24 +143,25 @@ const rewardAmount = state('0')
 const minOrderAmount = state('0')
 const loyaltySaving = state(false)
 
-
-
-
-
-
+/** The place whose saved story and stamp card the forms hold. Nothing is saved over a place that was not read. */
+const loadedSlug = state('')
+const loadFailed = state(false)
 
 async function loadAll(slugValue: string) {
   if (!slugValue)
     return
+  loadFailed.set(false)
   try {
     const enc = encodeURIComponent(slugValue)
     const [bRes, cfgRes] = await Promise.all([
       apiGet(`/api/businesses/${enc}`, 'no-store'),
       apiGet('/api/config/marketplace', 'no-store'),
     ])
-    if (bRes.ok) {
-      const body = await bRes.json().catch(() => ({}))
-      const data = body?.data ?? body
+    if (slugValue !== String(activeSlug() || ''))
+      return
+    const data = bRes.ok ? (await bRes.json().catch(() => null))?.data : null
+    loadFailed.set(!data)
+    if (data) {
       const st = data?.story
       ownerName.set(String(st?.ownerName ?? ''))
       storyHeadline.set(String(st?.headline ?? ''))
@@ -168,12 +169,11 @@ async function loadAll(slugValue: string) {
       teamPhotoUrl.set(String(st?.teamPhotoUrl ?? ''))
       ownerFavoriteDish.set(String(st?.favoriteDish ?? ''))
       const lp = data?.loyaltyProgram
-      if (lp) {
-        targetStamps.set(String(lp.targetStamps ?? 5))
-        rewardPercent.set(String(lp.rewardPercent ?? 0))
-        rewardAmount.set(lp.rewardCents ? (Number(lp.rewardCents) / 100).toFixed(2) : '0')
-        minOrderAmount.set(lp.minOrderCents ? (Number(lp.minOrderCents) / 100).toFixed(2) : '0')
-      }
+      targetStamps.set(String(lp?.targetStamps ?? 5))
+      rewardPercent.set(String(lp ? lp.rewardPercent ?? 0 : 50))
+      rewardAmount.set(lp?.rewardCents ? (Number(lp.rewardCents) / 100).toFixed(2) : '0')
+      minOrderAmount.set(lp?.minOrderCents ? (Number(lp.minOrderCents) / 100).toFixed(2) : '0')
+      loadedSlug.set(slugValue)
     }
     if (cfgRes.ok) {
       const body = await cfgRes.json().catch(() => ({}))
@@ -182,11 +182,15 @@ async function loadAll(slugValue: string) {
         loyaltyPresets.set(presets)
     }
   }
-  catch {}
+  catch {
+    if (slugValue === String(activeSlug() || '') && loadedSlug() !== slugValue)
+      loadFailed.set(true)
+  }
 }
 
 effect(() => {
   const s = String(activeSlug() || '')
+  loadedSlug.set('')
   if (s)
     void loadAll(s)
 })
@@ -221,7 +225,7 @@ async function handleTeamPhotoUpload(event: Event) {
 
 async function saveStory() {
   const s = String(activeSlug() || '')
-  if (!s || storySaving())
+  if (!s || s !== loadedSlug() || storySaving())
     return
   storySaving.set(true)
   try {
@@ -244,9 +248,6 @@ async function saveStory() {
   }
 }
 
-
-
-
 function applyPreset(preset: LoyaltyPreset) {
   targetStamps.set(String(preset.targetStamps))
   rewardPercent.set(String(preset.rewardPercent))
@@ -257,7 +258,7 @@ function applyPreset(preset: LoyaltyPreset) {
 
 async function saveLoyalty() {
   const s = String(activeSlug() || '')
-  if (!s || loyaltySaving())
+  if (!s || s !== loadedSlug() || loyaltySaving())
     return
   loyaltySaving.set(true)
   try {
@@ -279,8 +280,6 @@ async function saveLoyalty() {
   }
 }
 
-
-
 </script>
 
 <template>
@@ -298,6 +297,11 @@ async function saveLoyalty() {
         <button type="button" role="tab" :aria-selected="tab() === 'features' ? 'true' : 'false'" @click="tab.set('features')">{{ ui.tabFeatures }}</button>
       </div>
     </div>
+
+    <p :if="loadFailed() && !loadedSlug()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center mt-4 text-[13px]">
+      <span>{{ t('owner_dash.load_failed') }}</span>
+      <button type="button" class="storefront-cta-small storefront-secondary" @click="loadAll(String(activeSlug()))">{{ t('common.retry') }}</button>
+    </p>
 
     {{-- Tab 1: Revenue, Top Dishes & Peak Hours (7d / 30d / 90d) --}}
     <div :hidden="tab() !== 'analytics'">
@@ -337,7 +341,7 @@ async function saveLoyalty() {
         </div>
       </div>
       <div class="sm:col-span-2">
-        <button type="submit" :disabled="storySaving()" class="storefront-cta-small">{{ ui.storySave }}</button>
+        <button type="submit" :disabled="storySaving() || !loadedSlug()" class="storefront-cta-small">{{ ui.storySave }}</button>
       </div>
     </form>
 
@@ -356,7 +360,7 @@ async function saveLoyalty() {
             :key="preset.id"
             type="button"
             class="pill"
-            :disabled="loyaltySaving()"
+            :disabled="loyaltySaving() || !loadedSlug()"
             @click="applyPreset(preset)"
           >
             <i class="h-3.5 w-3.5 i-hugeicons-star-award-01" aria-hidden="true"></i>
@@ -382,7 +386,7 @@ async function saveLoyalty() {
           <input type="text" :value="minOrderAmount()" @input="minOrderAmount.set($event.target.value)" class="account-input">
         </label>
       </div>
-      <button type="submit" :disabled="loyaltySaving()" class="storefront-cta-small">{{ ui.saveStampCard }}</button>
+      <button type="submit" :disabled="loyaltySaving() || !loadedSlug()" class="storefront-cta-small">{{ ui.saveStampCard }}</button>
     </form>
 
     {{-- Tab 5: Restaurant-to-Restaurant Referral Program --}}

@@ -36,6 +36,8 @@ const storyHeadline = state('')
 const storyBody = state('')
 const storyFavoriteDish = state('')
 const storyTeamPhotoUrl = state('')
+/** The place whose saved story and stamp card the studio forms hold. */
+const studioSlug = state('')
 
 // Rescue bag publish & pickup verification state
 const bagTitle = state('')
@@ -49,6 +51,8 @@ const pickupCodeInput = state('')
 // Loyalty stamp card config state
 const targetStamps = state('5')
 const rewardPercent = state('50')
+/** The parts of the stamp card this screen does not edit, sent back as they were. */
+let savedReward = { rewardCents: 0, minOrderCents: 0 }
 
 // Restaurant-to-restaurant referral invite state
 const referredRestaurantName = state('')
@@ -149,6 +153,7 @@ const farmPanelLabels = derived(() => ({
   save_share_plan: copy.t('studio.save_share_plan'),
   open_for_members: copy.t('studio.open_for_members'),
   pause_plan: copy.t('studio.pause_plan'),
+  closed_to_new: copy.t('studio.closed_to_new'),
   activate_plan: copy.t('studio.activate_plan'),
   members_roster: copy.t('studio.members_roster'),
   share_members: copy.t('studio.share_members'),
@@ -281,16 +286,20 @@ async function load(refresh = false) {
     surplusReservations.set(resvRes?.ok && Array.isArray(resvRes.body?.data) ? resvRes.body.data : [])
     merchantReferrals.set(refRes?.ok ? (refRes.body?.data as MerchantReferralSummary) : null)
     const bizDetail = bizDetailRes?.ok ? (bizDetailRes.body?.data ?? bizDetailRes.body) : null
-    if (bizDetail?.story) {
-      storyOwnerName.set(String(bizDetail.story.ownerName ?? ''))
-      storyHeadline.set(String(bizDetail.story.headline ?? ''))
-      storyBody.set(String(bizDetail.story.body ?? ''))
-      storyFavoriteDish.set(String(bizDetail.story.favoriteDish ?? ''))
-      storyTeamPhotoUrl.set(String(bizDetail.story.teamPhotoUrl ?? ''))
-    }
-    if (bizDetail?.loyaltyProgram) {
-      targetStamps.set(String(bizDetail.loyaltyProgram.targetStamps ?? 5))
-      rewardPercent.set(String(bizDetail.loyaltyProgram.rewardPercent ?? 50))
+    // Once per place: a refresh must not take away what is being typed.
+    if (bizDetail && studioSlug() !== targetSlug) {
+      storyOwnerName.set(String(bizDetail.story?.ownerName ?? ''))
+      storyHeadline.set(String(bizDetail.story?.headline ?? ''))
+      storyBody.set(String(bizDetail.story?.body ?? ''))
+      storyFavoriteDish.set(String(bizDetail.story?.favoriteDish ?? ''))
+      storyTeamPhotoUrl.set(String(bizDetail.story?.teamPhotoUrl ?? ''))
+      targetStamps.set(String(bizDetail.loyaltyProgram?.targetStamps ?? 5))
+      rewardPercent.set(String(bizDetail.loyaltyProgram?.rewardPercent ?? 50))
+      savedReward = {
+        rewardCents: Number(bizDetail.loyaltyProgram?.rewardCents ?? 0),
+        minOrderCents: Number(bizDetail.loyaltyProgram?.minOrderCents ?? 0),
+      }
+      studioSlug.set(targetSlug)
     }
     craft.navigation.setOptions({ title: loadedManage.business.name })
   }
@@ -344,7 +353,7 @@ async function switchAnalyticsRange(days: 7 | 30 | 90) {
 async function saveStory() {
   const session = operatorSession
   const slug = activeSlug()
-  if (!session || !slug || working())
+  if (!session || !slug || slug !== studioSlug() || working())
     return
   working.set(true)
   error.set('')
@@ -440,7 +449,7 @@ async function redeemRescuePickup(codeOverride?: string) {
 async function saveLoyaltyProgram() {
   const session = operatorSession
   const slug = activeSlug()
-  if (!session || !slug || working())
+  if (!session || !slug || slug !== studioSlug() || working())
     return
   working.set(true)
   error.set('')
@@ -449,8 +458,7 @@ async function saveLoyaltyProgram() {
     const res = await session.send(`/api/merchant/${encodeURIComponent(slug)}/loyalty`, 'POST', {
       targetStamps: Math.max(1, Number(targetStamps() || 5)),
       rewardPercent: Math.min(90, Math.max(0, Number(rewardPercent() || 50))),
-      rewardCents: 0,
-      minOrderCents: 0,
+      ...savedReward,
     })
     if (!res.ok) {
       error.set(String(res.body?.message || 'Could not save stamp card.'))
@@ -1043,7 +1051,7 @@ onMount(() => {
             <TextInput :class="ui.textarea" multiline="true" :placeholder="copy.t('desktop_app.story_body_placeholder')" :value="storyBody" @input="storyBody.set($event)" />
             <TextInput :class="ui.input" :placeholder="copy.t('desktop_app.story_dish_placeholder')" :value="storyFavoriteDish" @input="storyFavoriteDish.set($event)" />
             <TextInput :class="ui.input" :placeholder="copy.t('desktop_app.story_photo_placeholder')" :value="storyTeamPhotoUrl" @input="storyTeamPhotoUrl.set($event)" />
-            <Button :class="ui.action" :disabled="working()" :title="copy.t('tipami_features.story_save_btn')" @click="saveStory()" />
+            <Button :class="ui.action" :disabled="working() || studioSlug() !== activeSlug()" :title="copy.t('tipami_features.story_save_btn')" @click="saveStory()" />
           </View>
         </View>
 
