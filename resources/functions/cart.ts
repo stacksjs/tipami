@@ -126,7 +126,7 @@ export function cartHandlers(page: Cart.CartSignals) {
   const { addConfigured, allergenLine, applyPreset, chosenIn, closeItem, configCrossSell, configPrice, firstMissingGroup, groupProgress, groupRule, isPresetActive, openItem, optionPrice, quickAddCrossSell, quickRemoveCrossSell, setConfigQuantity, toggleChoice } = dish
   const { chooseTime, orderDays, orderFacts, orderSlots, pickScheduleDay, reloadCheckoutTimes, scheduleDays, scheduleSummary, scheduleWindows, setOrderDay, setOrderTime, timeCards, timeLabel } = timing
   const { addonItems, addonsTaken, addressPoint, applyPromo, backStep, cancelReview, chooseAddress, choosePinKind, closeSheet, confirmReview, continueCheckout, customTip, draftPinPoint, goToStep, openPins, openSheet, paymentChoices, paymentLabel, pinHelp, pinPoint, promoOffer, promoSummaryTitle, removePromo, saveAddress, savePins, saveSheet, setDraft, setPayment, setSummaryOpen, setTip, setTipPercent, startCheckout, startReview, storeTipLabel, tipHeadingLabel, tipPresets, toggleAutonomousDelivery, toggleStoreTip } = checkout
-  const { addDoorPhotos, baseDeliveryCents, dispose, doorPhotosLabel, loyaltyRewardActionLabel, loyaltyRewardLabel, placedBody, refreshQuote, removeDoorPhoto, startGroupSplit, toggleLoyaltyReward, toggleWalletCredit, walletCreditActionLabel, walletCreditBalanceLabel } = placement
+  const { addDoorPhotos, baseDeliveryCents, dispose, doorPhotosLabel, loyaltyRewardActionLabel, loyaltyRewardLabel, originalBaseDeliveryCents, originalPriorityFeeCents, placedBody, refreshQuote, removeDoorPhoto, startGroupSplit, toggleLoyaltyReward, toggleWalletCredit, walletCreditActionLabel, walletCreditBalanceLabel } = placement
   const { addNamed, addOneNamed, cartDiscountedSubtotalCents, cartItemDealsSavingsCents, cartTotalSavingsCents, exclusiveDeals, lineOfferEval, offersForYou, removeNamed, removeOneNamed, savingHeadline, savingLabel, savingSubtext } = offers
 
   return {
@@ -245,6 +245,8 @@ export function cartHandlers(page: Cart.CartSignals) {
     itemsLabel,
     dropoffLabel,
     baseDeliveryCents,
+    originalBaseDeliveryCents,
+    originalPriorityFeeCents,
     addDoorPhotos,
     removeDoorPhoto,
     doorPhotosLabel,

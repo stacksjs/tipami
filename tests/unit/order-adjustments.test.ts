@@ -1191,5 +1191,93 @@ describe('an order priced with a Co-op Pass', () => {
     const after = await whole(placed.orderId)
     expect(after.service_fee_cents).toBe(before.service_fee_cents)
     expect(after.total_amount).toBe(before.total_amount + 250)
+    expect(after.membership_waived_cents).toBe(before.membership_waived_cents)
+  })
+
+  test('keeps an excluded priority fee on a distance delivery and updates recorded pass savings after adding food when the pass lapses', async () => {
+    const fixture = shop()
+    const [userId] = database.seed('users', [{ uuid: crypto.randomUUID(), name: 'Priority Excluded', email: 'pass-no-priority@tipami.test', password: 'unused' }])
+    database.connection().query('UPDATE customers SET user_id = ? WHERE id = ?').run(userId!, fixture.customerId)
+    const [passId] = database.seed('membership_passes', [{
+      uuid: crypto.randomUUID(),
+      user_id: userId,
+      status: 'active',
+      stripe_subscription_id: 'sub_pass_no_prio',
+      waive_service_fee: 1,
+      waive_priority_fee: 0,
+      current_period_end: new Date(Date.now() + 86_400_000).toISOString(),
+    }])
+
+    const placed = await place(fixture, { userId, deliveryAddressId: fixture.farId, deliverySpeed: 'priority' })
+    expect(placed.pricing.distanceFeeCents).toBeGreaterThan(0)
+    expect(placed.pricing.priorityFeeCents).toBeGreaterThan(0)
+    expect(placed.pricing.priorityFeeSavedCents).toBe(0)
+    expect(placed.pricing.deliveryFeeCents).toBe(placed.pricing.distanceFeeCents + placed.pricing.priorityFeeCents)
+
+    const before = await whole(placed.orderId)
+    expect(before.delivery_speed).toBe('priority')
+    expect(before.priority_fee_cents).toBe(placed.pricing.priorityFeeCents)
+    expect(before.delivery_fee).toBe(placed.pricing.distanceFeeCents + placed.pricing.priorityFeeCents)
+    expect(before.membership_waived_cents).toBe(placed.pricing.deliveryFeeSavedCents + placed.pricing.serviceFeeSavedCents)
+
+    // Pass lapses before the buyer adds another dish.
+    database.connection().query(`UPDATE membership_passes SET status = 'cancelled' WHERE id = ?`).run(passId!)
+    const result = await requestAdjustment(
+      placed.trackingToken,
+      { ...buyer, userId },
+      { kind: 'items', lines: [{ productId: fixture.sideId, quantity: 1 }] },
+      provider().load,
+    ) as any
+    expect(result).toMatchObject({ ok: true, adjustment: { kind: 'items', status: 'applied' } })
+    const after = await whole(placed.orderId)
+    expect(after.priority_fee_cents).toBe(placed.pricing.priorityFeeCents)
+    expect(after.delivery_fee).toBe(placed.pricing.distanceFeeCents + placed.pricing.priorityFeeCents)
+    expect(after.membership_waived_cents).toBe(result.quote.pricing.membershipSavingsCents)
+    expect(after.membership_waived_cents).toBeGreaterThan(before.membership_waived_cents)
+  })
+
+  test('preserves priority speed when waived by Co-op Pass and updates recorded savings cleanly on order edits', async () => {
+    const fixture = shop()
+    const [userId] = database.seed('users', [{ uuid: crypto.randomUUID(), name: 'Priority Covered', email: 'pass-with-priority@tipami.test', password: 'unused' }])
+    database.connection().query('UPDATE customers SET user_id = ? WHERE id = ?').run(userId!, fixture.customerId)
+    database.seed('membership_passes', [{
+      uuid: crypto.randomUUID(),
+      user_id: userId,
+      status: 'active',
+      stripe_subscription_id: 'sub_pass_with_prio',
+      waive_service_fee: 1,
+      waive_priority_fee: 1,
+      current_period_end: new Date(Date.now() + 86_400_000).toISOString(),
+    }])
+
+    const placed = await place(fixture, { userId, deliveryAddressId: fixture.farId, deliverySpeed: 'priority' })
+    expect(placed.pricing.distanceFeeCents).toBeGreaterThan(0)
+    expect(placed.pricing.priorityFeeCents).toBe(0)
+    expect(placed.pricing.priorityFeeSavedCents).toBeGreaterThan(0)
+    expect(placed.pricing.deliveryFeeCents).toBe(placed.pricing.distanceFeeCents)
+    expect(placed.pricing.membershipSavingsCents).toBe(
+      placed.pricing.deliveryFeeSavedCents + placed.pricing.serviceFeeSavedCents + placed.pricing.priorityFeeSavedCents,
+    )
+
+    const before = await whole(placed.orderId)
+    expect(before.delivery_speed).toBe('priority')
+    expect(before.priority_fee_cents).toBe(0)
+    expect(before.delivery_fee).toBe(placed.pricing.distanceFeeCents)
+    expect(before.membership_waived_cents).toBe(placed.pricing.membershipSavingsCents)
+
+    const result = await requestAdjustment(
+      placed.trackingToken,
+      { ...buyer, userId },
+      { kind: 'items', lines: [{ productId: fixture.sideId, quantity: 1 }] },
+      provider().load,
+    ) as any
+    expect(result).toMatchObject({ ok: true, adjustment: { kind: 'items', status: 'applied' } })
+    const breakdownSum = (result.quote.breakdown as Array<{ cents: number }>).reduce((s, r) => s + r.cents, 0)
+    expect(breakdownSum).toBe(result.quote.amountCents)
+    const after = await whole(placed.orderId)
+    expect(after.delivery_speed).toBe('priority')
+    expect(after.priority_fee_cents).toBe(0)
+    expect(after.delivery_fee).toBe(placed.pricing.distanceFeeCents)
+    expect(after.membership_waived_cents).toBe(result.quote.pricing.membershipSavingsCents)
   })
 })

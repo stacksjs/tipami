@@ -398,7 +398,7 @@ async function writeOrderOnce(input: PlaceOrderInput, cardCheckout: boolean, now
         ? [input.autonomousDelivery ? '[Autonomous delivery]' : '', input.deliveryInstructions ?? ''].filter(Boolean).join(' ').slice(0, 500)
         : '',
       contact_phone: delivered ? input.contactPhone ?? '' : '',
-      delivery_speed: pricing.priorityFeeCents > 0 ? 'priority' : 'standard',
+      delivery_speed: delivered && input.deliverySpeed === 'priority' ? 'priority' : 'standard',
       priority_fee_cents: pricing.priorityFeeCents,
       gift_message: input.giftMessage ?? '',
       gift_recipient: delivered ? input.giftRecipient ?? '' : '',
@@ -415,7 +415,7 @@ async function writeOrderOnce(input: PlaceOrderInput, cardCheckout: boolean, now
       table_id: tableId,
       tab_id: tableId === null ? null : input.tabId,
       group_order_id: groupId,
-      estimated_delivery_time: String(readyInMinutes(business, pricing)),
+      estimated_delivery_time: String(readyInMinutes(business, pricing, input.fulfilment, input.deliverySpeed)),
     } as never).executeTakeFirst()
 
     const order = await db.selectFrom('orders').where('uuid', '=', uuid).select(['id']).executeTakeFirst() as { id: number }
@@ -1073,6 +1073,13 @@ async function writeLedger(
 }
 
 /** Prep time plus a rough ride, so the first estimate is not a lie by omission. */
-function readyInMinutes(business: Record<string, unknown>, pricing: ReturnType<typeof priceOrder>): number {
-  return firstEstimateMinutes(kitchenPrepMinutes(business), pricing.deliveryFeeCents > 0 ? 'delivery' : 'pickup', pricing.priorityFeeCents > 0 ? 'priority' : 'standard')
+function readyInMinutes(
+  business: Record<string, unknown>,
+  pricing: ReturnType<typeof priceOrder>,
+  fulfilment?: PlaceOrderInput['fulfilment'],
+  deliverySpeed?: PlaceOrderInput['deliverySpeed'],
+): number {
+  const isDelivery = fulfilment === 'delivery' || pricing.deliveryFeeCents > 0 || pricing.deliveryFeeSavedCents > 0 || pricing.priorityFeeSavedCents > 0
+  const isPriority = isDelivery && (deliverySpeed === 'priority' || pricing.priorityFeeCents > 0 || pricing.priorityFeeSavedCents > 0)
+  return firstEstimateMinutes(kitchenPrepMinutes(business), isDelivery ? 'delivery' : 'pickup', isPriority ? 'priority' : 'standard')
 }

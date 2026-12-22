@@ -87,6 +87,24 @@ const tipError = state('')
 const giftOpen = state(false)
 const summaryOpen = state(false)
 const walletCoversOrder = derived(() => Boolean(pricing()?.walletCreditAppliedCents) && pricing()?.cashDueCents === 0)
+const baseDeliveryCents = derived(() => {
+  const q = pricing()
+  return q ? (q.baseDeliveryFeeCents ?? Math.max(0, q.deliveryFeeCents - (q.distanceFeeCents ?? 0) - (q.priorityFeeCents ?? 0))) : 0
+})
+const originalBaseDeliveryCents = derived(() => {
+  const q = pricing()
+  return q
+    ? (q.originalBaseDeliveryFeeCents ?? Math.max(0, (q.originalDeliveryFeeCents ?? q.deliveryFeeCents) - (q.distanceFeeCents ?? 0) - (q.originalPriorityFeeCents ?? q.priorityFeeCents ?? 0)))
+    : 0
+})
+const originalPriorityFeeCents = derived(() => {
+  const q = pricing()
+  return q ? (q.originalPriorityFeeCents ?? ((q.priorityFeeCents ?? 0) + (q.priorityFeeSavedCents ?? 0))) : 0
+})
+const totalSavingsCents = derived(() => {
+  const q = pricing()
+  return q ? (q.totalSavingsCents ?? q.discountCents ?? 0) : 0
+})
 const promoError = state('')
 const instructions = state('')
 const contactPhone = state('')
@@ -1389,22 +1407,22 @@ onMount(() => {
           </View>
           <Text :text="extras().storeTip ? '✓' : ''" class="font-semibold text-[18px] text-accent" />
         </Pressable>
-        <View :show="(pricing()?.totalSavingsCents ?? pricing()?.discountCents ?? 0) > 0" class="flex-row gap-2 items-center px-4 py-3 bg-success rounded-panel" testID="native-checkout-saving">
+        <View :show="totalSavingsCents() > 0" class="flex-row gap-2 items-center px-4 py-3 bg-success rounded-panel" testID="native-checkout-saving">
           <Icon symbol="tag.fill" class="h-4 w-4 text-inverse-ink" />
-          <Text class="flex-1 font-semibold text-[15px] text-inverse-ink" :text="pricing()?.membershipSavingsCents ? copy.t('order_flow.saving_inline', { amount: format(pricing()?.totalSavingsCents ?? pricing()?.discountCents ?? 0) }) : copy.t('checkout.saving', { amount: format(pricing()?.discountCents ?? 0) })" />
+          <Text class="flex-1 font-semibold text-[15px] text-inverse-ink" :text="pricing()?.membershipSavingsCents ? copy.t('order_flow.saving_inline', { amount: format(totalSavingsCents()) }) : copy.t('checkout.saving', { amount: format(totalSavingsCents()) })" />
         </View>
         <Text :text="copy.t('native.tracking.items') + ' · ' + format(pricing()?.subtotalCents ?? 0)" :class="ui.body" />
         <Text :show="pricing()?.discountCents" :text="copy.t(pricing()?.loyaltyRewardAppliedCents ? 'tipami_features.checkout_discount_total' : 'checkout.promo_line') + ' · ' + format(-(pricing()?.discountCents ?? 0))" class="text-[15px] text-success" testID="native-checkout-discount" />
-        <Text :show="pricing()?.deliveryFeeCents || pricing()?.deliveryFeeSavedCents" :text="copy.t('order.delivery_fee') + ' · ' + format(pricing()?.deliveryFeeCents ?? 0) + (pricing()?.deliveryFeeSavedCents ? ' (' + copy.t('checkout.was') + ' ' + format(pricing()?.originalDeliveryFeeCents ?? 0) + ')' : '')" :class="ui.body" />
-        <Text :show="pricing()?.distanceFeeCents" :text="copy.t('checkout.distance_fee') + ' · ' + format(pricing()?.distanceFeeCents ?? 0)" :class="ui.body" />
-        <Text :show="pricing()?.priorityFeeCents" :text="copy.t('checkout.priority') + ' · ' + format(pricing()?.priorityFeeCents ?? 0)" :class="ui.body" />
+        <Text :show="baseDeliveryCents() || pricing()?.deliveryFeeSavedCents" :text="copy.t('order.delivery_fee') + ' · ' + format(baseDeliveryCents()) + (pricing()?.deliveryFeeSavedCents ? ' (' + copy.t('checkout.was') + ' ' + format(originalBaseDeliveryCents()) + ')' : '')" :class="ui.body" testID="native-checkout-delivery" />
+        <Text :show="pricing()?.distanceFeeCents" :text="copy.t('checkout.distance_fee') + ' · ' + format(pricing()?.distanceFeeCents ?? 0)" :class="ui.body" testID="native-checkout-distance" />
+        <Text :show="pricing()?.priorityFeeCents || pricing()?.priorityFeeSavedCents" :text="copy.t('checkout.priority') + ' · ' + format(pricing()?.priorityFeeCents ?? 0) + (pricing()?.priorityFeeSavedCents ? ' (' + copy.t('checkout.was') + ' ' + format(originalPriorityFeeCents()) + ')' : '')" :class="ui.body" testID="native-checkout-priority" />
         <Text :show="pricing()?.serviceFeeCents || pricing()?.serviceFeeSavedCents" :text="copy.t('order.service_fee') + ' · ' + format(pricing()?.serviceFeeCents ?? 0) + (pricing()?.serviceFeeSavedCents ? ' (' + copy.t('checkout.was') + ' ' + format(pricing()?.originalServiceFeeCents ?? 0) + ')' : '')" :class="ui.body" />
         <Text :show="pricing()?.taxCents" :text="copy.t(pricing()?.taxMode === 'inclusive' ? 'native.checkout.included_tax' : 'order.tax') + ' · ' + format(pricing()?.taxCents ?? 0)" :class="ui.body" />
         <Text :show="pricing()?.tipCents" :text="copy.t('order.tip') + ' · ' + format(pricing()?.tipCents ?? 0)" :class="ui.body" />
         <Text :show="pricing()?.storeTipCents" :text="copy.t('checkout.store_tip_line') + ' · ' + format(pricing()?.storeTipCents ?? 0)" :class="ui.body" />
         <View class="flex-row gap-2 items-baseline" testID="native-checkout-total">
           <Text :text="copy.t('order.total') + ' · ' + format(pricing()?.totalCents ?? 0)" :class="ui.titleStrong" />
-          <Text :show="(pricing()?.totalSavingsCents ?? pricing()?.discountCents ?? 0) > 0" :accessibilityLabel="copy.t('checkout.was') + ' ' + format(pricing()?.undiscountedTotalCents ?? 0)" :text="format(pricing()?.undiscountedTotalCents ?? 0)" class="line-through text-[15px] text-fg-muted" testID="native-checkout-was" />
+          <Text :show="totalSavingsCents() > 0" :accessibilityLabel="copy.t('checkout.was') + ' ' + format(pricing()?.undiscountedTotalCents ?? 0)" :text="format(pricing()?.undiscountedTotalCents ?? 0)" class="line-through text-[15px] text-fg-muted" testID="native-checkout-was" />
         </View>
         <View :show="pricing()?.loyaltyRewardAvailableCents" class="gap-2">
           <Text :text="copy.t('tipami_features.checkout_loyalty_ready')" :class="ui.body" class="font-semibold" />

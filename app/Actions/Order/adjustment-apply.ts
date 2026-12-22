@@ -40,6 +40,7 @@ export async function apply(subject: Subject, priced: Priced, change: Change, uu
     delivery_fee: next.deliveryFeeCents,
     priority_fee_cents: next.priorityFeeCents,
     service_fee_cents: next.serviceFeeCents,
+    membership_waived_cents: next.membershipSavingsCents,
     tip_amount: next.tipCents,
     total_amount: next.totalCents,
     ...(change.kind === 'priority'

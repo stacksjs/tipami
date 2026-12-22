@@ -499,7 +499,7 @@ defineClientPayload({ galleryPhotos })
         lineOfferEval, offersForYou, exclusiveDeals, addNamed, addOneNamed, removeNamed, removeOneNamed, toggleAutonomousDelivery, promoSummaryTitle, tipHeadingLabel,
         toggleStoreTip, storeTipLabel,
         walletCreditBalanceLabel, walletCreditActionLabel, toggleWalletCredit, toggleLoyaltyReward, loyaltyRewardLabel, loyaltyRewardActionLabel, itemsLabel,
-        addressPoint, pinPoint, draftPinPoint, openPins, choosePinKind, savePins, pinHelp, paymentChoices, paymentLabel, setPayment, dropoffLabel, baseDeliveryCents,
+        addressPoint, pinPoint, draftPinPoint, openPins, choosePinKind, savePins, pinHelp, paymentChoices, paymentLabel, setPayment, dropoffLabel, baseDeliveryCents, originalBaseDeliveryCents, originalPriorityFeeCents,
         useBasketStore, basketFrom, keepBasket, forgetBasket, refreshQuote,
         addDoorPhotos, removeDoorPhoto, doorPhotosLabel,
         applyPreset, isPresetActive, groupProgress, firstMissingGroup, configCrossSell, quickAddCrossSell, quickRemoveCrossSell,

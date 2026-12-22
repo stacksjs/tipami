@@ -507,7 +507,21 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
   /** The delivery fee without the parts shown on their own lines. */
   function baseDeliveryCents(): number {
     const quote = page.quote()
-    return quote ? quote.deliveryFeeCents - (quote.distanceFeeCents ?? 0) - (quote.priorityFeeCents ?? 0) : 0
+    return quote ? (quote.baseDeliveryFeeCents ?? Math.max(0, quote.deliveryFeeCents - (quote.distanceFeeCents ?? 0) - (quote.priorityFeeCents ?? 0))) : 0
+  }
+
+  /** The undiscounted base delivery fee shown crossed out beside a pass waiver. */
+  function originalBaseDeliveryCents(): number {
+    const quote = page.quote()
+    return quote
+      ? (quote.originalBaseDeliveryFeeCents ?? Math.max(0, (quote.originalDeliveryFeeCents ?? quote.deliveryFeeCents) - (quote.distanceFeeCents ?? 0) - (quote.originalPriorityFeeCents ?? quote.priorityFeeCents ?? 0)))
+      : 0
+  }
+
+  /** The undiscounted priority fee shown crossed out beside a pass waiver. */
+  function originalPriorityFeeCents(): number {
+    const quote = page.quote()
+    return quote ? (quote.originalPriorityFeeCents ?? ((quote.priorityFeeCents ?? 0) + (quote.priorityFeeSavedCents ?? 0))) : 0
   }
 
   return {
@@ -538,6 +552,8 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
     startGroupSplit,
     placedBody,
     baseDeliveryCents,
+    originalBaseDeliveryCents,
+    originalPriorityFeeCents,
   }
 }
 
