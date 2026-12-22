@@ -81,12 +81,12 @@
   "dependencies": {
     "@expo-google-fonts/geist": "0.4.2",
     "@noble/hashes": "^2.5.1",
-    "@stacksjs/components": "^0.2.1059",
-    "@stacksjs/composables": "^0.75.886",
-    "@stacksjs/mobile": "0.75.886",
-    "@stacksjs/stx": "^0.2.1059",
-    "bun-plugin-stx": "^0.2.1059",
-    "stacks": "^0.75.886",
+    "@stacksjs/components": "^0.2.1062",
+    "@stacksjs/composables": "^0.75.888",
+    "@stacksjs/mobile": "0.75.888",
+    "@stacksjs/stx": "^0.2.1062",
+    "bun-plugin-stx": "^0.2.1062",
+    "stacks": "^0.75.888",
     "ts-images": "^0.2.41",
     "ts-maps": "^0.5.23",
     "ts-qr-codes": "^0.1.10"
