@@ -1,5 +1,6 @@
 <script client lang="ts">
 import type { NativeCraft } from '@stacksjs/stx/native'
+import { addDays } from '../../app/Shared/reservation-days'
 import { createNativeApi, nativeMoney, onNativeSessionChange } from '../functions/native-api'
 import { useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
@@ -95,6 +96,13 @@ async function load() {
   }
 }
 
+/** Two weeks on, counted from the member's own day rather than the UTC one. */
+function twoWeeksFromToday(): string {
+  const now = new Date()
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-')
+  return addDays(today, 14)
+}
+
 async function togglePause(share: NativeShare) {
   const buyer = shareBuyer
   if (!buyer || working() !== null)
@@ -104,7 +112,7 @@ async function togglePause(share: NativeShare) {
   try {
     const action = share.status === 'paused' ? 'resume' : 'pause'
     const body = action === 'pause'
-      ? { until: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10) }
+      ? { until: twoWeeksFromToday() }
       : {}
     const res = await buyer.send(`/api/csa/${share.id}/${action}`, 'POST', body)
     if (!res.ok) {

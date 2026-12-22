@@ -6,6 +6,7 @@ import { resolveMacosDesktop, validateMacosDesktop } from '@stacksjs/desktop-bui
 import { compileScreenSource } from '@stacksjs/stx/native'
 import desktop from '../../config/desktop'
 import mobile from '../../config/mobile'
+import { stripLocalePrefix } from '../../app/Shared/locale-path'
 import {
   bindMacosDesktopRouter,
   DESKTOP_ROUTES,
@@ -28,13 +29,14 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     expect(desktop.macos.window?.trafficLights).toEqual([18, 18])
     expect(desktop.macos.shareStorage?.auth_token).toMatch(/^tipami\.session:https?:\/\//)
     expect(desktop.macos.dockMenu?.length).toBeGreaterThanOrEqual(8)
-    expect(desktop.macos.nativeScreens).toEqual([...Object.values(mobile.ios.nativeScreens!), 'Settings'])
+    expect(desktop.macos.nativeScreens).toEqual([...new Set(Object.values(mobile.ios.nativeScreens!)), 'Settings'])
     expect(desktop.macos.nativeScreens).toContain('HomeKitchens')
     expect(desktop.macos.nativeScreens).toContain('Admin')
     expect(desktop.macos.nativeScreens).toContain('PaymentReturn')
     expect(desktop.macos.nativeScreens).toContain('Settings')
     expect(existsSync(join(ROOT, 'resources/native/Settings.stx'))).toBe(true)
-    expect(Object.keys(DESKTOP_ROUTES).length).toBe(Object.keys(mobile.ios.nativeScreens!).length)
+    const unprefixed = Object.keys(mobile.ios.nativeScreens!).filter(path => stripLocalePrefix(path) === path)
+    expect(Object.keys(DESKTOP_ROUTES).sort()).toEqual(unprefixed.sort())
 
     for (const screen of Object.values(mobile.ios.nativeScreens!)) {
       const file = join(ROOT, 'resources/native', `${screen}.stx`)
@@ -154,7 +156,6 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     let onCommandCb: ((id: string) => void) | null = null
     let onOpenUrlCb: ((urls: string[]) => void) | null = null
     let onMessageCb: ((message: unknown, from: string) => void) | null = null
-    let refreshed = 0
 
     const host = {
       platform: 'macos',
@@ -175,12 +176,11 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
       },
     } as unknown as NativeCraft
 
-    const stop = setupMacosDesktopChrome(host, { onRefresh: () => { refreshed++ } })
+    const stop = setupMacosDesktopChrome(host)
     expect(menus.length).toBe(1)
     onCommandCb?.('nav:/home-kitchens')
     onCommandCb?.('nav:/admin')
     onCommandCb?.('settings')
-    onCommandCb?.('refresh')
     onOpenUrlCb?.(['tipami://operator/nonna-pia'])
     onMessageCb?.({ type: 'tipami:open-route', path: '/orders' }, 'settings')
     updateDesktopDockBadge(host, 2)
@@ -195,7 +195,6 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     expect(openedWindows).toEqual([
       expect.objectContaining({ name: 'settings', route: 'Settings', titlebarStyle: 'transparent' }),
     ])
-    expect(refreshed).toBe(1)
     expect(badges).toEqual([2])
   })
 

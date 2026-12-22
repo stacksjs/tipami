@@ -23,6 +23,8 @@ import type { FeaturedCuratedList, FeaturedTaster } from '../../app/Actions/Soci
 import { nativeActivityItems, nativeActivityLine, nativeListPath, nativePersonPath } from '../functions/native-activity'
 import { nativeBusinessType, nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { updateDesktopDockBadge } from '../functions/native-desktop'
+import { nativeOrderActivities } from '../lib/native-order-activity'
+import { onNativeReopen } from '../functions/native-lifecycle'
 import { nativeUi as ui } from '../functions/native-ui'
 import { watchNativeCartCount } from '../functions/native-cart-accessory'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
@@ -192,6 +194,8 @@ function openPlaceOf(item: ActivityItem) {
     void craft.navigation.open(`/places/${encodeURIComponent(item.place.slug)}`)
 }
 
+const activities = nativeOrderActivities(craft, api, copy)
+
 async function loadActiveOrder(version: number) {
   const buyer = await api.bindExistingSession().catch(() => null)
   const response = await buyer?.send('/api/orders/mine').catch(() => null)
@@ -205,6 +209,8 @@ async function loadActiveOrder(version: number) {
     return
   }
   const orders = sameSession && response?.ok && Array.isArray(response.body?.data) ? response.body.data : []
+  if (sameSession && response?.ok)
+    void activities.settle(orders.find((order: any) => NATIVE_ACTIVE_ORDER_STATES.has(String(order.status || '')) && order.trackingToken)?.trackingToken ?? null)
   const live = orders.find((order: any) => NATIVE_ACTIVE_ORDER_STATES.has(String(order.status || '')) && order.trackingToken)
   showOrder(live ?? null, live ? buyer : null)
   if (!live || !buyer)
@@ -215,6 +221,7 @@ async function loadActiveOrder(version: number) {
   const snapshot = tracked?.ok ? tracked.body?.data : null
   if (!snapshot?.status || !await buyer.current().catch(() => false) || !active || version !== loadVersion || orderBuyer !== buyer)
     return
+  void activities.show(live.trackingToken, snapshot)
   if (!NATIVE_ACTIVE_ORDER_STATES.has(snapshot.status)) {
     showOrder(null)
     return
@@ -318,6 +325,8 @@ onMount(() => {
   }
   const unsubAppear = craft.navigation.onAppear(appear)
   const unsubDisappear = craft.navigation.onDisappear(() => { visible = false })
+  // An order moves on while the app is closed; the places around it hardly do.
+  const unsubReopen = onNativeReopen(craft, () => { void loadActiveOrder(loadVersion) })
   const unsubSession = onNativeSessionChange(craft, () => {
     loadVersion++
     showOrder(null)
@@ -333,6 +342,7 @@ onMount(() => {
     stopCart()
     unsubAppear()
     unsubDisappear()
+    unsubReopen()
     unsubSession()
   }
 })

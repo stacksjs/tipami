@@ -2589,6 +2589,22 @@ storefront_refresh:
   waitlist_left: "Du hast die Warteliste verlassen."
 
 studio:
+  bag_failed: "Die Retter-Tüte konnte nicht veröffentlicht werden. Versuche es erneut."
+  bag_published: "Retter-Tüte veröffentlicht."
+  bag_copied: "Die Angaben der Tüte stehen im Formular."
+  pickup_failed: "Der Abholcode konnte nicht geprüft werden. Versuche es erneut."
+  pickup_done: "{code} ist als abgeholt markiert."
+  stamps_failed: "Die Stempelkarte konnte nicht gespeichert werden. Versuche es erneut."
+  stamps_saved: "Stempelkarte gespeichert."
+  code_copied: "Empfehlungscode {code} kopiert."
+  invite_failed: "Die Einladung konnte nicht gespeichert werden. Versuche es erneut."
+  invite_saved: "Einladung gespeichert."
+  order_moved: "Bestellung #{id} aktualisiert."
+  order_ref: "Bestellung #{id}"
+  timing_failed: "Die Küchenzeiten konnten nicht geändert werden. Versuche es erneut."
+  timing_saved: "Küchenzeiten aktualisiert."
+  dish_failed: "Das Gericht konnte nicht geändert werden. Versuche es erneut."
+  fulfilment_failed: "Die Bestellarten konnten nicht geändert werden. Versuche es erneut."
   local_farm: "Regionaler Hof"
   home_kitchen: "Heimküche"
   merchant: "Anbieter"
@@ -2844,6 +2860,7 @@ app_download:
   release_note: "Versionshinweise auf GitHub"
 
 social:
+  notif_surplus_drop: "hat eine Rettungstüte für dich:"
   community_title: "Community"
   community_heading_lead: "Menschen"
   community_heading_rest: "rund um {region}"
@@ -3191,6 +3208,16 @@ farms_page:
   grower_body: "Lege Kistengrößen, Erntetage und Abhol- oder Liefergebiete einmal an. Tipami erstellt jede Woche deine Packliste und zahlt den Kistenpreis direkt aus."
 
 desktop_app:
+  menu_go: "Gehe zu"
+  menu_discover: "In der Nähe entdecken"
+  menu_saved: "Gespeicherte Orte"
+  menu_account: "Konto und Ernährungsprofil"
+  menu_shares: "Höfe und Ernteanteile"
+  menu_home_kitchens: "Hausküchen"
+  menu_courier: "Kurierbereich"
+  menu_admin: "Marktplatz verwalten"
+  menu_search: "Tipami durchsuchen"
+  menu_reload: "Neu laden"
   back: "Zurück"
   refresh: "Aktualisieren"
   search_placeholder: "Restaurants, Gerichte, Höfe suchen..."
@@ -3985,6 +4012,7 @@ substitutions:
   from_kitchen: "Aus der Küche"
 
 delete_account:
+  download_failed: "Deine Daten konnten gerade nicht geladen werden. Bitte versuche es noch einmal."
   title: "Deine Daten"
   body: "Lade eine Kopie deiner gespeicherten Daten herunter oder lösche dein Konto."
   download: "Meine Daten herunterladen"

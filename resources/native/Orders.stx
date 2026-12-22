@@ -6,6 +6,7 @@ import { filterUpcomingReservations } from '../../app/Shared/commerce-extensions
 import { NATIVE_ACTIVE_ORDER_STATES, createNativeApi, nativeImageUrl, nativeMoney, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { updateDesktopDockBadge } from '../functions/native-desktop'
+import { onNativeReopen } from '../functions/native-lifecycle'
 import { nativeUi as ui } from '../functions/native-ui'
 import { nativeCheckout, openNativePayment } from '../lib/native-checkout'
 import { orderHistorySchedule } from '../../app/Shared/order-progress'
@@ -332,6 +333,7 @@ async function load() {
 onMount(() => {
   const stopCart = watchNativeCartAccessory(craft, api, () => copy.t('carts_screen.title'))
   const unsubAppear = craft.navigation.onAppear(() => { void load() })
+  const unsubReopen = onNativeReopen(craft, () => { void load() })
   const unsubSession = onNativeSessionChange(craft, () => {
     sessionVersion++
     clearHistory()
@@ -343,6 +345,7 @@ onMount(() => {
     active = false
     stopCart()
     unsubAppear()
+    unsubReopen()
     unsubSession()
   }
 })

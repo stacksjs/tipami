@@ -13,7 +13,25 @@
           { "/": "/rate/*" },
           { "/": "/lists/*" },
           { "/": "/discover" },
-          { "/": "/discover/*" }
+          { "/": "/discover/*" },
+          { "/": "/de/places/*" },
+          { "/": "/de/track" },
+          { "/": "/de/track/*" },
+          { "/": "/de/t/*" },
+          { "/": "/de/rate" },
+          { "/": "/de/rate/*" },
+          { "/": "/de/lists/*" },
+          { "/": "/de/discover" },
+          { "/": "/de/discover/*" },
+          { "/": "/nl/places/*" },
+          { "/": "/nl/track" },
+          { "/": "/nl/track/*" },
+          { "/": "/nl/t/*" },
+          { "/": "/nl/rate" },
+          { "/": "/nl/rate/*" },
+          { "/": "/nl/lists/*" },
+          { "/": "/nl/discover" },
+          { "/": "/nl/discover/*" }
         ]
       }
     ]

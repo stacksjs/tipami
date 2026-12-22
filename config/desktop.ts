@@ -20,7 +20,8 @@ export default {
     category: 'public.app-category.food-and-drink',
     url: mobile.ios.url,
     nativeScreensDir: mobile.ios.nativeScreensDir,
-    nativeScreens: [...Object.values(mobile.ios.nativeScreens!), 'Settings'],
+    // One entry a screen: a language's links are extra routes to the same ones.
+    nativeScreens: [...new Set(Object.values(mobile.ios.nativeScreens!)), 'Settings'],
     initialScreen: 'Home',
     nativeApp: mobile.ios.nativeApp,
     shareStorage: { auth_token: `tipami.session:${String(mobile.ios.url || 'https://tipami.org').replace(/\/$/, '')}` },

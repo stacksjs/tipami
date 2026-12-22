@@ -14,9 +14,10 @@ export const radiusLabel = $props.radiusLabel || 'Neighborhood delivery radius'
 export const studioLabel = $props.studioLabel || 'Home kitchen studio'
 export const publicAreaLabel = $props.publicAreaLabel || 'Public area'
 export const publicNeighborhoodLabel = $props.publicNeighborhoodLabel || 'Public neighborhood'
+export const locale = $props.locale || 'en'
 export const testID = $props.testID || ''
 // The props the client script starts its reactive props from.
-defineClientPayload({ busy, city, cookingDaysHint, cookingDaysLabel, deliveryRadiusMeters, notice, openDays, prepLabel, prepTimeMinutes, privacyBody, privacyTitle, publicAreaLabel, publicNeighborhoodLabel, radiusLabel, studioLabel })
+defineClientPayload({ busy, city, cookingDaysHint, cookingDaysLabel, deliveryRadiusMeters, locale, notice, openDays, prepLabel, prepTimeMinutes, privacyBody, privacyTitle, publicAreaLabel, publicNeighborhoodLabel, radiusLabel, studioLabel })
 </script>
 
 <script client>
@@ -39,15 +40,13 @@ const studioBadge = useReactiveProp('studioLabel', {{ studioLabel }})
 const publicAreaHeading = useReactiveProp('publicAreaLabel', {{ publicAreaLabel }})
 const publicHoodHeading = useReactiveProp('publicNeighborhoodLabel', {{ publicNeighborhoodLabel }})
 
-const dayChips = [
-  { dayOfWeek: 1, short: 'Mon' },
-  { dayOfWeek: 2, short: 'Tue' },
-  { dayOfWeek: 3, short: 'Wed' },
-  { dayOfWeek: 4, short: 'Thu' },
-  { dayOfWeek: 5, short: 'Fri' },
-  { dayOfWeek: 6, short: 'Sat' },
-  { dayOfWeek: 0, short: 'Sun' },
-]
+const dayLocale = useReactiveProp('locale', {{ locale }})
+/** Monday first, named in the reader's language. 5 January 2026 was a Monday. */
+const dayChips = derived(() => [1, 2, 3, 4, 5, 6, 0].map(dayOfWeek => ({
+  dayOfWeek,
+  short: new Intl.DateTimeFormat(dayLocale(), { weekday: 'short', timeZone: 'UTC' })
+    .format(Date.UTC(2026, 0, 4 + (dayOfWeek || 7))),
+})))
 
 const prepOptions = [20, 30, 45, 60, 90]
 const radiusOptions = [
@@ -106,7 +105,7 @@ function onSelectRadius(meters: number) {
         <button
           data-native="Button"
           type="button"
-          :for="day in dayChips"
+          :for="day in dayChips()"
           :key="day.dayOfWeek"
           :disabled="isBusy()"
           :testID="'native-hk-day-' + day.dayOfWeek"
@@ -184,7 +183,7 @@ function onSelectRadius(meters: number) {
         <p class="font-semibold text-[12px] tracking-[0.12em] uppercase web-text-ink-soft" :text="daysHeading()">{{ cookingDaysLabel }}</p>
         <div class="flex flex-wrap gap-2 mt-3">
           <button
-            :for="day in dayChips"
+            :for="day in dayChips()"
             :key="day.dayOfWeek"
             type="button"
             :disabled="isBusy()"

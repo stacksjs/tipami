@@ -63,8 +63,14 @@ function openSettings() {
 }
 
 onMount(() => {
-  if (isDesktop && craft)
-    bindMacosDesktopRouter(craft)
+  if (!isDesktop || !craft)
+    return
+  bindMacosDesktopRouter(craft)
+  // Reload in the menu bar (Cmd+R) is for the screen in front.
+  return craft.desktop?.onCommand?.((id: string) => {
+    if (id === 'refresh' && craft.navigation.isFocused())
+      triggerRefresh()
+  })
 })
 </script>
 

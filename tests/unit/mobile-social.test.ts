@@ -749,7 +749,7 @@ describe('unified Craft desktop and native social screens', () => {
     expect(resolved).not.toBeNull()
     expect(validateMacosDesktop(resolved!)).toEqual([])
     expect(desktop.macos.nativeScreensDir).toBe(mobile.ios.nativeScreensDir)
-    expect(desktop.macos.nativeScreens).toEqual([...Object.values(mobile.ios.nativeScreens!), 'Settings'])
+    expect(desktop.macos.nativeScreens).toEqual([...new Set(Object.values(mobile.ios.nativeScreens!)), 'Settings'])
     expect(desktop.macos.nativeApp).toBe(mobile.ios.nativeApp)
     expect(desktop.macos.version).toBe(mobile.ios.version)
     expect(desktop.macos.icon).toBe(mobile.ios.appIcon)

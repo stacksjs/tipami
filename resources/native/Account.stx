@@ -262,6 +262,20 @@ async function signOut() {
   }
 }
 
+/** The account is gone: this phone forgets it like a sign-out, with nothing left to tell the server. */
+async function afterDeletion() {
+  const buyer = accountBuyer
+  await stopNativeCourierLocationBeforeSignOut(craft, api.origin).catch(() => {})
+  const clearOffers = buyer ? await nativeCourierOffers(craft, api.origin).beforeSignOut(buyer).catch(() => null) : null
+  await (await orderActivitiesForSignOut(craft.liveActivity)).end()
+  await api.clearToken().catch(() => {})
+  await clearOffers?.().catch(() => {})
+  account.set(null)
+  surfaces.set(null)
+  publicHandle.set('')
+  announceNativeCopy(craft, copy.t('delete_account.done'))
+}
+
 function applyPreferences(profile: { dietaryTags?: string[], allergenExclusions?: string[], favoriteCuisines?: string[] } | null) {
   if (!Array.isArray(profile?.dietaryTags) || !Array.isArray(profile.allergenExclusions) || !Array.isArray(profile.favoriteCuisines))
     return false
@@ -709,6 +723,10 @@ onMount(() => {
           </Pressable>
         </View>
       </View>
+    </View>
+
+    <View :if="Boolean(surfaces()?.user)">
+      <NativeAccountData @deleted="afterDeletion()" />
     </View>
 
     <NativeMacPermissionsCard />

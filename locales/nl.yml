@@ -2589,6 +2589,22 @@ storefront_refresh:
   waitlist_left: "Je hebt de wachtlijst verlaten."
 
 studio:
+  bag_failed: "Het reddingspakket kon niet worden geplaatst. Probeer het opnieuw."
+  bag_published: "Reddingspakket geplaatst."
+  bag_copied: "De gegevens van het pakket staan in het formulier."
+  pickup_failed: "De ophaalcode kon niet worden gecontroleerd. Probeer het opnieuw."
+  pickup_done: "{code} is gemarkeerd als opgehaald."
+  stamps_failed: "De stempelkaart kon niet worden opgeslagen. Probeer het opnieuw."
+  stamps_saved: "Stempelkaart opgeslagen."
+  code_copied: "Aanbevelingscode {code} gekopieerd."
+  invite_failed: "De uitnodiging kon niet worden opgeslagen. Probeer het opnieuw."
+  invite_saved: "Uitnodiging opgeslagen."
+  order_moved: "Bestelling #{id} bijgewerkt."
+  order_ref: "Bestelling #{id}"
+  timing_failed: "De keukentijden konden niet worden gewijzigd. Probeer het opnieuw."
+  timing_saved: "Keukentijden bijgewerkt."
+  dish_failed: "Het gerecht kon niet worden gewijzigd. Probeer het opnieuw."
+  fulfilment_failed: "De bestelopties konden niet worden gewijzigd. Probeer het opnieuw."
   local_farm: "Lokale boerderij"
   home_kitchen: "Thuiskeuken"
   merchant: "Aanbieder"
@@ -2844,6 +2860,7 @@ app_download:
   release_note: "Release-informatie op GitHub"
 
 social:
+  notif_surplus_drop: "heeft een reddingstas voor je:"
   community_title: "Community"
   community_heading_lead: "Mensen"
   community_heading_rest: "aan tafel rond {region}"
@@ -3191,6 +3208,16 @@ farms_page:
   grower_body: "Stel kistformaten, oogstdagen en afhaal- of bezorgzones één keer in. Tipami maakt elke week je paklijst en betaalt de kistprijs direct uit."
 
 desktop_app:
+  menu_go: "Ga"
+  menu_discover: "In de buurt ontdekken"
+  menu_saved: "Bewaarde plekken"
+  menu_account: "Account en dieetprofiel"
+  menu_shares: "Boerderijen en oogstaandelen"
+  menu_home_kitchens: "Thuiskoks"
+  menu_courier: "Koerierspagina"
+  menu_admin: "Marktplaatsbeheer"
+  menu_search: "Zoeken in Tipami"
+  menu_reload: "Vernieuwen"
   back: "Terug"
   refresh: "Vernieuwen"
   search_placeholder: "Zoek restaurants, gerechten, boerderijen..."
@@ -3985,6 +4012,7 @@ substitutions:
   from_kitchen: "Van de keuken"
 
 delete_account:
+  download_failed: "Je gegevens konden nu niet worden opgehaald. Probeer het opnieuw."
   title: "Je gegevens"
   body: "Download een kopie van wat we over je bewaren, of verwijder je account."
   download: "Mijn gegevens downloaden"

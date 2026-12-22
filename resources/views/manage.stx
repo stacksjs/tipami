@@ -284,6 +284,7 @@ const includeMerchantStyles = true
 
           <div :if="view()?.business?.type === 'home_kitchen'">
             <HomeKitchenControls
+              locale="{{ manageLocale }}"
               :city="view()?.business?.city || ''"
               :prepTimeMinutes="view()?.business?.prepTimeMinutes ?? 45"
               :deliveryRadiusMeters="view()?.business?.deliveryRadiusMeters ?? 3000"

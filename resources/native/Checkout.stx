@@ -944,7 +944,10 @@ async function openTableBill() {
       throw new Error('Table bill unavailable')
     if (!await owner.current() || !isCurrent(owner))
       return
-    const result = await craft.browser.open(api.origin + nativeLocalizedPath(`/t/${encodeURIComponent(code)}`, copy.locale), { mode: 'safari' })
+    // The browser has its own cookies, so the tab's secret goes along as an invite.
+    const secret = await readTabSecret(craft, code)
+    const invite = secret ? `#join=${encodeURIComponent(secret)}` : ''
+    const result = await craft.browser.open(api.origin + nativeLocalizedPath(`/t/${encodeURIComponent(code)}`, copy.locale) + invite, { mode: 'safari' })
     if (result.error)
       throw new Error(result.error)
   }

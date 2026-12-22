@@ -7,10 +7,12 @@ import type { BoardOrder, MerchantBoard } from '../../app/Actions/Merchant/board
 import type { KitchenStatusSummary, MerchantAnalyticsReport } from '../../app/Actions/Merchant/kitchen-ops'
 import type { ManageItem, ManageView } from '../../app/Actions/Merchant/manage'
 import type { MerchantReferralSummary } from '../../app/Actions/Merchant/referrals'
+import { clockLabel } from '../../app/Shared/order-time'
 import { createNativeApi, nativeMoney, onNativeSessionChange } from '../functions/native-api'
-import { useNativeCopy } from '../functions/native-copy'
+import { nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
+import { createPoller } from '../functions/polling'
 
 const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
 const api = createNativeApi(craft)
@@ -21,6 +23,11 @@ const businesses = state<OperatedBusiness[]>([])
 const manage = state<ManageView | null>(null)
 const board = state<MerchantBoard | null>(null)
 const kitchenStatus = state<KitchenStatusSummary | null>(null)
+type BoardAnswer = { ok: boolean, body?: any } | null
+/** When the tickets on screen were last read, once a newer read has failed. */
+const staleSince = state('')
+const boardFailed = state(false)
+let boardReadAt = 0
 const season = state<Season | null>(null)
 const analytics = state<MerchantAnalyticsReport | null>(null)
 const analyticsLoading = state(false)
@@ -229,11 +236,13 @@ async function load(refresh = false) {
     if (!active || version !== loadVersion)
       return
 
-    if (meRes.status === 401 || meRes.status === 403 || !meRes.ok) {
+    if (meRes.status === 401 || meRes.status === 403) {
       operatorSession = null
       denied.set(true)
       return
     }
+    if (!meRes.ok)
+      throw new Error('The account could not be read.')
 
     const meData = meRes.body?.data
     const owned: OperatedBusiness[] = Array.isArray(meData?.businesses) ? meData.businesses : []
@@ -272,13 +281,18 @@ async function load(refresh = false) {
     }
 
     if (!manageRes.ok || !manageRes.body?.data)
-      throw new Error('Could not load operator studio.')
+      throw new Error('The studio could not be read.')
 
     operatorSession = session
     const loadedManage = manageRes.body.data as ManageView
+    const samePlace = manage()?.business.slug === targetSlug
     manage.set(loadedManage)
-    board.set(boardRes?.ok ? (boardRes.body?.data as MerchantBoard) : null)
-    kitchenStatus.set(statusRes?.ok ? (statusRes.body?.data as KitchenStatusSummary) : null)
+    if (!samePlace) {
+      board.set(null)
+      kitchenStatus.set(null)
+      staleSince.set('')
+    }
+    showBoard(boardRes, statusRes)
     season.set(sharesRes?.ok ? (sharesRes.body?.data as Season) : null)
     if (reportVersion === analyticsVersion)
       showReport(analyticsRes?.ok ? analyticsRes.body?.data : null, targetSlug, days)
@@ -305,7 +319,7 @@ async function load(refresh = false) {
   }
   catch {
     if (active && version === loadVersion)
-      error.set('Could not load your operator studio right now.')
+      error.set(copy.t('manage.load_failed'))
   }
   finally {
     if (active && version === loadVersion)
@@ -314,6 +328,49 @@ async function load(refresh = false) {
       analyticsLoading.set(false)
   }
 }
+
+/** Tickets already on screen stay there when a read fails, marked with how old they are. */
+function showBoard(boardRes: BoardAnswer, statusRes: BoardAnswer): boolean {
+  if (statusRes?.ok)
+    kitchenStatus.set(statusRes.body?.data as KitchenStatusSummary)
+  if (boardRes?.ok && boardRes.body?.data) {
+    board.set(boardRes.body.data as MerchantBoard)
+    boardReadAt = Date.now()
+    boardFailed.set(false)
+    staleSince.set('')
+    return true
+  }
+  boardFailed.set(!board())
+  if (board() && boardReadAt)
+    staleSince.set(clockLabel(boardReadAt, undefined, copy.locale))
+  return false
+}
+
+/** New orders arrive while nobody touches the screen, so the board is read again on its own. */
+const boardPoller = createPoller({
+  intervalMs: 15_000,
+  isVisible: () => active && craft.navigation.isFocused() && craft.lifecycle.getState() === 'active',
+  onVisibilityChange: (listener) => {
+    const stops = [craft.navigation.onAppear(listener), craft.lifecycle.onStateChange(listener)]
+    return () => stops.forEach(stop => stop())
+  },
+  async run() {
+    const session = operatorSession
+    const slug = activeSlug()
+    const version = loadVersion
+    if (!session || !slug || !manage() || loading() || working())
+      return
+    const path = `/api/merchant/${encodeURIComponent(slug)}`
+    const [boardRes, statusRes] = await Promise.all([
+      session.send(`${path}/board`).catch(() => null),
+      session.send(`${path}/kitchen-status`).catch(() => null),
+    ])
+    // A write or another load since then has newer tickets than this read.
+    if (!active || version !== loadVersion || session !== operatorSession || slug !== activeSlug() || working())
+      return
+    return showBoard(boardRes, statusRes)
+  },
+})
 
 function switchBusiness(slug: string) {
   if (slug === activeSlug())
@@ -367,11 +424,15 @@ async function saveStory() {
       teamPhotoUrl: storyTeamPhotoUrl().trim(),
     })
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not save restaurant story.'))
+      error.set(String(res.body?.message || copy.t('owner_dash.story_failed')))
       return
     }
     void craft.haptics?.notification?.('success')
     notice.set(copy.t('tipami_features.story_saved'))
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('owner_dash.story_failed'))
   }
   finally {
     working.set(false)
@@ -396,14 +457,18 @@ async function publishRescueBag() {
       pickupEnd: bagPickupEnd().trim(),
     })
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not publish rescue bag.'))
+      error.set(String(res.body?.message || copy.t('studio.bag_failed')))
       return
     }
     if (res.body?.data)
       surplusBags.set([res.body.data as SurplusBagView, ...surplusBags()])
     bagTitle.set('')
     void craft.haptics?.notification?.('success')
-    notice.set('Rescue bag published.')
+    notice.set(copy.t('studio.bag_published'))
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('studio.bag_failed'))
   }
   finally {
     working.set(false)
@@ -417,7 +482,7 @@ function duplicateRescueBag(bag: SurplusBagView) {
   bagQty.set(String(bag.quantityTotal || 3))
   bagPickupStart.set(bag.pickupStart || '19:30')
   bagPickupEnd.set(bag.pickupEnd || '21:00')
-  notice.set('Loaded bag details into form.')
+  notice.set(copy.t('studio.bag_copied'))
 }
 
 async function redeemRescuePickup(codeOverride?: string) {
@@ -432,14 +497,18 @@ async function redeemRescuePickup(codeOverride?: string) {
   try {
     const res = await session.send(`/api/merchant/${encodeURIComponent(slug)}/surplus/reservations/redeem`, 'POST', { pickupCode: code })
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not verify pickup code.'))
+      error.set(String(res.body?.message || copy.t('studio.pickup_failed')))
       return
     }
     if (res.body?.data)
       surplusReservations.set(surplusReservations().map(item => item.pickupCode === code ? (res.body.data as SurplusReservationView) : item))
     pickupCodeInput.set('')
     void craft.haptics?.notification?.('success')
-    notice.set(`Marked ${code} as picked up.`)
+    notice.set(copy.t('studio.pickup_done', { code }))
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('studio.pickup_failed'))
   }
   finally {
     working.set(false)
@@ -461,11 +530,15 @@ async function saveLoyaltyProgram() {
       ...savedReward,
     })
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not save stamp card.'))
+      error.set(String(res.body?.message || copy.t('studio.stamps_failed')))
       return
     }
     void craft.haptics?.notification?.('success')
-    notice.set('Loyalty stamp card updated.')
+    notice.set(copy.t('studio.stamps_saved'))
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('studio.stamps_failed'))
   }
   finally {
     working.set(false)
@@ -478,7 +551,7 @@ async function copyPartnerReferralCode() {
     return
   await craft.clipboard?.write?.(code).catch(() => {})
   void craft.haptics?.selection?.()
-  notice.set(`Copied referral code ${code}.`)
+  notice.set(copy.t('studio.code_copied', { code }))
 }
 
 async function invitePartnerRestaurant() {
@@ -495,13 +568,17 @@ async function invitePartnerRestaurant() {
       referredName: name,
     })
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not record referral invite.'))
+      error.set(String(res.body?.message || copy.t('studio.invite_failed')))
       return
     }
     referredRestaurantName.set('')
     void craft.haptics?.notification?.('success')
-    notice.set('Partner referral invite saved.')
+    notice.set(copy.t('studio.invite_saved'))
     await load(true)
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('studio.invite_failed'))
   }
   finally {
     working.set(false)
@@ -529,12 +606,16 @@ async function advanceBoardOrder(order: BoardOrder) {
         pinErrors.set({ ...pinErrors(), [order.id]: copy.t(key) })
         return
       }
-      error.set(String(res.body?.message || 'Could not update order status.'))
+      error.set(String(res.body?.message || copy.t('kitchen.update_failed')))
       return
     }
     void craft.haptics?.notification?.('success')
-    notice.set(`Order #${order.id} updated.`)
+    notice.set(copy.t('studio.order_moved', { id: order.id }))
     await load(true)
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('kitchen.update_failed'))
   }
   finally {
     working.set(false)
@@ -618,12 +699,16 @@ async function applyBusyMode(payload: { pauseMinutes?: number | null, busyPrepBu
   try {
     const res = await session.send(`/api/merchant/${encodeURIComponent(slug)}/busy-mode`, 'POST', payload)
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not update kitchen timing.'))
+      error.set(String(res.body?.message || copy.t('studio.timing_failed')))
       return
     }
     kitchenStatus.set(res.body?.data ?? null)
     void craft.haptics?.selection?.()
-    notice.set(res.body?.data?.ordersPaused ? 'Incoming orders paused.' : 'Kitchen timing updated.')
+    notice.set(copy.t(res.body?.data?.ordersPaused ? 'studio.incoming_paused' : 'studio.timing_saved'))
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('studio.timing_failed'))
   }
   finally {
     working.set(false)
@@ -641,7 +726,7 @@ async function toggleMenuItem(item: ManageItem) {
     const nextAvailable = !item.isAvailable
     const res = await session.send(`/api/manage/${encodeURIComponent(slug)}/items/${item.id}`, 'POST', { isAvailable: nextAvailable })
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not update dish availability.'))
+      error.set(String(res.body?.message || copy.t('studio.dish_failed')))
       return
     }
     void craft.haptics?.selection?.()
@@ -654,6 +739,10 @@ async function toggleMenuItem(item: ManageItem) {
         counts: { ...current.counts, unavailable: updatedItems.filter(i => !i.archived && !i.isAvailable).length },
       })
     }
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('studio.dish_failed'))
   }
   finally {
     working.set(false)
@@ -686,7 +775,7 @@ async function toggleCookingDay(dayOfWeek: number) {
       revision: day.revision,
     })
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not update cooking day.'))
+      error.set(String(res.body?.message || copy.t('manage.cooking_day_failed')))
       return
     }
     const updatedDay = res.body?.data?.day
@@ -696,7 +785,11 @@ async function toggleCookingDay(dayOfWeek: number) {
         hours: current.hours.map(entry => entry.dayOfWeek === dayOfWeek ? updatedDay : entry),
       })
     }
-    profileNotice.set(opening ? 'Cooking day opened.' : 'Cooking day closed.')
+    profileNotice.set(copy.t(opening ? 'manage.cooking_day_opened' : 'manage.cooking_day_closed'))
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('manage.cooking_day_failed'))
   }
   finally {
     working.set(false)
@@ -715,7 +808,7 @@ async function updateProfile(changes: { prepTimeMinutes?: number, deliveryRadius
   try {
     const res = await session.send(`/api/manage/${encodeURIComponent(slug)}/profile`, 'POST', changes)
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not save kitchen settings.'))
+      error.set(String(res.body?.message || copy.t('manage.kitchen_settings_failed')))
       return
     }
     const data = res.body?.data
@@ -727,7 +820,11 @@ async function updateProfile(changes: { prepTimeMinutes?: number, deliveryRadius
         deliveryRadiusMeters: Number(data?.deliveryRadiusMeters ?? current.business.deliveryRadiusMeters),
       },
     })
-    profileNotice.set('Kitchen settings saved.')
+    profileNotice.set(copy.t('manage.kitchen_settings_saved'))
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('manage.kitchen_settings_failed'))
   }
   finally {
     working.set(false)
@@ -745,7 +842,7 @@ async function toggleFulfilment(key: 'delivery' | 'pickup' | 'dineIn' | 'selfDel
   try {
     const res = await session.send(`/api/manage/${encodeURIComponent(slug)}/fulfilment`, 'POST', { [key]: value })
     if (!res.ok) {
-      error.set(String(res.body?.message || 'Could not update ordering options.'))
+      error.set(String(res.body?.message || copy.t('studio.fulfilment_failed')))
       return
     }
     void craft.haptics?.selection?.()
@@ -759,6 +856,10 @@ async function toggleFulfilment(key: 'delivery' | 'pickup' | 'dineIn' | 'selfDel
       ...current,
       business: { ...current.business, [fieldMap[key]]: value },
     })
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('studio.fulfilment_failed'))
   }
   finally {
     working.set(false)
@@ -776,13 +877,17 @@ async function handleCreatePlan(payload: Record<string, unknown>) {
   try {
     const res = await session.send(`/api/manage/${encodeURIComponent(slug)}/shares/plans`, 'POST', payload)
     if (!res.ok) {
-      seasonError.set(String(res.body?.message || 'Could not create share plan.'))
+      seasonError.set(String(res.body?.message || copy.t('manage.share_plan_create_failed')))
       return
     }
     if (res.body?.data)
       season.set(res.body.data as Season)
     void craft.haptics?.notification?.('success')
-    seasonNotice.set('Share box plan added.')
+    seasonNotice.set(copy.t('manage.share_plan_created'))
+  }
+  catch {
+    if (session === operatorSession)
+      seasonError.set(copy.t('manage.share_plan_create_failed'))
   }
   finally {
     working.set(false)
@@ -801,12 +906,16 @@ async function handleTogglePlan(plan: { id: number, isActive?: boolean }) {
     const nextActive = plan.isActive === false
     const res = await session.send(`/api/manage/${encodeURIComponent(slug)}/shares/plans/${plan.id}`, 'POST', { isActive: nextActive })
     if (!res.ok) {
-      seasonError.set(String(res.body?.message || 'Could not update share plan.'))
+      seasonError.set(String(res.body?.message || copy.t('manage.share_plan_update_failed')))
       return
     }
     if (res.body?.data)
       season.set(res.body.data as Season)
-    seasonNotice.set(nextActive ? 'Share plan opened for members.' : 'Share plan paused.')
+    seasonNotice.set(copy.t(nextActive ? 'manage.share_plan_opened' : 'manage.share_plan_paused'))
+  }
+  catch {
+    if (session === operatorSession)
+      seasonError.set(copy.t('manage.share_plan_update_failed'))
   }
   finally {
     working.set(false)
@@ -840,8 +949,10 @@ onMount(() => {
     void load()
   })
   void load()
+  boardPoller.start()
   return () => {
     active = false
+    boardPoller.stop()
     unsubParams()
     unsubAppear()
     unsubDisappear()
@@ -869,6 +980,13 @@ onMount(() => {
           testID="native-operator-denied"
           @action="craft.navigation.open('/account')"
         />
+      </View>
+
+      <View :show="!loading() && !manage() && !denied() && error()" class="gap-3 m-4" testID="native-operator-failed">
+        <Text :text="error()" :class="ui.danger" accessibilityLiveRegion="polite" />
+        <Pressable :class="ui.secondary" accessibilityRole="button" testID="native-operator-retry" @click="load()">
+          <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
+        </Pressable>
       </View>
 
       <View :show="!loading() && manage()">
@@ -975,7 +1093,15 @@ onMount(() => {
             </View>
           </View>
 
-          <View :show="!activeOrders().length">
+          <Text :show="staleSince()" :text="copy.t('kitchen.stale', { time: staleSince() })" :class="ui.danger" testID="native-operator-stale" accessibilityLiveRegion="polite" />
+          <View :show="boardFailed()" class="gap-3" testID="native-operator-board-failed">
+            <Text :text="copy.t('kitchen.board_failed')" :class="ui.danger" />
+            <Pressable :class="ui.secondary" accessibilityRole="button" @click="load(true)">
+              <Text :class="ui.secondaryText" :text="copy.t('common.retry')" />
+            </Pressable>
+          </View>
+
+          <View :show="!boardFailed() && !activeOrders().length">
             <EmptyStateCard
               :symbol="isFarm() ? 'shippingbox' : 'flame'"
               icon="i-hugeicons-checkmark-circle-02"
@@ -993,7 +1119,7 @@ onMount(() => {
             :testID="'native-operator-order-' + order.id"
           >
             <View class="flex-row gap-2 items-center justify-between">
-              <Text class="font-semibold text-[17px] text-fg" :text="'Order #' + order.id" />
+              <Text class="font-semibold text-[17px] text-fg" :text="copy.t('studio.order_ref', { id: order.id })" />
               <Text :class="order.csaBox ? ui.ratingBadge : ui.badgeAccent" :text="orderBadgeText(order)" />
             </View>
             <Text :show="Boolean(order.csaBox)" class="text-[15px] text-fg" :text="formatOrderItems(order)" />
@@ -1036,8 +1162,8 @@ onMount(() => {
                 </View>
               </View>
             </View>
-            <Text :show="order.note" :class="ui.subtitle" :text="'Note: ' + order.note" />
-            <Text :class="ui.caption" :text="order.status + ' · ' + order.minutesAgo + ' min ago'" />
+            <Text :show="order.note" :class="ui.subtitle" :text="copy.t('kitchen.order_note') + ' ' + order.note" />
+            <Text :class="ui.caption" :text="nativeOrderStatus(copy, order.status, order.orderType) + ' · ' + copy.t('kitchen.minutes_ago', { minutes: order.minutesAgo })" />
             <Text :show="order.awaitingPayment" :class="ui.subtitle" :text="copy.t(order.awaitingSettlement ? 'kitchen.waiting_settlement' : 'kitchen.waiting_payment')" />
             <View :if="needsPin(order)" class="gap-2">
               <Text :class="ui.subtitle" :text="copy.t('courier.pin_hint')" />
@@ -1252,6 +1378,7 @@ onMount(() => {
           <View :show="isHomeKitchen()">
             <HomeKitchenControls
               testID="native-home-kitchen-controls"
+              :locale="copy.locale"
               :city="biz()?.city || ''"
               :prepTimeMinutes="biz()?.prepTimeMinutes ?? 45"
               :deliveryRadiusMeters="biz()?.deliveryRadiusMeters ?? 3000"

@@ -2592,6 +2592,22 @@ storefront_refresh:
   waitlist_left: "You left the waitlist."
 
 studio:
+  bag_failed: "Could not publish the rescue bag. Try again."
+  bag_published: "Rescue bag published."
+  bag_copied: "The bag's details are in the form."
+  pickup_failed: "Could not check the pickup code. Try again."
+  pickup_done: "{code} is marked as picked up."
+  stamps_failed: "Could not save the stamp card. Try again."
+  stamps_saved: "Stamp card saved."
+  code_copied: "Referral code {code} copied."
+  invite_failed: "Could not save the invitation. Try again."
+  invite_saved: "Invitation saved."
+  order_moved: "Order #{id} updated."
+  order_ref: "Order #{id}"
+  timing_failed: "Could not change the kitchen timing. Try again."
+  timing_saved: "Kitchen timing updated."
+  dish_failed: "Could not change the dish. Try again."
+  fulfilment_failed: "Could not change the ordering options. Try again."
   local_farm: "Local farm"
   home_kitchen: "Home kitchen"
   merchant: "Merchant"
@@ -2847,6 +2863,7 @@ app_download:
   release_note: "Release notes on GitHub"
 
 social:
+  notif_surplus_drop: "has a rescue bag for you:"
   community_title: "Community"
   community_heading_lead: "People"
   community_heading_rest: "eating around {region}"
@@ -3194,6 +3211,16 @@ farms_page:
   grower_body: "Set your box sizes, harvest days, and farmstand or delivery zones once. Tipami builds your packing list each week and pays out your box price directly."
 
 desktop_app:
+  menu_go: "Go"
+  menu_discover: "Discover nearby"
+  menu_saved: "Saved places"
+  menu_account: "Account and dietary profile"
+  menu_shares: "Farms and shares"
+  menu_home_kitchens: "Home kitchens"
+  menu_courier: "Courier console"
+  menu_admin: "Marketplace admin"
+  menu_search: "Search Tipami"
+  menu_reload: "Reload"
   back: "Back"
   refresh: "Refresh"
   search_placeholder: "Search restaurants, dishes, farms..."
@@ -3988,6 +4015,7 @@ substitutions:
   from_kitchen: "From the kitchen"
 
 delete_account:
+  download_failed: "Could not get your data just now. Please try again."
   title: "Your data"
   body: "Download a copy of what we hold about you, or delete your account."
   download: "Download my data"

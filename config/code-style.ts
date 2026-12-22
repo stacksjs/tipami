@@ -43,6 +43,9 @@ const config: PickierOptions = {
         '1797759071952-add-review-reason-to-order-issues.sql',
         '1797759749904-add-membership-pass-billing.sql',
         '1797760411960-create-promo-redemptions.sql',
+        // Added columns on a table no model owns. Giving it a model now would
+        // rebuild the live table, so it keeps to plain ALTERs like 0000000332.
+        '1797966000000-alter-order_substitutions-columns.sql',
         // Keep the original five expression indexes in the immutable migration history.
         '1797760411982-create-time-ordered-indexes.sql',
       ],

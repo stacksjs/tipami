@@ -5,7 +5,7 @@
  * to get help and more places to eat in.
  *
  * Props: `copy` (the screen's translator), `profile` (the place's dining
- * profile), `phone`.
+ * profile), `phone`, `part` (the place's open tab, or `all`).
  * Emits `help`, `more`.
  */
 import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
@@ -16,6 +16,8 @@ const emit = defineEmits(['help', 'more'])
 const copy = useReactiveProp<I18n | null>('copy', null)
 const profile = useReactiveProp<BusinessDiningProfile | null>('profile', null)
 const phone = useReactiveProp<string>('phone', '')
+const part = useReactiveProp<string>('part', 'all')
+const has = (name: string) => part() === 'all' || part() === name
 const dining = derived(() => profile()?.dining)
 
 function t(key: string, values?: InterpolationValues): string {
@@ -24,8 +26,8 @@ function t(key: string, values?: InterpolationValues): string {
 </script>
 
 <View :show="profile()" class="mt-5" testID="native-place-about">
-  <Text :class="ui.sectionHeader" :text="t('dine_out.tab_about')" />
-  <View :class="ui.group">
+  <Text :show="has('about')" :class="ui.sectionHeader" :text="t('dine_out.tab_about')" />
+  <View :show="has('about')" :class="ui.group" testID="native-place-about-details">
     <View :show="phone()" :class="ui.row" class="border-b border-line">
       <Icon symbol="phone.fill" class="h-4 w-4 text-fg-muted" />
       <View class="flex-1">
@@ -77,15 +79,15 @@ function t(key: string, values?: InterpolationValues): string {
     </View>
   </View>
 
-  <Text :class="ui.sectionHeader" :text="t('dine_out.tab_support')" />
-  <Pressable :class="ui.row" class="mx-4 bg-panel border border-line rounded-panel" @click="emit('help')">
+  <Text :show="has('support')" :class="ui.sectionHeader" :text="t('dine_out.tab_support')" />
+  <Pressable :show="has('support')" testID="native-place-help" :class="ui.row" class="mx-4 bg-panel border border-line rounded-panel" @click="emit('help')">
     <Icon symbol="lifepreserver" class="h-5 w-5 text-fg-muted" />
     <Text :text="t('dine_out.help')" :class="ui.titleStrong" class="flex-1" />
     <Icon symbol="chevron.right" :class="ui.chevron" />
   </Pressable>
 
-  <Text :class="ui.sectionHeader" :text="t('dine_out.tab_more')" />
-  <Pressable :class="ui.secondary" class="mx-4" @click="emit('more')">
+  <Text :show="has('more')" :class="ui.sectionHeader" :text="t('dine_out.tab_more')" />
+  <Pressable :show="has('more')" testID="native-place-more" :class="ui.secondary" class="mx-4" @click="emit('more')">
     <Text :class="ui.secondaryText" :text="t('dine_out.see_all_dine_out')" />
   </Pressable>
 </View>
