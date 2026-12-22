@@ -14,7 +14,7 @@
         "bun-plugin-stx": "^0.2.1062",
         "stacks": "^0.75.888",
         "ts-images": "^0.2.41",
-        "ts-maps": "^0.5.23",
+        "ts-maps": "^0.7.4",
         "ts-qr-codes": "^0.1.10",
       },
       "devDependencies": {
@@ -463,7 +463,7 @@
 
     "ts-jpeg": ["ts-jpeg@0.3.6", "", {}, "sha512-BJB8NzbRx/vWH97iA17D065J/LaaJfdgoSvspV+EcpPHTN/aXvWhUf9LNhSclu0kd4SSoBecD9qIiFAnjwXT0g=="],
 
-    "ts-maps": ["ts-maps@0.5.23", "", {}, "sha512-a/F0eezhYLDI/3jNIlmRlFQtwQHf7lX4/i1ItihXUFfg3/4jcMup5hqXTuwsAEhpvrKBOW5RyPMD2uszJ+FBMw=="],
+    "ts-maps": ["ts-maps@0.7.4", "", {}, "sha512-wK6lLZ1bEi+QK3AXliQA0SHKlC2P5HpNE4zDAHqKJNvqbVW3TPuhO5uJuAknIBgB9XtL/nTuKaMnuTheVBCS3A=="],
 
     "ts-medium-editor": ["ts-medium-editor@0.2.5", "", {}, "sha512-vhz4Wt69X+0bl7sU5v8kIsXwv8OPUtKpHtQ6vrl8CXcgDZo5eJS5NDyj4tE8ASVH5j4zlv17qVkf0Ou75Lr7oA=="],
 

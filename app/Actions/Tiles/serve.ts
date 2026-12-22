@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 
@@ -7,11 +8,13 @@ const ARCHIVE_BUCKET = 'https://btrfs.openfreemap.com'
 const TILE_MAX_ZOOM = 14
 const UPSTREAM_COOLDOWN_MS = 60_000
 const UPSTREAM_FAIL_LIMIT = 3
-const MAX_DISK_CACHE_WRITES = 10_000
+/** Tiles kept on disk, around 500 MB. Over it, the oldest tenth goes. */
+const MAX_CACHED_TILES = 10_000
 
 let upstreamFailures = 0
 let upstreamOpenUntil = 0
-let diskCacheWrites = 0
+/** How many tiles each cache folder holds, counted once and then kept up to date. */
+const cachedTiles = new Map<string, Promise<number>>()
 
 export interface TileCoords {
   z: number
@@ -67,6 +70,31 @@ function writeAtomically(file: string, contents: Uint8Array): void {
   finally {
     rmSync(temporary, { force: true })
   }
+}
+
+async function tilesIn(root: string): Promise<string[]> {
+  return await Array.fromAsync(new Bun.Glob('**/*.pbf').scan({ cwd: root, absolute: true })).catch(() => [])
+}
+
+/** Delete the oldest tiles until nine tenths of `max` are left. How many remain. */
+export async function trimTileCache(root: string, max = MAX_CACHED_TILES): Promise<number> {
+  const files = await tilesIn(root)
+  if (files.length <= max)
+    return files.length
+  const aged = (await Promise.all(files.map(async path => ({ path, at: (await stat(path).catch(() => null))?.mtimeMs ?? 0 }))))
+    .sort((one, other) => one.at - other.at)
+  const stale = aged.slice(0, files.length - Math.floor(max * 0.9))
+  for (const { path } of stale)
+    rmSync(path, { force: true })
+  return files.length - stale.length
+}
+
+/** One tile was written; keep the folder within its size, across restarts. */
+function tileCached(root: string, max = MAX_CACHED_TILES): void {
+  const known = cachedTiles.get(root)
+  cachedTiles.set(root, (known ? known.then(count => count + 1) : tilesIn(root).then(files => files.length))
+    .then(count => count > max ? trimTileCache(root, max) : count)
+    .catch(() => 0))
 }
 
 export async function latestPlanetArchiveUrl(): Promise<string> {
@@ -171,14 +199,12 @@ export async function readVectorTile(
       const bytes = new Uint8Array(tile.data)
       if (bytes.byteLength === 0)
         return null
-      if (diskCacheWrites < MAX_DISK_CACHE_WRITES) {
-        try {
-          writeAtomically(cachePath, bytes)
-          diskCacheWrites++
-        }
-        catch {
-          // Non-fatal: still serve the fetched tile bytes even on a read-only disk.
-        }
+      try {
+        writeAtomically(cachePath, bytes)
+        tileCached(cacheRoot)
+      }
+      catch {
+        // Non-fatal: still serve the fetched tile bytes even on a read-only disk.
       }
       return { bytes, gzipped: isGzipped(bytes), source: 'archive' }
     }

@@ -29,6 +29,7 @@ const chromeStrings = JSON.stringify({
   'social.notif_answer': t('social.notif_answer'),
   'social.notif_helpful': t('social.notif_helpful'),
   'social.notif_owner_reply': t('social.notif_owner_reply'),
+  'social.notif_surplus_drop': t('social.notif_surplus_drop'),
   'activity.just_now': t('activity.just_now'),
   'nav.home': t('nav.home'),
   'nav.discover': t('nav.discover'),

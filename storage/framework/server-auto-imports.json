@@ -178,6 +178,7 @@
     "Profile": true,
     "PruneAnalyticsEventsJob": true,
     "PruneModelsJob": true,
+    "PruneOldRecords": true,
     "PruneQuarantinedFilesJob": true,
     "PruneQueryLogsJob": true,
     "PruneRetainedDataJob": true,

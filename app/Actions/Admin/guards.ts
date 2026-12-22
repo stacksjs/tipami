@@ -70,37 +70,25 @@ function paymentGuard(): GuardResult {
 
 /** No review on a business that never agreed to be here. */
 async function reviewGuard(): Promise<GuardResult> {
-  const partnerIds = await partnerIdSet()
-
-  const reviews = await db.selectFrom('business_reviews')
-    .select(['id', 'business_id'])
-    .execute() as Array<{ id: number, business_id: number }>
-
-  const rows = reviews.filter(review => !partnerIds.has(Number(review.business_id)))
+  const count = await rowsWithoutPartner('business_reviews')
 
   return {
     key: 'reviews',
-    ok: rows.length === 0,
-    detailKey: rows.length === 0 ? 'clean' : 'attached',
-    detailValues: { count: rows.length },
+    ok: count === 0,
+    detailKey: count === 0 ? 'clean' : 'attached',
+    detailValues: { count },
   }
 }
 
 /** No order at a business that never signed up. */
 async function orderGuard(): Promise<GuardResult> {
-  const partnerIds = await partnerIdSet()
-
-  const orders = await db.selectFrom('orders')
-    .select(['id', 'business_id'])
-    .execute() as Array<{ id: number, business_id: number }>
-
-  const rows = orders.filter(order => !partnerIds.has(Number(order.business_id)))
+  const count = await rowsWithoutPartner('orders')
 
   return {
     key: 'orders',
-    ok: rows.length === 0,
-    detailKey: rows.length === 0 ? 'clean' : 'placed',
-    detailValues: { count: rows.length },
+    ok: count === 0,
+    detailKey: count === 0 ? 'clean' : 'placed',
+    detailValues: { count },
   }
 }
 
@@ -112,21 +100,18 @@ async function orderGuard(): Promise<GuardResult> {
  * to a real person even by accident.
  */
 async function contactGuard(): Promise<GuardResult> {
-  const rows = await db.selectFrom('customers')
-    .selectAll()
-    .execute() as Array<Record<string, unknown>>
-
-  const real = rows.filter((row) => {
-    const email = String(row.email ?? '')
-
-    return email && !email.endsWith('@demo.tipami.invalid') && !email.endsWith('.test')
-  })
+  const [found] = await db.unsafe(`
+    SELECT COUNT(*) AS total,
+      COALESCE(SUM(email != '' AND email NOT LIKE '%@demo.tipami.invalid' AND email NOT LIKE '%.test'), 0) AS reachable
+    FROM customers
+  `).execute() as unknown as Array<{ total: number, reachable: number }>
+  const reachable = Number(found?.reachable ?? 0)
 
   return {
     key: 'contact',
-    ok: real.length === 0,
-    detailKey: real.length === 0 ? 'reserved' : 'reachable',
-    detailValues: { count: real.length === 0 ? rows.length : real.length },
+    ok: reachable === 0,
+    detailKey: reachable === 0 ? 'reserved' : 'reachable',
+    detailValues: { count: reachable === 0 ? Number(found?.total ?? 0) : reachable },
   }
 }
 
@@ -163,11 +148,9 @@ function robotsGuard(): GuardResult {
  * codebase reads that way, and a guard is the last place to introduce a query
  * shape nobody else here uses.
  */
-async function partnerIdSet(): Promise<Set<number>> {
-  const rows = await db.selectFrom('businesses')
-    .where('is_partner', '=', 1)
-    .select(['id'])
-    .execute() as Array<{ id: number }>
-
-  return new Set(rows.map(row => Number(row.id)))
+async function rowsWithoutPartner(table: 'business_reviews' | 'orders'): Promise<number> {
+  const [found] = await db.unsafe(
+    `SELECT COUNT(*) AS count FROM ${table} WHERE NOT EXISTS (SELECT 1 FROM businesses b WHERE b.id = ${table}.business_id AND b.is_partner = 1)`,
+  ).execute() as unknown as Array<{ count: number }>
+  return Number(found?.count ?? 0)
 }

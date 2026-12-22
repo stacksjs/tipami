@@ -122,6 +122,7 @@ export const actions = {
   'Actions/Loyalty/stamps': '../../../app/Actions/Loyalty/stamps.ts',
   'Actions/Loyalty/wallet-credit': '../../../app/Actions/Loyalty/wallet-credit.ts',
   'Actions/Maintenance/housekeeping': '../../../app/Actions/Maintenance/housekeeping.ts',
+  'Actions/Maintenance/prune-records': '../../../app/Actions/Maintenance/prune-records.ts',
   'Actions/Media/dish-photo-rewards': '../../../app/Actions/Media/dish-photo-rewards.ts',
   'Actions/Media/og-card': '../../../app/Actions/Media/og-card.ts',
   'Actions/Media/own-photo': '../../../app/Actions/Media/own-photo.ts',

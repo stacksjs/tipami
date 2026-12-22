@@ -65,6 +65,13 @@ export default function (): void {
     .withoutOverlapping(360)
     .setTimeZone('UTC')
 
+  // After the nightly backup, so the last copy still has what goes.
+  schedule
+    .job('PruneOldRecords')
+    .dailyAt('04:15')
+    .withoutOverlapping(120)
+    .setTimeZone('UTC')
+
   // After the nightly backup. Does nothing until a retention period is set.
   schedule
     .job('ClearOldPersonalData')

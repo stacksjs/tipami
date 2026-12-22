@@ -4,7 +4,7 @@ import { normalizePlacementKey } from '../Order/placement-attempt'
 import { visualFor } from './identity'
 import { t } from '../Locale/translate'
 import { ownPhotoPath } from '../Media/own-photo'
-import { holdWindowPassed, notifySaversOfSurplusDrop, parsePickupMinutes, parseRecurringDays, surplusScheduleFor } from './surplus-schedule'
+import { holdWindowPassed, parsePickupMinutes, parseRecurringDays, surplusScheduleFor } from './surplus-schedule'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
 /**
@@ -441,8 +441,6 @@ export async function createSurplusBag(
   `, [uuid]).execute() as unknown as Array<Record<string, unknown>>
 
   const bag = toBagView(inserted[0]!)
-  if (active)
-    void notifySaversOfSurplusDrop(Number(business.id), bag.id).catch(() => {})
   return { ok: true, bag }
 }
 

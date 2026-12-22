@@ -246,14 +246,13 @@ defineClientPayload({ galleryPhotos, takesReservations })
       import { cartHandlers, newFlow } from '../../functions/cart'
       import type { GroupView } from '../../../app/Actions/Order/group'
       import { groupHandlers, newGroupFlow, othersInGroup } from '../../functions/group-order'
-      import { placeHandlers, placeMap } from '../../functions/place-page'
+      import { placeHandlers, whenNear } from '../../functions/place-page'
       import { pathWithQuery } from '../../lib/route-path'
       import { bindLightboxKeyboard, dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
       import { say } from '../../functions/i18n'
       import { qrDataUri } from '../../functions/qr'
       import { ACCOUNT_CHANGED, WALLET_CHANGED, apiGet, authToken, money, send } from '../../functions/session'
       import { coopPassReturnPath, openCoopPassCheckout, takeCoopPassReturn } from '../../functions/coop-pass'
-      import { setupPinMap } from '../../lib/pin-map'
       import { scheduledTimeLabel } from '../../../app/Shared/order-time'
       import { pathLocalePrefix } from '../../../app/Shared/locale-path'
       const reviewsSection = useRef('reviewsSection')
@@ -684,6 +683,17 @@ defineClientPayload({ galleryPhotos, takesReservations })
        */
       const checkoutMapElement = useRef('checkoutMap')
       const pinEditorElement = useRef('pinEditor')
+      let pageDestroyed = false
+      let mapsModule: Promise<typeof import('../../lib/place-maps')> | null = null
+      function loadMaps() {
+        // A failed download is forgotten, so the next map tries again.
+        mapsModule ??= import('../../lib/place-maps').catch((error) => {
+          mapsModule = null
+          throw error
+        })
+        return mapsModule
+      }
+      let previewPoint: { latitude: number, longitude: number } | null = null
       let previewMap: PinMap | null = null
       let previewHost: HTMLElement | null = null
       let editorMap: PinMap | null = null
@@ -698,12 +708,17 @@ defineClientPayload({ galleryPhotos, takesReservations })
             previewMap = null
           }
           previewHost = host ?? null
+          previewPoint = point
           if (!host || !point)
             return
-          if (previewMap)
+          if (previewMap) {
             previewMap.show(point)
-          else
-            previewMap = setupPinMap(host, point, { editable: false })
+            return
+          }
+          void loadMaps().then((maps) => {
+            if (!pageDestroyed && !previewMap && previewHost === host && previewPoint)
+              previewMap = maps.setupPinMap(host, previewPoint, { editable: false })
+          }).catch(() => {})
         })
       })
 
@@ -716,9 +731,13 @@ defineClientPayload({ galleryPhotos, takesReservations })
             editorMap = null
           }
           editorHost = host ?? null
-          const point = host ? draftPinPoint(flow().pinKind) : null
-          if (host && point && !editorMap)
-            editorMap = setupPinMap(host, point, { editable: true })
+          if (!host || editorMap)
+            return
+          void loadMaps().then((maps) => {
+            const point = draftPinPoint(flow().pinKind)
+            if (!pageDestroyed && !editorMap && editorHost === host && point)
+              editorMap = maps.setupPinMap(host, point, { editable: true })
+          }).catch(() => {})
         })
       })
 
@@ -735,11 +754,12 @@ defineClientPayload({ galleryPhotos, takesReservations })
 
       let stopSectionObserver: (() => void) | null = null
       let disposePlaceMap: (() => void) | null = null
-      let pageDestroyed = false
+      let stopWaitingForMap: (() => void) | null = null
 
       onDestroy(() => {
         pageDestroyed = true
         disposeCart()
+        stopWaitingForMap?.()
         disposePlaceMap?.()
         disposePlaceMap = null
         previewMap?.dispose()
@@ -748,11 +768,12 @@ defineClientPayload({ galleryPhotos, takesReservations })
       })
 
       onMount(() => {
-        void placeMap(mapElement.current ?? null, placePoint).then((dispose) => {
-          if (pageDestroyed)
-            dispose?.()
-          else
-            disposePlaceMap = dispose
+        const mapHost = mapElement.current ?? null
+        stopWaitingForMap = whenNear(mapHost, () => {
+          void loadMaps().then((maps) => {
+            if (!pageDestroyed && mapHost?.isConnected)
+              disposePlaceMap = maps.placeMap(mapHost, placePoint)
+          }).catch(() => {})
         })
         stopSectionObserver = observeMenuSections(id => activeSection.set(id))
       })
