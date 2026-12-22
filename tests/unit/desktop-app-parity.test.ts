@@ -28,10 +28,12 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     expect(desktop.macos.window?.trafficLights).toEqual([18, 18])
     expect(desktop.macos.shareStorage?.auth_token).toMatch(/^tipami\.session:https?:\/\//)
     expect(desktop.macos.dockMenu?.length).toBeGreaterThanOrEqual(8)
-    expect(desktop.macos.nativeScreens).toEqual(Object.values(mobile.ios.nativeScreens!))
+    expect(desktop.macos.nativeScreens).toEqual([...Object.values(mobile.ios.nativeScreens!), 'Settings'])
     expect(desktop.macos.nativeScreens).toContain('HomeKitchens')
     expect(desktop.macos.nativeScreens).toContain('Admin')
     expect(desktop.macos.nativeScreens).toContain('PaymentReturn')
+    expect(desktop.macos.nativeScreens).toContain('Settings')
+    expect(existsSync(join(ROOT, 'resources/native/Settings.stx'))).toBe(true)
     expect(Object.keys(DESKTOP_ROUTES).length).toBe(Object.keys(mobile.ios.nativeScreens!).length)
 
     for (const screen of Object.values(mobile.ios.nativeScreens!)) {
@@ -147,9 +149,11 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
   test('setupMacosDesktopChrome installs Go menus, routes shortcuts/deep links in-window, and updates Dock badge', async () => {
     const menus: unknown[] = []
     const pushed: Array<{ screen: string, params?: Record<string, unknown> }> = []
+    const openedWindows: Array<Record<string, unknown>> = []
     const badges: number[] = []
     let onCommandCb: ((id: string) => void) | null = null
     let onOpenUrlCb: ((urls: string[]) => void) | null = null
+    let onMessageCb: ((message: unknown, from: string) => void) | null = null
     let refreshed = 0
 
     const host = {
@@ -160,9 +164,11 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
         open: (path: string) => path,
       },
       desktop: {
+        openWindow: async (options: Record<string, unknown>) => { openedWindows.push(options); return { name: String(options.name || 'settings') } },
         setMenus: async (m: unknown[]) => { menus.push(...m); return true },
         onCommand: (cb: (id: string) => void) => { onCommandCb = cb; return () => {} },
         onOpenURL: (cb: (urls: string[]) => void) => { onOpenUrlCb = cb; return () => {} },
+        onMessage: (cb: (message: unknown, from: string) => void) => { onMessageCb = cb; return () => {} },
         takeOpenedURLs: async () => [],
         focus: async () => {},
         setBadge: async (count: number) => { badges.push(count); return true },
@@ -176,14 +182,18 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     onCommandCb?.('settings')
     onCommandCb?.('refresh')
     onOpenUrlCb?.(['tipami://operator/nonna-pia'])
+    onMessageCb?.({ type: 'tipami:open-route', path: '/orders' }, 'settings')
     updateDesktopDockBadge(host, 2)
     stop()
 
     expect(pushed).toEqual([
       { screen: 'HomeKitchens', params: {} },
       { screen: 'Admin', params: {} },
-      { screen: 'Account', params: {} },
       { screen: 'Operator', params: { slug: 'nonna-pia' } },
+      { screen: 'Orders', params: {} },
+    ])
+    expect(openedWindows).toEqual([
+      expect.objectContaining({ name: 'settings', route: 'Settings', titlebarStyle: 'transparent' }),
     ])
     expect(refreshed).toBe(1)
     expect(badges).toEqual([2])
@@ -202,6 +212,7 @@ describe('Tipami macOS desktop optimization and full cross-app parity', () => {
     expect(serialized).toContain('desktop-chrome-back')
     expect(serialized).toContain('desktop-chrome-brand')
     expect(serialized).toContain('desktop-chrome-refresh')
+    expect(serialized).toContain('desktop-chrome-settings')
   })
 
   test('every Tipami feature can be followed and managed across all native screens', async () => {

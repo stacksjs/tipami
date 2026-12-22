@@ -138,6 +138,7 @@ declare global {
   const offerAlertPlatform: typeof autoImports.offerAlertPlatform
   const nativeCourierOffers: typeof autoImports.nativeCourierOffers
   const runNativeCourierOffers: typeof autoImports.runNativeCourierOffers
+  const openDesktopSettingsWindow: typeof autoImports.openDesktopSettingsWindow
   const isMacosDesktop: typeof autoImports.isMacosDesktop
   const normalizeTipamiPath: typeof autoImports.normalizeTipamiPath
   const resolveNativeRoute: typeof autoImports.resolveNativeRoute
@@ -146,6 +147,7 @@ declare global {
   const setupMacosDesktopChrome: typeof autoImports.setupMacosDesktopChrome
   const updateDesktopDockBadge: typeof autoImports.updateDesktopDockBadge
   const DESKTOP_ROUTES: typeof autoImports.DESKTOP_ROUTES
+  const DESKTOP_SETTINGS_WINDOW: typeof autoImports.DESKTOP_SETTINGS_WINDOW
   const nativeLanguage: typeof autoImports.nativeLanguage
   const nativeLocalizedPath: typeof autoImports.nativeLocalizedPath
   const onNativeLanguageChange: typeof autoImports.onNativeLanguageChange

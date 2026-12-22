@@ -9,7 +9,7 @@ defineClientPayload({ active, showBack })
 <script client lang="ts">
 import type { NativeCraft } from '@stacksjs/stx/native'
 import { useNativeCopy } from '../functions/native-copy'
-import { bindMacosDesktopRouter, isMacosDesktop, openDesktopRoute } from '../functions/native-desktop'
+import { bindMacosDesktopRouter, isMacosDesktop, openDesktopRoute, openDesktopSettingsWindow } from '../functions/native-desktop'
 
 const emit = defineEmits(['refresh'])
 const craft = (globalThis as typeof globalThis & { craft?: NativeCraft }).craft
@@ -55,6 +55,11 @@ function submitSearch() {
 function triggerRefresh() {
   void craft?.haptics?.selection?.()
   emit('refresh')
+}
+
+function openSettings() {
+  void craft?.haptics?.selection?.()
+  void openDesktopSettingsWindow(craft)
 }
 
 onMount(() => {
@@ -130,6 +135,16 @@ onMount(() => {
         @click="triggerRefresh()"
       >
         <span data-native="Icon" symbol="arrow.clockwise" class="h-4 w-4 text-fg-muted"></span>
+      </div>
+
+      <div
+        data-native="Pressable"
+        class="items-center justify-center h-9 w-9 bg-page border border-line rounded-full"
+        :accessibilityLabel="copy.t('desktop_app.settings_title')"
+        testID="desktop-chrome-settings"
+        @click="openSettings()"
+      >
+        <span data-native="Icon" symbol="gearshape" class="h-4 w-4 text-fg-muted"></span>
       </div>
     </div>
 

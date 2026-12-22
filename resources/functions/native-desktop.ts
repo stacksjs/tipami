@@ -40,6 +40,37 @@ export interface ResolvedDesktopRoute {
   path: string
 }
 
+export const DESKTOP_SETTINGS_WINDOW = {
+  name: 'settings',
+  route: 'Settings',
+  title: 'Settings',
+  titlebarStyle: 'transparent' as const,
+  width: 780,
+  height: 560,
+  minWidth: 680,
+  minHeight: 460,
+} as const
+
+export async function openDesktopSettingsWindow(
+  craft: NativeCraft | undefined | null,
+  pane?: string,
+): Promise<boolean> {
+  if (!craft)
+    return false
+  if (isMacosDesktop(craft) && typeof craft.desktop?.openWindow === 'function') {
+    try {
+      await craft.desktop.openWindow({
+        ...DESKTOP_SETTINGS_WINDOW,
+        params: pane ? { pane } : undefined,
+      })
+      return true
+    }
+    catch {}
+  }
+  openDesktopRoute(craft, '/account')
+  return false
+}
+
 export function isMacosDesktop(craft: Pick<NativeCraft, 'platform'> | undefined | null): boolean {
   return craft?.platform === 'macos'
 }
@@ -267,7 +298,7 @@ export function setupMacosDesktopChrome(
       return
     }
     if (id === 'settings') {
-      openPath('/account')
+      void openDesktopSettingsWindow(craft)
       return
     }
     if (id === 'focus-search') {
@@ -293,11 +324,24 @@ export function setupMacosDesktopChrome(
   }
 
   const stopOpenUrl = desktop.onOpenURL(handleUrls)
+  const stopMessage = typeof desktop.onMessage === 'function'
+    ? desktop.onMessage((message) => {
+        if (
+          message
+          && typeof message === 'object'
+          && (message as { type?: unknown }).type === 'tipami:open-route'
+          && typeof (message as { path?: unknown }).path === 'string'
+        ) {
+          openPath((message as { path: string }).path)
+        }
+      })
+    : () => {}
   void desktop.takeOpenedURLs().then(handleUrls).catch(() => {})
 
   return () => {
     stopCommand()
     stopOpenUrl()
+    stopMessage()
   }
 }
 
