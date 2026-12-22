@@ -1107,6 +1107,7 @@ export const actions = {
   'Actions/Teams/UpdateTeamMemberAction': '@stacksjs/defaults/app/Actions/Teams/UpdateTeamMemberAction.ts',
   'Actions/Teams/delete-team-references': '@stacksjs/defaults/app/Actions/Teams/delete-team-references.ts',
   'Actions/Teams/team-access': '@stacksjs/defaults/app/Actions/Teams/team-access.ts',
+  'Actions/Teams/team-events': '@stacksjs/defaults/app/Actions/Teams/team-events.ts',
   'Actions/Teams/team-member-count': '@stacksjs/defaults/app/Actions/Teams/team-member-count.ts',
   'Actions/Teams/team-response': '@stacksjs/defaults/app/Actions/Teams/team-response.ts',
   'Actions/TestErrorAction': '@stacksjs/defaults/app/Actions/TestErrorAction.ts',
