@@ -319,6 +319,7 @@ discover:
   load_failed: "Plekken konden niet worden geladen. Probeer het opnieuw."
   more_failed: "Meer plekken konden niet worden geladen. Probeer het opnieuw."
   loading: "Plekken laden"
+  map_failed: "De kaart kon niet worden geladen."
 
 place:
   link_copy_manually: "Kopieer deze link om de plek te delen."
@@ -371,6 +372,8 @@ place:
   reviews_closed: "{name} doet nog niet mee aan Tipami, dus reviews zijn hier gesloten. Run je de zaak, claim dan hierboven de vermelding en ze gaan dezelfde dag open."
   review_prompt: Zeg hoe het echt was. Reviews blijven staan, en de zaak kan er direct onder reageren.
   review_post: Plaatsen
+  menu_failed: "De menukaart kon niet worden geladen, dus je kunt nog niets toevoegen."
+  reviews_failed: "De beoordelingen konden niet worden geladen."
 
 meta:
   social_alt: "Tipami: restaurants, cafés en boerderijen bij jou in de buurt."
@@ -427,6 +430,9 @@ order:
   moved_title: Bestellen is verhuisd
   moved_body: Je bestelt nu op de eigen pagina van het restaurant, op dezelfde kaart die je las.
   moved_link: Naar de kaart
+  dine_in_brought: "Wordt aan je tafel gebracht"
+  choose_place_title: "Kies waar je wilt bestellen"
+  choose_place_body: "Je mandje begint op de pagina van een restaurant. Open er een, voeg een gerecht toe en reken daar af."
 status:
   pending: Bestelling ontvangen
   processing: Wordt bereid
@@ -497,6 +503,10 @@ tracking:
   about_minutes: "ongeveer {minutes} min."
   no_code_prefix: Geen volgcode. Plaats eerst een bestelling via
   no_code_suffix: .
+  enter_code_title: "Een bestelling volgen"
+  enter_code_hint: "Plak de code of link uit je bevestiging."
+  enter_code_label: "Volgcode"
+  enter_code_go: "Volgen"
 
 review:
   write: Review schrijven
@@ -999,6 +1009,9 @@ kitchen:
   reply_placeholder: Antwoord namens de zaak
   reply: Antwoorden
   minutes_ago: "{minutes} min."
+  stale: "Niet bijgewerkt sinds {time}. Deze bonnen zijn misschien verouderd. We proberen het opnieuw."
+  signed_out: "Je bent uitgelogd, dus dit bord staat stil sinds {time}. Log opnieuw in om nieuwe bestellingen te zien."
+  board_failed: "Het bord kon niet worden geladen."
 
 review_code:
   title: "QR-code voor reviews"
@@ -1168,6 +1181,7 @@ manage:
   share_plan_update_failed: "Het abonnementspakket kon niet worden gewijzigd."
   share_plan_opened: "Abonnement geopend voor leden."
   share_plan_paused: "Gesloten voor nieuwe leden. Huidige leden krijgen hun pakket gewoon."
+  load_failed: "Je restaurant kon niet worden geladen."
 
 admin:
   title: Bedrijfsvoering
@@ -1480,6 +1494,10 @@ shares:
   boxes_so_far: "{count} pakketten tot nu toe"
   pause_until: Pauzeren tot
   boxes_waiting: "Betaalde pakketten die nog komen: {count}. Bij elke pakdag komt er een, en de rest komt ook als je stopt."
+  leave_confirm: "Dit oogstaandeel stoppen? Er komen geen kisten meer en er wordt niets meer afgeschreven."
+  leave_yes: "Ja, stoppen"
+  leave_no: "Aandeel houden"
+  load_failed: "Je oogstaandelen konden niet worden geladen."
 
 earnings:
   number_locale: nl-NL
@@ -1909,6 +1927,7 @@ checkout:
   stripe_bank_redirect_live: "Kies iDEAL | Wero om naar je bank te gaan en na goedkeuring hier terug te keren."
   placed_body: "Je bestelling is bij {name} binnen. Je kunt de status hier volgen."
   demo_details: "Dit is een demo. Iedereen kan inloggen als keuken of koerier en lezen wat je invult, dus gebruik een verzonnen adres en telefoonnummer."
+  quote_failed: "Het totaal kon niet worden bijgewerkt. Controleer je verbinding en probeer het opnieuw."
 
 food_choices:
   dietaryTags:
@@ -2960,6 +2979,7 @@ social:
   allergens_label: "Allergenen vermijden"
   remove_checkin: "Mijn check-in verwijderen"
   checkin_private: "Ingecheckt. Je profiel is gesloten, dus alleen jij ziet dit."
+  notifications_failed: "Je meldingen konden niet worden geladen."
 
 theme:
   label: "Kleurthema"
@@ -2983,6 +3003,7 @@ trending:
   title_rest: "gerechten dichtbij"
   lede: "Gerechten die mensen blijven bestellen en aan buurtlijsten toevoegen."
   mentions: "{count} bestellingen & tips"
+  load_failed: "Populaire gerechten konden niet worden geladen."
 
 calculator:
   eyebrow: "Nul-commissie calculator"
@@ -3212,6 +3233,7 @@ tipami_features:
   admin_ref_eur: "B2B-bonus EUR (cent)"
   admin_ref_ledger: "Tweezijdige B2B-bonus automatisch in grootboek boeken"
   admin_config_load_failed: "De opgeslagen instellingen konden niet worden geladen en zijn nu niet te wijzigen."
+  rescue_load_failed: "Verrassingspakketten konden niet worden geladen."
 
 farms_page:
   headline: "Seizoenskisten rechtstreeks van boerderijen uit de regio."
@@ -3449,6 +3471,14 @@ orders_screen:
   rated_thanks: Bedankt voor je beoordeling
   reorder_empty_title: Nog niets om opnieuw te bestellen
   reorder_empty_body: Zodra een eerdere bestelling is afgerond, zet je die hier met één tik weer in je winkelwagen.
+  mood_1: "Slecht"
+  mood_2: "Matig"
+  mood_3: "Goed"
+  mood_4: "Heel goed"
+  mood_5: "Geweldig"
+  rating_saved: "Je gaf {name} {stars} van de 5 sterren. Tik op een andere ster om dat te wijzigen."
+  rating_failed: "Je beoordeling kon niet worden opgeslagen. Probeer het opnieuw."
+  star_label: "{stars} van de 5 sterren"
 
 dish_drawer:
   photo_reward_prefix: Verdien

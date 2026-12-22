@@ -114,12 +114,11 @@ export function placeHandlers(page: PlaceSignals) {
     try {
       const response = await apiGet(reviewsPath(1))
 
-      if (!response.ok || request !== reviewRequest)
+      const data = response.ok ? (await response.json().catch(() => null))?.data : null
+      if (request !== reviewRequest)
         return
-
-      const { data } = await response.json().catch(() => ({ data: null }))
-      if (!data || request !== reviewRequest)
-        return
+      if (!data)
+        return reviewsFailed()
 
       page.reviews.set(data.reviews)
       page.reviewPage.set({ page: 1, hasMore: data.pagination?.has_more_pages === true, loadingMore: false, error: '' })
@@ -130,11 +129,19 @@ export function placeHandlers(page: PlaceSignals) {
       // for it, since rating the order writes the same review with more in it.
       setComposer('ratePath', data.ratePath || '')
     }
-    catch {}
+    catch {
+      if (request === reviewRequest)
+        reviewsFailed()
+    }
     finally {
       if (request === reviewRequest)
         page.loadingReviews.set(false)
     }
+  }
+
+  /** The list could not be read. Said, because an empty list says "no reviews yet". */
+  function reviewsFailed(): void {
+    page.reviewPage.set({ ...page.reviewPage(), loadingMore: false, error: say('place.reviews_failed', 'The reviews could not be loaded.') })
   }
 
   async function loadMoreReviews(): Promise<void> {

@@ -66,6 +66,7 @@ const farmSteps = [
 ]
 
 const clientStrings = JSON.stringify({
+  'shares.request_failed': t('shares.request_failed'),
   'shares.paused_until': t('shares.paused_until'),
   'shares.next_box': t('shares.next_box'),
   'shares.delivered': t('shares.delivered'),
@@ -224,15 +225,22 @@ const structuredDataJson = JSON.stringify({
             <p :if="share.boxesWaiting > 0" class="mt-3 text-[13px]">{{ say('shares.boxes_waiting', 'Paid boxes still waiting: {count}.').replace('{count}', String(share.boxesWaiting)) }}</p>
             <p :if="share.paidBoxPending" class="mt-3 text-[13px]">{{ t('shares.ended_prepaid_box') }}</p>
             <div :if="share.status !== 'cancelled'" class="flex flex-wrap gap-2 items-center mt-5">
-              <button :if="share.status === 'paused'" @click="act(share.id, 'resume')" class="storefront-cta storefront-cta-small">{{ t('shares.start_again') }}</button>
+              <button :if="share.status === 'paused'" :disabled="actingOn() !== 0" @click="act(share.id, 'resume')" class="storefront-cta storefront-cta-small">{{ t('shares.start_again') }}</button>
 
               <label :if="share.status !== 'paused'" class="flex gap-2 items-center text-[13px] web-text-ink-soft">
                 {{ t('shares.pause_until') }}
                 <input type="date" :value="until()" @input="until.set($event.target.value)" class="px-3 py-1.5 !w-auto text-[13px] rounded-full checkout-input">
               </label>
-              <button :if="share.status !== 'paused'" @click="act(share.id, 'pause')" class="pill">{{ t('shares.pause') }}</button>
+              <button :if="share.status !== 'paused'" :disabled="actingOn() !== 0" @click="act(share.id, 'pause')" class="pill">{{ t('shares.pause') }}</button>
 
-              <button @click="act(share.id, 'cancel')" class="ml-auto text-[13px] hover:opacity-70 duration-300 transition-opacity web-text-ink-soft">{{ t('shares.leave') }}</button>
+              <button :if="leaving() !== share.id" type="button" @click="leaving.set(share.id)" class="ml-auto text-[13px] hover:opacity-70 duration-300 transition-opacity web-text-ink-soft">{{ t('shares.leave') }}</button>
+            </div>
+            <div :if="leaving() === share.id && share.status !== 'cancelled'" x-cloak role="group" aria-label="{{ t('shares.leave') }}" class="mt-4 p-4 rounded-[1rem] web-bg-paper web-bordered-panel">
+              <p class="text-[14px]">{{ t('shares.leave_confirm') }}</p>
+              <div class="flex flex-wrap gap-2 mt-3">
+                <button type="button" :disabled="actingOn() !== 0" @click="act(share.id, 'cancel')" class="!min-h-11 pill">{{ t('shares.leave_yes') }}</button>
+                <button type="button" :disabled="actingOn() !== 0" @click="leaving.set(0)" class="!min-h-11 pill">{{ t('shares.leave_no') }}</button>
+              </div>
             </div>
 
             <p :if="error() && erroredOn() === share.id" class="mt-3 text-[13px] web-text-accent">{{ error() }}</p>
@@ -374,7 +382,10 @@ const structuredDataJson = JSON.stringify({
       @endif
 
       {{-- Compact member prompt when signed out or not carrying an active share. --}}
-      <section :if="!loading() && live().length === 0" x-cloak class="mt-14">
+      <div :if="!loading() && loadFailed()" x-cloak class="mt-12">
+        <ScreenState message="{{ t('shares.load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="load()" />
+      </div>
+      <section :if="!loading() && !loadFailed() && live().length === 0" x-cloak class="mt-14">
         <div class="flex flex-wrap gap-4 items-center justify-between p-6 rounded-[1.5rem] web-bg-paper-sunken web-bordered-panel">
           <div class="max-w-xl">
             <h2 class="font-semibold text-[16px]">{{ t('shares.none') }}</h2>
@@ -445,6 +456,9 @@ const structuredDataJson = JSON.stringify({
       const error = state('')
       const erroredOn = state(0)
       const until = state('')
+      const leaving = state(0)
+      const actingOn = state(0)
+      const loadFailed = state(false)
       const cityFilter = state('')
       const address = state<AddressDraft>({ id: 0, line: '', city: '', postalCode: '', busy: false, error: '', unavailable: false })
       const savedAddress = state(0)
@@ -463,8 +477,11 @@ const structuredDataJson = JSON.stringify({
             const { data } = await response.json()
             shares.set(Array.isArray(data) ? data : [])
           }
+          loadFailed.set(!response.ok && response.status !== 401)
         }
-        catch {}
+        catch {
+          loadFailed.set(true)
+        }
         finally {
           loading.set(false)
         }
@@ -495,16 +512,28 @@ const structuredDataJson = JSON.stringify({
       }
 
       async function act(id: number, action: 'pause' | 'resume' | 'cancel') {
-        const response = await send(`/api/csa/${id}/${action}`, { until: until() })
-
-        if (!response.ok) {
-          erroredOn.set(id)
-          error.set((await response.json()).message)
+        if (actingOn())
           return
-        }
-
+        actingOn.set(id)
         error.set('')
-        load()
+        try {
+          const response = await send(`/api/csa/${id}/${action}`, { until: until() })
+          if (!response.ok) {
+            const answer = await response.json().catch(() => null)
+            erroredOn.set(id)
+            error.set(answer?.message || say('shares.request_failed', 'That could not be saved. Try again.'))
+            return
+          }
+          leaving.set(0)
+          await load()
+        }
+        catch {
+          erroredOn.set(id)
+          error.set(say('shares.request_failed', 'That could not be saved. Try again.'))
+        }
+        finally {
+          actingOn.set(0)
+        }
       }
 
       function openAddress(id: number) {

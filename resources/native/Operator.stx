@@ -675,7 +675,10 @@ async function toggleCookingDay(dayOfWeek: number) {
   try {
     const opening = day.isClosed
     const templateDay = current.hours.find(entry => !entry.isClosed && entry.intervals.length > 0)
-    const defaultIntervals = templateDay?.intervals?.length ? templateDay.intervals : [{ opensAt: 660, closesAt: 1200 }]
+    // Its own hours from before it was closed, else another day's.
+    const defaultIntervals = dayEntry.lastIntervals?.length
+      ? dayEntry.lastIntervals
+      : templateDay?.intervals?.length ? templateDay.intervals : [{ opensAt: 660, closesAt: 1200 }]
     const res = await session.send(`/api/manage/${encodeURIComponent(slug)}/hours`, 'POST', {
       dayOfWeek,
       isClosed: !opening,

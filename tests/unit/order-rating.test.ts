@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from 'bun:test'
 import { route } from '@stacksjs/router'
 import { ordersForBuyer, trackOrder } from '../../app/Actions/Order/api'
 import { placeOrder } from '../../app/Actions/Order/place'
-import { orderRating, pendingRatePath, rateOrder } from '../../app/Actions/Review/order-rating'
+import { orderRating, pendingRatePath, quickRateOrder, rateOrder } from '../../app/Actions/Review/order-rating'
 import { allowedTags, COURIER_TAGS, courierTagsFor, STORE_TAGS, storedTags, storeTagsFor } from '../../app/Actions/Review/rating-tags'
 import { reviewsFor, submitReview } from '../../app/Actions/Review/write'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
@@ -410,4 +410,21 @@ describe('over HTTP', () => {
     expect((await call('GET', '/businesses/a-shop/reviews', BUYER)).body.data.ratePath).toBe(`/rate?code=${order.token}`)
     expect((await call('GET', '/businesses/a-shop/reviews', STRANGER)).body.data.ratePath).toBe(null)
   })
+})
+
+test('a quick star can be corrected by the buyer, and changes nothing but the stars', async () => {
+  const order = await delivered()
+  expect(await quickRateOrder(order.orderId, buyer, 1)).toMatchObject({ ok: true, stars: 1 })
+  expect(await quickRateOrder(order.orderId, stranger, 3)).toMatchObject({ ok: false })
+  expect(await quickRateOrder(order.orderId, buyer, 9)).toMatchObject({ ok: false, status: 422 })
+  assertDatabaseHas('business_reviews', { order_id: order.orderId, rating: 1 })
+
+  expect(await quickRateOrder(order.orderId, buyer, 5)).toMatchObject({ ok: true, stars: 5 })
+  assertDatabaseCount('business_reviews', 1)
+  assertDatabaseHas('business_reviews', { order_id: order.orderId, rating: 5 })
+  assertDatabaseHas('businesses', { id: order.businessId, rating_average: 5, rating_count: 1 })
+
+  // A review a moderator took down does not come back by way of a star.
+  database.connection().run('UPDATE business_reviews SET deleted_at = CURRENT_TIMESTAMP')
+  expect(await quickRateOrder(order.orderId, buyer, 4)).toMatchObject({ ok: false, status: 409 })
 })

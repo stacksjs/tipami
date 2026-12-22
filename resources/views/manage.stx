@@ -208,7 +208,11 @@ const includeMerchantStyles = true
 
         @include('operator-empty')
 
-        <p :if="!loading() && slug() && !denied() && !view()" class="text-[15px]">
+        <div :if="!loading() && loadFailed()" x-cloak>
+          <ScreenState message="{{ t('manage.load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="load()" />
+        </div>
+
+        <p :if="!loading() && !loadFailed() && slug() && !denied() && !view()" class="text-[15px]">
           {{ t('manage.not_a_partner') }}
         </p>
 
@@ -514,7 +518,7 @@ const includeMerchantStyles = true
       import { parseMoneyTextToCents } from '@stacksjs/commerce/modifiers'
       import { say } from '../functions/i18n'
       import type { MeState } from '../functions/session'
-      import { apiGet, authToken, may, me, money, send } from '../functions/session'
+      import { accountUnavailable, apiGet, authToken, may, me, money, send } from '../functions/session'
       import type { ManagedTableSetup } from '../functions/table-manager'
       import { createTableManager } from '../functions/table-manager'
       import { ledgerAmount } from '../functions/ledger'
@@ -674,7 +678,10 @@ const includeMerchantStyles = true
         try {
           const opening = dayEntry.isClosed
           const templateDay = current.hours.find(entry => !entry.isClosed && entry.intervals.length > 0)
-          const defaultIntervals = templateDay?.intervals?.length ? templateDay.intervals : [{ opensAt: 660, closesAt: 1200 }]
+          // Its own hours from before it was closed, else another day's.
+          const defaultIntervals = dayEntry.lastIntervals?.length
+            ? dayEntry.lastIntervals
+            : templateDay?.intervals?.length ? templateDay.intervals : [{ opensAt: 660, closesAt: 1200 }]
           const response = await send(`/api/manage/${encodeURIComponent(slug())}/hours`, {
             dayOfWeek,
             isClosed: !opening,
@@ -1006,8 +1013,28 @@ const includeMerchantStyles = true
           && (shift.closesAt < shift.opensAt || shift.closesAt >= 1440)
       }
 
+      const loadFailed = state(false)
+
       async function load() {
+        loadFailed.set(false)
+        try {
+          await readRestaurant()
+        }
+        catch {
+          loadFailed.set(true)
+        }
+        finally {
+          loading.set(false)
+        }
+      }
+
+      async function readRestaurant() {
         const account = await me()
+        // Signed in, and nobody could say as whom: a failure, not a stranger.
+        if (!account && accountUnavailable()) {
+          signedIn.set(true)
+          throw new Error('account unavailable')
+        }
 
         signedIn.set(Boolean(account))
         mine.set(account ? account.businesses : [])
@@ -1033,6 +1060,8 @@ const includeMerchantStyles = true
         }
 
         const response = await apiGet(`/api/manage/${encodeURIComponent(asked)}`)
+        if (response.status >= 500 || response.status === 429)
+          throw new Error(`manage answered ${response.status}`)
 
         // 401 and 403 are not "no such business": they are "not yours", and
         // saying so is the difference between a fixable problem and a dead end.

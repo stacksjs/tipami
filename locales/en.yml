@@ -320,6 +320,7 @@ discover:
   load_failed: "Could not load places. Try again."
   more_failed: "Could not load more places. Try again."
   loading: "Loading places"
+  map_failed: "The map could not be loaded."
 
 place:
   link_copy_manually: "Copy this link to share the place."
@@ -372,6 +373,8 @@ place:
   reviews_closed: "{name} has not joined Tipami yet, so reviews here are closed. If you run it, claim the listing above and they open the same day."
   review_prompt: Say what it was actually like. Reviews stay up, and the owner can reply to yours underneath it.
   review_post: Post it
+  menu_failed: "The menu could not be loaded, so nothing can be added yet."
+  reviews_failed: "The reviews could not be loaded."
 
 meta:
   social_alt: "Tipami: restaurants, cafés and farms near you."
@@ -428,6 +431,9 @@ order:
   moved_title: Ordering moved
   moved_body: You now order from the restaurant's own page, on the same menu you were reading.
   moved_link: Go to the menu
+  dine_in_brought: "Brought to your table"
+  choose_place_title: "Pick a place to order from"
+  choose_place_body: "Your basket starts on a restaurant's own page. Open one, add a dish, and check out there."
 status:
   pending: Order received
   processing: Being prepared
@@ -498,6 +504,10 @@ tracking:
   about_minutes: "about {minutes} min"
   no_code_prefix: No tracking code. Place an order from
   no_code_suffix: first.
+  enter_code_title: "Track an order"
+  enter_code_hint: "Paste the tracking code or link from your confirmation."
+  enter_code_label: "Tracking code"
+  enter_code_go: "Track"
 
 review:
   write: Write a review
@@ -1001,6 +1011,9 @@ kitchen:
   reply_placeholder: Reply as the owner
   reply: Reply
   minutes_ago: "{minutes} min"
+  stale: "Not updating since {time}. These tickets may be out of date. Trying again."
+  signed_out: "You have been signed out, so this board stopped at {time}. Sign in again to see new orders."
+  board_failed: "The board could not be loaded."
 
 review_code:
   title: "Review QR code"
@@ -1170,6 +1183,7 @@ manage:
   share_plan_update_failed: "Could not update the share box plan."
   share_plan_opened: "Share plan opened for members."
   share_plan_paused: "Closed to new members. Current members keep getting their boxes."
+  load_failed: "Your restaurant could not be loaded."
 
 admin:
   title: Operations
@@ -1482,6 +1496,10 @@ shares:
   boxes_so_far: "{count} boxes so far"
   pause_until: Pause until
   boxes_waiting: "Paid boxes still waiting: {count}. One comes each time a box is packed, and the rest still come if you leave."
+  leave_confirm: "Leave this share? No more boxes come, and you are not charged again."
+  leave_yes: "Yes, leave"
+  leave_no: "Keep my share"
+  load_failed: "Your farm shares could not be loaded."
 
 earnings:
   number_locale: en-US
@@ -1911,6 +1929,7 @@ checkout:
   stripe_bank_redirect_live: "Choose iDEAL | Wero to continue to your bank and return here after approval."
   placed_body: "Your order went to {name}. You can follow its status here."
   demo_details: "This is a demo. Anyone can sign in as the kitchen or the courier and read what you enter, so use a made-up address and phone number."
+  quote_failed: "The total could not be updated. Check your connection and try again."
 
 food_choices:
   dietaryTags:
@@ -2963,6 +2982,7 @@ social:
   allergens_label: "Avoid allergens"
   remove_checkin: "Remove my check-in"
   checkin_private: "Checked in. Your profile is closed, so only you see this."
+  notifications_failed: "Your notifications could not be loaded."
 
 theme:
   label: "Color theme"
@@ -2986,6 +3006,7 @@ trending:
   title_rest: "dishes nearby"
   lede: "Dishes diners keep ordering and adding to neighborhood lists."
   mentions: "{count} orders & picks"
+  load_failed: "Trending dishes could not be loaded."
 
 calculator:
   eyebrow: "Zero-commission math"
@@ -3215,6 +3236,7 @@ tipami_features:
   admin_ref_eur: "B2B bonus EUR (cents)"
   admin_ref_ledger: "Auto-credit dual-sided B2B ledger bonus"
   admin_config_load_failed: "Could not load the saved settings, so they cannot be changed right now."
+  rescue_load_failed: "Rescue bags could not be loaded."
 
 farms_page:
   headline: "Seasonal harvest boxes straight from regional farms."
@@ -3452,6 +3474,14 @@ orders_screen:
   rated_thanks: Thanks for rating your order
   reorder_empty_title: Nothing ready to reorder yet
   reorder_empty_body: Once a past order is completed, you can add it back to your cart in one tap here.
+  mood_1: "Poor"
+  mood_2: "Fair"
+  mood_3: "Good"
+  mood_4: "Great"
+  mood_5: "Loved it"
+  rating_saved: "You gave {name} {stars} of 5 stars. Tap another star to change it."
+  rating_failed: "Your rating could not be saved. Try again."
+  star_label: "{stars} of 5 stars"
 
 dish_drawer:
   photo_reward_prefix: Earn

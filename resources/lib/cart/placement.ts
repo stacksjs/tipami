@@ -169,7 +169,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
     const version = ++quoteVersion
     if (page.flow().step === 'review')
       setFlow({ step: 'checkout' })
-    patch(page.checkout, 'quoting', true)
+    page.checkout.set({ ...page.checkout(), quoting: true, quoteFailed: false })
     page.cartError.set('')
 
     if ((reloadTimes || !state.orderTimesLoaded) && basketSize() > 0)
@@ -215,7 +215,7 @@ export function cartPlacement(core: CartCore, links: CartLinks) {
     catch {
       if (version === quoteVersion) {
         page.quote.set(null)
-        page.cartError.set(say('checkout.could_not_place', 'That order could not be placed.'))
+        patch(page.checkout, 'quoteFailed', true)
       }
     }
     finally {

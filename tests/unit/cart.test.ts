@@ -1789,3 +1789,112 @@ describe('walking the checkout', () => {
     expect(cart.itemsLabel(4)).toBe('4 items')
   })
 })
+
+describe('a side opened from the dish being set up', () => {
+  test('does not lose that dish: adding or closing the side goes back to it', () => {
+    const { cart, page } = build()
+    cart.openItem(3)
+    cart.toggleChoice(TOPPED.groups[0], 200)
+    cart.setConfigQuantity(2)
+
+    // Needs a choice of its own, so it takes the drawer.
+    page.menu.set({ ...MENU, sections: [{ name: 'Pasta', items: [PLAIN, { ...SIZED, groups: [{ ...SIZED.groups[0]!, options: SIZED.groups[0]!.options.map(option => ({ ...option, isDefault: false })) }] }, TOPPED] }] })
+    cart.quickAddCrossSell(2)
+    expect(page.config().item.id).toBe(2)
+    cart.closeItem()
+    expect(page.config()).toMatchObject({ item: { id: 3 }, quantity: 2, choices: { 20: [200] } })
+
+    cart.quickAddCrossSell(2)
+    cart.toggleChoice(SIZED.groups[0], 101)
+    cart.addConfigured()
+    expect(page.cart().map((line: any) => line.productId)).toEqual([2])
+    expect(page.config()).toMatchObject({ item: { id: 3 }, quantity: 2 })
+
+    cart.addConfigured()
+    expect(page.config()).toBeNull()
+    // Opened by hand, a dish has nothing to go back to.
+    cart.openItem(2)
+    cart.closeItem()
+    expect(page.config()).toBeNull()
+  })
+})
+
+describe('the way to get it, the tip and the total', () => {
+  const answering = (business: Record<string, unknown>) => {
+    ;(globalThis as any).fetch = async (url: string) => String(url).includes('/menu')
+      ? Response.json({ data: { ...MENU, business: { ...MENU.business, ...business } } })
+      : Response.json({ data: null })
+  }
+
+  test('keeps the choice the page shows, as far as the kitchen offers it', async () => {
+    for (const [chosen, offers, expected] of [
+      ['delivery', { offersDelivery: true, offersPickup: true }, 'delivery'],
+      ['pickup', { offersDelivery: true, offersPickup: true }, 'pickup'],
+      ['delivery', { offersDelivery: false, offersPickup: true }, 'pickup'],
+      ['pickup', { offersDelivery: true, offersPickup: false }, 'delivery'],
+    ] as const) {
+      const { cart, page } = build()
+      page.checkout.set({ ...page.checkout(), fulfilment: chosen })
+      answering(offers)
+      expect(await cart.loadMenu()).toBe(true)
+      expect(page.checkout().fulfilment).toBe(expected)
+    }
+  })
+
+  test('a menu that cannot be read is reported, and read again', async () => {
+    const { cart, page } = build()
+    page.menu.set(null)
+    ;(globalThis as any).fetch = async () => { throw new TypeError('offline') }
+    expect(await cart.load()).toBe(false)
+    ;(globalThis as any).fetch = async () => new Response('', { status: 503 })
+    expect(await cart.load()).toBe(false)
+    expect(page.menu()).toBeNull()
+    answering({})
+    expect(await cart.load()).toBe(true)
+    expect(page.menu()).not.toBeNull()
+    cart.dispose()
+  })
+
+  test('nobody is asked to tip a robot', () => {
+    const { cart, page } = build()
+    const ready = { ...page.checkout(), fulfilment: 'delivery', address: 'token', addressLine: 'Hidden Lane 7', phone: '+13105550123', orderTimes: { state: 'open', timeZone: 'UTC', days: [] } }
+    page.cart.set([{ productId: 1, quantity: 1, modifierIds: [], labels: [], notes: '', rowKey: 'a' }])
+    page.quote.set({ totalCents: 600 })
+    page.checkout.set({ ...ready, autonomousDelivery: false })
+    page.flow.set({ ...page.flow(), step: 'checkout' })
+    cart.continueCheckout()
+    expect(page.flow().step).toBe('tip')
+
+    page.checkout.set({ ...ready, autonomousDelivery: true })
+    page.flow.set({ ...page.flow(), step: 'checkout' })
+    cart.continueCheckout()
+    expect(page.flow().step).toBe('review')
+    cart.cancelReview()
+    expect(page.flow().step).toBe('checkout')
+  })
+
+  test('a total that could not be fetched is not an order that could not be placed', async () => {
+    const { cart, page } = build()
+    page.cart.set([{ productId: 1, quantity: 1, modifierIds: [], labels: [], notes: '', rowKey: 'a' }])
+    const times = { state: 'open', timeZone: 'UTC', days: [] }
+    ;(globalThis as any).fetch = async (url: string) => {
+      if (String(url).includes('/quote'))
+        throw new TypeError('offline')
+      return Response.json({ data: times })
+    }
+    await cart.refreshQuote()
+    expect(page.checkout().quoteFailed).toBe(true)
+    expect(page.cartError()).toBe('')
+    ;(globalThis as any).fetch = async (url: string) => Response.json({ data: String(url).includes('/quote') ? { totalCents: 600 } : times })
+    await cart.refreshQuote()
+    expect(page.checkout().quoteFailed).toBe(false)
+    expect(page.quote()).toEqual({ totalCents: 600 })
+  })
+
+  test('a promo says its last day the way a reader writes it', () => {
+    const { cart } = build()
+    const line = cart.promoOffer({ code: 'X', type: 'percentage', value: 20, endsOn: '2026-12-31' } as any)
+    expect(line).toContain('Dec 31, 2026')
+    expect(line).not.toContain('2026-12-31')
+  })
+})

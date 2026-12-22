@@ -20,6 +20,10 @@ const historyLabels = {
   itemOne: t('carts_screen.item_one'),
   itemMany: t('carts_screen.item_many'),
   ...orderProgressStrings(),
+  moods: [1, 2, 3, 4, 5].map(star => t(`orders_screen.mood_${star}`)),
+  starLabel: t('orders_screen.star_label', { stars: '{stars}' }),
+  ratingSaved: t('orders_screen.rating_saved', { name: '{name}', stars: '{stars}' }),
+  ratingFailed: t('orders_screen.rating_failed'),
   'status.refunded': t('status.refunded'),
   'status.unavailable': t('status.unavailable'),
   'order.delivery': t('order.delivery'),
@@ -217,7 +221,8 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                 <div :if="order.canQuickRate || order.ratedStars" class="mt-4 pt-3 border-t web-border-line" :data-testid="'orders-quick-rate-' + order.id">
                   <div class="flex gap-2 items-center justify-between">
                     <p class="font-medium text-[13.5px] web-text-ink-soft">
-                      {{ order.ratedStars ? t('orders_screen.rated_thanks') : t('orders_screen.how_was_order') }}
+                      <span :if="order.ratedStars">{{ t('orders_screen.rated_thanks') }}</span>
+                      <span :if="!order.ratedStars">{{ t('orders_screen.how_was_order') }}</span>
                     </p>
                     <span :if="!order.ratedStars && hoverRatingOrderId() === order.id && hoverRatingStar() > 0" class="font-semibold text-[12.5px] web-text-accent">
                       {{ quickStarMood(hoverRatingStar()) }}
@@ -229,9 +234,10 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                       :key="star"
                       type="button"
                       class="quick-rate-star"
-                      :disabled="Boolean(order.ratedStars) || ratingId() === order.id"
-                      :data-filled="(order.ratedStars || (hoverRatingOrderId() === order.id ? hoverRatingStar() : 0)) >= star ? 'true' : 'false'"
-                      :aria-label="star + ' stars'"
+                      :disabled="ratingId() === order.id"
+                      :aria-pressed="order.ratedStars === star ? 'true' : 'false'"
+                      :data-filled="((hoverRatingOrderId() === order.id && hoverRatingStar()) || order.ratedStars || 0) >= star ? 'true' : 'false'"
+                      :aria-label="starLabel(star)"
                       @mouseenter="setStarHover(order.id, star)"
                       @click="submitQuickRating(order, star)"
                     ><i class="h-5 w-5 i-hugeicons-star" aria-hidden="true"></i></button>
@@ -341,7 +347,11 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       }
 
       function quickStarMood(star: number): string {
-        return ['', 'Poor', 'Fair', 'Good', 'Great', 'Loved it'][star] ?? ''
+        return historyLabels.moods[star - 1] ?? ''
+      }
+
+      function starLabel(star: number): string {
+        return historyLabels.starLabel.replace('{stars}', String(star))
       }
 
       async function cancelTableBooking(id: number) {
@@ -413,7 +423,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       }
 
       function historyLabel(key: string, fallback: string) {
-        const labels: Partial<Record<string, string>> = historyLabels
+        const labels = historyLabels as unknown as Partial<Record<string, string>>
         return labels[key] ?? fallback
       }
 
@@ -443,18 +453,22 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       }
 
       async function submitQuickRating(order: HistoryOrder, stars: number) {
-        if (ratingId() !== null || order.ratedStars)
+        if (ratingId() !== null || order.ratedStars === stars)
           return
         ratingId.set(order.id)
         try {
           const res = await send(`/api/orders/${order.id}/quick-rate`, { stars })
           const body = await res.json().catch(() => ({}))
           if (!res.ok) {
-            showToast(String(body?.message || 'Could not save rating.'), 'warning')
+            showToast(String(body?.message || historyLabels.ratingFailed), 'warning')
             return
           }
           orders.set(orders().map(entry => entry.id === order.id ? { ...entry, ratedStars: stars, canQuickRate: false, ratePath: null } : entry))
-          showToast(`Rated ${order.businessName} ${stars} stars`, 'success')
+          showToast(historyLabels.ratingSaved
+            .replace('{name}', order.businessName).replace('{stars}', String(stars)), 'success')
+        }
+        catch {
+          showToast(historyLabels.ratingFailed, 'warning')
         }
         finally {
           ratingId.set(null)

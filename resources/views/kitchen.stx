@@ -22,6 +22,8 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
  * silently falls back to English. The shared strings are in partials/head.stx.
  */
 const clientStrings = JSON.stringify({
+  'kitchen.stale': t('kitchen.stale', { time: '{time}' }),
+  'kitchen.signed_out': t('kitchen.signed_out', { time: '{time}' }),
   'kitchen.minutes_ago': t('kitchen.minutes_ago', { minutes: '{minutes}' }),
   'kitchen.table': t('kitchen.table'),
   'kitchen.start_cooking': t('kitchen.start_cooking'),
@@ -90,7 +92,16 @@ const includeMerchantStyles = true
 
         @include('operator-empty')
 
-        <p :if="!loading() && slug() && !denied() && !board()" class="text-[15px]">{{ t('kitchen.no_board') }}</p>
+        <p :if="!loading() && slug() && signedIn() && !denied() && !board() && !boardFailed()" class="text-[15px]">{{ t('kitchen.no_board') }}</p>
+        <div :if="!loading() && !board() && boardFailed()" x-cloak>
+          <ScreenState message="{{ t('kitchen.board_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="boardPoll.poke({ supersede: true })" />
+        </div>
+        {{-- The tickets stay up when a refresh fails: food is being cooked from
+          them. This says they have stopped, and since when. --}}
+        <div :if="board() && staleSince()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center justify-between mb-4 px-4 py-3 font-medium text-[15px] rounded-2xl web-bg-accent-soft web-text-accent" data-testid="kitchen-stale">
+          <span>{{ staleLine() }}</span>
+          <StxLink :if="sessionEnded()" to="/account" class="underline underline-offset-4">{{ t('operator.go_to_account') }}</StxLink>
+        </div>
 
         <div :if="board()">
           <div class="console-hero">
@@ -349,11 +360,11 @@ const includeMerchantStyles = true
     </main>
 
     <script client>
-      import { say } from '../functions/i18n'
+      import { pageLocale, say } from '../functions/i18n'
       import type { BoardOrder, MerchantBoard } from '../../app/Actions/Merchant/board'
       import type { MeState } from '../functions/session'
       import { scheduledTimeLabel } from '../../app/Shared/order-time'
-      import { ACCOUNT_CHANGED, apiGet, authToken, me, money, send } from '../functions/session'
+      import { ACCOUNT_CHANGED, accountUnavailable, apiGet, authToken, me, money, send } from '../functions/session'
       import { createPoller } from '../functions/polling'
 
       const slug = state('')
@@ -361,6 +372,10 @@ const includeMerchantStyles = true
       /* Who is signed in, and what they run; see functions/session.ts. */
       const mine = state<MeState['businesses']>([])
       const signedIn = state(false)
+      const boardFailed = state(false)
+      const staleSince = state('')
+      const sessionEnded = state(false)
+      let lastRead = new Date()
       const denied = state(false)
 
       /* What this page resolved; see partials/operator-empty.stx. */
@@ -538,6 +553,21 @@ const includeMerchantStyles = true
           if (signal.aborted)
             return true
 
+          // Signed out while a board was up: leave it, and say it has stopped.
+          if (!authToken() && board()) {
+            boardStopped(true)
+            boardPoll.pause()
+            return true
+          }
+
+          // Nobody could say who this is just now. That is not "signed out".
+          if (!account && accountUnavailable()) {
+            boardStopped(false)
+            loading.set(false)
+            boardPoll.start()
+            return false
+          }
+
           signedIn.set(Boolean(account))
           mine.set(account ? account.businesses : [])
 
@@ -567,7 +597,23 @@ const includeMerchantStyles = true
           if (signal.aborted)
             return true
 
+          const onScreen = board()?.business.slug === asked
+          if (!data && (response.status === 401 ? onScreen : response.ok || response.status >= 500 || response.status === 429)) {
+            boardStopped(response.status === 401)
+            loading.set(false)
+            if (response.status === 401)
+              boardPoll.pause()
+            else
+              boardPoll.start()
+            return response.status === 401
+          }
+
           denied.set(response.status === 401 || response.status === 403)
+          boardFailed.set(false)
+          staleSince.set('')
+          sessionEnded.set(false)
+          if (data)
+            lastRead = new Date()
           const activePins = data?.active.filter(needsPin).map(order => order.id) || []
           pins.set(Object.fromEntries(Object.entries(pins()).filter(([id]) => activePins.includes(Number(id)))))
           board.set(data)
@@ -591,10 +637,25 @@ const includeMerchantStyles = true
         catch {
           if (signal.aborted)
             return true
+          boardStopped(false)
           loading.set(false)
           boardPoll.start()
           return false
         }
+      }
+
+      /** A read that brought no board: keep the tickets that are up, and say since when they are old. */
+      function boardStopped(ended: boolean) {
+        boardFailed.set(true)
+        sessionEnded.set(ended)
+        staleSince.set(board() ? lastRead.toLocaleTimeString(pageLocale(), { hour: '2-digit', minute: '2-digit' }) : '')
+      }
+
+      function staleLine() {
+        const line = sessionEnded()
+          ? say('kitchen.signed_out', 'You have been signed out, so this board stopped at {time}. Sign in again to see new orders.')
+          : say('kitchen.stale', 'Not updating since {time}. These tickets may be out of date. Trying again.')
+        return line.replace('{time}', staleSince())
       }
 
       async function loadReviews(businessSlug: string) {

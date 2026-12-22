@@ -243,6 +243,7 @@ declare global {
   const rememberSocialInvitation: typeof autoImports.rememberSocialInvitation
   const takeSocialSignInReturn: typeof autoImports.takeSocialSignInReturn
   const money: typeof autoImports.money
+  const accountUnavailable: typeof autoImports.accountUnavailable
   const me: typeof autoImports.me
   const forgetMe: typeof autoImports.forgetMe
   const walletChanged: typeof autoImports.walletChanged

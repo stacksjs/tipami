@@ -160,7 +160,6 @@ const NOT_DOCUMENTED: Record<string, string> = {
 const READ_BY_FRAMEWORK: Record<string, string> = {
   APP_STORE_CONNECT_ISSUER_ID: 'buddy release:ios and release:testers',
   APP_STORE_CONNECT_KEY_ID: 'buddy release:ios and release:testers',
-  AWS_ENDPOINT: '@stacksjs/storage S3 disk',
   AWS_PROFILE: 'buddy deploy and DNS credentials',
   AWS_URL: '@stacksjs/storage S3 disk',
   AWS_USE_PATH_STYLE_ENDPOINT: '@stacksjs/storage S3 disk',

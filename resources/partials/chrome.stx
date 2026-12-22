@@ -272,7 +272,11 @@ const chromeStrings = JSON.stringify({
               {{ t('social.notifications_mark_read') }}
             </button>
           </div>
-          <p :if="notificationRows().length === 0" class="py-4 text-[13px] web-text-ink-soft">
+          <p :if="notificationRows().length === 0 && notifFailed()" role="alert" class="py-4 text-[13px] web-text-ink-soft">
+            {{ t('social.notifications_failed') }}
+            <button type="button" class="font-semibold underline underline-offset-4" @click="loadNotifications()">{{ t('common.retry') }}</button>
+          </p>
+          <p :if="notificationRows().length === 0 && !notifFailed()" class="py-4 text-[13px] web-text-ink-soft">
             {{ t('social.notifications_empty') }}
           </p>
           <ul :if="notificationRows().length > 0" class="mt-1 divide-y web-border-line">
@@ -533,6 +537,7 @@ let notifications: SocialNotification[] = []
 const notificationRows = state<NotificationRow[]>([])
 const unreadNotifs = state(0)
 const notifOpen = state(false)
+const notifFailed = state(false)
 let notificationModule: Promise<typeof import('../lib/header-notifications')> | null = null
 
 function setNotifications(items: SocialNotification[], unread: number) {
@@ -624,13 +629,18 @@ async function loadNotifications() {
   }
   try {
     const response = await apiGet('/api/social/notifications?limit=15', 'no-store')
-    if (!response.ok)
+    if (!response.ok) {
+      notifFailed.set(true)
       return
+    }
     const payload = await response.json()
+    notifFailed.set(false)
     const data = payload?.data || {}
     setNotifications(Array.isArray(data.items) ? data.items : [], Number(data.unreadCount || 0))
   }
-  catch {}
+  catch {
+    notifFailed.set(true)
+  }
 }
 
 async function toggleNotifications() {

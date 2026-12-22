@@ -7,7 +7,7 @@ import { orderCourier } from '../Delivery/order-courier'
 import { t } from '../Locale/translate'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { allowedTags, COURIER_TAGS, courierTagsFor, STORE_TAGS, storedTags, storeTagsFor } from './rating-tags'
-import { saveOrderReview } from './write'
+import { recomputeRating, saveOrderReview } from './write'
 import { removedItemIds } from '../Order/substitution-credit'
 
 /**
@@ -336,10 +336,34 @@ export async function quickRateOrder(
   if (!row?.tracking_token)
     return { ok: false, status: 404, reason: 'Order not found.' }
 
-  const result = await rateOrder(String(row.tracking_token), buyer, { stars })
+  const found = await ownedOrder(String(row.tracking_token), buyer)
+  if (!found.ok)
+    return found
+  // One tap is easily the wrong one, so another star corrects it. Only the
+  // stars: what somebody wrote or said about the courier is left alone.
+  const result = found.owned.order.rated_at
+    ? await correctStars(found.owned, stars)
+    : await rateOrder(String(row.tracking_token), buyer, { stars })
   if (!result.ok)
     return result
   return { ok: true, orderId, stars: Math.round(Number(stars)) }
+}
+
+async function correctStars({ order, business }: OwnedOrder, given: number): Promise<{ ok: true } | Refusal> {
+  const stars = Math.round(Number(given))
+  if (!Number.isFinite(stars) || stars < 1 || stars > 5)
+    return { ok: false, status: 422, reason: t('rating.stars_required') }
+
+  return await db.transaction(async (): Promise<{ ok: true } | Refusal> => {
+    const changed = await db.unsafe(
+      'UPDATE business_reviews SET rating = ?, updated_at = CURRENT_TIMESTAMP WHERE order_id = ? AND deleted_at IS NULL RETURNING id',
+      [stars, Number(order.id)],
+    ).execute() as unknown[]
+    if (changed.length === 0)
+      return { ok: false, status: 409, reason: t('rating.already') }
+    await recomputeRating(Number(business.id))
+    return { ok: true }
+  }, sqliteWriteOptions())
 }
 
 /** A refusal raised inside the transaction, so everything written before it is undone. */

@@ -189,6 +189,7 @@ const canonicalPath = '/account'
 
           <AccountData @deleted="afterDeletion()" />
 
+          <p :if="signOutFailed()" x-cloak role="alert" class="mt-8 text-[13px] web-text-accent">{{ t('account.sign_out_failed') }}</p>
           <button @click="signOut()" class="mt-8 px-5 py-2.5 font-medium text-[14px] rounded-full duration-500 transition-all active:scale-[0.98] web-bordered-panel web-text-ink-soft">
             {{ t('nav.sign_out') }}
           </button>

@@ -35,6 +35,7 @@ const errorLabel = {{ reservationError }}
 
 const bags = state<SurplusBagView[]>([])
 const loaded = state(false)
+const failed = state(false)
 const busyId = state<number | null>(null)
 const codes = state<Record<number, string>>({})
 const unconfirmedId = state<number | null>(null)
@@ -47,6 +48,7 @@ useEventListener(ACCOUNT_CHANGED, () => {
 })
 
 async function loadBags() {
+  failed.set(false)
   try {
     const qs = new URLSearchParams()
     const m = bagMarket()
@@ -58,9 +60,12 @@ async function loadBags() {
       const body = await res.json().catch(() => ({}))
       bags.set(Array.isArray(body?.data) ? body.data : [])
     }
+    else {
+      failed.set(true)
+    }
   }
   catch {
-    bags.set([])
+    failed.set(true)
   }
   finally {
     loaded.set(true)
@@ -134,7 +139,10 @@ void loadBags()
       </div>
     </div>
 
-    <p :if="loaded() && bags().length === 0" x-cloak class="py-6 text-[14px] web-text-ink-soft">{{ emptyText }}</p>
+    <div :if="loaded() && failed()" x-cloak>
+      <ScreenState message="{{ t('tipami_features.rescue_load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="loadBags()" />
+    </div>
+    <p :if="loaded() && !failed() && bags().length === 0" x-cloak class="py-6 text-[14px] web-text-ink-soft">{{ emptyText }}</p>
 
     <div :if="bags().length > 0" x-cloak class="rescue-grid">
       <article :for="bag in bags()" :key="bag.id" class="rescue-grid-card">

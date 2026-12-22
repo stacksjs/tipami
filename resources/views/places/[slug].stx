@@ -65,6 +65,7 @@ const clientStrings = JSON.stringify({
   'place.rating_summary': t('place.rating_summary', { average: '{average}', count: '{count}' }),
   'review.dishes_label': t('review.dishes_label', { dishes: '{dishes}' }),
   'review.verified': t('review.verified'),
+  'place.reviews_failed': t('place.reviews_failed'),
   'reviews_tools.more_failed': t('reviews_tools.more_failed'),
   'review.stars_of_five': t('review.stars_of_five', { count: '{count}' }),
   'place.every_day': t('place.every_day', { day: '{day}' }),
@@ -260,9 +261,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
       const saved = state(false)
       const placeUrlParams = new URLSearchParams(useRoute().query)
       const initialPlaceMode = placeUrlParams.get('mode')
-      const placeMode = state<'delivery' | 'pickup' | 'dineout'>(
-        takesReservations && initialPlaceMode === 'dineout' ? 'dineout' : initialPlaceMode === 'pickup' ? 'pickup' : 'delivery',
-      )
+      const dineOutChosen = state(takesReservations && initialPlaceMode === 'dineout')
       const placeTab = state<'menu' | 'about' | 'support' | 'more'>('menu')
       const photoRewardInfoOpen = state(false)
       const dishNoteOpen = state(false)
@@ -427,7 +426,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
       const cart = state<CartLine[]>([])
       const cartOpen = state(false)
       const config = state<DishConfig | null>(null)
-      const checkout = state<CheckoutState>({ fulfilment: 'pickup', tipCents: 0, tipPercent: 0, note: '', gift: '', giftTo: '', dropoffOption: 'door', instructions: '', phone: '', speed: 'standard', promo: '', promoError: '', storeTip: false, payment: 'card', pins: { dropoff: null, entrance: null, parking: null }, address: null, addressLine: '', addressLabel: '', addressError: '', orderTimes: null, orderDay: '', scheduledFor: '', timeError: '', timingLoading: false, timingFailed: false, menuTimingLoading: false, menuTimingFailed: false, attemptPending: false, quoting: false, placing: false, walletCreditCents: 0, useLoyaltyReward: false, autonomousDelivery: false })
+      const checkout = state<CheckoutState>({ fulfilment: initialPlaceMode === 'pickup' ? 'pickup' : 'delivery', tipCents: 0, tipPercent: 0, note: '', gift: '', giftTo: '', dropoffOption: 'door', instructions: '', phone: '', speed: 'standard', promo: '', promoError: '', storeTip: false, payment: 'card', pins: { dropoff: null, entrance: null, parking: null }, address: null, addressLine: '', addressLabel: '', addressError: '', orderTimes: null, orderDay: '', scheduledFor: '', timeError: '', timingLoading: false, timingFailed: false, menuTimingLoading: false, menuTimingFailed: false, attemptPending: false, quoting: false, placing: false, walletCreditCents: 0, useLoyaltyReward: false, autonomousDelivery: false })
       const addresses = state<CheckoutAddress[]>([])
       const quote = state<CheckoutQuotePricing | null>(null)
       const placed = state<PlacedReceipt | null>(null)
@@ -455,7 +454,24 @@ defineClientPayload({ galleryPhotos, takesReservations })
 
       // The add buttons wait for this: the groups they need are not in the
       // server-rendered row, so a button pressed before it would do nothing.
+      const menuFailed = state(false)
+      const menuRetrying = state(false)
+      async function retryMenu() {
+        if (menuRetrying())
+          return
+        menuRetrying.set(true)
+        try {
+          menuFailed.set(!await loadCart())
+        }
+        finally {
+          menuRetrying.set(false)
+        }
+      }
       const menuReady = derived(() => menu() !== null)
+      /* What the switch above the menu shows is what the checkout holds, so the
+         two cannot disagree whichever of them was changed. */
+      const placeMode = derived<'delivery' | 'pickup' | 'dineout'>(() =>
+        dineOutChosen() ? 'dineout' : checkout().fulfilment === 'pickup' ? 'pickup' : 'delivery')
 
       /*
        * Whether the item drawer is showing.
@@ -620,7 +636,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
       })
 
       function selectPlaceMode(mode: 'delivery' | 'pickup' | 'dineout') {
-        placeMode.set(mode)
+        dineOutChosen.set(mode === 'dineout')
         if (mode === 'delivery' || mode === 'pickup')
           setFulfilment(mode)
         else if (mode === 'dineout')
@@ -743,7 +759,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
 
       if (placePoint.slug) {
         const reviewsReady = load()
-        const cartReady = loadCart()
+        const cartReady = loadCart().then((loaded) => { menuFailed.set(!loaded) })
         // The group after the basket: joining one moves what the basket holds.
         cartReady.then(loadGroup)
 

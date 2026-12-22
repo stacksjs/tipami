@@ -387,9 +387,21 @@ export async function apiGet(url: string, cache?: RequestCache, signal?: AbortSi
  * Now they ask this and resolve themselves.
  *
  * Cached for the life of the page: five surfaces call it on load and the
- * answer cannot change between them.
+ * answer cannot change between them. A failure is not an answer: it is tried
+ * again twice, and never kept, so one lost request does not leave somebody
+ * looking signed out until they reload.
  */
 let pending: Promise<MeState | null> | null = null
+let unanswered = false
+
+/**
+ * Whether the last `me()` came back empty because nobody could be asked,
+ * rather than because the visitor is not signed in. A browser's sign-in marker
+ * outlives its session, so `authToken()` cannot tell the two apart.
+ */
+export function accountUnavailable(): boolean {
+  return unanswered
+}
 
 export interface MeState {
   user: { id: number, name: string, email: string }
@@ -402,23 +414,30 @@ export interface MeState {
 
 export function me(): Promise<MeState | null> {
   if (!pending) {
-    pending = (async () => {
+    let asking: Promise<MeState | null> | null = null
+    asking = (async () => {
+      unanswered = false
       const token = hasNativeMobileHost() ? await loadAuthToken() : browserToken()
       if (!token)
         return null
 
-      try {
-        const response = await apiGet('/api/me')
-
-        if (!response.ok)
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0)
+          await new Promise(resolve => setTimeout(resolve, attempt * 700))
+        const response = await apiGet('/api/me').catch(() => null)
+        const answer = response?.ok ? await response.json().catch(() => null) : null
+        if (answer)
+          return answer.data as MeState
+        // A refusal is an answer: this visitor is not signed in.
+        if (response && response.status < 500 && response.status !== 429 && !response.ok)
           return null
-
-        return (await response.json()).data as MeState
       }
-      catch {
-        return null
-      }
+      if (pending === asking)
+        pending = null
+      unanswered = true
+      return null
     })()
+    pending = asking
   }
 
   return pending

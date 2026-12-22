@@ -355,7 +355,8 @@ describe('merchants over HTTP', () => {
     expect(await write({ dayOfWeek: 1, revision: (await readDay(1)).revision, isClosed: true, intervals: [] }))
       .toMatchObject({ status: 200, body: { data: { day: { isClosed: true, intervals: [] } } } })
     const rows = database.connection().query('SELECT day_of_week, opens_at, closes_at, is_closed FROM business_hours WHERE business_id = ? AND day_of_week = 1').all(businessId)
-    expect(rows).toEqual([{ day_of_week: 1, opens_at: 0, closes_at: 0, is_closed: 1 }])
+    // Closed, and still knowing the hours it goes back to.
+    expect(rows).toEqual([{ day_of_week: 1, opens_at: 840, closes_at: 1200, is_closed: 1 }])
     assertDatabaseHas('business_hours', { id: night, opens_at: 1320, closes_at: 120 })
     assertDatabaseHas('business_hours', { id: allDay, opens_at: 0, closes_at: 1440 })
   })

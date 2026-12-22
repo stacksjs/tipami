@@ -99,10 +99,12 @@ export function cartHandlers(page: Cart.CartSignals) {
   const { loadAddresses } = checkout
   const { refreshOrderTimes, menuCanSchedule, refreshMenuTime } = timing
 
-  async function load(): Promise<void> {
+  async function load(): Promise<boolean> {
     // Awaited, not fired alongside: `restoreCart` reads the restored lines
     // against the menu, and has nothing to read them against until it lands.
-    await loadMenu()
+    // Without a menu there is nothing to order from; a retry runs all of this.
+    if (!await loadMenu())
+      return false
 
     restoreCart()
     if (page.checkout().attemptPending)
@@ -116,6 +118,7 @@ export function cartHandlers(page: Cart.CartSignals) {
       if (menuCanSchedule() && page.checkout().scheduledFor)
         await refreshMenuTime()
     }
+    return true
   }
 
   // Typed against CartLinks, so a part whose signature drifts fails here.

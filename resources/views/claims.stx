@@ -73,7 +73,10 @@ const canonicalPath = '/claims'
           claims screen needs. --}}
         <div hidden data-i18n-strings="{{ clientStrings }}"></div>
 
-        <div class="mt-6">
+        <div :if="!loading() && loadFailed()" x-cloak class="mt-6">
+          <ScreenState message="{{ t('claims.load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="load()" />
+        </div>
+        <div :if="!loadFailed()" class="mt-6">
           @include('operator-empty')
         </div>
 
@@ -158,7 +161,7 @@ const canonicalPath = '/claims'
     <script client>
       import type { ClaimIntent, ClaimRole, ClaimRow } from '../../app/Actions/Claim/claims'
       import { say } from '../functions/i18n'
-      import { apiGet, authToken, me, send } from '../functions/session'
+      import { accountUnavailable, apiGet, authToken, me, send } from '../functions/session'
       import { pathLocalePrefix } from '../../app/Shared/locale-path'
 
       const claims = state<ClaimRow[]>([])
@@ -208,11 +211,13 @@ const canonicalPath = '/claims'
       const pending = derived(() => claims().filter(claim => claim.status === 'pending'))
       const decided = derived(() => claims().filter(claim => claim.status !== 'pending'))
 
+      const loadFailed = state(false)
+
       async function load() {
         try {
           const account = await me()
 
-          signedIn.set(Boolean(account))
+          signedIn.set(Boolean(account) || accountUnavailable())
 
           if (!authToken()) {
             loading.set(false)
@@ -220,6 +225,9 @@ const canonicalPath = '/claims'
           }
 
           const response = await apiGet('/api/claims')
+          if (response.status >= 500 || response.status === 429)
+            throw new Error(`claims answered ${response.status}`)
+          loadFailed.set(false)
 
           // A refusal here is "your account does not open this screen", not
           // "that claim is somebody else's": there is no claim in the URL.
@@ -228,6 +236,8 @@ const canonicalPath = '/claims'
           claims.set(response.ok ? ((await response.json().catch(() => ({}))).data ?? []) : [])
         }
         catch {
+          // Claims already on screen stay; with none, the page says it failed.
+          loadFailed.set(!allowed())
           error.set(say('claims.load_failed', 'Could not load claims.'))
         }
         finally {

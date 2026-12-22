@@ -63,11 +63,18 @@ defineClientPayload({ supportHref })
           <LoadingScreen variant="table" label="{{ t('tracking.looking') }}" />
         </div>
 
-        <div :if="!loading() && !code()" class="storefront-empty">
-          <i class="h-8 w-8 i-hugeicons-delivery-truck-01" aria-hidden="true"></i>
-          <p>
-            {{ t('tracking.no_code_prefix') }} <a href="{{ trackPrefix }}/discover">{{ t('nav.discover') }}</a> {{ t('tracking.no_code_suffix') }}
-          </p>
+        <div :if="!loading() && !code()" x-cloak class="mx-auto py-10 max-w-md" data-testid="tracking-enter-code">
+          <h1 class="font-semibold text-[26px] tracking-[-0.02em]">{{ t('tracking.enter_code_title') }}</h1>
+          <p id="tracking-code-hint" class="mt-2 text-[15px] web-text-ink-soft">{{ t('tracking.enter_code_hint') }}</p>
+          <form class="mt-5" @submit.prevent="trackEntered()">
+            <label class="block text-[13px]" for="tracking-code">{{ t('tracking.enter_code_label') }}
+              <input id="tracking-code" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="tracking-code-hint" :value="entered()" @input="entered.set($event.target.value)" class="mt-1 checkout-input">
+            </label>
+            <div class="flex flex-wrap gap-2 mt-4">
+              <button type="submit" class="storefront-cta">{{ t('tracking.enter_code_go') }}</button>
+              <a href="{{ trackPrefix }}/orders" class="storefront-cta storefront-secondary">{{ t('orders.title') }}</a>
+            </div>
+          </form>
         </div>
 
         <div :if="unavailable()">
@@ -77,6 +84,7 @@ defineClientPayload({ supportHref })
         <div :if="!loading() && !unavailable() && code() && !order()" class="storefront-empty" role="status">
           <i class="h-8 w-8 i-hugeicons-search-01" aria-hidden="true"></i>
           <p>{{ t('tracking.not_found') }}</p>
+          <a href="{{ trackPrefix }}/track" class="mt-3 underline underline-offset-4">{{ t('tracking.enter_code_title') }}</a>
         </div>
 
         <div :if="order()">
@@ -113,12 +121,12 @@ defineClientPayload({ supportHref })
           <div :if="!cancelled() && !isDineIn() && !delivered()" class="relative mt-8 p-2 rounded-[2rem] isolate web-bg-paper-raised web-bordered-panel web-shadow-card" data-testid="tracking-live-map-card">
             <div ref="trackingMap" class="overflow-hidden h-[360px] w-full rounded-[calc(2rem-0.5rem)] web-bg-paper"></div>
             <a
-              href="{{ trackPrefix }}/discover"
-              aria-label="{{ t('nav.discover') }}"
+              href="{{ trackPrefix }}/orders"
+              aria-label="{{ t('orders.title') }}"
               class="flex absolute left-4 top-4 z-[700] items-center justify-center h-10 w-10 rounded-full shadow-sm web-bg-paper-raised web-bordered-panel web-text-ink"
               data-testid="tracking-map-close"
             >
-              <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
+              <i class="h-4 w-4 i-hugeicons-arrow-left-01" aria-hidden="true"></i>
             </a>
             <a
               :href="helpHref()"
@@ -322,10 +330,12 @@ defineClientPayload({ supportHref })
       import type { trackOrder } from '../../app/Actions/Order/api'
       import { scheduledTimeLabel } from '../../app/Shared/order-time'
       import { finishOrderActivity, orderActivity, orderActivityEnd, syncOrderActivity } from '../lib/order-activity'
+      import { pathLocalePrefix } from '../../app/Shared/locale-path'
       import { orderProgress } from '../../app/Shared/order-progress'
       import { useBroadcastStream } from '@stacksjs/stx/composables/use-broadcast-stream'
       import { ACCOUNT_CHANGED, apiGet, money, send } from '../functions/session'
       import { setupTrackingMap } from '../lib/tracking-map'
+      import { trackingCodeFrom } from '../lib/tracking-code'
       import { applyTrackingPosition } from '../lib/tracking-position'
 
       /*
@@ -452,13 +462,17 @@ defineClientPayload({ supportHref })
       let stream: ReturnType<typeof useBroadcastStream> | null = null
       let connected = false
       let refreshQueued = false
-      const disconnectedRefresh = useTimeout(() => refreshTracking(), 5_000)
+      /* Without the live stream the page asks for itself: every 5 seconds while
+         that works, then less and less often, so a server in trouble is not
+         asked harder the longer it is down. */
+      let failedReads = 0
+      const disconnectedRefreshes = [5, 10, 20, 40, 80].map(seconds => useTimeout(() => refreshTracking(), seconds * 1000))
       const connectedRefresh = useTimeout(() => refreshTracking(), 20_000)
       const settlementRefresh = useTimeout(() => refreshTracking(), 60_000)
       stopTrackingTimers()
 
       function stopTrackingTimers() {
-        disconnectedRefresh.stop()
+        disconnectedRefreshes.forEach(timer => timer.stop())
         connectedRefresh.stop()
         settlementRefresh.stop()
       }
@@ -592,6 +606,7 @@ defineClientPayload({ supportHref })
 
         if (trackingRequest.signal.aborted || version !== buyerVersion)
           return
+        failedReads = failed ? failedReads + 1 : 0
         const data = order()
         if (failed && !data) {
           unavailable.set(true)
@@ -639,7 +654,7 @@ defineClientPayload({ supportHref })
         else if (data?.cancellationPayment === 'review')
           settlementRefresh.start()
         else if (!connected || data?.cancellationPayment === 'pending')
-          disconnectedRefresh.start()
+          disconnectedRefreshes[Math.min(failedReads, disconnectedRefreshes.length - 1)]?.start()
         else
           connectedRefresh.start()
       }
@@ -694,6 +709,13 @@ defineClientPayload({ supportHref })
 
       function centerCourier() {
         trackingMap?.centerCourier()
+      }
+
+      const entered = state('')
+      function trackEntered() {
+        const typed = trackingCodeFrom(entered())
+        if (typed)
+          navigate(`${pathLocalePrefix(useRoute().path)}/track?code=${encodeURIComponent(typed)}`, { reload: true })
       }
 
       const query = new URLSearchParams(useRoute().query)

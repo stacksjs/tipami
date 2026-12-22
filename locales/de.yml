@@ -319,6 +319,7 @@ discover:
   load_failed: "Orte konnten nicht geladen werden. Versuch es noch einmal."
   more_failed: "Weitere Orte konnten nicht geladen werden. Versuch es noch einmal."
   loading: "Orte werden geladen"
+  map_failed: "Die Karte konnte nicht geladen werden."
 
 place:
   link_copy_manually: "Kopiere diesen Link, um den Ort zu teilen."
@@ -371,6 +372,8 @@ place:
   reviews_closed: "{name} ist noch nicht bei Tipami, deshalb sind Bewertungen hier geschlossen. Wenn du den Betrieb führst, beanspruche den Eintrag oben - dann öffnen sie noch am selben Tag."
   review_prompt: Sag, wie es wirklich war. Bewertungen bleiben stehen, und der Betrieb kann direkt darunter antworten.
   review_post: Abschicken
+  menu_failed: "Die Speisekarte konnte nicht geladen werden, daher kannst du noch nichts hinzufügen."
+  reviews_failed: "Die Bewertungen konnten nicht geladen werden."
 
 meta:
   social_alt: "Tipami: Restaurants, Cafés und Höfe in deiner Nähe."
@@ -427,6 +430,9 @@ order:
   moved_title: Bestellen ist umgezogen
   moved_body: Bestellt wird jetzt direkt auf der Seite des Restaurants, auf derselben Karte, die du gerade gelesen hast.
   moved_link: Zur Karte
+  dine_in_brought: "Wird an deinen Tisch gebracht"
+  choose_place_title: "Wähle aus, wo du bestellen möchtest"
+  choose_place_body: "Dein Warenkorb beginnt auf der Seite eines Restaurants. Öffne eines, füge ein Gericht hinzu und bestelle dort."
 status:
   pending: Bestellung eingegangen
   processing: Wird zubereitet
@@ -497,6 +503,10 @@ tracking:
   about_minutes: "etwa {minutes} Min."
   no_code_prefix: Kein Verfolgungscode. Gib zuerst eine Bestellung über
   no_code_suffix: auf.
+  enter_code_title: "Bestellung verfolgen"
+  enter_code_hint: "Füge den Code oder Link aus deiner Bestätigung ein."
+  enter_code_label: "Bestellcode"
+  enter_code_go: "Verfolgen"
 
 review:
   write: Bewertung schreiben
@@ -999,6 +1009,9 @@ kitchen:
   reply_placeholder: Als Betrieb antworten
   reply: Antworten
   minutes_ago: "{minutes} Min."
+  stale: "Seit {time} nicht aktualisiert. Diese Bestellungen sind vielleicht nicht mehr aktuell. Neuer Versuch läuft."
+  signed_out: "Du wurdest abgemeldet, daher steht diese Übersicht seit {time} still. Melde dich erneut an, um neue Bestellungen zu sehen."
+  board_failed: "Die Übersicht konnte nicht geladen werden."
 
 review_code:
   title: "QR-Code für Bewertungen"
@@ -1168,6 +1181,7 @@ manage:
   share_plan_update_failed: "Der Abo-Kisten-Plan konnte nicht geändert werden."
   share_plan_opened: "Abo-Plan für Mitglieder geöffnet."
   share_plan_paused: "Für neue Mitglieder geschlossen. Bestehende Mitglieder bekommen ihre Kisten weiter."
+  load_failed: "Dein Restaurant konnte nicht geladen werden."
 
 admin:
   title: Betrieb
@@ -1480,6 +1494,10 @@ shares:
   boxes_so_far: "{count} Kisten bisher"
   pause_until: Pausieren bis
   boxes_waiting: "Bezahlte Kisten, die noch ausstehen: {count}. Mit jeder Packung kommt eine, und der Rest kommt auch, wenn du kündigst."
+  leave_confirm: "Diesen Ernteanteil beenden? Es kommen keine Kisten mehr und es wird nichts mehr abgebucht."
+  leave_yes: "Ja, beenden"
+  leave_no: "Anteil behalten"
+  load_failed: "Deine Ernteanteile konnten nicht geladen werden."
 
 earnings:
   number_locale: de-DE
@@ -1909,6 +1927,7 @@ checkout:
   stripe_bank_redirect_live: "Wähle iDEAL | Wero, um zu deiner Bank zu wechseln und nach der Bestätigung hierher zurückzukehren."
   placed_body: "Deine Bestellung ist bei {name} eingegangen. Den Status siehst du hier."
   demo_details: "Das ist eine Demo. Jeder kann sich als Küche oder Kurier anmelden und deine Angaben lesen. Verwende also eine erfundene Adresse und Telefonnummer."
+  quote_failed: "Der Gesamtbetrag konnte nicht aktualisiert werden. Prüfe deine Verbindung und versuche es erneut."
 
 food_choices:
   dietaryTags:
@@ -2960,6 +2979,7 @@ social:
   allergens_label: "Allergene meiden"
   remove_checkin: "Meinen Check-in entfernen"
   checkin_private: "Eingecheckt. Dein Profil ist nicht öffentlich, das siehst also nur du."
+  notifications_failed: "Deine Mitteilungen konnten nicht geladen werden."
 
 theme:
   label: "Farbschema"
@@ -2983,6 +3003,7 @@ trending:
   title_rest: "Gerichte in der Nähe"
   lede: "Gerichte, die Gäste immer wieder bestellen und auf Listen setzen."
   mentions: "{count} Bestellungen & Tipps"
+  load_failed: "Beliebte Gerichte konnten nicht geladen werden."
 
 calculator:
   eyebrow: "Null-Provision-Rechner"
@@ -3212,6 +3233,7 @@ tipami_features:
   admin_ref_eur: "B2B-Bonus EUR (Cent)"
   admin_ref_ledger: "Beidseitigen B2B-Bonus automatisch im Ledger buchen"
   admin_config_load_failed: "Die gespeicherten Einstellungen konnten nicht geladen werden und lassen sich gerade nicht ändern."
+  rescue_load_failed: "Überraschungstüten konnten nicht geladen werden."
 
 farms_page:
   headline: "Saisonale Erntekisten direkt von Höfen aus der Region."
@@ -3449,6 +3471,14 @@ orders_screen:
   rated_thanks: Danke für deine Bewertung
   reorder_empty_title: Noch nichts zum Nachbestellen
   reorder_empty_body: Sobald eine Bestellung abgeschlossen ist, kannst du sie hier mit einem Tipp erneut bestellen.
+  mood_1: "Schlecht"
+  mood_2: "Geht so"
+  mood_3: "Gut"
+  mood_4: "Sehr gut"
+  mood_5: "Fantastisch"
+  rating_saved: "Du hast {name} {stars} von 5 Sternen gegeben. Tippe auf einen anderen Stern, um das zu ändern."
+  rating_failed: "Deine Bewertung konnte nicht gespeichert werden. Versuche es erneut."
+  star_label: "{stars} von 5 Sternen"
 
 dish_drawer:
   photo_reward_prefix: Erhalte

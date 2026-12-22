@@ -331,6 +331,9 @@ const discoverClientStrings = JSON.stringify({
           <div id="discover-map-panel" class="discover-map" hidden :hidden="!mapView()">
             <div id="discover-map-shell" class="relative h-full discover-map-shell">
               <div id="discover-map" ref="discoveryMap" class="overflow-hidden h-full w-full rounded-[inherit] web-bg-paper-sunken"></div>
+              <div :if="mapFailed()" x-cloak class="flex absolute inset-0 z-[600] items-center justify-center p-6 rounded-[inherit] web-bg-paper-sunken">
+                <ScreenState icon="i-hugeicons-maps" message="{{ t('discover.map_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="initMap()" />
+              </div>
 
               <button
                 type="button"
@@ -1110,6 +1113,7 @@ const discoverClientStrings = JSON.stringify({
        * a panned one finds what is there.
        */
       const mapRef = useRef('discoveryMap')
+      const mapFailed = state(false)
       let map: TsMap | null = null
       let disposeMap: (() => void) | null = null
       const pins = state<Pin[]>([])
@@ -1155,14 +1159,18 @@ const discoverClientStrings = JSON.stringify({
       let mapModulePromise: Promise<typeof import('../lib/discovery-map')> | null = null
       function loadMapModule() {
         if (!mapModulePromise)
-          mapModulePromise = import('../lib/discovery-map')
+          // A failed download is forgotten, so opening the map again tries again.
+          mapModulePromise = import('../lib/discovery-map').catch((error) => {
+            mapModulePromise = null
+            throw error
+          })
         return mapModulePromise
       }
 
       /* The map is the one pane worth filling the window with, and on a phone
          it is the only way to see it at more than a strip. */
       function toggleFullscreen() {
-        void loadMapModule().then(mod => mod.toggleMapShellFullscreen('discover-map-shell'))
+        void loadMapModule().then(mod => mod.toggleMapShellFullscreen('discover-map-shell')).catch(() => mapFailed.set(true))
       }
 
       function zoomBy(delta: number) {
@@ -1191,7 +1199,13 @@ const discoverClientStrings = JSON.stringify({
         if (!mapEl || !mapView() || map)
           return
 
-        const { buildDiscoveryPopup, scrollCardIntoView, setupDiscoveryMap } = await loadMapModule()
+        mapFailed.set(false)
+        const loaded = await loadMapModule().catch(() => null)
+        if (!loaded) {
+          mapFailed.set(true)
+          return
+        }
+        const { buildDiscoveryPopup, scrollCardIntoView, setupDiscoveryMap } = loaded
         if (!mapView() || map)
           return
 

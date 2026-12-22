@@ -113,6 +113,8 @@ export interface CheckoutState {
   walletCreditCents: number
   useLoyaltyReward: boolean
   autonomousDelivery: boolean
+  /** The total could not be priced for want of an answer, which is not a refusal of the order. */
+  quoteFailed?: boolean
 }
 
 /** What the receipt shows once an order is placed: the order, where its tab is, and how it is fulfilled. */
