@@ -21,6 +21,7 @@ import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
 import { placementFingerprint } from '../../app/Actions/Order/placement-attempt'
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { placeOrder, placePaidGroupOrder, previewOrder } from '../../app/Actions/Order/place'
+import { linkVisitorToUser } from '../../app/Actions/Visitor/identity'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
 /**
@@ -185,6 +186,20 @@ describe('who reads and writes what', () => {
     const asStranger = (await readGroupOrder(code, 'a-shop', STRANGER) as any).data
     expect(asStranger).toMatchObject({ isHost: false, myName: '' })
     expect(asStranger.members.every((member: any) => !member.mine)).toBe(true)
+  })
+
+  test('someone who signs in part way through keeps one basket, not two', async () => {
+    const { dish, side } = seedShop()
+    const { code } = await start()
+    await put(code, ANA, 'Ana', [{ productId: dish, quantity: 1 }])
+    const [userId] = database.seed('users', [{ uuid: crypto.randomUUID(), name: 'Ana', email: 'ana@tipami.test', password: 'unused' }])
+    const signedIn = { ...ANA, userId: userId! }
+    await linkVisitorToUser(userId!, ANA.visitorToken)
+
+    await put(code, signedIn as never, 'Ana', [{ productId: side, quantity: 1 }])
+    const seen = (await readGroupOrder(code, 'a-shop', signedIn) as any).data
+    expect(seen).toMatchObject({ memberCount: 1, lineCount: 1, subtotalCents: 400 })
+    expect(seen.members[0]).toMatchObject({ mine: true })
   })
 
   test('a code opened on another restaurant\'s page finds nothing', async () => {

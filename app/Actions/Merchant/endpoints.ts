@@ -17,7 +17,7 @@ import { applyMenuImport, previewMenuImport } from './menu-import'
 import { inviteReferredRestaurant, merchantReferralSummary } from './referrals'
 import { saveBusinessStory } from './story'
 import { merchantKitchenThread, sendMerchantKitchenMessage } from '../Order/merchant-messages'
-import { proposeSubstitution } from '../Order/substitutions'
+import { proposeSubstitution, substituteChoices, withdrawSubstitution } from '../Order/substitutions'
 import { readJsonBody, readUploadBytes } from '../Request/body'
 import { viewerOf } from '../Request/identity'
 import { errorReply, privateNoStore, refuse } from '../Request/replies'
@@ -184,6 +184,28 @@ export async function postMerchantOrderSubstitutions(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return response.json({ data: res.substitution }, 201)
+}
+
+/** `GET /api/merchant/{slug}/orders/{id}/substitutions/{item}/choices` */
+export async function getMerchantOrderSubstituteChoices(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.board'))
+    return refuse(viewer)
+  const choices = await substituteChoices(slug, Number(request?.getParam?.('id') ?? 0), Number(request?.getParam?.('item') ?? 0))
+  return choices
+    ? response.json({ data: choices })
+    : response.json({ message: t('substitutions.order_missing') }, 404)
+}
+
+/** `POST /api/merchant/{slug}/orders/{id}/substitutions/{uuid}/withdraw` */
+export async function postMerchantOrderSubstitutionWithdraw(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.board'))
+    return refuse(viewer)
+  const res = await withdrawSubstitution(slug, Number(request?.getParam?.('id') ?? 0), String(request?.getParam?.('uuid') ?? ''))
+  return res.ok ? response.json({ data: { ok: true } }) : response.json({ message: res.reason }, res.status)
 }
 
 export async function getMerchantOrderKitchenMessages(request: any) {

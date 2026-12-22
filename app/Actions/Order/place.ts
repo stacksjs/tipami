@@ -23,7 +23,7 @@ import { MIN_STRIPE_CHARGE_CENTS, sandboxKeys } from '../Payment/sandbox'
 import { customerForBuyer, customerIdsForBuyer, isVisitorToken } from '../Visitor/identity'
 import { orderLedgerShares } from './ledger-shares'
 import { menuAvailability } from './menu-availability'
-import { ADVANCE_BOOKING_DAYS, immediateOrderState, isOrderTimeAvailable, kitchenPrepMinutes, MINUTE_MS, orderSchedule, sepaAdvanceBookingEnabled } from './order-times'
+import { ADVANCE_BOOKING_DAYS, immediateOrderState, isOrderTimeAvailable, kitchenPrepMinutes, MINUTE_MS, isSepaAdvanceEligible, orderSchedule, sepaAdvanceBookingEnabled } from './order-times'
 import { lineQuantity, MAX_LINE_OPTIONS, MAX_LINE_QUANTITY } from './order-limits'
 import { normalizePlacementKey, placementAttempt, placementFingerprint, savePlacementAttempt } from './placement-attempt'
 import { beginCheckoutAttempt, failCheckoutAttempt, settleCheckoutAttempt } from './checkout-attempt'
@@ -353,7 +353,11 @@ async function writeOrderOnce(input: PlaceOrderInput, cardCheckout: boolean, now
         return { ok: false, reason: t('checkout.wallet_card_minimum'), code: 'wallet_card_minimum' }
     }
 
-    const walletExpiresAt = credit > 0 && cashDueCents > 0 ? Date.now() + walletCheckoutSeconds * 1000 : null
+    // A bank debit takes days to confirm, so an order that can be paid by one
+    // has no deadline.
+    const reserves = credit > 0 || ((promo !== null || redemption !== null) && requiresPayment && !settlement
+      && !(sepaAdvanceBookingEnabled(currency) && isSepaAdvanceEligible(scheduledFor)))
+    const walletExpiresAt = reserves && cashDueCents > 0 ? Date.now() + walletCheckoutSeconds * 1000 : null
     const customerId = await customerForBuyer(input.visitorToken, input.userId, input.customerName)
     const pinRequired = input.fulfilment === 'delivery'
       && await requiresDropoffPin(pricing.totalCents, await customerIdsForBuyer(input.visitorToken, input.userId))

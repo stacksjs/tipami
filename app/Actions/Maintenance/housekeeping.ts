@@ -2,8 +2,12 @@ import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { holdWindowPassed } from '../Business/surplus-schedule'
 import { pruneCourierPings } from '../Courier/pings'
 
+/** Longer than anyone stands in line. A party still waiting then is one the restaurant never cleared. */
+const WAITLIST_HOURS = 6
+
 export interface HousekeepingSummary {
   waitlistNoShows: number
+  expiredWaitlistEntries: number
   expiredGroupOrders: number
   expiredSurplusReservations: number
   expiredMembershipPasses: number
@@ -12,7 +16,8 @@ export interface HousekeepingSummary {
 
 /**
  * Periodic marketplace housekeeping:
- * 1. Mark walk-in waitlist parties notified >10 minutes ago without seating as `no_show`.
+ * 1. Mark walk-in waitlist parties notified >10 minutes ago without seating as `no_show`,
+ *    and take off parties nobody called within `WAITLIST_HOURS`.
  * 2. Cancel abandoned open and locked group orders after a day or at the scheduled preparation cutoff.
  * 3. Expire uncollected surplus bag reservations whose pickup window is over.
  * 4. Mark active membership passes whose `current_period_end` has elapsed as `expired`.
@@ -41,6 +46,12 @@ export async function runMarketplaceHousekeeping(now = new Date()): Promise<Hous
         [nowIso, ...waitlistRows.map(r => Number(r.id))],
       ).execute()
     }
+
+    const forgotten = await db.unsafe(`
+      UPDATE waitlist_entries SET status = 'cancelled', updated_at = ?
+      WHERE status = 'waiting' AND julianday(created_at) <= julianday(?)
+      RETURNING id
+    `, [nowIso, new Date(now.getTime() - WAITLIST_HOURS * 60 * 60 * 1000).toISOString()]).execute() as Array<{ id: number }>
 
     const groupRows = await db.unsafe(`
       SELECT id FROM group_orders
@@ -110,6 +121,7 @@ export async function runMarketplaceHousekeeping(now = new Date()): Promise<Hous
 
     return {
       waitlistNoShows: waitlistRows.length,
+      expiredWaitlistEntries: forgotten.length,
       expiredGroupOrders: groupRows.length,
       expiredSurplusReservations: surplusRows.length,
       expiredMembershipPasses: passRows.length,

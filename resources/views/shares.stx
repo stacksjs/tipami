@@ -74,6 +74,7 @@ const clientStrings = JSON.stringify({
   'checkout.address_check': t('checkout.address_check'),
   'shares.address_change': t('shares.address_change'),
   'shares.request_failed': t('shares.request_failed'),
+  'shares.boxes_waiting': t('shares.boxes_waiting', { count: '{count}' }),
   'shares.cadence_weekly': t('shares.cadence_weekly'),
   'shares.cadence_biweekly': t('shares.cadence_biweekly'),
   'shares.cadence_monthly': t('shares.cadence_monthly'),
@@ -220,6 +221,7 @@ const structuredDataJson = JSON.stringify({
               <p :if="savedAddress() === share.id" role="status" class="mt-2 text-[13px]">{{ t('checkout.address_confirmed') }}</p>
             </div>
 
+            <p :if="share.boxesWaiting > 0" class="mt-3 text-[13px]">{{ say('shares.boxes_waiting', 'Paid boxes still waiting: {count}.').replace('{count}', String(share.boxesWaiting)) }}</p>
             <p :if="share.paidBoxPending" class="mt-3 text-[13px]">{{ t('shares.ended_prepaid_box') }}</p>
             <div :if="share.status !== 'cancelled'" class="flex flex-wrap gap-2 items-center mt-5">
               <button :if="share.status === 'paused'" @click="act(share.id, 'resume')" class="storefront-cta storefront-cta-small">{{ t('shares.start_again') }}</button>

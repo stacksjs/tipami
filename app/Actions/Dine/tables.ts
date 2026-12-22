@@ -300,14 +300,15 @@ export async function sessionForToken(token: string, options: { secret?: string,
   return { ok: true, session: await describeSession(context.table, context.business, context.tab), joinSecret: context.joinSecret }
 }
 
-/** Opened, never ordered on, and left: it no longer holds the table. */
+/** Opened, nothing on its bill, and left: it no longer holds the table. */
 async function idleEmptyTab(tab: Record<string, unknown>): Promise<boolean> {
   if (String(tab.status) !== 'open')
     return false
   const openedAt = parseSqlDateTime(tab.opened_at ?? tab.created_at)?.valueOf()
   if (openedAt !== undefined && Date.now() - openedAt < IDLE_EMPTY_TAB_MS)
     return false
-  const activity = await db.selectFrom('orders').where('tab_id', '=', Number(tab.id)).select(['id']).executeTakeFirst()
+  const activity = await db.selectFrom('orders').where('tab_id', '=', Number(tab.id))
+    .where('status', 'not in', ['CANCELLED', 'REFUNDED']).select(['id']).executeTakeFirst()
   return !activity
 }
 

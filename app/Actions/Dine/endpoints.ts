@@ -7,7 +7,7 @@ import { TAB_SECRET_COOKIE, secretFromCookie, sessionForToken, tabSecretCookie }
 import { currentLocale, t } from '../Locale/translate'
 import { storefrontOrigin } from '../Request/context'
 import { buyerReservations, cancelTableReservation, createTableReservation, reservationSlotsFor } from './reservations'
-import { joinWaitlist, publicWaitlistStatus } from './waitlist'
+import { joinWaitlist, leaveWaitlist, publicWaitlistStatus } from './waitlist'
 import { readJsonBody } from '../Request/body'
 import { signedInUserId, visitorOf } from '../Request/identity'
 import { errorReply, privateNoStore } from '../Request/replies'
@@ -158,6 +158,12 @@ export async function postBusinessWaitlist(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason, code: res.code }, res.status)
   return response.json({ data: res.entry }, 201)
+}
+
+/** `DELETE /api/waitlist/{uuid}` */
+export async function deleteWaitlistEntry(request: any) {
+  const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+  return response.json({ data: { left: await leaveWaitlist(String(request?.getParam?.('uuid') ?? ''), buyer) } })
 }
 
 export async function getBusinessReservations(request: any) {

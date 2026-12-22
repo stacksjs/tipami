@@ -379,9 +379,13 @@ export async function notifyBuyerOrderMilestone(input: {
   trackingToken: string
   businessName: string
   stage: string
-  headline: string
-  detail: string
+  /** The words, or a function giving them in a device's language. Email is in English: no address has a language. */
+  headline: string | ((locale: string) => string)
+  detail: string | ((locale: string) => string)
 }): Promise<{ pushSent: number, emailSent: boolean }> {
+  const words = (part: string | ((locale: string) => string), locale: string) => typeof part === 'string' ? part : part(locale)
+  const headline = words(input.headline, 'en')
+  const detail = words(input.detail, 'en')
   let pushSent = 0
   let emailSent = false
 
@@ -393,13 +397,15 @@ export async function notifyBuyerOrderMilestone(input: {
       .execute() as Array<{ id: number, platform: string, token: string, locale: string }>
 
     if (devices.length > 0) {
-      const res = await deliverPushToDevices(devices, {
-        title: input.headline,
-        body: input.detail,
-        category: 'order_milestone',
-        data: { orderId: input.orderId, stage: input.stage, trackingToken: input.trackingToken },
-      })
-      pushSent = res.sent
+      for (const locale of new Set(devices.map(device => device.locale))) {
+        const res = await deliverPushToDevices(devices.filter(device => device.locale === locale), {
+          title: words(input.headline, locale),
+          body: words(input.detail, locale),
+          category: 'order_milestone',
+          data: { orderId: input.orderId, stage: input.stage, trackingToken: input.trackingToken },
+        })
+        pushSent += res.sent
+      }
     }
 
     const customer = await db.selectFrom('customers')
@@ -411,11 +417,11 @@ export async function notifyBuyerOrderMilestone(input: {
       try {
         const cleanToken = String(input.trackingToken ?? '').trim()
         const trackUrl = cleanToken ? `${storefrontOrigin()}/track?code=${encodeURIComponent(cleanToken)}` : ''
-        const safeDetail = escapeHtml(input.detail)
+        const safeDetail = escapeHtml(detail)
         const result = await mail.send({
           to: customer.email,
-          subject: `${input.businessName}: ${input.headline}`,
-          text: trackUrl ? `${input.detail}\n\nTrack your order: ${trackUrl}` : input.detail,
+          subject: `${input.businessName}: ${headline}`,
+          text: trackUrl ? `${detail}\n\nTrack your order: ${trackUrl}` : detail,
           html: trackUrl
             ? `<p>${safeDetail}</p><p><a href="${escapeHtml(trackUrl)}">Track your order</a></p>`
             : `<p>${safeDetail}</p>`,

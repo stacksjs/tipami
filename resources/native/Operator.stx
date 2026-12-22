@@ -541,6 +541,72 @@ async function advanceBoardOrder(order: BoardOrder) {
   }
 }
 
+type BoardLine = BoardOrder['items'][number]
+
+/* The line the cook is asking the buyer about, and what could replace it. */
+const soldOut = state<{ orderId: number, itemId: number } | null>(null)
+const substitutes = state<Array<{ id: number, name: string, priceCents: number }> | null>(null)
+
+function canAskAbout(order: BoardOrder, item: BoardLine): boolean {
+  return order.canSubstitute && (!item.substitution || item.substitution.status === 'declined')
+}
+
+function substitutionLabel(item: BoardLine): string {
+  const status = item.substitution?.status
+  if (status === 'proposed')
+    return copy.t('substitutions.waiting')
+  if (status === 'accepted')
+    return copy.t('substitutions.said_yes_swap', { dish: item.substitution?.originalName ?? '' })
+  if (status === 'removed')
+    return copy.t('substitutions.said_yes_remove')
+  return status === 'declined' ? copy.t('substitutions.said_no') : ''
+}
+
+const orderPath = (orderId: number) => `/api/merchant/${encodeURIComponent(activeSlug())}/orders/${orderId}/substitutions`
+
+async function toggleSoldOut(order: BoardOrder, item: BoardLine) {
+  const session = operatorSession
+  if (!session)
+    return
+  if (soldOut()?.itemId === item.id) {
+    soldOut.set(null)
+    return
+  }
+  soldOut.set({ orderId: order.id, itemId: item.id })
+  substitutes.set(null)
+  const res = await session.send(`${orderPath(order.id)}/${item.id}/choices`).catch(() => null)
+  if (session === operatorSession && soldOut()?.itemId === item.id)
+    substitutes.set(res?.ok && Array.isArray(res.body?.data) ? res.body.data : [])
+}
+
+/** Ask the buyer, or take the question back. Both read the board again. */
+async function sendSubstitution(path: string, body: Record<string, unknown>) {
+  const session = operatorSession
+  if (!session || working())
+    return
+  working.set(true)
+  error.set('')
+  try {
+    const res = await session.send(path, 'POST', body)
+    if (session !== operatorSession)
+      return
+    if (!res.ok) {
+      error.set(String(res.body?.message || copy.t('substitutions.failed')))
+      return
+    }
+    soldOut.set(null)
+    void craft.haptics?.notification?.('success')
+    await load(true)
+  }
+  catch {
+    if (session === operatorSession)
+      error.set(copy.t('substitutions.failed'))
+  }
+  finally {
+    working.set(false)
+  }
+}
+
 async function applyBusyMode(payload: { pauseMinutes?: number | null, busyPrepBumpMinutes?: number }) {
   const session = operatorSession
   const slug = activeSlug()
@@ -927,7 +993,46 @@ onMount(() => {
               <Text class="font-semibold text-[17px] text-fg" :text="'Order #' + order.id" />
               <Text :class="order.csaBox ? ui.ratingBadge : ui.badgeAccent" :text="orderBadgeText(order)" />
             </View>
-            <Text class="text-[15px] text-fg" :text="formatOrderItems(order)" />
+            <Text :show="Boolean(order.csaBox)" class="text-[15px] text-fg" :text="formatOrderItems(order)" />
+            <View :show="!order.csaBox" class="gap-2">
+              <View :for="item in order.items" :key="item.id" class="gap-1">
+                <View class="flex-row gap-2 items-center justify-between">
+                  <Text class="flex-1 text-[15px] text-fg" :text="item.quantity + 'x ' + item.name" />
+                  <Pressable
+                    :show="canAskAbout(order, item)" :disabled="working()" class="justify-center min-h-11"
+                    accessibilityRole="button" :accessibilityLabel="copy.t('substitutions.ask') + ': ' + item.name"
+                    :testID="'native-operator-sold-out-' + item.id" @click="toggleSoldOut(order, item)"
+                  >
+                    <Text :class="ui.secondaryText" :text="copy.t('substitutions.ask')" />
+                  </Pressable>
+                  <Pressable
+                    :show="item.substitution?.status === 'proposed'" :disabled="working()" class="justify-center min-h-11"
+                    accessibilityRole="button" :accessibilityLabel="copy.t('substitutions.withdraw') + ': ' + item.name"
+                    @click="sendSubstitution(orderPath(order.id) + '/' + item.substitution?.uuid + '/withdraw', {})"
+                  >
+                    <Text :class="ui.secondaryText" :text="copy.t('substitutions.withdraw')" />
+                  </Pressable>
+                </View>
+                <Text :show="Boolean(item.substitution)" :class="ui.caption" :text="substitutionLabel(item)" />
+                <View :show="soldOut()?.itemId === item.id" class="gap-2 pb-2">
+                  <Text :show="substitutes() === null" :class="ui.caption" :text="copy.t('substitutions.loading')" />
+                  <Text :show="substitutes()?.length === 0" :class="ui.caption" :text="copy.t('substitutions.no_choices')" />
+                  <Text :show="Boolean(substitutes()?.length)" :class="ui.caption" :text="copy.t('substitutions.ask_swap')" />
+                  <Pressable
+                    :for="choice in substitutes() ?? []" :key="choice.id" :disabled="working()" class="justify-center min-h-11" :class="ui.secondary"
+                    accessibilityRole="button" @click="sendSubstitution(orderPath(order.id), { orderItemId: item.id, replacementProductId: choice.id })"
+                  >
+                    <Text :class="ui.secondaryText" :text="choice.name + ' · ' + nativeMoney(choice.priceCents, biz()?.currency || 'usd', copy.locale)" />
+                  </Pressable>
+                  <Pressable
+                    :disabled="working()" class="justify-center min-h-11" :class="ui.secondary" accessibilityRole="button"
+                    :testID="'native-operator-leave-out-' + item.id" @click="sendSubstitution(orderPath(order.id), { orderItemId: item.id, replacementProductId: null })"
+                  >
+                    <Text :class="ui.secondaryText" :text="copy.t('substitutions.ask_remove')" />
+                  </Pressable>
+                </View>
+              </View>
+            </View>
             <Text :show="order.note" :class="ui.subtitle" :text="'Note: ' + order.note" />
             <Text :class="ui.caption" :text="order.status + ' · ' + order.minutesAgo + ' min ago'" />
             <Text :show="order.awaitingPayment" :class="ui.subtitle" :text="copy.t(order.awaitingSettlement ? 'kitchen.waiting_settlement' : 'kitchen.waiting_payment')" />

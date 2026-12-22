@@ -11,10 +11,12 @@ export interface IssueOrderAmounts {
   totalCents: number
 }
 
-interface OrderLine {
+export interface OrderLine {
   id: number
   price: number
   quantity: number
+  /** What a cheaper replacement already gave back for the whole line. */
+  creditedCents?: number
 }
 
 interface AffectedLine {
@@ -63,7 +65,7 @@ function orderAmounts(order: IssueOrderAmounts) {
   return { paidFoodCents, taxableCents, addedTaxCents }
 }
 
-type Compensation = Pick<PriorIssue, 'approved_cents' | 'tax_refund_cents' | 'fee_refund_cents'>
+export type Compensation = Pick<PriorIssue, 'approved_cents' | 'tax_refund_cents' | 'fee_refund_cents'>
 
 /** What earlier reports already gave back, and how much of the food is still unpaid-back. */
 function compensated(amounts: NonNullable<ReturnType<typeof orderAmounts>>, issues: Compensation[]) {
@@ -91,6 +93,38 @@ export function foodFullyCompensated(order: IssueOrderAmounts, issues: Compensat
   if (!amounts || amounts.paidFoodCents <= 0)
     return false
   return compensated(amounts, issues).remainingFood === 0
+}
+
+/**
+ * What the buyer paid for `cents` of one line's menu price: its share of any
+ * discount taken off, and its tax added. Null when the order's amounts do not
+ * add up or nothing is left to give back.
+ */
+export function allocateLineCredit(order: IssueOrderAmounts, items: OrderLine[], prior: Compensation[], itemId: number, cents: number): { creditCents: number, taxCents: number } | null {
+  const amounts = orderAmounts(order)
+  const index = items.findIndex(item => Number(item.id) === itemId)
+  if (!amounts || index < 0 || cents <= 0)
+    return null
+  const offset = items.slice(0, index).reduce((sum, item) => sum + Number(item.price) * Number(item.quantity), 0)
+  const { priorAmount, priorTax, priorTaxable, remainingFood } = compensated(amounts, prior)
+  const food = Math.min(remainingFood, proportionalDelta(offset, cents, order.subtotalCents, amounts.paidFoodCents))
+  const taxCents = Math.min(Math.max(0, order.taxCents - priorTax), proportionalDelta(priorTaxable, food, amounts.taxableCents, order.taxCents))
+  const creditCents = Math.min(order.totalCents - priorAmount, food + (amounts.addedTaxCents > 0 ? taxCents : 0))
+  return creditCents > 0 ? { creditCents, taxCents } : null
+}
+
+/** An `orders` row's money, as the allocation reads it. */
+export function issueAmounts(order: Record<string, unknown>): IssueOrderAmounts {
+  return {
+    subtotalCents: Number(order.subtotal_cents ?? 0),
+    discountCents: Number(order.discount_amount ?? 0),
+    taxCents: Number(order.tax_amount ?? 0),
+    deliveryFeeCents: Number(order.delivery_fee ?? 0),
+    serviceFeeCents: Number(order.service_fee_cents ?? 0),
+    tipCents: Number(order.tip_amount ?? 0),
+    storeTipCents: Number(order.store_tip_cents ?? 0),
+    totalCents: Number(order.total_amount ?? 0),
+  }
 }
 
 export function allocateOrderIssue(
@@ -156,8 +190,8 @@ export function allocateOrderIssue(
         return { ok: false, status: 409, reason: 'An earlier report already covers some of the selected items.' }
 
       itemsById.delete(Number(line.id))
-      const price = Number(line.price)
-      const cents = proportionalDelta(line.offset + reserved * price, quantity * price, subtotalCents, paidFoodCents)
+      const worth = (count: number) => count * Number(line.price) - Math.round(Number(line.creditedCents ?? 0) * count / orderedQuantity)
+      const cents = proportionalDelta(line.offset + worth(reserved), worth(reserved + quantity) - worth(reserved), subtotalCents, paidFoodCents)
       itemRefundCents += cents
       affectedItems.push({ orderItemId: Number(line.id), quantity, cents })
     }

@@ -17,6 +17,7 @@ interface NativeShare {
   nextBoxAt: string
   pausedUntil: string
   boxesDelivered: number
+  boxesWaiting?: number
   latestBox?: { trackingToken: string } | null
 }
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
@@ -197,6 +198,7 @@ onMount(() => {
         </View>
         <Text :class="ui.subtitle" :text="share.planName + ' · ' + nativeMoney(share.priceCents, share.currency === 'eur' ? '€' : '$', copy.locale) + ' ' + cadenceLabel(share.cadence)" />
         <Text :class="ui.caption" :text="shareMeta(share)" />
+        <Text :show="(share.boxesWaiting ?? 0) > 0" :class="ui.caption" :text="copy.t('shares.boxes_waiting', { count: share.boxesWaiting ?? 0 })" />
 
         <View class="flex-row flex-wrap gap-2 mt-1">
           <Button

@@ -6,6 +6,7 @@ import { marketTimezone } from '../Business/business-hours'
 import { localTime } from '../Business/hours'
 import { notifyKitchenOrder } from '../Notify/dispatch'
 import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
+import { removedItemIds } from '../Order/substitution-credit'
 
 /**
  * Kitchen operations toolkit for busy restaurants:
@@ -255,8 +256,9 @@ export async function kitchenTicketForOrder(
       .execute() as unknown as Promise<Array<{ id: number, product_name: string | null, quantity: number, special_instructions: string | null }>>,
   ])
 
-  const itemIds = rawItems.map(i => Number(i.id))
-  const modifiersByItem = await itemOptionLabels(itemIds, 'ticket')
+  const removed = await removedItemIds([orderId])
+  const cooked = rawItems.filter(item => !removed.has(Number(item.id)))
+  const modifiersByItem = await itemOptionLabels(cooked.map(item => Number(item.id)), 'ticket')
 
   const base: Omit<KitchenTicketPayload, 'escPosBase64'> = {
     orderId,
@@ -266,7 +268,7 @@ export async function kitchenTicketForOrder(
     placedAt: String(order.created_at ?? new Date().toISOString()),
     customerName: String((customer as { name?: string } | undefined)?.name ?? 'Guest'),
     specialInstructions: String(order.special_instructions ?? ''),
-    items: rawItems.map(item => ({
+    items: cooked.map(item => ({
       quantity: Math.max(1, Number(item.quantity ?? 1)),
       name: String(item.product_name ?? 'Item'),
       modifiers: modifiersByItem.get(Number(item.id)) ?? [],

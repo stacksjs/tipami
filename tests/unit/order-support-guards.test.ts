@@ -20,11 +20,16 @@ describe('substitutions and issue credits', () => {
     ])
     const order = await db.insertInto('orders').values({
       uuid: crypto.randomUUID(), customer_id: Number(custId), business_id: businessId, market_id: marketId,
-      status: 'PROCESSING', order_type: 'DELIVERY', total_amount: 1000, currency: 'usd', tracking_token: 'sub-tok-01',
+      status: 'PROCESSING', order_type: 'DELIVERY', subtotal_cents: 2000, total_amount: 2000, currency: 'usd', tracking_token: 'sub-tok-01',
     } as never).returning('id').executeTakeFirstOrThrow()
+    database.seed('payments', [{
+      uuid: crypto.randomUUID(), order_id: Number(order.id), customer_id: Number(custId), amount: 2000, currency: 'usd',
+      transaction_id: 'pi_subguard1', payment_provider: 'stripe', method: 'creditCard', status: 'succeeded',
+    }])
     const line = await db.insertInto('order_items').values({
       order_id: Number(order.id), product_id: Number(cheapId), product_name: 'Soup', quantity: 1, price: 1000,
     } as never).returning('id').executeTakeFirstOrThrow()
+    database.seed('order_items', [{ order_id: Number(order.id), product_id: Number(cheapId), product_name: 'Soup to go', quantity: 1, price: 1000 }])
 
     const up = await proposeSubstitution({ businessSlug: 'sub-kitchen', orderId: Number(order.id), orderItemId: Number(line.id), replacementProductId: Number(priceyId) })
     expect(up.ok).toBe(false)
@@ -77,11 +82,7 @@ describe('substitutions and issue credits', () => {
 
     await db.updateTable('orders').set({ status: 'PENDING' } as never).where('id', '=', Number(unpaidOrderId)).execute()
     const sub = await proposeSubstitution({ businessSlug: 'unpaid-r2', orderId: Number(unpaidOrderId), orderItemId: Number(itemId), replacementProductId: null })
-    expect(sub.ok).toBe(true)
-    if (!sub.ok)
-      return
-    const resp = await respondToSubstitution('aaaa1111bbbb2222cccc3333', { visitorToken: null, userId }, sub.substitution.uuid, true)
-    expect(resp).toMatchObject({ ok: true, creditIssuedCents: 0 })
+    expect(sub).toMatchObject({ ok: false, status: 409 })
     const credits = await db.selectFrom('store_credits').where('order_id', '=', Number(unpaidOrderId)).selectAll().execute()
     expect(credits).toHaveLength(0)
   })

@@ -53,7 +53,8 @@ export interface NativePlaceActionsPage {
   myLists: NativeWritable<Array<{ slug: string, title: string }>>
   listBusy: NativeWritable<boolean>
   listNotice: NativeWritable<string>
-  waitlistJoined: NativeWritable<boolean>
+  waitlistJoined: NativeWritable<{ uuid: string, position: number, quotedWaitMinutes: number, guestName: string } | null>
+  waitlistError: NativeWritable<boolean>
   waitlistBusy: NativeWritable<boolean>
   joiningPlan: NativeWritable<any>
   shareName: NativeReadable<string>
@@ -266,17 +267,52 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
       return
     const buyer = page.shopper()
     page.waitlistBusy.set(true)
+    page.waitlistError.set(false)
     try {
       const res = await buyer.send(`${placePath}/waitlist`, 'POST', {
         guestName: page.draftName().trim() || 'Guest',
         partySize: 2,
       })
-      if (stillFor(buyer) && res?.ok) {
-        page.waitlistJoined.set(true)
+      if (!stillFor(buyer))
+        return
+      if (res?.ok && res.body?.data?.uuid) {
+        page.waitlistJoined.set(res.body.data)
         void craft.haptics?.notification?.('success')
       }
+      else {
+        page.waitlistError.set(true)
+      }
     }
-    catch {}
+    catch {
+      if (stillFor(buyer))
+        page.waitlistError.set(true)
+    }
+    finally {
+      if (stillFor(buyer))
+        page.waitlistBusy.set(false)
+    }
+  }
+
+  async function leaveWaitlist() {
+    const entry = page.waitlistJoined()
+    if (!entry || page.waitlistBusy())
+      return
+    const buyer = page.shopper()
+    page.waitlistBusy.set(true)
+    page.waitlistError.set(false)
+    try {
+      const res = await buyer.send(`/api/waitlist/${encodeURIComponent(entry.uuid)}`, 'DELETE')
+      if (stillFor(buyer)) {
+        if (res?.ok)
+          page.waitlistJoined.set(null)
+        else
+          page.waitlistError.set(true)
+      }
+    }
+    catch {
+      if (stillFor(buyer))
+        page.waitlistError.set(true)
+    }
     finally {
       if (stillFor(buyer))
         page.waitlistBusy.set(false)
@@ -409,6 +445,7 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
     toggleListPicker,
     addToList,
     joinWaitlist,
+    leaveWaitlist,
     openSharePlan,
     joinShare,
     reserveSurplus,

@@ -15,7 +15,7 @@ import { MAX_ADDED_LINES, MAX_TIP_CENTS, MIN_TIP_CENTS } from './adjustment-limi
 import { arrivalWindow, firstEstimateMinutes } from './arrival-window'
 import { orderLedgerShares } from './ledger-shares'
 import { menuAvailability } from './menu-availability'
-import { preparationMinutes } from './order-times'
+import { kitchenPrepMinutes } from './order-times'
 import { priceLines } from './place'
 import { platformFeePercent, priceOrder } from './pricing'
 import type { AdjustmentQuote, Buyer, Change, Priced, Refusal, Subject } from './adjustment-subject'
@@ -265,6 +265,25 @@ export async function price(subject: Subject, change: Change, buyer: Buyer | nul
   return { ok: true, base, next: priceOrder(next), lines, requested, address }
 }
 
+/**
+ * An unpaid order with one stored line at another unit price: a cheaper dish
+ * in its place, or 0 for a dish left out. Null when the order cannot be priced
+ * again, or already costs less than it would with the change.
+ */
+export async function priceWithLineAt(subject: Subject, orderItemId: number, unitPriceCents: number): Promise<Priced | null> {
+  const input = await storedInput(subject)
+  const base = input && priceOrder(input)
+  if (!input || !base || !reproduces(base, subject.order))
+    return null
+  // `storedLines` reads the lines in this order.
+  const ids = await db.selectFrom('order_items').where('order_id', '=', Number(subject.order.id)).orderBy('id').select(['id']).execute() as Array<{ id: number }>
+  const index = ids.findIndex(row => Number(row.id) === orderItemId)
+  if (index < 0)
+    return null
+  const lines = input.lines.map((line, at) => at === index ? { ...line, unitPriceCents } : line)
+  return { ok: true, base, next: priceOrder({ ...input, lines }), lines: [], requested: [], address: null }
+}
+
 export function merchantShare(pricing: Pricing): number {
   return orderLedgerShares(pricing).reduce((total, row) => total + (row.partyType === 'business' ? row.cents : 0), 0)
 }
@@ -301,7 +320,7 @@ export function quoteOf(subject: Subject, change: Change, priced: Priced, now: D
       ? arrivalWindow({
           orderType: 'DELIVERY',
           placedAt: order.created_at,
-          estimatedMinutes: firstEstimateMinutes(preparationMinutes(business.prep_time_minutes), 'delivery', 'priority'),
+          estimatedMinutes: firstEstimateMinutes(kitchenPrepMinutes(business), 'delivery', 'priority'),
           scheduledFor: null,
           etaAt: null,
           now,

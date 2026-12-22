@@ -18,6 +18,8 @@ import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 import { isMerchantDelivery, KITCHEN_ACTIVE_STATUSES } from '../Order/merchant-delivery'
 import type { PhotoRef } from '../Order/photos'
 import { deliveryInstructionPhotos, guidePhotoFor } from '../Order/photos'
+import type { OrderSubstitutionRecord } from '../Order/substitutions'
+import { substitutionsForOrders } from '../Order/substitutions'
 
 /**
  * What a kitchen and a merchant need to see.
@@ -55,7 +57,9 @@ export interface BoardOrder {
   cancellationPayment: CancellationPaymentState | null
   csaBox: { planName: string, feeds: string, packingDate: string } | null
   /** `person` is who a dish is for on a group order, so the kitchen can bag by name. Empty on an order of one. */
-  items: Array<{ id: number, name: string, quantity: number, modifiers: string[], notes: string, person: string }>
+  items: Array<{ id: number, name: string, quantity: number, modifiers: string[], notes: string, person: string, substitution: OrderSubstitutionRecord | null }>
+  /** Whether the kitchen may still ask the buyer about a dish it has run out of. */
+  canSubstitute: boolean
   /** The note for the whole order, which the cook needs as much as any line's. */
   note: string
   giftMessage: string
@@ -193,6 +197,12 @@ export async function boardFor(slug: string, now = new Date()): Promise<Merchant
   }
 
   const modifiersByItem = await itemOptionLabels(itemIds, 'board')
+  const substitutions = new Map<number, OrderSubstitutionRecord>()
+  for (const substitution of await substitutionsForOrders(orderIds)) {
+    // Newest first, and only the newest question about a line still matters.
+    if (substitution.status !== 'withdrawn' && !substitutions.has(substitution.orderItemId))
+      substitutions.set(substitution.orderItemId, substitution)
+  }
 
   const tableLabels = new Map<number, string>()
   for (const table of rawTables as Array<{ id: number, label?: string }>) {
@@ -208,6 +218,7 @@ export async function boardFor(slug: string, now = new Date()): Promise<Merchant
       business,
       itemsByOrder.get(Number(order.id)) ?? [],
       modifiersByItem,
+      substitutions,
       order.table_id ? (tableLabels.get(Number(order.table_id)) ?? null) : null,
     )))
 
@@ -258,6 +269,7 @@ async function shapeOrder(
   business: Record<string, unknown>,
   items: Array<Record<string, unknown>>,
   modifiersByItem: Map<number, string[]>,
+  substitutions: Map<number, OrderSubstitutionRecord>,
   tableLabel: string | null,
 ): Promise<BoardOrder> {
   // A group order's dishes each belong to somebody. See `groupNamesForOrder`.
@@ -270,6 +282,7 @@ async function shapeOrder(
     modifiers: modifiersByItem.get(Number(item.id)) ?? [],
     notes: String(item.special_instructions ?? ''),
     person: people[index] ?? '',
+    substitution: substitutions.get(Number(item.id)) ?? null,
   }))
 
   const placedAt = order.created_at
@@ -315,6 +328,7 @@ async function shapeOrder(
       planName: String(order.csa_plan_name), feeds: String(order.csa_feeds ?? ''), packingDate: String(order.csa_packing_date),
     } : null,
     items: lines,
+    canSubstitute: ['PENDING', 'PROCESSING'].includes(String(order.status)) && !order.csa_packing_date && Number(order.awaiting_payment) !== 1,
     note: String(order.special_instructions ?? ''),
     giftMessage: String(order.gift_message ?? ''),
     giftRecipient: String(order.gift_recipient ?? ''),

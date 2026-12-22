@@ -166,9 +166,22 @@ const listPickerOpen = state(false)
 const myLists = state<Array<{ slug: string, title: string }>>([])
 const listBusy = state(false)
 const listNotice = state('')
-const waitlistStatus = state<{ enabled?: boolean, waitingCount?: number, estimatedWaitMinutes?: number } | null>(null)
-const waitlistJoined = state(false)
+const waitlistStatus = state<{ acceptsWaitlist?: boolean, partyCount?: number } | null>(null)
+const waitlistJoined = state<{ uuid: string, position: number, quotedWaitMinutes: number, guestName: string } | null>(null)
+const waitlistError = state(false)
 const waitlistBusy = state(false)
+
+function waitlistQueue(): string {
+  const count = waitlistStatus()?.partyCount ?? 0
+  if (count === 0)
+    return copy.t('storefront_refresh.queue_empty')
+  return count === 1 ? copy.t('storefront_refresh.queue_one') : copy.t('storefront_refresh.queue_many', { count })
+}
+
+function waitlistPosition(): string {
+  const entry = waitlistJoined()
+  return entry ? copy.t('storefront_refresh.waitlist_position', { position: entry.position, name: entry.guestName, minutes: entry.quotedWaitMinutes }) : ''
+}
 const localsRecommended = state(false)
 const placeStory = state<{ ownerName: string, headline: string, body: string, teamPhotoUrl: string, favoriteDish: string } | null>(null)
 const loyaltyProgram = state<{ targetStamps: number, rewardCents: number, rewardPercent: number } | null>(null)
@@ -831,6 +844,7 @@ const {
   toggleListPicker,
   addToList,
   joinWaitlist,
+  leaveWaitlist,
   openSharePlan,
   joinShare,
   reserveSurplus,
@@ -868,6 +882,7 @@ const {
   listBusy,
   listNotice,
   waitlistJoined,
+  waitlistError,
   waitlistBusy,
   joiningPlan,
   shareName,
@@ -1211,13 +1226,15 @@ onMount(() => {
           </Pressable>
         </View>
 
-        <View :show="extras().acceptsWaitlist && waitlistStatus()?.enabled" :class="ui.card" class="gap-2 mt-2 mx-0 border border-line" testID="native-place-waitlist">
+        <View :show="extras().acceptsWaitlist && waitlistStatus()?.acceptsWaitlist" :class="ui.card" class="gap-2 mt-2 mx-0 border border-line" testID="native-place-waitlist">
           <View class="flex-row items-center justify-between">
             <Text :text="copy.t('storefront_refresh.waitlist_title')" :class="ui.titleStrong" />
-            <Text :text="(waitlistStatus()?.estimatedWaitMinutes || 10) + ' min'" :class="ui.caption" />
+            <Text :text="waitlistQueue()" :class="ui.caption" />
           </View>
-          <Pressable :class="waitlistJoined() ? ui.secondary : ui.chipActive" :disabled="!checkoutReady() || waitlistBusy() || waitlistJoined()" @click="joinWaitlist()">
-            <Text :class="waitlistJoined() ? ui.secondaryText : ui.chipActiveText" :text="copy.t(waitlistJoined() ? 'common.saved' : 'storefront_refresh.waitlist_join')" />
+          <Text :show="Boolean(waitlistJoined())" :text="waitlistPosition()" :class="ui.body" />
+          <Text :show="waitlistError()" :text="copy.t('storefront_refresh.waitlist_error')" :class="ui.caption" accessibilityRole="alert" />
+          <Pressable :class="waitlistJoined() ? ui.secondary : ui.chipActive" :disabled="!checkoutReady() || waitlistBusy()" @click="waitlistJoined() ? leaveWaitlist() : joinWaitlist()">
+            <Text :class="waitlistJoined() ? ui.secondaryText : ui.chipActiveText" :text="copy.t(waitlistJoined() ? 'storefront_refresh.waitlist_leave' : 'storefront_refresh.waitlist_join')" />
           </Pressable>
         </View>
       </View>

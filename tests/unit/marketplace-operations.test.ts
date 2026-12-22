@@ -14,7 +14,7 @@ import { businessSurplusReservations, createSurplusBag, redeemSurplusReservation
 import { syncRecurringSurplusBags } from '../../app/Actions/Business/surplus-schedule'
 import { configureLoyaltyProgram, previewCheckoutLoyaltyDiscount } from '../../app/Actions/Loyalty/rewards'
 import { recordLoyaltyStamp } from '../../app/Actions/Loyalty/stamps'
-import { refreshDatabase } from '../support/database'
+import { assertDatabaseHas, refreshDatabase } from '../support/database'
 import { seedMarketAndBusiness, seedUser, seedCustomer, deliveredOrders, seedKitchens } from '../support/fixtures'
 
 /** Operating the marketplace: config overrides and their bounds, per-business features, kitchen escalation, housekeeping, database maintenance and the job registry. */
@@ -74,6 +74,11 @@ describe('running the marketplace', () => {
     await db.insertInto('waitlist_entries').values({
       uuid: crypto.randomUUID(), business_id: businessId, guest_name: 'Late Guest', status: 'notified', notified_at: twentyMinAgo,
     } as never).execute()
+    // Nobody ever called the first of these. The second is still in line.
+    const [forgotten, inLine] = database.seed('waitlist_entries', [
+      { uuid: crypto.randomUUID(), business_id: businessId, guest_name: 'Forgotten', status: 'waiting', created_at: twoDaysAgo },
+      { uuid: crypto.randomUUID(), business_id: businessId, guest_name: 'In Line', status: 'waiting', created_at: twentyMinAgo },
+    ])
     await db.insertInto('group_orders').values({
       uuid: crypto.randomUUID(), code: 'OLDGRP1', host_name: 'Host', status: 'open', business_id: businessId, created_at: twoDaysAgo,
     } as never).execute()
@@ -92,11 +97,14 @@ describe('running the marketplace', () => {
     const summary = await runMarketplaceHousekeeping()
     expect(summary).toEqual({
       waitlistNoShows: 1,
+      expiredWaitlistEntries: 1,
       expiredGroupOrders: 1,
       expiredSurplusReservations: 1,
       expiredMembershipPasses: 1,
       prunedCourierPings: 0,
     })
+    assertDatabaseHas('waitlist_entries', { id: forgotten, status: 'cancelled' })
+    assertDatabaseHas('waitlist_entries', { id: inLine, status: 'waiting' })
   })
 
   test('runSqliteMaintenance executes PRAGMA optimize and WAL checkpoint cleanly', async () => {

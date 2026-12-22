@@ -5,11 +5,12 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
 import { PAYMENT_REVIEW_REASONS } from '../Payment/provider-error'
 import type { PaymentReviewReason } from '../Payment/provider-error'
-import { allocateOrderIssue, parseAffectedItems } from './issue-allocation'
+import { allocateOrderIssue, issueAmounts, parseAffectedItems } from './issue-allocation'
 import { enqueueIssueRefund, supportRefundSettlementReview } from './issue-refund'
 import { orderInstant } from './arrival-window'
 import { linkedBuyerCustomers } from './buyer-identity'
 import { orderPaymentSettled, settledOrderPayment } from './settled-payment'
+import { creditedLines, removedItemIds, substitutionCredits } from './substitution-credit'
 import type { OrderIssueReimbursementRecord, ReimbursementMethod } from './support-refund-settlement'
 
 export type OrderIssueCategory
@@ -303,16 +304,8 @@ async function writeOrderIssue(
     .select(['category', 'affected_items_json', 'approved_cents', 'requested_cents', 'tax_refund_cents', 'fee_refund_cents'])
     .execute() as Parameters<typeof allocateOrderIssue>[2]
 
-  const allocation = allocateOrderIssue({
-    subtotalCents: Number(order.subtotal_cents ?? 0),
-    discountCents: Number(order.discount_amount ?? 0),
-    taxCents: Number(order.tax_amount ?? 0),
-    deliveryFeeCents: Number(order.delivery_fee ?? 0),
-    serviceFeeCents: Number(order.service_fee_cents ?? 0),
-    tipCents: Number(order.tip_amount ?? 0),
-    storeTipCents: Number(order.store_tip_cents ?? 0),
-    totalCents: Number(order.total_amount ?? 0),
-  }, items, priorIssues, input)
+  const credits = await substitutionCredits(orderId)
+  const allocation = allocateOrderIssue(issueAmounts(order), creditedLines(items, credits), [...priorIssues, ...credits.prior], input)
   if (!allocation.ok)
     return allocation
 
@@ -436,7 +429,8 @@ export async function listOrderIssues(
         .select(['order_items.id', 'order_items.quantity', 'order_items.product_name', 'products.name as catalog_name'])
         .execute()
     : []
-  const reportableItems = lines.map(line => ({
+  const removed = await removedItemIds([Number(order.id)])
+  const reportableItems = lines.filter(line => !removed.has(Number(line.id))).map(line => ({
     id: Number(line.id),
     name: String(line.product_name ?? line.catalog_name ?? ''),
     quantity: Number(line.quantity),

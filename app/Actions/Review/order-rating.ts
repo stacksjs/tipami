@@ -8,6 +8,7 @@ import { t } from '../Locale/translate'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import { allowedTags, COURIER_TAGS, courierTagsFor, STORE_TAGS, storedTags, storeTagsFor } from './rating-tags'
 import { saveOrderReview } from './write'
+import { removedItemIds } from '../Order/substitution-credit'
 
 /**
  * Rating an order, once it is in the buyer's hands.
@@ -167,8 +168,10 @@ async function itemsOf(orderId: number, business: Record<string, unknown>): Prom
 
   const visual = visualFor({ name: business.name, slug: business.slug, type: business.type, cuisine: business.cuisine })
   const cuisine = String(business.cuisine ?? '')
+  // Nobody can rate a dish that was left out.
+  const removed = await removedItemIds([orderId])
 
-  return rows.map((row) => {
+  return rows.filter(row => !removed.has(Number(row.id))).map((row) => {
     const name = String(row.product_name ?? row.catalog_name ?? '')
     // The same photograph and the same glyph the menu row had, so a dish
     // looks here like the thing that was ordered.

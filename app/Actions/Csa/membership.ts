@@ -277,7 +277,7 @@ export async function updateMembershipAddress(
       .select(['csa_plan_id', 'status']).executeTakeFirst()
     if (!share)
       return { ok: false, reason: 'No such membership.' }
-    if (share.status === 'cancelled' && !await hasPaidBoxPending(subscriptionId))
+    if (share.status === 'cancelled' && await paidBoxesUnpacked(subscriptionId) === 0)
       return { ok: false, reason: 'No such membership.' }
     const plan = await db.selectFrom('csa_plans').where('id', '=', Number(share.csa_plan_id)).selectAll().executeTakeFirst()
     const farm = plan && await membershipFarm(Number(plan.business_id))
@@ -311,12 +311,14 @@ export interface MembershipRow {
   boxesDelivered: number
   addressNeedsConfirmation: boolean
   paidBoxPending: boolean
+  /** Paid boxes beyond the next one, left waiting when packing was held or skipped. */
+  boxesWaiting: number
   latestBox: { packingDate: string, trackingToken: string } | null
 }
 
-async function hasPaidBoxPending(membershipId: number): Promise<boolean> {
-  return Boolean(await db.selectFrom('csa_invoices').select('id').where('csa_subscription_id', '=', membershipId)
-    .where('csa_box_id', 'is', null).executeTakeFirst())
+async function paidBoxesUnpacked(membershipId: number): Promise<number> {
+  return Number(await db.selectFrom('csa_invoices').where('csa_subscription_id', '=', membershipId)
+    .where('csa_box_id', 'is', null).count())
 }
 
 export async function membershipsFor(visitorToken: unknown, userId?: number | null): Promise<MembershipRow[]> {
@@ -353,6 +355,7 @@ export async function membershipsFor(visitorToken: unknown, userId?: number | nu
     const point = { latitude: row.delivery_latitude, longitude: row.delivery_longitude }
     const distance = farm && validAddressPoint(point) ? distanceToDestination(farm, point) : null
     const enrollment = billing.get(Number(row.id))
+    const unpacked = enrollment ? await paidBoxesUnpacked(Number(row.id)) : 0
 
     out.push({
       id: Number(row.id),
@@ -370,7 +373,8 @@ export async function membershipsFor(visitorToken: unknown, userId?: number | nu
       boxesDelivered: Number(row.boxes_delivered ?? 0),
       addressNeedsConfirmation: row.fulfilment === 'delivery'
         && (distance === null || distance > Number(farm?.delivery_radius_meters ?? 0)),
-      paidBoxPending: Boolean(enrollment) && row.status === 'cancelled' && await hasPaidBoxPending(Number(row.id)),
+      paidBoxPending: row.status === 'cancelled' && unpacked > 0,
+      boxesWaiting: Math.max(0, unpacked - 1),
       latestBox: latestBox ?? null,
     })
   }

@@ -1,6 +1,7 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
-import { getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
-import { foodFullyCompensated } from '../Order/issue-allocation'
+import { getMarketplaceConfig, parseBusinessFeatures, stampsExpired } from '../Config/marketplace'
+import { foodFullyCompensated, issueAmounts } from '../Order/issue-allocation'
+import { substitutionCredits } from '../Order/substitution-credit'
 
 export interface StampResult {
   awarded: boolean
@@ -59,8 +60,8 @@ export async function recordLoyaltyStamp(orderId: number): Promise<StampResult> 
     let card = await db.selectFrom('loyalty_cards')
       .where('business_id', '=', businessId)
       .where('customer_id', '=', customerId)
-      .select(['id', 'stamps'])
-      .executeTakeFirst() as { id: number, stamps: number } | undefined
+      .select(['id', 'stamps', 'updated_at'])
+      .executeTakeFirst() as { id: number, stamps: number, updated_at?: string } | undefined
     if (!card) {
       const created = await db.insertInto('loyalty_cards').values({
         uuid: crypto.randomUUID(),
@@ -72,7 +73,8 @@ export async function recordLoyaltyStamp(orderId: number): Promise<StampResult> 
       card = { id: Number(created.id), stamps: 0 }
     }
 
-    const stamps = Number(card.stamps ?? 0) + 1
+    // Expired stamps are gone. Counting from them would bring them back.
+    const stamps = (stampsExpired(card.updated_at, config) ? 0 : Number(card.stamps ?? 0)) + 1
     await db.updateTable('loyalty_cards').set({ stamps, updated_at: now } as never).where('id', '=', Number(card.id)).execute()
     await db.insertInto('loyalty_stamps').values({
       uuid: crypto.randomUUID(),
@@ -156,18 +158,10 @@ async function fullyRefunded(orderId: number): Promise<boolean> {
     .select(['approved_cents', 'tax_refund_cents', 'fee_refund_cents']).execute()
   if (!issues.length)
     return false
-  return foodFullyCompensated({
-    subtotalCents: Number(order.subtotal_cents ?? 0),
-    discountCents: Number(order.discount_amount ?? 0),
-    taxCents: Number(order.tax_amount ?? 0),
-    deliveryFeeCents: Number(order.delivery_fee ?? 0),
-    serviceFeeCents: Number(order.service_fee_cents ?? 0),
-    tipCents: Number(order.tip_amount ?? 0),
-    storeTipCents: Number(order.store_tip_cents ?? 0),
-    totalCents: Number(order.total_amount ?? 0),
-  }, issues.map(issue => ({
+  const { prior } = await substitutionCredits(orderId)
+  return foodFullyCompensated(issueAmounts(order), [...issues.map(issue => ({
     approved_cents: Number(issue.approved_cents ?? 0),
     tax_refund_cents: Number(issue.tax_refund_cents ?? 0),
     fee_refund_cents: Number(issue.fee_refund_cents ?? 0),
-  })))
+  })), ...prior])
 }

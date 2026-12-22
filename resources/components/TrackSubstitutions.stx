@@ -1,0 +1,121 @@
+<script server>
+import { currentLocale, t } from '../../app/Actions/Locale/translate'
+
+const ALLERGENS = ['gluten', 'dairy', 'egg', 'fish', 'shellfish', 'crustaceans', 'nuts', 'soy', 'sesame', 'celery']
+const swap = { dish: '{dish}', replacement: '{replacement}' }
+const substitutionStrings = JSON.stringify({
+  ...Object.fromEntries(ALLERGENS.map(name => [`allergen.${name}`, t(`allergen.${name}`)])),
+  'substitutions.buyer_swap': t('substitutions.buyer_swap', swap),
+  'substitutions.buyer_remove': t('substitutions.buyer_remove', swap),
+  'substitutions.contains': t('substitutions.contains', { allergens: '{allergens}' }),
+  'substitutions.credit_hint': t('substitutions.credit_hint'),
+  'substitutions.remove_hint': t('substitutions.remove_hint'),
+  'substitutions.accept_swap': t('substitutions.accept_swap'),
+  'substitutions.accept_remove': t('substitutions.accept_remove'),
+  'substitutions.done_swap': t('substitutions.done_swap', swap),
+  'substitutions.done_remove': t('substitutions.done_remove', swap),
+  'substitutions.done_declined': t('substitutions.done_declined', swap),
+  'substitutions.credited': t('substitutions.credited', { amount: '{amount}' }),
+  'substitutions.failed': t('substitutions.failed'),
+})
+const substitutionLocale = currentLocale()
+defineClientPayload({ substitutionLocale })
+</script>
+
+<script client lang="ts">
+/**
+ * A dish the kitchen has run out of: what it offers instead, and the buyer's
+ * answer. Only the buyer's snapshot carries any, so nobody else sees this.
+ */
+import type { OrderSubstitutionRecord } from '../../app/Actions/Order/substitutions'
+import { say } from '../functions/i18n'
+import { ledgerAmount } from '../functions/ledger'
+import { send } from '../functions/session'
+
+const code = useReactiveProp('code', '')
+const order = useReactiveProp<{ status: string, currency?: string, substitutions?: OrderSubstitutionRecord[] } | null>('order', null)
+const emit = defineEmits<{ changed: [] }>()
+
+const answering = state('')
+const error = state('')
+const rows = derived(() => order()?.substitutions ?? [])
+const open = derived(() => ['PENDING', 'PROCESSING'].includes(order()?.status ?? ''))
+const asked = derived(() => open() ? rows().filter(row => row.status === 'proposed') : [])
+const answered = derived(() => rows().filter(row => ['accepted', 'removed', 'declined'].includes(row.status)))
+
+const fill = (text: string, row: OrderSubstitutionRecord) => text
+  .replace('{dish}', () => row.originalName)
+  .replace('{replacement}', () => row.replacementName)
+
+function question(row: OrderSubstitutionRecord): string {
+  return fill(row.replacementProductId
+    ? say('substitutions.buyer_swap', '{dish} is sold out. {replacement} instead?')
+    : say('substitutions.buyer_remove', '{dish} is sold out. Leave it out?'), row)
+}
+
+function hint(row: OrderSubstitutionRecord): string {
+  return row.replacementProductId
+    ? say('substitutions.credit_hint', 'If it costs less, you get the difference back.')
+    : say('substitutions.remove_hint', 'You get back what you paid for it.')
+}
+
+function contains(row: OrderSubstitutionRecord): string {
+  return say('substitutions.contains', 'Contains {allergens}')
+    .replace('{allergens}', () => row.replacementAllergens.map(name => say(`allergen.${name}`, name)).join(', '))
+}
+
+function outcome(row: OrderSubstitutionRecord): string {
+  const text = row.status === 'accepted'
+    ? say('substitutions.done_swap', '{dish} was swapped for {replacement}.')
+    : row.status === 'removed'
+      ? say('substitutions.done_remove', '{dish} was left out.')
+      : say('substitutions.done_declined', 'You said no to changing {dish}. The kitchen will be in touch.')
+  const credit = row.creditCents > 0
+    ? ` ${say('substitutions.credited', '{amount} was added to your Tipami credit.').replace('{amount}', () => ledgerAmount(row.creditCents, order()?.currency ?? 'usd', substitutionLocale))}`
+    : ''
+  return fill(text, row) + credit
+}
+
+async function answer(row: OrderSubstitutionRecord, accept: boolean): Promise<void> {
+  if (answering())
+    return
+  answering.set(row.uuid)
+  error.set('')
+  try {
+    const res = await send(`/api/orders/${encodeURIComponent(code())}/substitutions/${encodeURIComponent(row.uuid)}/respond`, { accept })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      error.set(body.message || say('substitutions.failed', 'That could not be sent. Please try again.'))
+    }
+    // Refused or not, the order may have moved on since this was drawn.
+    emit('changed')
+  }
+  catch {
+    error.set(say('substitutions.failed', 'That could not be sent. Please try again.'))
+  }
+  finally {
+    answering.set('')
+  }
+}
+</script>
+
+<template>
+  <div data-testid="tracking-substitutions">
+    <div hidden data-i18n-strings="{{ substitutionStrings }}"></div>
+    <section :for="row in asked()" :key="row.uuid" x-cloak class="mt-6 order-card" role="status">
+      <p class="text-[13px] web-text-ink-soft">{{ t('substitutions.from_kitchen') }}</p>
+      <p class="mt-0.5 font-semibold leading-snug text-[17px]">{{ question(row) }}</p>
+      <p :if="row.note" class="mt-1 text-[14px]">{{ row.note }}</p>
+      <p :if="row.replacementAllergens.length" class="mt-1 text-[14px] web-text-accent">{{ contains(row) }}</p>
+      <p class="mt-1 text-[14px] web-text-ink-soft">{{ hint(row) }}</p>
+      <div class="flex flex-wrap gap-2 mt-4">
+        <button type="button" class="storefront-cta storefront-cta-small" :disabled="Boolean(answering())" @click="answer(row, true)">{{ row.replacementProductId ? say('substitutions.accept_swap', 'Yes, swap it') : say('substitutions.accept_remove', 'Yes, leave it out') }}</button>
+        <button type="button" class="pill" :disabled="Boolean(answering())" @click="answer(row, false)">{{ t('substitutions.decline') }}</button>
+      </div>
+    </section>
+    <p :if="error()" role="alert" class="mt-3 text-[14px] web-text-accent">{{ error() }}</p>
+    <ul :if="answered().length" class="mt-4 space-y-1 text-[14px] web-text-ink-soft">
+      <li :for="row in answered()" :key="row.uuid" x-cloak>{{ outcome(row) }}</li>
+    </ul>
+  </div>
+</template>

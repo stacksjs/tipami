@@ -24,6 +24,8 @@ import { resumableOrderPayments } from '../Payment/checkout'
 import { reviewPathFor } from '../Review/link'
 import { orderIsRateable, ratePathFor } from '../Review/order-rating'
 import { customerIdsForBuyer } from '../Visitor/identity'
+import { removedItemIds } from './substitution-credit'
+import { orderSubstitutionsFor } from './substitutions'
 
 /**
  * The order endpoints' thin layer: read an untrusted body, hand something
@@ -201,7 +203,9 @@ export async function trackOrder(token: string, buyer?: { visitorToken: unknown,
     : null
   const dropoffPinCode = own ? tracked.dropoffPinCode : undefined
   const items = await trackedOrderItems(tracked.orderId, tracked.orderUuid, own)
-  const seen = { ...snapshot, items, dropoffPinCode, cancellationRefund, ...changeDetails, rateable, ratePath: own && rateable ? ratePathFor(token) : null }
+  // A question about the food, and what was credited, are the buyer's.
+  const substitutions = own ? (await orderSubstitutionsFor(tracked.orderId)).filter(row => row.status !== 'withdrawn') : []
+  const seen = { ...snapshot, items, substitutions, dropoffPinCode, cancellationRefund, ...changeDetails, rateable, ratePath: own && rateable ? ratePathFor(token) : null }
   if (own)
     return seen
 
@@ -484,7 +488,8 @@ async function trackedOrderItems(orderId: number, orderUuid: string, own: boolea
     .select(['order_items.id', 'order_items.quantity', 'order_items.product_name', 'products.name as catalog_name'])
     .execute() as Array<Record<string, unknown>>
   const choices = own ? await itemOptionLabels(items.map(item => Number(item.id)), 'receipt') : null
-  return items.map(item => ({
+  const removed = await removedItemIds([orderId])
+  return items.filter(item => !removed.has(Number(item.id))).map(item => ({
     ...(choices?.has(Number(item.id)) ? { modifiers: choices.get(Number(item.id)) } : {}),
     rowKey: receiptRowKey('item', orderUuid, Number(item.id)),
     name: String(item.product_name ?? item.catalog_name ?? ''),

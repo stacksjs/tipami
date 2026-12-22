@@ -240,3 +240,14 @@ export async function advanceWaitlistEntry(
 
   return { ok: true, entry: shapeEntry(updated, String(biz.slug), 0) }
 }
+
+/** The party gave up its place. Answers the same whether it was theirs or not there at all. */
+export async function leaveWaitlist(entryUuid: string, buyer: { visitorToken: unknown, userId: number | null }): Promise<boolean> {
+  const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
+  if (!customerIds.length)
+    return false
+  const left = await db.updateTable('waitlist_entries').set({ status: 'cancelled', updated_at: new Date().toISOString() } as never)
+    .where('uuid', '=', entryUuid).where('customer_id', 'in', customerIds).where('status', 'in', ['waiting', 'notified'])
+    .returning('id').executeTakeFirst()
+  return Boolean(left)
+}

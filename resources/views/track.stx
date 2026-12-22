@@ -101,6 +101,10 @@ defineClientPayload({ supportHref })
           <p :if="approach() === 'arrived'" role="status" class="mt-3 font-medium text-[15px] web-text-accent">{{ t('tracking.courier_arrived') }}</p>
           <p :if="approach() === 'nearby'" role="status" class="mt-3 leading-relaxed text-[15px] web-text-ink-soft">{{ nearbyLine() }}</p>
 
+          {{-- A dish the kitchen has run out of. It waits for an answer, so it
+            comes before the map, where it is seen without scrolling. --}}
+          <TrackSubstitutions :code="code()" :order="order()" @changed="refreshTracking()" />
+
           {{-- The map is set up once and then only moved. It sits outside any
             binding that could re-render it: tearing down a map every five
             seconds would throw away the tiles it just fetched. `isolate`

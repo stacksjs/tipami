@@ -1,6 +1,6 @@
 import { route } from '@stacksjs/router'
 import { receiveDinePaymentWebhook } from '../app/Actions/Dine/billing'
-import { deleteReservation, getBusinessReservations, getBusinessWaitlist, getDineCheckout, getMyReservations, getTableSession, postBusinessReservations, postBusinessWaitlist, postTabBill, postTabBillStatus, postTabShareCheckout } from '../app/Actions/Dine/endpoints'
+import { deleteReservation, deleteWaitlistEntry, getBusinessReservations, getBusinessWaitlist, getDineCheckout, getMyReservations, getTableSession, postBusinessReservations, postBusinessWaitlist, postTabBill, postTabBillStatus, postTabShareCheckout } from '../app/Actions/Dine/endpoints'
 
 /**
  * Dine-in.
@@ -18,6 +18,7 @@ route.get('/dine-checkout/{reference}', getDineCheckout)
 route.post('/dine/billing/webhook', receiveDinePaymentWebhook).skipCsrf()
 route.get('/businesses/{slug}/waitlist', getBusinessWaitlist)
 route.post('/businesses/{slug}/waitlist', postBusinessWaitlist).rateLimit(10, 'hour')
+route.delete('/waitlist/{uuid}', deleteWaitlistEntry)
 route.get('/businesses/{slug}/reservations', getBusinessReservations)
 route.post('/businesses/{slug}/reservations', postBusinessReservations).rateLimit(10, 'hour')
 

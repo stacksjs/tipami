@@ -156,6 +156,25 @@ export async function recordOrderCancellation(
     }))).execute()
   }
 
+  // The restaurant paid for the credit on a swapped or removed dish. The credit
+  // is taken back above, so what it was charged comes back too.
+  const substitutionDebits = await db.selectFrom('ledger_entries').where('order_id', '=', orderId)
+    .where('external_reference', 'like', 'substitution:%')
+    .select(['id', 'party_type', 'party_id', 'amount_cents', 'currency']).execute()
+  if (substitutionDebits.length) {
+    await db.insertInto('ledger_entries').values(substitutionDebits.map(row => ({
+      uuid: crypto.randomUUID(),
+      order_id: orderId,
+      party_type: row.party_type,
+      party_id: row.party_id,
+      kind: 'adjustment' as const,
+      amount_cents: -row.amount_cents,
+      currency: row.currency,
+      description: 'Item substitution credit reversed by the cancellation',
+      external_reference: `delivery-cancellation:${id}:substitution:${row.id}`,
+    }))).execute()
+  }
+
   // Marketplace courier rows become unearned. Merchant delivery credits are reversed.
   const order = await db.selectFrom('orders').where('id', '=', orderId).select(['merchant_delivery', 'checkout_wallet_cents']).executeTakeFirst()
   const reversibleKinds = ['order_revenue', 'service_fee', 'tax_collected', 'tax_withheld']

@@ -366,15 +366,25 @@ describe('an order nobody has paid for yet is simply changed', () => {
     expect((await whole(placed.orderId)).subtotal_cents).toBe(2000)
   })
 
+  test('priority on a busy kitchen counts the extra minutes it asked for', async () => {
+    const fixture = shop()
+    const placed = await place(fixture)
+    database.connection().query('UPDATE businesses SET busy_prep_bump_minutes = 20 WHERE id = ?').run(fixture.businessId)
+    await requestAdjustment(placed.trackingToken, buyer, { kind: 'priority' }, provider().load)
+    expect(orderRow(placed.orderId).estimated_delivery_time).toBe('48')
+  })
+
   test('another address is a confirmed one, in range, and the fee follows the distance both ways', async () => {
     const fixture = shop()
     const placed = await place(fixture)
+    // Where the buyer dropped the pins at the first door.
+    database.connection().query(`UPDATE orders SET dropoff_pin_latitude = 34.0246, dropoff_pin_longitude = -118.4913, delivery_pins = '{"entrance":{"latitude":34.0246,"longitude":-118.4913}}' WHERE id = ?`).run(placed.orderId)
     const before = await whole(placed.orderId)
 
     const further = await requestAdjustment(placed.trackingToken, buyer, { kind: 'address', deliveryAddressId: fixture.farId }, provider().load) as any
     const far = await whole(placed.orderId)
     expect(further.adjustment.amountCents).toBeGreaterThan(0)
-    expect(far).toMatchObject({ delivery_address: '20 Far Avenue, Santa Monica, 90401', delivery_latitude: 34.0595 })
+    expect(far).toMatchObject({ delivery_address: '20 Far Avenue, Santa Monica, 90401', delivery_latitude: 34.0595, dropoff_pin_latitude: null, delivery_pins: '{}' })
     expect(far.delivery_fee).toBeGreaterThan(before.delivery_fee)
     expect(far.total_amount - before.total_amount).toBe(further.adjustment.amountCents)
 

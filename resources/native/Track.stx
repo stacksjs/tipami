@@ -110,6 +110,7 @@ function stopTracking() {
     order.set({
       ...snapshot,
       items: (snapshot.items ?? []).map(({ rowKey, name, quantity }) => ({ rowKey, name, quantity })),
+      substitutions: [],
       dropoffPinCode: undefined,
       pendingChanges: [],
       delivery: snapshot.delivery ? { ...snapshot.delivery, instructions: '', phone: '', editable: false } : null,
@@ -355,6 +356,58 @@ async function saveDelivery() {
   finally {
     if (tracking === view)
       savingDelivery.set(false)
+  }
+}
+
+type Substitution = NonNullable<OrderSnapshot['substitutions']>[number]
+
+const answeringSubstitution = state(false)
+const substitutionError = state('')
+const askedSubstitutions = derived(() => ['PENDING', 'PROCESSING'].includes(order()?.status ?? '')
+  ? (order()?.substitutions ?? []).filter(row => row.status === 'proposed')
+  : [])
+const answeredSubstitutions = derived(() => (order()?.substitutions ?? []).filter(row => row.status !== 'proposed'))
+
+function substitutionQuestion(row: Substitution): string {
+  return copy.t(row.replacementProductId ? 'substitutions.buyer_swap' : 'substitutions.buyer_remove', { dish: row.originalName, replacement: row.replacementName })
+}
+
+function substitutionDetail(row: Substitution): string {
+  const contains = row.replacementAllergens.length
+    ? copy.t('substitutions.contains', { allergens: row.replacementAllergens.map(name => copy.t(`allergen.${name}`)).join(', ') })
+    : ''
+  return [row.note, contains, copy.t(row.replacementProductId ? 'substitutions.credit_hint' : 'substitutions.remove_hint')].filter(Boolean).join('\n')
+}
+
+function substitutionOutcome(row: Substitution): string {
+  const key = row.status === 'accepted' ? 'done_swap' : row.status === 'removed' ? 'done_remove' : 'done_declined'
+  const text = copy.t(`substitutions.${key}`, { dish: row.originalName, replacement: row.replacementName })
+  return row.creditCents > 0
+    ? `${text} ${copy.t('substitutions.credited', { amount: nativeMoney(row.creditCents, order()?.currency ?? 'usd', copy.locale) })}`
+    : text
+}
+
+async function answerSubstitution(row: Substitution, accept: boolean) {
+  const view = tracking
+  const buyer = view?.buyer
+  if (!view || !buyer || answeringSubstitution())
+    return
+  answeringSubstitution.set(true)
+  substitutionError.set('')
+  try {
+    const res = await buyer.send(`/api/orders/${encodeURIComponent(view.code)}/substitutions/${encodeURIComponent(row.uuid)}/respond`, 'POST', { accept })
+    if (tracking !== view)
+      return
+    if (!res.ok)
+      substitutionError.set(String(res.body?.message || copy.t('substitutions.failed')))
+    void refresh(view)
+  }
+  catch {
+    if (tracking === view)
+      substitutionError.set(copy.t('substitutions.failed'))
+  }
+  finally {
+    answeringSubstitution.set(false)
   }
 }
 
@@ -1252,6 +1305,18 @@ onMount(() => {
           />
         </View>
       </View>
+
+      <View :for="row in askedSubstitutions()" :key="row.uuid" :class="ui.card" class="gap-2 border border-accent" testID="native-track-substitution">
+        <Text :class="ui.caption" :text="copy.t('substitutions.from_kitchen')" />
+        <Text :class="ui.titleStrong" :text="substitutionQuestion(row)" />
+        <Text :class="ui.body" :text="substitutionDetail(row)" />
+        <Button :class="ui.action" :disabled="answeringSubstitution()" :title="copy.t(row.replacementProductId ? 'substitutions.accept_swap' : 'substitutions.accept_remove')" testID="native-track-substitution-yes" @click="answerSubstitution(row, true)" />
+        <Pressable :class="ui.secondary" :disabled="answeringSubstitution()" accessibilityRole="button" testID="native-track-substitution-no" @click="answerSubstitution(row, false)">
+          <Text :class="ui.secondaryText" :text="copy.t('substitutions.decline')" />
+        </Pressable>
+      </View>
+      <Text :show="Boolean(substitutionError())" :class="ui.danger" :text="substitutionError()" accessibilityRole="alert" />
+      <Text :for="row in answeredSubstitutions()" :key="row.uuid" :class="ui.body" :text="substitutionOutcome(row)" />
 
       <View :if="handoff()?.mine && order()?.dropoffPinCode" :class="ui.card" class="gap-2">
         <Text :class="ui.subtitle" :text="copy.t('track_support.handover_pin')" />

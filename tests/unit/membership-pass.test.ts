@@ -144,6 +144,22 @@ describe('paying for a pass', () => {
     assertDatabaseHas('membership_passes', { user_id: userId, status: 'active', stripe_subscription_id: 'sub_coop1', stripe_customer_id: 'cus_member1' })
   })
 
+  test('a failed attempt does not stop the next one, and one still opening is left alone', async () => {
+    const userId = seedUser()
+    const stripe = fakeStripe()
+    const failing = (error: Error) => ({ ...stripe.provider, createCheckout: async () => { throw error } })
+    expect(await activateMembershipPass(userId, { currency: 'usd' }, failing(new Error('Stripe is having a moment')), now)).toMatchObject({ ok: false })
+    assertDatabaseHas('membership_passes', { user_id: userId, status: 'expired' })
+
+    const busy = Object.assign(new Error('Another request is using this key'), { type: 'StripeIdempotencyError' })
+    expect(await activateMembershipPass(userId, { currency: 'usd' }, failing(busy), now)).toMatchObject({ ok: false })
+    assertDatabaseHas('membership_passes', { user_id: userId, status: 'pending' })
+
+    // Reserved a minute ago and never opened: start over with a new reference.
+    expect(await activateMembershipPass(userId, { currency: 'usd' }, stripe.provider, now + 61_000)).toMatchObject({ ok: true })
+    expect(stripe.created).toHaveLength(1)
+  })
+
   test('another account cannot confirm the checkout or take over the subscription', async () => {
     const owner = seedUser()
     const stranger = seedUser()

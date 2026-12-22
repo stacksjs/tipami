@@ -273,6 +273,14 @@ export async function saveBusinessFeatureSettings(
   return { ok: true, features: next }
 }
 
+/** Whether a card's stamps have run out, counted from the last one. Never while expiry is off. */
+export function stampsExpired(lastStampAt: unknown, config: MarketplaceConfig, now = new Date()): boolean {
+  const days = config.loyalty.stampExpiryDays
+  // A card's updated_at, which SQLite may have written without a zone.
+  const last = parseSqlDateTime(lastStampAt)?.valueOf() ?? Number.NaN
+  return days > 0 && Number.isFinite(last) && now.getTime() - last > days * 86_400_000
+}
+
 /**
  * Evaluate a punch card against an order subtotal using `@stacksjs/commerce/loyalty`
  * plus configurable percentage discounts, discount caps, and stamp expiry.
@@ -299,10 +307,7 @@ export function evaluateConfigurablePunchCard(
   rewardPercent: number
   nextStampsAfterOrder: number
 } {
-  const expiryDays = config.loyalty.stampExpiryDays
-  // A card's updated_at, which SQLite may have written without a zone.
-  const lastMs = parseSqlDateTime(state.lastStampAt)?.valueOf() ?? Number.NaN
-  const expired = expiryDays > 0 && Number.isFinite(lastMs) && (now.getTime() - lastMs) > expiryDays * 86_400_000
+  const expired = stampsExpired(state.lastStampAt, config, now)
   const effectiveStamps = expired ? 0 : Math.max(0, Math.trunc(state.currentStamps))
   const rewardPercent = Math.max(0, Math.min(100, Math.round(state.rewardPercent ?? 0)))
   const safeSubtotal = Math.max(0, Math.round(orderSubtotalCents))

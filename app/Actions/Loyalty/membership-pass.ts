@@ -41,6 +41,8 @@ export type MembershipPassBilling = 'subscription' | 'demo'
 
 const DEMO_PASS_DAYS = 30
 const CHECKOUT_LIFETIME_SECONDS = 60 * 60
+/** How long a request may still be opening the checkout of a pass it reserved. */
+const RESERVATION_MS = 60_000
 
 /** How this deployment sells the pass, or null when it cannot be bought at all. */
 export function membershipPassBilling(): MembershipPassBilling | null {
@@ -171,7 +173,7 @@ export async function activateMembershipPass(
       const reference = String(row.uuid)
       const session = row.stripe_checkout_id
         ? await provider.retrieveCheckout(String(row.stripe_checkout_id))
-        : await provider.createCheckout(checkoutParams(reference, userId, plan, row, input, now), reference)
+        : await createPassCheckout(provider, checkoutParams(reference, userId, plan, row, input), row, now)
 
       if (!isExpectedStripeMode(session) || session.mode !== 'subscription' || session.client_reference_id !== reference)
         break
@@ -194,6 +196,25 @@ export async function activateMembershipPass(
   return failure(409, 'checkout_failed')
 }
 
+/**
+ * Stripe answers a repeated idempotency key with its first answer, errors
+ * included, so a pass whose checkout failed is given up and the next try
+ * reserves a new one. An idempotency error means another request is opening
+ * this same pass, and that one is left alone.
+ */
+async function createPassCheckout(provider: MembershipStripe, params: Stripe.Checkout.SessionCreateParams, row: PassRow, now: number): Promise<Stripe.Checkout.Session> {
+  try {
+    return await provider.createCheckout(params, String(row.uuid))
+  }
+  catch (error) {
+    if ((error as { type?: string }).type !== 'StripeIdempotencyError') {
+      await db.updateTable('membership_passes').set({ status: 'expired', updated_at: sqlNow(now) } as never)
+        .where('id', '=', Number(row.id)).where('status', '=', 'pending').where('stripe_checkout_id', 'is', null).execute()
+    }
+    throw error
+  }
+}
+
 /** Bring suspended passes up to date with Stripe, and end the subscriptions still waiting for a payment. */
 async function endSuspendedPasses(userId: number, provider: MembershipStripe, now: number): Promise<void> {
   const rows = await db.selectFrom('membership_passes').select('stripe_subscription_id')
@@ -212,7 +233,7 @@ async function reserveCheckout(userId: number, plan: { currency: string, planCod
       .where('user_id', '=', userId).where('status', '=', 'pending')
       .orderBy('id', 'desc').executeTakeFirst() as PassRow | undefined
     if (pending && pending.currency === plan.currency && Number(pending.monthly_cents) === plan.monthlyCents
-      && (pending.stripe_checkout_id || Number(parseSqlDateTime(pending.created_at)?.valueOf() ?? 0) > now - CHECKOUT_LIFETIME_SECONDS * 1000))
+      && (pending.stripe_checkout_id || Number(parseSqlDateTime(pending.created_at)?.valueOf() ?? 0) > now - RESERVATION_MS))
       return pending
     if (pending) {
       await db.updateTable('membership_passes').set({ status: 'expired', updated_at: sqlNow(now) } as never)
@@ -243,7 +264,6 @@ function checkoutParams(
   plan: { currency: string, monthlyCents: number },
   row: PassRow,
   input: { returnPath?: string, locale?: string },
-  now: number,
 ): Stripe.Checkout.SessionCreateParams {
   const baseUrl = String(config.app.url)
   const origin = new URL(/^https?:\/\//.test(baseUrl) ? baseUrl : `https://${baseUrl}`).origin
@@ -256,7 +276,8 @@ function checkoutParams(
     metadata,
     subscription_data: { metadata },
     ...(row.stripe_customer_id ? { customer: String(row.stripe_customer_id) } : {}),
-    expires_at: Math.floor(now / 1000) + CHECKOUT_LIFETIME_SECONDS,
+    // From the reservation, so that a repeated request sends the same thing.
+    expires_at: Math.floor(Number(parseSqlDateTime(row.created_at)?.valueOf()) / 1000) + CHECKOUT_LIFETIME_SECONDS,
     success_url: `${origin}${back}${join}membership={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}${back}`,
     line_items: [{

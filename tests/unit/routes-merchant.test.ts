@@ -766,5 +766,10 @@ describe('merchants over HTTP', () => {
     expect(next.body.data.tab.id).not.toBe(empty)
     expect(next.body.data.tab.status).toBe('open')
     expect((await get(path, owner)).body.data.map((tab: { id: number }) => tab.id)).not.toContain(empty)
+
+    // Everything on the bill was cancelled: nothing is owed, so it can be closed.
+    database.connection().query(`UPDATE orders SET status = 'CANCELLED' WHERE tab_id = ?`).run(ordering!)
+    expect((await get(path, owner)).body.data.find((tab: { id: number }) => tab.id === ordering)).toMatchObject({ canCloseEmpty: true })
+    expect((await post(`${path}/${ordering}/close`, {}, owner)).status).toBe(200)
   })
 })
