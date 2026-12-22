@@ -90,7 +90,9 @@ const includeMerchantStyles = true
           <LoadingScreen variant="board" label="{{ t('kitchen.loading_board') }}" />
         </div>
 
-        @include('operator-empty')
+        <div :if="!boardFailed()">
+          @include('operator-empty')
+        </div>
 
         <p :if="!loading() && slug() && signedIn() && !denied() && !board() && !boardFailed()" class="text-[15px]">{{ t('kitchen.no_board') }}</p>
         <div :if="!loading() && !board() && boardFailed()" x-cloak>
@@ -562,6 +564,7 @@ const includeMerchantStyles = true
 
           // Nobody could say who this is just now. That is not "signed out".
           if (!account && accountUnavailable()) {
+            signedIn.set(true)
             boardStopped(false)
             loading.set(false)
             boardPoll.start()
@@ -572,6 +575,7 @@ const includeMerchantStyles = true
           mine.set(account ? account.businesses : [])
 
           if (!authToken()) {
+            boardFailed.set(false)
             loading.set(false)
             boardPoll.pause()
             return true
@@ -585,6 +589,7 @@ const includeMerchantStyles = true
           slug.set(asked)
 
           if (!asked) {
+            boardFailed.set(false)
             loading.set(false)
             boardPoll.pause()
             return true

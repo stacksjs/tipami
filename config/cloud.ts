@@ -148,6 +148,9 @@ export const tsCloud: TsCloudConfig = {
         // database nobody has a copy of. Needs no sqlite3 binary. Kept apart
         // from the nightly copies, which a busy day of releases would push out.
         `bun node_modules/@stacksjs/buddy/dist/cli.js db:backup --before-migrations --out ${BACKUPS_DIR}/releases`,
+        // What releases kept before `db:backup` took over. Nothing else ages
+        // these whole copies of the database out.
+        `find ${BACKUPS_DIR} -maxdepth 1 -name 'pre-release-*.sqlite' -mtime +30 -delete`,
         'bun node_modules/@stacksjs/buddy/dist/cli.js migrate --no-generate',
         'bun node_modules/@stacksjs/buddy/dist/cli.js seed:demo --if-empty',
         /*

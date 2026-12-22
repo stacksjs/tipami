@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { defaultsProblem } from '../../.github/scripts/check-framework-defaults'
+import { backupEnv } from '../../.github/scripts/write-backup-env'
 import { checkSite, healthProblems } from '../../.github/scripts/check-uptime'
 
 /** What stands between a commit and customers, and what notices when they are cut off. */
@@ -27,6 +28,19 @@ describe('deploying', () => {
       'Verify the hosted dashboard',
     ])
     expect(at('Verify storefront sharing in Chromium')).toBeGreaterThan(rollback)
+    // The demo farm's login is public, so what it can edit must not decide a rollback.
+    expect(at('Verify hosted farm-share plans')).toBeGreaterThan(rollback)
+    expect(steps.slice(0, rollback).map(step => step.run ?? '').join('\n')).not.toContain('/api/csa/cardoon-farm')
+  })
+
+  test('sends backup settings to the server, and stops on half of them', () => {
+    const aws = { BACKUP_AWS_ACCESS_KEY_ID: 'id', BACKUP_AWS_SECRET_ACCESS_KEY: 'secret' }
+    expect(backupEnv({})).toBe('')
+    expect(backupEnv({ TIPAMI_PERSONAL_DATA_RETENTION_DAYS: '365' })).toBe('TIPAMI_PERSONAL_DATA_RETENTION_DAYS=365\n')
+    expect(backupEnv({ DB_BACKUP_DESTINATION: 's3://bucket/tipami', DB_BACKUP_KEY: 'key', ...aws }))
+      .toBe('DB_BACKUP_DESTINATION=s3://bucket/tipami\nDB_BACKUP_KEY=key\nAWS_ACCESS_KEY_ID=id\nAWS_SECRET_ACCESS_KEY=secret\nAWS_REGION=us-east-1\n')
+    expect(() => backupEnv({ DB_BACKUP_DESTINATION: 's3://bucket/tipami', ...aws })).toThrow('without DB_BACKUP_KEY')
+    expect(() => backupEnv({ DB_BACKUP_DESTINATION: '/somewhere', DB_BACKUP_KEY: 'key', ...aws })).toThrow('s3://')
   })
 
   test('offers no environment that is not configured', () => {

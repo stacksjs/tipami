@@ -37,8 +37,8 @@ afterEach(() => {
 })
 
 /** The merchant screen of a home kitchen, over an API the test can break. */
-function merchant(language = 'en') {
-  const server = { orders: [order(1)], down: false, me: 200, manage: 200, posts: [] as Array<{ path: string, body: any }>, boardReads: 0 }
+function merchant(language = 'en', second = false) {
+  const server = { orders: [order(1)], down: false, me: 200, manage: 200, posts: [] as Array<{ path: string, body: any }>, boardReads: 0, zia: 0 }
   const timers = new Set<() => void>()
   const screen = mountNativeScreen(code, 'Operator', {
     appURL: origin,
@@ -78,7 +78,9 @@ function merchant(language = 'en') {
         return status(200, { data: {} })
       }
       if (path === '/api/me')
-        return status(server.me, { data: { user: { id: 2 }, businesses: [{ slug: 'ammas-table', name: 'Amma\'s Table' }], permissions: [] } })
+        return status(server.me, { data: { user: { id: 2 }, businesses: [{ slug: 'ammas-table', name: 'Amma\'s Table' }, ...(second ? [{ slug: 'zia', name: 'Zia' }] : [])], permissions: [] } })
+      if (path.startsWith('/api/merchant/zia'))
+        server.zia++
       if (path === '/api/manage/ammas-table') {
         return status(server.manage, { data: {
           business: { slug: 'ammas-table', name: 'Amma\'s Table', type: 'home_kitchen', currency: 'usd', prepTimeMinutes: 45, deliveryRadiusMeters: 3000, offersPickup: true },
@@ -143,6 +145,21 @@ describe('the merchant screen in the app', () => {
     server.me = 200
     screen.press(screen.byTestID('native-operator-retry')!)
     await screen.waitFor(() => Boolean(screen.byTestID('native-operator-order-1')), 'the board')
+  })
+
+  test('a switch that fails does not put the other restaurant\'s tickets under this one', async () => {
+    const { server, screen, tick, timers } = merchant('en', true)
+    await screen.waitFor(() => Boolean(screen.byTestID('native-operator-order-1')) && timers.size > 0, 'the first order')
+    screen.press(screen.byTestID('native-operator-business-zia')!)
+    // Its board is asked for once, with everything else; its menu answers 404.
+    await screen.waitFor(() => server.zia > 0, 'the switch')
+    await screen.waitFor(() => timers.size > 0, 'another read is planned')
+    const asked = server.zia
+    const own = server.boardReads
+    tick()
+    await screen.waitFor(() => timers.size > 0, 'the read after that is planned')
+    expect(server.zia).toBe(asked)
+    expect(server.boardReads).toBe(own)
   })
 
   test('opening a closed cooking day sends the hours it had before', async () => {

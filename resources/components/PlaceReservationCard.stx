@@ -132,7 +132,10 @@ function changeParty(delta: number): void {
 
 function changeDay(offset: number): void {
   dateOffset.set(offset)
+  // Until this day's times arrive there is no day to book: the old ones are another day's.
   selectedSlot.set('')
+  slots.set([])
+  reservedDate.set('')
   void loadSlots()
 }
 
@@ -267,7 +270,7 @@ void loadSlots()
         <button type="button" class="!min-h-9 font-semibold text-[12.5px] pill" @click="loadSlots()">{{ t('common.retry') }}</button>
       </p>
 
-      <div :if="!loadingSlots() && slots().length > 0" x-cloak class="flex flex-wrap gap-2 mt-3.5" role="group" aria-label="{{ t('dine_out.time') }}">
+      <div :if="!loadingSlots() && !timesFailed() && slots().length > 0" x-cloak class="flex flex-wrap gap-2 mt-3.5" role="group" aria-label="{{ t('dine_out.time') }}">
         <button
           :for="slot in slots()"
           :key="slot.time"

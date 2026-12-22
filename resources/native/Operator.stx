@@ -358,7 +358,8 @@ const boardPoller = createPoller({
     const session = operatorSession
     const slug = activeSlug()
     const version = loadVersion
-    if (!session || !slug || !manage() || loading() || working())
+    // After a switch that failed, the screen still shows the other restaurant.
+    if (!session || !slug || manage()?.business.slug !== slug || loading() || working())
       return
     const path = `/api/merchant/${encodeURIComponent(slug)}`
     const [boardRes, statusRes] = await Promise.all([
@@ -996,6 +997,7 @@ onMount(() => {
               :for="entry in businesses()"
               :key="entry.slug"
               :class="entry.slug === activeSlug() ? ui.chipActive : ui.chip"
+              :testID="`native-operator-business-${entry.slug}`"
               @click="switchBusiness(entry.slug)"
             >
               <Text :class="entry.slug === activeSlug() ? ui.chipActiveText : ui.chipText" :text="entry.name" />

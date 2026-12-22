@@ -4012,6 +4012,7 @@ substitutions:
   from_kitchen: "Aus der Küche"
 
 delete_account:
+  paid_box: "Eine bezahlte Hofkiste ist noch nicht bei dir angekommen. Sobald sie da ist, kannst du dein Konto löschen, oder schreib vorher an {email} für eine Erstattung."
   download_failed: "Deine Daten konnten gerade nicht geladen werden. Bitte versuche es noch einmal."
   title: "Deine Daten"
   body: "Lade eine Kopie deiner gespeicherten Daten herunter oder lösche dein Konto."

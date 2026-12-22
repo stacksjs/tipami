@@ -8,7 +8,7 @@ import { Storage } from '@stacksjs/storage'
 import { endPaidPlans } from '../../app/Actions/Account/close-account'
 import { HOLDS_NOTHING_PERSONAL, PERSONAL_TABLES } from '../../app/Actions/Account/personal-tables'
 import { loadApiRoutes } from '../support/api-routes'
-import { assertDatabaseCount, assertDatabaseHas, refreshDatabase } from '../support/database'
+import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 import { seedCustomer, seedMarketAndBusiness } from '../support/fixtures'
 
 /** Deleting an account, and downloading what is held about it. */
@@ -131,10 +131,44 @@ describe('deleting an account', () => {
     seedMarketAndBusiness(database, 'owned', { is_partner: 1, team_id: teamId })
     expect(await ask('DELETE', '/account', maya.token, { password: PASSWORD })).toMatchObject({ status: 409, body: { code: 'only_owner' } })
 
+    // An owner who can no longer sign in is nobody to leave it to.
+    const gone = await person('gone@gmx.de')
+    database.seed('team_members', [{ uuid: crypto.randomUUID(), team_id: teamId, user_id: gone.userId, role: 'owner', status: 'active' }])
+    await db.updateTable('users').set({ disabled_at: '2026-01-01 00:00:00' } as never).where('id', '=', gone.userId).execute()
+    expect(await ask('DELETE', '/account', maya.token, { password: PASSWORD })).toMatchObject({ status: 409, body: { code: 'only_owner' } })
+
     const demo = await person('someone@tipami.test')
     expect((await ask('DELETE', '/account', demo.token, { password: PASSWORD })).status).toBe(403)
     assertDatabaseHas('users', { id: demo.userId, email: 'someone@tipami.test' })
   })
+})
+
+test('a refusal comes before anything is ended', async () => {
+  const maya = await person()
+  const noor = await person('noor@gmx.de')
+  database.seed('membership_passes', [{ uuid: crypto.randomUUID(), user_id: maya.userId, customer_id: maya.customerId, plan_code: 'coop', status: 'active', currency: 'usd', monthly_cents: 999, waive_service_fee: 1, waive_priority_fee: 1 }])
+  // A team without a restaurant yet, with somebody else in it.
+  const [teamId] = database.seed('teams', [{ name: 'Not open yet' }])
+  database.seed('team_members', [
+    { uuid: crypto.randomUUID(), team_id: teamId, user_id: maya.userId, role: 'owner', status: 'active' },
+    { uuid: crypto.randomUUID(), team_id: teamId, user_id: noor.userId, role: 'member', status: 'active' },
+  ])
+  expect(await ask('DELETE', '/account', maya.token, { password: PASSWORD })).toMatchObject({ status: 409, body: { code: 'only_owner' } })
+  const limited: any = await createToken(maya.userId, 'limited', ['orders:read'])
+  expect((await ask('DELETE', '/account', String(limited.plainTextToken ?? limited.plainText ?? limited.token), { password: PASSWORD })).status).toBe(403)
+  assertDatabaseHas('membership_passes', { status: 'active' })
+})
+
+test('waits for a farm box that is paid for and not packed yet', async () => {
+  const maya = await person()
+  const { businessId } = seedMarketAndBusiness(database, 'hof', { is_partner: 1, type: 'farm' })
+  const [planId] = database.seed('csa_plans', [factory.csaPlan({ business_id: businessId })])
+  const [shareId] = database.seed('csa_subscriptions', [{ uuid: crypto.randomUUID(), csa_plan_id: planId, customer_id: maya.customerId, status: 'active', fulfilment: 'pickup', next_box_at: '2026-12-30' }])
+  database.seed('csa_invoices', [{ uuid: crypto.randomUUID(), csa_subscription_id: shareId, stripe_invoice_id: 'in_paid', amount_cents: 2500, currency: 'USD', period_start: 1, period_end: 2, paid_at: 1 }])
+  expect(await ask('DELETE', '/account', maya.token, { password: PASSWORD })).toMatchObject({ status: 409, body: { code: 'paid_box' } })
+  assertDatabaseHas('csa_subscriptions', { status: 'active' })
+  await db.updateTable('businesses').set({ is_partner: 0 } as never).where('id', '=', businessId).execute()
+  expect((await ask('DELETE', '/account', maya.token, { password: PASSWORD })).status).toBe(200)
 })
 
 describe('paid plans of a deleted account', () => {
@@ -154,6 +188,21 @@ describe('paid plans of a deleted account', () => {
     }))).toBe(true)
     expect(ended).toEqual(['sub_test'])
     assertDatabaseHas('membership_passes', { status: 'cancelled' })
+  })
+
+  test('a payment page left open is closed, and one just paid stops the deletion', async () => {
+    const maya = await person()
+    const pending = () => database.seed('membership_passes', [{ uuid: crypto.randomUUID(), user_id: maya.userId, customer_id: maya.customerId, plan_code: 'coop', status: 'pending', currency: 'usd', monthly_cents: 999, waive_service_fee: 1, waive_priority_fee: 1, stripe_checkout_id: 'cs_open' }])
+    const expired: string[] = []
+    const checkout = (status: string, expire = async (id: string) => { expired.push(id) }) =>
+      ({ retrieveCheckout: async () => ({ status }), expireCheckout: expire }) as unknown as MembershipStripe
+    pending()
+    expect(await endPaidPlans(maya.userId, checkout('complete'))).toBe(false)
+    expect(await endPaidPlans(maya.userId, checkout('open', async () => { throw new Error('already paid') }))).toBe(false)
+    assertDatabaseHas('membership_passes', { status: 'pending' })
+    expect(await endPaidPlans(maya.userId, checkout('open'))).toBe(true)
+    expect(expired).toEqual(['cs_open'])
+    expect(database.connection().query(`SELECT COUNT(*) AS pending FROM membership_passes WHERE status = 'pending'`).get()).toEqual({ pending: 0 })
   })
 
   test('stay when somebody who signs in with Google cannot confirm', async () => {

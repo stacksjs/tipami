@@ -54,6 +54,14 @@ describe('clearing old personal data', () => {
     expect(await clearOldPersonalData(90, NOW)).toEqual({})
   })
 
+  test('keeps a partner request nobody has answered', async () => {
+    const inquiry = (status: string) => ({ status, contact_name: 'Maya', contact_email: `${status}@gmx.de`, business_name: 'Ramen', created_at: OLD })
+    database.seed('partner_inquiries', [inquiry('new'), inquiry('contacted'), inquiry('approved'), inquiry('declined')])
+    expect(await clearOldPersonalData(90, NOW)).toEqual({ partner_inquiries: 2 })
+    for (const status of ['new', 'contacted'])
+      assertDatabaseHas('partner_inquiries', { status, contact_name: 'Maya' })
+  })
+
   test('clears bookings by the day of the table, not the day of the booking', async () => {
     const booking = (uuid: string, reserved_date: string) => ({ uuid, business_id: businessId, guest_name: 'Maya', guest_phone: '+13105550123', party_size: 2, reserved_date, time_slot: '18:00', status: 'confirmed', confirmation_code: uuid, notes: 'window', created_at: OLD })
     database.seed('table_reservations', [booking('past', '2026-02-01'), booking('future', '2027-02-01')])

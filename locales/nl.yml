@@ -4012,6 +4012,7 @@ substitutions:
   from_kitchen: "Van de keuken"
 
 delete_account:
+  paid_box: "Een betaald boerderijpakket is nog niet bij je aangekomen. Zodra dat er is kun je je account verwijderen, of schrijf eerst naar {email} voor een terugbetaling."
   download_failed: "Je gegevens konden nu niet worden opgehaald. Probeer het opnieuw."
   title: "Je gegevens"
   body: "Download een kopie van wat we over je bewaren, of verwijder je account."

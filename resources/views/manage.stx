@@ -206,7 +206,9 @@ const includeMerchantStyles = true
           <LoadingScreen variant="cards" label="{{ t('common.loading') }}" />
         </div>
 
-        @include('operator-empty')
+        <div :if="!loadFailed()">
+          @include('operator-empty')
+        </div>
 
         <div :if="!loading() && loadFailed()" x-cloak>
           <ScreenState message="{{ t('manage.load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="load()" />

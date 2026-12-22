@@ -413,10 +413,13 @@ export async function cancelTableReservation(
   if (!['pending', 'confirmed'].includes(currentStatus))
     return { ok: false, status: 409, reason: t('dine_out.reservation_not_cancellable') }
 
-  await db.updateTable('table_reservations')
+  // The restaurant may have seated the party since the read above.
+  const cancelled = await db.updateTable('table_reservations')
     .set({ status: 'cancelled', updated_at: new Date().toISOString() } as never)
-    .where('id', '=', reservationId)
-    .execute()
+    .where('id', '=', reservationId).where('status', 'in', ['pending', 'confirmed'])
+    .returning('id').executeTakeFirst()
+  if (!cancelled)
+    return { ok: false, status: 409, reason: t('dine_out.reservation_not_cancellable') }
 
   const business = await db.selectFrom('businesses').where('id', '=', Number(existing.business_id)).select(['slug', 'name']).executeTakeFirst()
   await tellRestaurant('cancelled', shapeReservation({ ...existing, status: 'cancelled' }, String(business?.slug ?? ''), String(business?.name ?? '')))

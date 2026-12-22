@@ -4015,6 +4015,7 @@ substitutions:
   from_kitchen: "From the kitchen"
 
 delete_account:
+  paid_box: "A farm box you have paid for has not reached you yet. You can delete your account once it has, or write to {email} for a refund first."
   download_failed: "Could not get your data just now. Please try again."
   title: "Your data"
   body: "Download a copy of what we hold about you, or delete your account."

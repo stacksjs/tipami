@@ -140,7 +140,8 @@ export function placeHandlers(page: PlaceSignals) {
 
   /** The list could not be read. Said, because an empty list says "no reviews yet". */
   function reviewsFailed(): void {
-    page.reviewPage.set({ ...page.reviewPage(), loadingMore: false, error: say('place.reviews_failed', 'The reviews could not be loaded.') })
+    // Nothing to add to: "Show more" would put another order's second page under this list.
+    page.reviewPage.set({ ...page.reviewPage(), hasMore: false, loadingMore: false, error: say('place.reviews_failed', 'The reviews could not be loaded.') })
   }
 
   async function loadMoreReviews(): Promise<void> {

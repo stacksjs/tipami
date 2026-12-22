@@ -26,14 +26,14 @@ The offsite uploads archive leaves out the map tile cache, which is downloaded a
    ```
 
 3. Store the key somewhere other than the server, such as a password manager. Without it the offsite copies cannot be opened.
-4. Set these in the production environment and deploy:
+4. Set these on the GitHub `production` environment and deploy. The deploy refuses a destination without its key and credentials:
 
-   | Variable | Value |
+   | Name | Value |
    | --- | --- |
-   | `DB_BACKUP_DESTINATION` | `s3://bucket/tipami` |
-   | `DB_BACKUP_KEY` | The key from step 2 |
-   | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | Credentials that can read, write, list and delete in the bucket |
-   | `AWS_ENDPOINT` | Only for a provider other than AWS |
+   | `DB_BACKUP_DESTINATION` (variable) | `s3://bucket/tipami` |
+   | `DB_BACKUP_KEY` (secret) | The key from step 2 |
+   | `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY` (secrets), `BACKUP_AWS_REGION` (variable) | Credentials that can read, write, list and delete in the bucket |
+   | `BACKUP_AWS_ENDPOINT` (variable) | Only for a provider other than AWS |
 
 Nothing leaves the server unencrypted. With a destination and no key, the offsite step fails and the release stops.
 

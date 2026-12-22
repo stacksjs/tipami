@@ -849,6 +849,7 @@ const {
   activateCoopPass,
   loadCoopPass,
   loadReservationSlots,
+  chooseReservationDay,
   toggleReservation,
   submitReservation,
   checkIn,
@@ -1161,7 +1162,7 @@ onMount(() => {
           :busy="resBusy()"
           @toggle="toggleReservation()"
           @partySize="resPartySize.set($event); void loadReservationSlots()"
-          @day="resDayOffset.set($event); void loadReservationSlots()"
+          @day="chooseReservationDay($event)"
           @retry="loadReservationSlots()"
           @slot="resSelectedSlot.set($event)"
           @guestName="resGuestName.set($event)"

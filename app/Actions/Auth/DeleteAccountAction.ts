@@ -4,6 +4,7 @@ import { db } from '@stacksjs/database/runtime'
 import { log } from '@stacksjs/logging'
 import { response } from '@stacksjs/router'
 import { Storage } from '@stacksjs/storage'
+import { accountHolder } from '@stacksjs/defaults/app/Actions/Account/account-request'
 import action from '@stacksjs/defaults/app/Actions/Auth/DeleteAccountAction'
 import { accountStillNeeded, endPaidPlans } from '../Account/close-account'
 import { withoutDemoAccounts } from '../Account/demo-account-guard'
@@ -27,7 +28,11 @@ export default withoutDemoAccounts({
     const signedIn = await optionalRequestUser(request).catch(() => null)
     if (!signedIn?.id)
       return await action.handle(request)
-    const userId = Number(signedIn.id)
+    // A token with limited rights is refused before it can end a plan.
+    const holder = await accountHolder(request, 'delete the account')
+    if (holder instanceof Response)
+      return holder
+    const userId = holder.id
     const password = (request as { jsonBody?: { password?: unknown } }).jsonBody?.password
 
     // Always the password, first: whoever does not have it learns and ends

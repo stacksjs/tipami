@@ -37,7 +37,7 @@ const RULES: Record<string, { set: string, where: string }> = {
   },
   partner_inquiries: {
     set: `contact_name = '', contact_email = '', notes = ''`,
-    where: `julianday(created_at) < julianday(?1) AND (contact_name != '' OR contact_email != '' OR notes != '')`,
+    where: `status IN ('approved', 'declined') AND julianday(created_at) < julianday(?1) AND (contact_name != '' OR contact_email != '' OR notes != '')`,
   },
   delivery_stops: {
     set: 'recipient_name = NULL, recipient_phone = NULL, notes = NULL',

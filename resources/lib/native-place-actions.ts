@@ -37,7 +37,7 @@ export interface NativePlaceActionsPage {
   coopPassBusy: NativeWritable<boolean>
   coopPassError: NativeWritable<boolean>
   resPartySize: NativeReadable<number>
-  resDayOffset: NativeReadable<number>
+  resDayOffset: NativeWritable<number>
   resSlots: NativeWritable<ReservationSlot[]>
   resDate: NativeWritable<string>
   resLoadFailed: NativeWritable<boolean>
@@ -145,6 +145,15 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
     page.resDate.set(loaded ? String(res!.body.data.date) : '')
     if (!slots.some(slot => slot.time === page.resSelectedSlot()))
       page.resSelectedSlot.set('')
+  }
+
+  /** Until the new day's times arrive there is no day to book: the old ones are another day's. */
+  function chooseReservationDay(offset: number) {
+    page.resDayOffset.set(offset)
+    page.resSlots.set([])
+    page.resDate.set('')
+    page.resSelectedSlot.set('')
+    return loadReservationSlots()
   }
 
   function toggleReservation() {
@@ -451,6 +460,7 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
     activateCoopPass,
     loadCoopPass,
     loadReservationSlots,
+    chooseReservationDay,
     toggleReservation,
     submitReservation,
     checkIn,

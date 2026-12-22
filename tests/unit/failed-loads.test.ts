@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { translateFor } from '../../app/Actions/Locale/translate'
 import { refreshDatabase } from '../support/database'
 import { installTemplateDom } from '../support/template-dom'
 
@@ -68,6 +69,17 @@ async function render(markup: string, name = '_failed-load.stx') {
 async function page(name: string) {
   const file = join(ROOT, 'resources/views', name)
   return await mount(readFileSync(file, 'utf8'), { filePath: file, runScripts: true, stxOptions } as never)
+}
+
+/** Whether an element that reads this is on screen, rather than in a hidden branch. */
+function shown(text: RegExp): boolean {
+  return Array.from(document.querySelectorAll('main p, main a, main h2')).some((node) => {
+    for (let at: Element | null = node; at; at = at.parentElement) {
+      if ((at as HTMLElement).hidden || (at as HTMLElement).style?.display === 'none')
+        return false
+    }
+    return text.test(node.textContent ?? '')
+  })
 }
 
 function press(text: RegExp): void {
@@ -178,6 +190,22 @@ describe('the kitchen board', () => {
     expect(words()).toContain('Cacio e Pepe')
   })
 
+  test('an account that cannot be read is not called signed out', async () => {
+    await kitchen(() => Response.json({ data: board }), down)
+    await until(() => words().includes('The board could not be loaded.'), 'the failure')
+    expect(shown(new RegExp(translateFor('operator.sign_in_first', 'en').slice(0, 20)))).toBe(false)
+  })
+
+  test('the failure goes once the restaurants to choose from are there', async () => {
+    let up = false
+    const second = { ...account.businesses[0]!, id: 4, slug: 'zia', name: 'Zia' }
+    await kitchen(() => Response.json({ data: board }), () => up ? Response.json({ data: { ...account, businesses: [...account.businesses, second] } }) : down())
+    await until(() => words().includes('The board could not be loaded.'), 'the failure')
+    up = true
+    await until(() => shown(/^\s*Zia/), 'the chooser')
+    expect(shown(/The board could not be loaded/)).toBe(false)
+  })
+
   test('says a board failed to load, without calling it missing', async () => {
     await kitchen(down)
     await until(() => words().includes('The board could not be loaded.'), 'the failure')
@@ -221,6 +249,53 @@ describe('who is signed in', () => {
     expect(session.accountUnavailable()).toBe(false)
     session.forgetMe()
   })
+})
+
+test('manage does not say "you run nothing" when the account could not be read', async () => {
+  const session = await import('../../resources/functions/session')
+  session.forgetMe()
+  localStorage.setItem('tipami.auth', 'signed-in:test')
+  answers(() => down())
+  await page('manage.stx')
+  await until(() => shown(/Your restaurant could not be loaded/), 'the failure')
+  expect(shown(new RegExp(`${translateFor('operator.sign_in_first', 'en').slice(0, 20)}|${translateFor('operator.nothing_to_manage', 'en').slice(0, 30)}`, 'i'))).toBe(false)
+  session.forgetMe()
+})
+
+test('another day never keeps the times of the day before it', async () => {
+  let up = true
+  const calls = answers((url, init) => {
+    if (init?.method === 'POST')
+      return Response.json({ data: {} })
+    if (!url.includes('/reservations?'))
+      return undefined
+    return up ? Response.json({ data: { today: '2026-12-22', date: '2026-12-22', slots: [{ time: '19:00', label: '7:00 PM' }] } }) : down()
+  })
+  await render('<PlaceReservationCard slug="nonna" />')
+  await until(() => words().includes('7:00 PM'), 'the times')
+  up = false
+  press(/Tomorrow/)
+  await until(() => words().includes('could not be loaded'), 'the failure')
+  expect(words()).not.toContain('7:00 PM')
+  expect(calls.filter(call => call.startsWith('POST'))).toEqual([])
+})
+
+test('reviews in a new order that fail to load offer another try, not a second page', async () => {
+  const { placeHandlers } = await import('../../resources/functions/place-page')
+  const signal = (value: any) => Object.assign(() => value, { set: (next: any) => { value = next } })
+  const signals: any = new Proxy({ slug: 'nonna' } as any, { get: (all, key) => key in all ? all[key] : all[key] = signal({}) })
+  signals.reviews = signal([])
+  signals.reviewSort = signal('newest')
+  signals.reviewQuery = signal('')
+  let up = true
+  answers(url => url.includes('/reviews?') ? up ? Response.json({ data: { reviews: [{ id: 1 }], pagination: { has_more_pages: true }, stats: {}, canReview: false } }) : down() : undefined)
+  const { loadReviews } = placeHandlers(signals)
+  await loadReviews()
+  expect(signals.reviewPage().hasMore).toBe(true)
+  up = false
+  await loadReviews()
+  expect(signals.reviewPage()).toMatchObject({ hasMore: false })
+  expect(signals.reviewPage().error).toBeTruthy()
 })
 
 describe('the restaurant and claims pages', () => {

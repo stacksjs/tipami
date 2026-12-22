@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, setSystemTime, test } from 'bun:test'
-import { reservationSlotsFor } from '../../app/Actions/Dine/reservations'
+import { beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test'
+import { db } from '@stacksjs/database/runtime'
+import { cancelTableReservation, reservationSlotsFor } from '../../app/Actions/Dine/reservations'
 import { setPushTransportForTests } from '../../app/Actions/Notify/dispatch'
 import { addDays, isReservableDate, reservationSlotsForDay } from '../../app/Shared/reservation-days'
 import { isCalendarDate } from '../../app/Shared/commerce-extensions'
@@ -146,6 +147,25 @@ describe('the restaurant\'s side', () => {
     expect((await post(path, { status: 'cancelled' }, headers)).status).toBe(409)
     expect((await post(path, { status: 'completed' }, headers)).status).toBe(200)
     expect((await get('/merchant/a-shop/reservations', headers)).body.data.reservations).toEqual([])
+  })
+
+  test('a guest cannot cancel a table they were seated at in the same moment', async () => {
+    restaurant()
+    const { body } = await post('/businesses/a-shop/reservations', booking(), visitor)
+    const id = Number(body.data.id)
+    // The restaurant seats the party between the guest's read and write.
+    const update = db.updateTable.bind(db)
+    const write = spyOn(db, 'updateTable').mockImplementation(((table: never) => {
+      database.connection().query(`UPDATE table_reservations SET status = 'seated' WHERE id = ?`).run(id)
+      return update(table)
+    }) as never)
+    try {
+      expect(await cancelTableReservation(id, { visitorToken: visitor['x-visitor'], userId: null })).toMatchObject({ ok: false, status: 409 })
+    }
+    finally {
+      write.mockRestore()
+    }
+    expect(database.connection().query('SELECT status FROM table_reservations WHERE id = ?').get(id)).toEqual({ status: 'seated' })
   })
 
   test('is closed to everybody else, and one restaurant cannot move another\'s booking', async () => {

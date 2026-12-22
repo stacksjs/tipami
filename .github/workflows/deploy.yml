@@ -66,7 +66,7 @@ jobs:
       (inputs.revision == '' && github.event_name == 'workflow_dispatch' &&
        contains(github.workflow_ref, '/.github/workflows/deploy.yml@')))
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     # Attach a GitHub Environment to get required reviewers and to scope these
     # secrets to it.
     environment: production
@@ -254,6 +254,15 @@ jobs:
           MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME || 'Tipami' }}
           MAIL_FROM_ADDRESS: ${{ vars.MAIL_FROM_ADDRESS || 'hello@tipami.org' }}
           MAIL_API_KEY: ${{ secrets.MAIL_API_KEY }}
+          TIPAMI_PERSONAL_DATA_RETENTION_DAYS: ${{ vars.TIPAMI_PERSONAL_DATA_RETENTION_DAYS }}
+          DB_BACKUP_DESTINATION: ${{ vars.DB_BACKUP_DESTINATION }}
+          DB_BACKUP_KEY: ${{ secrets.DB_BACKUP_KEY }}
+          # Named apart from the runner's own AWS settings: these are the app's,
+          # for its backup bucket.
+          BACKUP_AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_AWS_ACCESS_KEY_ID }}
+          BACKUP_AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
+          BACKUP_AWS_REGION: ${{ vars.BACKUP_AWS_REGION }}
+          BACKUP_AWS_ENDPOINT: ${{ vars.BACKUP_AWS_ENDPOINT }}
         run: |
           umask 077
           {
@@ -287,6 +296,7 @@ jobs:
 
           bun .github/scripts/write-social-env.ts
           bun .github/scripts/write-download-env.ts
+          bun .github/scripts/write-backup-env.ts
 
           if [ -n "$FCM_PROJECT_ID$FCM_CLIENT_EMAIL$FCM_PRIVATE_KEY" ]; then
             if [[ ! "$FCM_PROJECT_ID" =~ ^[a-z0-9-]+$ || ! "$FCM_CLIENT_EMAIL" =~ ^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$ || -z "$FCM_PRIVATE_KEY" ]]; then
@@ -493,6 +503,8 @@ jobs:
       # rather than checked once, because the gateway reload and the DNS or
       # certificate reconciliation above it are not instant.
       - name: Verify the deploy is live
+        # A hanging site fails here, with time left in the job to roll it back.
+        timeout-minutes: 8
         if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
@@ -557,17 +569,14 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: |
           for attempt in $(seq 1 6); do
-            if curl -fsS --max-time 10 "${SITE_URL%/}/api/csa/cardoon-farm/plans" \
-              | jq -e '(.data | length) > 0 and all(.data[]; .testCheckout == true)' >/dev/null; then
-              status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' --json '{}' "${SITE_URL%/}/api/csa/billing/webhook" || true)
-              if [ "$status" = '400' ]; then
-                echo '::notice::Farm-share test checkout is available and its webhook requires a signature.'
-                exit 0
-              fi
+            status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' --json '{}' "${SITE_URL%/}/api/csa/billing/webhook" || true)
+            if [ "$status" = '400' ]; then
+              echo '::notice::The farm-share webhook requires a signature.'
+              exit 0
             fi
             sleep 5
           done
-          echo '::error::Hosted farm-share billing did not enable sandbox checkout and signed webhooks.'
+          echo '::error::Hosted farm-share billing did not enable signed sandbox webhooks.'
           exit 1
 
       - name: Verify hosted dine-in billing
@@ -624,6 +633,24 @@ jobs:
           if [ "$RELEASE_SITE" = docs ]; then target=(docs); fi
           ./buddy deploy:rollback --env production "${target[@]}" --only-if-live "$TARGET_SHA" || echo "::error::The rollback did not complete; check which release each site serves."
           echo "::error::Deploy of ${TARGET_SHA::7} failed or did not pass its critical checks; sites it had switched were rolled back."
+          exit 1
+
+      # Below the rollback because anybody can sign in as the demo farm and close
+      # its plans, and that must not take a release down.
+      - name: Verify hosted farm-share plans
+        if: steps.runtime.outputs.stripe_csa_sandbox == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: |
+          for attempt in $(seq 1 6); do
+            if curl -fsS --max-time 10 "${SITE_URL%/}/api/csa/cardoon-farm/plans" \
+              | jq -e '(.data | length) > 0 and all(.data[]; .testCheckout == true)' >/dev/null; then
+              echo '::notice::Farm-share test checkout is available.'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '::error::The demo farm has no open plan with sandbox checkout. Open one again in Manage if somebody closed them.'
           exit 1
 
       - name: Verify hosted account providers

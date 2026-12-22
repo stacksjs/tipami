@@ -97,17 +97,19 @@ function passView(row: PassRow, at: number): MembershipPassView | null {
 export interface MembershipStripe {
   createCheckout: (params: Stripe.Checkout.SessionCreateParams, idempotencyKey: string) => Promise<Stripe.Checkout.Session>
   retrieveCheckout: (id: string) => Promise<Stripe.Checkout.Session>
+  expireCheckout: (id: string) => Promise<Stripe.Checkout.Session>
   retrieveSubscription: (id: string) => Promise<Stripe.Subscription>
   cancelAtPeriodEnd: (id: string) => Promise<Stripe.Subscription>
   /** End it now. `credit` puts the unused part of a paid period on the customer's Stripe balance. */
   cancelNow: (id: string, credit: boolean) => Promise<Stripe.Subscription>
 }
 
-async function stripeMembershipProvider(): Promise<MembershipStripe> {
+export async function stripeMembershipProvider(): Promise<MembershipStripe> {
   const { stripe, stacksIdempotencyKey } = await import('@stacksjs/payments')
   return {
     createCheckout: (params, key) => stripe.checkout.sessions.create(params, { idempotencyKey: stacksIdempotencyKey('tipami.membership.checkout', key) }),
     retrieveCheckout: id => stripe.checkout.sessions.retrieve(id),
+    expireCheckout: id => stripe.checkout.sessions.expire(id),
     retrieveSubscription: id => stripe.subscriptions.retrieve(id),
     cancelAtPeriodEnd: id => stripe.subscriptions.update(id, { cancel_at_period_end: true }),
     cancelNow: (id, credit) => stripe.subscriptions.cancel(id, credit ? { prorate: true, invoice_now: true } : {}),
