@@ -489,6 +489,33 @@ export async function cancelMembershipPass(
   return { ok: true, endsAt }
 }
 
+/**
+ * End the pass at once, for an account that is being deleted: there is nobody
+ * left to use the rest of it. False when Stripe could not be told.
+ */
+export async function endMembershipPassNow(userId: number, stripe?: MembershipStripe, now = Date.now()): Promise<boolean> {
+  const rows = await db.selectFrom('membership_passes').selectAll()
+    .where('user_id', '=', userId).where('status', 'in', ['active', 'pending', 'suspended'])
+    .execute() as PassRow[]
+  for (const row of rows) {
+    if (row.stripe_subscription_id) {
+      try {
+        const provider = stripe ?? await stripeMembershipProvider()
+        const subscription = await provider.retrieveSubscription(String(row.stripe_subscription_id))
+        if (subscription.status !== 'canceled')
+          await provider.cancelNow(String(row.stripe_subscription_id), false)
+      }
+      catch (error) {
+        log.error('Co-op Pass subscription could not be ended at Stripe', { userId, subscriptionId: row.stripe_subscription_id, error })
+        return false
+      }
+    }
+    await db.updateTable('membership_passes').set({ status: 'cancelled', updated_at: sqlNow(now) } as never)
+      .where('id', '=', Number(row.id)).execute()
+  }
+  return true
+}
+
 function sqlNow(now: number): string {
   return new Date(now).toISOString()
 }

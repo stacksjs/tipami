@@ -102,6 +102,7 @@ describe('running the marketplace', () => {
       expiredSurplusReservations: 1,
       expiredMembershipPasses: 1,
       prunedCourierPings: 0,
+      expiredClaims: 0,
     })
     assertDatabaseHas('waitlist_entries', { id: forgotten, status: 'cancelled' })
     assertDatabaseHas('waitlist_entries', { id: inLine, status: 'waiting' })

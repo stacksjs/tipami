@@ -8,7 +8,7 @@ import { searchClaimableBusinesses, submitClaim, submitNewBusinessAndClaim, veri
 import { advanceReservation, restaurantReservations } from '../Dine/merchant-reservations'
 import { advanceWaitlistEntry, businessWaitlist, setWaitlistEnabled } from '../Dine/waitlist'
 import { configureLoyaltyProgram } from '../Loyalty/rewards'
-import { uploadBusinessPhoto } from '../Media/photos'
+import { removeBusinessPhoto, uploadBusinessPhoto, uploadedBusinessPhotos } from '../Media/photos'
 import { businessSurplusReservations, collectSurplusPickup, createSurplusBag, redeemSurplusReservation, verifySurplusPickup } from '../Business/surplus'
 import { parseBusinessFeatures, saveBusinessFeatureSettings } from '../Config/marketplace'
 import { submitPartnerInquiry } from './inquiries'
@@ -117,7 +117,7 @@ export async function postBusinessesClaimNew(request: any) {
     message: body?.message ? String(body.message) : undefined,
   })
   if (!result.ok)
-    return response.json({ message: result.reason, code: result.code }, 422)
+    return response.json({ message: result.reason, code: result.code }, result.code === 'mail_limit' ? 429 : 422)
   return response.json({
     data: {
       claimId: result.claimId,
@@ -144,7 +144,7 @@ export async function postBusinessClaim(request: any) {
   })
 
   if (!result.ok)
-    return response.json({ message: result.reason, code: result.code }, 422)
+    return response.json({ message: result.reason, code: result.code }, result.code === 'mail_limit' ? 429 : 422)
 
   return response.json({
     data: {
@@ -163,7 +163,7 @@ export async function postClaimsVerify(request: any) {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const result = await verifyClaimEmail(String(body?.token ?? ''))
   if (!result.ok)
-    return response.json({ message: result.reason, code: result.code }, 422)
+    return response.json({ message: result.reason, code: result.code }, result.code === 'mail_limit' ? 429 : 422)
   return response.json({ data: { referenceCode: result.referenceCode, businessName: result.businessName } })
 }
 
@@ -334,6 +334,26 @@ export async function postMerchantPhotos(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return response.json({ data: res.photo }, 201)
+}
+
+/** `GET /api/merchant/{slug}/photos`: the pictures this kitchen uploaded itself. */
+export async function getMerchantPhotos(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+  return Response.json({ data: await uploadedBusinessPhotos(slug) }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function deleteMerchantPhoto(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+  const res = await removeBusinessPhoto(slug, String(request?.getParam?.('uuid') ?? ''))
+  if (!res.ok)
+    return errorReply(404, 'not_found', t('replies.not_found'))
+  return response.json({ data: res })
 }
 
 export async function getMerchantWaitlist(request: any) {

@@ -56,7 +56,7 @@ const labels = {
   teamPhoto: t('owner_dash.team_photo'),
   uploading: t('owner_dash.uploading'),
   uploadTeamPhoto: t('owner_dash.upload_team_photo'),
-  photoUrl: t('owner_dash.photo_url'),
+  removeTeamPhoto: t('owner_dash.remove_team_photo'),
   teamCaption: t('owner_dash.team_caption'),
   teamPhotoAlt: t('owner_dash.team_photo_alt'),
   photoUploadFailed: t('owner_dash.photo_upload_failed'),
@@ -216,6 +216,9 @@ async function handleTeamPhotoUpload(event: Event) {
     teamPhotoUrl.set(String(body.data.url))
     showToast(ui.photoUploaded, 'success')
   }
+  catch {
+    showToast(ui.photoUploadFailed, 'warning')
+  }
   finally {
     photoUploading.set(false)
     if (input)
@@ -337,7 +340,8 @@ async function saveLoyalty() {
             <span>{{ photoUploading() ? ui.uploading : ui.uploadTeamPhoto }}</span>
             <input type="file" accept="image/*" class="sr-only" :disabled="photoUploading()" @change="handleTeamPhotoUpload($event)">
           </label>
-          <input type="url" maxlength="500" :value="teamPhotoUrl()" @input="teamPhotoUrl.set($event.target.value)" class="flex-1 min-w-[200px] account-input" aria-label="{{ ui.photoUrl }}" placeholder="{{ ui.photoUrl }}">
+          <img :if="teamPhotoUrl()" :src="teamPhotoUrl()" alt="{{ ui.teamPhotoAlt }}" loading="lazy" decoding="async" class="object-cover h-20 w-28 rounded-xl">
+          <button :if="teamPhotoUrl()" type="button" class="pill" :disabled="photoUploading()" @click="teamPhotoUrl.set('')">{{ ui.removeTeamPhoto }}</button>
         </div>
       </div>
       <div class="sm:col-span-2">

@@ -1189,6 +1189,7 @@ onMount(() => {
             <Text :class="ui.secondaryText" :text="copy.t('native.checkout.other_address')" />
           </Pressable>
           <View :show="confirmingAddress()" class="gap-2">
+            <Text :class="ui.caption" :text="copy.t('checkout.demo_details')" testID="native-checkout-demo-details" />
             <TextInput :class="ui.input" :accessibilityLabel="copy.t('checkout.street_number')" :placeholder="copy.t('checkout.street_number')" :maxLength="120" x-model="addressLine" testID="native-address-street" />
             <TextInput :class="ui.input" :accessibilityLabel="copy.t('checkout.address_city')" :placeholder="copy.t('checkout.address_city')" :maxLength="80" x-model="addressCity" testID="native-address-city" />
             <TextInput :show="requiresPostalCode()" :class="ui.input" :accessibilityLabel="copy.t('checkout.address_postal_code')" :placeholder="copy.t('checkout.address_postal_code')" keyboardType="number-pad" :maxLength="5" x-model="postalCode" testID="native-address-postal-code" />

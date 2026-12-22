@@ -47,7 +47,7 @@ export async function socialNotificationsFor(
       WHERE f.followed_user_id = ?
       ORDER BY f.id DESC
       LIMIT ?
-    `, [userId, safeLimit]).catch(() => []),
+    `, [userId, safeLimit]),
     rows(`
       SELECT pa.id, pa.user_id AS actor_user_id, u.name AS actor_name,
         pa.body AS excerpt, pa.created_at AS at,
@@ -58,12 +58,12 @@ export async function socialNotificationsFor(
       JOIN users u ON u.id = pa.user_id
       WHERE pq.user_id = ?
         AND pa.user_id != ?
-        AND pa.deleted_at IS NULL
-        AND pq.deleted_at IS NULL
+        AND pa.is_published = 1
+        AND pq.is_published = 1
         AND b.deleted_at IS NULL
       ORDER BY pa.id DESC
       LIMIT ?
-    `, [userId, userId, safeLimit]).catch(() => []),
+    `, [userId, userId, safeLimit]),
     rows(`
       SELECT rv.id, c_voter.user_id AS actor_user_id,
         COALESCE(u_voter.name, c_voter.name, 'A diner') AS actor_name,
@@ -82,7 +82,7 @@ export async function socialNotificationsFor(
         AND b.deleted_at IS NULL
       ORDER BY rv.id DESC
       LIMIT ?
-    `, [userId, userId, safeLimit]).catch(() => []),
+    `, [userId, userId, safeLimit]),
     rows(`
       SELECT br.id, b.name AS actor_name, br.owner_response AS excerpt,
         COALESCE(br.updated_at, br.created_at) AS at,
@@ -97,7 +97,7 @@ export async function socialNotificationsFor(
         AND b.deleted_at IS NULL
       ORDER BY br.updated_at DESC, br.id DESC
       LIMIT ?
-    `, [userId, safeLimit]).catch(() => []),
+    `, [userId, safeLimit]),
   ])
 
   const raw: Array<{

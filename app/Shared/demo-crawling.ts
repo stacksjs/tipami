@@ -14,9 +14,17 @@ export async function hasDemoRobotsMeta(html: string): Promise<boolean> {
   return present
 }
 
-/** Tipami's demo policy is one wildcard group with no crawler or path exceptions. */
+/** Search engines that drop a page on `noindex`, and so have to be let in to read it. */
+const NOINDEX_ENGINES = new Set(['googlebot', 'bingbot', 'duckduckbot', 'applebot', 'yandexbot', 'slurp'])
+
+/**
+ * Tipami's demo policy: every crawler is kept off the whole site, except the
+ * search engines above, which may read pages (all of them `noindex`) but not
+ * the API. Any other exception fails.
+ */
 export function blocksDemoCrawlers(source: string): boolean {
-  let wildcard = false
+  let agents: string[] = []
+  let inRules = false
   let blocked = false
   for (const line of source.split(/\r?\n/)) {
     const rule = line.split('#', 1)[0]!.trim()
@@ -28,16 +36,22 @@ export function blocksDemoCrawlers(source: string): boolean {
     const field = rule.slice(0, separator).trim().toLowerCase()
     const value = rule.slice(separator + 1).trim()
     if (field === 'user-agent') {
-      if (wildcard || value !== '*')
-        return false
-      wildcard = true
+      if (inRules)
+        agents = []
+      inRules = false
+      agents.push(value.toLowerCase())
     }
-    else if (field === 'disallow' && wildcard && value === '/') {
-      blocked = true
+    else if (field === 'disallow' && agents.length > 0) {
+      inRules = true
+      if (agents.length === 1 && agents[0] === '*' && value === '/')
+        blocked = true
+      else if (value !== '/api/' || !agents.every(agent => NOINDEX_ENGINES.has(agent)))
+        return false
     }
     else {
       return false
     }
   }
-  return blocked
+  // A group that names an engine and then says nothing would let it in everywhere.
+  return blocked && inRules
 }

@@ -1,4 +1,5 @@
 import { route } from '@stacksjs/router'
+import { postCspReport } from '../app/Actions/Request/csp-report'
 import { getCsrf } from '../app/Actions/Request/csrf'
 
 /**
@@ -14,5 +15,8 @@ import { getCsrf } from '../app/Actions/Request/csrf'
 
 /** `GET /api/csrf` - set the double-submit CSRF cookie a native or web client sends back. */
 route.get('/csrf', getCsrf)
+
+/** `POST /api/csp-report` - browsers report what the page policy would block. They send no CSRF pair. */
+route.post('/csp-report', postCspReport).rateLimit(30, 'minute').skipCsrf()
 
 route.health()

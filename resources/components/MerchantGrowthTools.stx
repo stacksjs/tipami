@@ -11,6 +11,7 @@ const growthStrings = JSON.stringify({
   'merchant_growth.imported': t('merchant_growth.imported', { items: '{items}', sections: '{sections}' }),
   'merchant_growth.photo_failed': t('merchant_growth.photo_failed'),
   'merchant_growth.photo_published': t('merchant_growth.photo_published'),
+  'merchant_growth.photo_removed': t('merchant_growth.photo_removed'),
   'merchant_growth.printer_saved': t('merchant_growth.printer_saved'),
   'merchant_growth.waitlist_party': t('merchant_growth.waitlist_party', { position: '{position}', name: '{name}', size: '{size}' }),
   'merchant_growth.waitlist_quoted': t('merchant_growth.waitlist_quoted', { minutes: '{minutes}' }),
@@ -24,7 +25,7 @@ const growthStrings = JSON.stringify({
 
 <script client lang="ts">
 import { say } from '../functions/i18n'
-import { apiGet, money, send, upload } from '../functions/session'
+import { apiGet, discard, money, send, upload } from '../functions/session'
 
 const slug = useReactiveProp<string>('slug', '')
 const currency = useReactiveProp<string>('currency', 'usd')
@@ -39,6 +40,9 @@ const photoCaption = state('')
 const photoIsHero = state(true)
 const photoNotice = state('')
 const uploadingPhoto = state(false)
+const photos = state<Array<{ uuid: string, url: string, caption: string }>>([])
+const removingPhoto = state('')
+const photoBusy = state(false)
 
 const printerHost = state('')
 const printerPort = state(9100)
@@ -147,6 +151,36 @@ async function confirmMenuImport() {
   }
 }
 
+async function loadPhotos() {
+  const currentSlug = slug()
+  if (!currentSlug)
+    return
+  const res = await apiGet(`/api/merchant/${encodeURIComponent(currentSlug)}/photos`, 'no-store').catch(() => null)
+  const body = res?.ok ? await res.json().catch(() => null) : null
+  if (Array.isArray(body?.data) && currentSlug === slug())
+    photos.set(body.data)
+}
+
+async function removePhoto(uuid: string) {
+  if (photoBusy())
+    return
+  photoBusy.set(true)
+  try {
+    const res = await discard(`/api/merchant/${encodeURIComponent(slug())}/photos/${encodeURIComponent(uuid)}`)
+    if (!res.ok && res.status !== 404)
+      throw new Error('refused')
+    photoNotice.set(say('merchant_growth.photo_removed', 'Photo removed.'))
+    removingPhoto.set('')
+    await loadPhotos()
+  }
+  catch {
+    photoNotice.set(say('merchant_growth.action_error', 'Could not save changes. Please try again.'))
+  }
+  finally {
+    photoBusy.set(false)
+  }
+}
+
 async function handlePhotoUpload(event: Event) {
   const currentSlug = slug()
   const input = event.target as HTMLInputElement
@@ -168,8 +202,14 @@ async function handlePhotoUpload(event: Event) {
     }
     photoNotice.set(say('merchant_growth.photo_published', 'Photo published to your storefront.'))
     photoCaption.set('')
+    void loadPhotos()
+  }
+  catch {
+    photoNotice.set(say('merchant_growth.photo_failed', 'Photo upload failed.'))
   }
   finally {
+    // The same file can be chosen again after a failure.
+    input.value = ''
     uploadingPhoto.set(false)
   }
 }
@@ -244,8 +284,10 @@ async function updateParty(uuid: string, status: string) {
 }
 
 effect(() => {
-  if (slug())
+  if (slug()) {
     loadGrowthTools()
+    void loadPhotos()
+  }
 })
 </script>
 
@@ -340,6 +382,23 @@ effect(() => {
         </label>
       </div>
       <p :if="photoNotice()" role="status" class="mt-2 text-[13px] web-text-accent">{{ photoNotice() }}</p>
+
+      <div :if="photos().length" x-cloak class="mt-5">
+        <h3 class="font-medium text-[13px]">{{ t('merchant_growth.your_photos') }}</h3>
+        <ul class="grid gap-3 grid-cols-2 sm:grid-cols-4 mt-2">
+          <li :for="photo in photos()" :key="photo.uuid">
+            <img :src="photo.url" :alt="photo.caption" loading="lazy" decoding="async" class="object-cover h-28 w-full rounded-xl">
+            <button :if="removingPhoto() !== photo.uuid" type="button" class="min-h-11 text-[13px] underline" @click="removingPhoto.set(photo.uuid)">{{ t('merchant_growth.remove_photo') }}</button>
+            <div :if="removingPhoto() === photo.uuid" class="mt-2 text-[13px]">
+              <p>{{ t('merchant_growth.confirm_remove_photo') }}</p>
+              <div class="flex flex-wrap gap-2 mt-1">
+                <button type="button" class="pill" :disabled="photoBusy()" @click="removePhoto(photo.uuid)">{{ t('merchant_growth.remove_photo') }}</button>
+                <button type="button" class="pill" :disabled="photoBusy()" @click="removingPhoto.set('')">{{ t('common.cancel') }}</button>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
     </section>
 
     {{-- Thermal printer --}}

@@ -14,8 +14,8 @@ route.get('/csa/{slug}/plans', getCsaPlansForBusiness)
 
 route.get('/csa/mine', getMyMemberships)
 
-route.post('/csa/join', postCsaJoin)
+route.post('/csa/join', postCsaJoin).rateLimit(10, 'minute')
 route.get('/csa/checkout/{checkoutId}', getCsaCheckout)
 route.post('/csa/billing/webhook', receiveShareBillingWebhook).skipCsrf()
-route.post('/csa/mine/{id}/address', postCsaMineAddress)
-route.post('/csa/{id}/{action}', postCsaMembershipAction)
+route.post('/csa/mine/{id}/address', postCsaMineAddress).rateLimit(30, 'minute')
+route.post('/csa/{id}/{action}', postCsaMembershipAction).rateLimit(30, 'minute')

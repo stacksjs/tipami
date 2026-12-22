@@ -14,6 +14,8 @@ export interface PlaceCheckinView {
   at: string
   dishName: string
   note: string
+  /** The reader's own, which they can take back. */
+  mine: boolean
   person: {
     name: string
     initials: string
@@ -81,6 +83,7 @@ export async function createPlaceCheckin(
       at: String(row?.created_at ?? new Date().toISOString()),
       dishName: String(row?.dish_name ?? ''),
       note: String(row?.note ?? ''),
+      mine: true,
       person: {
         name,
         ...personMark(name),
@@ -90,7 +93,18 @@ export async function createPlaceCheckin(
   }
 }
 
-export async function placeCheckinsFor(businessSlug: string, limit = 10): Promise<PlaceCheckinView[]> {
+/** Take back one's own check-in. Where somebody ate is theirs to unsay. */
+export async function removePlaceCheckin(userId: number, checkinId: number): Promise<boolean> {
+  const removed = await db.unsafe('DELETE FROM place_checkins WHERE id = ? AND user_id = ? RETURNING id', [checkinId, userId]).execute() as unknown as unknown[]
+  return removed.length > 0
+}
+
+/**
+ * Who said they ate here lately. A closed profile is closed here too: only its
+ * owner still sees those entries, the latest of them first so it can be taken
+ * back.
+ */
+export async function placeCheckinsFor(businessSlug: string, limit = 10, viewerUserId: number | null = null): Promise<PlaceCheckinView[]> {
   const safeLimit = Math.min(Math.max(Math.trunc(Number(limit) || 10), 1), 30)
   const items = await rows(`
     SELECT pc.id, pc.user_id, pc.dish_name, pc.note, pc.created_at, u.name
@@ -98,9 +112,11 @@ export async function placeCheckinsFor(businessSlug: string, limit = 10): Promis
     JOIN businesses b ON b.id = pc.business_id
     JOIN users u ON u.id = pc.user_id
     WHERE b.slug = ? AND b.deleted_at IS NULL
-    ORDER BY pc.created_at DESC, pc.id DESC
+      AND (pc.user_id = ? OR NOT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = pc.user_id AND p.is_public = 0))
+    ORDER BY pc.id = (SELECT MAX(own.id) FROM place_checkins own WHERE own.business_id = b.id AND own.user_id = ?) DESC,
+      pc.created_at DESC, pc.id DESC
     LIMIT ?
-  `, [businessSlug, safeLimit]).catch(() => [])
+  `, [businessSlug, viewerUserId ?? 0, viewerUserId ?? 0, safeLimit])
 
   const handles = await publicHandles(items.map(r => Number(r.user_id)))
 
@@ -111,6 +127,7 @@ export async function placeCheckinsFor(businessSlug: string, limit = 10): Promis
       at: String(r.created_at ?? ''),
       dishName: String(r.dish_name ?? ''),
       note: String(r.note ?? ''),
+      mine: viewerUserId !== null && Number(r.user_id) === viewerUserId,
       person: {
         name,
         ...personMark(name),

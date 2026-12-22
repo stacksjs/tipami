@@ -1908,6 +1908,7 @@ checkout:
   stripe_card_live: "Zahle mit Karte. Sie wird belastet, sobald du bestätigst."
   stripe_bank_redirect_live: "Wähle iDEAL | Wero, um zu deiner Bank zu wechseln und nach der Bestätigung hierher zurückzukehren."
   placed_body: "Deine Bestellung ist bei {name} eingegangen. Den Status siehst du hier."
+  demo_details: "Das ist eine Demo. Jeder kann sich als Küche oder Kurier anmelden und deine Angaben lesen. Verwende also eine erfundene Adresse und Telefonnummer."
 
 food_choices:
   dietaryTags:
@@ -1979,8 +1980,8 @@ guard:
   noindex_missing: Im Robots-Meta-Tag müssen noindex und nofollow stehen.
   robots_name: robots.txt verbietet das Crawlen
   robots_matters: "Doppelt gesichert mit dem Meta-Tag: das eine verhindert die Indexierung, das andere hält vom Abruf ab."
-  robots_disallows: Die Demo sperrt alle Pfade für alle Crawler.
-  robots_missing: Prüfe, ob robots.txt alle Pfade ohne Ausnahmen sperrt.
+  robots_disallows: "Die Demo hält Crawler fern und lässt Suchmaschinen nur hinein, damit sie noindex lesen."
+  robots_missing: "Prüfe robots.txt: Nur Suchmaschinen, die noindex beachten, dürfen von der seitenweiten Sperre ausgenommen sein."
   holding: Bestanden
   broken: Fehlgeschlagen
 
@@ -2086,7 +2087,7 @@ legal:
       body: Wir speichern Demo-Daten, solange sie für das Konto oder eine Funktion, die Bearbeitung von Anliegen, den Schutz des Dienstes oder zur Erfüllung rechtlicher Pflichten nötig sind. Die Dauer richtet sich nach Datenart und Zweck. Abmelden und Löschen von Websitedaten entfernen Zugriff oder Daten auf dem jeweiligen Gerät. Die auf unseren Servern gespeicherten Daten werden dadurch nicht automatisch gelöscht.
     choices:
       title: Deine Möglichkeiten und Rechte
-      body: Du kannst gespeicherte Angaben in deinem Konto verwalten und Geräteberechtigungen in den Einstellungen ändern. Je nach geltendem Recht kannst du Auskunft, Berichtigung, Löschung oder eine Kopie deiner Daten verlangen, eine Verarbeitung einschränken oder ihr widersprechen, eine Einwilligung für die Zukunft widerrufen oder dich bei einer Datenschutzaufsichtsbehörde beschweren. Nutze den Kontakt unten. Wir dürfen deine Identität prüfen, bevor wir eine Anfrage bearbeiten.
+      body: Du kannst gespeicherte Angaben in deinem Konto verwalten und Geräteberechtigungen in den Einstellungen ändern. Auf deiner Kontoseite kannst du eine Kopie deiner Daten herunterladen und dein Konto löschen. Je nach geltendem Recht kannst du Auskunft, Berichtigung, Löschung oder eine Kopie deiner Daten verlangen, eine Verarbeitung einschränken oder ihr widersprechen, eine Einwilligung für die Zukunft widerrufen oder dich bei einer Datenschutzaufsichtsbehörde beschweren. Nutze den Kontakt unten. Wir dürfen deine Identität prüfen, bevor wir eine Anfrage bearbeiten.
     changes:
       title: Änderungen dieser Erklärung
       body: Wir veröffentlichen Änderungen hier und aktualisieren das Gültigkeitsdatum. Bei wesentlichen Änderungen im Umgang mit deinen Daten weisen wir auf Tipami darauf hin oder benachrichtigen betroffene Kontoinhaber, soweit dies angemessen ist.
@@ -2957,6 +2958,8 @@ social:
   dietary_save_failed: "Die Änderung konnte nicht gespeichert werden. Tippe erneut auf die Auswahl."
   dietary_tags_label: "Ernährungsvorlieben"
   allergens_label: "Allergene meiden"
+  remove_checkin: "Meinen Check-in entfernen"
+  checkin_private: "Eingecheckt. Dein Profil ist nicht öffentlich, das siehst also nur du."
 
 theme:
   label: "Farbschema"
@@ -3265,7 +3268,7 @@ desktop_app:
   story_headline_placeholder: "Überschrift"
   story_body_placeholder: "Erzähle Gästen die Geschichte deiner Küche"
   story_dish_placeholder: "Lieblingsgericht des Inhabers"
-  story_photo_placeholder: "Teamfoto-URL (https://...)"
+  story_photo_web: "Dein Teamfoto bleibt erhalten. Ändern kannst du es im Web-Dashboard."
   rescue_title_placeholder: "Titel der Retter-Tüte (z. B. Abend-Überraschung)"
   rescue_orig_price: "Originalpreis"
   rescue_price: "Retter-Preis"
@@ -3638,6 +3641,7 @@ claim_errors:
   verification_invalid: Dieser Bestätigungslink ist ungültig oder wurde schon benutzt.
   verification_expired: Dieser Bestätigungslink ist abgelaufen. Schick den Antrag erneut, um einen neuen zu bekommen.
   demo_scope: "Der Demo-Operator kann nur über die eigenen Anträge der Demo entscheiden. Ein echter Antrag braucht eine Administratorin oder einen Administrator."
+  mail_limit: "An diese Adresse sind heute schon mehrere Bestätigungsmails gegangen. Nimm die neueste oder versuche es morgen wieder."
 
 claim_mail:
   subject: "Bestätige deinen Tipami-Antrag {reference}"
@@ -3738,6 +3742,11 @@ merchant_growth:
   remove: "Entfernen"
   printer_host: "Druckeradresse"
   printer_port: "Port"
+  photo_limit: "Du hast {count} Fotos hochgeladen, mehr passen nicht in die Galerie. Entferne zuerst eines."
+  your_photos: "Deine Uploads"
+  remove_photo: "Foto entfernen"
+  confirm_remove_photo: "Dieses Foto endgültig entfernen?"
+  photo_removed: "Foto entfernt."
 
 membership_pass:
   unavailable: Der Co-op-Pass ist gerade nicht verfügbar.
@@ -3874,7 +3883,7 @@ owner_dash:
   team_photo: "Teamfoto"
   uploading: "Wird hochgeladen…"
   upload_team_photo: "Teamfoto hochladen"
-  photo_url: "Oder eine Foto-URL einfügen"
+  remove_team_photo: "Teamfoto entfernen"
   team_caption: "Küchenteam"
   team_photo_alt: "Foto des Küchenteams"
   photo_upload_failed: "Das Foto konnte nicht hochgeladen werden."
@@ -3956,6 +3965,7 @@ replies:
   profile_not_found: "Unter diesem Namen gibt es hier niemanden."
   withdraw_not_yours: "Das kannst du nicht zurückziehen."
   demo_account_locked: "Dies ist ein gemeinsames Demo-Konto, daher lassen sich seine Anmeldedaten nicht ändern. Erstelle ein eigenes Konto, um das auszuprobieren."
+  photo_upload_only: "Lade das Foto hier hoch. Links zu Fotos auf anderen Websites werden nicht gezeigt."
 
 reservations:
   title: "Tischreservierungen"
@@ -4022,3 +4032,22 @@ substitutions:
   done_declined: "Du möchtest {dish} nicht ändern. Die Küche meldet sich."
   credited: "{amount} wurden deinem Tipami-Guthaben gutgeschrieben."
   from_kitchen: "Aus der Küche"
+
+delete_account:
+  title: "Deine Daten"
+  body: "Lade eine Kopie deiner gespeicherten Daten herunter oder lösche dein Konto."
+  download: "Meine Daten herunterladen"
+  delete: "Mein Konto löschen"
+  warning: "Dein Name, deine Kontaktdaten, Adressen, Bewertungen und Fotos werden endgültig gelöscht. Co-op Pass und Ernteanteile enden sofort, ungenutzte Zeit wird nicht erstattet. Bestellungen bleiben ohne deine Angaben für die Steuer gespeichert."
+  password: "Gib zur Bestätigung dein Passwort ein"
+  confirm: "Mein Konto endgültig löschen"
+  keep: "Konto behalten"
+  deleting: "Wird gelöscht..."
+  failed: "Dein Konto konnte nicht gelöscht werden. Bitte versuche es erneut."
+  wrong_password: "Das Passwort stimmt nicht. Nach mehreren falschen Versuchen musst du einige Minuten warten."
+  no_password: "Wenn du dich mit Google oder Apple anmeldest, hast du kein Passwort zur Bestätigung. Schreib an {email}, dann löschen wir dein Konto."
+  open_order: "Eine Bestellung ist noch unterwegs. Sobald sie da ist, kannst du dein Konto löschen."
+  open_delivery: "Du hast noch eine Lieferung offen. Danach kannst du dein Konto löschen."
+  only_owner: "Du bist hier alleiniger Inhaber eines Restaurants. Schreib an {email}, um es vorher zu übergeben oder zu schließen."
+  plans_failed: "Deine bezahlten Abos konnten gerade nicht beendet werden, daher wurde dein Konto nicht gelöscht. Bitte versuche es in ein paar Minuten erneut."
+  done: "Dein Konto ist gelöscht."

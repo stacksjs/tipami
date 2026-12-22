@@ -1,7 +1,7 @@
 import { db } from '@stacksjs/database/runtime'
 import { mailFake, sentEmails } from '@stacksjs/testing'
 import { describe, expect, test } from 'bun:test'
-import { claims, decideClaim, submitClaim, submitNewBusinessAndClaim, verifyClaimEmail } from '../../app/Actions/Claim/claims'
+import { claims, decideClaim, expireUnconfirmedClaims, submitClaim, submitNewBusinessAndClaim, verifyClaimEmail } from '../../app/Actions/Claim/claims'
 import { factory, refreshDatabase } from '../support/database'
 
 const database = refreshDatabase({ auth: true })
@@ -211,5 +211,59 @@ describe('adding a place that is not listed', () => {
     expect(Number(listed.is_claimed)).toBe(1)
     const approved = (await claims('approved')).find(claim => claim.id === again.claimId)
     expect(approved?.isNewListing).toBe(false)
+  })
+})
+
+describe('claims nobody has stood behind', () => {
+  const claimAs = (businessSlug: string, claimantEmail: string) => submitClaim({ businessSlug, claimantName: 'Somebody', claimantEmail, message: '', intent: 'claim_orders' })
+
+  test('do not hold a listing against its owner until the mailbox is confirmed', async () => {
+    mailFake()
+    const businessId = seedListing('squatted')
+    expect((await claimAs('squatted', 'mallory@elsewhere.example')).ok).toBe(true)
+    const owner = await claimAs('squatted', 'lena@lindenhof-cafe.de')
+    expect(owner.ok).toBe(true)
+    expect((await verifyClaimEmail(tokenFromLastMail())).ok).toBe(true)
+
+    expect((await claimAs('squatted', 'late@elsewhere.example')).code).toBe('claim_pending')
+    expect(await db.selectFrom('claims').where('business_id', '=', businessId).select(['id']).execute()).toHaveLength(2)
+  })
+
+  test('are replaced when the same inbox asks again, and only the newest link works', async () => {
+    mailFake()
+    seedListing('asked-twice')
+    await claimAs('asked-twice', 'lena@lindenhof-cafe.de')
+    const first = tokenFromLastMail()
+    await claimAs('asked-twice', 'lena@lindenhof-cafe.de')
+    const second = tokenFromLastMail()
+    expect((await claims('pending'))).toHaveLength(1)
+    expect((await verifyClaimEmail(first)).ok).toBe(false)
+    expect((await verifyClaimEmail(second)).ok).toBe(true)
+  })
+
+  test('mail one inbox three times a day at most, however its address is written', async () => {
+    mailFake()
+    const slugs = ['mail-a', 'mail-b', 'mail-c', 'mail-d', 'mail-e']
+    slugs.forEach(slug => seedListing(slug))
+    for (const [index, slug] of slugs.slice(0, 3).entries())
+      expect((await claimAs(slug, `victim+${index}@lindenhof-cafe.de`)).ok).toBe(true)
+    const refused = await claimAs('mail-d', 'VICTIM@lindenhof-cafe.de')
+    expect(refused).toMatchObject({ ok: false, code: 'mail_limit' })
+    expect(sentEmails()).toHaveLength(3)
+    expect((await claimAs('mail-e', 'neighbour@lindenhof-cafe.de')).ok).toBe(true)
+  })
+
+  test('are closed after two weeks, and confirmed ones are not', async () => {
+    mailFake()
+    seedListing('left-open')
+    seedListing('confirmed')
+    const open = await claimAs('left-open', 'a@lindenhof-cafe.de')
+    const confirmed = await claimAs('confirmed', 'b@lindenhof-cafe.de')
+    await verifyClaimEmail(tokenFromLastMail())
+    const day = 24 * 60 * 60 * 1000
+    expect(await expireUnconfirmedClaims(new Date(Date.now() + 13 * day))).toBe(0)
+    expect(await expireUnconfirmedClaims(new Date(Date.now() + 15 * day))).toBe(1)
+    expect((await claims('pending')).map(claim => claim.id)).toEqual([confirmed.claimId!])
+    expect((await claims('rejected')).map(claim => claim.id)).toEqual([open.claimId!])
   })
 })

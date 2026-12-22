@@ -19,7 +19,12 @@ export default defineModel({
   // An order's thread is read by order, and deleting an order cascades here.
   indexes: [{ name: 'order_messages_order_id_index', columns: ['order_id'] }],
 
-  traits: { useUuid: true, useTimestamps: true, useSeeder: { count: 0 } },
+  traits: {
+    gdpr: { subject: { via: 'Order' }, erasure: 'delete', basis: 'contract', purpose: 'Messages between the customer, the kitchen and the courier' },
+    useUuid: true,
+    useTimestamps: true,
+    useSeeder: { count: 0 },
+  },
 
   attributes: {
     /** Who wrote it. */
@@ -31,6 +36,7 @@ export default defineModel({
     },
 
     body: {
+      personal: true,
       order: 2,
       fillable: true,
       required: true,

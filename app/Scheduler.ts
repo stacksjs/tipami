@@ -64,6 +64,13 @@ export default function (): void {
     .dailyAt('03:30')
     .withoutOverlapping(360)
     .setTimeZone('UTC')
+
+  // After the nightly backup. Does nothing until a retention period is set.
+  schedule
+    .job('ClearOldPersonalData')
+    .dailyAt('04:30')
+    .withoutOverlapping(120)
+    .setTimeZone('UTC')
 }
 
 function shutdownScheduler(): void {

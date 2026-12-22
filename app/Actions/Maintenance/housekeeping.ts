@@ -1,5 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { holdWindowPassed } from '../Business/surplus-schedule'
+import { expireUnconfirmedClaims } from '../Claim/claims'
 import { pruneCourierPings } from '../Courier/pings'
 
 /** Longer than anyone stands in line. A party still waiting then is one the restaurant never cleared. */
@@ -11,6 +12,7 @@ export interface HousekeepingSummary {
   expiredGroupOrders: number
   expiredSurplusReservations: number
   expiredMembershipPasses: number
+  expiredClaims: number
   prunedCourierPings: number
 }
 
@@ -21,7 +23,8 @@ export interface HousekeepingSummary {
  * 2. Cancel abandoned open and locked group orders after a day or at the scheduled preparation cutoff.
  * 3. Expire uncollected surplus bag reservations whose pickup window is over.
  * 4. Mark active membership passes whose `current_period_end` has elapsed as `expired`.
- * 5. Delete courier position fixes older than the retention period
+ * 5. Close listing claims whose confirmation mail was never answered.
+ * 6. Delete courier position fixes older than the retention period
  *    (`courierPingRetentionDays`), in its own transaction so a large backlog
  *    does not hold the write lock the rest of the sweep needs.
  */
@@ -125,6 +128,7 @@ export async function runMarketplaceHousekeeping(now = new Date()): Promise<Hous
       expiredGroupOrders: groupRows.length,
       expiredSurplusReservations: surplusRows.length,
       expiredMembershipPasses: passRows.length,
+      expiredClaims: await expireUnconfirmedClaims(now),
     }
   }, sqliteWriteOptions())
 

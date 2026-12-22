@@ -29,4 +29,8 @@ export default {
   // The mailbox customers are pointed to from order tracking and the policies.
   supportEmail: env.SUPPORT_EMAIL || 'support@tipami.org',
   cipher: 'aes-256-cbc',
+
+  // Nothing here may be indexed (see public/robots.txt), so there is nothing to
+  // advertise: a generated sitemap listed the staff pages among the rest.
+  seo: { sitemap: false },
 } satisfies AppConfig

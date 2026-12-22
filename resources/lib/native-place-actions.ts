@@ -198,14 +198,26 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
     }
   }
 
+  let checkinId = 0
+
   async function checkIn() {
-    if (!slug || !page.checkoutReady() || page.checkinBusy() || page.checkedIn())
+    if (!slug || !page.checkoutReady() || page.checkinBusy())
       return
     const buyer = page.shopper()
     page.checkinBusy.set(true)
     try {
+      // Pressed again, it is taken back.
+      if (page.checkedIn() && checkinId) {
+        const undone = await buyer.send(`/api/checkins/${checkinId}`, 'DELETE')
+        if (stillFor(buyer) && (undone?.ok || undone?.status === 404)) {
+          checkinId = 0
+          page.checkedIn.set(false)
+        }
+        return
+      }
       const res = await buyer.send(`${placePath}/checkins`, 'POST', {})
       if (stillFor(buyer) && res?.ok) {
+        checkinId = Number(res.body?.data?.id ?? 0)
         page.checkedIn.set(true)
         void craft.haptics?.notification?.('success')
       }

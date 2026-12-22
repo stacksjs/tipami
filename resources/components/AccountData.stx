@@ -1,0 +1,77 @@
+<script server>
+import { t } from '../../app/Actions/Locale/translate'
+
+const accountDataStrings = JSON.stringify({
+  'delete_account.failed': t('delete_account.failed'),
+})
+</script>
+
+<script client lang="ts">
+import { say } from '../functions/i18n'
+import { discard } from '../functions/session'
+
+/* A copy of what is held about this account, and the way out of it. */
+const emit = defineEmits(['deleted'])
+const confirming = state(false)
+const password = state('')
+const deleting = state(false)
+const problem = state('')
+
+function cancelDelete() {
+  confirming.set(false)
+  password.set('')
+  problem.set('')
+}
+
+async function deleteAccount() {
+  if (deleting() || !password())
+    return
+  deleting.set(true)
+  problem.set('')
+  try {
+    const response = await discard('/api/account', { password: password() })
+    if (response.ok) {
+      password.set('')
+      emit('deleted')
+      return
+    }
+    const answer = await response.json().catch(() => null)
+    problem.set(answer?.code ? String(answer.message) : say('delete_account.failed', 'Could not delete your account. Please try again.'))
+  }
+  catch {
+    problem.set(say('delete_account.failed', 'Could not delete your account. Please try again.'))
+  }
+  finally {
+    deleting.set(false)
+  }
+}
+</script>
+
+<template>
+  <section aria-labelledby="account-data" class="mt-8 pt-6 border-t web-border-line" data-account-data>
+    <div hidden data-i18n-strings="{{ accountDataStrings }}"></div>
+    <h2 id="account-data" class="font-semibold text-[17px]">{{ t('delete_account.title') }}</h2>
+    <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('delete_account.body') }}</p>
+    <div class="flex flex-wrap gap-2 mt-3">
+      <a href="/api/account/export" download class="!min-h-11 pill">
+        <i class="h-4 w-4 i-hugeicons-download-01" aria-hidden="true"></i>{{ t('delete_account.download') }}
+      </a>
+      <button :if="!confirming()" type="button" class="!min-h-11 pill" @click="confirming.set(true)">{{ t('delete_account.delete') }}</button>
+    </div>
+
+    <form :if="confirming()" x-cloak class="mt-4 p-5 max-w-lg rounded-[1.25rem] web-bg-paper-raised web-bordered-panel" @submit.prevent="deleteAccount()">
+      <p class="text-[14px]">{{ t('delete_account.warning') }}</p>
+      <label class="block mt-4 text-[13px]" for="delete-account-password">{{ t('delete_account.password') }}
+        <input id="delete-account-password" type="password" autocomplete="current-password" required :value="password()" @input="password.set($event.target.value)" class="mt-1 checkout-input">
+      </label>
+      <p :if="problem()" role="alert" class="mt-3 text-[13px] web-text-accent">{{ problem() }}</p>
+      <div class="flex flex-wrap gap-2 mt-4">
+        <button type="submit" class="!min-h-11 pill" :disabled="deleting() || !password()">
+          <span :if="!deleting()">{{ t('delete_account.confirm') }}</span>
+          <span :if="deleting()">{{ t('delete_account.deleting') }}</span>
+        </button>
+        <button type="button" class="!min-h-11 pill" :disabled="deleting()" @click="cancelDelete()">{{ t('delete_account.keep') }}</button>
+      </div>
+    </form>
+  </section>
+</template>

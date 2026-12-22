@@ -15,6 +15,7 @@ declare global {
   const listPath: typeof autoImports.listPath
   const communityPath: typeof autoImports.communityPath
   const placePath: typeof autoImports.placePath
+  const parseStored: typeof autoImports.parseStored
   const agoLabel: typeof autoImports.agoLabel
   const monthLabel: typeof autoImports.monthLabel
   const deliveryBasemapStyle: typeof autoImports.deliveryBasemapStyle
@@ -204,6 +205,9 @@ declare global {
   const placeMap: typeof autoImports.placeMap
   const placeHandlers: typeof autoImports.placeHandlers
   const matchDishDietary: typeof autoImports.matchDishDietary
+  const dishAvoidsAllergens: typeof autoImports.dishAvoidsAllergens
+  const dishSuitsDiet: typeof autoImports.dishSuitsDiet
+  const dishSuitsDiets: typeof autoImports.dishSuitsDiets
   const observeMenuSections: typeof autoImports.observeMenuSections
   const bindLightboxKeyboard: typeof autoImports.bindLightboxKeyboard
   const pollDelay: typeof autoImports.pollDelay

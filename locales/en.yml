@@ -1910,6 +1910,7 @@ checkout:
   stripe_card_live: "Pay by card. It is charged when you confirm."
   stripe_bank_redirect_live: "Choose iDEAL | Wero to continue to your bank and return here after approval."
   placed_body: "Your order went to {name}. You can follow its status here."
+  demo_details: "This is a demo. Anyone can sign in as the kitchen or the courier and read what you enter, so use a made-up address and phone number."
 
 food_choices:
   dietaryTags:
@@ -1981,8 +1982,8 @@ guard:
   noindex_missing: The storefront needs both noindex and nofollow in its robots meta tag.
   robots_name: robots.txt disallows crawling
   robots_matters: "Belt and braces with the meta tag: one stops indexing, the other discourages the fetch."
-  robots_disallows: The demo blocks all crawlers on every path.
-  robots_missing: Check robots.txt for a site-wide block without exceptions.
+  robots_disallows: "The demo keeps crawlers out, and lets search engines in only to read noindex."
+  robots_missing: "Check robots.txt: only search engines that honour noindex may be excepted from the site-wide block."
   holding: Passed
   broken: Failed
 
@@ -2089,7 +2090,7 @@ legal:
       body: We keep demo records while needed for the account or feature, to resolve problems and requests, to protect the service, or to meet legal requirements. The period depends on the type of record and its purpose. Signing out or clearing site data removes access or data on that device and does not by itself delete records on our servers.
     choices:
       title: Your choices and rights
-      body: You can manage saved details through your account and control device permissions in your settings. Depending on applicable law, you may request access, correction, deletion or a copy of your data, restrict or object to certain uses, withdraw consent for future processing, or complain to your data protection authority. Use the contact below. We may verify your identity before acting on a request.
+      body: You can manage saved details through your account and control device permissions in your settings. On your account page you can download a copy of your data and delete your account. Depending on applicable law, you may request access, correction, deletion or a copy of your data, restrict or object to certain uses, withdraw consent for future processing, or complain to your data protection authority. Use the contact below. We may verify your identity before acting on a request.
     changes:
       title: Changes to this notice
       body: We post changes here and update the effective date. If a change materially affects how we handle your information, we will call it out on Tipami or contact affected account holders where appropriate.
@@ -2960,6 +2961,8 @@ social:
   dietary_save_failed: "Could not save that change. Tap the preference again to retry."
   dietary_tags_label: "Dietary preferences"
   allergens_label: "Avoid allergens"
+  remove_checkin: "Remove my check-in"
+  checkin_private: "Checked in. Your profile is closed, so only you see this."
 
 theme:
   label: "Color theme"
@@ -3268,7 +3271,7 @@ desktop_app:
   story_headline_placeholder: "Headline"
   story_body_placeholder: "Tell diners your kitchen story"
   story_dish_placeholder: "Owner's favorite dish"
-  story_photo_placeholder: "Team photo URL (https://...)"
+  story_photo_web: "Your team photo is kept. Change it on the web dashboard."
   rescue_title_placeholder: "Rescue Bag title (e.g. Evening Bakery Surprise)"
   rescue_orig_price: "Original price"
   rescue_price: "Rescue price"
@@ -3641,6 +3644,7 @@ claim_errors:
   verification_invalid: That confirmation link is not valid, or it was already used.
   verification_expired: That confirmation link has expired. Send the claim again to get a new one.
   demo_scope: "The demo operator can decide only the demo's own claims. A real claim needs an administrator."
+  mail_limit: "We have already sent this address several confirmation emails today. Use the latest one, or try again tomorrow."
 
 claim_mail:
   subject: "Confirm your Tipami listing claim {reference}"
@@ -3741,6 +3745,11 @@ merchant_growth:
   remove: "Remove"
   printer_host: "Printer address"
   printer_port: "Port"
+  photo_limit: "You have uploaded {count} photos, the most a gallery holds. Remove one first."
+  your_photos: "Your uploads"
+  remove_photo: "Remove photo"
+  confirm_remove_photo: "Remove this photo for good?"
+  photo_removed: "Photo removed."
 
 membership_pass:
   unavailable: The Co-op Pass is not available right now.
@@ -3877,7 +3886,7 @@ owner_dash:
   team_photo: "Team photo"
   uploading: "Uploading…"
   upload_team_photo: "Upload team photo"
-  photo_url: "Or paste a photo URL"
+  remove_team_photo: "Remove team photo"
   team_caption: "Kitchen team"
   team_photo_alt: "Kitchen team photo"
   photo_upload_failed: "Could not upload the photo."
@@ -3959,6 +3968,7 @@ replies:
   profile_not_found: "Nobody here by that name."
   withdraw_not_yours: "Not yours to take down."
   demo_account_locked: "This is a shared demo account, so its sign-in details cannot be changed. Create your own account to try this."
+  photo_upload_only: "Upload the photo here. Links to photos on other sites are not shown."
 
 reservations:
   title: "Table bookings"
@@ -4025,3 +4035,22 @@ substitutions:
   done_declined: "You said no to changing {dish}. The kitchen will be in touch."
   credited: "{amount} was added to your Tipami credit."
   from_kitchen: "From the kitchen"
+
+delete_account:
+  title: "Your data"
+  body: "Download a copy of what we hold about you, or delete your account."
+  download: "Download my data"
+  delete: "Delete my account"
+  warning: "This erases your name, contact details, addresses, reviews and photos for good. A Co-op Pass and farm shares end right away, without a refund for unused time. Orders are kept without your details for tax records."
+  password: "Enter your password to confirm"
+  confirm: "Delete my account for good"
+  keep: "Keep my account"
+  deleting: "Deleting..."
+  failed: "Could not delete your account. Please try again."
+  wrong_password: "That password is not right. After several wrong tries you have to wait a few minutes."
+  no_password: "If you sign in with Google or Apple, you have no password to confirm this with. Write to {email} and we will delete your account."
+  open_order: "You have an order on its way. You can delete your account once it has arrived."
+  open_delivery: "You have a delivery to finish. You can delete your account after that."
+  only_owner: "You are the only owner of a restaurant here. Write to {email} to hand it over or close it first."
+  plans_failed: "We could not end your paid plans just now, so your account was not deleted. Please try again in a few minutes."
+  done: "Your account is deleted."

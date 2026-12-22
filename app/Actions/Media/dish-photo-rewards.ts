@@ -1,6 +1,8 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { diningProfileFor } from '../Dine/reservations'
+import { t } from '../Locale/translate'
+import { ownPhotoPath } from './own-photo'
 
 /**
  * Menu dish photo rewards ("Earn $3 Tipami Cash when your photo is selected
@@ -63,9 +65,9 @@ export async function submitMenuPhotoReward(
     return { ok: false, status: 403, reason: 'Sign in or place an order first to earn menu photo credit.' }
 
   const uuid = crypto.randomUUID()
-  const photoUrl = String(input.photoUrl ?? '').trim().slice(0, 500)
-  if (!photoUrl || (!photoUrl.startsWith('/api/media/') && !/^https:\/\/[^\s]+$/i.test(photoUrl)))
-    return { ok: false, status: 422, reason: 'Provide a valid HTTPS or uploaded Tipami photo URL.' }
+  const photoUrl = ownPhotoPath(input.photoUrl)
+  if (!photoUrl)
+    return { ok: false, status: 422, reason: t('replies.photo_upload_only') }
 
   const caption = String(input.caption ?? '').trim().slice(0, 240)
   const rawOrderId = Number.isSafeInteger(Number(input.orderId)) && Number(input.orderId) > 0 ? Number(input.orderId) : null

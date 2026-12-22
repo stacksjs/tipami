@@ -107,6 +107,12 @@ export interface ProposedListing {
 /** How long a mailed claim confirmation link works. */
 const CLAIM_VERIFICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
+/** Confirmation mails one inbox gets in a day, whoever is asking for them. */
+const CLAIM_MAILS_PER_DAY = 3
+
+/** An unopened link stops working after a week; the claim behind it is closed after two. */
+const UNCONFIRMED_CLAIM_DAYS = 14
+
 type ClaimRefusalCode
   = | 'business_missing'
     | 'already_partner'
@@ -122,6 +128,7 @@ type ClaimRefusalCode
     | 'verification_invalid'
     | 'demo_scope'
     | 'verification_expired'
+    | 'mail_limit'
 
 function refusal(code: ClaimRefusalCode, values?: Record<string, string | number>): { ok: false, reason: string, code: ClaimRefusalCode } {
   return { ok: false, reason: t(`claim_errors.${code}`, values), code }
@@ -129,6 +136,45 @@ function refusal(code: ClaimRefusalCode, values?: Record<string, string | number
 
 function hashVerificationToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
+}
+
+/** One inbox, however it is written: `Lena+a@x.de` and `lena@x.de` are the same person's. */
+function inboxOf(email: string): string {
+  const [local = '', domain = ''] = email.trim().toLowerCase().split('@')
+  return `${local.replace(/\+.*$/, '')}@${domain}`
+}
+
+/**
+ * Whether this inbox has had its share of confirmation mails today. The form
+ * is open to anybody, so without this it would mail a stranger as often as
+ * somebody cared to press the button. Called inside the claim's transaction.
+ */
+async function mailedEnough(email: string): Promise<boolean> {
+  if (!isDeliverableEmail(email))
+    return false
+  const domain = inboxOf(email).split('@')[1] ?? ''
+  const recent = await db.unsafe(
+    `SELECT claimant_email FROM claims
+     WHERE julianday(verification_sent_at) > julianday(?) AND LOWER(claimant_email) LIKE ? ESCAPE '\\'`,
+    [new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), `%@${domain.replace(/[\\%_]/g, ch => `\\${ch}`)}`],
+  ).execute() as unknown as Array<{ claimant_email: string }>
+  return recent.filter(row => inboxOf(String(row.claimant_email)) === inboxOf(email)).length >= CLAIM_MAILS_PER_DAY
+}
+
+/**
+ * Close claims whose confirmation mail was never answered, so the reviewers'
+ * queue holds what somebody stands behind. Claims from before confirmation
+ * mails, and those no mail could reach, are left for a person to decide.
+ */
+export async function expireUnconfirmedClaims(now = new Date()): Promise<number> {
+  const closed = await db.unsafe(
+    `UPDATE claims SET status = 'rejected', decided_at = ?, verification_token_hash = NULL
+     WHERE status = 'pending' AND COALESCE(email_verified_at, '') = '' AND verification_token_hash IS NOT NULL
+       AND julianday(verification_sent_at) < julianday(?)
+     RETURNING id`,
+    [sqlDateTime(now), new Date(now.getTime() - UNCONFIRMED_CLAIM_DAYS * 24 * 60 * 60 * 1000).toISOString()],
+  ).execute() as unknown as Array<{ id: number }>
+  return closed.length
 }
 
 /**
@@ -324,14 +370,27 @@ export async function submitClaim(input: ClaimInput): Promise<SubmitClaimResult>
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
       return refusal('email_invalid')
 
+    // Only a claim somebody confirmed from their inbox holds the listing.
+    // Otherwise one made-up address would keep the real owner out for good.
     const pending = await db.selectFrom('claims')
       .where('business_id', '=', Number(business.id))
       .where('status', '=', 'pending')
-      .select(['id'])
-      .executeTakeFirst() as { id: number } | undefined
+      .select(['id', 'claimant_email', 'email_verified_at'])
+      .execute() as Array<{ id: number, claimant_email: string, email_verified_at: string | null }>
 
-    if (pending)
+    if (pending.some(claim => claim.email_verified_at))
       return refusal('claim_pending')
+
+    if (await mailedEnough(email))
+      return refusal('mail_limit')
+
+    // Asking again replaces this person's own unconfirmed claim and its old link.
+    for (const earlier of pending.filter(claim => inboxOf(claim.claimant_email) === inboxOf(email))) {
+      await db.updateTable('claims')
+        .set({ status: 'rejected', decided_at: sqlDateTime(), verification_token_hash: null } as never)
+        .where('id', '=', Number(earlier.id))
+        .execute()
+    }
 
     // Only compare against the existing authoritative business.website, never a claimant-supplied website.
     const domainMatch = emailMatchesBusinessDomain(email, business.website)
@@ -489,7 +548,7 @@ export async function searchClaimableBusinesses(rawQuery: string, limit = 10, op
       COALESCE(b.is_claimed, 0) AS is_claimed,
       EXISTS(
         SELECT 1 FROM claims c
-        WHERE c.business_id = b.id AND c.status = 'pending'
+        WHERE c.business_id = b.id AND c.status = 'pending' AND COALESCE(c.email_verified_at, '') != ''
       ) AS has_pending_claim
     FROM businesses b
     LEFT JOIN listing_merges lm ON lm.source_business_id = b.id
@@ -581,6 +640,9 @@ export async function submitNewBusinessAndClaim(input: NewBusinessClaimInput): P
   const encodedMessage = encodeClaimMessage({ intent, role, phone, website, domainMatch }, message || 'Submitted new business listing for claiming.')
 
   const outcome = await db.transaction(async () => {
+    if (await mailedEnough(claimantEmail))
+      return refusal('mail_limit')
+
     const uuid = crypto.randomUUID()
     await db.insertInto('claims').values({
       uuid,
@@ -599,8 +661,11 @@ export async function submitNewBusinessAndClaim(input: NewBusinessClaimInput): P
       .executeTakeFirst() as { id: number } | undefined
 
     const claimId = Number(created?.id ?? 0)
-    return { claimId, token: await issueVerification(claimId, claimantEmail) }
+    return { ok: true as const, claimId, token: await issueVerification(claimId, claimantEmail) }
   }, sqliteWriteOptions())
+
+  if (!outcome.ok)
+    return outcome
 
   const verificationSent = outcome.token
     ? await sendClaimVerification({ claimId: outcome.claimId, email: claimantEmail, name: claimantName, businessName, token: outcome.token, locale })

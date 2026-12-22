@@ -12,7 +12,7 @@ import { getMoneyBalances, getMoneyStatement, getPaymentNotice, postMoneyPayout,
 
 route.get('/money/balances', getMoneyBalances)
 route.get('/money/{partyType}/{id}', getMoneyStatement)
-route.post('/money/{partyType}/{id}/payout', postMoneyPayout)
+route.post('/money/{partyType}/{id}/payout', postMoneyPayout).rateLimit(10, 'minute')
 
 /**
  * Payment.
@@ -24,8 +24,8 @@ route.post('/payment/order-webhook', receiveOrderPaymentWebhook).skipCsrf()
 
 route.get('/payment/notice', getPaymentNotice)
 
-route.post('/payment/{orderId}/native', postPaymentNative)
-route.post('/payment/native/intent', postPaymentNativeIntent)
-route.post('/payment/native/confirm', postPaymentNativeConfirm)
-route.post('/payment/{orderId}/intent', postPaymentIntent)
-route.post('/payment/confirm', postPaymentConfirm)
+route.post('/payment/{orderId}/native', postPaymentNative).rateLimit(60, 'minute')
+route.post('/payment/native/intent', postPaymentNativeIntent).rateLimit(60, 'minute')
+route.post('/payment/native/confirm', postPaymentNativeConfirm).rateLimit(60, 'minute')
+route.post('/payment/{orderId}/intent', postPaymentIntent).rateLimit(60, 'minute')
+route.post('/payment/confirm', postPaymentConfirm).rateLimit(60, 'minute')

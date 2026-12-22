@@ -298,8 +298,11 @@ export async function patch(url: string, body?: unknown): Promise<Response> {
 }
 
 /** DELETE, with the same tokens. */
-export async function discard(url: string): Promise<Response> {
-  return fetch(url, { method: 'DELETE', headers: await writeHeaders(), credentials: 'same-origin' })
+export async function discard(url: string, body?: unknown): Promise<Response> {
+  const headers = await writeHeaders()
+  if (body !== undefined)
+    headers['Content-Type'] = 'application/json'
+  return fetch(url, { method: 'DELETE', headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) })
 }
 
 /** The invite credentials stay in the fragment and never travel in a request URL. */

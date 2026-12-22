@@ -16,7 +16,12 @@ export default defineModel({
 
   belongsTo: [{ model: 'Business', onDelete: 'cascade' }, 'Customer'],
 
-  traits: { useUuid: true, useTimestamps: true, useSeeder: { count: 0 } },
+  traits: {
+    gdpr: { subject: { via: 'Customer' }, erasure: 'anonymize', basis: 'contract', purpose: 'Group order hosted by the customer' },
+    useUuid: true,
+    useTimestamps: true,
+    useSeeder: { count: 0 },
+  },
 
   indexes: [
     { name: 'group_orders_status_created_instant_index', columns: ['status', 'created_at'], expressions: { created_at: 'julianday' } },
@@ -33,6 +38,7 @@ export default defineModel({
     },
 
     hostName: {
+      personal: true,
       order: 2,
       fillable: true,
       default: '',

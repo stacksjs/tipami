@@ -16,6 +16,7 @@ export default defineModel({
   autoIncrement: true,
 
   traits: {
+    gdpr: { subject: { via: 'Customer' }, erasure: 'delete', basis: 'contract', purpose: 'Saved places' },
     useUuid: true,
     useTimestamps: true,
 
@@ -36,6 +37,7 @@ export default defineModel({
   attributes: {
     /** A private line the customer wrote to themselves: "go back for the mole". */
     note: {
+      personal: true,
       order: 1,
       fillable: true,
       validation: { rule: schema.string().max(300) },

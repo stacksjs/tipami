@@ -3,6 +3,7 @@ import { evaluateConfigurableSurplusBag, getMarketplaceConfig, parseBusinessFeat
 import { normalizePlacementKey } from '../Order/placement-attempt'
 import { visualFor } from './identity'
 import { t } from '../Locale/translate'
+import { ownPhotoPath } from '../Media/own-photo'
 import { holdWindowPassed, notifySaversOfSurplusDrop, parsePickupMinutes, parseRecurringDays, surplusScheduleFor } from './surplus-schedule'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
@@ -219,15 +220,6 @@ function parseTags(raw: unknown): string[] {
   return []
 }
 
-function safePhotoUrl(raw: unknown): string {
-  const value = String(raw ?? '').trim().slice(0, 500)
-  if (!value)
-    return ''
-  if (value.startsWith('/') || value.startsWith('https://') || value.startsWith('http://'))
-    return value
-  return ''
-}
-
 function toBagView(row: Record<string, unknown>): SurplusBagView {
   const original = Math.max(100, Number(row.original_price_cents ?? 0))
   const rescue = Math.max(50, Number(row.rescue_price_cents ?? 0))
@@ -240,7 +232,7 @@ function toBagView(row: Record<string, unknown>): SurplusBagView {
     type: row.business_type,
     cuisine: row.cuisine,
   })
-  const customPhoto = safePhotoUrl(row.photo_url)
+  const customPhoto = ownPhotoPath(row.photo_url)
   return {
     id: Number(row.id),
     uuid: String(row.uuid ?? ''),
@@ -362,7 +354,9 @@ export async function createSurplusBag(
   const dietaryTags = parseTags(input.dietaryTags)
   const isRecurring = Boolean(input.isRecurring)
   const recurringDays = parseRecurringDays(input.recurringDays)
-  const photoUrl = safePhotoUrl(input.photoUrl)
+  const photoUrl = ownPhotoPath(input.photoUrl)
+  if (String(input.photoUrl ?? '').trim() && !photoUrl)
+    return { ok: false, status: 422, reason: t('replies.photo_upload_only') }
 
   if (title.length < 3)
     return { ok: false, status: 422, reason: 'Give the rescue bag a short title (at least 3 characters).' }

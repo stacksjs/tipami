@@ -50,6 +50,16 @@ const envSchema = defineEnv({
     default: false,
   },
 
+  /**
+   * Days after which contact details of finished bookings, claims, inquiries
+   * and orders are cleared for good. 0 keeps them; the shortest is 30. See
+   * app/Actions/Account/retention.ts.
+   */
+  TIPAMI_PERSONAL_DATA_RETENTION_DAYS: {
+    validation: schema.number(),
+    default: 0,
+  },
+
   TIPAMI_STRIPE_CONNECT_ENABLED: {
     validation: schema.boolean(),
     default: false,

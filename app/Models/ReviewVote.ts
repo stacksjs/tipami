@@ -17,6 +17,7 @@ export default defineModel({
   autoIncrement: true,
 
   traits: {
+    gdpr: { subject: { via: 'Customer' }, erasure: 'delete', basis: 'legitimate_interests', purpose: 'Helpful votes on reviews' },
     useUuid: true,
     useTimestamps: true,
 
@@ -50,6 +51,7 @@ export default defineModel({
      * upvote count cannot tell them apart.
      */
     helpful: {
+      personal: true,
       order: 1,
       required: true,
       fillable: true,

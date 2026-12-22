@@ -62,6 +62,7 @@ On release startup (`preStart`), `main` runs:
 | `QUEUE_DRIVER` | Production | `database` |
 | `SQLITE_BACKUP_DIR` | Production | Directory for the nightly `VACUUM INTO` snapshot (`/var/lib/smakelo/backups`). Unset, no backup is taken. |
 | `DB_BACKUP_DESTINATION` | Recommended | Bucket for encrypted copies of the database and uploads (`s3://bucket/prefix`). Unset, every backup is on the server's own disk. See [Backups and restore](/reference/backups). |
+| `TIPAMI_PERSONAL_DATA_RETENTION_DAYS` | Optional | Clears names, phone numbers, emails and messages of finished bookings, claims, inquiries and orders after this many days, for good. At least 30. Unset, they are kept |
 | `DB_BACKUP_KEY` | With a destination | Encrypts the copies that leave the server, and is needed to open them. Make one with `./buddy db:backup-key`. |
 | `SUPPORT_EMAIL` | Optional | Customer support mailbox linked from tracking and the policies (defaults to `support@tipami.org`) |
 | `DASHBOARD_DOMAIN` | Optional | Host of the operations dashboard (defaults to `smakelo-ops.stacksjs.com`) |

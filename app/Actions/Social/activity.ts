@@ -250,7 +250,8 @@ async function listActivityRows(scope: ActivityScope, reach: number): Promise<Ro
 }
 
 async function checkinActivityRows(scope: ActivityScope, reach: number): Promise<Row[]> {
-  const checkinWhere: string[] = ['b.deleted_at IS NULL']
+  // Where somebody ate says more than a review does, so a closed profile keeps it.
+  const checkinWhere: string[] = ['b.deleted_at IS NULL', 'NOT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = pc.user_id AND p.is_public = 0)']
   const checkinParams: unknown[] = []
   placeConditions(scope, checkinWhere, checkinParams)
   authorConditions(scope, 'pc.user_id', checkinWhere, checkinParams)

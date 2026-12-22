@@ -7,7 +7,9 @@ const strFeaturedLists = t('story.place_featured_lists')
 const strRecentCheckins = t('story.place_recent_checkins')
 const strSocialFailed = t('story.place_social_failed')
 const strRetry = t('common.retry')
+const strRemoveCheckin = t('social.remove_checkin')
 const clientStrings = JSON.stringify({
+  'common.error': t('common.error'),
   'activity.just_now': t('activity.just_now'),
   'activity.list_places': t('activity.list_places', { count: '{count}' }),
   'list.by': t('list.by', { name: '{name}' }),
@@ -22,7 +24,8 @@ import type { PlaceCheckinView } from '../../app/Actions/Social/checkins'
 import type { PlaceCuratedListSummary } from '../../app/Actions/Social/lists'
 import { agoLabel, listPath, personPath } from '../functions/activity'
 import { say } from '../functions/i18n'
-import { apiGet } from '../functions/session'
+import { ACCOUNT_CHANGED, apiGet, discard } from '../functions/session'
+import { showToast } from '../functions/toast'
 
 const placeSlug = useReactiveProp('slug', {{ slug }})
 const checkins = state<PlaceCheckinView[]>([])
@@ -71,6 +74,28 @@ async function load() {
   }
 }
 
+const removing = state(0)
+
+async function removeCheckin(id: number) {
+  if (removing())
+    return
+  removing.set(id)
+  try {
+    const res = await discard(`/api/checkins/${id}`)
+    if (!res.ok && res.status !== 404)
+      throw new Error('refused')
+    globalThis.dispatchEvent(new Event('tipami:checkins-changed'))
+  }
+  catch {
+    showToast(say('common.error', 'Something went wrong.'), 'warning')
+  }
+  finally {
+    removing.set(0)
+  }
+}
+
+useEventListener('tipami:checkins-changed', () => { void load() })
+useEventListener(ACCOUNT_CHANGED, () => { void load() })
 void load()
 </script>
 
@@ -106,6 +131,7 @@ void load()
                 <span>{{ entry.dishName }}</span>
               </p>
               <p :if="entry.note" class="mt-1.5 leading-snug text-[13px] web-text-ink-soft">{{ entry.note }}</p>
+              <button :if="entry.mine" type="button" class="mt-1 min-h-6 text-[13px] underline web-text-ink-soft" :disabled="removing() === entry.id" @click="removeCheckin(entry.id)">{{ strRemoveCheckin }}</button>
             </div>
           </li>
         </ul>

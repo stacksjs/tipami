@@ -1155,7 +1155,7 @@ onMount(() => {
             <TextInput :class="ui.input" :placeholder="copy.t('desktop_app.story_headline_placeholder')" :value="storyHeadline" @input="storyHeadline.set($event)" />
             <TextInput :class="ui.textarea" multiline="true" :placeholder="copy.t('desktop_app.story_body_placeholder')" :value="storyBody" @input="storyBody.set($event)" />
             <TextInput :class="ui.input" :placeholder="copy.t('desktop_app.story_dish_placeholder')" :value="storyFavoriteDish" @input="storyFavoriteDish.set($event)" />
-            <TextInput :class="ui.input" :placeholder="copy.t('desktop_app.story_photo_placeholder')" :value="storyTeamPhotoUrl" @input="storyTeamPhotoUrl.set($event)" />
+            <Text :show="Boolean(storyTeamPhotoUrl())" :class="ui.caption" :text="copy.t('desktop_app.story_photo_web')" />
             <Button :class="ui.action" :disabled="working() || studioSlug() !== activeSlug()" :title="copy.t('tipami_features.story_save_btn')" @click="saveStory()" />
           </View>
         </View>

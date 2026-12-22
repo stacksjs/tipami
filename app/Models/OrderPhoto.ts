@@ -21,10 +21,16 @@ export default defineModel({
   // An order's photos are read by order, and deleting an order cascades here.
   indexes: [{ name: 'order_photos_order_id_index', columns: ['order_id'] }],
 
-  traits: { useUuid: true, useTimestamps: true, useSeeder: { count: 0 } },
+  traits: {
+    gdpr: { subject: { via: 'Order' }, erasure: 'delete', basis: 'contract', purpose: 'Photos attached to an order or its delivery' },
+    useUuid: true,
+    useTimestamps: true,
+    useSeeder: { count: 0 },
+  },
 
   attributes: {
     kind: {
+      personal: true,
       order: 1,
       fillable: true,
       required: true,

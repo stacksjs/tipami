@@ -1908,6 +1908,7 @@ checkout:
   stripe_card_live: "Betaal met je kaart. Die wordt belast zodra je bevestigt."
   stripe_bank_redirect_live: "Kies iDEAL | Wero om naar je bank te gaan en na goedkeuring hier terug te keren."
   placed_body: "Je bestelling is bij {name} binnen. Je kunt de status hier volgen."
+  demo_details: "Dit is een demo. Iedereen kan inloggen als keuken of koerier en lezen wat je invult, dus gebruik een verzonnen adres en telefoonnummer."
 
 food_choices:
   dietaryTags:
@@ -1979,8 +1980,8 @@ guard:
   noindex_missing: De robots-metatag moet zowel noindex als nofollow bevatten.
   robots_name: robots.txt verbiedt crawlen
   robots_matters: "Dubbel gezekerd met de metatag: de een stopt indexering, de ander ontmoedigt het ophalen."
-  robots_disallows: De demo blokkeert alle crawlers op elk pad.
-  robots_missing: Controleer of robots.txt alle paden zonder uitzonderingen blokkeert.
+  robots_disallows: "De demo houdt crawlers buiten en laat zoekmachines alleen binnen om noindex te lezen."
+  robots_missing: "Controleer robots.txt: alleen zoekmachines die noindex respecteren mogen worden uitgezonderd van de blokkade voor de hele site."
   holding: Geslaagd
   broken: Mislukt
 
@@ -2086,7 +2087,7 @@ legal:
       body: We bewaren demogegevens zolang ze nodig zijn voor het account of de functie, voor het oplossen van problemen en verzoeken, voor beveiliging of om te voldoen aan wettelijke verplichtingen. De termijn hangt af van het type gegevens en het doel. Uitloggen of sitegegevens wissen verwijdert toegang of gegevens op dat apparaat. De gegevens op onze servers worden daardoor niet automatisch verwijderd.
     choices:
       title: Je keuzes en rechten
-      body: Je kunt opgeslagen gegevens in je account beheren en apparaatmachtigingen wijzigen in de instellingen. Afhankelijk van de wet kun je inzage, correctie, verwijdering of een kopie van je gegevens vragen, bepaalde verwerkingen beperken of er bezwaar tegen maken, toestemming voor toekomstige verwerking intrekken of een klacht indienen bij je privacytoezichthouder. Gebruik de contactgegevens hieronder. We kunnen je identiteit controleren voordat we een verzoek behandelen.
+      body: Je kunt opgeslagen gegevens in je account beheren en apparaatmachtigingen wijzigen in de instellingen. Op je accountpagina kun je een kopie van je gegevens downloaden en je account verwijderen. Afhankelijk van de wet kun je inzage, correctie, verwijdering of een kopie van je gegevens vragen, bepaalde verwerkingen beperken of er bezwaar tegen maken, toestemming voor toekomstige verwerking intrekken of een klacht indienen bij je privacytoezichthouder. Gebruik de contactgegevens hieronder. We kunnen je identiteit controleren voordat we een verzoek behandelen.
     changes:
       title: Wijzigingen in dit beleid
       body: We plaatsen wijzigingen hier en passen de ingangsdatum aan. Bij een belangrijke wijziging in hoe wij je gegevens verwerken, melden we dat op Tipami of nemen we waar passend contact op met betrokken accounthouders.
@@ -2957,6 +2958,8 @@ social:
   dietary_save_failed: "De wijziging kon niet worden opgeslagen. Tik opnieuw op je keuze."
   dietary_tags_label: "Dieetvoorkeuren"
   allergens_label: "Allergenen vermijden"
+  remove_checkin: "Mijn check-in verwijderen"
+  checkin_private: "Ingecheckt. Je profiel is gesloten, dus alleen jij ziet dit."
 
 theme:
   label: "Kleurthema"
@@ -3265,7 +3268,7 @@ desktop_app:
   story_headline_placeholder: "Koptekst"
   story_body_placeholder: "Vertel gasten het verhaal van jullie keuken"
   story_dish_placeholder: "Favoriete gerecht van de eigenaar"
-  story_photo_placeholder: "Teamfoto-URL (https://...)"
+  story_photo_web: "Je teamfoto blijft staan. Wijzig hem in het webdashboard."
   rescue_title_placeholder: "Titel Reddingszak (bijv. Avond Verrassing)"
   rescue_orig_price: "Originele prijs"
   rescue_price: "Reddingsprijs"
@@ -3638,6 +3641,7 @@ claim_errors:
   verification_invalid: Deze bevestigingslink is ongeldig of al gebruikt.
   verification_expired: Deze bevestigingslink is verlopen. Stuur de aanvraag opnieuw voor een nieuwe link.
   demo_scope: "De demo-operator kan alleen over de eigen claims van de demo beslissen. Een echte claim heeft een beheerder nodig."
+  mail_limit: "We hebben vandaag al meerdere bevestigingsmails naar dit adres gestuurd. Gebruik de nieuwste of probeer het morgen opnieuw."
 
 claim_mail:
   subject: "Bevestig je Tipami-aanvraag {reference}"
@@ -3738,6 +3742,11 @@ merchant_growth:
   remove: "Verwijderen"
   printer_host: "Printeradres"
   printer_port: "Poort"
+  photo_limit: "Je hebt {count} foto's geüpload, meer passen er niet in de galerij. Verwijder er eerst een."
+  your_photos: "Jouw uploads"
+  remove_photo: "Foto verwijderen"
+  confirm_remove_photo: "Deze foto definitief verwijderen?"
+  photo_removed: "Foto verwijderd."
 
 membership_pass:
   unavailable: De Co-op Pass is nu niet beschikbaar.
@@ -3874,7 +3883,7 @@ owner_dash:
   team_photo: "Teamfoto"
   uploading: "Bezig met uploaden…"
   upload_team_photo: "Teamfoto uploaden"
-  photo_url: "Of plak een foto-URL"
+  remove_team_photo: "Teamfoto verwijderen"
   team_caption: "Keukenteam"
   team_photo_alt: "Foto van het keukenteam"
   photo_upload_failed: "De foto kon niet worden geüpload."
@@ -3956,6 +3965,7 @@ replies:
   profile_not_found: "Er is hier niemand met die naam."
   withdraw_not_yours: "Dat kun je niet intrekken."
   demo_account_locked: "Dit is een gedeeld demo-account, dus de inloggegevens kunnen niet worden gewijzigd. Maak een eigen account om dit te proberen."
+  photo_upload_only: "Upload de foto hier. Links naar foto's op andere sites worden niet getoond."
 
 reservations:
   title: "Tafelreserveringen"
@@ -4022,3 +4032,22 @@ substitutions:
   done_declined: "Je wilt {dish} niet wijzigen. De keuken neemt contact op."
   credited: "{amount} is toegevoegd aan je Tipami-tegoed."
   from_kitchen: "Van de keuken"
+
+delete_account:
+  title: "Je gegevens"
+  body: "Download een kopie van wat we over je bewaren, of verwijder je account."
+  download: "Mijn gegevens downloaden"
+  delete: "Mijn account verwijderen"
+  warning: "Je naam, contactgegevens, adressen, reviews en foto's worden definitief gewist. Een Co-op Pass en oogstaandelen stoppen meteen, zonder terugbetaling van ongebruikte tijd. Bestellingen blijven zonder jouw gegevens bewaard voor de belasting."
+  password: "Vul je wachtwoord in om te bevestigen"
+  confirm: "Mijn account definitief verwijderen"
+  keep: "Account houden"
+  deleting: "Verwijderen..."
+  failed: "Je account kon niet worden verwijderd. Probeer het opnieuw."
+  wrong_password: "Dat wachtwoord klopt niet. Na meerdere foute pogingen moet je een paar minuten wachten."
+  no_password: "Als je inlogt met Google of Apple, heb je geen wachtwoord om dit mee te bevestigen. Schrijf naar {email}, dan verwijderen we je account."
+  open_order: "Er is nog een bestelling onderweg. Zodra die er is, kun je je account verwijderen."
+  open_delivery: "Je hebt nog een bezorging open staan. Daarna kun je je account verwijderen."
+  only_owner: "Je bent hier de enige eigenaar van een restaurant. Schrijf naar {email} om het eerst over te dragen of te sluiten."
+  plans_failed: "We konden je betaalde abonnementen nu niet stoppen, dus je account is niet verwijderd. Probeer het over een paar minuten opnieuw."
+  done: "Je account is verwijderd."

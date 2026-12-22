@@ -18,7 +18,7 @@ Tipami makes explicit promises about its public demonstration data. Rather than 
 | `orders` | Zero rows in `orders` belong to a non-partner (`is_partner = 0`) business. |
 | `contact` | Zero rows in `customers` carry a reachable real email address (all demo/visitor emails end in `@demo.tipami.invalid` or `.test`). |
 | `noindex` | `resources/partials/head.stx` includes `noindex` meta instructions. |
-| `robots` | `public/robots.txt` includes `Disallow: /`. |
+| `robots` | `public/robots.txt` blocks every crawler from the whole site. Only search engines that honour `noindex` are let in, so that they can read it. |
 
 Operators can inspect the live pass/fail status of all six guards on `/admin` and under the **Demo checks** tab of the Marketplace Dashboard.
 

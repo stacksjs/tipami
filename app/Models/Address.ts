@@ -17,6 +17,7 @@ export default defineModel({
   autoIncrement: true,
 
   traits: {
+    gdpr: { subject: { via: 'Customer' }, erasure: 'delete', basis: 'contract', purpose: 'Saved delivery addresses' },
     useUuid: true,
     useTimestamps: true,
 
@@ -34,6 +35,7 @@ export default defineModel({
 
   attributes: {
     label: {
+      personal: true,
       order: 1,
       fillable: true,
       default: 'Home',
@@ -42,6 +44,7 @@ export default defineModel({
     },
 
     line: {
+      personal: true,
       order: 2,
       required: true,
       fillable: true,
@@ -50,6 +53,7 @@ export default defineModel({
     },
 
     city: {
+      personal: true,
       order: 3,
       fillable: true,
       validation: { rule: schema.string().max(120) },
@@ -57,6 +61,7 @@ export default defineModel({
     },
 
     postalCode: {
+      personal: true,
       order: 4,
       fillable: true,
       validation: { rule: schema.string().max(20) },
@@ -68,6 +73,7 @@ export default defineModel({
      * have no verified market and must be confirmed before use.
      */
     latitude: {
+      personal: true,
       order: 5,
       fillable: true,
       // `schema.float()`, not `number()`: the latter generates an INTEGER
@@ -77,6 +83,7 @@ export default defineModel({
     },
 
     longitude: {
+      personal: true,
       order: 6,
       fillable: true,
       validation: { rule: schema.float().min(-180).max(180) },
@@ -85,6 +92,7 @@ export default defineModel({
 
     /** Which door, which buzzer, which dog. */
     notes: {
+      personal: true,
       order: 7,
       fillable: true,
       validation: { rule: schema.string().max(300) },
