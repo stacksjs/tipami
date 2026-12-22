@@ -5,8 +5,8 @@ import SocialCallbackAction from '../../app/Actions/Auth/SocialCallbackAction'
 import NotifyUser from '../../app/Actions/NotifyUser'
 import RobotsAction from '../../app/Actions/RobotsAction'
 import SendWelcomeEmail from '../../app/Actions/SendWelcomeEmail'
-import frameworkLogout from '../../storage/framework/defaults/app/Actions/Auth/LogoutAction'
-import frameworkSocialCallback from '../../storage/framework/defaults/app/Actions/Auth/SocialCallbackAction'
+import frameworkLogout from '@stacksjs/defaults/app/Actions/Auth/LogoutAction'
+import frameworkSocialCallback from '@stacksjs/defaults/app/Actions/Auth/SocialCallbackAction'
 import { assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
 /*

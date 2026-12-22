@@ -174,6 +174,6 @@ describe('the map tile cache', () => {
 test('a place page downloads the map library only when a map is needed', () => {
   const page = readFileSync('resources/views/places/[slug].stx', 'utf8')
   expect(page).toContain(`import('../../lib/place-maps')`)
-  expect(page).not.toMatch(/^\s*import \{[^}]*\} from '[^']*(pin-map|place-maps)'/m)
+  expect(page.split('\n').filter(line => line.trimStart().startsWith('import {') && /pin-map|place-maps/.test(line))).toEqual([])
   expect(readFileSync('resources/functions/place-page.ts', 'utf8')).not.toContain('ts-maps')
 })

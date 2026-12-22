@@ -5,7 +5,7 @@ import { isDemoAccount, withoutDemoAccounts } from '../../app/Actions/Account/de
 import { DEMO_PASSWORD } from '../../app/Actions/Account/surfaces'
 import UpdatePasswordAction from '../../app/Actions/Account/UpdatePasswordAction'
 import { restoreDemoCredentials } from '../../app/Data/Seed/reconcile'
-import frameworkUpdatePassword from '../../storage/framework/defaults/app/Actions/Account/UpdatePasswordAction'
+import frameworkUpdatePassword from '@stacksjs/defaults/app/Actions/Account/UpdatePasswordAction'
 import { refreshDatabase } from '../support/database'
 
 /** The published demo logins are shared, so nobody signed in as one may take it away from everybody else. */
