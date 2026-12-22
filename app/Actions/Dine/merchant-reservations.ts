@@ -1,7 +1,7 @@
 import type { TableReservationView } from './reservations'
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { marketTimezone } from '../Business/business-hours'
-import { t } from '../Locale/translate'
+import { t, translateFor } from '../Locale/translate'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
 import { diningProfileFor, shapeReservation, todayIsoInZone } from './reservations'
 
@@ -84,8 +84,8 @@ export async function advanceReservation(slug: string, uuid: string, next: unkno
       trackingToken: '',
       businessName: restaurant.name,
       stage: `reservation_cancelled_${uuid}`,
-      headline: t('reservations.guest_cancelled_title', { name: restaurant.name }),
-      detail: t('reservations.guest_cancelled_body', { name: restaurant.name, date: reservation.reservedDate, time: reservation.timeLabel }),
+      headline: locale => translateFor('reservations.guest_cancelled_title', locale, { name: restaurant.name }),
+      detail: locale => translateFor('reservations.guest_cancelled_body', locale, { name: restaurant.name, date: reservation.reservedDate, time: reservation.timeLabel }),
     }).catch(() => undefined)
   }
   return { ok: true, reservation }

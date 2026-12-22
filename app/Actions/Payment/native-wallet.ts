@@ -2,6 +2,7 @@ import { db } from '@stacksjs/database/runtime'
 import { customerIdsForBuyer } from '../Visitor/identity'
 import type { CheckoutProvider } from './checkout'
 import { preparePayment } from './checkout'
+import { t } from '../Locale/translate'
 
 /**
  * Native 1-tap Apple Pay / Google Pay / Stripe PaymentSheet session builder
@@ -31,11 +32,11 @@ export async function prepareNativePaymentSheet(
     .selectAll()
     .executeTakeFirst() as Record<string, unknown> | undefined
   if (!order)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.order_not_found') }
 
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (!order.customer_id || !customerIds.includes(Number(order.customer_id)))
-    return { ok: false, status: 403, reason: 'Not authorized to pay for this order.' }
+    return { ok: false, status: 403, reason: t('refusals.pay_not_allowed') }
 
   const business = await db.selectFrom('businesses')
     .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
@@ -47,7 +48,7 @@ export async function prepareNativePaymentSheet(
     ? await preparePayment(orderId, buyer, loadProvider)
     : await preparePayment(orderId, buyer)
   if (!setup)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.order_not_found') }
   if (setup.paid)
     return { ok: false, status: 409, reason: setup.reason ?? 'This order is already paid.' }
   if (setup.processing)

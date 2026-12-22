@@ -291,13 +291,13 @@ async function saveLoyalty() {
       <h2 id="owner-dash-heading" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">
         {{ ui.title }}
       </h2>
-      <div class="tonight-tabs" role="tablist" aria-label="{{ ui.title }}">
-        <button type="button" role="tab" :aria-selected="tab() === 'analytics' ? 'true' : 'false'" @click="tab.set('analytics')">{{ ui.tabAnalytics }}</button>
-        <button type="button" role="tab" :aria-selected="tab() === 'story' ? 'true' : 'false'" @click="tab.set('story')">{{ ui.tabStory }}</button>
-        <button type="button" role="tab" :aria-selected="tab() === 'rescue' ? 'true' : 'false'" @click="tab.set('rescue')">{{ ui.tabRescue }}</button>
-        <button type="button" role="tab" :aria-selected="tab() === 'loyalty' ? 'true' : 'false'" @click="tab.set('loyalty')">{{ ui.tabLoyalty }}</button>
-        <button type="button" role="tab" :aria-selected="tab() === 'referrals' ? 'true' : 'false'" @click="tab.set('referrals')">{{ ui.tabReferrals }}</button>
-        <button type="button" role="tab" :aria-selected="tab() === 'features' ? 'true' : 'false'" @click="tab.set('features')">{{ ui.tabFeatures }}</button>
+      <div class="tonight-tabs" role="group" aria-label="{{ ui.title }}">
+        <button type="button" :aria-pressed="tab() === 'analytics' ? 'true' : 'false'" @click="tab.set('analytics')">{{ ui.tabAnalytics }}</button>
+        <button type="button" :aria-pressed="tab() === 'story' ? 'true' : 'false'" @click="tab.set('story')">{{ ui.tabStory }}</button>
+        <button type="button" :aria-pressed="tab() === 'rescue' ? 'true' : 'false'" @click="tab.set('rescue')">{{ ui.tabRescue }}</button>
+        <button type="button" :aria-pressed="tab() === 'loyalty' ? 'true' : 'false'" @click="tab.set('loyalty')">{{ ui.tabLoyalty }}</button>
+        <button type="button" :aria-pressed="tab() === 'referrals' ? 'true' : 'false'" @click="tab.set('referrals')">{{ ui.tabReferrals }}</button>
+        <button type="button" :aria-pressed="tab() === 'features' ? 'true' : 'false'" @click="tab.set('features')">{{ ui.tabFeatures }}</button>
       </div>
     </div>
 

@@ -26,6 +26,7 @@ import { localePrefixFor } from '../../app/Shared/locale-path'
 const clientStrings = JSON.stringify({
   ...orderProgressStrings(),
   ...deliveryStrings(),
+  'tracking.center_courier': t('tracking.center_courier'),
   'tracking.courier_nearby': t('tracking.courier_nearby'),
   'tracking.your_address': t('tracking.your_address'),
   'tracking.could_not_save': t('tracking.could_not_save'),
@@ -276,6 +277,7 @@ defineClientPayload({ supportHref })
     {{-- Correcting what the courier was told, while it can still matter. --}}
     <Drawer
       :open="deliveryOpen()"
+      ariaLabel="{{ t('checkout.instructions_title') }}"
       @close="closeDelivery()"
       position="bottom"
       panelStyle="background: var(--paper-raised); color: var(--ink); border-radius: 1.25rem 1.25rem 0 0"
@@ -303,6 +305,7 @@ defineClientPayload({ supportHref })
 
     <Drawer
       :open="privacyOpen()"
+      ariaLabel="{{ t('order_flow.tracking_privacy_title') }}"
       @close="privacyOpen.set(false)"
       position="bottom"
       panelStyle="background: var(--paper-raised); color: var(--ink); border-radius: 1.25rem 1.25rem 0 0"

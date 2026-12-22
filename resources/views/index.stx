@@ -344,25 +344,25 @@ function typeIcon(type: string) {
           <div>
             <h2 id="home-tonight" class="storefront-heading">{{ t('story.tonight_lead') }} <span>{{ region.name }}</span></h2>
           </div>
-          <div class="tonight-tabs" role="tablist" aria-label="{{ t('story.tonight_lead') }} {{ region.name }}">
+          <div class="tonight-tabs" role="group" aria-label="{{ t('story.tonight_lead') }} {{ region.name }}">
             @if (partnerCards.length > 0)
-              <button type="button" role="tab" :aria-selected="tonightTab() === 'orders' ? 'true' : 'false'" @click="tonightTab.set('orders')">
+              <button type="button" :aria-pressed="tonightTab() === 'orders' ? 'true' : 'false'" @click="tonightTab.set('orders')">
                 {{ t('story.tonight_tab_orders') }}
               </button>
             @endif
-            <button type="button" role="tab" :aria-selected="tonightTab() === 'trending' ? 'true' : 'false'" @click="tonightTab.set('trending')">
+            <button type="button" :aria-pressed="tonightTab() === 'trending' ? 'true' : 'false'" @click="tonightTab.set('trending')">
               {{ t('story.tonight_tab_trending') }}
             </button>
-            <button type="button" role="tab" :aria-selected="tonightTab() === 'rescue' ? 'true' : 'false'" @click="tonightTab.set('rescue')">
+            <button type="button" :aria-pressed="tonightTab() === 'rescue' ? 'true' : 'false'" @click="tonightTab.set('rescue')">
               {{ t('tipami_features.rescue_tab') }}
             </button>
             @if (openCards.length > 0)
-              <button type="button" role="tab" :aria-selected="tonightTab() === 'open' ? 'true' : 'false'" @click="tonightTab.set('open')">
+              <button type="button" :aria-pressed="tonightTab() === 'open' ? 'true' : 'false'" @click="tonightTab.set('open')">
                 {{ t('story.tonight_tab_open') }}
               </button>
             @endif
             @if (homeKitchenCards.length > 0)
-              <button type="button" role="tab" :aria-selected="tonightTab() === 'kitchens' ? 'true' : 'false'" @click="tonightTab.set('kitchens')">
+              <button type="button" :aria-pressed="tonightTab() === 'kitchens' ? 'true' : 'false'" @click="tonightTab.set('kitchens')">
                 {{ t('story.tonight_tab_kitchens') }}
               </button>
             @endif

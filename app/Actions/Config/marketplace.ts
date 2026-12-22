@@ -2,6 +2,7 @@ import { db, parseSqlDateTime } from '@stacksjs/database/runtime'
 import { log } from '@stacksjs/logging'
 import { evaluatePunchCard as coreEvaluatePunchCard } from '@stacksjs/commerce/loyalty'
 import type { MarketplaceConfig, MarketplaceFeatureKey } from '../../../config/marketplace'
+import { t } from '../Locale/translate'
 import { marketplaceConfigDefaults } from '../../../config/marketplace'
 
 /**
@@ -347,13 +348,13 @@ export function evaluateConfigurableSurplusBag(
   const qty = Math.max(1, Math.min(100, Math.round(Number(draft.quantityTotal) || 1)))
 
   if (original < minOrig)
-    return { ok: false, reason: `Original value must be at least ${(minOrig / 100).toFixed(2)}.` }
+    return { ok: false, reason: t('refusals.bag_original', { amount: (minOrig / 100).toFixed(2) }) }
   if (rescue < minRescue || rescue >= original)
-    return { ok: false, reason: `Rescue price must be at least ${(minRescue / 100).toFixed(2)} and lower than original value.` }
+    return { ok: false, reason: t('refusals.bag_price', { amount: (minRescue / 100).toFixed(2) }) }
 
   const savingsPercent = Math.max(1, Math.min(95, Math.round(((original - rescue) / original) * 100)))
   if (savingsPercent < minDiscount)
-    return { ok: false, reason: `Rescue bags must offer at least ${minDiscount}% off.` }
+    return { ok: false, reason: t('refusals.bag_discount', { percent: minDiscount }) }
 
   return { ok: true, savingsPercent, originalPriceCents: original, rescuePriceCents: rescue, quantityTotal: qty }
 }

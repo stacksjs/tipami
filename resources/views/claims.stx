@@ -26,6 +26,14 @@ const clientStrings = JSON.stringify({
   'claims.said_nothing': t('claims.said_nothing'),
   'claims.load_failed': t('claims.load_failed'),
   'claims.update_failed': t('claims.update_failed'),
+  'claim_funnel.intent_orders': t('claim_funnel.intent_orders'),
+  'claim_funnel.intent_manage': t('claim_funnel.intent_manage'),
+  'claim_funnel.intent_update': t('claim_funnel.intent_update'),
+  'claim_funnel.intent_remove': t('claim_funnel.intent_remove'),
+  'claim_funnel.role_owner': t('claim_funnel.role_owner'),
+  'claim_funnel.role_manager': t('claim_funnel.role_manager'),
+  'claim_funnel.role_chef': t('claim_funnel.role_chef'),
+  'claim_funnel.role_representative': t('claim_funnel.role_representative'),
 })
 
 /* The empty state's own sentence; see partials/operator-empty.stx. */

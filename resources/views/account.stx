@@ -202,19 +202,17 @@ const canonicalPath = '/account'
               <h1 class="font-semibold text-[clamp(1.65rem,3vw,2.1rem)] tracking-[-0.03em]">
                 {{ mode() === 'register' ? say('account.make_the_account', 'Create account') : say('account.sign_in', 'Sign in') }}
               </h1>
-              <div class="inline-flex p-1 rounded-xl web-bg-paper web-bordered-panel" role="tablist">
+              <div class="inline-flex p-1 rounded-xl web-bg-paper web-bordered-panel" role="group" aria-label="{{ t('account.choose_mode') }}">
                 <button
                   type="button"
-                  role="tab"
-                  :aria-selected="mode() === 'login'"
+                  :aria-pressed="mode() === 'login' ? 'true' : 'false'"
                   @click="mode.set('login'); error.set('')"
                   class="px-3 py-1.5 min-h-11 font-semibold text-[12px] rounded-lg transition-colors"
                   :class="mode() === 'login' ? 'web-bg-paper-raised web-bordered-panel web-text-ink web-shadow-rest' : 'web-text-ink-soft'"
                 >{{ t('account.sign_in') }}</button>
                 <button
                   type="button"
-                  role="tab"
-                  :aria-selected="mode() === 'register'"
+                  :aria-pressed="mode() === 'register' ? 'true' : 'false'"
                   @click="mode.set('register'); error.set('')"
                   class="px-3 py-1.5 min-h-11 font-semibold text-[12px] rounded-lg transition-colors"
                   :class="mode() === 'register' ? 'web-bg-paper-raised web-bordered-panel web-text-ink web-shadow-rest' : 'web-text-ink-soft'"

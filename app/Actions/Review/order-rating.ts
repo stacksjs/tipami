@@ -327,14 +327,14 @@ export async function quickRateOrder(
   stars: number,
 ): Promise<{ ok: true, orderId: number, stars: number } | Refusal> {
   if (!Number.isSafeInteger(orderId) || orderId < 1)
-    return { ok: false, status: 422, reason: 'Invalid order.' }
+    return { ok: false, status: 422, reason: t('refusals.order_invalid') }
 
   const row = await db.selectFrom('orders')
     .where('id', '=', orderId)
     .select(['tracking_token'])
     .executeTakeFirst() as { tracking_token?: string | null } | undefined
   if (!row?.tracking_token)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.order_not_found') }
 
   const found = await ownedOrder(String(row.tracking_token), buyer)
   if (!found.ok)

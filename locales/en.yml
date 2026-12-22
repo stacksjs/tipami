@@ -49,7 +49,6 @@ native:
     past: Past orders
     payment_due: Payment due
     payment_failed: Could not check payment. Try again.
-    order_again: Order again
     receipt: Receipt
   table:
     title: Your table
@@ -160,10 +159,8 @@ nav:
   orders: Orders
   favorites: Saved
   account: Account
-  partner: For businesses
   sign_in: Sign in
   sign_out: Sign out
-  shares: Shares
   community: Community
   get_app: "Apps"
   skip: "Skip to content"
@@ -228,19 +225,9 @@ home:
   lede: "Trusted recommendations from friends and locals, plus fair pickup, delivery, group orders, and rescue bags nearby."
   lede_farms: "Trusted recommendations from friends and locals. Order pickup, delivery, group baskets, rescue bags, or a weekly farm box."
   from_farm: "From the farm"
-  stat_listed: places listed
-  stat_open: open right now
-  stat_orders: take orders
   browse_lead: "Browse"
   browse_rest: "by category"
-  open_lead: Open
-  open_rest: right now
-  see_all: "See all {count}"
   orders_heading: "Order tonight"
-  browse_everything: Browse everything
-  farms_lead: Straight
-  farms_rest: from the farm
-  farms_body: "Growers sell here beside the restaurants. Most are an hour out rather than round the corner, which is why each one tells you how far it came."
   farms_cta: See the farms
   farms_fact_box: "A weekly box of what was picked that week"
   farms_fact_pause: "Pause it for a holiday, with no box wasted"
@@ -272,7 +259,6 @@ discover:
   results: Results
   result: Result
   map_lead: Map
-  map_rest: View
   category: Category
   cuisine: Cuisine
   price_lead: Price
@@ -286,18 +272,12 @@ discover:
   follow_map: Search as I move the map
   no_matches: "Try a different search or give your filters a reset."
   show_closed: "Show {count} more places outside current hours"
-  stat_places: places
-  stat_open: open now
-  stat_orders: take orders
   fulfilment_label: How you want it
-  fulfilment_any: "Any method"
   when_label: When
-  when_today: "Open now"
   when_later: "Any time"
   opens_in: "Opens in {duration}"
   closing_in: "Closing in {minutes} min"
   clear_search: Clear the search
-  show_map: Show the map
   fullscreen: Fill the window with the map
   zoom_in: Zoom in
   zoom_out: Zoom out
@@ -339,7 +319,6 @@ place:
   fulfilment_pickup: Pickup
   fulfilment_dine_in: Dine in, order from the table
   fulfilment_shop: Weekly boxes and produce
-  no_menu: No menu here yet
   order: Order
   claim_mine: This is my business
   take_share: Take a share
@@ -347,7 +326,6 @@ place:
   no_reviews_yet: Nobody has written one yet.
   your_review: Your review
   how_to_get: How to get it
-  back_to_discover: Back to discover
   search_menu: "Search the menu"
   menu_sections: "Menu sections"
   form_name: Your name
@@ -483,27 +461,20 @@ tracking:
   dropoff_failed: The courier couldn’t complete the drop-off.
   review_code: Review QR code
   review_code_alt: Scan to open the restaurant’s reviews
-  pickup_title: Pickup status
-  dine_in_title: Dine-in order status
   pickup_ready: Ready for pickup
   picked_up: Picked up
   served: Served
   courier_ready: Ready for the courier
   pickup_address: Pickup address
-  estimated_wait: Estimated wait
   title: Where your order is
   arriving_now: Arriving now
   looking: Looking for that order…
   not_found: No order with that code.
-  arriving: Arriving
   courier: Courier
   center_courier: Center on courier
   to: To
   total: Total
   your_address: Your address
-  about_minutes: "about {minutes} min"
-  no_code_prefix: No tracking code. Place an order from
-  no_code_suffix: first.
   enter_code_title: "Track an order"
   enter_code_hint: "Paste the tracking code or link from your confirmation."
   enter_code_label: "Tracking code"
@@ -602,7 +573,6 @@ orders:
   resume_payment: "Resume payment"
   title: Your orders
   lede: Sign in to see orders from your account on any device. Guest orders are saved in this browser.
-  lede_signed_in: Orders from your account, on any device.
   empty_cta: Find somewhere to order from
   track: Track
   ordered_nothing: You have not ordered anything yet.
@@ -674,7 +644,6 @@ table:
   tab_open: Your tab
   add_round: Order more
   split_evenly: Split evenly
-  finding_table: Finding your table…
   scan_to_start: Scan the code on your table to start.
   code_no_match: That code does not match a table.
   error_tab_private: This table already has a tab going. Ask someone at the table to share the tab's invite from their phone, or ask the staff.
@@ -684,14 +653,10 @@ table:
   invite_copied: Invite link copied.
   see_menu: See the menu
   tab_total: Tab total
-  ask_for_bill: Ask for the bill
   the_bill: The bill
-  split_ways: Split
-  each_round: Each round billed to whoever ordered it
   person: Person
   round: Round
   total: Total
-  test_mode: Test mode. Nothing was charged.
   tab_open_lede: Your tab is open. Order a round, then order another when you are ready.
   codes_lede: One per table. Print, cut, and stand them up. Scanning opens the menu and starts a tab for that table; a second person scanning the same code joins the same bill rather than starting a rival one.
   print: Print
@@ -968,6 +933,10 @@ claims:
   update_failed: "Could not update this claim."
 
 kitchen:
+  push_waiting_body: "Order #{id} has not been acknowledged yet."
+  push_waiting_title: "Action needed: order #{id} is waiting"
+  push_new_body: "Items: {count}. Confirm it on your kitchen board."
+  push_new_title: "New order #{id}"
   order_note: "Order note:"
   gift_message: "Gift message:"
   gift_for: "Gift for:"
@@ -1658,6 +1627,7 @@ account:
   redirect_saved: Sign in to see your saved places across devices.
   redirect_default: Sign in or create an account to continue.
   view_on_this_device: View on this device
+  choose_mode: "Sign in or create an account"
 
 cart:
   add_items: "Add items"
@@ -1687,15 +1657,9 @@ cart:
   note_label: Anything the kitchen should know?
   note_placeholder: No onions, sauce on the side…
   order_note: Note for the whole order
-  order_note_placeholder: Ring the bell rather than knocking…
   group_needs_choice: Pick an option for "{group}".
 
 home_kitchen:
-  send_delivery: Send for delivery
-  complete_delivery: Mark delivered
-  picked_up: Picked up
-  served: Served
-  update_failed: Could not update the order. Try again.
   address_note: The neighbourhood, not the address. The door number goes to whoever is coming to collect.
   nav: Home kitchens
   headline: A kitchen does not have to be a restaurant to be worth ordering from.
@@ -1930,6 +1894,7 @@ checkout:
   placed_body: "Your order went to {name}. You can follow its status here."
   demo_details: "This is a demo. Anyone can sign in as the kitchen or the courier and read what you enter, so use a made-up address and phone number."
   quote_failed: "The total could not be updated. Check your connection and try again."
+  order_details: "Order details"
 
 food_choices:
   dietaryTags:
@@ -2014,7 +1979,6 @@ operator:
   not_yours: That is not on your account. Ask whoever runs it to add you.
   nothing_to_manage: There is nothing on this account to manage yet.
   pick_business: Which one?
-  switch_business: Switch
   not_operations: This account does not open the operations screens.
 
 # A farm's own view of its season: the boxes to pack, and who they are for.
@@ -2023,9 +1987,6 @@ season:
   boxes_next: boxes to pack
   members_active: members
   members_paused: paused
-  plans: Plans
-  who: Who has a share
-  nobody: Nobody has taken a share yet.
   per_box: "{amount} a box"
   active_count: "{count} on this plan"
   paused_count: "{count} paused"
@@ -2471,6 +2432,7 @@ order_changes:
   refunded: "That could no longer be changed, so your payment for it was refunded. Nothing else changed."
   refund_pending: "That could no longer be changed. Your payment for it is being refunded."
   price_changed: "The price changed while you were looking. This is the new one."
+  title: "Change your order"
 
 order_support:
   title: Order support
@@ -2636,7 +2598,6 @@ studio:
   home_address_private: "Home address private"
   home_address_hidden: "Home address hidden until order confirmed"
   your_places: "Your kitchens & farms"
-  farm_shares_and_boxes: "Farm shares & boxes"
   pause_two_weeks: "Pause 2 weeks"
   home_kitchen_studio: "Home kitchen studio"
   farm_season_studio: "Farm season & CSA studio"
@@ -2651,9 +2612,6 @@ studio:
   cooking_days_hint: "Tap any day to open or close your kitchen."
   prep_lead_time: "Prep lead time"
   delivery_radius: "Neighborhood delivery radius"
-  cooking_day_opened: "Cooking day opened."
-  cooking_day_closed: "Cooking day closed."
-  kitchen_settings_saved: "Kitchen settings saved."
   boxes_next: "Boxes next"
   boxes_to_pack_next: "Boxes to pack next"
   active: "Active"
@@ -2735,10 +2693,6 @@ studio:
   picked_up: "Picked up"
   served: "Served"
   delivered: "Delivered"
-  order_updated: "Order #{id} updated."
-  plan_added: "Share box plan added."
-  plan_opened: "Share plan opened for members."
-  plan_paused: "Closed to new members. Current members keep getting their boxes."
   not_found_title: "We could not find that page"
   not_found_body: "The link may have moved, or that place is no longer listed. Head back to explore kitchens, restaurants, and farms nearby."
   server_error_title: "Something went wrong on our end"
@@ -2773,7 +2727,6 @@ profile:
   following_title: "Follows"
   followers_title: "Followed by"
   meta_title: "{name} on Tipami"
-  meta_description: "Reviews, photographs and lists by {name}."
   joined: "On Tipami since {date}"
   follow: "Follow"
   following: "Following"
@@ -2793,7 +2746,6 @@ profile:
   saved_title: "Saved places"
   empty_timeline: "No reviews yet."
   private_badge: "Only you can see this page"
-  yours: "This is your public profile."
   edit: "Edit profile"
   bio_label: "A line about you"
   bio_placeholder: "What you eat, where you eat it"
@@ -2867,10 +2819,8 @@ community:
   question_removed: "Question taken down"
   remove_question: "Take down question"
   remove: "Take down"
-  yours: "Yours"
   failed: "That did not send. Try again in a moment."
   remove_failed: "Could not take this down. Try again."
-  answers_count: "{count} answers"
 
 list:
   private_badge: "Private list"
@@ -2955,7 +2905,6 @@ social:
   checkin_dish_placeholder: "What did you eat? (optional)"
   checkin_note_placeholder: "Quick tip for friends (optional)"
   checkin_submit: "Share check-in"
-  checkin_recent_title: "Recent check-ins"
   list_edit: "Edit list"
   list_save: "Save list"
   list_delete: "Delete list"
@@ -2996,7 +2945,6 @@ header_tools:
   typeahead_dishes: "Dishes"
   typeahead_lists: "Curated lists"
   typeahead_tasters: "Tasters"
-  shortcut_hint: "Press / to search"
   recent_searches: "Recent searches"
   clear_recent: "Clear"
   quick_shortcuts: "Quick shortcuts"
@@ -3033,7 +2981,6 @@ story:
   receipt_typical_app: "Typical 30% app"
   receipt_tipami: "Tipami"
   receipt_kitchen_keeps: "Kitchen keeps"
-  receipt_you_pay: "You pay"
   beyond_eyebrow: "Beyond restaurants"
   beyond_lead: "Local farms and"
   beyond_rest: "neighborhood home kitchens"
@@ -3075,12 +3022,6 @@ story:
   place_gallery_close: "Close gallery"
   place_gallery_prev: "Previous photo"
   place_gallery_next: "Next photo"
-  place_view_basket: "View order"
-  discover_mood_budget: "Under $$"
-  discover_mood_top: "Top rated 4.5+"
-  discover_mood_delivery: "Delivery"
-  discover_mood_kitchens: "Home kitchens"
-  discover_mood_farms: "Local farms"
   list_route_summary: "{stops} stops · {distance} route"
   list_open_maps: "Open route in Maps"
   profile_taste_dna: "Taste profile"
@@ -3094,7 +3035,6 @@ story:
 
 tipami_features:
   locals_seal: "Recommended by locals"
-  locals_seal_sub: "Earned through repeated 5-star local reviews"
   discover_mood_locals: "Locals' Choice"
   rescue_tab: "Rescue bags"
   rescue_title: "Save good food tonight"
@@ -3118,10 +3058,7 @@ tipami_features:
   rescue_code_conflict: "This code matches more than one reservation. Check the buyer’s pickup details before handing over a bag."
   rescue_collection_error: "Could not check the pickup. Try again."
   rescue_left: "{count} left"
-  rescue_save: "Save {percent}%"
   rescue_reserve: "Reserve bag"
-  rescue_reserved: "Reserved! Show pickup code {code}."
-  rescue_code: "Pickup code: {code}"
   rescue_sold_out: "Sold out today"
   rescue_empty: "No rescue bags left in this area right now. Check back before closing time."
   rescue_create_title: "List an evening rescue bag"
@@ -3129,7 +3066,6 @@ tipami_features:
   stamps_title: "Loyalty stamp card"
   admin_loyalty_target: "Default stamps target"
   admin_loyalty_percent: "Default reward (%)"
-  stamps_progress: "{stamps} of {target} stamps collected"
   stamps_reward_pct: "After {target} orders: {percent}% off your next order"
   stamps_reward_cents: "After {target} orders: {reward} off your next order"
   stamps_redeem: "Redeem reward now"
@@ -3138,7 +3074,6 @@ tipami_features:
   stamp_empty: "Stamp {n}, not collected yet"
   stamps_redeem_failed: "Could not redeem yet."
   stamps_load_failed: "Could not load your stamps."
-  stamps_preset_50: "Use 5 orders -> 50% off preset"
   stamps_sign_in: "Sign in to collect stamps automatically on every order."
   story_kicker: "Kitchen story"
   story_owner_by: "Hosted by {owner}"
@@ -3183,7 +3118,6 @@ tipami_features:
   stop_reading: "Stop reading"
   read_aloud_aria: "Read page aloud"
   read_aloud_unsupported: "Read aloud is not supported in this browser."
-  friends_recommend_heading: "Recommended by friends"
   dash_tab_features: "Features"
   rescue_redeem_placeholder: "Enter pickup code (e.g. RES-A1B2C3)"
   rescue_redeem_btn: "Verify & mark picked up"
@@ -3210,7 +3144,6 @@ tipami_features:
   orders_tab_active: "Active"
   orders_tab_past: "Past"
   orders_search_hint: "Search orders or kitchens..."
-  order_again: "Order again"
   rescue_qr_alt: "Rescue Bag pickup QR code"
   saved_search_hint: "Filter saved places..."
   admin_config_title: "Marketplace configuration"
@@ -3322,10 +3255,8 @@ desktop_app:
   permissions_location_denied_hint: "Location access is turned off for Tipami on this Mac. Open System Settings to allow Location Services."
   permissions_camera_denied_hint: "Camera access is turned off for Tipami on this Mac. Open System Settings to allow Camera access."
   settings_title: "Settings"
-  settings_search_placeholder: "Search Settings"
   settings_pane_general: "General"
   settings_pane_general_desc: "Manage appearance, language, startup, and software updates for Tipami on this Mac."
-  settings_pane_permissions: "Permissions"
   settings_pane_account: "Account"
   settings_pane_account_desc: "View your Tipami session and jump straight to your profile, orders, or saved places."
   settings_pane_about: "About & Legal"
@@ -3362,7 +3293,6 @@ carts_screen:
   empty_title: No active carts yet
   empty_body: Add dishes from any local kitchen and your carts will wait right here.
   subtotal_prefix: "Subtotal:"
-  deliver_to: Deliver to
   view_cart: View cart
   view_store: View store
   remove_cart: Remove cart
@@ -3389,6 +3319,8 @@ search_hub:
   remove_recent: "Remove {term} from recent searches"
 
 dine_out:
+  table_ready_body: "Party of {size}, please check in with the host stand within 10 minutes."
+  table_ready_title: "Your table at {name} is ready"
   tab_label: Dine out
   ride: Ride
   price: Price
@@ -3519,7 +3451,6 @@ order_flow:
   saving_sub_pass_offers: with Co-op Pass and offers
   saving_sub_offers: with store offers and loyalty
   saving_inline: "Saving {amount} with Co-op Pass and promotions"
-  view_cart_count: "View cart · {count}"
   pass_benefits_title: Co-op Pass benefits
   pass_benefits_apply: "Apply on {min}+"
   pass_benefits_from: From
@@ -3529,7 +3460,6 @@ order_flow:
   pass_title: Co-op Pass
   pass_terms: "{price} a month, paid through Stripe. Cancel anytime."
   pass_activation_failed: Could not activate the Co-op Pass. Try again.
-  pass_switch_cta: Switch
   pass_join_cta: Join
   pass_active_badge: Active
   delivery_fee_label: Delivery fee
@@ -3545,13 +3475,10 @@ order_flow:
   promo_available_only: "{available} promotions available"
   tip_heading: "You're tipping {amount}"
   tip_autonomous_zero: "Autonomous delivery selected, {amount} courier tip"
-  store_tip_title: "Give {amount} to store"
-  store_tip_sub: They get 100% of it
   edit_pin_cta: Edit pin
   tracking_add_items: Add items
   tracking_edit_address: Edit address
   tracking_delivery_instructions: Delivery instructions
-  tracking_while_you_wait: "While you wait, {name}..."
   tracking_while_you_wait_generic: While you wait...
   tracking_wait_loyalty_title: Earn your next 50% off stamp
   tracking_wait_loyalty_body: Every local order stamps your card at participating kitchens. Invite a friend for extra Tipami credit too.
@@ -3562,13 +3489,11 @@ order_flow:
   tracking_privacy_point_phone: Masked relay contact so your personal phone number stays private.
   tracking_privacy_point_expiry: Address and chat access expire automatically after drop-off is confirmed.
   tracking_privacy_point_payment: Couriers never see your payment card, full email, or account history.
-  home_active_order_eta: "Estimated arrival {time}"
   home_mode_delivery: Delivery
   home_mode_pickup: Pickup
   home_mode_dine_out: Dine out
   home_mode_farms: Farms
   home_mode_kitchens: Home Kitchens
-  home_cat_grocery: Farms
   home_cat_deals: Meal Deals
   home_cat_offers: Offers
   home_cat_favorites: Local Picks
@@ -3577,11 +3502,7 @@ order_flow:
   home_filter_offers: Offers
   home_filter_fast: Under 30 min
   home_filter_best: Best Overall
-  home_featured_title: Featured on Tipami
-  home_best_overall: Best Overall
-  home_pass_apply: Co-op Pass benefits apply
   home_pass_toast: "Save {percent}% on a year of Co-op Pass"
-  home_notifications: Notifications
 
 location:
   pick_city: Choose city or country
@@ -4084,3 +4005,145 @@ delete_account:
   only_owner: "You are the only owner of a restaurant here. Write to {email} to hand it over or close it first."
   plans_failed: "We could not end your paid plans just now, so your account was not deleted. Please try again in a few minutes."
   done: "Your account is deleted."
+
+# Why a request was turned down, said by the server in the visitor's language.
+refusals:
+  message_empty: "Write a message first."
+  message_slow: "Slow down a moment before sending another message."
+  message_closed: "Kitchen messaging closes once the order leaves the restaurant."
+  message_inactive: "Order is no longer active in the kitchen."
+  bag_discount: "Rescue bags must offer at least {percent}% off."
+  bag_price: "Rescue price must be at least {amount} and lower than original value."
+  bag_original: "Original value must be at least {amount}."
+  review_real_place: "{name} is a real place listed from open data. Tipami will not publish invented reviews about it."
+  message_long: "Messages must be {count} characters or less."
+  city_long: "Keep the city to {count} characters."
+  bio_long: "Keep the line about you to {count} characters."
+  answer_long: "Keep an answer to {count} characters."
+  question_long: "Keep a question to {count} characters."
+  question_short: "Ask in at least {count} characters."
+  waitlist_done: "This party has already been seated or removed."
+  waitlist_closed: "{name} is not taking live waitlist parties right now."
+  group_not_found: "Group order not found."
+  split_host_only: "Only the host can enable split pay for this group."
+  split_reopen: "Reopen the group before splitting it again."
+  split_fees_later: "Fees and tax are calculated at checkout."
+  split_no_credit: "Wallet credit cannot be split across diners."
+  split_total_changed: "The total changed. Review the order before splitting it."
+  split_restaurant_unpaid: "The restaurant cannot receive this payment."
+  split_mismatch: "The shares do not match the checkout total."
+  split_below_minimum: "A share is below the card minimum. Pay together instead."
+  split_participants_only: "Only participants can view this checkout."
+  split_none_saved: "No saved split checkout for this group."
+  share_not_found: "Group share not found."
+  share_diner_only: "Only the diner can start this payment."
+  payment_unavailable: "This payment is no longer available."
+  payment_unchecked: "Could not check the card payment. Try again."
+  share_settle_only: "Only the host or share participant can settle this share."
+  share_needs_payment: "A verified Stripe PaymentIntent is required to mark this share paid."
+  share_other_payment: "This share already has a different card payment."
+  share_not_succeeded: "The Stripe sandbox payment has not succeeded."
+  share_amount_mismatch: "The Stripe payment amount or currency does not match this share."
+  share_wrong_payment: "The Stripe payment does not belong to this group share."
+  split_inactive: "This split is no longer active."
+  share_settled: "This share has already been settled."
+  share_payment_changed: "The card payment changed. Refresh this share."
+  share_payment_used: "That payment has already been applied to another group share."
+  group_payment_started: "A diner has started a card payment. Resolve it before changing the group."
+  group_shares_paid: "Cannot unlock or cancel a group order after split-pay shares have been paid."
+  place_not_listed: "That place is not listed."
+  business_not_listed: "That business is not listed."
+  business_not_found: "Business not found."
+  question_sign_in: "Sign in to ask a question."
+  question_partners_only: "Questions are open on partner places only."
+  answer_sign_in: "Sign in to answer."
+  answer_empty: "Write an answer first."
+  question_gone: "That question is no longer there."
+  follow_accounts: "Both accounts are required."
+  follow_self: "You cannot follow yourself."
+  taster_not_found: "Taster account not found."
+  list_title_short: "Give your list a title of at least 3 characters."
+  list_not_found: "List not found."
+  list_add_creator: "Only the list creator can add places."
+  list_edit_places_creator: "Only the list creator can edit places."
+  list_edit_creator: "Only the list creator can edit this list."
+  list_delete_creator: "Only the list creator can delete this list."
+  farm_share_closed: "That share is not open."
+  browser_unknown: "Could not identify this browser."
+  browser_unknown_cookies: "Could not identify this browser. Enable cookies and try again."
+  buyer_unknown: "Could not identify this buyer."
+  farm_share_member: "You are already a member of this share."
+  farm_share_no_delivery: "This farm does not deliver. The box is collected."
+  membership_not_found: "No such membership."
+  membership_action: "That membership action is unavailable."
+  membership_other: "That membership belongs to someone else."
+  membership_ended: "That membership has already ended."
+  membership_pause_date: "Pause until when? A date, please."
+  bags_disabled_market: "Rescue bags are currently disabled in marketplace settings."
+  bag_title_short: "Give the rescue bag a short title (at least 3 characters)."
+  bag_window: "Enter a pickup window that ends after it starts on the same day."
+  bag_feature_off: "Enable Rescue Bags in your kitchen feature settings first."
+  bag_window_past: "Choose a pickup window that ends later today."
+  bag_invalid: "Invalid rescue bag ID."
+  bag_attempt_invalid: "Invalid reservation attempt key."
+  bag_sign_in: "Sign in or enable cookies to reserve a rescue bag."
+  bag_attempt_used: "This reservation attempt could not be reused."
+  bags_disabled: "Rescue bags are currently disabled."
+  bag_not_found: "Rescue bag not found."
+  bag_partners_only: "Only partner kitchens can take rescue bag reservations."
+  market_paused: "Ordering is paused in this market right now."
+  bags_paused: "This kitchen has paused rescue bags."
+  bag_not_today: "This rescue bag is not available for pickup today."
+  bag_picked_up: "This rescue bag has already been picked up."
+  issue_too_early: "An order still on its way can be reported as never delivered once it is well past its delivery time."
+  issue_category: "Please choose a valid issue category."
+  order_not_found: "Order not found."
+  issue_buyer_only: "Only the buyer who placed this order can report an issue."
+  issue_not_ready: "Issues can only be reported once an order is prepared or delivered."
+  issue_unpaid: "Issues and credits can only be claimed after the order has been paid."
+  issue_view: "Not authorized to view issues for this order."
+  order_invalid: "Invalid order."
+  flag_reason: "Please choose a valid flag reason."
+  flag_sign_in: "Sign in or enable cookies to report a review."
+  review_not_found: "Review not found."
+  flag_repeat: "You have already reported this review."
+  review_stars: "A rating is one to five stars."
+  review_short: "Say a little more than that: twenty characters at least."
+  review_repeat: "You have already reviewed this place."
+  review_missing: "No such review."
+  review_own_vote: "You cannot vote on your own review."
+  reply_not_allowed: "You do not have permission to reply for this business."
+  reply_other_business: "That review belongs to a different business."
+  reply_short: "A reply that short reads worse than no reply."
+  photo_dish: "Choose a valid dish to submit a menu photo for."
+  photo_dish_missing: "Dish not found on this menu."
+  photo_no_rewards: "This restaurant does not currently offer menu photo rewards."
+  photo_sign_in: "Sign in or place an order first to earn menu photo credit."
+  photo_order_mismatch: "That order does not match a completed order for this restaurant."
+  photo_dish_not_ordered: "That dish was not part of the selected order."
+  photo_repeat: "You already submitted a menu photo for this dish."
+  photo_item_missing: "Menu item not found for this business."
+  photo_unreadable: "Could not process the uploaded image."
+  photo_author_only: "Only the review author can attach photos."
+  photo_other_dish: "That dish does not belong to this restaurant."
+  waitlist_name: "Enter your name for the host stand."
+  waitlist_size: "Party size must be between 1 and 20."
+  waitlist_status: "Invalid waitlist status."
+  waitlist_missing: "Waitlist party not found."
+  reorder_sign_in: "Sign in or use the browser that placed this order to reorder."
+  reorder_other: "That order belongs to another account."
+  reorder_closed: "This business is not accepting orders right now."
+  reorder_empty: "This order has no items to reorder."
+  reorder_unavailable: "None of the items from this order are currently available."
+  address_short: "That is not enough of an address to find."
+  email_invalid: "That does not look like an email address."
+  save_failed: "That did not save. Try again in a moment."
+  pay_not_allowed: "Not authorized to pay for this order."
+  story_empty: "Add at least your owner name, story, or favorite dish."
+
+order_issue_push:
+  received_body: "Our support team has received your claim and will follow up shortly."
+  refund_body: "We recorded your refund request."
+  received_title: "We received your order issue"
+  credit_body: "Instant Tipami credit has been added to your wallet."
+  credit_title: "Your Tipami credit is ready"

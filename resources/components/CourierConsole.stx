@@ -24,6 +24,7 @@ import { t } from '../../app/Actions/Locale/translate'
  * silently falls back to English. The shared strings are in partials/head.stx.
  */
 const clientStrings = JSON.stringify({
+  'courier.location_off_shift': t('courier.location_off_shift'),
   'courier.cannot_pick_up': t('courier.cannot_pick_up'),
   'courier.cannot_drop_off': t('courier.cannot_drop_off'),
   'courier.pin_invalid': t('courier.pin_invalid'),

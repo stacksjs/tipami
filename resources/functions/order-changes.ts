@@ -19,7 +19,7 @@ import {
   TIP_PERCENTS,
   toggledChoices,
   unansweredGroup,
-} from './cart'
+} from '../lib/cart/core'
 import { pageLocale, say } from './i18n'
 import { apiGet, money, send } from './session'
 

@@ -605,14 +605,14 @@ export async function setGroupStatus(code: unknown, viewer: GroupViewer, wanted:
         .select(['id'])
         .executeTakeFirst()
       if (pendingCard)
-        return { ok: false, status: 409, reason: 'A diner has started a card payment. Resolve it before changing the group.' }
+        return { ok: false, status: 409, reason: t('refusals.group_payment_started') }
       const paidShare = await db.selectFrom('group_order_shares')
         .where('group_order_id', '=', Number(group.id))
         .where('status', '=', 'paid')
         .select(['id'])
         .executeTakeFirst()
       if (paidShare)
-        return { ok: false, status: 409, reason: 'Cannot unlock or cancel a group order after split-pay shares have been paid.' }
+        return { ok: false, status: 409, reason: t('refusals.group_shares_paid') }
     }
 
     const endSplit = group.payment_mode === 'split' && wanted !== 'locked'

@@ -398,7 +398,7 @@ onMount(() => {
     >
       <Icon symbol="magnifyingglass" class="h-5 w-5 text-fg-soft" />
       <Text class="flex-1 text-[17px] text-fg-soft" :text="copy.t('search_hub.placeholder')" />
-      <Pressable class="items-center justify-center h-9 w-9 bg-accent-soft rounded-[11px]" testID="native-home-carts-btn" @click="craft.navigation.open('/carts')">
+      <Pressable class="items-center justify-center h-11 w-11 bg-accent-soft rounded-[11px]" :accessibilityLabel="copy.t('carts_screen.title')" testID="native-home-carts-btn" @click="craft.navigation.open('/carts')">
         <Icon symbol="cart.fill" :class="ui.iconGlyphAccent" />
       </Pressable>
     </Pressable>
@@ -470,7 +470,7 @@ onMount(() => {
 
       <View class="flex-row items-center justify-between mt-1 mx-5">
         <Text :text="copy.t('dine_out.most_booked')" class="font-semibold text-[22px] text-fg tracking-[-0.02em]" />
-        <Pressable :class="ui.pill" @click="openDiscover('fulfilment=dinein')">
+        <Pressable :class="ui.pill" :accessibilityLabel="copy.t('dine_out.most_booked') + ', ' + copy.t('dine_out.see_all')" @click="openDiscover('fulfilment=dinein')">
           <Icon symbol="arrow.right" class="h-4 w-4 text-fg" />
         </Pressable>
       </View>

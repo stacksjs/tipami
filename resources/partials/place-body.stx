@@ -670,6 +670,7 @@ function menuAnchor(name: string): string {
       the reader's place in it. --}}
     <StorefrontDrawer
       :open="itemOpen()"
+      :ariaLabel="config()?.item.name || ''"
       @close="closeItem()"
       size="xl"
       className="min-w-0"
@@ -894,6 +895,7 @@ function menuAnchor(name: string): string {
       screens below the first thing you could change. --}}
     <StorefrontDrawer
       :open="cartOpen()"
+      ariaLabel="{{ t('cart.your_order') }}"
       @close="closeCart()"
       size="xl"
       className="min-w-0"
@@ -1638,6 +1640,7 @@ function menuAnchor(name: string): string {
       its button is, and the checkout behind it keeps its place. --}}
     <StorefrontDrawer
       :open="sheetOpen()"
+      ariaLabel="{{ t('checkout.order_details') }}"
       @close="closeSheet()"
       position="bottom"
       panelStyle="background: var(--paper-raised); color: var(--ink); border-radius: 1.25rem 1.25rem 0 0"

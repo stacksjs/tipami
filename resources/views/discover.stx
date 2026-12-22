@@ -161,20 +161,20 @@ const discoverClientStrings = JSON.stringify({
       <div hidden data-i18n-strings="{{ discoverClientStrings }}"></div>
       <section class="discover-intro">
         {{-- Top Mode Tabs matching Screenshots 3 & 5 (Delivery | Pickup | Dine out) --}}
-        <div class="mb-4 mode-tabs-bar" role="tablist" aria-label="{{ t('discover.fulfilment_label') }}">
-          <button type="button" role="tab" class="mode-tab-btn" :aria-selected="fulfilment() === '' ? 'true' : 'false'" @click="fulfilment.set('')">
+        <div class="mb-4 mode-tabs-bar" role="group" aria-label="{{ t('discover.fulfilment_label') }}">
+          <button type="button" class="mode-tab-btn" :aria-pressed="fulfilment() === '' ? 'true' : 'false'" @click="fulfilment.set('')">
             <i class="h-4 w-4 i-hugeicons-compass-01" aria-hidden="true"></i>
             <span>{{ t('search.all_types') }}</span>
           </button>
-          <button type="button" role="tab" class="mode-tab-btn" :aria-selected="fulfilment() === 'delivery' ? 'true' : 'false'" @click="fulfilment.set('delivery')">
+          <button type="button" class="mode-tab-btn" :aria-pressed="fulfilment() === 'delivery' ? 'true' : 'false'" @click="fulfilment.set('delivery')">
             <i class="h-4 w-4 i-hugeicons-bicycle-01" aria-hidden="true"></i>
             <span>{{ t('order.delivery') }}</span>
           </button>
-          <button type="button" role="tab" class="mode-tab-btn" :aria-selected="fulfilment() === 'pickup' ? 'true' : 'false'" @click="fulfilment.set('pickup'); if (!mapView()) toggleMap()">
+          <button type="button" class="mode-tab-btn" :aria-pressed="fulfilment() === 'pickup' ? 'true' : 'false'" @click="fulfilment.set('pickup'); if (!mapView()) toggleMap()">
             <i class="h-4 w-4 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
             <span>{{ t('order.pickup') }}</span>
           </button>
-          <button type="button" role="tab" class="mode-tab-btn" :aria-selected="fulfilment() === 'dinein' ? 'true' : 'false'" @click="fulfilment.set('dinein')">
+          <button type="button" class="mode-tab-btn" :aria-pressed="fulfilment() === 'dinein' ? 'true' : 'false'" @click="fulfilment.set('dinein')">
             <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
             <span>{{ t('dine_out.tab_label') }}</span>
           </button>

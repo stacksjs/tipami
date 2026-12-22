@@ -230,7 +230,7 @@ onMount(() => {
                 <Icon symbol="clock" class="h-3.5 w-3.5 text-fg-soft" />
                 <Text :class="ui.chipText" :text="term" />
               </Pressable>
-              <Pressable class="items-center justify-center h-5 w-5" :accessibilityLabel="'Remove ' + term" @click="removeRecent(term)">
+              <Pressable class="items-center justify-center h-11 w-11" :accessibilityLabel="copy.t('search_hub.remove_recent', { term })" @click="removeRecent(term)">
                 <Icon symbol="xmark" class="h-3 w-3 text-fg-soft" />
               </Pressable>
             </View>

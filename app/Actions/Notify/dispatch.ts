@@ -247,6 +247,20 @@ async function deliverPushToDevices(
   return { sent, deactivated, failed }
 }
 
+/** The same push to devices set to different languages, each in its own. */
+async function pushInEachLanguage(
+  devices: Array<{ id: number, platform: string, token: string, locale: string }>,
+  payload: (locale: string) => Parameters<typeof deliverPushToDevices>[1],
+): Promise<{ sent: number, failed: number }> {
+  const total = { sent: 0, failed: 0 }
+  for (const locale of new Set(devices.map(device => device.locale))) {
+    const result = await deliverPushToDevices(devices.filter(device => device.locale === locale), payload(locale || 'en'))
+    total.sent += result.sent
+    total.failed += result.failed
+  }
+  return total
+}
+
 export async function notifyCourierOffer(courierId: number, summary: {
   offerId: number
   expiresAt: number
@@ -265,13 +279,13 @@ export async function notifyCourierOffer(courierId: number, summary: {
   if (devices.length === 0)
     return { sent: 0 }
 
-  const res = await deliverPushToDevices(devices, {
-    title: translateFor('courier.offer_title', 'en'),
-    body: translateFor('native.courier.alerts_open', 'en'),
+  const res = await pushInEachLanguage(devices, locale => ({
+    title: translateFor('courier.offer_title', locale),
+    body: translateFor('native.courier.alerts_open', locale),
     category: 'courier_offer',
     sound: 'offer_chime.caf',
     data: { offerId: summary.offerId, courierId, expiresAt: summary.expiresAt },
-  })
+  }))
   return { sent: res.sent }
 }
 
@@ -303,15 +317,14 @@ export async function notifyKitchenOrder(businessId: number, order: {
   if (devices.length === 0)
     return { sent: 0, failed: 0 }
 
-  const res = await deliverPushToDevices(devices, {
-    title: order.escalated ? `Action needed: Order #${order.orderId} waiting` : `New ${order.orderType} order #${order.orderId}`,
-    body: order.escalated
-      ? `Order #${order.orderId} has not been acknowledged yet.`
-      : `${order.itemCount} item(s) ready to confirm on your kitchen board.`,
+  const words = { id: order.orderId, count: order.itemCount }
+  const res = await pushInEachLanguage(devices, locale => ({
+    title: translateFor(order.escalated ? 'kitchen.push_waiting_title' : 'kitchen.push_new_title', locale, words),
+    body: translateFor(order.escalated ? 'kitchen.push_waiting_body' : 'kitchen.push_new_body', locale, words),
     category: order.escalated ? 'kitchen_escalation' : 'kitchen_order',
     sound: order.escalated ? 'urgent_kitchen.caf' : 'kitchen_bell.caf',
     data: { orderId: order.orderId, businessId },
-  })
+  }))
   return { sent: res.sent, failed: res.failed }
 }
 

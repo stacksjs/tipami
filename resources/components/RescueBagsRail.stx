@@ -7,6 +7,7 @@ export const limit = Number($props.limit || 6)
 
 const titleText = t('tipami_features.rescue_title')
 const ledeText = t('tipami_features.rescue_lede')
+const leftLabel = t('tipami_features.rescue_left', { count: '{count}' })
 const reserveLabel = t('tipami_features.rescue_reserve')
 const soldOutLabel = t('tipami_features.rescue_sold_out')
 const reservationSaved = t('common.saved')
@@ -16,7 +17,7 @@ const locale = currentLocale()
 const ordersPath = locale === 'en' ? '/orders' : `/${locale}/orders`
 const emptyText = t('tipami_features.rescue_empty')
 
-defineClientPayload({ market, limit, reserveLabel, soldOutLabel, reservationSaved, reservationError })
+defineClientPayload({ market, limit, leftLabel, reserveLabel, soldOutLabel, reservationSaved, reservationError })
 </script>
 
 <script client lang="ts">
@@ -28,6 +29,7 @@ import { reserveRescueBag } from '../lib/web-rescue-reservation'
 
 const bagMarket = useReactiveProp('market', {{ market }})
 const bagLimit = useReactiveProp('limit', {{ limit }})
+const leftText = {{ leftLabel }}
 const reserveBtnText = {{ reserveLabel }}
 const soldOutBtnText = {{ soldOutLabel }}
 const savedLabel = {{ reservationSaved }}
@@ -149,7 +151,7 @@ void loadBags()
         <div class="rescue-grid-media" :data-hue="bag.hue" :data-hue-end="bag.hueEnd">
           <img :if="bag.photo" :src="bag.photo" :alt="bag.businessName" loading="lazy" decoding="async" />
           <span class="rescue-grid-badge">-{{ bag.savingsPercent }}%</span>
-          <span class="rescue-grid-stock">{{ bag.quantityRemaining > 0 ? `${bag.quantityRemaining} left` : soldOutBtnText }}</span>
+          <span class="rescue-grid-stock">{{ bag.quantityRemaining > 0 ? leftText.replace('{count}', String(bag.quantityRemaining)) : soldOutBtnText }}</span>
         </div>
 
         <div class="rescue-grid-body">

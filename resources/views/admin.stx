@@ -20,6 +20,7 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
  * silently falls back to English. The shared strings are in partials/head.stx.
  */
 const clientStrings = JSON.stringify({
+  ...Object.fromEntries(['restaurant', 'cafe', 'farm', 'bakery', 'bar', 'grocery', 'home_kitchen'].map(type => [`type.${type}`, t(`type.${type}`)])),
   'guard.payments_name': t('guard.payments_name'),
   'guard.payments_matters': t('guard.payments_matters'),
   'guard.payments_live_key': t('guard.payments_live_key', { count: '{count}' }),

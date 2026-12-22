@@ -50,7 +50,7 @@ export async function saveBusinessStory(
     return { ok: false, status: 422, reason: t('replies.photo_upload_only') }
 
   if (!headline && !body && !ownerName && !favoriteDish)
-    return { ok: false, status: 422, reason: 'Add at least your owner name, story, or favorite dish.' }
+    return { ok: false, status: 422, reason: t('refusals.story_empty') }
 
   const biz = await db.selectFrom('businesses')
     .where('slug', '=', businessSlug)
@@ -59,7 +59,7 @@ export async function saveBusinessStory(
     .executeTakeFirst() as { id: number } | undefined
 
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
   await db.unsafe(`
     UPDATE businesses

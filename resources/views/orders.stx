@@ -54,12 +54,11 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         </div>
 
         {{-- Screenshot 7 primary 2-tab underline switcher: All orders | Reorder --}}
-        <div class="orders-underline-tabs mt-5" role="tablist" aria-label="{{ t('orders.title') }}">
+        <div class="orders-underline-tabs mt-5" role="group" aria-label="{{ t('orders.title') }}">
           <button
             type="button"
-            role="tab"
             class="orders-underline-tab"
-            :aria-selected="primaryTab() === 'all' ? 'true' : 'false'"
+            :aria-pressed="primaryTab() === 'all' ? 'true' : 'false'"
             @click="primaryTab.set('all')"
           >
             <i class="h-4 w-4 i-hugeicons-invoice-03" aria-hidden="true"></i>
@@ -67,9 +66,8 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           </button>
           <button
             type="button"
-            role="tab"
             class="orders-underline-tab"
-            :aria-selected="primaryTab() === 'reorder' ? 'true' : 'false'"
+            :aria-pressed="primaryTab() === 'reorder' ? 'true' : 'false'"
             @click="primaryTab.set('reorder')"
           >
             <i class="h-4 w-4 i-hugeicons-refresh" aria-hidden="true"></i>
@@ -134,10 +132,10 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
 
         <div :if="!loading() && !failed() && (orders().length > 0 || reservations().length > 0)" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-6">
           <div :if="primaryTab() === 'all'" class="tonight-tabs" role="group" aria-label="{{ t('orders.title') }}">
-            <button type="button" :aria-selected="orderTab() === 'all' ? 'true' : 'false'" @click="orderTab.set('all')">{{ t('search.all_types') }}</button>
-            <button type="button" :aria-selected="orderTab() === 'active' ? 'true' : 'false'" @click="orderTab.set('active')">{{ t('tipami_features.orders_tab_active') }}</button>
-            <button type="button" :aria-selected="orderTab() === 'past' ? 'true' : 'false'" @click="orderTab.set('past')">{{ t('tipami_features.orders_tab_past') }}</button>
-            <button :if="reservations().length > 0" type="button" :aria-selected="orderTab() === 'rescue' ? 'true' : 'false'" @click="orderTab.set('rescue')">{{ t('tipami_features.rescue_tab') }}</button>
+            <button type="button" :aria-pressed="orderTab() === 'all' ? 'true' : 'false'" @click="orderTab.set('all')">{{ t('search.all_types') }}</button>
+            <button type="button" :aria-pressed="orderTab() === 'active' ? 'true' : 'false'" @click="orderTab.set('active')">{{ t('tipami_features.orders_tab_active') }}</button>
+            <button type="button" :aria-pressed="orderTab() === 'past' ? 'true' : 'false'" @click="orderTab.set('past')">{{ t('tipami_features.orders_tab_past') }}</button>
+            <button :if="reservations().length > 0" type="button" :aria-pressed="orderTab() === 'rescue' ? 'true' : 'false'" @click="orderTab.set('rescue')">{{ t('tipami_features.rescue_tab') }}</button>
           </div>
           <label class="place-menu-search ml-auto !max-w-xs">
             <i class="flex-none h-4 w-4 i-hugeicons-search-01" aria-hidden="true"></i>

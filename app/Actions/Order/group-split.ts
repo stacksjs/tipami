@@ -111,20 +111,20 @@ export async function enableGroupSplitPay(
       .select(['group_orders.id', 'group_orders.customer_id', 'group_orders.payment_mode', 'group_orders.created_at', 'businesses.slug'])
       .executeTakeFirst() as { id: number, customer_id: number, payment_mode: string, created_at: string, slug: string } | undefined
     if (!group)
-      return { ok: false, status: 404, reason: 'Group order not found.' }
+      return { ok: false, status: 404, reason: t('refusals.group_not_found') }
     const hostIds = await customerIdsForBuyer(host.visitorToken, host.userId)
     if (!hostIds.includes(Number(group.customer_id)))
-      return { ok: false, status: 403, reason: 'Only the host can enable split pay for this group.' }
+      return { ok: false, status: 403, reason: t('refusals.split_host_only') }
     if (group.payment_mode === 'split')
-      return { ok: false, status: 409, reason: 'Reopen the group before splitting it again.' }
+      return { ok: false, status: 409, reason: t('refusals.split_reopen') }
     if (['deliveryFeeCents', 'serviceFeeCents', 'taxCents'].some(key => choices[key] !== undefined))
-      return { ok: false, status: 422, reason: 'Fees and tax are calculated at checkout.' }
+      return { ok: false, status: 422, reason: t('refusals.split_fees_later') }
 
     const input = readOrderInput({ ...choices, businessSlug: group.slug, groupCode: code, lines: [], visitorToken: host.visitorToken })
     if ('reason' in input)
       return { ok: false, status: 422, reason: input.reason }
     if (input.walletCreditCents || input.paymentPreference === 'wallet')
-      return { ok: false, status: 422, reason: 'Wallet credit cannot be split across diners.' }
+      return { ok: false, status: 422, reason: t('refusals.split_no_credit') }
 
     const quote = await priceGroupSplit({ ...input, userId: host.userId })
     if (!quote.ok)
@@ -132,12 +132,12 @@ export async function enableGroupSplitPay(
 
     const { pricing, groupMembers, currency, inclusiveTax } = quote
     if (choices.expectedTotalCents !== undefined && choices.expectedTotalCents !== pricing.totalCents)
-      return { ok: false, status: 409, reason: 'The total changed. Review the order before splitting it.' }
+      return { ok: false, status: 409, reason: t('refusals.split_total_changed') }
 
     const merchantDestination = await orderConnectDestination(group.slug)
     if (merchantDestination && (!connectAllocation(pricing, 0)
       || merchantDestination.country !== (currency === 'usd' ? 'US' : currency === 'eur' ? 'DE' : null)))
-      return { ok: false, status: 409, reason: 'The restaurant cannot receive this payment.' }
+      return { ok: false, status: 409, reason: t('refusals.split_restaurant_unpaid') }
 
     // Dish offers belong to the diner who chose the dish. Allocate the remaining
     // order-wide discount, fees and tips without charging inclusive VAT twice.
@@ -149,9 +149,9 @@ export async function enableGroupSplitPay(
     const tips = allocateProportionally(food, pricing.tipCents + pricing.storeTipCents)
     const amounts = food.map((subtotal, i) => subtotal + fees[i]! + tax[i]! + tips[i]!)
     if (amounts.reduce((sum, amount) => sum + amount, 0) !== pricing.totalCents)
-      return { ok: false, status: 409, reason: 'The shares do not match the checkout total.' }
+      return { ok: false, status: 409, reason: t('refusals.split_mismatch') }
     if (amounts.some(amount => amount < MIN_STRIPE_CHARGE_CENTS))
-      return { ok: false, status: 422, reason: 'A share is below the card minimum. Pay together instead.' }
+      return { ok: false, status: 422, reason: t('refusals.split_below_minimum') }
 
     await db.updateTable('group_orders')
       .set({ status: 'locked', payment_mode: 'split', updated_at: new Date().toISOString() } as never)
@@ -224,7 +224,7 @@ type SplitQuote = Extract<Awaited<ReturnType<typeof priceGroupSplit>>, { ok: tru
  * display names and the publicly visible share UUIDs. */
 export async function myGroupCheckout(code: string, viewer: GroupViewer) {
   const ids = await customerIdsForBuyer(viewer.visitorToken, viewer.userId)
-  const denied = { ok: false, status: 403, reason: 'Only participants can view this checkout.' } as const
+  const denied = { ok: false, status: 403, reason: t('refusals.split_participants_only') } as const
   if (!ids.length)
     return denied
   // Keep the share and quote in one read transaction across host edits.
@@ -278,7 +278,7 @@ export async function myGroupCheckout(code: string, viewer: GroupViewer) {
   if (snapshot === 'denied')
     return denied
   if (!snapshot)
-    return { ok: false, status: 404, reason: 'No saved split checkout for this group.' } as const
+    return { ok: false, status: 404, reason: t('refusals.split_none_saved') } as const
 
   const { host, shares, index, saved } = snapshot
   const own = shares[index]
@@ -405,16 +405,16 @@ export async function prepareGroupCard(
 ): Promise<CardResult> {
   const share = await cardShare(code, shareUuid)
   if (!share)
-    return { ok: false, status: 404, reason: 'Group share not found.' }
+    return { ok: false, status: 404, reason: t('refusals.share_not_found') }
   const ids = await cardCustomers(actor, code, shareUuid)
   if (!ids.some(id => `c${id}` === share.member_key))
-    return { ok: false, status: 403, reason: 'Only the diner can start this payment.' }
+    return { ok: false, status: 403, reason: t('refusals.share_diner_only') }
   if (share.group_status === 'cancelled')
-    return { ok: false, status: 409, reason: 'This payment is no longer available.' }
+    return { ok: false, status: 409, reason: t('refusals.payment_unavailable') }
   if (share.status === 'paid')
     return { ok: true, state: 'paid', summary: (await groupSplitSummary(code))! }
 
-  const closed = { ok: false, status: 409, reason: 'This payment is no longer available.' } as const
+  const closed = { ok: false, status: 409, reason: t('refusals.payment_unavailable') } as const
   if (share.status !== 'pending')
     return closed
   const intentId = share.stripe_payment_intent_id
@@ -439,7 +439,7 @@ export async function prepareGroupCard(
     return null
   })
   if (!intent)
-    return { ok: false, status: 503, reason: 'Could not check the card payment. Try again.' }
+    return { ok: false, status: 503, reason: t('refusals.payment_unchecked') }
   if (!isExpectedStripeMode(intent) || !/^pi_[a-zA-Z0-9_]+$/.test(intent.id) || (intentId && intent.id !== intentId)
     || intent.amount !== amount || intent.currency !== currency || intent.metadata?.groupShareUuid !== shareUuid
     || intent.metadata.groupOrderId !== String(share.group_order_id))
@@ -513,7 +513,7 @@ export async function markGroupSharePaid(
     .select(['id', 'customer_id'])
     .executeTakeFirst() as { id: number, customer_id: number } | undefined
   if (!group)
-    return { ok: false, status: 404, reason: 'Group order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.group_not_found') }
 
   const cleanIntent = paymentIntentId ? String(paymentIntentId).trim() : ''
   const sharePreview = await db.selectFrom('group_order_shares')
@@ -522,54 +522,54 @@ export async function markGroupSharePaid(
     .select(['id', 'member_key', 'amount_cents', 'currency', 'status', 'stripe_payment_intent_id'])
     .executeTakeFirst() as { id: number, member_key?: string, amount_cents: number, currency: string, status: string, stripe_payment_intent_id: string | null } | undefined
   if (!sharePreview)
-    return { ok: false, status: 404, reason: 'Group share not found.' }
+    return { ok: false, status: 404, reason: t('refusals.share_not_found') }
 
   const actorIds = await cardCustomers(actor, code, shareUuid)
   const isHost = actorIds.includes(Number(group.customer_id))
   const isShareMember = actorIds.some(id => `c${id}` === sharePreview.member_key)
   if (!isHost && !isShareMember)
-    return { ok: false, status: 403, reason: 'Only the host or share participant can settle this share.' }
+    return { ok: false, status: 403, reason: t('refusals.share_settle_only') }
 
   if (!/^pi_[a-zA-Z0-9_]+$/.test(cleanIntent))
-    return { ok: false, status: 422, reason: 'A verified Stripe PaymentIntent is required to mark this share paid.' }
+    return { ok: false, status: 422, reason: t('refusals.share_needs_payment') }
 
   if (sharePreview.stripe_payment_intent_id && sharePreview.stripe_payment_intent_id !== cleanIntent)
-    return { ok: false, status: 409, reason: 'This share already has a different card payment.' }
+    return { ok: false, status: 409, reason: t('refusals.share_other_payment') }
 
   const verified = await (verifyPaymentIntent ?? retrieveStripePaymentIntent)(cleanIntent)
   if (!verified || verified.id !== cleanIntent || !isExpectedStripeMode(verified) || verified.status !== 'succeeded')
-    return { ok: false, status: 422, reason: 'The Stripe sandbox payment has not succeeded.' }
+    return { ok: false, status: 422, reason: t('refusals.share_not_succeeded') }
   if (verified.amount !== Number(sharePreview.amount_cents) || verified.amountReceived !== verified.amount
     || verified.currency.toLowerCase() !== sharePreview.currency.toLowerCase())
-    return { ok: false, status: 422, reason: 'The Stripe payment amount or currency does not match this share.' }
+    return { ok: false, status: 422, reason: t('refusals.share_amount_mismatch') }
   if (verified.metadata?.groupShareUuid !== shareUuid || verified.metadata.groupOrderId !== String(group.id))
-    return { ok: false, status: 422, reason: 'The Stripe payment does not belong to this group share.' }
+    return { ok: false, status: 422, reason: t('refusals.share_wrong_payment') }
 
   return db.transaction(async (): Promise<SplitResult> => {
     // The host may have reopened the basket while Stripe was answering.
     const active = await db.selectFrom('group_orders').where('id', '=', Number(group.id))
       .where('status', '=', 'locked').where('payment_mode', '=', 'split').select(['id']).executeTakeFirst()
     if (!active || (!sharePreview.stripe_payment_intent_id && !await groupPaymentOpen(code)))
-      return { ok: false, status: 409, reason: 'This split is no longer active.' }
+      return { ok: false, status: 409, reason: t('refusals.split_inactive') }
     const share = await db.selectFrom('group_order_shares')
       .where('uuid', '=', shareUuid)
       .where('group_order_id', '=', Number(group.id))
       .select(['id', 'status', 'stripe_payment_intent_id'])
       .executeTakeFirst() as { id: number, status: string, stripe_payment_intent_id: string | null } | undefined
     if (!share)
-      return { ok: false, status: 404, reason: 'Group share not found.' }
+      return { ok: false, status: 404, reason: t('refusals.share_not_found') }
     if (share.status !== 'pending')
-      return { ok: false, status: 409, reason: 'This share has already been settled.' }
+      return { ok: false, status: 409, reason: t('refusals.share_settled') }
 
     if (share.stripe_payment_intent_id !== sharePreview.stripe_payment_intent_id)
-      return { ok: false, status: 409, reason: 'The card payment changed. Refresh this share.' }
+      return { ok: false, status: 409, reason: t('refusals.share_payment_changed') }
     const reused = await db.selectFrom('group_order_shares')
       .where('stripe_payment_intent_id', '=', cleanIntent)
       .where('id', '!=', Number(share.id))
       .select(['id'])
       .executeTakeFirst()
     if (reused)
-      return { ok: false, status: 409, reason: 'That payment has already been applied to another group share.' }
+      return { ok: false, status: 409, reason: t('refusals.share_payment_used') }
 
     const now = new Date().toISOString()
     await db.updateTable('group_order_shares')

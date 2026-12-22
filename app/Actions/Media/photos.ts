@@ -86,7 +86,7 @@ export async function uploadBusinessPhoto(
     .select(['id', 'name'])
     .executeTakeFirst() as { id: number, name: string } | undefined
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
   // What costs nothing to refuse is refused before the picture is decoded.
   if (await uploadedPhotoCount(Number(biz.id)) >= BUSINESS_PHOTO_LIMIT)
@@ -100,7 +100,7 @@ export async function uploadBusinessPhoto(
       .select(['id'])
       .executeTakeFirst()
     if (!product)
-      return { ok: false, status: 404, reason: 'Menu item not found for this business.' }
+      return { ok: false, status: 404, reason: t('refusals.photo_item_missing') }
     productId = Number(meta.productId)
   }
 
@@ -111,7 +111,7 @@ export async function uploadBusinessPhoto(
   catch (err) {
     if (err instanceof PhotoRefused)
       return { ok: false, status: err.status, reason: err.message }
-    return { ok: false, status: 422, reason: 'Could not process the uploaded image.' }
+    return { ok: false, status: 422, reason: t('refusals.photo_unreadable') }
   }
 
   const uuid = crypto.randomUUID()
@@ -185,11 +185,11 @@ export async function uploadReviewPhoto(
     .select(['id', 'customer_id', 'business_id'])
     .executeTakeFirst() as { id: number, customer_id: number | null, business_id: number } | undefined
   if (!review)
-    return { ok: false, status: 404, reason: 'Review not found.' }
+    return { ok: false, status: 404, reason: t('refusals.review_not_found') }
 
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (!review.customer_id || !customerIds.includes(Number(review.customer_id)))
-    return { ok: false, status: 403, reason: 'Only the review author can attach photos.' }
+    return { ok: false, status: 403, reason: t('refusals.photo_author_only') }
 
   const existingCount = await db.selectFrom('review_photos')
     .where('business_review_id', '=', reviewId)
@@ -212,7 +212,7 @@ export async function uploadReviewPhoto(
           .executeTakeFirst()
       : undefined
     if (!product)
-      return { ok: false, status: 422, reason: 'That dish does not belong to this restaurant.' }
+      return { ok: false, status: 422, reason: t('refusals.photo_other_dish') }
     verifiedProductId = Number(meta.productId)
   }
 
@@ -223,7 +223,7 @@ export async function uploadReviewPhoto(
   catch (err) {
     if (err instanceof PhotoRefused)
       return { ok: false, status: err.status, reason: err.message }
-    return { ok: false, status: 422, reason: 'Could not process the uploaded image.' }
+    return { ok: false, status: 422, reason: t('refusals.photo_unreadable') }
   }
 
   const uuid = crypto.randomUUID()

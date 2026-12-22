@@ -126,7 +126,7 @@ const composer = useReactiveProp('composer', { posting: false, ratePath: '', rat
         <div class="flex-1 min-w-0">
           <div class="flex flex-wrap gap-3 items-baseline justify-between">
             <p class="font-semibold text-[15px]">{{ review.title || say('review.untitled', 'Untitled') }}</p>
-            <span class="shrink-0 text-[13px] tracking-[0.1em] web-text-info-fill">{{ stars(review.rating) }}</span>
+            <span role="img" :aria-label="starLabel(review.rating)" class="shrink-0 text-[13px] tracking-[0.1em] web-text-info">{{ stars(review.rating) }}</span>
           </div>
 
           <p class="mt-1 text-[12px] web-text-ink-soft">
@@ -166,7 +166,9 @@ const composer = useReactiveProp('composer', { posting: false, ratePath: '', rat
         <button
           :if="!review.mine"
           @click="emit('vote', review.id)"
-          class="text-[12px] hover:opacity-70 duration-500 transition-opacity"
+          type="button"
+          :aria-pressed="review.votedByMe ? 'true' : 'false'"
+          class="py-1.5 min-h-8 text-[12px] hover:opacity-70 duration-500 transition-opacity"
           :class="review.votedByMe ? 'web-text-accent' : 'web-text-ink-soft'"
         >{{ review.votedByMe ? say('review.helpful_yours', 'You found this helpful') : say('review.helpful', 'Helpful') }}</button>
         <span class="text-[12px] web-text-ink-soft">{{ helpfulCount(review.helpfulCount) }}</span>

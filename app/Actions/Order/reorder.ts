@@ -49,7 +49,7 @@ export async function buildReorderCart(
 ): Promise<ReorderResult> {
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (customerIds.length === 0)
-    return { ok: false, status: 403, reason: 'Sign in or use the browser that placed this order to reorder.' }
+    return { ok: false, status: 403, reason: t('refusals.reorder_sign_in') }
 
   const order = await db.selectFrom('orders')
     .where('id', '=', orderId)
@@ -57,9 +57,9 @@ export async function buildReorderCart(
     .executeTakeFirst() as Record<string, unknown> | undefined
 
   if (!order)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.order_not_found') }
   if (!customerIds.includes(Number(order.customer_id)))
-    return { ok: false, status: 403, reason: 'That order belongs to another account.' }
+    return { ok: false, status: 403, reason: t('refusals.reorder_other') }
 
   const business = await db.selectFrom('businesses')
     .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
@@ -69,7 +69,7 @@ export async function buildReorderCart(
     .executeTakeFirst() as Record<string, unknown> | undefined
 
   if (!business || Number(business.is_partner) !== 1 || Number(business.orders_paused ?? 0) === 1)
-    return { ok: false, status: 409, reason: 'This business is not accepting orders right now.' }
+    return { ok: false, status: 409, reason: t('refusals.reorder_closed') }
 
   const rawItems = await db.selectFrom('order_items')
     .where('order_id', '=', orderId)
@@ -78,7 +78,7 @@ export async function buildReorderCart(
     .execute() as Array<{ id: number, product_id: number | null, product_name: string | null, quantity: number, special_instructions: string | null }>
 
   if (rawItems.length === 0)
-    return { ok: false, status: 409, reason: 'This order has no items to reorder.' }
+    return { ok: false, status: 409, reason: t('refusals.reorder_empty') }
 
   const businessId = Number(business.id)
   const modifiers = await db.selectFrom('order_item_modifiers')
@@ -134,7 +134,7 @@ export async function buildReorderCart(
   }
 
   if (lines.length === 0)
-    return { ok: false, status: 409, reason: 'None of the items from this order are currently available.' }
+    return { ok: false, status: 409, reason: t('refusals.reorder_unavailable') }
 
   return {
     ok: true,

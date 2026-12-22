@@ -1,6 +1,7 @@
 import { db } from '@stacksjs/database/runtime'
 import { personMark, publicHandles } from './profile'
 import { rows } from './rows'
+import { t } from '../Locale/translate'
 
 /**
  * Lightweight 1-tap "Ate here" / dish recommendation check-ins.
@@ -34,7 +35,7 @@ export async function createPlaceCheckin(
     [businessSlug],
   )
   if (!biz)
-    return { ok: false, status: 404, reason: 'That place is not listed.' }
+    return { ok: false, status: 404, reason: t('refusals.place_not_listed') }
 
   const businessId = Number(biz.id)
   const dishName = String(input.dishName ?? '').trim().slice(0, 120)
