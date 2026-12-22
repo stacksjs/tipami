@@ -1,5 +1,21 @@
 # Tipami Changelog
 
+[Compare changes](https://github.com/stacksjs/tipami/compare/v1.0.0-build.10...v1.0.0-rc.1)
+
+## ✨ Features
+
+- handle macOS native permissions like Rex.app (#399) ([346cb4d](https://github.com/stacksjs/tipami/commit/346cb4d)) _(by Glenn Michael Torregosa)_ ([#399](https://github.com/stacksjs/tipami/issues/399))
+
+## 🔧 Chores
+
+- move to Stacks 0.75.888 and stx 0.2.1062 ([6576f38](https://github.com/stacksjs/tipami/commit/6576f38)) _(by Chris)_
+- move to Stacks 0.75.886 and stop planning library publications ([9badba0](https://github.com/stacksjs/tipami/commit/9badba0)) _(by Chris)_
+
+## Contributors
+
+- _Chris_
+- _Glenn Michael Torregosa_
+
 [Compare changes](https://github.com/stacksjs/tipami/compare/v1.0.0-build.8...v1.0.0-build.9)
 
 ## ✨ Features
