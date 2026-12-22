@@ -43,7 +43,7 @@ const activeOrder = state<any>(null)
 const feed = state<ActivityItem[]>([])
 const tasters = state<FeaturedTaster[]>([])
 const featuredLists = state<FeaturedCuratedList[]>([])
-const mostBooked = state<Array<{ slug: string, name: string, ratingAverage: number, ratingCount: number, priceTier: number, distanceLabel: string, photo: string, cashbackPercent: number, currency: string }>>([])
+const mostBooked = state<Array<{ slug: string, name: string, ratingAverage: number, ratingCount: number, priceTier: number, distanceLabel: string, photo: string, currency: string }>>([])
 const passDismissed = state(false)
 const cartBadgeCount = state(0)
 const rescueBags = state<Array<{ id: number, businessSlug: string, businessName: string, title: string, rescuePriceCents: number, savingsPercent: number, currency: string, pickupStart: string, pickupEnd: string, quantityRemaining: number }>>([])
@@ -486,13 +486,6 @@ onMount(() => {
           >
             <View class="relative">
               <Image :show="photo(spot)" :source="{ uri: photo(spot) }" class="h-[118px] w-[212px]" resizeMode="cover" />
-              <View
-                :show="spot.cashbackPercent > 0"
-                class="self-start px-2.5 py-1 bg-panel border border-line rounded-full"
-                :class="photo(spot) ? 'absolute left-2 top-2' : 'mx-3 mt-3'"
-              >
-                <Text :text="spot.cashbackPercent + '% ' + copy.t('dine_out.back_in_cash')" class="font-semibold text-[11px] text-fg" />
-              </View>
             </View>
             <View class="gap-1 p-3">
               <Text :text="spot.name" :class="ui.titleStrong" numberOfLines="1" />

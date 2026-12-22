@@ -216,7 +216,9 @@ const structuredDataJson = found
     })
   : ''
 const galleryPhotos = vm.photos.map(photo => ({ url: photo.url, alt: photo.alt }))
-defineClientPayload({ galleryPhotos })
+/** A link that asks for a table opens on delivery at a place that takes no bookings. */
+const takesReservations = vm.diningProfile.reservationOffer.enabled
+defineClientPayload({ galleryPhotos, takesReservations })
 </script>
 
 @nolayout
@@ -256,7 +258,7 @@ defineClientPayload({ galleryPhotos })
       const placeUrlParams = new URLSearchParams(useRoute().query)
       const initialPlaceMode = placeUrlParams.get('mode')
       const placeMode = state<'delivery' | 'pickup' | 'dineout'>(
-        initialPlaceMode === 'dineout' ? 'dineout' : initialPlaceMode === 'pickup' ? 'pickup' : 'delivery',
+        takesReservations && initialPlaceMode === 'dineout' ? 'dineout' : initialPlaceMode === 'pickup' ? 'pickup' : 'delivery',
       )
       const placeTab = state<'menu' | 'about' | 'support' | 'more'>('menu')
       const photoRewardInfoOpen = state(false)

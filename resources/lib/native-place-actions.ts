@@ -39,6 +39,8 @@ export interface NativePlaceActionsPage {
   resPartySize: NativeReadable<number>
   resDayOffset: NativeReadable<number>
   resSlots: NativeWritable<ReservationSlot[]>
+  resDate: NativeWritable<string>
+  resLoadFailed: NativeWritable<boolean>
   resBookingOpen: NativeWritable<boolean>
   resSelectedSlot: NativeWritable<string>
   resGuestName: NativeReadable<string>
@@ -73,11 +75,6 @@ export interface NativePlaceActionsPage {
   claimError: NativeWritable<string>
   claimSentRef: NativeWritable<string>
   claimVerificationSent: NativeWritable<boolean>
-}
-
-/** The day a reservation is for: today, or `offset` days on. */
-export function reservationDate(offset: number, now = Date.now()): string {
-  return new Date(now + offset * 86400 * 1000).toISOString().slice(0, 10)
 }
 
 export function nativePlaceActions(page: NativePlaceActionsPage) {
@@ -132,17 +129,21 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
     catch {}
   }
 
+  let slotsVersion = 0
+
+  /** The times for a day counted from the restaurant's today, which the phone may already be past. */
   async function loadReservationSlots() {
-    try {
-      const date = reservationDate(page.resDayOffset())
-      const res = await api.readPublic(`${placePath}/reservations?date=${encodeURIComponent(date)}&partySize=${page.resPartySize()}`)
-      if (page.active() && res.ok && Array.isArray(res.body?.data?.slots)) {
-        page.resSlots.set(res.body.data.slots)
-        if (!page.resSelectedSlot() && res.body.data.slots[0])
-          page.resSelectedSlot.set(res.body.data.slots[0].time)
-      }
-    }
-    catch {}
+    const version = ++slotsVersion
+    const res = await api.readPublic(`${placePath}/reservations?day=${page.resDayOffset()}&partySize=${page.resPartySize()}`).catch(() => null)
+    if (!page.active() || version !== slotsVersion)
+      return
+    const loaded = Boolean(res?.ok) && Array.isArray(res?.body?.data?.slots)
+    page.resLoadFailed.set(!loaded)
+    const slots: ReservationSlot[] = loaded ? res!.body.data.slots : []
+    page.resSlots.set(slots)
+    page.resDate.set(loaded ? String(res!.body.data.date) : '')
+    if (!slots.some(slot => slot.time === page.resSelectedSlot()))
+      page.resSelectedSlot.set('')
   }
 
   function toggleReservation() {
@@ -155,8 +156,12 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
     if (page.resBusy())
       return
     page.resError.set('')
+    if (!page.resSelectedSlot() || !page.resDate()) {
+      page.resError.set(copy.t('dine_out.reservation_invalid_time'))
+      return
+    }
     if (page.resGuestName().trim().length < 2) {
-      page.resError.set('Enter your name to reserve a table.')
+      page.resError.set(copy.t('dine_out.reservation_invalid_name'))
       return
     }
     page.resBusy.set(true)
@@ -165,13 +170,13 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
       const res = await buyer.send(`${placePath}/reservations`, 'POST', {
         guestName: page.resGuestName().trim(),
         partySize: page.resPartySize(),
-        date: reservationDate(page.resDayOffset()),
-        time: page.resSelectedSlot() || page.resSlots()[0]?.time || '18:30',
+        date: page.resDate(),
+        time: page.resSelectedSlot(),
       })
       if (!page.active())
         return
       if (!res.ok || !res.body?.data) {
-        page.resError.set(String(res.body?.message || 'Could not complete reservation.'))
+        page.resError.set(String(res.body?.message || copy.t('dine_out.reservation_failed')))
         return
       }
       page.resConfirmed.set({
@@ -181,6 +186,10 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
         partySize: Number(res.body.data.partySize),
       })
       page.resBookingOpen.set(false)
+    }
+    catch {
+      if (page.active())
+        page.resError.set(copy.t('dine_out.reservation_failed'))
     }
     finally {
       if (page.active())

@@ -155,7 +155,7 @@ const savedPrefix = localePrefixFor(currentLocale())
             </label>
             <div class="flex flex-wrap gap-3 items-center">
               <button type="submit" class="storefront-cta" :disabled="creatingList() || newListTitle().trim().length < 3">
-                {{ creatingList() ? t('social.create_list_creating') : t('social.create_list_submit') }}
+                <span :if="creatingList()">{{ t('social.create_list_creating') }}</span><span :if="!(creatingList())">{{ t('social.create_list_submit') }}</span>
               </button>
               <p :if="listError()" role="alert" class="font-medium text-[13px] web-text-action">{{ listError() }}</p>
             </div>

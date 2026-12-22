@@ -3368,14 +3368,9 @@ dine_out:
   view_map: Karte ansehen
   most_booked: Am meisten gebucht
   see_all: Alle Lokale vor Ort ansehen
-  back_in_cash: zurück als Tipami Cash
-  pass_promo_banner: 60 % Rabatt auf ein Jahr Tipami Pass
-  reservation_kicker: Reservierung
-  everyday_up_to: "Täglich · Bis zu {cap} Rabatt"
-  cashback_terms: "Erhalte {percent} % zurück als Tipami Cash (bis zu {cap}) bei einer bestätigten Tischreservierung."
+  pass_promo_banner: Das ist im Tipami Pass enthalten
   make_reservation: Tisch reservieren
   reservations_title: Reservierungen
-  ride_perk: "{percent} % auf deinen Fahrtvorteil (bis zu {cap})"
   confirmed_title: Reservierung bestätigt
   guests: Gäste
   confirm_heading: Tischreservierung bestätigen
@@ -3400,7 +3395,6 @@ dine_out:
   casual: "Leger"
   local_kitchen: "Regionale Küche"
   public_lot: "Öffentlicher Parkplatz"
-  everyday: "Täglich"
   price_range: Preisspanne
   payment_options: Zahlungsarten
   dress_code: Dresscode
@@ -3414,6 +3408,26 @@ dine_out:
   empty: "Hier nimmt noch kein Ort Tischreservierungen an."
   empty_filtered: "Mit dieser Küche nimmt hier noch kein Ort Reservierungen an."
   all_cuisines: "Alle Küchen zeigen"
+  reservation_hint: "Wähle eine Uhrzeit, und dein Tisch wird für dich freigehalten."
+  reservations_off: "{name} nimmt gerade keine Tischreservierungen an."
+  reservation_time_gone: "Diese Uhrzeit ist nicht verfügbar. Wähle eine der angezeigten Zeiten."
+  reservation_time_full: "Diese Uhrzeit ist ausgebucht. Wähle eine andere."
+  reservation_not_yours: "Nutze das Konto oder den Browser, mit dem du reserviert hast, um diese Reservierung zu ändern."
+  reservation_not_found: "Reservierung nicht gefunden."
+  reservation_not_cancellable: "Diese Reservierung kann nicht mehr storniert werden."
+  reservation_invalid_name: "Gib den Namen für die Reservierung ein."
+  reservation_invalid_party: "Wähle zwischen 1 und 20 Gästen."
+  reservation_invalid_date: "Wähle einen Tag in den nächsten 60 Tagen."
+  reservation_invalid_time: "Wähle eine der angezeigten Zeiten."
+  no_times: "An diesem Tag ist kein Tisch mehr frei. Versuche einen anderen Tag."
+  times_failed: "Die Zeiten konnten nicht geladen werden."
+  reservation_failed: "Der Tisch konnte nicht reserviert werden. Bitte versuche es erneut."
+  reservation_cancelled: "Reservierung storniert"
+  reservation_cancel_failed: "Die Reservierung konnte nicht storniert werden. Bitte versuche es erneut."
+  day: "Tag"
+  time: "Uhrzeit"
+  day_earlier: "Früherer Tag"
+  day_later: "Späterer Tag"
 
 pickup_map:
   spots_near_you: Abholorte in deiner Nähe
@@ -3941,3 +3955,25 @@ replies:
   profile_not_found: "Unter diesem Namen gibt es hier niemanden."
   withdraw_not_yours: "Das kannst du nicht zurückziehen."
   demo_account_locked: "Dies ist ein gemeinsames Demo-Konto, daher lassen sich seine Anmeldedaten nicht ändern. Erstelle ein eigenes Konto, um das auszuprobieren."
+
+reservations:
+  title: "Tischreservierungen"
+  hint: "Alle Reservierungen ab heute."
+  empty: "Es sind noch keine Tische reserviert."
+  load_failed: "Die Reservierungen konnten nicht geladen werden."
+  guest_line: "{name}, {size} Gäste"
+  seated: "Am Tisch"
+  seat: "Platzieren"
+  finish: "Fertig"
+  no_show: "Nicht erschienen"
+  cancel: "Reservierung stornieren"
+  cancel_confirm: "Diese Reservierung stornieren? Der Gast wird benachrichtigt."
+  keep: "Behalten"
+  status_invalid: "Wähle, was mit dieser Reservierung passiert ist."
+  status_moved_on: "Diese Reservierung hat sich bereits geändert. Aktualisiere, um den Stand zu sehen."
+  alert_booked_title: "Neue Tischreservierung"
+  alert_booked_body: "{name} hat einen Tisch für {size} am {date} um {time} reserviert."
+  alert_cancelled_title: "Tischreservierung storniert"
+  alert_cancelled_body: "{name} hat den Tisch für {size} am {date} um {time} storniert."
+  guest_cancelled_title: "{name} hat deinen Tisch storniert"
+  guest_cancelled_body: "{name} musste deinen Tisch am {date} um {time} stornieren. Bitte wähle eine andere Zeit oder ein anderes Lokal."

@@ -118,10 +118,12 @@ function menuAnchor(name: string): string {
                 <i class="h-4 w-4 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
                 <span>{{ t('order.pickup') }}</span>
               </button>
+              @if (vm.diningProfile.reservationOffer.enabled)
               <button type="button" class="place-service-seg-btn" :aria-pressed="placeMode() === 'dineout' ? 'true' : 'false'" @click="selectPlaceMode('dineout')">
                 <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
                 <span>{{ t('dine_out.tab_label') }}</span>
               </button>
+              @endif
             </div>
             <a href="#place-map" class="place-service-ride-btn">
               <i class="h-4 w-4 i-hugeicons-car-01" aria-hidden="true"></i>
@@ -205,7 +207,7 @@ function menuAnchor(name: string): string {
               </span>
               <span class="min-w-0">
                 <span class="block font-semibold text-[14px]">{{ t('dine_out.make_reservation') }}</span>
-                <span class="block text-[12.5px] truncate web-text-ink-soft">{{ vm.diningProfile.reservationOffer.cashbackPercent }}% {{ t('dine_out.back_in_cash') }}</span>
+                <span class="block text-[12.5px] truncate web-text-ink-soft">{{ t('dine_out.reservation_hint') }}</span>
               </span>
             </span>
             <i class="shrink-0 h-4 w-4 i-hugeicons-arrow-right-01 web-text-ink-soft" aria-hidden="true"></i>
@@ -214,11 +216,6 @@ function menuAnchor(name: string): string {
         <div :if="placeMode() === 'dineout'" x-cloak>
           <PlaceReservationCard
             slug="{{ vm.slug }}"
-            currency="{{ vm.currency }}"
-            cashbackPercent="{{ vm.diningProfile.reservationOffer.cashbackPercent }}"
-            cashbackCapCents="{{ vm.diningProfile.reservationOffer.cashbackCapCents }}"
-            ridePerkPercent="{{ vm.diningProfile.reservationOffer.ridePerkPercent }}"
-            ridePerkCapCents="{{ vm.diningProfile.reservationOffer.ridePerkCapCents }}"
           />
         </div>
       @endif
@@ -334,10 +331,12 @@ function menuAnchor(name: string): string {
                       <span>{{ mode.label }}</span>
                     </button>
                   </div>
+                  @if (vm.diningProfile.reservationOffer.enabled)
                   <button type="button" class="pill" @click="selectPlaceMode('dineout')" data-testid="place-quick-reserve">
                     <i class="h-4 w-4 i-hugeicons-calendar-03" aria-hidden="true"></i>
                     <span>{{ t('order_flow.reserve_pill') }}</span>
                   </button>
+                  @endif
                   <button :if="canStartGroup() || (groupJoined() && !group()?.split)" type="button" class="pill" @click="openGroupStart()" data-testid="place-quick-group">
                     <i class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>
                     <span>{{ t('order_flow.group_pill') }}</span>
@@ -730,7 +729,7 @@ function menuAnchor(name: string): string {
             <i class="shrink-0 mt-0.5 h-5 w-5 i-hugeicons-leaf-01 web-text-ink-soft" aria-hidden="true"></i>
             <div>
               <p class="font-semibold text-[14.5px]" :class="config().item.allergyPolicy?.acceptsInAppRequests ? '' : 'web-text-ink-soft'">{{ t('dish_drawer.allergy_requests') }}</p>
-              <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ config().item.allergyPolicy?.notice || t('dish_drawer.allergy_default_notice') }}</p>
+              <p class="mt-0.5 text-[13px] web-text-ink-soft"><span :if="config().item.allergyPolicy?.notice">{{ config().item.allergyPolicy.notice }}</span><span :if="!config().item.allergyPolicy?.notice">{{ t('dish_drawer.allergy_default_notice') }}</span></p>
             </div>
           </div>
 

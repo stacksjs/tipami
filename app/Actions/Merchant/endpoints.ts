@@ -5,6 +5,7 @@ import { advanceOrder, boardFor } from './board'
 import { businessesFor, canActOnBusiness } from '../Account/access'
 import { t } from '../Locale/translate'
 import { searchClaimableBusinesses, submitClaim, submitNewBusinessAndClaim, verifyClaimEmail } from '../Claim/claims'
+import { advanceReservation, restaurantReservations } from '../Dine/merchant-reservations'
 import { advanceWaitlistEntry, businessWaitlist, setWaitlistEnabled } from '../Dine/waitlist'
 import { configureLoyaltyProgram } from '../Loyalty/rewards'
 import { uploadBusinessPhoto } from '../Media/photos'
@@ -348,6 +349,29 @@ export async function postMerchantWaitlistStatus(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return response.json({ data: res.entry })
+}
+
+export async function getMerchantReservations(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.board'))
+    return refuse(viewer)
+  const data = await restaurantReservations(slug)
+  if (!data)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
+  return Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function postMerchantReservationStatus(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.board'))
+    return refuse(viewer)
+  const body = await readJsonBody(request)
+  const res = await advanceReservation(slug, String(request?.getParam?.('uuid') ?? ''), body.status)
+  if (!res.ok)
+    return response.json({ message: res.reason }, res.status)
+  return response.json({ data: res.reservation })
 }
 
 export async function postMerchantLoyalty(request: any) {

@@ -27,7 +27,7 @@ export interface PushDeviceRegistration {
 export interface PushPayload {
   title: string
   body: string
-  category: 'courier_offer' | 'kitchen_order' | 'kitchen_escalation' | 'order_milestone' | 'substitution' | 'issue_resolved' | 'waitlist_ready'
+  category: 'courier_offer' | 'kitchen_order' | 'kitchen_escalation' | 'order_milestone' | 'reservation' | 'substitution' | 'issue_resolved' | 'waitlist_ready'
   sound?: string
   data?: Record<string, string | number | boolean>
 }
@@ -313,6 +313,64 @@ export async function notifyKitchenOrder(businessId: number, order: {
     data: { orderId: order.orderId, businessId },
   })
   return { sent: res.sent, failed: res.failed }
+}
+
+/**
+ * Tell a restaurant about a table booked or given back: its kitchen devices,
+ * and by email whoever owns it, who may have no device signed up.
+ */
+export async function notifyRestaurantReservation(event: 'booked' | 'cancelled', booking: {
+  uuid: string
+  businessId: number
+  businessName: string
+  guestName: string
+  partySize: number
+  reservedDate: string
+  timeLabel: string
+}): Promise<{ pushSent: number, emailSent: number }> {
+  const say = (locale: string, part: 'title' | 'body') => translateFor(`reservations.alert_${event}_${part}`, locale, {
+    name: booking.guestName, size: booking.partySize, date: booking.reservedDate, time: booking.timeLabel,
+  })
+
+  const devices = await db.selectFrom('push_devices')
+    .where('business_id', '=', booking.businessId)
+    .where('active', '=', 1)
+    .select(['id', 'platform', 'token', 'locale'])
+    .execute() as Array<{ id: number, platform: string, token: string, locale: string }>
+  let pushSent = 0
+  for (const device of devices) {
+    const locale = String(device.locale || 'en')
+    const result = await deliverPushToDevices([device], {
+      title: say(locale, 'title'),
+      body: say(locale, 'body'),
+      category: 'reservation',
+      data: { businessId: booking.businessId },
+    })
+    pushSent += result.sent
+  }
+
+  const owners = await db.unsafe(`
+    SELECT DISTINCT u.email, m.timezone FROM businesses b
+    JOIN team_members tm ON tm.team_id = b.team_id AND tm.role = 'owner' AND tm.status = 'active'
+    JOIN users u ON u.id = tm.user_id
+    LEFT JOIN markets m ON m.id = b.market_id
+    WHERE b.id = ?
+  `, [booking.businessId]).execute() as unknown as Array<{ email: string, timezone: string | null }>
+  let emailSent = 0
+  for (const owner of owners.filter(row => isDeliverableEmail(row.email))) {
+    // An account does not record a language, so the owner reads their market's.
+    const locale = String(owner.timezone ?? '') === 'Europe/Berlin' ? 'de' : 'en'
+    const link = `${storefrontOrigin()}/manage`
+    const result = await mail.send({
+      to: owner.email,
+      subject: `${booking.businessName}: ${say(locale, 'title')}`,
+      text: `${say(locale, 'body')}\n\n${link}`,
+      html: `<p>${escapeHtml(say(locale, 'body'))}</p><p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>`,
+      idempotencyKey: `tipami-reservation-${booking.uuid}-${event}-${owner.email}`,
+    }).catch(() => null)
+    emailSent += result?.success ? 1 : 0
+  }
+  return { pushSent, emailSent }
 }
 
 export async function notifyBuyerOrderMilestone(input: {

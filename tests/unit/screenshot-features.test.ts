@@ -5,7 +5,6 @@ import { compileScreenSource } from '@stacksjs/stx/native'
 import {
   applyModifierPreset,
   classifyModifierGroupLayout,
-  evaluateReservationCashback,
   formatStoreNextAvailable,
   generateReservationSlots,
   rankPopularModifierPresets,
@@ -27,7 +26,7 @@ describe('All 11 screenshot features across commerce primitives, web UI, and nat
     ])
   })
 
-  test('Screenshots 1 & 2: reservation slots, cashback caps, validation, and dining About metadata', () => {
+  test('Screenshots 1 & 2: reservation slots, validation, and dining About metadata', () => {
     const slots = generateReservationSlots({
       date: '2026-12-06',
       partySize: 2,
@@ -35,15 +34,10 @@ describe('All 11 screenshot features across commerce primitives, web UI, and nat
       closeMinute: 21 * 60,
       stepMinutes: 30,
       nowMinute: 17 * 60,
-      cashbackPercent: 20,
     })
     expect(slots.length).toBeGreaterThan(0)
     expect(slots[0]?.time).toBe('17:30')
     expect(slots[0]?.label).toBe('5:30 PM')
-    expect(slots[0]?.cashbackPercent).toBe(20)
-
-    const cashback = evaluateReservationCashback(15000, { percent: 20, capCents: 2500 })
-    expect(cashback).toEqual({ creditCents: 2500, appliedPercent: 20, capped: true })
 
     expect(validateReservationRequest({ guestName: 'Jaime', partySize: 2, date: '2026-12-06', time: '18:30' }).ok).toBe(true)
     expect(validateReservationRequest({ guestName: 'J', partySize: 2, date: '2026-12-06', time: '18:30' }).ok).toBe(false)
@@ -55,9 +49,7 @@ describe('All 11 screenshot features across commerce primitives, web UI, and nat
     expect(meta.paymentOptions).toContain('AMEX')
 
     const profile = diningProfileFor({ is_partner: 1, offers_dine_in: 1, price_tier: 3, cuisine: 'Mexican', type: 'restaurant' }, 'usd')
-    expect(profile.reservationOffer.enabled).toBe(true)
-    expect(profile.reservationOffer.cashbackPercent).toBe(20)
-    expect(profile.reservationOffer.cashbackCapCents).toBe(2500)
+    expect(profile.reservationOffer).toEqual({ enabled: true })
     expect(profile.photoRewardCents).toBe(300)
   })
 

@@ -92,7 +92,7 @@ const operatorNothing = t('courier.not_a_courier')
               :class="online() ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bg-paper web-bordered-panel web-text-ink-soft'"
             >
               <i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>
-              <span>{{ online() ? t('courier_offer_extra.online') : t('courier_offer_extra.offline') }}</span>
+              <span><span :if="online()">{{ t('courier_offer_extra.online') }}</span><span :if="!(online())">{{ t('courier_offer_extra.offline') }}</span></span>
             </span>
             <span :if="vehicleLabel()" class="font-medium text-[12px] web-text-ink-soft">{{ vehicleLabel() }}</span>
           </div>

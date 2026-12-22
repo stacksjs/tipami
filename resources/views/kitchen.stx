@@ -267,6 +267,8 @@ const includeMerchantStyles = true
             </div>
           </section>
 
+          <MerchantReservations :slug="slug()" />
+
           <section :if="(board()?.completed.length ?? 0) > 0" class="mt-12">
             <h2 class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('kitchen.done') }}</h2>
             <ul class="mt-4 space-y-2 text-[14px]">

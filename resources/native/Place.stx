@@ -195,6 +195,8 @@ const initialResParams = parseReservationQuery({
 const resPartySize = state(initialResParams.partySize)
 const resDayOffset = state(initialResParams.dayOffset)
 const resSlots = state<ReservationSlot[]>([])
+const resDate = state('')
+const resLoadFailed = state(false)
 const resBookingOpen = state(false)
 const resSelectedSlot = state('')
 const resGuestName = state('')
@@ -851,6 +853,8 @@ const {
   resPartySize,
   resDayOffset,
   resSlots,
+  resDate,
+  resLoadFailed,
   resBookingOpen,
   resSelectedSlot,
   resGuestName,
@@ -1101,12 +1105,12 @@ onMount(() => {
         <NativePlaceReservation
           :show="Boolean(diningProfile()?.reservationOffer?.enabled)"
           :copy="copy"
-          :offer="diningProfile()?.reservationOffer ?? null"
-          :currency="currency()"
           :open="resBookingOpen()"
           :confirmed="resConfirmed()"
           :partySize="resPartySize()"
           :dayOffset="resDayOffset()"
+          :date="resDate()"
+          :loadFailed="resLoadFailed()"
           :slots="resSlots()"
           :selected="resSelectedSlot()"
           :guestName="resGuestName()"
@@ -1115,6 +1119,7 @@ onMount(() => {
           @toggle="toggleReservation()"
           @partySize="resPartySize.set($event); void loadReservationSlots()"
           @day="resDayOffset.set($event); void loadReservationSlots()"
+          @retry="loadReservationSlots()"
           @slot="resSelectedSlot.set($event)"
           @guestName="resGuestName.set($event)"
           @submit="submitReservation()"

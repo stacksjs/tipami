@@ -5,7 +5,6 @@ import type { MenuSection } from '../../resources/lib/native-place-menu'
 import { describe, expect, test } from 'bun:test'
 import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { billReadyToPlace, groupBannerCopy, groupCodeFrom, groupLineCents } from '../../resources/lib/native-group-order'
-import { reservationDate } from '../../resources/lib/native-place-actions'
 import { appendUnseen, removalTarget, removedBefore, repliesOf, replyPage } from '../../resources/lib/native-place-community'
 import { basketQuantities, basketWithOneLess, basketWithOneMore, filterMenuSections, lastLineOf, proofLabel } from '../../resources/lib/native-place-menu'
 import { readReviewsAnswer, reviewsPath } from '../../resources/lib/native-place-reviews'
@@ -115,12 +114,6 @@ describe('native place reviews, bookings and inputs', () => {
     const answer = readReviewsAnswer({ ok: true, body: { data: { reviews: [{ id: 1 }], pagination: { has_more_pages: true }, stats: { count: 0 }, canReview: true } } })
     expect(answer).toMatchObject({ reviews: [{ id: 1 }], page: { hasMore: true }, stats: null, canReview: true, ratePath: null })
     expect(readReviewsAnswer(null).reviews).toEqual([])
-  })
-
-  test('a table is booked for today or a later day', () => {
-    const noon = Date.UTC(2026, 11, 20, 12)
-    expect(reservationDate(0, noon)).toBe('2026-12-20')
-    expect(reservationDate(1, noon)).toBe('2026-12-21')
   })
 
   test('a component reads what was typed from the input event', () => {

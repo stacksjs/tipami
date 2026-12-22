@@ -1,5 +1,5 @@
 import { route } from '@stacksjs/router'
-import { getClaimsSearch, getMerchantAnalytics, getMerchantBoard, getMerchantFeatures, getMerchantKitchenStatus, getMerchantOrderKitchenMessages, getMerchantOrderTicket, getMerchantReferrals, getMerchantSurplusReservations, getMerchantWaitlist, postBusinessClaim, postBusinessesClaimNew, postClaimsVerify, postMerchantBusyMode, postMerchantFeatures, postMerchantLoyalty, postMerchantMenuImportApply, postMerchantMenuImportPreview, postMerchantOrderKitchenMessages, postMerchantOrderStatus, postMerchantOrderSubstitutions, postMerchantPhotos, postMerchantPrinter, postMerchantReferralsInvite, postMerchantStory, postMerchantSurplus, postMerchantSurplusPickup, postMerchantSurplusReservationsRedeem, postMerchantWaitlistStatus, postMerchantWaitlistToggle, postPartnerInquiries } from '../app/Actions/Merchant/endpoints'
+import { getClaimsSearch, getMerchantAnalytics, getMerchantBoard, getMerchantFeatures, getMerchantKitchenStatus, getMerchantOrderKitchenMessages, getMerchantOrderTicket, getMerchantReservations, getMerchantReferrals, getMerchantSurplusReservations, getMerchantWaitlist, postBusinessClaim, postBusinessesClaimNew, postClaimsVerify, postMerchantBusyMode, postMerchantFeatures, postMerchantLoyalty, postMerchantMenuImportApply, postMerchantMenuImportPreview, postMerchantOrderKitchenMessages, postMerchantOrderStatus, postMerchantOrderSubstitutions, postMerchantPhotos, postMerchantPrinter, postMerchantReferralsInvite, postMerchantReservationStatus, postMerchantStory, postMerchantSurplus, postMerchantSurplusPickup, postMerchantSurplusReservationsRedeem, postMerchantWaitlistStatus, postMerchantWaitlistToggle, postPartnerInquiries } from '../app/Actions/Merchant/endpoints'
 import { getManageCodes, getManageDinePayments, getManageDineTabs, getManageItemEditor, getManageItemOptions, getManageMenuAvailability, getManagePromos, getManageReviewCode, getManageShares, getManageStripeConnect, getManageTables, getManageView, postManageDinePaymentRefund, postManageDineTabClose, postManageFulfilment, postManageHours, postManageItem, postManageItemArchive, postManageItemDetails, postManageItemOptions, postManageItems, postManageMenuAvailability, postManageProfile, postManagePromo, postManagePromos, postManageSharesPlan, postManageSharesPlans, postManageStripeConnectOnboarding, postManageTable, postManageTables, postManageTablesBulk, postManageTablesLayout } from '../app/Actions/Merchant/manage-endpoints'
 
 /**
@@ -62,6 +62,8 @@ route.post('/merchant/{slug}/photos', postMerchantPhotos)
 route.get('/merchant/{slug}/waitlist', getMerchantWaitlist)
 route.post('/merchant/{slug}/waitlist/toggle', postMerchantWaitlistToggle)
 route.post('/merchant/{slug}/waitlist/{uuid}/status', postMerchantWaitlistStatus)
+route.get('/merchant/{slug}/reservations', getMerchantReservations)
+route.post('/merchant/{slug}/reservations/{uuid}/status', postMerchantReservationStatus)
 route.post('/merchant/{slug}/loyalty', postMerchantLoyalty)
 route.post('/partner/inquiries', postPartnerInquiries).rateLimit(5, 'minute')
 route.post('/merchant/{slug}/surplus', postMerchantSurplus)

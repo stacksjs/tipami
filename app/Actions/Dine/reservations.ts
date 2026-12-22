@@ -1,12 +1,14 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { log } from '@stacksjs/logging'
 import {
   formatReservationTime,
   formatStoreNextAvailable,
-  generateReservationSlots,
   validateReservationRequest,
 } from '../../Shared/commerce-extensions'
 import type { ReservationSlot } from '../../Shared/commerce-extensions'
-import { currentLocale, translateFor } from '../Locale/translate'
+import { addDays, isReservableDate, MAX_RESERVATION_DAYS_AHEAD, reservationSlotsForDay } from '../../Shared/reservation-days'
+import { currentLocale, t, translateFor } from '../Locale/translate'
+import { notifyRestaurantReservation } from '../Notify/dispatch'
 import type { DiningMetadata } from './dining-metadata'
 import { resolveDiningMetadata } from './dining-metadata'
 import { loadHours, marketTimezone } from '../Business/business-hours'
@@ -23,12 +25,8 @@ import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
  */
 
 export interface ReservationOfferView {
+  /** Whether a table can be booked here: a partner, so somebody sees the booking. */
   enabled: boolean
-  cashbackPercent: number
-  cashbackCapCents: number
-  cadenceLabel: string
-  ridePerkPercent: number
-  ridePerkCapCents: number
 }
 
 export interface AllergyPolicyView {
@@ -57,8 +55,6 @@ export interface TableReservationView {
   timeLabel: string
   status: string
   confirmationCode: string
-  cashbackPercent: number
-  cashbackCapCents: number
   notes: string
   createdAt: string | null
 }
@@ -84,8 +80,6 @@ export interface MostBookedPlaceView {
   hue: number
   hueEnd: number
   icon: string
-  cashbackPercent: number
-  cashbackCapCents: number
   bookingCount: number
   currency: string
 }
@@ -123,13 +117,11 @@ export function diningProfileFor(business: Record<string, unknown>, currency = '
   const offersDineIn = Number(business.offers_dine_in ?? 0) === 1
   const isPartner = Number(business.is_partner ?? 0) === 1
   const type = String(business.type ?? 'restaurant')
-  const acceptsReservations = details.acceptsReservations !== undefined
+  // A directory listing nobody runs has nobody to read a booking, so only a
+  // partner takes them, whatever its type.
+  const acceptsReservations = isPartner && (details.acceptsReservations !== undefined
     ? Boolean(details.acceptsReservations)
-    : (offersDineIn || type === 'restaurant' || type === 'bar')
-
-  const defaultCashback = acceptsReservations && isPartner ? 20 : (acceptsReservations ? 10 : 0)
-  const cashbackPercent = Math.max(0, Math.min(50, Number(details.reservationCashbackPercent ?? defaultCashback)))
-  const cashbackCapCents = Math.max(0, Number(details.reservationCashbackCapCents ?? (cashbackPercent > 0 ? 2500 : 0)))
+    : (offersDineIn || type === 'restaurant' || type === 'bar'))
 
   const dining = resolveDiningMetadata({
     priceTier: Number(business.price_tier ?? 2),
@@ -158,13 +150,6 @@ export function diningProfileFor(business: Record<string, unknown>, currency = '
     dining,
     reservationOffer: {
       enabled: acceptsReservations,
-      cashbackPercent,
-      cashbackCapCents,
-      cadenceLabel: typeof details.cashbackCadence === 'string' && details.cashbackCadence.trim()
-        ? details.cashbackCadence.trim()
-        : translateFor('dine_out.everyday', locale),
-      ridePerkPercent: acceptsReservations ? 40 : 0,
-      ridePerkCapCents: acceptsReservations ? 1000 : 0,
     },
     allergyPolicy: {
       acceptsInAppRequests: acceptsInAppAllergy,
@@ -174,7 +159,7 @@ export function diningProfileFor(business: Record<string, unknown>, currency = '
   }
 }
 
-function todayIsoInZone(timeZone: string, now = new Date()): string {
+export function todayIsoInZone(timeZone: string, now = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
@@ -193,7 +178,7 @@ function confirmationCode(): string {
   return `TP-${Array.from(bytes, b => alphabet[b % alphabet.length]).join('')}`
 }
 
-function shapeReservation(row: Record<string, unknown>, businessSlug: string, businessName: string): TableReservationView {
+export function shapeReservation(row: Record<string, unknown>, businessSlug: string, businessName: string): TableReservationView {
   const slot = String(row.time_slot ?? '18:00')
   const parts = slot.split(':').map(Number)
   const h = parts[0] ?? 18
@@ -210,11 +195,9 @@ function shapeReservation(row: Record<string, unknown>, businessSlug: string, bu
     partySize: Number(row.party_size ?? 2),
     reservedDate: String(row.reserved_date ?? ''),
     timeSlot: slot,
-    timeLabel: formatReservationTime(minute).label,
+    timeLabel: formatReservationTime(minute, currentLocale() !== 'en').label,
     status: String(row.status ?? 'confirmed'),
     confirmationCode: String(row.confirmation_code ?? ''),
-    cashbackPercent: Number(row.cashback_percent ?? 0),
-    cashbackCapCents: Number(row.cashback_cap_cents ?? 0),
     notes: String(row.notes ?? ''),
     createdAt: row.created_at ? String(row.created_at) : null,
   }
@@ -222,11 +205,12 @@ function shapeReservation(row: Record<string, unknown>, businessSlug: string, bu
 
 export async function reservationSlotsFor(
   slug: string,
-  options: { date?: string, partySize?: number, now?: Date } = {},
+  options: { date?: string, day?: number, partySize?: number, now?: Date } = {},
 ): Promise<{
   businessSlug: string
   businessName: string
   currency: string
+  today: string
   date: string
   partySize: number
   profile: BusinessDiningProfile
@@ -258,7 +242,10 @@ export async function reservationSlotsFor(
   const tz = marketTimezone(business.timezone)
   const now = options.now ?? new Date()
   const today = todayIsoInZone(tz, now)
-  const date = typeof options.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(options.date) ? options.date : today
+  // A caller names a date, or how many days from today, where "today" is the
+  // restaurant's: a phone's own clock can already be on tomorrow.
+  const date = options.date ?? addDays(today, Math.max(0, Math.min(MAX_RESERVATION_DAYS_AHEAD, Math.round(Number(options.day) || 0))))
+  const bookable = isReservableDate(date, today)
   const partySize = Math.max(1, Math.min(20, Math.round(Number(options.partySize) || 2)))
   const currency = String(business.currency ?? 'usd')
   const profile = diningProfileFor(business, currency)
@@ -273,17 +260,6 @@ export async function reservationSlotsFor(
       .execute() as unknown as Promise<Array<{ time_slot: string, party_size: number }>>,
   ])
 
-  const targetDate = new Date(`${date}T12:00:00Z`)
-  const dow = targetDate.getUTCDay()
-  const dayHour = (hoursMap.get(Number(business.id)) ?? []).find(h => h.dayOfWeek === dow && !h.isClosed)
-
-  let openMinute = 11 * 60 + 30
-  let closeMinute = 21 * 60 + 30
-  if (dayHour) {
-    openMinute = Math.max(0, Math.min(23 * 60, dayHour.opensAt))
-    closeMinute = Math.max(openMinute + 30, Math.min(23 * 60 + 30, dayHour.closesAt))
-  }
-
   const bookedByTime: Record<string, number> = {}
   for (const row of existingRows) {
     const t = String(row.time_slot ?? '')
@@ -293,16 +269,12 @@ export async function reservationSlotsFor(
   const clock = localTime(now, tz)
   const nowMinute = date === today ? clock.minuteOfDay : null
 
-  const slots = profile.reservationOffer.enabled
-    ? generateReservationSlots({
-        date,
+  const slots = profile.reservationOffer.enabled && bookable
+    ? reservationSlotsForDay(hoursMap.get(Number(business.id)) ?? [], date, {
         partySize,
-        openMinute,
-        closeMinute,
-        stepMinutes: 30,
         nowMinute,
-        cashbackPercent: profile.reservationOffer.cashbackPercent,
-        slotCapacity: 24,
+        slotCapacity: SEATS_PER_SLOT,
+        use24Hour: currentLocale() !== 'en',
         bookedByTime,
       })
     : []
@@ -311,6 +283,7 @@ export async function reservationSlotsFor(
     businessSlug: String(business.slug),
     businessName: String(business.name),
     currency,
+    today,
     date,
     partySize,
     profile,
@@ -325,19 +298,19 @@ export async function createTableReservation(
 ): Promise<{ ok: true, reservation: TableReservationView } | { ok: false, status: 404 | 409 | 422, reason: string, code?: 'reservation_already_that_day' | 'reservation_too_many' }> {
   const valid = validateReservationRequest(input)
   if (!valid.ok)
-    return { ok: false, status: 422, reason: valid.reason }
+    return { ok: false, status: 422, reason: t(`dine_out.reservation_invalid_${valid.field}`) }
 
   const availability = await reservationSlotsFor(slug, { date: valid.date, partySize: valid.partySize })
   if (!availability)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('replies.business_not_found') }
   if (!availability.profile.reservationOffer.enabled)
-    return { ok: false, status: 409, reason: `${availability.businessName} is not taking dine-out reservations right now.` }
+    return { ok: false, status: 409, reason: t('dine_out.reservations_off', { name: availability.businessName }) }
 
   const chosenSlot = availability.slots.find(s => s.time === valid.time)
   if (!chosenSlot)
-    return { ok: false, status: 422, reason: 'Choose one of the available reservation times.' }
+    return { ok: false, status: 422, reason: t('dine_out.reservation_time_gone') }
   if (chosenSlot.seatsAvailable < valid.partySize)
-    return { ok: false, status: 409, reason: 'That reservation time is full. Please pick another slot.' }
+    return { ok: false, status: 409, reason: t('dine_out.reservation_time_full') }
 
   const business = await db.selectFrom('businesses')
     .where('slug', '=', slug)
@@ -345,13 +318,11 @@ export async function createTableReservation(
     .select(['id', 'slug', 'name'])
     .executeTakeFirst() as { id: number, slug: string, name: string } | undefined
   if (!business)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('replies.business_not_found') }
 
   const customerId = await customerForBuyer(buyer.visitorToken, buyer.userId, valid.guestName)
   const uuid = crypto.randomUUID()
   const code = confirmationCode()
-  const offer = availability.profile.reservationOffer
-  const maxSeatsPerSlot = 24
 
   const result = await db.transaction(async () => {
     // A booking holds seats a restaurant turns other guests away for, and it
@@ -363,9 +334,9 @@ export async function createTableReservation(
         WHERE customer_id IN (${mine.map(() => '?').join(', ')}) AND status = 'confirmed' AND reserved_date >= ?
       `, [...mine, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10)]).execute() as unknown as Array<{ business_id: number, reserved_date: string }>
       if (upcoming.some(booking => Number(booking.business_id) === Number(business.id) && String(booking.reserved_date) === valid.date))
-        return { ok: false as const, status: 409 as const, reason: translateFor('dine_out.reservation_already_that_day', currentLocale()), code: 'reservation_already_that_day' as const }
+        return { ok: false as const, status: 409 as const, reason: t('dine_out.reservation_already_that_day'), code: 'reservation_already_that_day' as const }
       if (upcoming.length >= MAX_UPCOMING_RESERVATIONS)
-        return { ok: false as const, status: 409 as const, reason: translateFor('dine_out.reservation_too_many', currentLocale(), { count: upcoming.length }), code: 'reservation_too_many' as const }
+        return { ok: false as const, status: 409 as const, reason: t('dine_out.reservation_too_many', { count: upcoming.length }), code: 'reservation_too_many' as const }
     }
 
     const bookedRows = await db.unsafe(`
@@ -374,8 +345,8 @@ export async function createTableReservation(
       WHERE business_id = ? AND reserved_date = ? AND time_slot = ? AND status IN ('confirmed', 'seated')
     `, [Number(business.id), valid.date, valid.time]).execute() as unknown as Array<{ seats?: number }>
     const currentlyBooked = Number(bookedRows[0]?.seats ?? 0)
-    if (maxSeatsPerSlot > 0 && currentlyBooked + valid.partySize > maxSeatsPerSlot)
-      return { ok: false as const, status: 409 as const, reason: 'That reservation time just filled up. Please pick another slot.' }
+    if (currentlyBooked + valid.partySize > SEATS_PER_SLOT)
+      return { ok: false as const, status: 409 as const, reason: t('dine_out.reservation_time_full') }
 
     await db.insertInto('table_reservations').values({
       uuid,
@@ -388,8 +359,6 @@ export async function createTableReservation(
       time_slot: valid.time,
       status: 'confirmed',
       confirmation_code: code,
-      cashback_percent: offer.cashbackPercent,
-      cashback_cap_cents: offer.cashbackCapCents,
       notes: valid.notes,
     } as never).executeTakeFirst()
 
@@ -403,11 +372,23 @@ export async function createTableReservation(
   if (!result.ok)
     return result
 
-  return {
-    ok: true,
-    reservation: shapeReservation(result.row, business.slug, business.name),
+  const reservation = shapeReservation(result.row, business.slug, business.name)
+  await tellRestaurant('booked', reservation)
+  return { ok: true, reservation }
+}
+
+/** The booking stands whether or not the alert does, so a failed one is logged and nothing more. */
+async function tellRestaurant(event: 'booked' | 'cancelled', reservation: TableReservationView): Promise<void> {
+  try {
+    await notifyRestaurantReservation(event, reservation)
+  }
+  catch (error) {
+    log.warn('[tipami:reservations] the restaurant could not be alerted', { id: reservation.id, event, error: String(error) })
   }
 }
+
+/** How many guests one sitting takes. */
+const SEATS_PER_SLOT = 24
 
 /** How many upcoming confirmed bookings one guest may hold at once, across every restaurant. */
 export const MAX_UPCOMING_RESERVATIONS = 4
@@ -418,25 +399,27 @@ export async function cancelTableReservation(
 ): Promise<{ ok: true, id: number } | { ok: false, status: 403 | 404 | 409, reason: string }> {
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (!customerIds.length)
-    return { ok: false, status: 403, reason: 'Sign in or use the browser that booked this reservation.' }
+    return { ok: false, status: 403, reason: t('dine_out.reservation_not_yours') }
 
   const existing = await db.selectFrom('table_reservations')
     .where('id', '=', reservationId)
-    .select(['id', 'customer_id', 'status'])
-    .executeTakeFirst() as { id: number, customer_id: number | null, status?: string } | undefined
+    .selectAll()
+    .executeTakeFirst() as Record<string, unknown> | undefined
   if (!existing)
-    return { ok: false, status: 404, reason: 'Reservation not found.' }
+    return { ok: false, status: 404, reason: t('dine_out.reservation_not_found') }
   if (!existing.customer_id || !customerIds.includes(Number(existing.customer_id)))
-    return { ok: false, status: 403, reason: 'This reservation belongs to another account.' }
+    return { ok: false, status: 403, reason: t('dine_out.reservation_not_yours') }
   const currentStatus = String(existing.status ?? 'confirmed')
   if (!['pending', 'confirmed'].includes(currentStatus))
-    return { ok: false, status: 409, reason: 'This reservation can no longer be cancelled.' }
+    return { ok: false, status: 409, reason: t('dine_out.reservation_not_cancellable') }
 
   await db.updateTable('table_reservations')
     .set({ status: 'cancelled', updated_at: new Date().toISOString() } as never)
     .where('id', '=', reservationId)
     .execute()
 
+  const business = await db.selectFrom('businesses').where('id', '=', Number(existing.business_id)).select(['slug', 'name']).executeTakeFirst()
+  await tellRestaurant('cancelled', shapeReservation({ ...existing, status: 'cancelled' }, String(business?.slug ?? ''), String(business?.name ?? '')))
   return { ok: true, id: reservationId }
 }
 
@@ -486,6 +469,7 @@ export async function mostBookedDineOut(options: {
       GROUP BY business_id
     ) r ON r.business_id = b.id
     WHERE b.deleted_at IS NULL
+      AND b.is_partner = 1
       AND (b.offers_dine_in = 1 OR b.type IN ('restaurant', 'bar'))
       AND b.latitude BETWEEN ? AND ?
       AND b.longitude BETWEEN ? AND ?
@@ -541,8 +525,6 @@ export async function mostBookedDineOut(options: {
       hue: visual.hue,
       hueEnd: visual.hueEnd,
       icon: visual.icon,
-      cashbackPercent: profile.reservationOffer.cashbackPercent,
-      cashbackCapCents: profile.reservationOffer.cashbackCapCents,
       bookingCount: Number(row.booking_count ?? 0) + Math.round(Number(row.rating_count ?? 0) * 0.4) + (Number(row.is_partner) === 1 ? 25 : 0),
       currency,
     })

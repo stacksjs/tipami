@@ -164,8 +164,9 @@ export async function getBusinessReservations(request: any) {
   const slug = String(request?.getParam?.('slug') ?? '')
   const query = new URL(request.url).searchParams
   const date = query.get('date') ?? undefined
+  const day = query.get('day') ? Number(query.get('day')) : undefined
   const partySize = query.get('partySize') ? Number(query.get('partySize')) : undefined
-  const data = await reservationSlotsFor(slug, { date, partySize })
+  const data = await reservationSlotsFor(slug, { date, day, partySize })
   if (!data)
     return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   return Response.json({ data }, { headers: { 'Cache-Control': 'no-store' } })

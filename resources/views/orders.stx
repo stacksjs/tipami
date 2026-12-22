@@ -15,6 +15,8 @@ const historyLabels = {
   reorderPending: t('checkout.attempt_pending'),
   reorderAction: t('orders_screen.reorder'),
   loading: t('common.loading'),
+  reservationCancelled: t('dine_out.reservation_cancelled'),
+  reservationCancelFailed: t('dine_out.reservation_cancel_failed'),
   itemOne: t('carts_screen.item_one'),
   itemMany: t('carts_screen.item_many'),
   ...orderProgressStrings(),
@@ -112,7 +114,6 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                 </p>
                 <p class="mt-1 text-[12.5px] web-text-ink-soft">
                   <span class="font-mono font-semibold web-text-ink">{{ booking.confirmationCode }}</span>
-                  <span :if="booking.cashbackPercent > 0"> · {{ booking.cashbackPercent }}% {{ t('dine_out.back_in_cash') }}</span>
                 </p>
               </div>
               <button
@@ -121,7 +122,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                 :disabled="cancellingBookingId() === booking.id"
                 @click="cancelTableBooking(booking.id)"
               >
-                {{ cancellingBookingId() === booking.id ? t('common.loading') : t('dine_out.cancel_reservation') }}
+                <span :if="cancellingBookingId() === booking.id">{{ t('common.loading') }}</span><span :if="!(cancellingBookingId() === booking.id)">{{ t('dine_out.cancel_reservation') }}</span>
               </button>
             </article>
           </div>
@@ -351,15 +352,15 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           const res = await discard(`/api/reservations/${id}`)
           if (res.ok) {
             tableBookings.set(tableBookings().filter(b => b.id !== id))
-            showToast('Reservation cancelled', 'success')
+            showToast(historyLabels.reservationCancelled, 'success')
           }
           else {
             const body = await res.json().catch(() => ({}))
-            showToast(String(body?.message || 'Could not cancel reservation.'), 'warning')
+            showToast(String(body?.message || historyLabels.reservationCancelFailed), 'warning')
           }
         }
         catch {
-          showToast('Could not cancel reservation.', 'warning')
+          showToast(historyLabels.reservationCancelFailed, 'warning')
         }
         finally {
           cancellingBookingId.set(null)

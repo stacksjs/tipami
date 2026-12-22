@@ -50,6 +50,7 @@ const reorderingId = state<number | null>(null)
 const failedReorderId = state<number | null>(null)
 const ratingId = state<number | null>(null)
 const cancellingBookingId = state<number | null>(null)
+const bookingError = state('')
 const upcomingTables = derived(() => filterUpcomingReservations(tableBookings()))
 const loading = state(true)
 const { refreshing, pullRefresh } = useNativePullRefresh(load)
@@ -210,10 +211,19 @@ async function cancelTableBooking(id: number) {
     return
   const version = sessionVersion
   cancellingBookingId.set(id)
+  bookingError.set('')
   try {
     const res = await buyer.send(`/api/reservations/${id}`, 'DELETE')
-    if (active && version === sessionVersion && res.ok)
+    if (!active || version !== sessionVersion)
+      return
+    if (res.ok)
       tableBookings.set(tableBookings().filter(b => b.id !== id))
+    else
+      bookingError.set(res.body?.message || copy.t('dine_out.reservation_cancel_failed'))
+  }
+  catch {
+    if (active && version === sessionVersion)
+      bookingError.set(copy.t('dine_out.reservation_cancel_failed'))
   }
   finally {
     if (active && version === sessionVersion)
@@ -389,6 +399,7 @@ onMount(() => {
 
     <Text :show="primaryTab() === 'all' && upcomingTables().length" :class="ui.sectionHeader" :text="copy.t('dine_out.upcoming_reservations')" />
     <View :show="primaryTab() === 'all' && upcomingTables().length" class="gap-3" testID="native-orders-table-reservations">
+      <Text :show="bookingError()" :text="bookingError()" :class="ui.danger" accessibilityLiveRegion="polite" />
       <View :for="booking in upcomingTables()" :key="'ntbl-' + booking.id" :class="ui.card" class="gap-2 border border-line">
         <View class="flex-row gap-2 items-center justify-between">
           <Text :text="booking.businessName" class="flex-1 font-semibold text-[17px] text-fg" />
@@ -397,7 +408,7 @@ onMount(() => {
           </Pressable>
         </View>
         <Text :text="booking.partySize + ' ' + copy.t('dine_out.guests') + ' · ' + booking.reservedDate + ' · ' + booking.timeLabel" :class="ui.caption" />
-        <Text :text="booking.confirmationCode + (booking.cashbackPercent > 0 ? ' · ' + booking.cashbackPercent + '% ' + copy.t('dine_out.back_in_cash') : '')" class="font-semibold text-[13px] text-accent" />
+        <Text :text="booking.confirmationCode" class="font-semibold text-[13px] text-accent" />
       </View>
     </View>
 

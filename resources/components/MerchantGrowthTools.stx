@@ -424,7 +424,7 @@ effect(() => {
           <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ t('merchant_growth.waitlist_hint') }}</p>
         </div>
         <button type="button" :disabled="waitlistBusy()" @click="toggleWaitlist()" :class="waitlistEnabled() ? 'storefront-cta storefront-cta-small' : 'storefront-secondary storefront-cta-small'">
-          {{ waitlistEnabled() ? t('common.on') : t('common.off') }}
+          <span :if="waitlistEnabled()">{{ t('common.on') }}</span><span :if="!(waitlistEnabled())">{{ t('common.off') }}</span>
         </button>
       </div>
       <p :if="waitlistNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ waitlistNotice() }}</p>

@@ -491,6 +491,8 @@ const includeMerchantStyles = true
             of the restaurant's revenue, so the restaurant writes it. --}}
           <ManagePromoCodes :slug="slug()" :currency="businessCurrency()" />
 
+          <MerchantReservations :slug="slug()" />
+
           @include('table-manager')
 
           @include('merchant-tabs')

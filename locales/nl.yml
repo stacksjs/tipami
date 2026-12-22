@@ -3368,14 +3368,9 @@ dine_out:
   view_map: Bekijk kaart
   most_booked: Meest geboekt
   see_all: Alle restaurants bekijken
-  back_in_cash: terug in Tipami Cash
-  pass_promo_banner: 60% korting op een jaar Tipami Pass
-  reservation_kicker: Reservering
-  everyday_up_to: "Elke dag · Tot {cap} korting"
-  cashback_terms: "Ontvang {percent}% terug in Tipami Cash (tot {cap}) bij een bevestigde tafelreservering."
+  pass_promo_banner: Bekijk wat de Tipami Pass dekt
   make_reservation: Reserveren
   reservations_title: Reserveringen
-  ride_perk: "{percent}% korting op je ritvoordeel (tot {cap})"
   confirmed_title: Reservering bevestigd
   guests: gasten
   confirm_heading: Tafelreservering bevestigen
@@ -3400,7 +3395,6 @@ dine_out:
   casual: "Informeel"
   local_kitchen: "Lokale keuken"
   public_lot: "Openbare parkeerplaats"
-  everyday: "Dagelijks"
   price_range: Prijsklasse
   payment_options: Betaalopties
   dress_code: Dresscode
@@ -3414,6 +3408,26 @@ dine_out:
   empty: "Hier neemt nog geen plek tafelreserveringen aan."
   empty_filtered: "Met deze keuken neemt hier nog geen plek reserveringen aan."
   all_cuisines: "Alle keukens tonen"
+  reservation_hint: "Kies een tijd en je tafel wordt voor je vastgehouden."
+  reservations_off: "{name} neemt op dit moment geen tafelreserveringen aan."
+  reservation_time_gone: "Die tijd is niet beschikbaar. Kies een van de getoonde tijden."
+  reservation_time_full: "Die tijd is volgeboekt. Kies een andere."
+  reservation_not_yours: "Gebruik het account of de browser waarmee je hebt gereserveerd om deze reservering te wijzigen."
+  reservation_not_found: "Reservering niet gevonden."
+  reservation_not_cancellable: "Deze reservering kan niet meer worden geannuleerd."
+  reservation_invalid_name: "Vul de naam voor de reservering in."
+  reservation_invalid_party: "Kies tussen 1 en 20 gasten."
+  reservation_invalid_date: "Kies een dag binnen de komende 60 dagen."
+  reservation_invalid_time: "Kies een van de getoonde tijden."
+  no_times: "Die dag is er geen tafel meer vrij. Probeer een andere dag."
+  times_failed: "De tijden konden niet worden geladen."
+  reservation_failed: "De tafel kon niet worden gereserveerd. Probeer het opnieuw."
+  reservation_cancelled: "Reservering geannuleerd"
+  reservation_cancel_failed: "De reservering kon niet worden geannuleerd. Probeer het opnieuw."
+  day: "Dag"
+  time: "Tijd"
+  day_earlier: "Eerdere dag"
+  day_later: "Latere dag"
 
 pickup_map:
   spots_near_you: Afhaalplekken in de buurt
@@ -3941,3 +3955,25 @@ replies:
   profile_not_found: "Er is hier niemand met die naam."
   withdraw_not_yours: "Dat kun je niet intrekken."
   demo_account_locked: "Dit is een gedeeld demo-account, dus de inloggegevens kunnen niet worden gewijzigd. Maak een eigen account om dit te proberen."
+
+reservations:
+  title: "Tafelreserveringen"
+  hint: "Alle reserveringen vanaf vandaag."
+  empty: "Er zijn nog geen tafels gereserveerd."
+  load_failed: "De reserveringen konden niet worden geladen."
+  guest_line: "{name}, {size} gasten"
+  seated: "Aan tafel"
+  seat: "Plaatsen"
+  finish: "Klaar"
+  no_show: "Niet verschenen"
+  cancel: "Reservering annuleren"
+  cancel_confirm: "Deze reservering annuleren? De gast krijgt bericht."
+  keep: "Behouden"
+  status_invalid: "Kies wat er met deze reservering is gebeurd."
+  status_moved_on: "Deze reservering is al gewijzigd. Vernieuw om de stand te zien."
+  alert_booked_title: "Nieuwe tafelreservering"
+  alert_booked_body: "{name} heeft een tafel voor {size} gereserveerd op {date} om {time}."
+  alert_cancelled_title: "Tafelreservering geannuleerd"
+  alert_cancelled_body: "{name} heeft de tafel voor {size} op {date} om {time} geannuleerd."
+  guest_cancelled_title: "{name} heeft je tafel geannuleerd"
+  guest_cancelled_body: "{name} moest je tafel op {date} om {time} annuleren. Kies een andere tijd of plek."

@@ -3371,14 +3371,9 @@ dine_out:
   view_map: View map
   most_booked: Most booked
   see_all: See all dine out places
-  back_in_cash: back in Tipami Cash
-  pass_promo_banner: 60% off of a year of Tipami Pass
-  reservation_kicker: Reservation
-  everyday_up_to: "Everyday · Up to {cap} off"
-  cashback_terms: "Earn {percent}% back in Tipami Cash (up to {cap}) when you dine out on a confirmed reservation."
+  pass_promo_banner: See what the Tipami Pass covers
   make_reservation: Make reservation
   reservations_title: Reservations
-  ride_perk: "{percent}% off your ride perk (up to {cap})"
   confirmed_title: Reservation confirmed
   guests: guests
   confirm_heading: Confirm table reservation
@@ -3403,7 +3398,6 @@ dine_out:
   casual: "Casual"
   local_kitchen: "Local Kitchen"
   public_lot: "Public Lot"
-  everyday: "Everyday"
   price_range: Price range
   payment_options: Payment options
   dress_code: Dress code
@@ -3417,6 +3411,26 @@ dine_out:
   empty: "No places here take table bookings yet."
   empty_filtered: "No places with this cuisine take bookings here yet."
   all_cuisines: "Show all cuisines"
+  reservation_hint: "Pick a time and your table is held for you."
+  reservations_off: "{name} is not taking table bookings right now."
+  reservation_time_gone: "That time is not available. Choose one of the times shown."
+  reservation_time_full: "That time is fully booked. Choose another one."
+  reservation_not_yours: "Use the account or browser you booked with to change this reservation."
+  reservation_not_found: "Reservation not found."
+  reservation_not_cancellable: "This reservation can no longer be cancelled."
+  reservation_invalid_name: "Enter the name for the reservation."
+  reservation_invalid_party: "Choose between 1 and 20 guests."
+  reservation_invalid_date: "Choose a day within the next 60 days."
+  reservation_invalid_time: "Choose one of the times shown."
+  no_times: "No tables left that day. Try another day."
+  times_failed: "The times could not be loaded."
+  reservation_failed: "The table could not be booked. Please try again."
+  reservation_cancelled: "Reservation cancelled"
+  reservation_cancel_failed: "The reservation could not be cancelled. Please try again."
+  day: "Day"
+  time: "Time"
+  day_earlier: "Earlier day"
+  day_later: "Later day"
 
 pickup_map:
   spots_near_you: Pickup spots near you
@@ -3944,3 +3958,25 @@ replies:
   profile_not_found: "Nobody here by that name."
   withdraw_not_yours: "Not yours to take down."
   demo_account_locked: "This is a shared demo account, so its sign-in details cannot be changed. Create your own account to try this."
+
+reservations:
+  title: "Table bookings"
+  hint: "Everybody booked from today on."
+  empty: "No tables are booked yet."
+  load_failed: "The bookings could not be loaded."
+  guest_line: "{name}, {size} guests"
+  seated: "Seated"
+  seat: "Seat"
+  finish: "Finished"
+  no_show: "Did not show"
+  cancel: "Cancel booking"
+  cancel_confirm: "Cancel this booking? The guest is told."
+  keep: "Keep it"
+  status_invalid: "Choose what happened to this booking."
+  status_moved_on: "This booking has already changed. Refresh to see where it stands."
+  alert_booked_title: "New table booking"
+  alert_booked_body: "{name} booked a table for {size} on {date} at {time}."
+  alert_cancelled_title: "Table booking cancelled"
+  alert_cancelled_body: "{name} cancelled the table for {size} on {date} at {time}."
+  guest_cancelled_title: "{name} cancelled your table"
+  guest_cancelled_body: "{name} had to cancel your table on {date} at {time}. Please choose another time or place."
