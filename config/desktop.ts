@@ -20,7 +20,7 @@ export default {
     category: 'public.app-category.food-and-drink',
     url: mobile.ios.url,
     nativeScreensDir: mobile.ios.nativeScreensDir,
-    nativeScreens: Object.values(mobile.ios.nativeScreens!),
+    nativeScreens: [...Object.values(mobile.ios.nativeScreens!), 'Settings'],
     initialScreen: 'Home',
     nativeApp: mobile.ios.nativeApp,
     shareStorage: { auth_token: `tipami.session:${String(mobile.ios.url || 'https://tipami.org').replace(/\/$/, '')}` },
@@ -47,6 +47,7 @@ export default {
       { title: 'Farms & Shares', action: 'nav:/shares' },
       { title: 'Home Kitchens', action: 'nav:/home-kitchens' },
       { title: 'Account & Dietary Profile', action: 'nav:/account' },
+      { title: 'Settings...', action: 'settings' },
     ],
     permissions: {
       network: true,

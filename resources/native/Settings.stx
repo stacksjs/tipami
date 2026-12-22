@@ -1,0 +1,699 @@
+<script client lang="ts">
+import type { NativeCraft, NativeUpdateStatus } from '@stacksjs/stx/native'
+import { createNativeApi, onNativeSessionChange } from '../functions/native-api'
+import { useNativeCopy } from '../functions/native-copy'
+import { openDesktopRoute } from '../functions/native-desktop'
+import {
+  NATIVE_LANGUAGE_PREFERENCE,
+  nativeLanguageOptions,
+  nativeLocalizedPath,
+  type NativeLanguage,
+} from '../functions/native-language'
+import {
+  checkAllMacPermissions,
+  defaultMacPermissionsSnapshot,
+  openMacPermissionSettings,
+  requestMacPermission,
+  type MacPermissionId,
+  type MacPermissionStatus,
+} from '../functions/native-mac-permissions'
+
+const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
+const api = createNativeApi(craft)
+const { copy, refresh: refreshCopy } = useNativeCopy(craft, 'desktop_app.settings_title')
+
+const initialRoutePane = typeof craft.route?.params?.pane === 'string' ? craft.route.params.pane : ''
+const selectedPane = state(initialRoutePane)
+
+const appearance = state<'system' | 'light' | 'dark'>('system')
+const appearanceBusy = state(false)
+
+const languageCode = state<string>(craft.snapshots?.get<string>(NATIVE_LANGUAGE_PREFERENCE) || 'system')
+const languageBusy = state(false)
+
+const launchAtLogin = state(false)
+const launchAtLoginSupported = state(false)
+const launchAtLoginApproval = state(false)
+const launchAtLoginBusy = state(false)
+
+const updateStatus = state<NativeUpdateStatus | null>(null)
+
+const permissions = state(defaultMacPermissionsSnapshot())
+const permissionsRefreshing = state(false)
+const permissionBusyId = state<MacPermissionId | ''>('')
+
+const accountUser = state<{ name?: string, email?: string } | null>(null)
+const appVersion = craft.app?.version || '1.0.0'
+const appBuild = craft.app?.build || '1'
+let active = true
+
+const appearanceOptions = derived(() => [
+  { value: 'system', label: copy.t('desktop_app.settings_appearance_system') },
+  { value: 'light', label: copy.t('desktop_app.settings_appearance_light') },
+  { value: 'dark', label: copy.t('desktop_app.settings_appearance_dark') },
+])
+
+const languageOptions = derived(() => [
+  { value: 'system', label: copy.t('native.account.device_language') },
+  ...nativeLanguageOptions.map(item => ({ value: item.code, label: item.label })),
+])
+
+const launchAtLoginFooter = derived(() => {
+  if (launchAtLoginApproval())
+    return copy.t('desktop_app.settings_launch_at_login_approval')
+  return ''
+})
+
+const accountSummaryLabel = derived(() => {
+  const user = accountUser()
+  if (user?.name)
+    return user.name
+  if (user?.email)
+    return user.email
+  return copy.t('desktop_app.settings_account_signed_out')
+})
+
+const accountSummaryDetail = derived(() => {
+  const user = accountUser()
+  if (user?.name && user?.email)
+    return user.email
+  return copy.t('desktop_app.settings_pane_account_desc')
+})
+
+function permissionDescription(id: MacPermissionId, descKey: string): string {
+  const status: MacPermissionStatus = permissions()[id]
+  return `${copy.t(`desktop_app.permissions_status_${status}`)} - ${copy.t(descKey)}`
+}
+
+function permissionActionLabel(id: MacPermissionId): string {
+  return permissions()[id] === 'prompt'
+    ? copy.t('desktop_app.permissions_allow')
+    : copy.t('desktop_app.permissions_open_settings')
+}
+
+function onPaneChange(detail: { id?: string } | string) {
+  const next = typeof detail === 'string' ? detail : String(detail?.id || '')
+  if (next)
+    selectedPane.set(next)
+}
+
+async function loadAppearance() {
+  if (typeof craft.desktop?.appearance?.get !== 'function')
+    return
+  try {
+    const mode = await craft.desktop.appearance.get()
+    if (active && (mode === 'system' || mode === 'light' || mode === 'dark'))
+      appearance.set(mode)
+  }
+  catch {}
+}
+
+async function changeAppearance(value: string) {
+  if (appearanceBusy() || (value !== 'system' && value !== 'light' && value !== 'dark'))
+    return
+  appearanceBusy.set(true)
+  try {
+    if (typeof craft.desktop?.appearance?.set === 'function') {
+      const next = await craft.desktop.appearance.set(value)
+      if (active)
+        appearance.set(next)
+    }
+    else if (active) {
+      appearance.set(value)
+    }
+  }
+  catch {}
+  finally {
+    if (active)
+      appearanceBusy.set(false)
+  }
+}
+
+async function changeLanguage(value: string) {
+  if (languageBusy())
+    return
+  const next: NativeLanguage | null = value === 'en' || value === 'de' || value === 'nl' ? value : null
+  languageBusy.set(true)
+  try {
+    await craft.snapshots?.set?.(NATIVE_LANGUAGE_PREFERENCE, next)
+    if (active) {
+      languageCode.set(next ?? 'system')
+      refreshCopy()
+    }
+  }
+  catch {}
+  finally {
+    if (active)
+      languageBusy.set(false)
+  }
+}
+
+async function loadLaunchAtLogin() {
+  if (typeof craft.desktop?.launchAtLogin?.get !== 'function')
+    return
+  try {
+    const stateInfo = await craft.desktop.launchAtLogin.get()
+    if (!active)
+      return
+    launchAtLogin.set(Boolean(stateInfo.enabled))
+    launchAtLoginSupported.set(Boolean(stateInfo.supported))
+    launchAtLoginApproval.set(stateInfo.status === 'requiresApproval')
+  }
+  catch {}
+}
+
+async function toggleLaunchAtLogin(enabled: boolean) {
+  if (launchAtLoginBusy() || typeof craft.desktop?.launchAtLogin?.set !== 'function')
+    return
+  launchAtLoginBusy.set(true)
+  try {
+    const stateInfo = await craft.desktop.launchAtLogin.set(Boolean(enabled))
+    if (!active)
+      return
+    launchAtLogin.set(Boolean(stateInfo.enabled))
+    launchAtLoginSupported.set(Boolean(stateInfo.supported))
+    launchAtLoginApproval.set(stateInfo.status === 'requiresApproval')
+  }
+  catch {}
+  finally {
+    if (active)
+      launchAtLoginBusy.set(false)
+  }
+}
+
+async function loadUpdater() {
+  if (typeof craft.updater?.status !== 'function')
+    return
+  try {
+    const status = await craft.updater.status()
+    if (active)
+      updateStatus.set(status)
+  }
+  catch {}
+}
+
+async function checkForUpdates() {
+  if (typeof craft.updater?.check !== 'function')
+    return
+  try {
+    const status = await craft.updater.check()
+    if (active)
+      updateStatus.set(status)
+  }
+  catch {}
+}
+
+async function installUpdate() {
+  if (typeof craft.updater?.install !== 'function')
+    return
+  try {
+    const status = await craft.updater.install()
+    if (active)
+      updateStatus.set(status)
+  }
+  catch {}
+}
+
+async function relaunchForUpdate() {
+  if (typeof craft.updater?.relaunch !== 'function')
+    return
+  try {
+    await craft.updater.relaunch()
+  }
+  catch {}
+}
+
+async function refreshPermissions() {
+  if (permissionsRefreshing())
+    return
+  permissionsRefreshing.set(true)
+  try {
+    const next = await checkAllMacPermissions(craft)
+    if (active)
+      permissions.set(next)
+  }
+  finally {
+    if (active)
+      permissionsRefreshing.set(false)
+  }
+}
+
+async function handlePermissionAction(id: MacPermissionId) {
+  if (permissionBusyId())
+    return
+  void craft.haptics?.selection?.()
+  if (permissions()[id] !== 'prompt') {
+    await openMacPermissionSettings(craft, id)
+    return
+  }
+  permissionBusyId.set(id)
+  try {
+    const next = await requestMacPermission(craft, id)
+    if (active)
+      permissions.set({ ...permissions(), [id]: next })
+    if (next === 'denied' || next === 'unavailable')
+      await openMacPermissionSettings(craft, id)
+  }
+  finally {
+    if (active)
+      permissionBusyId.set('')
+  }
+}
+
+async function openPrivacySettings() {
+  void craft.haptics?.selection?.()
+  await openMacPermissionSettings(craft)
+}
+
+async function loadAccountSummary() {
+  try {
+    const buyer = await api.bindSession()
+    const me = await buyer.send('/api/me')
+    const current = await buyer.current()
+    if (!active)
+      return
+    const user = current && me.ok ? me.body?.data?.user : null
+    accountUser.set(user ? { name: user.name, email: user.email } : null)
+  }
+  catch {
+    if (active)
+      accountUser.set(null)
+  }
+}
+
+function openMainRoute(path: string) {
+  void craft.haptics?.selection?.()
+  if (typeof craft.desktop?.post === 'function')
+    void craft.desktop.post({ type: 'tipami:open-route', path }).catch(() => openDesktopRoute(craft, path))
+  else
+    openDesktopRoute(craft, path)
+}
+
+async function openPolicy(path: '/terms' | '/privacy') {
+  const url = api.origin + nativeLocalizedPath(path, copy.locale)
+  try {
+    if (craft.browser?.open) {
+      await craft.browser.open(url, { mode: 'safari' })
+      return
+    }
+    await craft.linking?.openURL?.(url)
+  }
+  catch {}
+}
+
+onMount(() => {
+  void loadAppearance()
+  void loadLaunchAtLogin()
+  void loadUpdater()
+  void refreshPermissions()
+  void loadAccountSummary()
+
+  const stopAppear = craft.navigation?.onAppear?.(() => {
+    void refreshPermissions()
+    void loadLaunchAtLogin()
+    void loadAccountSummary()
+  })
+  const stopLifecycle = craft.lifecycle?.onStateChange?.((nextState) => {
+    if (nextState === 'active') {
+      void refreshPermissions()
+      void loadLaunchAtLogin()
+    }
+  })
+  const stopParams = craft.route?.onParams?.((params) => {
+    if (typeof params?.pane === 'string' && params.pane)
+      selectedPane.set(params.pane)
+  })
+  const stopUpdater = craft.updater?.onChange?.((next) => {
+    if (active)
+      updateStatus.set(next)
+  })
+  const stopSession = onNativeSessionChange(craft, () => {
+    void loadAccountSummary()
+  })
+
+  return () => {
+    active = false
+    stopAppear?.()
+    stopLifecycle?.()
+    stopParams?.()
+    stopUpdater?.()
+    stopSession()
+  }
+})
+</script>
+
+<View class="flex-1" testID="native-macos-settings-screen">
+  <SettingsWindow
+    id="tipami-macos-settings"
+    title="Settings"
+    presentation="window"
+    initialPane="general"
+    storageKey="tipami-desktop"
+    searchable="true"
+    searchPlaceholder="Search Settings"
+    :pane="selectedPane()"
+    @pane="onPaneChange($event)"
+  >
+    <template #sidebar>
+      <SettingsSidebarGroup>
+        <SettingsSidebarItem
+          id="general"
+          label="General"
+          symbol="gearshape.fill"
+          tone="grey"
+          keywords="appearance theme light dark language startup login software update"
+        />
+        <SettingsSidebarItem
+          id="permissions"
+          label="Permissions"
+          symbol="hand.raised.fill"
+          tone="blue"
+          keywords="location notifications camera privacy security macos tcc system settings"
+        />
+      </SettingsSidebarGroup>
+      <SettingsSidebarGroup>
+        <SettingsSidebarItem
+          id="account"
+          label="Account"
+          symbol="person.crop.circle.fill"
+          tone="orange"
+          keywords="profile sign in dietary orders saved places"
+        />
+        <SettingsSidebarItem
+          id="about"
+          label="About & Legal"
+          symbol="info.circle.fill"
+          tone="green"
+          keywords="version build terms privacy policy legal"
+        />
+      </SettingsSidebarGroup>
+    </template>
+
+    <SettingsPane id="general" title="General" active="true" keywords="appearance language startup login update">
+      <SettingsPaneHeader
+        symbol="gearshape.fill"
+        tone="grey"
+        title="General"
+        :title="copy.t('desktop_app.settings_pane_general')"
+        description="Manage appearance, language, startup, and software updates for Tipami on this Mac."
+        :description="copy.t('desktop_app.settings_pane_general_desc')"
+      />
+
+      <SettingsGroup
+        header="Appearance & Language"
+        :header="copy.t('desktop_app.settings_group_appearance')"
+      >
+        <SettingsRow
+          setting="appearance"
+          label="Appearance"
+          :label="copy.t('desktop_app.settings_appearance_label')"
+          description="Choose light, dark, or match your Mac system appearance."
+          :description="copy.t('desktop_app.settings_appearance_desc')"
+          symbol="circle.lefthalf.filled"
+          tone="indigo"
+          keywords="theme dark light system mode"
+        >
+          <Select
+            variant="mac"
+            :options="appearanceOptions()"
+            :value="appearance()"
+            :disabled="appearanceBusy()"
+            @change="changeAppearance($event)"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting="language"
+          label="Language"
+          :label="copy.t('desktop_app.settings_language_label')"
+          description="Language used across Tipami menus and screens."
+          :description="copy.t('desktop_app.settings_language_desc')"
+          symbol="globe"
+          tone="blue"
+          keywords="english deutsch nederlands locale"
+        >
+          <Select
+            variant="mac"
+            :options="languageOptions()"
+            :value="languageCode()"
+            :disabled="languageBusy()"
+            @change="changeLanguage($event)"
+          />
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup
+        header="Startup"
+        :header="copy.t('desktop_app.settings_group_startup')"
+        :footer="launchAtLoginFooter()"
+      >
+        <SettingsRow
+          setting="launch-at-login"
+          label="Open at Login"
+          :label="copy.t('desktop_app.settings_launch_at_login')"
+          description="Launch Tipami automatically when you sign in to this Mac."
+          :description="copy.t('desktop_app.settings_launch_at_login_desc')"
+          symbol="power"
+          tone="green"
+          keywords="startup autostart boot login item"
+        >
+          <Switch
+            variant="mac"
+            :checked="launchAtLogin()"
+            :disabled="launchAtLoginBusy() || !launchAtLoginSupported()"
+            @change="toggleLaunchAtLogin($event)"
+          />
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup
+        header="Software Update"
+        :header="copy.t('desktop_app.settings_group_updates')"
+      >
+        <SettingsUpdateRow
+          appName="Tipami"
+          symbol="arrow.down.circle.fill"
+          tone="blue"
+          :status="updateStatus()"
+          @check="checkForUpdates()"
+          @install="installUpdate()"
+          @relaunch="relaunchForUpdate()"
+        />
+      </SettingsGroup>
+    </SettingsPane>
+
+    <SettingsPane id="permissions" title="Permissions" keywords="location notifications camera privacy security macos">
+      <SettingsPaneHeader
+        symbol="hand.raised.fill"
+        tone="blue"
+        title="This Mac permissions"
+        :title="copy.t('desktop_app.permissions_title')"
+        description="Review and manage macOS Privacy & Security access used by Tipami on this Mac."
+        :description="copy.t('desktop_app.permissions_intro')"
+      />
+
+      <SettingsGroup
+        header="This Mac permissions"
+        :header="copy.t('desktop_app.permissions_title')"
+      >
+        <SettingsRow
+          setting="permission-location"
+          label="Location Services"
+          :label="copy.t('desktop_app.permissions_location_title')"
+          :description="permissionDescription('location', 'desktop_app.permissions_location_desc')"
+          symbol="location.fill"
+          tone="blue"
+          keywords="gps nearby map courier location"
+          multiline="true"
+        >
+          <Button
+            appearance="mac"
+            :label="permissionActionLabel('location')"
+            :disabled="permissionBusyId() === 'location'"
+            @click="handlePermissionAction('location')"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting="permission-notifications"
+          label="Notifications"
+          :label="copy.t('desktop_app.permissions_notifications_title')"
+          :description="permissionDescription('notifications', 'desktop_app.permissions_notifications_desc')"
+          symbol="bell.badge.fill"
+          tone="red"
+          keywords="alerts push order updates courier offers"
+          multiline="true"
+        >
+          <Button
+            appearance="mac"
+            :label="permissionActionLabel('notifications')"
+            :disabled="permissionBusyId() === 'notifications'"
+            @click="handlePermissionAction('notifications')"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting="permission-camera"
+          label="Camera"
+          :label="copy.t('desktop_app.permissions_camera_title')"
+          :description="permissionDescription('camera', 'desktop_app.permissions_camera_desc')"
+          symbol="camera.fill"
+          tone="green"
+          keywords="photo door delivery entrance camera"
+          multiline="true"
+        >
+          <Button
+            appearance="mac"
+            :label="permissionActionLabel('camera')"
+            :disabled="permissionBusyId() === 'camera'"
+            @click="handlePermissionAction('camera')"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting="permissions-privacy-pane"
+          label="Privacy & Security"
+          :label="copy.t('desktop_app.permissions_refresh')"
+          description="Re-check macOS permission statuses or open Privacy & Security."
+          :description="copy.t('desktop_app.permissions_intro')"
+          symbol="arrow.clockwise"
+          tone="grey"
+          keywords="refresh system settings privacy security"
+          multiline="true"
+        >
+          <Button
+            appearance="mac"
+            :label="copy.t('desktop_app.permissions_refresh')"
+            :disabled="permissionsRefreshing()"
+            @click="refreshPermissions()"
+          />
+          <Button
+            appearance="mac"
+            :label="copy.t('desktop_app.permissions_open_settings')"
+            @click="openPrivacySettings()"
+          />
+        </SettingsRow>
+      </SettingsGroup>
+    </SettingsPane>
+
+    <SettingsPane id="account" title="Account" keywords="profile sign in orders saved">
+      <SettingsPaneHeader
+        symbol="person.crop.circle.fill"
+        tone="orange"
+        title="Account"
+        :title="copy.t('desktop_app.settings_pane_account')"
+        description="View your Tipami session and jump straight to your profile, orders, or saved places."
+        :description="copy.t('desktop_app.settings_pane_account_desc')"
+      />
+
+      <SettingsGroup
+        header="Tipami Account"
+        :header="copy.t('desktop_app.settings_group_account')"
+      >
+        <SettingsRow
+          setting="account-profile"
+          label="Account"
+          :label="accountSummaryLabel()"
+          :description="accountSummaryDetail()"
+          symbol="person.crop.circle.fill"
+          tone="orange"
+          keywords="sign in profile dietary allergens"
+          multiline="true"
+        >
+          <Button
+            appearance="mac"
+            :label="copy.t('desktop_app.settings_account_open')"
+            @click="openMainRoute('/account')"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting="account-orders"
+          label="Orders"
+          :label="copy.t('orders.title')"
+          symbol="bag.fill"
+          tone="blue"
+          keywords="history tracking receipts"
+        >
+          <Button
+            appearance="mac"
+            :label="copy.t('desktop_app.settings_account_orders')"
+            @click="openMainRoute('/orders')"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting="account-saved"
+          label="Saved Places"
+          :label="copy.t('saved.title')"
+          symbol="heart.fill"
+          tone="pink"
+          keywords="favorites lists"
+        >
+          <Button
+            appearance="mac"
+            :label="copy.t('desktop_app.settings_account_saved')"
+            @click="openMainRoute('/saved')"
+          />
+        </SettingsRow>
+      </SettingsGroup>
+    </SettingsPane>
+
+    <SettingsPane id="about" title="About & Legal" keywords="version build terms privacy legal">
+      <SettingsPaneHeader
+        symbol="info.circle.fill"
+        tone="green"
+        title="About & Legal"
+        :title="copy.t('desktop_app.settings_pane_about')"
+        description="Version details, Terms of Service, and Privacy Policy for Tipami Desktop."
+        :description="copy.t('desktop_app.settings_pane_about_desc')"
+      />
+
+      <SettingsGroup
+        header="About Tipami"
+        :header="copy.t('desktop_app.settings_group_about')"
+      >
+        <SettingsRow
+          setting="app-version"
+          label="Version"
+          :label="copy.t('desktop_app.settings_version_label')"
+          :value="appVersion"
+          symbol="app.badge"
+          tone="grey"
+          keywords="release version"
+        />
+        <SettingsRow
+          setting="app-build"
+          label="Build"
+          :label="copy.t('desktop_app.settings_build_label')"
+          :value="appBuild"
+          symbol="hammer.fill"
+          tone="grey"
+          keywords="build number"
+        />
+        <SettingsRow
+          setting="legal-terms"
+          label="Terms of Service"
+          :label="copy.t('legal.terms.title')"
+          symbol="doc.text"
+          tone="grey"
+          keywords="terms legal"
+        >
+          <Button
+            appearance="mac"
+            :label="copy.t('desktop_app.settings_open_link')"
+            @click="openPolicy('/terms')"
+          />
+        </SettingsRow>
+        <SettingsRow
+          setting="legal-privacy"
+          label="Privacy Policy"
+          :label="copy.t('legal.privacy.title')"
+          symbol="hand.raised"
+          tone="blue"
+          keywords="privacy policy legal"
+        >
+          <Button
+            appearance="mac"
+            :label="copy.t('desktop_app.settings_open_link')"
+            @click="openPolicy('/privacy')"
+          />
+        </SettingsRow>
+      </SettingsGroup>
+    </SettingsPane>
+  </SettingsWindow>
+</View>
