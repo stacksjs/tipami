@@ -651,6 +651,10 @@ type AddedDish = ConfiguredLine & { key: number }
 const changeCart = state<AddedDish[]>([])
 let nextDishKey = 0
 const changeDish = state<MenuItem | null>(null)
+// The dish sheet stands in for the screen, so its footer needs the tab bar gone.
+effect(() => {
+  craft.navigation.setOptions({ tabBarHidden: Boolean(changeDish()) })
+})
 const dishChoices = state<Record<number, number[]>>({})
 const dishQuantity = state(1)
 const dishNote = state('')
@@ -1224,7 +1228,7 @@ onMount(() => {
 
 <View :class="ui.screen">
   <NativeDesktopChrome active="orders" :showBack="true" @refresh="refreshTracking()" />
-  <ScrollView class="flex-1 pb-8" :refreshing="pullRefreshing" @refresh="refreshTracking()" testID="native-track-scroll">
+  <ScrollView :show="!changeDish()" class="flex-1 pb-8" :refreshing="pullRefreshing" @refresh="refreshTracking()" testID="native-track-scroll">
     <View :class="ui.desktopNarrow">
     <View :if="loading() && !order()">
       <LoadingScreen variant="table" />

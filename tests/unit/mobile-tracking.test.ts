@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
 import { compileNativeBundle } from '@stacksjs/stx/native'
 import { MAX_ADDED_LINES } from '../../app/Actions/Order/adjustment-limits'
-import { mountNativeScreen } from '../support/native-screen'
+import { isNativeVisible, mountNativeScreen } from '../support/native-screen'
 import { status } from '@stacksjs/stx/native/testing'
 import de from '../../locales/de.yml'
 import { expectReadableAction } from '../support/native-contrast'
@@ -588,6 +588,15 @@ describe('live native order tracking', () => {
       await screen.waitFor(() => Boolean(screen.byTestID('native-dish-option-2') && screen.byTestID('native-dish-option-3')), 'choose a filling')
       expect(screen.byTestID('native-dish-add-cta')?.children.some(child =>
         typeof child !== 'string' && child.type === 'Text' && child.children.includes('Add to order'))).toBe(true)
+      const tabBar = () => screen.bars.findLast(options => 'tabBarHidden' in options)
+      const trackingHidden = () => !isNativeVisible(screen, 'native-track-scroll')
+      expect(trackingHidden()).toBe(true)
+      expect(tabBar()).toEqual({ tabBarHidden: true })
+      screen.press(screen.all().find(node => node.props.accessibilityLabel === 'Cancel')!)
+      await screen.waitFor(() => !trackingHidden(), 'cancelling the dish returns to the order')
+      expect(tabBar()).toEqual({ tabBarHidden: false })
+      screen.press(screen.byTestID('native-track-change-more-6')!)
+      await screen.waitFor(() => trackingHidden() && Boolean(screen.byTestID('native-dish-option-2')), 'the dish takes over the screen again')
       const option = (id: number) => screen.byTestID('native-dish-option-' + id)!
       expect(option(2)?.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'Beef · +$1.50', accessibilityState: { selected: false } })
       expect(option(3)?.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'Rice', accessibilityState: { selected: false } })
@@ -598,6 +607,8 @@ describe('live native order tracking', () => {
       expect(option(3).props.accessibilityState).toEqual({ selected: true })
       screen.press(screen.byTestID('native-dish-add-cta')!)
       await screen.waitFor(() => quotes.length === 1 && Boolean(screen.byTestID('native-track-remove-line-1')), 'review both choices')
+      expect(trackingHidden()).toBe(false)
+      expect(tabBar()).toEqual({ tabBarHidden: false })
       await screen.waitFor(() => screen.texts().includes('New total · $29.55'), 'show the full cost of the configured plate')
       expect(screen.texts()).toContain('Service fee · $1.05')
       expect(screen.texts()).toContain('Food and drink · $10.50')

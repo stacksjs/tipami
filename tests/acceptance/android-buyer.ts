@@ -366,8 +366,7 @@ async function verifyBuyerJourney() {
   const { pancakes, salmon, unitCents } = await buyerAddition(origin)
   await device.press('native-track-change-more-' + pancakes.id, 'down')
   await device.visible('native-dish-add-cta')
-  // Tracking stays scrollable above the shorter dish sheet.
-  await device.press('native-dish-option-' + salmon.id, 'down', 'native-dish-sheet')
+  await device.press('native-dish-option-' + salmon.id, 'down')
   await device.visible(amount(unitCents))
   await device.press('native-dish-add-cta')
   const change = await waitFor(() => itemChanges.at(-1), 15_000, { label: 'The server priced the new portion' })
