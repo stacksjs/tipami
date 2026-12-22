@@ -30,7 +30,7 @@
         <p class="font-medium text-[15px]">{{ option.name }}</p>
         <p :if="option.priceDeltaCents !== 0" class="tabular-nums text-[13px] web-text-ink-soft">{{ optionPrice(option) }}</p>
       </div>
-      <div class="flex shrink-0 items-center rounded-full web-bg-paper-sunken">
+      <div class="flex items-center shrink-0 rounded-full web-bg-paper-sunken">
         <button
           type="button" class="inline-flex items-center justify-center h-11 w-11 rounded-full disabled:opacity-40"
           :aria-label="removeOneNamed(option.name)" :disabled="!chosenIn(group.id, option.id)"

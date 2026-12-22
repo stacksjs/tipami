@@ -120,7 +120,7 @@ effect(() => {
             <span :if="booking.status === 'seated'"> · {{ t('reservations.seated') }}</span>
           </p>
           <a :if="booking.guestPhone" :href="'tel:' + booking.guestPhone" class="inline-flex items-center min-h-8 text-[13px] underline">{{ booking.guestPhone }}</a>
-          <p :if="booking.notes" class="mt-0.5 text-[13px] break-words">{{ booking.notes }}</p>
+          <p :if="booking.notes" class="mt-0.5 break-words text-[13px]">{{ booking.notes }}</p>
         </div>
         <div :if="confirming() !== booking.uuid" class="flex flex-wrap gap-2">
           <button :if="booking.status === 'confirmed'" type="button" :disabled="busyUuid() !== ''" class="storefront-cta storefront-cta-small" @click="advance(booking, 'seated')">{{ t('reservations.seat') }}</button>

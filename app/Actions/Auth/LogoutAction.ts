@@ -1,6 +1,6 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { optionalRequestUser } from '@stacksjs/auth'
-import logout from '../../../storage/framework/defaults/app/Actions/Auth/LogoutAction'
+import logout from '@stacksjs/defaults/app/Actions/Auth/LogoutAction'
 import { forgetSignedOutDevice } from '../Account/sign-out-device'
 
 /**

@@ -6,7 +6,7 @@ Discovery is the public entry point of Tipami: finding real places and specific 
 
 ## Searching and Filtering Places
 
-Both the server-rendered pages (`/`, `/discover`, `/places/[slug]`) and the JSON API (`GET /api/businesses`, `GET /api/businesses/{slug}`, `GET /api/dishes`) call the shared discovery actions (`app/Actions/Business/search.ts` and `app/Actions/Business/dishes.ts`). Web views, native Craft shells, and API consumers stay completely consistent.
+Both the server-rendered pages (`/`, `/discover`, `/places/[slug]`) and the JSON API (`GET /api/businesses`, `GET /api/businesses/{slug}`, `GET /api/search/typeahead`) call the shared discovery actions (`app/Actions/Business/search.ts` and `app/Actions/Social/typeahead.ts`). Web views, native Craft shells, and API consumers stay completely consistent.
 
 ### Query Parameters
 
@@ -26,7 +26,7 @@ Both the server-rendered pages (`/`, `/discover`, `/places/[slug]`) and the JSON
 
 ### Dish Search, Dietary Tags, and Bayesian Ranking
 
-- **Dish-level search (`GET /api/dishes`):** Diners can search directly for dishes ("Cacio e Pepe", "tacos", "sourdough") and filter by dietary tags (`vegan`, `vegetarian`, `gluten-free`, `spicy`) with live pricing and restaurant open status.
+- **Dish-level search (`GET /api/search/typeahead`):** Diners can search directly for dishes ("Cacio e Pepe", "tacos", "sourdough") and filter by dietary tags (`vegan`, `vegetarian`, `gluten-free`, `spicy`) with live pricing and restaurant open status.
 - **Bayesian ranking:** Rating sorts weight both average score and review volume (so a kitchen with 45 four-point-eight-star verified reviews outranks a single 5-star outlier).
 
 ### Live Dine-In Waitlist and Social Lists
@@ -34,7 +34,7 @@ Both the server-rendered pages (`/`, `/discover`, `/places/[slug]`) and the JSON
 ![Partner restaurant storefront with menu, highlights, and live waitlist](/screens/places-slug/guest-desktop.png)
 
 - **Remote waitlist (`PlaceWaitlistWidget.stx`, `GET/POST /api/businesses/{slug}/waitlist`):** Diners see live wait estimates and join the host stand queue remotely by party size before leaving home. Merchants notify, seat, or remove parties from `/manage`.
-- **Curated social lists (`GET/POST /api/lists`):** Diners can organize saved spots into shareable neighborhood collections ("Date Night", "Best Tacos", "Weekend Bakeries") and follow lists from friends.
+- **Curated social lists (`GET /api/lists/mine`, `POST /api/lists`):** Diners can organize saved spots into shareable neighborhood collections ("Date Night", "Best Tacos", "Weekend Bakeries") and copy a public list into their own.
 
 ### Geographic Filtering
 

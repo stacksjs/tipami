@@ -76,7 +76,7 @@ const chosen = derived(() => share().plan)
           <span class="px-2.5 py-1 text-[11px] rounded-full web-bg-accent-soft web-text-accent">{{ cadence(plan.cadence) }}</span>
           <span class="px-2.5 py-1 text-[11px] rounded-full web-bordered-panel web-text-ink-soft">{{ everyDay(plan.dayOfWeek) }}</span>
           <span :if="plan.feeds" class="px-2.5 py-1 text-[11px] rounded-full web-bordered-panel web-text-ink-soft">{{ plan.feeds }}</span>
-          <button @click="emit('plan', plan)" :disabled="share().busy || plan.ordersPaused || (!plan.offersPickup && !plan.offersDelivery)" class="ml-auto storefront-cta storefront-cta-small">{{ t('place.join') }}</button>
+          <button type="button" @click="emit('plan', plan)" :disabled="share().busy || plan.ordersPaused || (!plan.offersPickup && !plan.offersDelivery)" class="ml-auto storefront-cta storefront-cta-small">{{ t('place.join') }}</button>
         </div>
       </div>
     </div>

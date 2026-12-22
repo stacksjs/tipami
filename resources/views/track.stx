@@ -168,7 +168,7 @@ defineClientPayload({ supportHref })
 
             <ul :if="order().items.length" class="mt-3 space-y-1 text-[14px] web-text-ink-soft">
               <li :for="item in order().items" :key="item.rowKey" x-cloak class="flex gap-3">
-                <span class="w-7 shrink-0 tabular-nums">{{ item.quantity }}×</span>
+                <span class="shrink-0 w-7 tabular-nums">{{ item.quantity }}×</span>
                 <span class="min-w-0 break-words">
                   <span class="block">{{ item.name }}</span>
                   <span :if="item.modifiers?.length" class="block text-[13px]">{{ (item.modifiers || []).join(', ') }}</span>
@@ -327,7 +327,6 @@ defineClientPayload({ supportHref })
       </div>
     </Drawer>
     </main>
-
 
     <script client>
       import type { trackOrder } from '../../app/Actions/Order/api'

@@ -42,7 +42,7 @@ import {
 import { nativePlaceActions } from '../lib/native-place-actions'
 import { nativePlaceCommunity } from '../lib/native-place-community'
 import { nativePlaceReviews } from '../lib/native-place-reviews'
-import { toggledChoices, applyModifierPreset, parseReservationQuery, selectCrossSellGroups } from '../../app/Shared/commerce-extensions'
+import { applyModifierPreset, parseReservationQuery, selectCrossSellGroups, toggledChoices } from '../../app/Shared/commerce-extensions'
 import {
   createNativeApi,
   nativeCurrencySymbol,

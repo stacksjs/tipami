@@ -18,9 +18,9 @@ Every partner merchant can configure a direct loyalty punch card from `/manage` 
 - **One-click redemption:** Once a card reaches its target, the buyer clicks **Redeem** on `/orders` (`POST /api/loyalty/{slug}/redeem`) to mint a store credit grant in the Tipami wallet.
 - **Wallet checkout** shows eligible credit in order quotes (`walletCreditAvailableCents`) on web, iOS, and Android. Buyers can cover the full order with credit or pay the remainder by card. For a linked Stripe Connect merchant, Tipami settles the merchant proceeds separately.
 
-## Tipami Pass Membership and Referrals
+## Co-op Pass and Referrals
 
-- **Tipami Pass (`GET /api/membership`, `POST /api/membership/subscribe`, `POST /api/membership/cancel`):** A flat monthly membership that eliminates delivery fees on qualifying partner orders and lowers service fees, while still paying couriers 100% of their delivery compensation and tips.
+- **Co-op Pass (`POST /api/membership/activate`, `POST /api/membership/cancel`):** A flat monthly membership that eliminates delivery fees on qualifying partner orders and lowers service fees, while still paying couriers 100% of their delivery compensation and tips.
 - **Referral rewards:** Open Referral rewards in Orders on the web or in the mobile app. Choose USD or EUR, generate a code, and copy it to share. The invited buyer can apply it after completing their first order with a subtotal of at least $20 or €20 in the code’s currency. Both wallets receive $10 or €10. The API uses `GET /api/referrals`, `POST /api/referrals/code`, and `POST /api/referrals/redeem`.
 
 ## One-Tap Reorder Shortcuts
@@ -45,6 +45,6 @@ Group ordering (`app/Actions/Order/group.ts`, `routes/orders.ts`) lets offices, 
 
 When something goes wrong during prep or after drop-off, buyers and kitchens resolve it directly inside `/track`:
 
-- **Item substitutions (`POST /api/orders/{id}/substitutions`, `POST /api/orders/substitutions/{id}/respond`):** If an ingredient sells out mid-shift, the kitchen proposes a replacement dish or partial item cancellation; the buyer approves or declines live from tracking.
-- **Direct kitchen and courier messaging (`GET/POST /api/orders/{id}/messages`):** Time-boxed message thread tied to the order, with masked phone relay (`POST /api/orders/{id}/phone-relay`) so personal phone numbers stay private.
+- **Item substitutions (`POST /api/merchant/{slug}/orders/{id}/substitutions`, `POST /api/orders/{token}/substitutions/{uuid}/respond`):** If an ingredient sells out mid-shift, the kitchen proposes a replacement dish or partial item cancellation; the buyer approves or declines live from tracking.
+- **Direct kitchen and courier messaging:** A thread with the kitchen (`GET/POST /api/orders/{token}/kitchen-messages`) and one with the courier while the delivery is active (`GET/POST /api/orders/track/{token}/messages`).
 - **Self-service issue reporting** lets buyers select affected items, attach optional photos, and request a refund or new Tipami credit from tracking (`POST /api/orders/{token}/issues`). An approved refund goes back to the original payment methods. Tipami refunds the remaining card amount first and restores the rest to the original wallet grants. Tracking shows how much returned to the wallet.

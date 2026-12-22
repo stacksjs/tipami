@@ -48,13 +48,13 @@ onMount(() => {
   <div
     data-native="Pressable"
     :if="visible()"
-    class="absolute inset-0 z-50 items-center justify-center px-8 bg-surface transition-opacity duration-200"
+    class="absolute inset-0 z-50 items-center justify-center px-8 bg-surface duration-200 transition-opacity"
     :class="classes().overlay"
     accessibilityLabel="Tipami"
     @if(testID)testID="{{ testID }}"@endif
     @click="dismiss()"
   >
-    <div data-native="View" class="items-center gap-5">
+    <div data-native="View" class="gap-5 items-center">
       <div
         data-native="View"
         class="items-center justify-center h-24 w-24 bg-accent-solid rounded-[26px] duration-200"
@@ -67,7 +67,7 @@ onMount(() => {
       </div>
       <div
         data-native="View"
-        class="items-center gap-1.5 duration-200"
+        class="gap-1.5 items-center duration-200"
         :class="classes().wordmark"
         testID="native-splash-intro-wordmark"
       >

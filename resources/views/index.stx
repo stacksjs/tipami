@@ -19,7 +19,7 @@ import { exampleDeliveryReceipt } from '../../app/Actions/Order/example-receipt'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 import { noteFarmRegion } from '../../app/Actions/Business/farm-regions'
 import { searchBusinesses } from '../../app/Actions/Business/search'
-import { LOCATION_COOKIE, REGIONS, currencySymbol, regionQueryParams, resolveRegion } from '../../app/Actions/Business/regions'
+import { currencySymbol, LOCATION_COOKIE, regionQueryParams, REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
 import { localePrefixFor } from '../../app/Shared/locale-path'
 

@@ -4,17 +4,18 @@ Tipami uses Stacks' model-driven SQLite workflow (`app/Models/*.ts` -> `database
 
 ## Domain Models
 
-The 43 application models in `app/Models/` organize cleanly into seven functional groups:
+The application models in `app/Models/` fall into eight groups. Models the framework ships and Tipami extends are listed where they are used:
 
 | Domain | Models |
 | --- | --- |
-| Directory and Discovery | `Market`, `Business`, `BusinessHour`, `BusinessPhoto`, `Category`, `Favorite`, `Claim`, `ListingMerge` |
-| Reviews | `BusinessReview`, `ReviewPhoto`, `ReviewVote` |
-| Menus and Ordering | `Product`, `ModifierGroup`, `Modifier`, `MenuAvailability`, `Order`, `OrderItem`, `OrderItemModifier`, `OrderIdempotency`, `OrderCancellation`, `Address` |
+| Directory and Discovery | `Market`, `Business`, `BusinessHour`, `BusinessPhoto`, `Category`, `Favorite`, `Claim`, `ListingMerge`, `PartnerInquiry`, `MarketplaceSetting`, `DemoSeedBatch` |
+| Reviews and Community | `BusinessReview`, `ReviewPhoto`, `ReviewVote`, `Profile`, `PlaceQuestion`, `PlaceAnswer` |
+| Menus and Ordering | `Product`, `ModifierGroup`, `Modifier`, `MenuAvailability`, `Order`, `OrderItem`, `OrderItemModifier`, `OrderIdempotency`, `CheckoutAttempt`, `OrderAdjustment`, `OrderCancellation`, `OrderMessage`, `OrderPhoto`, `OrderActivityToken`, `GroupOrder`, `GroupOrderLine`, `GroupCheckout`, `Address`, `Customer` |
 | Dine-In | `Table`, `Tab`, `DineTabShare`, `DineShareRefund` |
-| Delivery and Couriers | `Courier`, `CourierMarket`, `CourierInvitation`, `CourierPing`, `DeliveryOffer`, `DeliveryRoute`, `DeliveryStop`, `DeliveryRetry`, `DeliveryAssignmentRelease` |
+| Delivery and Couriers | `Courier`, `CourierMarket`, `CourierInvitation`, `CourierPing`, `CourierRating`, `CourierTransfer`, `DeliveryOffer`, `DeliveryRoute`, `DeliveryStop`, `DeliveryRetry`, `DeliveryAssignmentRelease`, `HandoverRecovery` |
 | Farm Shares (CSA) | `CsaPlan`, `CsaSubscription`, `CsaEnrollment`, `CsaInvoice`, `CsaBox` |
-| Payments and Ledger | `Payment`, `BusinessConnectAccount`, `OrderConnectPayment`, `LedgerEntry` |
+| Rewards and Offers | `Coupon`, `LoyaltyStamp`, `StoreCredit`, `OrderLoyaltyRedemption`, `MerchantReferral`, `SurplusBag`, `SurplusReservationDetails` |
+| Payments and Ledger | `Payment`, `BusinessConnectAccount`, `OrderConnectPayment`, `OrderWalletAllocation`, `OrderWalletRestoration`, `OrderWalletTransferReversal`, `OrderIssueReimbursement`, `LedgerEntry` |
 
 ## Double-Entry Settlement Ledger
 

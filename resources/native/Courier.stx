@@ -799,7 +799,7 @@ onMount(() => {
           <Text :text="nativeMoney(offer()?.guaranteedPayCents ?? 0, nativeCurrencySymbol(offer()?.currency), copy.locale)" class="font-semibold text-[26px] text-fg" />
           <Text :text="offerPay()" :class="ui.caption" />
         </View>
-        <View class="flex-row justify-between items-center">
+        <View class="flex-row items-center justify-between">
           <Text :text="copy.t('courier.offer_time_left')" :class="ui.subtitle" />
           <Text :text="offerTimer()" class="font-semibold text-[18px] text-fg" testID="native-courier-offer-timer" />
         </View>

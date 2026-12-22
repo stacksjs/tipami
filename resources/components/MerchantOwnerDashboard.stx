@@ -135,7 +135,6 @@ const ownerFavoriteDish = state('')
 const storySaving = state(false)
 const photoUploading = state(false)
 
-
 // Stamp card form state
 const targetStamps = state('5')
 const rewardPercent = state('50')

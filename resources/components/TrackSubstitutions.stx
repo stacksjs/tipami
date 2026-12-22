@@ -102,7 +102,7 @@ async function answer(row: OrderSubstitutionRecord, accept: boolean): Promise<vo
 <template>
   <div data-testid="tracking-substitutions">
     <div hidden data-i18n-strings="{{ substitutionStrings }}"></div>
-    <section :for="row in asked()" :key="row.uuid" x-cloak class="mt-6 order-card" role="status">
+    <section :for="row in asked()" :key="row.uuid" x-cloak class="order-card mt-6" role="status">
       <p class="text-[13px] web-text-ink-soft">{{ t('substitutions.from_kitchen') }}</p>
       <p class="mt-0.5 font-semibold leading-snug text-[17px]">{{ question(row) }}</p>
       <p :if="row.note" class="mt-1 text-[14px]">{{ row.note }}</p>

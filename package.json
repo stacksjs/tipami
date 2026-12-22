@@ -74,6 +74,7 @@
     "docs:stories": "./buddy docs:stories",
     "docs:stories:check": "./buddy docs:stories --check",
     "deps:lockfile:check": "bun .github/scripts/check-lockfile-version.ts",
+    "deps:defaults:check": "bun .github/scripts/check-framework-defaults.ts",
     "sync:map-css": "bun scripts/sync-map-css.ts",
     "typecheck:app": "bun x --bun tsc --noEmit -p tsconfig.json --pretty false",
     "types:check": "bun run typecheck"

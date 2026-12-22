@@ -9,7 +9,7 @@ Tipami deploys automatically from `main` after CI passes (`.github/workflows/ci.
 | Site / Process | Public host | Bind / Port | Role |
 | --- | --- | --- | --- |
 | `docs` | `tipami.org/docs` (HTTP Basic auth protected) | Static (`dist/docs/.bunpress`) | BunPress documentation site, built during deploy and gated at `rpx` via `DOCS_AUTH_USER` / `DOCS_AUTH_PASSWORD` |
-| `main` | `tipami.org` (`www.tipami.org` and legacy `smakelo.stacksjs.com` redirect here) | `127.0.0.1:3210` | Per-request STX views server, scheduler (`RollCsaBoxes`, `EscalateUnacknowledgedOrders`, `ReconcileCourierTransfers`, `PublishRecurringSurplusBags`, `RunMarketplaceHousekeeping`), and database queue workers (`delivery-offers`, `delivery-refunds`, `dine-refunds`, `order-activity`, `merchant-transfers`) |
+| `main` | `tipami.org` (`www.tipami.org` and legacy `smakelo.stacksjs.com` redirect here) | `127.0.0.1:3210` | Per-request STX views server, scheduler (`RollCsaBoxes`, `EscalateUnacknowledgedOrders`, `ReconcileCourierTransfers`, `PublishRecurringSurplusBags`, `RunMarketplaceHousekeeping`, `MaintainSqliteDatabase`, `PruneOldRecords`, `ClearOldPersonalData`), and database queue workers (`delivery-offers`, `delivery-refunds`, `dine-refunds`, `order-activity`, `merchant-transfers`) |
 | `api` | Loopback only (proxied via `/api` from `main`) | `127.0.0.1:3218` | Tipami JSON API with `STACKS_DEFAULT_ROUTES=auth,social` |
 | `dashboard` | `smakelo-ops.stacksjs.com` | `127.0.0.1:3220` | Hosted Stacks Admin Dashboard with the Marketplace operations module |
 | `dashboard-api` | Loopback only | `127.0.0.1:3228` | Dashboard API with `STACKS_DEFAULT_ROUTES=auth,dashboard` sharing Tipami's live SQLite database |
@@ -21,7 +21,7 @@ Tipami's documentation site is served at `https://tipami.org/docs/` behind `rpx`
 - **Credentials live only in secrets:** `DOCS_AUTH_USER` and `DOCS_AUTH_PASSWORD` are stored in the GitHub `production` environment secrets (never committed in the repository) and passed only to the deploy step so `config/cloud.ts` wires them into the `rpx` `/docs` route.
 - **Deploy-time enforcement:** `.github/workflows/deploy.yml` refuses to deploy if `DOCS_AUTH_USER` or `DOCS_AUTH_PASSWORD` is missing, and verifies post-deploy that `GET https://tipami.org/docs/` returns `401` unauthenticated and `200` with valid credentials.
 - **Crawler protection:** `config/docs.ts` emits `robots.txt` with `Disallow: /` and `<meta name="robots" content="noindex, nofollow">` on every docs page.
-- **Automated screenshots and user stories:** `.github/workflows/docs-media.yml` runs `./buddy docs:screenshots` (`config/screenshots.ts`) and `./buddy docs:stories` (`config/stories.ts`) automatically whenever views or components change (and on a weekly schedule), updating `/screens` (`docs/screens.md`), `docs/public/screens/`, `/stories/` (`docs/stories/`), and every embedded guide screenshot without manual link edits.
+- **Automated screenshots and user stories:** `.github/workflows/docs-media.yml` runs `./buddy docs:screenshots` (`config/screenshots.ts`) and `./buddy docs:stories` (`config/stories.ts`) every night and on demand, updating `/screens` (`docs/screens.md`), `docs/public/screens/`, `/stories/` (`docs/stories/`), and every embedded guide screenshot without manual link edits.
 - **Docs-only releases:** After main CI passes, the deploy reads the active release on each site. When a commit changes only `docs/` and all four application sites already serve the tested application content, Buddy publishes the documentation site by itself. If a previous application change is still pending or a release cannot be verified, the tested revision goes through the full deploy. Use the maintainer's **Deploy** workflow for an environment or secret change.
 
 ### Persistent SQLite Database and Uploads
@@ -31,12 +31,14 @@ All four processes share `/var/lib/smakelo/smakelo.sqlite`, and `STORAGE_ROOT` p
 On release startup (`preStart`), `main` runs:
 
 1. `bun install --frozen-lockfile`
-2. `buddy migrate --no-generate`
-3. `buddy seed:demo --if-empty` (seeds only an uninitialized database; existing databases are preserved intact)
+2. Creates the database, uploads and backup directories if they are missing
+3. `buddy db:backup --before-migrations`, which stops the release rather than migrate a database it could not copy (see [Backups and restore](/reference/backups))
+4. `buddy migrate --no-generate`
+5. `buddy seed:demo --if-empty` (seeds only an uninitialized database; existing databases are preserved intact)
 
 ## Post-Deploy Verification
 
-`.github/workflows/deploy.yml` verifies the live deployment before reporting success:
+`.github/workflows/deploy.yml` verifies the live deployment before reporting success. Checks the site cannot trade without run first: the live build, Stripe checkout, the three webhooks and the dashboard. If one of them fails, or the deploy itself does, the workflow puts the previous release back. The rest run after that and fail the workflow without a rollback.
 
 - For a full production release, polls `https://tipami.org/` until `<meta name="stx-build">` changes to the new release build ID.
 - For a docs-only release, probes checkout during deployment and checks that the tested docs revision is live while all four application release IDs and the storefront and dashboard build IDs stay the same.
@@ -44,6 +46,8 @@ On release startup (`preStart`), `main` runs:
 - Verifies configured Google and Apple social sign-in providers and redirect URLs.
 - When Stripe sandbox secrets are present, verifies `/api/payment/notice`, `/api/payment/order-webhook`, `/api/csa/cardoon-farm/plans`, `/api/csa/billing/webhook`, and `/api/dine/billing/webhook` enforce signed webhooks.
 - Verifies `https://smakelo-ops.stacksjs.com/marketplace` redirects unauthenticated requests to `/login`, serves dashboard CSS assets, and returns `401` on unauthenticated admin API requests.
+
+Between releases, `.github/workflows/uptime.yml` checks every 20 minutes that `/discover` renders and that every service in `/api/health` is up. GitHub emails the person who last changed its schedule when a check fails.
 
 ## Environment Variables and Secrets
 
@@ -81,10 +85,10 @@ On release startup (`preStart`), `main` runs:
 | `TIPAMI_STRIPE_EUR_CHECKOUT_CONFIGURATION` | Optional | Stripe sandbox payment method configuration ID (`pmc_…`) for card and iDEAL on EUR destination charges. Requires Connect. |
 | `TIPAMI_STRIPE_EUR_SEPA_CHECKOUT_CONFIGURATION` | Optional | Separate sandbox configuration ID (`pmc_…`) with card, iDEAL and SEPA Direct Debit for advance EUR orders. Requires Connect and the order webhook. Leave unset to keep the standard booking window. |
 | `TIPAMI_STRIPE_EUR_WERO_CHECKOUT_CONFIGURATION` | Optional | Dedicated Stripe sandbox [Connect parent configuration](https://docs.stripe.com/connect/multiple-payment-method-configurations) ID (`pmc_…`) for standalone Wero. Requires Connect, the signed order webhook and a configuration distinct from regular EUR and advance SEPA. Only opted-in eligible German partners use it. |
-| `STRIPE_ORDER_WEBHOOK_SECRET` | Required for hosted checkout | Sandbox platform signing secret (`whsec_...`) for `POST /api/payment/order-webhook`. Subscribe to `payment_intent.processing`, `payment_intent.payment_failed`, `payment_intent.succeeded`, `payment_intent.canceled`, `charge.updated`, `refund.updated` and `refund.failed`. |
+| `STRIPE_ORDER_WEBHOOK_SECRET` | Required for hosted checkout | Sandbox platform signing secret (`whsec_...`) for `POST /api/payment/order-webhook`. Subscribe to `payment_intent.processing`, `payment_intent.payment_failed`, `payment_intent.succeeded`, `payment_intent.canceled`, `charge.updated`, `refund.updated` and `refund.failed`. On an older Stripe API version, `charge.refund.updated` takes the place of `refund.updated`. |
 | `STRIPE_CSA_WEBHOOK_SECRET` | Optional | Signing secret (`whsec_...`) for `POST /api/csa/billing/webhook`, the subscription endpoint for farm shares and the Co-op Pass. Subscribe to `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. Without it the Co-op Pass is not sold. |
 | `TIPAMI_ALLOW_DEMO_PASS` | Optional | `true` gives every signed-in buyer a free 30-day Co-op Pass instead of selling the subscription. Ignored unless `TIPAMI_STRIPE_MODE` is `test`. Defaults to `false`. |
-| `STRIPE_DINE_WEBHOOK_SECRET` | Optional | Signing secret (`whsec_...`) for `POST /api/dine/billing/webhook` |
+| `STRIPE_DINE_WEBHOOK_SECRET` | Optional | Signing secret (`whsec_...`) for `POST /api/dine/billing/webhook`, which settles table bills. Subscribe to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `refund.created`, `refund.updated` and `refund.failed`. |
 
 ### Private Loopback OSRM Routing
 

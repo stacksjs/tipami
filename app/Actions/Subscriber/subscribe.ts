@@ -1,7 +1,7 @@
 import { log } from '@stacksjs/logging'
 import { emailAddress, lists, signConfirmationToken, subscribe as joinList } from '@stacksjs/newsletter'
 import { rateLimit } from '@stacksjs/router'
-import { sendSubscriptionConfirmRequest } from '../../../storage/framework/defaults/app/Mail/SubscriptionConfirmRequest'
+import { sendSubscriptionConfirmRequest } from '@stacksjs/defaults/app/Mail/SubscriptionConfirmRequest'
 import { t } from '../Locale/translate'
 
 /**

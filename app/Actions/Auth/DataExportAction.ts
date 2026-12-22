@@ -1,5 +1,5 @@
 import { optionalRequestUser } from '@stacksjs/auth'
-import action from '../../../storage/framework/defaults/app/Actions/Auth/DataExportAction'
+import action from '@stacksjs/defaults/app/Actions/Auth/DataExportAction'
 import { withoutDemoAccounts } from '../Account/demo-account-guard'
 import { exportPersonalTables } from '../Account/personal-tables'
 

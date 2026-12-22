@@ -257,7 +257,7 @@ const includeMerchantStyles = true
                     <span role="alert" class="block web-text-accent">{{ pinErrors()[order.id] || '' }}</span>
                   </label>
                   <div class="flex flex-wrap gap-2 items-center mt-4 pt-4 border-t web-border-line">
-                    <button
+                    <button type="button"
                       :if="nextStep(order)"
                       :disabled="needsPin(order) && !pinReady(order.id)"
                       @click="advance(order.id, nextStep(order)?.to)"
@@ -338,7 +338,7 @@ const includeMerchantStyles = true
 
                   <p :if="replyError() && erroredReview() === review.id" class="mt-2 text-[13px] web-text-accent">{{ replyError() }}</p>
 
-                  <button @click="reply(review.id)" class="mt-3 storefront-cta storefront-cta-small">{{ t('kitchen.reply') }}</button>
+                  <button type="button" @click="reply(review.id)" class="mt-3 storefront-cta storefront-cta-small">{{ t('kitchen.reply') }}</button>
                 </div>
               </div>
             </div>

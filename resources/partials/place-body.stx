@@ -270,7 +270,7 @@ function menuAnchor(name: string): string {
                 <button :if="menuReady() && canStartGroup()" type="button" @click="openGroupStart()" class="pill" data-group-start>
                   <i class="h-4 w-4 i-hugeicons-user-add-01" aria-hidden="true"></i>{{ t('group_order.start') }}
                 </button>
-                <button
+                <button type="button"
                   :if="menuReady() && !menu().business.ordersPaused"
                   @click="openCart()"
                   class="storefront-cta"
@@ -490,7 +490,7 @@ function menuAnchor(name: string): string {
                           <button
                             type="button"
                             @click="openItem({{ item.id }})"
-                            class="flex grow basis-60 gap-4 items-start sm:gap-5 min-w-0 text-left rounded-[1rem] hover:opacity-80 motion-safe:transition-opacity"
+                            class="flex basis-60 gap-4 grow items-start sm:gap-5 min-w-0 text-left rounded-[1rem] hover:opacity-80 motion-safe:transition-opacity"
                             aria-labelledby="dish-name-{{ item.id }}"
                             aria-describedby="dish-details-{{ item.id }}"
                           >
@@ -549,7 +549,7 @@ function menuAnchor(name: string): string {
                             server-rendered row - a button pressed before then
                             would look ordinary and do nothing. --}}
                           <div class="flex-none self-center ms-auto" :if="menuReady() && !menu().business.ordersPaused">
-                            <button
+                            <button type="button"
                               :if="qtyOf({{ item.id }}) === 0"
                               @click="addOne({{ item.id }})"
                               :disabled="!itemCanBeAdded({{ item.id }})"
@@ -564,7 +564,7 @@ function menuAnchor(name: string): string {
                               :if="qtyOf({{ item.id }}) > 0"
                               class="flex gap-1 items-center p-1 rounded-full web-bg-paper-sunken web-bordered-control"
                             >
-                              <button
+                              <button type="button"
                                 @click="removeOne({{ item.id }})"
                                 class="flex items-center justify-center h-11 w-11 rounded-full duration-500 transition-all active:scale-90 web-bg-paper web-bordered-control web-shadow-rest web-text-ink"
                                 :aria-label="removeOneNamed(menuQuantityName({{ item.id }}))"
@@ -574,7 +574,7 @@ function menuAnchor(name: string): string {
 
                               <span class="w-6 font-semibold tabular-nums text-[14px] text-center web-text-ink" :text="qtyOf({{ item.id }})"></span>
 
-                              <button
+                              <button type="button"
                                 @click="addOne({{ item.id }})"
                                 :disabled="!itemCanBeAdded({{ item.id }})"
                                 class="flex items-center justify-center h-11 w-11 rounded-full duration-500 transition-all active:scale-90 web-bg-ink web-text-paper"
@@ -947,7 +947,7 @@ function menuAnchor(name: string): string {
           <button type="button" @click="backStep()" :disabled="checkout().placing" class="checkout-back" aria-label="{{ t('checkout.back') }}">
             <i class="h-5 w-5 i-hugeicons-arrow-left-02" aria-hidden="true"></i>
           </button>
-          <h2 :if="flow().step === 'checkout'" ref="checkoutHeading" tabindex="-1" class="checkout-bar-title outline-none">{{ t('checkout.title') }}</h2>
+          <h2 :if="flow().step === 'checkout'" ref="checkoutHeading" tabindex="-1" class="outline-none checkout-bar-title">{{ t('checkout.title') }}</h2>
           <p :if="flow().step === 'addons' || flow().step === 'tip' || flow().step === 'review'" class="checkout-bar-title">{{ vm.name }}</p>
         </div>
 
@@ -963,7 +963,7 @@ function menuAnchor(name: string): string {
         {{-- 1. The basket. --}}
         <div :if="flow().step === 'cart' && !checkout().attemptPending && !group()?.split" data-checkout-step="cart">
           <div class="flex gap-3 items-start justify-between">
-            <h2 ref="basketHeading" tabindex="-1" class="outline-none font-semibold leading-tight text-[26px] tracking-[-0.03em]">{{ vm.name }}</h2>
+            <h2 ref="basketHeading" tabindex="-1" class="font-semibold leading-tight text-[26px] tracking-[-0.03em] outline-none">{{ vm.name }}</h2>
             <button :if="canStartGroup() || (groupJoined() && !group()?.split)" type="button" @click="openGroupStart()" class="checkout-back" aria-label="{{ t('group_order.start') }}">
               <i class="h-5 w-5 i-hugeicons-user-add-01" aria-hidden="true"></i>
             </button>
@@ -975,8 +975,8 @@ function menuAnchor(name: string): string {
 
           <p :if="cartCount() === 0" class="mt-6 text-[14px] web-text-ink-soft">{{ t('checkout.nothing_yet') }}</p>
 
-          <ul :if="cartCount() > 0" class="mt-5 checkout-lines basket-items">
-            <li :for="line in cartLines()" :key="line.rowKey" x-cloak class="basket-item gap-3 items-start py-4">
+          <ul :if="cartCount() > 0" class="mt-5 basket-items checkout-lines">
+            <li :for="line in cartLines()" :key="line.rowKey" x-cloak class="gap-3 items-start py-4 basket-item">
               <div class="flex flex-none items-center justify-center h-16 w-16 rounded-[0.85rem] cover" :data-blur="line.photoBlur" data-hue="{{ vm.hue }}" data-hue-end="{{ vm.hueEnd }}">
                 <i class="h-5 w-5 cover-mark" :class="itemById(line.productId)?.iconClass" aria-hidden="true"></i>
                 <img :if="line.photo" class="cover-photo" :src="line.photo" alt="" decoding="async" width="400" height="280">
@@ -1105,7 +1105,7 @@ function menuAnchor(name: string): string {
 
         {{-- 2. What goes with it. Offered once, and easy to decline. --}}
         <div :if="flow().step === 'addons' && !checkout().attemptPending && !group()?.split" data-checkout-step="addons">
-          <h2 ref="addonsHeading" tabindex="-1" class="outline-none mt-2 font-semibold leading-tight text-[26px] tracking-[-0.03em]">{{ t('checkout.complete_title') }}</h2>
+          <h2 ref="addonsHeading" tabindex="-1" class="mt-2 font-semibold leading-tight text-[26px] tracking-[-0.03em] outline-none">{{ t('checkout.complete_title') }}</h2>
 
           <ul class="mt-4 checkout-lines">
             <li :for="item in addonItems()" :key="item.id" x-cloak class="flex gap-4 items-start py-4">
@@ -1508,7 +1508,7 @@ function menuAnchor(name: string): string {
 
         {{-- 4. A tip, for an order somebody carries. --}}
         <div :if="flow().step === 'tip' && !checkout().attemptPending && !group()?.split" data-checkout-step="tip">
-          <h2 ref="tipHeadingElement" tabindex="-1" class="outline-none mt-2 font-semibold leading-tight text-[24px] tracking-[-0.03em]" data-testid="checkout-tip-heading">{{ tipHeadingLabel() }}</h2>
+          <h2 ref="tipHeadingElement" tabindex="-1" class="mt-2 font-semibold leading-tight text-[24px] tracking-[-0.03em] outline-none" data-testid="checkout-tip-heading">{{ tipHeadingLabel() }}</h2>
           <p class="mt-2 leading-relaxed text-[14px] web-text-ink-soft">{{ t('checkout.tip_body') }}</p>
 
           <div class="tip-grid" role="group" aria-label="{{ t('order.tip') }}">
@@ -1803,7 +1803,7 @@ function menuAnchor(name: string): string {
       :if="!cartOpen() && (checkout().attemptPending || (cartCount() > 0 && !menu()?.business.ordersPaused))"
       class="flex bottom-20 fixed right-4 z-40 sm:bottom-4 sm:right-8 flex-col gap-2 items-end max-w-[calc(100vw-2rem)]"
     >
-      <button
+      <button type="button"
         @click="openCart()"
         class="!static place-cart-float storefront-cta"
         data-testid="place-floating-view-cart"

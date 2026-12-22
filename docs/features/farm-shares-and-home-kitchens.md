@@ -19,9 +19,9 @@ Farms such as Cardoon Farm (Los Angeles) and Hofladen Berkelaue (Gescher) sell s
 
 Members manage their subscriptions on `/shares` (`GET /api/csa/mine`):
 
-- **Pause until a date:** `POST /api/csa/{id}/pause` records `paused_until` without cancelling membership, preventing the farm from packing a box while a member is away.
-- **Resume:** `POST /api/csa/{id}/resume` reactivates the share and recalculates `nextBoxAt`.
-- **Cancel:** `POST /api/csa/{id}/cancel` ends the share cleanly (reconciling Stripe billing when billed via Stripe).
+- **Pause until a date:** `POST /api/csa/{id}/{action}` with `pause` records `paused_until` without cancelling membership, preventing the farm from packing a box while a member is away.
+- **Resume:** `POST /api/csa/{id}/{action}` with `resume` reactivates the share and recalculates `nextBoxAt`.
+- **Cancel:** `POST /api/csa/{id}/{action}` with `cancel` ends the share cleanly (reconciling Stripe billing when billed via Stripe).
 - **Update delivery address:** `POST /api/csa/mine/{id}/address` updates the verified address for future boxes.
 
 ### Automated Hourly Packing (`RollCsaBoxes`)

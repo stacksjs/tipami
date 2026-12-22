@@ -10,17 +10,11 @@ on:
         type: string
         required: true
 
-  # Deploy a selected ref or target a separate environment.
+  # Deploy a selected ref by hand. Production is the only configured environment.
   workflow_dispatch:
-    inputs:
-      environment:
-        description: Which environment to deploy
-        type: choice
-        options: [production, staging, development]
-        default: production
 
 concurrency:
-  group: deploy-${{ inputs.environment || 'production' }}
+  group: deploy-production
   # Never cancel a deploy in flight. Half of one is a release uploaded but not
   # activated, or services restarted against the previous release's env.
   cancel-in-progress: false
@@ -75,7 +69,7 @@ jobs:
     timeout-minutes: 25
     # Attach a GitHub Environment to get required reviewers and to scope these
     # secrets to it.
-    environment: ${{ inputs.environment || 'production' }}
+    environment: production
 
     steps:
       # Missing secrets fail this job rather than skipping it.
@@ -211,7 +205,7 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         env:
           APP_DOMAIN: ${{ vars.APP_DOMAIN || 'tipami.org' }}
-          DEPLOYMENT_ENV: ${{ inputs.environment || 'production' }}
+          DEPLOYMENT_ENV: production
           APP_KEY: ${{ secrets.APP_KEY }}
           IOS_DOWNLOAD_URL: ${{ vars.IOS_DOWNLOAD_URL }}
           ANDROID_DOWNLOAD_URL: ${{ vars.ANDROID_DOWNLOAD_URL }}
@@ -407,7 +401,7 @@ jobs:
 
       - name: Select production sites
         id: scope
-        if: steps.check.outputs.configured == 'true' && inputs.revision != '' && (inputs.environment || 'production') == 'production'
+        if: steps.check.outputs.configured == 'true' && inputs.revision != ''
         env:
           TARGET_SHA: ${{ inputs.revision }}
           HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
@@ -420,7 +414,7 @@ jobs:
       # only asks for a healthy page rather than a changed one.
       - name: Record the live build
         id: before
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production'
+        if: steps.check.outputs.configured == 'true'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
           DASHBOARD_URL: https://smakelo-ops.stacksjs.com
@@ -442,38 +436,33 @@ jobs:
         id: deploy
         if: steps.check.outputs.configured == 'true'
         run: |
-          case "${{ inputs.environment || 'production' }}" in
-            production)
-              if [ "$RELEASE_SITE" = docs ]; then
-                probe_log=$(mktemp "$RUNNER_TEMP/tipami-docs-checkout.XXXXXX")
-                probe_checkout() {
-                  while true; do
-                    if curl -fsS --max-time 8 "${SITE_URL%/}/api/payment/notice" | jq -e '.data.sandbox == true' >/dev/null; then
-                      echo available >> "$probe_log"
-                    else
-                      echo unavailable >> "$probe_log"
-                    fi
-                    sleep 5
-                  done
-                }
-                probe_checkout &
-                probe=$!
-                trap 'kill "$probe" 2>/dev/null || true' EXIT
-                ./buddy deploy --prod --env-file .env --site docs --yes
-                kill "$probe" 2>/dev/null || true
-                wait "$probe" 2>/dev/null || true
-                trap - EXIT
-                if ! grep -qx available "$probe_log" || grep -qx unavailable "$probe_log"; then
-                  echo '::error::Checkout health verification failed during the docs deployment.'
-                  exit 1
+          if [ "$RELEASE_SITE" = docs ]; then
+            probe_log=$(mktemp "$RUNNER_TEMP/tipami-docs-checkout.XXXXXX")
+            probe_checkout() {
+              while true; do
+                if curl -fsS --max-time 8 "${SITE_URL%/}/api/payment/notice" | jq -e '.data.sandbox == true' >/dev/null; then
+                  echo available >> "$probe_log"
+                else
+                  echo unavailable >> "$probe_log"
                 fi
-                echo "Checkout stayed available in $(grep -cx available "$probe_log") probes."
-              else
-                ./buddy deploy --prod --env-file .env --yes
-              fi ;;
-            staging) ./buddy deploy --staging --yes ;;
-            development) ./buddy deploy --dev --yes ;;
-          esac
+                sleep 5
+              done
+            }
+            probe_checkout &
+            probe=$!
+            trap 'kill "$probe" 2>/dev/null || true' EXIT
+            ./buddy deploy --prod --env-file .env --site docs --yes
+            kill "$probe" 2>/dev/null || true
+            wait "$probe" 2>/dev/null || true
+            trap - EXIT
+            if ! grep -qx available "$probe_log" || grep -qx unavailable "$probe_log"; then
+              echo '::error::Checkout health verification failed during the docs deployment.'
+              exit 1
+            fi
+            echo "Checkout stayed available in $(grep -cx available "$probe_log") probes."
+          else
+            ./buddy deploy --prod --env-file .env --yes
+          fi
         env:
           APP_DOMAIN: ${{ vars.APP_DOMAIN || 'tipami.org' }}
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
@@ -494,18 +483,6 @@ jobs:
           # the extraction on the server noisy and occasionally fatal.
           COPYFILE_DISABLE: '1'
 
-      - name: Roll back what this deploy made live
-        if: failure() && steps.deploy.outcome == 'failure'
-        env:
-          TARGET_SHA: ${{ inputs.revision || github.sha }}
-          RELEASE_SITE: ${{ steps.scope.outputs.site }}
-        run: |
-          target=(--all)
-          if [ "$RELEASE_SITE" = docs ]; then target=(docs); fi
-          ./buddy deploy:rollback --env ${{ inputs.environment || 'production' }} "${target[@]}" --only-if-live "$TARGET_SHA" || echo "::error::The rollback did not complete; check which release each site serves."
-          echo "::error::Deploy of ${TARGET_SHA::7} failed; sites it had switched were rolled back."
-          exit 1
-
       # A deploy that reports success and leaves the old build serving is the
       # failure this workflow exists to catch, and `buddy deploy` cannot catch
       # it: it knows it uploaded and activated a release, not that the public
@@ -516,7 +493,7 @@ jobs:
       # rather than checked once, because the gateway reload and the DNS or
       # certificate reconciliation above it are not instant.
       - name: Verify the deploy is live
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
           BEFORE: ${{ steps.before.outputs.build }}
@@ -543,8 +520,114 @@ jobs:
           echo "::error::$SITE_URL never began serving a new build after the deploy reported success - it is still on ${BEFORE:-an unknown build}. The release may be uploaded but not activated, or the gateway may still be routing to the previous one."
           exit 1
 
+      - name: Verify the hosted Stripe sandbox
+        if: steps.runtime.outputs.stripe_sandbox == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: |
+          for attempt in $(seq 1 6); do
+            if curl -fsS --max-time 10 "${SITE_URL%/}/api/payment/notice" | jq -e '.data.sandbox == true' >/dev/null; then
+              echo "::notice::Stripe sandbox checkout is available."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The hosted checkout did not receive its Stripe sandbox configuration."
+          exit 1
+
+      - name: Verify hosted order settlement webhooks
+        if: steps.runtime.outputs.stripe_order_sandbox == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: |
+          for attempt in $(seq 1 6); do
+            status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' --json '{}' "${SITE_URL%/}/api/payment/order-webhook" || true)
+            if [ "$status" = '400' ]; then
+              echo '::notice::The order settlement webhook requires a signature.'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '::error::Hosted order settlement did not enable signed sandbox webhooks.'
+          exit 1
+
+      - name: Verify hosted farm-share billing
+        if: steps.runtime.outputs.stripe_csa_sandbox == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: |
+          for attempt in $(seq 1 6); do
+            if curl -fsS --max-time 10 "${SITE_URL%/}/api/csa/cardoon-farm/plans" \
+              | jq -e '(.data | length) > 0 and all(.data[]; .testCheckout == true)' >/dev/null; then
+              status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' --json '{}' "${SITE_URL%/}/api/csa/billing/webhook" || true)
+              if [ "$status" = '400' ]; then
+                echo '::notice::Farm-share test checkout is available and its webhook requires a signature.'
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo '::error::Hosted farm-share billing did not enable sandbox checkout and signed webhooks.'
+          exit 1
+
+      - name: Verify hosted dine-in billing
+        if: steps.runtime.outputs.stripe_dine_sandbox == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
+        run: |
+          for attempt in $(seq 1 6); do
+            status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' --json '{}' "${SITE_URL%/}/api/dine/billing/webhook" || true)
+            if [ "$status" = '400' ]; then
+              echo '::notice::Dine-in billing is available and its webhook requires a signature.'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '::error::Hosted dine-in billing did not enable signed sandbox webhooks.'
+          exit 1
+
+      - name: Verify the hosted dashboard
+        if: steps.check.outputs.configured == 'true'
+        env:
+          DASHBOARD_URL: https://smakelo-ops.stacksjs.com
+        run: |
+          for attempt in $(seq 1 20); do
+            gate=$(curl -s --max-time 10 -o /dev/null -w '%{http_code} %{redirect_url}' "$DASHBOARD_URL/marketplace" || true)
+            theme=$(curl -s --max-time 10 -o /dev/null -w '%{http_code} %{content_type}' "$DASHBOARD_URL/__deps/dashboard-theme.css" || true)
+            icons=$(curl -s --max-time 10 -o /dev/null -w '%{http_code} %{content_type}' "$DASHBOARD_URL/__deps/dashboard-icons.css" || true)
+            api=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "$DASHBOARD_URL/api/admin/farm-box-holds" || true)
+
+            if [[ "$gate" == "302 $DASHBOARD_URL/login?"* && "$theme" == "200 text/css"* && "$icons" == "200 text/css"* && "$api" == "401" ]]; then
+              echo "::notice::Hosted dashboard sign-in, styles, and API authentication are live."
+              exit 0
+            fi
+
+            echo "attempt $attempt: dashboard gate ${gate:-unreachable}, theme ${theme:-unreachable}, icons ${icons:-unreachable}, API ${api:-unreachable}"
+            sleep 10
+          done
+
+          echo "::error::The hosted dashboard did not come online with its sign-in gate, style assets and authenticated API."
+          exit 1
+
+      # The checks above are the ones a customer cannot order without: the new
+      # release answers, checkout has its payment settings, paid orders settle and
+      # the operators can sign in. If one fails, the previous release goes back.
+      # Everything below only reports, so a flaky browser journey never takes a
+      # working release down.
+      - name: Roll back what this deploy made live
+        if: failure() && (steps.deploy.outcome == 'failure' || steps.deploy.outcome == 'success')
+        env:
+          TARGET_SHA: ${{ inputs.revision || github.sha }}
+          RELEASE_SITE: ${{ steps.scope.outputs.site }}
+        run: |
+          target=(--all)
+          if [ "$RELEASE_SITE" = docs ]; then target=(docs); fi
+          ./buddy deploy:rollback --env production "${target[@]}" --only-if-live "$TARGET_SHA" || echo "::error::The rollback did not complete; check which release each site serves."
+          echo "::error::Deploy of ${TARGET_SHA::7} failed or did not pass its critical checks; sites it had switched were rolled back."
+          exit 1
+
       - name: Verify hosted account providers
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production'
+        if: steps.check.outputs.configured == 'true'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
           OAUTH_GOOGLE: ${{ steps.runtime.outputs.oauth_google }}
@@ -552,7 +635,7 @@ jobs:
         run: bun .github/scripts/verify-hosted-socials.ts
 
       - name: Verify the hosted map stylesheet
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production'
+        if: steps.check.outputs.configured == 'true'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: |
@@ -572,7 +655,7 @@ jobs:
           exit 1
 
       - name: Verify hosted app download links and web ordering
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
           APP_DOMAIN: ${{ vars.APP_DOMAIN || 'tipami.org' }}
@@ -582,7 +665,7 @@ jobs:
         run: bun tests/acceptance/storefront-app-downloads.ts "$SITE_URL" "https://$APP_DOMAIN"
 
       - name: Verify hosted browser offline assets
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: |
@@ -622,105 +705,16 @@ jobs:
           exit 1
 
       - name: Verify hosted browser offline recovery
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-offline-navigation.ts "$SITE_URL"
 
       - name: Verify hosted storefront appearance
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-theme.ts "$SITE_URL"
-
-      - name: Verify the hosted Stripe sandbox
-        if: steps.runtime.outputs.stripe_sandbox == 'true' && (inputs.environment || 'production') == 'production'
-        env:
-          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
-        run: |
-          for attempt in $(seq 1 6); do
-            if curl -fsS --max-time 10 "${SITE_URL%/}/api/payment/notice" | jq -e '.data.sandbox == true' >/dev/null; then
-              echo "::notice::Stripe sandbox checkout is available."
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::The hosted checkout did not receive its Stripe sandbox configuration."
-          exit 1
-
-      - name: Verify hosted order settlement webhooks
-        if: steps.runtime.outputs.stripe_order_sandbox == 'true' && (inputs.environment || 'production') == 'production'
-        env:
-          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
-        run: |
-          for attempt in $(seq 1 6); do
-            status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' --json '{}' "${SITE_URL%/}/api/payment/order-webhook" || true)
-            if [ "$status" = '400' ]; then
-              echo '::notice::The order settlement webhook requires a signature.'
-              exit 0
-            fi
-            sleep 5
-          done
-          echo '::error::Hosted order settlement did not enable signed sandbox webhooks.'
-          exit 1
-
-      - name: Verify hosted farm-share billing
-        if: steps.runtime.outputs.stripe_csa_sandbox == 'true' && (inputs.environment || 'production') == 'production'
-        env:
-          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
-        run: |
-          for attempt in $(seq 1 6); do
-            if curl -fsS --max-time 10 "${SITE_URL%/}/api/csa/cardoon-farm/plans" \
-              | jq -e '(.data | length) > 0 and all(.data[]; .testCheckout == true)' >/dev/null; then
-              status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' --json '{}' "${SITE_URL%/}/api/csa/billing/webhook" || true)
-              if [ "$status" = '400' ]; then
-                echo '::notice::Farm-share test checkout is available and its webhook requires a signature.'
-                exit 0
-              fi
-            fi
-            sleep 5
-          done
-          echo '::error::Hosted farm-share billing did not enable sandbox checkout and signed webhooks.'
-          exit 1
-
-      - name: Verify hosted dine-in billing
-        if: steps.runtime.outputs.stripe_dine_sandbox == 'true' && (inputs.environment || 'production') == 'production'
-        env:
-          SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
-        run: |
-          for attempt in $(seq 1 6); do
-            status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' --json '{}' "${SITE_URL%/}/api/dine/billing/webhook" || true)
-            if [ "$status" = '400' ]; then
-              echo '::notice::Dine-in billing is available and its webhook requires a signature.'
-              exit 0
-            fi
-            sleep 5
-          done
-          echo '::error::Hosted dine-in billing did not enable signed sandbox webhooks.'
-          exit 1
-
-      - name: Verify the hosted dashboard
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production'
-        env:
-          DASHBOARD_URL: https://smakelo-ops.stacksjs.com
-        run: |
-          for attempt in $(seq 1 20); do
-            gate=$(curl -s --max-time 10 -o /dev/null -w '%{http_code} %{redirect_url}' "$DASHBOARD_URL/marketplace" || true)
-            theme=$(curl -s --max-time 10 -o /dev/null -w '%{http_code} %{content_type}' "$DASHBOARD_URL/__deps/dashboard-theme.css" || true)
-            icons=$(curl -s --max-time 10 -o /dev/null -w '%{http_code} %{content_type}' "$DASHBOARD_URL/__deps/dashboard-icons.css" || true)
-            api=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "$DASHBOARD_URL/api/admin/farm-box-holds" || true)
-
-            if [[ "$gate" == "302 $DASHBOARD_URL/login?"* && "$theme" == "200 text/css"* && "$icons" == "200 text/css"* && "$api" == "401" ]]; then
-              echo "::notice::Hosted dashboard sign-in, styles, and API authentication are live."
-              exit 0
-            fi
-
-            echo "attempt $attempt: dashboard gate ${gate:-unreachable}, theme ${theme:-unreachable}, icons ${icons:-unreachable}, API ${api:-unreachable}"
-            sleep 10
-          done
-
-          echo "::error::The hosted dashboard did not come online with its sign-in gate, style assets and authenticated API."
-          exit 1
 
       - name: Verify the docs release left the application live
         if: steps.scope.outputs.site == 'docs'
@@ -746,56 +740,56 @@ jobs:
           echo 'The storefront and dashboard still serve the same builds.'
 
       - name: Verify generated Marketplace stylesheets
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production'
+        if: steps.check.outputs.configured == 'true'
         id: marketplace_styles
         run: |
           bun .github/scripts/verify-marketplace-styles.ts
           echo "signed_in_by=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - name: Verify the narrow storefront in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-narrow-layout.ts "$SITE_URL"
 
       - name: Verify storefront search recovery in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-search-recovery.ts "$SITE_URL"
 
       - name: Verify buyer order support polling in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-order-support.ts "$SITE_URL"
 
       - name: Verify storefront reorder in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-reorder.ts "$SITE_URL"
 
       - name: Verify storefront sharing in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-share-links.ts "$SITE_URL"
 
       - name: Verify storefront order tracking recovery in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-tracking-retry.ts "$SITE_URL"
 
       - name: Verify Home order refresh in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/storefront-home-active-order.ts "$SITE_URL"
 
       - name: Verify kitchen order refresh in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
         run: bun tests/acceptance/kitchen-board-refresh.ts "$SITE_URL"
@@ -803,7 +797,7 @@ jobs:
       # The stylesheet probe signs in once. Run independent storefront checks
       # before the five real sign-ins that exercise session recovery in Chromium.
       - name: Verify Marketplace operator journeys in Chromium
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production' && steps.scope.outputs.site != 'docs'
+        if: steps.check.outputs.configured == 'true' && steps.scope.outputs.site != 'docs'
         env:
           STYLES_SIGNED_IN_BY: ${{ steps.marketplace_styles.outputs.signed_in_by }}
         run: |
@@ -816,7 +810,7 @@ jobs:
           bun tests/acceptance/marketplace-payment-review.ts
 
       - name: Verify password-protected documentation
-        if: steps.check.outputs.configured == 'true' && (inputs.environment || 'production') == 'production'
+        if: steps.check.outputs.configured == 'true'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}/', vars.APP_DOMAIN || 'tipami.org') }}
           DOCS_AUTH_USER: ${{ secrets.DOCS_AUTH_USER }}

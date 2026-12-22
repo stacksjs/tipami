@@ -99,7 +99,7 @@ async function ask(): Promise<void> {
 </script>
 
 <template>
-  <dialog ref="soldOutDialog" aria-labelledby="sold-out-title" class="mx-auto p-6 w-full max-w-md border rounded-2xl" @cancel="onCancel" @close="emit('close')">
+  <dialog ref="soldOutDialog" aria-labelledby="sold-out-title" class="mx-auto p-6 max-w-md w-full border rounded-2xl" @cancel="onCancel" @close="emit('close')">
     <div hidden data-i18n-strings="{{ soldOutStrings }}"></div>
     <h2 id="sold-out-title" class="font-semibold text-xl">{{ t('substitutions.title') }}</h2>
     <p class="mt-1 text-[15px]">{{ line()?.name }}</p>

@@ -102,8 +102,8 @@ const tableLiveMoney = stripeMode() === 'live'
           <p :if="receipt()?.reviewPath && !receipt()?.refund" class="mt-5 text-[14px]">{{ t('table.receipt_settled') }}</p>
           <p :if="receipt()?.reviewPath && receipt()?.refund" class="mt-5 text-[14px]">{{ t('dine_refunds.bill_closed') }}</p>
           <div class="flex flex-wrap gap-4 items-center mt-5">
-            <button :if="receipt()?.status === 'pending'" :disabled="busy()" @click="refreshReceipt()" class="storefront-cta storefront-cta-small">{{ t('table.check_payment') }}</button>
-            <button :if="receipt()?.refund?.status === 'pending' || receipt()?.refund?.status === 'review'" :disabled="busy()" @click="refreshReceipt()" class="storefront-cta-small storefront-secondary">{{ t('dine_refunds.recheck') }}</button>
+            <button type="button" :if="receipt()?.status === 'pending'" :disabled="busy()" @click="refreshReceipt()" class="storefront-cta storefront-cta-small">{{ t('table.check_payment') }}</button>
+            <button type="button" :if="receipt()?.refund?.status === 'pending' || receipt()?.refund?.status === 'review'" :disabled="busy()" @click="refreshReceipt()" class="storefront-cta-small storefront-secondary">{{ t('dine_refunds.recheck') }}</button>
             <button :if="awaitingOtherDiners()" type="button" data-refresh-split :disabled="busy()" @click="refreshReceipt()" class="storefront-cta-small storefront-secondary">{{ t('table.refresh_bill') }}</button>
             <a :if="receipt()?.tablePath" :href="receipt()?.tablePath" class="font-medium text-[14px] underline underline-offset-4">{{ t('table.return_bill') }}</a>
             <a :if="receipt()?.reviewPath" :href="receipt()?.reviewPath" class="storefront-cta storefront-cta-small">{{ t('table.review_place') }}</a>
@@ -255,7 +255,7 @@ const tableLiveMoney = stripeMode() === 'live'
                 <p :if="share.itemIds.length" class="text-[13px] web-text-ink-soft">{{ itemsForShare(share).map(item => item.name).join(', ') }}</p>
               </div>
               <p :if="share.paid" class="text-[14px]">{{ t('table.paid') }}</p>
-              <button :if="!share.paid" :disabled="busy()" @click="pay(share.number)" class="justify-self-start storefront-cta storefront-cta-small">{{ t('table.pay_amount') }}</button>
+              <button type="button" :if="!share.paid" :disabled="busy()" @click="pay(share.number)" class="justify-self-start storefront-cta storefront-cta-small">{{ t('table.pay_amount') }}</button>
             </li>
           </ul>
           <p :if="due() > 0" class="mt-5 text-[13px] web-text-ink-soft">{{ t(tableLiveMoney ? 'table.stripe_notice_live' : 'table.stripe_notice') }}</p>

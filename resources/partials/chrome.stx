@@ -1,5 +1,5 @@
 <script server>
-import { LOCATION_COOKIE, REGIONS, regionQueryParams, resolveRegion } from '../../app/Actions/Business/regions'
+import { LOCATION_COOKIE, regionQueryParams, REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { stripeMode } from '../../app/Actions/Payment/stripe-mode'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
@@ -374,7 +374,7 @@ const chromeStrings = JSON.stringify({
       </p>
       <button
         type="button"
-        class="inline-flex shrink-0 items-center justify-center h-11 w-11 rounded-full web-text-ink"
+        class="inline-flex items-center justify-center shrink-0 h-11 w-11 rounded-full web-text-ink"
         aria-label="{{ t('nav.demo_dismiss') }}"
         @click="demoDismissed.set(true)"
       >

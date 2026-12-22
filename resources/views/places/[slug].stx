@@ -251,7 +251,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
       import { bindLightboxKeyboard, dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
       import { say } from '../../functions/i18n'
       import { qrDataUri } from '../../functions/qr'
-      import { ACCOUNT_CHANGED, WALLET_CHANGED, apiGet, authToken, money, send } from '../../functions/session'
+      import { ACCOUNT_CHANGED, apiGet, authToken, money, send, WALLET_CHANGED } from '../../functions/session'
       import { coopPassReturnPath, openCoopPassCheckout, takeCoopPassReturn } from '../../functions/coop-pass'
       import { scheduledTimeLabel } from '../../../app/Shared/order-time'
       import { pathLocalePrefix } from '../../../app/Shared/locale-path'

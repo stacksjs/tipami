@@ -290,7 +290,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       import type { SurplusReservationView } from '../../app/Actions/Business/surplus'
       import type { TableReservationView } from '../../app/Actions/Dine/reservations'
       import { placePath } from '../functions/activity'
-      import { navigateClient, openReorderBasket } from '../functions/cart-badge'
+      import { openReorderBasket } from '../functions/cart-badge'
       import { filterUpcomingReservations } from '../../app/Shared/commerce-extensions'
       import { qrDataUri } from '../functions/qr'
       import { takePaymentReturn } from '../lib/order-payment'

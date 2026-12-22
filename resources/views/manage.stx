@@ -1083,9 +1083,6 @@ const includeMerchantStyles = true
         }
       }
 
-
-
-
       /* A tab's amounts, in partials/merchant-tabs. It read this from the page
          until the dine payments moved into a component that took it along,
          and a table with an open tab then failed to render. */
@@ -1148,13 +1145,6 @@ const includeMerchantStyles = true
       function showDiningPayments(id: number) {
         paymentsLookup.set({ tab: String(id), asked: paymentsLookup().asked + 1 })
       }
-
-
-
-
-
-
-
 
       /*
        * The season, for a business that has one.
@@ -1333,14 +1323,6 @@ const includeMerchantStyles = true
           hourState(day, { saving: false, error: say('manage.hours_failed', 'Hours could not be saved. Try again.') })
         }
       }
-
-
-
-
-
-
-
-
 
       async function setMode(key: FulfilmentMode, on: boolean) {
         const response = await send(`/api/manage/${slug()}/fulfilment`, { [key]: on })
