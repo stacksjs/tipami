@@ -453,10 +453,10 @@ describe('the most popular ways to order a dish', () => {
     seedLine(buyers[3]!, [{ modifierId: regular!, quantity: 1 }, { modifierId: olives!, quantity: 2 }])
     seedLine(buyers[4]!, [{ modifierId: regular!, quantity: 1 }, { modifierId: olives!, quantity: 2 }])
 
-    // Invalid history lines (deleted option, zero quantity, excessive quantity) must be discarded whole
-    // so they never inflate a plain [Large] preset.
+    // Invalid history lines (deleted option first or second, zero quantity, excessive quantity)
+    // must be discarded whole so they never inflate a plain [Large] preset.
     seedLine(buyers[0]!, [{ modifierId: large!, quantity: 1 }, { modifierId: null, quantity: 1 }])
-    seedLine(buyers[1]!, [{ modifierId: large!, quantity: 1 }, { modifierId: null, quantity: 1 }])
+    seedLine(buyers[1]!, [{ modifierId: null, quantity: 1 }, { modifierId: large!, quantity: 1 }])
     seedLine(buyers[2]!, [{ modifierId: large!, quantity: 1 }, { modifierId: olives!, quantity: 0 }])
     seedLine(buyers[3]!, [{ modifierId: large!, quantity: 1 }, { modifierId: olives!, quantity: 51 }])
 
