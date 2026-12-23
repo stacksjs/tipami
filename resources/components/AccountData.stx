@@ -53,7 +53,7 @@ async function deleteAccount() {
     <h2 id="account-data" class="font-semibold text-[17px]">{{ t('delete_account.title') }}</h2>
     <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('delete_account.body') }}</p>
     <div class="flex flex-wrap gap-2 mt-3">
-      <a href="/api/account/export" download class="!min-h-11 pill">
+      <a href="/api/account/export" download data-no-router class="!min-h-11 pill">
         <i class="h-4 w-4 i-hugeicons-download-01" aria-hidden="true"></i>{{ t('delete_account.download') }}
       </a>
       <button :if="!confirming()" type="button" class="!min-h-11 pill" @click="confirming.set(true)">{{ t('delete_account.delete') }}</button>
