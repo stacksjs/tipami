@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database/runtime'
 import { proposeSubstitution, respondToSubstitution } from '../../app/Actions/Order/substitutions'
-import { reportOrderIssue } from '../../app/Actions/Order/issues'
+import { decideAdminOrderIssue, reportOrderIssue } from '../../app/Actions/Order/issues'
 import { factory, refreshDatabase } from '../support/database'
 import { seedMarketAndBusiness, seedUser, seedCustomer } from '../support/fixtures'
 
@@ -85,5 +85,158 @@ describe('substitutions and issue credits', () => {
     expect(sub).toMatchObject({ ok: false, status: 409 })
     const credits = await db.selectFrom('store_credits').where('order_id', '=', Number(unpaidOrderId)).selectAll().execute()
     expect(credits).toHaveLength(0)
+  })
+
+  test('approves store credit for a paid order issue and blocks credit approval on an unpaid order', async () => {
+    const { marketId, businessId } = seedMarketAndBusiness(database, 'credit-decision')
+    const userId = await seedUser('credit-buyer@tipami.test', 'Buyer')
+    const customerId = await seedCustomer('credit-buyer@tipami.test', userId, 'Buyer')
+
+    const [paidOrderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(),
+      business_id: businessId,
+      market_id: marketId,
+      customer_id: customerId,
+      status: 'DELIVERED',
+      order_type: 'DELIVERY',
+      subtotal_cents: 1800,
+      total_amount: 1800,
+      currency: 'usd',
+      tracking_token: 'credit-tok-paid',
+    }])
+    database.seed('payments', [{
+      uuid: crypto.randomUUID(),
+      order_id: paidOrderId,
+      customer_id: customerId,
+      amount: 1800,
+      currency: 'usd',
+      transaction_id: 'pi_credit_decision_1',
+      payment_provider: 'stripe',
+      method: 'creditCard',
+      status: 'succeeded',
+    }])
+    const [paidIssueId] = database.seed('order_issues', [{
+      uuid: crypto.randomUUID(),
+      order_id: paidOrderId,
+      customer_id: customerId,
+      category: 'wrong_item',
+      description: 'Received the wrong dish',
+      requested_cents: 1800,
+      approved_cents: 0,
+      status: 'needs_review',
+      resolution_type: 'pending',
+    }])
+
+    const approved = await decideAdminOrderIssue(Number(paidIssueId), 'approve_credit')
+    expect(approved).toMatchObject({
+      ok: true,
+      issue: {
+        status: 'credit_issued',
+        resolutionType: 'credit',
+        approvedCents: 1800,
+      },
+    })
+    const credits = await db.selectFrom('store_credits').where('order_id', '=', Number(paidOrderId)).selectAll().execute() as Array<Record<string, unknown>>
+    expect(credits).toHaveLength(1)
+    expect(Number(credits[0]?.amount_cents)).toBe(1800)
+
+    const [refundOrderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(),
+      business_id: businessId,
+      market_id: marketId,
+      customer_id: customerId,
+      status: 'DELIVERED',
+      order_type: 'DELIVERY',
+      subtotal_cents: 1600,
+      total_amount: 1600,
+      currency: 'usd',
+      tracking_token: 'refund-tok-paid',
+    }])
+    database.seed('payments', [{
+      uuid: crypto.randomUUID(),
+      order_id: refundOrderId,
+      customer_id: customerId,
+      amount: 1600,
+      currency: 'usd',
+      transaction_id: 'pi_refund_decision_1',
+      payment_provider: 'stripe',
+      method: 'creditCard',
+      status: 'succeeded',
+    }])
+    const [refundIssueId] = database.seed('order_issues', [{
+      uuid: crypto.randomUUID(),
+      order_id: refundOrderId,
+      customer_id: customerId,
+      category: 'missing_item',
+      description: 'Missing main course',
+      requested_cents: 1600,
+      approved_cents: 0,
+      status: 'needs_review',
+      resolution_type: 'pending',
+    }])
+    const approvedRefund = await decideAdminOrderIssue(Number(refundIssueId), 'approve_refund')
+    expect(approvedRefund).toMatchObject({
+      ok: true,
+      issue: {
+        status: 'refund_pending',
+        resolutionType: 'refund',
+        approvedCents: 1600,
+      },
+    })
+
+    const [unpaidOrderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(),
+      business_id: businessId,
+      market_id: marketId,
+      customer_id: customerId,
+      status: 'DELIVERED',
+      order_type: 'DELIVERY',
+      subtotal_cents: 1200,
+      total_amount: 1200,
+      currency: 'usd',
+      requires_checkout_payment: 1,
+      tracking_token: 'credit-tok-unpaid',
+    }])
+    const [unpaidIssueId] = database.seed('order_issues', [{
+      uuid: crypto.randomUUID(),
+      order_id: unpaidOrderId,
+      customer_id: customerId,
+      category: 'missing_item',
+      description: 'Never paid',
+      requested_cents: 1200,
+      approved_cents: 0,
+      status: 'needs_review',
+      resolution_type: 'pending',
+    }])
+    expect(await decideAdminOrderIssue(Number(unpaidIssueId), 'approve_credit')).toMatchObject({ ok: false, status: 409 })
+
+    expect(await decideAdminOrderIssue(Number(paidIssueId), 'unknown_action')).toMatchObject({ ok: false })
+    expect(await decideAdminOrderIssue(999_999, 'reject')).toMatchObject({ ok: false })
+    expect(await decideAdminOrderIssue(Number(paidIssueId), 'reject')).toMatchObject({ ok: false })
+
+    const [cancelledOrderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(),
+      business_id: businessId,
+      market_id: marketId,
+      customer_id: customerId,
+      status: 'CANCELLED',
+      order_type: 'DELIVERY',
+      subtotal_cents: 1200,
+      total_amount: 1200,
+      currency: 'usd',
+      tracking_token: 'credit-tok-cancelled',
+    }])
+    const [cancelledIssueId] = database.seed('order_issues', [{
+      uuid: crypto.randomUUID(),
+      order_id: cancelledOrderId,
+      customer_id: customerId,
+      category: 'missing_item',
+      description: 'Order already cancelled',
+      requested_cents: 1200,
+      approved_cents: 0,
+      status: 'needs_review',
+      resolution_type: 'pending',
+    }])
+    expect(await decideAdminOrderIssue(Number(cancelledIssueId), 'approve_credit')).toMatchObject({ ok: false })
   })
 })
