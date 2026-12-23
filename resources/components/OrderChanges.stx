@@ -84,6 +84,7 @@ const clientStrings = JSON.stringify({
   <div class="order-changes-sheet-host">
     <Drawer
       :open="sheetOpen()"
+      ariaLabel="{{ t('order_changes.title') }}"
       @close="close()"
       position="bottom"
       panelStyle="background: var(--paper-raised); color: var(--ink); border-radius: 1.25rem 1.25rem 0 0"

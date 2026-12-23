@@ -181,6 +181,40 @@ test('checkout records the real loyalty discount with its stamp debit, and cance
   assertDatabaseHas('loyalty_cards', { id: cardId, stamps: 3, lifetime_redemptions: 0 })
 })
 
+test('an unpaid card order gives its stamps back after half an hour', async () => {
+  const { businessId, productId } = seedShop({ loyalty_target_stamps: 3, loyalty_reward_percent: 50 })
+  const visitorToken = 'loyaltyabandonedvisitor1'
+  const [customerId] = database.seed('customers', [{ name: 'Buyer', email: `visitor-${visitorToken}@demo.tipami.invalid`, avatar: '' }])
+  const [cardId] = database.seed('loyalty_cards', [{ uuid: crypto.randomUUID(), customer_id: customerId, business_id: businessId, stamps: 3 }])
+  const originalStripe = config.payment.stripe
+  config.payment.stripe = { ...originalStripe, secretKey: 'sk_test_abandoned', publishableKey: 'pk_test_abandoned' }
+  try {
+    const place = async (useLoyaltyReward: boolean) => {
+      const basket = order({ visitorToken, useLoyaltyReward }, [{ productId, quantity: 1 }])
+      const quote = await quoteOrder(basket)
+      if (!quote.ok)
+        throw new Error(quote.reason)
+      const placed = await createOrder({ ...basket, placementKey: crypto.randomUUID(), expectedTotalCents: quote.pricing.totalCents })
+      if (!placed.ok)
+        throw new Error(placed.reason)
+      return placed.orderId
+    }
+    const orderId = await place(true)
+    assertDatabaseHas('loyalty_cards', { id: cardId, stamps: 0 })
+    const { expires } = database.connection().query('SELECT checkout_wallet_expires_at AS expires FROM orders WHERE id = ?').get(orderId) as { expires: number }
+    expect(Number(expires) - Date.now()).toBeGreaterThan(29 * 60_000)
+    expect(await expireWalletCheckout(orderId, Number(expires))).toBe(true)
+    assertDatabaseHas('loyalty_cards', { id: cardId, stamps: 3 })
+    assertDatabaseHas('orders', { id: orderId, status: 'CANCELLED' })
+
+    // An order holding nothing of the buyer's is left to wait.
+    assertDatabaseHas('orders', { id: await place(false), checkout_wallet_expires_at: null })
+  }
+  finally {
+    config.payment.stripe = originalStripe
+  }
+})
+
 test('a full stamp reward lets the kitchen receive a free pickup without card payment', async () => {
   const { businessId, productId } = seedShop({ loyalty_target_stamps: 3, loyalty_reward_percent: 100 })
   const visitorToken = 'loyaltyfreepickupvisitor'

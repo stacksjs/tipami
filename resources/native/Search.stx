@@ -3,7 +3,7 @@ import type { NativeCraft } from '@stacksjs/stx/native'
 import type { SearchHubPayload } from '../../app/Actions/Social/discovery'
 import type { TypeaheadResult } from '../../app/Actions/Social/typeahead'
 import { useDebounce } from '@stacksjs/stx/composables/use-timer'
-import { createNativeApi, nativeImageUrl, regionBySlug } from '../functions/native-api'
+import { createNativeApi, nativeImageUrl, onNativeSessionChange, regionBySlug } from '../functions/native-api'
 import { cachedNativeRegions, watchNativeRegions } from '../functions/native-regions'
 import { useNativeCopy } from '../functions/native-copy'
 import { nativeUi as ui } from '../functions/native-ui'
@@ -155,8 +155,17 @@ onMount(() => {
   if (craft.route.params?.region)
     regionSlug.set(String(craft.route.params.region))
   void load()
+  const stopSession = onNativeSessionChange(craft, () => {
+    // The next person on this phone starts with their own searches, or none.
+    recentKey = ''
+    recent.set([])
+    cartSlugs.set([])
+    hub.set({ orderAgain: [], dishesYoullLove: [], topCategories: [] })
+    void load()
+  })
   return () => {
     stopRegions()
+    stopSession()
     active = false
     searchSuggestions.cancel()
   }
@@ -230,7 +239,7 @@ onMount(() => {
                 <Icon symbol="clock" class="h-3.5 w-3.5 text-fg-soft" />
                 <Text :class="ui.chipText" :text="term" />
               </Pressable>
-              <Pressable class="items-center justify-center h-5 w-5" :accessibilityLabel="'Remove ' + term" @click="removeRecent(term)">
+              <Pressable class="items-center justify-center h-11 w-11" :accessibilityLabel="copy.t('search_hub.remove_recent', { term })" @click="removeRecent(term)">
                 <Icon symbol="xmark" class="h-3 w-3 text-fg-soft" />
               </Pressable>
             </View>

@@ -5,6 +5,11 @@ import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 import { recordOrderCancellation } from './cancel'
 import { publishTrackingChange } from './tracking-stream'
 
+/**
+ * How long an unpaid order may hold something other orders need: Tipami
+ * credit, a use of a promo code, or the stamps on a card. The deadline is kept
+ * in `orders.checkout_wallet_expires_at`, named for the first of the three.
+ */
 export const walletCheckoutSeconds = 30 * 60
 
 export async function enqueueWalletCheckoutExpiry(orderId: number): Promise<void> {
@@ -23,7 +28,7 @@ async function expiredCheckout(orderId: number, now: number) {
     SELECT orders.id, orders.uuid
     FROM orders
     WHERE orders.id = ? AND orders.status = 'PENDING'
-      AND orders.checkout_wallet_cents > 0 AND orders.checkout_wallet_expires_at <= ?
+      AND orders.checkout_wallet_expires_at <= ?
       AND (${unconfirmedOrderPayment})
   `, [orderId, now]).execute() as Array<{ id: number, uuid: string }>
   return order

@@ -1,6 +1,7 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { Storage } from '@stacksjs/storage'
 import { PhotoRefused, preparePhoto } from '../Order/photos'
+import { t } from '../Locale/translate'
 import { customerIdsForBuyer } from '../Visitor/identity'
 
 /**
@@ -30,6 +31,50 @@ function mediaKey(kind: 'businesses' | 'reviews', uuid: string): string {
   return `media/${kind}/${uuid}.jpg`
 }
 
+/** Uploads a place's gallery holds. One more has to replace something. */
+export const BUSINESS_PHOTO_LIMIT = 60
+const REVIEW_PHOTO_LIMIT = 5
+const tooManyReviewPhotos = `You can attach up to ${REVIEW_PHOTO_LIMIT} photos per review.`
+
+/** Uploads only: pictures that came with the listing are not the kitchen's to count. */
+async function uploadedPhotoCount(businessId: number): Promise<number> {
+  const [row] = await db.unsafe(
+    `SELECT COUNT(*) AS n FROM business_photos WHERE business_id = ? AND COALESCE(storage_path, '') != ''`,
+    [businessId],
+  ).execute() as unknown as Array<{ n: number }>
+  return Number(row?.n ?? 0)
+}
+
+/**
+ * Take one of a place's uploads down: the picture, its file, and every spot
+ * that shows it (a dish, the team, a rescue bag).
+ */
+export async function removeBusinessPhoto(businessSlug: string, uuid: string): Promise<{ ok: true } | { ok: false, status: 404 }> {
+  if (!UUID_RE.test(uuid))
+    return { ok: false, status: 404 }
+  const removed = await db.transaction(async () => {
+    const [photo] = await db.unsafe(`
+      SELECT bp.id, bp.url, bp.storage_path, bp.business_id
+      FROM business_photos bp INNER JOIN businesses b ON b.id = bp.business_id
+      WHERE bp.uuid = ? AND b.slug = ? AND b.deleted_at IS NULL AND COALESCE(bp.storage_path, '') != ''
+      LIMIT 1
+    `, [uuid, businessSlug]).execute() as unknown as Array<{ id: number, url: string, storage_path: string, business_id: number }>
+    if (!photo)
+      return null
+    const shownIn = [photo.business_id, photo.url]
+    await db.unsafe('UPDATE products SET image_url = NULL WHERE business_id = ? AND image_url = ?', shownIn).execute()
+    await db.unsafe('UPDATE businesses SET team_photo_url = \'\' WHERE id = ? AND team_photo_url = ?', shownIn).execute()
+    await db.unsafe('UPDATE surplus_bags SET photo_url = \'\' WHERE business_id = ? AND photo_url = ?', shownIn).execute()
+    await db.deleteFrom('business_photos').where('id', '=', Number(photo.id)).execute()
+    return photo
+  }, sqliteWriteOptions())
+  if (!removed)
+    return { ok: false, status: 404 }
+  // The row is gone, so nobody can open the file any more; a leftover is only disk space.
+  await Storage.delete(removed.storage_path).catch(() => {})
+  return { ok: true }
+}
+
 export async function uploadBusinessPhoto(
   businessSlug: string,
   bytes: Uint8Array,
@@ -41,17 +86,11 @@ export async function uploadBusinessPhoto(
     .select(['id', 'name'])
     .executeTakeFirst() as { id: number, name: string } | undefined
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
-  let prepared
-  try {
-    prepared = await preparePhoto(bytes)
-  }
-  catch (err) {
-    if (err instanceof PhotoRefused)
-      return { ok: false, status: err.status, reason: err.message }
-    return { ok: false, status: 422, reason: 'Could not process the uploaded image.' }
-  }
+  // What costs nothing to refuse is refused before the picture is decoded.
+  if (await uploadedPhotoCount(Number(biz.id)) >= BUSINESS_PHOTO_LIMIT)
+    return { ok: false, status: 422, reason: t('merchant_growth.photo_limit', { count: BUSINESS_PHOTO_LIMIT }) }
 
   let productId: number | null = null
   if (meta.productId) {
@@ -61,8 +100,18 @@ export async function uploadBusinessPhoto(
       .select(['id'])
       .executeTakeFirst()
     if (!product)
-      return { ok: false, status: 404, reason: 'Menu item not found for this business.' }
+      return { ok: false, status: 404, reason: t('refusals.photo_item_missing') }
     productId = Number(meta.productId)
+  }
+
+  let prepared
+  try {
+    prepared = await preparePhoto(bytes)
+  }
+  catch (err) {
+    if (err instanceof PhotoRefused)
+      return { ok: false, status: err.status, reason: err.message }
+    return { ok: false, status: 422, reason: t('refusals.photo_unreadable') }
   }
 
   const uuid = crypto.randomUUID()
@@ -136,28 +185,18 @@ export async function uploadReviewPhoto(
     .select(['id', 'customer_id', 'business_id'])
     .executeTakeFirst() as { id: number, customer_id: number | null, business_id: number } | undefined
   if (!review)
-    return { ok: false, status: 404, reason: 'Review not found.' }
+    return { ok: false, status: 404, reason: t('refusals.review_not_found') }
 
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (!review.customer_id || !customerIds.includes(Number(review.customer_id)))
-    return { ok: false, status: 403, reason: 'Only the review author can attach photos.' }
-
-  let prepared
-  try {
-    prepared = await preparePhoto(bytes)
-  }
-  catch (err) {
-    if (err instanceof PhotoRefused)
-      return { ok: false, status: err.status, reason: err.message }
-    return { ok: false, status: 422, reason: 'Could not process the uploaded image.' }
-  }
+    return { ok: false, status: 403, reason: t('refusals.photo_author_only') }
 
   const existingCount = await db.selectFrom('review_photos')
     .where('business_review_id', '=', reviewId)
     .select(['id'])
     .execute()
-  if (existingCount.length >= 5)
-    return { ok: false, status: 422, reason: 'You can attach up to 5 photos per review.' }
+  if (existingCount.length >= REVIEW_PHOTO_LIMIT)
+    return { ok: false, status: 422, reason: tooManyReviewPhotos }
 
   let verifiedProductId: number | null = null
   if (meta.productId && Number(meta.productId) > 0) {
@@ -173,8 +212,18 @@ export async function uploadReviewPhoto(
           .executeTakeFirst()
       : undefined
     if (!product)
-      return { ok: false, status: 422, reason: 'That dish does not belong to this restaurant.' }
+      return { ok: false, status: 422, reason: t('refusals.photo_other_dish') }
     verifiedProductId = Number(meta.productId)
+  }
+
+  let prepared
+  try {
+    prepared = await preparePhoto(bytes)
+  }
+  catch (err) {
+    if (err instanceof PhotoRefused)
+      return { ok: false, status: err.status, reason: err.message }
+    return { ok: false, status: 422, reason: t('refusals.photo_unreadable') }
   }
 
   const uuid = crypto.randomUUID()
@@ -188,6 +237,9 @@ export async function uploadReviewPhoto(
       .where('business_review_id', '=', reviewId)
       .select(['position'])
       .execute() as unknown as Array<{ position: number }>
+    // Several uploads at once all passed the first count.
+    if (existing.length >= REVIEW_PHOTO_LIMIT)
+      return null
     const position = existing.reduce((max, row) => Math.max(max, Number(row.position ?? 0)), 0) + 1
 
     const inserted = await db.insertInto('review_photos').values({
@@ -215,7 +267,22 @@ export async function uploadReviewPhoto(
     }
   }, sqliteWriteOptions())
 
+  if (!record) {
+    await Storage.delete(key).catch(() => {})
+    return { ok: false, status: 422, reason: tooManyReviewPhotos }
+  }
+
   return { ok: true, photo: record }
+}
+
+/** What a kitchen can take down itself: its own uploads, newest first. */
+export async function uploadedBusinessPhotos(businessSlug: string): Promise<Array<{ uuid: string, url: string, caption: string }>> {
+  return await db.unsafe(`
+    SELECT bp.uuid, bp.url, COALESCE(bp.caption, '') AS caption
+    FROM business_photos bp INNER JOIN businesses b ON b.id = bp.business_id
+    WHERE b.slug = ? AND b.deleted_at IS NULL AND COALESCE(bp.storage_path, '') != ''
+    ORDER BY bp.id DESC
+  `, [businessSlug]).execute() as unknown as Array<{ uuid: string, url: string, caption: string }>
 }
 
 export async function listBusinessPhotos(businessId: number): Promise<MediaPhotoRecord[]> {

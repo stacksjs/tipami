@@ -9,6 +9,7 @@ import { Drawer as StorefrontDrawer } from '@stacksjs/components'
   name is asked for where the thumb already is. --}}
 <StorefrontDrawer
   :open="groupSheetOpen()"
+  ariaLabel="{{ t('group_order.start_title') }}"
   @close="closeGroupSheet()"
   position="bottom"
   panelStyle="background: var(--paper-raised); color: var(--ink); border-radius: 1.25rem 1.25rem 0 0"

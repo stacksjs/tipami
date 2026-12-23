@@ -42,7 +42,7 @@ import {
 import { nativePlaceActions } from '../lib/native-place-actions'
 import { nativePlaceCommunity } from '../lib/native-place-community'
 import { nativePlaceReviews } from '../lib/native-place-reviews'
-import { toggledChoices, applyModifierPreset, parseReservationQuery, selectCrossSellGroups } from '../../app/Shared/commerce-extensions'
+import { applyModifierPreset, parseReservationQuery, selectCrossSellGroups, toggledChoices } from '../../app/Shared/commerce-extensions'
 import {
   createNativeApi,
   nativeCurrencySymbol,
@@ -131,6 +131,8 @@ const communityTitle = derived(() => `${copy.t('community.title_lead')} ${copy.t
 // A cold invitation needs the public preview and join sheet first. Mounting
 // the whole restaurant here makes the native host build a hidden menu.
 const coldInvitation = state(Boolean(groupCodeFrom(craft.route.params?.group)))
+const showsPlace = derived(() => Boolean(place()) && !coldInvitation())
+const heading = derived<{ name: string, photo?: string } | null>(() => showsPlace() ? place() : preview())
 const answeringId = state<number | null>(null)
 type PlaceSection = 'native-place-community' | 'native-menu-search' | 'native-group-banner' | `native-community-reply-input-${number}`
 const placeJump = state<{ id: PlaceSection, key: number, animated: boolean } | null>(null)
@@ -145,6 +147,10 @@ const placeScrollTarget = derived(() => {
 })
 
 function jumpToPlaceSection(id: PlaceSection) {
+  if (id === 'native-menu-search')
+    placeTab.set('menu')
+  else if (id !== 'native-group-banner')
+    placeTab.set('support')
   placeJump.update(target => ({ id, key: (target?.key ?? 0) + 1, animated: false }))
 }
 const signedIn = state(false)
@@ -166,9 +172,22 @@ const listPickerOpen = state(false)
 const myLists = state<Array<{ slug: string, title: string }>>([])
 const listBusy = state(false)
 const listNotice = state('')
-const waitlistStatus = state<{ enabled?: boolean, waitingCount?: number, estimatedWaitMinutes?: number } | null>(null)
-const waitlistJoined = state(false)
+const waitlistStatus = state<{ acceptsWaitlist?: boolean, partyCount?: number } | null>(null)
+const waitlistJoined = state<{ uuid: string, position: number, quotedWaitMinutes: number, guestName: string } | null>(null)
+const waitlistError = state(false)
 const waitlistBusy = state(false)
+
+function waitlistQueue(): string {
+  const count = waitlistStatus()?.partyCount ?? 0
+  if (count === 0)
+    return copy.t('storefront_refresh.queue_empty')
+  return count === 1 ? copy.t('storefront_refresh.queue_one') : copy.t('storefront_refresh.queue_many', { count })
+}
+
+function waitlistPosition(): string {
+  const entry = waitlistJoined()
+  return entry ? copy.t('storefront_refresh.waitlist_position', { position: entry.position, name: entry.guestName, minutes: entry.quotedWaitMinutes }) : ''
+}
 const localsRecommended = state(false)
 const placeStory = state<{ ownerName: string, headline: string, body: string, teamPhotoUrl: string, favoriteDish: string } | null>(null)
 const loyaltyProgram = state<{ targetStamps: number, rewardCents: number, rewardPercent: number } | null>(null)
@@ -188,6 +207,9 @@ const dishNote = state('')
 const dishNoteOpen = state(false)
 const diningProfile = state<BusinessDiningProfile | null>(null)
 const placeTab = state<'menu' | 'about' | 'support' | 'more'>('menu')
+/** A place without a menu here is one short page; the tabs are for getting past a long menu. */
+const tabbed = derived(() => Boolean(menu()?.sections.length))
+const showsTab = (tab: 'menu' | 'about' | 'support' | 'more') => !tabbed() || placeTab() === tab
 const initialResParams = parseReservationQuery({
   party: craft.route.params?.party as string | number | undefined,
   day: craft.route.params?.day as string | number | undefined,
@@ -195,6 +217,8 @@ const initialResParams = parseReservationQuery({
 const resPartySize = state(initialResParams.partySize)
 const resDayOffset = state(initialResParams.dayOffset)
 const resSlots = state<ReservationSlot[]>([])
+const resDate = state('')
+const resLoadFailed = state(false)
 const resBookingOpen = state(false)
 const resSelectedSlot = state('')
 const resGuestName = state('')
@@ -629,7 +653,7 @@ async function openMyShares() {
   await craft.navigation.open('/shares')
 }
 
-async function load() {
+async function load(returning = false) {
   const version = ++loadVersion
   const buyer = checkout
   const basket = basketVersion
@@ -751,14 +775,16 @@ async function load() {
       }
     }
     // Supplemental sections can finish after the restaurant and menu are usable.
-    void loadReviews(true)
+    // Someone coming back to a page they had read further into keeps their place in it.
+    if (!returning || reviewPage().page === 1)
+      void loadReviews(true)
     void api.send(`/api/csa/${encodeURIComponent(slug)}/plans`).catch(() => null).then((plans) => {
       if (active && version === loadVersion && buyer === checkout)
         sharePlans.set(plans?.ok && Array.isArray(plans.body?.data) ? plans.body.data : [])
     })
     if (catalogue?.passConfig)
       void loadCoopPass(buyer, version)
-    if (p.isPartner && !communityBusy())
+    if (p.isPartner && !communityBusy() && !(returning && (thread() || questions().length > 5)))
       void loadQuestions()
 
     // Keep Save disabled until this buyer’s first favorites request settles.
@@ -823,12 +849,14 @@ const {
   activateCoopPass,
   loadCoopPass,
   loadReservationSlots,
+  chooseReservationDay,
   toggleReservation,
   submitReservation,
   checkIn,
   toggleListPicker,
   addToList,
   joinWaitlist,
+  leaveWaitlist,
   openSharePlan,
   joinShare,
   reserveSurplus,
@@ -851,6 +879,8 @@ const {
   resPartySize,
   resDayOffset,
   resSlots,
+  resDate,
+  resLoadFailed,
   resBookingOpen,
   resSelectedSlot,
   resGuestName,
@@ -864,6 +894,7 @@ const {
   listBusy,
   listNotice,
   waitlistJoined,
+  waitlistError,
   waitlistBusy,
   joiningPlan,
   shareName,
@@ -916,6 +947,22 @@ function clearShopper() {
   resetGroup()
 }
 
+/** What the last person typed or was told here, for when somebody else is signed in. */
+function forgetPerson() {
+  for (const text of [claimName, claimEmail, claimPhone, resGuestName, resSelectedSlot, shareName, shareNote, draftName, draftTitle, draftBody, draftDishes, reviewError, resError, listNotice, proofLabel])
+    text.set('')
+  claimVerificationSent.set(false)
+  resBookingOpen.set(false)
+  resConfirmed.set(null)
+  checkedIn.set(false)
+  waitlistJoined.set(null)
+  waitlistError.set(false)
+  listPickerOpen.set(false)
+  myLists.set([])
+  draftRating.set(0)
+  viewerDietary.set({ dietaryTags: [], allergenExclusions: [] })
+}
+
 function retryLoad() {
   if (savingBasket())
     return
@@ -937,7 +984,7 @@ onMount(() => {
   const unsubscribe = craft.navigation.onAppear(() => {
     if (groupJoined() && group()?.code)
       refreshVisibleGroup('appear')
-    void load()
+    void load(Boolean(place()))
   })
   const unsubscribeDisappear = craft.navigation.onDisappear(stopGroupPoll)
   const unsubscribeState = craft.lifecycle.onStateChange((appState) => {
@@ -951,6 +998,7 @@ onMount(() => {
     preview.set(null)
     resetCommunity()
     clearShopper()
+    forgetPerson()
     loading.set(true)
     if (craft.navigation.isFocused())
       void load()
@@ -1000,10 +1048,16 @@ onMount(() => {
   </View>
   <ScrollView :show="!dish() && !joiningPlan() && !addonsOpen() && !groupSheet()" class="flex-1 pb-10" keyboardDismissMode="on-drag" :refreshing="refreshing" @refresh="pullRefresh()" :scrollTarget="placeScrollTarget()" testID="native-place-scroll">
     <View :class="ui.desktopWrap">
+    {{-- One heading from the first answer on: the rest of the page fills in below it (issue 353). --}}
+    <View :if="Boolean(heading())" testID="native-place-heading">
+      <Image :show="photo(heading()?.photo)" :source="{ uri: photo(heading()?.photo) }" class="h-56 w-full" objectFit="cover" />
+      <View class="flex-row gap-2 items-center justify-between pt-4 px-4">
+        <Text :text="heading()?.name || ''" class="flex-1 font-semibold text-[26px] text-fg" />
+        <Text :show="showsPlace() && Number(place()?.ratingCount || 0) > 0" :text="nativeRating(place()?.ratingAverage, copy.locale, place()?.ratingCount)" :class="ui.ratingBadge" />
+      </View>
+    </View>
     <View :if="preview()" testID="native-place-preview">
-      <Image :show="photo(preview()?.photo)" :source="{ uri: photo(preview()?.photo) }" class="h-56 w-full" objectFit="cover" />
-      <View class="gap-2 p-4">
-        <Text :text="preview()?.name" class="font-semibold text-[26px] text-fg" />
+      <View class="gap-2 pb-4 pt-2 px-4">
         <Text :for="dish in preview()?.dishes || []" :key="dish.id" :text="dish.name" :class="ui.body" />
         <Text :show="loading" :text="copy.t('common.loading')" :class="ui.caption" />
       </View>
@@ -1015,14 +1069,8 @@ onMount(() => {
       <ScreenState :message="error() && copy.t(error())" :retryLabel="copy.t('common.retry')" :busyLabel="copy.t('common.loading')" :busy="loading() || savingBasket()" testID="native-retry-place" @retry="retryLoad()" />
     </View>
 
-    <View :if="place() && !coldInvitation()">
-      <Image :show="photo(place()?.photo)" :source="{ uri: photo(place()?.photo) }" class="h-56 w-full" objectFit="cover" />
-
-      <View class="gap-2 pt-4 px-4">
-        <View class="flex-row gap-2 items-center justify-between">
-          <Text :text="place()?.name || ''" class="flex-1 font-semibold text-[26px] text-fg" />
-          <Text :show="Number(place()?.ratingCount || 0) > 0" :text="nativeRating(place()?.ratingAverage, copy.locale, place()?.ratingCount)" :class="ui.ratingBadge" />
-        </View>
+    <View :if="showsPlace()">
+      <View class="gap-2 pt-2 px-4">
         <Text :text="[place()?.cuisine || nativeBusinessType(copy, place()?.type), nativePriceTier(place()?.priceTier, currency()), nativeOpenLabel(place(), copy.t)].filter(Boolean).join(' · ')" :class="ui.subtitle" />
         <Text :show="place()?.address || place()?.city" :text="place()?.address && place()?.city && String(place()?.address).trim().toLowerCase() !== String(place()?.city).trim().toLowerCase() ? place()?.address + ', ' + place()?.city : (place()?.address || place()?.city || '')" :class="ui.caption" />
         <Text :show="place()?.description" :text="place()?.description" :class="ui.body" class="mt-1" />
@@ -1101,12 +1149,12 @@ onMount(() => {
         <NativePlaceReservation
           :show="Boolean(diningProfile()?.reservationOffer?.enabled)"
           :copy="copy"
-          :offer="diningProfile()?.reservationOffer ?? null"
-          :currency="currency()"
           :open="resBookingOpen()"
           :confirmed="resConfirmed()"
           :partySize="resPartySize()"
           :dayOffset="resDayOffset()"
+          :date="resDate()"
+          :loadFailed="resLoadFailed()"
           :slots="resSlots()"
           :selected="resSelectedSlot()"
           :guestName="resGuestName()"
@@ -1114,25 +1162,26 @@ onMount(() => {
           :busy="resBusy()"
           @toggle="toggleReservation()"
           @partySize="resPartySize.set($event); void loadReservationSlots()"
-          @day="resDayOffset.set($event); void loadReservationSlots()"
+          @day="chooseReservationDay($event)"
+          @retry="loadReservationSlots()"
           @slot="resSelectedSlot.set($event)"
           @guestName="resGuestName.set($event)"
           @submit="submitReservation()"
         />
 
         {{-- Screenshot 2: Section Tabs (Menu | About | Support | More to explore) --}}
-        <ScrollView horizontal class="mt-3" showsHorizontalScrollIndicator="false" testID="native-place-tabs">
+        <ScrollView :show="tabbed()" horizontal class="mt-3" showsHorizontalScrollIndicator="false" testID="native-place-tabs">
           <View class="flex-row gap-2">
-            <Pressable :class="placeTab() === 'menu' ? ui.chipActive : ui.chip" @click="placeTab.set('menu')">
+            <Pressable :class="placeTab() === 'menu' ? ui.chipActive : ui.chip" accessibilityRole="button" :accessibilityState="{ selected: placeTab() === 'menu' }" testID="native-place-tab-menu-button" @click="placeTab.set('menu')">
               <Text :class="placeTab() === 'menu' ? ui.chipActiveText : ui.chipText" :text="copy.t('business.menu')" />
             </Pressable>
-            <Pressable :class="placeTab() === 'about' ? ui.chipActive : ui.chip" @click="placeTab.set('about')">
+            <Pressable :class="placeTab() === 'about' ? ui.chipActive : ui.chip" accessibilityRole="button" :accessibilityState="{ selected: placeTab() === 'about' }" testID="native-place-tab-about-button" @click="placeTab.set('about')">
               <Text :class="placeTab() === 'about' ? ui.chipActiveText : ui.chipText" :text="copy.t('dine_out.tab_about')" />
             </Pressable>
-            <Pressable :class="placeTab() === 'support' ? ui.chipActive : ui.chip" @click="placeTab.set('support')">
+            <Pressable :class="placeTab() === 'support' ? ui.chipActive : ui.chip" accessibilityRole="button" :accessibilityState="{ selected: placeTab() === 'support' }" testID="native-place-tab-support-button" @click="placeTab.set('support')">
               <Text :class="placeTab() === 'support' ? ui.chipActiveText : ui.chipText" :text="copy.t('dine_out.tab_support')" />
             </Pressable>
-            <Pressable :class="placeTab() === 'more' ? ui.chipActive : ui.chip" @click="placeTab.set('more')">
+            <Pressable :class="placeTab() === 'more' ? ui.chipActive : ui.chip" accessibilityRole="button" :accessibilityState="{ selected: placeTab() === 'more' }" testID="native-place-tab-more-button" @click="placeTab.set('more')">
               <Text :class="placeTab() === 'more' ? ui.chipActiveText : ui.chipText" :text="copy.t('dine_out.tab_more')" />
             </Pressable>
           </View>
@@ -1206,13 +1255,15 @@ onMount(() => {
           </Pressable>
         </View>
 
-        <View :show="extras().acceptsWaitlist && waitlistStatus()?.enabled" :class="ui.card" class="gap-2 mt-2 mx-0 border border-line" testID="native-place-waitlist">
+        <View :show="extras().acceptsWaitlist && waitlistStatus()?.acceptsWaitlist" :class="ui.card" class="gap-2 mt-2 mx-0 border border-line" testID="native-place-waitlist">
           <View class="flex-row items-center justify-between">
             <Text :text="copy.t('storefront_refresh.waitlist_title')" :class="ui.titleStrong" />
-            <Text :text="(waitlistStatus()?.estimatedWaitMinutes || 10) + ' min'" :class="ui.caption" />
+            <Text :text="waitlistQueue()" :class="ui.caption" />
           </View>
-          <Pressable :class="waitlistJoined() ? ui.secondary : ui.chipActive" :disabled="!checkoutReady() || waitlistBusy() || waitlistJoined()" @click="joinWaitlist()">
-            <Text :class="waitlistJoined() ? ui.secondaryText : ui.chipActiveText" :text="copy.t(waitlistJoined() ? 'common.saved' : 'storefront_refresh.waitlist_join')" />
+          <Text :show="Boolean(waitlistJoined())" :text="waitlistPosition()" :class="ui.body" />
+          <Text :show="waitlistError()" :text="copy.t('storefront_refresh.waitlist_error')" :class="ui.caption" accessibilityRole="alert" />
+          <Pressable :class="waitlistJoined() ? ui.secondary : ui.chipActive" :disabled="!checkoutReady() || waitlistBusy()" @click="waitlistJoined() ? leaveWaitlist() : joinWaitlist()">
+            <Text :class="waitlistJoined() ? ui.secondaryText : ui.chipActiveText" :text="copy.t(waitlistJoined() ? 'storefront_refresh.waitlist_leave' : 'storefront_refresh.waitlist_join')" />
           </Pressable>
         </View>
       </View>
@@ -1225,7 +1276,7 @@ onMount(() => {
         </Pressable>
       </View>
 
-      <View :show="sharePlans().length > 0" class="gap-3 mt-5" testID="native-csa-plans">
+      <View :show="showsTab('menu') && sharePlans().length > 0" class="gap-3 mt-5" testID="native-csa-plans">
         <Text :text="copy.t('season.title')" :class="ui.sectionHeader" />
         <Text :text="copy.t('place.share_lede')" :class="ui.caption" class="mx-4" />
         <View :for="plan in sharePlans()" :key="plan.id" :class="ui.card" class="gap-2 border border-line">
@@ -1247,6 +1298,7 @@ onMount(() => {
         </View>
       </View>
 
+      <View :show="showsTab('menu')" testID="native-place-tab-menu">
       <NativePlaceMenu
         :copy="copy"
         :popular="popularItems()"
@@ -1282,20 +1334,22 @@ onMount(() => {
         @more="addOne($event)"
         @removeLine="removeGroupLine($event)"
       />
+      </View>
       <Text :show="orderError" :text="orderError() && copy.t(orderError())" :class="ui.danger" class="mx-4" />
 
       {{-- Screenshot 2: Structured About, Support, and More to Explore sections --}}
       <NativePlaceAbout
-        :show="Boolean(diningProfile())"
+        :show="Boolean(diningProfile()) && (!tabbed() || placeTab() !== 'menu')"
         :copy="copy"
+        :part="tabbed() ? placeTab() : 'all'"
         :profile="diningProfile()"
         :phone="place()?.phone || ''"
         @help="craft.navigation.open('/orders')"
         @more="craft.navigation.open('/discover?fulfilment=dinein')"
       />
 
-      <Text :show="facts().length" :class="ui.sectionHeader" :text="copy.t('place_info.facts_title')" />
-      <View :show="facts().length" :class="ui.group" testID="native-place-facts">
+      <Text :show="showsTab('about') && facts().length" :class="ui.sectionHeader" :text="copy.t('place_info.facts_title')" />
+      <View :show="showsTab('about') && facts().length" :class="ui.group" testID="native-place-facts">
         <View :for="fact in facts()" :key="fact.key" :class="ui.row" class="border-b border-line" :accessibilityLabel="copy.t(fact.key) + ', ' + copy.t(fact.yes ? 'place_info.yes' : 'place_info.no')">
           <Text class="flex-1" :text="copy.t(fact.key)" :class="ui.title" />
           <Text :text="copy.t(fact.yes ? 'place_info.yes' : 'place_info.no')" :class="fact.yes ? ui.value : ui.caption" />
@@ -1320,7 +1374,7 @@ onMount(() => {
         @submit="submitClaim()"
       />
 
-      <View :show="place()?.isPartner" testID="native-place-community">
+      <View :show="showsTab('support') && place()?.isPartner" testID="native-place-community">
         <NativePlaceCommunity
           :copy="copy"
           :title="communityTitle()"
@@ -1349,6 +1403,7 @@ onMount(() => {
         />
       </View>
 
+      <View :show="showsTab('about')" testID="native-place-tab-about">
       <NativePlaceReviews
         :copy="copy"
         :reviews="visibleReviews()"
@@ -1390,6 +1445,7 @@ onMount(() => {
         @field="setReviewDraft($event)"
         @post="postReview()"
       />
+      </View>
     </View>
     </View>
   </ScrollView>

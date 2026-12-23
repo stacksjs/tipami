@@ -37,8 +37,14 @@ async function reserveEnrollment(input: JoinInput, now: number) {
     const pending = await db.selectFrom('csa_enrollments').selectAll()
       .where('csa_plan_id', '=', plan.id).where('customer_id', 'in', customerIds).where('status', '=', 'pending')
       .orderBy('id', 'asc').executeTakeFirst()
-    if (pending && (pending.stripe_checkout_id || pending.expires_at > now))
-      return { enrollment: pending, slug: farm.slug }
+    const wanted = {
+      fulfilment: input.fulfilment,
+      delivery_address: delivery ? deliveryAddressLine(delivery) : null,
+      note: String(input.note ?? '').slice(0, 500),
+    }
+    const changed = pending && (Object.keys(wanted) as Array<keyof typeof wanted>).some(field => (pending[field] ?? null) !== wanted[field])
+    if (pending && (pending.stripe_checkout_id || (pending.expires_at > now && !changed)))
+      return { enrollment: pending, slug: farm.slug, changed: Boolean(changed) }
 
     // A session ID must be saved before its checkout URL can be returned to a buyer.
     if (pending)
@@ -58,15 +64,30 @@ async function reserveEnrollment(input: JoinInput, now: number) {
       cadence: plan.cadence,
       amount_cents: amountCents,
       currency,
-      fulfilment: input.fulfilment,
-      delivery_address: delivery ? deliveryAddressLine(delivery) : null,
+      ...wanted,
       delivery_latitude: delivery?.latitude ?? null,
       delivery_longitude: delivery?.longitude ?? null,
-      note: String(input.note ?? '').slice(0, 500),
       expires_at: now + checkoutLifetime,
     }).returningAll().executeTakeFirstOrThrow()
-    return { enrollment, slug: farm.slug }
+    return { enrollment, slug: farm.slug, changed: false }
   }, sqliteWriteOptions())
+}
+
+/**
+ * Stripe repeats its first answer to an idempotency key, errors included. An
+ * enrolment whose checkout failed is given up, so the next try starts a new one.
+ */
+async function giveUpOnFailure<T>(enrollmentId: number, create: () => Promise<T>): Promise<T> {
+  try {
+    return await create()
+  }
+  catch (error) {
+    if ((error as { type?: string }).type !== 'StripeIdempotencyError') {
+      await db.updateTable('csa_enrollments').set({ status: 'expired' })
+        .where('id', '=', enrollmentId).where('status', '=', 'pending').where('stripe_checkout_id', 'is', null).execute()
+    }
+    throw error
+  }
 }
 
 export async function beginShareCheckout(input: JoinInput, locale: string) {
@@ -85,9 +106,9 @@ export async function beginShareCheckout(input: JoinInput, locale: string) {
         return { status: 422, reason: reserved.reason }
       const { enrollment } = reserved
       const reference = String(enrollment.uuid)
-      const session = enrollment.stripe_checkout_id
+      let session = enrollment.stripe_checkout_id
         ? await stripe.checkout.sessions.retrieve(enrollment.stripe_checkout_id)
-        : await stripe.checkout.sessions.create({
+        : await giveUpOnFailure(enrollment.id, () => stripe.checkout.sessions.create({
             mode: 'subscription',
             client_reference_id: reference,
             metadata: { tipamiCsaEnrollment: reference },
@@ -104,10 +125,14 @@ export async function beginShareCheckout(input: JoinInput, locale: string) {
                 recurring: recurring[enrollment.cadence],
               },
             }],
-          }, { idempotencyKey: stacksIdempotencyKey('tipami.csa.enrollment', reference) })
+          }, { idempotencyKey: stacksIdempotencyKey('tipami.csa.enrollment', reference) }))
 
       if (!isExpectedStripeMode(session) || session.mode !== 'subscription' || session.client_reference_id !== reference)
         break
+      // The buyer went back and chose differently. The page Stripe has open
+      // would sell the earlier choice, so close it before opening another.
+      if (reserved.changed && session.status === 'open')
+        session = await stripe.checkout.sessions.expire(session.id)
       if (session.status === 'expired') {
         await db.updateTable('csa_enrollments').set({ status: 'expired' })
           .where('id', '=', enrollment.id).where('status', '=', 'pending').execute()

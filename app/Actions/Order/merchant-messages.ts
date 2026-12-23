@@ -2,6 +2,7 @@ import { db, parseSqlDateTime } from '@stacksjs/database/runtime'
 import type { Buyer } from './photos'
 import { buyerOrder } from './photos'
 import { cleanMessage, MESSAGE_LIMIT, MESSAGE_MAX_LENGTH, MESSAGE_WINDOW_MS } from './messages'
+import { t } from '../Locale/translate'
 import { publishTrackingChange } from './tracking-stream'
 
 /**
@@ -56,9 +57,9 @@ async function loadThread(orderId: number, viewerSide: 'buyer' | 'merchant', ope
 async function postMessage(orderId: number, sender: 'buyer' | 'merchant', body: unknown): Promise<{ ok: true } | { ok: false, status: 422 | 429, reason: string }> {
   const text = cleanMessage(body)
   if (!text)
-    return { ok: false, status: 422, reason: 'Write a message first.' }
+    return { ok: false, status: 422, reason: t('refusals.message_empty') }
   if (text.length > MESSAGE_MAX_LENGTH)
-    return { ok: false, status: 422, reason: `Messages must be ${MESSAGE_MAX_LENGTH} characters or less.` }
+    return { ok: false, status: 422, reason: t('refusals.message_long', { count: MESSAGE_MAX_LENGTH }) }
 
   const since = new Date(Date.now() - MESSAGE_WINDOW_MS).toISOString().replace('T', ' ').slice(0, 19)
   const recent = await db.selectFrom('kitchen_messages' as never)
@@ -68,7 +69,7 @@ async function postMessage(orderId: number, sender: 'buyer' | 'merchant', body: 
     .select(['id'] as never)
     .execute() as unknown[]
   if (recent.length >= MESSAGE_LIMIT)
-    return { ok: false, status: 429, reason: 'Slow down a moment before sending another message.' }
+    return { ok: false, status: 429, reason: t('refusals.message_slow') }
 
   await db.insertInto('kitchen_messages' as never).values({
     uuid: crypto.randomUUID(),
@@ -83,7 +84,7 @@ async function postMessage(orderId: number, sender: 'buyer' | 'merchant', body: 
 export async function buyerKitchenThread(token: string, buyer: Buyer): Promise<{ ok: true, data: KitchenChatThread } | { ok: false, status: 404, reason: string }> {
   const order = await buyerOrder(token, buyer)
   if (!order)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.order_not_found') }
   const open = KITCHEN_CHAT_STATUSES.includes(String(order.status))
   return { ok: true, data: await loadThread(Number(order.id), 'buyer', open) }
 }
@@ -91,9 +92,9 @@ export async function buyerKitchenThread(token: string, buyer: Buyer): Promise<{
 export async function sendBuyerKitchenMessage(token: string, buyer: Buyer, body: unknown): Promise<{ ok: true, data: KitchenChatThread } | { ok: false, status: 404 | 409 | 422 | 429, reason: string }> {
   const order = await buyerOrder(token, buyer)
   if (!order)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.order_not_found') }
   if (!KITCHEN_CHAT_STATUSES.includes(String(order.status)))
-    return { ok: false, status: 409, reason: 'Kitchen messaging closes once the order leaves the restaurant.' }
+    return { ok: false, status: 409, reason: t('refusals.message_closed') }
 
   const posted = await postMessage(Number(order.id), 'buyer', body)
   if (!posted.ok)
@@ -112,7 +113,7 @@ export async function merchantKitchenThread(businessSlug: string, orderId: numbe
     .executeTakeFirst() as { id: number, status: string } | undefined
 
   if (!order)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.order_not_found') }
 
   return { ok: true, data: await loadThread(Number(order.id), 'merchant', KITCHEN_CHAT_STATUSES.includes(String(order.status))) }
 }
@@ -126,9 +127,9 @@ export async function sendMerchantKitchenMessage(businessSlug: string, orderId: 
     .executeTakeFirst() as { id: number, status: string } | undefined
 
   if (!order)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.order_not_found') }
   if (!KITCHEN_CHAT_STATUSES.includes(String(order.status)))
-    return { ok: false, status: 409, reason: 'Order is no longer active in the kitchen.' }
+    return { ok: false, status: 409, reason: t('refusals.message_inactive') }
 
   const posted = await postMessage(Number(order.id), 'merchant', body)
   if (!posted.ok)

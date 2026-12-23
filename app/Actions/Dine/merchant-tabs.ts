@@ -27,7 +27,7 @@ export async function merchantTabs(slug: string) {
       FROM tabs JOIN venue ON venue.id = tabs.business_id
       WHERE tabs.status IN ('open', 'awaiting_payment') OR tabs.id IN (SELECT id FROM recent_closed)
     ), rounds AS (
-      SELECT orders.tab_id, COUNT(*) AS all_rounds,
+      SELECT orders.tab_id,
         MIN(CASE WHEN orders.status NOT IN ('CANCELLED', 'REFUNDED') THEN orders.currency END) AS currency,
         SUM(CASE WHEN orders.status NOT IN ('CANCELLED', 'REFUNDED') THEN 1 ELSE 0 END) AS active_rounds,
         SUM(CASE WHEN orders.status NOT IN ('CANCELLED', 'REFUNDED') THEN orders.total_amount ELSE 0 END) AS total
@@ -40,7 +40,7 @@ export async function merchantTabs(slug: string) {
       CASE WHEN visible.status = 'open' THEN COALESCE(rounds.total, 0) ELSE visible.total_cents END AS totalCents,
       visible.paid_cents AS paidCents,
       LOWER(COALESCE(shares.currency, rounds.currency, visible.market_currency, 'usd')) AS currency,
-      visible.status = 'open' AND rounds.all_rounds IS NULL AND shares.tab_id IS NULL AS canCloseEmpty
+      visible.status = 'open' AND COALESCE(rounds.active_rounds, 0) = 0 AND shares.tab_id IS NULL AS canCloseEmpty
     FROM visible
     JOIN tables ON tables.id = visible.table_id AND tables.business_id = visible.business_id
     LEFT JOIN rounds ON rounds.tab_id = visible.id
@@ -58,7 +58,7 @@ export async function merchantTabs(slug: string) {
   }))
 }
 
-/** A scan with no activity can be closed while keeping the original tab record. */
+/** A scan with no order, or only cancelled ones, can be closed while keeping the original tab record. */
 export async function closeEmptyMerchantTab(slug: string, id: number) {
   if (!Number.isSafeInteger(id) || id < 1)
     return false
@@ -72,7 +72,7 @@ export async function closeEmptyMerchantTab(slug: string, id: number) {
         WHERE businesses.id = tabs.business_id AND businesses.slug = ?
           AND businesses.deleted_at IS NULL AND businesses.is_partner = 1
       )
-      AND NOT EXISTS (SELECT 1 FROM orders WHERE orders.tab_id = tabs.id)
+      AND NOT EXISTS (SELECT 1 FROM orders WHERE orders.tab_id = tabs.id AND orders.status NOT IN ('CANCELLED', 'REFUNDED'))
       AND NOT EXISTS (SELECT 1 FROM dine_tab_shares WHERE dine_tab_shares.tab_id = tabs.id)
     RETURNING id
   `, [now, now, id, slug]).execute()

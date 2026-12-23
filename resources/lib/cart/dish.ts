@@ -3,7 +3,7 @@ import { configuredSelectionCents as configuredCents, defaultModifierChoices as 
 import { toggledChoices, applyModifierPreset, matchesPreset, modifierGroupProgress, selectCrossSellGroups } from '../../../app/Shared/commerce-extensions'
 import { pageLocale, say } from '../../functions/i18n'
 import { scrollBehavior } from '../reduced-motion'
-import type { CartCore, CartLinks } from './core'
+import type { CartCore, CartLinks, DishConfig } from './core'
 import { groupRuleLabel, optionPriceLabel, unansweredGroup } from './core'
 
 /**
@@ -20,24 +20,27 @@ export function cartDish(core: CartCore, links: CartLinks) {
   const itemCanBeAdded: CartLinks['itemCanBeAdded'] = (...args) => links.itemCanBeAdded(...args)
   const removeOne: CartLinks['removeOne'] = (...args) => links.removeOne(...args)
 
-  async function loadMenu(): Promise<void> {
+  /** Read the menu. False when it could not be read, so the page can say so and offer another try. */
+  async function loadMenu(): Promise<boolean> {
     // The page's language, so offer badges and presets read like the rest of the page.
-    const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu?${new URLSearchParams({ locale: pageLocale() })}`)
-
-    if (!response.ok)
-      return
-
-    const { data } = await response.json()
+    const response = await fetch(`/api/businesses/${encodeURIComponent(slug)}/menu?${new URLSearchParams({ locale: pageLocale() })}`).catch(() => null)
+    const data = response?.ok ? (await response.json().catch(() => null))?.data : null
+    if (!data)
+      return false
 
     page.menu.set(data)
 
     /*
-     * Start on whichever way of getting the food this place actually offers.
-     * Defaulting to pickup at a delivery-only kitchen would show an address
+     * Keep what the page already shows as chosen, as long as this place offers
+     * it. Defaulting to pickup at a delivery-only kitchen would show an address
      * field to nobody and hide it from everybody who needs it.
      */
-    const fulfilment = data.business.offersPickup ? 'pickup' : 'delivery'
+    const { offersPickup, offersDelivery } = data.business
+    const fulfilment = page.checkout().fulfilment === 'delivery'
+      ? (offersDelivery || !offersPickup ? 'delivery' : 'pickup')
+      : (offersPickup ? 'pickup' : 'delivery')
     setCheckout('fulfilment', tableOrder ? 'dine_in' : fulfilment)
+    return true
   }
 
   /* ------------------------------------------------------------- the item -- */
@@ -56,6 +59,7 @@ export function cartDish(core: CartCore, links: CartLinks) {
     if (!item)
       return
 
+    setAside = null
     page.config.set({
       item,
       quantity: 1,
@@ -65,8 +69,14 @@ export function cartDish(core: CartCore, links: CartLinks) {
     })
   }
 
+  /** The dish that was being set up when a side with its own choices was opened from it. */
+  let setAside: DishConfig | null = null
+
+  /** Close the drawer, or go back to the dish a side was opened from. */
   function closeItem(): void {
-    page.config.set(null)
+    const back = setAside
+    setAside = null
+    page.config.set(back)
   }
 
   function chosenIn(groupId: number, optionId: number): boolean {
@@ -135,7 +145,9 @@ export function cartDish(core: CartCore, links: CartLinks) {
       return
     const defaults = defaultChoices(item)
     if (unansweredGroup(item, defaults)) {
+      const first = setAside ?? page.config()
       openItem(itemId)
+      setAside = first
       return
     }
     addLine(item, 1, defaults, '')
@@ -181,7 +193,7 @@ export function cartDish(core: CartCore, links: CartLinks) {
     }
 
     addLine(config.item, config.quantity, config.choices, config.note)
-    page.config.set(null)
+    closeItem()
   }
 
   /** What a dish contains, named in the language being read. */

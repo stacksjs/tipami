@@ -64,6 +64,8 @@ const surplusMinDiscount = state('30')
 const localsMinFiveStar = state('3')
 const merchantBonusUsd = state('5000')
 const merchantBonusEur = state('5000')
+/** The form holds the saved settings, not the values it starts with. Only then can it be saved. */
+const configLoaded = state(false)
 
 let active = true
 let loadVersion = 0
@@ -111,7 +113,10 @@ async function load() {
     ])
     if (!active || version !== loadVersion)
       return
-    const cfg = cfgRes?.body?.data
+    const cfg = cfgRes?.ok ? cfgRes.body?.data : null
+    configLoaded.set(Boolean(cfg))
+    if (!cfg)
+      error.set(copy.t('tipami_features.admin_config_load_failed'))
     if (cfg?.features)
       features.set({ ...features(), ...cfg.features })
     if (cfg?.loyalty) {
@@ -122,15 +127,15 @@ async function load() {
       surplusMinDiscount.set(String(cfg.surplus.minDiscountPercent ?? 30))
     if (cfg?.localsSeal)
       localsMinFiveStar.set(String(cfg.localsSeal.minFiveStarReviews ?? 3))
-    if (cfg?.merchantReferrals) {
-      merchantBonusUsd.set(String(cfg.merchantReferrals.bonusCentsUsd ?? 5000))
-      merchantBonusEur.set(String(cfg.merchantReferrals.bonusCentsEur ?? 5000))
+    if (cfg?.referrals) {
+      merchantBonusUsd.set(String(cfg.referrals.merchantBonusCents?.usd ?? 5000))
+      merchantBonusEur.set(String(cfg.referrals.merchantBonusCents?.eur ?? 5000))
     }
     claimsList.set(Array.isArray(claimsRes?.body?.data) ? claimsRes.body.data : [])
   }
   catch {
     if (active && version === loadVersion)
-      error.set('Could not load marketplace configuration.')
+      error.set(copy.t('tipami_features.admin_config_load_failed'))
   }
   finally {
     if (active && version === loadVersion)
@@ -139,7 +144,7 @@ async function load() {
 }
 
 async function saveConfig() {
-  if (!adminSession || saving())
+  if (!adminSession || !configLoaded() || saving())
     return
   saving.set(true)
   error.set('')
@@ -157,9 +162,11 @@ async function saveConfig() {
       localsSeal: {
         minFiveStarReviews: Math.max(1, Number(localsMinFiveStar()) || 3),
       },
-      merchantReferrals: {
-        bonusCentsUsd: Math.max(0, Number(merchantBonusUsd()) || 5000),
-        bonusCentsEur: Math.max(0, Number(merchantBonusEur()) || 5000),
+      referrals: {
+        merchantBonusCents: {
+          usd: Math.max(0, Number(merchantBonusUsd()) || 0),
+          eur: Math.max(0, Number(merchantBonusEur()) || 0),
+        },
       },
     })
     if (!active)
@@ -313,7 +320,7 @@ onMount(() => {
             </View>
             <Button
               :class="ui.action"
-              :disabled="saving()"
+              :disabled="saving() || !configLoaded()"
               testID="native-admin-save"
               :title="copy.t(saving() ? 'desktop_app.ops_saving' : 'desktop_app.ops_save')"
               @click="saveConfig()"

@@ -1,12 +1,18 @@
 name: Pull Request Labeler
 
+# `pull_request`, not `pull_request_target`: GitHub refuses to start the latter
+# on public repositories. A pull request from a fork gets a read-only token and
+# cannot be labeled this way, so those are skipped.
 on:
-  - pull_request_target
+  - pull_request
 
 jobs:
   triage:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
+      # The first pull request to need a label creates it.
+      issues: write
       pull-requests: write
     runs-on: ubuntu-latest
     steps:

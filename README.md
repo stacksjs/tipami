@@ -87,7 +87,11 @@ check readiness in the Marketplace listing editor.
 
 After Stripe enables marketplace charges for the sandbox, register the platform
 webhook at `https://tipami.org/api/payment/order-webhook` for
-`payment_intent.succeeded`, `payment_intent.canceled`, and `charge.updated`. Store
+`payment_intent.succeeded`, `payment_intent.processing`,
+`payment_intent.payment_failed`, `payment_intent.canceled`, `charge.updated`,
+`refund.updated`, and `refund.failed`. Farm shares and table bills each have
+their own endpoint and events, listed in
+[Deployment and Environment](docs/reference/deployment-and-env.md). Store
 its signing secret as `STRIPE_ORDER_WEBHOOK_SECRET` in the GitHub environment.
 New pickup and delivery orders for linked merchants use destination card
 payments when both sandbox Connect and the order webhook are configured. A

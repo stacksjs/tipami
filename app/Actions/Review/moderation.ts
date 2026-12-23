@@ -1,6 +1,7 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { customerForBuyer } from '../Visitor/identity'
 import { recomputeRating } from './write'
+import { t } from '../Locale/translate'
 
 /**
  * Community review moderation: diners or owners flag abusive, fake, or
@@ -38,11 +39,11 @@ export async function flagReview(
   input: { reason: ReviewFlagReason, details?: string },
 ): Promise<{ ok: true, flagId: number } | { ok: false, status: 403 | 404 | 409 | 422, reason: string }> {
   if (!VALID_REASONS.includes(input.reason))
-    return { ok: false, status: 422, reason: 'Please choose a valid flag reason.' }
+    return { ok: false, status: 422, reason: t('refusals.flag_reason') }
 
   const customerId = await customerForBuyer(reporter.visitorToken, reporter.userId, 'Community Member')
   if (!customerId)
-    return { ok: false, status: 403, reason: 'Sign in or enable cookies to report a review.' }
+    return { ok: false, status: 403, reason: t('refusals.flag_sign_in') }
 
   return await db.transaction(async () => {
     const review = await db.selectFrom('business_reviews')
@@ -51,7 +52,7 @@ export async function flagReview(
       .select(['id'])
       .executeTakeFirst()
     if (!review)
-      return { ok: false as const, status: 404 as const, reason: 'Review not found.' }
+      return { ok: false as const, status: 404 as const, reason: t('refusals.review_not_found') }
 
     const duplicate = await db.selectFrom('review_flags')
       .where('business_review_id', '=', reviewId)
@@ -60,7 +61,7 @@ export async function flagReview(
       .select(['id'])
       .executeTakeFirst()
     if (duplicate)
-      return { ok: false as const, status: 409 as const, reason: 'You have already reported this review.' }
+      return { ok: false as const, status: 409 as const, reason: t('refusals.flag_repeat') }
 
     const created = await db.insertInto('review_flags').values({
       uuid: crypto.randomUUID(),
@@ -225,7 +226,7 @@ export async function decideHeldReview(
       .select(['id', 'business_id', 'held_at', 'is_published'])
       .executeTakeFirst() as { id: number, business_id: number, held_at: string | null, is_published: number } | undefined
     if (!review)
-      return { ok: false as const, reason: 'Review not found.' }
+      return { ok: false as const, reason: t('refusals.review_not_found') }
     if (!review.held_at || Number(review.is_published) === 1)
       return { ok: false as const, reason: 'This review is not waiting for a decision.' }
 

@@ -80,8 +80,7 @@ export async function syncRecurringSurplusBags(now = new Date()): Promise<{ repu
   if (!config.features.rescueBags)
     return { republished: 0, expired: 0 }
 
-  const republishedBags: Array<{ businessId: number, bagId: number }> = []
-  const result = await db.transaction(async () => {
+  return await db.transaction(async () => {
     const rows = await db.unsafe(`
       SELECT sb.id, sb.business_id, sb.pickup_end, sb.is_active, sb.is_recurring, sb.recurring_days,
         sb.published_on, sb.created_at, sb.updated_at, b.features_json, m.timezone
@@ -105,7 +104,6 @@ export async function syncRecurringSurplusBags(now = new Date()): Promise<{ repu
           [date, updatedAt, Number(row.id)],
         ).execute()
         republished += 1
-        republishedBags.push({ businessId: Number(row.business_id), bagId: Number(row.id) })
       }
       else if (active && (recurring ? !canPublish || publishedOn !== date : oneTimeExpired)) {
         await db.unsafe(
@@ -121,36 +119,41 @@ export async function syncRecurringSurplusBags(now = new Date()): Promise<{ repu
 
     return { republished, expired }
   }, sqliteWriteOptions())
-
-  for (const bag of republishedBags) {
-    try {
-      await notifySaversOfSurplusDrop(bag.businessId, bag.bagId)
-    }
-    catch {}
-  }
-
-  return result
 }
 
-/**
- * Notify signed-in diners who saved a business that fresh Rescue Bags just dropped.
- */
-export async function notifySaversOfSurplusDrop(businessId: number, bagId: number): Promise<number> {
-  const savers = await db.unsafe(`
-    SELECT DISTINCT c.user_id
-    FROM favorites f
-    JOIN customers c ON c.id = f.customer_id
-    WHERE f.business_id = ? AND c.user_id IS NOT NULL
-    LIMIT 100
-  `, [businessId]).execute() as unknown as Array<{ user_id: number }>
+/** The moment a recurring bag went on offer: the start of the market day it was published for. */
+function marketDayStart(date: string, timezone: string): Date {
+  const utc = Date.parse(`${date}T00:00:00Z`)
+  const local = localTime(new Date(utc), timezone)
+  return new Date(2 * utc - (Date.parse(`${local.date}T00:00:00Z`) + local.minuteOfDay * 60_000))
+}
 
-  let notified = 0
-  for (const saver of savers) {
-    await db.unsafe(`
-      INSERT INTO social_notifications (user_id, actor_user_id, kind, entity_type, entity_id, is_read)
-      VALUES (?, ?, 'surplus_drop', 'surplus_bag', ?, 0)
-    `, [Number(saver.user_id), Number(saver.user_id), bagId]).execute()
-    notified += 1
-  }
-  return notified
+export interface SurplusDrop { bagId: number, title: string, at: Date, placeSlug: string, placeName: string }
+
+/** Rescue bags on offer right now at places this person saved, newest first. */
+export async function surplusDropsFor(userId: number, limit: number, now = new Date()): Promise<SurplusDrop[]> {
+  const config = await getMarketplaceConfig()
+  if (!config.features.rescueBags)
+    return []
+  const bags = await db.unsafe(`
+    SELECT DISTINCT sb.id, sb.title, sb.pickup_end, sb.is_active, sb.is_recurring, sb.recurring_days,
+      sb.published_on, sb.created_at, sb.updated_at, b.slug, b.name, b.features_json, m.timezone
+    FROM customers c
+    JOIN favorites f ON f.customer_id = c.id
+    JOIN businesses b ON b.id = f.business_id AND b.deleted_at IS NULL
+    JOIN surplus_bags sb ON sb.business_id = b.id AND sb.is_active = 1 AND sb.quantity_remaining > 0
+    LEFT JOIN markets m ON m.id = b.market_id
+    WHERE c.user_id = ?
+  `, [userId]).execute() as unknown as Array<Record<string, unknown>>
+
+  return bags.flatMap((bag) => {
+    const schedule = surplusScheduleFor(bag, now, config.surplus.autoExpirePastWindow)
+    if (!schedule.availableForPickup || !parseBusinessFeatures(bag.features_json).rescueBagsEnabled)
+      return []
+    const created = parseSqlDateTime(bag.created_at) ?? now
+    const published = Number(bag.is_recurring) === 1 && schedule.publishedOn
+      ? marketDayStart(schedule.publishedOn, marketTimezone(bag.timezone))
+      : created
+    return [{ bagId: Number(bag.id), title: String(bag.title ?? ''), at: published > created ? published : created, placeSlug: String(bag.slug), placeName: String(bag.name) }]
+  }).sort((one, other) => other.at.getTime() - one.at.getTime()).slice(0, limit)
 }

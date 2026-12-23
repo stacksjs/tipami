@@ -5,7 +5,11 @@ import { schema } from '@stacksjs/validation'
 export default defineModel({
   name: 'CsaEnrollment',
   table: 'csa_enrollments',
-  traits: { useUuid: true, useTimestamps: true },
+  traits: {
+    gdpr: { subject: { via: 'Customer' }, erasure: 'anonymize', basis: 'contract', purpose: 'Farm share sign-up' },
+    useUuid: true,
+    useTimestamps: true,
+  },
   belongsTo: [
     { model: 'CsaPlan', onDelete: 'restrict' },
     { model: 'Customer', onDelete: 'restrict' },
@@ -26,10 +30,10 @@ export default defineModel({
     amountCents: { required: true, validation: { rule: schema.number().min(1) } },
     currency: { required: true, validation: { rule: schema.string().max(3) } },
     fulfilment: { required: true, validation: { rule: schema.enum(['pickup', 'delivery']) } },
-    deliveryAddress: { nullable: true, validation: { rule: schema.string().max(255) } },
-    deliveryLatitude: { nullable: true, validation: { rule: schema.float().min(-90).max(90) } },
-    deliveryLongitude: { nullable: true, validation: { rule: schema.float().min(-180).max(180) } },
-    note: { nullable: true, validation: { rule: schema.string().max(500) } },
+    deliveryAddress: { personal: true, nullable: true, validation: { rule: schema.string().max(255) } },
+    deliveryLatitude: { personal: true, nullable: true, validation: { rule: schema.float().min(-90).max(90) } },
+    deliveryLongitude: { personal: true, nullable: true, validation: { rule: schema.float().min(-180).max(180) } },
+    note: { personal: true, nullable: true, validation: { rule: schema.string().max(500) } },
     expiresAt: { required: true, validation: { rule: schema.number().min(1) } },
     stripeCheckoutId: { nullable: true, validation: { rule: schema.string().max(255) } },
     stripeSubscriptionId: { nullable: true, validation: { rule: schema.string().max(255) } },

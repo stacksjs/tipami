@@ -61,6 +61,50 @@ export function matchDishDietary(
   return { matches, warnings }
 }
 
+/** Whether a dish lists nothing the reader said they avoid, by any of the names menus use for it. */
+export function dishAvoidsAllergens(item: { allergens?: string[] } | null | undefined, exclusions: string[]): boolean {
+  return matchDishDietary(item, { dietaryTags: [], allergenExclusions: exclusions }).warnings.length === 0
+}
+
+/** Diets that hold whenever another does: a vegan dish is also vegetarian. */
+const DIETS_IMPLIED_BY: Record<string, string[]> = {
+  vegetarian: ['vegan'],
+  dairy_free: ['vegan'],
+}
+
+/** "Vegan." in a description counts; "not vegan", "nicht vegan" and "niet vegan" do not. */
+const NEGATED_DIET = /(?:^|_)(?:not|non|no|isn't|never|nicht|kein|keine|niet|geen)_(?:strictly_|fully_|ganz_|100%_)?$/
+
+function textNamesDiet(text: string, diet: string): boolean {
+  const words = normalizeToken(text)
+  for (let at = words.indexOf(diet); at >= 0; at = words.indexOf(diet, at + diet.length)) {
+    const before = words.slice(0, at)
+    const startsWord = !/[\p{L}\p{N}]$/u.test(before)
+    if (startsWord && !NEGATED_DIET.test(before))
+      return true
+  }
+  return false
+}
+
+/** Whether a dish suits one diet, by its tags or by what its own text says. */
+export function dishSuitsDiet(item: { dietaryTags?: string[] } | null | undefined, diet: string, text = ''): boolean {
+  const wanted = normalizeToken(diet)
+  if (!wanted)
+    return true
+  const accepted = [wanted, ...(DIETS_IMPLIED_BY[wanted] ?? [])]
+  const tags = new Set((item?.dietaryTags ?? []).map(normalizeToken))
+  return accepted.some(name => tags.has(name) || textNamesDiet(text, name))
+}
+
+/** Tags in the same list that say what somebody enjoys rather than what they can eat. */
+const TASTES = new Set(['spicy'])
+
+/** Whether a dish suits every diet the reader follows. A taste only counts when it is all they picked. */
+export function dishSuitsDiets(item: { dietaryTags?: string[] } | null | undefined, diets: string[], text = ''): boolean {
+  const required = diets.filter(diet => !TASTES.has(normalizeToken(diet)))
+  return (required.length ? required : diets).every(diet => dishSuitsDiet(item, diet, text))
+}
+
 export function observeMenuSections(onActive: (sectionId: string) => void): () => void {
   const doc = globalThis.document
   if (!doc || typeof IntersectionObserver !== 'function')

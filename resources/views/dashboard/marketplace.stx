@@ -1486,7 +1486,6 @@ function waitingForPickup(assignedAt: string | null) {
   return labels.waitingForPickup.replace('{time}', age)
 }
 
-
 function queueIsActive(section: string) {
   return section === active()
 }
@@ -1953,7 +1952,6 @@ function listingPath(listing: { slug: string }) {
   return `/api/admin/listings/${encodeURIComponent(listing.slug)}/details`
 }
 
-
 function askReviewDecision(flag: ReviewFlagRecord, decision: 'dismiss' | 'hide_review') {
   const hide = decision === 'hide_review'
   const labelsForReview = labels.reviewFlags
@@ -2386,7 +2384,6 @@ function askHandover(handover: LockedHandover) {
     description: labels.handoverVerify,
   })
 }
-
 
 function askRetry(issue: DeliveryIssue) {
   const pickup = issue.type === 'pickup'

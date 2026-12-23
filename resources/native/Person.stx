@@ -303,7 +303,7 @@ onMount(() => {
     <Text :show="(person()?.photos.length ?? 0) > 0" :class="ui.sectionHeader" :text="copy.t('profile.photos_title')" />
     <ScrollView :show="(person()?.photos.length ?? 0) > 0" horizontal class="px-4" showsHorizontalScrollIndicator="false">
       <View class="flex-row gap-2">
-        <Pressable :for="photo in person()?.photos ?? []" :key="photo.url" @click="craft.navigation.open('/places/' + encodeURIComponent(photo.placeSlug))">
+        <Pressable :for="photo in person()?.photos ?? []" :key="photo.url" :accessibilityLabel="photo.placeName" @click="craft.navigation.open('/places/' + encodeURIComponent(photo.placeSlug))">
           <Image :source="{ uri: photoUrl(photo.url) }" class="h-[104px] w-[104px] rounded-[16px]" resizeMode="cover" :accessibilityLabel="photo.placeName" />
         </Pressable>
       </View>

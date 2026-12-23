@@ -48,15 +48,11 @@ export const discoverHref = String($props.discoverHref || '')
   </nav>
 
   <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" data-testid="home-quick-categories">
-    <a href="{{ homePathPrefix }}/shares" class="hover:opacity-80 home-cat-tile">
-      <span class="[background:color-mix(in_srgb,_var(--mint)_16%,_var(--paper-raised))] home-cat-icon web-text-mint-ink"><i class="h-6 w-6 i-hugeicons-plant-01" aria-hidden="true"></i></span>
-      <span>{{ t('order_flow.home_cat_grocery') }}</span>
-    </a>
     <a href="{{ discoverHref }}&amp;rescue=1" class="hover:opacity-80 home-cat-tile">
       <span class="home-cat-icon web-bg-accent-soft web-text-action"><i class="h-6 w-6 i-hugeicons-shopping-bag-02" aria-hidden="true"></i></span>
       <span>{{ t('order_flow.home_cat_deals') }}</span>
     </a>
-    <a href="{{ discoverHref }}&amp;partners=1" class="hover:opacity-80 home-cat-tile">
+    <a href="{{ discoverHref }}&amp;offers=1" class="hover:opacity-80 home-cat-tile">
       <span class="home-cat-icon web-bg-paper-sunken web-text-ink"><i class="h-6 w-6 i-hugeicons-discount-tag-01" aria-hidden="true"></i></span>
       <span>{{ t('order_flow.home_cat_offers') }}</span>
     </a>
@@ -72,8 +68,7 @@ export const discoverHref = String($props.discoverHref || '')
 
   <div class="flex overflow-x-auto gap-2 pb-1 no-scrollbar" data-testid="home-quick-filters">
     <a href="{{ homePathPrefix }}/account?tab=pass" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-ticket-02 web-text-mint-ink" aria-hidden="true"></i>{{ t('order_flow.home_filter_pass') }}</a>
-    <a href="{{ discoverHref }}&amp;rescue=1" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-discount-tag-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_offers') }}</a>
-    <a href="{{ discoverHref }}&amp;when=open" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-clock-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_fast') }}</a>
-    <a href="{{ discoverHref }}&amp;locals=1" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-award-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_best') }}</a>
+    <a href="{{ discoverHref }}&amp;maxEta=30" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-clock-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_fast') }}</a>
+    <a href="{{ discoverHref }}&amp;sort=rating" class="shrink-0 pill"><i class="h-4 w-4 i-hugeicons-award-01" aria-hidden="true"></i>{{ t('order_flow.home_filter_best') }}</a>
   </div>
 </div>

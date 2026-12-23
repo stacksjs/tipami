@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { businessBySlug, searchBusinesses } from '../../app/Actions/Business/search'
-import { advanceWaitlistEntry, businessWaitlist, joinWaitlist, setWaitlistEnabled } from '../../app/Actions/Dine/waitlist'
+import { advanceWaitlistEntry, businessWaitlist, joinWaitlist, leaveWaitlist, setWaitlistEnabled } from '../../app/Actions/Dine/waitlist'
 import { decideReviewFlag, flagReview, pendingReviewFlags } from '../../app/Actions/Review/moderation'
 import { addBusinessToList, createCuratedList, followedTasterRecommendations, followTaster, publicCuratedList, unfollowTaster, userCuratedLists } from '../../app/Actions/Social/lists'
 import { customerForAccount, customerForVisitor } from '../../app/Actions/Visitor/identity'
@@ -227,6 +227,25 @@ describe('local taster social graph and curated lists', () => {
 })
 
 describe('live dine-in waitlist', () => {
+  test('a party can leave, only it can, and everyone behind it moves up', async () => {
+    const [marketId] = database.seed('markets', [factory.market()])
+    database.seed('businesses', [factory.business({ slug: 'oyster-bar', name: 'Oyster Bar', is_partner: 1, offers_dine_in: 1, accepts_waitlist: 1, market_id: marketId })])
+    const first = { visitorToken: 'waitlistguest1111111', userId: null }
+    const second = { visitorToken: 'waitlistguest2222222', userId: null }
+    const joined = await joinWaitlist('oyster-bar', first, { guestName: 'Maya', partySize: 2 })
+    await joinWaitlist('oyster-bar', second, { guestName: 'Devon', partySize: 2 })
+    if (!joined.ok)
+      throw new Error(joined.reason)
+
+    expect(await leaveWaitlist(joined.entry.uuid, second)).toBe(false)
+    expect(await leaveWaitlist(joined.entry.uuid, first)).toBe(true)
+    expect(await leaveWaitlist(joined.entry.uuid, first)).toBe(false)
+    const queue = await businessWaitlist('oyster-bar')
+    expect(queue.ok && queue.entries.map(entry => [entry.guestName, entry.position])).toEqual([['Devon', 1]])
+    // Having left, they may join again.
+    expect(await joinWaitlist('oyster-bar', first, { guestName: 'Maya', partySize: 2 })).toMatchObject({ ok: true })
+  })
+
   test('joins waitlist, calculates queue position, notifies party, and seats them', async () => {
     const [marketId] = database.seed('markets', [factory.market()])
     database.seed('businesses', [factory.business({ slug: 'oyster-bar', name: 'Oyster Bar', is_partner: 1, offers_dine_in: 1, market_id: marketId })])

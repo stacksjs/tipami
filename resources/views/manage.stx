@@ -156,6 +156,7 @@ const farmPanelLabels = {
   save_share_plan: t('studio.save_share_plan'),
   open_for_members: t('studio.open_for_members'),
   pause_plan: t('studio.pause_plan'),
+  closed_to_new: t('studio.closed_to_new'),
   activate_plan: t('studio.activate_plan'),
   members_roster: t('studio.members_roster'),
   share_members: t('studio.share_members'),
@@ -205,9 +206,15 @@ const includeMerchantStyles = true
           <LoadingScreen variant="cards" label="{{ t('common.loading') }}" />
         </div>
 
-        @include('operator-empty')
+        <div :if="!loadFailed()">
+          @include('operator-empty')
+        </div>
 
-        <p :if="!loading() && slug() && !denied() && !view()" class="text-[15px]">
+        <div :if="!loading() && loadFailed()" x-cloak>
+          <ScreenState message="{{ t('manage.load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="load()" />
+        </div>
+
+        <p :if="!loading() && !loadFailed() && slug() && !denied() && !view()" class="text-[15px]">
           {{ t('manage.not_a_partner') }}
         </p>
 
@@ -279,6 +286,7 @@ const includeMerchantStyles = true
 
           <div :if="view()?.business?.type === 'home_kitchen'">
             <HomeKitchenControls
+              locale="{{ manageLocale }}"
               :city="view()?.business?.city || ''"
               :prepTimeMinutes="view()?.business?.prepTimeMinutes ?? 45"
               :deliveryRadiusMeters="view()?.business?.deliveryRadiusMeters ?? 3000"
@@ -491,6 +499,8 @@ const includeMerchantStyles = true
             of the restaurant's revenue, so the restaurant writes it. --}}
           <ManagePromoCodes :slug="slug()" :currency="businessCurrency()" />
 
+          <MerchantReservations :slug="slug()" />
+
           @include('table-manager')
 
           @include('merchant-tabs')
@@ -511,7 +521,7 @@ const includeMerchantStyles = true
       import { parseMoneyTextToCents } from '@stacksjs/commerce/modifiers'
       import { say } from '../functions/i18n'
       import type { MeState } from '../functions/session'
-      import { apiGet, authToken, may, me, money, send } from '../functions/session'
+      import { accountUnavailable, apiGet, authToken, may, me, money, send } from '../functions/session'
       import type { ManagedTableSetup } from '../functions/table-manager'
       import { createTableManager } from '../functions/table-manager'
       import { ledgerAmount } from '../functions/ledger'
@@ -671,7 +681,10 @@ const includeMerchantStyles = true
         try {
           const opening = dayEntry.isClosed
           const templateDay = current.hours.find(entry => !entry.isClosed && entry.intervals.length > 0)
-          const defaultIntervals = templateDay?.intervals?.length ? templateDay.intervals : [{ opensAt: 660, closesAt: 1200 }]
+          // Its own hours from before it was closed, else another day's.
+          const defaultIntervals = dayEntry.lastIntervals?.length
+            ? dayEntry.lastIntervals
+            : templateDay?.intervals?.length ? templateDay.intervals : [{ opensAt: 660, closesAt: 1200 }]
           const response = await send(`/api/manage/${encodeURIComponent(slug())}/hours`, {
             dayOfWeek,
             isClosed: !opening,
@@ -1003,8 +1016,28 @@ const includeMerchantStyles = true
           && (shift.closesAt < shift.opensAt || shift.closesAt >= 1440)
       }
 
+      const loadFailed = state(false)
+
       async function load() {
+        loadFailed.set(false)
+        try {
+          await readRestaurant()
+        }
+        catch {
+          loadFailed.set(true)
+        }
+        finally {
+          loading.set(false)
+        }
+      }
+
+      async function readRestaurant() {
         const account = await me()
+        // Signed in, and nobody could say as whom: a failure, not a stranger.
+        if (!account && accountUnavailable()) {
+          signedIn.set(true)
+          throw new Error('account unavailable')
+        }
 
         signedIn.set(Boolean(account))
         mine.set(account ? account.businesses : [])
@@ -1030,6 +1063,8 @@ const includeMerchantStyles = true
         }
 
         const response = await apiGet(`/api/manage/${encodeURIComponent(asked)}`)
+        if (response.status >= 500 || response.status === 429)
+          throw new Error(`manage answered ${response.status}`)
 
         // 401 and 403 are not "no such business": they are "not yours", and
         // saying so is the difference between a fixable problem and a dead end.
@@ -1049,9 +1084,6 @@ const includeMerchantStyles = true
           }
         }
       }
-
-
-
 
       /* A tab's amounts, in partials/merchant-tabs. It read this from the page
          until the dine payments moved into a component that took it along,
@@ -1115,13 +1147,6 @@ const includeMerchantStyles = true
       function showDiningPayments(id: number) {
         paymentsLookup.set({ tab: String(id), asked: paymentsLookup().asked + 1 })
       }
-
-
-
-
-
-
-
 
       /*
        * The season, for a business that has one.
@@ -1300,14 +1325,6 @@ const includeMerchantStyles = true
           hourState(day, { saving: false, error: say('manage.hours_failed', 'Hours could not be saved. Try again.') })
         }
       }
-
-
-
-
-
-
-
-
 
       async function setMode(key: FulfilmentMode, on: boolean) {
         const response = await send(`/api/manage/${slug()}/fulfilment`, { [key]: on })

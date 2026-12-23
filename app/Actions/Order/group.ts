@@ -478,6 +478,8 @@ export async function putGroupLines(code: unknown, viewer: GroupViewer, body: an
   if (customerId === null)
     return { ok: false, status: 401, reason: t('checkout.buyer_session_required') }
   const key = memberKey(customerId)
+  // Someone who signed in part way through is the same diner under two keys.
+  const keys = [...new Set([key, ...await viewerKeys(viewer)])]
   if (!paced(Number(group.id), key, now))
     return { ok: false, status: 429, reason: t('group_order.slow_down') }
 
@@ -503,7 +505,7 @@ export async function putGroupLines(code: unknown, viewer: GroupViewer, body: an
       return t('group_order.closed_locked')
 
     const others = await db.selectFrom('group_order_lines').where('group_order_id', '=', Number(group.id))
-      .where('member_key', '!=', key).select(['member_key']).execute() as Array<{ member_key: string }>
+      .where('member_key', 'not in', keys).select(['member_key']).execute() as Array<{ member_key: string }>
 
     if (lines.length > 0 && new Set(others.map(row => row.member_key)).size >= GROUP_MEMBER_LIMIT)
       return t('group_order.too_many_people', { limit: GROUP_MEMBER_LIMIT })
@@ -512,9 +514,9 @@ export async function putGroupLines(code: unknown, viewer: GroupViewer, body: an
 
     // When they joined stays when they joined, however often the basket changes.
     const mine = await db.selectFrom('group_order_lines').where('group_order_id', '=', Number(group.id))
-      .where('member_key', '=', key).select(['created_at']).orderBy('id').executeTakeFirst() as { created_at?: string } | undefined
+      .where('member_key', 'in', keys).select(['created_at']).orderBy('id').executeTakeFirst() as { created_at?: string } | undefined
 
-    await db.deleteFrom('group_order_lines').where('group_order_id', '=', Number(group.id)).where('member_key', '=', key).execute()
+    await db.deleteFrom('group_order_lines').where('group_order_id', '=', Number(group.id)).where('member_key', 'in', keys).execute()
     for (const line of lines) {
       await db.insertInto('group_order_lines').values({
         uuid: crypto.randomUUID(),
@@ -603,14 +605,14 @@ export async function setGroupStatus(code: unknown, viewer: GroupViewer, wanted:
         .select(['id'])
         .executeTakeFirst()
       if (pendingCard)
-        return { ok: false, status: 409, reason: 'A diner has started a card payment. Resolve it before changing the group.' }
+        return { ok: false, status: 409, reason: t('refusals.group_payment_started') }
       const paidShare = await db.selectFrom('group_order_shares')
         .where('group_order_id', '=', Number(group.id))
         .where('status', '=', 'paid')
         .select(['id'])
         .executeTakeFirst()
       if (paidShare)
-        return { ok: false, status: 409, reason: 'Cannot unlock or cancel a group order after split-pay shares have been paid.' }
+        return { ok: false, status: 409, reason: t('refusals.group_shares_paid') }
     }
 
     const endSplit = group.payment_mode === 'split' && wanted !== 'locked'

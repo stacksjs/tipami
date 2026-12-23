@@ -45,7 +45,7 @@ interface Review {
   tagLabels: string[]
 }
 
-const emit = defineEmits(['search', 'sort', 'vote', 'more', 'field', 'post'])
+const emit = defineEmits(['search', 'sort', 'vote', 'more', 'retry', 'field', 'post'])
 const shownReviews = useReactiveProp<Review[]>('reviews', [])
 const stats = useReactiveProp<{ count: number, average: number, distribution?: number[] } | null>('stats', null)
 const reviewPage = useReactiveProp('page', { page: 1, hasMore: false, loadingMore: false, error: '' })
@@ -90,7 +90,7 @@ const composer = useReactiveProp('composer', { posting: false, ratePath: '', rat
   <div class="h-24 rounded-2xl skeleton"></div>
 </div>
 
-<p :if="!loadingReviews() && shownReviews().length === 0 && !reviewQuery().trim()" class="mt-6 text-[15px] web-text-ink-soft">{{ t('place.no_reviews_yet') }}</p>
+<p :if="!loadingReviews() && !reviewPage().error && shownReviews().length === 0 && !reviewQuery().trim()" class="mt-6 text-[15px] web-text-ink-soft">{{ t('place.no_reviews_yet') }}</p>
 
 {{-- Sort and search, once there are enough reviews to need them. --}}
 <div :if="statCount() > 2" x-cloak class="reviews-tools">
@@ -111,7 +111,7 @@ const composer = useReactiveProp('composer', { posting: false, ratePath: '', rat
     <i class="h-3.5 w-3.5 select-caret i-hugeicons-arrow-down-01" aria-hidden="true"></i>
   </label>
 </div>
-<p :if="!loadingReviews() && reviewQuery().trim() && shownReviews().length === 0" x-cloak class="mt-5 text-[14px] web-text-ink-soft">{{ t('reviews_tools.no_match') }}</p>
+<p :if="!loadingReviews() && !reviewPage().error && reviewQuery().trim() && shownReviews().length === 0" x-cloak class="mt-5 text-[14px] web-text-ink-soft">{{ t('reviews_tools.no_match') }}</p>
 
 <div class="mt-6 space-y-4">
   <article :for="review in shownReviews()" :key="review.id" x-cloak class="p-1.5 rounded-[1.75rem] web-bg-paper-raised web-bordered-panel web-shadow-card">
@@ -126,7 +126,7 @@ const composer = useReactiveProp('composer', { posting: false, ratePath: '', rat
         <div class="flex-1 min-w-0">
           <div class="flex flex-wrap gap-3 items-baseline justify-between">
             <p class="font-semibold text-[15px]">{{ review.title || say('review.untitled', 'Untitled') }}</p>
-            <span class="shrink-0 text-[13px] tracking-[0.1em] web-text-info-fill">{{ stars(review.rating) }}</span>
+            <span role="img" :aria-label="starLabel(review.rating)" class="shrink-0 text-[13px] tracking-[0.1em] web-text-info">{{ stars(review.rating) }}</span>
           </div>
 
           <p class="mt-1 text-[12px] web-text-ink-soft">
@@ -166,7 +166,9 @@ const composer = useReactiveProp('composer', { posting: false, ratePath: '', rat
         <button
           :if="!review.mine"
           @click="emit('vote', review.id)"
-          class="text-[12px] hover:opacity-70 duration-500 transition-opacity"
+          type="button"
+          :aria-pressed="review.votedByMe ? 'true' : 'false'"
+          class="py-1.5 min-h-8 text-[12px] hover:opacity-70 duration-500 transition-opacity"
           :class="review.votedByMe ? 'web-text-accent' : 'web-text-ink-soft'"
         >{{ review.votedByMe ? say('review.helpful_yours', 'You found this helpful') : say('review.helpful', 'Helpful') }}</button>
         <span class="text-[12px] web-text-ink-soft">{{ helpfulCount(review.helpfulCount) }}</span>
@@ -182,6 +184,7 @@ const composer = useReactiveProp('composer', { posting: false, ratePath: '', rat
     <span>{{ t('reviews_tools.show_more') }}</span>
   </button>
   <p :if="reviewPage().error" role="alert" class="text-[13px] web-text-accent">{{ reviewPage().error }}</p>
+  <button type="button" :if="reviewPage().error && !reviewPage().hasMore" @click="emit('retry')" class="storefront-cta-small storefront-secondary">{{ t('common.retry') }}</button>
 </div>
 
 {{-- Only the invented partners can be reviewed. A real place listed
@@ -257,7 +260,7 @@ const composer = useReactiveProp('composer', { posting: false, ratePath: '', rat
 
     <p :if="composer().error" role="alert" class="mt-3 text-[13px] web-text-accent">{{ composer().error }}</p>
 
-    <button :disabled="composer().posting" @click="emit('post')" class="mt-5 storefront-cta">
+    <button type="button" :disabled="composer().posting" @click="emit('post')" class="mt-5 storefront-cta">
       <span :if="composer().posting">{{ t('rating.submitting') }}</span>
       <span :if="!composer().posting">{{ t('place.review_post') }}</span>
     </button>

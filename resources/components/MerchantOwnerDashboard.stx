@@ -56,7 +56,7 @@ const labels = {
   teamPhoto: t('owner_dash.team_photo'),
   uploading: t('owner_dash.uploading'),
   uploadTeamPhoto: t('owner_dash.upload_team_photo'),
-  photoUrl: t('owner_dash.photo_url'),
+  removeTeamPhoto: t('owner_dash.remove_team_photo'),
   teamCaption: t('owner_dash.team_caption'),
   teamPhotoAlt: t('owner_dash.team_photo_alt'),
   photoUploadFailed: t('owner_dash.photo_upload_failed'),
@@ -135,7 +135,6 @@ const ownerFavoriteDish = state('')
 const storySaving = state(false)
 const photoUploading = state(false)
 
-
 // Stamp card form state
 const targetStamps = state('5')
 const rewardPercent = state('50')
@@ -143,24 +142,25 @@ const rewardAmount = state('0')
 const minOrderAmount = state('0')
 const loyaltySaving = state(false)
 
-
-
-
-
-
+/** The place whose saved story and stamp card the forms hold. Nothing is saved over a place that was not read. */
+const loadedSlug = state('')
+const loadFailed = state(false)
 
 async function loadAll(slugValue: string) {
   if (!slugValue)
     return
+  loadFailed.set(false)
   try {
     const enc = encodeURIComponent(slugValue)
     const [bRes, cfgRes] = await Promise.all([
       apiGet(`/api/businesses/${enc}`, 'no-store'),
       apiGet('/api/config/marketplace', 'no-store'),
     ])
-    if (bRes.ok) {
-      const body = await bRes.json().catch(() => ({}))
-      const data = body?.data ?? body
+    if (slugValue !== String(activeSlug() || ''))
+      return
+    const data = bRes.ok ? (await bRes.json().catch(() => null))?.data : null
+    loadFailed.set(!data)
+    if (data) {
       const st = data?.story
       ownerName.set(String(st?.ownerName ?? ''))
       storyHeadline.set(String(st?.headline ?? ''))
@@ -168,12 +168,11 @@ async function loadAll(slugValue: string) {
       teamPhotoUrl.set(String(st?.teamPhotoUrl ?? ''))
       ownerFavoriteDish.set(String(st?.favoriteDish ?? ''))
       const lp = data?.loyaltyProgram
-      if (lp) {
-        targetStamps.set(String(lp.targetStamps ?? 5))
-        rewardPercent.set(String(lp.rewardPercent ?? 0))
-        rewardAmount.set(lp.rewardCents ? (Number(lp.rewardCents) / 100).toFixed(2) : '0')
-        minOrderAmount.set(lp.minOrderCents ? (Number(lp.minOrderCents) / 100).toFixed(2) : '0')
-      }
+      targetStamps.set(String(lp?.targetStamps ?? 5))
+      rewardPercent.set(String(lp ? lp.rewardPercent ?? 0 : 50))
+      rewardAmount.set(lp?.rewardCents ? (Number(lp.rewardCents) / 100).toFixed(2) : '0')
+      minOrderAmount.set(lp?.minOrderCents ? (Number(lp.minOrderCents) / 100).toFixed(2) : '0')
+      loadedSlug.set(slugValue)
     }
     if (cfgRes.ok) {
       const body = await cfgRes.json().catch(() => ({}))
@@ -182,11 +181,15 @@ async function loadAll(slugValue: string) {
         loyaltyPresets.set(presets)
     }
   }
-  catch {}
+  catch {
+    if (slugValue === String(activeSlug() || '') && loadedSlug() !== slugValue)
+      loadFailed.set(true)
+  }
 }
 
 effect(() => {
   const s = String(activeSlug() || '')
+  loadedSlug.set('')
   if (s)
     void loadAll(s)
 })
@@ -212,6 +215,9 @@ async function handleTeamPhotoUpload(event: Event) {
     teamPhotoUrl.set(String(body.data.url))
     showToast(ui.photoUploaded, 'success')
   }
+  catch {
+    showToast(ui.photoUploadFailed, 'warning')
+  }
   finally {
     photoUploading.set(false)
     if (input)
@@ -221,7 +227,7 @@ async function handleTeamPhotoUpload(event: Event) {
 
 async function saveStory() {
   const s = String(activeSlug() || '')
-  if (!s || storySaving())
+  if (!s || s !== loadedSlug() || storySaving())
     return
   storySaving.set(true)
   try {
@@ -244,9 +250,6 @@ async function saveStory() {
   }
 }
 
-
-
-
 function applyPreset(preset: LoyaltyPreset) {
   targetStamps.set(String(preset.targetStamps))
   rewardPercent.set(String(preset.rewardPercent))
@@ -257,7 +260,7 @@ function applyPreset(preset: LoyaltyPreset) {
 
 async function saveLoyalty() {
   const s = String(activeSlug() || '')
-  if (!s || loyaltySaving())
+  if (!s || s !== loadedSlug() || loyaltySaving())
     return
   loyaltySaving.set(true)
   try {
@@ -279,8 +282,6 @@ async function saveLoyalty() {
   }
 }
 
-
-
 </script>
 
 <template>
@@ -289,15 +290,20 @@ async function saveLoyalty() {
       <h2 id="owner-dash-heading" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">
         {{ ui.title }}
       </h2>
-      <div class="tonight-tabs" role="tablist" aria-label="{{ ui.title }}">
-        <button type="button" role="tab" :aria-selected="tab() === 'analytics' ? 'true' : 'false'" @click="tab.set('analytics')">{{ ui.tabAnalytics }}</button>
-        <button type="button" role="tab" :aria-selected="tab() === 'story' ? 'true' : 'false'" @click="tab.set('story')">{{ ui.tabStory }}</button>
-        <button type="button" role="tab" :aria-selected="tab() === 'rescue' ? 'true' : 'false'" @click="tab.set('rescue')">{{ ui.tabRescue }}</button>
-        <button type="button" role="tab" :aria-selected="tab() === 'loyalty' ? 'true' : 'false'" @click="tab.set('loyalty')">{{ ui.tabLoyalty }}</button>
-        <button type="button" role="tab" :aria-selected="tab() === 'referrals' ? 'true' : 'false'" @click="tab.set('referrals')">{{ ui.tabReferrals }}</button>
-        <button type="button" role="tab" :aria-selected="tab() === 'features' ? 'true' : 'false'" @click="tab.set('features')">{{ ui.tabFeatures }}</button>
+      <div class="tonight-tabs" role="group" aria-label="{{ ui.title }}">
+        <button type="button" :aria-pressed="tab() === 'analytics' ? 'true' : 'false'" @click="tab.set('analytics')">{{ ui.tabAnalytics }}</button>
+        <button type="button" :aria-pressed="tab() === 'story' ? 'true' : 'false'" @click="tab.set('story')">{{ ui.tabStory }}</button>
+        <button type="button" :aria-pressed="tab() === 'rescue' ? 'true' : 'false'" @click="tab.set('rescue')">{{ ui.tabRescue }}</button>
+        <button type="button" :aria-pressed="tab() === 'loyalty' ? 'true' : 'false'" @click="tab.set('loyalty')">{{ ui.tabLoyalty }}</button>
+        <button type="button" :aria-pressed="tab() === 'referrals' ? 'true' : 'false'" @click="tab.set('referrals')">{{ ui.tabReferrals }}</button>
+        <button type="button" :aria-pressed="tab() === 'features' ? 'true' : 'false'" @click="tab.set('features')">{{ ui.tabFeatures }}</button>
       </div>
     </div>
+
+    <p :if="loadFailed() && !loadedSlug()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center mt-4 text-[13px]">
+      <span>{{ t('owner_dash.load_failed') }}</span>
+      <button type="button" class="storefront-cta-small storefront-secondary" @click="loadAll(String(activeSlug()))">{{ t('common.retry') }}</button>
+    </p>
 
     {{-- Tab 1: Revenue, Top Dishes & Peak Hours (7d / 30d / 90d) --}}
     <div :hidden="tab() !== 'analytics'">
@@ -333,11 +339,12 @@ async function saveLoyalty() {
             <span>{{ photoUploading() ? ui.uploading : ui.uploadTeamPhoto }}</span>
             <input type="file" accept="image/*" class="sr-only" :disabled="photoUploading()" @change="handleTeamPhotoUpload($event)">
           </label>
-          <input type="url" maxlength="500" :value="teamPhotoUrl()" @input="teamPhotoUrl.set($event.target.value)" class="flex-1 min-w-[200px] account-input" aria-label="{{ ui.photoUrl }}" placeholder="{{ ui.photoUrl }}">
+          <img :if="teamPhotoUrl()" :src="teamPhotoUrl()" alt="{{ ui.teamPhotoAlt }}" loading="lazy" decoding="async" class="object-cover h-20 w-28 rounded-xl">
+          <button :if="teamPhotoUrl()" type="button" class="pill" :disabled="photoUploading()" @click="teamPhotoUrl.set('')">{{ ui.removeTeamPhoto }}</button>
         </div>
       </div>
       <div class="sm:col-span-2">
-        <button type="submit" :disabled="storySaving()" class="storefront-cta-small">{{ ui.storySave }}</button>
+        <button type="submit" :disabled="storySaving() || !loadedSlug()" class="storefront-cta-small">{{ ui.storySave }}</button>
       </div>
     </form>
 
@@ -356,7 +363,7 @@ async function saveLoyalty() {
             :key="preset.id"
             type="button"
             class="pill"
-            :disabled="loyaltySaving()"
+            :disabled="loyaltySaving() || !loadedSlug()"
             @click="applyPreset(preset)"
           >
             <i class="h-3.5 w-3.5 i-hugeicons-star-award-01" aria-hidden="true"></i>
@@ -382,7 +389,7 @@ async function saveLoyalty() {
           <input type="text" :value="minOrderAmount()" @input="minOrderAmount.set($event.target.value)" class="account-input">
         </label>
       </div>
-      <button type="submit" :disabled="loyaltySaving()" class="storefront-cta-small">{{ ui.saveStampCard }}</button>
+      <button type="submit" :disabled="loyaltySaving() || !loadedSlug()" class="storefront-cta-small">{{ ui.saveStampCard }}</button>
     </form>
 
     {{-- Tab 5: Restaurant-to-Restaurant Referral Program --}}

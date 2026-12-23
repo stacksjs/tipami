@@ -1,10 +1,16 @@
 import type { CheckoutPromo } from '../../../app/Actions/Merchant/promos'
 import type { OrderTimes } from '../../../app/Actions/Order/order-times'
 import { parseMoneyTextToCents as centsFrom } from '@stacksjs/commerce/modifiers'
-import { say } from '../../functions/i18n'
+import { pageLocale, say } from '../../functions/i18n'
 import { apiGet, send } from '../../functions/session'
 import type { CartCore, CartLinks, CheckoutSheet, CheckoutStep, PinKind, PinPoint } from './core'
 import { NO_PINS, STORE_TIP_CENTS, TIP_PERCENTS } from './core'
+
+/** `2026-12-31` as the reader writes a day. The day itself, so no time zone may move it. */
+function formatDay(day: string): string {
+  const date = new Date(`${day.slice(0, 10)}T00:00:00Z`)
+  return Number.isNaN(date.getTime()) ? day : new Intl.DateTimeFormat(pageLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
+}
 
 /**
  * The checkout steps and the sheets they open: note, gift, tip, promo, pins, payment and the saved addresses.
@@ -80,11 +86,16 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
     goToStep('checkout')
   }
 
+  /** A tip is for the person who carries the order. A robot is not one. */
+  function tipIsAsked(): boolean {
+    return carried() && !page.checkout().autonomousDelivery
+  }
+
   /** From the checkout: a tip is asked for when somebody will carry it, otherwise straight to the review. */
   function continueCheckout(): void {
     if (!checkoutReady())
       return
-    if (carried())
+    if (tipIsAsked())
       goToStep('tip')
     else
       startReview()
@@ -122,7 +133,7 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
   }
 
   function cancelReview(): void {
-    setFlow({ step: carried() ? 'tip' : 'checkout' })
+    setFlow({ step: tipIsAsked() ? 'tip' : 'checkout' })
   }
 
   /* ------------------------------------------------------------ the sheets -- */
@@ -169,7 +180,7 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
       off,
       promo.type === 'percentage' && promo.maxCents ? say('checkout.promo_cap', 'up to {amount}').replace('{amount}', price(promo.maxCents)) : '',
       promo.minimumCents ? say('promos.summary_minimum', 'from {amount}').replace('{amount}', price(promo.minimumCents)) : '',
-      promo.endsOn ? say('checkout.promo_ends', 'until {date}').replace('{date}', promo.endsOn) : '',
+      promo.endsOn ? say('checkout.promo_ends', 'until {date}').replace('{date}', formatDay(promo.endsOn)) : '',
     ].filter(Boolean).join(' · ')
   }
 
@@ -432,7 +443,9 @@ export function cartCheckout(core: CartCore, links: CartLinks) {
     if (!response?.ok)
       return
 
-    const { data } = await response.json()
+    const data = (await response.json().catch(() => null))?.data
+    if (!Array.isArray(data))
+      return
 
     const market = page.menu()?.business.market
     const available = data.filter((address: any) => !address.verifiedMarket || address.verifiedMarket === market)

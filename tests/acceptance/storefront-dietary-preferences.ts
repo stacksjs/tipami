@@ -46,7 +46,7 @@ const quickChoice = (text: string) => ({ selector: welcome + ' button.dietary-ch
 
 async function registerBuyer(prefix: string, label: string) {
   await cdp.send('Page.navigate', { url: site.origin + prefix + '/account' })
-  await click(cdp, { selector: 'main button[role=tab]', text: label })
+  await click(cdp, { selector: 'main [role=group] > button[aria-pressed]', text: label })
   for (const [field, value] of [
     ['autocomplete=name', 'Sam Tester'],
     ['type=email', 'first-order-' + crypto.randomUUID() + '@tipami.test'],

@@ -13,9 +13,9 @@
  * @see https://docs.stacksjs.org/routing
  */
 
-import type { RouteRegistry } from '../storage/framework/defaults/app/Routes'
+import type { RouteRegistry } from '@stacksjs/defaults/app/Routes'
 
-export type { RouteDefinition, RouteRegistry } from '../storage/framework/defaults/app/Routes'
+export type { RouteDefinition, RouteRegistry } from '@stacksjs/defaults/app/Routes'
 
 export default {
   api: 'api',

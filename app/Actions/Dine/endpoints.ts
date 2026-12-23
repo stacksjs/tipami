@@ -7,7 +7,7 @@ import { TAB_SECRET_COOKIE, secretFromCookie, sessionForToken, tabSecretCookie }
 import { currentLocale, t } from '../Locale/translate'
 import { storefrontOrigin } from '../Request/context'
 import { buyerReservations, cancelTableReservation, createTableReservation, reservationSlotsFor } from './reservations'
-import { joinWaitlist, publicWaitlistStatus } from './waitlist'
+import { joinWaitlist, leaveWaitlist, publicWaitlistStatus } from './waitlist'
 import { readJsonBody } from '../Request/body'
 import { signedInUserId, visitorOf } from '../Request/identity'
 import { errorReply, privateNoStore } from '../Request/replies'
@@ -160,12 +160,19 @@ export async function postBusinessWaitlist(request: any) {
   return response.json({ data: res.entry }, 201)
 }
 
+/** `DELETE /api/waitlist/{uuid}` */
+export async function deleteWaitlistEntry(request: any) {
+  const buyer = { visitorToken: visitorOf(request), userId: await signedInUserId(request) }
+  return response.json({ data: { left: await leaveWaitlist(String(request?.getParam?.('uuid') ?? ''), buyer) } })
+}
+
 export async function getBusinessReservations(request: any) {
   const slug = String(request?.getParam?.('slug') ?? '')
   const query = new URL(request.url).searchParams
   const date = query.get('date') ?? undefined
+  const day = query.get('day') ? Number(query.get('day')) : undefined
   const partySize = query.get('partySize') ? Number(query.get('partySize')) : undefined
-  const data = await reservationSlotsFor(slug, { date, partySize })
+  const data = await reservationSlotsFor(slug, { date, day, partySize })
   if (!data)
     return errorReply(404, 'business_not_found', t('replies.business_not_found'))
   return Response.json({ data }, { headers: { 'Cache-Control': 'no-store' } })

@@ -5,12 +5,14 @@ import { customerIdsForBuyer } from '../Visitor/identity'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
 import { PAYMENT_REVIEW_REASONS } from '../Payment/provider-error'
 import type { PaymentReviewReason } from '../Payment/provider-error'
-import { allocateOrderIssue, parseAffectedItems } from './issue-allocation'
+import { allocateOrderIssue, issueAmounts, parseAffectedItems } from './issue-allocation'
 import { enqueueIssueRefund, supportRefundSettlementReview } from './issue-refund'
 import { orderInstant } from './arrival-window'
 import { linkedBuyerCustomers } from './buyer-identity'
 import { orderPaymentSettled, settledOrderPayment } from './settled-payment'
+import { creditedLines, removedItemIds, substitutionCredits } from './substitution-credit'
 import type { OrderIssueReimbursementRecord, ReimbursementMethod } from './support-refund-settlement'
+import { t, translateFor } from '../Locale/translate'
 
 export type OrderIssueCategory
   = | 'missing_item'
@@ -219,7 +221,7 @@ async function neverDeliveredClaim(order: Record<string, unknown>, now = Date.no
     const promised = orderInstant(order.scheduled_for)
       ?? ((orderInstant(order.created_at) ?? now) + Math.max(0, Number(order.estimated_delivery_time ?? 0) || 0) * 60_000)
     if (now < promised + NEVER_DELIVERED_GRACE_MINUTES * 60_000)
-      return { ok: false, refusal: { ok: false, status: 409, reason: 'An order still on its way can be reported as never delivered once it is well past its delivery time.' } }
+      return { ok: false, refusal: { ok: false, status: 409, reason: t('refusals.issue_too_early') } }
     return { ok: true, review: 'delivery_overdue' }
   }
 
@@ -236,7 +238,7 @@ export async function reportOrderIssue(
   input: ReportIssueInput,
 ): Promise<{ ok: true, issue: OrderIssueRecord } | IssueReportError> {
   if (!ALLOWED_CATEGORIES.includes(input.category))
-    return { ok: false, status: 422, reason: 'Please choose a valid issue category.' }
+    return { ok: false, status: 422, reason: t('refusals.issue_category') }
 
   const saved = await db.transaction(() => writeOrderIssue(trackingToken, buyer, input), sqliteWriteOptions())
   if (!saved.ok)
@@ -250,12 +252,10 @@ export async function reportOrderIssue(
     trackingToken,
     businessName: String(business?.name ?? 'Tipami'),
     stage: `issue_${issue.status}`,
-    headline: issue.resolutionType === 'credit' ? 'Your Tipami credit is ready' : 'We received your order issue',
-    detail: issue.resolutionType === 'credit'
-      ? 'Instant Tipami credit has been added to your wallet.'
-      : issue.resolutionType === 'refund'
-        ? 'We recorded your refund request.'
-        : 'Our support team has received your claim and will follow up shortly.',
+    headline: locale => translateFor(issue.resolutionType === 'credit' ? 'order_issue_push.credit_title' : 'order_issue_push.received_title', locale),
+    detail: locale => translateFor(issue.resolutionType === 'credit'
+      ? 'order_issue_push.credit_body'
+      : issue.resolutionType === 'refund' ? 'order_issue_push.refund_body' : 'order_issue_push.received_body', locale),
   })
   return { ok: true, issue }
 }
@@ -271,14 +271,14 @@ async function writeOrderIssue(
     .executeTakeFirst() as Record<string, unknown> | undefined
 
   if (!order)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.order_not_found') }
 
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (!order.customer_id || !customerIds.includes(Number(order.customer_id)))
-    return { ok: false, status: 403, reason: 'Only the buyer who placed this order can report an issue.' }
+    return { ok: false, status: 403, reason: t('refusals.issue_buyer_only') }
 
   if (!REPORTABLE_ORDER_STATUSES.includes(String(order.status)))
-    return { ok: false, status: 409, reason: 'Issues can only be reported once an order is prepared or delivered.' }
+    return { ok: false, status: 409, reason: t('refusals.issue_not_ready') }
 
   const orderId = Number(order.id)
   const customerId = Number(order.customer_id)
@@ -286,7 +286,7 @@ async function writeOrderIssue(
   // Money goes back only after money came in: a card or bank payment the
   // provider confirmed, credit captured for the whole total, or a paid tab.
   if (!await orderPaymentSettled(orderId))
-    return { ok: false, status: 409, reason: 'Issues and credits can only be claimed after the order has been paid.' }
+    return { ok: false, status: 409, reason: t('refusals.issue_unpaid') }
 
   const delivery = input.category === 'never_delivered' ? await neverDeliveredClaim(order) : null
   if (delivery && !delivery.ok)
@@ -303,16 +303,8 @@ async function writeOrderIssue(
     .select(['category', 'affected_items_json', 'approved_cents', 'requested_cents', 'tax_refund_cents', 'fee_refund_cents'])
     .execute() as Parameters<typeof allocateOrderIssue>[2]
 
-  const allocation = allocateOrderIssue({
-    subtotalCents: Number(order.subtotal_cents ?? 0),
-    discountCents: Number(order.discount_amount ?? 0),
-    taxCents: Number(order.tax_amount ?? 0),
-    deliveryFeeCents: Number(order.delivery_fee ?? 0),
-    serviceFeeCents: Number(order.service_fee_cents ?? 0),
-    tipCents: Number(order.tip_amount ?? 0),
-    storeTipCents: Number(order.store_tip_cents ?? 0),
-    totalCents: Number(order.total_amount ?? 0),
-  }, items, priorIssues, input)
+  const credits = await substitutionCredits(orderId)
+  const allocation = allocateOrderIssue(issueAmounts(order), creditedLines(items, credits), [...priorIssues, ...credits.prior], input)
   if (!allocation.ok)
     return allocation
 
@@ -406,10 +398,10 @@ export async function listOrderIssues(
 ): Promise<{ ok: true, issues: OrderIssueRecord[], canReport: boolean, reportableItems: ReportableItem[], reorderOrderId: number | null } | { ok: false, status: 403 | 404, reason: string }> {
   const order = await db.selectFrom('orders').where('tracking_token', '=', trackingToken).select(['id', 'customer_id', 'status']).executeTakeFirst()
   if (!order)
-    return { ok: false, status: 404, reason: 'Order not found.' }
+    return { ok: false, status: 404, reason: t('refusals.order_not_found') }
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (!order.customer_id || !customerIds.includes(Number(order.customer_id)))
-    return { ok: false, status: 403, reason: 'Not authorized to view issues for this order.' }
+    return { ok: false, status: 403, reason: t('refusals.issue_view') }
 
   const rows = await db.unsafe(`
     SELECT issue.*, COALESCE((SELECT SUM(restoration.amount_cents) FROM order_wallet_restorations AS restoration
@@ -436,7 +428,8 @@ export async function listOrderIssues(
         .select(['order_items.id', 'order_items.quantity', 'order_items.product_name', 'products.name as catalog_name'])
         .execute()
     : []
-  const reportableItems = lines.map(line => ({
+  const removed = await removedItemIds([Number(order.id)])
+  const reportableItems = lines.filter(line => !removed.has(Number(line.id))).map(line => ({
     id: Number(line.id),
     name: String(line.product_name ?? line.catalog_name ?? ''),
     quantity: Number(line.quantity),

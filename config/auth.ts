@@ -127,4 +127,13 @@ export default {
      */
     redirectDefault: '/',
   },
+
+  /**
+   * Runs inside an account's erasure, before the models' own rows go: clears
+   * the tables no model declares. See app/Actions/Account/personal-tables.ts.
+   */
+  beforeUserDelete: async (userId) => {
+    const { erasePersonalTables } = await import('../app/Actions/Account/personal-tables')
+    await erasePersonalTables(userId)
+  },
 } satisfies AuthConfig

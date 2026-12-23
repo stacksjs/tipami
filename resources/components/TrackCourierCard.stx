@@ -49,6 +49,7 @@ import { t } from '../../app/Actions/Locale/translate'
     where they were behind it. --}}
   <Drawer
     :open="threadOpen()"
+    :ariaLabel="threadTitle()"
     @close="closeThread()"
     position="bottom"
     panelStyle="background: var(--paper-raised); color: var(--ink); border-radius: 1.25rem 1.25rem 0 0"

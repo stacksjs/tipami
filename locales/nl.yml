@@ -48,7 +48,6 @@ native:
     past: Eerdere bestellingen
     payment_due: Betaling open
     payment_failed: De betaling kon niet worden gecontroleerd. Probeer het opnieuw.
-    order_again: Opnieuw bestellen
     receipt: Bon
   table:
     title: Jouw tafel
@@ -159,10 +158,8 @@ nav:
   orders: Bestellingen
   favorites: Bewaard
   account: Account
-  partner: Voor zaken
   sign_in: Inloggen
   sign_out: Uitloggen
-  shares: Aandelen
   community: Community
   get_app: "Apps"
   skip: "Naar de inhoud"
@@ -227,19 +224,9 @@ home:
   lede: "Betrouwbare aanraders van vrienden en locals, plus eerlijk afhalen, bezorgen, groepsbestellingen en reddingspakketten in de buurt."
   lede_farms: "Betrouwbare aanraders van vrienden en locals. Bestel afhalen, bezorgen, groepsmandjes, reddingspakketten of een wekelijks boerderijpakket."
   from_farm: "Van de boerderij"
-  stat_listed: zaken vermeld
-  stat_open: nu open
-  stat_orders: nemen bestellingen
   browse_lead: "Ontdek"
   browse_rest: "per categorie"
-  open_lead: Nu
-  open_rest: open
-  see_all: "Alle {count} bekijken"
   orders_heading: "Bestel vanavond"
-  browse_everything: Alles bekijken
-  farms_lead: Rechtstreeks
-  farms_rest: van de boerderij
-  farms_body: "Telers verkopen hier naast de restaurants. De meeste liggen een uur verderop in plaats van om de hoek, daarom staat er bij elk hoe ver het kwam."
   farms_cta: Boerderijen bekijken
   farms_fact_box: "Elke week een pakket met wat die week is geoogst"
   farms_fact_pause: "Pauzeer het tijdens je vakantie, zodat er geen pakket verloren gaat"
@@ -271,7 +258,6 @@ discover:
   results: Resultaten
   result: Resultaat
   map_lead: Kaart
-  map_rest: weergave
   category: Categorie
   cuisine: Keuken
   price_lead: Prijs
@@ -285,18 +271,12 @@ discover:
   follow_map: Zoeken terwijl ik de kaart verschuif
   no_matches: "Probeer een andere zoekterm of wis je filters."
   show_closed: "Toon nog {count} plekken buiten hun openingstijden"
-  stat_places: zaken
-  stat_open: nu open
-  stat_orders: nemen bestellingen
   fulfilment_label: Hoe je het wilt
-  fulfilment_any: "Alle opties"
   when_label: Wanneer
-  when_today: "Nu open"
   when_later: "Op elk moment"
   opens_in: "Opent over {duration}"
   closing_in: "Sluit over {minutes} min."
   clear_search: Zoekopdracht wissen
-  show_map: Kaart tonen
   fullscreen: Kaart op volle grootte
   zoom_in: Inzoomen
   zoom_out: Uitzoomen
@@ -319,6 +299,7 @@ discover:
   load_failed: "Plekken konden niet worden geladen. Probeer het opnieuw."
   more_failed: "Meer plekken konden niet worden geladen. Probeer het opnieuw."
   loading: "Plekken laden"
+  map_failed: "De kaart kon niet worden geladen."
 
 place:
   link_copy_manually: "Kopieer deze link om de plek te delen."
@@ -337,7 +318,6 @@ place:
   fulfilment_pickup: Afhalen
   fulfilment_dine_in: Ter plaatse, bestel vanaf de tafel
   fulfilment_shop: Wekelijkse pakketten en hofwaren
-  no_menu: Nog geen menu
   order: Bestellen
   claim_mine: Dit is mijn zaak
   take_share: Neem een aandeel
@@ -345,7 +325,6 @@ place:
   no_reviews_yet: Niemand heeft er nog een geschreven.
   your_review: Jouw review
   how_to_get: Hoe je het krijgt
-  back_to_discover: Terug naar ontdekken
   search_menu: "Zoek op het menu"
   menu_sections: "Menusecties"
   form_name: Je naam
@@ -371,6 +350,8 @@ place:
   reviews_closed: "{name} doet nog niet mee aan Tipami, dus reviews zijn hier gesloten. Run je de zaak, claim dan hierboven de vermelding en ze gaan dezelfde dag open."
   review_prompt: Zeg hoe het echt was. Reviews blijven staan, en de zaak kan er direct onder reageren.
   review_post: Plaatsen
+  menu_failed: "De menukaart kon niet worden geladen, dus je kunt nog niets toevoegen."
+  reviews_failed: "De beoordelingen konden niet worden geladen."
 
 meta:
   social_alt: "Tipami: restaurants, cafés en boerderijen bij jou in de buurt."
@@ -427,6 +408,9 @@ order:
   moved_title: Bestellen is verhuisd
   moved_body: Je bestelt nu op de eigen pagina van het restaurant, op dezelfde kaart die je las.
   moved_link: Naar de kaart
+  dine_in_brought: "Wordt aan je tafel gebracht"
+  choose_place_title: "Kies waar je wilt bestellen"
+  choose_place_body: "Je mandje begint op de pagina van een restaurant. Open er een, voeg een gerecht toe en reken daar af."
 status:
   pending: Bestelling ontvangen
   processing: Wordt bereid
@@ -476,27 +460,24 @@ tracking:
   dropoff_failed: De bezorger kon je bestelling niet afleveren.
   review_code: QR-code voor een review
   review_code_alt: Scan om de reviews van het restaurant te bekijken
-  pickup_title: Afhaalstatus
-  dine_in_title: Status van je tafelbestelling
   pickup_ready: Klaar om af te halen
   picked_up: Afgehaald
   served: Geserveerd
   courier_ready: Klaar voor de koerier
   pickup_address: Afhaaladres
-  estimated_wait: Geschatte wachttijd
   title: Waar je bestelling is
   arriving_now: Komt nu aan
   looking: Bestelling wordt gezocht…
   not_found: Bij die code hoort geen bestelling.
-  arriving: Aankomst
   courier: Koerier
   center_courier: Centreer op koerier
   to: Naar
   total: Totaal
   your_address: Je adres
-  about_minutes: "ongeveer {minutes} min."
-  no_code_prefix: Geen volgcode. Plaats eerst een bestelling via
-  no_code_suffix: .
+  enter_code_title: "Een bestelling volgen"
+  enter_code_hint: "Plak de code of link uit je bevestiging."
+  enter_code_label: "Volgcode"
+  enter_code_go: "Volgen"
 
 review:
   write: Review schrijven
@@ -591,7 +572,6 @@ orders:
   resume_payment: "Betaling hervatten"
   title: Je bestellingen
   lede: Log in om je bestellingen op elk apparaat te zien. Gastbestellingen worden in deze browser bewaard.
-  lede_signed_in: Bestellingen uit je account, op elk apparaat.
   empty_cta: Een zaak zoeken om te bestellen
   track: Volgen
   ordered_nothing: Je hebt nog niets besteld.
@@ -663,7 +643,6 @@ table:
   tab_open: Je rekening
   add_round: Meer bestellen
   split_evenly: Gelijk verdelen
-  finding_table: Je tafel wordt gezocht…
   scan_to_start: Scan de code op je tafel om te beginnen.
   code_no_match: Bij die code hoort geen tafel.
   error_tab_private: Aan deze tafel loopt al een rekening. Vraag iemand aan tafel de uitnodiging vanaf de telefoon te delen, of vraag het personeel.
@@ -673,14 +652,10 @@ table:
   invite_copied: Uitnodigingslink gekopieerd.
   see_menu: Menu bekijken
   tab_total: Rekeningtotaal
-  ask_for_bill: Om de rekening vragen
   the_bill: De rekening
-  split_ways: Gedeeld door
-  each_round: Elke ronde op naam van wie hem bestelde
   person: Persoon
   round: Ronde
   total: Totaal
-  test_mode: Testmodus. Er is niets afgeschreven.
   tab_open_lede: Je rekening staat open. Bestel een ronde, en de volgende wanneer je zover bent.
   codes_lede: Eén per tafel. Printen, uitknippen, neerzetten. Scannen opent het menu en opent een rekening voor die tafel; wie daarna dezelfde code scant komt op diezelfde rekening in plaats van een tweede te beginnen.
   print: Printen
@@ -956,6 +931,10 @@ claims:
   update_failed: "Deze aanvraag kon niet worden gewijzigd."
 
 kitchen:
+  push_waiting_body: "Bestelling #{id} is nog niet bevestigd."
+  push_waiting_title: "Actie nodig: bestelling #{id} wacht"
+  push_new_body: "Artikelen: {count}. Bevestig ze op je keukenbord."
+  push_new_title: "Nieuwe bestelling #{id}"
   order_note: "Opmerking bij de bestelling:"
   gift_message: "Cadeaubericht:"
   gift_for: "Cadeau voor:"
@@ -999,6 +978,9 @@ kitchen:
   reply_placeholder: Antwoord namens de zaak
   reply: Antwoorden
   minutes_ago: "{minutes} min."
+  stale: "Niet bijgewerkt sinds {time}. Deze bonnen zijn misschien verouderd. We proberen het opnieuw."
+  signed_out: "Je bent uitgelogd, dus dit bord staat stil sinds {time}. Log opnieuw in om nieuwe bestellingen te zien."
+  board_failed: "Het bord kon niet worden geladen."
 
 review_code:
   title: "QR-code voor reviews"
@@ -1167,7 +1149,8 @@ manage:
   share_plan_created: "Abonnementspakket aangemaakt."
   share_plan_update_failed: "Het abonnementspakket kon niet worden gewijzigd."
   share_plan_opened: "Abonnement geopend voor leden."
-  share_plan_paused: "Abonnement gepauzeerd."
+  share_plan_paused: "Gesloten voor nieuwe leden. Huidige leden krijgen hun pakket gewoon."
+  load_failed: "Je restaurant kon niet worden geladen."
 
 admin:
   title: Bedrijfsvoering
@@ -1479,6 +1462,11 @@ shares:
   lede: "Een aandeel is een aanspraak op het seizoen, geen bestelling. Pauzeer het als je weg bent: een pakket dat niemand ophaalt helpt geen van beiden."
   boxes_so_far: "{count} pakketten tot nu toe"
   pause_until: Pauzeren tot
+  boxes_waiting: "Betaalde pakketten die nog komen: {count}. Bij elke pakdag komt er een, en de rest komt ook als je stopt."
+  leave_confirm: "Dit oogstaandeel stoppen? Er komen geen kisten meer en er wordt niets meer afgeschreven."
+  leave_yes: "Ja, stoppen"
+  leave_no: "Aandeel houden"
+  load_failed: "Je oogstaandelen konden niet worden geladen."
 
 earnings:
   number_locale: nl-NL
@@ -1637,6 +1625,7 @@ account:
   redirect_saved: Log in om je opgeslagen plekken op al je apparaten te bekijken.
   redirect_default: Log in of maak een account aan om verder te gaan.
   view_on_this_device: Bekijken op dit apparaat
+  choose_mode: "Inloggen of account aanmaken"
 
 cart:
   add_items: "Meer toevoegen"
@@ -1666,15 +1655,9 @@ cart:
   note_label: Moet de keuken iets weten?
   note_placeholder: Zonder ui, saus apart…
   order_note: Opmerking bij de hele bestelling
-  order_note_placeholder: Graag aanbellen in plaats van kloppen…
   group_needs_choice: Kies iets bij "{group}".
 
 home_kitchen:
-  send_delivery: Op pad voor bezorging
-  complete_delivery: Markeer als bezorgd
-  picked_up: Afgehaald
-  served: Geserveerd
-  update_failed: De bestelling kon niet worden bijgewerkt. Probeer opnieuw.
   address_note: De buurt, niet het adres. Het huisnummer gaat naar wie het komt ophalen.
   nav: Thuiskeukens
   headline: Een keuken hoeft geen restaurant te zijn om de moeite van het bestellen waard te zijn.
@@ -1907,6 +1890,9 @@ checkout:
   stripe_card_live: "Betaal met je kaart. Die wordt belast zodra je bevestigt."
   stripe_bank_redirect_live: "Kies iDEAL | Wero om naar je bank te gaan en na goedkeuring hier terug te keren."
   placed_body: "Je bestelling is bij {name} binnen. Je kunt de status hier volgen."
+  demo_details: "Dit is een demo. Iedereen kan inloggen als keuken of koerier en lezen wat je invult, dus gebruik een verzonnen adres en telefoonnummer."
+  quote_failed: "Het totaal kon niet worden bijgewerkt. Controleer je verbinding en probeer het opnieuw."
+  order_details: "Bestelgegevens"
 
 food_choices:
   dietaryTags:
@@ -1978,8 +1964,8 @@ guard:
   noindex_missing: De robots-metatag moet zowel noindex als nofollow bevatten.
   robots_name: robots.txt verbiedt crawlen
   robots_matters: "Dubbel gezekerd met de metatag: de een stopt indexering, de ander ontmoedigt het ophalen."
-  robots_disallows: De demo blokkeert alle crawlers op elk pad.
-  robots_missing: Controleer of robots.txt alle paden zonder uitzonderingen blokkeert.
+  robots_disallows: "De demo houdt crawlers buiten en laat zoekmachines alleen binnen om noindex te lezen."
+  robots_missing: "Controleer robots.txt: alleen zoekmachines die noindex respecteren mogen worden uitgezonderd van de blokkade voor de hele site."
   holding: Geslaagd
   broken: Mislukt
 
@@ -1990,7 +1976,6 @@ operator:
   not_yours: Dat staat niet op jouw account. Vraag degene die het runt om je toe te voegen.
   nothing_to_manage: Op dit account valt nog niets te beheren.
   pick_business: Welke?
-  switch_business: Wisselen
   not_operations: Dit account opent de beheerschermen niet.
 
 # Het seizoen zoals de boerderij het ziet: de kratten en voor wie ze zijn.
@@ -1999,9 +1984,6 @@ season:
   boxes_next: kratten te vullen
   members_active: leden
   members_paused: gepauzeerd
-  plans: Abonnementen
-  who: Wie een krat heeft
-  nobody: Nog niemand heeft een krat genomen.
   per_box: "{amount} per krat"
   active_count: "{count} op dit abonnement"
   paused_count: "{count} gepauzeerd"
@@ -2085,7 +2067,7 @@ legal:
       body: We bewaren demogegevens zolang ze nodig zijn voor het account of de functie, voor het oplossen van problemen en verzoeken, voor beveiliging of om te voldoen aan wettelijke verplichtingen. De termijn hangt af van het type gegevens en het doel. Uitloggen of sitegegevens wissen verwijdert toegang of gegevens op dat apparaat. De gegevens op onze servers worden daardoor niet automatisch verwijderd.
     choices:
       title: Je keuzes en rechten
-      body: Je kunt opgeslagen gegevens in je account beheren en apparaatmachtigingen wijzigen in de instellingen. Afhankelijk van de wet kun je inzage, correctie, verwijdering of een kopie van je gegevens vragen, bepaalde verwerkingen beperken of er bezwaar tegen maken, toestemming voor toekomstige verwerking intrekken of een klacht indienen bij je privacytoezichthouder. Gebruik de contactgegevens hieronder. We kunnen je identiteit controleren voordat we een verzoek behandelen.
+      body: Je kunt opgeslagen gegevens in je account beheren en apparaatmachtigingen wijzigen in de instellingen. Op je accountpagina kun je een kopie van je gegevens downloaden en je account verwijderen. Afhankelijk van de wet kun je inzage, correctie, verwijdering of een kopie van je gegevens vragen, bepaalde verwerkingen beperken of er bezwaar tegen maken, toestemming voor toekomstige verwerking intrekken of een klacht indienen bij je privacytoezichthouder. Gebruik de contactgegevens hieronder. We kunnen je identiteit controleren voordat we een verzoek behandelen.
     changes:
       title: Wijzigingen in dit beleid
       body: We plaatsen wijzigingen hier en passen de ingangsdatum aan. Bij een belangrijke wijziging in hoe wij je gegevens verwerken, melden we dat op Tipami of nemen we waar passend contact op met betrokken accounthouders.
@@ -2447,6 +2429,7 @@ order_changes:
   refunded: "Dat kon niet meer worden aangepast, dus je betaling ervoor is terugbetaald. Verder is er niets veranderd."
   refund_pending: "Dat kon niet meer worden aangepast. Je betaling ervoor wordt terugbetaald."
   price_changed: "De prijs is veranderd terwijl je keek. Dit is de nieuwe."
+  title: "Bestelling wijzigen"
 
 order_support:
   title: Hulp bij je bestelling
@@ -2602,15 +2585,32 @@ storefront_refresh:
   waitlist_error: "Aanmelden is mislukt. Controleer je gegevens en probeer het opnieuw."
   waitlist_already_here: "Je staat hier al op de wachtlijst."
   waitlist_too_many: "Je wacht al bij {count} plekken. Verlaat een wachtlijst voordat je je bij een andere aanmeldt."
+  waitlist_leave: "Wachtlijst verlaten"
+  waitlist_left: "Je hebt de wachtlijst verlaten."
 
 studio:
+  bag_failed: "Het reddingspakket kon niet worden geplaatst. Probeer het opnieuw."
+  bag_published: "Reddingspakket geplaatst."
+  bag_copied: "De gegevens van het pakket staan in het formulier."
+  pickup_failed: "De ophaalcode kon niet worden gecontroleerd. Probeer het opnieuw."
+  pickup_done: "{code} is gemarkeerd als opgehaald."
+  stamps_failed: "De stempelkaart kon niet worden opgeslagen. Probeer het opnieuw."
+  stamps_saved: "Stempelkaart opgeslagen."
+  code_copied: "Aanbevelingscode {code} gekopieerd."
+  invite_failed: "De uitnodiging kon niet worden opgeslagen. Probeer het opnieuw."
+  invite_saved: "Uitnodiging opgeslagen."
+  order_moved: "Bestelling #{id} bijgewerkt."
+  order_ref: "Bestelling #{id}"
+  timing_failed: "De keukentijden konden niet worden gewijzigd. Probeer het opnieuw."
+  timing_saved: "Keukentijden bijgewerkt."
+  dish_failed: "Het gerecht kon niet worden gewijzigd. Probeer het opnieuw."
+  fulfilment_failed: "De bestelopties konden niet worden gewijzigd. Probeer het opnieuw."
   local_farm: "Lokale boerderij"
   home_kitchen: "Thuiskeuken"
   merchant: "Aanbieder"
   home_address_private: "Thuisadres privé"
   home_address_hidden: "Thuisadres pas zichtbaar na bevestiging"
   your_places: "Jouw keukens & boerderijen"
-  farm_shares_and_boxes: "Oogstaandelen & boxen"
   pause_two_weeks: "2 weken pauzeren"
   home_kitchen_studio: "Thuiskeuken-studio"
   farm_season_studio: "Boerderijseizoen & CSA-studio"
@@ -2625,9 +2625,6 @@ studio:
   cooking_days_hint: "Tik op een dag om je keuken te openen of te sluiten."
   prep_lead_time: "Bereidingstijd"
   delivery_radius: "Bezorggebied in de buurt"
-  cooking_day_opened: "Kookdag geopend."
-  cooking_day_closed: "Kookdag gesloten."
-  kitchen_settings_saved: "Keukeninstellingen opgeslagen."
   boxes_next: "Volgende boxen"
   boxes_to_pack_next: "Volgende in te pakken"
   active: "Actief"
@@ -2655,8 +2652,8 @@ studio:
   save_share_box: "Oogstbox opslaan"
   save_share_plan: "Aandeel opslaan"
   open_for_members: "Open voor leden"
-  pause_plan: "Pauzeren"
-  activate_plan: "Activeren"
+  pause_plan: "Sluiten voor nieuwe leden"
+  activate_plan: "Openen voor nieuwe leden"
   members_roster: "Leden & inpaklijst"
   share_members: "CSA-leden"
   no_members_match: "Geen leden gevonden voor dit filter."
@@ -2709,16 +2706,13 @@ studio:
   picked_up: "Afgehaald"
   served: "Geserveerd"
   delivered: "Bezorgd"
-  order_updated: "Bestelling #{id} bijgewerkt."
-  plan_added: "Oogstbox toegevoegd."
-  plan_opened: "Aandeel geopend voor leden."
-  plan_paused: "Aandeel gepauzeerd."
   not_found_title: "We konden deze pagina niet vinden"
   not_found_body: "De link is mogelijk verplaatst of deze plek staat niet meer vermeld. Ga terug om keukens, restaurants en boerderijen in de buurt te ontdekken."
   server_error_title: "Er ging iets mis aan onze kant"
   server_error_body: "Deze pagina kon nu niet worden geladen. Vernieuw over een moment of ga terug naar Ontdekken."
   back_home: "Terug naar home"
   browse_discover: "Ontdek plekken"
+  closed_to_new: "Gesloten voor nieuwe leden"
 
 activity:
   title_lead: "Recente"
@@ -2746,7 +2740,6 @@ profile:
   following_title: "Volgt"
   followers_title: "Gevolgd door"
   meta_title: "{name} op Tipami"
-  meta_description: "Reviews, foto's en lijsten van {name}."
   joined: "Op Tipami sinds {date}"
   follow: "Volgen"
   following: "Volgend"
@@ -2766,7 +2759,6 @@ profile:
   saved_title: "Bewaarde plekken"
   empty_timeline: "Nog geen reviews."
   private_badge: "Alleen jij kunt deze pagina zien"
-  yours: "Dit is je openbare profiel."
   edit: "Profiel bewerken"
   bio_label: "Een zin over jou"
   bio_placeholder: "Wat je eet en waar"
@@ -2840,10 +2832,8 @@ community:
   question_removed: "Vraag ingetrokken"
   remove_question: "Vraag intrekken"
   remove: "Intrekken"
-  yours: "Van jou"
   failed: "Dat is niet verstuurd. Probeer het zo nog eens."
   remove_failed: "Intrekken is niet gelukt. Probeer het opnieuw."
-  answers_count: "{count} antwoorden"
 
 list:
   private_badge: "Privélijst"
@@ -2870,6 +2860,7 @@ app_download:
   release_note: "Release-informatie op GitHub"
 
 social:
+  notif_surplus_drop: "heeft een reddingstas voor je:"
   community_title: "Community"
   community_heading_lead: "Mensen"
   community_heading_rest: "aan tafel rond {region}"
@@ -2928,7 +2919,6 @@ social:
   checkin_dish_placeholder: "Wat heb je gegeten? (optioneel)"
   checkin_note_placeholder: "Korte tip voor vrienden (optioneel)"
   checkin_submit: "Check-in delen"
-  checkin_recent_title: "Recente check-ins"
   list_edit: "Lijst bewerken"
   list_save: "Lijst opslaan"
   list_delete: "Lijst verwijderen"
@@ -2953,6 +2943,9 @@ social:
   dietary_save_failed: "De wijziging kon niet worden opgeslagen. Tik opnieuw op je keuze."
   dietary_tags_label: "Dieetvoorkeuren"
   allergens_label: "Allergenen vermijden"
+  remove_checkin: "Mijn check-in verwijderen"
+  checkin_private: "Ingecheckt. Je profiel is gesloten, dus alleen jij ziet dit."
+  notifications_failed: "Je meldingen konden niet worden geladen."
 
 theme:
   label: "Kleurthema"
@@ -2966,7 +2959,6 @@ header_tools:
   typeahead_dishes: "Gerechten"
   typeahead_lists: "Lijsten"
   typeahead_tasters: "Fijnproevers"
-  shortcut_hint: "Druk op / om te zoeken"
   recent_searches: "Recente zoekopdrachten"
   clear_recent: "Wissen"
   quick_shortcuts: "Snelle filters"
@@ -2976,6 +2968,7 @@ trending:
   title_rest: "gerechten dichtbij"
   lede: "Gerechten die mensen blijven bestellen en aan buurtlijsten toevoegen."
   mentions: "{count} bestellingen & tips"
+  load_failed: "Populaire gerechten konden niet worden geladen."
 
 calculator:
   eyebrow: "Nul-commissie calculator"
@@ -3002,7 +2995,6 @@ story:
   receipt_typical_app: "Standaard 30%-app"
   receipt_tipami: "Tipami"
   receipt_kitchen_keeps: "Keuken behoudt"
-  receipt_you_pay: "Jij betaalt"
   beyond_eyebrow: "Meer dan restaurants"
   beyond_lead: "Lokale boerderijen en"
   beyond_rest: "thuiskeukens uit de buurt"
@@ -3044,12 +3036,6 @@ story:
   place_gallery_close: "Galerie sluiten"
   place_gallery_prev: "Vorige foto"
   place_gallery_next: "Volgende foto"
-  place_view_basket: "Bekijk bestelling"
-  discover_mood_budget: "Tot €€"
-  discover_mood_top: "Topscore 4,5+"
-  discover_mood_delivery: "Bezorgen"
-  discover_mood_kitchens: "Thuiskeukens"
-  discover_mood_farms: "Boerderijen"
   list_route_summary: "{stops} haltes · {distance} route"
   list_open_maps: "Open route in Kaarten"
   profile_taste_dna: "Smaakprofiel"
@@ -3063,7 +3049,6 @@ story:
 
 tipami_features:
   locals_seal: "Aanbevolen door locals"
-  locals_seal_sub: "Verdiend door herhaalde 5-sterrenbeoordelingen uit de buurt"
   discover_mood_locals: "Aanbevolen door locals"
   rescue_tab: "Reddingspakketten"
   rescue_title: "Red vanavond lekker eten"
@@ -3087,10 +3072,7 @@ tipami_features:
   rescue_code_conflict: "Deze code hoort bij meerdere reserveringen. Controleer de afhaalgegevens voordat je een pakket meegeeft."
   rescue_collection_error: "De afhaalcode kon niet worden gecontroleerd. Probeer het opnieuw."
   rescue_left: "Nog {count} over"
-  rescue_save: "{percent}% korting"
   rescue_reserve: "Reserveer pakket"
-  rescue_reserved: "Gereserveerd! Toon afhaalcode {code}."
-  rescue_code: "Afhaalcode: {code}"
   rescue_sold_out: "Vandaag uitverkocht"
   rescue_empty: "Op dit moment geen reddingspakketten in deze buurt. Kijk vlak voor sluitingstijd opnieuw."
   rescue_create_title: "Plaats een reddingspakket"
@@ -3098,7 +3080,6 @@ tipami_features:
   stamps_title: "Stempelkaart"
   admin_loyalty_target: "Standaard aantal stempels"
   admin_loyalty_percent: "Standaard beloning (%)"
-  stamps_progress: "{stamps} van {target} stempels verzameld"
   stamps_reward_pct: "Na {target} bestellingen: {percent}% korting op je volgende bestelling"
   stamps_reward_cents: "Na {target} bestellingen: {reward} korting op je volgende bestelling"
   stamps_redeem: "Beloning nu inwisselen"
@@ -3107,7 +3088,6 @@ tipami_features:
   stamp_empty: "Stempel {n}, nog niet verzameld"
   stamps_redeem_failed: "Nog niet in te wisselen."
   stamps_load_failed: "Je stempels konden niet worden geladen."
-  stamps_preset_50: "Gebruik sjabloon: 5 bestellingen -> 50% korting"
   stamps_sign_in: "Log in om bij elke bestelling automatisch stempels te sparen."
   story_kicker: "Ons verhaal"
   story_owner_by: "Geleid door {owner}"
@@ -3152,7 +3132,6 @@ tipami_features:
   stop_reading: "Stop voorlezen"
   read_aloud_aria: "Pagina voorlezen"
   read_aloud_unsupported: "Voorlezen wordt niet ondersteund in deze browser."
-  friends_recommend_heading: "Aanbevolen door vrienden"
   dash_tab_features: "Functies"
   rescue_redeem_placeholder: "Voer afhaalcode in (bijv. RES-A1B2C3)"
   rescue_redeem_btn: "Controleer & markeer opgehaald"
@@ -3179,7 +3158,6 @@ tipami_features:
   orders_tab_active: "Actief"
   orders_tab_past: "Eerder"
   orders_search_hint: "Zoek bestellingen of keukens..."
-  order_again: "Opnieuw bestellen"
   rescue_qr_alt: "Afhaal-QR-code voor Reddingszak"
   saved_search_hint: "Filter bewaarde plekken..."
   admin_config_title: "Marktplaats-configuratie"
@@ -3204,6 +3182,8 @@ tipami_features:
   admin_ref_usd: "B2B-bonus USD (cent)"
   admin_ref_eur: "B2B-bonus EUR (cent)"
   admin_ref_ledger: "Tweezijdige B2B-bonus automatisch in grootboek boeken"
+  admin_config_load_failed: "De opgeslagen instellingen konden niet worden geladen en zijn nu niet te wijzigen."
+  rescue_load_failed: "Reddingspakketten konden niet worden geladen."
 
 farms_page:
   headline: "Seizoenskisten rechtstreeks van boerderijen uit de regio."
@@ -3228,6 +3208,16 @@ farms_page:
   grower_body: "Stel kistformaten, oogstdagen en afhaal- of bezorgzones één keer in. Tipami maakt elke week je paklijst en betaalt de kistprijs direct uit."
 
 desktop_app:
+  menu_go: "Ga"
+  menu_discover: "In de buurt ontdekken"
+  menu_saved: "Bewaarde plekken"
+  menu_account: "Account en dieetprofiel"
+  menu_shares: "Boerderijen en oogstaandelen"
+  menu_home_kitchens: "Thuiskoks"
+  menu_courier: "Koerierspagina"
+  menu_admin: "Marktplaatsbeheer"
+  menu_search: "Zoeken in Tipami"
+  menu_reload: "Vernieuwen"
   back: "Terug"
   refresh: "Vernieuwen"
   search_placeholder: "Zoek restaurants, gerechten, boerderijen..."
@@ -3260,7 +3250,7 @@ desktop_app:
   story_headline_placeholder: "Koptekst"
   story_body_placeholder: "Vertel gasten het verhaal van jullie keuken"
   story_dish_placeholder: "Favoriete gerecht van de eigenaar"
-  story_photo_placeholder: "Teamfoto-URL (https://...)"
+  story_photo_web: "Je teamfoto blijft staan. Wijzig hem in het webdashboard."
   rescue_title_placeholder: "Titel Reddingszak (bijv. Avond Verrassing)"
   rescue_orig_price: "Originele prijs"
   rescue_price: "Reddingsprijs"
@@ -3289,10 +3279,8 @@ desktop_app:
   permissions_location_denied_hint: "Locatietoegang staat uit voor Tipami op deze Mac. Open Systeeminstellingen om Locatievoorzieningen toe te staan."
   permissions_camera_denied_hint: "Cameratoegang staat uit voor Tipami op deze Mac. Open Systeeminstellingen om de camera toe te staan."
   settings_title: "Instellingen"
-  settings_search_placeholder: "Zoek in Instellingen"
   settings_pane_general: "Algemeen"
   settings_pane_general_desc: "Beheer weergave, taal, opstarten en software-updates voor Tipami op deze Mac."
-  settings_pane_permissions: "Machtigingen"
   settings_pane_account: "Account"
   settings_pane_account_desc: "Bekijk je Tipami-sessie en ga direct naar je profiel, bestellingen of opgeslagen plekken."
   settings_pane_about: "Over & Juridisch"
@@ -3329,7 +3317,6 @@ carts_screen:
   empty_title: Nog geen actieve winkelwagens
   empty_body: Voeg gerechten toe bij een lokale keuken en je winkelwagens wachten hier.
   subtotal_prefix: "Subtotaal:"
-  deliver_to: Bezorgen op
   view_cart: Winkelwagen bekijken
   view_store: Zaak bekijken
   remove_cart: Winkelwagen verwijderen
@@ -3356,6 +3343,8 @@ search_hub:
   remove_recent: "{term} uit recente zoekopdrachten verwijderen"
 
 dine_out:
+  table_ready_body: "Tafel voor {size}: meld je binnen 10 minuten bij de ontvangst."
+  table_ready_title: "Je tafel bij {name} is klaar"
   tab_label: Uit eten
   ride: Rit
   price: Prijs
@@ -3368,14 +3357,9 @@ dine_out:
   view_map: Bekijk kaart
   most_booked: Meest geboekt
   see_all: Alle restaurants bekijken
-  back_in_cash: terug in Tipami Cash
-  pass_promo_banner: 60% korting op een jaar Tipami Pass
-  reservation_kicker: Reservering
-  everyday_up_to: "Elke dag · Tot {cap} korting"
-  cashback_terms: "Ontvang {percent}% terug in Tipami Cash (tot {cap}) bij een bevestigde tafelreservering."
+  pass_promo_banner: Bekijk wat de Tipami Pass dekt
   make_reservation: Reserveren
   reservations_title: Reserveringen
-  ride_perk: "{percent}% korting op je ritvoordeel (tot {cap})"
   confirmed_title: Reservering bevestigd
   guests: gasten
   confirm_heading: Tafelreservering bevestigen
@@ -3400,7 +3384,6 @@ dine_out:
   casual: "Informeel"
   local_kitchen: "Lokale keuken"
   public_lot: "Openbare parkeerplaats"
-  everyday: "Dagelijks"
   price_range: Prijsklasse
   payment_options: Betaalopties
   dress_code: Dresscode
@@ -3414,6 +3397,26 @@ dine_out:
   empty: "Hier neemt nog geen plek tafelreserveringen aan."
   empty_filtered: "Met deze keuken neemt hier nog geen plek reserveringen aan."
   all_cuisines: "Alle keukens tonen"
+  reservation_hint: "Kies een tijd en je tafel wordt voor je vastgehouden."
+  reservations_off: "{name} neemt op dit moment geen tafelreserveringen aan."
+  reservation_time_gone: "Die tijd is niet beschikbaar. Kies een van de getoonde tijden."
+  reservation_time_full: "Die tijd is volgeboekt. Kies een andere."
+  reservation_not_yours: "Gebruik het account of de browser waarmee je hebt gereserveerd om deze reservering te wijzigen."
+  reservation_not_found: "Reservering niet gevonden."
+  reservation_not_cancellable: "Deze reservering kan niet meer worden geannuleerd."
+  reservation_invalid_name: "Vul de naam voor de reservering in."
+  reservation_invalid_party: "Kies tussen 1 en 20 gasten."
+  reservation_invalid_date: "Kies een dag binnen de komende 60 dagen."
+  reservation_invalid_time: "Kies een van de getoonde tijden."
+  no_times: "Die dag is er geen tafel meer vrij. Probeer een andere dag."
+  times_failed: "De tijden konden niet worden geladen."
+  reservation_failed: "De tafel kon niet worden gereserveerd. Probeer het opnieuw."
+  reservation_cancelled: "Reservering geannuleerd"
+  reservation_cancel_failed: "De reservering kon niet worden geannuleerd. Probeer het opnieuw."
+  day: "Dag"
+  time: "Tijd"
+  day_earlier: "Eerdere dag"
+  day_later: "Latere dag"
 
 pickup_map:
   spots_near_you: Afhaalplekken in de buurt
@@ -3427,6 +3430,14 @@ orders_screen:
   rated_thanks: Bedankt voor je beoordeling
   reorder_empty_title: Nog niets om opnieuw te bestellen
   reorder_empty_body: Zodra een eerdere bestelling is afgerond, zet je die hier met één tik weer in je winkelwagen.
+  mood_1: "Slecht"
+  mood_2: "Matig"
+  mood_3: "Goed"
+  mood_4: "Heel goed"
+  mood_5: "Geweldig"
+  rating_saved: "Je gaf {name} {stars} van de 5 sterren. Tik op een andere ster om dat te wijzigen."
+  rating_failed: "Je beoordeling kon niet worden opgeslagen. Probeer het opnieuw."
+  star_label: "{stars} van de 5 sterren"
 
 dish_drawer:
   photo_reward_prefix: Verdien
@@ -3464,7 +3475,6 @@ order_flow:
   saving_sub_pass_offers: met Co-op Pass en aanbiedingen
   saving_sub_offers: met acties en stempelkaart
   saving_inline: "{amount} bespaard met Co-op Pass en acties"
-  view_cart_count: "Bekijk mandje · {count}"
   pass_benefits_title: Co-op Pass voordelen
   pass_benefits_apply: "Vanaf {min}"
   pass_benefits_from: Vanaf
@@ -3474,7 +3484,6 @@ order_flow:
   pass_title: Co-op Pass
   pass_terms: "{price} per maand, betaald via Stripe. Altijd opzegbaar."
   pass_activation_failed: De Co-op Pass kon niet worden geactiveerd. Probeer het opnieuw.
-  pass_switch_cta: Wisselen
   pass_join_cta: Lid worden
   pass_active_badge: Actief
   delivery_fee_label: Bezorgkosten
@@ -3490,13 +3499,10 @@ order_flow:
   promo_available_only: "{available} acties beschikbaar"
   tip_heading: "Je geeft {amount} fooi"
   tip_autonomous_zero: "Autonome bezorging gekozen, {amount} bezorgfooi"
-  store_tip_title: "Geef {amount} aan de zaak"
-  store_tip_sub: 100% gaat naar de keuken
   edit_pin_cta: Pin aanpassen
   tracking_add_items: Items toevoegen
   tracking_edit_address: Adres wijzigen
   tracking_delivery_instructions: Bezorginstructies
-  tracking_while_you_wait: "Terwijl je wacht, {name}..."
   tracking_while_you_wait_generic: Terwijl je wacht...
   tracking_wait_loyalty_title: Spaar je volgende 50% korting stempel
   tracking_wait_loyalty_body: Elke lokale bestelling stempelt je kaart bij deelnemende keukens. Nodig ook vrienden uit voor extra tegoed.
@@ -3507,13 +3513,11 @@ order_flow:
   tracking_privacy_point_phone: Afgeschermd contact zodat je persoonlijke nummer prive blijft.
   tracking_privacy_point_expiry: Adres en chat vervallen automatisch nadat bezorging is bevestigd.
   tracking_privacy_point_payment: Bezorgers zien nooit je betaalkaart, e-mail of bestelgeschiedenis.
-  home_active_order_eta: "Verwachte aankomst {time}"
   home_mode_delivery: Bezorgen
   home_mode_pickup: Afhalen
   home_mode_dine_out: Uit eten
   home_mode_farms: Boerderijen
   home_mode_kitchens: Thuiskeukens
-  home_cat_grocery: Boerderijen
   home_cat_deals: Maaltijddeals
   home_cat_offers: Aanbiedingen
   home_cat_favorites: Lokaal favoriet
@@ -3522,11 +3526,7 @@ order_flow:
   home_filter_offers: Acties
   home_filter_fast: Onder 30 min
   home_filter_best: Beste keuze
-  home_featured_title: Uitgelicht op Tipami
-  home_best_overall: Beste keuze
-  home_pass_apply: Co-op Pass voordelen actief
   home_pass_toast: "Bespaar {percent}% op een jaar Co-op Pass"
-  home_notifications: Meldingen
 
 location:
   pick_city: Kies stad of land
@@ -3619,6 +3619,7 @@ claim_errors:
   verification_invalid: Deze bevestigingslink is ongeldig of al gebruikt.
   verification_expired: Deze bevestigingslink is verlopen. Stuur de aanvraag opnieuw voor een nieuwe link.
   demo_scope: "De demo-operator kan alleen over de eigen claims van de demo beslissen. Een echte claim heeft een beheerder nodig."
+  mail_limit: "We hebben vandaag al meerdere bevestigingsmails naar dit adres gestuurd. Gebruik de nieuwste of probeer het morgen opnieuw."
 
 claim_mail:
   subject: "Bevestig je Tipami-aanvraag {reference}"
@@ -3694,12 +3695,6 @@ merchant_growth:
   set_hero: Instellen als hoofdfoto
   uploading: Uploaden...
   upload_photo: Foto uploaden
-  loyalty_title: Stempelkaart
-  loyalty_hint: Beloon vaste buurtgasten direct zonder platformopslag.
-  orders_needed: Aantal bestellingen
-  reward_label: Beloning
-  min_order_label: Min. bestelling
-  save_program: Stempelkaart opslaan
   printer_title: Keukenbonprinter
   printer_hint: Stuur nieuwe bestelbonnen direct naar je ESC/POS-bonprinter.
   save_printer: Printer opslaan
@@ -3713,7 +3708,6 @@ merchant_growth:
   photo_failed: "Het uploaden van de foto is mislukt."
   photo_published: "Foto gepubliceerd op je pagina."
   printer_saved: "Keukenprinter opgeslagen."
-  loyalty_saved: "Stempelkaart opgeslagen."
   waitlist_party: "#{position} {name}, {size} personen"
   waitlist_quoted: "Opgegeven: {minutes} min"
   waitlist_status_waiting: "Wacht"
@@ -3724,6 +3718,13 @@ merchant_growth:
   notify_ready: "Tafel is klaar"
   seat: "Plaatsen"
   remove: "Verwijderen"
+  printer_host: "Printeradres"
+  printer_port: "Poort"
+  photo_limit: "Je hebt {count} foto's geüpload, meer passen er niet in de galerij. Verwijder er eerst een."
+  your_photos: "Jouw uploads"
+  remove_photo: "Foto verwijderen"
+  confirm_remove_photo: "Deze foto definitief verwijderen?"
+  photo_removed: "Foto verwijderd."
 
 membership_pass:
   unavailable: De Co-op Pass is nu niet beschikbaar.
@@ -3860,7 +3861,7 @@ owner_dash:
   team_photo: "Teamfoto"
   uploading: "Bezig met uploaden…"
   upload_team_photo: "Teamfoto uploaden"
-  photo_url: "Of plak een foto-URL"
+  remove_team_photo: "Teamfoto verwijderen"
   team_caption: "Keukenteam"
   team_photo_alt: "Foto van het keukenteam"
   photo_upload_failed: "De foto kon niet worden geüpload."
@@ -3911,6 +3912,7 @@ owner_dash:
   feature_group_hint: "Groepen bestellen vanaf meerdere telefoons en betalen apart"
   feature_waitlist: "Live wachtlijst in het restaurant"
   feature_waitlist_hint: "Gasten zonder reservering kunnen zich online op de wachtlijst zetten"
+  load_failed: "Je opgeslagen verhaal en stempelkaart konden niet worden geladen en zijn nu niet te wijzigen."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:
@@ -3940,3 +3942,234 @@ replies:
   list_not_found: "Lijst niet gevonden."
   profile_not_found: "Er is hier niemand met die naam."
   withdraw_not_yours: "Dat kun je niet intrekken."
+  demo_account_locked: "Dit is een gedeeld demo-account, dus de inloggegevens kunnen niet worden gewijzigd. Maak een eigen account om dit te proberen."
+  photo_upload_only: "Upload de foto hier. Links naar foto's op andere sites worden niet getoond."
+
+reservations:
+  title: "Tafelreserveringen"
+  hint: "Alle reserveringen vanaf vandaag."
+  empty: "Er zijn nog geen tafels gereserveerd."
+  load_failed: "De reserveringen konden niet worden geladen."
+  guest_line: "{name}, {size} gasten"
+  seated: "Aan tafel"
+  seat: "Plaatsen"
+  finish: "Klaar"
+  no_show: "Niet verschenen"
+  cancel: "Reservering annuleren"
+  cancel_confirm: "Deze reservering annuleren? De gast krijgt bericht."
+  keep: "Behouden"
+  status_invalid: "Kies wat er met deze reservering is gebeurd."
+  status_moved_on: "Deze reservering is al gewijzigd. Vernieuw om de stand te zien."
+  alert_booked_title: "Nieuwe tafelreservering"
+  alert_booked_body: "{name} heeft een tafel voor {size} gereserveerd op {date} om {time}."
+  alert_cancelled_title: "Tafelreservering geannuleerd"
+  alert_cancelled_body: "{name} heeft de tafel voor {size} op {date} om {time} geannuleerd."
+  guest_cancelled_title: "{name} heeft je tafel geannuleerd"
+  guest_cancelled_body: "{name} moest je tafel op {date} om {time} annuleren. Kies een andere tijd of plek."
+
+substitutions:
+  title: "Gerecht uitverkocht?"
+  order_missing: "Deze bestelling is niet gevonden."
+  too_late_kitchen: "Deze bestelling is al ingepakt. De gerechten kunnen niet meer worden gewijzigd."
+  too_late_buyer: "De keuken is al verder. Je kunt hier niet meer op antwoorden."
+  already_asked: "Over dit gerecht is al een vraag gesteld."
+  already_answered: "Deze vraag is al beantwoord."
+  replacement_unavailable: "Kies een ander gerecht dat nu op het menu staat."
+  replacement_dearer: "Kies een gerecht dat evenveel of minder kost."
+  last_dish: "Dit is het enige gerecht van deze bestelling. Annuleer de bestelling."
+  cannot_reprice: "De prijs van deze bestelling kan nu niet worden gewijzigd."
+  buyer_only: "Alleen wie besteld heeft, kan antwoorden."
+  notify_swap_title: "{business} stelt een ruil voor"
+  notify_swap_body: "{dish} is uitverkocht. Wil je in plaats daarvan {replacement}? Antwoord op je volgpagina."
+  notify_removal_title: "Bij {business} is een gerecht op"
+  notify_removal_body: "{dish} is uitverkocht. Mogen we het weglaten? Antwoord op je volgpagina."
+  ask: "Uitverkocht"
+  ask_swap: "Ander gerecht aanbieden"
+  ask_remove: "Weglaten"
+  note: "Bericht aan de klant (optioneel)"
+  send: "Vraag de klant"
+  loading: "Gerechten laden"
+  no_choices: "Er staat geen ander gerecht voor deze prijs op het menu."
+  waiting: "Wachten op de klant"
+  withdraw: "Terugnemen"
+  said_yes_swap: "Geruild, was {dish}"
+  said_yes_remove: "Weggelaten"
+  said_no: "De klant zei nee"
+  failed: "Dat kon niet worden verstuurd. Probeer het opnieuw."
+  choose: "Kies een gerecht"
+  buyer_swap: "{dish} is uitverkocht. {replacement} in plaats daarvan?"
+  buyer_remove: "{dish} is uitverkocht. Weglaten?"
+  contains: "Bevat {allergens}"
+  credit_hint: "Kost het minder, dan krijg je het verschil terug."
+  remove_hint: "Je krijgt terug wat je ervoor hebt betaald."
+  accept_swap: "Ja, ruilen"
+  accept_remove: "Ja, weglaten"
+  decline: "Nee, bedankt"
+  done_swap: "{dish} is geruild voor {replacement}."
+  done_remove: "{dish} is weggelaten."
+  done_declined: "Je wilt {dish} niet wijzigen. De keuken neemt contact op."
+  credited: "{amount} is toegevoegd aan je Tipami-tegoed."
+  from_kitchen: "Van de keuken"
+
+delete_account:
+  paid_box: "Een betaald boerderijpakket is nog niet bij je aangekomen. Zodra dat er is kun je je account verwijderen, of schrijf eerst naar {email} voor een terugbetaling."
+  download_failed: "Je gegevens konden nu niet worden opgehaald. Probeer het opnieuw."
+  title: "Je gegevens"
+  body: "Download een kopie van wat we over je bewaren, of verwijder je account."
+  download: "Mijn gegevens downloaden"
+  delete: "Mijn account verwijderen"
+  warning: "Je naam, contactgegevens, adressen, reviews en foto's worden definitief gewist. Een Co-op Pass en oogstaandelen stoppen meteen, zonder terugbetaling van ongebruikte tijd. Bestellingen blijven zonder jouw gegevens bewaard voor de belasting."
+  password: "Vul je wachtwoord in om te bevestigen"
+  confirm: "Mijn account definitief verwijderen"
+  keep: "Account houden"
+  deleting: "Verwijderen..."
+  failed: "Je account kon niet worden verwijderd. Probeer het opnieuw."
+  wrong_password: "Dat wachtwoord klopt niet. Na meerdere foute pogingen moet je een paar minuten wachten."
+  no_password: "Als je inlogt met Google of Apple, heb je geen wachtwoord om dit mee te bevestigen. Schrijf naar {email}, dan verwijderen we je account."
+  open_order: "Er is nog een bestelling onderweg. Zodra die er is, kun je je account verwijderen."
+  open_delivery: "Je hebt nog een bezorging open staan. Daarna kun je je account verwijderen."
+  only_owner: "Je bent hier de enige eigenaar van een restaurant. Schrijf naar {email} om het eerst over te dragen of te sluiten."
+  plans_failed: "We konden je betaalde abonnementen nu niet stoppen, dus je account is niet verwijderd. Probeer het over een paar minuten opnieuw."
+  done: "Je account is verwijderd."
+
+# Why a request was turned down, said by the server in the visitor's language.
+refusals:
+  message_empty: "Schrijf eerst een bericht."
+  message_slow: "Wacht even voordat je nog een bericht stuurt."
+  message_closed: "Berichten aan de keuken kunnen tot de bestelling het restaurant verlaat."
+  message_inactive: "Deze bestelling is niet meer actief in de keuken."
+  bag_discount: "Reddingspakketten moeten minstens {percent}% korting geven."
+  bag_price: "De reddingsprijs moet minstens {amount} zijn en lager dan de oorspronkelijke waarde."
+  bag_original: "De oorspronkelijke waarde moet minstens {amount} zijn."
+  review_real_place: "{name} is een echte plek uit open data. Tipami publiceert er geen verzonnen beoordelingen over."
+  message_long: "Berichten mogen hoogstens {count} tekens hebben."
+  city_long: "De plaats mag hoogstens {count} tekens hebben."
+  bio_long: "De regel over jou mag hoogstens {count} tekens hebben."
+  answer_long: "Een antwoord mag hoogstens {count} tekens hebben."
+  question_long: "Een vraag mag hoogstens {count} tekens hebben."
+  question_short: "Stel je vraag in minstens {count} tekens."
+  waitlist_done: "Dit gezelschap is al geplaatst of verwijderd."
+  waitlist_closed: "{name} heeft nu geen wachtlijst."
+  group_not_found: "Groepsbestelling niet gevonden."
+  split_host_only: "Alleen de gastheer kan de rekening voor deze groep splitsen."
+  split_reopen: "Heropen de groep voordat je opnieuw splitst."
+  split_fees_later: "Kosten en belasting worden bij het afrekenen berekend."
+  split_no_credit: "Tegoed kan niet over gasten worden verdeeld."
+  split_total_changed: "Het totaal is gewijzigd. Controleer de bestelling voordat je splitst."
+  split_restaurant_unpaid: "Het restaurant kan deze betaling niet ontvangen."
+  split_mismatch: "De delen kloppen niet met het totaal."
+  split_below_minimum: "Een deel ligt onder het minimum voor kaarten. Betaal samen."
+  split_participants_only: "Alleen deelnemers kunnen deze afrekening zien."
+  split_none_saved: "Er is geen gesplitste betaling voor deze groep opgeslagen."
+  share_not_found: "Deel niet gevonden."
+  share_diner_only: "Alleen de gast zelf kan deze betaling starten."
+  payment_unavailable: "Deze betaling is niet meer beschikbaar."
+  payment_unchecked: "De kaartbetaling kon niet worden gecontroleerd. Probeer het opnieuw."
+  share_settle_only: "Alleen de gastheer of de gast zelf kan dit deel vereffenen."
+  share_needs_payment: "Voor dit deel is een bevestigde kaartbetaling nodig."
+  share_other_payment: "Voor dit deel is er al een andere kaartbetaling."
+  share_not_succeeded: "De kaartbetaling is niet gelukt."
+  share_amount_mismatch: "Bedrag of valuta van de betaling past niet bij dit deel."
+  share_wrong_payment: "Deze betaling hoort niet bij dit deel."
+  split_inactive: "Deze splitsing is niet meer actief."
+  share_settled: "Dit deel is al betaald."
+  share_payment_changed: "De kaartbetaling is gewijzigd. Vernieuw dit deel."
+  share_payment_used: "Die betaling is al voor een ander deel gebruikt."
+  group_payment_started: "Iemand is een kaartbetaling begonnen. Rond die af voordat je de groep wijzigt."
+  group_shares_paid: "Als er delen betaald zijn, kan de groep niet meer worden geopend of geannuleerd."
+  place_not_listed: "Die plek staat hier niet."
+  business_not_listed: "Dat bedrijf staat hier niet."
+  business_not_found: "Bedrijf niet gevonden."
+  question_sign_in: "Log in om een vraag te stellen."
+  question_partners_only: "Vragen stellen kan alleen bij partners."
+  answer_sign_in: "Log in om te antwoorden."
+  answer_empty: "Schrijf eerst een antwoord."
+  question_gone: "Die vraag is er niet meer."
+  follow_accounts: "Beide accounts zijn nodig."
+  follow_self: "Je kunt jezelf niet volgen."
+  taster_not_found: "Dit account is niet gevonden."
+  list_title_short: "Geef je lijst een titel van minstens 3 tekens."
+  list_not_found: "Lijst niet gevonden."
+  list_add_creator: "Alleen de maker van de lijst kan plekken toevoegen."
+  list_edit_places_creator: "Alleen de maker van de lijst kan plekken bewerken."
+  list_edit_creator: "Alleen de maker kan deze lijst bewerken."
+  list_delete_creator: "Alleen de maker kan deze lijst verwijderen."
+  farm_share_closed: "Dat oogstaandeel is niet open."
+  browser_unknown: "Deze browser werd niet herkend."
+  browser_unknown_cookies: "Deze browser werd niet herkend. Sta cookies toe en probeer het opnieuw."
+  buyer_unknown: "Deze koper werd niet herkend."
+  farm_share_member: "Je hebt dit oogstaandeel al."
+  farm_share_no_delivery: "Deze boerderij bezorgt niet. De kist wordt opgehaald."
+  membership_not_found: "Dat oogstaandeel bestaat niet."
+  membership_action: "Dat kan niet bij dit oogstaandeel."
+  membership_other: "Dat oogstaandeel is van iemand anders."
+  membership_ended: "Dat oogstaandeel is al gestopt."
+  membership_pause_date: "Tot wanneer pauzeren? Kies een datum."
+  bags_disabled_market: "Reddingspakketten zijn op dit moment uitgeschakeld."
+  bag_title_short: "Geef het reddingspakket een korte titel (minstens 3 tekens)."
+  bag_window: "Vul een ophaaltijd in die op dezelfde dag na het begin eindigt."
+  bag_feature_off: "Zet reddingspakketten eerst aan in de instellingen van je keuken."
+  bag_window_past: "Kies een ophaaltijd die later vandaag eindigt."
+  bag_invalid: "Dit reddingspakket is ongeldig."
+  bag_attempt_invalid: "Deze reservering is ongeldig."
+  bag_sign_in: "Log in of sta cookies toe om een reddingspakket te reserveren."
+  bag_attempt_used: "Deze reservering kan niet opnieuw worden gebruikt."
+  bags_disabled: "Reddingspakketten zijn op dit moment uitgeschakeld."
+  bag_not_found: "Reddingspakket niet gevonden."
+  bag_partners_only: "Alleen partnerkeukens nemen reserveringen voor reddingspakketten aan."
+  market_paused: "Bestellen is in deze regio nu gepauzeerd."
+  bags_paused: "Deze keuken heeft reddingspakketten gepauzeerd."
+  bag_not_today: "Dit reddingspakket kan vandaag niet worden opgehaald."
+  bag_picked_up: "Dit reddingspakket is al opgehaald."
+  issue_too_early: "Een bestelling die nog onderweg is, kun je pas als niet bezorgd melden als de bezorgtijd ruim voorbij is."
+  issue_category: "Kies waar het om gaat."
+  order_not_found: "Bestelling niet gevonden."
+  issue_buyer_only: "Alleen wie heeft besteld, kan een probleem melden."
+  issue_not_ready: "Problemen kun je pas melden als de bestelling is bereid of bezorgd."
+  issue_unpaid: "Problemen en tegoed kunnen pas als de bestelling is betaald."
+  issue_view: "Je kunt de meldingen bij deze bestelling niet bekijken."
+  order_invalid: "Deze bestelling is ongeldig."
+  flag_reason: "Kies een reden voor de melding."
+  flag_sign_in: "Log in of sta cookies toe om een beoordeling te melden."
+  review_not_found: "Beoordeling niet gevonden."
+  flag_repeat: "Je hebt deze beoordeling al gemeld."
+  review_stars: "Een beoordeling is één tot vijf sterren."
+  review_short: "Schrijf iets meer: minstens twintig tekens."
+  review_repeat: "Je hebt deze plek al beoordeeld."
+  review_missing: "Die beoordeling bestaat niet."
+  review_own_vote: "Je kunt je eigen beoordeling niet als nuttig markeren."
+  reply_not_allowed: "Je mag niet namens dit bedrijf reageren."
+  reply_other_business: "Die beoordeling hoort bij een ander bedrijf."
+  reply_short: "Zo'n korte reactie leest slechter dan geen reactie."
+  photo_dish: "Kies een gerecht voor je foto."
+  photo_dish_missing: "Dit gerecht staat niet op de kaart."
+  photo_no_rewards: "Dit restaurant geeft op dit moment geen tegoed voor foto's."
+  photo_sign_in: "Log in of bestel eerst om tegoed voor foto's te krijgen."
+  photo_order_mismatch: "Die bestelling hoort niet bij een afgeronde bestelling van dit restaurant."
+  photo_dish_not_ordered: "Dat gerecht zat niet in de gekozen bestelling."
+  photo_repeat: "Je hebt voor dit gerecht al een foto ingestuurd."
+  photo_item_missing: "Dit gerecht bestaat niet bij dit bedrijf."
+  photo_unreadable: "De afbeelding kon niet worden verwerkt."
+  photo_author_only: "Alleen de schrijver van de beoordeling kan foto's toevoegen."
+  photo_other_dish: "Dat gerecht hoort niet bij dit restaurant."
+  waitlist_name: "Vul je naam in voor de gastvrouw of gastheer."
+  waitlist_size: "Het gezelschap moet tussen 1 en 20 personen zijn."
+  waitlist_status: "Deze status is ongeldig."
+  waitlist_missing: "Dit gezelschap staat niet op de wachtlijst."
+  reorder_sign_in: "Log in of gebruik de browser waarmee je hebt besteld."
+  reorder_other: "Die bestelling hoort bij een ander account."
+  reorder_closed: "Dit bedrijf neemt nu geen bestellingen aan."
+  reorder_empty: "Deze bestelling heeft niets om opnieuw te bestellen."
+  reorder_unavailable: "Niets uit deze bestelling is nu beschikbaar."
+  address_short: "Dit adres is te onvolledig om te vinden."
+  email_invalid: "Dat lijkt geen e-mailadres."
+  save_failed: "Dat is niet opgeslagen. Probeer het zo opnieuw."
+  pay_not_allowed: "Je kunt deze bestelling niet betalen."
+  story_empty: "Vul minstens je naam, je verhaal of je favoriete gerecht in."
+
+order_issue_push:
+  received_body: "Onze support heeft je melding en komt er snel op terug."
+  refund_body: "We hebben je terugbetalingsverzoek genoteerd."
+  received_title: "We hebben je melding ontvangen"
+  credit_body: "Het tegoed staat meteen in je wallet."
+  credit_title: "Je Tipami-tegoed staat klaar"

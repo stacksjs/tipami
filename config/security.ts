@@ -1,25 +1,28 @@
 import type { SecurityConfig } from '@stacksjs/types'
 
 /**
- * **Services**
+ * **Security**
  *
- * This configuration defines all of your services. Because Stacks is fully-typed, you may
+ * This configuration defines the security options of your application. Because Stacks is fully-typed, you may
  * hover any of the options below and the definitions will be provided. In case you
  * have any questions, feel free to reach out via Discord or GitHub Discussions.
  */
 export default {
+  /**
+   * An AWS WAF, built from these settings when the app is deployed to AWS.
+   * Tipami runs on a Hetzner server, where nothing reads them, so it is off
+   * rather than claiming a protection that is not there. What does protect the
+   * app: `.rateLimit()` on every write route (`tests/unit/rate-limits.test.ts`
+   * holds that), the sign-in lockout, the ports in `config/cloud.ts`, and the
+   * rules on the domain at Cloudflare.
+   */
   firewall: {
-    enabled: true,
-    countryCodes: ['RU', 'IR'],
+    enabled: false,
+    countryCodes: [],
     ipAddresses: [],
-    // Per-IP request ceiling. Kept low enough to blunt online brute force /
-    // enumeration against auth, password-reset, and 2FA endpoints (the
-    // per-account lockouts are the second line; this is the first). Raise it
-    // for high-throughput public APIs — but 1000/min/IP let an attacker make
-    // ~16 guesses/sec, which defeats the purpose of a firewall limit.
     rateLimitPerMinute: 100,
-    useIpReputationLists: true,
-    useKnownBadInputsRuleSet: true,
+    useIpReputationLists: false,
+    useKnownBadInputsRuleSet: false,
     queryString: [],
     httpHeaders: [],
   },

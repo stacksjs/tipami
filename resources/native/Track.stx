@@ -20,6 +20,7 @@ import { MAX_LINE_QUANTITY } from '../../app/Actions/Order/order-limits'
 import { applyModifierPreset, basketLineName, optionSummary, toggledChoices } from '../../app/Shared/commerce-extensions'
 import { basketLine, basketLineCents, configuredCents, defaultChoices, requestLines, TIP_PERCENTS, unansweredGroup } from '../functions/cart'
 import { nativeCheckout } from '../lib/native-checkout'
+import { nativeOrderActivities } from '../lib/native-order-activity'
 import { nativePaymentBrowserPath, rememberNativePaymentReturn } from '../lib/native-payment-return'
 import { confirmedRefundRefreshMs, pendingRefundRefreshMs, supportCardRefundUnderReview, supportMixedReturnCents, supportRefreshDelay, supportReimbursedCents } from '../lib/order-support'
 import { scheduledTimeLabel, timeWindowLabel } from '../../app/Shared/order-time'
@@ -46,6 +47,15 @@ interface TrackingView {
 
 let code = String(craft.route.params?.code || '')
 let requestedEdit = craft.route.params?.edit
+/** A tap on the lock screen says what it was for (`trackingLink` in app/Shared/order-activity-state.ts). */
+function intentFrom(params: Record<string, unknown> | undefined): '' | 'call' | 'message' | 'activity' {
+  if (params?.call === '1')
+    return 'call'
+  if (params?.message === '1')
+    return 'message'
+  return params?.from === 'activity' ? 'activity' : ''
+}
+let requestedIntent = intentFrom(craft.route.params)
 let checkoutReceipt = craft.route.params?.checkout === '1'
 let tracking: TrackingView | null = null
 const refreshOrderLater = useDebounce((view: TrackingView) => { void refresh(view) }, 15_000)
@@ -87,11 +97,27 @@ function stageLabel(status?: string): string {
   return nativeOrderStatus(copy, status, order()?.orderType)
 }
 
+const activities = nativeOrderActivities(craft, api, copy)
+
 function closeUpdates(view: TrackingView) {
   refreshOrderLater.cancel()
   view.stream?.close()
   view.stream = undefined
   view.queued = null
+}
+
+/** The door PIN, the courier's instructions and the dishes' options stay off a screen nobody is looking at. */
+function hidePrivateDetails() {
+  const snapshot = order()
+  if (snapshot)
+    order.set({
+      ...snapshot,
+      items: (snapshot.items ?? []).map(({ rowKey, name, quantity }) => ({ rowKey, name, quantity })),
+      substitutions: [],
+      dropoffPinCode: undefined,
+      pendingChanges: [],
+      delivery: snapshot.delivery ? { ...snapshot.delivery, instructions: '', phone: '', editable: false } : null,
+    })
 }
 
 function stopTracking() {
@@ -105,15 +131,7 @@ function stopTracking() {
   closeChange()
   changeNotice.set('')
   savingDelivery.set(false)
-  const snapshot = order()
-  if (snapshot)
-    order.set({
-      ...snapshot,
-      items: (snapshot.items ?? []).map(({ rowKey, name, quantity }) => ({ rowKey, name, quantity })),
-      dropoffPinCode: undefined,
-      pendingChanges: [],
-      delivery: snapshot.delivery ? { ...snapshot.delivery, instructions: '', phone: '', editable: false } : null,
-    })
+  hidePrivateDetails()
   loading.set(false)
   pullRefreshing.set(false)
 }
@@ -137,7 +155,7 @@ async function currentBuyer(view: TrackingView, buyer: TrackingBuyer): Promise<b
 }
 
 function openUpdates(view: TrackingView) {
-  if (view.stream || !craft.capabilities.eventStream || !/^[a-f0-9]{24}$/.test(view.code))
+  if (inBackground || view.stream || !craft.capabilities.eventStream || !/^[a-f0-9]{24}$/.test(view.code))
     return
   view.stream = useBroadcastStream({
     endpoint: `${api.origin}/api/orders/tracking/events`,
@@ -209,7 +227,11 @@ async function refresh(view: TrackingView, showLoading = false) {
     view.missing = false
     error.set('')
     const snapshot: OrderSnapshot = res.body.data
+    if (inBackground)
+      return
     order.set(snapshot)
+    void activities.show(view.code, snapshot)
+    followIntent(snapshot)
     if (checkoutReceipt && snapshot.business?.slug) {
       checkoutReceipt = false
       const session = buyer
@@ -218,6 +240,9 @@ async function refresh(view: TrackingView, showLoading = false) {
       void nativeCheckout(owner, craft, snapshot.business.slug).acknowledgeTrackedReceipt(view.code).catch(() => {})
     }
     openRequestedEdit()
+    // A line from the courier while the chat is open belongs in the chat, not in a badge.
+    if (threadOpen() && Number(snapshot.handoff?.unread ?? 0) > 0)
+      void loadThread(true)
     if (previous && previous !== res.body.data.status)
       announceNativeCopy(craft, stageLabel(res.body.data.status))
     if (snapshot.handoff?.mine) {
@@ -253,11 +278,41 @@ async function refresh(view: TrackingView, showLoading = false) {
       else if (queued) {
         void refresh(view, queued === 'manual')
       }
-      else {
+      else if (!inBackground) {
         // A worker outside the broadcasting process can still change the order.
         refreshOrderLater(view)
       }
     }
+  }
+}
+
+/**
+ * The app left the screen: stop listening, and keep what the buyer was typing.
+ * Someone who switches apps to copy a door code comes back to the same form.
+ */
+let inBackground = false
+
+function pauseTracking() {
+  inBackground = true
+  if (!tracking)
+    return
+  closeUpdates(tracking)
+  cancelSupportRefresh()
+  hidePrivateDetails()
+}
+
+function resumeTracking() {
+  const returning = inBackground
+  inBackground = false
+  if (tracking) {
+    if (!returning)
+      return
+    void refresh(tracking)
+    if (issues().length)
+      void loadSupport(tracking)
+  }
+  else {
+    startTracking()
   }
 }
 
@@ -288,6 +343,22 @@ async function openDelivery() {
   instructions.set(details.instructions)
   phone.set(details.phone)
   editingDelivery.set(true)
+}
+
+/** What a tap on the lock screen asked for: call the courier, open the chat, or rate the order. */
+function followIntent(snapshot: OrderSnapshot) {
+  const intent = requestedIntent
+  requestedIntent = ''
+  if (intent === 'call') {
+    callCourier()
+  }
+  else if (intent === 'message' && canMessage()) {
+    if (!threadOpen())
+      toggleThread()
+  }
+  else if (intent === 'activity' && snapshot.rateable) {
+    void craft.navigation.open('/rate?code=' + encodeURIComponent(code))
+  }
 }
 
 function openRequestedEdit() {
@@ -358,6 +429,58 @@ async function saveDelivery() {
   }
 }
 
+type Substitution = NonNullable<OrderSnapshot['substitutions']>[number]
+
+const answeringSubstitution = state(false)
+const substitutionError = state('')
+const askedSubstitutions = derived(() => ['PENDING', 'PROCESSING'].includes(order()?.status ?? '')
+  ? (order()?.substitutions ?? []).filter(row => row.status === 'proposed')
+  : [])
+const answeredSubstitutions = derived(() => (order()?.substitutions ?? []).filter(row => row.status !== 'proposed'))
+
+function substitutionQuestion(row: Substitution): string {
+  return copy.t(row.replacementProductId ? 'substitutions.buyer_swap' : 'substitutions.buyer_remove', { dish: row.originalName, replacement: row.replacementName })
+}
+
+function substitutionDetail(row: Substitution): string {
+  const contains = row.replacementAllergens.length
+    ? copy.t('substitutions.contains', { allergens: row.replacementAllergens.map(name => copy.t(`allergen.${name}`)).join(', ') })
+    : ''
+  return [row.note, contains, copy.t(row.replacementProductId ? 'substitutions.credit_hint' : 'substitutions.remove_hint')].filter(Boolean).join('\n')
+}
+
+function substitutionOutcome(row: Substitution): string {
+  const key = row.status === 'accepted' ? 'done_swap' : row.status === 'removed' ? 'done_remove' : 'done_declined'
+  const text = copy.t(`substitutions.${key}`, { dish: row.originalName, replacement: row.replacementName })
+  return row.creditCents > 0
+    ? `${text} ${copy.t('substitutions.credited', { amount: nativeMoney(row.creditCents, order()?.currency ?? 'usd', copy.locale) })}`
+    : text
+}
+
+async function answerSubstitution(row: Substitution, accept: boolean) {
+  const view = tracking
+  const buyer = view?.buyer
+  if (!view || !buyer || answeringSubstitution())
+    return
+  answeringSubstitution.set(true)
+  substitutionError.set('')
+  try {
+    const res = await buyer.send(`/api/orders/${encodeURIComponent(view.code)}/substitutions/${encodeURIComponent(row.uuid)}/respond`, 'POST', { accept })
+    if (tracking !== view)
+      return
+    if (!res.ok)
+      substitutionError.set(String(res.body?.message || copy.t('substitutions.failed')))
+    void refresh(view)
+  }
+  catch {
+    if (tracking === view)
+      substitutionError.set(copy.t('substitutions.failed'))
+  }
+  finally {
+    answeringSubstitution.set(false)
+  }
+}
+
 interface ThreadLine { id: number, mine: boolean, body: string, at: string }
 const threadOpen = state(false)
 const threadLines = state<ThreadLine[]>([])
@@ -382,32 +505,44 @@ function callCourier() {
     void craft.linking?.openURL('tel:' + number)
 }
 
-async function loadThread() {
+async function loadThread(quiet = false) {
   const view = tracking
   const buyer = view?.buyer
   if (!view || !buyer)
     return
-  threadLoading.set(true)
-  threadError.set('')
+  if (!quiet) {
+    threadLoading.set(true)
+    threadError.set('')
+  }
   try {
     const res = await buyer.send(threadPath(view))
     if (tracking !== view)
       return
     if (!res.ok || !res.body?.data) {
-      threadError.set(String(res.body?.message || copy.t('order_messages.failed')))
+      if (!quiet)
+        threadError.set(String(res.body?.message || copy.t('order_messages.failed')))
       return
     }
     threadLines.set(res.body.data.messages ?? [])
     threadCanSend.set(Boolean(res.body.data.open))
   }
   catch {
-    if (tracking === view)
+    if (tracking === view && !quiet)
       threadError.set(copy.t('order_messages.failed'))
   }
   finally {
     if (tracking === view)
       threadLoading.set(false)
   }
+}
+
+/** The chat belongs to one order and one buyer; another of either starts without it. */
+function closeThread() {
+  threadOpen.set(false)
+  threadLines.set([])
+  threadCanSend.set(false)
+  threadError.set('')
+  draft.set('')
 }
 
 function toggleThread() {
@@ -538,6 +673,8 @@ async function loadSupport(view: TrackingView) {
     if (tracking === view && request === view.supportRequest) {
       supportLoading.set(false)
       const delay = supportRefreshDelay(issues())
+      if (inBackground)
+        return
       if (delay === pendingRefundRefreshMs)
         refreshPendingSupport(view)
       else if (delay === confirmedRefundRefreshMs)
@@ -1190,25 +1327,28 @@ function openPlace() {
 onMount(() => {
   const stopAppear = craft.navigation.onAppear(startTracking)
   const stopDisappear = craft.navigation.onDisappear(stopTracking)
-  const stopState = craft.lifecycle.onStateChange(state => state === 'background' ? stopTracking() : startTracking())
+  const stopState = craft.lifecycle.onStateChange(state => state === 'background' ? pauseTracking() : resumeTracking())
   const stopSession = onNativeSessionChange(craft, () => {
     stopTracking()
+    closeThread()
     startTracking()
   })
   const stopParams = craft.route.onParams((params) => {
     const next = String(params.code || '')
     requestedEdit = params.edit
+    requestedIntent = intentFrom(params)
     checkoutReceipt = params.checkout === '1'
     if (next === code) {
       if (checkoutReceipt && tracking)
         void refresh(tracking)
       else if (requestedEdit === 'delivery' && delivery()?.editable)
         openRequestedEdit()
-      else if (requestedEdit && tracking)
+      else if ((requestedEdit || requestedIntent) && tracking)
         void refresh(tracking)
       return
     }
     stopTracking()
+    closeThread()
     code = next
     order.set(null)
     error.set(code ? '' : 'native.tracking.missing_code')
@@ -1252,6 +1392,18 @@ onMount(() => {
           />
         </View>
       </View>
+
+      <View :for="row in askedSubstitutions()" :key="row.uuid" :class="ui.card" class="gap-2 border border-accent" testID="native-track-substitution">
+        <Text :class="ui.caption" :text="copy.t('substitutions.from_kitchen')" />
+        <Text :class="ui.titleStrong" :text="substitutionQuestion(row)" />
+        <Text :class="ui.body" :text="substitutionDetail(row)" />
+        <Button :class="ui.action" :disabled="answeringSubstitution()" :title="copy.t(row.replacementProductId ? 'substitutions.accept_swap' : 'substitutions.accept_remove')" testID="native-track-substitution-yes" @click="answerSubstitution(row, true)" />
+        <Pressable :class="ui.secondary" :disabled="answeringSubstitution()" accessibilityRole="button" testID="native-track-substitution-no" @click="answerSubstitution(row, false)">
+          <Text :class="ui.secondaryText" :text="copy.t('substitutions.decline')" />
+        </Pressable>
+      </View>
+      <Text :show="Boolean(substitutionError())" :class="ui.danger" :text="substitutionError()" accessibilityRole="alert" />
+      <Text :for="row in answeredSubstitutions()" :key="row.uuid" :class="ui.body" :text="substitutionOutcome(row)" />
 
       <View :if="handoff()?.mine && order()?.dropoffPinCode" :class="ui.card" class="gap-2">
         <Text :class="ui.subtitle" :text="copy.t('track_support.handover_pin')" />

@@ -15,7 +15,10 @@ export default defineModel({
   table: 'profiles',
   primaryKey: 'id',
   autoIncrement: true,
-  traits: { useTimestamps: true },
+  traits: {
+    gdpr: { subject: 'user_id', erasure: 'delete', basis: 'consent', purpose: 'Public profile and food preferences' },
+    useTimestamps: true,
+  },
 
   belongsTo: [{ model: 'User', onDelete: 'cascade' }],
 
@@ -27,6 +30,7 @@ export default defineModel({
   attributes: {
     /** What the address is made of (/people/{handle}); never the account's id or email. */
     handle: {
+      personal: true,
       order: 1,
       required: true,
       fillable: true,
@@ -34,6 +38,7 @@ export default defineModel({
     },
     /** A line about themselves, in their words. */
     bio: {
+      personal: true,
       order: 2,
       required: true,
       fillable: true,
@@ -41,6 +46,7 @@ export default defineModel({
       validation: { rule: schema.string().max(280) },
     },
     city: {
+      personal: true,
       order: 3,
       required: true,
       fillable: true,
@@ -69,6 +75,7 @@ export default defineModel({
     },
     /** JSON-encoded array of preferred dietary tags (e.g. vegan, gluten_free). */
     dietaryTags: {
+      personal: true,
       order: 6,
       required: true,
       fillable: true,
@@ -77,6 +84,7 @@ export default defineModel({
     },
     /** JSON-encoded array of allergen exclusions (e.g. nuts, dairy, gluten). */
     allergenExclusions: {
+      personal: true,
       order: 7,
       required: true,
       fillable: true,
@@ -85,6 +93,7 @@ export default defineModel({
     },
     /** JSON-encoded array of favorite cuisines/flavors for tailored recommendations. */
     favoriteCuisines: {
+      personal: true,
       order: 8,
       required: true,
       fillable: true,

@@ -48,7 +48,6 @@ native:
     past: Frühere Bestellungen
     payment_due: Zahlung offen
     payment_failed: Die Zahlung konnte nicht geprüft werden. Versuche es erneut.
-    order_again: Erneut bestellen
     receipt: Beleg
   table:
     title: Dein Tisch
@@ -159,10 +158,8 @@ nav:
   orders: Bestellungen
   favorites: Gemerkt
   account: Konto
-  partner: Für Betriebe
   sign_in: Anmelden
   sign_out: Abmelden
-  shares: Anteile
   community: Community
   get_app: "Apps"
   skip: "Zum Inhalt springen"
@@ -227,19 +224,9 @@ home:
   lede: "Vertrauenswürdige Empfehlungen von Freunden und Einheimischen, dazu faires Bestellen, gemeinsame Warenkörbe und Retter-Tüten in deiner Nähe."
   lede_farms: "Vertrauenswürdige Empfehlungen von Freunden und Einheimischen. Bestelle Abholung, Lieferung, gemeinsame Warenkörbe, Retter-Tüten oder Hofkisten."
   from_farm: "Direkt vom Hof"
-  stat_listed: Orte gelistet
-  stat_open: gerade geöffnet
-  stat_orders: nehmen Bestellungen
   browse_lead: "Nach Kategorie"
   browse_rest: "stöbern"
-  open_lead: Jetzt
-  open_rest: geöffnet
-  see_all: "Alle {count} ansehen"
   orders_heading: "Heute bestellen"
-  browse_everything: Alles durchsehen
-  farms_lead: Direkt
-  farms_rest: vom Hof
-  farms_body: "Höfe verkaufen hier neben den Restaurants. Die meisten liegen eine Stunde außerhalb statt um die Ecke, deshalb steht bei jedem, wie weit es war."
   farms_cta: Höfe ansehen
   farms_fact_box: "Jede Woche eine Kiste mit dem, was gerade geerntet wurde"
   farms_fact_pause: "Pausiere sie im Urlaub, damit keine Kiste verfällt"
@@ -271,7 +258,6 @@ discover:
   results: Ergebnisse
   result: Ergebnis
   map_lead: Karten
-  map_rest: ansicht
   category: Kategorie
   cuisine: Küche
   price_lead: Preis
@@ -285,18 +271,12 @@ discover:
   follow_map: Suchen, während ich die Karte bewege
   no_matches: "Ändere den Suchbegriff oder setze die Filter zurück."
   show_closed: "{count} weitere Orte außerhalb der Öffnungszeiten anzeigen"
-  stat_places: Orte
-  stat_open: jetzt geöffnet
-  stat_orders: nehmen Bestellungen
   fulfilment_label: Wie du es möchtest
-  fulfilment_any: "Bestellart"
   when_label: Wann
-  when_today: "Jetzt geöffnet"
   when_later: "Jederzeit"
   opens_in: "Öffnet in {duration}"
   closing_in: "Schließt in {minutes} Min."
   clear_search: Suche leeren
-  show_map: Karte anzeigen
   fullscreen: Karte auf volle Größe
   zoom_in: Hineinzoomen
   zoom_out: Herauszoomen
@@ -319,6 +299,7 @@ discover:
   load_failed: "Orte konnten nicht geladen werden. Versuch es noch einmal."
   more_failed: "Weitere Orte konnten nicht geladen werden. Versuch es noch einmal."
   loading: "Orte werden geladen"
+  map_failed: "Die Karte konnte nicht geladen werden."
 
 place:
   link_copy_manually: "Kopiere diesen Link, um den Ort zu teilen."
@@ -337,7 +318,6 @@ place:
   fulfilment_pickup: Abholung
   fulfilment_dine_in: Vor Ort, Bestellung vom Tisch
   fulfilment_shop: Wöchentliche Kisten und Hofware
-  no_menu: Noch keine Speisekarte
   order: Bestellen
   claim_mine: Das ist mein Betrieb
   take_share: Anteil nehmen
@@ -345,7 +325,6 @@ place:
   no_reviews_yet: Hat noch niemand geschrieben.
   your_review: Deine Bewertung
   how_to_get: So bekommst du es
-  back_to_discover: Zurück zum Entdecken
   search_menu: "Speisekarte durchsuchen"
   menu_sections: "Abschnitte der Speisekarte"
   form_name: Dein Name
@@ -371,6 +350,8 @@ place:
   reviews_closed: "{name} ist noch nicht bei Tipami, deshalb sind Bewertungen hier geschlossen. Wenn du den Betrieb führst, beanspruche den Eintrag oben - dann öffnen sie noch am selben Tag."
   review_prompt: Sag, wie es wirklich war. Bewertungen bleiben stehen, und der Betrieb kann direkt darunter antworten.
   review_post: Abschicken
+  menu_failed: "Die Speisekarte konnte nicht geladen werden, daher kannst du noch nichts hinzufügen."
+  reviews_failed: "Die Bewertungen konnten nicht geladen werden."
 
 meta:
   social_alt: "Tipami: Restaurants, Cafés und Höfe in deiner Nähe."
@@ -427,6 +408,9 @@ order:
   moved_title: Bestellen ist umgezogen
   moved_body: Bestellt wird jetzt direkt auf der Seite des Restaurants, auf derselben Karte, die du gerade gelesen hast.
   moved_link: Zur Karte
+  dine_in_brought: "Wird an deinen Tisch gebracht"
+  choose_place_title: "Wähle aus, wo du bestellen möchtest"
+  choose_place_body: "Dein Warenkorb beginnt auf der Seite eines Restaurants. Öffne eines, füge ein Gericht hinzu und bestelle dort."
 status:
   pending: Bestellung eingegangen
   processing: Wird zubereitet
@@ -476,27 +460,24 @@ tracking:
   dropoff_failed: Der Kurier konnte deine Bestellung nicht zustellen.
   review_code: QR-Code zur Bewertung
   review_code_alt: Scannen, um die Bewertungen des Restaurants zu öffnen
-  pickup_title: Status der Abholung
-  dine_in_title: Status der Tischbestellung
   pickup_ready: Bereit zur Abholung
   picked_up: Abgeholt
   served: Serviert
   courier_ready: Bereit für den Kurier
   pickup_address: Abholadresse
-  estimated_wait: Voraussichtliche Wartezeit
   title: Wo deine Bestellung ist
   arriving_now: Kommt jetzt an
   looking: Bestellung wird gesucht…
   not_found: Zu diesem Code gibt es keine Bestellung.
-  arriving: Ankunft
   courier: Kurier
   center_courier: Kurier zentrieren
   to: An
   total: Gesamt
   your_address: Deine Adresse
-  about_minutes: "etwa {minutes} Min."
-  no_code_prefix: Kein Verfolgungscode. Gib zuerst eine Bestellung über
-  no_code_suffix: auf.
+  enter_code_title: "Bestellung verfolgen"
+  enter_code_hint: "Füge den Code oder Link aus deiner Bestätigung ein."
+  enter_code_label: "Bestellcode"
+  enter_code_go: "Verfolgen"
 
 review:
   write: Bewertung schreiben
@@ -591,7 +572,6 @@ orders:
   resume_payment: "Zahlung fortsetzen"
   title: Deine Bestellungen
   lede: Melde dich an, um deine Bestellungen auf jedem Gerät zu sehen. Gastbestellungen werden in diesem Browser gespeichert.
-  lede_signed_in: Bestellungen aus deinem Konto, auf jedem Gerät.
   empty_cta: Einen Ort zum Bestellen finden
   track: Verfolgen
   ordered_nothing: Du hast noch nichts bestellt.
@@ -663,7 +643,6 @@ table:
   tab_open: Deine Rechnung
   add_round: Mehr bestellen
   split_evenly: Gleichmäßig teilen
-  finding_table: Dein Tisch wird gesucht…
   scan_to_start: Scanne den Code auf deinem Tisch, um zu starten.
   code_no_match: Zu diesem Code gibt es keinen Tisch.
   error_tab_private: An diesem Tisch läuft schon eine Rechnung. Bitte jemanden am Tisch, die Einladung vom Handy zu teilen, oder frag das Personal.
@@ -673,14 +652,10 @@ table:
   invite_copied: Einladungslink kopiert.
   see_menu: Speisekarte ansehen
   tab_total: Rechnungssumme
-  ask_for_bill: Rechnung verlangen
   the_bill: Die Rechnung
-  split_ways: Geteilt durch
-  each_round: Jede Runde geht auf den, der sie bestellt hat
   person: Person
   round: Runde
   total: Gesamt
-  test_mode: Testmodus. Es wurde nichts abgebucht.
   tab_open_lede: Deine Rechnung ist offen. Bestell eine Runde, und die nächste, wenn du so weit bist.
   codes_lede: Einer pro Tisch. Ausdrucken, ausschneiden, aufstellen. Ein Scan öffnet die Speisekarte und eröffnet eine Rechnung für diesen Tisch; wer denselben Code danach scannt, kommt auf dieselbe Rechnung statt eine zweite anzufangen.
   print: Drucken
@@ -956,6 +931,10 @@ claims:
   update_failed: "Diese Anfrage konnte nicht geändert werden."
 
 kitchen:
+  push_waiting_body: "Bestellung #{id} wurde noch nicht bestätigt."
+  push_waiting_title: "Bitte handeln: Bestellung #{id} wartet"
+  push_new_body: "Artikel: {count}. Bestätige sie in deiner Küchenübersicht."
+  push_new_title: "Neue Bestellung #{id}"
   order_note: "Hinweis zur Bestellung:"
   gift_message: "Geschenknachricht:"
   gift_for: "Geschenk für:"
@@ -999,6 +978,9 @@ kitchen:
   reply_placeholder: Als Betrieb antworten
   reply: Antworten
   minutes_ago: "{minutes} Min."
+  stale: "Seit {time} nicht aktualisiert. Diese Bestellungen sind vielleicht nicht mehr aktuell. Neuer Versuch läuft."
+  signed_out: "Du wurdest abgemeldet, daher steht diese Übersicht seit {time} still. Melde dich erneut an, um neue Bestellungen zu sehen."
+  board_failed: "Die Übersicht konnte nicht geladen werden."
 
 review_code:
   title: "QR-Code für Bewertungen"
@@ -1167,7 +1149,8 @@ manage:
   share_plan_created: "Abo-Kisten-Plan angelegt."
   share_plan_update_failed: "Der Abo-Kisten-Plan konnte nicht geändert werden."
   share_plan_opened: "Abo-Plan für Mitglieder geöffnet."
-  share_plan_paused: "Abo-Plan pausiert."
+  share_plan_paused: "Für neue Mitglieder geschlossen. Bestehende Mitglieder bekommen ihre Kisten weiter."
+  load_failed: "Dein Restaurant konnte nicht geladen werden."
 
 admin:
   title: Betrieb
@@ -1479,6 +1462,11 @@ shares:
   lede: "Ein Anteil ist ein Anspruch auf die Saison, keine Bestellung. Pausiere ihn, wenn du weg bist: eine Kiste, die niemand abholt, hilft keinem von beiden."
   boxes_so_far: "{count} Kisten bisher"
   pause_until: Pausieren bis
+  boxes_waiting: "Bezahlte Kisten, die noch ausstehen: {count}. Mit jeder Packung kommt eine, und der Rest kommt auch, wenn du kündigst."
+  leave_confirm: "Diesen Ernteanteil beenden? Es kommen keine Kisten mehr und es wird nichts mehr abgebucht."
+  leave_yes: "Ja, beenden"
+  leave_no: "Anteil behalten"
+  load_failed: "Deine Ernteanteile konnten nicht geladen werden."
 
 earnings:
   number_locale: de-DE
@@ -1637,6 +1625,7 @@ account:
   redirect_saved: Melde dich an, um deine gespeicherten Orte auf allen Geräten zu sehen.
   redirect_default: Melde dich an oder erstelle ein Konto, um fortzufahren.
   view_on_this_device: Auf diesem Gerät ansehen
+  choose_mode: "Anmelden oder Konto erstellen"
 
 cart:
   add_items: "Mehr hinzufügen"
@@ -1666,15 +1655,9 @@ cart:
   note_label: Soll die Küche etwas wissen?
   note_placeholder: Ohne Zwiebeln, Soße separat…
   order_note: Hinweis zur ganzen Bestellung
-  order_note_placeholder: Bitte klingeln statt klopfen…
   group_needs_choice: Bitte etwas bei „{group}“ auswählen.
 
 home_kitchen:
-  send_delivery: Zur Lieferung aufgeben
-  complete_delivery: Als geliefert markieren
-  picked_up: Abgeholt
-  served: Serviert
-  update_failed: Die Bestellung konnte nicht aktualisiert werden. Versuche es erneut.
   address_note: Das Viertel, nicht die Adresse. Die Hausnummer bekommt, wer die Bestellung abholt.
   nav: Hausküchen
   headline: Eine Küche muss kein Restaurant sein, damit sich das Bestellen lohnt.
@@ -1907,6 +1890,9 @@ checkout:
   stripe_card_live: "Zahle mit Karte. Sie wird belastet, sobald du bestätigst."
   stripe_bank_redirect_live: "Wähle iDEAL | Wero, um zu deiner Bank zu wechseln und nach der Bestätigung hierher zurückzukehren."
   placed_body: "Deine Bestellung ist bei {name} eingegangen. Den Status siehst du hier."
+  demo_details: "Das ist eine Demo. Jeder kann sich als Küche oder Kurier anmelden und deine Angaben lesen. Verwende also eine erfundene Adresse und Telefonnummer."
+  quote_failed: "Der Gesamtbetrag konnte nicht aktualisiert werden. Prüfe deine Verbindung und versuche es erneut."
+  order_details: "Bestelldetails"
 
 food_choices:
   dietaryTags:
@@ -1978,8 +1964,8 @@ guard:
   noindex_missing: Im Robots-Meta-Tag müssen noindex und nofollow stehen.
   robots_name: robots.txt verbietet das Crawlen
   robots_matters: "Doppelt gesichert mit dem Meta-Tag: das eine verhindert die Indexierung, das andere hält vom Abruf ab."
-  robots_disallows: Die Demo sperrt alle Pfade für alle Crawler.
-  robots_missing: Prüfe, ob robots.txt alle Pfade ohne Ausnahmen sperrt.
+  robots_disallows: "Die Demo hält Crawler fern und lässt Suchmaschinen nur hinein, damit sie noindex lesen."
+  robots_missing: "Prüfe robots.txt: Nur Suchmaschinen, die noindex beachten, dürfen von der seitenweiten Sperre ausgenommen sein."
   holding: Bestanden
   broken: Fehlgeschlagen
 
@@ -1990,7 +1976,6 @@ operator:
   not_yours: Das gehört nicht zu deinem Konto. Bitte die Betreiberin, dich hinzuzufügen.
   nothing_to_manage: Auf diesem Konto gibt es noch nichts zu verwalten.
   pick_business: Welches?
-  switch_business: Wechseln
   not_operations: Dieses Konto öffnet die Betriebsseiten nicht.
 
 # Die Saison aus Sicht des Hofes: Kisten zu packen, und für wen.
@@ -1999,9 +1984,6 @@ season:
   boxes_next: Kisten zu packen
   members_active: Mitglieder
   members_paused: pausiert
-  plans: Abos
-  who: Wer eine Kiste hat
-  nobody: Noch hat niemand eine Kiste genommen.
   per_box: "{amount} pro Kiste"
   active_count: "{count} in diesem Abo"
   paused_count: "{count} pausiert"
@@ -2085,7 +2067,7 @@ legal:
       body: Wir speichern Demo-Daten, solange sie für das Konto oder eine Funktion, die Bearbeitung von Anliegen, den Schutz des Dienstes oder zur Erfüllung rechtlicher Pflichten nötig sind. Die Dauer richtet sich nach Datenart und Zweck. Abmelden und Löschen von Websitedaten entfernen Zugriff oder Daten auf dem jeweiligen Gerät. Die auf unseren Servern gespeicherten Daten werden dadurch nicht automatisch gelöscht.
     choices:
       title: Deine Möglichkeiten und Rechte
-      body: Du kannst gespeicherte Angaben in deinem Konto verwalten und Geräteberechtigungen in den Einstellungen ändern. Je nach geltendem Recht kannst du Auskunft, Berichtigung, Löschung oder eine Kopie deiner Daten verlangen, eine Verarbeitung einschränken oder ihr widersprechen, eine Einwilligung für die Zukunft widerrufen oder dich bei einer Datenschutzaufsichtsbehörde beschweren. Nutze den Kontakt unten. Wir dürfen deine Identität prüfen, bevor wir eine Anfrage bearbeiten.
+      body: Du kannst gespeicherte Angaben in deinem Konto verwalten und Geräteberechtigungen in den Einstellungen ändern. Auf deiner Kontoseite kannst du eine Kopie deiner Daten herunterladen und dein Konto löschen. Je nach geltendem Recht kannst du Auskunft, Berichtigung, Löschung oder eine Kopie deiner Daten verlangen, eine Verarbeitung einschränken oder ihr widersprechen, eine Einwilligung für die Zukunft widerrufen oder dich bei einer Datenschutzaufsichtsbehörde beschweren. Nutze den Kontakt unten. Wir dürfen deine Identität prüfen, bevor wir eine Anfrage bearbeiten.
     changes:
       title: Änderungen dieser Erklärung
       body: Wir veröffentlichen Änderungen hier und aktualisieren das Gültigkeitsdatum. Bei wesentlichen Änderungen im Umgang mit deinen Daten weisen wir auf Tipami darauf hin oder benachrichtigen betroffene Kontoinhaber, soweit dies angemessen ist.
@@ -2447,6 +2429,7 @@ order_changes:
   refunded: "Das ließ sich nicht mehr ändern, also wurde deine Zahlung dafür erstattet. Sonst hat sich nichts geändert."
   refund_pending: "Das ließ sich nicht mehr ändern. Deine Zahlung dafür wird erstattet."
   price_changed: "Der Preis hat sich geändert, während du geschaut hast. Das ist der neue."
+  title: "Bestellung ändern"
 
 order_support:
   title: Hilfe zur Bestellung
@@ -2602,15 +2585,32 @@ storefront_refresh:
   waitlist_error: "Der Eintrag ist fehlgeschlagen. Prüfe deine Angaben und versuche es erneut."
   waitlist_already_here: "Du stehst hier schon auf der Warteliste."
   waitlist_too_many: "Du wartest schon an {count} Orten. Verlass eine Warteliste, bevor du dich bei einer weiteren einträgst."
+  waitlist_leave: "Warteliste verlassen"
+  waitlist_left: "Du hast die Warteliste verlassen."
 
 studio:
+  bag_failed: "Die Retter-Tüte konnte nicht veröffentlicht werden. Versuche es erneut."
+  bag_published: "Retter-Tüte veröffentlicht."
+  bag_copied: "Die Angaben der Tüte stehen im Formular."
+  pickup_failed: "Der Abholcode konnte nicht geprüft werden. Versuche es erneut."
+  pickup_done: "{code} ist als abgeholt markiert."
+  stamps_failed: "Die Stempelkarte konnte nicht gespeichert werden. Versuche es erneut."
+  stamps_saved: "Stempelkarte gespeichert."
+  code_copied: "Empfehlungscode {code} kopiert."
+  invite_failed: "Die Einladung konnte nicht gespeichert werden. Versuche es erneut."
+  invite_saved: "Einladung gespeichert."
+  order_moved: "Bestellung #{id} aktualisiert."
+  order_ref: "Bestellung #{id}"
+  timing_failed: "Die Küchenzeiten konnten nicht geändert werden. Versuche es erneut."
+  timing_saved: "Küchenzeiten aktualisiert."
+  dish_failed: "Das Gericht konnte nicht geändert werden. Versuche es erneut."
+  fulfilment_failed: "Die Bestellarten konnten nicht geändert werden. Versuche es erneut."
   local_farm: "Regionaler Hof"
   home_kitchen: "Heimküche"
   merchant: "Anbieter"
   home_address_private: "Privatadresse geschützt"
   home_address_hidden: "Privatadresse erst nach Bestellbestätigung sichtbar"
   your_places: "Deine Küchen & Höfe"
-  farm_shares_and_boxes: "Ernteanteile & Kisten"
   pause_two_weeks: "2 Wochen pausieren"
   home_kitchen_studio: "Heimküchen-Studio"
   farm_season_studio: "Hofsaison & Ernteanteile"
@@ -2625,9 +2625,6 @@ studio:
   cooking_days_hint: "Tippe auf einen Tag, um deine Küche zu öffnen oder zu schließen."
   prep_lead_time: "Vorlaufzeit"
   delivery_radius: "Lieferradius im Viertel"
-  cooking_day_opened: "Kochtag geöffnet."
-  cooking_day_closed: "Kochtag geschlossen."
-  kitchen_settings_saved: "Kücheneinstellungen gespeichert."
   boxes_next: "Nächste Kisten"
   boxes_to_pack_next: "Als Nächstes zu packen"
   active: "Aktiv"
@@ -2655,8 +2652,8 @@ studio:
   save_share_box: "Anteilskiste speichern"
   save_share_plan: "Anteilspaket speichern"
   open_for_members: "Offen für Mitglieder"
-  pause_plan: "Paket pausieren"
-  activate_plan: "Aktivieren"
+  pause_plan: "Für neue Mitglieder schließen"
+  activate_plan: "Für neue Mitglieder öffnen"
   members_roster: "Mitglieder & Packliste"
   share_members: "Ernteanteil-Mitglieder"
   no_members_match: "Keine Mitglieder passen zu diesem Filter."
@@ -2709,16 +2706,13 @@ studio:
   picked_up: "Abgeholt"
   served: "Serviert"
   delivered: "Geliefert"
-  order_updated: "Bestellung #{id} aktualisiert."
-  plan_added: "Anteilskiste hinzugefügt."
-  plan_opened: "Anteilspaket für Mitglieder geöffnet."
-  plan_paused: "Anteilspaket pausiert."
   not_found_title: "Diese Seite wurde nicht gefunden"
   not_found_body: "Der Link hat sich geändert oder dieser Ort ist nicht mehr gelistet. Entdecke Küchen, Restaurants und Höfe in deiner Nähe."
   server_error_title: "Auf unserer Seite ist etwas schiefgelaufen"
   server_error_body: "Diese Seite konnte gerade nicht geladen werden. Lade sie kurz neu oder kehre zum Entdecken zurück."
   back_home: "Zur Startseite"
   browse_discover: "Orte entdecken"
+  closed_to_new: "Für neue Mitglieder geschlossen"
 
 activity:
   title_lead: "Neues"
@@ -2746,7 +2740,6 @@ profile:
   following_title: "Folgt"
   followers_title: "Gefolgt von"
   meta_title: "{name} auf Tipami"
-  meta_description: "Bewertungen, Fotos und Listen von {name}."
   joined: "Bei Tipami seit {date}"
   follow: "Folgen"
   following: "Gefolgt"
@@ -2766,7 +2759,6 @@ profile:
   saved_title: "Gemerkte Orte"
   empty_timeline: "Noch keine Bewertungen."
   private_badge: "Nur du kannst diese Seite sehen"
-  yours: "Das ist dein öffentliches Profil."
   edit: "Profil bearbeiten"
   bio_label: "Ein Satz über dich"
   bio_placeholder: "Was du isst und wo"
@@ -2840,10 +2832,8 @@ community:
   question_removed: "Frage zurückgezogen"
   remove_question: "Frage zurückziehen"
   remove: "Zurückziehen"
-  yours: "Deine"
   failed: "Das wurde nicht gesendet. Versuch es gleich noch einmal."
   remove_failed: "Das konnte nicht zurückgezogen werden. Versuch es noch einmal."
-  answers_count: "{count} Antworten"
 
 list:
   private_badge: "Private Liste"
@@ -2870,6 +2860,7 @@ app_download:
   release_note: "Versionshinweise auf GitHub"
 
 social:
+  notif_surplus_drop: "hat eine Rettungstüte für dich:"
   community_title: "Community"
   community_heading_lead: "Menschen"
   community_heading_rest: "rund um {region}"
@@ -2928,7 +2919,6 @@ social:
   checkin_dish_placeholder: "Was hast du gegessen? (optional)"
   checkin_note_placeholder: "Kurzer Tipp für Freunde (optional)"
   checkin_submit: "Check-in teilen"
-  checkin_recent_title: "Letzte Check-ins"
   list_edit: "Liste bearbeiten"
   list_save: "Liste speichern"
   list_delete: "Liste löschen"
@@ -2953,6 +2943,9 @@ social:
   dietary_save_failed: "Die Änderung konnte nicht gespeichert werden. Tippe erneut auf die Auswahl."
   dietary_tags_label: "Ernährungsvorlieben"
   allergens_label: "Allergene meiden"
+  remove_checkin: "Meinen Check-in entfernen"
+  checkin_private: "Eingecheckt. Dein Profil ist nicht öffentlich, das siehst also nur du."
+  notifications_failed: "Deine Mitteilungen konnten nicht geladen werden."
 
 theme:
   label: "Farbschema"
@@ -2966,7 +2959,6 @@ header_tools:
   typeahead_dishes: "Gerichte"
   typeahead_lists: "Listen"
   typeahead_tasters: "Empfehler"
-  shortcut_hint: "Drücke / zum Suchen"
   recent_searches: "Letzte Suchen"
   clear_recent: "Löschen"
   quick_shortcuts: "Schnellzugriff"
@@ -2976,6 +2968,7 @@ trending:
   title_rest: "Gerichte in der Nähe"
   lede: "Gerichte, die Gäste immer wieder bestellen und auf Listen setzen."
   mentions: "{count} Bestellungen & Tipps"
+  load_failed: "Beliebte Gerichte konnten nicht geladen werden."
 
 calculator:
   eyebrow: "Null-Provision-Rechner"
@@ -3002,7 +2995,6 @@ story:
   receipt_typical_app: "Typische 30%-App"
   receipt_tipami: "Tipami"
   receipt_kitchen_keeps: "Küche behält"
-  receipt_you_pay: "Du zahlst"
   beyond_eyebrow: "Mehr als Restaurants"
   beyond_lead: "Regionale Höfe und"
   beyond_rest: "Hausküchen aus der Nachbarschaft"
@@ -3044,12 +3036,6 @@ story:
   place_gallery_close: "Galerie schließen"
   place_gallery_prev: "Vorheriges Foto"
   place_gallery_next: "Nächstes Foto"
-  place_view_basket: "Bestellung ansehen"
-  discover_mood_budget: "Bis €€"
-  discover_mood_top: "Top bewertet 4,5+"
-  discover_mood_delivery: "Lieferung"
-  discover_mood_kitchens: "Hausküchen"
-  discover_mood_farms: "Höfe"
   list_route_summary: "{stops} Stopps · {distance} Route"
   list_open_maps: "Route in Karten öffnen"
   profile_taste_dna: "Geschmacksprofil"
@@ -3063,7 +3049,6 @@ story:
 
 tipami_features:
   locals_seal: "Von Einheimischen empfohlen"
-  locals_seal_sub: "Ausgezeichnet durch viele 5-Sterne-Bewertungen aus der Nachbarschaft"
   discover_mood_locals: "Von Einheimischen empfohlen"
   rescue_tab: "Retter-Tüten"
   rescue_title: "Gutes Essen heute günstiger retten"
@@ -3087,10 +3072,7 @@ tipami_features:
   rescue_code_conflict: "Dieser Code gehört zu mehreren Reservierungen. Prüfe die Abholdaten, bevor du eine Tüte übergibst."
   rescue_collection_error: "Die Abholung konnte nicht geprüft werden. Versuche es erneut."
   rescue_left: "Noch {count} da"
-  rescue_save: "{percent}% sparen"
   rescue_reserve: "Tüte reservieren"
-  rescue_reserved: "Reserviert! Zeige den Abholcode {code}."
-  rescue_code: "Abholcode: {code}"
   rescue_sold_out: "Heute ausverkauft"
   rescue_empty: "Gerade keine Retter-Tüten in dieser Region verfügbar. Schau kurz vor Ladenschluss wieder rein."
   rescue_create_title: "Neue Retter-Tüte einstellen"
@@ -3098,7 +3080,6 @@ tipami_features:
   stamps_title: "Stempelkarte"
   admin_loyalty_target: "Standard-Stempelziel"
   admin_loyalty_percent: "Standard-Rabatt (%)"
-  stamps_progress: "{stamps} von {target} Stempeln gesammelt"
   stamps_reward_pct: "Nach {target} Bestellungen: {percent}% Rabatt auf deine nächste Bestellung"
   stamps_reward_cents: "Nach {target} Bestellungen: {reward} Rabatt auf deine nächste Bestellung"
   stamps_redeem: "Bonus jetzt einlösen"
@@ -3107,7 +3088,6 @@ tipami_features:
   stamp_empty: "Stempel {n}, noch offen"
   stamps_redeem_failed: "Noch nicht einlösbar."
   stamps_load_failed: "Deine Stempel konnten nicht geladen werden."
-  stamps_preset_50: "Vorlage: 5 Bestellungen -> 50% Rabatt"
   stamps_sign_in: "Melde dich an, um bei jeder Bestellung automatisch Stempel zu sammeln."
   story_kicker: "Restaurant-Geschichte"
   story_owner_by: "Geführt von {owner}"
@@ -3152,7 +3132,6 @@ tipami_features:
   stop_reading: "Vorlesen stoppen"
   read_aloud_aria: "Seite vorlesen lassen"
   read_aloud_unsupported: "Vorlesen wird von diesem Browser nicht unterstützt."
-  friends_recommend_heading: "Von Freunden empfohlen"
   dash_tab_features: "Funktionen"
   rescue_redeem_placeholder: "Abholcode eingeben (z. B. RES-A1B2C3)"
   rescue_redeem_btn: "Prüfen & als abgeholt markieren"
@@ -3179,7 +3158,6 @@ tipami_features:
   orders_tab_active: "Aktiv"
   orders_tab_past: "Vergangen"
   orders_search_hint: "Bestellungen oder Küchen suchen..."
-  order_again: "Nochmal bestellen"
   rescue_qr_alt: "Abhol-QR-Code für Retter-Tüte"
   saved_search_hint: "Gespeicherte Orte filtern..."
   admin_config_title: "Marktplatz-Konfiguration"
@@ -3204,6 +3182,8 @@ tipami_features:
   admin_ref_usd: "B2B-Bonus USD (Cent)"
   admin_ref_eur: "B2B-Bonus EUR (Cent)"
   admin_ref_ledger: "Beidseitigen B2B-Bonus automatisch im Ledger buchen"
+  admin_config_load_failed: "Die gespeicherten Einstellungen konnten nicht geladen werden und lassen sich gerade nicht ändern."
+  rescue_load_failed: "Retter-Tüten konnten nicht geladen werden."
 
 farms_page:
   headline: "Saisonale Erntekisten direkt von Höfen aus der Region."
@@ -3228,6 +3208,16 @@ farms_page:
   grower_body: "Lege Kistengrößen, Erntetage und Abhol- oder Liefergebiete einmal an. Tipami erstellt jede Woche deine Packliste und zahlt den Kistenpreis direkt aus."
 
 desktop_app:
+  menu_go: "Gehe zu"
+  menu_discover: "In der Nähe entdecken"
+  menu_saved: "Gespeicherte Orte"
+  menu_account: "Konto und Ernährungsprofil"
+  menu_shares: "Höfe und Ernteanteile"
+  menu_home_kitchens: "Hausküchen"
+  menu_courier: "Kurierbereich"
+  menu_admin: "Marktplatz verwalten"
+  menu_search: "Tipami durchsuchen"
+  menu_reload: "Neu laden"
   back: "Zurück"
   refresh: "Aktualisieren"
   search_placeholder: "Restaurants, Gerichte, Höfe suchen..."
@@ -3260,7 +3250,7 @@ desktop_app:
   story_headline_placeholder: "Überschrift"
   story_body_placeholder: "Erzähle Gästen die Geschichte deiner Küche"
   story_dish_placeholder: "Lieblingsgericht des Inhabers"
-  story_photo_placeholder: "Teamfoto-URL (https://...)"
+  story_photo_web: "Dein Teamfoto bleibt erhalten. Ändern kannst du es im Web-Dashboard."
   rescue_title_placeholder: "Titel der Retter-Tüte (z. B. Abend-Überraschung)"
   rescue_orig_price: "Originalpreis"
   rescue_price: "Retter-Preis"
@@ -3289,10 +3279,8 @@ desktop_app:
   permissions_location_denied_hint: "Der Standortzugriff ist für Tipami auf diesem Mac deaktiviert. Öffne die Systemeinstellungen, um Ortungsdienste zu erlauben."
   permissions_camera_denied_hint: "Der Kamerazugriff ist für Tipami auf diesem Mac deaktiviert. Öffne die Systemeinstellungen, um die Kamera zu erlauben."
   settings_title: "Einstellungen"
-  settings_search_placeholder: "Einstellungen durchsuchen"
   settings_pane_general: "Allgemein"
   settings_pane_general_desc: "Verwalte Erscheinungsbild, Sprache, Systemstart und Software-Updates für Tipami auf diesem Mac."
-  settings_pane_permissions: "Berechtigungen"
   settings_pane_account: "Konto"
   settings_pane_account_desc: "Prüfe deine Tipami-Sitzung und öffne Profil, Bestellungen oder gespeicherte Orte."
   settings_pane_about: "Über & Rechtliches"
@@ -3329,7 +3317,6 @@ carts_screen:
   empty_title: Noch keine aktiven Warenkörbe
   empty_body: Füge Gerichte aus einer lokalen Küche hinzu und sie warten hier auf dich.
   subtotal_prefix: "Zwischensumme:"
-  deliver_to: Lieferung an
   view_cart: Warenkorb ansehen
   view_store: Lokal ansehen
   remove_cart: Warenkorb entfernen
@@ -3356,6 +3343,8 @@ search_hub:
   remove_recent: "{term} aus den letzten Suchen entfernen"
 
 dine_out:
+  table_ready_body: "Tisch für {size}: Bitte melde dich innerhalb von 10 Minuten am Empfang."
+  table_ready_title: "Dein Tisch bei {name} ist bereit"
   tab_label: Vor Ort essen
   ride: Fahrt
   price: Preis
@@ -3368,14 +3357,9 @@ dine_out:
   view_map: Karte ansehen
   most_booked: Am meisten gebucht
   see_all: Alle Lokale vor Ort ansehen
-  back_in_cash: zurück als Tipami Cash
-  pass_promo_banner: 60 % Rabatt auf ein Jahr Tipami Pass
-  reservation_kicker: Reservierung
-  everyday_up_to: "Täglich · Bis zu {cap} Rabatt"
-  cashback_terms: "Erhalte {percent} % zurück als Tipami Cash (bis zu {cap}) bei einer bestätigten Tischreservierung."
+  pass_promo_banner: Das ist im Tipami Pass enthalten
   make_reservation: Tisch reservieren
   reservations_title: Reservierungen
-  ride_perk: "{percent} % auf deinen Fahrtvorteil (bis zu {cap})"
   confirmed_title: Reservierung bestätigt
   guests: Gäste
   confirm_heading: Tischreservierung bestätigen
@@ -3400,7 +3384,6 @@ dine_out:
   casual: "Leger"
   local_kitchen: "Regionale Küche"
   public_lot: "Öffentlicher Parkplatz"
-  everyday: "Täglich"
   price_range: Preisspanne
   payment_options: Zahlungsarten
   dress_code: Dresscode
@@ -3414,6 +3397,26 @@ dine_out:
   empty: "Hier nimmt noch kein Ort Tischreservierungen an."
   empty_filtered: "Mit dieser Küche nimmt hier noch kein Ort Reservierungen an."
   all_cuisines: "Alle Küchen zeigen"
+  reservation_hint: "Wähle eine Uhrzeit, und dein Tisch wird für dich freigehalten."
+  reservations_off: "{name} nimmt gerade keine Tischreservierungen an."
+  reservation_time_gone: "Diese Uhrzeit ist nicht verfügbar. Wähle eine der angezeigten Zeiten."
+  reservation_time_full: "Diese Uhrzeit ist ausgebucht. Wähle eine andere."
+  reservation_not_yours: "Nutze das Konto oder den Browser, mit dem du reserviert hast, um diese Reservierung zu ändern."
+  reservation_not_found: "Reservierung nicht gefunden."
+  reservation_not_cancellable: "Diese Reservierung kann nicht mehr storniert werden."
+  reservation_invalid_name: "Gib den Namen für die Reservierung ein."
+  reservation_invalid_party: "Wähle zwischen 1 und 20 Gästen."
+  reservation_invalid_date: "Wähle einen Tag in den nächsten 60 Tagen."
+  reservation_invalid_time: "Wähle eine der angezeigten Zeiten."
+  no_times: "An diesem Tag ist kein Tisch mehr frei. Versuche einen anderen Tag."
+  times_failed: "Die Zeiten konnten nicht geladen werden."
+  reservation_failed: "Der Tisch konnte nicht reserviert werden. Bitte versuche es erneut."
+  reservation_cancelled: "Reservierung storniert"
+  reservation_cancel_failed: "Die Reservierung konnte nicht storniert werden. Bitte versuche es erneut."
+  day: "Tag"
+  time: "Uhrzeit"
+  day_earlier: "Früherer Tag"
+  day_later: "Späterer Tag"
 
 pickup_map:
   spots_near_you: Abholorte in deiner Nähe
@@ -3427,6 +3430,14 @@ orders_screen:
   rated_thanks: Danke für deine Bewertung
   reorder_empty_title: Noch nichts zum Nachbestellen
   reorder_empty_body: Sobald eine Bestellung abgeschlossen ist, kannst du sie hier mit einem Tipp erneut bestellen.
+  mood_1: "Schlecht"
+  mood_2: "Geht so"
+  mood_3: "Gut"
+  mood_4: "Sehr gut"
+  mood_5: "Fantastisch"
+  rating_saved: "Du hast {name} {stars} von 5 Sternen gegeben. Tippe auf einen anderen Stern, um das zu ändern."
+  rating_failed: "Deine Bewertung konnte nicht gespeichert werden. Versuche es erneut."
+  star_label: "{stars} von 5 Sternen"
 
 dish_drawer:
   photo_reward_prefix: Erhalte
@@ -3464,7 +3475,6 @@ order_flow:
   saving_sub_pass_offers: mit Co-op Pass und Angeboten
   saving_sub_offers: mit Angeboten und Stempelkarte
   saving_inline: "{amount} gespart mit Co-op Pass und Aktionen"
-  view_cart_count: "Warenkorb · {count}"
   pass_benefits_title: Co-op Pass Vorteile
   pass_benefits_apply: "Ab {min}"
   pass_benefits_from: Ab
@@ -3474,7 +3484,6 @@ order_flow:
   pass_title: Co-op-Pass
   pass_terms: "{price} im Monat, bezahlt über Stripe. Jederzeit kündbar."
   pass_activation_failed: Der Co-op-Pass konnte nicht aktiviert werden. Bitte versuche es erneut.
-  pass_switch_cta: Wechseln
   pass_join_cta: Beitreten
   pass_active_badge: Aktiv
   delivery_fee_label: Liefergebühr
@@ -3490,13 +3499,10 @@ order_flow:
   promo_available_only: "{available} Aktionen verfügbar"
   tip_heading: "Dein Trinkgeld: {amount}"
   tip_autonomous_zero: "Autonome Lieferung gewählt, {amount} Trinkgeld"
-  store_tip_title: "{amount} direkt ans Lokal"
-  store_tip_sub: 100% gehen an die Küche
   edit_pin_cta: Pin anpassen
   tracking_add_items: Artikel hinzufügen
   tracking_edit_address: Adresse ändern
   tracking_delivery_instructions: Lieferhinweise
-  tracking_while_you_wait: "Während du wartest, {name}..."
   tracking_while_you_wait_generic: Während du wartest...
   tracking_wait_loyalty_title: Sammle deinen nächsten Stempel
   tracking_wait_loyalty_body: Jede lokale Bestellung stempelt deine Karte in teilnehmenden Küchen. Lade auch Freunde für Extra-Guthaben ein.
@@ -3507,13 +3513,11 @@ order_flow:
   tracking_privacy_point_phone: Geschützter Kontakt, damit deine persönliche Nummer privat bleibt.
   tracking_privacy_point_expiry: Adresse und Chat schließen sich automatisch nach bestätigter Übergabe.
   tracking_privacy_point_payment: Kuriere sehen niemals deine Karte, E-Mail oder Bestellhistorie.
-  home_active_order_eta: "Geschätzte Ankunft {time}"
   home_mode_delivery: Lieferung
   home_mode_pickup: Abholung
   home_mode_dine_out: Vor Ort
   home_mode_farms: Höfe
   home_mode_kitchens: Hausküchen
-  home_cat_grocery: Höfe
   home_cat_deals: Spar-Menüs
   home_cat_offers: Angebote
   home_cat_favorites: Lokal-Tipps
@@ -3522,11 +3526,7 @@ order_flow:
   home_filter_offers: Angebote
   home_filter_fast: Unter 30 Min.
   home_filter_best: Top bewertet
-  home_featured_title: Empfohlen auf Tipami
-  home_best_overall: Top bewertet
-  home_pass_apply: Co-op Pass Vorteile aktiv
   home_pass_toast: "Spare {percent}% beim Jahres-Co-op-Pass"
-  home_notifications: Benachrichtigungen
 
 location:
   pick_city: Stadt oder Land wählen
@@ -3619,6 +3619,7 @@ claim_errors:
   verification_invalid: Dieser Bestätigungslink ist ungültig oder wurde schon benutzt.
   verification_expired: Dieser Bestätigungslink ist abgelaufen. Schick den Antrag erneut, um einen neuen zu bekommen.
   demo_scope: "Der Demo-Operator kann nur über die eigenen Anträge der Demo entscheiden. Ein echter Antrag braucht eine Administratorin oder einen Administrator."
+  mail_limit: "An diese Adresse sind heute schon mehrere Bestätigungsmails gegangen. Nimm die neueste oder versuche es morgen wieder."
 
 claim_mail:
   subject: "Bestätige deinen Tipami-Antrag {reference}"
@@ -3694,12 +3695,6 @@ merchant_growth:
   set_hero: Als Titelbild festlegen
   uploading: Lädt hoch...
   upload_photo: Foto hochladen
-  loyalty_title: Stempelkarte
-  loyalty_hint: Belohne treue Stammgäste aus der Nachbarschaft direkt ohne Plattformaufschläge.
-  orders_needed: Benötigte Bestellungen
-  reward_label: Bonus
-  min_order_label: Mindestbestellung
-  save_program: Stempelkarte speichern
   printer_title: Küchen-Bondrucker
   printer_hint: Sende eingehende Bestellbons direkt an deinen ESC/POS-Thermodrucker.
   save_printer: Drucker speichern
@@ -3713,7 +3708,6 @@ merchant_growth:
   photo_failed: "Das Foto konnte nicht hochgeladen werden."
   photo_published: "Foto auf deiner Seite veröffentlicht."
   printer_saved: "Küchendrucker gespeichert."
-  loyalty_saved: "Stempelkarte gespeichert."
   waitlist_party: "#{position} {name}, {size} Personen"
   waitlist_quoted: "Genannt: {minutes} Min."
   waitlist_status_waiting: "Wartet"
@@ -3724,6 +3718,13 @@ merchant_growth:
   notify_ready: "Tisch ist frei"
   seat: "Platzieren"
   remove: "Entfernen"
+  printer_host: "Druckeradresse"
+  printer_port: "Port"
+  photo_limit: "Du hast {count} Fotos hochgeladen, mehr passen nicht in die Galerie. Entferne zuerst eines."
+  your_photos: "Deine Uploads"
+  remove_photo: "Foto entfernen"
+  confirm_remove_photo: "Dieses Foto endgültig entfernen?"
+  photo_removed: "Foto entfernt."
 
 membership_pass:
   unavailable: Der Co-op-Pass ist gerade nicht verfügbar.
@@ -3860,7 +3861,7 @@ owner_dash:
   team_photo: "Teamfoto"
   uploading: "Wird hochgeladen…"
   upload_team_photo: "Teamfoto hochladen"
-  photo_url: "Oder eine Foto-URL einfügen"
+  remove_team_photo: "Teamfoto entfernen"
   team_caption: "Küchenteam"
   team_photo_alt: "Foto des Küchenteams"
   photo_upload_failed: "Das Foto konnte nicht hochgeladen werden."
@@ -3911,6 +3912,7 @@ owner_dash:
   feature_group_hint: "Gruppen bestellen von mehreren Handys und zahlen getrennt"
   feature_waitlist: "Live-Warteliste vor Ort"
   feature_waitlist_hint: "Laufkundschaft kann sich online auf die Warteliste setzen"
+  load_failed: "Deine gespeicherte Geschichte und Stempelkarte konnten nicht geladen werden und lassen sich gerade nicht ändern."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:
@@ -3940,3 +3942,234 @@ replies:
   list_not_found: "Liste nicht gefunden."
   profile_not_found: "Unter diesem Namen gibt es hier niemanden."
   withdraw_not_yours: "Das kannst du nicht zurückziehen."
+  demo_account_locked: "Dies ist ein gemeinsames Demo-Konto, daher lassen sich seine Anmeldedaten nicht ändern. Erstelle ein eigenes Konto, um das auszuprobieren."
+  photo_upload_only: "Lade das Foto hier hoch. Links zu Fotos auf anderen Websites werden nicht gezeigt."
+
+reservations:
+  title: "Tischreservierungen"
+  hint: "Alle Reservierungen ab heute."
+  empty: "Es sind noch keine Tische reserviert."
+  load_failed: "Die Reservierungen konnten nicht geladen werden."
+  guest_line: "{name}, {size} Gäste"
+  seated: "Am Tisch"
+  seat: "Platzieren"
+  finish: "Fertig"
+  no_show: "Nicht erschienen"
+  cancel: "Reservierung stornieren"
+  cancel_confirm: "Diese Reservierung stornieren? Der Gast wird benachrichtigt."
+  keep: "Behalten"
+  status_invalid: "Wähle, was mit dieser Reservierung passiert ist."
+  status_moved_on: "Diese Reservierung hat sich bereits geändert. Aktualisiere, um den Stand zu sehen."
+  alert_booked_title: "Neue Tischreservierung"
+  alert_booked_body: "{name} hat einen Tisch für {size} am {date} um {time} reserviert."
+  alert_cancelled_title: "Tischreservierung storniert"
+  alert_cancelled_body: "{name} hat den Tisch für {size} am {date} um {time} storniert."
+  guest_cancelled_title: "{name} hat deinen Tisch storniert"
+  guest_cancelled_body: "{name} musste deinen Tisch am {date} um {time} stornieren. Bitte wähle eine andere Zeit oder ein anderes Lokal."
+
+substitutions:
+  title: "Gericht ausverkauft?"
+  order_missing: "Diese Bestellung wurde nicht gefunden."
+  too_late_kitchen: "Diese Bestellung ist schon verpackt. Die Gerichte lassen sich nicht mehr ändern."
+  too_late_buyer: "Die Küche ist schon weiter. Darauf kannst du nicht mehr antworten."
+  already_asked: "Zu diesem Gericht wurde schon gefragt."
+  already_answered: "Diese Frage ist schon beantwortet."
+  replacement_unavailable: "Wähle ein anderes Gericht, das gerade auf der Karte steht."
+  replacement_dearer: "Wähle ein Gericht, das gleich viel oder weniger kostet."
+  last_dish: "Das ist das einzige Gericht dieser Bestellung. Storniere stattdessen die Bestellung."
+  cannot_reprice: "Der Preis dieser Bestellung lässt sich gerade nicht ändern."
+  buyer_only: "Nur wer bestellt hat, kann antworten."
+  notify_swap_title: "{business} schlägt einen Tausch vor"
+  notify_swap_body: "{dish} ist ausverkauft. Möchtest du stattdessen {replacement}? Antworte auf deiner Bestellseite."
+  notify_removal_title: "Bei {business} ist ein Gericht ausverkauft"
+  notify_removal_body: "{dish} ist ausverkauft. Dürfen wir es weglassen? Antworte auf deiner Bestellseite."
+  ask: "Ausverkauft"
+  ask_swap: "Anderes Gericht anbieten"
+  ask_remove: "Weglassen"
+  note: "Nachricht an den Gast (optional)"
+  send: "Gast fragen"
+  loading: "Gerichte werden geladen"
+  no_choices: "Kein anderes Gericht zu diesem Preis ist auf der Karte."
+  waiting: "Warten auf den Gast"
+  withdraw: "Zurücknehmen"
+  said_yes_swap: "Getauscht, vorher {dish}"
+  said_yes_remove: "Weggelassen"
+  said_no: "Der Gast hat abgelehnt"
+  failed: "Das konnte nicht gesendet werden. Bitte versuche es erneut."
+  choose: "Gericht wählen"
+  buyer_swap: "{dish} ist ausverkauft. Stattdessen {replacement}?"
+  buyer_remove: "{dish} ist ausverkauft. Weglassen?"
+  contains: "Enthält {allergens}"
+  credit_hint: "Kostet es weniger, bekommst du die Differenz zurück."
+  remove_hint: "Du bekommst zurück, was du dafür bezahlt hast."
+  accept_swap: "Ja, tauschen"
+  accept_remove: "Ja, weglassen"
+  decline: "Nein, danke"
+  done_swap: "{dish} wurde gegen {replacement} getauscht."
+  done_remove: "{dish} wurde weggelassen."
+  done_declined: "Du möchtest {dish} nicht ändern. Die Küche meldet sich."
+  credited: "{amount} wurden deinem Tipami-Guthaben gutgeschrieben."
+  from_kitchen: "Aus der Küche"
+
+delete_account:
+  paid_box: "Eine bezahlte Hofkiste ist noch nicht bei dir angekommen. Sobald sie da ist, kannst du dein Konto löschen, oder schreib vorher an {email} für eine Erstattung."
+  download_failed: "Deine Daten konnten gerade nicht geladen werden. Bitte versuche es noch einmal."
+  title: "Deine Daten"
+  body: "Lade eine Kopie deiner gespeicherten Daten herunter oder lösche dein Konto."
+  download: "Meine Daten herunterladen"
+  delete: "Mein Konto löschen"
+  warning: "Dein Name, deine Kontaktdaten, Adressen, Bewertungen und Fotos werden endgültig gelöscht. Co-op Pass und Ernteanteile enden sofort, ungenutzte Zeit wird nicht erstattet. Bestellungen bleiben ohne deine Angaben für die Steuer gespeichert."
+  password: "Gib zur Bestätigung dein Passwort ein"
+  confirm: "Mein Konto endgültig löschen"
+  keep: "Konto behalten"
+  deleting: "Wird gelöscht..."
+  failed: "Dein Konto konnte nicht gelöscht werden. Bitte versuche es erneut."
+  wrong_password: "Das Passwort stimmt nicht. Nach mehreren falschen Versuchen musst du einige Minuten warten."
+  no_password: "Wenn du dich mit Google oder Apple anmeldest, hast du kein Passwort zur Bestätigung. Schreib an {email}, dann löschen wir dein Konto."
+  open_order: "Eine Bestellung ist noch unterwegs. Sobald sie da ist, kannst du dein Konto löschen."
+  open_delivery: "Du hast noch eine Lieferung offen. Danach kannst du dein Konto löschen."
+  only_owner: "Du bist hier alleiniger Inhaber eines Restaurants. Schreib an {email}, um es vorher zu übergeben oder zu schließen."
+  plans_failed: "Deine bezahlten Abos konnten gerade nicht beendet werden, daher wurde dein Konto nicht gelöscht. Bitte versuche es in ein paar Minuten erneut."
+  done: "Dein Konto ist gelöscht."
+
+# Why a request was turned down, said by the server in the visitor's language.
+refusals:
+  message_empty: "Schreibe zuerst eine Nachricht."
+  message_slow: "Warte einen Moment, bevor du die nächste Nachricht sendest."
+  message_closed: "Nachrichten an die Küche sind nur möglich, bis die Bestellung das Restaurant verlässt."
+  message_inactive: "Diese Bestellung ist in der Küche nicht mehr aktiv."
+  bag_discount: "Retter-Tüten müssen mindestens {percent} % günstiger sein."
+  bag_price: "Der Retter-Preis muss mindestens {amount} betragen und unter dem ursprünglichen Wert liegen."
+  bag_original: "Der ursprüngliche Wert muss mindestens {amount} betragen."
+  review_real_place: "{name} ist ein echter Ort aus offenen Daten. Tipami veröffentlicht keine erfundenen Bewertungen darüber."
+  message_long: "Nachrichten dürfen höchstens {count} Zeichen haben."
+  city_long: "Die Stadt darf höchstens {count} Zeichen haben."
+  bio_long: "Die Zeile über dich darf höchstens {count} Zeichen haben."
+  answer_long: "Eine Antwort darf höchstens {count} Zeichen haben."
+  question_long: "Eine Frage darf höchstens {count} Zeichen haben."
+  question_short: "Stelle deine Frage mit mindestens {count} Zeichen."
+  waitlist_done: "Diese Gruppe wurde bereits platziert oder entfernt."
+  waitlist_closed: "{name} führt gerade keine Warteliste."
+  group_not_found: "Gruppenbestellung nicht gefunden."
+  split_host_only: "Nur wer die Gruppe gestartet hat, kann die Rechnung aufteilen."
+  split_reopen: "Öffne die Gruppe wieder, bevor du sie erneut aufteilst."
+  split_fees_later: "Gebühren und Steuern werden an der Kasse berechnet."
+  split_no_credit: "Guthaben kann nicht auf mehrere Personen aufgeteilt werden."
+  split_total_changed: "Der Gesamtbetrag hat sich geändert. Prüfe die Bestellung, bevor du sie aufteilst."
+  split_restaurant_unpaid: "Das Restaurant kann diese Zahlung nicht empfangen."
+  split_mismatch: "Die Anteile ergeben nicht den Gesamtbetrag."
+  split_below_minimum: "Ein Anteil liegt unter dem Mindestbetrag für Karten. Bezahlt stattdessen gemeinsam."
+  split_participants_only: "Nur Teilnehmende können diese Kasse sehen."
+  split_none_saved: "Für diese Gruppe ist keine aufgeteilte Zahlung gespeichert."
+  share_not_found: "Anteil nicht gefunden."
+  share_diner_only: "Nur die Person selbst kann diese Zahlung starten."
+  payment_unavailable: "Diese Zahlung ist nicht mehr verfügbar."
+  payment_unchecked: "Die Kartenzahlung konnte nicht geprüft werden. Versuche es erneut."
+  share_settle_only: "Nur wer die Gruppe gestartet hat oder diesen Anteil trägt, kann ihn begleichen."
+  share_needs_payment: "Dieser Anteil braucht eine bestätigte Kartenzahlung."
+  share_other_payment: "Für diesen Anteil gibt es schon eine andere Kartenzahlung."
+  share_not_succeeded: "Die Kartenzahlung wurde nicht abgeschlossen."
+  share_amount_mismatch: "Betrag oder Währung der Zahlung passt nicht zu diesem Anteil."
+  share_wrong_payment: "Diese Zahlung gehört nicht zu diesem Anteil."
+  split_inactive: "Diese Aufteilung ist nicht mehr aktiv."
+  share_settled: "Dieser Anteil ist bereits bezahlt."
+  share_payment_changed: "Die Kartenzahlung hat sich geändert. Lade diesen Anteil neu."
+  share_payment_used: "Diese Zahlung wurde schon für einen anderen Anteil verwendet."
+  group_payment_started: "Jemand hat eine Kartenzahlung begonnen. Schließe sie ab, bevor du die Gruppe änderst."
+  group_shares_paid: "Sobald Anteile bezahlt sind, kann die Gruppe nicht mehr geöffnet oder storniert werden."
+  place_not_listed: "Dieser Ort ist nicht gelistet."
+  business_not_listed: "Dieser Betrieb ist nicht gelistet."
+  business_not_found: "Betrieb nicht gefunden."
+  question_sign_in: "Melde dich an, um eine Frage zu stellen."
+  question_partners_only: "Fragen gibt es nur bei Partnerbetrieben."
+  answer_sign_in: "Melde dich an, um zu antworten."
+  answer_empty: "Schreibe zuerst eine Antwort."
+  question_gone: "Diese Frage gibt es nicht mehr."
+  follow_accounts: "Beide Konten sind nötig."
+  follow_self: "Du kannst dir nicht selbst folgen."
+  taster_not_found: "Dieses Konto wurde nicht gefunden."
+  list_title_short: "Gib deiner Liste einen Titel mit mindestens 3 Zeichen."
+  list_not_found: "Liste nicht gefunden."
+  list_add_creator: "Nur wer die Liste erstellt hat, kann Orte hinzufügen."
+  list_edit_places_creator: "Nur wer die Liste erstellt hat, kann Orte bearbeiten."
+  list_edit_creator: "Nur wer die Liste erstellt hat, kann sie bearbeiten."
+  list_delete_creator: "Nur wer die Liste erstellt hat, kann sie löschen."
+  farm_share_closed: "Dieser Ernteanteil ist nicht offen."
+  browser_unknown: "Dieser Browser wurde nicht erkannt."
+  browser_unknown_cookies: "Dieser Browser wurde nicht erkannt. Erlaube Cookies und versuche es erneut."
+  buyer_unknown: "Dieses Konto wurde nicht erkannt."
+  farm_share_member: "Du hast diesen Ernteanteil bereits."
+  farm_share_no_delivery: "Dieser Hof liefert nicht. Die Kiste wird abgeholt."
+  membership_not_found: "Diesen Ernteanteil gibt es nicht."
+  membership_action: "Das ist bei diesem Ernteanteil nicht möglich."
+  membership_other: "Dieser Ernteanteil gehört jemand anderem."
+  membership_ended: "Dieser Ernteanteil ist bereits beendet."
+  membership_pause_date: "Bis wann pausieren? Bitte wähle ein Datum."
+  bags_disabled_market: "Retter-Tüten sind derzeit ausgeschaltet."
+  bag_title_short: "Gib der Retter-Tüte einen kurzen Titel (mindestens 3 Zeichen)."
+  bag_window: "Gib ein Abholfenster an, das am selben Tag nach dem Beginn endet."
+  bag_feature_off: "Schalte Retter-Tüten zuerst in den Einstellungen deiner Küche ein."
+  bag_window_past: "Wähle ein Abholfenster, das heute später endet."
+  bag_invalid: "Diese Retter-Tüte ist ungültig."
+  bag_attempt_invalid: "Diese Reservierung ist ungültig."
+  bag_sign_in: "Melde dich an oder erlaube Cookies, um eine Retter-Tüte zu reservieren."
+  bag_attempt_used: "Diese Reservierung kann nicht erneut verwendet werden."
+  bags_disabled: "Retter-Tüten sind derzeit ausgeschaltet."
+  bag_not_found: "Retter-Tüte nicht gefunden."
+  bag_partners_only: "Nur Partnerküchen nehmen Reservierungen für Retter-Tüten an."
+  market_paused: "Bestellungen sind in dieser Region gerade pausiert."
+  bags_paused: "Diese Küche hat Retter-Tüten pausiert."
+  bag_not_today: "Diese Retter-Tüte kann heute nicht abgeholt werden."
+  bag_picked_up: "Diese Retter-Tüte wurde bereits abgeholt."
+  issue_too_early: "Eine Bestellung, die noch unterwegs ist, kannst du erst als nicht geliefert melden, wenn die Lieferzeit deutlich überschritten ist."
+  issue_category: "Bitte wähle aus, worum es geht."
+  order_not_found: "Bestellung nicht gefunden."
+  issue_buyer_only: "Nur wer bestellt hat, kann ein Problem melden."
+  issue_not_ready: "Probleme können erst gemeldet werden, wenn die Bestellung zubereitet oder geliefert ist."
+  issue_unpaid: "Probleme und Gutschriften sind erst möglich, wenn die Bestellung bezahlt ist."
+  issue_view: "Du kannst die Meldungen zu dieser Bestellung nicht ansehen."
+  order_invalid: "Diese Bestellung ist ungültig."
+  flag_reason: "Bitte wähle einen Grund für die Meldung."
+  flag_sign_in: "Melde dich an oder erlaube Cookies, um eine Bewertung zu melden."
+  review_not_found: "Bewertung nicht gefunden."
+  flag_repeat: "Du hast diese Bewertung bereits gemeldet."
+  review_stars: "Eine Bewertung hat einen bis fünf Sterne."
+  review_short: "Schreib etwas mehr: mindestens zwanzig Zeichen."
+  review_repeat: "Du hast diesen Ort bereits bewertet."
+  review_missing: "Diese Bewertung gibt es nicht."
+  review_own_vote: "Du kannst deine eigene Bewertung nicht als hilfreich markieren."
+  reply_not_allowed: "Du darfst nicht für diesen Betrieb antworten."
+  reply_other_business: "Diese Bewertung gehört zu einem anderen Betrieb."
+  reply_short: "Eine so kurze Antwort wirkt schlechter als keine."
+  photo_dish: "Wähle ein Gericht für dein Foto aus."
+  photo_dish_missing: "Dieses Gericht steht nicht auf der Speisekarte."
+  photo_no_rewards: "Dieses Restaurant vergibt derzeit keine Gutschriften für Fotos."
+  photo_sign_in: "Melde dich an oder bestelle zuerst, um Guthaben für Fotos zu bekommen."
+  photo_order_mismatch: "Zu dieser Bestellung gibt es hier keine abgeschlossene Lieferung."
+  photo_dish_not_ordered: "Dieses Gericht war nicht Teil der Bestellung."
+  photo_repeat: "Du hast für dieses Gericht schon ein Foto eingereicht."
+  photo_item_missing: "Dieses Gericht gibt es bei diesem Betrieb nicht."
+  photo_unreadable: "Das Bild konnte nicht verarbeitet werden."
+  photo_author_only: "Nur wer die Bewertung geschrieben hat, kann Fotos anhängen."
+  photo_other_dish: "Dieses Gericht gehört nicht zu diesem Restaurant."
+  waitlist_name: "Gib deinen Namen für den Empfang an."
+  waitlist_size: "Die Gruppe muss zwischen 1 und 20 Personen haben."
+  waitlist_status: "Dieser Status ist ungültig."
+  waitlist_missing: "Diese Gruppe steht nicht auf der Warteliste."
+  reorder_sign_in: "Melde dich an oder nutze den Browser, mit dem du bestellt hast."
+  reorder_other: "Diese Bestellung gehört zu einem anderen Konto."
+  reorder_closed: "Dieser Betrieb nimmt gerade keine Bestellungen an."
+  reorder_empty: "In dieser Bestellung gibt es nichts zum erneuten Bestellen."
+  reorder_unavailable: "Nichts aus dieser Bestellung ist derzeit verfügbar."
+  address_short: "Diese Adresse ist zu ungenau, um sie zu finden."
+  email_invalid: "Das sieht nicht nach einer E-Mail-Adresse aus."
+  save_failed: "Das wurde nicht gespeichert. Versuche es gleich noch einmal."
+  pay_not_allowed: "Du kannst diese Bestellung nicht bezahlen."
+  story_empty: "Gib mindestens deinen Namen, deine Geschichte oder dein Lieblingsgericht an."
+
+order_issue_push:
+  received_body: "Unser Support hat deine Meldung und meldet sich bald."
+  refund_body: "Wir haben deinen Erstattungswunsch aufgenommen."
+  received_title: "Wir haben deine Meldung erhalten"
+  credit_body: "Das Guthaben ist sofort in deiner Wallet."
+  credit_title: "Dein Tipami-Guthaben ist da"

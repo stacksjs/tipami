@@ -104,11 +104,10 @@ const tableSeatPresets = [2, 4, 6, 8]
           {{ t('table_management.save_layout') }}
         </button>
 
-        <div class="inline-flex p-1 rounded-xl web-bg-paper web-bordered-panel" role="tablist">
+        <div class="inline-flex p-1 rounded-xl web-bg-paper web-bordered-panel" role="group" aria-label="{{ t('table_management.title') }}">
           <button
             type="button"
-            role="tab"
-            :aria-selected="tableViewMode() === 'floor'"
+            :aria-pressed="tableViewMode() === 'floor' ? 'true' : 'false'"
             @click="tableViewMode.set('floor')"
             class="inline-flex gap-1.5 items-center px-3 py-1.5 font-semibold text-[12px] rounded-lg"
             :class="tableViewMode() === 'floor' ? 'web-bg-paper-raised web-bordered-panel web-text-ink web-shadow-rest' : 'web-text-ink-soft'"
@@ -118,8 +117,7 @@ const tableSeatPresets = [2, 4, 6, 8]
           </button>
           <button
             type="button"
-            role="tab"
-            :aria-selected="tableViewMode() === 'list'"
+            :aria-pressed="tableViewMode() === 'list' ? 'true' : 'false'"
             @click="tableViewMode.set('list')"
             class="inline-flex gap-1.5 items-center px-3 py-1.5 font-semibold text-[12px] rounded-lg"
             :class="tableViewMode() === 'list' ? 'web-bg-paper-raised web-bordered-panel web-text-ink web-shadow-rest' : 'web-text-ink-soft'"
@@ -209,6 +207,7 @@ const tableSeatPresets = [2, 4, 6, 8]
 
 <StorefrontDrawer
   :open="tableOverlay()"
+  ariaLabel="{{ t('table_management.title') }}"
   @close="closeTableDialog()"
   size="md"
   panelStyle="background: var(--paper-raised); color: var(--ink)"

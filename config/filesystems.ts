@@ -46,7 +46,8 @@ export default {
           secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
         }
       : undefined,
-    // endpoint: 'https://s3-compatible-service.com', // For S3-compatible services
+    // For S3-compatible services, e.g. https://fsn1.your-objectstorage.com
+    ...(env.AWS_ENDPOINT ? { endpoint: String(env.AWS_ENDPOINT) } : {}),
   },
 
   /**

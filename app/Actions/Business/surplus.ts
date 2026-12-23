@@ -3,7 +3,8 @@ import { evaluateConfigurableSurplusBag, getMarketplaceConfig, parseBusinessFeat
 import { normalizePlacementKey } from '../Order/placement-attempt'
 import { visualFor } from './identity'
 import { t } from '../Locale/translate'
-import { holdWindowPassed, notifySaversOfSurplusDrop, parsePickupMinutes, parseRecurringDays, surplusScheduleFor } from './surplus-schedule'
+import { ownPhotoPath } from '../Media/own-photo'
+import { holdWindowPassed, parsePickupMinutes, parseRecurringDays, surplusScheduleFor } from './surplus-schedule'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
 /**
@@ -219,15 +220,6 @@ function parseTags(raw: unknown): string[] {
   return []
 }
 
-function safePhotoUrl(raw: unknown): string {
-  const value = String(raw ?? '').trim().slice(0, 500)
-  if (!value)
-    return ''
-  if (value.startsWith('/') || value.startsWith('https://') || value.startsWith('http://'))
-    return value
-  return ''
-}
-
 function toBagView(row: Record<string, unknown>): SurplusBagView {
   const original = Math.max(100, Number(row.original_price_cents ?? 0))
   const rescue = Math.max(50, Number(row.rescue_price_cents ?? 0))
@@ -240,7 +232,7 @@ function toBagView(row: Record<string, unknown>): SurplusBagView {
     type: row.business_type,
     cuisine: row.cuisine,
   })
-  const customPhoto = safePhotoUrl(row.photo_url)
+  const customPhoto = ownPhotoPath(row.photo_url)
   return {
     id: Number(row.id),
     uuid: String(row.uuid ?? ''),
@@ -353,7 +345,7 @@ export async function createSurplusBag(
 ): Promise<{ ok: true, bag: SurplusBagView } | { ok: false, status: 403 | 404 | 422, reason: string }> {
   const config = await getMarketplaceConfig()
   if (!config.features.rescueBags)
-    return { ok: false, status: 403, reason: 'Rescue bags are currently disabled in marketplace settings.' }
+    return { ok: false, status: 403, reason: t('refusals.bags_disabled_market') }
 
   const title = String(input.title ?? '').trim().slice(0, 120)
   const description = String(input.description ?? '').trim().slice(0, 320)
@@ -362,15 +354,17 @@ export async function createSurplusBag(
   const dietaryTags = parseTags(input.dietaryTags)
   const isRecurring = Boolean(input.isRecurring)
   const recurringDays = parseRecurringDays(input.recurringDays)
-  const photoUrl = safePhotoUrl(input.photoUrl)
+  const photoUrl = ownPhotoPath(input.photoUrl)
+  if (String(input.photoUrl ?? '').trim() && !photoUrl)
+    return { ok: false, status: 422, reason: t('replies.photo_upload_only') }
 
   if (title.length < 3)
-    return { ok: false, status: 422, reason: 'Give the rescue bag a short title (at least 3 characters).' }
+    return { ok: false, status: 422, reason: t('refusals.bag_title_short') }
 
   const startMinute = parsePickupMinutes(pickupStart)
   const endMinute = parsePickupMinutes(pickupEnd)
   if (startMinute === null || endMinute === null || startMinute >= endMinute)
-    return { ok: false, status: 422, reason: 'Enter a pickup window that ends after it starts on the same day.' }
+    return { ok: false, status: 422, reason: t('refusals.bag_window') }
 
   const validated = evaluateConfigurableSurplusBag({
     originalPriceCents: Number(input.originalPriceCents ?? 0),
@@ -391,16 +385,16 @@ export async function createSurplusBag(
 
   const business = biz[0]
   if (!business)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
   if (!parseBusinessFeatures(business.features_json).rescueBagsEnabled)
-    return { ok: false, status: 403, reason: 'Enable Rescue Bags in your kitchen feature settings first.' }
+    return { ok: false, status: 403, reason: t('refusals.bag_feature_off') }
 
   const { date, runsToday, beforeClose } = surplusScheduleFor({
     timezone: business.timezone, pickup_end: pickupEnd, recurring_days: recurringDays,
   }, now, config.surplus.autoExpirePastWindow)
   if (!isRecurring && config.surplus.autoExpirePastWindow && !beforeClose)
-    return { ok: false, status: 422, reason: 'Choose a pickup window that ends later today.' }
+    return { ok: false, status: 422, reason: t('refusals.bag_window_past') }
 
   const active = !isRecurring || (runsToday && beforeClose)
   const uuid = crypto.randomUUID()
@@ -447,8 +441,6 @@ export async function createSurplusBag(
   `, [uuid]).execute() as unknown as Array<Record<string, unknown>>
 
   const bag = toBagView(inserted[0]!)
-  if (active)
-    void notifySaversOfSurplusDrop(Number(business.id), bag.id).catch(() => {})
   return { ok: true, bag }
 }
 
@@ -476,17 +468,17 @@ export async function reserveSurplusBag(
 ): Promise<{ ok: true, replayed: boolean, reservation: SurplusReservationView, quantityRemaining: number } | { ok: false, status: 403 | 404 | 409 | 422, reason: string, code?: 'too_many_holds' }> {
   const config = await getMarketplaceConfig()
   if (!Number.isSafeInteger(bagId) || bagId < 1)
-    return { ok: false, status: 422, reason: 'Invalid rescue bag ID.' }
+    return { ok: false, status: 422, reason: t('refusals.bag_invalid') }
 
   const maxQty = Math.max(1, config.surplus.maxQuantityPerReservation)
   const quantity = Math.max(1, Math.min(maxQty, Math.round(Number(quantityInput) || 1)))
   const attemptKey = idempotencyKey === undefined ? null : normalizePlacementKey(idempotencyKey)
   if (idempotencyKey !== undefined && !attemptKey)
-    return { ok: false, status: 422, reason: 'Invalid reservation attempt key.' }
+    return { ok: false, status: 422, reason: t('refusals.bag_attempt_invalid') }
 
   const customerId = await customerForBuyer(buyer.visitorToken, buyer.userId, 'Local Rescuer')
   if (!customerId)
-    return { ok: false, status: 403, reason: 'Sign in or enable cookies to reserve a rescue bag.' }
+    return { ok: false, status: 403, reason: t('refusals.bag_sign_in') }
 
   return await db.transaction(async () => {
     if (attemptKey) {
@@ -497,7 +489,7 @@ export async function reserveSurplusBag(
         if (!buyerCustomerIds.includes(Number(previous.customer_id))
           || Number(previous.surplus_bag_id) !== bagId
           || Number(previous.quantity) !== quantity)
-          return { ok: false as const, status: 409 as const, reason: 'This reservation attempt could not be reused.' }
+          return { ok: false as const, status: 409 as const, reason: t('refusals.bag_attempt_used') }
 
         return {
           ok: true as const,
@@ -509,7 +501,7 @@ export async function reserveSurplusBag(
     }
 
     if (!config.features.rescueBags)
-      return { ok: false as const, status: 403 as const, reason: 'Rescue bags are currently disabled.' }
+      return { ok: false as const, status: 403 as const, reason: t('refusals.bags_disabled') }
 
     // A hold is free, so one buyer may keep only a few at once: otherwise one
     // person could take a whole evening's bags without meaning to collect them.
@@ -538,17 +530,17 @@ export async function reserveSurplusBag(
 
     const bag = rows[0]
     if (!bag)
-      return { ok: false as const, status: 404 as const, reason: 'Rescue bag not found.' }
+      return { ok: false as const, status: 404 as const, reason: t('refusals.bag_not_found') }
     if (Number(bag.is_partner ?? 0) !== 1)
-      return { ok: false as const, status: 403 as const, reason: 'Only partner kitchens can take rescue bag reservations.' }
+      return { ok: false as const, status: 403 as const, reason: t('refusals.bag_partners_only') }
     if (Number(bag.orders_paused ?? 0) === 1)
-      return { ok: false as const, status: 409 as const, reason: 'Ordering is paused in this market right now.' }
+      return { ok: false as const, status: 409 as const, reason: t('refusals.market_paused') }
     if (!parseBusinessFeatures(bag.features_json).rescueBagsEnabled)
-      return { ok: false as const, status: 403 as const, reason: 'This kitchen has paused rescue bags.' }
+      return { ok: false as const, status: 403 as const, reason: t('refusals.bags_paused') }
 
     const pickup = surplusScheduleFor(bag, now, config.surplus.autoExpirePastWindow)
     if (!pickup.availableForPickup)
-      return { ok: false as const, status: 409 as const, reason: 'This rescue bag is not available for pickup today.' }
+      return { ok: false as const, status: 409 as const, reason: t('refusals.bag_not_today') }
 
     const remaining = Number(bag.quantity_remaining ?? 0)
     if (remaining < quantity)
@@ -631,6 +623,6 @@ export async function redeemSurplusReservation(
     return { ok: false, status: result.status, reason: messages[result.code] }
   }
   if (result.replayed)
-    return { ok: false, status: 409, reason: 'This rescue bag has already been picked up.' }
+    return { ok: false, status: 409, reason: t('refusals.bag_picked_up') }
   return { ok: true, reservation: result.reservation }
 }

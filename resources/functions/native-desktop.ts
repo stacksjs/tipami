@@ -1,5 +1,7 @@
 import type { NativeCraft } from '@stacksjs/stx/native'
 import { stripLocalePrefix } from '../../app/Shared/locale-path'
+import { onNativeLanguageChange } from './native-language'
+import { nativeText } from './native-messages'
 
 /**
  * Tipami macOS Desktop runtime adapter.
@@ -61,6 +63,7 @@ export async function openDesktopSettingsWindow(
     try {
       await craft.desktop.openWindow({
         ...DESKTOP_SETTINGS_WINDOW,
+        title: nativeText(craft, 'desktop_app.settings_title'),
         params: pane ? { pane } : undefined,
       })
       return true
@@ -257,7 +260,7 @@ export function bindMacosDesktopRouter(craft: NativeCraft | undefined | null): v
  */
 export function setupMacosDesktopChrome(
   craft: NativeCraft | undefined | null,
-  options: { onRefresh?: () => void, onFocusSearch?: () => void } = {},
+  options: { onFocusSearch?: () => void } = {},
 ): () => void {
   if (!craft || !isMacosDesktop(craft) || !craft.desktop)
     return () => {}
@@ -265,28 +268,31 @@ export function setupMacosDesktopChrome(
   bindMacosDesktopRouter(craft)
 
   const desktop = craft.desktop
-  void desktop.setMenus([
+  const say = (key: string) => nativeText(craft, key)
+  const setMenus = () => void desktop.setMenus([
     {
-      label: 'Go',
+      label: say('desktop_app.menu_go'),
       items: [
-        { id: 'nav:/', label: 'Home', shortcut: 'cmd+1', icon: 'house.fill' },
-        { id: 'nav:/discover', label: 'Discover Nearby', shortcut: 'cmd+2', icon: 'magnifyingglass' },
-        { id: 'nav:/discover?rescue=1', label: 'Rescue Bags', shortcut: 'cmd+shift+r', icon: 'bag.badge.plus' },
-        { id: 'nav:/community', label: 'Community', shortcut: 'cmd+3', icon: 'person.2.fill' },
-        { id: 'nav:/saved', label: 'Saved Places', shortcut: 'cmd+4', icon: 'heart.fill' },
-        { id: 'nav:/orders', label: 'Orders', shortcut: 'cmd+5', icon: 'bag.fill' },
-        { id: 'nav:/account', label: 'Account & Dietary Profile', shortcut: 'cmd+6', icon: 'person.crop.circle.fill' },
+        { id: 'nav:/', label: say('nav.home'), shortcut: 'cmd+1', icon: 'house.fill' },
+        { id: 'nav:/discover', label: say('desktop_app.menu_discover'), shortcut: 'cmd+2', icon: 'magnifyingglass' },
+        { id: 'nav:/discover?rescue=1', label: say('tipami_features.rescue_tab'), shortcut: 'cmd+shift+r', icon: 'bag.badge.plus' },
+        { id: 'nav:/community', label: say('nav.community'), shortcut: 'cmd+3', icon: 'person.2.fill' },
+        { id: 'nav:/saved', label: say('desktop_app.menu_saved'), shortcut: 'cmd+4', icon: 'heart.fill' },
+        { id: 'nav:/orders', label: say('nav.orders'), shortcut: 'cmd+5', icon: 'bag.fill' },
+        { id: 'nav:/account', label: say('desktop_app.menu_account'), shortcut: 'cmd+6', icon: 'person.crop.circle.fill' },
         { separator: true },
-        { id: 'nav:/shares', label: 'Farms & Shares', shortcut: 'cmd+7', icon: 'leaf.fill' },
-        { id: 'nav:/home-kitchens', label: 'Home Kitchens', shortcut: 'cmd+8', icon: 'flame.fill' },
-        { id: 'nav:/courier', label: 'Courier Console', shortcut: 'cmd+shift+c', icon: 'bicycle' },
-        { id: 'nav:/admin', label: 'Marketplace Admin', shortcut: 'cmd+shift+a', icon: 'slider.horizontal.3' },
+        { id: 'nav:/shares', label: say('desktop_app.menu_shares'), shortcut: 'cmd+7', icon: 'leaf.fill' },
+        { id: 'nav:/home-kitchens', label: say('desktop_app.menu_home_kitchens'), shortcut: 'cmd+8', icon: 'flame.fill' },
+        { id: 'nav:/courier', label: say('desktop_app.menu_courier'), shortcut: 'cmd+shift+c', icon: 'bicycle' },
+        { id: 'nav:/admin', label: say('desktop_app.menu_admin'), shortcut: 'cmd+shift+a', icon: 'slider.horizontal.3' },
         { separator: true },
-        { id: 'focus-search', label: 'Search Tipami', shortcut: 'cmd+k', icon: 'magnifyingglass' },
-        { id: 'refresh', label: 'Reload', shortcut: 'cmd+r', icon: 'arrow.clockwise' },
+        { id: 'focus-search', label: say('desktop_app.menu_search'), shortcut: 'cmd+k', icon: 'magnifyingglass' },
+        { id: 'refresh', label: say('desktop_app.menu_reload'), shortcut: 'cmd+r', icon: 'arrow.clockwise' },
       ],
     },
   ]).catch(() => {})
+  setMenus()
+  const stopLanguage = craft.snapshots ? onNativeLanguageChange(craft, setMenus) : () => {}
 
   const openPath = (path: string) => {
     openDesktopRoute(craft, path)
@@ -306,11 +312,8 @@ export function setupMacosDesktopChrome(
         options.onFocusSearch()
       else
         void desktop.focus('desktop-chrome-search').catch(() => openPath('/discover'))
-      return
     }
-    if (id === 'refresh') {
-      options.onRefresh?.()
-    }
+    // 'refresh' belongs to the screen in front: NativeDesktopChrome answers it.
   })
 
   const handleUrls = (urls: string[]) => {
@@ -339,6 +342,7 @@ export function setupMacosDesktopChrome(
   void desktop.takeOpenedURLs().then(handleUrls).catch(() => {})
 
   return () => {
+    stopLanguage()
     stopCommand()
     stopOpenUrl()
     stopMessage()

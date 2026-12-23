@@ -232,9 +232,9 @@ export async function updateProfile(
   const city = input.city === undefined ? profile.city : String(input.city ?? '').trim()
 
   if (bio.length > BIO_LIMIT)
-    return { ok: false, reason: `Keep the line about you to ${BIO_LIMIT} characters.` }
+    return { ok: false, reason: t('refusals.bio_long', { count: BIO_LIMIT }) }
   if (city.length > CITY_LIMIT)
-    return { ok: false, reason: `Keep the city to ${CITY_LIMIT} characters.` }
+    return { ok: false, reason: t('refusals.city_long', { count: CITY_LIMIT }) }
 
   const changes = {
     ...(input.bio !== undefined && { bio }),

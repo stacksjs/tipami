@@ -45,6 +45,9 @@ const clientStrings = JSON.stringify({
   'storefront_refresh.waitlist_joining': t('storefront_refresh.waitlist_joining'),
   'storefront_refresh.waitlist_submit': t('storefront_refresh.waitlist_submit'),
   'storefront_refresh.waitlist_error': t('storefront_refresh.waitlist_error'),
+  'storefront_refresh.waitlist_leave': t('storefront_refresh.waitlist_leave'),
+  'storefront_refresh.waitlist_left': t('storefront_refresh.waitlist_left'),
+  'merchant_growth.action_error': t('merchant_growth.action_error'),
   'business.save': t('business.save'),
   'business.saved': t('business.saved'),
   'story.toast_saved': t('story.toast_saved'),
@@ -62,6 +65,7 @@ const clientStrings = JSON.stringify({
   'place.rating_summary': t('place.rating_summary', { average: '{average}', count: '{count}' }),
   'review.dishes_label': t('review.dishes_label', { dishes: '{dishes}' }),
   'review.verified': t('review.verified'),
+  'place.reviews_failed': t('place.reviews_failed'),
   'reviews_tools.more_failed': t('reviews_tools.more_failed'),
   'review.stars_of_five': t('review.stars_of_five', { count: '{count}' }),
   'place.every_day': t('place.every_day', { day: '{day}' }),
@@ -186,7 +190,7 @@ const structuredDataJson = found
           url: placeCanonicalUrl,
           description: pageDescription,
           image: `${placeOrigin}${ogImage}`,
-          telephone: found.business.phone ? String(found.business.phone) : undefined,
+          telephone: vm.phone || undefined,
           servesCuisine: vm.cuisine || undefined,
           hasMenu: vm.menu.length > 0 ? `${placeCanonicalUrl}#menu` : undefined,
           address: vm.city
@@ -216,7 +220,9 @@ const structuredDataJson = found
     })
   : ''
 const galleryPhotos = vm.photos.map(photo => ({ url: photo.url, alt: photo.alt }))
-defineClientPayload({ galleryPhotos })
+/** A link that asks for a table opens on delivery at a place that takes no bookings. */
+const takesReservations = vm.diningProfile.reservationOffer.enabled
+defineClientPayload({ galleryPhotos, takesReservations })
 </script>
 
 @nolayout
@@ -240,14 +246,13 @@ defineClientPayload({ galleryPhotos })
       import { cartHandlers, newFlow } from '../../functions/cart'
       import type { GroupView } from '../../../app/Actions/Order/group'
       import { groupHandlers, newGroupFlow, othersInGroup } from '../../functions/group-order'
-      import { placeHandlers, placeMap } from '../../functions/place-page'
+      import { placeHandlers, whenNear } from '../../functions/place-page'
       import { pathWithQuery } from '../../lib/route-path'
-      import { bindLightboxKeyboard, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
+      import { bindLightboxKeyboard, dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
       import { say } from '../../functions/i18n'
       import { qrDataUri } from '../../functions/qr'
-      import { ACCOUNT_CHANGED, WALLET_CHANGED, apiGet, authToken, money, send } from '../../functions/session'
+      import { ACCOUNT_CHANGED, apiGet, authToken, money, send, WALLET_CHANGED } from '../../functions/session'
       import { coopPassReturnPath, openCoopPassCheckout, takeCoopPassReturn } from '../../functions/coop-pass'
-      import { setupPinMap } from '../../lib/pin-map'
       import { scheduledTimeLabel } from '../../../app/Shared/order-time'
       import { pathLocalePrefix } from '../../../app/Shared/locale-path'
       const reviewsSection = useRef('reviewsSection')
@@ -255,9 +260,7 @@ defineClientPayload({ galleryPhotos })
       const saved = state(false)
       const placeUrlParams = new URLSearchParams(useRoute().query)
       const initialPlaceMode = placeUrlParams.get('mode')
-      const placeMode = state<'delivery' | 'pickup' | 'dineout'>(
-        initialPlaceMode === 'dineout' ? 'dineout' : initialPlaceMode === 'pickup' ? 'pickup' : 'delivery',
-      )
+      const dineOutChosen = state(takesReservations && initialPlaceMode === 'dineout')
       const placeTab = state<'menu' | 'about' | 'support' | 'more'>('menu')
       const photoRewardInfoOpen = state(false)
       const dishNoteOpen = state(false)
@@ -374,25 +377,13 @@ defineClientPayload({ galleryPhotos })
         const item = itemById(id)
         if (!item)
           return true
-        const tags = Array.isArray(item.dietaryTags) ? item.dietaryTags.map((t: unknown) => String(t).toLowerCase()) : []
-        const allergens = Array.isArray(item.allergens) ? item.allergens.map((a: unknown) => String(a).toLowerCase()) : []
-        const hay = String(menuSearchIndex[id] || '')
-
-        const normDiet = (value: string) => String(value || '').toLowerCase().replace(/[-_\s]+/g, '-')
-        const normTags = tags.map(normDiet)
-        if (diet === 'my_diet') {
-          const wanted = viewerDietary().dietaryTags
-          if (wanted.length === 0)
-            return true
-          return wanted.some((w) => normTags.includes(normDiet(w)) || normDiet(hay).includes(normDiet(w)))
-        }
-        if (diet === 'hide_allergens') {
-          const avoid = viewerDietary().allergenExclusions
-          if (avoid.length === 0)
-            return true
-          return !avoid.some((a) => allergens.map(normDiet).includes(normDiet(a)))
-        }
-        return normTags.includes(normDiet(diet)) || normDiet(hay).includes(normDiet(diet))
+        const text = String(menuSearchIndex[id] || '')
+        // Somebody who follows several diets wants the dishes that suit all of them.
+        if (diet === 'my_diet')
+          return dishSuitsDiets(item, viewerDietary().dietaryTags, text)
+        if (diet === 'hide_allergens')
+          return dishAvoidsAllergens(item, viewerDietary().allergenExclusions)
+        return dishSuitsDiet(item, diet, text)
       }
       const composer = state({ posting: false, ratePath: '', rating: 0, authorName: '', title: '', body: '', dishes: '', error: '' })
       const plans = state([])
@@ -434,7 +425,7 @@ defineClientPayload({ galleryPhotos })
       const cart = state<CartLine[]>([])
       const cartOpen = state(false)
       const config = state<DishConfig | null>(null)
-      const checkout = state<CheckoutState>({ fulfilment: 'pickup', tipCents: 0, tipPercent: 0, note: '', gift: '', giftTo: '', dropoffOption: 'door', instructions: '', phone: '', speed: 'standard', promo: '', promoError: '', storeTip: false, payment: 'card', pins: { dropoff: null, entrance: null, parking: null }, address: null, addressLine: '', addressLabel: '', addressError: '', orderTimes: null, orderDay: '', scheduledFor: '', timeError: '', timingLoading: false, timingFailed: false, menuTimingLoading: false, menuTimingFailed: false, attemptPending: false, quoting: false, placing: false, walletCreditCents: 0, useLoyaltyReward: false, autonomousDelivery: false })
+      const checkout = state<CheckoutState>({ fulfilment: initialPlaceMode === 'pickup' ? 'pickup' : 'delivery', tipCents: 0, tipPercent: 0, note: '', gift: '', giftTo: '', dropoffOption: 'door', instructions: '', phone: '', speed: 'standard', promo: '', promoError: '', storeTip: false, payment: 'card', pins: { dropoff: null, entrance: null, parking: null }, address: null, addressLine: '', addressLabel: '', addressError: '', orderTimes: null, orderDay: '', scheduledFor: '', timeError: '', timingLoading: false, timingFailed: false, menuTimingLoading: false, menuTimingFailed: false, attemptPending: false, quoting: false, placing: false, walletCreditCents: 0, useLoyaltyReward: false, autonomousDelivery: false })
       const addresses = state<CheckoutAddress[]>([])
       const quote = state<CheckoutQuotePricing | null>(null)
       const placed = state<PlacedReceipt | null>(null)
@@ -462,7 +453,24 @@ defineClientPayload({ galleryPhotos })
 
       // The add buttons wait for this: the groups they need are not in the
       // server-rendered row, so a button pressed before it would do nothing.
+      const menuFailed = state(false)
+      const menuRetrying = state(false)
+      async function retryMenu() {
+        if (menuRetrying())
+          return
+        menuRetrying.set(true)
+        try {
+          menuFailed.set(!await loadCart())
+        }
+        finally {
+          menuRetrying.set(false)
+        }
+      }
       const menuReady = derived(() => menu() !== null)
+      /* What the switch above the menu shows is what the checkout holds, so the
+         two cannot disagree whichever of them was changed. */
+      const placeMode = derived<'delivery' | 'pickup' | 'dineout'>(() =>
+        dineOutChosen() ? 'dineout' : checkout().fulfilment === 'pickup' ? 'pickup' : 'delivery')
 
       /*
        * Whether the item drawer is showing.
@@ -627,7 +635,7 @@ defineClientPayload({ galleryPhotos })
       })
 
       function selectPlaceMode(mode: 'delivery' | 'pickup' | 'dineout') {
-        placeMode.set(mode)
+        dineOutChosen.set(mode === 'dineout')
         if (mode === 'delivery' || mode === 'pickup')
           setFulfilment(mode)
         else if (mode === 'dineout')
@@ -675,12 +683,36 @@ defineClientPayload({ galleryPhotos })
        */
       const checkoutMapElement = useRef('checkoutMap')
       const pinEditorElement = useRef('pinEditor')
+      let pageDestroyed = false
+      let mapsModule: Promise<typeof import('../../lib/place-maps')> | null = null
+      function loadMaps() {
+        // A failed download is forgotten, so the next map tries again.
+        mapsModule ??= import('../../lib/place-maps').then((maps) => {
+          mapsFailed.set(false)
+          return maps
+        }).catch((error) => {
+          mapsModule = null
+          if (!pageDestroyed)
+            mapsFailed.set(true)
+          throw error
+        })
+        return mapsModule
+      }
+      const mapsFailed = state(false)
+      // The maps on screen wait for this number, so raising it draws them again.
+      const mapsAttempt = state(0)
+      function retryMaps() {
+        mapsAttempt.set(mapsAttempt() + 1)
+        drawPlaceMap()
+      }
+      let previewPoint: { latitude: number, longitude: number } | null = null
       let previewMap: PinMap | null = null
       let previewHost: HTMLElement | null = null
       let editorMap: PinMap | null = null
       let editorHost: HTMLElement | null = null
 
       effect(() => {
+        mapsAttempt()
         const point = cartOpen() && flow().step === 'checkout' ? pinPoint('dropoff') : null
         void nextTick(() => {
           const host = point ? checkoutMapElement.current : null
@@ -689,16 +721,22 @@ defineClientPayload({ galleryPhotos })
             previewMap = null
           }
           previewHost = host ?? null
+          previewPoint = point
           if (!host || !point)
             return
-          if (previewMap)
+          if (previewMap) {
             previewMap.show(point)
-          else
-            previewMap = setupPinMap(host, point, { editable: false })
+            return
+          }
+          void loadMaps().then((maps) => {
+            if (!pageDestroyed && !previewMap && previewHost === host && previewPoint)
+              previewMap = maps.setupPinMap(host, previewPoint, { editable: false })
+          }).catch(() => {})
         })
       })
 
       effect(() => {
+        mapsAttempt()
         const editing = flow().sheet === 'pins'
         void nextTick(() => {
           const host = editing ? pinEditorElement.current : null
@@ -707,9 +745,13 @@ defineClientPayload({ galleryPhotos })
             editorMap = null
           }
           editorHost = host ?? null
-          const point = host ? draftPinPoint(flow().pinKind) : null
-          if (host && point && !editorMap)
-            editorMap = setupPinMap(host, point, { editable: true })
+          if (!host || editorMap)
+            return
+          void loadMaps().then((maps) => {
+            const point = draftPinPoint(flow().pinKind)
+            if (!pageDestroyed && !editorMap && editorHost === host && point)
+              editorMap = maps.setupPinMap(host, point, { editable: true })
+          }).catch(() => {})
         })
       })
 
@@ -726,11 +768,12 @@ defineClientPayload({ galleryPhotos })
 
       let stopSectionObserver: (() => void) | null = null
       let disposePlaceMap: (() => void) | null = null
-      let pageDestroyed = false
+      let stopWaitingForMap: (() => void) | null = null
 
       onDestroy(() => {
         pageDestroyed = true
         disposeCart()
+        stopWaitingForMap?.()
         disposePlaceMap?.()
         disposePlaceMap = null
         previewMap?.dispose()
@@ -738,19 +781,24 @@ defineClientPayload({ galleryPhotos })
         stopSectionObserver?.()
       })
 
+      function drawPlaceMap() {
+        const mapHost = mapElement.current ?? null
+        if (!mapHost || disposePlaceMap)
+          return
+        void loadMaps().then((maps) => {
+          if (!pageDestroyed && !disposePlaceMap && mapHost.isConnected)
+            disposePlaceMap = maps.placeMap(mapHost, placePoint)
+        }).catch(() => {})
+      }
+
       onMount(() => {
-        void placeMap(mapElement.current ?? null, placePoint).then((dispose) => {
-          if (pageDestroyed)
-            dispose?.()
-          else
-            disposePlaceMap = dispose
-        })
+        stopWaitingForMap = whenNear(mapElement.current ?? null, drawPlaceMap)
         stopSectionObserver = observeMenuSections(id => activeSection.set(id))
       })
 
       if (placePoint.slug) {
         const reviewsReady = load()
-        const cartReady = loadCart()
+        const cartReady = loadCart().then((loaded) => { menuFailed.set(!loaded) })
         // The group after the basket: joining one moves what the basket holds.
         cartReady.then(loadGroup)
 

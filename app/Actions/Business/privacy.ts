@@ -101,3 +101,36 @@ export function publicCoordinates(latitude: unknown, longitude: unknown, type: u
     approximate: true,
   }
 }
+
+/**
+ * The columns of a listing anybody may read.
+ *
+ * A list of what is published rather than of what is held back, so a column
+ * added later stays private until somebody decides otherwise. Left out today:
+ * the team that runs it, the kitchen printer's address, and the raw settings
+ * the answer already carries parsed.
+ */
+const PUBLIC_COLUMNS = [
+  'id', 'name', 'slug', 'type', 'description', 'cuisine', 'price_tier',
+  'city', 'postal_code', 'hero_image', 'is_partner', 'is_claimed',
+  'offers_delivery', 'offers_pickup', 'offers_dine_in', 'offers_shop',
+  'self_delivery', 'delivery_radius_meters', 'minimum_order_cents', 'prep_time_minutes',
+  'rating_average', 'rating_count', 'accepts_waitlist',
+  'source', 'source_id', 'source_name', 'market_id', 'created_at', 'updated_at',
+] as const
+
+/** A listing's row as anybody may read it, with a home cook's street, phone, website and exact position held back. */
+export function publicListing(row: Record<string, unknown>): Record<string, unknown> {
+  const hidden = hidesAddress(row.type)
+  const { latitude, longitude, approximate } = publicCoordinates(row.latitude, row.longitude, row.type)
+  return {
+    ...Object.fromEntries(PUBLIC_COLUMNS.filter(column => column in row).map(column => [column, row[column]])),
+    ...(hidden ? { postal_code: null } : {}),
+    address: publicAddress(row.address, row.type),
+    phone: hidden ? '' : row.phone ?? null,
+    website: hidden ? '' : row.website ?? null,
+    latitude: row.latitude == null ? null : latitude,
+    longitude: row.longitude == null ? null : longitude,
+    approximate_location: approximate,
+  }
+}

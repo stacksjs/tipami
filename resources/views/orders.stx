@@ -15,9 +15,15 @@ const historyLabels = {
   reorderPending: t('checkout.attempt_pending'),
   reorderAction: t('orders_screen.reorder'),
   loading: t('common.loading'),
+  reservationCancelled: t('dine_out.reservation_cancelled'),
+  reservationCancelFailed: t('dine_out.reservation_cancel_failed'),
   itemOne: t('carts_screen.item_one'),
   itemMany: t('carts_screen.item_many'),
   ...orderProgressStrings(),
+  moods: [1, 2, 3, 4, 5].map(star => t(`orders_screen.mood_${star}`)),
+  starLabel: t('orders_screen.star_label', { stars: '{stars}' }),
+  ratingSaved: t('orders_screen.rating_saved', { name: '{name}', stars: '{stars}' }),
+  ratingFailed: t('orders_screen.rating_failed'),
   'status.refunded': t('status.refunded'),
   'status.unavailable': t('status.unavailable'),
   'order.delivery': t('order.delivery'),
@@ -48,12 +54,11 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
         </div>
 
         {{-- Screenshot 7 primary 2-tab underline switcher: All orders | Reorder --}}
-        <div class="orders-underline-tabs mt-5" role="tablist" aria-label="{{ t('orders.title') }}">
+        <div class="orders-underline-tabs mt-5" role="group" aria-label="{{ t('orders.title') }}">
           <button
             type="button"
-            role="tab"
             class="orders-underline-tab"
-            :aria-selected="primaryTab() === 'all' ? 'true' : 'false'"
+            :aria-pressed="primaryTab() === 'all' ? 'true' : 'false'"
             @click="primaryTab.set('all')"
           >
             <i class="h-4 w-4 i-hugeicons-invoice-03" aria-hidden="true"></i>
@@ -61,9 +66,8 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           </button>
           <button
             type="button"
-            role="tab"
             class="orders-underline-tab"
-            :aria-selected="primaryTab() === 'reorder' ? 'true' : 'false'"
+            :aria-pressed="primaryTab() === 'reorder' ? 'true' : 'false'"
             @click="primaryTab.set('reorder')"
           >
             <i class="h-4 w-4 i-hugeicons-refresh" aria-hidden="true"></i>
@@ -112,7 +116,6 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                 </p>
                 <p class="mt-1 text-[12.5px] web-text-ink-soft">
                   <span class="font-mono font-semibold web-text-ink">{{ booking.confirmationCode }}</span>
-                  <span :if="booking.cashbackPercent > 0"> · {{ booking.cashbackPercent }}% {{ t('dine_out.back_in_cash') }}</span>
                 </p>
               </div>
               <button
@@ -121,7 +124,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                 :disabled="cancellingBookingId() === booking.id"
                 @click="cancelTableBooking(booking.id)"
               >
-                {{ cancellingBookingId() === booking.id ? t('common.loading') : t('dine_out.cancel_reservation') }}
+                <span :if="cancellingBookingId() === booking.id">{{ t('common.loading') }}</span><span :if="!(cancellingBookingId() === booking.id)">{{ t('dine_out.cancel_reservation') }}</span>
               </button>
             </article>
           </div>
@@ -129,10 +132,10 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
 
         <div :if="!loading() && !failed() && (orders().length > 0 || reservations().length > 0)" x-cloak class="flex flex-wrap gap-3 items-center justify-between mt-6">
           <div :if="primaryTab() === 'all'" class="tonight-tabs" role="group" aria-label="{{ t('orders.title') }}">
-            <button type="button" :aria-selected="orderTab() === 'all' ? 'true' : 'false'" @click="orderTab.set('all')">{{ t('search.all_types') }}</button>
-            <button type="button" :aria-selected="orderTab() === 'active' ? 'true' : 'false'" @click="orderTab.set('active')">{{ t('tipami_features.orders_tab_active') }}</button>
-            <button type="button" :aria-selected="orderTab() === 'past' ? 'true' : 'false'" @click="orderTab.set('past')">{{ t('tipami_features.orders_tab_past') }}</button>
-            <button :if="reservations().length > 0" type="button" :aria-selected="orderTab() === 'rescue' ? 'true' : 'false'" @click="orderTab.set('rescue')">{{ t('tipami_features.rescue_tab') }}</button>
+            <button type="button" :aria-pressed="orderTab() === 'all' ? 'true' : 'false'" @click="orderTab.set('all')">{{ t('search.all_types') }}</button>
+            <button type="button" :aria-pressed="orderTab() === 'active' ? 'true' : 'false'" @click="orderTab.set('active')">{{ t('tipami_features.orders_tab_active') }}</button>
+            <button type="button" :aria-pressed="orderTab() === 'past' ? 'true' : 'false'" @click="orderTab.set('past')">{{ t('tipami_features.orders_tab_past') }}</button>
+            <button :if="reservations().length > 0" type="button" :aria-pressed="orderTab() === 'rescue' ? 'true' : 'false'" @click="orderTab.set('rescue')">{{ t('tipami_features.rescue_tab') }}</button>
           </div>
           <label class="place-menu-search ml-auto !max-w-xs">
             <i class="flex-none h-4 w-4 i-hugeicons-search-01" aria-hidden="true"></i>
@@ -216,7 +219,8 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                 <div :if="order.canQuickRate || order.ratedStars" class="mt-4 pt-3 border-t web-border-line" :data-testid="'orders-quick-rate-' + order.id">
                   <div class="flex gap-2 items-center justify-between">
                     <p class="font-medium text-[13.5px] web-text-ink-soft">
-                      {{ order.ratedStars ? t('orders_screen.rated_thanks') : t('orders_screen.how_was_order') }}
+                      <span :if="order.ratedStars">{{ t('orders_screen.rated_thanks') }}</span>
+                      <span :if="!order.ratedStars">{{ t('orders_screen.how_was_order') }}</span>
                     </p>
                     <span :if="!order.ratedStars && hoverRatingOrderId() === order.id && hoverRatingStar() > 0" class="font-semibold text-[12.5px] web-text-accent">
                       {{ quickStarMood(hoverRatingStar()) }}
@@ -228,9 +232,10 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
                       :key="star"
                       type="button"
                       class="quick-rate-star"
-                      :disabled="Boolean(order.ratedStars) || ratingId() === order.id"
-                      :data-filled="(order.ratedStars || (hoverRatingOrderId() === order.id ? hoverRatingStar() : 0)) >= star ? 'true' : 'false'"
-                      :aria-label="star + ' stars'"
+                      :disabled="ratingId() === order.id"
+                      :aria-pressed="order.ratedStars === star ? 'true' : 'false'"
+                      :data-filled="((hoverRatingOrderId() === order.id && hoverRatingStar()) || order.ratedStars || 0) >= star ? 'true' : 'false'"
+                      :aria-label="starLabel(star)"
                       @mouseenter="setStarHover(order.id, star)"
                       @click="submitQuickRating(order, star)"
                     ><i class="h-5 w-5 i-hugeicons-star" aria-hidden="true"></i></button>
@@ -285,7 +290,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       import type { SurplusReservationView } from '../../app/Actions/Business/surplus'
       import type { TableReservationView } from '../../app/Actions/Dine/reservations'
       import { placePath } from '../functions/activity'
-      import { navigateClient, openReorderBasket } from '../functions/cart-badge'
+      import { openReorderBasket } from '../functions/cart-badge'
       import { filterUpcomingReservations } from '../../app/Shared/commerce-extensions'
       import { qrDataUri } from '../functions/qr'
       import { takePaymentReturn } from '../lib/order-payment'
@@ -340,7 +345,11 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       }
 
       function quickStarMood(star: number): string {
-        return ['', 'Poor', 'Fair', 'Good', 'Great', 'Loved it'][star] ?? ''
+        return historyLabels.moods[star - 1] ?? ''
+      }
+
+      function starLabel(star: number): string {
+        return historyLabels.starLabel.replace('{stars}', String(star))
       }
 
       async function cancelTableBooking(id: number) {
@@ -351,15 +360,15 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
           const res = await discard(`/api/reservations/${id}`)
           if (res.ok) {
             tableBookings.set(tableBookings().filter(b => b.id !== id))
-            showToast('Reservation cancelled', 'success')
+            showToast(historyLabels.reservationCancelled, 'success')
           }
           else {
             const body = await res.json().catch(() => ({}))
-            showToast(String(body?.message || 'Could not cancel reservation.'), 'warning')
+            showToast(String(body?.message || historyLabels.reservationCancelFailed), 'warning')
           }
         }
         catch {
-          showToast('Could not cancel reservation.', 'warning')
+          showToast(historyLabels.reservationCancelFailed, 'warning')
         }
         finally {
           cancellingBookingId.set(null)
@@ -412,7 +421,7 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       }
 
       function historyLabel(key: string, fallback: string) {
-        const labels: Partial<Record<string, string>> = historyLabels
+        const labels = historyLabels as unknown as Partial<Record<string, string>>
         return labels[key] ?? fallback
       }
 
@@ -442,18 +451,22 @@ defineClientPayload({ historyLabels, historyLocale, ordersPrefix })
       }
 
       async function submitQuickRating(order: HistoryOrder, stars: number) {
-        if (ratingId() !== null || order.ratedStars)
+        if (ratingId() !== null || order.ratedStars === stars)
           return
         ratingId.set(order.id)
         try {
           const res = await send(`/api/orders/${order.id}/quick-rate`, { stars })
           const body = await res.json().catch(() => ({}))
           if (!res.ok) {
-            showToast(String(body?.message || 'Could not save rating.'), 'warning')
+            showToast(String(body?.message || historyLabels.ratingFailed), 'warning')
             return
           }
           orders.set(orders().map(entry => entry.id === order.id ? { ...entry, ratedStars: stars, canQuickRate: false, ratePath: null } : entry))
-          showToast(`Rated ${order.businessName} ${stars} stars`, 'success')
+          showToast(historyLabels.ratingSaved
+            .replace('{name}', order.businessName).replace('{stars}', String(stars)), 'success')
+        }
+        catch {
+          showToast(historyLabels.ratingFailed, 'warning')
         }
         finally {
           ratingId.set(null)

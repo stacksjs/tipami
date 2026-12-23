@@ -12,8 +12,9 @@ export async function reviewBuyerCheckout(
   device: Awaited<ReturnType<typeof startAndroidDevice>>,
   fulfilment: 'pickup' | 'delivery',
   { date, slot, timeZone }: Awaited<ReturnType<typeof buyerSchedule>>,
-  { note, locale = 'en', includeAddons = false }: { note?: string, locale?: AcceptanceLocale, includeAddons?: boolean } = {},
+  options: { note?: string, locale?: AcceptanceLocale, includeAddons?: boolean } = {},
 ) {
+  const { note, locale = 'en', includeAddons = false } = options
   const copy = acceptanceCopy(locale)
   await device.open(`places/${slug}`)
   await device.visible('native-place-scroll')

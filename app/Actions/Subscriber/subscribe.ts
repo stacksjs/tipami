@@ -1,7 +1,8 @@
 import { log } from '@stacksjs/logging'
 import { emailAddress, lists, signConfirmationToken, subscribe as joinList } from '@stacksjs/newsletter'
 import { rateLimit } from '@stacksjs/router'
-import { sendSubscriptionConfirmRequest } from '../../../storage/framework/defaults/app/Mail/SubscriptionConfirmRequest'
+import { sendSubscriptionConfirmRequest } from '@stacksjs/defaults/app/Mail/SubscriptionConfirmRequest'
+import { t } from '../Locale/translate'
 
 /**
  * Take an email address for the "tell me when somewhere near me delivers" form.
@@ -75,7 +76,7 @@ export async function subscribe(rawEmail: unknown, rawSource: unknown): Promise<
   const email = emailAddress(rawEmail)
 
   if (!email)
-    return { ok: false, error: 'That does not look like an email address.' }
+    return { ok: false, error: t('refusals.email_invalid') }
 
   // An unrecognised source is recorded as unknown rather than rejected: it is
   // our own field for our own diagnostics, and it should never be the reason
@@ -100,7 +101,7 @@ export async function subscribe(rawEmail: unknown, rawSource: unknown): Promise<
     // swallowing it would report success while dropping the address on the
     // floor, which is the one outcome this form must not have.
     log.error('[subscribe] signup failed', { error: error instanceof Error ? error.message : String(error) })
-    return { ok: false, error: 'That did not save. Try again in a moment.' }
+    return { ok: false, error: t('refusals.save_failed') }
   }
 
   return { ok: true }

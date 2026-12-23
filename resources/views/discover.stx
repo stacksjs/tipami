@@ -4,7 +4,7 @@ import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
 import { discoveryFirstPage } from '../../app/Actions/Business/discovery-facets'
 import { businessSearchQueryFrom } from '../../app/Actions/Business/search-params'
 import { discoveryApiParams, discoveryFiltersFromPage } from '../../app/Shared/discovery-filters'
-import { LOCATION_COOKIE, REGIONS, currencySymbol, resolveRegion } from '../../app/Actions/Business/regions'
+import { currencySymbol, LOCATION_COOKIE, REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
 import { discoveryListing } from '../lib/discovery-listing'
 import { formatMoney as formatPromoMoney } from '../../app/Shared/money'
 import { localePrefixFor } from '../../app/Shared/locale-path'
@@ -161,20 +161,20 @@ const discoverClientStrings = JSON.stringify({
       <div hidden data-i18n-strings="{{ discoverClientStrings }}"></div>
       <section class="discover-intro">
         {{-- Top Mode Tabs matching Screenshots 3 & 5 (Delivery | Pickup | Dine out) --}}
-        <div class="mb-4 mode-tabs-bar" role="tablist" aria-label="{{ t('discover.fulfilment_label') }}">
-          <button type="button" role="tab" class="mode-tab-btn" :aria-selected="fulfilment() === '' ? 'true' : 'false'" @click="fulfilment.set('')">
+        <div class="mb-4 mode-tabs-bar" role="group" aria-label="{{ t('discover.fulfilment_label') }}">
+          <button type="button" class="mode-tab-btn" :aria-pressed="fulfilment() === '' ? 'true' : 'false'" @click="fulfilment.set('')">
             <i class="h-4 w-4 i-hugeicons-compass-01" aria-hidden="true"></i>
             <span>{{ t('search.all_types') }}</span>
           </button>
-          <button type="button" role="tab" class="mode-tab-btn" :aria-selected="fulfilment() === 'delivery' ? 'true' : 'false'" @click="fulfilment.set('delivery')">
+          <button type="button" class="mode-tab-btn" :aria-pressed="fulfilment() === 'delivery' ? 'true' : 'false'" @click="fulfilment.set('delivery')">
             <i class="h-4 w-4 i-hugeicons-bicycle-01" aria-hidden="true"></i>
             <span>{{ t('order.delivery') }}</span>
           </button>
-          <button type="button" role="tab" class="mode-tab-btn" :aria-selected="fulfilment() === 'pickup' ? 'true' : 'false'" @click="fulfilment.set('pickup'); if (!mapView()) toggleMap()">
+          <button type="button" class="mode-tab-btn" :aria-pressed="fulfilment() === 'pickup' ? 'true' : 'false'" @click="fulfilment.set('pickup'); if (!mapView()) toggleMap()">
             <i class="h-4 w-4 i-hugeicons-shopping-bag-02" aria-hidden="true"></i>
             <span>{{ t('order.pickup') }}</span>
           </button>
-          <button type="button" role="tab" class="mode-tab-btn" :aria-selected="fulfilment() === 'dinein' ? 'true' : 'false'" @click="fulfilment.set('dinein')">
+          <button type="button" class="mode-tab-btn" :aria-pressed="fulfilment() === 'dinein' ? 'true' : 'false'" @click="fulfilment.set('dinein')">
             <i class="h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
             <span>{{ t('dine_out.tab_label') }}</span>
           </button>
@@ -331,6 +331,9 @@ const discoverClientStrings = JSON.stringify({
           <div id="discover-map-panel" class="discover-map" hidden :hidden="!mapView()">
             <div id="discover-map-shell" class="relative h-full discover-map-shell">
               <div id="discover-map" ref="discoveryMap" class="overflow-hidden h-full w-full rounded-[inherit] web-bg-paper-sunken"></div>
+              <div :if="mapFailed()" x-cloak class="flex absolute inset-0 z-[600] items-center justify-center p-6 rounded-[inherit] web-bg-paper-sunken">
+                <ScreenState icon="i-hugeicons-maps" message="{{ t('discover.map_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="initMap()" />
+              </div>
 
               <button
                 type="button"
@@ -1110,6 +1113,7 @@ const discoverClientStrings = JSON.stringify({
        * a panned one finds what is there.
        */
       const mapRef = useRef('discoveryMap')
+      const mapFailed = state(false)
       let map: TsMap | null = null
       let disposeMap: (() => void) | null = null
       const pins = state<Pin[]>([])
@@ -1155,14 +1159,18 @@ const discoverClientStrings = JSON.stringify({
       let mapModulePromise: Promise<typeof import('../lib/discovery-map')> | null = null
       function loadMapModule() {
         if (!mapModulePromise)
-          mapModulePromise = import('../lib/discovery-map')
+          // A failed download is forgotten, so opening the map again tries again.
+          mapModulePromise = import('../lib/discovery-map').catch((error) => {
+            mapModulePromise = null
+            throw error
+          })
         return mapModulePromise
       }
 
       /* The map is the one pane worth filling the window with, and on a phone
          it is the only way to see it at more than a strip. */
       function toggleFullscreen() {
-        void loadMapModule().then(mod => mod.toggleMapShellFullscreen('discover-map-shell'))
+        void loadMapModule().then(mod => mod.toggleMapShellFullscreen('discover-map-shell')).catch(() => mapFailed.set(true))
       }
 
       function zoomBy(delta: number) {
@@ -1191,7 +1199,13 @@ const discoverClientStrings = JSON.stringify({
         if (!mapEl || !mapView() || map)
           return
 
-        const { buildDiscoveryPopup, scrollCardIntoView, setupDiscoveryMap } = await loadMapModule()
+        mapFailed.set(false)
+        const loaded = await loadMapModule().catch(() => null)
+        if (!loaded) {
+          mapFailed.set(true)
+          return
+        }
+        const { buildDiscoveryPopup, scrollCardIntoView, setupDiscoveryMap } = loaded
         if (!mapView() || map)
           return
 

@@ -43,6 +43,9 @@ const config: PickierOptions = {
         '1797759071952-add-review-reason-to-order-issues.sql',
         '1797759749904-add-membership-pass-billing.sql',
         '1797760411960-create-promo-redemptions.sql',
+        // Added columns on a table no model owns. Giving it a model now would
+        // rebuild the live table, so it keeps to plain ALTERs like 0000000332.
+        '1797966000000-alter-order_substitutions-columns.sql',
         // Keep the original five expression indexes in the immutable migration history.
         '1797760411982-create-time-ordered-indexes.sql',
       ],
@@ -57,6 +60,22 @@ const config: PickierOptions = {
     'style/quotes': 'off',
     'indent': 'off',
     'quotes': 'off',
+    // Where a template breaks its lines is the author's call: these five were
+    // 9,700 warnings that hid the ones worth reading, and in stx a moved line
+    // break can change the spacing between inline elements.
+    'stx/html-indent': 'off',
+    'stx/max-attributes-per-line': 'off',
+    'stx/element-newline': 'off',
+    'stx/first-attribute-linebreak': 'off',
+    'stx/html-closing-bracket-newline': 'off',
+    // It reads one file, so it calls an import unused that an included partial
+    // uses, and `lint:fix` would then delete it and break the page.
+    'stx/no-unused-script-imports': 'off',
+    // Both misread stx: the first takes a comment for an expression, and the
+    // second asks <Button> and the native buttons for a type they set
+    // themselves. tests/unit/form-buttons.test.ts holds what it is there for.
+    'stx/mustache-interpolation-spacing': 'off',
+    'stx/prefer-button-type': 'off',
     // TypeScript rules
     'ts/no-top-level-await': 'off',
     // Console is intentional in this codebase
@@ -113,6 +132,9 @@ const config: PickierOptions = {
     '**/cache/**',
     '**/storage/framework/cache/**',
     '**/storage/framework/auto-imports/**',
+    // Copied from the installed Stacks, which lints them. A fix here would be
+    // undone by the next upgrade.
+    '**/storage/framework/defaults/**',
     '**/storage/framework/frontend-dist/**',
     '**/storage/framework/mobile/**',
     '**/storage/framework/server/storage/**',

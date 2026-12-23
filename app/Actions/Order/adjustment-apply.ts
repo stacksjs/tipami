@@ -7,7 +7,7 @@ import { ledgerDescription } from '../Money/entry-description'
 import { connectAllocation, connectFee } from '../Payment/order-connect'
 import { firstEstimateMinutes } from './arrival-window'
 import { orderLedgerShares } from './ledger-shares'
-import { preparationMinutes } from './order-times'
+import { kitchenPrepMinutes } from './order-times'
 import { writeLines } from './place'
 import { publishTrackingChange } from './tracking-stream'
 import { reportProviderFailure } from '../Payment/provider-error'
@@ -46,7 +46,7 @@ export async function apply(subject: Subject, priced: Priced, change: Change, uu
     ...(change.kind === 'priority'
       ? {
           delivery_speed: 'priority',
-          estimated_delivery_time: String(firstEstimateMinutes(preparationMinutes(business.prep_time_minutes), 'delivery', 'priority')),
+          estimated_delivery_time: String(firstEstimateMinutes(kitchenPrepMinutes(business), 'delivery', 'priority')),
         }
       : {}),
     ...(change.kind === 'address' && priced.address
@@ -54,9 +54,10 @@ export async function apply(subject: Subject, priced: Priced, change: Change, uu
           delivery_address: deliveryAddressLine(priced.address),
           delivery_latitude: priced.address.latitude,
           delivery_longitude: priced.address.longitude,
-          // The pin belonged to the door it was dropped on.
+          // The pins belonged to the door they were dropped on.
           dropoff_pin_latitude: null,
           dropoff_pin_longitude: null,
+          delivery_pins: '{}',
         }
       : {}),
   } as never).where('id', '=', orderId).execute()

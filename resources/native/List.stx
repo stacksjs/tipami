@@ -236,7 +236,7 @@ onMount(() => {
           <Pressable :show="list()?.isMine" :class="ui.pill" :disabled="busy()" @click="removeStop(item.slug)">
             <Text :class="ui.pillText" :text="copy.t('social.remove_from_list')" />
           </Pressable>
-          <Pressable :show="!list()?.isMine" @click="openPlace(item.slug)">
+          <Pressable :show="!list()?.isMine" class="items-center justify-center h-11 w-11" :accessibilityLabel="item.name" @click="openPlace(item.slug)">
             <Icon symbol="chevron.right" :class="ui.chevron" />
           </Pressable>
         </View>

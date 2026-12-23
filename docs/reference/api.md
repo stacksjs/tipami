@@ -25,6 +25,43 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts` and the per-domain rout
 | `POST /api/businesses/{slug}/save` | Visitor / User | Save or unsave a place |
 | `POST /api/businesses/{slug}/claim` | Public | File a business ownership, correction, or removal claim |
 | `POST /api/subscribe` | Public | Subscribe an email address (constant response for new vs. existing) |
+| `GET /api/search/typeahead` | Public | Header search: places, dishes, public lists and tasters for one query |
+| `GET /api/discover/dine-out` | Public | Most-booked places for eating out (`cuisine`, `sort`, `limit`) |
+| `GET /api/discover/search-hub` | Visitor / User | What the search screen shows before anything is typed |
+| `GET /api/businesses/{slug}/promos` | Public | Promo codes a place is running |
+| `GET /api/businesses/{slug}/lists` | Public | Public lists the place is on |
+| `GET /api/csa/plans` | Public | Farm-share plans on sale (`market`, `limit`) |
+| `GET /api/surplus`, `GET /api/businesses/{slug}/surplus` | Public | Rescue bags on offer, everywhere or at one place |
+| `POST /api/surplus/{id}/reserve` | Visitor / User | Reserve a rescue bag |
+| `POST /api/reviews/{id}/photos` | Visitor / User | Add photos to your own review |
+| `POST /api/reviews/{id}/flag` | Visitor / User | Report a review (20/hour) |
+| `POST /api/menu-photos/submit` | Visitor / User | Send in a photo of a dish (20/hour) |
+| `GET /api/carts/hydrate` | Public | Current names and photos for the places in a basket (`slugs`) |
+| `GET /api/regions`, `GET /api/locations/search`, `GET /api/locations/detect`, `POST /api/locations/select` | Public | Regions, place-name search, and finding and choosing a location |
+| `GET /api/config/marketplace` | Public | Which marketplace features are on |
+| `GET /api/media/{kind}/{uuid}`, `GET /api/tiles/{z}/{x}/{y}` | Public | Uploaded photos and vector map tiles |
+
+## Community
+
+| Method and path | Auth | Purpose |
+| --- | --- | --- |
+| `GET/POST /api/profile` | Bearer | Read or save your public profile |
+| `GET /api/people/{handle}` | Optional Bearer | A person's public profile |
+| `POST /api/people/{handle}/follow`, `DELETE /api/people/{handle}/follow` | Bearer | Follow or unfollow a person by handle |
+| `POST /api/tasters/{id}/follow`, `DELETE /api/tasters/{id}/follow` | Bearer | Follow or unfollow a person by id |
+| `GET /api/tasters/feed` | Bearer | What the people you follow have been up to |
+| `GET /api/activity` | Visitor / User | The activity feed |
+| `GET /api/social/notifications`, `POST /api/social/notifications/read` | Bearer | Read your notifications and mark them read |
+| `GET /api/social/people`, `GET /api/social/lists`, `GET /api/social/proof`, `GET /api/social/trending-dishes` | Optional Bearer | People to follow, popular lists, places your people like, and trending dishes |
+| `GET /api/lists/mine`, `POST /api/lists` | Bearer | Your lists, and making one |
+| `GET /api/lists/{slug}` | Optional Bearer | Read a public list, or a private one of your own |
+| `PATCH /api/lists/{slug}`, `DELETE /api/lists/{slug}` | Bearer | Rename or delete your list |
+| `POST /api/lists/{slug}/items`, `DELETE /api/lists/{slug}/items/{businessSlug}` | Bearer | Add a place to your list or take it off |
+| `POST /api/lists/{slug}/clone` | Bearer | Copy somebody's public list into your own |
+| `GET/POST /api/businesses/{slug}/checkins`, `DELETE /api/checkins/{id}` | Bearer to write | Check-ins at a place |
+| `GET/POST /api/businesses/{slug}/questions`, `POST /api/questions/{id}/withdraw` | Bearer to write | Questions about a place |
+| `GET/POST /api/questions/{id}/answers`, `POST /api/answers/{id}/withdraw` | Bearer to write | Answers to a question |
+| `GET /api/og/place/{slug}`, `GET /api/og/list/{slug}`, `GET /api/og/person/{handle}` | Public | Preview images for shared links |
 
 ## Ordering, Tracking, and Payments
 
@@ -44,6 +81,15 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts` and the per-domain rout
 | `GET/POST /api/orders/track/{token}/adjustments`, `POST .../quote`, `POST .../{id}/pay`, `POST .../{id}/confirm` | Token | Quote, submit, and settle post-placement edits (tip, priority, items, delivery address) |
 | `GET/POST /api/orders/track/{token}/rating` | Token | Read or submit a post-delivery order, dish, and courier rating |
 | `GET /api/orders/track/{token}/review-code` | Token | SVG receipt QR code opening the public review form |
+| `POST /api/orders/track/{token}/adjustments/{id}/native` | Token | Pay for an order change in the system browser |
+| `GET /api/checkout/attempts/{key}` | Visitor / User | How a submitted checkout ended, by its placement key |
+| `GET/POST /api/orders/{token}/issues` | Buyer | Report a problem with an order and follow the decision |
+| `GET/POST /api/orders/{token}/kitchen-messages` | Buyer | Read or send messages with the kitchen |
+| `POST /api/orders/{token}/substitutions/{uuid}/respond` | Buyer | Accept or decline a replacement the kitchen proposed |
+| `GET /api/orders/reorder-shortcuts`, `POST /api/orders/{id}/reorder` | Visitor / User | Recent favourites, and rebuilding one at today's prices |
+| `POST /api/orders/{id}/bundle` | Buyer | Order from a second place for the same delivery |
+| `POST /api/orders/{id}/quick-rate` | Buyer | One-tap rating from the order list |
+| `POST /api/orders/{id}/native-sheet` | Buyer | Payment details for the native payment sheet |
 | `POST /api/groups`, `GET /api/groups/{code}` | Visitor / User | Start or read a shared group order at a restaurant (rate-limited 10/min on create) |
 | `POST /api/groups/{code}/lines`, `POST .../lines/{id}/remove` | Visitor / User | Add, update, or remove lines in a group order |
 | `POST /api/groups/{code}/name`, `POST .../status` | Visitor / User | Rename a group member or change group status (`open`, `locked`, `cancelled`) |
@@ -57,6 +103,8 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts` and the per-domain rout
 | `GET /api/payment/notice` | Public | Reports whether Stripe sandbox checkout is configured |
 | `POST /api/payment/{orderId}/intent` | Visitor / User | Create a Stripe sandbox PaymentIntent for an order |
 | `POST /api/payment/confirm` | Visitor / User | Confirm a Stripe sandbox transaction |
+| `POST /api/payment/{orderId}/native` | Visitor / User | Signed link that opens payment in the system browser |
+| `POST /api/payment/native/intent`, `POST /api/payment/native/confirm` | Signed link | Start and confirm the payment behind that link |
 | `POST /api/payment/order-webhook` | Stripe Sig | Signed webhook for Stripe Connect order settlement and reversals |
 
 ## Dine-In Tables and Split Check
@@ -69,6 +117,9 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts` and the per-domain rout
 | `POST /api/tabs/{id}/shares/{number}/checkout` | Table token | Start Stripe Checkout for one check share |
 | `GET /api/dine-checkout/{reference}` | Visitor / User | Check dine-in share payment status |
 | `POST /api/dine/billing/webhook` | Stripe Sig | Signed Stripe webhook settling dine-in shares |
+| `GET/POST /api/businesses/{slug}/reservations` | Public / Visitor | Free table times, and booking one (10/hour) |
+| `GET /api/reservations/mine`, `DELETE /api/reservations/{id}` | Visitor / User | Your bookings, and cancelling one |
+| `GET/POST /api/businesses/{slug}/waitlist`, `DELETE /api/waitlist/{uuid}` | Public / Visitor | Join a walk-in waitlist or leave it |
 
 ## Farm Shares (CSA)
 
@@ -93,6 +144,12 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts` and the per-domain rout
 | `GET /api/account` | Optional Bearer | Account summary and visitor state |
 | `GET /api/me` | Bearer | Signed-in user, roles, permissions, operated businesses, courier profile, and allowed `surfaces` |
 | `POST /api/account/link` | Bearer + Visitor | Merge current browser visitor history onto the signed-in account |
+| `GET /api/account/export` | Bearer | Download everything the account holds |
+| `DELETE /api/account` | Bearer | Delete the account |
+| `POST /api/push/register`, `POST /api/push/unregister` | Visitor / User | Turn push alerts on or off for a device |
+| `GET /api/loyalty`, `POST /api/loyalty/{slug}/redeem` | Visitor / User | Punch cards, wallet credit and pass, and redeeming a full card |
+| `POST /api/membership/activate`, `POST /api/membership/cancel` | Bearer | Buy or confirm the Co-op Pass, and end it |
+| `GET /api/referrals`, `GET/POST /api/referrals/code`, `POST /api/referrals/redeem` | Visitor / User | Referral rewards, your code, and using someone else's |
 
 ## Merchant Management
 
@@ -120,6 +177,27 @@ All merchant endpoints require a bearer token, the matching role permission, and
 | `GET /api/manage/{slug}/dine-payments`, `POST .../dine-payments/{id}/refund` | `business.manage` | View paid dine-in shares and initiate share refunds |
 | `GET /api/manage/{slug}/shares` | `shares.manage` | View farm CSA season, members, and packing holds |
 | `GET /api/manage/{slug}/stripe-connect`, `POST .../onboarding` | Team owner | Inspect Stripe Connect readiness and start/resume onboarding (5/min rate limit) |
+| `POST /api/manage/{slug}/profile` | `business.manage` | Save the place's public profile |
+| `POST /api/manage/{slug}/tables/bulk`, `POST .../layout` | `business.manage` | Add several tables at once, or save the floor plan |
+| `POST /api/manage/{slug}/shares/plans`, `POST .../plans/{id}` | `shares.manage` | Create or edit a farm-share plan |
+| `GET /api/merchant/{slug}/kitchen-status`, `POST .../busy-mode` | `business.board` | Kitchen load, and pausing or slowing new orders |
+| `GET /api/merchant/{slug}/orders/{id}/ticket` | `business.board` | Printable kitchen ticket |
+| `GET/POST /api/merchant/{slug}/orders/{id}/kitchen-messages` | `business.board` | Messages with the buyer |
+| `POST /api/merchant/{slug}/orders/{id}/substitutions`, `GET .../{item}/choices`, `POST .../{uuid}/withdraw` | `business.board` | Propose a replacement, list what could replace an item, or take a proposal back |
+| `GET /api/merchant/{slug}/reservations`, `POST .../{uuid}/status` | `business.board` | Table bookings, and seating, cancelling or marking a no-show |
+| `GET /api/merchant/{slug}/waitlist`, `POST .../toggle`, `POST .../{uuid}/status` | `business.board` | Run the walk-in waitlist |
+| `GET /api/merchant/{slug}/surplus/reservations`, `POST .../redeem` | `business.board` | Reserved rescue bags, and handing one over |
+| `POST /api/merchant/{slug}/surplus/pickups/{operation}` | `business.board` | `verify` or `collect` a rescue bag by its pickup code |
+| `POST /api/merchant/{slug}/surplus` | `business.manage` | Publish a rescue bag |
+| `POST /api/merchant/{slug}/printer` | `business.manage` | Kitchen printer settings |
+| `GET /api/merchant/{slug}/analytics` | `business.manage` | Sales and repeat-customer figures |
+| `POST /api/merchant/{slug}/menu/import-preview`, `POST /api/merchant/{slug}/menu/import-apply` | `business.manage` | Check a menu file, then import it |
+| `GET/POST /api/merchant/{slug}/photos`, `DELETE .../{uuid}` | `business.manage` | The place's photos |
+| `POST /api/merchant/{slug}/loyalty`, `POST /api/merchant/{slug}/story` | `business.manage` | Punch-card program and the place's story |
+| `GET /api/merchant/{slug}/referrals`, `POST .../invite` | `business.manage` | Invite another restaurant |
+| `GET/POST /api/merchant/{slug}/features` | `business.manage` | Turn optional features on or off for the place |
+| `GET /api/claims/search`, `POST /api/businesses/claim-new`, `POST /api/claims/verify` | Public | Find a listing to claim, list a missing place, and verify a claim |
+| `POST /api/partner/inquiries` | Public | Ask about becoming a partner (5/min) |
 
 ## Courier Console and Earnings
 
@@ -134,6 +212,9 @@ All merchant endpoints require a bearer token, the matching role permission, and
 | `GET/POST /api/courier/{id}/orders/{orderId}/messages` | Matching courier | Read or send messages with the buyer on an active delivery |
 | `POST /api/courier/{id}/ping` | Matching courier | Submit a single live GPS ping |
 | `POST /api/courier/{id}/pings` | Matching courier | Submit an offline batch of GPS pings |
+| `GET/POST /api/courier/{id}/offer-notifications`, `POST .../unsubscribe` | Matching courier | Alerts for new delivery offers |
+| `POST /api/offer-devices/{deviceId}/revoke` | Device id | Stop offer alerts on a device that is signed out |
+| `GET/POST /api/courier/{id}/connect` | Matching courier | Payout account status and Stripe onboarding. `couriers.manage` can read it |
 | `POST /api/courier-invitation/preview`, `POST .../accept` | Bearer | Preview and accept a courier market invitation |
 | `GET /api/money/{partyType}/{id}` | Own party or `earnings.read.all` | Paginated ledger statement (`business`, `courier`, `platform`, `tax`) |
 
@@ -159,5 +240,25 @@ All merchant endpoints require a bearer token, the matching role permission, and
 | `GET /api/admin/farm-box-holds` | `shares.review_holds` | List grouped CSA packing holds |
 | `GET /api/admin/cancellation-payments`, `POST .../{id}/retry` | `payments.review` | Review and retry cancelled-order payment reconciliations |
 | `GET /api/admin/dine-refunds`, `POST .../{id}/recheck` | `payments.review` | Review and recheck dine-in share refunds |
+| `GET /api/admin/marketplace-overview` | Read access to every queue it counts | Counts for the operations home page |
+| `POST /api/admin/marketplace-config` | `markets.manage` | Save marketplace features and limits |
+| `GET /api/admin/review-flags`, `POST .../{id}/decide` | `listings.curate` | Decide reported reviews |
+| `GET /api/admin/review-holds`, `POST .../{id}/decide` | `listings.curate` | Decide reviews held before publication |
+| `POST /api/admin/restaurant-handovers/{id}/recover` | `deliveries.recover` | Recover an order stuck at restaurant handover |
+| `GET /api/admin/issues`, `POST .../{id}/decide`, `POST .../{id}/recheck` | `payments.review` | Order problems buyers reported, and their refunds |
+| `GET /api/admin/issues/{id}/settlement`, `POST .../settlement/resolve` | `payments.review` | Who bears the cost of an approved refund |
+| `GET /api/admin/cancellation-payments/by-order/{id}`, `GET /api/admin/cancellation-payments/{id}/refund-evidence` | `payments.review` | One cancellation's payment, and proof of its refund |
+| `GET /api/admin/unplaced-group-payments` | `payments.review` | Group payments whose order was never placed |
+| `GET /api/admin/wallet-transfers`, `POST .../{id}/recheck` | `payments.review` | Transfers that pay merchants for wallet credit |
+| `GET /api/admin/destination-settlements`, `POST .../{id}/recheck` | `payments.review` | Card settlements with linked merchants |
+| `GET /api/admin/connect-transfer-balance` | `payments.review` | Platform balance available for transfers |
 | `GET /api/money/balances` | `earnings.read.all` | Outstanding ledger balances for every party |
 | `POST /api/money/{partyType}/{id}/payout` | `payouts.record` | Record an idempotent payout for a business or courier |
+
+## Service
+
+| Method and path | Auth | Purpose |
+| --- | --- | --- |
+| `GET /api/csrf` | Public | Sets the CSRF cookie a browser form sends back |
+| `POST /api/csp-report` | Public | Receives Content-Security-Policy reports (30/min) |
+| `GET /api/health`, `GET /api/health/live`, `GET /api/health/ready` | Public | Health of the services, for monitoring |

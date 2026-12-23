@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite'
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { afterEach, beforeAll } from 'bun:test'
 import { cache } from '@stacksjs/cache'
@@ -196,6 +196,10 @@ function ensureDatabase(path: string): Database {
 
   sweepAbandoned(path)
   copyFileSync(template, path)
+  // macOS clones the file, dates included, and a day-old template made a copy
+  // that another run starting now swept away as abandoned.
+  const now = new Date()
+  utimesSync(path, now, now)
   shared = new Database(path)
 
   return shared

@@ -59,6 +59,7 @@ function fakeStripe(overrides: Partial<MembershipStripe> = {}) {
   const sessions = new Map<string, Stripe.Checkout.Session>()
   const created: Stripe.Checkout.SessionCreateParams[] = []
   const subscriptions = new Map<string, Stripe.Subscription>()
+  const ended: Array<{ id: string, credit: boolean }> = []
   const provider: MembershipStripe = {
     createCheckout: async (params) => {
       created.push(params)
@@ -76,6 +77,12 @@ function fakeStripe(overrides: Partial<MembershipStripe> = {}) {
       subscriptions.set(id, updated)
       return updated
     },
+    cancelNow: async (id, credit) => {
+      ended.push({ id, credit })
+      const updated = { ...subscriptions.get(id)!, status: 'canceled' } as Stripe.Subscription
+      subscriptions.set(id, updated)
+      return updated
+    },
     ...overrides,
   }
   /** Stripe completes the checkout: the buyer paid and a subscription exists. */
@@ -86,7 +93,7 @@ function fakeStripe(overrides: Partial<MembershipStripe> = {}) {
     sessions.set(sessionId, { ...session, status: 'complete', payment_status: 'paid', subscription: sub.id, url: null } as Stripe.Checkout.Session)
     return sub
   }
-  return { provider, created, subscriptions, pay }
+  return { provider, created, subscriptions, ended, pay }
 }
 
 describe('who can buy a pass', () => {
@@ -135,6 +142,22 @@ describe('paying for a pass', () => {
     const confirmed = await confirmMembershipCheckout(userId, 'cs_test_coop1', stripe.provider, now)
     expect(confirmed).toMatchObject({ ok: true, pass: { active: true, currentPeriodEnd: '2027-01-20T12:00:00.000Z' } })
     assertDatabaseHas('membership_passes', { user_id: userId, status: 'active', stripe_subscription_id: 'sub_coop1', stripe_customer_id: 'cus_member1' })
+  })
+
+  test('a failed attempt does not stop the next one, and one still opening is left alone', async () => {
+    const userId = seedUser()
+    const stripe = fakeStripe()
+    const failing = (error: Error) => ({ ...stripe.provider, createCheckout: async () => { throw error } })
+    expect(await activateMembershipPass(userId, { currency: 'usd' }, failing(new Error('Stripe is having a moment')), now)).toMatchObject({ ok: false })
+    assertDatabaseHas('membership_passes', { user_id: userId, status: 'expired' })
+
+    const busy = Object.assign(new Error('Another request is using this key'), { type: 'StripeIdempotencyError' })
+    expect(await activateMembershipPass(userId, { currency: 'usd' }, failing(busy), now)).toMatchObject({ ok: false })
+    assertDatabaseHas('membership_passes', { user_id: userId, status: 'pending' })
+
+    // Reserved a minute ago and never opened: start over with a new reference.
+    expect(await activateMembershipPass(userId, { currency: 'usd' }, stripe.provider, now + 61_000)).toMatchObject({ ok: true })
+    expect(stripe.created).toHaveLength(1)
   })
 
   test('another account cannot confirm the checkout or take over the subscription', async () => {
@@ -218,5 +241,85 @@ describe('keeping the pass in step with Stripe', () => {
 
     const failing = fakeStripe({ cancelAtPeriodEnd: async () => { throw new Error('Stripe is down') } })
     expect(await cancelMembershipPass(userId, failing.provider, now)).toMatchObject({ ok: false, status: 502 })
+  })
+})
+
+describe('one account pays for one pass', () => {
+  /** A member whose renewal failed: suspended here, still being retried by Stripe. */
+  async function suspendedMember(overrides: Partial<MembershipStripe> = {}) {
+    const userId = seedUser()
+    const stripe = fakeStripe(overrides)
+    await activateMembershipPass(userId, { currency: 'usd' }, stripe.provider, now)
+    const first = stripe.pay('cs_test_coop1')
+    await syncMembershipSubscription(first, now, stripe.provider)
+    const pastDue = { ...first, status: 'past_due' } as Stripe.Subscription
+    stripe.subscriptions.set(first.id, pastDue)
+    await syncMembershipSubscription(pastDue, now, stripe.provider)
+    return { userId, stripe, first }
+  }
+
+  test('buying again first ends the subscription Stripe is still trying to collect', async () => {
+    const { userId, stripe, first } = await suspendedMember()
+    expect(await activateMembershipPass(userId, { currency: 'usd' }, stripe.provider, now)).toMatchObject({ ok: true, checkoutUrl: expect.any(String) })
+    expect(stripe.ended).toEqual([{ id: first.id, credit: false }])
+    expect(stripe.subscriptions.get(first.id)?.status).toBe('canceled')
+  })
+
+  test('a payment that recovered in the meantime is the pass, not a second checkout', async () => {
+    const { userId, stripe, first } = await suspendedMember()
+    stripe.subscriptions.set(first.id, first)
+    expect(await activateMembershipPass(userId, { currency: 'usd' }, stripe.provider, now)).toMatchObject({ ok: true, pass: { active: true } })
+    expect(stripe.created).toHaveLength(1)
+    expect(stripe.ended).toEqual([])
+  })
+
+  test('nothing new is sold while the old subscription cannot be ended', async () => {
+    const { userId, stripe } = await suspendedMember({ cancelNow: async () => { throw new Error('Stripe is down') } })
+    expect(await activateMembershipPass(userId, { currency: 'usd' }, stripe.provider, now)).toMatchObject({ ok: false, status: 502 })
+    expect(stripe.created).toHaveLength(1)
+  })
+
+  /** Two live subscriptions, as left by the version that sold a second one. */
+  async function doubled(overrides: Partial<MembershipStripe> = {}) {
+    const { userId, stripe, first } = await suspendedMember(overrides)
+    const reference = crypto.randomUUID()
+    database.seed('membership_passes', [{ uuid: reference, user_id: userId, status: 'pending', plan_code: 'local_coop_monthly', currency: 'usd', monthly_cents: 799, stripe_customer_id: 'cus_member1' }])
+    const second = subscription({ id: 'sub_second', metadata: { tipamiMembershipPass: reference, tipamiUser: String(userId) } })
+    stripe.subscriptions.set(second.id, second)
+    expect(await syncMembershipSubscription(second, now, stripe.provider)).toBe('active')
+    stripe.subscriptions.set(first.id, first)
+    return { userId, stripe, first, second }
+  }
+
+  test('an older subscription that recovers is ended at Stripe, with its unused days credited', async () => {
+    const { userId, stripe, first } = await doubled()
+    expect(await syncMembershipSubscription(first, now, stripe.provider)).toBe('inactive')
+    expect(stripe.ended).toEqual([{ id: first.id, credit: true }])
+    assertDatabaseHas('membership_passes', { user_id: userId, stripe_subscription_id: 'sub_second', status: 'active' })
+    assertDatabaseHas('membership_passes', { user_id: userId, stripe_subscription_id: first.id, status: 'cancelled' })
+    // The pass that is left can still be cancelled.
+    expect(await cancelMembershipPass(userId, stripe.provider, now)).toMatchObject({ ok: true })
+    expect(stripe.subscriptions.get('sub_second')?.cancel_at_period_end).toBe(true)
+  })
+
+  test('a failed call to end the older one is made again by the next event', async () => {
+    let down = true
+    const { userId, stripe, first, second } = await doubled({ cancelNow: async (id) => {
+      if (down)
+        throw new Error('Stripe is down')
+      return { ...first, id, status: 'canceled' } as Stripe.Subscription
+    } })
+    await expect(syncMembershipSubscription(first, now, stripe.provider)).rejects.toThrow('Stripe is down')
+    assertDatabaseHas('membership_passes', { user_id: userId, stripe_subscription_id: first.id, status: 'active' })
+    down = false
+    expect(await syncMembershipSubscription(second, now, stripe.provider)).toBe('active')
+    assertDatabaseHas('membership_passes', { user_id: userId, stripe_subscription_id: first.id, status: 'cancelled' })
+  })
+
+  test('cancelling a pass whose payment failed stops the retries at once', async () => {
+    const { userId, stripe, first } = await suspendedMember()
+    expect(await cancelMembershipPass(userId, stripe.provider, now)).toEqual({ ok: true, endsAt: null })
+    expect(stripe.ended).toEqual([{ id: first.id, credit: false }])
+    assertDatabaseHas('membership_passes', { user_id: userId, status: 'cancelled' })
   })
 })

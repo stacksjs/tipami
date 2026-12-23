@@ -1,6 +1,6 @@
 # CLI Commands and Background Jobs
 
-Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/Commands/`), background jobs (`app/Jobs/`), and five scheduled tasks (`app/Scheduler.ts`).
+Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/Commands/`), background jobs (`app/Jobs/`), and eight scheduled tasks (`app/Scheduler.ts`).
 
 ## Custom Buddy Commands
 
@@ -25,22 +25,33 @@ Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/C
 | `bun run lint` / `lint:fix` | `./buddy lint` / `./buddy lint:fix` | Run Pickier linter |
 | `bun run typecheck` | `tsc --noEmit -p tsconfig.json` | Typecheck application code with TypeScript 7 |
 | `bun run test` | `./buddy test` | Run unit and feature tests |
-| `bun run docs:links:check` | `./buddy docs:links:check` | Verify all internal documentation links resolve |
+| `bun run docs:links:check` | `./buddy docs:links --check` | Verify all internal documentation links resolve |
 
 ## Background Jobs and Queues
 
-Tipami runs three dedicated database-backed queues in production (`config/cloud.ts` -> `QUEUE_DRIVER=database`):
+Tipami runs five dedicated database-backed queues in production (`config/cloud.ts` -> `QUEUE_DRIVER=database`):
 
 | Job | Queue | Trigger and responsibility |
 | --- | --- | --- |
 | `ExpireDeliveryOffer` | `delivery-offers` | Scheduled with a 60-second delay when a courier receives a delivery offer; expires unanswered offers and dispatches to the next nearest courier |
 | `ReconcileDeliveryCancellation` | `delivery-refunds` | Cancels or refunds Stripe payments and reconciles ledger entries when an order is cancelled |
+| `DispatchPredictiveDelivery` | `delivery-offers` | Looks for a courier ahead of time, so one arrives as the food is ready |
+| `SendCourierOfferPush` | `delivery-offers` | Sends the push alert for a new delivery offer |
+| `ExpireWalletCheckout` | `delivery-refunds` | Returns wallet credit held by a checkout that was never paid |
+| `ReconcileOrderIssueRefund` | `delivery-refunds` | Settles the refund of an approved order problem |
+| `RewardDeliveredOrder` | `delivery-refunds` | Adds punch-card stamps and referral rewards for a delivered order |
+| `ReconcileWalletTransfer` | `merchant-transfers` | Pays a linked merchant for the part of an order paid with wallet credit |
+| `SendKitchenEscalation` | `order-activity` | Pages a kitchen about an order it has not acknowledged, retrying a failed send |
+| `PushOrderActivity` | `order-activity` | Updates the Live Activity on the buyer's lock screen |
 | `ReconcileDineShareRefund` | `dine-refunds` | Processes and verifies Stripe refunds for paid dine-in table check shares |
 | `RollCsaBoxes` | Default (scheduled) | Runs hourly in UTC via `app/Scheduler.ts`; reconciles Stripe CSA billing, resumes paused shares, and schedules boxes at `05:00` local market time |
 | `EscalateUnacknowledgedOrders` | Default (scheduled) | Runs every 2 minutes in UTC; alerts kitchens when a ready-now paid order waits more than 4 minutes unacknowledged (skips future scheduled and unpaid orders) |
 | `ReconcileCourierTransfers` | Default (scheduled) | Runs every minute in UTC; reconciles pending courier Stripe transfers |
 | `PublishRecurringSurplusBags` | Default (scheduled) | Runs every 30 minutes in UTC; republishes recurring Rescue Bags, notifies savers, and expires past-window bags |
 | `RunMarketplaceHousekeeping` | Default (scheduled) | Runs every 5 minutes in UTC; marks stale waitlist notifications as `no_show`, cancels abandoned 24h+ group orders, expires uncollected surplus holds, and lapses expired passes |
+| `MaintainSqliteDatabase` | Default (scheduled) | Runs at 03:30 UTC; backs up the database, then optimizes it and checkpoints the write-ahead log |
+| `PruneOldRecords` | Default (scheduled) | Runs at 04:15 UTC; removes error records, order idempotency keys and settled checkout attempts older than 90 days |
+| `ClearOldPersonalData` | Default (scheduled) | Runs at 04:30 UTC; clears personal details past `TIPAMI_PERSONAL_DATA_RETENTION_DAYS`, and does nothing while that is unset |
 
 ## Automated User Stories
 

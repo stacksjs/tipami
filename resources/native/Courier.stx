@@ -1,11 +1,11 @@
 <script client lang="ts">
-import { useDebounce } from '@stacksjs/stx/composables/use-timer'
+import { useDebounce, useInterval } from '@stacksjs/stx/composables/use-timer'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import type { CourierConsole, CourierRun } from '../../app/Actions/Courier/console'
 import type { CourierVehicleType } from '../../app/Actions/Courier/vehicle-type'
 import type { CourierConnectStatus } from '../../app/Actions/Courier/connect'
 import type { courierStripeTransferTotals } from '../../app/Actions/Courier/transfer'
-import { createNativeApi, nativeCurrencySymbol, nativeMoney, onNativeSessionChange } from '../functions/native-api'
+import { createNativeApi, nativeCurrencySymbol, nativeDistance, nativeMoney, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, useNativeCopy } from '../functions/native-copy'
 import { nativeCourierLocation } from '../functions/native-courier-location'
 import { nativeCourierOffers } from '../functions/native-courier-offers'
@@ -25,7 +25,39 @@ const offerAlerts = nativeCourierOffers(craft, api.origin)
 
 const view = state<CourierConsole | null>(null)
 const current = derived(() => view()?.current ?? null)
-const offer = derived(() => view()?.offer ?? null)
+const now = state(Math.floor(Date.now() / 1000))
+const offer = derived(() => {
+  const next = view()?.offer
+  return next && next.expiresAt > now() ? next : null
+})
+/** Ticks only while an offer is waiting for an answer. */
+const offerClock = useInterval(() => now.set(Math.floor(Date.now() / 1000)), 1000)
+offerClock.pause()
+const offerTimer = derived(() => {
+  const left = Math.max(0, (offer()?.expiresAt ?? now()) - now())
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+})
+const offerRoute = derived(() => {
+  const next = offer()
+  if (!next)
+    return ''
+  return [
+    next.dropoffArea && `${copy.t('courier_offer_extra.dropoff_label')}: ${next.dropoffArea}`,
+    next.totalDistanceMeters > 0 && nativeDistance(next.totalDistanceMeters, nativeCurrencySymbol(next.currency), copy.locale),
+    next.estimatedMinutes > 0 && `~${next.estimatedMinutes} min`,
+  ].filter(Boolean).join(' · ')
+})
+const offerPay = derived(() => {
+  const next = offer()
+  if (!next)
+    return ''
+  const money = (cents: number) => nativeMoney(cents, nativeCurrencySymbol(next.currency), copy.locale)
+  return [
+    `${copy.t('courier_offer_extra.fee_label')} ${money(next.basePayCents)}`,
+    `${copy.t('courier_offer_extra.tip_label')} ${money(next.tipCents)}`,
+    next.peakIncentiveCents > 0 && `+${money(next.peakIncentiveCents)} ${copy.t('courier_offer_extra.peak_label')}`,
+  ].filter(Boolean).join(' · ')
+})
 const online = derived(() => Boolean(view() && view()?.courier.status !== 'offline'))
 const deliveries = derived(() => view()?.earnings.deliveries ?? 0)
 const loading = state(true)
@@ -73,7 +105,12 @@ function setConsole(next: CourierConsole | null) {
     pin.set('')
     pinError.set('')
   }
+  now.set(Math.floor(Date.now() / 1000))
   view.set(next)
+  if (next?.offer)
+    offerClock.resume()
+  else
+    offerClock.pause()
   if (!sameCourier || !consoleIsVisible())
     return
   if (next.current && changed)
@@ -139,7 +176,9 @@ async function load(clearError = true, refresh = false) {
     if (!result.ok || !result.body?.data)
       throw new Error('Could not load the courier console.')
 
-    courierSession = session
+    // A routine read keeps the session object, so an action that started on it still ends on it.
+    if (courierSession?.scope !== session.scope)
+      courierSession = session
     setConsole(result.body.data as CourierConsole)
     unavailable.set(false)
     void followLeg(result.body.data as CourierConsole).then(refreshLocation)
@@ -754,6 +793,16 @@ onMount(() => {
         <Text :class="ui.subtitle" :text="copy.t('courier.offer_title')" />
         <Text :text="offer()?.businessName" :class="ui.titleStrong" />
         <Text :text="offer()?.pickupAddress" :class="ui.subtitle" />
+        <Text :show="offerRoute()" :text="offerRoute()" :class="ui.caption" testID="native-courier-offer-route" />
+        <View :show="(offer()?.guaranteedPayCents ?? 0) > 0" class="gap-0.5" testID="native-courier-offer-pay">
+          <Text :text="copy.t('courier_offer_extra.guaranteed_pay')" :class="ui.caption" />
+          <Text :text="nativeMoney(offer()?.guaranteedPayCents ?? 0, nativeCurrencySymbol(offer()?.currency), copy.locale)" class="font-semibold text-[26px] text-fg" />
+          <Text :text="offerPay()" :class="ui.caption" />
+        </View>
+        <View class="flex-row items-center justify-between">
+          <Text :text="copy.t('courier.offer_time_left')" :class="ui.subtitle" />
+          <Text :text="offerTimer()" class="font-semibold text-[18px] text-fg" testID="native-courier-offer-timer" />
+        </View>
         <View class="flex-row gap-2">
           <Button class="flex-1" :class="ui.action" :disabled="working || loading" :title="copy.t('courier.offer_accept')" @click="respond(true)" testID="native-courier-accept" />
           <Pressable class="flex-1" :disabled="working || loading" @click="respond(false)" testID="native-courier-decline" :class="ui.secondary">

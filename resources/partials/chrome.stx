@@ -1,5 +1,5 @@
 <script server>
-import { LOCATION_COOKIE, REGIONS, regionQueryParams, resolveRegion } from '../../app/Actions/Business/regions'
+import { LOCATION_COOKIE, regionQueryParams, REGIONS, resolveRegion } from '../../app/Actions/Business/regions'
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
 import { stripeMode } from '../../app/Actions/Payment/stripe-mode'
 import { requestCookie, requestQuery } from '../../app/Actions/Request/context'
@@ -29,6 +29,7 @@ const chromeStrings = JSON.stringify({
   'social.notif_answer': t('social.notif_answer'),
   'social.notif_helpful': t('social.notif_helpful'),
   'social.notif_owner_reply': t('social.notif_owner_reply'),
+  'social.notif_surplus_drop': t('social.notif_surplus_drop'),
   'activity.just_now': t('activity.just_now'),
   'nav.home': t('nav.home'),
   'nav.discover': t('nav.discover'),
@@ -59,7 +60,7 @@ const chromeStrings = JSON.stringify({
     </div>
 
     @if (showHeaderSearch)
-      <div class="hidden lg:block relative flex-1 max-w-[28rem]">
+      <div class="hidden lg:block relative flex-1 max-w-[28rem]" @focusout="onSearchFocusOut($event)">
         <form action="{{ navDiscoverAction }}" method="get" role="search" class="flex items-center w-full storefront-header-search" @submit="rememberSearch()">
           <label class="flex flex-1 gap-2 items-center pl-4 pr-2 min-w-0 storefront-header-query">
             <i class="flex-none h-4 w-4 i-hugeicons-search-01 web-text-ink-soft" aria-hidden="true"></i>
@@ -71,7 +72,8 @@ const chromeStrings = JSON.stringify({
               role="combobox"
               aria-autocomplete="list"
               :aria-expanded="searchPopoverVisible() ? 'true' : 'false'"
-              aria-controls="header-search-typeahead"
+              aria-controls="header-search-options"
+              :aria-activedescendant="activeOptionId()"
               autocomplete="off"
               placeholder="{{ t('home.search_hint') }}"
               :value="searchQuery()"
@@ -107,24 +109,25 @@ const chromeStrings = JSON.stringify({
 
         <div
           id="header-search-typeahead"
+          ref="searchPopover"
           :if="searchPopoverVisible()"
           x-cloak
           class="header-typeahead"
-          role="listbox"
-          aria-label="{{ t('search.label') }}"
         >
-          <div :if="searchQuery().trim().length < 2">
-            <div :if="recentSearches().length > 0" class="header-typeahead-group">
-              <div class="flex gap-2 items-center justify-between px-2.5 py-1">
-                <p class="!p-0 header-typeahead-label">{{ t('header_tools.recent_searches') }}</p>
-                <button type="button" class="font-medium text-[11px] hover:underline web-text-ink-soft" @click="clearRecent()">{{ t('header_tools.clear_recent') }}</button>
-              </div>
+          {{-- Outside the list: a listbox holds options, and this is a button. --}}
+          <div :if="searchQuery().trim().length < 2 && recentSearches().length > 0" class="flex gap-2 items-center justify-between px-2.5 py-1">
+            <p class="!p-0 header-typeahead-label">{{ t('header_tools.recent_searches') }}</p>
+            <button type="button" class="py-1.5 min-h-7 font-medium text-[11px] hover:underline web-text-ink-soft" @click="clearRecent()">{{ t('header_tools.clear_recent') }}</button>
+          </div>
+          <div id="header-search-options" role="listbox" aria-label="{{ t('search.label') }}">
+          <div :if="searchQuery().trim().length < 2" role="presentation">
+            <div :if="recentSearches().length > 0" role="group" aria-label="{{ t('header_tools.recent_searches') }}" class="header-typeahead-group">
               <a
                 :for="term in recentSearches()"
                 :key="term"
                 :href="recentHref(term)"
                 class="header-typeahead-row"
-                :data-active="isRowActive('recent:' + term) ? 'true' : 'false'"
+                role="option" tabindex="-1" :id="optionId('recent:' + term)" :aria-selected="isRowActive('recent:' + term) ? 'true' : 'false'" :data-active="isRowActive('recent:' + term) ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
               >
                 <i class="flex-none h-4 w-4 i-hugeicons-clock-01 web-text-ink-soft" aria-hidden="true"></i>
@@ -132,12 +135,12 @@ const chromeStrings = JSON.stringify({
               </a>
             </div>
 
-            <div class="header-typeahead-group">
-              <p class="header-typeahead-label">{{ t('header_tools.quick_shortcuts') }}</p>
+            <div role="group" aria-label="{{ t('header_tools.quick_shortcuts') }}" class="header-typeahead-group">
+              <p class="header-typeahead-label" aria-hidden="true">{{ t('header_tools.quick_shortcuts') }}</p>
               <a
                 href="{{ navDiscoverAction }}?{{ navRegionQuery }}&amp;when=open"
                 class="header-typeahead-row"
-                :data-active="isRowActive('shortcut:open') ? 'true' : 'false'"
+                role="option" tabindex="-1" :id="optionId('shortcut:open')" :aria-selected="isRowActive('shortcut:open') ? 'true' : 'false'" :data-active="isRowActive('shortcut:open') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
               >
                 <i class="flex-none h-4 w-4 i-hugeicons-clock-01 web-text-info" aria-hidden="true"></i>
@@ -146,7 +149,7 @@ const chromeStrings = JSON.stringify({
               <a
                 href="{{ navDiscoverAction }}?{{ navRegionQuery }}&amp;rescue=1"
                 class="header-typeahead-row"
-                :data-active="isRowActive('shortcut:rescue') ? 'true' : 'false'"
+                role="option" tabindex="-1" :id="optionId('shortcut:rescue')" :aria-selected="isRowActive('shortcut:rescue') ? 'true' : 'false'" :data-active="isRowActive('shortcut:rescue') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
               >
                 <i class="flex-none h-4 w-4 i-hugeicons-shopping-bag-02 web-text-action" aria-hidden="true"></i>
@@ -155,7 +158,7 @@ const chromeStrings = JSON.stringify({
               <a
                 href="{{ navDiscoverAction }}?{{ navRegionQuery }}&amp;locals=1"
                 class="header-typeahead-row"
-                :data-active="isRowActive('shortcut:locals') ? 'true' : 'false'"
+                role="option" tabindex="-1" :id="optionId('shortcut:locals')" :aria-selected="isRowActive('shortcut:locals') ? 'true' : 'false'" :data-active="isRowActive('shortcut:locals') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
               >
                 <i class="flex-none h-4 w-4 i-hugeicons-award-01 web-text-mint-ink" aria-hidden="true"></i>
@@ -164,7 +167,7 @@ const chromeStrings = JSON.stringify({
               <a
                 href="{{ navDiscoverAction }}?{{ navRegionQuery }}&amp;fulfilment=delivery"
                 class="header-typeahead-row"
-                :data-active="isRowActive('shortcut:delivery') ? 'true' : 'false'"
+                role="option" tabindex="-1" :id="optionId('shortcut:delivery')" :aria-selected="isRowActive('shortcut:delivery') ? 'true' : 'false'" :data-active="isRowActive('shortcut:delivery') ? 'true' : 'false'"
                 @click="searchOpen.set(false)"
               >
                 <i class="flex-none h-4 w-4 i-hugeicons-bicycle-01 web-text-ink-soft" aria-hidden="true"></i>
@@ -173,37 +176,38 @@ const chromeStrings = JSON.stringify({
             </div>
           </div>
 
-          <div :if="typeahead().places.length > 0" class="header-typeahead-group">
-            <p class="header-typeahead-label">{{ t('header_tools.typeahead_places') }}</p>
-            <a :for="place in typeahead().places" :key="place.slug" :href="placePath(place.slug)" class="header-typeahead-row" :data-active="isRowActive('place:' + place.slug) ? 'true' : 'false'" @click="searchOpen.set(false)">
+          <div :if="typeahead().places.length > 0" role="group" aria-label="{{ t('header_tools.typeahead_places') }}" class="header-typeahead-group">
+            <p class="header-typeahead-label" aria-hidden="true">{{ t('header_tools.typeahead_places') }}</p>
+            <a :for="place in typeahead().places" :key="place.slug" :href="placePath(place.slug)" class="header-typeahead-row" role="option" tabindex="-1" :id="optionId('place:' + place.slug)" :aria-selected="isRowActive('place:' + place.slug) ? 'true' : 'false'" :data-active="isRowActive('place:' + place.slug) ? 'true' : 'false'" @click="searchOpen.set(false)">
               <i class="flex-none h-4 w-4" :class="'i-hugeicons-' + place.icon" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ place.name }}</span>
               <span class="text-[12px] web-text-ink-soft">{{ place.cuisine || place.city }}</span>
             </a>
           </div>
-          <div :if="typeahead().dishes.length > 0" class="header-typeahead-group">
-            <p class="header-typeahead-label">{{ t('header_tools.typeahead_dishes') }}</p>
-            <a :for="dish in typeahead().dishes" :key="dish.businessSlug + dish.name" :href="placePath(dish.businessSlug) + '#menu'" class="header-typeahead-row" :data-active="isRowActive('dish:' + dish.businessSlug + ':' + dish.name) ? 'true' : 'false'" @click="searchOpen.set(false)">
+          <div :if="typeahead().dishes.length > 0" role="group" aria-label="{{ t('header_tools.typeahead_dishes') }}" class="header-typeahead-group">
+            <p class="header-typeahead-label" aria-hidden="true">{{ t('header_tools.typeahead_dishes') }}</p>
+            <a :for="dish in typeahead().dishes" :key="dish.businessSlug + dish.name" :href="placePath(dish.businessSlug) + '#menu'" class="header-typeahead-row" role="option" tabindex="-1" :id="optionId('dish:' + dish.businessSlug + ':' + dish.name)" :aria-selected="isRowActive('dish:' + dish.businessSlug + ':' + dish.name) ? 'true' : 'false'" :data-active="isRowActive('dish:' + dish.businessSlug + ':' + dish.name) ? 'true' : 'false'" @click="searchOpen.set(false)">
               <i class="flex-none h-4 w-4 i-hugeicons-restaurant-01" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ dish.name }}</span>
               <span class="text-[12px] web-text-ink-soft">{{ dish.businessName }}</span>
             </a>
           </div>
-          <div :if="typeahead().lists.length > 0" class="header-typeahead-group">
-            <p class="header-typeahead-label">{{ t('header_tools.typeahead_lists') }}</p>
-            <a :for="item in typeahead().lists" :key="item.slug" :href="listPath(item.slug)" class="header-typeahead-row" :data-active="isRowActive('list:' + item.slug) ? 'true' : 'false'" @click="searchOpen.set(false)">
+          <div :if="typeahead().lists.length > 0" role="group" aria-label="{{ t('header_tools.typeahead_lists') }}" class="header-typeahead-group">
+            <p class="header-typeahead-label" aria-hidden="true">{{ t('header_tools.typeahead_lists') }}</p>
+            <a :for="item in typeahead().lists" :key="item.slug" :href="listPath(item.slug)" class="header-typeahead-row" role="option" tabindex="-1" :id="optionId('list:' + item.slug)" :aria-selected="isRowActive('list:' + item.slug) ? 'true' : 'false'" :data-active="isRowActive('list:' + item.slug) ? 'true' : 'false'" @click="searchOpen.set(false)">
               <i class="flex-none h-4 w-4 i-hugeicons-bookmark-02" aria-hidden="true"></i>
               <span class="flex-1 font-medium truncate">{{ item.title }}</span>
               <span class="text-[12px] web-text-ink-soft">{{ item.city }}</span>
             </a>
           </div>
-          <div :if="typeahead().tasters.length > 0" class="header-typeahead-group">
-            <p class="header-typeahead-label">{{ t('header_tools.typeahead_tasters') }}</p>
-            <a :for="person in typeahead().tasters" :key="person.handle" :href="personPath(person.handle)" class="header-typeahead-row" :data-active="isRowActive('taster:' + person.handle) ? 'true' : 'false'" @click="searchOpen.set(false)">
+          <div :if="typeahead().tasters.length > 0" role="group" aria-label="{{ t('header_tools.typeahead_tasters') }}" class="header-typeahead-group">
+            <p class="header-typeahead-label" aria-hidden="true">{{ t('header_tools.typeahead_tasters') }}</p>
+            <a :for="person in typeahead().tasters" :key="person.handle" :href="personPath(person.handle)" class="header-typeahead-row" role="option" tabindex="-1" :id="optionId('taster:' + person.handle)" :aria-selected="isRowActive('taster:' + person.handle) ? 'true' : 'false'" :data-active="isRowActive('taster:' + person.handle) ? 'true' : 'false'" @click="searchOpen.set(false)">
               <span class="person-mark person-mark-small" :data-hue="person.hue" aria-hidden="true">{{ person.initials }}</span>
               <span class="flex-1 font-medium truncate">{{ person.name }}</span>
               <span class="text-[12px] web-text-ink-soft">{{ person.city }}</span>
             </a>
+          </div>
           </div>
         </div>
       </div>
@@ -259,20 +263,26 @@ const chromeStrings = JSON.stringify({
           class="header-icon-pill"
           :aria-label="notifButtonLabel()"
           :aria-expanded="notifOpen() ? 'true' : 'false'"
+          aria-controls="header-notifications"
+          ref="notifButton"
           @click="toggleNotifications()"
         >
           <i class="h-4 w-4 i-hugeicons-notification-03" aria-hidden="true"></i>
           <span :if="unreadNotifs() > 0" class="header-notif-dot" aria-hidden="true"></span>
         </button>
 
-        <div :if="notifOpen()" class="header-notif-popover" role="region" aria-label="{{ t('social.notifications_title') }}">
+        <div :if="notifOpen()" id="header-notifications" class="header-notif-popover" role="region" aria-label="{{ t('social.notifications_title') }}">
           <div class="flex gap-2 items-center justify-between pb-2.5 border-b web-border-line">
             <strong class="text-[13.5px]">{{ t('social.notifications_title') }}</strong>
             <button :if="unreadNotifs() > 0" type="button" class="font-semibold text-[12px] web-text-info" @click="markNotifsRead()">
               {{ t('social.notifications_mark_read') }}
             </button>
           </div>
-          <p :if="notificationRows().length === 0" class="py-4 text-[13px] web-text-ink-soft">
+          <p :if="notificationRows().length === 0 && notifFailed()" role="alert" class="py-4 text-[13px] web-text-ink-soft">
+            {{ t('social.notifications_failed') }}
+            <button type="button" class="font-semibold underline underline-offset-4" @click="loadNotifications()">{{ t('common.retry') }}</button>
+          </p>
+          <p :if="notificationRows().length === 0 && !notifFailed()" class="py-4 text-[13px] web-text-ink-soft">
             {{ t('social.notifications_empty') }}
           </p>
           <ul :if="notificationRows().length > 0" class="mt-1 divide-y web-border-line">
@@ -364,7 +374,7 @@ const chromeStrings = JSON.stringify({
       </p>
       <button
         type="button"
-        class="inline-flex shrink-0 items-center justify-center h-11 w-11 rounded-full web-text-ink"
+        class="inline-flex items-center justify-center shrink-0 h-11 w-11 rounded-full web-text-ink"
         aria-label="{{ t('nav.demo_dismiss') }}"
         @click="demoDismissed.set(true)"
       >
@@ -473,6 +483,28 @@ function isRowActive(key: string) {
   return items[index]?.key === key
 }
 
+/** Each suggestion's id, by its place in the list, for the field to point at. */
+function optionId(key: string) {
+  return `header-search-option-${flatSearchItems().findIndex(item => item.key === key)}`
+}
+
+const activeOptionId = derived(() => searchPopoverVisible() && activeResultIndex() >= 0 ? `header-search-option-${activeResultIndex()}` : null)
+const searchPopover = useRef('searchPopover')
+
+/** The arrows can move past what the popover shows, so it follows them. */
+function moveToResult(index: number) {
+  searchOpen.set(true)
+  activeResultIndex.set(index)
+  void nextTick(() => searchPopover.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }))
+}
+
+/** Tabbing on from the search closes it; going into its own popover does not. */
+function onSearchFocusOut(event: FocusEvent) {
+  const within = event.currentTarget as HTMLElement | null
+  if (event.relatedTarget && !within?.contains(event.relatedTarget as Node))
+    searchOpen.set(false)
+}
+
 function openSearchPopover() {
   recentSearches.set(readRecentSearches())
   activeResultIndex.set(-1)
@@ -503,13 +535,11 @@ function onSearchKeydown(event: KeyboardEvent) {
     return
   if (key === 'ArrowDown') {
     event.preventDefault()
-    searchOpen.set(true)
-    activeResultIndex.set((activeResultIndex() + 1) % items.length)
+    moveToResult((activeResultIndex() + 1) % items.length)
   }
   else if (key === 'ArrowUp') {
     event.preventDefault()
-    searchOpen.set(true)
-    activeResultIndex.set(activeResultIndex() <= 0 ? items.length - 1 : activeResultIndex() - 1)
+    moveToResult(activeResultIndex() <= 0 ? items.length - 1 : activeResultIndex() - 1)
   }
   else if (key === 'Enter' && searchOpen() && activeResultIndex() >= 0) {
     const selected = items[activeResultIndex()]
@@ -533,6 +563,8 @@ let notifications: SocialNotification[] = []
 const notificationRows = state<NotificationRow[]>([])
 const unreadNotifs = state(0)
 const notifOpen = state(false)
+const notifFailed = state(false)
+const notifButton = useRef('notifButton')
 let notificationModule: Promise<typeof import('../lib/header-notifications')> | null = null
 
 function setNotifications(items: SocialNotification[], unread: number) {
@@ -624,13 +656,18 @@ async function loadNotifications() {
   }
   try {
     const response = await apiGet('/api/social/notifications?limit=15', 'no-store')
-    if (!response.ok)
+    if (!response.ok) {
+      notifFailed.set(true)
       return
+    }
     const payload = await response.json()
+    notifFailed.set(false)
     const data = payload?.data || {}
     setNotifications(Array.isArray(data.items) ? data.items : [], Number(data.unreadCount || 0))
   }
-  catch {}
+  catch {
+    notifFailed.set(true)
+  }
 }
 
 async function toggleNotifications() {
@@ -735,8 +772,11 @@ onDestroy(bindSearchShortcut(() => {
 }))
 onDestroy(bindEscapeOrOutsideClose(
   ['.storefront-header-search', '.header-typeahead', '.header-notif-popover', '.header-icon-pill'],
-  () => {
+  (byKey) => {
     searchOpen.set(false)
+    // Escape puts the keyboard back on the bell, not at the top of the page.
+    if (byKey && notifOpen())
+      notifButton.current?.focus()
     notifOpen.set(false)
   },
 ))

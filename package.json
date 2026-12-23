@@ -74,6 +74,7 @@
     "docs:stories": "./buddy docs:stories",
     "docs:stories:check": "./buddy docs:stories --check",
     "deps:lockfile:check": "bun .github/scripts/check-lockfile-version.ts",
+    "deps:defaults:check": "bun .github/scripts/check-framework-defaults.ts",
     "sync:map-css": "bun scripts/sync-map-css.ts",
     "typecheck:app": "bun x --bun tsc --noEmit -p tsconfig.json --pretty false",
     "types:check": "bun run typecheck"
@@ -88,7 +89,7 @@
     "bun-plugin-stx": "^0.2.1062",
     "stacks": "^0.75.888",
     "ts-images": "^0.2.41",
-    "ts-maps": "^0.5.23",
+    "ts-maps": "^0.7.4",
     "ts-qr-codes": "^0.1.10"
   },
   "git-hooks": {

@@ -4907,6 +4907,13 @@
               "uuid"
             ],
             "type": "unique"
+          },
+          {
+            "name": "customers_user_id_index",
+            "columns": [
+              "user_id"
+            ],
+            "type": "index"
           }
         ]
       },
@@ -24114,7 +24121,7 @@
       }
     ]
   },
-  "hash": "b27d4df144bef604facfbf5ae0df38d3f0dfbc6e64e4a7a3de7d4395f321a497",
+  "hash": "462470c8e291edaf9413cff3ae79d71be8b3cd586a582051ebe512d765437865",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-21T03:03:49.308Z"
+  "updatedAt": "2026-12-22T20:41:02.791Z"
 }

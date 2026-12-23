@@ -3,6 +3,8 @@ import { bootAppListeners, dispatchAsync } from '@stacksjs/events'
 import { configureLoyaltyProgram, redeemLoyaltyCard } from '../../app/Actions/Loyalty/rewards'
 import { reconcileLoyaltyStampRefund, recordLoyaltyStamp } from '../../app/Actions/Loyalty/stamps'
 import { advanceOrder } from '../../app/Actions/Merchant/board'
+import { stampDelivered } from '../../app/Actions/Order/handoff'
+import RewardDeliveredOrder from '../../app/Jobs/RewardDeliveredOrder'
 import { customerForVisitor } from '../../app/Actions/Visitor/identity'
 import { assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
@@ -59,6 +61,20 @@ describe('punch-card stamps', () => {
 
     // An order that is not delivered earns nothing.
     expect(await recordLoyaltyStamp(seedOrder(businessId, customerId, 'SHIPPED'))).toMatchObject({ awarded: false })
+  })
+
+  test('a delivery whose listener never ran is still rewarded, by the job queued with it', async () => {
+    const { businessId, customerId } = await seedShop()
+    const orderId = seedOrder(businessId, customerId, 'SHIPPED')
+    database.connection().query(`UPDATE orders SET status = 'DELIVERED' WHERE id = ?`).run(orderId)
+    await stampDelivered(orderId)
+    await stampDelivered(orderId)
+    const queued = database.connection().query(`SELECT payload FROM jobs WHERE payload LIKE '%RewardDeliveredOrder%'`).all()
+    expect(queued).toHaveLength(1)
+
+    await RewardDeliveredOrder.handle!({ orderId } as never)
+    await RewardDeliveredOrder.handle!({ orderId } as never)
+    expect(card(businessId)).toEqual({ stamps: 1 })
   })
 
   test('a full refund takes the stamp back, a partial one does not, and a failed refund gives it back', async () => {

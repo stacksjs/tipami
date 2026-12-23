@@ -35,6 +35,7 @@ const clientStrings = JSON.stringify({
   'courier_invitation.market_unavailable': t('courier_invitation.market_unavailable'),
   'courier.vehicle_required': t('courier.vehicle_required'),
   'account.sign_in': t('account.sign_in'),
+  'delete_account.done': t('delete_account.done'),
   'account.one_moment': t('account.one_moment'),
   'account.make_the_account': t('account.make_the_account'),
   'account.already_have': t('account.already_have'),
@@ -186,7 +187,10 @@ const canonicalPath = '/account'
             <AccountOperatorLinks :surfaces="surfaces()" />
           </div>
 
-          <button @click="signOut()" class="mt-8 px-5 py-2.5 font-medium text-[14px] rounded-full duration-500 transition-all active:scale-[0.98] web-bordered-panel web-text-ink-soft">
+          <AccountData @deleted="afterDeletion()" />
+
+          <p :if="signOutFailed()" x-cloak role="alert" class="mt-8 text-[13px] web-text-accent">{{ t('account.sign_out_failed') }}</p>
+          <button type="button" @click="signOut()" class="mt-8 px-5 py-2.5 font-medium text-[14px] rounded-full duration-500 transition-all active:scale-[0.98] web-bordered-panel web-text-ink-soft">
             {{ t('nav.sign_out') }}
           </button>
         </div>
@@ -198,19 +202,17 @@ const canonicalPath = '/account'
               <h1 class="font-semibold text-[clamp(1.65rem,3vw,2.1rem)] tracking-[-0.03em]">
                 {{ mode() === 'register' ? say('account.make_the_account', 'Create account') : say('account.sign_in', 'Sign in') }}
               </h1>
-              <div class="inline-flex p-1 rounded-xl web-bg-paper web-bordered-panel" role="tablist">
+              <div class="inline-flex p-1 rounded-xl web-bg-paper web-bordered-panel" role="group" aria-label="{{ t('account.choose_mode') }}">
                 <button
                   type="button"
-                  role="tab"
-                  :aria-selected="mode() === 'login'"
+                  :aria-pressed="mode() === 'login' ? 'true' : 'false'"
                   @click="mode.set('login'); error.set('')"
                   class="px-3 py-1.5 min-h-11 font-semibold text-[12px] rounded-lg transition-colors"
                   :class="mode() === 'login' ? 'web-bg-paper-raised web-bordered-panel web-text-ink web-shadow-rest' : 'web-text-ink-soft'"
                 >{{ t('account.sign_in') }}</button>
                 <button
                   type="button"
-                  role="tab"
-                  :aria-selected="mode() === 'register'"
+                  :aria-pressed="mode() === 'register' ? 'true' : 'false'"
                   @click="mode.set('register'); error.set('')"
                   class="px-3 py-1.5 min-h-11 font-semibold text-[12px] rounded-lg transition-colors"
                   :class="mode() === 'register' ? 'web-bg-paper-raised web-bordered-panel web-text-ink web-shadow-rest' : 'web-text-ink-soft'"
@@ -327,7 +329,7 @@ const canonicalPath = '/account'
 
             <p class="mt-5 text-[14px] text-center web-text-ink-soft">
               {{ mode() === 'register' ? say('account.already_have', 'Already have one?') : say('account.no_account_yet', 'No account yet?') }}
-              <button @click="toggleMode()" class="underline underline-offset-4 storefront-link">
+              <button type="button" @click="toggleMode()" class="underline underline-offset-4 storefront-link">
                 {{ mode() === 'register' ? say('account.sign_in', 'Sign in') : say('account.make_the_account', 'Create account') }}
               </button>
             </p>
@@ -354,6 +356,7 @@ const canonicalPath = '/account'
       import { foodPreferences } from '../../app/Shared/food-preferences'
       import { orderActivitiesOnSignOut } from '../lib/order-activity'
       import { signOutBody } from '../lib/order-activity-sign-out'
+      import { showToast } from '../functions/toast'
       import {
         ACCOUNT_CHANGED, apiGet, authToken, clearAuthToken, courierInvitationChallenge, discard, forgetBrowserBuyer, forgetMe, loadAuthToken, me,
         rememberSocialInvitation, safeNextPath, send, setAuthToken, socialSignInUrl, takeSocialSignInReturn,
@@ -545,7 +548,6 @@ const canonicalPath = '/account'
       const dietarySaveFailed = state(false)
       let dietaryOwner = authToken()
       let dietaryVersion = 0
-
 
       function resetDietary(token: string) {
         dietaryOwner = token
@@ -778,9 +780,6 @@ const canonicalPath = '/account'
           await reviewInvitation(true)
       }
 
-
-
-
       async function submit(event: SubmitEvent) {
         event.preventDefault()
         if (busy())
@@ -883,6 +882,16 @@ const canonicalPath = '/account'
         finally {
           signingOut.set(false)
         }
+      }
+
+      /** The account is gone; this browser forgets it like a sign-out, with nothing left to tell the server. */
+      async function afterDeletion() {
+        await clearAuthToken().catch(() => {})
+        forgetBrowserBuyer()
+        forgetMe()
+        clearAccountView()
+        showToast(say('delete_account.done', 'Your account is deleted.'), 'success')
+        void load()
       }
 
       function clearAccountView() {

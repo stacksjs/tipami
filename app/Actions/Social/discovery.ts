@@ -475,7 +475,7 @@ export async function trendingDishes(options: {
     LEFT JOIN markets m ON m.id = b.market_id
     WHERE b.deleted_at IS NULL
       AND b.is_partner = 1
-      AND (b.orders_paused_until IS NULL OR b.orders_paused_until <= CURRENT_TIMESTAMP)
+      AND COALESCE(julianday(b.orders_paused_until) > julianday('now'), 0) = 0
       AND COALESCE(p.is_available, 1) = 1
       ${market ? 'AND m.slug = ?' : ''}
     ORDER BY (order_mentions + list_mentions * 5) DESC, b.rating_average DESC, p.id ASC

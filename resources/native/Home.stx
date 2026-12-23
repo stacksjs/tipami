@@ -23,6 +23,8 @@ import type { FeaturedCuratedList, FeaturedTaster } from '../../app/Actions/Soci
 import { nativeActivityItems, nativeActivityLine, nativeListPath, nativePersonPath } from '../functions/native-activity'
 import { nativeBusinessType, nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { updateDesktopDockBadge } from '../functions/native-desktop'
+import { nativeOrderActivities } from '../lib/native-order-activity'
+import { onNativeReopen } from '../functions/native-lifecycle'
 import { nativeUi as ui } from '../functions/native-ui'
 import { watchNativeCartCount } from '../functions/native-cart-accessory'
 import { useNativePullRefresh } from '../functions/native-pull-refresh'
@@ -43,7 +45,7 @@ const activeOrder = state<any>(null)
 const feed = state<ActivityItem[]>([])
 const tasters = state<FeaturedTaster[]>([])
 const featuredLists = state<FeaturedCuratedList[]>([])
-const mostBooked = state<Array<{ slug: string, name: string, ratingAverage: number, ratingCount: number, priceTier: number, distanceLabel: string, photo: string, cashbackPercent: number, currency: string }>>([])
+const mostBooked = state<Array<{ slug: string, name: string, ratingAverage: number, ratingCount: number, priceTier: number, distanceLabel: string, photo: string, currency: string }>>([])
 const passDismissed = state(false)
 const cartBadgeCount = state(0)
 const rescueBags = state<Array<{ id: number, businessSlug: string, businessName: string, title: string, rescuePriceCents: number, savingsPercent: number, currency: string, pickupStart: string, pickupEnd: string, quantityRemaining: number }>>([])
@@ -192,6 +194,8 @@ function openPlaceOf(item: ActivityItem) {
     void craft.navigation.open(`/places/${encodeURIComponent(item.place.slug)}`)
 }
 
+const activities = nativeOrderActivities(craft, api, copy)
+
 async function loadActiveOrder(version: number) {
   const buyer = await api.bindExistingSession().catch(() => null)
   const response = await buyer?.send('/api/orders/mine').catch(() => null)
@@ -205,6 +209,8 @@ async function loadActiveOrder(version: number) {
     return
   }
   const orders = sameSession && response?.ok && Array.isArray(response.body?.data) ? response.body.data : []
+  if (sameSession && response?.ok)
+    void activities.settle(orders.find((order: any) => NATIVE_ACTIVE_ORDER_STATES.has(String(order.status || '')) && order.trackingToken)?.trackingToken ?? null)
   const live = orders.find((order: any) => NATIVE_ACTIVE_ORDER_STATES.has(String(order.status || '')) && order.trackingToken)
   showOrder(live ?? null, live ? buyer : null)
   if (!live || !buyer)
@@ -215,6 +221,7 @@ async function loadActiveOrder(version: number) {
   const snapshot = tracked?.ok ? tracked.body?.data : null
   if (!snapshot?.status || !await buyer.current().catch(() => false) || !active || version !== loadVersion || orderBuyer !== buyer)
     return
+  void activities.show(live.trackingToken, snapshot)
   if (!NATIVE_ACTIVE_ORDER_STATES.has(snapshot.status)) {
     showOrder(null)
     return
@@ -318,6 +325,8 @@ onMount(() => {
   }
   const unsubAppear = craft.navigation.onAppear(appear)
   const unsubDisappear = craft.navigation.onDisappear(() => { visible = false })
+  // An order moves on while the app is closed; the places around it hardly do.
+  const unsubReopen = onNativeReopen(craft, () => { void loadActiveOrder(loadVersion) })
   const unsubSession = onNativeSessionChange(craft, () => {
     loadVersion++
     showOrder(null)
@@ -333,6 +342,7 @@ onMount(() => {
     stopCart()
     unsubAppear()
     unsubDisappear()
+    unsubReopen()
     unsubSession()
   }
 })
@@ -398,7 +408,7 @@ onMount(() => {
     >
       <Icon symbol="magnifyingglass" class="h-5 w-5 text-fg-soft" />
       <Text class="flex-1 text-[17px] text-fg-soft" :text="copy.t('search_hub.placeholder')" />
-      <Pressable class="items-center justify-center h-9 w-9 bg-accent-soft rounded-[11px]" testID="native-home-carts-btn" @click="craft.navigation.open('/carts')">
+      <Pressable class="items-center justify-center h-11 w-11 bg-accent-soft rounded-[11px]" :accessibilityLabel="copy.t('carts_screen.title')" testID="native-home-carts-btn" @click="craft.navigation.open('/carts')">
         <Icon symbol="cart.fill" :class="ui.iconGlyphAccent" />
       </Pressable>
     </Pressable>
@@ -470,7 +480,7 @@ onMount(() => {
 
       <View class="flex-row items-center justify-between mt-1 mx-5">
         <Text :text="copy.t('dine_out.most_booked')" class="font-semibold text-[22px] text-fg tracking-[-0.02em]" />
-        <Pressable :class="ui.pill" @click="openDiscover('fulfilment=dinein')">
+        <Pressable :class="ui.pill" :accessibilityLabel="copy.t('dine_out.most_booked') + ', ' + copy.t('dine_out.see_all')" @click="openDiscover('fulfilment=dinein')">
           <Icon symbol="arrow.right" class="h-4 w-4 text-fg" />
         </Pressable>
       </View>
@@ -486,13 +496,6 @@ onMount(() => {
           >
             <View class="relative">
               <Image :show="photo(spot)" :source="{ uri: photo(spot) }" class="h-[118px] w-[212px]" resizeMode="cover" />
-              <View
-                :show="spot.cashbackPercent > 0"
-                class="self-start px-2.5 py-1 bg-panel border border-line rounded-full"
-                :class="photo(spot) ? 'absolute left-2 top-2' : 'mx-3 mt-3'"
-              >
-                <Text :text="spot.cashbackPercent + '% ' + copy.t('dine_out.back_in_cash')" class="font-semibold text-[11px] text-fg" />
-              </View>
             </View>
             <View class="gap-1 p-3">
               <Text :text="spot.name" :class="ui.titleStrong" numberOfLines="1" />

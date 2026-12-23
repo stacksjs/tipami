@@ -17,6 +17,7 @@ export default defineModel({
   autoIncrement: true,
 
   traits: {
+    gdpr: { subject: { via: 'Customer' }, erasure: 'anonymize', basis: 'contract', purpose: 'Farm share membership' },
     useUuid: true,
     useTimestamps: true,
 
@@ -59,6 +60,7 @@ export default defineModel({
     },
 
     deliveryAddress: {
+      personal: true,
       order: 3,
       fillable: true,
       validation: { rule: schema.string().max(255) },
@@ -98,6 +100,7 @@ export default defineModel({
     },
 
     note: {
+      personal: true,
       order: 7,
       fillable: true,
       validation: { rule: schema.string().max(500) },
@@ -105,12 +108,14 @@ export default defineModel({
     },
 
     deliveryLatitude: {
+      personal: true,
       order: 8,
       fillable: false,
       validation: { rule: schema.float().min(-90).max(90) },
     },
 
     deliveryLongitude: {
+      personal: true,
       order: 9,
       fillable: false,
       validation: { rule: schema.float().min(-180).max(180) },

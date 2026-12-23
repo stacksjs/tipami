@@ -1,4 +1,5 @@
-import { db } from '@stacksjs/database/runtime'
+import { db, parseSqlDateTime } from '@stacksjs/database/runtime'
+import { surplusDropsFor } from '../Business/surplus-schedule'
 import { personMark, publicHandles } from './profile'
 import { rows } from './rows'
 
@@ -12,7 +13,7 @@ import { rows } from './rows'
 
 export interface SocialNotification {
   id: string
-  kind: 'follow' | 'answer' | 'helpful' | 'owner_reply'
+  kind: 'follow' | 'answer' | 'helpful' | 'owner_reply' | 'surplus_drop'
   at: string
   unread: boolean
   actor: {
@@ -38,7 +39,7 @@ export async function socialNotificationsFor(
   )
   const lastReadAt = readRow?.last_read_at ? String(readRow.last_read_at) : null
 
-  const [followRows, answerRows, helpfulRows, ownerReplyRows] = await Promise.all([
+  const [followRows, answerRows, helpfulRows, ownerReplyRows, drops] = await Promise.all([
     rows(`
       SELECT f.id, f.follower_user_id AS actor_user_id, u.name AS actor_name,
         COALESCE(f.created_at, CURRENT_TIMESTAMP) AS at
@@ -47,7 +48,7 @@ export async function socialNotificationsFor(
       WHERE f.followed_user_id = ?
       ORDER BY f.id DESC
       LIMIT ?
-    `, [userId, safeLimit]).catch(() => []),
+    `, [userId, safeLimit]),
     rows(`
       SELECT pa.id, pa.user_id AS actor_user_id, u.name AS actor_name,
         pa.body AS excerpt, pa.created_at AS at,
@@ -58,12 +59,12 @@ export async function socialNotificationsFor(
       JOIN users u ON u.id = pa.user_id
       WHERE pq.user_id = ?
         AND pa.user_id != ?
-        AND pa.deleted_at IS NULL
-        AND pq.deleted_at IS NULL
+        AND pa.is_published = 1
+        AND pq.is_published = 1
         AND b.deleted_at IS NULL
       ORDER BY pa.id DESC
       LIMIT ?
-    `, [userId, userId, safeLimit]).catch(() => []),
+    `, [userId, userId, safeLimit]),
     rows(`
       SELECT rv.id, c_voter.user_id AS actor_user_id,
         COALESCE(u_voter.name, c_voter.name, 'A diner') AS actor_name,
@@ -82,10 +83,10 @@ export async function socialNotificationsFor(
         AND b.deleted_at IS NULL
       ORDER BY rv.id DESC
       LIMIT ?
-    `, [userId, userId, safeLimit]).catch(() => []),
+    `, [userId, userId, safeLimit]),
     rows(`
       SELECT br.id, b.name AS actor_name, br.owner_response AS excerpt,
-        COALESCE(br.updated_at, br.created_at) AS at,
+        COALESCE(NULLIF(br.owner_responded_at, ''), br.updated_at, br.created_at) AS at,
         b.slug AS place_slug, b.name AS place_name
       FROM business_reviews br
       JOIN customers c ON c.id = br.customer_id
@@ -95,9 +96,10 @@ export async function socialNotificationsFor(
         AND TRIM(br.owner_response) != ''
         AND br.deleted_at IS NULL
         AND b.deleted_at IS NULL
-      ORDER BY br.updated_at DESC, br.id DESC
+      ORDER BY julianday(COALESCE(NULLIF(br.owner_responded_at, ''), br.updated_at, br.created_at)) DESC, br.id DESC
       LIMIT ?
-    `, [userId, safeLimit]).catch(() => []),
+    `, [userId, safeLimit]),
+    surplusDropsFor(userId, safeLimit),
   ])
 
   const raw: Array<{
@@ -152,13 +154,29 @@ export async function socialNotificationsFor(
     })),
   ]
 
+  raw.push(...drops.map(drop => ({
+    id: `surplus-${drop.bagId}-${drop.at.toISOString().slice(0, 10)}`,
+    kind: 'surplus_drop' as const,
+    at: drop.at.toISOString(),
+    actorUserId: 0,
+    actorName: drop.placeName,
+    placeSlug: drop.placeSlug,
+    placeName: drop.placeName,
+    excerpt: drop.title.slice(0, 140),
+  })))
+
+  // The tables write their times in two formats, which do not compare as text.
+  for (const entry of raw)
+    entry.at = (parseSqlDateTime(entry.at) ?? new Date(0)).toISOString()
+  const readUntil = parseSqlDateTime(lastReadAt)?.toISOString() ?? null
+
   raw.sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id))
   const sliced = raw.slice(0, safeLimit)
   const handles = await publicHandles(sliced.map(item => item.actorUserId).filter(Boolean))
 
   let unreadCount = 0
   const items: SocialNotification[] = sliced.map((entry) => {
-    const unread = !lastReadAt || entry.at > lastReadAt
+    const unread = !readUntil || entry.at > readUntil
     if (unread)
       unreadCount++
     return {

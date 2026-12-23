@@ -1,0 +1,92 @@
+import type { TableReservationView } from './reservations'
+import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { marketTimezone } from '../Business/business-hours'
+import { t, translateFor } from '../Locale/translate'
+import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
+import { diningProfileFor, shapeReservation, todayIsoInZone } from './reservations'
+
+/** The restaurant's side of a table booking: who is coming, and what became of them. */
+
+export type ReservationStatus = 'confirmed' | 'seated' | 'completed' | 'cancelled' | 'no_show'
+
+/** What a restaurant may do with a booking, by where it stands. Anything else is over. */
+const NEXT: Partial<Record<ReservationStatus, ReservationStatus[]>> = {
+  confirmed: ['seated', 'no_show', 'cancelled'],
+  seated: ['completed'],
+}
+
+async function restaurantFor(slug: string) {
+  return await db.selectFrom('businesses')
+    .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
+    .where('businesses.slug', '=', slug)
+    .where('businesses.deleted_at', 'is', null)
+    .select([
+      'businesses.id', 'businesses.slug', 'businesses.name', 'businesses.type', 'businesses.is_partner',
+      'businesses.offers_dine_in', 'businesses.dining_details_json', 'markets.timezone',
+    ] as never)
+    .executeTakeFirst() as unknown as ({ id: number, slug: string, name: string, timezone: string | null } & Record<string, unknown>) | undefined
+}
+
+/** Everybody still expected or at a table, from today on, soonest first. */
+export async function restaurantReservations(slug: string, now = new Date()): Promise<{ accepting: boolean, today: string, reservations: TableReservationView[] } | null> {
+  const restaurant = await restaurantFor(slug)
+  if (!restaurant)
+    return null
+
+  const today = todayIsoInZone(marketTimezone(restaurant.timezone), now)
+  const rows = await db.unsafe(`
+    SELECT * FROM table_reservations
+    WHERE business_id = ? AND reserved_date >= ? AND status IN ('confirmed', 'seated')
+    ORDER BY reserved_date ASC, time_slot ASC, id ASC
+    LIMIT 200
+  `, [Number(restaurant.id), today]).execute() as unknown as Array<Record<string, unknown>>
+
+  return {
+    accepting: diningProfileFor(restaurant).reservationOffer.enabled,
+    today,
+    reservations: rows.map(row => shapeReservation(row, restaurant.slug, restaurant.name)),
+  }
+}
+
+export async function advanceReservation(slug: string, uuid: string, next: unknown): Promise<{ ok: true, reservation: TableReservationView } | { ok: false, status: 404 | 409 | 422, reason: string }> {
+  const restaurant = await restaurantFor(slug)
+  if (!restaurant)
+    return { ok: false, status: 404, reason: t('replies.business_not_found') }
+  if (!Object.values(NEXT).flat().includes(next as ReservationStatus))
+    return { ok: false, status: 422, reason: t('reservations.status_invalid') }
+
+  const moved = await db.transaction(async () => {
+    const row = await db.selectFrom('table_reservations')
+      .where('uuid', '=', uuid)
+      .where('business_id', '=', Number(restaurant.id))
+      .selectAll()
+      .executeTakeFirst() as Record<string, unknown> | undefined
+    if (!row)
+      return { ok: false as const, status: 404 as const, reason: t('dine_out.reservation_not_found') }
+    if (!NEXT[String(row.status) as ReservationStatus]?.includes(next as ReservationStatus))
+      return { ok: false as const, status: 409 as const, reason: t('reservations.status_moved_on') }
+
+    await db.updateTable('table_reservations')
+      .set({ status: next, updated_at: new Date().toISOString() } as never)
+      .where('id', '=', Number(row.id))
+      .execute()
+    return { ok: true as const, row: { ...row, status: next } as Record<string, unknown> }
+  }, sqliteWriteOptions())
+  if (!moved.ok)
+    return moved
+
+  const reservation = shapeReservation(moved.row, restaurant.slug, restaurant.name)
+  // Only the restaurant calling it off is news to the guest.
+  if (next === 'cancelled') {
+    await notifyBuyerOrderMilestone({
+      orderId: 0,
+      customerId: moved.row.customer_id == null ? null : Number(moved.row.customer_id),
+      trackingToken: '',
+      businessName: restaurant.name,
+      stage: `reservation_cancelled_${uuid}`,
+      headline: locale => translateFor('reservations.guest_cancelled_title', locale, { name: restaurant.name }),
+      detail: locale => translateFor('reservations.guest_cancelled_body', locale, { name: restaurant.name, date: reservation.reservedDate, time: reservation.timeLabel }),
+    }).catch(() => undefined)
+  }
+  return { ok: true, reservation }
+}

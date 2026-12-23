@@ -1,6 +1,8 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
+import { publicCoordinates } from '../Business/privacy'
 import { visualFor } from '../Business/identity'
 import { personMark, publicHandles } from './profile'
+import { t } from '../Locale/translate'
 
 /**
  * Local Taster social graph and shareable curated neighborhood food lists.
@@ -60,20 +62,20 @@ export async function followTaster(
   followedUserId: number,
 ): Promise<{ ok: true, following: boolean } | { ok: false, reason: string }> {
   if (!followerUserId || !followedUserId)
-    return { ok: false, reason: 'Both accounts are required.' }
+    return { ok: false, reason: t('refusals.follow_accounts') }
   if (followerUserId === followedUserId)
-    return { ok: false, reason: 'You cannot follow yourself.' }
+    return { ok: false, reason: t('refusals.follow_self') }
 
   const target = await db.selectFrom('users').where('id', '=', followedUserId).select(['id']).executeTakeFirst()
   if (!target)
-    return { ok: false, reason: 'Taster account not found.' }
+    return { ok: false, reason: t('refusals.taster_not_found') }
 
   const profile = await db.unsafe(
     'SELECT is_public FROM profiles WHERE user_id = ? LIMIT 1',
     [followedUserId],
   ).execute() as unknown as Array<{ is_public?: number }>
   if (profile[0] && Number(profile[0].is_public) === 0)
-    return { ok: false, reason: 'Taster account not found.' }
+    return { ok: false, reason: t('refusals.taster_not_found') }
 
   await db.unsafe(
     'INSERT OR IGNORE INTO taster_follows (follower_user_id, followed_user_id) VALUES (?, ?)',
@@ -105,7 +107,7 @@ export async function createCuratedList(
 ): Promise<{ ok: true, list: CuratedListView } | { ok: false, status: 422, reason: string }> {
   const title = String(input.title ?? '').trim().slice(0, 100)
   if (title.length < 3)
-    return { ok: false, status: 422, reason: 'Give your list a title of at least 3 characters.' }
+    return { ok: false, status: 422, reason: t('refusals.list_title_short') }
 
   const uuid = crypto.randomUUID()
   const slug = slugifyList(title)
@@ -161,9 +163,9 @@ export async function addBusinessToList(
     .selectAll()
     .executeTakeFirst() as Record<string, unknown> | undefined
   if (!list)
-    return { ok: false, status: 404, reason: 'List not found.' }
+    return { ok: false, status: 404, reason: t('refusals.list_not_found') }
   if (Number(list.user_id) !== userId)
-    return { ok: false, status: 403, reason: 'Only the list creator can add places.' }
+    return { ok: false, status: 403, reason: t('refusals.list_add_creator') }
 
   const biz = await db.selectFrom('businesses')
     .where('slug', '=', businessSlug)
@@ -171,7 +173,7 @@ export async function addBusinessToList(
     .select(['id'])
     .executeTakeFirst() as { id: number } | undefined
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
   await db.transaction(async () => {
     const existing = await db.selectFrom('curated_list_items')
@@ -219,16 +221,16 @@ export async function removeBusinessFromList(
     .selectAll()
     .executeTakeFirst() as Record<string, unknown> | undefined
   if (!list)
-    return { ok: false, status: 404, reason: 'List not found.' }
+    return { ok: false, status: 404, reason: t('refusals.list_not_found') }
   if (Number(list.user_id) !== userId)
-    return { ok: false, status: 403, reason: 'Only the list creator can edit places.' }
+    return { ok: false, status: 403, reason: t('refusals.list_edit_places_creator') }
 
   const biz = await db.selectFrom('businesses')
     .where('slug', '=', businessSlug)
     .select(['id'])
     .executeTakeFirst() as { id: number } | undefined
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
   await db.deleteFrom('curated_list_items')
     .where('curated_list_id', '=', Number(list.id))
@@ -249,13 +251,13 @@ export async function updateCuratedList(
     .selectAll()
     .executeTakeFirst() as Record<string, unknown> | undefined
   if (!list)
-    return { ok: false, status: 404, reason: 'List not found.' }
+    return { ok: false, status: 404, reason: t('refusals.list_not_found') }
   if (Number(list.user_id) !== userId)
-    return { ok: false, status: 403, reason: 'Only the list creator can edit this list.' }
+    return { ok: false, status: 403, reason: t('refusals.list_edit_creator') }
 
   const title = input.title === undefined ? String(list.title ?? '') : String(input.title).trim().slice(0, 100)
   if (title.length < 3)
-    return { ok: false, status: 422, reason: 'Give your list a title of at least 3 characters.' }
+    return { ok: false, status: 422, reason: t('refusals.list_title_short') }
 
   const description = input.description === undefined ? String(list.description ?? '') : String(input.description).trim().slice(0, 500)
   const city = input.city === undefined ? String(list.city ?? '') : String(input.city).trim().slice(0, 80)
@@ -279,9 +281,9 @@ export async function deleteCuratedList(
     .select(['id', 'user_id'])
     .executeTakeFirst() as { id: number, user_id: number } | undefined
   if (!list)
-    return { ok: false, status: 404, reason: 'List not found.' }
+    return { ok: false, status: 404, reason: t('refusals.list_not_found') }
   if (Number(list.user_id) !== userId)
-    return { ok: false, status: 403, reason: 'Only the list creator can delete this list.' }
+    return { ok: false, status: 403, reason: t('refusals.list_delete_creator') }
 
   await db.transaction(async () => {
     await db.deleteFrom('curated_list_items').where('curated_list_id', '=', Number(list.id)).execute()
@@ -297,7 +299,7 @@ export async function cloneCuratedList(
 ): Promise<{ ok: true, list: CuratedListView } | { ok: false, status: 404 | 422, reason: string }> {
   const source = await loadListView(sourceSlug, userId)
   if (!source)
-    return { ok: false, status: 404, reason: 'List not found.' }
+    return { ok: false, status: 404, reason: t('refusals.list_not_found') }
 
   const created = await createCuratedList(userId, {
     title: source.title,
@@ -371,8 +373,8 @@ async function loadListView(listSlug: string, viewerUserId: number | null): Prom
         type: String(i.type ?? ''),
         cuisine: String(i.cuisine ?? ''),
         city: String(i.city ?? ''),
-        latitude: i.latitude == null ? null : Number(i.latitude),
-        longitude: i.longitude == null ? null : Number(i.longitude),
+        latitude: i.latitude == null ? null : publicCoordinates(i.latitude, i.longitude, i.type).latitude,
+        longitude: i.longitude == null ? null : publicCoordinates(i.latitude, i.longitude, i.type).longitude,
         ratingAverage: Number(i.rating_average ?? 0),
         priceTier: Number(i.price_tier ?? 2),
         note: String(i.note ?? ''),

@@ -24,6 +24,7 @@ import { t } from '../../app/Actions/Locale/translate'
  * silently falls back to English. The shared strings are in partials/head.stx.
  */
 const clientStrings = JSON.stringify({
+  'courier.location_off_shift': t('courier.location_off_shift'),
   'courier.cannot_pick_up': t('courier.cannot_pick_up'),
   'courier.cannot_drop_off': t('courier.cannot_drop_off'),
   'courier.pin_invalid': t('courier.pin_invalid'),
@@ -92,14 +93,14 @@ const operatorNothing = t('courier.not_a_courier')
               :class="online() ? 'web-bg-mint-soft web-text-mint-ink' : 'web-bg-paper web-bordered-panel web-text-ink-soft'"
             >
               <i class="h-3.5 w-3.5 i-hugeicons-bicycle-01" aria-hidden="true"></i>
-              <span>{{ online() ? t('courier_offer_extra.online') : t('courier_offer_extra.offline') }}</span>
+              <span><span :if="online()">{{ t('courier_offer_extra.online') }}</span><span :if="!(online())">{{ t('courier_offer_extra.offline') }}</span></span>
             </span>
             <span :if="vehicleLabel()" class="font-medium text-[12px] web-text-ink-soft">{{ vehicleLabel() }}</span>
           </div>
           <h1 class="font-semibold text-[clamp(1.7rem,4vw,2.25rem)] tracking-[-0.03em]">{{ view()?.courier.name }}</h1>
         </div>
 
-        <button
+        <button type="button"
           @click="toggleShift()"
           :disabled="responding() || shifting()"
           :class="online() ? 'storefront-secondary' : 'storefront-cta'"
@@ -238,13 +239,13 @@ const operatorNothing = t('courier.not_a_courier')
             :href="currentStop()?.navigationLinks?.apple"
             target="_blank"
             rel="noreferrer"
-            class="inline-flex flex-1 gap-1.5 items-center justify-center whitespace-nowrap min-h-11 px-3 py-2 font-medium text-[13px] rounded-full web-bg-paper web-bordered-panel"
+            class="inline-flex flex-1 gap-1.5 items-center justify-center px-3 py-2 min-h-11 font-medium text-[13px] whitespace-nowrap rounded-full web-bg-paper web-bordered-panel"
           ><i class="h-4 w-4 i-hugeicons-navigation-03" aria-hidden="true"></i>Apple Maps</a>
           <a
             :href="currentStop()?.navigationLinks?.google"
             target="_blank"
             rel="noreferrer"
-            class="inline-flex flex-1 gap-1.5 items-center justify-center whitespace-nowrap min-h-11 px-3 py-2 font-medium text-[13px] rounded-full web-bg-paper web-bordered-panel"
+            class="inline-flex flex-1 gap-1.5 items-center justify-center px-3 py-2 min-h-11 font-medium text-[13px] whitespace-nowrap rounded-full web-bg-paper web-bordered-panel"
           ><i class="h-4 w-4 i-hugeicons-maps" aria-hidden="true"></i>Google Maps</a>
         </div>
 
@@ -259,7 +260,7 @@ const operatorNothing = t('courier.not_a_courier')
           <p id="pin-feedback" role="alert" class="mt-2 text-[14px] web-text-accent">{{ pinError() ? say(pinError(), '') : '' }}</p>
         </div>
         <div class="grid mt-6">
-          <button
+          <button type="button"
             :if="currentStop()?.status === 'pending'"
             data-testid="courier-advance"
             @click="advance(currentStop()?.stopId ?? null, 'start')"
@@ -267,7 +268,7 @@ const operatorNothing = t('courier.not_a_courier')
             class="storefront-cta"
           >{{ t('courier.on_my_way') }}</button>
 
-          <button
+          <button type="button"
             :if="currentStop()?.status !== 'pending'"
             data-testid="courier-advance"
             @click="advance(currentStop()?.stopId ?? null, 'complete')"
@@ -520,8 +521,6 @@ const operatorNothing = t('courier.not_a_courier')
     return `${(meters / 1000).toFixed(1)} km`
   }
 
-
-
   async function load() {
     const account = await me()
 
@@ -607,10 +606,6 @@ const operatorNothing = t('courier.not_a_courier')
       shifting.set(false)
     }
   }
-
-
-
-
 
   /* CourierVehicle saved a change: show it, and drop any refresh already on its way with the old one. */
   function vehicleChanged(change: { vehicleType?: CourierVehicleType, vehicleModel?: string }) {

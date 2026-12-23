@@ -1,9 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
+import type { OffsiteBackup } from '../Actions/Backup/offsite'
+import { chmodSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { db } from '@stacksjs/database/runtime'
 import { Job } from '@stacksjs/queue'
 import { log } from '@stacksjs/logging'
+import { copyBackupOffsite, offsiteBackupDestination } from '../Actions/Backup/offsite'
 import { notifyOperations } from '../Actions/Notify/dispatch'
 
 const MAX_BACKUPS_TO_KEEP = 7
@@ -57,6 +59,8 @@ async function backUp(backupDir: string): Promise<string> {
   }
   if (!existsSync(target) || statSync(target).size === 0)
     throw new Error(`The backup ${target} was not written.`)
+  // It holds every customer's address; SQLite creates it readable by anyone.
+  chmodSync(target, 0o600)
 
   // Only after a good copy exists is an old one let go.
   const files = readdirSync(backupDir)
@@ -72,49 +76,95 @@ async function backUp(backupDir: string): Promise<string> {
   return target
 }
 
+/** Try `work`, then again after each delay. A last failure is told to operations and thrown. */
+async function withRetries<T>(work: () => Promise<T>, options: {
+  delays: number[]
+  alert: typeof notifyOperations
+  night: string
+  key: string
+  subject: string
+  /** What failed and what it leaves undone, around the error. */
+  explain: (attempts: number, reason: string) => string
+}): Promise<T> {
+  let failure: unknown
+  for (let attempt = 0; attempt <= options.delays.length; attempt++) {
+    if (attempt > 0)
+      await Bun.sleep(options.delays[attempt - 1]!)
+    try {
+      return await work()
+    }
+    catch (error) {
+      failure = error
+      log.error(options.subject, { attempt: attempt + 1, of: options.delays.length + 1, error })
+    }
+  }
+
+  const reason = failure instanceof Error ? failure.message : String(failure)
+  await options.alert({
+    subject: options.subject,
+    text: options.explain(options.delays.length + 1, reason),
+    idempotencyKey: `${options.key}-${options.night}`,
+  })
+  throw failure instanceof Error ? failure : new Error(reason)
+}
+
 /**
- * The nightly run, with its retries and its alarm.
+ * The nightly run, with its retries and its alarm: a local copy, then, where
+ * one is configured, the copy that leaves the server.
  *
  * The scheduler runs this job in its own process (`schedule.job` without a
  * queue), where a job's `tries` and `backoff` are not applied, so the retries
- * are here: the maintenance is tried again after each of `retryDelaysMs`. If
- * the last attempt fails too, the operations team is told and the error is
- * thrown, so the scheduler records the run as failed.
+ * are here. If the last attempt fails too, the operations team is told and the
+ * error is thrown, so the scheduler records the run as failed.
  */
 export async function maintainSqliteDatabase(options: {
   backupDir?: string
   retryDelaysMs?: number[]
   alert?: typeof notifyOperations
   now?: Date
-} = {}): Promise<Awaited<ReturnType<typeof runSqliteMaintenance>>> {
+  /** Sends the local copy off the server. Defaults to the configured destination; null sends nothing. */
+  offsite?: ((snapshot: string) => Promise<OffsiteBackup>) | null
+} = {}): Promise<Awaited<ReturnType<typeof runSqliteMaintenance>> & { offsite: OffsiteBackup | null }> {
   const delays = options.retryDelaysMs ?? BACKUP_RETRY_DELAYS_MS
+  const alert = options.alert ?? notifyOperations
   const backupDir = 'backupDir' in options ? options.backupDir : process.env.SQLITE_BACKUP_DIR?.trim()
-  let failure: unknown
-  for (let attempt = 0; attempt <= delays.length; attempt++) {
-    if (attempt > 0)
-      await Bun.sleep(delays[attempt - 1]!)
-    try {
-      return await runSqliteMaintenance(backupDir)
-    }
-    catch (error) {
-      failure = error
-      log.error('SQLite hot backup failed', { backupDir, attempt: attempt + 1, of: delays.length + 1, error })
-    }
-  }
+  const now = options.now ?? new Date()
+  const night = now.toISOString().slice(0, 10)
 
-  const night = (options.now ?? new Date()).toISOString().slice(0, 10)
-  const reason = failure instanceof Error ? failure.message : String(failure)
-  await (options.alert ?? notifyOperations)({
+  const result = await withRetries(() => runSqliteMaintenance(backupDir), {
+    delays,
+    alert,
+    night,
+    key: 'sqlite-backup-failed',
     subject: 'The nightly database backup failed',
-    text: `The SQLite backup into ${backupDir} failed ${delays.length + 1} times on ${night}.\n\nLast error: ${reason}\n\nNo new backup exists for tonight. Check the disk and the backup directory on the server.`,
-    idempotencyKey: `sqlite-backup-failed-${night}`,
+    explain: (attempts, reason) => `The SQLite backup into ${backupDir} failed ${attempts} times on ${night}.\n\nLast error: ${reason}\n\nNo new backup exists for tonight. Check the disk and the backup directory on the server.`,
   })
-  throw failure instanceof Error ? failure : new Error(reason)
+  const snapshot = result.backupPath
+  if (!snapshot)
+    return { ...result, offsite: null }
+
+  const copy = await withRetries(async () => {
+    if (options.offsite !== undefined)
+      return options.offsite && await options.offsite(snapshot)
+    // Inside the retries: a destination that cannot be read is told too.
+    if (offsiteBackupDestination())
+      return await copyBackupOffsite({ snapshot, now })
+    log.warn('Tonight\'s backup is only on this server. Set DB_BACKUP_DESTINATION to keep a copy elsewhere.')
+    return null
+  }, {
+    delays,
+    alert,
+    night,
+    key: 'offsite-backup-failed',
+    subject: 'The offsite backup failed',
+    explain: (attempts, reason) => `Tonight's backup is on the server (${snapshot}), but copying it off the server failed ${attempts} times on ${night}.\n\nLast error: ${reason}\n\nCheck DB_BACKUP_DESTINATION, DB_BACKUP_KEY and the bucket's credentials.`,
+  })
+  return { ...result, offsite: copy }
 }
 
 export default new Job({
   name: 'MaintainSqliteDatabase',
-  description: 'Runs nightly SQLite PRAGMA optimize, WAL checkpoint, and optional hot backup; alerts operations when the backup fails.',
+  description: 'Runs nightly SQLite PRAGMA optimize, WAL checkpoint, and optional hot backup, copied off the server where a destination is set; alerts operations when a backup fails.',
   queue: 'default',
   // Retried inside: see maintainSqliteDatabase.
   tries: 1,

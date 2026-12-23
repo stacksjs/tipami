@@ -5,8 +5,8 @@ import SocialCallbackAction from '../../app/Actions/Auth/SocialCallbackAction'
 import NotifyUser from '../../app/Actions/NotifyUser'
 import RobotsAction from '../../app/Actions/RobotsAction'
 import SendWelcomeEmail from '../../app/Actions/SendWelcomeEmail'
-import frameworkLogout from '../../storage/framework/defaults/app/Actions/Auth/LogoutAction'
-import frameworkSocialCallback from '../../storage/framework/defaults/app/Actions/Auth/SocialCallbackAction'
+import frameworkLogout from '@stacksjs/defaults/app/Actions/Auth/LogoutAction'
+import frameworkSocialCallback from '@stacksjs/defaults/app/Actions/Auth/SocialCallbackAction'
 import { assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
 /*
@@ -131,11 +131,11 @@ describe('what happens when someone joins', () => {
 })
 
 describe('robots.txt', () => {
-  test('keeps every crawler out of the whole demonstration site, in every environment', async () => {
+  test('serves the one policy in public/robots.txt, in every environment', async () => {
     const result = await RobotsAction.handle({} as never) as Response
 
     expect(result.status).toBe(200)
-    expect(await result.text()).toBe('User-agent: *\nDisallow: /\n')
+    expect(await result.text()).toBe(await Bun.file('public/robots.txt').text())
     expect(result.headers.get('Cache-Control')).toBe('public, max-age=86400')
   })
 })

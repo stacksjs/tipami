@@ -7,7 +7,7 @@ import { seedCsaMembers, seedCsaPlans } from './csa'
 import { seedTipamiFeaturesBatch } from './features'
 import { seedAbandonedCarts, seedMarketingSurface } from './marketing'
 import { seedOrders } from './orders'
-import { migrateDemoAccounts, reconcileDemoCourierVehicles, reconcileDemoKitchenAccess, reconcileDemoOperator, reconcileMissingDemoAccounts, seedNewDemoCourier } from './reconcile'
+import { migrateDemoAccounts, reconcileDemoCourierVehicles, reconcileDemoKitchenAccess, reconcileDemoOperator, reconcileMissingDemoAccounts, restoreDemoCredentials, seedNewDemoCourier } from './reconcile'
 import { clearDemoRows } from './reset'
 import { seedReviews } from './reviews'
 import { seedSocialBatch } from './social'
@@ -55,6 +55,7 @@ export async function runSeedDemo(options: SeedDemoOptions): Promise<void> {
         await reconcileDemoCourierVehicles()
         await seedNewDemoCourier()
         await reconcileMissingDemoAccounts()
+        await restoreDemoCredentials()
         await seedSocialBatch()
         await seedTipamiFeaturesBatch()
         log.info('Marketplace already initialized. Keeping existing orders and listings.')
@@ -77,6 +78,7 @@ export async function runSeedDemo(options: SeedDemoOptions): Promise<void> {
   await db.transaction(async () => {
     await migrateDemoAccounts()
     await reconcileDemoCourierVehicles()
+    await restoreDemoCredentials()
   }, sqliteWriteOptions())
 
   await seedDemo()

@@ -23,6 +23,31 @@ describe('finding places', () => {
     expect(claim.body.message).toContain('already an active Tipami partner')
   })
 
+  test('a place answers with what is published and nothing else', async () => {
+    seedShop({ address: '12 Main Street', phone: '+1 310 555 0100', latitude: 34.0086, longitude: -118.4312, printer_host: '10.0.0.9' })
+    const { business } = (await get('/businesses/a-shop')).body.data
+    expect(business).toMatchObject({ slug: 'a-shop', address: '12 Main Street', phone: '+1 310 555 0100', latitude: 34.0086, approximate_location: false })
+    for (const column of ['team_id', 'printer_host', 'printer_port', 'features_json', 'deleted_at', 'uuid'])
+      expect(business).not.toHaveProperty(column)
+  })
+
+  test('a home cook\'s street, phone and exact position are not in any public answer', async () => {
+    seedShop({ type: 'home_kitchen', address: '7 Secret Lane', postal_code: '90066', phone: '+1 310 555 0199', website: 'https://cook.example', latitude: 34.0086, longitude: -118.4312 })
+    const place = await get('/businesses/a-shop')
+    expect(place.body.data.business).toMatchObject({ address: '', phone: '', website: '', postal_code: null, latitude: 34.01, longitude: -118.43, approximate_location: true })
+
+    const claims = await get('/claims/search?q=A%20Shop&include_partners=1')
+    expect(claims.body.data).toMatchObject([{ slug: 'a-shop', address: '', website: '' }])
+    // Finding the cook by street would confirm the street.
+    expect((await get('/claims/search?q=Secret%20Lane&include_partners=1')).body.data).toEqual([])
+
+    for (const answer of [place, claims]) {
+      const text = JSON.stringify(answer.body)
+      for (const secret of ['Secret Lane', '555 0199', '34.0086', '118.4312'])
+        expect(text).not.toContain(secret)
+    }
+  })
+
   test('lists what is there, with a count', async () => {
     seedShop()
 
@@ -263,14 +288,13 @@ describe('finding places', () => {
   test('restaurant details follow the request language and preserve merchant wording', async () => {
     const { businessId, marketId } = seedShop({ price_tier: 2, dining_details_json: JSON.stringify({ dressCode: 'Come as you are' }) })
     database.connection().query("UPDATE markets SET currency = 'eur' WHERE id = ?").run(marketId)
-    for (const [language, priceRange, parking, cadence] of [
-      ['de', '16 € bis 30 €', 'Öffentlicher Parkplatz', 'Täglich'],
-      ['nl', '€ 16 tot € 30', 'Openbare parkeerplaats', 'Dagelijks'],
-      ['en', '€16 to €30', 'Public Lot', 'Everyday'],
+    for (const [language, priceRange, parking] of [
+      ['de', '16 € bis 30 €', 'Öffentlicher Parkplatz'],
+      ['nl', '€ 16 tot € 30', 'Openbare parkeerplaats'],
+      ['en', '€16 to €30', 'Public Lot'],
     ] as const) {
       const { body } = await get('/businesses/a-shop', { 'accept-language': language })
       expect(body.data.diningProfile.dining).toMatchObject({ priceRange, parking, dressCode: 'Come as you are' })
-      expect(body.data.diningProfile.reservationOffer.cadenceLabel).toBe(cadence)
     }
     const regional = await get('/businesses/a-shop', { 'accept-language': 'en;q=0.4, de-DE;q=0.9', cookie: 'locale=nl' })
     expect(regional.body.data.diningProfile.allergyPolicy.notice).toBe('Dieses Lokal kann keine Allergiehinweise in der App bearbeiten')

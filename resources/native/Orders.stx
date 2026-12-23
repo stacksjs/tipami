@@ -3,9 +3,10 @@ import type { NativeCraft } from '@stacksjs/stx/native'
 import type { SurplusReservationView } from '../../app/Actions/Business/surplus'
 import type { TableReservationView } from '../../app/Actions/Dine/reservations'
 import { filterUpcomingReservations } from '../../app/Shared/commerce-extensions'
-import { NATIVE_ACTIVE_ORDER_STATES, createNativeApi, nativeImageUrl, nativeMoney, onNativeSessionChange } from '../functions/native-api'
+import { createNativeApi, NATIVE_ACTIVE_ORDER_STATES, nativeImageUrl, nativeMoney, onNativeSessionChange } from '../functions/native-api'
 import { announceNativeCopy, nativeOrderStatus, useNativeCopy } from '../functions/native-copy'
 import { updateDesktopDockBadge } from '../functions/native-desktop'
+import { onNativeReopen } from '../functions/native-lifecycle'
 import { nativeUi as ui } from '../functions/native-ui'
 import { nativeCheckout, openNativePayment } from '../lib/native-checkout'
 import { orderHistorySchedule } from '../../app/Shared/order-progress'
@@ -49,7 +50,9 @@ const pickupQrMap = state<Record<string, string>>({})
 const reorderingId = state<number | null>(null)
 const failedReorderId = state<number | null>(null)
 const ratingId = state<number | null>(null)
+const failedRatingId = state<number | null>(null)
 const cancellingBookingId = state<number | null>(null)
+const bookingError = state('')
 const upcomingTables = derived(() => filterUpcomingReservations(tableBookings()))
 const loading = state(true)
 const { refreshing, pullRefresh } = useNativePullRefresh(load)
@@ -140,17 +143,32 @@ async function quickReorder(order: BuyerOrder) {
   }
 }
 
+function ratingRefused(orderId: number) {
+  failedRatingId.set(orderId)
+  announceNativeCopy(craft, copy.t('orders_screen.rating_failed'))
+}
+
 async function submitQuickRating(order: BuyerOrder, stars: number) {
   const buyer = historyBuyer
-  if (!buyer || ratingId() !== null || order.ratedStars)
+  // A mistaken star can be put right, as on the web.
+  if (!buyer || ratingId() !== null || order.ratedStars === stars)
     return
   const version = sessionVersion
   ratingId.set(order.id)
+  failedRatingId.set(null)
   void craft.haptics?.selection?.()
   try {
     const res = await buyer.send(`/api/orders/${order.id}/quick-rate`, 'POST', { stars })
-    if (active && version === sessionVersion && res.ok)
+    if (!active || version !== sessionVersion)
+      return
+    if (res.ok)
       orders.set(orders().map(o => o.id === order.id ? { ...o, ratedStars: stars, canQuickRate: false, ratePath: null } : o))
+    else
+      ratingRefused(order.id)
+  }
+  catch {
+    if (active && version === sessionVersion)
+      ratingRefused(order.id)
   }
   finally {
     if (active && version === sessionVersion)
@@ -210,10 +228,19 @@ async function cancelTableBooking(id: number) {
     return
   const version = sessionVersion
   cancellingBookingId.set(id)
+  bookingError.set('')
   try {
     const res = await buyer.send(`/api/reservations/${id}`, 'DELETE')
-    if (active && version === sessionVersion && res.ok)
+    if (!active || version !== sessionVersion)
+      return
+    if (res.ok)
       tableBookings.set(tableBookings().filter(b => b.id !== id))
+    else
+      bookingError.set(res.body?.message || copy.t('dine_out.reservation_cancel_failed'))
+  }
+  catch {
+    if (active && version === sessionVersion)
+      bookingError.set(copy.t('dine_out.reservation_cancel_failed'))
   }
   finally {
     if (active && version === sessionVersion)
@@ -306,6 +333,7 @@ async function load() {
 onMount(() => {
   const stopCart = watchNativeCartAccessory(craft, api, () => copy.t('carts_screen.title'))
   const unsubAppear = craft.navigation.onAppear(() => { void load() })
+  const unsubReopen = onNativeReopen(craft, () => { void load() })
   const unsubSession = onNativeSessionChange(craft, () => {
     sessionVersion++
     clearHistory()
@@ -317,6 +345,7 @@ onMount(() => {
     active = false
     stopCart()
     unsubAppear()
+    unsubReopen()
     unsubSession()
   }
 })
@@ -389,6 +418,7 @@ onMount(() => {
 
     <Text :show="primaryTab() === 'all' && upcomingTables().length" :class="ui.sectionHeader" :text="copy.t('dine_out.upcoming_reservations')" />
     <View :show="primaryTab() === 'all' && upcomingTables().length" class="gap-3" testID="native-orders-table-reservations">
+      <Text :show="bookingError()" :text="bookingError()" :class="ui.danger" accessibilityLiveRegion="polite" />
       <View :for="booking in upcomingTables()" :key="'ntbl-' + booking.id" :class="ui.card" class="gap-2 border border-line">
         <View class="flex-row gap-2 items-center justify-between">
           <Text :text="booking.businessName" class="flex-1 font-semibold text-[17px] text-fg" />
@@ -397,7 +427,7 @@ onMount(() => {
           </Pressable>
         </View>
         <Text :text="booking.partySize + ' ' + copy.t('dine_out.guests') + ' · ' + booking.reservedDate + ' · ' + booking.timeLabel" :class="ui.caption" />
-        <Text :text="booking.confirmationCode + (booking.cashbackPercent > 0 ? ' · ' + booking.cashbackPercent + '% ' + copy.t('dine_out.back_in_cash') : '')" class="font-semibold text-[13px] text-accent" />
+        <Text :text="booking.confirmationCode" class="font-semibold text-[13px] text-accent" />
       </View>
     </View>
 
@@ -486,13 +516,17 @@ onMount(() => {
             <Pressable
               :for="star in [1, 2, 3, 4, 5]"
               :key="star"
-              class="items-center justify-center h-9 w-9"
-              :disabled="Boolean(order.ratedStars) || ratingId() === order.id"
+              class="items-center justify-center h-11 w-11"
+              :accessibilityLabel="copy.t('review.stars_of_five', { count: star })"
+              :accessibilityState="{ selected: order.ratedStars === star }"
+              :testID="'native-orders-rate-' + order.id + '-' + star"
+              :disabled="ratingId() === order.id"
               @click="submitQuickRating(order, star)"
             >
               <Text text="★" :class="(order.ratedStars || 0) >= star ? 'text-[22px] text-accent' : 'text-[22px] text-line'" />
             </Pressable>
           </View>
+          <Text :if="failedRatingId() === order.id" :class="ui.danger" :text="copy.t('orders_screen.rating_failed')" />
         </View>
 
         <View class="flex-row gap-2 mt-1">

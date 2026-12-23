@@ -1,6 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { log } from '@stacksjs/logging'
-import { evaluateConfigurablePunchCard, getMarketplaceConfig, parseBusinessFeatures } from '../Config/marketplace'
+import { evaluateConfigurablePunchCard, getMarketplaceConfig, parseBusinessFeatures, stampsExpired } from '../Config/marketplace'
 import { t } from '../Locale/translate'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { buyersShareInstrumentOrAddress, linkedBuyerCustomers } from '../Order/buyer-identity'
@@ -106,11 +106,15 @@ export async function redeemLoyaltyCard(
   const basisCents = Math.max(500, config.loyalty.percentageCreditBasisCents)
 
   return await db.transaction(async () => {
-    const card = await db.selectFrom('loyalty_cards')
+    // A buyer who ordered as a guest and signed in later has a card for each.
+    const cards = await db.selectFrom('loyalty_cards')
       .where('business_id', '=', Number(biz.id))
       .where('customer_id', 'in', customerIds)
+      .orderBy('stamps', 'desc')
+      .orderBy('id', 'asc')
       .selectAll()
-      .executeTakeFirst() as Record<string, unknown> | undefined
+      .execute() as Array<Record<string, unknown>>
+    const card = cards.find(row => !stampsExpired(row.updated_at, config)) ?? cards[0]
 
     if (!card || Number(card.stamps ?? 0) < target)
       return { ok: false as const, status: 409 as const, reason: t('loyalty_errors.collect_more', { target }) }
@@ -126,7 +130,7 @@ export async function redeemLoyaltyCard(
       return { ok: false as const, status: 409 as const, reason: t('loyalty_errors.expired') }
     if (!creditEval.canRedeem || creditEval.discountCents <= 0)
       return { ok: false as const, status: 409 as const, reason: t('loyalty_errors.collect_more', { target }) }
-    const creditAmount = rewardCents > 0 ? rewardCents : creditEval.discountCents
+    const creditAmount = creditEval.discountCents
 
     const remaining = Number(card.stamps) - target
     await db.updateTable('loyalty_cards').set({
@@ -481,7 +485,7 @@ export async function buyerLoyaltyOverview(
   if (customerIds.length > 0) {
     const rows = await db.unsafe(`
       SELECT
-        lc.uuid, lc.business_id, lc.stamps, lc.lifetime_redemptions,
+        lc.uuid, lc.business_id, lc.stamps, lc.lifetime_redemptions, lc.updated_at,
         b.slug, b.name, b.loyalty_target_stamps, b.loyalty_reward_cents, b.loyalty_reward_percent, b.loyalty_min_order_cents
       FROM loyalty_cards lc
       JOIN businesses b ON b.id = lc.business_id
@@ -491,9 +495,12 @@ export async function buyerLoyaltyOverview(
       ORDER BY lc.updated_at DESC
     `, customerIds).execute() as Array<Record<string, unknown>>
 
+    const config = await getMarketplaceConfig()
+    const now = new Date()
     for (const r of rows) {
       const target = Number(r.loyalty_target_stamps ?? 0)
-      const stamps = Number(r.stamps ?? 0)
+      // Checkout would refuse an expired card, so it does not show its old stamps.
+      const stamps = stampsExpired(r.updated_at, config, now) ? 0 : Number(r.stamps ?? 0)
       cards.push({
         cardUuid: String(r.uuid),
         businessId: Number(r.business_id),

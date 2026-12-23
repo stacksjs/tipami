@@ -25,6 +25,7 @@ const dishMarket = useReactiveProp('market', {{ market }})
 const dishLimit = useReactiveProp('limit', {{ limit }})
 const dishes = state<TrendingDish[]>([])
 const loading = state(true)
+const failed = state(false)
 
 function mentionsLabel(count: number): string {
   return say('trending.mentions', '{count} orders & picks').replace('{count}', String(count))
@@ -32,6 +33,7 @@ function mentionsLabel(count: number): string {
 
 async function load() {
   loading.set(true)
+  failed.set(false)
   try {
     const m = dishMarket()
     const url = `/api/social/trending-dishes?limit=${Number(dishLimit()) || 6}${m ? `&market=${encodeURIComponent(m)}` : ''}`
@@ -40,6 +42,12 @@ async function load() {
       const body = await res.json()
       dishes.set(Array.isArray(body?.data) ? body.data : [])
     }
+    else {
+      failed.set(true)
+    }
+  }
+  catch {
+    failed.set(true)
   }
   finally {
     loading.set(false)
@@ -74,6 +82,10 @@ void load()
         </div>
       </div>
     </div>
+  </div>
+
+  <div :if="!loading() && failed()" x-cloak class="{{ hideHeading ? '' : 'home-section' }}">
+    <ScreenState message="{{ t('trending.load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="load()" />
   </div>
 
   <section :if="!loading() && dishes().length > 0" x-cloak class="{{ hideHeading ? '' : 'home-section' }}" aria-labelledby="trending-dishes-heading">

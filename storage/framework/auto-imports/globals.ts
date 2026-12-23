@@ -15,6 +15,7 @@ declare global {
   const listPath: typeof autoImports.listPath
   const communityPath: typeof autoImports.communityPath
   const placePath: typeof autoImports.placePath
+  const parseStored: typeof autoImports.parseStored
   const agoLabel: typeof autoImports.agoLabel
   const monthLabel: typeof autoImports.monthLabel
   const deliveryBasemapStyle: typeof autoImports.deliveryBasemapStyle
@@ -153,6 +154,7 @@ declare global {
   const onNativeLanguageChange: typeof autoImports.onNativeLanguageChange
   const NATIVE_LANGUAGE_PREFERENCE: typeof autoImports.NATIVE_LANGUAGE_PREFERENCE
   const nativeLanguageOptions: typeof autoImports.nativeLanguageOptions
+  const onNativeReopen: typeof autoImports.onNativeReopen
   const checkMacPermission: typeof autoImports.checkMacPermission
   const checkAllMacPermissions: typeof autoImports.checkAllMacPermissions
   const requestMacPermission: typeof autoImports.requestMacPermission
@@ -163,6 +165,8 @@ declare global {
   const macPermissionSettingsUrl: typeof autoImports.macPermissionSettingsUrl
   const MAC_PRIVACY_SETTINGS_URL: typeof autoImports.MAC_PRIVACY_SETTINGS_URL
   const MAC_PERMISSIONS: typeof autoImports.MAC_PERMISSIONS
+  const nativeText: typeof autoImports.nativeText
+  const nativeMessages: typeof autoImports.nativeMessages
   const useNativePullRefresh: typeof autoImports.useNativePullRefresh
   const refreshNativeRegions: typeof autoImports.refreshNativeRegions
   const readNativeRegions: typeof autoImports.readNativeRegions
@@ -201,9 +205,12 @@ declare global {
   const shownReviews: typeof autoImports.shownReviews
   const REVIEW_SORTS: typeof autoImports.REVIEW_SORTS
   const REVIEW_FLAG_REASONS: typeof autoImports.REVIEW_FLAG_REASONS
-  const placeMap: typeof autoImports.placeMap
   const placeHandlers: typeof autoImports.placeHandlers
+  const whenNear: typeof autoImports.whenNear
   const matchDishDietary: typeof autoImports.matchDishDietary
+  const dishAvoidsAllergens: typeof autoImports.dishAvoidsAllergens
+  const dishSuitsDiet: typeof autoImports.dishSuitsDiet
+  const dishSuitsDiets: typeof autoImports.dishSuitsDiets
   const observeMenuSections: typeof autoImports.observeMenuSections
   const bindLightboxKeyboard: typeof autoImports.bindLightboxKeyboard
   const pollDelay: typeof autoImports.pollDelay
@@ -239,6 +246,7 @@ declare global {
   const rememberSocialInvitation: typeof autoImports.rememberSocialInvitation
   const takeSocialSignInReturn: typeof autoImports.takeSocialSignInReturn
   const money: typeof autoImports.money
+  const accountUnavailable: typeof autoImports.accountUnavailable
   const me: typeof autoImports.me
   const forgetMe: typeof autoImports.forgetMe
   const walletChanged: typeof autoImports.walletChanged

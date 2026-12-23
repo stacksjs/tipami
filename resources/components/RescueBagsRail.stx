@@ -7,6 +7,7 @@ export const limit = Number($props.limit || 6)
 
 const titleText = t('tipami_features.rescue_title')
 const ledeText = t('tipami_features.rescue_lede')
+const leftLabel = t('tipami_features.rescue_left', { count: '{count}' })
 const reserveLabel = t('tipami_features.rescue_reserve')
 const soldOutLabel = t('tipami_features.rescue_sold_out')
 const reservationSaved = t('common.saved')
@@ -16,7 +17,7 @@ const locale = currentLocale()
 const ordersPath = locale === 'en' ? '/orders' : `/${locale}/orders`
 const emptyText = t('tipami_features.rescue_empty')
 
-defineClientPayload({ market, limit, reserveLabel, soldOutLabel, reservationSaved, reservationError })
+defineClientPayload({ market, limit, leftLabel, reserveLabel, soldOutLabel, reservationSaved, reservationError })
 </script>
 
 <script client lang="ts">
@@ -28,6 +29,7 @@ import { reserveRescueBag } from '../lib/web-rescue-reservation'
 
 const bagMarket = useReactiveProp('market', {{ market }})
 const bagLimit = useReactiveProp('limit', {{ limit }})
+const leftText = {{ leftLabel }}
 const reserveBtnText = {{ reserveLabel }}
 const soldOutBtnText = {{ soldOutLabel }}
 const savedLabel = {{ reservationSaved }}
@@ -35,6 +37,7 @@ const errorLabel = {{ reservationError }}
 
 const bags = state<SurplusBagView[]>([])
 const loaded = state(false)
+const failed = state(false)
 const busyId = state<number | null>(null)
 const codes = state<Record<number, string>>({})
 const unconfirmedId = state<number | null>(null)
@@ -47,6 +50,7 @@ useEventListener(ACCOUNT_CHANGED, () => {
 })
 
 async function loadBags() {
+  failed.set(false)
   try {
     const qs = new URLSearchParams()
     const m = bagMarket()
@@ -58,9 +62,12 @@ async function loadBags() {
       const body = await res.json().catch(() => ({}))
       bags.set(Array.isArray(body?.data) ? body.data : [])
     }
+    else {
+      failed.set(true)
+    }
   }
   catch {
-    bags.set([])
+    failed.set(true)
   }
   finally {
     loaded.set(true)
@@ -134,14 +141,17 @@ void loadBags()
       </div>
     </div>
 
-    <p :if="loaded() && bags().length === 0" x-cloak class="py-6 text-[14px] web-text-ink-soft">{{ emptyText }}</p>
+    <div :if="loaded() && failed()" x-cloak>
+      <ScreenState message="{{ t('tipami_features.rescue_load_failed') }}" retryLabel="{{ t('common.retry') }}" @retry="loadBags()" />
+    </div>
+    <p :if="loaded() && !failed() && bags().length === 0" x-cloak class="py-6 text-[14px] web-text-ink-soft">{{ emptyText }}</p>
 
     <div :if="bags().length > 0" x-cloak class="rescue-grid">
       <article :for="bag in bags()" :key="bag.id" class="rescue-grid-card">
         <div class="rescue-grid-media" :data-hue="bag.hue" :data-hue-end="bag.hueEnd">
           <img :if="bag.photo" :src="bag.photo" :alt="bag.businessName" loading="lazy" decoding="async" />
           <span class="rescue-grid-badge">-{{ bag.savingsPercent }}%</span>
-          <span class="rescue-grid-stock">{{ bag.quantityRemaining > 0 ? `${bag.quantityRemaining} left` : soldOutBtnText }}</span>
+          <span class="rescue-grid-stock">{{ bag.quantityRemaining > 0 ? leftText.replace('{count}', String(bag.quantityRemaining)) : soldOutBtnText }}</span>
         </div>
 
         <div class="rescue-grid-body">

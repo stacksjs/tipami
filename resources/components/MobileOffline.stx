@@ -25,6 +25,7 @@ interface InheritedContext {
   retryHref: string
 }
 </script>
+
 <!doctype html>
 <html lang="{{ defaultLocale }}">
   <head>

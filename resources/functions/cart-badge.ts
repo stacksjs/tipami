@@ -260,7 +260,7 @@ export function focusHeaderSearch(): boolean {
 
 export function bindEscapeOrOutsideClose(
   selectors: string[],
-  onClose: () => void,
+  onClose: (byKey: boolean) => void,
 ): () => void {
   const onClick = (event: MouseEvent) => {
     const target = event.target as Element | null
@@ -270,11 +270,11 @@ export function bindEscapeOrOutsideClose(
       if (target.closest?.(selector))
         return
     }
-    onClose()
+    onClose(false)
   }
   const onKeydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape')
-      onClose()
+      onClose(true)
   }
   globalThis.addEventListener?.('click', onClick)
   globalThis.addEventListener?.('keydown', onKeydown)

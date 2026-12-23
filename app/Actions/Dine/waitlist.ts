@@ -1,6 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { notifyBuyerOrderMilestone } from '../Notify/dispatch'
-import { t } from '../Locale/translate'
+import { t, translateFor } from '../Locale/translate'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 
 /**
@@ -49,7 +49,7 @@ export async function setWaitlistEnabled(
 ): Promise<{ ok: true, acceptsWaitlist: boolean } | { ok: false, status: 404, reason: string }> {
   const biz = await db.selectFrom('businesses').where('slug', '=', businessSlug).select(['id']).executeTakeFirst() as { id: number } | undefined
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
   await db.updateTable('businesses')
     .set({ accepts_waitlist: enabled ? 1 : 0, updated_at: new Date().toISOString() } as never)
@@ -70,16 +70,16 @@ export async function joinWaitlist(
     .select(['id', 'slug', 'name', 'accepts_waitlist', 'offers_dine_in'])
     .executeTakeFirst() as Record<string, unknown> | undefined
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
   if (Number(biz.accepts_waitlist ?? 0) !== 1)
-    return { ok: false, status: 409, reason: `${biz.name} is not taking live waitlist parties right now.` }
+    return { ok: false, status: 409, reason: t('refusals.waitlist_closed', { name: String(biz.name) }) }
 
   const guestName = String(input.guestName ?? '').trim().slice(0, 80)
   const partySize = Math.round(Number(input.partySize ?? 2))
   if (guestName.length < 2)
-    return { ok: false, status: 422, reason: 'Enter your name for the host stand.' }
+    return { ok: false, status: 422, reason: t('refusals.waitlist_name') }
   if (!Number.isFinite(partySize) || partySize < 1 || partySize > 20)
-    return { ok: false, status: 422, reason: 'Party size must be between 1 and 20.' }
+    return { ok: false, status: 422, reason: t('refusals.waitlist_size') }
 
   const customerId = await customerForBuyer(buyer.visitorToken, buyer.userId, guestName)
   const contactPhone = String(input.contactPhone ?? '').trim().slice(0, 32)
@@ -166,7 +166,7 @@ export async function businessWaitlist(businessSlug: string): Promise<{
 } | { ok: false, status: 404, reason: string }> {
   const biz = await findWaitlistBusiness(businessSlug)
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
   const rows = await db.selectFrom('waitlist_entries')
     .where('business_id', '=', Number(biz.id))
@@ -188,14 +188,14 @@ export async function advanceWaitlistEntry(
   nextStatus: 'notified' | 'seated' | 'cancelled' | 'no_show',
 ): Promise<{ ok: true, entry: WaitlistEntryView } | { ok: false, status: 404 | 409 | 422, reason: string }> {
   if (!['notified', 'seated', 'cancelled', 'no_show'].includes(nextStatus))
-    return { ok: false, status: 422, reason: 'Invalid waitlist status.' }
+    return { ok: false, status: 422, reason: t('refusals.waitlist_status') }
 
   const biz = await db.selectFrom('businesses')
     .where('slug', '=', businessSlug)
     .select(['id', 'slug', 'name'])
     .executeTakeFirst() as { id: number, slug: string, name: string } | undefined
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
   const existing = await db.selectFrom('waitlist_entries')
     .where('uuid', '=', entryUuid)
@@ -203,11 +203,11 @@ export async function advanceWaitlistEntry(
     .selectAll()
     .executeTakeFirst() as Record<string, unknown> | undefined
   if (!existing)
-    return { ok: false, status: 404, reason: 'Waitlist party not found.' }
+    return { ok: false, status: 404, reason: t('refusals.waitlist_missing') }
 
   const currentStatus = String(existing.status ?? 'waiting')
   if (['seated', 'cancelled', 'no_show'].includes(currentStatus))
-    return { ok: false, status: 409, reason: `Waitlist entry is already ${currentStatus}.` }
+    return { ok: false, status: 409, reason: t('refusals.waitlist_done') }
 
   const nowIso = new Date().toISOString()
   const patch: Record<string, unknown> = { status: nextStatus, updated_at: nowIso }
@@ -228,8 +228,8 @@ export async function advanceWaitlistEntry(
       trackingToken: '',
       businessName: String(biz.name),
       stage: `waitlist_${entryUuid.slice(0, 8)}`,
-      headline: `Your table at ${biz.name} is ready`,
-      detail: `Party of ${existing.party_size}, please check in with the host stand within 10 minutes.`,
+      headline: locale => translateFor('dine_out.table_ready_title', locale, { name: String(biz.name) }),
+      detail: locale => translateFor('dine_out.table_ready_body', locale, { size: Number(existing.party_size) }),
     })
   }
 
@@ -239,4 +239,15 @@ export async function advanceWaitlistEntry(
     .executeTakeFirst() as Record<string, unknown>
 
   return { ok: true, entry: shapeEntry(updated, String(biz.slug), 0) }
+}
+
+/** The party gave up its place. Answers the same whether it was theirs or not there at all. */
+export async function leaveWaitlist(entryUuid: string, buyer: { visitorToken: unknown, userId: number | null }): Promise<boolean> {
+  const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
+  if (!customerIds.length)
+    return false
+  const left = await db.updateTable('waitlist_entries').set({ status: 'cancelled', updated_at: new Date().toISOString() } as never)
+    .where('uuid', '=', entryUuid).where('customer_id', 'in', customerIds).where('status', 'in', ['waiting', 'notified'])
+    .returning('id').executeTakeFirst()
+  return Boolean(left)
 }

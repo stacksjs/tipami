@@ -75,7 +75,7 @@ try {
           `${locale} filters do not overlap`)
       }
     }
-    await waitFor(() => cdp.evaluate(`document.querySelector('.tonight-tabs [role=tab]')?.getAttribute('aria-selected') === 'true'`), 10_000, { label: `${locale} Home selects its first available Tonight tab` })
+    await waitFor(() => cdp.evaluate(`document.querySelector('.tonight-tabs button')?.getAttribute('aria-pressed') === 'true'`), 10_000, { label: `${locale} Home selects its first available Tonight tab` })
     await click(cdp, { selector: 'footer button.lang-option', text: theme })
     const toastClose = '.tipami-toast-stack .tipami-toast-close'
     const dismissLabel = await waitFor(() => cdp.evaluate<string>(`document.querySelector('${toastClose}')?.getAttribute('aria-label')`), 8_000, { label: `${locale} theme confirmation` })

@@ -30,7 +30,7 @@ export function placePath(slug: string): string {
 }
 
 /** SQLite writes `2026-11-20 09:30:00` in UTC, with no zone on it. */
-function parseStored(at: string): Date {
+export function parseStored(at: string): Date {
   const iso = /[zZ]|[+-]\d\d:?\d\d$/.test(at) ? at : `${at.replace(' ', 'T')}Z`
   return new Date(iso)
 }

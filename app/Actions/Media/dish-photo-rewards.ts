@@ -1,6 +1,8 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
 import { diningProfileFor } from '../Dine/reservations'
+import { t } from '../Locale/translate'
+import { ownPhotoPath } from './own-photo'
 
 /**
  * Menu dish photo rewards ("Earn $3 Tipami Cash when your photo is selected
@@ -33,7 +35,7 @@ export async function submitMenuPhotoReward(
   const slug = String(input.businessSlug ?? '').trim()
   const productId = Math.round(Number(input.productId))
   if (!slug || !Number.isSafeInteger(productId) || productId < 1)
-    return { ok: false, status: 422, reason: 'Choose a valid dish to submit a menu photo for.' }
+    return { ok: false, status: 422, reason: t('refusals.photo_dish') }
 
   const biz = await db.selectFrom('businesses')
     .leftJoin('markets', 'markets.id', '=', 'businesses.market_id')
@@ -43,7 +45,7 @@ export async function submitMenuPhotoReward(
     .executeTakeFirst() as Record<string, unknown> | undefined
 
   if (!biz)
-    return { ok: false, status: 404, reason: 'Business not found.' }
+    return { ok: false, status: 404, reason: t('refusals.business_not_found') }
 
   const product = await db.selectFrom('products')
     .where('id', '=', productId)
@@ -51,21 +53,21 @@ export async function submitMenuPhotoReward(
     .select(['id', 'name'])
     .executeTakeFirst() as { id: number, name: string } | undefined
   if (!product)
-    return { ok: false, status: 404, reason: 'Dish not found on this menu.' }
+    return { ok: false, status: 404, reason: t('refusals.photo_dish_missing') }
 
   const profile = diningProfileFor(biz, String(biz.currency ?? 'usd'))
   if (profile.photoRewardCents <= 0)
-    return { ok: false, status: 409, reason: 'This restaurant does not currently offer menu photo rewards.' }
+    return { ok: false, status: 409, reason: t('refusals.photo_no_rewards') }
 
   const customerId = await customerForBuyer(buyer.visitorToken, buyer.userId)
   const customerIds = await customerIdsForBuyer(buyer.visitorToken, buyer.userId)
   if (!customerId && customerIds.length === 0)
-    return { ok: false, status: 403, reason: 'Sign in or place an order first to earn menu photo credit.' }
+    return { ok: false, status: 403, reason: t('refusals.photo_sign_in') }
 
   const uuid = crypto.randomUUID()
-  const photoUrl = String(input.photoUrl ?? '').trim().slice(0, 500)
-  if (!photoUrl || (!photoUrl.startsWith('/api/media/') && !/^https:\/\/[^\s]+$/i.test(photoUrl)))
-    return { ok: false, status: 422, reason: 'Provide a valid HTTPS or uploaded Tipami photo URL.' }
+  const photoUrl = ownPhotoPath(input.photoUrl)
+  if (!photoUrl)
+    return { ok: false, status: 422, reason: t('replies.photo_upload_only') }
 
   const caption = String(input.caption ?? '').trim().slice(0, 240)
   const rawOrderId = Number.isSafeInteger(Number(input.orderId)) && Number(input.orderId) > 0 ? Number(input.orderId) : null
@@ -80,14 +82,14 @@ export async function submitMenuPhotoReward(
       .select(['id'])
       .executeTakeFirst()
     if (!ownedOrder)
-      return { ok: false, status: 403, reason: 'That order does not match a completed order for this restaurant.' }
+      return { ok: false, status: 403, reason: t('refusals.photo_order_mismatch') }
     const orderedDish = await db.selectFrom('order_items')
       .where('order_id', '=', rawOrderId)
       .where('product_id', '=', productId)
       .select(['id'])
       .executeTakeFirst()
     if (!orderedDish)
-      return { ok: false, status: 422, reason: 'That dish was not part of the selected order.' }
+      return { ok: false, status: 422, reason: t('refusals.photo_dish_not_ordered') }
     verifiedOrderId = rawOrderId
   }
 
@@ -98,7 +100,7 @@ export async function submitMenuPhotoReward(
       .select(['id'])
       .executeTakeFirst()
     if (existing)
-      return { ok: false as const, status: 409 as const, reason: 'You already submitted a menu photo for this dish.' }
+      return { ok: false as const, status: 409 as const, reason: t('refusals.photo_repeat') }
 
     await db.insertInto('menu_photo_submissions').values({
       uuid,

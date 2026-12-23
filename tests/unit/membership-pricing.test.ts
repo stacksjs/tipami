@@ -45,6 +45,7 @@ describe('the Co-op Pass at checkout', () => {
       retrieveCheckout: async () => { throw new Error('must not reach Stripe') },
       retrieveSubscription: async () => { throw new Error('must not reach Stripe') },
       cancelAtPeriodEnd: async () => { throw new Error('unused') },
+      cancelNow: async () => { throw new Error('unused') },
     })
     expect(confirmed).toMatchObject({ ok: false, status: 422 })
   })

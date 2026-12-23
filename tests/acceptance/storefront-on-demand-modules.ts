@@ -11,7 +11,8 @@ import { holdsFor, waitFor } from './support/wait'
  *
  * Each trigger gets a fresh page: a page where nobody opens the bell or types
  * a query must never fetch either module, and the one thing done on it is
- * what fetches the module it needs.
+ * what fetches the module it needs. A place's map works the same way
+ * (resources/lib/place-maps.ts).
  */
 
 const origin = new URL(Bun.argv[2]!).origin
@@ -97,7 +98,21 @@ try {
   const typeahead = await lazyModule('header-typeahead')
   assert.ok(typeahead.fetched && typeahead.registered, 'the first query fetched the suggestions module')
 
-  console.log('The header fetches its notification and suggestion modules only when they are first needed.')
+  // The map on a place page: a download that fails is said, and tried again on request.
+  await cdp.send('Network.enable')
+  await cdp.send('Page.navigate', { url: `${origin}/places/nonna-pia` })
+  await waitFor(() => cdp.evaluate<boolean>(`document.readyState === 'complete' && Boolean(document.querySelector('#place-map'))`), 15_000, { label: 'the place page is open' })
+  const maps = await lazyModule('place-maps')
+  assert.ok(maps.id && !maps.fetched, 'the map module waits until the map is near')
+  await cdp.send('Network.setBlockedURLs', { urls: [`${maps.src}*`] })
+  await cdp.evaluate(`document.querySelector('#place-map').scrollIntoView()`)
+  const said = '#place-map + [role=alert]'
+  await waitFor(() => cdp.evaluate<boolean>(`Boolean(document.querySelector('${said}')?.getClientRects().length)`), 10_000, { label: 'a map that could not be downloaded says so' })
+  await cdp.send('Network.setBlockedURLs', { urls: [] })
+  await click(cdp, `${said} button`)
+  await waitFor(() => cdp.evaluate<boolean>(`document.querySelector('#place-map').childElementCount > 0 && !document.querySelector('${said}')?.getClientRects().length`), 15_000, { label: 'trying again draws the map' })
+
+  console.log('The header and the map fetch their modules only when they are first needed, and a map that fails can be tried again.')
 }
 finally {
   await close()

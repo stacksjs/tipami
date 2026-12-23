@@ -98,7 +98,13 @@ async function checkCheckoutLayout() {
     assert.deepEqual({ menuFits, basketFits, choicesVisible }, { menuFits: true, basketFits: true, choicesVisible: true }, path + ' quantity controls and fulfilment fit at 320px')
 
     const locale = path.slice(1) || 'en'
-    const messages = Bun.YAML.parse(await Bun.file(`locales/${locale}.yml`).text()) as { checkout: { closed_schedule: string } }
+    const messages = Bun.YAML.parse(await Bun.file(`locales/${locale}.yml`).text()) as { checkout: { closed_schedule: string }, order: { pickup: string } }
+    // A place that delivers opens on delivery, and this journey collects.
+    assert.equal(await cdp.evaluate(`(() => {
+      const pickup = [...document.querySelectorAll('[data-checkout-step=checkout] .segmented button')].find(button => button.textContent.trim().endsWith(${JSON.stringify(messages.order.pickup)}))
+      pickup?.click()
+      return Boolean(pickup)
+    })()`), true, path + ' offers pickup at checkout')
     await click(cdp, '.time-cards .time-card:last-child')
     await click(cdp, '.day-chips .day-chip:nth-of-type(2)')
     await waitFor(() => cdp.evaluate("document.querySelector('.day-chip:nth-of-type(2)')?.getAttribute('aria-pressed') === 'true'"), 5000)

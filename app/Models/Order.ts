@@ -21,6 +21,7 @@ export default defineModel({
   autoIncrement: true,
 
   traits: {
+    gdpr: { subject: { via: 'Customer' }, erasure: 'anonymize', basis: 'legal_obligation', purpose: 'Order fulfilment, kept for tax and accounting' },
     useUuid: true,
     useTimestamps: true,
     useSearch: {
@@ -172,6 +173,7 @@ export default defineModel({
     },
 
     deliveryAddress: {
+      personal: true,
       order: 10,
       fillable: true,
       validation: {
@@ -181,6 +183,7 @@ export default defineModel({
     },
 
     specialInstructions: {
+      personal: true,
       order: 11,
       fillable: true,
       validation: {
@@ -210,6 +213,7 @@ export default defineModel({
      * order ids would let anyone walk the table.
      */
     trackingToken: {
+      personal: { export: false },
       order: 13,
       unique: true,
       fillable: true,
@@ -219,6 +223,7 @@ export default defineModel({
 
     /** Geocoded delivery destination, so the map has somewhere to point. */
     deliveryLatitude: {
+      personal: true,
       order: 14,
       fillable: true,
       validation: { rule: schema.number().min(-90).max(90) },
@@ -226,6 +231,7 @@ export default defineModel({
     },
 
     deliveryLongitude: {
+      personal: true,
       order: 15,
       fillable: true,
       validation: { rule: schema.number().min(-180).max(180) },
@@ -303,6 +309,7 @@ export default defineModel({
      * for both sent "no onions" to the courier and "ring twice" to the cook.
      */
     deliveryInstructions: {
+      personal: true,
       order: 24,
       fillable: true,
       default: '',
@@ -312,6 +319,7 @@ export default defineModel({
 
     /** The number a courier may call about this order. Not an account field: a buyer can give a different one per order. */
     contactPhone: {
+      personal: true,
       order: 25,
       fillable: true,
       default: '',
@@ -373,6 +381,7 @@ export default defineModel({
      * and `deliveryLongitude`, and a pin cannot move those.
      */
     dropoffPinLatitude: {
+      personal: true,
       order: 31,
       fillable: true,
       validation: { rule: schema.number() },
@@ -380,6 +389,7 @@ export default defineModel({
     },
 
     dropoffPinLongitude: {
+      personal: true,
       order: 32,
       fillable: true,
       validation: { rule: schema.number() },
@@ -418,6 +428,7 @@ export default defineModel({
 
     /** A line for whoever receives it when the order is a gift. Empty otherwise. */
     giftMessage: {
+      personal: true,
       order: 28,
       fillable: true,
       default: '',
@@ -427,6 +438,7 @@ export default defineModel({
 
     /** Who a gift is for, so the courier asks for them at the door. Empty when it is not a gift. */
     giftRecipient: {
+      personal: true,
       order: 36,
       fillable: true,
       default: '',

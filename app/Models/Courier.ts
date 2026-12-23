@@ -22,6 +22,7 @@ export default defineModel({
   hasMany: ['DeliveryRoute', 'CourierPing'],
 
   traits: {
+    gdpr: { subject: 'user_id', erasure: 'anonymize', basis: 'contract', purpose: 'Courier account and delivery history' },
     useUuid: true,
     useTimestamps: true,
     useSearch: {
@@ -45,6 +46,7 @@ export default defineModel({
 
   attributes: {
     name: {
+      personal: true,
       order: 1,
       fillable: true,
       validation: {
@@ -58,6 +60,7 @@ export default defineModel({
 
     /** What they ride or drive, as a buyer would recognise it at the kerb: "Toyota bZ", "Blue cargo bike". */
     vehicleModel: {
+      personal: true,
       order: 12,
       fillable: true,
       default: '',
@@ -66,6 +69,7 @@ export default defineModel({
     },
 
     phone: {
+      personal: true,
       order: 2,
       fillable: true,
       validation: {
@@ -78,6 +82,7 @@ export default defineModel({
     },
 
     vehicleNumber: {
+      personal: true,
       order: 3,
       fillable: true,
       validation: {
@@ -95,6 +100,7 @@ export default defineModel({
     },
 
     license: {
+      personal: true,
       order: 4,
       fillable: true,
       validation: {
@@ -126,6 +132,7 @@ export default defineModel({
      * the history; these three columns are the present.
      */
     latitude: {
+      personal: true,
       order: 6,
       fillable: true,
       validation: {
@@ -139,6 +146,7 @@ export default defineModel({
     },
 
     longitude: {
+      personal: true,
       order: 7,
       fillable: true,
       validation: {

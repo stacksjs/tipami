@@ -35,6 +35,11 @@ interface PackingShare extends Record<string, unknown> {
   day_of_week: number
 }
 
+/**
+ * Memberships that may be owed a box. A plan closed to new members
+ * (`csa_plans.is_active`) is still packed for the ones it has: they go on
+ * paying for it.
+ */
 const packingShares = `
   SELECT s.id, s.customer_id, s.status, s.next_box_at, s.paused_until, s.fulfilment,
     s.note, s.delivery_address, s.delivery_latitude, s.delivery_longitude,
@@ -50,7 +55,7 @@ const packingShares = `
   LEFT JOIN csa_enrollments AS e ON e.csa_subscription_id = s.id AND e.status = 'completed'
   WHERE (s.status IN ('active', 'paused') OR (s.status = 'cancelled' AND e.stripe_subscription_id IS NOT NULL
     AND EXISTS (SELECT 1 FROM csa_invoices i WHERE i.csa_subscription_id = s.id AND i.csa_box_id IS NULL)))
-    AND p.is_active = 1 AND b.is_partner = 1
+    AND b.is_partner = 1
     AND b.deleted_at IS NULL AND m.is_active = 1
 `
 

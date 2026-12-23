@@ -4,7 +4,7 @@ import { regionBySlug } from '../Business/regions'
 import { renderListOgCard, renderPersonOgCard, renderPlaceOgCard } from '../Media/og-card'
 import { addBusinessToList, cloneCuratedList, createCuratedList, deleteCuratedList, followTaster, followedTasterRecommendations, publicCuratedList, removeBusinessFromList, unfollowTaster, updateCuratedList, userCuratedLists } from './lists'
 import { recentActivity } from './activity'
-import { createPlaceCheckin, placeCheckinsFor } from './checkins'
+import { createPlaceCheckin, placeCheckinsFor, removePlaceCheckin } from './checkins'
 import { answerQuestion, answersFor, askQuestion, placeIdBySlug, questionsFor, withdraw } from './community'
 import { featuredCuratedLists, featuredTasters, followedProofForBusinesses, trendingDishes } from './discovery'
 import { markSocialNotificationsRead, socialNotificationsFor } from './notifications'
@@ -378,7 +378,17 @@ export async function postQuestionAnswers(request: any) {
 
 export async function getBusinessCheckins(request: RouteRequest<'/businesses/{slug}/checkins'>) {
   const slug = String(request?.getParam?.('slug') ?? '')
-  return response.json({ data: await placeCheckinsFor(slug, Number(request?.query?.limit ?? 10)) })
+  const viewer = await signedInUserId(request)
+  return Response.json({ data: await placeCheckinsFor(slug, Number(request?.query?.limit ?? 10), viewer) }, { headers: privateNoStore })
+}
+
+export async function deleteCheckin(request: RouteRequest<'/checkins/{id}'>) {
+  const userId = await signedInUserId(request)
+  if (!userId)
+    return refuse(null)
+  if (!await removePlaceCheckin(userId, Number(request?.getParam?.('id') ?? 0)))
+    return errorReply(404, 'not_found', t('replies.not_found'))
+  return response.json({ data: { ok: true } })
 }
 
 export function postPersonFollow(request: RouteRequest<'/people/{handle}/follow'>) {

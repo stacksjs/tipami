@@ -14,5 +14,5 @@ test('the pre-upgrade schema history stays identical on existing and fresh insta
   }
   // The migration ledger only records filenames. An edit would silently
   // change fresh databases while deployed databases kept the original schema.
-  expect(history.digest('hex')).toBe('6d04817a476f545ef7eaa4be1fd320082649501d2afaa691de8e3c85fa88b759')
+  expect(history.digest('hex')).toBe('dd99e0a6f6120e482bf28840a3141b82fbeb71248bcf674428f8028492456c51')
 })

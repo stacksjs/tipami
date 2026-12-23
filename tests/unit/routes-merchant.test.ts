@@ -355,7 +355,8 @@ describe('merchants over HTTP', () => {
     expect(await write({ dayOfWeek: 1, revision: (await readDay(1)).revision, isClosed: true, intervals: [] }))
       .toMatchObject({ status: 200, body: { data: { day: { isClosed: true, intervals: [] } } } })
     const rows = database.connection().query('SELECT day_of_week, opens_at, closes_at, is_closed FROM business_hours WHERE business_id = ? AND day_of_week = 1').all(businessId)
-    expect(rows).toEqual([{ day_of_week: 1, opens_at: 0, closes_at: 0, is_closed: 1 }])
+    // Closed, and still knowing the hours it goes back to.
+    expect(rows).toEqual([{ day_of_week: 1, opens_at: 840, closes_at: 1200, is_closed: 1 }])
     assertDatabaseHas('business_hours', { id: night, opens_at: 1320, closes_at: 120 })
     assertDatabaseHas('business_hours', { id: allDay, opens_at: 0, closes_at: 1440 })
   })
@@ -766,5 +767,10 @@ describe('merchants over HTTP', () => {
     expect(next.body.data.tab.id).not.toBe(empty)
     expect(next.body.data.tab.status).toBe('open')
     expect((await get(path, owner)).body.data.map((tab: { id: number }) => tab.id)).not.toContain(empty)
+
+    // Everything on the bill was cancelled: nothing is owed, so it can be closed.
+    database.connection().query(`UPDATE orders SET status = 'CANCELLED' WHERE tab_id = ?`).run(ordering!)
+    expect((await get(path, owner)).body.data.find((tab: { id: number }) => tab.id === ordering)).toMatchObject({ canCloseEmpty: true })
+    expect((await post(`${path}/${ordering}/close`, {}, owner)).status).toBe(200)
   })
 })

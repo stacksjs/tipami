@@ -16,6 +16,8 @@ const strSignIn = t('social.sign_in_for_lists')
 
 const clientStrings = JSON.stringify({
   'common.error': t('common.error'),
+  'story.toast_checked_in': t('story.toast_checked_in'),
+  'social.checkin_private': t('social.checkin_private'),
   'social.loved_by_one': t('social.loved_by_one', { first: '{first}' }),
   'social.loved_by_two': t('social.loved_by_two', { first: '{first}', second: '{second}' }),
   'social.loved_by_many': t('social.loved_by_many', { first: '{first}', count: '{count}' }),
@@ -25,7 +27,7 @@ defineClientPayload({ slug })
 </script>
 
 <script client lang="ts">
-import { localePrefix } from '../functions/activity'
+import { localePrefix, parseStored } from '../functions/activity'
 import { say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, authToken, send } from '../functions/session'
 import { showToast } from '../functions/toast'
@@ -79,6 +81,7 @@ async function loadMeta() {
       const body = await checkinsRes.json()
       const list = Array.isArray(body?.data) ? body.data : []
       checkinCount.set(list.length)
+      checkedIn.set(list.some((entry: { mine?: boolean, at: string }) => entry.mine && Date.now() - parseStored(entry.at).getTime() < 6 * 60 * 60 * 1000))
     }
     if (proofRes?.ok) {
       const body = await proofRes.json()
@@ -116,12 +119,17 @@ async function submitCheckin(event: Event) {
       problem.set(say('common.error', 'Something went wrong.'))
       return
     }
+    const saved = (await res.json().catch(() => null))?.data
     checkedIn.set(true)
+    globalThis.dispatchEvent(new Event('tipami:checkins-changed'))
     checkinCount.update(c => c + 1)
     dishName.set('')
     note.set('')
     open.set(false)
-    showToast(say('story.toast_checked_in', 'Checked in! Shared with your followers.'), 'success')
+    // A closed profile has no public address, and its check-ins stay closed with it.
+    showToast(saved && !saved.person?.handle
+      ? say('social.checkin_private', 'Checked in. Your profile is closed, so only you see this.')
+      : say('story.toast_checked_in', 'Checked in! Shared with your followers.'), 'success')
   }
   catch {
     problem.set(say('common.error', 'Something went wrong.'))
@@ -131,6 +139,7 @@ async function submitCheckin(event: Event) {
   }
 }
 
+useEventListener('tipami:checkins-changed', () => { void loadMeta() })
 useEventListener(ACCOUNT_CHANGED, () => { void loadMeta() })
 void loadMeta()
 </script>

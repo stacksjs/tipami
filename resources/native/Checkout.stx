@@ -962,7 +962,10 @@ async function openTableBill() {
       throw new Error('Table bill unavailable')
     if (!await owner.current() || !isCurrent(owner))
       return
-    const result = await craft.browser.open(api.origin + nativeLocalizedPath(`/t/${encodeURIComponent(code)}`, copy.locale), { mode: 'safari' })
+    // The browser has its own cookies, so the tab's secret goes along as an invite.
+    const secret = await readTabSecret(craft, code)
+    const invite = secret ? `#join=${encodeURIComponent(secret)}` : ''
+    const result = await craft.browser.open(api.origin + nativeLocalizedPath(`/t/${encodeURIComponent(code)}`, copy.locale) + invite, { mode: 'safari' })
     if (result.error)
       throw new Error(result.error)
   }
@@ -1207,6 +1210,7 @@ onMount(() => {
             <Text :class="ui.secondaryText" :text="copy.t('native.checkout.other_address')" />
           </Pressable>
           <View :show="confirmingAddress()" class="gap-2">
+            <Text :class="ui.caption" :text="copy.t('checkout.demo_details')" testID="native-checkout-demo-details" />
             <TextInput :class="ui.input" :accessibilityLabel="copy.t('checkout.street_number')" :placeholder="copy.t('checkout.street_number')" :maxLength="120" x-model="addressLine" testID="native-address-street" />
             <TextInput :class="ui.input" :accessibilityLabel="copy.t('checkout.address_city')" :placeholder="copy.t('checkout.address_city')" :maxLength="80" x-model="addressCity" testID="native-address-city" />
             <TextInput :show="requiresPostalCode()" :class="ui.input" :accessibilityLabel="copy.t('checkout.address_postal_code')" :placeholder="copy.t('checkout.address_postal_code')" keyboardType="number-pad" :maxLength="5" x-model="postalCode" testID="native-address-postal-code" />

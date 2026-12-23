@@ -47,19 +47,19 @@ export async function submitReview(input: ReviewInput): Promise<ReviewResult> {
     .executeTakeFirst() as { id: number, name: string, is_partner: number } | undefined
 
   if (!business)
-    return { ok: false, reason: 'That business is not listed.' }
+    return { ok: false, reason: t('refusals.business_not_listed') }
 
   if (Number(business.is_partner) !== 1) {
     return {
       ok: false,
-      reason: `${business.name} is a real place listed from open data. Tipami will not publish invented reviews about it.`,
+      reason: t('refusals.review_real_place', { name: String(business.name) }),
     }
   }
 
   const rating = Math.round(Number(input.rating))
 
   if (!Number.isFinite(rating) || rating < 1 || rating > 5)
-    return { ok: false, reason: 'A rating is one to five stars.' }
+    return { ok: false, reason: t('refusals.review_stars') }
 
   const title = String(input.title ?? '').trim().slice(0, 120)
   const body = String(input.body ?? '').trim().slice(0, 4000)
@@ -67,12 +67,12 @@ export async function submitReview(input: ReviewInput): Promise<ReviewResult> {
   // Long enough to say something. A one-word review is a rating with extra
   // steps, and the rating is already captured.
   if (body.length < 20)
-    return { ok: false, reason: 'Say a little more than that: twenty characters at least.' }
+    return { ok: false, reason: t('refusals.review_short') }
 
   const customerId = await customerForBuyer(input.visitorToken, input.userId, input.authorName)
 
   if (!customerId)
-    return { ok: false, reason: 'Could not identify this browser. Enable cookies and try again.' }
+    return { ok: false, reason: t('refusals.browser_unknown_cookies') }
 
   const customerIds = input.userId ? await customerIdsForBuyer(input.visitorToken, input.userId) : [customerId]
   const already = await db.selectFrom('business_reviews')
@@ -82,7 +82,7 @@ export async function submitReview(input: ReviewInput): Promise<ReviewResult> {
     .executeTakeFirst() as { id: number } | undefined
 
   if (already)
-    return { ok: false, reason: 'You have already reviewed this place.' }
+    return { ok: false, reason: t('refusals.review_repeat') }
 
   // A review is published, and marked as from a customer, only when an order
   // from this business that reached its buyer proves the visit. Anyone can
@@ -156,12 +156,12 @@ export async function saveOrderReview(input: OrderReviewInput): Promise<ReviewRe
     .executeTakeFirst() as { id: number, name: string, is_partner: number } | undefined
 
   if (!business)
-    return { ok: false, reason: 'That business is not listed.' }
+    return { ok: false, reason: t('refusals.business_not_listed') }
 
   if (Number(business.is_partner) !== 1) {
     return {
       ok: false,
-      reason: `${business.name} is a real place listed from open data. Tipami will not publish invented reviews about it.`,
+      reason: t('refusals.review_real_place', { name: String(business.name) }),
     }
   }
 
@@ -256,17 +256,17 @@ export async function voteOnReview(reviewId: number, visitorToken: unknown, help
     .executeTakeFirst() as { id: number, business_id: number, customer_id: number } | undefined
 
   if (!review)
-    return { ok: false, reason: 'No such review.' }
+    return { ok: false, reason: t('refusals.review_missing') }
 
   const customerId = await customerForBuyer(visitorToken, userId)
 
   if (!customerId)
-    return { ok: false, reason: 'Could not identify this browser.' }
+    return { ok: false, reason: t('refusals.browser_unknown') }
 
   const customerIds = userId ? await customerIdsForBuyer(visitorToken, userId) : [customerId]
 
   if (customerIds.includes(Number(review.customer_id)))
-    return { ok: false, reason: 'You cannot vote on your own review.' }
+    return { ok: false, reason: t('refusals.review_own_vote') }
 
   // The read and the write are one IMMEDIATE transaction, so two presses at
   // once are taken one after the other: the second sees the first's vote and
@@ -316,7 +316,7 @@ export async function voteOnReview(reviewId: number, visitorToken: unknown, help
  */
 export async function respondToReview(reviewId: number, businessSlug: string, text: string, viewer?: Viewer): Promise<{ ok: boolean, reason?: string }> {
   if (viewer && !await canActOnBusiness(viewer, String(businessSlug), 'business.manage'))
-    return { ok: false, reason: 'You do not have permission to reply for this business.' }
+    return { ok: false, reason: t('refusals.reply_not_allowed') }
 
   const review = await db.selectFrom('business_reviews')
     .where('id', '=', Number(reviewId))
@@ -324,7 +324,7 @@ export async function respondToReview(reviewId: number, businessSlug: string, te
     .executeTakeFirst() as { id: number, business_id: number } | undefined
 
   if (!review)
-    return { ok: false, reason: 'No such review.' }
+    return { ok: false, reason: t('refusals.review_missing') }
 
   const business = await db.selectFrom('businesses')
     .where('slug', '=', String(businessSlug))
@@ -332,12 +332,12 @@ export async function respondToReview(reviewId: number, businessSlug: string, te
     .executeTakeFirst() as { id: number } | undefined
 
   if (!business || Number(business.id) !== Number(review.business_id))
-    return { ok: false, reason: 'That review belongs to a different business.' }
+    return { ok: false, reason: t('refusals.reply_other_business') }
 
   const response = String(text ?? '').trim().slice(0, 1500)
 
   if (response.length < 10)
-    return { ok: false, reason: 'A reply that short reads worse than no reply.' }
+    return { ok: false, reason: t('refusals.reply_short') }
 
   await db.updateTable('business_reviews')
     .set({ owner_response: response, owner_responded_at: new Date().toISOString() } as never)

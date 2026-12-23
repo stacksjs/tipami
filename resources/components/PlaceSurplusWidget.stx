@@ -4,6 +4,7 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
 export const slug = String($props.slug || '')
 const titleText = t('tipami_features.rescue_title')
 const ledeText = t('tipami_features.rescue_lede')
+const leftLabel = t('tipami_features.rescue_left', { count: '{count}' })
 const reserveLabel = t('tipami_features.rescue_reserve')
 const soldOutLabel = t('tipami_features.rescue_sold_out')
 const reservationSaved = t('common.saved')
@@ -12,7 +13,7 @@ const reservationUnconfirmed = t('tipami_features.rescue_unconfirmed')
 const locale = currentLocale()
 const ordersPath = locale === 'en' ? '/orders' : `/${locale}/orders`
 
-defineClientPayload({ slug, reserveLabel, soldOutLabel, reservationSaved, reservationError })
+defineClientPayload({ slug, leftLabel, reserveLabel, soldOutLabel, reservationSaved, reservationError })
 </script>
 
 <script client lang="ts">
@@ -25,6 +26,7 @@ import { pickupDayLabel } from '../../app/Shared/order-time'
 import { reserveRescueBag } from '../lib/web-rescue-reservation'
 
 const placeSlug = {{ slug }}
+const leftText = {{ leftLabel }}
 const reserveBtnText = {{ reserveLabel }}
 const soldOutBtnText = {{ soldOutLabel }}
 const savedLabel = {{ reservationSaved }}
@@ -92,7 +94,7 @@ void loadBags()
       <div>
         <span class="rescue-pill">
           <i class="h-3.5 w-3.5 i-hugeicons-leaf-01" aria-hidden="true"></i>
-          Too Good To Waste
+          {{ t('tipami_features.rescue_tab') }}
         </span>
         <h3 class="rescue-widget-title">{{ titleText }}</h3>
         <p class="rescue-widget-lede">{{ ledeText }}</p>
@@ -112,7 +114,7 @@ void loadBags()
               <i class="h-3.5 w-3.5 i-hugeicons-clock-01" aria-hidden="true"></i>
               <span>{{ bag.pickupStart }} - {{ bag.pickupEnd }}</span>
             </span>
-            <span class="rescue-bag-stock">{{ bag.quantityRemaining > 0 ? `${bag.quantityRemaining} left` : soldOutBtnText }}</span>
+            <span class="rescue-bag-stock">{{ bag.quantityRemaining > 0 ? leftText.replace('{count}', String(bag.quantityRemaining)) : soldOutBtnText }}</span>
           </div>
         </div>
 

@@ -1,4 +1,5 @@
 import { db, parseSqlDateTime } from '@stacksjs/database'
+import { storeJob } from '@stacksjs/queue/utils'
 import { orderCourier } from '../Delivery/order-courier'
 import { unreadMessages } from './messages'
 import type { OrderPhotos } from './photos'
@@ -70,8 +71,13 @@ export async function stampDelivered(orderId: number | null | undefined, at = ne
   if (!orderId)
     return
 
-  await db.updateTable('orders').set({ delivered_at: at.toISOString() } as never)
-    .where('id', '=', Number(orderId)).where('status', '=', 'DELIVERED').where('delivered_at', 'is', null).execute()
+  const stamped = await db.updateTable('orders').set({ delivered_at: at.toISOString() } as never)
+    .where('id', '=', Number(orderId)).where('status', '=', 'DELIVERED').where('delivered_at', 'is', null)
+    .returning('id').executeTakeFirst()
+  // `order:delivered` gives the rewards straight away. This is the copy that
+  // survives a restart before it gets there.
+  if (stamped)
+    await storeJob('RewardDeliveredOrder', { queue: 'delivery-refunds', payload: { orderId: Number(orderId) }, delay: 60, maxTries: 8, backoff: [5, 15, 60, 300, 900, 1800] })
 }
 
 export async function orderHandoff(order: Record<string, unknown>, now = new Date()): Promise<OrderHandoff> {

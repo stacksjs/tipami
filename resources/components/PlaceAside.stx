@@ -151,4 +151,3 @@ export const ordersHref = String($props.ordersHref || '')
     {{ t('dine_out.see_all_dine_out') }}
   </a>
 </section>
-

@@ -1,0 +1,136 @@
+<script server>
+import { t } from '../../app/Actions/Locale/translate'
+
+const soldOutStrings = JSON.stringify({
+  'substitutions.failed': t('substitutions.failed'),
+})
+</script>
+
+<script client lang="ts">
+/**
+ * The kitchen has run out of a dish on an order: offer another one, or ask to
+ * leave it out. One dialog for the whole board, opened with the line it is
+ * about. The buyer answers on their tracking page.
+ */
+import { say } from '../functions/i18n'
+import { apiGet, money, send } from '../functions/session'
+
+interface SoldOutLine { orderId: number, itemId: number, name: string }
+
+const slug = useReactiveProp<string>('slug', '')
+const currency = useReactiveProp<string>('currency', 'usd')
+const line = useReactiveProp<SoldOutLine | null>('line', null)
+const emit = defineEmits<{ close: [], changed: [] }>()
+
+const dialog = useRef<HTMLDialogElement>('soldOutDialog')
+const choices = state<Array<{ id: number, name: string, priceCents: number }> | null>(null)
+const mode = state<'swap' | 'remove'>('swap')
+const chosen = state('')
+const note = state('')
+const error = state('')
+const sending = state(false)
+let version = 0
+let shown = ''
+
+const lineUrl = (target: SoldOutLine) => `/api/merchant/${encodeURIComponent(slug())}/orders/${target.orderId}/substitutions`
+
+async function open(target: SoldOutLine): Promise<void> {
+  const current = ++version
+  choices.set(null)
+  mode.set('swap')
+  chosen.set('')
+  note.set('')
+  error.set('')
+  dialog.current?.showModal()
+  const res = await apiGet(`${lineUrl(target)}/${target.itemId}/choices`).catch(() => null)
+  const body = res?.ok ? await res.json().catch(() => null) : null
+  if (current !== version)
+    return
+  choices.set(Array.isArray(body?.data) ? body.data : [])
+  // Nothing to offer, or the list could not be read: leaving it out still works.
+  if (!choices()?.length)
+    mode.set('remove')
+}
+
+effect(() => {
+  const target = line()
+  const key = target ? `${target.orderId}:${target.itemId}` : ''
+  if (key === shown)
+    return
+  shown = key
+  if (target)
+    void open(target)
+  else
+    version++
+})
+
+function onCancel(event: Event) {
+  if (sending())
+    event.preventDefault()
+}
+
+async function ask(): Promise<void> {
+  const target = line()
+  if (!target || sending() || (mode() === 'swap' && !chosen()))
+    return
+  sending.set(true)
+  error.set('')
+  try {
+    const res = await send(lineUrl(target), {
+      orderItemId: target.itemId,
+      replacementProductId: mode() === 'swap' ? Number(chosen()) : null,
+      note: note(),
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}))
+      error.set(body.message || say('substitutions.failed', 'That could not be sent. Please try again.'))
+      return
+    }
+    emit('changed')
+    dialog.current?.close()
+  }
+  catch {
+    error.set(say('substitutions.failed', 'That could not be sent. Please try again.'))
+  }
+  finally {
+    sending.set(false)
+  }
+}
+</script>
+
+<template>
+  <dialog ref="soldOutDialog" aria-labelledby="sold-out-title" class="mx-auto p-6 max-w-md w-full border rounded-2xl" @cancel="onCancel" @close="emit('close')">
+    <div hidden data-i18n-strings="{{ soldOutStrings }}"></div>
+    <h2 id="sold-out-title" class="font-semibold text-xl">{{ t('substitutions.title') }}</h2>
+    <p class="mt-1 text-[15px]">{{ line()?.name }}</p>
+
+    <fieldset class="grid gap-2 mt-4 min-w-0" :disabled="sending()">
+      <legend class="sr-only">{{ t('substitutions.title') }}</legend>
+      <label class="flex gap-2 items-center min-h-11 text-[15px]">
+        <input type="radio" name="sold-out-mode" value="swap" :checked="mode() === 'swap'" :disabled="!choices()?.length" @change="mode.set('swap')">
+        {{ t('substitutions.ask_swap') }}
+      </label>
+      <p :if="choices() === null" role="status" class="text-[13px] web-text-ink-soft">{{ t('substitutions.loading') }}</p>
+      <p :if="choices()?.length === 0" class="text-[13px] web-text-ink-soft">{{ t('substitutions.no_choices') }}</p>
+      <label :if="mode() === 'swap' && choices()?.length" class="grid gap-1 text-[13px]">{{ t('substitutions.choose') }}
+        <select class="checkout-input" :value="chosen()" @change="chosen.set($event.target.value)">
+          <option value="">{{ t('substitutions.choose') }}</option>
+          <option :for="choice in choices()" :key="choice.id" x-cloak :value="String(choice.id)">{{ choice.name + ' · ' + money(choice.priceCents, currency()) }}</option>
+        </select>
+      </label>
+      <label class="flex gap-2 items-center min-h-11 text-[15px]">
+        <input type="radio" name="sold-out-mode" value="remove" :checked="mode() === 'remove'" @change="mode.set('remove')">
+        {{ t('substitutions.ask_remove') }}
+      </label>
+      <label class="grid gap-1 text-[13px]">{{ t('substitutions.note') }}
+        <input type="text" maxlength="300" autocomplete="off" class="checkout-input" :value="note()" @input="note.set($event.target.value)">
+      </label>
+    </fieldset>
+
+    <p :if="error()" role="alert" class="mt-3 text-[14px] web-text-accent">{{ error() }}</p>
+    <div class="flex flex-wrap gap-2 mt-5">
+      <button type="button" class="storefront-cta storefront-cta-small" :disabled="sending() || (mode() === 'swap' && !chosen())" @click="ask()">{{ t('substitutions.send') }}</button>
+      <button type="button" class="pill" :disabled="sending()" @click="dialog.current?.close()">{{ t('common.cancel') }}</button>
+    </div>
+  </dialog>
+</template>

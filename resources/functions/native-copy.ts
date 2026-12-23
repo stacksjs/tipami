@@ -1,13 +1,10 @@
-import type { I18n, Translations } from '@stacksjs/i18n/client'
+import type { I18n } from '@stacksjs/i18n/client'
 import type { NativeCraft } from '@stacksjs/stx/native'
 import { useI18n } from '@stacksjs/i18n/stx'
 import { onMount } from '@stacksjs/stx'
-import de from '../../locales/de.yml'
-import en from '../../locales/en.yml'
-import nl from '../../locales/nl.yml'
 import { nativeLanguage, onNativeLanguageChange } from './native-language'
+import { nativeMessages as messages } from './native-messages'
 
-const messages = { en, de, nl } as Translations
 const tabs = [
   { id: '/', key: 'nav.home' },
   { id: '/discover', key: 'nav.discover' },

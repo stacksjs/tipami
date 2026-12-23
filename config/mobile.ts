@@ -74,6 +74,16 @@ const nativeScreens = {
   '/admin': 'Admin',
 }
 
+/*
+ * The paths a link to the site opens in the app, in every language: a German
+ * reader shares `/de/places/...`. `public/.well-known/apple-app-site-association`
+ * lists the same ones for iOS (tests/unit/app-links.test.ts holds them together).
+ */
+const linkedPaths = ['/places/:slug', '/track', '/t/:token', '/rate', '/lists/:slug', '/discover'] as const
+const linkPrefixes = ['', ...site.i18n.locales.filter(locale => locale !== site.i18n.defaultLocale).map(locale => `/${locale}`)]
+const localizedScreens = Object.fromEntries(linkPrefixes.filter(Boolean).flatMap(prefix =>
+  linkedPaths.map(path => [`${prefix}${path}`, nativeScreens[path]])))
+
 const nativeTabs = [
   { id: '/', title: 'Home', symbol: 'house.fill' },
   { id: '/discover', title: 'Discover', symbol: 'magnifyingglass' },
@@ -86,7 +96,7 @@ const tipamiShell = {
   renderer: 'native' as const,
   nativeApp: 'resources/mobile-app.ts',
   nativeScreensDir: 'resources/native',
-  nativeScreens,
+  nativeScreens: { ...nativeScreens, ...localizedScreens },
   tabs: nativeTabs,
   appName: site.name,
   appIcon: 'public/images/logos/tipami-app.png',
@@ -262,14 +272,9 @@ const shells = {
     appLinks: [
       {
         host: appHost,
-        paths: [
-          { pattern: '/places/.*' },
-          { pattern: '/track.*' },
-          { pattern: '/t/.*' },
-          { pattern: '/rate.*' },
-          { pattern: '/lists/.*' },
-          { pattern: '/discover.*' },
-        ],
+        paths: linkPrefixes.flatMap(prefix => linkedPaths.map(path => ({
+          pattern: `${prefix}${path.replace(/\/:\w+$/, '/')}.*`,
+        }))),
       },
     ],
     packageName: applicationId,

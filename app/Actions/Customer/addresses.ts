@@ -54,13 +54,13 @@ export async function saveAddress(input: SaveAddressInput): Promise<{ ok: boolea
   const line = confirmed?.line ?? String(input.line ?? '').trim()
 
   if (!confirmed && line.length < 5)
-    return { ok: false, reason: 'That is not enough of an address to find.' }
+    return { ok: false, reason: t('refusals.address_short') }
 
   return await db.transaction(async () => {
     const customerId = await customerForBuyer(input.visitorToken, input.userId)
 
     if (customerId === null)
-      return { ok: false, reason: 'Could not identify this buyer.' }
+      return { ok: false, reason: t('refusals.buyer_unknown') }
 
     const customerIds = input.userId ? await customerIdsForBuyer(input.visitorToken, input.userId) : [customerId]
     const existing = await db.selectFrom('addresses')

@@ -201,11 +201,11 @@ export async function join(input: JoinInput): Promise<{ ok: boolean, subscriptio
 export async function prepareEnrollment(input: JoinInput) {
   const plan = await db.selectFrom('csa_plans').where('id', '=', Number(input.planId)).selectAll().executeTakeFirst()
   if (!plan || Number(plan.is_active) !== 1)
-    return { reason: 'That share is not open.' }
+    return { reason: t('refusals.farm_share_closed') }
 
   const farm = await membershipFarm(Number(plan.business_id))
   if (!farm)
-    return { reason: 'That share is not open.' }
+    return { reason: t('refusals.farm_share_closed') }
   if (Number(farm.orders_paused) === 1)
     return { reason: t('shares.market_signups_paused') }
   if (input.fulfilment === 'pickup' && Number(farm.offers_pickup) !== 1)
@@ -217,7 +217,7 @@ export async function prepareEnrollment(input: JoinInput) {
 
   const customerId = await customerForBuyer(input.visitorToken, input.userId, input.name)
   if (!customerId)
-    return { reason: 'Could not identify this browser.' }
+    return { reason: t('refusals.browser_unknown') }
 
   const customerIds = input.userId ? await customerIdsForBuyer(input.visitorToken, input.userId) : [customerId]
   const existing = await db.selectFrom('csa_subscriptions')
@@ -227,7 +227,7 @@ export async function prepareEnrollment(input: JoinInput) {
     .select('id')
     .executeTakeFirst()
   if (existing)
-    return { reason: 'You are already a member of this share.' }
+    return { reason: t('refusals.farm_share_member') }
 
   return { plan, farm, delivery, customerId, customerIds }
 }
@@ -253,7 +253,7 @@ async function membershipDelivery(
   input: Pick<JoinInput, 'deliveryAddressId' | 'deliveryAddressToken' | 'visitorToken' | 'userId'>,
 ) {
   if (Number(plan.offers_delivery) !== 1 || Number(farm.offers_delivery) !== 1)
-    return { reason: 'This farm does not deliver. The box is collected.' }
+    return { reason: t('refusals.farm_share_no_delivery') }
   const destination = await resolveDeliveryAddress(input, farm.market)
   if (!destination)
     return { reason: t('checkout.address_unconfirmed') }
@@ -271,18 +271,18 @@ export async function updateMembershipAddress(
   return await db.transaction(async () => {
     const customerIds = await customerIdsForBuyer(input.visitorToken, input.userId)
     if (customerIds.length === 0)
-      return { ok: false, reason: 'No such membership.' }
+      return { ok: false, reason: t('refusals.membership_not_found') }
     const share = await db.selectFrom('csa_subscriptions').where('id', '=', subscriptionId)
       .where('customer_id', 'in', customerIds).where('fulfilment', '=', 'delivery')
       .select(['csa_plan_id', 'status']).executeTakeFirst()
     if (!share)
-      return { ok: false, reason: 'No such membership.' }
-    if (share.status === 'cancelled' && !await hasPaidBoxPending(subscriptionId))
-      return { ok: false, reason: 'No such membership.' }
+      return { ok: false, reason: t('refusals.membership_not_found') }
+    if (share.status === 'cancelled' && await paidBoxesUnpacked(subscriptionId) === 0)
+      return { ok: false, reason: t('refusals.membership_not_found') }
     const plan = await db.selectFrom('csa_plans').where('id', '=', Number(share.csa_plan_id)).selectAll().executeTakeFirst()
     const farm = plan && await membershipFarm(Number(plan.business_id))
     if (!plan || !farm)
-      return { ok: false, reason: 'That share is not open.' }
+      return { ok: false, reason: t('refusals.farm_share_closed') }
     const delivery = await membershipDelivery(plan, farm, input)
     if ('reason' in delivery)
       return { ok: false, reason: delivery.reason }
@@ -311,12 +311,14 @@ export interface MembershipRow {
   boxesDelivered: number
   addressNeedsConfirmation: boolean
   paidBoxPending: boolean
+  /** Paid boxes beyond the next one, left waiting when packing was held or skipped. */
+  boxesWaiting: number
   latestBox: { packingDate: string, trackingToken: string } | null
 }
 
-async function hasPaidBoxPending(membershipId: number): Promise<boolean> {
-  return Boolean(await db.selectFrom('csa_invoices').select('id').where('csa_subscription_id', '=', membershipId)
-    .where('csa_box_id', 'is', null).executeTakeFirst())
+async function paidBoxesUnpacked(membershipId: number): Promise<number> {
+  return Number(await db.selectFrom('csa_invoices').where('csa_subscription_id', '=', membershipId)
+    .where('csa_box_id', 'is', null).count())
 }
 
 export async function membershipsFor(visitorToken: unknown, userId?: number | null): Promise<MembershipRow[]> {
@@ -353,6 +355,7 @@ export async function membershipsFor(visitorToken: unknown, userId?: number | nu
     const point = { latitude: row.delivery_latitude, longitude: row.delivery_longitude }
     const distance = farm && validAddressPoint(point) ? distanceToDestination(farm, point) : null
     const enrollment = billing.get(Number(row.id))
+    const unpacked = enrollment ? await paidBoxesUnpacked(Number(row.id)) : 0
 
     out.push({
       id: Number(row.id),
@@ -370,7 +373,8 @@ export async function membershipsFor(visitorToken: unknown, userId?: number | nu
       boxesDelivered: Number(row.boxes_delivered ?? 0),
       addressNeedsConfirmation: row.fulfilment === 'delivery'
         && (distance === null || distance > Number(farm?.delivery_radius_meters ?? 0)),
-      paidBoxPending: Boolean(enrollment) && row.status === 'cancelled' && await hasPaidBoxPending(Number(row.id)),
+      paidBoxPending: row.status === 'cancelled' && unpacked > 0,
+      boxesWaiting: Math.max(0, unpacked - 1),
       latestBox: latestBox ?? null,
     })
   }
@@ -394,20 +398,20 @@ export async function setMembershipState(
   userId?: number | null,
 ): Promise<{ ok: boolean, status?: string, nextBoxAt?: string, reason?: string }> {
   if (action !== 'pause' && action !== 'resume' && action !== 'cancel')
-    return { ok: false, reason: 'That membership action is unavailable.' }
+    return { ok: false, reason: t('refusals.membership_action') }
   return await db.transaction(async () => {
     const customerIds = await customerIdsForBuyer(visitorToken, userId)
     if (customerIds.length === 0)
-      return { ok: false, reason: 'Could not identify this browser.' }
+      return { ok: false, reason: t('refusals.browser_unknown') }
 
     const row = await db.selectFrom('csa_subscriptions').where('id', '=', subscriptionId)
       .selectAll().executeTakeFirst()
     if (!row)
-      return { ok: false, reason: 'No such membership.' }
+      return { ok: false, reason: t('refusals.membership_not_found') }
     if (!customerIds.includes(Number(row.customer_id)))
-      return { ok: false, reason: 'That membership belongs to someone else.' }
+      return { ok: false, reason: t('refusals.membership_other') }
     if (row.status === 'cancelled')
-      return { ok: false, reason: 'That membership has already ended.' }
+      return { ok: false, reason: t('refusals.membership_ended') }
 
     if (action === 'cancel') {
       await db.updateTable('csa_subscriptions').set({ status: 'cancelled', next_box_at: '', paused_until: '' })
@@ -417,7 +421,7 @@ export async function setMembershipState(
     if (action === 'pause') {
       const date = until.slice(0, 10)
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)))
-        return { ok: false, reason: 'Pause until when? A date, please.' }
+        return { ok: false, reason: t('refusals.membership_pause_date') }
       await db.updateTable('csa_subscriptions').set({ status: 'paused', paused_until: date, next_box_at: '' })
         .where('id', '=', subscriptionId).execute()
       return { ok: true, status: 'paused' }
@@ -429,7 +433,7 @@ export async function setMembershipState(
       .select(['business_id', 'day_of_week']).executeTakeFirst()
     const farm = plan && await membershipFarm(Number(plan.business_id))
     if (!plan || !farm)
-      return { ok: false, reason: 'That share is not open.' }
+      return { ok: false, reason: t('refusals.farm_share_closed') }
     const nextBoxAt = nextPackingDay(Number(plan.day_of_week), new Date(), farm.timezone)
     await db.updateTable('csa_subscriptions').set({ status: 'active', paused_until: '', next_box_at: nextBoxAt })
       .where('id', '=', subscriptionId).execute()

@@ -30,8 +30,8 @@ import { formatReservationTime } from '@stacksjs/commerce/reservations'
 export { applyModifierPreset, classifyModifierGroupLayout, formatPopularPresetCount, modifierGroupProgress, selectCrossSellGroups } from '@stacksjs/commerce/modifiers'
 export type { CrossSellGroups, ModifierGroupLayout, ModifierGroupProgress, PopularModifierPreset } from '@stacksjs/commerce/modifiers'
 export { formatStoreNextAvailable, summarizeCartLines, totalCartItemCount } from '@stacksjs/commerce/multi-cart'
-export { buildReservationQuery, evaluateReservationCashback, formatReservationTime, parseReservationQuery } from '@stacksjs/commerce/reservations'
-export type { ReservationCashbackOffer, ReservationLinkState } from '@stacksjs/commerce/reservations'
+export { buildReservationQuery, formatReservationTime, parseReservationQuery } from '@stacksjs/commerce/reservations'
+export type { ReservationLinkState } from '@stacksjs/commerce/reservations'
 
 interface DishOptionGroup {
   min: number
@@ -95,7 +95,6 @@ export interface ReservationSlot {
   time: string
   label: string
   seatsAvailable: number
-  cashbackPercent: number
 }
 
 export interface ReservationSlotInput {
@@ -105,7 +104,6 @@ export interface ReservationSlotInput {
   closeMinute?: number
   stepMinutes?: number
   nowMinute?: number | null
-  cashbackPercent?: number
   slotCapacity?: number
   bookedByTime?: Record<string, number>
   use24Hour?: boolean
@@ -132,7 +130,7 @@ export type ReservationValidationResult =
   }
   | {
     ok: false
-    reason: string
+    field: 'name' | 'party' | 'date' | 'time'
   }
 
 export function generateReservationSlots(input: ReservationSlotInput): ReservationSlot[] {
@@ -141,7 +139,6 @@ export function generateReservationSlots(input: ReservationSlotInput): Reservati
   const closeMinute = Math.max(openMinute + 30, Math.min(24 * 60, Math.round(input.closeMinute ?? 21 * 60 + 30)))
   const step = Math.max(15, Math.min(60, Math.round(input.stepMinutes ?? 30)))
   const capacity = Math.max(partySize, Math.round(input.slotCapacity ?? 18))
-  const cashbackPercent = Math.max(0, Math.min(50, Math.round(Number(input.cashbackPercent ?? 0))))
   const booked = input.bookedByTime ?? {}
   const minAllowedMinute = typeof input.nowMinute === 'number' && Number.isFinite(input.nowMinute)
     ? input.nowMinute + 30
@@ -156,28 +153,36 @@ export function generateReservationSlots(input: ReservationSlotInput): Reservati
     const used = Math.max(0, Number(booked[time] ?? 0))
     const remaining = Math.max(0, capacity - used)
     if (remaining >= partySize) {
-      slots.push({ time, label, seatsAvailable: remaining, cashbackPercent })
+      slots.push({ time, label, seatsAvailable: remaining })
     }
   }
   return slots
 }
 
+/** A date that is on the calendar: 2026-02-31 is well formed and is not a day. */
+export function isCalendarDate(date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
+    return false
+  const parsed = new Date(`${date}T12:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
+}
+
 export function validateReservationRequest(input: ReservationRequestInput): ReservationValidationResult {
   const guestName = String(input.guestName ?? '').trim().slice(0, 80)
   if (guestName.length < 2)
-    return { ok: false, reason: 'Enter a guest name for the reservation.' }
+    return { ok: false, field: 'name' }
 
   const partySize = Math.round(Number(input.partySize))
   if (!Number.isFinite(partySize) || partySize < 1 || partySize > 20)
-    return { ok: false, reason: 'Party size must be between 1 and 20 guests.' }
+    return { ok: false, field: 'party' }
 
   const date = String(input.date ?? '').trim()
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
-    return { ok: false, reason: 'Choose a valid reservation date.' }
+  if (!isCalendarDate(date))
+    return { ok: false, field: 'date' }
 
   const time = String(input.time ?? '').trim()
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
-    return { ok: false, reason: 'Choose a valid reservation time.' }
+    return { ok: false, field: 'time' }
 
   const rawPhone = String(input.guestPhone ?? '').trim().slice(0, 32)
   const guestPhone = /^\+?[\d\s().-]{6,31}$/.test(rawPhone) ? rawPhone : ''

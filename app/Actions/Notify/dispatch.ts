@@ -27,7 +27,7 @@ export interface PushDeviceRegistration {
 export interface PushPayload {
   title: string
   body: string
-  category: 'courier_offer' | 'kitchen_order' | 'kitchen_escalation' | 'order_milestone' | 'substitution' | 'issue_resolved' | 'waitlist_ready'
+  category: 'courier_offer' | 'kitchen_order' | 'kitchen_escalation' | 'order_milestone' | 'reservation' | 'substitution' | 'issue_resolved' | 'waitlist_ready'
   sound?: string
   data?: Record<string, string | number | boolean>
 }
@@ -247,6 +247,20 @@ async function deliverPushToDevices(
   return { sent, deactivated, failed }
 }
 
+/** The same push to devices set to different languages, each in its own. */
+async function pushInEachLanguage(
+  devices: Array<{ id: number, platform: string, token: string, locale: string }>,
+  payload: (locale: string) => Parameters<typeof deliverPushToDevices>[1],
+): Promise<{ sent: number, failed: number }> {
+  const total = { sent: 0, failed: 0 }
+  for (const locale of new Set(devices.map(device => device.locale))) {
+    const result = await deliverPushToDevices(devices.filter(device => device.locale === locale), payload(locale || 'en'))
+    total.sent += result.sent
+    total.failed += result.failed
+  }
+  return total
+}
+
 export async function notifyCourierOffer(courierId: number, summary: {
   offerId: number
   expiresAt: number
@@ -265,13 +279,13 @@ export async function notifyCourierOffer(courierId: number, summary: {
   if (devices.length === 0)
     return { sent: 0 }
 
-  const res = await deliverPushToDevices(devices, {
-    title: translateFor('courier.offer_title', 'en'),
-    body: translateFor('native.courier.alerts_open', 'en'),
+  const res = await pushInEachLanguage(devices, locale => ({
+    title: translateFor('courier.offer_title', locale),
+    body: translateFor('native.courier.alerts_open', locale),
     category: 'courier_offer',
     sound: 'offer_chime.caf',
     data: { offerId: summary.offerId, courierId, expiresAt: summary.expiresAt },
-  })
+  }))
   return { sent: res.sent }
 }
 
@@ -303,16 +317,73 @@ export async function notifyKitchenOrder(businessId: number, order: {
   if (devices.length === 0)
     return { sent: 0, failed: 0 }
 
-  const res = await deliverPushToDevices(devices, {
-    title: order.escalated ? `Action needed: Order #${order.orderId} waiting` : `New ${order.orderType} order #${order.orderId}`,
-    body: order.escalated
-      ? `Order #${order.orderId} has not been acknowledged yet.`
-      : `${order.itemCount} item(s) ready to confirm on your kitchen board.`,
+  const words = { id: order.orderId, count: order.itemCount }
+  const res = await pushInEachLanguage(devices, locale => ({
+    title: translateFor(order.escalated ? 'kitchen.push_waiting_title' : 'kitchen.push_new_title', locale, words),
+    body: translateFor(order.escalated ? 'kitchen.push_waiting_body' : 'kitchen.push_new_body', locale, words),
     category: order.escalated ? 'kitchen_escalation' : 'kitchen_order',
     sound: order.escalated ? 'urgent_kitchen.caf' : 'kitchen_bell.caf',
     data: { orderId: order.orderId, businessId },
-  })
+  }))
   return { sent: res.sent, failed: res.failed }
+}
+
+/**
+ * Tell a restaurant about a table booked or given back: its kitchen devices,
+ * and by email whoever owns it, who may have no device signed up.
+ */
+export async function notifyRestaurantReservation(event: 'booked' | 'cancelled', booking: {
+  uuid: string
+  businessId: number
+  businessName: string
+  guestName: string
+  partySize: number
+  reservedDate: string
+  timeLabel: string
+}): Promise<{ pushSent: number, emailSent: number }> {
+  const say = (locale: string, part: 'title' | 'body') => translateFor(`reservations.alert_${event}_${part}`, locale, {
+    name: booking.guestName, size: booking.partySize, date: booking.reservedDate, time: booking.timeLabel,
+  })
+
+  const devices = await db.selectFrom('push_devices')
+    .where('business_id', '=', booking.businessId)
+    .where('active', '=', 1)
+    .select(['id', 'platform', 'token', 'locale'])
+    .execute() as Array<{ id: number, platform: string, token: string, locale: string }>
+  let pushSent = 0
+  for (const device of devices) {
+    const locale = String(device.locale || 'en')
+    const result = await deliverPushToDevices([device], {
+      title: say(locale, 'title'),
+      body: say(locale, 'body'),
+      category: 'reservation',
+      data: { businessId: booking.businessId },
+    })
+    pushSent += result.sent
+  }
+
+  const owners = await db.unsafe(`
+    SELECT DISTINCT u.email, m.timezone FROM businesses b
+    JOIN team_members tm ON tm.team_id = b.team_id AND tm.role = 'owner' AND tm.status = 'active'
+    JOIN users u ON u.id = tm.user_id
+    LEFT JOIN markets m ON m.id = b.market_id
+    WHERE b.id = ?
+  `, [booking.businessId]).execute() as unknown as Array<{ email: string, timezone: string | null }>
+  let emailSent = 0
+  for (const owner of owners.filter(row => isDeliverableEmail(row.email))) {
+    // An account does not record a language, so the owner reads their market's.
+    const locale = String(owner.timezone ?? '') === 'Europe/Berlin' ? 'de' : 'en'
+    const link = `${storefrontOrigin()}/manage`
+    const result = await mail.send({
+      to: owner.email,
+      subject: `${booking.businessName}: ${say(locale, 'title')}`,
+      text: `${say(locale, 'body')}\n\n${link}`,
+      html: `<p>${escapeHtml(say(locale, 'body'))}</p><p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>`,
+      idempotencyKey: `tipami-reservation-${booking.uuid}-${event}-${owner.email}`,
+    }).catch(() => null)
+    emailSent += result?.success ? 1 : 0
+  }
+  return { pushSent, emailSent }
 }
 
 export async function notifyBuyerOrderMilestone(input: {
@@ -321,9 +392,13 @@ export async function notifyBuyerOrderMilestone(input: {
   trackingToken: string
   businessName: string
   stage: string
-  headline: string
-  detail: string
+  /** The words, or a function giving them in a device's language. Email is in English: no address has a language. */
+  headline: string | ((locale: string) => string)
+  detail: string | ((locale: string) => string)
 }): Promise<{ pushSent: number, emailSent: boolean }> {
+  const words = (part: string | ((locale: string) => string), locale: string) => typeof part === 'string' ? part : part(locale)
+  const headline = words(input.headline, 'en')
+  const detail = words(input.detail, 'en')
   let pushSent = 0
   let emailSent = false
 
@@ -335,13 +410,15 @@ export async function notifyBuyerOrderMilestone(input: {
       .execute() as Array<{ id: number, platform: string, token: string, locale: string }>
 
     if (devices.length > 0) {
-      const res = await deliverPushToDevices(devices, {
-        title: input.headline,
-        body: input.detail,
-        category: 'order_milestone',
-        data: { orderId: input.orderId, stage: input.stage, trackingToken: input.trackingToken },
-      })
-      pushSent = res.sent
+      for (const locale of new Set(devices.map(device => device.locale))) {
+        const res = await deliverPushToDevices(devices.filter(device => device.locale === locale), {
+          title: words(input.headline, locale),
+          body: words(input.detail, locale),
+          category: 'order_milestone',
+          data: { orderId: input.orderId, stage: input.stage, trackingToken: input.trackingToken },
+        })
+        pushSent += res.sent
+      }
     }
 
     const customer = await db.selectFrom('customers')
@@ -353,11 +430,11 @@ export async function notifyBuyerOrderMilestone(input: {
       try {
         const cleanToken = String(input.trackingToken ?? '').trim()
         const trackUrl = cleanToken ? `${storefrontOrigin()}/track?code=${encodeURIComponent(cleanToken)}` : ''
-        const safeDetail = escapeHtml(input.detail)
+        const safeDetail = escapeHtml(detail)
         const result = await mail.send({
           to: customer.email,
-          subject: `${input.businessName}: ${input.headline}`,
-          text: trackUrl ? `${input.detail}\n\nTrack your order: ${trackUrl}` : input.detail,
+          subject: `${input.businessName}: ${headline}`,
+          text: trackUrl ? `${detail}\n\nTrack your order: ${trackUrl}` : detail,
           html: trackUrl
             ? `<p>${safeDetail}</p><p><a href="${escapeHtml(trackUrl)}">Track your order</a></p>`
             : `<p>${safeDetail}</p>`,

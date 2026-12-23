@@ -1,5 +1,5 @@
 import { Action } from '@stacksjs/actions/runtime'
-import socialCallback from '../../../storage/framework/defaults/app/Actions/Auth/SocialCallbackAction'
+import socialCallback from '@stacksjs/defaults/app/Actions/Auth/SocialCallbackAction'
 
 export default new Action({
   name: 'SocialCallbackAction',

@@ -2,6 +2,7 @@ import { db, parseSqlDateTime } from '@stacksjs/database/runtime'
 import { log } from '@stacksjs/logging'
 import { evaluatePunchCard as coreEvaluatePunchCard } from '@stacksjs/commerce/loyalty'
 import type { MarketplaceConfig, MarketplaceFeatureKey } from '../../../config/marketplace'
+import { t } from '../Locale/translate'
 import { marketplaceConfigDefaults } from '../../../config/marketplace'
 
 /**
@@ -66,18 +67,22 @@ function deepMergeConfig(base: MarketplaceConfig, patch: Partial<MarketplaceConf
   }
 }
 
+async function readSavedConfig(): Promise<Partial<MarketplaceConfig>> {
+  const rows = await db.unsafe(
+    'SELECT value_json FROM marketplace_settings WHERE key = ? LIMIT 1',
+    ['marketplace_config'],
+  ).execute() as unknown as Array<{ value_json?: string }>
+  const raw = rows[0]?.value_json
+  return raw ? JSON.parse(raw) as Partial<MarketplaceConfig> : {}
+}
+
 export async function getMarketplaceConfig(): Promise<MarketplaceConfig> {
   const now = Date.now()
   if (cachedOverride && (now - cachedOverride.at) < CACHE_TTL_MS)
     return deepMergeConfig(marketplaceConfigDefaults, cachedOverride.patch)
 
   try {
-    const rows = await db.unsafe(
-      'SELECT value_json FROM marketplace_settings WHERE key = ? LIMIT 1',
-      ['marketplace_config'],
-    ).execute() as unknown as Array<{ value_json?: string }>
-    const raw = rows[0]?.value_json
-    const patch = raw ? (JSON.parse(raw) as Partial<MarketplaceConfig>) : {}
+    const patch = await readSavedConfig()
     cachedOverride = { at: now, patch }
     return deepMergeConfig(marketplaceConfigDefaults, patch)
   }
@@ -190,7 +195,9 @@ function sanitizeConfig(merged: MarketplaceConfig, base: MarketplaceConfig): Mar
 export async function saveMarketplaceConfigOverride(
   patch: Partial<MarketplaceConfig>,
 ): Promise<MarketplaceConfig> {
-  const current = await getMarketplaceConfig()
+  // Read afresh, and let a failed read fail the save: merging into the cached
+  // or default settings would write those over the saved ones.
+  const current = deepMergeConfig(marketplaceConfigDefaults, await readSavedConfig())
   const safePatch = patch && typeof patch === 'object' ? patch : {}
   const merged = sanitizeConfig(deepMergeConfig(current, safePatch), marketplaceConfigDefaults)
   const serialized = JSON.stringify({
@@ -267,6 +274,14 @@ export async function saveBusinessFeatureSettings(
   return { ok: true, features: next }
 }
 
+/** Whether a card's stamps have run out, counted from the last one. Never while expiry is off. */
+export function stampsExpired(lastStampAt: unknown, config: MarketplaceConfig, now = new Date()): boolean {
+  const days = config.loyalty.stampExpiryDays
+  // A card's updated_at, which SQLite may have written without a zone.
+  const last = parseSqlDateTime(lastStampAt)?.valueOf() ?? Number.NaN
+  return days > 0 && Number.isFinite(last) && now.getTime() - last > days * 86_400_000
+}
+
 /**
  * Evaluate a punch card against an order subtotal using `@stacksjs/commerce/loyalty`
  * plus configurable percentage discounts, discount caps, and stamp expiry.
@@ -293,10 +308,7 @@ export function evaluateConfigurablePunchCard(
   rewardPercent: number
   nextStampsAfterOrder: number
 } {
-  const expiryDays = config.loyalty.stampExpiryDays
-  // A card's updated_at, which SQLite may have written without a zone.
-  const lastMs = parseSqlDateTime(state.lastStampAt)?.valueOf() ?? Number.NaN
-  const expired = expiryDays > 0 && Number.isFinite(lastMs) && (now.getTime() - lastMs) > expiryDays * 86_400_000
+  const expired = stampsExpired(state.lastStampAt, config, now)
   const effectiveStamps = expired ? 0 : Math.max(0, Math.trunc(state.currentStamps))
   const rewardPercent = Math.max(0, Math.min(100, Math.round(state.rewardPercent ?? 0)))
   const safeSubtotal = Math.max(0, Math.round(orderSubtotalCents))
@@ -336,13 +348,13 @@ export function evaluateConfigurableSurplusBag(
   const qty = Math.max(1, Math.min(100, Math.round(Number(draft.quantityTotal) || 1)))
 
   if (original < minOrig)
-    return { ok: false, reason: `Original value must be at least ${(minOrig / 100).toFixed(2)}.` }
+    return { ok: false, reason: t('refusals.bag_original', { amount: (minOrig / 100).toFixed(2) }) }
   if (rescue < minRescue || rescue >= original)
-    return { ok: false, reason: `Rescue price must be at least ${(minRescue / 100).toFixed(2)} and lower than original value.` }
+    return { ok: false, reason: t('refusals.bag_price', { amount: (minRescue / 100).toFixed(2) }) }
 
   const savingsPercent = Math.max(1, Math.min(95, Math.round(((original - rescue) / original) * 100)))
   if (savingsPercent < minDiscount)
-    return { ok: false, reason: `Rescue bags must offer at least ${minDiscount}% off.` }
+    return { ok: false, reason: t('refusals.bag_discount', { percent: minDiscount }) }
 
   return { ok: true, savingsPercent, originalPriceCents: original, rescuePriceCents: rescue, quantityTotal: qty }
 }

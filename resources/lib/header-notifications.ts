@@ -35,6 +35,8 @@ function textOf(note: SocialNotification): string {
     return `${say('social.notif_answer', 'answered your question at')} ${place}`.trim()
   if (note.kind === 'helpful')
     return `${say('social.notif_helpful', 'found your review helpful at')} ${place}`.trim()
+  if (note.kind === 'surplus_drop')
+    return `${say('social.notif_surplus_drop', 'has a rescue bag for you:')} ${note.excerpt}`.trim()
   return place ? `${say('social.notif_owner_reply', 'replied to your review')} (${place})` : say('social.notif_owner_reply', 'replied to your review')
 }
 

@@ -9,6 +9,7 @@ import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { decideAdminOrderIssue, listOrderIssues, openAdminOrderIssues, reportOrderIssue } from '../../app/Actions/Order/issues'
 import { buyerKitchenThread, merchantKitchenThread, sendBuyerKitchenMessage, sendMerchantKitchenMessage } from '../../app/Actions/Order/merchant-messages'
 import { buildReorderCart, recentReorderShortcuts } from '../../app/Actions/Order/reorder'
+import { platformFeePercent, priceOrder } from '../../app/Actions/Order/pricing'
 import { orderSubstitutionsFor, proposeSubstitution, respondToSubstitution } from '../../app/Actions/Order/substitutions'
 import { prepareNativePaymentSheet } from '../../app/Actions/Payment/native-wallet'
 import { paymentInstrumentFingerprint } from '../../app/Actions/Payment/checkout'
@@ -966,11 +967,9 @@ describe('self-serve claims cannot be farmed', () => {
     assertDatabaseMissing('store_credits', { order_id: seeded.orderId })
 
     database.connection().query(`UPDATE orders SET status = 'PROCESSING' WHERE id = ?`).run(seeded.orderId)
-    const proposed = await proposeSubstitution({ businessSlug: seeded.slug, orderId: seeded.orderId, orderItemId: seeded.itemA, replacementProductId: null, note: 'Sold out' })
-    if (!proposed.ok)
-      throw new Error(proposed.reason)
-    expect(await respondToSubstitution(seeded.trackingToken, seeded.buyer, proposed.substitution.uuid, true))
-      .toMatchObject({ ok: true, creditIssuedCents: 0 })
+    // Its amounts cannot be worked out again, so there is no right price to change it to.
+    expect(await proposeSubstitution({ businessSlug: seeded.slug, orderId: seeded.orderId, orderItemId: seeded.itemA, replacementProductId: null, note: 'Sold out' }))
+      .toMatchObject({ ok: false, status: 409 })
     assertDatabaseMissing('store_credits', { order_id: seeded.orderId })
   })
 
@@ -1094,10 +1093,11 @@ describe('kitchen out-of-stock substitutions', () => {
       return
 
     expect(accepted.substitution.status).toBe('accepted')
-    expect(accepted.creditIssuedCents).toBe(500)
+    // The 5.00 difference and its share of the tax.
+    expect(accepted.creditIssuedCents).toBe(539)
 
     assertDatabaseHas('order_items', { id: seeded.itemA, product_id: seeded.prodB, product_name: 'Miso Soup' })
-    assertDatabaseHas('store_credits', { customer_id: seeded.customerId, amount_cents: 500 })
+    assertDatabaseHas('store_credits', { customer_id: seeded.customerId, amount_cents: 539 })
 
     const list = await orderSubstitutionsFor(seeded.orderId)
     expect(list).toHaveLength(1)
@@ -1124,7 +1124,8 @@ describe('kitchen out-of-stock substitutions', () => {
       return
 
     expect(accepted.substitution.status).toBe('removed')
-    expect(accepted.creditIssuedCents).toBe(1600)
+    // The dish and its share of the tax.
+    expect(accepted.creditIssuedCents).toBe(1723)
   })
 })
 
@@ -1143,14 +1144,17 @@ describe('dine-in rounds settle through their table tab', () => {
   })
 
   test('reprices an unpaid round on a substitution and credits a paid one', async () => {
-    const unpaid = await seedBuyerOrder({ status: 'PROCESSING', orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, paid: false, tab: { status: 'open', paidCents: 0 } })
+    const round = priceOrder({ lines: [{ unitPriceCents: 1600, quantity: 1 }, { unitPriceCents: 1400, quantity: 1 }], fulfilment: 'dine_in', distanceMeters: 0, taxRatePercent: 0, taxMode: 'exclusive', platformFeePercent: platformFeePercent() } as never)
+    const unpaid = await seedBuyerOrder({ status: 'PROCESSING', orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, taxCents: 0, serviceFee: round.serviceFeeCents, paid: false, tab: { status: 'open', paidCents: 0 } })
     const before = database.connection().query('SELECT subtotal_cents, total_amount FROM orders WHERE id = ?').get(unpaid.orderId) as { subtotal_cents: number, total_amount: number }
     const proposed = await proposeSubstitution({ businessSlug: unpaid.slug, orderId: unpaid.orderId, orderItemId: unpaid.itemA, replacementProductId: null, note: 'Sold out' })
     if (!proposed.ok)
       throw new Error(proposed.reason)
     expect(await respondToSubstitution(unpaid.trackingToken, unpaid.buyer, proposed.substitution.uuid, true))
       .toMatchObject({ ok: true, creditIssuedCents: 0 })
-    assertDatabaseHas('orders', { id: unpaid.orderId, subtotal_cents: before.subtotal_cents - 1600, total_amount: before.total_amount - 1600 })
+    const after = database.connection().query('SELECT subtotal_cents, service_fee_cents, total_amount FROM orders WHERE id = ?').get(unpaid.orderId) as { subtotal_cents: number, service_fee_cents: number, total_amount: number }
+    expect(after.subtotal_cents).toBe(before.subtotal_cents - 1600)
+    expect(after.total_amount).toBe(after.subtotal_cents + after.service_fee_cents)
     assertDatabaseMissing('store_credits', { order_id: unpaid.orderId })
 
     const paid = await seedBuyerOrder({ status: 'PROCESSING', orderType: 'DINE_IN', deliveryFee: 0, tipAmount: 0, paid: false, tab: { status: 'closed', paidCents: 3370 } })
@@ -1158,7 +1162,7 @@ describe('dine-in rounds settle through their table tab', () => {
     if (!offered.ok)
       throw new Error(offered.reason)
     expect(await respondToSubstitution(paid.trackingToken, paid.buyer, offered.substitution.uuid, true))
-      .toMatchObject({ ok: true, creditIssuedCents: 1600 })
+      .toMatchObject({ ok: true, creditIssuedCents: 1739 })
   })
 })
 

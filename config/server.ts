@@ -106,17 +106,37 @@ export default {
    * `buddy dev` and `buddy serve` both print the list at boot, because a page
    * that can be framed is a deliberate exception worth seeing.
    *
-   * Two headers are deliberately NOT sent on pages. A `STACKS_CSP` policy is
-   * not, because it has only ever reached JSON responses and a blanket policy
-   * breaks inline stx script bootstrapping, Stripe iframes and OAuth popups.
-   * `Strict-Transport-Security` is not, because `buddy serve` treats itself as
-   * production even on a laptop, and HSTS on localhost pins that host to
-   * HTTPS in your browser for a year.
+   * `csp` is report-only: browsers check pages against the policy and post
+   * what it would have blocked to `/api/csp-report`, and nothing is blocked.
+   * It names what pages load from elsewhere, which is Stripe alone (map tiles
+   * and photos come through this origin). Enforce it, by dropping
+   * `reportOnly`, once the log has stayed quiet through real checkouts.
+   *
+   * Inline scripts and `eval` are allowed because stx pages carry some twenty
+   * of the first without a nonce and compile their bindings with the second;
+   * without them every page view would report itself thirty times. So this
+   * does not stop a script injected into the markup. It stops one loaded from
+   * elsewhere, data posted elsewhere, and the site being framed.
+   *
+   * `Strict-Transport-Security` is sent when `APP_URL` is a public HTTPS
+   * address, and never on localhost, where it would pin the host for a year.
    *
    * `STACKS_SECURITY_HEADERS_DISABLE=true` turns the whole set off, for a
    * deployment behind a proxy that injects its own.
    */
   security: {
     embeddable: [],
+    csp: {
+      reportOnly: true,
+      reportUri: '/api/csp-report',
+      directives: {
+        'script-src': ['\'self\'', '\'unsafe-inline\'', '\'unsafe-eval\'', 'https://js.stripe.com', 'https://*.js.stripe.com'],
+        'connect-src': ['\'self\'', 'https://api.stripe.com'],
+        'frame-src': ['https://js.stripe.com', 'https://*.js.stripe.com', 'https://hooks.stripe.com'],
+        'form-action': ['\'self\'', 'https://checkout.stripe.com'],
+        // The map decodes its tiles in a worker built from a blob.
+        'worker-src': ['\'self\'', 'blob:'],
+      },
+    },
   },
 } satisfies ServerConfig

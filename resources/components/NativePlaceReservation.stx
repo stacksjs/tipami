@@ -1,36 +1,33 @@
 <script client lang="ts">
 /**
- * Booking a table at a dine-in place on its native screen: the cash back a
- * reservation earns, the booking form (party size, today or tomorrow, a time,
- * the guest's name) and the confirmation once it is booked.
+ * Booking a table at a dine-in place on its native screen: the booking form
+ * (party size, a day, a time, the guest's name) and the confirmation once it
+ * is booked.
  *
  * The screen owns the booking and asks the server for times; this renders it
  * and says what was tapped.
  *
- * Props: `copy` (the screen's translator), `offer` (the place's reservation
- * offer, or null), `currency`, `open` (the form is showing), `confirmed`,
- * `partySize`, `dayOffset` (0 today, 1 tomorrow), `slots`, `selected` (a
+ * Props: `copy` (the screen's translator), `open` (the form is showing),
+ * `confirmed`, `partySize`, `dayOffset` (0 today, 1 tomorrow), `date` (the
+ * restaurant's own date for that day), `slots`, `loadFailed`, `selected` (a
  * slot's time), `guestName`, `error`, `busy`.
- * Emits `toggle`, `partySize` (the new size), `day` (the other day), `slot`
- * (a time), `guestName` (its text), `submit`.
+ * Emits `toggle`, `partySize` (the new size), `day` (the new offset), `slot`
+ * (a time), `guestName` (its text), `retry`, `submit`.
  */
 import type { I18n, InterpolationValues } from '@stacksjs/i18n/client'
-import type { BusinessDiningProfile } from '../../app/Actions/Dine/reservations'
 import type { ReservationSlot } from '../../app/Shared/commerce-extensions'
 import { nativeUi as ui } from '../functions/native-ui'
 import { nativeInputText } from '../lib/native-signal'
 
-type ReservationOffer = NonNullable<BusinessDiningProfile['reservationOffer']>
-
-const emit = defineEmits(['toggle', 'partySize', 'day', 'slot', 'guestName', 'submit'])
+const emit = defineEmits(['toggle', 'partySize', 'day', 'slot', 'guestName', 'retry', 'submit'])
 const copy = useReactiveProp<I18n | null>('copy', null)
-const offer = useReactiveProp<ReservationOffer | null>('offer', null)
-const currency = useReactiveProp<string>('currency', '$')
 const open = useReactiveProp<boolean>('open', false)
 const confirmed = useReactiveProp<{ confirmationCode: string, reservedDate: string, timeLabel: string, partySize: number } | null>('confirmed', null)
 const partySize = useReactiveProp<number>('partySize', 2)
 const dayOffset = useReactiveProp<number>('dayOffset', 0)
+const date = useReactiveProp<string>('date', '')
 const slots = useReactiveProp<ReservationSlot[]>('slots', [])
+const loadFailed = useReactiveProp<boolean>('loadFailed', false)
 const selected = useReactiveProp<string>('selected', '')
 const guestName = useReactiveProp<string>('guestName', '')
 const error = useReactiveProp<string>('error', '')
@@ -39,17 +36,24 @@ const busy = useReactiveProp<boolean>('busy', false)
 function t(key: string, values?: InterpolationValues): string {
   return copy()?.t(key, values) ?? ''
 }
+
+function dayLabel(): string {
+  if (dayOffset() < 2)
+    return t(dayOffset() === 0 ? 'checkout.today' : 'checkout.tomorrow')
+  return date()
+    ? new Date(date() + 'T12:00:00Z').toLocaleDateString(copy()?.locale, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
+    : ''
+}
 </script>
 
-<View :show="offer()?.enabled" class="gap-3 mt-3 p-4 bg-panel border border-line rounded-panel" testID="native-place-reservation-ticket">
+<View class="gap-3 mt-3 p-4 bg-panel border border-line rounded-panel" testID="native-place-reservation-ticket">
   <View class="flex-row gap-3 items-center">
     <View class="items-center justify-center h-10 w-10 bg-accent-soft rounded-[12px]">
       <Icon symbol="calendar" class="h-5 w-5 text-accent" />
     </View>
     <View class="flex-1">
-      <Text :text="t('dine_out.reservation_kicker')" :class="ui.caption" />
-      <Text :text="(offer()?.cashbackPercent || 20) + '% ' + t('dine_out.back_in_cash')" class="font-semibold text-[18px] text-fg" />
-      <Text :text="t('dine_out.everyday_up_to', { cap: currency() + Math.round((offer()?.cashbackCapCents || 2500) / 100) })" :class="ui.caption" />
+      <Text :text="t('dine_out.reservations_title')" class="font-semibold text-[18px] text-fg" />
+      <Text :text="t('dine_out.reservation_hint')" :class="ui.caption" />
     </View>
   </View>
   <Button :class="ui.action" :title="t('dine_out.make_reservation')" testID="native-make-reservation" @click="emit('toggle')" />
@@ -61,21 +65,36 @@ function t(key: string, values?: InterpolationValues): string {
     <View class="flex-row items-center justify-between">
       <Text :text="t('dine_out.party_size') + ': ' + partySize()" :class="ui.titleStrong" />
       <View class="flex-row gap-2">
-        <Pressable :class="ui.pill" @click="emit('partySize', Math.max(1, partySize() - 1))">
+        <Pressable :class="ui.pill" :accessibilityLabel="t('dine_out.party_decrease')" @click="emit('partySize', Math.max(1, partySize() - 1))">
           <Text :class="ui.pillText" text="-" />
         </Pressable>
-        <Pressable :class="ui.pill" @click="emit('partySize', Math.min(12, partySize() + 1))">
+        <Pressable :class="ui.pill" :accessibilityLabel="t('dine_out.party_increase')" @click="emit('partySize', Math.min(12, partySize() + 1))">
           <Text :class="ui.pillText" text="+" />
         </Pressable>
-        <Pressable :class="ui.pill" @click="emit('day', dayOffset() === 0 ? 1 : 0)">
-          <Text :class="ui.pillText" :text="t(dayOffset() === 0 ? 'checkout.today' : 'checkout.tomorrow')" />
+      </View>
+    </View>
+    <View class="flex-row items-center justify-between">
+      <Text :text="dayLabel()" :class="ui.titleStrong" testID="native-reservation-day" />
+      <View class="flex-row gap-2">
+        <Pressable :class="ui.pill" :disabled="dayOffset() === 0" :accessibilityLabel="t('dine_out.day_earlier')" testID="native-reservation-day-earlier" @click="emit('day', Math.max(0, dayOffset() - 1))">
+          <Icon symbol="chevron.left" class="h-4 w-4 text-fg" />
+        </Pressable>
+        <Pressable :class="ui.pill" :accessibilityLabel="t('dine_out.day_later')" testID="native-reservation-day-later" @click="emit('day', Math.min(60, dayOffset() + 1))">
+          <Icon symbol="chevron.right" class="h-4 w-4 text-fg" />
         </Pressable>
       </View>
+    </View>
+    <Text :show="!loadFailed() && Boolean(date()) && !slots().length" :text="t('dine_out.no_times')" :class="ui.caption" />
+    <View :show="loadFailed()" class="flex-row gap-2 items-center justify-between">
+      <Text :text="t('dine_out.times_failed')" :class="ui.caption" class="flex-1" />
+      <Pressable :class="ui.pill" @click="emit('retry')">
+        <Text :class="ui.pillText" :text="t('common.retry')" />
+      </Pressable>
     </View>
     <ScrollView :show="slots().length > 0" horizontal showsHorizontalScrollIndicator="false">
       <View class="flex-row gap-2">
         <Pressable
-          :for="slot in slots().slice(0, 8)"
+          :for="slot in slots()"
           :key="slot.time"
           :class="selected() === slot.time ? ui.chipActive : ui.chip"
           @click="emit('slot', slot.time)"

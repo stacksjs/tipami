@@ -2,8 +2,9 @@
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| [CI](./ci.yml) | push and pull request to `main`, manual | Lint, typecheck (TypeScript, the stx templates, translation keys, docs links and build), unit and feature tests, then the seeded browser acceptance suites. On `main`, a green run hands its commit to Deploy. |
-| [Deploy](./deploy.yml) | called by CI, manual | Builds `.env` from the `production` environment's secrets and variables and deploys the site and the docs to the Hetzner server over SSH with `buddy deploy`. |
+| [CI](./ci.yml) | push and pull request to `main`, manual | Lint, typecheck (TypeScript, the stx templates, translation keys, docs links and build), unit and feature tests, and the seeded browser acceptance journeys, side by side. On `main`, a green run hands its commit to Deploy. |
+| [Deploy](./deploy.yml) | called by CI, manual | Builds `.env` from the `production` environment's secrets and variables and deploys the site and the docs to the Hetzner server over SSH with `buddy deploy`, then checks the live site and puts the previous release back if a check it cannot trade without fails. |
+| [Uptime](./uptime.yml) | every 20 minutes, manual | Checks that the live site renders and that every service in `/api/health` is up. |
 | [Release](./release.yml) | a `v*` tag, manual | Creates the GitHub release for the tag with the changes since the previous one. |
 | [Docs screenshots and stories](./docs-media.yml) | nightly, manual | Captures every screen and records every user story against seeded demo data, and publishes them as the `docs-media` release asset the docs build fetches. |
 | [Mobile builds](./mobile-build.yml) | push and pull request to `main`, building only when they touch a path in `.github/mobile-paths.yml`; manual | Checks paths before queuing the [iOS and Android builds and installed journeys](./mobile-matrix.yml). |

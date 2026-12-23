@@ -42,6 +42,10 @@ export async function merchantHourRows(businessId: number): Promise<HourRow[]> {
 export function merchantHourDay(dayOfWeek: number, rows: HourRow[]) {
   const day = rows.filter(row => row.dayOfWeek === dayOfWeek)
   const intervals = day.filter(row => !row.isClosed).map(({ opensAt, closesAt }) => ({ opensAt, closesAt }))
+  // What a closed day was open for, so opening it again starts from that. A
+  // day that never had hours has none (it is stored as 0 to 0).
+  const lastIntervals = day.filter(row => row.isClosed && Number(row.closesAt) % MINUTES_PER_DAY !== row.opensAt)
+    .map(({ opensAt, closesAt }) => ({ opensAt, closesAt }))
 
   return {
     dayOfWeek,
@@ -49,6 +53,7 @@ export function merchantHourDay(dayOfWeek: number, rows: HourRow[]) {
     isClosed: intervals.length === 0,
     recorded: day.length > 0,
     intervals,
+    lastIntervals,
     revision: createHash('sha256').update(JSON.stringify(day)).digest('hex'),
   }
 }
@@ -108,7 +113,10 @@ export async function updateHours(businessSlug: string, draft: HoursDraft): Prom
     const rows = await merchantHourRows(Number(business.id))
     const current = merchantHourDay(dayOfWeek, rows)
     const saved = rows.filter(row => row.dayOfWeek === dayOfWeek)
-    const desired = isClosed ? [{ opensAt: 0, closesAt: 0 }] : intervals
+    // Closing keeps the day's times on its closed rows: see `lastIntervals`.
+    const desired = !isClosed
+      ? intervals
+      : saved.length > 0 ? saved.map(({ opensAt, closesAt }) => ({ opensAt, closesAt })) : [{ opensAt: 0, closesAt: 0 }]
 
     // A stale tab may safely retry an already applied save.
     if (saved.length === desired.length && saved.every((row, index) =>

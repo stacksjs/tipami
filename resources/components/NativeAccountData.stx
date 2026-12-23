@@ -1,0 +1,98 @@
+<script client lang="ts">
+/**
+ * What Tipami holds about the signed-in person, on the native account screen:
+ * a copy to keep, and the way out. The same two choices as the web's
+ * `AccountData.stx`.
+ * Emits `deleted` once the account is gone.
+ */
+import type { NativeCraft } from '@stacksjs/stx/native'
+import { createNativeApi } from '../functions/native-api'
+import { useNativeCopy } from '../functions/native-copy'
+import { nativeUi as ui } from '../functions/native-ui'
+
+const emit = defineEmits(['deleted'])
+const craft = (globalThis as typeof globalThis & { craft: NativeCraft }).craft
+const api = createNativeApi(craft)
+const { copy } = useNativeCopy(craft)
+const confirming = state(false)
+const password = state('')
+const busy = state(false)
+const problem = state('')
+
+function closeDelete() {
+  confirming.set(false)
+  password.set('')
+  problem.set('')
+}
+
+async function shareCopy() {
+  if (busy())
+    return
+  busy.set(true)
+  problem.set('')
+  try {
+    const response = await api.send('/api/account/export')
+    if (!response.ok || !response.body)
+      problem.set(String(response.body?.message || copy.t('delete_account.download_failed')))
+    else
+      await craft.share?.share({ title: copy.t('delete_account.title'), text: JSON.stringify(response.body, null, 2) })
+  }
+  catch {
+    problem.set(copy.t('delete_account.download_failed'))
+  }
+  finally {
+    busy.set(false)
+  }
+}
+
+async function deleteAccount() {
+  if (busy() || !password())
+    return
+  busy.set(true)
+  problem.set('')
+  try {
+    const response = await api.send('/api/account', 'DELETE', { password: password() })
+    if (response.ok) {
+      closeDelete()
+      emit('deleted')
+      return
+    }
+    problem.set(response.body?.code ? String(response.body.message) : copy.t('delete_account.failed'))
+  }
+  catch {
+    problem.set(copy.t('delete_account.failed'))
+  }
+  finally {
+    busy.set(false)
+  }
+}
+</script>
+
+<View :class="ui.card" class="gap-3 mt-4 border border-line" testID="native-account-data">
+  <Text :text="copy.t('delete_account.title')" :class="ui.titleStrong" />
+  <Text :text="copy.t('delete_account.body')" :class="ui.subtitle" />
+  <Pressable :class="ui.secondary" :disabled="busy()" testID="native-account-export" @click="shareCopy()">
+    <Text :class="ui.secondaryText" :text="copy.t('delete_account.download')" />
+  </Pressable>
+  <Pressable :show="!confirming()" :class="ui.secondary" :disabled="busy()" testID="native-account-delete" @click="confirming.set(true)">
+    <Text :class="ui.danger" :text="copy.t('delete_account.delete')" />
+  </Pressable>
+  <View :show="confirming()" class="gap-3" testID="native-account-delete-confirm">
+    <Text :text="copy.t('delete_account.warning')" :class="ui.body" />
+    <TextInput
+      :class="ui.input"
+      :placeholder="copy.t('delete_account.password')"
+      :accessibilityLabel="copy.t('delete_account.password')"
+      secureTextEntry="true"
+      x-model="password"
+      testID="native-account-delete-password"
+    />
+    <Pressable :class="ui.secondary" :disabled="busy() || !password()" testID="native-account-delete-submit" @click="deleteAccount()">
+      <Text :class="ui.danger" :text="copy.t(busy() ? 'delete_account.deleting' : 'delete_account.confirm')" />
+    </Pressable>
+    <Pressable :class="ui.secondary" :disabled="busy()" testID="native-account-delete-keep" @click="closeDelete()">
+      <Text :class="ui.secondaryText" :text="copy.t('delete_account.keep')" />
+    </Pressable>
+  </View>
+  <Text :show="problem()" :text="problem()" :class="ui.danger" accessibilityLiveRegion="polite" />
+</View>

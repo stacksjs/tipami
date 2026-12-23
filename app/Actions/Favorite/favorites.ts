@@ -2,6 +2,7 @@ import { db, sqliteWriteOptions } from '@stacksjs/database'
 import type { BusinessVisual } from '../Business/identity'
 import { visualFor } from '../Business/identity'
 import { customerForBuyer, customerIdsForBuyer } from '../Visitor/identity'
+import { t } from '../Locale/translate'
 
 /**
  * Saved places.
@@ -26,12 +27,12 @@ export async function toggleFavorite(
       .executeTakeFirst()
 
     if (!business || (business.deleted_at && saved !== false))
-      return { ok: false, reason: 'That business is not listed.' }
+      return { ok: false, reason: t('refusals.business_not_listed') }
 
     const customerId = await customerForBuyer(visitorToken, userId)
 
     if (customerId === null)
-      return { ok: false, reason: 'Could not identify this buyer.' }
+      return { ok: false, reason: t('refusals.buyer_unknown') }
 
     const customerIds = userId ? await customerIdsForBuyer(visitorToken, userId) : [customerId]
     const matches = db.selectFrom('favorites')

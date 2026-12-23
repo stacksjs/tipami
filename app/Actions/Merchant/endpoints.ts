@@ -5,9 +5,10 @@ import { advanceOrder, boardFor } from './board'
 import { businessesFor, canActOnBusiness } from '../Account/access'
 import { t } from '../Locale/translate'
 import { searchClaimableBusinesses, submitClaim, submitNewBusinessAndClaim, verifyClaimEmail } from '../Claim/claims'
+import { advanceReservation, restaurantReservations } from '../Dine/merchant-reservations'
 import { advanceWaitlistEntry, businessWaitlist, setWaitlistEnabled } from '../Dine/waitlist'
 import { configureLoyaltyProgram } from '../Loyalty/rewards'
-import { uploadBusinessPhoto } from '../Media/photos'
+import { removeBusinessPhoto, uploadBusinessPhoto, uploadedBusinessPhotos } from '../Media/photos'
 import { businessSurplusReservations, collectSurplusPickup, createSurplusBag, redeemSurplusReservation, verifySurplusPickup } from '../Business/surplus'
 import { parseBusinessFeatures, saveBusinessFeatureSettings } from '../Config/marketplace'
 import { submitPartnerInquiry } from './inquiries'
@@ -16,7 +17,7 @@ import { applyMenuImport, previewMenuImport } from './menu-import'
 import { inviteReferredRestaurant, merchantReferralSummary } from './referrals'
 import { saveBusinessStory } from './story'
 import { merchantKitchenThread, sendMerchantKitchenMessage } from '../Order/merchant-messages'
-import { proposeSubstitution } from '../Order/substitutions'
+import { proposeSubstitution, substituteChoices, withdrawSubstitution } from '../Order/substitutions'
 import { readJsonBody, readUploadBytes } from '../Request/body'
 import { viewerOf } from '../Request/identity'
 import { errorReply, privateNoStore, refuse } from '../Request/replies'
@@ -116,7 +117,7 @@ export async function postBusinessesClaimNew(request: any) {
     message: body?.message ? String(body.message) : undefined,
   })
   if (!result.ok)
-    return response.json({ message: result.reason, code: result.code }, 422)
+    return response.json({ message: result.reason, code: result.code }, result.code === 'mail_limit' ? 429 : 422)
   return response.json({
     data: {
       claimId: result.claimId,
@@ -143,7 +144,7 @@ export async function postBusinessClaim(request: any) {
   })
 
   if (!result.ok)
-    return response.json({ message: result.reason, code: result.code }, 422)
+    return response.json({ message: result.reason, code: result.code }, result.code === 'mail_limit' ? 429 : 422)
 
   return response.json({
     data: {
@@ -162,7 +163,7 @@ export async function postClaimsVerify(request: any) {
   const body = typeof request?.all === 'function' ? await request.all() : request?.body ?? {}
   const result = await verifyClaimEmail(String(body?.token ?? ''))
   if (!result.ok)
-    return response.json({ message: result.reason, code: result.code }, 422)
+    return response.json({ message: result.reason, code: result.code }, result.code === 'mail_limit' ? 429 : 422)
   return response.json({ data: { referenceCode: result.referenceCode, businessName: result.businessName } })
 }
 
@@ -183,6 +184,28 @@ export async function postMerchantOrderSubstitutions(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return response.json({ data: res.substitution }, 201)
+}
+
+/** `GET /api/merchant/{slug}/orders/{id}/substitutions/{item}/choices` */
+export async function getMerchantOrderSubstituteChoices(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.board'))
+    return refuse(viewer)
+  const choices = await substituteChoices(slug, Number(request?.getParam?.('id') ?? 0), Number(request?.getParam?.('item') ?? 0))
+  return choices
+    ? response.json({ data: choices })
+    : response.json({ message: t('substitutions.order_missing') }, 404)
+}
+
+/** `POST /api/merchant/{slug}/orders/{id}/substitutions/{uuid}/withdraw` */
+export async function postMerchantOrderSubstitutionWithdraw(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.board'))
+    return refuse(viewer)
+  const res = await withdrawSubstitution(slug, Number(request?.getParam?.('id') ?? 0), String(request?.getParam?.('uuid') ?? ''))
+  return res.ok ? response.json({ data: { ok: true } }) : response.json({ message: res.reason }, res.status)
 }
 
 export async function getMerchantOrderKitchenMessages(request: any) {
@@ -313,6 +336,26 @@ export async function postMerchantPhotos(request: any) {
   return response.json({ data: res.photo }, 201)
 }
 
+/** `GET /api/merchant/{slug}/photos`: the pictures this kitchen uploaded itself. */
+export async function getMerchantPhotos(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+  return Response.json({ data: await uploadedBusinessPhotos(slug) }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function deleteMerchantPhoto(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.manage'))
+    return refuse(viewer)
+  const res = await removeBusinessPhoto(slug, String(request?.getParam?.('uuid') ?? ''))
+  if (!res.ok)
+    return errorReply(404, 'not_found', t('replies.not_found'))
+  return response.json({ data: res })
+}
+
 export async function getMerchantWaitlist(request: any) {
   const slug = String(request?.getParam?.('slug') ?? '')
   const viewer = await viewerOf(request)
@@ -348,6 +391,29 @@ export async function postMerchantWaitlistStatus(request: any) {
   if (!res.ok)
     return response.json({ message: res.reason }, res.status)
   return response.json({ data: res.entry })
+}
+
+export async function getMerchantReservations(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.board'))
+    return refuse(viewer)
+  const data = await restaurantReservations(slug)
+  if (!data)
+    return errorReply(404, 'business_not_found', t('replies.business_not_found'))
+  return Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function postMerchantReservationStatus(request: any) {
+  const slug = String(request?.getParam?.('slug') ?? '')
+  const viewer = await viewerOf(request)
+  if (!await canActOnBusiness(viewer, slug, 'business.board'))
+    return refuse(viewer)
+  const body = await readJsonBody(request)
+  const res = await advanceReservation(slug, String(request?.getParam?.('uuid') ?? ''), body.status)
+  if (!res.ok)
+    return response.json({ message: res.reason }, res.status)
+  return response.json({ data: res.reservation })
 }
 
 export async function postMerchantLoyalty(request: any) {

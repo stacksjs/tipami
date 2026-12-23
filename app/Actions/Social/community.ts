@@ -2,6 +2,7 @@ import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { operates, viewerFor } from '../Account/access'
 import { personMark, publicHandles } from './profile'
 import { rows } from './rows'
+import { t } from '../Locale/translate'
 
 /**
  * Ask the community: questions about a place, answered by the people who have
@@ -169,21 +170,21 @@ function cleaned(text: unknown): string {
 
 export async function askQuestion(userId: number | null, businessSlug: string, body: unknown): Promise<{ ok: true, id: number } | Refusal> {
   if (!userId)
-    return { ok: false, status: 401, reason: 'Sign in to ask a question.' }
+    return { ok: false, status: 401, reason: t('refusals.question_sign_in') }
 
   const text = cleaned(body)
   if (text.length < QUESTION_MIN)
-    return { ok: false, status: 422, reason: `Ask in at least ${QUESTION_MIN} characters.` }
+    return { ok: false, status: 422, reason: t('refusals.question_short', { count: QUESTION_MIN }) }
   if (text.length > QUESTION_MAX)
-    return { ok: false, status: 422, reason: `Keep a question to ${QUESTION_MAX} characters.` }
+    return { ok: false, status: 422, reason: t('refusals.question_long', { count: QUESTION_MAX }) }
 
   return await db.transaction(async () => {
     const business = await db.selectFrom('businesses').select(['id', 'is_partner'])
       .where('slug', '=', businessSlug).where('deleted_at', 'is', null).executeTakeFirst()
     if (!business)
-      return { ok: false, status: 404, reason: 'That place is not listed.' } as const
+      return { ok: false, status: 404, reason: t('refusals.place_not_listed') } as const
     if (business.is_partner !== 1)
-      return { ok: false, status: 422, reason: 'Questions are open on partner places only.' } as const
+      return { ok: false, status: 422, reason: t('refusals.question_partners_only') } as const
 
     const made = await db.insertInto('place_questions').values({ business_id: business.id, user_id: userId, body: text })
       .returning('id').executeTakeFirstOrThrow()
@@ -193,20 +194,20 @@ export async function askQuestion(userId: number | null, businessSlug: string, b
 
 export async function answerQuestion(userId: number | null, questionId: number, body: unknown): Promise<{ ok: true, id: number, fromBusiness: boolean } | Refusal> {
   if (!userId)
-    return { ok: false, status: 401, reason: 'Sign in to answer.' }
+    return { ok: false, status: 401, reason: t('refusals.answer_sign_in') }
 
   const text = cleaned(body)
   if (text.length < ANSWER_MIN)
-    return { ok: false, status: 422, reason: 'Write an answer first.' }
+    return { ok: false, status: 422, reason: t('refusals.answer_empty') }
   if (text.length > ANSWER_MAX)
-    return { ok: false, status: 422, reason: `Keep an answer to ${ANSWER_MAX} characters.` }
+    return { ok: false, status: 422, reason: t('refusals.answer_long', { count: ANSWER_MAX }) }
 
   return await db.transaction(async () => {
     const question = await db.selectFrom('place_questions as question').innerJoin('businesses as business', 'business.id', '=', 'question.business_id')
       .select('business.slug').where('question.id', '=', questionId).where('question.is_published', '=', 1)
       .where('business.is_partner', '=', 1).where('business.deleted_at', 'is', null).executeTakeFirst()
     if (!question)
-      return { ok: false, status: 404, reason: 'That question is no longer there.' } as const
+      return { ok: false, status: 404, reason: t('refusals.question_gone') } as const
 
     const fromBusiness = await operates(await viewerFor(userId), String(question.slug), 'business.manage')
     const made = await db.insertInto('place_answers').values({ place_question_id: questionId, user_id: userId, body: text, from_business: Number(fromBusiness) })

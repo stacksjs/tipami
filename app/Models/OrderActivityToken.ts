@@ -17,13 +17,19 @@ export default defineModel({
 
   belongsTo: [{ model: 'Order', onDelete: 'cascade' }],
 
-  traits: { useUuid: true, useTimestamps: true, useSeeder: { count: 0 } },
+  traits: {
+    gdpr: { subject: { via: 'Order' }, erasure: 'delete', basis: 'contract', purpose: 'Live order updates on a phone' },
+    useUuid: true,
+    useTimestamps: true,
+    useSeeder: { count: 0 },
+  },
 
   indexes: [{ name: 'order_activity_tokens_order_token_unique', columns: ['order_id', 'token'], unique: true }],
 
   attributes: {
     /** The activity's push token, as hex. Rotates, so a newer one replaces it. */
     token: {
+      personal: { export: false },
       order: 1,
       fillable: true,
       required: true,
