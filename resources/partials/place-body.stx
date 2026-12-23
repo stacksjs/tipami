@@ -1426,10 +1426,10 @@ function menuAnchor(name: string): string {
                 <span :class="quote().discountCents ? 'web-text-mint-ink font-semibold' : ''">{{ price(Math.max(0, quote().subtotalCents - (quote().discountCents || 0))) }}</span>
               </dd>
             </div>
-            <div :if="quote().deliveryFeeCents || quote().deliveryFeeSavedCents" class="flex justify-between">
+            <div :if="baseDeliveryCents() || quote().deliveryFeeSavedCents" class="flex justify-between">
               <dt class="web-text-ink-soft">{{ t('order.delivery_fee') }}</dt>
               <dd class="flex gap-1.5 items-baseline tabular-nums">
-                <s :if="quote().deliveryFeeSavedCents" class="web-text-ink-soft">{{ price(quote().originalDeliveryFeeCents) }}</s>
+                <s :if="quote().deliveryFeeSavedCents" class="web-text-ink-soft">{{ price(originalBaseDeliveryCents()) }}</s>
                 <span :class="quote().deliveryFeeSavedCents ? 'web-text-mint-ink font-semibold' : ''">{{ price(baseDeliveryCents()) }}</span>
               </dd>
             </div>
@@ -1437,9 +1437,12 @@ function menuAnchor(name: string): string {
               <dt class="web-text-ink-soft">{{ t('checkout.distance_fee') }}</dt>
               <dd class="tabular-nums">{{ price(quote().distanceFeeCents) }}</dd>
             </div>
-            <div :if="quote().priorityFeeCents" class="flex justify-between">
+            <div :if="quote().priorityFeeCents || quote().priorityFeeSavedCents" class="flex justify-between">
               <dt class="web-text-ink-soft">{{ t('checkout.priority') }}</dt>
-              <dd class="tabular-nums">{{ price(quote().priorityFeeCents) }}</dd>
+              <dd class="flex gap-1.5 items-baseline tabular-nums">
+                <s :if="quote().priorityFeeSavedCents" class="web-text-ink-soft">{{ price(originalPriorityFeeCents()) }}</s>
+                <span :class="quote().priorityFeeSavedCents ? 'web-text-mint-ink font-semibold' : ''">{{ price(quote().priorityFeeCents) }}</span>
+              </dd>
             </div>
             <div class="flex justify-between">
               <dt class="web-text-ink-soft">{{ t('order.service_fee') }}</dt>
@@ -1449,7 +1452,10 @@ function menuAnchor(name: string): string {
               </dd>
             </div>
             <div class="flex justify-between">
-              <dt class="web-text-ink-soft">{{ t('order.tax') }}</dt>
+              <dt class="web-text-ink-soft">
+                <span :if="quote().taxMode === 'inclusive'">{{ t('native.checkout.included_tax') }}</span>
+                <span :if="quote().taxMode !== 'inclusive'">{{ t('order.tax') }}</span>
+              </dt>
               <dd class="tabular-nums">{{ price(quote().taxCents) }}</dd>
             </div>
             <div :if="quote().tipCents" class="flex justify-between">

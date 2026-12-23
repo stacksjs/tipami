@@ -2,7 +2,7 @@ import type { DeliveryAddress } from '../Customer/address-registry'
 import type { NativePaymentGrant } from '../Payment/checkout'
 import type { ArrivalWindow } from './arrival-window'
 import type { OrderRequestLine } from './place'
-import type { PricedLine, Pricing } from './pricing'
+import type { OrderPricing, PricedLine } from './pricing'
 import { db, parseSqlDateTime } from '@stacksjs/database'
 import { isDestinationChargePlan, orderConnectPayment } from '../Payment/order-connect'
 import { customerIdsForBuyer } from '../Visitor/identity'
@@ -55,7 +55,7 @@ export interface AdjustmentQuote {
   /** Signed changes to the buyer's bill when adding food. */
   breakdown?: { key: 'items' | 'discount' | 'service' | 'delivery' | 'priority' | 'tax', cents: number }[]
   /** The order as it would stand, every figure from `priceOrder`. */
-  pricing: Pricing
+  pricing: OrderPricing
   currency: string
   /** Whether the difference is a charge of its own, because the order has been paid. */
   needsPayment: boolean
@@ -96,8 +96,8 @@ export interface Subject {
 
 export interface Priced {
   ok: true
-  base: Pricing
-  next: Pricing
+  base: OrderPricing
+  next: OrderPricing
   lines: PricedLine[]
   requested: OrderRequestLine[]
   address: DeliveryAddress | null

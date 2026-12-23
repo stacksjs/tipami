@@ -207,15 +207,17 @@ export function computePassFeeSavings(input: PassFeeWaiverInput): PassFeeWaiverR
     }
   }
 
-  // Co-op Pass waives the base delivery fee while keeping long-range distance fees transparent.
-  const baseDelivery = Math.max(0, delivery - distance)
+  // `deliveryFeeCents` from @stacksjs/commerce is `baseDelivery + distance + priority`.
+  // Co-op Pass waives base delivery and (only when configured) priority delivery,
+  // while keeping long-range distance fees intact and never double-counting priority.
+  const baseDelivery = Math.max(0, delivery - distance - priority)
   const deliveryFeeSavedCents = input.fulfilment === 'delivery' ? baseDelivery : 0
 
   const servicePct = input.waiveServiceFee
     ? Math.max(0, Math.min(100, Math.round(Number(input.serviceFeeDiscountPercent ?? 100))))
     : 0
   const serviceFeeSavedCents = Math.round((service * servicePct) / 100)
-  const priorityFeeSavedCents = input.waivePriorityFee ? priority : 0
+  const priorityFeeSavedCents = input.fulfilment === 'delivery' && input.waivePriorityFee ? priority : 0
   const membershipSavingsCents = deliveryFeeSavedCents + serviceFeeSavedCents + priorityFeeSavedCents
 
   return {
@@ -224,7 +226,7 @@ export function computePassFeeSavings(input: PassFeeWaiverInput): PassFeeWaiverR
     serviceFeeSavedCents,
     priorityFeeSavedCents,
     membershipSavingsCents,
-    netDeliveryFeeCents: Math.max(0, delivery - deliveryFeeSavedCents),
+    netDeliveryFeeCents: Math.max(0, delivery - deliveryFeeSavedCents - priorityFeeSavedCents),
     netServiceFeeCents: Math.max(0, service - serviceFeeSavedCents),
     netPriorityFeeCents: Math.max(0, priority - priorityFeeSavedCents),
   }

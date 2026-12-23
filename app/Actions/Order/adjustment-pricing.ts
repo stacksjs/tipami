@@ -103,28 +103,35 @@ async function storedInput(subject: Subject): Promise<PricingInput | null> {
   if (storedDiscountCents > baseline.discountCents)
     baseInput.itemDealsDiscountCents = storedDiscountCents - baseline.discountCents
 
-  if (order.customer_id != null && (
-    Number(order.delivery_fee ?? 0) < baseline.deliveryFeeCents
+  const recordedWaiverCents = Number(order.membership_waived_cents ?? 0)
+  if ((order.customer_id != null || recordedWaiverCents > 0) && (
+    recordedWaiverCents > 0
+    || Number(order.delivery_fee ?? 0) < baseline.deliveryFeeCents
     || Number(order.service_fee_cents ?? 0) < baseline.serviceFeeCents
     || Number(order.priority_fee_cents ?? 0) < baseline.priorityFeeCents
   )) {
-    const customer = await db.selectFrom('customers')
-      .where('id', '=', Number(order.customer_id))
-      .select(['user_id'])
-      .executeTakeFirst() as { user_id?: number | null } | undefined
-    const passUserId = customer?.user_id != null ? Number(customer.user_id) : null
+    let passUserId: number | null = null
+    if (order.customer_id != null) {
+      const customer = await db.selectFrom('customers')
+        .where('id', '=', Number(order.customer_id))
+        .select(['user_id'])
+        .executeTakeFirst() as { user_id?: number | null } | undefined
+      passUserId = customer?.user_id != null ? Number(customer.user_id) : null
+    }
     // The pass that priced the order is the one current when it was placed.
     // An order that recorded a waiver keeps it even if the pass has lapsed since.
     const placedAt = parseSqlDateTime(order.created_at)?.valueOf() ?? Date.now()
     const pass = passUserId ? await activePass(passUserId, placedAt) : null
-    if (pass || Number(order.membership_waived_cents ?? 0) > 0) {
+    if (pass || recordedWaiverCents > 0) {
       const cfg = await getMarketplaceConfig()
+      const waiveServiceFee = pass ? pass.waiveServiceFee : (baseline.serviceFeeCents === 0 || Number(order.service_fee_cents ?? 0) < baseline.serviceFeeCents)
+      const waivePriorityFee = pass ? pass.waivePriorityFee : (baseline.priorityFeeCents === 0 || Number(order.priority_fee_cents ?? 0) < baseline.priorityFeeCents)
       baseInput.passWaiver = {
         active: true,
-        minOrderCents: cfg.membershipPass.minOrderCents,
-        waiveServiceFee: pass?.waiveServiceFee ?? true,
+        minOrderCents: Math.min(cfg.membershipPass.minOrderCents, baseline.subtotalCents),
+        waiveServiceFee,
         serviceFeeDiscountPercent: cfg.membershipPass.serviceFeeDiscountPercent,
-        waivePriorityFee: pass?.waivePriorityFee ?? true,
+        waivePriorityFee,
       }
     }
   }
@@ -301,7 +308,7 @@ export function quoteOf(subject: Subject, change: Change, priced: Priced, now: D
       { key: 'items', cents: next.subtotalCents - base.subtotalCents },
       { key: 'discount', cents: base.discountCents - next.discountCents },
       { key: 'service', cents: next.serviceFeeCents - base.serviceFeeCents },
-      { key: 'delivery', cents: next.deliveryFeeCents - base.deliveryFeeCents },
+      { key: 'delivery', cents: (next.deliveryFeeCents - next.priorityFeeCents) - (base.deliveryFeeCents - base.priorityFeeCents) },
       { key: 'priority', cents: next.priorityFeeCents - base.priorityFeeCents },
     )
     // Inclusive tax is already in the menu prices and fees above.

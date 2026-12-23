@@ -36,7 +36,11 @@ export function cartOffers(core: CartCore, links: CartLinks) {
 
   function savingLabel(): string {
     const cents = cartTotalSavingsCents()
-    return cents > 0 ? say('order_flow.saving_inline', 'Saving {amount} with Co-op Pass and promotions').replace('{amount}', price(cents)) : ''
+    if (cents <= 0)
+      return ''
+    if (Number(page.quote()?.membershipSavingsCents ?? 0) > 0)
+      return say('order_flow.saving_inline', 'Saving {amount} with Co-op Pass and promotions').replace('{amount}', price(cents))
+    return say('checkout.saving', 'You\'re saving {amount} on this order').replace('{amount}', price(cents))
   }
 
   function savingHeadline(): string {
@@ -45,7 +49,7 @@ export function cartOffers(core: CartCore, links: CartLinks) {
   }
 
   function savingSubtext(): string {
-    return page.quote()?.membershipActive
+    return Number(page.quote()?.membershipSavingsCents ?? 0) > 0
       ? say('order_flow.saving_sub_pass_offers', 'with Co-op Pass and offers')
       : say('order_flow.saving_sub_offers', 'with store offers and loyalty')
   }

@@ -39,6 +39,8 @@ export type PricingInput = MarketplacePricingInput & {
   passWaiver?: PassWaiverOptions
 }
 
+export type OrderPricing = ReturnType<typeof priceOrder>
+
 export function priceOrder(input: PricingInput) {
   const itemDeals = Math.max(0, Math.round(Number(input.itemDealsDiscountCents ?? 0)))
   const loyalty = Math.max(0, Math.round(Number(input.loyaltyDiscountCents ?? 0)))
@@ -70,18 +72,24 @@ export function priceOrder(input: PricingInput) {
       })
     : null
 
+  const originalBaseDeliveryFeeCents = Math.max(0, base.deliveryFeeCents - base.distanceFeeCents - base.priorityFeeCents)
+  const originalPriorityFeeCents = base.priorityFeeCents
+
   if (!pass || pass.membershipSavingsCents <= 0) {
     return {
       ...base,
+      baseDeliveryFeeCents: originalBaseDeliveryFeeCents,
       itemDealsDiscountCents: itemDeals,
       originalDeliveryFeeCents: base.deliveryFeeCents,
+      originalBaseDeliveryFeeCents,
       deliveryFeeSavedCents: 0,
       originalServiceFeeCents: base.serviceFeeCents,
       serviceFeeSavedCents: 0,
+      originalPriorityFeeCents,
       priorityFeeSavedCents: 0,
       membershipSavingsCents: 0,
       membershipActive: Boolean(input.passWaiver?.active),
-      totalSavingsCents: base.discountCents,
+      totalSavingsCents: Math.max(0, base.undiscountedTotalCents - base.totalCents),
     }
   }
 
@@ -98,25 +106,29 @@ export function priceOrder(input: PricingInput) {
     courierCents: base.merchantDelivery ? 0 : deliveryShare,
     platformCents: pass.netServiceFeeCents,
   }
-  const actualTotalSavings = Math.max(0, base.totalCents - nextTotal)
+  const netBaseDeliveryFeeCents = Math.max(0, pass.netDeliveryFeeCents - base.distanceFeeCents - pass.netPriorityFeeCents)
+  const totalSavingsCents = Math.max(0, base.undiscountedTotalCents - nextTotal)
   return {
     ...base,
     taxCents: nextTaxCents,
     deliveryFeeCents: pass.netDeliveryFeeCents,
+    baseDeliveryFeeCents: netBaseDeliveryFeeCents,
     serviceFeeCents: pass.netServiceFeeCents,
     priorityFeeCents: pass.netPriorityFeeCents,
     totalCents: nextTotal,
     split: nextSplit,
-    undiscountedTotalCents: Math.max(base.undiscountedTotalCents, nextTotal + base.discountCents + actualTotalSavings),
+    undiscountedTotalCents: base.undiscountedTotalCents,
     itemDealsDiscountCents: itemDeals,
     originalDeliveryFeeCents: base.deliveryFeeCents,
+    originalBaseDeliveryFeeCents,
     deliveryFeeSavedCents: pass.deliveryFeeSavedCents,
     originalServiceFeeCents: base.serviceFeeCents,
     serviceFeeSavedCents: pass.serviceFeeSavedCents,
+    originalPriorityFeeCents,
     priorityFeeSavedCents: pass.priorityFeeSavedCents,
     membershipSavingsCents: pass.membershipSavingsCents,
     membershipActive: true,
-    totalSavingsCents: base.discountCents + pass.membershipSavingsCents,
+    totalSavingsCents,
   }
 }
 
