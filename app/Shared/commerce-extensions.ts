@@ -11,23 +11,20 @@
  * - `summarizeMerchantCarts` keeps a basket whose order is still being
  *   confirmed (`attemptPending`), whatever its age or contents, and carries
  *   its fulfilment.
- * - `rankPopularModifierPresets` takes the count formatter, so the label is
- *   translated.
  * - `filterUpcomingReservations` keeps a reservation with no date yet.
  * Moving those into the framework needs a Stacks release; until then they
  * live here.
  */
 
-import type { CatalogItem } from '@stacksjs/commerce/modifiers'
 import type { PopularModifierPreset } from '@stacksjs/commerce/modifiers'
-import { formatPopularPresetCount, toggleModifierChoice } from '@stacksjs/commerce/modifiers'
+import { toggleModifierChoice } from '@stacksjs/commerce/modifiers'
 import { summarizeCartLines } from '@stacksjs/commerce/multi-cart'
 import { formatReservationTime } from '@stacksjs/commerce/reservations'
 
 // The framework's own, re-exported so the app keeps one import path for its
 // commerce helpers. The functions below this list differ from the framework's
 // on purpose; each says how.
-export { applyModifierPreset, classifyModifierGroupLayout, formatPopularPresetCount, modifierGroupProgress, selectCrossSellGroups } from '@stacksjs/commerce/modifiers'
+export { applyModifierPreset, classifyModifierGroupLayout, formatPopularPresetCount, modifierGroupProgress, rankPopularModifierPresets, selectCrossSellGroups } from '@stacksjs/commerce/modifiers'
 export type { CrossSellGroups, ModifierGroupLayout, ModifierGroupProgress, PopularModifierPreset } from '@stacksjs/commerce/modifiers'
 export { formatStoreNextAvailable, summarizeCartLines, totalCartItemCount } from '@stacksjs/commerce/multi-cart'
 export { buildReservationQuery, formatReservationTime, parseReservationQuery } from '@stacksjs/commerce/reservations'
@@ -275,62 +272,6 @@ export function summarizeMerchantCarts(
   }
 
   return summaries.sort((a, b) => b.savedAt - a.savedAt || a.slug.localeCompare(b.slug))
-}
-
-export function rankPopularModifierPresets(
-  item: Pick<CatalogItem, 'groups'>,
-  historicalModifierSets: Array<{ modifierIds: number[], count?: number }>,
-  maxPresets = 3,
-  formatCount: (count: number) => string = formatPopularPresetCount,
-): PopularModifierPreset[] {
-  const groups = item.groups ?? []
-  if (groups.length === 0)
-    return []
-
-  const optionById = new Map<number, { groupId: number, name: string }>()
-  for (const group of groups) {
-    for (const option of group.options)
-      optionById.set(option.id, { groupId: group.id, name: option.name })
-  }
-
-  const buckets = new Map<string, { ids: number[], count: number }>()
-  for (const entry of historicalModifierSets) {
-    const validIds = [...new Set((entry.modifierIds ?? []).filter(id => optionById.has(id)))].sort((a, b) => a - b)
-    if (validIds.length === 0)
-      continue
-    const key = validIds.join(',')
-    const add = Math.max(1, Math.round(Number(entry.count ?? 1)))
-    const current = buckets.get(key)
-    if (current)
-      current.count += add
-    else
-      buckets.set(key, { ids: validIds, count: add })
-  }
-
-  const ranked = [...buckets.values()]
-    .sort((a, b) => b.count - a.count || a.ids.length - b.ids.length)
-    .slice(0, Math.max(1, maxPresets))
-
-  return ranked.map((bucket, idx) => {
-    const choices: Record<number, number[]> = {}
-    for (const group of groups)
-      choices[group.id] = []
-    const names: string[] = []
-    for (const id of bucket.ids) {
-      const info = optionById.get(id)
-      if (!info)
-        continue
-      choices[info.groupId] = [...(choices[info.groupId] ?? []), id]
-      names.push(info.name)
-    }
-    return {
-      rank: idx + 1,
-      orderCount: bucket.count,
-      countLabel: formatCount(bucket.count),
-      summary: names.slice(0, 3).join(', '),
-      choices,
-    }
-  })
 }
 
 export function filterUpcomingReservations<T extends { status?: string, reservedDate?: string }>(
