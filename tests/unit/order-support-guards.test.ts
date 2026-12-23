@@ -209,5 +209,34 @@ describe('substitutions and issue credits', () => {
       resolution_type: 'pending',
     }])
     expect(await decideAdminOrderIssue(Number(unpaidIssueId), 'approve_credit')).toMatchObject({ ok: false, status: 409 })
+
+    expect(await decideAdminOrderIssue(Number(paidIssueId), 'unknown_action')).toMatchObject({ ok: false })
+    expect(await decideAdminOrderIssue(999_999, 'reject')).toMatchObject({ ok: false })
+    expect(await decideAdminOrderIssue(Number(paidIssueId), 'reject')).toMatchObject({ ok: false })
+
+    const [cancelledOrderId] = database.seed('orders', [{
+      uuid: crypto.randomUUID(),
+      business_id: businessId,
+      market_id: marketId,
+      customer_id: customerId,
+      status: 'CANCELLED',
+      order_type: 'DELIVERY',
+      subtotal_cents: 1200,
+      total_amount: 1200,
+      currency: 'usd',
+      tracking_token: 'credit-tok-cancelled',
+    }])
+    const [cancelledIssueId] = database.seed('order_issues', [{
+      uuid: crypto.randomUUID(),
+      order_id: cancelledOrderId,
+      customer_id: customerId,
+      category: 'missing_item',
+      description: 'Order already cancelled',
+      requested_cents: 1200,
+      approved_cents: 0,
+      status: 'needs_review',
+      resolution_type: 'pending',
+    }])
+    expect(await decideAdminOrderIssue(Number(cancelledIssueId), 'approve_credit')).toMatchObject({ ok: false })
   })
 })
