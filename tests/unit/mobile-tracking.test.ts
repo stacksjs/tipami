@@ -1202,6 +1202,68 @@ describe('live native order tracking', () => {
       screen.unmount()
     }
   }, 30_000)
+
+  test('keeps native receipt row nodes attached to their rowKey when a live refresh reorders identical dish names (#366)', async () => {
+    const first = [
+      { rowKey: 'item-olives', name: 'Pizza', quantity: 1, modifiers: ['Olives'] },
+      { rowKey: 'item-basil', name: 'Pizza', quantity: 1, modifiers: ['Basil'] },
+    ]
+    const reversed = [first[1]!, first[0]!]
+    let refreshCount = 0
+    const screen = mountNativeScreen(await trackingScreen(), 'Track', {
+      appURL: origin,
+      apiBase: origin,
+      params: { code: firstCode },
+      capabilities: ['eventStream'],
+      native(module, method, args) {
+        if (module === 'SecureStorage' && method === 'get') {
+          if (args[0] === 'tipami.visitor')
+            return 'nativetrackingfixture'
+          if (args[0] === `tipami.session:${origin}`)
+            return 'fixture-buyer-bearer'
+        }
+      },
+      api(path) {
+        if (path === `/api/orders/track/${firstCode}`) {
+          refreshCount += 1
+          return {
+            data: {
+              status: 'PROCESSING',
+              orderType: 'PICKUP',
+              currency: 'usd',
+              business: { name: 'Demo Kitchen', slug: 'demo-kitchen' },
+              items: refreshCount === 1 ? first : reversed,
+              totalCents: 2400,
+            },
+          }
+        }
+        return { data: [] }
+      },
+    })
+    try {
+      const nodeFor = (label: string) => screen.ofType('Text').find(node => node.children.includes(label))
+      const rowOf = (nodeId: string) => screen.ofType('View').find(v => v.children.some(c => typeof c !== 'string' && c.id === nodeId))
+      await screen.waitFor(() => Boolean(nodeFor('Olives')) && Boolean(nodeFor('Basil')) && screen.streams[0]?.open === true, 'both receipt rows mount')
+      const olivesBefore = nodeFor('Olives')!.id
+      const basilBefore = nodeFor('Basil')!.id
+      const olivesRowBefore = rowOf(olivesBefore)!.id
+      const basilRowBefore = rowOf(basilBefore)!.id
+
+      screen.streams[0]!.write(changed)
+      await screen.waitFor(() => refreshCount >= 2, 'live refresh returns the reversed receipt rows')
+      await screen.settle()
+
+      const olivesAfter = nodeFor('Olives')!
+      const basilAfter = nodeFor('Basil')!
+      expect(olivesAfter.id).toBe(olivesBefore)
+      expect(basilAfter.id).toBe(basilBefore)
+      expect(rowOf(olivesAfter.id)!.id).toBe(olivesRowBefore)
+      expect(rowOf(basilAfter.id)!.id).toBe(basilRowBefore)
+    }
+    finally {
+      screen.unmount()
+    }
+  }, 30_000)
 })
 
 test('tracking and account actions keep readable button labels in both native themes', async () => {
