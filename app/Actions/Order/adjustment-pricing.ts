@@ -110,34 +110,25 @@ async function storedInput(subject: Subject): Promise<PricingInput | null> {
     || Number(order.service_fee_cents ?? 0) < baseline.serviceFeeCents
     || Number(order.priority_fee_cents ?? 0) < baseline.priorityFeeCents
   )) {
-    const customer = order.customer_id != null
-      ? await db.selectFrom('customers')
-          .where('id', '=', Number(order.customer_id))
-          .select(['user_id'])
-          .executeTakeFirst() as { user_id?: number | null } | undefined
-      : undefined
-    const passUserId = customer?.user_id != null ? Number(customer.user_id) : null
+    let passUserId: number | null = null
+    if (order.customer_id != null) {
+      const customer = await db.selectFrom('customers')
+        .where('id', '=', Number(order.customer_id))
+        .select(['user_id'])
+        .executeTakeFirst() as { user_id?: number | null } | undefined
+      passUserId = customer?.user_id != null ? Number(customer.user_id) : null
+    }
     // The pass that priced the order is the one current when it was placed.
     // An order that recorded a waiver keeps it even if the pass has lapsed since.
     const placedAt = parseSqlDateTime(order.created_at)?.valueOf() ?? Date.now()
     const pass = passUserId ? await activePass(passUserId, placedAt) : null
     if (pass || recordedWaiverCents > 0) {
       const cfg = await getMarketplaceConfig()
-      const waiveServiceFee = pass
-        ? pass.waiveServiceFee
-        : baseline.serviceFeeCents > 0
-          ? Number(order.service_fee_cents ?? 0) < baseline.serviceFeeCents
-          : true
-      const waivePriorityFee = pass
-        ? pass.waivePriorityFee
-        : baseline.priorityFeeCents > 0
-          ? Number(order.priority_fee_cents ?? 0) < baseline.priorityFeeCents
-          : true
+      const waiveServiceFee = pass ? pass.waiveServiceFee : (baseline.serviceFeeCents === 0 || Number(order.service_fee_cents ?? 0) < baseline.serviceFeeCents)
+      const waivePriorityFee = pass ? pass.waivePriorityFee : (baseline.priorityFeeCents === 0 || Number(order.priority_fee_cents ?? 0) < baseline.priorityFeeCents)
       baseInput.passWaiver = {
         active: true,
-        minOrderCents: recordedWaiverCents > 0
-          ? Math.min(cfg.membershipPass.minOrderCents, baseline.subtotalCents)
-          : cfg.membershipPass.minOrderCents,
+        minOrderCents: Math.min(cfg.membershipPass.minOrderCents, baseline.subtotalCents),
         waiveServiceFee,
         serviceFeeDiscountPercent: cfg.membershipPass.serviceFeeDiscountPercent,
         waivePriorityFee,
