@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { cache } from '@stacksjs/cache'
 import { menuFor } from '../../app/Actions/Order/menu'
+import { lineTotalCents } from '../../app/Actions/Order/pricing'
+import { applyModifierPreset, matchesPreset, toggledChoices } from '../../app/Shared/commerce-extensions'
 import { factory, refreshDatabase } from '../support/database'
 
 /**
@@ -395,5 +397,154 @@ describe('the most popular ways to order a dish', () => {
 
     orderLine(pizza.businessId, pizza.pizzaId, null, [pizza.large])
     expect((await menuFor('a-kitchen', new Date(), 'en'))!.sections[0]!.items[0]!.popularPresets.map(preset => preset.orderCount)).toEqual([2])
+  })
+
+  test('keeps extra portions distinct per buyer, discards invalid history lines, and drops presets when the kitchen lowers its cap (#397)', async () => {
+    const businessId = seedBusiness()
+    const category = seedCategory('Mains', 1)
+    const [pizzaId] = database.seed('products', [factory.product({ name: 'Pizza', price: 1000, business_id: businessId, category_id: category })])
+    const [sizeId, toppingId, garnishId] = database.seed('modifier_groups', [
+      { name: 'Size', min_selections: 1, max_selections: 1, allows_quantity: 0, product_id: pizzaId, position: 1 },
+      { name: 'Toppings', min_selections: 0, max_selections: 3, allows_quantity: 1, product_id: pizzaId, position: 2 },
+      { name: 'Garnish', min_selections: 0, max_selections: 1, allows_quantity: 0, product_id: pizzaId, position: 3 },
+    ])
+    const [regular, large, olives, oregano] = database.seed('modifiers', [
+      { name: 'Regular', price_delta_cents: 0, is_default: 1, is_available: 1, modifier_group_id: sizeId, position: 1 },
+      { name: 'Large', price_delta_cents: 500, is_default: 0, is_available: 1, modifier_group_id: sizeId, position: 2 },
+      { name: 'Olives', price_delta_cents: 150, is_default: 0, is_available: 1, modifier_group_id: toppingId, position: 1 },
+      { name: 'Oregano', price_delta_cents: 50, is_default: 1, is_available: 1, modifier_group_id: garnishId, position: 1 },
+    ])
+
+    const seedLine = (customerId: number, rows: Array<{ modifierId: number | null, quantity: number }>) => {
+      const [orderId] = database.seed('orders', [{
+        uuid: crypto.randomUUID(),
+        business_id: businessId,
+        customer_id: customerId,
+        status: 'DELIVERED',
+        order_type: 'PICKUP',
+        currency: 'usd',
+        subtotal_cents: 1000,
+        total_amount: 1000,
+      }])
+      const [itemId] = database.seed('order_items', [{ order_id: orderId, product_id: pizzaId, quantity: 1, price: 1000 }])
+      database.seed('order_item_modifiers', rows.map(row => ({
+        order_item_id: itemId,
+        modifier_id: row.modifierId,
+        group_name: 'g',
+        name: 'm',
+        price_delta_cents: 0,
+        quantity: row.quantity,
+      })))
+    }
+
+    const buyers = database.seed('customers', Array.from({ length: 5 }, (_, index) => ({
+      uuid: crypto.randomUUID(),
+      name: `Diner ${index}`,
+      email: `diner-${index}@tipami.test`,
+      phone: '',
+      avatar: '',
+    })))
+
+    // Three buyers ordered Regular + 1x Olives; two buyers ordered Regular + 2x Olives (one ordered it twice).
+    seedLine(buyers[0]!, [{ modifierId: regular!, quantity: 1 }, { modifierId: olives!, quantity: 1 }])
+    seedLine(buyers[1]!, [{ modifierId: regular!, quantity: 1 }, { modifierId: olives!, quantity: 1 }])
+    seedLine(buyers[2]!, [{ modifierId: regular!, quantity: 1 }, { modifierId: olives!, quantity: 1 }])
+    seedLine(buyers[3]!, [{ modifierId: regular!, quantity: 1 }, { modifierId: olives!, quantity: 2 }])
+    seedLine(buyers[3]!, [{ modifierId: regular!, quantity: 1 }, { modifierId: olives!, quantity: 2 }])
+    seedLine(buyers[4]!, [{ modifierId: regular!, quantity: 1 }, { modifierId: olives!, quantity: 2 }])
+
+    // Invalid history lines (deleted option first or second, zero quantity, excessive quantity)
+    // must be discarded whole so they never inflate a plain [Large] preset.
+    seedLine(buyers[0]!, [{ modifierId: large!, quantity: 1 }, { modifierId: null, quantity: 1 }])
+    seedLine(buyers[1]!, [{ modifierId: null, quantity: 1 }, { modifierId: large!, quantity: 1 }])
+    seedLine(buyers[2]!, [{ modifierId: large!, quantity: 1 }, { modifierId: olives!, quantity: 0 }])
+    seedLine(buyers[3]!, [{ modifierId: large!, quantity: 1 }, { modifierId: olives!, quantity: 51 }])
+
+    const menu = (await menuFor('a-kitchen', new Date(), 'en'))!
+    const item = menu.sections[0]!.items[0]!
+    expect(item.popularPresets.map(p => ({
+      count: p.orderCount,
+      label: p.countLabel,
+      summary: p.summary,
+      toppings: p.choices[toppingId!],
+      garnish: p.choices[garnishId!],
+    }))).toEqual([
+      { count: 3, label: '3 people', summary: 'Regular, Olives', toppings: [olives!], garnish: [] },
+      { count: 2, label: '2 people', summary: 'Regular, 2× Olives', toppings: [olives!, olives!], garnish: [] },
+    ])
+
+    // Applying the double-portion preset preserves both portions, clears the optional default garnish,
+    // prices 1 dish and 2 dishes with both extra portions, and clears active match once edited.
+    const doublePreset = item.popularPresets[1]!
+    const applied = applyModifierPreset(item, doublePreset)
+    expect(applied[sizeId!]).toEqual([regular!])
+    expect(applied[toppingId!]).toEqual([olives!, olives!])
+    expect(applied[garnishId!]).toEqual([])
+    expect(matchesPreset(applied, doublePreset)).toBe(true)
+
+    const optionById = new Map(item.groups.flatMap(g => g.options.map(o => [o.id, o])))
+    const chosenModifiers = Object.values(applied).flat().map(id => ({
+      priceDeltaCents: optionById.get(id)!.priceDeltaCents,
+      quantity: 1,
+    }))
+    expect(lineTotalCents({ unitPriceCents: item.priceCents, quantity: 1, modifiers: chosenModifiers })).toBe(1300)
+    expect(lineTotalCents({ unitPriceCents: item.priceCents, quantity: 2, modifiers: chosenModifiers })).toBe(2600)
+
+    const edited = { ...applied, [garnishId!]: toggledChoices(item.groups[2]!, applied[garnishId!]!, oregano!) ?? [] }
+    expect(matchesPreset(edited, doublePreset)).toBe(false)
+
+    // Lowering the kitchen's cap from 3 to 1 drops the double-portion preset immediately.
+    database.connection().query('UPDATE modifier_groups SET max_selections = 1 WHERE id = ?').run(toppingId!)
+    await cache.flush()
+    const cappedItem = (await menuFor('a-kitchen', new Date(), 'en'))!.sections[0]!.items[0]!
+    expect(cappedItem.popularPresets.map(p => p.summary)).toEqual(['Regular, Olives'])
+  })
+
+  test('counts two buyers who each ordered both one and two portions as two separate presets across en, de, and nl (#397)', async () => {
+    const businessId = seedBusiness()
+    const category = seedCategory('Mains', 1)
+    const [pizzaId] = database.seed('products', [factory.product({ name: 'Pizza', price: 1000, business_id: businessId, category_id: category })])
+    const [toppingId] = database.seed('modifier_groups', [
+      { name: 'Toppings', min_selections: 0, max_selections: 2, allows_quantity: 1, product_id: pizzaId, position: 1 },
+    ])
+    const [olives] = database.seed('modifiers', [
+      { name: 'Olives', price_delta_cents: 100, is_default: 0, is_available: 1, modifier_group_id: toppingId, position: 1 },
+    ])
+    const buyers = database.seed('customers', [
+      { uuid: crypto.randomUUID(), name: 'Ada', email: 'ada@tipami.test', phone: '', avatar: '' },
+      { uuid: crypto.randomUUID(), name: 'Ben', email: 'ben@tipami.test', phone: '', avatar: '' },
+    ])
+
+    for (const customerId of buyers) {
+      for (const quantity of [1, 2]) {
+        const [orderId] = database.seed('orders', [{
+          uuid: crypto.randomUUID(),
+          business_id: businessId,
+          customer_id: customerId,
+          status: 'DELIVERED',
+          order_type: 'PICKUP',
+          currency: 'eur',
+          subtotal_cents: 1000,
+          total_amount: 1000,
+        }])
+        const [itemId] = database.seed('order_items', [{ order_id: orderId, product_id: pizzaId, quantity: 1, price: 1000 }])
+        database.seed('order_item_modifiers', [{
+          order_item_id: itemId,
+          modifier_id: olives!,
+          group_name: 'Toppings',
+          name: 'Olives',
+          price_delta_cents: 100,
+          quantity,
+        }])
+      }
+    }
+
+    for (const [locale, expectedLabel] of [['en', '2 people'], ['de', '2 Personen'], ['nl', '2 personen']] as const) {
+      const presets = (await menuFor('a-kitchen', new Date(), locale))!.sections[0]!.items[0]!.popularPresets
+      expect(presets.map(p => ({ count: p.orderCount, label: p.countLabel, summary: p.summary, choices: p.choices[toppingId!] }))).toEqual([
+        { count: 2, label: expectedLabel, summary: 'Olives', choices: [olives!] },
+        { count: 2, label: expectedLabel, summary: '2× Olives', choices: [olives!, olives!] },
+      ])
+    }
   })
 })

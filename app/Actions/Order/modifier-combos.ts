@@ -1,9 +1,10 @@
 import { cache } from '@stacksjs/cache'
 import { db } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
+import { MAX_GROUP_SELECTIONS, MAX_LINE_OPTIONS } from './order-limits'
 
 export interface ModifierCombo {
-  /** The modifiers chosen together on one order line, sorted ascending. */
+  /** The modifiers chosen together on one order line, sorted ascending (repeated per portion). */
   modifierIds: number[]
   /** How many different buyers ordered the dish this way. */
   count: number
@@ -23,11 +24,13 @@ const cacheKey = (productId: number) => `menu:modifier-combos:${productId}`
 /**
  * The ways each dish has actually been ordered, for the "Most popular" presets.
  *
- * A combination is the set of modifiers on one order line, in any order. Each
- * is counted once per buyer over the dish's `COMBO_WINDOW` most recent
- * customised lines on orders that were not cancelled or refunded, so the
- * figure means what the label says ("20+ people") and follows what people
- * order now rather than a year ago.
+ * A combination preserves each modifier's portion quantity on one order line,
+ * in canonical sorted order. Any line carrying a deleted option or an
+ * out-of-range quantity is discarded whole so partial history is never
+ * miscounted as a valid preset. Each configuration is counted once per buyer
+ * over the dish's `COMBO_WINDOW` most recent customised lines on orders that
+ * were not cancelled or refunded, so the figure means what the label says
+ * ("20+ people") and follows what people order now rather than a year ago.
  *
  * Counting reads every modifier of those lines, so each dish's result is kept
  * for `COMBO_CACHE_SECONDS` and a menu render counts only the dishes it does
@@ -77,30 +80,50 @@ async function countCombos(productIds: number[]): Promise<Map<number, ModifierCo
         AND orders.status NOT IN ('CANCELLED', 'REFUNDED')
         AND EXISTS (
           SELECT 1 FROM order_item_modifiers
-          WHERE order_item_modifiers.order_item_id = order_items.id AND order_item_modifiers.modifier_id IS NOT NULL
+          WHERE order_item_modifiers.order_item_id = order_items.id
         )
     )
-    SELECT recent.id AS item_id, recent.product_id, recent.order_id, recent.customer_id, order_item_modifiers.modifier_id
+    SELECT recent.id AS item_id, recent.product_id, recent.order_id, recent.customer_id,
+      order_item_modifiers.modifier_id, order_item_modifiers.quantity
     FROM recent
     JOIN order_item_modifiers ON order_item_modifiers.order_item_id = recent.id
-    WHERE recent.recency <= ${COMBO_WINDOW} AND order_item_modifiers.modifier_id IS NOT NULL
-  `, productIds).execute() as Array<{ item_id: number, product_id: number, order_id: number, customer_id: number | null, modifier_id: number }>
+    WHERE recent.recency <= ${COMBO_WINDOW}
+  `, productIds).execute() as Array<{
+    item_id: number
+    product_id: number
+    order_id: number
+    customer_id: number | null
+    modifier_id: number | null
+    quantity: number | null
+  }>
 
-  const lines = new Map<number, { productId: number, buyer: string, modifierIds: Set<number> }>()
+  const lines = new Map<number, { productId: number, buyer: string, modifierIds: number[], invalid: boolean }>()
   for (const row of rows) {
     const itemId = Number(row.item_id)
     const line = lines.get(itemId) ?? {
       productId: Number(row.product_id),
       // An order with no customer row is still one buyer.
       buyer: row.customer_id == null ? `order:${row.order_id}` : `customer:${row.customer_id}`,
-      modifierIds: new Set<number>(),
+      modifierIds: [],
+      invalid: false,
     }
-    line.modifierIds.add(Number(row.modifier_id))
     lines.set(itemId, line)
+    if (line.invalid)
+      continue
+    const modifierId = row.modifier_id == null ? Number.NaN : Number(row.modifier_id)
+    const count = Number(row.quantity)
+    if (!Number.isSafeInteger(modifierId) || modifierId < 1 || !Number.isSafeInteger(count) || count < 1 || count > MAX_GROUP_SELECTIONS || line.modifierIds.length + count > MAX_LINE_OPTIONS) {
+      line.invalid = true
+      continue
+    }
+    for (let i = 0; i < count; i++)
+      line.modifierIds.push(modifierId)
   }
 
   const buyersByCombo = new Map<number, Map<string, { modifierIds: number[], buyers: Set<string> }>>()
   for (const line of lines.values()) {
+    if (line.invalid || line.modifierIds.length === 0)
+      continue
     const modifierIds = [...line.modifierIds].sort((a, b) => a - b)
     const key = modifierIds.join(',')
     const combos = buyersByCombo.get(line.productId) ?? new Map()
