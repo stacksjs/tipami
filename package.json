@@ -102,7 +102,7 @@
   },
   "devDependencies": {
     "@iconify-json/hugeicons": "^1.2.37",
-    "@stacksjs/ts-css": "0.3.31",
+    "@stacksjs/ts-css": "0.3.33",
     "@stacksjs/ts-svg": "^0.1.8",
     "better-dx": "^0.2.47",
     "craft-native": "0.0.600",
