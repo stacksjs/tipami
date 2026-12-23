@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { fetchWithBudget } from '@stacksjs/http'
 import { projectPath } from '@stacksjs/path'
-import { GeocoderChain, NominatimGeocoder, PhotonGeocoder } from 'ts-maps/services'
+import { geocodeSearch } from '../Business/geocoder'
 
 export interface DeliveryAddress {
   line: string
@@ -20,20 +20,6 @@ interface AddressInput {
 const countyAddressPoints = 'https://rpgis.isd.lacounty.gov/arcgis/rest/services/GISNET/GISNET_Public/MapServer/402/query'
 const nrwAddressPoints = 'https://ogc-api.nrw.de/gebref/v1/collections/gebref/items'
 let venturaIndex: Database | undefined
-let globalGeocoder: GeocoderChain | undefined
-
-function openGeocoder(): GeocoderChain {
-  globalGeocoder ??= new GeocoderChain([
-    new PhotonGeocoder({
-      baseUrl: process.env.TIPAMI_PHOTON_URL || 'https://photon.komoot.io',
-    }),
-    new NominatimGeocoder({
-      baseUrl: process.env.TIPAMI_NOMINATIM_URL || 'https://nominatim.openstreetmap.org',
-      userAgent: 'Tipami/1.0 (https://tipami.org)',
-    }),
-  ], { fallThroughOnEmpty: true })
-  return globalGeocoder
-}
 
 const streetAbbreviations: Record<string, string> = {
   avenue: 'ave',
@@ -66,14 +52,15 @@ export async function addressFromRegistry(market: string, address: AddressInput)
 }
 
 /**
- * Multi-city fallback backed by `ts-maps`'s zero-dependency `GeocoderChain`
- * (Photon + Nominatim) so new markets work without custom county SQLite files.
+ * Multi-city fallback backed by `ts-maps`'s `GeocoderChain`
+ * (MapsHQ when configured, then Photon, then Nominatim) so markets without a
+ * county address file still verify delivery points.
  */
 async function openCityAddress(address: AddressInput): Promise<DeliveryAddress | null> {
   const query = [address.line.trim(), address.city.trim(), address.postalCode.trim()].filter(Boolean).join(', ')
   if (!query)
     return null
-  const results = await openGeocoder().search(query, { limit: 3 })
+  const { results } = await geocodeSearch(query, { limit: 3 }, 'address_registry')
   const houseMatch = /^(\d{1,8}[a-z]?)\s+|\s+(\d{1,8}[a-z]?)$/i.exec(address.line.trim())
   const wantedHouse = (houseMatch?.[1] ?? houseMatch?.[2] ?? '').toLowerCase()
 
@@ -84,7 +71,7 @@ async function openCityAddress(address: AddressInput): Promise<DeliveryAddress |
       continue
     const verified: DeliveryAddress = {
       line: address.line.trim(),
-      city: String(props.city ?? props.town ?? props.village ?? address.city).trim(),
+      city: String(props.city ?? props.town ?? props.village ?? props.municipality ?? address.city).trim(),
       postalCode: String(props.postcode ?? address.postalCode).trim(),
       latitude: candidate.center.lat,
       longitude: candidate.center.lng,
