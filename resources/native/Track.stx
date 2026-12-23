@@ -1621,7 +1621,7 @@ onMount(() => {
 
       <View :class="ui.card" class="gap-2 border border-line">
         <Text class="font-semibold text-[16px] text-fg" :text="copy.t('native.tracking.items')" />
-        <View :for="(item, index) in order()?.items ?? []" :key="index" class="py-1">
+        <View :for="(item, index) in order()?.items ?? []" :key="item.rowKey || index" class="py-1">
           <Text :text="item.quantity + ' × ' + item.name" :class="ui.body" />
           <Text :show="!!item.modifiers?.length" :text="(item.modifiers || []).join(', ')" :class="ui.caption" />
         </View>
