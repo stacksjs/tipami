@@ -271,4 +271,11 @@ export default {
     url: process.env.REPORTSHQ_URL || 'https://reportshq.org',
     license: process.env.REPORTSHQ_LICENSE || undefined,
   },
+
+  mapshq: {
+    url: process.env.MAPSHQ_URL || process.env.MAPSHQ_API_URL || 'https://mapshq.org',
+    key: process.env.MAPSHQ_KEY || undefined,
+    readKey: process.env.MAPSHQ_READ_KEY || undefined,
+    project: process.env.MAPSHQ_PROJECT_ID || undefined,
+  },
 } satisfies ServicesConfig

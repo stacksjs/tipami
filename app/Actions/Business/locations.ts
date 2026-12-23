@@ -1,6 +1,7 @@
 import { db } from '@stacksjs/database'
 import { storefrontOrigin } from '../Request/context'
 import { distanceInMeters } from './geo'
+import { geocodeReverse, geocodeSearch } from './geocoder'
 import type { HeaderMapLike, Region } from './regions'
 import {
   buildCustomRegion,
@@ -102,71 +103,60 @@ async function directoryCitySummaries(): Promise<Array<{
   }
 }
 
-async function fetchPhotonCities(query: string, limit: number): Promise<LocationOption[]> {
+/** Clear in-memory town and reverse-geocode caches (used in tests). */
+export function clearLocationGeocodeCache(): void {
+  GEOCODE_CACHE.clear()
+  REVERSE_GEOCODE_CACHE.clear()
+}
+
+const NON_TOWN_PLACE_TYPES = new Set(['address', 'poi', 'postcode'])
+
+async function fetchRemoteCities(query: string, limit: number): Promise<LocationOption[]> {
   const key = `${query.toLowerCase()}:${limit}`
   const cached = GEOCODE_CACHE.get(key)
   if (cached && Date.now() - cached.at < GEOCODE_TTL_MS)
     return cached.items
 
-  try {
-    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=${Math.min(8, limit)}&osm_tag=place:city&osm_tag=place:town&osm_tag=place:village&osm_tag=place:municipality`
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(2500),
-      headers: { 'User-Agent': 'Tipami/1.0 (https://tipami.org)' },
+  const { results } = await geocodeSearch(query, {
+    limit: Math.min(8, limit),
+    types: ['place'],
+  }, 'location_search')
+
+  const items: LocationOption[] = []
+  for (const hit of results) {
+    if (hit.placeType && NON_TOWN_PLACE_TYPES.has(hit.placeType))
+      continue
+    const props = (hit.properties ?? {}) as Record<string, unknown>
+    const fallbackLabel = String(hit.text ?? '').split(',')[0]?.trim() ?? ''
+    const name = String(props.name || props.city || props.town || props.village || props.municipality || fallbackLabel).trim()
+    const latitude = Number(hit.center?.lat)
+    const longitude = Number(hit.center?.lng)
+    if (!name || !Number.isFinite(latitude) || !Number.isFinite(longitude))
+      continue
+    const countryCode = String(props.countrycode ?? props.country_code ?? props.countryCode ?? '').toUpperCase() || 'US'
+    const defaults = countryDefaultsFor(countryCode)
+    const countryName = String(props.country || defaults.countryName)
+    const state = String(props.state ?? props.region ?? '').trim()
+    const subtitle = [state, countryName].filter(Boolean).join(', ')
+    items.push({
+      slug: slugifyCityName(name),
+      name,
+      countryCode: defaults.countryCode,
+      countryName,
+      latitude: Number(latitude.toFixed(5)),
+      longitude: Number(longitude.toFixed(5)),
+      radiusMeters: 20_000,
+      currency: defaults.currency,
+      listingCount: 0,
+      featured: false,
+      source: 'geocoder',
+      subtitle,
     })
-    if (!response.ok)
-      return []
+  }
 
-    const body = await response.json() as {
-      features?: Array<{
-        geometry?: { coordinates?: [number, number] }
-        properties?: {
-          name?: string
-          city?: string
-          state?: string
-          country?: string
-          countrycode?: string
-        }
-      }>
-    }
-
-    const items: LocationOption[] = []
-    for (const feature of body.features ?? []) {
-      const coords = feature.geometry?.coordinates
-      const props = feature.properties ?? {}
-      const name = String(props.name || props.city || '').trim()
-      if (!name || !Array.isArray(coords) || coords.length < 2)
-        continue
-      const longitude = Number(coords[0])
-      const latitude = Number(coords[1])
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude))
-        continue
-      const countryCode = String(props.countrycode ?? '').toUpperCase() || 'US'
-      const defaults = countryDefaultsFor(countryCode)
-      const countryName = String(props.country || defaults.countryName)
-      const subtitle = [props.state, countryName].filter(Boolean).join(', ')
-      items.push({
-        slug: slugifyCityName(name),
-        name,
-        countryCode: defaults.countryCode,
-        countryName,
-        latitude: Number(latitude.toFixed(5)),
-        longitude: Number(longitude.toFixed(5)),
-        radiusMeters: 20_000,
-        currency: defaults.currency,
-        listingCount: 0,
-        featured: false,
-        source: 'geocoder',
-        subtitle,
-      })
-    }
-
+  if (items.length > 0)
     setBoundedCache(GEOCODE_CACHE, key, { at: Date.now(), items })
-    return items
-  }
-  catch {
-    return []
-  }
+  return items
 }
 
 /**
@@ -174,7 +164,7 @@ async function fetchPhotonCities(query: string, limit: number): Promise<Location
  * 1. Tipami featured hubs (Los Angeles, Wuppertal, Gescher, Nottuln)
  * 2. Every city with real listings in the Tipami database
  * 3. Built-in global city presets (instant offline fallback)
- * 4. Live OpenStreetMap Photon geocoding for any other town or city on Earth
+ * 4. Live geocoding (MapsHQ when configured, then Photon and Nominatim) for any other town or city on Earth
  */
 export async function searchLocations(rawQuery = '', options: { limit?: number, allowRemote?: boolean } = {}): Promise<LocationOption[]> {
   const limit = Math.max(1, Math.min(20, Math.round(options.limit ?? 10)))
@@ -277,7 +267,7 @@ export async function searchLocations(rawQuery = '', options: { limit?: number, 
 
   // Only call remote geocoder when user typed >= 2 chars and we have room for global matches.
   if (options.allowRemote !== false && needle.length >= 2 && results.length < limit) {
-    const remote = await fetchPhotonCities(query, limit - results.length)
+    const remote = await fetchRemoteCities(query, limit - results.length)
     for (const item of remote) {
       item.listingCount = countNear(item.latitude, item.longitude, item.radiusMeters)
       pushUnique(item)
@@ -312,32 +302,23 @@ export async function detectVisitorLocation(options: {
       return { region: cachedReverse.region, source: 'gps' }
 
     if (options.allowRemote !== false) {
-      try {
-        const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}`, {
-          signal: AbortSignal.timeout(2500),
-          headers: { 'User-Agent': 'Tipami/1.0 (https://tipami.org)' },
+      const { results } = await geocodeReverse({ lat, lng }, { limit: 1 }, 'location_reverse')
+      const props = (results[0]?.properties ?? {}) as Record<string, unknown>
+      const cityName = String(props.city || props.town || props.village || props.municipality || props.hamlet || props.name || '').trim()
+      if (cityName) {
+        const countryCode = String(props.countrycode ?? props.country_code ?? props.countryCode ?? '').trim() || undefined
+        const countryName = typeof props.country === 'string' && props.country.trim() ? props.country.trim() : undefined
+        const resolved = buildCustomRegion({
+          name: cityName,
+          countryCode,
+          countryName,
+          latitude: lat,
+          longitude: lng,
+          radiusMeters: 20_000,
         })
-        if (res.ok) {
-          const payload = await res.json() as {
-            features?: Array<{ properties?: { city?: string, town?: string, village?: string, name?: string, countrycode?: string, country?: string } }>
-          }
-          const props = payload.features?.[0]?.properties
-          const cityName = props?.city || props?.town || props?.village || props?.name
-          if (cityName) {
-            const resolved = buildCustomRegion({
-              name: cityName,
-              countryCode: props?.countrycode,
-              countryName: props?.country,
-              latitude: lat,
-              longitude: lng,
-              radiusMeters: 20_000,
-            })
-            setBoundedCache(REVERSE_GEOCODE_CACHE, revKey, { at: Date.now(), region: resolved })
-            return { region: resolved, source: 'gps' }
-          }
-        }
+        setBoundedCache(REVERSE_GEOCODE_CACHE, revKey, { at: Date.now(), region: resolved })
+        return { region: resolved, source: 'gps' }
       }
-      catch {}
     }
 
     return {
