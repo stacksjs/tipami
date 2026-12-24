@@ -9,9 +9,10 @@ import { localePrefixFor } from '../../../app/Shared/locale-path'
 
 definePageMeta({ middleware: ['listing-redirect'] })
 
-const includeMapStyles = true
 const placeSlug = params.slug ?? ''
 const found = placeSlug ? await businessBySlug(placeSlug) : null
+const includeMapStyles = Boolean(found)
+const errorPage = !found
 if (!found)
   setResponseStatus(404)
 
@@ -234,7 +235,8 @@ defineClientPayload({ galleryPhotos, takesReservations })
 
   <body>
     @include('chrome')
-    @include('place-body')
+    @if (found)
+      @include('place-body')
 
     <script client>
       import type { Menu } from '../../../app/Actions/Order/menu'
@@ -800,6 +802,9 @@ defineClientPayload({ galleryPhotos, takesReservations })
         }
       }
     </script>
-
+    @else
+      @include('not-found')
+      @include('footer')
+    @endif
   </body>
 </html>
