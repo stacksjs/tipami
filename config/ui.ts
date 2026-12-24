@@ -41,6 +41,11 @@ export default {
 
   partialsDir: 'partials',
 
+  // Link the client code a page is written with as shared, immutable files
+  // instead of repeating it inside every response. A restaurant page is less
+  // than half the size, and the next page reuses what the browser has.
+  externalizePageSetup: true,
+
   // Whether this app serves the framework's default views: the auth pages
   // (/login, /register, /forgot-password, /password/reset/:token,
   // /auth/magic/:token), a demo storefront (/cart, /checkout/*, /orders/:id),
