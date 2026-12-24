@@ -97,6 +97,13 @@ try {
       await click(cdp, toggle)
       await waitFor(() => cdp.evaluate(`document.querySelector(${control})?.getAttribute('aria-expanded') === 'true'`), 10_000, { label: 'The mobile search button opens the sheet' })
     }
+    else {
+      // On a desktop the Home hero fills the first screen and the header waits
+      // above it, so a visitor reaches the search box by scrolling past the hero.
+      await waitFor(() => cdp.evaluate(`document.documentElement.getAttribute('data-home-nav') === 'ready'`), 10_000, { label: 'Home takes over the header' })
+      await cdp.evaluate(`window.scrollTo({ top: document.querySelector('.home-hero').getBoundingClientRect().bottom + window.scrollY, behavior: 'instant' })`)
+      await waitFor(() => cdp.evaluate(`document.documentElement.getAttribute('data-home-nav-shown') === 'true'`), 10_000, { label: 'The header returns below the hero' })
+    }
     const group = mobile ? '.mobile-search-sheet' : '#header-search-typeahead'
     const hasSuggestion = (name: string) => cdp.evaluate<boolean>(`Array.from(document.querySelectorAll('${group} .header-typeahead-row')).some(row => row.getClientRects().length && row.textContent.trim() === ${JSON.stringify(name)})`)
     const expanded = () => cdp.evaluate<string>(`document.querySelector(${JSON.stringify(headerInput)}).getAttribute('aria-expanded')`)
