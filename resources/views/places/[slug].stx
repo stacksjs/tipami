@@ -250,11 +250,11 @@ defineClientPayload({ galleryPhotos, takesReservations })
       import { pathWithQuery } from '../../lib/route-path'
       import { bindLightboxKeyboard, dishAvoidsAllergens, dishSuitsDiet, dishSuitsDiets, matchDishDietary, observeMenuSections } from '../../functions/place-ux'
       import { say } from '../../functions/i18n'
+      import { localPath } from '../../functions/local-path'
       import { qrDataUri } from '../../functions/qr'
       import { ACCOUNT_CHANGED, apiGet, authToken, money, send, WALLET_CHANGED } from '../../functions/session'
       import { coopPassReturnPath, openCoopPassCheckout, takeCoopPassReturn } from '../../functions/coop-pass'
       import { scheduledTimeLabel } from '../../../app/Shared/order-time'
-      import { pathLocalePrefix } from '../../../app/Shared/locale-path'
       const reviewsSection = useRef('reviewsSection')
       const mapElement = useRef('placeMapElement')
       const saved = state(false)
@@ -553,7 +553,7 @@ defineClientPayload({ galleryPhotos, takesReservations })
         const token = authToken()
         if (!token) {
           const route = useRoute()
-          navigate(`${pathLocalePrefix(route.path)}/account?next=${encodeURIComponent(pathWithQuery(route))}`, { reload: true })
+          navigate(localPath(`/account?next=${encodeURIComponent(pathWithQuery(route))}`), { reload: true })
           return
         }
         if (coopPassBusy() || coopPassActive())

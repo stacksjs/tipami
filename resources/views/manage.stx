@@ -243,14 +243,14 @@ const includeMerchantStyles = true
             <div :if="mine().length > 1" class="flex flex-wrap gap-1.5">
               <a
                 :for="place in mine()" :key="place.slug" x-cloak
-                :href="'/manage?business=' + place.slug"
+                :href="operatorLink(place.slug)"
                 class="px-3 py-1.5 font-semibold text-[12px] rounded-full duration-300 transition-all"
                 :class="place.slug === slug() ? 'web-bg-sel web-text-sel-ink web-bordered-selected' : 'web-bordered-panel web-text-ink-soft'"
               >{{ place.name }}</a>
             </div>
 
             <div class="flex flex-wrap gap-2 text-[13px]">
-              <a :href="'/kitchen?business=' + (view()?.business?.slug || '')" class="storefront-cta storefront-cta-small">
+              <a :href="localPath('/kitchen?business=' + (view()?.business?.slug || ''))" class="storefront-cta storefront-cta-small">
                 <i class="h-4 w-4 i-hugeicons-chef-hat" aria-hidden="true"></i>
                 <span :if="!season()">{{ t('kitchen.orders') }}</span>
                 <span :if="season()">{{ t('manage.orders_and_boxes') }}</span>
@@ -268,13 +268,13 @@ const includeMerchantStyles = true
                 <i class="h-4 w-4 i-hugeicons-grid-table" aria-hidden="true"></i>
                 {{ t('table_management.title') }}
               </a>
-              <a :if="view()?.business?.offersDineIn" :href="'/codes/' + (view()?.business?.slug || '')" class="storefront-cta-small storefront-secondary">
+              <a :if="view()?.business?.offersDineIn" :href="localPath('/codes/' + (view()?.business?.slug || ''))" class="storefront-cta-small storefront-secondary">
                 <i class="h-4 w-4 i-hugeicons-qr-code" aria-hidden="true"></i>
                 {{ t('manage.table_codes') }}
               </a>
-              <a :href="'/review-code?business=' + encodeURIComponent(view()?.business?.slug || '')" class="storefront-cta-small storefront-secondary">{{ t('review_code.title') }}</a>
+              <a :href="localPath('/review-code?business=' + encodeURIComponent(view()?.business?.slug || ''))" class="storefront-cta-small storefront-secondary">{{ t('review_code.title') }}</a>
               <a :if="view()?.business?.offersDineIn || view()?.counts?.tables" href="#dine-tabs" class="storefront-cta-small storefront-secondary">{{ t('merchant_tabs.title') }}</a>
-              <a :href="'/earnings?party=business:' + (view()?.business?.id || '')" class="storefront-cta-small storefront-secondary">{{ t('earnings.title') }}</a>
+              <a :href="localPath('/earnings?party=business:' + (view()?.business?.id || ''))" class="storefront-cta-small storefront-secondary">{{ t('earnings.title') }}</a>
               <a href="#owner-dashboard" class="storefront-cta-small storefront-secondary">
                 <i class="h-4 w-4 i-hugeicons-analytics-up" aria-hidden="true"></i>
                 {{ t('tipami_features.dash_title') }}
@@ -366,7 +366,7 @@ const includeMerchantStyles = true
                   </button>
 
                   <a :href="menuItemPath(item.id)" class="storefront-cta-small storefront-secondary">{{ t('menu_item.edit') }}</a>
-                  <a :href="'/menu-options?business=' + encodeURIComponent(view().business.slug) + '&item=' + item.id" class="storefront-cta-small storefront-secondary">
+                  <a :href="localPath('/menu-options?business=' + encodeURIComponent(view().business.slug) + '&item=' + item.id)" class="storefront-cta-small storefront-secondary">
                     {{ t('menu_options.title') }}
                   </a>
 
@@ -525,7 +525,7 @@ const includeMerchantStyles = true
       import type { ManagedTableSetup } from '../functions/table-manager'
       import { createTableManager } from '../functions/table-manager'
       import { ledgerAmount } from '../functions/ledger'
-      import { localePrefixFor } from '../../app/Shared/locale-path'
+      import { localPath } from '../functions/local-path'
 
       type SavedHoursDay = ManageView['hours'][number]
       type HoursShift = { opensAt: number | null, closesAt: number | null }
@@ -555,7 +555,7 @@ const includeMerchantStyles = true
 
       /* Where the chooser in partials/operator-empty points. */
       function operatorLink(slug: string) {
-        return `/manage?business=${encodeURIComponent(slug)}`
+        return localPath(`/manage?business=${encodeURIComponent(slug)}`)
       }
 
       /*
@@ -590,13 +590,12 @@ const includeMerchantStyles = true
       const archivedItems = derived(() => (view()?.items ?? []).filter(item => item.archived))
 
       function menuHoursPath() {
-        const prefix = localePrefixFor(manageLocale)
-        return prefix + '/menu-availability?business=' + encodeURIComponent(view()?.business.slug ?? '')
+        return localPath('/menu-availability?business=' + encodeURIComponent(view()?.business.slug ?? ''))
       }
 
       function menuItemPath(id?: number) {
         const path = '/menu-item?business=' + encodeURIComponent(view()?.business.slug ?? '')
-        return id ? path + '&item=' + id : path
+        return localPath(id ? path + '&item=' + id : path)
       }
 
       const loading = state(true)

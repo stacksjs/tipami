@@ -124,12 +124,13 @@ const includeMerchantStyles = true
 <script client>
 import type { MenuOptionsView } from '../../app/Actions/Merchant/menu-options'
 import { ledgerAmount } from '../functions/ledger'
+import { localPath } from '../functions/local-path'
 import { apiGet, send } from '../functions/session'
 
 const query = new URLSearchParams(useRoute().query)
 const business = query.get('business') ?? ''
 const itemId = Number(query.get('item'))
-const backPath = business ? '/manage?business=' + encodeURIComponent(business) : '/manage'
+const backPath = localPath(business ? '/manage?business=' + encodeURIComponent(business) : '/manage')
 const endpoint = '/api/manage/' + encodeURIComponent(business) + '/items/' + itemId + '/options'
 /* A choice as the form edits it: the price as typed, in major units. */
 interface EditedOption {

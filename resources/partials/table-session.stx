@@ -105,8 +105,8 @@ const tableLiveMoney = stripeMode() === 'live'
             <button type="button" :if="receipt()?.status === 'pending'" :disabled="busy()" @click="refreshReceipt()" class="storefront-cta storefront-cta-small">{{ t('table.check_payment') }}</button>
             <button type="button" :if="receipt()?.refund?.status === 'pending' || receipt()?.refund?.status === 'review'" :disabled="busy()" @click="refreshReceipt()" class="storefront-cta-small storefront-secondary">{{ t('dine_refunds.recheck') }}</button>
             <button :if="awaitingOtherDiners()" type="button" data-refresh-split :disabled="busy()" @click="refreshReceipt()" class="storefront-cta-small storefront-secondary">{{ t('table.refresh_bill') }}</button>
-            <a :if="receipt()?.tablePath" :href="receipt()?.tablePath" class="font-medium text-[14px] underline underline-offset-4">{{ t('table.return_bill') }}</a>
-            <a :if="receipt()?.reviewPath" :href="receipt()?.reviewPath" class="storefront-cta storefront-cta-small">{{ t('table.review_place') }}</a>
+            <a :if="receipt()?.tablePath" :href="localPath(receipt()?.tablePath ?? '')" class="font-medium text-[14px] underline underline-offset-4">{{ t('table.return_bill') }}</a>
+            <a :if="receipt()?.reviewPath" :href="localPath(receipt()?.reviewPath ?? '')" class="storefront-cta storefront-cta-small">{{ t('table.review_place') }}</a>
           </div>
         </section>
 

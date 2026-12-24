@@ -22,7 +22,72 @@ function scripts(source: string): Array<{ code: string, offset: number }> {
   }))
 }
 
+/** An expression with every call taken out, arguments and all: what is left is what the script wrote itself. */
+function withoutCalls(expression: string): string {
+  let out = ''
+  for (let index = 0; index < expression.length; index++) {
+    if (expression[index] !== '(' || !/[\w$]$/.test(out)) {
+      out += expression[index]
+      continue
+    }
+    let depth = 1
+    while (depth > 0 && ++index < expression.length)
+      depth += expression[index] === '(' ? 1 : expression[index] === ')' ? -1 : 0
+    out += '()'
+  }
+  return out
+}
+
+/** The first segment of every page of the site: `track`, `places`, `orders`, ... */
+const pages = new Set([...new Glob('resources/views/**/*.stx').scanSync('.')]
+  .map(file => file.replace('resources/views/', '').split(/[/.]/)[0]!)
+  .filter(name => !['dashboard', 'errors', 'index', 'layouts'].includes(name)))
+const PAGE_PATH = `['"\`]/(?:${[...pages].join('|')})(?![\\w-])`
+
+/** A page address the script starts itself, rather than one put behind a prefix or handed to `localPath`. */
+const STARTS_A_PATH = new RegExp(`(?:^|[?:|&(,]|\\breturn|=>)\\s*${PAGE_PATH}`)
+
+/** The blocks that run in the browser. */
+function clientScripts(source: string) {
+  return scripts(source).filter(({ offset }) => !/<script\b[^>]*\bserver\b[^>]*>$/.test(source.slice(0, offset)))
+}
+
 describe('web templates', () => {
+  test('a link a script builds keeps the reader in their language', () => {
+    // The server rewrites the addresses in the markup, never one built in the
+    // browser: `localPath` (functions/local-path) puts the language on those.
+    const offenders: string[] = []
+    for (const file of webTemplates) {
+      const source = readFileSync(file, 'utf8')
+      for (const match of source.matchAll(/\s:(?:href|to)="([^"]*)"/g)) {
+        if (STARTS_A_PATH.test(withoutCalls(match[1]!)))
+          offenders.push(`${file}:${lineOf(source, match.index!)}`)
+      }
+      for (const { code, offset } of scripts(source)) {
+        for (const match of code.matchAll(new RegExp(`(?<![\\w.])navigate\\(\\s*${PAGE_PATH}`, 'g')))
+          offenders.push(`${file}:${lineOf(source, offset + match.index!)}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  test('a function that hands out a page address hands out a localized one', () => {
+    // These never reach a link: a route pattern, a storage key, a path the
+    // phone app opens by itself.
+    const neverALink = /^resources\/(?:functions|lib)\/(?:native-|order-links|cart\/)/
+    const offenders: string[] = []
+    const sources = [...webTemplates, ...new Glob('resources/{functions,lib}/**/*.ts').scanSync('.')].filter(file => !neverALink.test(file) && !file.includes('/Native'))
+    for (const file of sources) {
+      const source = readFileSync(file, 'utf8')
+      const blocks = file.endsWith('.stx') ? clientScripts(source) : [{ code: source, offset: 0 }]
+      for (const { code, offset } of blocks) {
+        for (const match of code.matchAll(new RegExp(`(?:\\breturn|=>)\\s*(?:[^\\n(]*\\?\\s*)?${PAGE_PATH}`, 'g')))
+          offenders.push(`${file}:${lineOf(source, offset + match.index!)}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
   test('scripts reach the page through signals and composables, never window or document', () => {
     const offenders: string[] = []
     for (const file of webTemplates) {

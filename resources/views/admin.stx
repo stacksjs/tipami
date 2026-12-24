@@ -174,7 +174,7 @@ const includeMerchantStyles = true
           <div :if="listingsStatus() === 'ready' && rows().length" class="mt-5 space-y-2">
             <div :for="row in rows()" :key="row.slug" x-cloak class="flex flex-wrap gap-4 items-center p-4 rounded-[1.25rem] web-bg-paper-raised web-bordered-panel web-shadow-rest">
               <div class="flex-1 min-w-[200px]" :class="row.hidden ? 'opacity-50' : ''">
-                <a :href="'/places/' + row.slug" class="font-medium text-[15px] hover:opacity-70 duration-500 transition-opacity">{{ row.name }}</a>
+                <a :href="placePath(row.slug)" class="font-medium text-[15px] hover:opacity-70 duration-500 transition-opacity">{{ row.name }}</a>
                 <p class="mt-0.5 text-[12px] web-text-ink-soft">
                   {{ rowLine(row) }}
                 </p>
@@ -202,7 +202,9 @@ const includeMerchantStyles = true
       import type { CurationRow } from '../../app/Actions/Admin/curation'
       import type { GuardResult } from '../../app/Actions/Admin/guards'
       import { useDebounce } from '@stacksjs/stx/composables/use-timer'
+      import { placePath } from '../functions/activity'
       import { checkedGuardReport } from '../functions/demo-checks'
+      import { localPath } from '../functions/local-path'
       import { say } from '../functions/i18n'
       import { apiGet, may, me, send } from '../functions/session'
 
@@ -270,7 +272,7 @@ const includeMerchantStyles = true
       const allowed = state(false)
 
       /* operator-empty links each business it lists by slug; this screen lists none. */
-      const operatorLink: (slug: string) => string = () => '/admin'
+      const operatorLink: (slug: string) => string = () => localPath('/admin')
 
       let active = true
       const scheduleListings = useDebounce(loadListings, 250)

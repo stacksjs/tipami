@@ -404,7 +404,8 @@ import type { TypeaheadResult } from '../../app/Actions/Social/typeahead'
 import type { NotificationRow } from '../lib/header-notifications'
 import { deepLinks, followDeepLinks, hasNativeMobileHost } from '@stacksjs/mobile/browser'
 import { pathWithQuery } from '../lib/route-path'
-import { communityPath, listPath, localePrefix, personPath, placePath } from '../functions/activity'
+import { communityPath, listPath, personPath, placePath } from '../functions/activity'
+import { localePrefix } from '../functions/local-path'
 import {
   bindEscapeOrOutsideClose,
   bindSearchShortcut,

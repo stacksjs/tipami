@@ -1,5 +1,5 @@
 import { pageLocale } from './i18n'
-import { localePrefixFor } from '../../app/Shared/locale-path'
+import { localPath } from './local-path'
 
 /**
  * What the activity feed and the profile page share on the client: how long
@@ -7,26 +7,20 @@ import { localePrefixFor } from '../../app/Shared/locale-path'
  * person or a place under the locale the page was served in.
  */
 
-/** `/de` for a German page, nothing for an English one. */
-export function localePrefix(): string {
-  const locale = pageLocale()
-  return localePrefixFor(locale)
-}
-
 export function personPath(handle: string): string {
-  return `${localePrefix()}/people/${encodeURIComponent(handle)}`
+  return localPath(`/people/${encodeURIComponent(handle)}`)
 }
 
 export function listPath(slug: string): string {
-  return `${localePrefix()}/lists/${encodeURIComponent(slug)}`
+  return localPath(`/lists/${encodeURIComponent(slug)}`)
 }
 
 export function communityPath(region?: string): string {
-  return `${localePrefix()}/community${region ? `?region=${encodeURIComponent(region)}` : ''}`
+  return localPath(`/community${region ? `?region=${encodeURIComponent(region)}` : ''}`)
 }
 
 export function placePath(slug: string): string {
-  return `${localePrefix()}/places/${encodeURIComponent(slug)}`
+  return localPath(`/places/${encodeURIComponent(slug)}`)
 }
 
 /** SQLite writes `2026-11-20 09:30:00` in UTC, with no zone on it. */

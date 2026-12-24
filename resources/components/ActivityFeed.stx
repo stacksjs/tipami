@@ -56,7 +56,8 @@ defineClientPayload({ author, pageSize, region })
 
 <script client lang="ts">
 import type { ActivityItem } from '../../app/Actions/Social/activity'
-import { agoLabel, listPath, localePrefix, personPath, placePath } from '../functions/activity'
+import { agoLabel, listPath, personPath, placePath } from '../functions/activity'
+import { localPath } from '../functions/local-path'
 import { say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, send } from '../functions/session'
 
@@ -76,7 +77,7 @@ const votingId = state<number | null>(null)
 let request = 0
 
 function accountHref(): string {
-  return `${localePrefix()}/account`
+  return localPath('/account')
 }
 
 async function load(offset = 0) {

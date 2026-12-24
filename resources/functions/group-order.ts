@@ -4,6 +4,7 @@ import type { GroupLineView, GroupView } from '../../app/Actions/Order/group'
 import type { BasketStore } from './cart'
 import { hasNativeMobileHost, share as nativeShare } from '@stacksjs/mobile'
 import { say } from './i18n'
+import { localPath } from './local-path'
 import { apiGet, money, send } from './session'
 
 /**
@@ -456,7 +457,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
     if (!group)
       return ''
     const origin = globalThis.location?.origin ?? ''
-    return `${origin}/places/${encodeURIComponent(slug)}?group=${group.code}`
+    return `${origin}${localPath(`/places/${encodeURIComponent(slug)}?group=${group.code}`)}`
   }
 
   function canShare(): boolean {
@@ -584,7 +585,7 @@ export function groupHandlers(page: GroupSignals, cart: GroupCart) {
 
   function groupTrackingUrl(): string {
     const token = page.group()?.trackingToken
-    return token ? `/track?code=${encodeURIComponent(token)}` : ''
+    return token ? localPath(`/track?code=${encodeURIComponent(token)}`) : ''
   }
 
   /**

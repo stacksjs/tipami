@@ -58,6 +58,7 @@ const includeMerchantStyles = true
 
     <script client>
       import { printCurrentPage } from '../../functions/browser-actions'
+      import { localPath } from '../../functions/local-path'
       import { codeSheet } from '../../functions/code-sheet'
       import type { TableCode } from '../../../app/Actions/Dine/tables'
       import type { ManagedTableSetup } from '../../functions/table-manager'
@@ -78,7 +79,7 @@ const includeMerchantStyles = true
       const allowed = derived(() => sheet().length > 0)
 
       /* operator-empty links each business it lists by slug; this screen is about one code. */
-      const operatorLink: (slug: string) => string = () => `/codes/${encodeURIComponent(codePageSlug)}`
+      const operatorLink: (slug: string) => string = () => localPath(`/codes/${encodeURIComponent(codePageSlug)}`)
 
       const { load } = codeSheet(codePageSlug, { sheet, loading, signedIn, denied, slug })
       const tableSetup = state<ManagedTableSetup | null>(null)

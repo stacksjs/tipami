@@ -28,7 +28,7 @@ defineClientPayload({ city, slug })
 </script>
 
 <script client lang="ts">
-import { localePrefix } from '../functions/activity'
+import { localPath } from '../functions/local-path'
 import { say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, authToken, send } from '../functions/session'
 
@@ -50,7 +50,7 @@ const notice = state('')
 const problem = state('')
 
 function accountHref(): string {
-  return `${localePrefix()}/account`
+  return localPath('/account')
 }
 
 async function loadLists() {

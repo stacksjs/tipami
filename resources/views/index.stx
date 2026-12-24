@@ -273,7 +273,7 @@ function typeIcon(type: string) {
           :title="activeOrder().progress.headline"
           :subtitle="activeOrder().progress.arrival || ''"
           ctaLabel="{{ t('tracking.track_order') }}"
-          :href="'/track?code=' + activeOrder().code"
+          :href="localPath('/track?code=' + activeOrder().code)"
         >
           <ol class="order-progress mt-3" aria-label="{{ t('tracking.active_order') }}">
             <li :for="step in activeOrder().progress.stages" :key="step.status" x-cloak :aria-current="step.current ? 'step' : undefined" :data-done="step.done" :data-current="step.current">
@@ -282,9 +282,9 @@ function typeIcon(type: string) {
           </ol>
 
           <div class="order-actions mt-3">
-            <a :if="activeOrder().order.changes?.items" :href="'/track?code=' + activeOrder().code + '&edit=items'" class="pill"><i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>{{ t('order_flow.tracking_add_items') }}</a>
-            <a :if="activeOrder().order.changes?.address" :href="'/track?code=' + activeOrder().code + '&edit=address'" class="pill"><i class="h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ t('order_flow.tracking_edit_address') }}</a>
-            <a :if="activeOrder().order.delivery && activeOrder().order.delivery.editable" :href="'/track?code=' + activeOrder().code + '&edit=delivery'" class="pill"><i class="h-4 w-4 i-hugeicons-pencil-edit-02" aria-hidden="true"></i>{{ t('order_flow.tracking_delivery_instructions') }}</a>
+            <a :if="activeOrder().order.changes?.items" :href="localPath('/track?code=' + activeOrder().code + '&edit=items')" class="pill"><i class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></i>{{ t('order_flow.tracking_add_items') }}</a>
+            <a :if="activeOrder().order.changes?.address" :href="localPath('/track?code=' + activeOrder().code + '&edit=address')" class="pill"><i class="h-4 w-4 i-hugeicons-location-01" aria-hidden="true"></i>{{ t('order_flow.tracking_edit_address') }}</a>
+            <a :if="activeOrder().order.delivery && activeOrder().order.delivery.editable" :href="localPath('/track?code=' + activeOrder().code + '&edit=delivery')" class="pill"><i class="h-4 w-4 i-hugeicons-pencil-edit-02" aria-hidden="true"></i>{{ t('order_flow.tracking_delivery_instructions') }}</a>
           </div>
         </ActiveOrderBanner>
       </div>
@@ -642,6 +642,7 @@ function typeIcon(type: string) {
     <script client>
       import type { ordersForBuyer, trackOrder } from '../../app/Actions/Order/api'
       import type { OrderProgress } from '../../app/Shared/order-progress'
+      import { localPath } from '../functions/local-path'
       import { apiGet, me, send } from '../functions/session'
       import { say } from '../functions/i18n'
       import { finishOrderActivity, orderActivity, orderActivityEnd, settleOrderActivities, syncOrderActivity } from '../lib/order-activity'

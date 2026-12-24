@@ -38,7 +38,8 @@ defineClientPayload({ listLimit, region, searchable, tasterLimit })
 
 <script client lang="ts">
 import type { FeaturedCuratedList, FeaturedTaster } from '../../app/Actions/Social/discovery'
-import { communityPath, listPath, localePrefix, personPath } from '../functions/activity'
+import { communityPath, listPath, personPath } from '../functions/activity'
+import { localPath } from '../functions/local-path'
 import { say } from '../functions/i18n'
 import { ACCOUNT_CHANGED, apiGet, authToken, discard, send } from '../functions/session'
 
@@ -56,7 +57,7 @@ const search = useTimeout(() => { void loadPeople() }, 200)
 let peopleRequest: AbortController | undefined
 
 function accountHref(): string {
-  return `${localePrefix()}/account`
+  return localPath('/account')
 }
 
 function statLabel(key: string, fallback: string, count: number): string {
