@@ -56,6 +56,7 @@ afterAll(() => {
   mockActive = false
 })
 
+const { createOrderActivities } = await import('../../resources/lib/order-activity-phone')
 const { finishOrderActivity, orderActivityId, settleOrderActivities, syncOrderActivity } = await import('../../resources/lib/order-activity')
 
 const CODE = 'abc123def456abc123def456'
@@ -183,5 +184,24 @@ describe('an order ending on the lock screen', () => {
     expect(calls.find(call => call.id === 'n-done')!.state).toMatchObject({ rating: { max: 5 } })
     expect(calls.find(call => call.id === 'n-gone')!.state).toBeUndefined()
     expect(running.map(activity => activity.id).sort()).toEqual(['n-followed', 'n-live', 'n-other'])
+  })
+})
+
+describe('leaving the push token with the server', () => {
+  test('two readings of an order at once send it once, and a replaced one is sent again', async () => {
+    let token = 'first'
+    const kept: string[] = []
+    const phone = createOrderActivities({ ...bridge, pushToken: async () => token } as never, async (_code, sent) => {
+      await Bun.sleep(5)
+      kept.push(sent)
+      return true
+    })
+    await Promise.all([phone.sync(live()), phone.sync(live())])
+    await Bun.sleep(30)
+    expect(kept).toEqual(['first'])
+    token = 'second'
+    await phone.sync(live())
+    await Bun.sleep(30)
+    expect(kept).toEqual(['first', 'second'])
   })
 })

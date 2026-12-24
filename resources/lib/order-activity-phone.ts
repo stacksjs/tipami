@@ -55,6 +55,8 @@ export function createOrderActivities(bridge: NativeLiveActivities, keepToken: K
   let held: string | null = null
   /** The token each activity last left with the server, so an unchanged one is not sent again. */
   const registered = new Map<string, string>()
+  /** The hand-over under way for each activity. Two readings of an order in quick succession must not both send its token. */
+  const leaving = new Map<string, Promise<void>>()
 
   async function sync(options: OrderActivityOptions | null): Promise<void> {
     if (!options) {
@@ -65,7 +67,11 @@ export function createOrderActivities(bridge: NativeLiveActivities, keepToken: K
 
     held = options.activityId
     await controller.update({ ...options, remoteUpdates: true })
-    void registerToken(options.activityId)
+    const { activityId } = options
+    // One after the other, so the second finds what the first left, or a token Apple has replaced since.
+    const turn = (leaving.get(activityId) ?? Promise.resolve()).then(() => registerToken(activityId))
+    leaving.set(activityId, turn)
+    void turn.then(() => leaving.get(activityId) === turn && leaving.delete(activityId))
   }
 
   /**
@@ -112,13 +118,13 @@ export function createOrderActivities(bridge: NativeLiveActivities, keepToken: K
   }
 
   async function signOut(): Promise<OrderActivitiesSignOut> {
-    const leaving = await orderActivitiesForSignOut(bridge)
+    const ending = await orderActivitiesForSignOut(bridge)
     return {
-      tokens: leaving.tokens,
+      tokens: ending.tokens,
       end: async () => {
         held = null
         registered.clear()
-        await leaving.end()
+        await ending.end()
       },
     }
   }
