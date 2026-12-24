@@ -847,6 +847,8 @@ courier:
   tips: Trinkgeld
   away: "{distance} entfernt"
   not_a_courier: Dieses Konto fährt keine Bestellungen aus.
+  console_failed: "Die Kurieransicht konnte nicht geladen werden."
+  shift_failed: "Deine Schicht konnte nicht geändert werden. Versuche es erneut."
 
 footer:
   tagline: "Dein Freund fürs Essen. Restaurants, Cafés und Höfe in {regions}."
@@ -981,6 +983,10 @@ kitchen:
   stale: "Seit {time} nicht aktualisiert. Diese Bestellungen sind vielleicht nicht mehr aktuell. Neuer Versuch läuft."
   signed_out: "Du wurdest abgemeldet, daher steht diese Übersicht seit {time} still. Melde dich erneut an, um neue Bestellungen zu sehen."
   board_failed: "Die Übersicht konnte nicht geladen werden."
+  sound_blocked: "Dein Browser hält den Ton zurück. Tippe irgendwohin, um ihn zu erlauben."
+  new_order: "Neue Bestellung #{id}"
+  new_orders: "{count} neue Bestellungen: {orders}"
+  sound: "Ton bei neuen Bestellungen"
 
 review_code:
   title: "QR-Code für Bewertungen"
@@ -3719,6 +3725,10 @@ merchant_growth:
   remove_photo: "Foto entfernen"
   confirm_remove_photo: "Dieses Foto endgültig entfernen?"
   photo_removed: "Foto entfernt."
+  analytics_load_failed: "Die letzten 30 Tage konnten nicht geladen werden."
+  printer_load_failed: "Der gespeicherte Drucker konnte nicht geladen werden und lässt sich gerade nicht ändern."
+  waitlist_load_failed: "Die Warteliste konnte nicht geladen werden und lässt sich gerade nicht ändern."
+  photos_load_failed: "Deine Fotos konnten nicht geladen werden."
 
 membership_pass:
   unavailable: Der Co-op-Pass ist gerade nicht verfügbar.
@@ -3908,6 +3918,8 @@ owner_dash:
   feature_waitlist_hint: "Laufkundschaft kann sich online auf die Warteliste setzen"
   load_failed: "Deine gespeicherte Geschichte und Stempelkarte konnten nicht geladen werden und lassen sich gerade nicht ändern."
   features_load_failed: "Die Funktionseinstellungen konnten nicht geladen werden."
+  bags_load_failed: "Die Retter-Tüten konnten nicht geladen werden."
+  bags_empty: "Noch keine Retter-Tüten eingestellt."
 
 # Refusals an endpoint gives, each sent with a stable code (see Request/replies.ts).
 replies:

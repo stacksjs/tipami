@@ -8,7 +8,8 @@
  *   - It waits while the tab is hidden. A board left open in a background tab
  *     all evening must not keep hitting the API, and when the tab comes back
  *     it refreshes at once rather than showing a stale board for a whole
- *     interval.
+ *     interval. A screen that has to call somebody back keeps reading, more
+ *     slowly (`hiddenIntervalMs`).
  *   - It backs off when the server fails: twice the wait after each failure,
  *     up to a ceiling, with jitter so a fleet of tablets that lost the server
  *     together does not come back in lock-step. A success resets it.
@@ -24,6 +25,12 @@ export interface PollerOptions {
   intervalMs: number
   /** The longest wait after repeated failures. Defaults to eight intervals, at most five minutes. */
   maxIntervalMs?: number
+  /**
+   * Keep reading while the tab is hidden, this far apart. For a screen that
+   * calls somebody back to it (the kitchen board and its new orders); any
+   * other one leaves it out and waits.
+   */
+  hiddenIntervalMs?: number
   /** Whether the screen is being looked at. Defaults to the document's visibility. */
   isVisible?: () => boolean
   /** Calls `listener` when visibility changes and returns its unsubscribe. Defaults to `visibilitychange`. */
@@ -90,14 +97,15 @@ export function createPoller(options: PollerOptions): Poller {
     clear()
     if (stopped || !started)
       return
-    timer = setTimer(tick, pollDelay(intervalMs, failures, maxIntervalMs, random))
+    const wait = options.hiddenIntervalMs && !isVisible() ? Math.max(intervalMs, options.hiddenIntervalMs) : intervalMs
+    timer = setTimer(tick, pollDelay(wait, failures, Math.max(wait, maxIntervalMs), random))
   }
 
   function tick(): void {
     timer = null
     if (stopped)
       return
-    if (!isVisible()) {
+    if (!isVisible() && !options.hiddenIntervalMs) {
       missedWhileHidden = true
       return
     }
@@ -135,7 +143,7 @@ export function createPoller(options: PollerOptions): Poller {
   }
 
   const unsubscribe = (options.onVisibilityChange ?? documentVisibilityChanges)(() => {
-    if (!stopped && started && missedWhileHidden && isVisible())
+    if (!stopped && started && (missedWhileHidden || options.hiddenIntervalMs) && isVisible())
       void read()
   })
 

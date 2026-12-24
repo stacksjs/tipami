@@ -22,6 +22,8 @@ import { currentLocale, t } from '../../app/Actions/Locale/translate'
  * silently falls back to English. The shared strings are in partials/head.stx.
  */
 const clientStrings = JSON.stringify({
+  'kitchen.new_order': t('kitchen.new_order', { id: '{id}' }),
+  'kitchen.new_orders': t('kitchen.new_orders', { count: '{count}', orders: '{orders}' }),
   'kitchen.stale': t('kitchen.stale', { time: '{time}' }),
   'kitchen.signed_out': t('kitchen.signed_out', { time: '{time}' }),
   'kitchen.minutes_ago': t('kitchen.minutes_ago', { minutes: '{minutes}' }),
@@ -66,6 +68,7 @@ const pageDescription = t('meta.kitchen_description')
 const canonicalPath = '/kitchen'
 // The floor plan, owner figures and menu editors live in merchant.css.
 const includeMerchantStyles = true
+defineClientPayload({ pageTitle })
 </script>
 
 @nolayout
@@ -102,8 +105,11 @@ const includeMerchantStyles = true
           them. This says they have stopped, and since when. --}}
         <div :if="board() && staleSince()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center justify-between mb-4 px-4 py-3 font-medium text-[15px] rounded-2xl web-bg-accent-soft web-text-accent" data-testid="kitchen-stale">
           <span>{{ staleLine() }}</span>
-          <StxLink :if="sessionEnded()" to="/account" class="underline underline-offset-4">{{ t('operator.go_to_account') }}</StxLink>
+          <div :if="sessionEnded()">
+            <SignInLink label="{{ t('operator.go_to_account') }}" className="underline underline-offset-4" />
+          </div>
         </div>
+        <p role="status" aria-live="polite" class="sr-only" data-testid="kitchen-arrivals">{{ arrivalNote() }}</p>
 
         <div :if="board()">
           <div class="console-hero">
@@ -149,7 +155,18 @@ const includeMerchantStyles = true
                 </div>
               </div>
 
-              <div class="flex flex-wrap gap-2">
+              <div class="flex flex-wrap gap-2 items-center">
+                <button
+                  type="button"
+                  :aria-pressed="soundOn() ? 'true' : 'false'"
+                  class="storefront-cta-small"
+                  :class="soundOn() ? 'storefront-cta' : 'storefront-secondary'"
+                  data-testid="kitchen-sound"
+                  @click="toggleSound()"
+                >
+                  <i class="h-4 w-4" :class="soundOn() ? 'i-hugeicons-volume-high' : 'i-hugeicons-volume-off'" aria-hidden="true"></i>
+                  {{ t('kitchen.sound') }}
+                </button>
                 <a :if="board()?.business?.isHomeKitchen" :href="'/manage?business=' + encodeURIComponent(board()?.business?.slug || '') + '#home-kitchen-studio'" class="storefront-cta-small storefront-secondary">
                   <i class="h-4 w-4 i-hugeicons-pot-01" aria-hidden="true"></i>
                   {{ t('studio.cooking_days_and_prep') }}
@@ -164,6 +181,8 @@ const includeMerchantStyles = true
                 </a>
               </div>
             </div>
+
+            <p :if="soundOn() && soundBlocked()" x-cloak role="status" class="mt-3 text-[13px] web-text-accent">{{ t('kitchen.sound_blocked') }}</p>
 
             <div :if="!board()?.business.isFarm || (board()?.today.grossCents ?? 0) > 0" class="mt-6 console-stat-grid">
               <div class="console-stat-card">
@@ -367,7 +386,9 @@ const includeMerchantStyles = true
       import type { MeState } from '../functions/session'
       import { scheduledTimeLabel } from '../../app/Shared/order-time'
       import { ACCOUNT_CHANGED, accountUnavailable, apiGet, authToken, me, money, send } from '../functions/session'
+      import { chooseKitchenSound, createArrivalWatch, createChime, kitchenSoundChosen, waitingOrders } from '../functions/kitchen-alerts'
       import { createPoller } from '../functions/polling'
+      import { useConditionalWakeLock } from '@stacksjs/stx/composables/use-wake-lock'
 
       const slug = state('')
 
@@ -437,9 +458,63 @@ const includeMerchantStyles = true
       const cancelOrderId = state<number | null>(null)
       const cancelError = state('')
       const cancelling = state(false)
-      // The board re-reads every eight seconds while it is on screen, waits in
-      // a background tab, and backs off while the server is failing.
-      const boardPoll = createPoller({ run: load, intervalMs: 8000 })
+      // The board re-reads every eight seconds while it is on screen, more
+      // slowly in a background tab, where the chime and the count in the title
+      // are what calls somebody back, and backs off while the server is failing.
+      const boardPoll = createPoller({ run: load, intervalMs: 8000, hiddenIntervalMs: 15_000 })
+
+      /* New orders, for somebody who is not looking at the screen. */
+      const arrivals = createArrivalWatch()
+      const chime = createChime()
+      const arrivalNote = state('')
+      const soundOn = state(kitchenSoundChosen())
+      /* Sound is wanted and the browser waits for a tap before it allows any. */
+      const soundBlocked = state(false)
+
+      const waitingCount = derived(() => waitingOrders(board()?.active ?? []).length)
+      effect(() => {
+        useHead({ title: waitingCount() ? `(${waitingCount()}) ${pageTitle}` : pageTitle })
+      })
+
+      async function toggleSound() {
+        const on = !soundOn()
+        soundOn.set(on)
+        chooseKitchenSound(on)
+        // Played now, so what it sounds like and how loud is known before the first order.
+        soundBlocked.set(on ? !await chime.play() : false)
+      }
+
+      /* A choice remembered from last time has no tap behind it yet: the first one anywhere on the page counts. */
+      async function allowSound() {
+        if (soundOn() && soundBlocked())
+          soundBlocked.set(!await chime.unlock())
+      }
+      useEventListener('pointerdown', () => void allowSound())
+      useEventListener('keydown', () => void allowSound())
+      if (soundOn())
+        void chime.unlock().then(ready => soundBlocked.set(soundOn() && !ready))
+
+      function announceArrivals(current: MerchantBoard) {
+        const arrived = arrivals.read(current.business.slug, current.active)
+        if (!arrived.length)
+          return
+        arrivalNote.set(arrived.length === 1
+          ? say('kitchen.new_order', 'New order #{id}').replace('{id}', String(arrived[0]!.id))
+          : say('kitchen.new_orders', '{count} new orders: {orders}')
+              .replace('{count}', String(arrived.length))
+              .replace('{orders}', arrived.map(order => `#${order.id}`).join(', ')))
+        if (soundOn())
+          void chime.play().then(heard => soundBlocked.set(soundOn() && !heard))
+      }
+
+      /* A tablet on the pass must not go dark while the board is up. The browser lets go of the lock whenever the tab is hidden. */
+      const visibility = useDocumentVisibility()
+      const screenNeeded = derived(() => Boolean(board()) && visibility() === 'visible')
+      const wakeLock = useConditionalWakeLock(() => screenNeeded())
+      effect(() => {
+        screenNeeded()
+        void wakeLock.check()
+      })
       const reviews = state<Array<{ id: number, title: string, authorName: string, rating: number, body: string, ownerResponse?: string }>>([])
       const loading = state(true)
       const replies = state<Record<number, string>>({})
@@ -544,6 +619,8 @@ const includeMerchantStyles = true
       onDestroy(() => {
         disposed = true
         boardPoll.stop()
+        chime.close()
+        void wakeLock.release()
       })
 
       /** One read of the board. Resolves false for a failed read, which the poller backs off from. */
@@ -622,6 +699,8 @@ const includeMerchantStyles = true
           const activePins = data?.active.filter(needsPin).map(order => order.id) || []
           pins.set(Object.fromEntries(Object.entries(pins()).filter(([id]) => activePins.includes(Number(id)))))
           board.set(data)
+          if (data)
+            announceArrivals(data)
           loading.set(false)
 
           if (response.ok && reviewsReadFor !== asked) {
