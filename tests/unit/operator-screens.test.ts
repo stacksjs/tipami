@@ -8,7 +8,7 @@ import { templatePage } from '../support/template-page'
  */
 
 refreshDatabase()
-const { all, answers, button, down, page, press, render, settle, shown, signedIn, type, until, words } = await templatePage()
+const { all, answers, button, down, page, press, render, settle, shown, signedIn, toasts, type, until, words } = await templatePage()
 
 const place = { id: 3, slug: 'hof', name: 'Hof', type: 'farm', city: 'Potsdam', offersDineIn: false, role: 'owner' }
 const hours = [1, 2, 3, 4, 5, 6, 0].map(dayOfWeek => ({ dayOfWeek, isClosed: true, recorded: true, revision: 'r', intervals: [], lastIntervals: [] }))
@@ -166,5 +166,95 @@ describe('the way back after signing in', () => {
     answers(url => url === '/api/me' ? Response.json({ data: account }) : undefined)
     await render('<main><SignInLink label="Rewards" unlessSignedIn="true" /></main>')
     await until(() => accountLink() === '/account', 'the plain link')
+  })
+})
+
+describe('the courier console', () => {
+  const courier = { user: { id: 1, name: 'Ada', email: 'ada@example.test' }, roles: ['courier'], permissions: [], courier: { id: 7, name: 'Ada' }, surfaces: [], businesses: [] }
+  const consoleData = { courier: { id: 7, name: 'Ada', status: 'offline', vehicle: '', vehicleType: 'bicycle', vehicleModel: '' }, offer: null, current: null, remaining: [], earnings: { deliveries: 0, amounts: [] } }
+
+  test('a console that could not be read is not a courier who does not exist', async () => {
+    signedIn()
+    let up = false
+    answers(url => url === '/api/me' ? Response.json({ data: courier }) : url.endsWith('/console') ? up ? Response.json({ data: consoleData }) : down() : undefined)
+    await page('courier.stx')
+    await until(() => shown(/The courier console could not be loaded/), 'the failure')
+    expect(words()).not.toContain('No such courier.')
+    up = true
+    press(/Try again/)
+    await until(() => shown(/^\s*Go online/), 'the console')
+    expect(shown(/The courier console could not be loaded/)).toBe(false)
+  })
+
+  test('says so when going online is lost', async () => {
+    signedIn()
+    answers((url, init) => init?.method === 'POST'
+      ? Promise.reject(new TypeError('offline'))
+      : url === '/api/me' ? Response.json({ data: courier }) : url.endsWith('/console') ? Response.json({ data: consoleData }) : undefined)
+    await page('courier.stx')
+    await until(() => shown(/^\s*Go online/), 'the console')
+    press(/Go online/)
+    await until(() => shown(/Could not change your shift/), 'the failure')
+    expect(button(/Go online/).disabled).toBe(false)
+  })
+})
+
+describe('the owner tools', () => {
+  const bag = { id: 1, title: 'Evening bread', description: '', originalPriceCents: 1800, rescuePriceCents: 590, currency: 'usd', quantityTotal: 5, quantityRemaining: 5, pickupStart: '19:30', pickupEnd: '21:00', isRecurring: false }
+  const bags = '<main><OwnerRescueBags slug="nonna" currency="usd" :ui="{ rescueCreateBtn: \'Publish\', redeemCodeBtn: \'Collect\', bagFailed: \'Bag not published\', pickupFailed: \'Code not checked\', bagLeft: \'\', pickupWindow: \'\', duplicate: \'Duplicate\' }" /></main>'
+
+  test('bags that could not be read are not "none"', async () => {
+    let up = false
+    answers(url => up ? Response.json({ data: url.includes('reservations') ? [] : [bag] }) : down())
+    await render(bags)
+    await until(() => shown(/The rescue bags could not be loaded/), 'the failure')
+    expect(shown(/No rescue bags listed yet/)).toBe(false)
+    up = true
+    press(/Try again/)
+    await until(() => words().includes('Evening bread'), 'the bag')
+    expect(shown(/The rescue bags could not be loaded/)).toBe(false)
+  })
+
+  test('a bag and a pickup code whose request is lost say so', async () => {
+    answers((_url, init) => init?.method === 'POST' ? Promise.reject(new TypeError('offline')) : Response.json({ data: [] }))
+    await render(bags)
+    await until(() => shown(/No rescue bags listed yet/), 'the empty list')
+    type(all('main form input')[0], 'AB12')
+    await settle()
+    press(/^Collect$/)
+    await until(() => toasts.includes('Code not checked'), 'the toast')
+    type(all('main form')[1]!.querySelector('input'), 'Bread')
+    await settle()
+    press(/^Publish$/)
+    await until(() => toasts.includes('Bag not published'), 'the other toast')
+    expect(button(/^Publish$/).disabled).toBe(false)
+  })
+
+  test('a printer and a waitlist that could not be read cannot be overwritten', async () => {
+    let up = false
+    const calls = answers((url, init) => {
+      if (init?.method === 'POST')
+        return Response.json({ data: {} })
+      if (url.endsWith('/waitlist'))
+        return up ? Response.json({ data: { acceptsWaitlist: true, entries: [] } }) : down()
+      if (url.endsWith('/kitchen-status'))
+        return up ? Response.json({ data: { printerHost: '10.0.0.9', printerPort: 9100 } }) : down()
+      return down()
+    })
+    await render('<main><MerchantGrowthTools slug="nonna" currency="usd" /></main>')
+    await until(() => shown(/The saved printer could not be loaded/) && shown(/The waitlist could not be loaded/) && shown(/Your photos could not be loaded/) && shown(/The last 30 days could not be loaded/), 'the failures')
+    expect(button(/Save printer/).disabled).toBe(true)
+    press(/Save printer/)
+    expect(all('button[aria-label="Live walk-in waitlist"]')).toHaveLength(0)
+    expect(calls.filter(call => call.method === 'POST')).toEqual([])
+
+    up = true
+    for (const retry of all('main [role="alert"] button'))
+      retry.click()
+    await until(() => !button(/Save printer/).disabled, 'the printer')
+    await until(() => all('button[aria-label="Live walk-in waitlist"]').length === 1, 'the waitlist')
+    press(/Save printer/)
+    await until(() => shown(/Kitchen printer saved/), 'the save')
+    expect(calls.filter(call => call.method === 'POST').map(call => call.body)).toEqual([{ host: '10.0.0.9', port: 9100 }])
   })
 })

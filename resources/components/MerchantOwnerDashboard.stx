@@ -245,6 +245,9 @@ async function saveStory() {
     }
     showToast(ui.storySaved, 'success')
   }
+  catch {
+    showToast(ui.storyFailed, 'warning')
+  }
   finally {
     storySaving.set(false)
   }
@@ -276,6 +279,9 @@ async function saveLoyalty() {
       return
     }
     showToast(ui.stampSaved, 'success')
+  }
+  catch {
+    showToast(ui.stampFailed, 'warning')
   }
   finally {
     loyaltySaving.set(false)

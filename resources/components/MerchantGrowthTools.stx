@@ -31,6 +31,13 @@ const slug = useReactiveProp<string>('slug', '')
 const currency = useReactiveProp<string>('currency', 'usd')
 
 const analytics = state<any>(null)
+/* What could not be read. Nothing is saved over a setting that was not. */
+const analyticsFailed = state(false)
+const printerLoaded = state(false)
+const printerFailed = state(false)
+const waitlistLoaded = state(false)
+const waitlistFailed = state(false)
+const photosFailed = state(false)
 const menuRaw = state('')
 const importPreview = state<{ sections: any[], totalItems: number } | null>(null)
 const importNotice = state('')
@@ -78,32 +85,50 @@ function quotedLabel(entry: any): string {
   return say('merchant_growth.waitlist_quoted', 'Quoted {minutes} min').replace('{minutes}', String(entry.quotedWaitMinutes))
 }
 
-async function loadGrowthTools() {
-  const currentSlug = slug()
-  if (!currentSlug)
+/** One merchant read: its data, or null when it failed. */
+async function readTool(path: string): Promise<any | null> {
+  const res = await apiGet(`/api/merchant/${encodeURIComponent(slug())}/${path}`, 'no-store').catch(() => null)
+  const body = res?.ok ? await res.json().catch(() => null) : null
+  return body?.data ?? null
+}
+
+async function loadAnalytics() {
+  const wanted = slug()
+  analyticsFailed.set(false)
+  const data = await readTool('analytics?days=30')
+  if (wanted !== slug())
     return
-  try {
-    const [anRes, statusRes, wlRes] = await Promise.all([
-      apiGet(`/api/merchant/${encodeURIComponent(currentSlug)}/analytics?days=30`),
-      apiGet(`/api/merchant/${encodeURIComponent(currentSlug)}/kitchen-status`),
-      apiGet(`/api/merchant/${encodeURIComponent(currentSlug)}/waitlist`),
-    ])
-    if (anRes.ok)
-      analytics.set((await anRes.json()).data ?? null)
-    if (statusRes.ok) {
-      const s = (await statusRes.json()).data
-      if (s) {
-        printerHost.set(String(s.printerHost ?? ''))
-        printerPort.set(Number(s.printerPort ?? 9100))
-      }
-    }
-    if (wlRes.ok) {
-      const w = (await wlRes.json()).data
-      waitlistEnabled.set(Boolean(w?.acceptsWaitlist))
-      waitlistEntries.set(Array.isArray(w?.entries) ? w.entries : [])
-    }
+  if (data)
+    analytics.set(data)
+  analyticsFailed.set(!data)
+}
+
+async function loadPrinter() {
+  const wanted = slug()
+  printerFailed.set(false)
+  const data = await readTool('kitchen-status')
+  if (wanted !== slug())
+    return
+  if (data) {
+    printerHost.set(String(data.printerHost ?? ''))
+    printerPort.set(Number(data.printerPort ?? 9100))
+    printerLoaded.set(true)
   }
-  catch {}
+  printerFailed.set(!data)
+}
+
+async function loadWaitlist() {
+  const wanted = slug()
+  waitlistFailed.set(false)
+  const data = await readTool('waitlist')
+  if (wanted !== slug())
+    return
+  if (data) {
+    waitlistEnabled.set(Boolean(data.acceptsWaitlist))
+    waitlistEntries.set(Array.isArray(data.entries) ? data.entries : [])
+    waitlistLoaded.set(true)
+  }
+  waitlistFailed.set(!data)
 }
 
 async function runImportPreview() {
@@ -146,19 +171,25 @@ async function confirmMenuImport() {
     importPreview.set(null)
     menuRaw.set('')
   }
+  catch {
+    importNotice.set(say('merchant_growth.import_failed', 'Could not import the menu.'))
+  }
   finally {
     importing.set(false)
   }
 }
 
 async function loadPhotos() {
-  const currentSlug = slug()
-  if (!currentSlug)
+  const wanted = slug()
+  if (!wanted)
     return
-  const res = await apiGet(`/api/merchant/${encodeURIComponent(currentSlug)}/photos`, 'no-store').catch(() => null)
-  const body = res?.ok ? await res.json().catch(() => null) : null
-  if (Array.isArray(body?.data) && currentSlug === slug())
-    photos.set(body.data)
+  photosFailed.set(false)
+  const data = await readTool('photos')
+  if (wanted !== slug())
+    return
+  if (Array.isArray(data))
+    photos.set(data)
+  photosFailed.set(!Array.isArray(data))
 }
 
 async function removePhoto(uuid: string) {
@@ -216,7 +247,7 @@ async function handlePhotoUpload(event: Event) {
 
 async function savePrinter() {
   const currentSlug = slug()
-  if (!currentSlug || savingPrinter())
+  if (!currentSlug || !printerLoaded() || savingPrinter())
     return
   savingPrinter.set(true)
   printerNotice.set('')
@@ -237,7 +268,7 @@ async function savePrinter() {
 
 async function toggleWaitlist() {
   const currentSlug = slug()
-  if (!currentSlug || waitlistBusy())
+  if (!currentSlug || !waitlistLoaded() || waitlistBusy())
     return
   waitlistBusy.set(true)
   waitlistNotice.set('')
@@ -271,7 +302,7 @@ async function updateParty(uuid: string, status: string) {
   try {
     const res = await send(`/api/merchant/${encodeURIComponent(currentSlug)}/waitlist/${encodeURIComponent(uuid)}/status`, { status })
     if (res.ok)
-      await loadGrowthTools()
+      await loadWaitlist()
     else
       waitlistNotice.set(say('merchant_growth.action_error', 'Could not save changes. Please try again.'))
   }
@@ -283,17 +314,30 @@ async function updateParty(uuid: string, status: string) {
   }
 }
 
+let loadedFor = ''
 effect(() => {
-  if (slug()) {
-    loadGrowthTools()
-    void loadPhotos()
-  }
+  const current = slug()
+  if (!current || loadedFor === current)
+    return
+  loadedFor = current
+  analytics.set(null)
+  photos.set([])
+  printerLoaded.set(false)
+  waitlistLoaded.set(false)
+  void loadAnalytics()
+  void loadPrinter()
+  void loadWaitlist()
+  void loadPhotos()
 })
 </script>
 
 <template>
   <div data-i18n-strings="{{ growthStrings }}" class="mt-14 space-y-10">
     {{-- Merchant Analytics & 0% Commission Savings --}}
+    <p :if="!analytics() && analyticsFailed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center text-[13px]">
+      <span>{{ t('merchant_growth.analytics_load_failed') }}</span>
+      <button type="button" class="storefront-cta-small storefront-secondary" @click="loadAnalytics()">{{ t('common.retry') }}</button>
+    </p>
     <section :if="analytics()" aria-labelledby="manage-analytics">
       <h2 id="manage-analytics" class="font-medium text-[12px] tracking-[0.18em] uppercase web-text-ink-soft">{{ t('merchant_growth.analytics_title') }}</h2>
       <div class="grid gap-3 grid-cols-2 sm:grid-cols-4 mt-4">
@@ -383,6 +427,11 @@ effect(() => {
       </div>
       <p :if="photoNotice()" role="status" class="mt-2 text-[13px] web-text-accent">{{ photoNotice() }}</p>
 
+      <p :if="photosFailed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center mt-3 text-[13px]">
+        <span>{{ t('merchant_growth.photos_load_failed') }}</span>
+        <button type="button" class="storefront-cta-small storefront-secondary" @click="loadPhotos()">{{ t('common.retry') }}</button>
+      </p>
+
       <div :if="photos().length" x-cloak class="mt-5">
         <h3 class="font-medium text-[13px]">{{ t('merchant_growth.your_photos') }}</h3>
         <ul class="grid gap-3 grid-cols-2 sm:grid-cols-4 mt-2">
@@ -405,19 +454,23 @@ effect(() => {
     <section class="p-6 rounded-[1.5rem] web-bg-paper-raised web-bordered-panel">
       <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.printer_title') }}</h2>
       <p class="mt-1 text-[13px] web-text-ink-soft">{{ t('merchant_growth.printer_hint') }}</p>
+      <p :if="printerFailed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center mt-3 text-[13px]">
+        <span>{{ t('merchant_growth.printer_load_failed') }}</span>
+        <button type="button" class="storefront-cta-small storefront-secondary" @click="loadPrinter()">{{ t('common.retry') }}</button>
+      </p>
 
       <div class="grid gap-2 grid-cols-3 mt-4">
         <label class="col-span-2 text-[12px]">
           <span class="web-text-ink-soft">{{ t('merchant_growth.printer_host') }}</span>
-          <input type="text" :value="printerHost()" @input="printerHost.set($event.target.value)" placeholder="192.168.1.50" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
+          <input type="text" :disabled="!printerLoaded()" :value="printerHost()" @input="printerHost.set($event.target.value)" placeholder="192.168.1.50" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
         </label>
         <label class="text-[12px]">
           <span class="web-text-ink-soft">{{ t('merchant_growth.printer_port') }}</span>
-          <input type="number" :value="printerPort()" @input="printerPort.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
+          <input type="number" :disabled="!printerLoaded()" :value="printerPort()" @input="printerPort.set(Number($event.target.value))" class="mt-1 px-3 py-2 w-full rounded-xl web-bg-paper web-bordered-panel">
         </label>
       </div>
 
-      <button type="button" :disabled="savingPrinter()" @click="savePrinter()" class="mt-4 storefront-cta-small storefront-secondary">{{ t('merchant_growth.save_printer') }}</button>
+      <button type="button" :disabled="!printerLoaded() || savingPrinter()" @click="savePrinter()" class="mt-4 storefront-cta-small storefront-secondary">{{ t('merchant_growth.save_printer') }}</button>
       <p :if="printerNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ printerNotice() }}</p>
     </section>
 
@@ -428,10 +481,14 @@ effect(() => {
           <h2 class="font-semibold text-[16px]">{{ t('merchant_growth.waitlist_title') }}</h2>
           <p class="mt-0.5 text-[13px] web-text-ink-soft">{{ t('merchant_growth.waitlist_hint') }}</p>
         </div>
-        <button type="button" :disabled="waitlistBusy()" @click="toggleWaitlist()" :class="waitlistEnabled() ? 'storefront-cta storefront-cta-small' : 'storefront-secondary storefront-cta-small'">
-          <span :if="waitlistEnabled()">{{ t('common.on') }}</span><span :if="!(waitlistEnabled())">{{ t('common.off') }}</span>
+        <button :if="waitlistLoaded()" type="button" aria-label="{{ t('merchant_growth.waitlist_title') }}" :aria-pressed="waitlistEnabled() ? 'true' : 'false'" :disabled="waitlistBusy()" @click="toggleWaitlist()" :class="waitlistEnabled() ? 'storefront-cta storefront-cta-small' : 'storefront-secondary storefront-cta-small'">
+          <span :if="waitlistEnabled()" aria-hidden="true">{{ t('common.on') }}</span><span :if="!(waitlistEnabled())" aria-hidden="true">{{ t('common.off') }}</span>
         </button>
       </div>
+      <p :if="waitlistFailed()" x-cloak role="alert" class="flex flex-wrap gap-3 items-center mt-3 text-[13px]">
+        <span>{{ t('merchant_growth.waitlist_load_failed') }}</span>
+        <button type="button" class="storefront-cta-small storefront-secondary" @click="loadWaitlist()">{{ t('common.retry') }}</button>
+      </p>
       <p :if="waitlistNotice()" role="status" class="mt-2 text-[12px] web-text-accent">{{ waitlistNotice() }}</p>
 
       <div :if="waitlistEntries().length > 0" class="mt-4 space-y-2">
