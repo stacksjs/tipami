@@ -6,6 +6,7 @@ import type { ConnectRefund, ReadTransferReversal } from '../Payment/connect-sup
 import { verifyLinkedTransferReversals } from '../Payment/connect-support-refund'
 import type { ReadConnectFunds } from '../Payment/order-connect'
 import { connectFee, connectIntentMatches, isSeparateTransferPlan, orderConnectPayment, readStripeConnectFunds, recordConnectFunds, verifyConnectFunds } from '../Payment/order-connect'
+import { balanceOrderReversals } from '../Payment/reversals'
 import type { WalletCancellationOutcome } from '../Payment/wallet-transfer-cancellation'
 import { reconcileWalletCancellation, recordWalletCancellation } from '../Payment/wallet-transfer-cancellation'
 import type { WalletReversalProvider } from '../Payment/wallet-transfer-provider'
@@ -227,6 +228,7 @@ export async function recordCancellationRefundFailure(event: Stripe.Refund): Pro
         payload: JSON.stringify({ ...payload, refund: { cents: refunded, cancellation: charge.id, needsReview: true } }) as never,
       }).where('id', '=', charge.change_id).execute()
     }
+    await balanceOrderReversals(charge.order_id)
     if (charge.payment_state !== 'review') {
       await db.updateTable('delivery_cancellations').set({
         payment_state: 'review',
@@ -712,6 +714,8 @@ export async function reconcileOrderCancellation(
           .where('id', '=', changeId).execute()
       }
     }
+
+    await balanceOrderReversals(order.order_id)
 
     const recorded = await db.selectFrom('payments').where('order_id', '=', order.order_id).select('id').execute()
     if (recorded.some(row => !outcomes.some(result => result.paymentId === row.id))) {

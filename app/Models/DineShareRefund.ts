@@ -18,7 +18,8 @@ export default defineModel({
     dineTabShareId: { required: true, validation: { rule: schema.number().min(1) } },
     userId: { nullable: true, validation: { rule: schema.number().min(1) } },
     state: { required: true, validation: { rule: schema.enum(['pending', 'review', 'refunded']) } },
-    reviewReason: { nullable: true, validation: { rule: schema.enum(['ledger', 'payment', 'provider', 'confirmation', 'failed']) } },
+    /** `credited` closes one that never went through: its diner was given Tipami credit instead. */
+    reviewReason: { nullable: true, validation: { rule: schema.enum(['ledger', 'payment', 'provider', 'confirmation', 'failed', 'credited']) } },
     /** The provider's own message when it refused the refund, bounded. */
     reviewDetail: { nullable: true, validation: { rule: schema.string().max(500) } },
     amountCents: { required: true, validation: { rule: schema.number().min(1) } },

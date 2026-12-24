@@ -303,7 +303,7 @@ export async function dinePaymentStatus(reference: string, buyer: Buyer) {
   const slug = typeof context.slug === 'string' ? context.slug : ''
   return {
     status,
-    refund: refund ? { status: refund.review_reason === 'failed' ? 'failed' as const : refund.state } : null,
+    refund: refund && refund.review_reason !== 'credited' ? { status: refund.review_reason === 'failed' ? 'failed' as const : refund.state } : null,
     bill,
     name: String(context.name ?? ''),
     amountCents: Number(share.amount_cents),

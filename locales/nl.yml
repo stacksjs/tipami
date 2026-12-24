@@ -766,6 +766,7 @@ dine_refunds:
   confirmation: Stripe heeft deze terugbetaling nog niet bevestigd.
   failed: Stripe kon de terugbetaling niet voltooien.
   buyer_failed: De terugbetaling is mislukt. Neem contact op met het restaurant.
+  credited: "Terugbetaald als Tipami-tegoed"
   already_credited: "Deze gast kreeg al Tipami-tegoed voor deze maaltijd. Het deel terugbetalen zou dubbel zijn."
 
 partner:
@@ -1588,6 +1589,7 @@ earnings:
   none_of_yours: Bij dit account hoort geen afrekening. Afrekeningen horen bij een zaak of een koerier.
   payment_dispute: "Betaling vastgehouden door een kaartgeschil"
   payment_dispute_returned: "Betwiste betaling teruggekregen"
+  reversal_in_cancellation: "Al onderdeel van de annulering"
   outside_refund: "Terugbetaling in Stripe"
   outside_refund_returned: "Terugbetaling in Stripe teruggekregen"
   dine_paid_directly: "Tafeldeel betaald in het restaurant"

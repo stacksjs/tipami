@@ -126,7 +126,8 @@ export async function reconcileLoyaltyStampRefund(orderId: number): Promise<void
 /**
  * Whether the buyer has been paid back for the whole order: support reports
  * that refunded or credited every cent of the food, or, for a dine-in round,
- * every paid share of its tab refunded.
+ * every paid share of its tab refunded. A share paid at the restaurant is
+ * paid as well, and nothing here can have refunded it.
  */
 export async function fullyRefunded(orderId: number): Promise<boolean> {
   const order = await db.selectFrom('orders').where('id', '=', orderId)
@@ -137,10 +138,10 @@ export async function fullyRefunded(orderId: number): Promise<boolean> {
 
   if (order.tab_id != null) {
     const [tab] = await db.unsafe(`
-      SELECT COUNT(*) AS paid, SUM(CASE WHEN refunds.state = 'refunded' THEN 1 ELSE 0 END) AS refunded
+      SELECT COUNT(*) AS paid, SUM(CASE WHEN refunds.state = 'refunded' AND shares.closed_outside IS NULL THEN 1 ELSE 0 END) AS refunded
       FROM dine_tab_shares AS shares
       LEFT JOIN dine_share_refunds AS refunds ON refunds.dine_tab_share_id = shares.id
-      WHERE shares.tab_id = ? AND shares.paid_at IS NOT NULL
+      WHERE shares.tab_id = ? AND (shares.paid_at IS NOT NULL OR shares.closed_outside = 'paid_directly')
     `, [Number(order.tab_id)]).execute() as Array<{ paid: number, refunded: number | null }>
     if (Number(tab?.paid ?? 0) > 0 && Number(tab?.refunded ?? 0) === Number(tab?.paid))
       return true

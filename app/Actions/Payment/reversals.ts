@@ -54,11 +54,6 @@ export async function recordReversalEvent(event: Pick<Stripe.Event, 'type'> & { 
 type Reversal = Pick<Dispute, 'id' | 'amount' | 'currency' | 'payment_intent'>
   & { kind: 'dispute' | 'refund', status: string, reason: string | null, holds: boolean, evidenceDueAt: number | null }
 
-/**
- * Tipami is out the money until the operator settles it with whoever is at
- * fault, so the platform carries it in the ledger. Nobody else's earnings
- * change here: a disputed meal was still cooked and delivered.
- */
 async function recordReversal(reversal: Reversal): Promise<void> {
   const paymentId = typeof reversal.payment_intent === 'string' ? reversal.payment_intent : reversal.payment_intent?.id ?? null
   await db.transaction(async () => {
@@ -85,17 +80,88 @@ async function recordReversal(reversal: Reversal): Promise<void> {
       }).where('id', '=', prior.id).execute()
     }
 
-    const change = withdrawnCents - Number(prior?.withdrawn_cents ?? 0)
-    if (!change)
-      return
-    const key: LedgerDescriptionKey = reversal.kind === 'dispute'
-      ? change > 0 ? 'payment_dispute' : 'payment_dispute_returned'
-      : change > 0 ? 'outside_refund' : 'outside_refund_returned'
-    await db.insertInto('ledger_entries').values({
-      uuid: crypto.randomUUID(), order_id: owner.order_id, party_type: 'platform', party_id: 0, kind: 'adjustment',
-      amount_cents: -change, currency: reversal.currency, ...ledgerDescription(key), external_reference: `payment-reversal:${reversal.id}`,
-    }).execute()
+    if (owner.order_id === null)
+      await carryReversal({ ...reversal, stripe_reference: reversal.id, order_id: null }, withdrawnCents, withdrawnCents)
+    else
+      await balanceOrderReversals(owner.order_id)
   }, sqliteWriteOptions())
+}
+
+/**
+ * Bring the ledger in line with what an order's reversals cost Tipami. Call it
+ * in the transaction that changed a reversal, a cancellation or its refund.
+ *
+ * Tipami is out the money until the operator settles it with whoever is at
+ * fault, so the platform carries it. Nobody else's earnings change here: a
+ * disputed meal was still cooked and delivered.
+ *
+ * A cancelled order is different. Its cancellation has already taken the whole
+ * price back out of the ledger, so money that reached the buyer through their
+ * bank or the Stripe dashboard is part of that, not on top of it. Only a
+ * dispute over money Tipami had already sent back costs anything more.
+ */
+export async function balanceOrderReversals(orderId: number): Promise<void> {
+  const reversals = await db.selectFrom('payment_reversals').where('order_id', '=', orderId).selectAll().orderBy('id').execute()
+  if (!reversals.length)
+    return
+  const cancelled = await db.selectFrom('delivery_cancellations').where('order_id', '=', orderId).select('id').executeTakeFirst()
+  const owed = cancelled ? await owedToBuyer(orderId, reversals) : new Map<string, number>()
+  for (const reversal of reversals) {
+    const withdrawn = Number(reversal.withdrawn_cents)
+    let covered = 0
+    if (cancelled && reversal.kind === 'refund') {
+      covered = withdrawn
+    }
+    else if (cancelled) {
+      const left = owed.get(String(reversal.stripe_payment_id)) ?? 0
+      covered = Math.min(withdrawn, left)
+      owed.set(String(reversal.stripe_payment_id), left - covered)
+    }
+    await carryReversal(reversal, withdrawn, withdrawn - covered)
+  }
+}
+
+type CarriedReversal = { kind: string, stripe_reference: string, order_id: number | null, currency: string }
+
+/** Write the difference between what the platform carries for a reversal and what it should. */
+async function carryReversal(reversal: CarriedReversal, withdrawnCents: number, carriedCents: number): Promise<void> {
+  const reference = `payment-reversal:${reversal.stripe_reference}`
+  const [written] = await db.unsafe('SELECT COALESCE(SUM(amount_cents), 0) AS cents FROM ledger_entries WHERE external_reference = ?', [reference])
+    .execute() as Array<{ cents: number }>
+  const change = carriedCents + Number(written?.cents ?? 0)
+  if (!change)
+    return
+  const dispute = reversal.kind === 'dispute'
+  const key: LedgerDescriptionKey = change > 0
+    ? dispute ? 'payment_dispute' : 'outside_refund'
+    : withdrawnCents > 0
+      ? 'reversal_in_cancellation'
+      : dispute ? 'payment_dispute_returned' : 'outside_refund_returned'
+  await db.insertInto('ledger_entries').values({
+    uuid: crypto.randomUUID(), order_id: reversal.order_id, party_type: 'platform', party_id: 0, kind: 'adjustment',
+    amount_cents: -change, currency: reversal.currency, ...ledgerDescription(key), external_reference: reference,
+  }).execute()
+}
+
+/** What each payment of a cancelled order still owes the buyer, before any dispute. */
+async function owedToBuyer(orderId: number, reversals: Array<{ kind: string, stripe_payment_id: string | null, withdrawn_cents: number }>): Promise<Map<string, number>> {
+  const payments = await db.unsafe(`
+    SELECT transaction_id AS reference, amount AS paid, COALESCE(refund_amount, 0) AS refunded, (
+      SELECT COALESCE(-SUM(amount_cents), 0) FROM ledger_entries
+      WHERE ledger_entries.order_id = payments.order_id AND kind = 'refund' AND external_reference LIKE 'support-refund:%'
+    ) AS supported
+    FROM payments WHERE order_id = ? AND payment_provider = 'stripe' AND transaction_id IS NOT NULL
+    UNION ALL
+    SELECT payment_reference, amount_cents, CASE WHEN json_valid(payload) THEN COALESCE(json_extract(payload, '$.refund.cents'), 0) ELSE 0 END, 0
+    FROM order_adjustments WHERE order_id = ? AND payment_reference <> ''
+  `, [orderId, orderId]).execute() as Array<{ reference: string, paid: number, refunded: number, supported: number }>
+  return new Map(payments.map((payment) => {
+    const outside = reversals.reduce((sum, reversal) => sum
+      + (reversal.kind === 'refund' && reversal.stripe_payment_id === payment.reference ? Number(reversal.withdrawn_cents) : 0), 0)
+    // Once the cancellation's refund is through, its amount counts every earlier refund too.
+    const returned = Math.max(Number(payment.refunded), outside + Number(payment.supported))
+    return [payment.reference, Math.max(0, Number(payment.paid) - returned)]
+  }))
 }
 
 /** The order or table share a Stripe payment was for. Neither for a subscription's payment. */

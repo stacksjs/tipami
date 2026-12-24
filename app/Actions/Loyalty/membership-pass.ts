@@ -362,7 +362,14 @@ export async function syncMembershipSubscription(
   const [current, ...replaced] = live
   for (const pass of replaced) {
     const provider = stripe ?? await stripeMembershipProvider()
-    await provider.cancelNow(pass.stripe_subscription_id, true)
+    try {
+      await provider.cancelNow(pass.stripe_subscription_id, true)
+    }
+    catch (error) {
+      // One Stripe no longer has bills nobody.
+      if (!isMissing(error))
+        throw error
+    }
     await db.updateTable('membership_passes').set({ status: 'cancelled', updated_at: sqlNow(now) } as never)
       .where('id', '=', Number(pass.id)).execute()
   }
@@ -392,22 +399,29 @@ export async function syncOverduePasses(now = Date.now(), stripe?: MembershipStr
     // Moved to the back of the line first, so one that keeps failing holds up no other.
     await db.updateTable('membership_passes').set({ updated_at: sqlNow(now) } as never).where('id', '=', pass.id).execute()
     try {
-      await syncMembershipSubscription(await provider.retrieveSubscription(pass.subscriptionId), now, provider)
+      const subscription = await provider.retrieveSubscription(pass.subscriptionId).catch((error) => {
+        if (isMissing(error))
+          return null
+        throw error
+      })
+      if (subscription) {
+        await syncMembershipSubscription(subscription, now, provider)
+      }
+      else {
+        await db.updateTable('membership_passes').set({ status: 'expired' } as never)
+          .where('id', '=', pass.id).where('status', '=', 'active').execute()
+      }
       synced++
     }
     catch (error) {
-      if ((error as { code?: string }).code === 'resource_missing') {
-        await db.updateTable('membership_passes').set({ status: 'expired' } as never)
-          .where('id', '=', pass.id).where('status', '=', 'active').execute()
-        synced++
-        continue
-      }
       unresolved++
       log.warn('An overdue Co-op Pass could not be checked with Stripe', { passId: pass.id, error })
     }
   }
   return { synced, unresolved }
 }
+
+const isMissing = (error: unknown) => (error as { code?: string }).code === 'resource_missing'
 
 /** Write what Stripe says about one subscription to its pass. An object means the pass is live. */
 async function recordMembershipSubscription(

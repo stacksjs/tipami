@@ -9,6 +9,7 @@ import { allocateDineRefund } from '../../app/Actions/Dine/refund-allocation'
 import { marketplaceDineRefunds, recheckDineRefund, reconcileDineShareRefund, recordDineRefundEvent, requestDineRefund, restaurantDinePayments, settleDineRefundOutside } from '../../app/Actions/Dine/refunds'
 import { advanceOrder } from '../../app/Actions/Merchant/board'
 import { settleShareOutside } from '../../app/Actions/Dine/settle-outside'
+import { fullyRefunded } from '../../app/Actions/Loyalty/stamps'
 import { sessionForToken } from '../../app/Actions/Dine/tables'
 import { outstandingBalances, recordPayout, statementFor } from '../../app/Actions/Money/statements'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
@@ -457,6 +458,25 @@ describe('dine-in share refunds', () => {
     expect(refunded()).toEqual(wholeShare)
   })
 
+  test('a guest given credit for the meal since is not refunded as well', async () => {
+    const { id, userId, businessId } = await failedRefund()
+    const share = database.connection().query<{ customer_id: number, tab_id: number, share: number }, [number]>(
+      'SELECT share.customer_id, share.tab_id, share.id AS share FROM dine_tab_shares AS share JOIN dine_share_refunds AS refund ON refund.dine_tab_share_id = share.id WHERE refund.id = ?',
+    ).get(id)!
+    const order = database.connection().query<{ id: number }, [number]>('SELECT id FROM orders WHERE tab_id = ?').get(share.tab_id)!
+    database.connection().run('UPDATE orders SET status = \'DELIVERED\' WHERE id = ?', [order.id])
+    database.seed('store_credits', [{ uuid: crypto.randomUUID(), customer_id: share.customer_id, business_id: businessId, amount_cents: 1001, currency: 'usd', reason: 'Order issue credit', order_id: order.id }])
+
+    expect(await settleDineRefundOutside(id, 'platform', userId)).toBe('credited')
+    expect(await recheckDineRefund(id)).toBe('credited')
+    expect(refunded()).toEqual([])
+    assertDatabaseHas('dine_share_refunds', { id, state: 'review', review_reason: 'credited', attempt: 0 })
+    // It is closed for the operator, and the restaurant sees why.
+    expect(await marketplaceDineRefunds()).toEqual([])
+    expect((await restaurantDinePayments('bills-test-kitchen', share.tab_id)).find(row => row.id === share.share)).toMatchObject({ refundState: 'credited' })
+    expect(await requestDineRefund('bills-test-kitchen', share.share, userId)).toBe('credited')
+  })
+
   test.each(['restaurant', 'platform'] as const)('a guest the %s paid back another way is settled once', async (by) => {
     const { id, userId, businessId } = await failedRefund()
     const before = Number((await statementFor('business', businessId))?.balanceCents)
@@ -670,6 +690,18 @@ describe('a table that is only partly paid', () => {
     const [share] = await restaurantDinePayments(slug, tabId)
     expect(await requestDineRefund(slug, share!.id, staff)).toBe('pending')
     expect(await allocateDineRefund(tabId, businessId, 2)).toBeNull()
+  })
+
+  test('refunding the one share paid here does not make the whole table refunded', async () => {
+    const { tabId, orderId, staff } = await halfPaidTable()
+    await settleShareOutside(slug, tabId, 2, 'paid_directly', staff, async () => null)
+    const [share] = await restaurantDinePayments(slug, tabId)
+    await requestDineRefund(slug, share!.id, staff)
+    database.connection().run('UPDATE dine_share_refunds SET state = \'refunded\', refunded_at = 1')
+    // The other guest paid the restaurant, so the visit still earns its stamp.
+    expect(await fullyRefunded(orderId)).toBe(false)
+    database.connection().run('UPDATE dine_tab_shares SET closed_outside = \'written_off\' WHERE closed_outside IS NOT NULL')
+    expect(await fullyRefunded(orderId)).toBe(true)
   })
 
   test('a diner given credit for the meal is not refunded their share as well', async () => {

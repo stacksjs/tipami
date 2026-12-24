@@ -2688,7 +2688,10 @@ describe('Stripe destination checkout', () => {
       const passed = Date.now() - 60_000
       const settle = (id: string, meta: Parameters<typeof settleOrderPaymentEvent>[1]) => settleOrderPaymentEvent(id, meta, load)
       await db.updateTable('orders').set({ requires_checkout_payment: 1, checkout_wallet_expires_at: passed }).where('id', '=', orderId!).execute()
+      // Even when word of it never arrived here: Stripe is asked before anything is closed.
+      await db.updateTable('payments').set({ status: 'pending' }).where('order_id', '=', orderId!).execute()
       expect(await expireWalletCheckout(orderId!, Date.now(), settle)).toBe(false)
+      assertDatabaseHas('payments', { order_id: orderId, status: 'processing' })
       assertDatabaseHas('orders', { id: orderId, status: 'PENDING' })
       const late = { ...orderRow, checkout_wallet_expires_at: passed } as Record<string, unknown>
       expect((await resumableOrderPayments([late])).has(orderId!)).toBe(true)

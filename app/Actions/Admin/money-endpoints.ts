@@ -162,7 +162,10 @@ export async function postAdminDineRefundRecheck(request: RouteRequest<'/admin/d
   const id = Number(request?.getParam?.('id'))
   if (!await mayActOn(viewer, { dineRefund: id, money: true }))
     return demoRefusal()
-  if (!Number.isSafeInteger(id) || id < 1 || !await recheckDineRefund(id))
+  const rechecked = Number.isSafeInteger(id) && id > 0 && await recheckDineRefund(id)
+  if (rechecked === 'credited')
+    return errorReply(409, 'already_credited', t('dine_refunds.already_credited'))
+  if (!rechecked)
     return response.json({ message: t('dine_refunds.unavailable') }, 409)
 
   return response.json({ data: { ok: true } }, 202)
@@ -179,7 +182,10 @@ export async function postAdminDineRefundSettled(request: RouteRequest<'/admin/d
   const { by } = await readJsonBody(request)
   if (by !== 'restaurant' && by !== 'platform')
     return response.json({ message: t('dine_refunds.unavailable') }, 422)
-  if (!Number.isSafeInteger(id) || id < 1 || !await settleDineRefundOutside(id, by, viewer.id))
+  const settled = Number.isSafeInteger(id) && id > 0 && await settleDineRefundOutside(id, by, viewer.id)
+  if (settled === 'credited')
+    return errorReply(409, 'already_credited', t('dine_refunds.already_credited'))
+  if (!settled)
     return response.json({ message: t('dine_refunds.unavailable') }, 409)
 
   return response.json({ data: { ok: true } })

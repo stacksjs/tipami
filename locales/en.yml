@@ -767,6 +767,7 @@ dine_refunds:
   confirmation: Stripe has yet to confirm this refund.
   failed: Stripe could not complete the refund.
   buyer_failed: The refund failed. Contact the restaurant for help.
+  credited: "Paid back as Tipami credit"
   already_credited: "This guest already received Tipami credit for this meal, so refunding the share would pay it back twice."
 
 partner:
@@ -1590,6 +1591,7 @@ earnings:
   none_of_yours: There is no statement on this account. Statements belong to a business or a courier.
   payment_dispute: "Payment held by a card dispute"
   payment_dispute_returned: "Disputed payment returned"
+  reversal_in_cancellation: "Already part of the order cancellation"
   outside_refund: "Refund made in Stripe"
   outside_refund_returned: "Refund made in Stripe returned"
   dine_paid_directly: "Table share paid at the restaurant"

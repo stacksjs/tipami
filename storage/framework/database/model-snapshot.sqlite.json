@@ -19665,7 +19665,8 @@
               "payment",
               "provider",
               "confirmation",
-              "failed"
+              "failed",
+              "credited"
             ]
           },
           {
@@ -24433,7 +24434,7 @@
       }
     ]
   },
-  "hash": "68a8a7f6585db06265f421c8e7b833e0a969b340867d563a4cd93b56b6bc8fb4",
+  "hash": "c17f9dd6eb13dd9a107f33e68710756bc83d4a4c7e3b588d72debb6d06c32c96",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-24T03:41:21.397Z"
+  "updatedAt": "2026-12-24T04:13:13.411Z"
 }

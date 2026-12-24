@@ -1001,7 +1001,7 @@ declare module '@stacksjs/database' {
       dine_tab_share_id: number
       user_id: number
       state: "pending" | "review" | "refunded"
-      review_reason: "ledger" | "payment" | "provider" | "confirmation" | "failed" | null
+      review_reason: "ledger" | "payment" | "provider" | "confirmation" | "failed" | "credited" | null
       review_detail: string | null
       amount_cents: number
       currency: string
@@ -1345,6 +1345,7 @@ declare module '@stacksjs/database' {
       body: string
       read_at: string | null
       created_at: string
+      send_key: string | null
     }
     labels: {
       // columns

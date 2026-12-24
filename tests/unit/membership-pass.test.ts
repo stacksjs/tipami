@@ -364,6 +364,18 @@ describe('a period that ends without word from Stripe', () => {
     expect(await syncOverduePasses(after, stripe.provider)).toEqual({ synced: 1, unresolved: 0 })
     assertDatabaseHas('membership_passes', { user_id: userId, status: 'cancelled' })
   })
+
+  test('an older pass Stripe has already forgotten does not take the live one with it', async () => {
+    const { userId, stripe, sub } = await overdueMember()
+    stripe.subscriptions.set(sub.id, { ...sub, items: { ...sub.items, data: [{ current_period_end: periodEnd + 30 * 86_400 }] } } as unknown as Stripe.Subscription)
+    database.seed('membership_passes', [{ uuid: crypto.randomUUID(), user_id: userId, status: 'active', currency: 'usd', monthly_cents: 799, stripe_subscription_id: 'sub_forgotten', updated_at: '2027-12-31 00:00:00' }])
+    // The live pass is the newer one.
+    database.connection().run('UPDATE membership_passes SET id = id + 100 WHERE stripe_subscription_id <> \'sub_forgotten\'')
+    stripe.provider.cancelNow = async () => { throw Object.assign(new Error('No such subscription'), { code: 'resource_missing' }) }
+    expect((await syncOverduePasses(after, stripe.provider)).unresolved).toBe(0)
+    expect(await activePass(userId, after)).toMatchObject({ active: true })
+    assertDatabaseHas('membership_passes', { stripe_subscription_id: 'sub_forgotten', status: 'cancelled' })
+  })
 })
 
 describe('what the account page reads', () => {

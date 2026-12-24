@@ -766,6 +766,7 @@ dine_refunds:
   confirmation: Stripe hat diese Erstattung noch nicht bestätigt.
   failed: Stripe konnte die Erstattung nicht abschließen.
   buyer_failed: Die Erstattung ist fehlgeschlagen. Wende dich an das Restaurant.
+  credited: "Als Tipami-Guthaben erstattet"
   already_credited: "Dieser Gast hat für dieses Essen bereits Tipami-Guthaben erhalten. Eine Erstattung des Anteils würde es doppelt zurückzahlen."
 
 partner:
@@ -1588,6 +1589,7 @@ earnings:
   none_of_yours: Zu diesem Konto gibt es keine Abrechnung. Abrechnungen gehören zu einem Betrieb oder einem Kurier.
   payment_dispute: "Zahlung durch Kartenreklamation einbehalten"
   payment_dispute_returned: "Reklamierte Zahlung zurückerhalten"
+  reversal_in_cancellation: "Bereits Teil der Stornierung"
   outside_refund: "Erstattung in Stripe"
   outside_refund_returned: "Erstattung in Stripe zurückerhalten"
   dine_paid_directly: "Tischanteil im Restaurant bezahlt"

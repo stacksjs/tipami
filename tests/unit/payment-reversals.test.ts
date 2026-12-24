@@ -1,7 +1,11 @@
 import type { ReversalReader } from '../../app/Actions/Payment/reversals'
+import type { OrderRefundProvider } from '../../app/Actions/Order/refund'
+import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { describe, expect, test } from 'bun:test'
 import { marketplaceOverview } from '../../app/Actions/Admin/marketplace-overview'
 import { statementFor } from '../../app/Actions/Money/statements'
+import { recordOrderCancellation } from '../../app/Actions/Order/cancel'
+import { reconcileOrderCancellation } from '../../app/Actions/Order/refund'
 import { markReversalHandled, openPaymentReversals, paymentWasReversed, recordReversalEvent } from '../../app/Actions/Payment/reversals'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
@@ -12,10 +16,11 @@ const database = refreshDatabase()
 function paidOrder() {
   const [marketId] = database.seed('markets', [factory.market()])
   const [businessId] = database.seed('businesses', [factory.business({ name: 'Pier Kitchen', slug: 'pier', market_id: marketId, is_partner: 1 })])
-  const [orderId] = database.seed('orders', [{ business_id: businessId, order_type: 'PICKUP', status: 'DELIVERED', currency: 'usd', total_amount: 2500, subtotal_cents: 2500 }])
+  const uuid = crypto.randomUUID()
+  const [orderId] = database.seed('orders', [{ uuid, business_id: businessId, order_type: 'PICKUP', status: 'DELIVERED', currency: 'usd', total_amount: 2500, subtotal_cents: 2500 }])
   database.seed('payments', [{ uuid: crypto.randomUUID(), order_id: orderId, transaction_id: 'pi_paid', payment_provider: 'stripe', method: 'creditCard', amount: 2500, currency: 'USD', status: 'succeeded' }])
   database.seed('ledger_entries', [{ uuid: crypto.randomUUID(), order_id: orderId, party_type: 'business', party_id: businessId, kind: 'order_revenue', amount_cents: 2500, currency: 'usd', external_reference: '' }])
-  return { orderId: orderId!, businessId: businessId! }
+  return { orderId: orderId!, businessId: businessId!, uuid }
 }
 
 type Dispute = Awaited<ReturnType<ReversalReader['dispute']>>
@@ -69,6 +74,63 @@ describe('money Stripe takes back', () => {
     expect(await platformCents()).toBe(-700)
     await recordReversalEvent(event('refund.failed', { id: 're_theirs', metadata: {} }), reader({}, { status: 'failed' }))
     expect(await platformCents()).toBe(0)
+  })
+
+  describe('on an order that is cancelled', () => {
+    const inStripe = { id: 're_theirs', amount: 700, currency: 'usd', status: 'succeeded', payment_intent: 'pi_paid', metadata: {} }
+    const cancel = (orderId: number) => db.transaction(() => recordOrderCancellation(orderId, null), sqliteWriteOptions())
+
+    /** Run the cancellation's refund against a Stripe that already holds `refunds`. What it asked for. */
+    async function refundRest(orderId: number, uuid: string, refunds: Array<Record<string, unknown>>) {
+      const asked: number[] = []
+      const intent = { id: 'pi_paid', livemode: false, amount: 2500, amount_received: 2500, currency: 'usd', status: 'succeeded', metadata: { orderId: String(orderId), orderUuid: uuid } }
+      const provider = {
+        intent: async () => intent, cancel: async () => intent, refunds: async () => refunds,
+        async refund(_: unknown, amount: number, cancellation: string) {
+          asked.push(amount)
+          refunds.push({ ...inStripe, id: 're_ours', amount, metadata: { tipamiCancellationId: cancellation } })
+          return refunds.at(-1)
+        },
+      } as unknown as OrderRefundProvider
+      const { id } = await db.selectFrom('delivery_cancellations').select('id').executeTakeFirstOrThrow()
+      await reconcileOrderCancellation(Number(id), 0, async () => provider)
+      return asked
+    }
+    const ledgerCents = () => database.connection().query<{ cents: number }, []>('SELECT SUM(amount_cents) AS cents FROM ledger_entries').get()!.cents
+
+    test('a refund made in Stripe first is part of the full refund, not on top of it', async () => {
+      const { orderId, uuid } = paidOrder()
+      await recordReversalEvent(event('refund.created', { id: 're_theirs', metadata: {} }), reader({}))
+      expect(await platformCents()).toBe(-700)
+      await cancel(orderId)
+      expect(await refundRest(orderId, uuid, [inStripe])).toEqual([1800])
+      expect(await platformCents()).toBe(0)
+      expect(ledgerCents()).toBe(0)
+      // Heard again, it changes nothing.
+      await recordReversalEvent(event('refund.updated', { id: 're_theirs', metadata: {} }), reader({}))
+      expect(ledgerCents()).toBe(0)
+    })
+
+    test('a cancellation an operator refunded in Stripe costs nothing more', async () => {
+      const { orderId } = paidOrder()
+      await cancel(orderId)
+      await recordReversalEvent(event('refund.created', { id: 're_theirs', metadata: {} }), reader({}, { amount: 2500 }))
+      expect(ledgerCents()).toBe(0)
+      expect(await openPaymentReversals()).toMatchObject([{ withdrawnCents: 2500 }])
+    })
+
+    test('a dispute costs only what Tipami had already sent back, until it is won', async () => {
+      const { orderId, uuid } = paidOrder()
+      await cancel(orderId)
+      await recordReversalEvent(event('charge.dispute.created', { id: 'du_1' }), reader({}))
+      // The buyer has the money from their bank instead of from a refund.
+      expect(ledgerCents()).toBe(0)
+      // The refund had gone out as well, and is only now confirmed: the money left twice.
+      expect(await refundRest(orderId, uuid, [])).toEqual([2500])
+      expect(ledgerCents()).toBe(-2500)
+      await recordReversalEvent(event('charge.dispute.closed', { id: 'du_1' }), reader({ status: 'won' }))
+      expect(ledgerCents()).toBe(0)
+    })
   })
 
   test('a payment Tipami has no order for is still shown to the operator', async () => {

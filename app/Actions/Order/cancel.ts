@@ -6,6 +6,7 @@ import { releaseOrderWalletCredit } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
 import { isSeparateTransferPlan, orderConnectPayment } from '../Payment/order-connect'
 import type { PaymentReviewReason } from '../Payment/provider-error'
+import { balanceOrderReversals } from '../Payment/reversals'
 import { releasePromoRedemption } from './promo'
 import { publishTrackingChange } from './tracking-stream'
 
@@ -214,6 +215,8 @@ export async function recordOrderCancellation(
       external_reference: `delivery-cancellation:${id}:entry:${row.id}`,
     }))).execute()
   }
+
+  await balanceOrderReversals(orderId)
 
   if (paymentState === 'pending')
     await enqueueCancellationPayment(id)

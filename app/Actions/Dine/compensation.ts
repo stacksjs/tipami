@@ -21,7 +21,7 @@ async function creditByBuyer(tabId: number): Promise<Array<{ customerId: number,
 }
 
 /** Whether refunding this share would pay its diner back twice, or the table more than it paid. */
-export async function shareAlreadyCredited(tabId: number, share: { customerId: number | null, amountCents: number }): Promise<boolean> {
+export async function shareAlreadyCredited(tabId: number, share: { id: number, customerId: number | null, amountCents: number }): Promise<boolean> {
   const credits = await creditByBuyer(tabId)
   if (!credits.length)
     return false
@@ -30,11 +30,11 @@ export async function shareAlreadyCredited(tabId: number, share: { customerId: n
     return true
 
   const [tab] = await db.unsafe(`
-    SELECT SUM(shares.amount_cents) AS paid, SUM(CASE WHEN refund.id IS NOT NULL THEN shares.amount_cents ELSE 0 END) AS refunded
+    SELECT SUM(shares.amount_cents) AS paid, SUM(CASE WHEN refund.id IS NOT NULL AND shares.id <> ? THEN shares.amount_cents ELSE 0 END) AS refunded
     FROM dine_tab_shares AS shares
-    LEFT JOIN dine_share_refunds AS refund ON refund.dine_tab_share_id = shares.id AND COALESCE(refund.review_reason, '') <> 'failed'
+    LEFT JOIN dine_share_refunds AS refund ON refund.dine_tab_share_id = shares.id AND COALESCE(refund.review_reason, '') NOT IN ('failed', 'credited')
     WHERE shares.tab_id = ? AND shares.paid_at IS NOT NULL
-  `, [tabId]).execute() as Array<{ paid: number | null, refunded: number | null }>
+  `, [share.id, tabId]).execute() as Array<{ paid: number | null, refunded: number | null }>
   const credited = credits.reduce((sum, credit) => sum + Number(credit.cents), 0)
   return credited + Number(tab?.refunded ?? 0) + share.amountCents > Number(tab?.paid ?? 0)
 }
@@ -45,7 +45,7 @@ export async function roundRefundedCents(orderId: number): Promise<number> {
     SELECT refund.allocation, refund.amount_cents FROM dine_share_refunds AS refund
     JOIN dine_tab_shares AS share ON share.id = refund.dine_tab_share_id
     JOIN orders ON orders.tab_id = share.tab_id
-    WHERE orders.id = ? AND COALESCE(refund.review_reason, '') <> 'failed'
+    WHERE orders.id = ? AND COALESCE(refund.review_reason, '') NOT IN ('failed', 'credited')
   `, [orderId]).execute() as Array<{ allocation: string | null, amount_cents: number }>
   // One whose ledger split is unknown may have been for any round, so it counts in full.
   return refunds.reduce((sum, refund) => sum + (refund.allocation

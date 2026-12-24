@@ -17,6 +17,7 @@ const descriptions = {
   payment_dispute_returned: { kind: 'adjustment', text: 'Disputed payment returned' },
   outside_refund: { kind: 'adjustment', text: 'Refund made in Stripe' },
   outside_refund_returned: { kind: 'adjustment', text: 'Refund made in Stripe returned' },
+  reversal_in_cancellation: { kind: 'adjustment', text: 'Already part of the order cancellation' },
   dine_refund_paid_directly: { kind: 'adjustment', text: 'Refund the restaurant paid to the guest' },
   dine_paid_directly: { kind: 'adjustment', text: 'Table share paid at the restaurant' },
   dine_written_off: { kind: 'adjustment', text: 'Unpaid table share written off' },

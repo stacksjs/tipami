@@ -12,7 +12,7 @@ import { paymentReviewNote, reportProviderFailure } from '../Payment/provider-er
 
 type Checkout = Parameters<typeof verifiedDineRefundPayment>[0]
 type Refund = Pick<Stripe.Refund, 'id' | 'amount' | 'currency' | 'payment_intent' | 'metadata' | 'status'> & Partial<Pick<Stripe.Refund, 'failure_reason'>>
-type ReviewReason = 'ledger' | 'payment' | 'provider' | 'confirmation' | 'failed'
+type ReviewReason = 'ledger' | 'payment' | 'provider' | 'confirmation' | 'failed' | 'credited'
 type Outcome = { state: 'pending', refundId?: string }
   | { state: 'review', reason: ReviewReason, refundId?: string }
   | { state: 'refunded', refundId: string }
@@ -83,18 +83,20 @@ export async function restaurantDinePayments(slug: string, tabId?: number) {
     .select([
       'dine_tab_shares.id', 'dine_tab_shares.tab_id as tabId', 'dine_tab_shares.share_number as shareNumber',
       'dine_tab_shares.amount_cents as amountCents', 'dine_tab_shares.currency', 'dine_tab_shares.paid_at as paidAt',
-      'tables.label as tableName', 'dine_share_refunds.state as refundState',
+      'tables.label as tableName', 'dine_share_refunds.state as refundState', 'dine_share_refunds.review_reason as refundReason',
     ])
   if (tabId !== undefined)
     query = query.where('tabs.id', '=', tabId)
 
-  return await query.orderBy('dine_tab_shares.paid_at', 'desc').orderBy('dine_tab_shares.id', 'desc')
+  const payments = await query.orderBy('dine_tab_shares.paid_at', 'desc').orderBy('dine_tab_shares.id', 'desc')
     .limit(tabId === undefined ? 12 : 40).execute()
+  return payments.map(({ refundReason, ...payment }) => refundReason === 'credited' ? { ...payment, refundState: 'credited' as const } : payment)
 }
 
 export function marketplaceDineRefundRows() {
   return settledShares().innerJoin('dine_share_refunds', 'dine_share_refunds.dine_tab_share_id', '=', 'dine_tab_shares.id')
     .where('dine_share_refunds.state', 'in', ['pending', 'review'])
+    .whereRaw(`COALESCE(dine_share_refunds.review_reason, '') <> 'credited'`)
 }
 
 type MarketplaceDineRefund = {
@@ -133,8 +135,8 @@ export async function requestDineRefund(slug: string, shareId: number, userId: n
 
     const prior = await findRefund('dine_tab_share_id', shareId)
     if (prior)
-      return prior.state
-    if (await shareAlreadyCredited(share.tab_id, { customerId: share.customer_id, amountCents: share.amount_cents }))
+      return prior.review_reason === 'credited' ? 'credited' : prior.state
+    if (await shareAlreadyCredited(share.tab_id, { id: shareId, customerId: share.customer_id, amountCents: share.amount_cents }))
       return 'credited'
 
     const allocation = await allocateDineRefund(share.tab_id, Number(share.business_id), share.share_number)
@@ -168,20 +170,25 @@ const FORGOTTEN_SECONDS = 25 * 3600
  *
  * One Stripe failed, or was never asked for, is asked for again as a new
  * attempt. Anything still in doubt is only read, so no guest is paid twice.
+ * `credited` when the diner was given Tipami credit since, which closes it.
  */
-export async function recheckDineRefund(id: number, now = Math.floor(Date.now() / 1000)): Promise<boolean> {
+export async function recheckDineRefund(id: number, now = Math.floor(Date.now() / 1000)): Promise<boolean | 'credited'> {
   return await db.transaction(async () => {
     const refund = await findRefund('id', id)
     if (!refund || refund.state === 'refunded')
       return false
     if (refund.state === 'pending')
       return true
+    if (refund.review_reason === 'credited')
+      return 'credited'
 
     const allocation = refund.allocation ?? await laterAllocation(refund.dine_tab_share_id)
     if (!allocation)
       return false
     const again = refund.review_reason === 'failed' || refund.review_reason === 'ledger'
       || (!refund.stripe_refund_id && now - refund.requested_at >= FORGOTTEN_SECONDS)
+    if (again && await closeIfCredited(refund))
+      return 'credited'
     const next = refund.check_number + 1
     await db.updateTable('dine_share_refunds').set({
       state: 'pending', review_reason: null, review_detail: null, check_number: next, allocation,
@@ -190,6 +197,18 @@ export async function recheckDineRefund(id: number, now = Math.floor(Date.now() 
     await queueCheck(id, next, 0, !again)
     return true
   }, sqliteWriteOptions())
+}
+
+/** Close a refund that never went through when its diner holds credit for the meal: both would pay them twice. */
+async function closeIfCredited(refund: RefundRequest): Promise<boolean> {
+  const share = await db.selectFrom('dine_tab_shares').where('id', '=', refund.dine_tab_share_id)
+    .select(['tab_id', 'customer_id', 'amount_cents']).executeTakeFirstOrThrow()
+  if (!await shareAlreadyCredited(share.tab_id, { id: refund.dine_tab_share_id, customerId: share.customer_id, amountCents: share.amount_cents }))
+    return false
+  await db.updateTable('dine_share_refunds').set({
+    review_reason: 'credited', review_detail: null, check_number: refund.check_number + 1, updated_at: new Date().toISOString(),
+  }).where('id', '=', refund.id).execute()
+  return true
 }
 
 /** A bill whose ledger did not add up when its refund was requested may do so now. */
@@ -206,12 +225,14 @@ async function laterAllocation(shareId: number): Promise<string | null> {
  * another way. The meal is refunded either way; a restaurant that paid from its
  * own till is owed the money Stripe left with Tipami.
  */
-export async function settleDineRefundOutside(id: number, by: 'restaurant' | 'platform', userId: number): Promise<boolean> {
+export async function settleDineRefundOutside(id: number, by: 'restaurant' | 'platform', userId: number): Promise<boolean | 'credited'> {
   return await db.transaction(async () => {
     const refund = await findRefund('id', id)
     const allocation = refund && allocationOf(refund)
     if (!refund || !allocation || refund.state !== 'review' || refund.review_reason !== 'failed')
-      return false
+      return refund?.review_reason === 'credited' && 'credited'
+    if (await closeIfCredited(refund))
+      return 'credited'
 
     await writeRefundLedger(refund, allocation, false)
     const share = await db.selectFrom('dine_tab_shares').innerJoin('tabs', 'tabs.id', '=', 'dine_tab_shares.tab_id')
@@ -281,7 +302,7 @@ export async function recordDineRefundEvent(refund: Refund): Promise<void> {
 
   await db.transaction(async () => {
     const request = await db.selectFrom('dine_share_refunds').where('uuid', '=', reference).selectAll().executeTakeFirst()
-    if (!request || request.review_reason === 'failed' || request.settled_outside_by || (request.state === 'refunded' && !failed))
+    if (!request || request.review_reason === 'failed' || request.review_reason === 'credited' || request.settled_outside_by || (request.state === 'refunded' && !failed))
       return
     // Late word about an earlier attempt says nothing about this one.
     if (failed && Number(refund.metadata?.tipamiDineRefundAttempt ?? 0) !== request.attempt)

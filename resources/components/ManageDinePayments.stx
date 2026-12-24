@@ -25,7 +25,7 @@ interface DinePayment {
   currency: string
   paidAt: number
   tableName: string
-  refundState: 'pending' | 'review' | 'refunded' | null
+  refundState: 'pending' | 'review' | 'refunded' | 'credited' | null
 }
 
 const slug = useReactiveProp('slug', '')
@@ -156,6 +156,7 @@ effect(() => {
           <span :if="check.refundState === 'pending'" role="status" class="text-[14px]">{{ t('dine_refunds.pending') }}</span>
           <span :if="check.refundState === 'review'" role="status" class="text-[14px]">{{ t('dine_refunds.review') }}</span>
           <span :if="check.refundState === 'refunded'" role="status" class="text-[14px]">{{ t('dine_refunds.refunded') }}</span>
+          <span :if="check.refundState === 'credited'" role="status" class="text-[14px]">{{ t('dine_refunds.credited') }}</span>
         </div>
       </div>
       <div :if="!check.refundState && selectedRefund() === check.id" class="mt-3 px-4 py-3 rounded-xl web-bg-paper-raised web-bordered-panel">
