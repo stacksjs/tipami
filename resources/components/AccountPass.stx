@@ -4,6 +4,8 @@
  * or ends, joining, cancelling, and a payment Stripe could not collect.
  *
  * Owns its state and its requests. Prop: `currency`, what it is sold in here.
+ * Client prop `account`: the signed-in user, or null. Each new one starts the
+ * card over, so nobody is shown, or cancels, the pass of whoever was here before.
  * `?tab=pass` brings the page to it, and so does a return from Stripe Checkout.
  */
 import { currentLocale, t } from '../../app/Actions/Locale/translate'
@@ -38,6 +40,7 @@ import { coopPassReturnPath, openCoopPassCheckout, takeCoopPassReturn } from '..
 import { say } from '../functions/i18n'
 import { apiGet, money, send } from '../functions/session'
 
+const account = useReactiveProp<{ id: number } | null>('account', null)
 const soldIn = {{ passCurrency }}
 const dateLocale = {{ passLocale }}
 const search = useSearchParams()
@@ -92,10 +95,18 @@ const consequence = derived(() => {
     : say('membership_pass.cancel_now', 'The pass ends right away and nothing more is charged.')
 })
 
+/** Whose pass this is. An answer that arrives for somebody else is dropped. */
+let openFor: number | null = null
+/** Whether the page has been brought here once already. */
+let shown = false
+
 async function load() {
+  const owner = openFor
   failed.set(false)
   const response = await apiGet(`/api/membership?currency=${encodeURIComponent(soldIn)}`, 'no-store').catch(() => null)
   const body = response?.ok ? await response.json().catch(() => null) : null
+  if (openFor !== owner)
+    return
   if (body?.data)
     summary.set(body.data)
   failed.set(!body?.data)
@@ -105,26 +116,31 @@ async function load() {
 async function change(path: string, body: Record<string, unknown>, failure: string): Promise<any> {
   if (busy())
     return null
+  const owner = openFor
   busy.set(true)
   problem.set('')
   notice.set('')
   try {
     const response = await send(path, body)
     const answer = await response.json().catch(() => null)
+    if (openFor !== owner)
+      return null
     if (!response.ok || !answer?.data) {
       problem.set(String(answer?.message || failure))
       return null
     }
     if (!answer.data.checkoutUrl)
       await load()
-    return answer.data
+    return openFor === owner ? answer.data : null
   }
   catch {
-    problem.set(failure)
+    if (openFor === owner)
+      problem.set(failure)
     return null
   }
   finally {
-    busy.set(false)
+    if (openFor === owner)
+      busy.set(false)
   }
 }
 
@@ -157,13 +173,28 @@ async function cancelPass() {
 async function open() {
   unconfirmed.set(takeCoopPassReturn())
   await load()
-  if (wanted)
+  if (wanted && !shown) {
+    shown = true
     void nextTick(() => section.current?.scrollIntoView({ block: 'start' }))
+  }
   if (unconfirmed())
     await confirmPayment()
 }
 
-void open()
+effect(() => {
+  const id = account()?.id ?? null
+  // The page loads the account again now and then; only another person is news.
+  if (id === openFor)
+    return
+  openFor = id
+  summary.set(null)
+  for (const text of [problem, notice, unconfirmed])
+    text.set('')
+  for (const flag of [failed, confirming, busy])
+    flag.set(false)
+  if (id !== null)
+    void open()
+})
 </script>
 
 <template>

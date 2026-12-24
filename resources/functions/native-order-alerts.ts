@@ -5,7 +5,7 @@ import { offerAlertPlatform } from './native-courier-offers'
 import { nativeLanguage, onNativeLanguageChange } from './native-language'
 
 /*
- * Pushes about orders: a buyer's own, and a kitchen's new ones.
+ * Pushes about orders: a buyer's own, and the new ones of the kitchens they work in.
  *
  * One phone has one sign-up, for one person, holding both. It is made where it
  * first matters (a buyer following their order, an operator opening their
@@ -27,7 +27,8 @@ interface SignUp {
   /** Who it is for: the session or guest that was here when it was made. */
   scope: string
   orders: boolean
-  kitchen: Kitchen | null
+  /** Every kitchen whose board was opened here, so one restaurant's does not silence another's. */
+  kitchens: Kitchen[]
   phase: 'on' | 'stopping'
 }
 
@@ -51,14 +52,19 @@ export function nativeOrderAlerts(host: NativeCraft, origin: string) {
   /** Give the server the whole sign-up as it stands. */
   async function register(session: Session, entry: SignUp, token?: string): Promise<void> {
     const body = { deviceId: entry.id, token: token || await push!.register(), platform, locale: nativeLanguage(host), orders: entry.orders }
-    const result = await session.send('/api/push/register', 'POST', entry.kitchen ? { ...body, businessId: entry.kitchen.id } : body)
-    if (result.ok)
+    const result = await session.send('/api/push/register', 'POST', entry.kitchens.length ? { ...body, businessIds: entry.kitchens.map(kitchen => kitchen.id) } : body)
+    if (result.ok) {
+      // A board they no longer work was left out, so it stops ringing here.
+      const accepted: unknown = result.body?.data?.businessIds
+      const kitchens = Array.isArray(accepted) ? entry.kitchens.filter(kitchen => accepted.includes(kitchen.id)) : entry.kitchens
+      if (kitchens.length < entry.kitchens.length)
+        await replace(entry, { ...entry, kitchens })
       return
-    // They no longer work this kitchen's board, so its orders stop ringing here.
-    if (entry.kitchen && (result.status === 401 || result.status === 403)) {
+    }
+    if (entry.kitchens.length && (result.status === 401 || result.status === 403)) {
       if (!entry.orders)
         return stop(session, entry)
-      const without: SignUp = { ...entry, kitchen: null }
+      const without: SignUp = { ...entry, kitchens: [] }
       await replace(entry, without)
       return register(session, without, body.token)
     }
@@ -95,7 +101,7 @@ export function nativeOrderAlerts(host: NativeCraft, origin: string) {
       id: entry?.id ?? await host.crypto!.randomUUID(),
       scope: session.scope,
       orders: Boolean(entry?.orders || wants.orders),
-      kitchen: wants.kitchen ?? entry?.kitchen ?? null,
+      kitchens: [...(entry?.kitchens ?? []).filter(kitchen => kitchen.id !== wants.kitchen?.id), ...(wants.kitchen ? [wants.kitchen] : [])],
       phase: 'on',
     }
     if (!entry || JSON.stringify(entry) !== JSON.stringify(next))
@@ -148,8 +154,9 @@ export function runNativeOrderAlerts(host: NativeCraft, api: Pick<NativeApi, 'or
       if (data?.category !== 'kitchen_order' && data?.category !== 'kitchen_escalation')
         return
       const entry = await alerts.read()
-      if (!disposed && entry?.phase === 'on' && entry.kitchen && entry.kitchen.id === Number(data.businessId))
-        await host.navigation.open(`/operator/${encodeURIComponent(entry.kitchen.slug)}`)
+      const kitchen = entry?.phase === 'on' ? entry.kitchens.find(({ id }) => id === Number(data.businessId)) : undefined
+      if (!disposed && kitchen)
+        await host.navigation.open(`/operator/${encodeURIComponent(kitchen.slug)}`)
     })().catch(() => {})
   }
   const stops = [

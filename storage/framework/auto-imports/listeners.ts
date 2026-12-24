@@ -6,5 +6,6 @@
 // would make every compilation that touches a name resolve every module.
 export const listeners = {
   'HandleOrderDelivered': '../../../app/Listeners/HandleOrderDelivered.ts',
+  'HandlePasswordReset': '../../../app/Listeners/HandlePasswordReset.ts',
   'Console': '@stacksjs/defaults/app/Listeners/Console.ts',
 } as const

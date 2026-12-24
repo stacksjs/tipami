@@ -51,6 +51,7 @@ async function aLifeOnTipami(who: { userId: number, customerId: number }) {
   database.seed('addresses', [{ uuid: uuid(), customer_id: who.customerId, label: 'Home', line: 'Hidden Lane 7', notes: 'Ring twice' }])
   database.seed('delivery_stops', [{ uuid: uuid(), order_id: orderId, sequence: 1, status: 'completed', address: 'Hidden Lane 7', recipient_name: 'Maya Okafor', recipient_phone: '+13105550123', type: 'dropoff' }])
   database.seed('order_messages', [{ uuid: uuid(), order_id: orderId, sender: 'buyer', body: 'gate code 4471' }])
+  database.seed('kitchen_messages', [{ uuid: uuid(), order_id: orderId, sender: 'buyer', body: 'my allergy is severe' }])
   const path = `private/orders/${uuid()}.jpg`
   await Storage.put(path, new Uint8Array([1]))
   database.seed('order_photos', [{ uuid: uuid(), order_id: orderId, kind: 'instruction', uploader: 'buyer', path, mime: 'image/jpeg' }])

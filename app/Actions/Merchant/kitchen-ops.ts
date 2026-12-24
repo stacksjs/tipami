@@ -306,7 +306,10 @@ export async function kitchenTicketForOrder(
 export async function announceKitchenOrders(now = new Date()): Promise<{ announcedOrderIds: number[] }> {
   const waiting = await db.unsafe(`
     SELECT orders.id, orders.status, orders.order_type, orders.scheduled_for, businesses.prep_time_minutes, businesses.busy_prep_bump_minutes,
-      EXISTS (SELECT 1 FROM push_devices AS device WHERE device.business_id = orders.business_id AND device.active = 1) AS has_device
+      EXISTS (
+        SELECT 1 FROM push_device_kitchens AS kitchen JOIN push_devices AS device ON device.id = kitchen.push_device_id
+        WHERE kitchen.business_id = orders.business_id AND device.active = 1
+      ) AS has_device
     FROM orders
     JOIN businesses ON businesses.id = orders.business_id
     LEFT JOIN order_connect_payments AS destination ON destination.order_id = orders.id

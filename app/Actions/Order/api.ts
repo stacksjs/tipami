@@ -22,6 +22,7 @@ import { livePositionMaxAge } from '../Courier/pings'
 import { currentRetry, retryRoundExhausted } from '../Delivery/issues'
 import { coordinates, requestRoadRoute, roadEngine, sameRoadLeg } from '../Delivery/road-routing'
 import { resumableOrderPayments } from '../Payment/checkout'
+import { unconfirmedOrderPayment } from '../Payment/order-payment-state'
 import { reviewPathFor } from '../Review/link'
 import { orderIsRateable, ratePathFor } from '../Review/order-rating'
 import { customerIdsForBuyer } from '../Visitor/identity'
@@ -384,6 +385,11 @@ export async function trackingPosition(orderId: number): Promise<TrackingPositio
   }
 }
 
+async function awaitingPayment(orderId: number): Promise<boolean> {
+  const rows = await db.unsafe(`SELECT 1 FROM orders WHERE orders.id = ? AND orders.status = 'PENDING' AND (${unconfirmedOrderPayment})`, [orderId]).execute() as unknown[]
+  return rows.length > 0
+}
+
 async function readTrackedOrder(token: string) {
   if (!token)
     return null
@@ -458,8 +464,9 @@ async function readTrackedOrder(token: string) {
   return {
     snapshot,
     // Where the food is, for the one person who is coming to collect it. A
-    // home cook's street is on nobody else's copy: see Business/privacy.ts.
-    pickupPoint: snapshot.business && business && order.order_type === 'PICKUP' && isActive
+    // home cook's street is on nobody else's copy, and on theirs only once the
+    // order is paid for: see Business/privacy.ts.
+    pickupPoint: snapshot.business && business && order.order_type === 'PICKUP' && isActive && !await awaitingPayment(Number(order.id))
       ? {
           ...snapshot.business,
           address: publicLocation(business.address, business.city, null),

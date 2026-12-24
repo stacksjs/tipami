@@ -25,8 +25,8 @@ export interface PushDeviceRegistration {
   userId?: number | null
   /** Whose orders the phone hears about. */
   customerId?: number | null
-  /** Whose kitchen the phone rings for. The caller has checked they may. */
-  businessId?: number | null
+  /** The kitchens the phone rings for. The caller has checked they may. */
+  businessIds?: number[]
   platform: 'ios' | 'android' | 'web'
   token: string
   locale?: string
@@ -52,7 +52,16 @@ const URGENT_PUSHES: ReadonlySet<PushPayload['category']> = new Set(['courier_of
 
 const MAX_PUSH_DEVICES_PER_OWNER = 10
 
-interface PushDeviceRow { id: number, uuid: string, user_id: number | null, customer_id: number | null, courier_id: number | null, business_id: number | null, active: number }
+interface PushDeviceRow { id: number, uuid: string, user_id: number | null, customer_id: number | null, courier_id: number | null, active: number, kitchens: number }
+
+async function findDevice(where: 'uuid = ?' | 'platform = ? AND token = ?', values: string[]): Promise<PushDeviceRow | undefined> {
+  const [row] = await db.unsafe(`
+    SELECT id, uuid, user_id, customer_id, courier_id, active,
+      (SELECT COUNT(*) FROM push_device_kitchens WHERE push_device_id = push_devices.id) AS kitchens
+    FROM push_devices WHERE ${where}
+  `, values).execute() as unknown as PushDeviceRow[]
+  return row
+}
 
 /**
  * Whether a registration may take over the row that already holds its token.
@@ -69,7 +78,7 @@ function mayTakeOver(row: PushDeviceRow, input: PushDeviceRegistration): boolean
     return false
   return Number(row.active) === 0
     || (Boolean(input.deviceId) && row.uuid === input.deviceId)
-    || (row.user_id === null && row.business_id === null)
+    || (row.user_id === null && Number(row.kitchens) === 0)
 }
 
 /** Sign a phone up, or bring what it is signed up for up to date: this is the whole of it, not an addition. */
@@ -77,23 +86,20 @@ export async function registerPushDevice(input: PushDeviceRegistration): Promise
   const token = String(input.token ?? '').trim()
   if (token.length < 16 || token.length > 512)
     return { ok: false, reason: 'Invalid device push token.' }
-  if (input.userId == null && input.customerId == null && input.businessId == null)
+  const businessIds = [...new Set(input.businessIds ?? [])]
+  if (input.userId == null && input.customerId == null && !businessIds.length)
     return { ok: false, reason: 'A signed-in account, customer session, or business is required to register push notifications.' }
   const platform = input.platform === 'android' || input.platform === 'web' ? input.platform : 'ios'
   const locale = String(input.locale ?? 'en').trim().toLowerCase().slice(0, 8) || 'en'
-  const owner = { user_id: input.userId ?? null, customer_id: input.customerId ?? null, business_id: input.businessId ?? null }
+  const owner = { user_id: input.userId ?? null, customer_id: input.customerId ?? null, business_id: null }
 
   return await db.transaction(async () => {
-    const columns = ['id', 'uuid', 'user_id', 'customer_id', 'courier_id', 'business_id', 'active'] as const
     const now = new Date().toISOString()
-    const holder = await db.selectFrom('push_devices').where('platform', '=', platform).where('token', '=', token)
-      .select([...columns]).executeTakeFirst() as PushDeviceRow | undefined
+    const holder = await findDevice('platform = ? AND token = ?', [platform, token])
     if (holder && !mayTakeOver(holder, input))
       return { ok: false, reason: 'This device is already registered to another account.' }
 
-    const own = input.deviceId
-      ? await db.selectFrom('push_devices').where('uuid', '=', input.deviceId).select([...columns]).executeTakeFirst() as PushDeviceRow | undefined
-      : undefined
+    const own = input.deviceId ? await findDevice('uuid = ?', [input.deviceId]) : undefined
     if (own && own.courier_id !== null && own.id !== holder?.id)
       return { ok: false, reason: 'This device is already registered for courier offers.' }
 
@@ -103,9 +109,10 @@ export async function registerPushDevice(input: PushDeviceRegistration): Promise
         await retireDevice(own, now)
       await db.updateTable('push_devices').set({
         ...owner,
-        ...(input.deviceId && holder.courier_id === null ? { uuid: input.deviceId } : {}),
+        ...(!input.deviceId ? {} : holder.courier_id === null ? { uuid: input.deviceId } : { alerts_uuid: input.deviceId }),
         locale, active: 1, updated_at: now,
       } as never).where('id', '=', Number(holder.id)).execute()
+      await ringFor(Number(holder.id), businessIds)
       return { ok: true }
     }
 
@@ -115,16 +122,18 @@ export async function registerPushDevice(input: PushDeviceRegistration): Promise
         await retireDevice(holder, now)
       await db.updateTable('push_devices').set({ ...owner, platform, token, locale, active: 1, updated_at: now } as never)
         .where('id', '=', Number(own.id)).execute()
+      await ringFor(Number(own.id), businessIds)
       return { ok: true }
     }
 
-    await db.insertInto('push_devices').values({ uuid: input.deviceId || crypto.randomUUID(), ...owner, platform, token, locale, active: 1 } as never).executeTakeFirst()
-    const ownerColumn = input.businessId != null
-      ? 'business_id'
-      : input.userId != null
-        ? 'user_id'
-        : 'customer_id'
-    const ownerId = input.businessId ?? input.userId ?? input.customerId!
+    const added = await db.insertInto('push_devices').values({ uuid: input.deviceId || crypto.randomUUID(), ...owner, platform, token, locale, active: 1 } as never)
+      .returning('id').executeTakeFirstOrThrow()
+    if (businessIds.length) {
+      await ringFor(Number(added.id), businessIds)
+      return { ok: true }
+    }
+    const ownerColumn = input.userId != null ? 'user_id' : 'customer_id'
+    const ownerId = input.userId ?? input.customerId!
     const ownerRows = await db.selectFrom('push_devices')
       .where(ownerColumn as never, '=', ownerId)
       .where('active', '=', 1)
@@ -142,10 +151,26 @@ export async function registerPushDevice(input: PushDeviceRegistration): Promise
   }, sqliteWriteOptions())
 }
 
+/** Make these the kitchens a phone rings for. A kitchen keeps its newest phones when it has more than a team would. */
+async function ringFor(deviceId: number, businessIds: number[]): Promise<void> {
+  await db.unsafe(`DELETE FROM push_device_kitchens WHERE push_device_id = ? AND business_id NOT IN (SELECT value FROM json_each(?))`,
+    [deviceId, JSON.stringify(businessIds)]).execute()
+  for (const businessId of businessIds) {
+    await db.unsafe('INSERT INTO push_device_kitchens (push_device_id, business_id) VALUES (?, ?) ON CONFLICT DO NOTHING', [deviceId, businessId]).execute()
+    await db.unsafe(`
+      DELETE FROM push_device_kitchens WHERE business_id = ?1 AND id NOT IN (
+        SELECT kitchen.id FROM push_device_kitchens AS kitchen JOIN push_devices AS device ON device.id = kitchen.push_device_id
+        WHERE kitchen.business_id = ?1 AND device.active = 1 ORDER BY kitchen.id DESC LIMIT ?2
+      )
+    `, [businessId, MAX_PUSH_DEVICES_PER_OWNER]).execute()
+  }
+}
+
 /** Switch a registration off and let go of its token, which another row is about to hold. */
 async function retireDevice(row: PushDeviceRow, now: string): Promise<void> {
   await db.updateTable('push_devices').set({ active: 0, token: `revoked:${row.uuid}`, updated_at: now } as never)
     .where('id', '=', Number(row.id)).execute()
+  await ringFor(Number(row.id), [])
 }
 
 /**
@@ -169,11 +194,16 @@ export async function unregisterPushDevice(input: {
     return { ok: false, reason: 'Sign in or provide a session to unregister push notifications.' }
   const platform = input.platform === 'android' || input.platform === 'web' ? input.platform : 'ios'
 
-  await db.unsafe(`
-    UPDATE push_devices
-    SET active = CASE WHEN courier_id IS NULL THEN 0 ELSE active END, customer_id = NULL, business_id = NULL, updated_at = ?
-    WHERE uuid = ? OR (platform = ? AND token = ? AND (user_id = ? OR customer_id = ?))
-  `, [new Date().toISOString(), input.deviceId ?? '', platform, byToken ? token : '', input.userId ?? -1, input.customerId ?? -1]).execute()
+  await db.transaction(async () => {
+    const rows = await db.unsafe(`
+      UPDATE push_devices
+      SET active = CASE WHEN courier_id IS NULL THEN 0 ELSE active END, customer_id = NULL, business_id = NULL, alerts_uuid = NULL, updated_at = ?1
+      WHERE uuid = ?2 OR alerts_uuid = ?2 OR (platform = ?3 AND token = ?4 AND (user_id = ?5 OR customer_id = ?6))
+      RETURNING id
+    `, [new Date().toISOString(), input.deviceId ?? '', platform, byToken ? token : '', input.userId ?? -1, input.customerId ?? -1]).execute() as Array<{ id: number }>
+    for (const { id } of rows)
+      await ringFor(Number(id), [])
+  }, sqliteWriteOptions())
   return { ok: true }
 }
 
@@ -350,10 +380,11 @@ export async function queueCourierOfferPush(offerId: number): Promise<void> {
 async function kitchenDevices(businessId: number): Promise<Array<{ id: number, platform: string, token: string, locale: string }>> {
   const rows = await db.unsafe(`
     SELECT device.id, device.platform, device.token, device.locale, device.user_id, member.role
-    FROM push_devices AS device
-    JOIN businesses ON businesses.id = device.business_id
+    FROM push_device_kitchens AS kitchen
+    JOIN push_devices AS device ON device.id = kitchen.push_device_id
+    JOIN businesses ON businesses.id = kitchen.business_id
     LEFT JOIN team_members AS member ON member.team_id = businesses.team_id AND member.user_id = device.user_id AND member.status = 'active'
-    WHERE device.business_id = ? AND device.active = 1
+    WHERE kitchen.business_id = ? AND device.active = 1
   `, [businessId]).execute() as Array<{ id: number, platform: string, token: string, locale: string, user_id: number | null, role: string | null }>
   return rows.filter(row => row.user_id === null || teamRoleCan(String(row.role ?? ''), 'business.board'))
 }

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { RateLimiter } from '@stacksjs/auth'
 import { db } from '@stacksjs/database'
 import { CaptureEmailDriver } from '@stacksjs/email'
+import { bootAppListeners } from '@stacksjs/events'
 import { makeHash, verifyHash } from '@stacksjs/security'
 import SendPasswordResetEmailAction from '../../app/Actions/Password/SendPasswordResetEmailAction'
 import SendPasswordResetEmailJob from '../../app/Jobs/SendPasswordResetEmailJob'
@@ -117,6 +118,24 @@ describe('the link', () => {
     // Used up: neither the check nor a second try takes it.
     expect((await post('/password/verify-token', credential)).status).toBe(400)
     expect((await post('/password/reset', reset)).status).toBe(400)
+  })
+
+  test('stops the alerts of every phone the account was on, and of nobody else', async () => {
+    const id = await account()
+    const other = await account('bob@mail-reader.com')
+    for (const [uuid, user_id] of [['lost-phone', id], ['bobs-phone', other]] as const)
+      await db.insertInto('push_devices').values({ uuid, user_id, platform: 'ios', token: `token-of-${uuid}`, active: 1 }).execute()
+    await bootAppListeners()
+    await send({ email: EMAIL })
+    expect((await post('/password/reset', { ...link().credential, password: 'a brand new one', password_confirmation: 'a brand new one' })).status).toBe(200)
+    const phones = () => db.selectFrom('push_devices').select(['uuid', 'token', 'active']).orderBy('id').execute()
+    // The listener runs beside the answer.
+    for (let i = 0; i < 100 && (await phones())[0]!.active; i++)
+      await Bun.sleep(10)
+    expect(await phones()).toEqual([
+      { uuid: 'lost-phone', token: 'revoked:lost-phone', active: 0 },
+      { uuid: 'bobs-phone', token: 'token-of-bobs-phone', active: 1 },
+    ])
   })
 
   test('stops working when its time is over', async () => {

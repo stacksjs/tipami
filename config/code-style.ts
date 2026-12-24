@@ -51,6 +51,8 @@ const config: PickierOptions = {
         '1798070400011-create-curated-list-items-business-index.sql',
         '1798071000000-add-cancel-at-period-end-to-membership-passes.sql',
         '1798071000001-add-send-key-to-kitchen-messages.sql',
+        '1798071000003-create-push-device-kitchens.sql',
+        '1798071000004-skip-announcing-old-kitchen-orders.sql',
         // Keep the original five expression indexes in the immutable migration history.
         '1797760411982-create-time-ordered-indexes.sql',
       ],

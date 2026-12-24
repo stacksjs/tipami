@@ -44,10 +44,10 @@ export async function registerCourierOfferDevice(device: OfferDevice, token: str
 
     const now = new Date().toISOString()
     const others = await db.selectFrom('push_devices').where('platform', '=', platform).where('token', '=', token)
-      .where('uuid', '!=', deviceId).select(['uuid', 'user_id', 'customer_id', 'business_id']).execute()
+      .where('uuid', '!=', deviceId).select(['id', 'uuid', 'user_id', 'customer_id', 'courier_id', 'alerts_uuid']).execute()
     // The same person's order and kitchen alerts on this phone move with its token.
     const kept = others.find(other => other.user_id === userId)
-    const alerts = kept ? { customer_id: kept.customer_id, business_id: kept.business_id } : {}
+    const alerts = kept ? { customer_id: kept.customer_id, alerts_uuid: kept.alerts_uuid ?? (kept.courier_id === null ? kept.uuid : null) } : {}
     for (const other of others) {
       await db.updateTable('push_devices').set({ active: 0, token: revokedToken(other.uuid), updated_at: now })
         .where('uuid', '=', other.uuid).execute()
@@ -62,14 +62,23 @@ export async function registerCourierOfferDevice(device: OfferDevice, token: str
         uuid: deviceId, user_id: userId, courier_id: courierId, ...alerts, platform, token, locale, active: 1,
       }).execute()
     }
+    if (kept)
+      await moveKitchens(kept.id, deviceId)
     return true
   }, sqliteWriteOptions())
 }
 
+async function moveKitchens(fromId: number, toUuid: string): Promise<void> {
+  await db.unsafe(`
+    UPDATE OR IGNORE push_device_kitchens SET push_device_id = (SELECT id FROM push_devices WHERE uuid = ?) WHERE push_device_id = ?
+  `, [toUuid, fromId]).execute()
+}
+
+/** Turn a courier's offers off. Their own orders' alerts, and their kitchens', go on under a row of their own. */
 export async function revokeCourierOfferDevice({ userId, courierId, deviceId }: OfferDevice, platform: OfferDevicePlatform = 'android'): Promise<boolean> {
   return await db.transaction(async () => {
     const existing = await db.selectFrom('push_devices').where('uuid', '=', deviceId)
-      .select(['user_id', 'courier_id', 'platform']).executeTakeFirst()
+      .select(['id', 'user_id', 'courier_id', 'customer_id', 'alerts_uuid', 'platform', 'token', 'locale', 'active']).executeTakeFirst()
 
     // Keep an inactive row so a registration already in flight cannot reopen it.
     if (!existing) {
@@ -81,8 +90,19 @@ export async function revokeCourierOfferDevice({ userId, courierId, deviceId }: 
     if (existing.user_id !== userId || existing.courier_id !== courierId)
       return false
 
-    await db.updateTable('push_devices').set({ active: 0, token: revokedToken(deviceId), updated_at: new Date().toISOString() })
+    const now = new Date().toISOString()
+    await db.updateTable('push_devices').set({ active: 0, token: revokedToken(deviceId), customer_id: null, alerts_uuid: null, updated_at: now })
       .where('uuid', '=', deviceId).execute()
+    const kitchen = await db.selectFrom('push_device_kitchens').where('push_device_id', '=', existing.id).select('id').executeTakeFirst()
+    if (existing.active && (existing.customer_id !== null || kitchen)) {
+      const uuid = existing.alerts_uuid ?? crypto.randomUUID()
+      await db.unsafe(`
+        INSERT INTO push_devices (uuid, user_id, customer_id, platform, token, locale, active, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+        ON CONFLICT (uuid) DO UPDATE SET user_id = excluded.user_id, customer_id = excluded.customer_id, platform = excluded.platform,
+          token = excluded.token, locale = excluded.locale, active = 1, updated_at = excluded.updated_at
+      `, [uuid, userId, existing.customer_id, existing.platform, existing.token, existing.locale, now]).execute()
+      await moveKitchens(existing.id, uuid)
+    }
     return true
   }, sqliteWriteOptions())
 }

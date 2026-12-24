@@ -57,6 +57,33 @@ describe('clearing old personal data', () => {
     expect(await clearOldPersonalData(90, NOW)).toEqual({})
   })
 
+  test('clears every copy of what was said and where it went, and keeps what the books need', async () => {
+    const [host] = database.seed('group_orders', [{ uuid: 'group', code: 'GROUP1', host_name: 'Maya', status: 'ordered', business_id: businessId, customer_id: customerId, payment_mode: 'split' }])
+    const finished = order('old', 'DELIVERED', OLD, { group_order_id: host })
+    const change = { change: { kind: 'address', address: 'Hidden Lane 7' }, differenceCents: 200, refund: { cents: 50 } }
+    database.seed('kitchen_messages', [{ uuid: 'kitchen', order_id: finished, sender: 'buyer', body: 'my allergy is severe' }])
+    database.seed('order_issues', [{ uuid: 'issue', order_id: finished, customer_id: customerId, category: 'missing', description: 'left at Hidden Lane 7', resolved_at: OLD }])
+    database.seed('order_adjustments', [{ uuid: 'change', order_id: finished, kind: 'address', status: 'applied', payload: JSON.stringify(change), payment_reference: '' }])
+    database.seed('order_idempotency', [{ idempotency_key: 'key', order_id: finished, receipt: '{"address":"Hidden Lane 7"}' }])
+    database.seed('group_checkouts', [{ group_order_id: host, checkout: '{"address":"Hidden Lane 7"}', items: '[]' }])
+    database.seed('group_order_shares', [{ uuid: 'share', group_order_id: host, member_key: 'maya', member_name: 'Maya', amount_cents: 900 }])
+    expect(await clearOldPersonalData(90, NOW)).toMatchObject({
+      kitchen_messages: 1, order_issues: 1, order_adjustments: 1, order_idempotency: 1, group_checkouts: 1, group_order_shares: 1,
+    })
+    assertDatabaseHas('group_order_shares', { uuid: 'share', member_name: '', amount_cents: 900 })
+    const { payload } = database.connection().query<{ payload: string }, []>('SELECT payload FROM order_adjustments').get()!
+    expect(JSON.parse(payload)).toEqual({ ...change, change: { kind: 'address' } })
+    expect(await clearOldPersonalData(90, NOW)).toEqual({})
+  })
+
+  test('keeps where a disputed order went until somebody has dealt with it', async () => {
+    const id = order('contested', 'DELIVERED', OLD)
+    const [reversal] = database.seed('payment_reversals', [{ uuid: 'dispute', stripe_payment_id: 'pi_1', order_id: id, kind: 'dispute', stripe_reference: 'du_1', amount_cents: 2000, withdrawn_cents: 2000, currency: 'usd', status: 'needs_response' }])
+    expect(await clearOldPersonalData(90, NOW)).toEqual({})
+    database.connection().run('UPDATE payment_reversals SET handled_at = ? WHERE id = ?', [1_797_000_000, reversal!])
+    expect(await clearOldPersonalData(90, NOW)).toEqual({ orders: 1 })
+  })
+
   test('keeps a partner request nobody has answered', async () => {
     const inquiry = (status: string) => ({ status, contact_name: 'Maya', contact_email: `${status}@gmx.de`, business_name: 'Ramen', created_at: OLD })
     database.seed('partner_inquiries', [inquiry('new'), inquiry('contacted'), inquiry('approved'), inquiry('declined')])

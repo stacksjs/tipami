@@ -236,7 +236,8 @@ describe('the restaurant\'s side', () => {
 
   test('is told on its devices when a table is booked and when it is given back', async () => {
     const { businessId } = restaurant()
-    database.seed('push_devices', [{ uuid: crypto.randomUUID(), business_id: businessId, platform: 'ios', token: 'b'.repeat(64), locale: 'de', active: 1 }])
+    const [phone] = database.seed('push_devices', [{ uuid: crypto.randomUUID(), platform: 'ios', token: 'b'.repeat(64), locale: 'de', active: 1 }])
+    database.seed('push_device_kitchens', [{ push_device_id: phone, business_id: businessId }])
     const sent: Array<{ category: string, title: string, body: string }> = []
     setPushTransportForTests(async (_device, payload) => {
       sent.push(payload)
@@ -256,7 +257,8 @@ describe('the restaurant\'s side', () => {
 
   test('a booking stands even when the alert cannot be sent', async () => {
     const { businessId } = restaurant()
-    database.seed('push_devices', [{ uuid: crypto.randomUUID(), business_id: businessId, platform: 'ios', token: 'c'.repeat(64), active: 1 }])
+    const [phone] = database.seed('push_devices', [{ uuid: crypto.randomUUID(), platform: 'ios', token: 'c'.repeat(64), active: 1 }])
+    database.seed('push_device_kitchens', [{ push_device_id: phone, business_id: businessId }])
     setPushTransportForTests(async () => { throw new Error('offline') })
     try {
       expect((await post('/businesses/a-shop/reservations', booking(), visitor)).status).toBe(201)

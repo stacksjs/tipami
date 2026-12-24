@@ -154,6 +154,7 @@ export const actions = {
   'Actions/Money/statements': '../../../app/Actions/Money/statements.ts',
   'Actions/Notify/dispatch': '../../../app/Actions/Notify/dispatch.ts',
   'Actions/Notify/email': '../../../app/Actions/Notify/email.ts',
+  'Actions/Notify/revoke-devices': '../../../app/Actions/Notify/revoke-devices.ts',
   'Actions/NotifyUser': '../../../app/Actions/NotifyUser.ts',
   'Actions/Order/activity-push': '../../../app/Actions/Order/activity-push.ts',
   'Actions/Order/activity-sender': '../../../app/Actions/Order/activity-sender.ts',

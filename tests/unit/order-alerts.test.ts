@@ -21,8 +21,12 @@ const origin = 'https://tipami.example.invalid'
 afterEach(() => setPushTransportForTests(null))
 
 const devices = () => database.connection()
-  .query<{ uuid: string, user_id: number | null, customer_id: number | null, business_id: number | null, courier_id: number | null, token: string, locale: string, active: number }, []>('SELECT * FROM push_devices ORDER BY id')
+  .query<{ uuid: string, user_id: number | null, customer_id: number | null, kitchens: string, courier_id: number | null, token: string, locale: string, active: number }, []>(`
+    SELECT *, (SELECT COALESCE(json_group_array(business_id), '[]') FROM push_device_kitchens WHERE push_device_id = push_devices.id) AS kitchens
+    FROM push_devices ORDER BY id
+  `)
   .all()
+  .map(device => ({ ...device, kitchens: (JSON.parse(device.kitchens) as number[]).sort((a, b) => a - b) }))
 const userId = (email: string) => database.connection().query<{ id: number }, [string]>('SELECT id FROM users WHERE email = ?').get(email)!.id
 
 /** One phone: its storage, its notification permission and its push token. */
@@ -94,7 +98,7 @@ describe('order alerts on a phone', () => {
     expect(await alerts.enable(buyer, { orders: true })).toBe(true)
     expect(await alerts.enable(buyer, { orders: true })).toBe(true)
     expect(state.asked).toBe(1)
-    expect(devices()).toMatchObject([{ token: state.token, user_id: null, business_id: null, active: 1 }])
+    expect(devices()).toMatchObject([{ token: state.token, user_id: null, kitchens: [], active: 1 }])
     expect(devices()[0]!.customer_id).toBeGreaterThan(0)
   })
 
@@ -146,7 +150,7 @@ describe('order alerts on a phone', () => {
     const operator = as('session:owner', owner)
     expect(await alerts.enable(operator, { kitchen: { id: businessId, slug: 'a-shop' } })).toBe(true)
     // The kitchen's tablet does not hear what its operator ordered for dinner.
-    expect(devices()).toMatchObject([{ business_id: businessId, customer_id: null, active: 1 }])
+    expect(devices()).toMatchObject([{ kitchens: [businessId], customer_id: null, active: 1 }])
 
     const rung: string[] = []
     setPushTransportForTests(async (device) => {
@@ -162,7 +166,7 @@ describe('order alerts on a phone', () => {
     expect(await notifyKitchenOrder(businessId, order)).toEqual({ sent: 0, failed: 0 })
     await alerts.refresh(operator)
     expect(await alerts.read()).toBeNull()
-    expect(devices()).toMatchObject([{ business_id: null, active: 0 }])
+    expect(devices()).toMatchObject([{ kitchens: [], active: 0 }])
   })
 
   test('an operator who also orders keeps both on one phone, and only loses the kitchen', async () => {
@@ -171,13 +175,36 @@ describe('order alerts on a phone', () => {
     const operator = as('session:owner', owner)
     await alerts.enable(operator, { kitchen: { id: businessId, slug: 'a-shop' } })
     await alerts.enable(operator, { orders: true })
-    expect(devices()).toMatchObject([{ business_id: businessId, active: 1 }])
+    expect(devices()).toMatchObject([{ kitchens: [businessId], active: 1 }])
     expect(devices()[0]!.customer_id).toBeGreaterThan(0)
 
     database.connection().run('UPDATE team_members SET status = \'suspended\'')
     await alerts.refresh(operator)
-    expect(await alerts.read()).toMatchObject({ kitchen: null, orders: true, phase: 'on' })
-    expect(devices()).toMatchObject([{ business_id: null, active: 1 }])
+    expect(await alerts.read()).toMatchObject({ kitchens: [], orders: true, phase: 'on' })
+    expect(devices()).toMatchObject([{ kitchens: [], active: 1 }])
+  })
+
+  test('somebody with two restaurants hears both on one phone, and loses only the one they leave', async () => {
+    const { owner, businessId } = await connectedShop()
+    const [team] = database.seed('teams', [{ name: 'Second place' }])
+    const { user_id } = database.connection().query<{ user_id: number }, []>('SELECT user_id FROM team_members').get()!
+    database.seed('team_members', [{ uuid: crypto.randomUUID(), team_id: team, user_id, role: 'owner', status: 'active' }])
+    const { market_id } = database.connection().query<{ market_id: number }, [number]>('SELECT market_id FROM businesses WHERE id = ?').get(businessId)!
+    const [second] = database.seed('businesses', [factory.business({ market_id, team_id: team, is_partner: 1, slug: 'b-shop' })])
+    const { alerts, as } = phone()
+    const operator = as('session:owner', owner)
+    await alerts.enable(operator, { kitchen: { id: businessId, slug: 'a-shop' } })
+    await alerts.enable(operator, { kitchen: { id: second!, slug: 'b-shop' } })
+    expect(devices()).toMatchObject([{ kitchens: [businessId, second!], active: 1 }])
+    setPushTransportForTests(async () => ({ delivered: true }))
+    const order = { orderId: 7, orderType: 'PICKUP', itemCount: 1 }
+    expect(await notifyKitchenOrder(businessId, order)).toEqual({ sent: 1, failed: 0 })
+    expect(await notifyKitchenOrder(second!, order)).toEqual({ sent: 1, failed: 0 })
+
+    database.connection().run('UPDATE team_members SET status = \'suspended\' WHERE team_id = ?', [team!])
+    await alerts.refresh(operator)
+    expect(await alerts.read()).toMatchObject({ kitchens: [{ slug: 'a-shop' }], phase: 'on' })
+    expect(devices()).toMatchObject([{ kitchens: [businessId], active: 1 }])
   })
 
   test('somebody who may not work a board cannot sign up for it', async () => {
@@ -205,6 +232,17 @@ describe('order alerts on a phone', () => {
     // Checking in again joins the courier's row and leaves its ID alone.
     await alerts.refresh(rider)
     expect(live()).toMatchObject([{ uuid: offers.deviceId, courier_id: courierId, customer_id: customerId }])
+
+    // Offers off: their own orders go on under the ID the phone signed them up with.
+    expect((await post(`/courier/${courierId}/offer-notifications/unsubscribe`, offers, headers)).status).toBe(200)
+    expect(live()).toMatchObject([{ uuid: (await alerts.read())!.id.toLowerCase(), courier_id: null, customer_id: customerId, token: state.token }])
+
+    // Offers on again, then signed out: the phone takes its order alerts back by that ID.
+    const again = { ...offers, deviceId: crypto.randomUUID() }
+    expect((await post(`/courier/${courierId}/offer-notifications`, again, headers)).status).toBe(200)
+    expect(live()).toMatchObject([{ uuid: again.deviceId, customer_id: customerId }])
+    await alerts.refresh(as('guest:one', guest))
+    expect(live()).toMatchObject([{ uuid: again.deviceId, courier_id: courierId, customer_id: null }])
   })
 
   test('the app keeps the sign-up true while it runs, and opens what a tapped alert is about', async () => {
@@ -283,7 +321,7 @@ describe('the screens that ask', () => {
     const own = mount('Track', path => path === `/api/orders/track/${code}` ? order(true) : undefined, { code })
     await waitFor(() => own.sent.length > 0, 'the sign-up')
     expect(own.sent[0]).toMatchObject({ path: '/api/push/register', body: { orders: true, token: own.state.token, platform: 'ios' } })
-    expect(own.sent[0]!.body.businessId).toBeUndefined()
+    expect(own.sent[0]!.body.businessIds).toBeUndefined()
     expect(own.state.asked).toBe(1)
     own.screen.unmount()
 
@@ -311,7 +349,7 @@ describe('the screens that ask', () => {
         return { data: { active: [], completed: [], today: { orders: 0, grossCents: 0, netCents: 0 }, business: { timeZone: 'UTC' } } }
     }, { slug: 'a-shop' })
     await waitFor(() => sent.length > 0, 'the sign-up')
-    expect(sent[0]).toMatchObject({ path: '/api/push/register', body: { orders: false, businessId: 31, token: state.token } })
+    expect(sent[0]).toMatchObject({ path: '/api/push/register', body: { orders: false, businessIds: [31], token: state.token } })
     expect(state.asked).toBe(1)
     screen.unmount()
   }, 30_000)

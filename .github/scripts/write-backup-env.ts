@@ -1,5 +1,6 @@
 import { appendFileSync } from 'node:fs'
 import process from 'node:process'
+import { envLine } from './env-line'
 
 /**
  * Where backups go when they leave the server, and how long finished personal
@@ -25,12 +26,7 @@ export function backupEnv(env: Record<string, string | undefined>): string {
       AWS_ENDPOINT: env.BACKUP_AWS_ENDPOINT,
     })
   }
-  const lines = Object.entries(values).filter(([, value]) => value)
-  for (const [name, value] of lines) {
-    if (/[\r\n]/.test(value!))
-      throw new Error(`${name} must be a single line.`)
-  }
-  return lines.map(([name, value]) => `${name}=${value}\n`).join('')
+  return Object.entries(values).map(([name, value]) => value ? `${envLine(name, value)}\n` : '').join('')
 }
 
 if (import.meta.main) {

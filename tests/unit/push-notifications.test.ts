@@ -53,7 +53,7 @@ describe('push notifications', () => {
     const token = 'a'.repeat(48)
 
     expect(await registerPushDevice({ token, platform: 'ios' })).toMatchObject({ ok: false })
-    expect(await registerPushDevice({ token, platform: 'ios', businessId: bizId })).toMatchObject({ ok: true })
+    expect(await registerPushDevice({ token, platform: 'ios', businessIds: [bizId] })).toMatchObject({ ok: true })
     expect(await registerPushDevice({ token, platform: 'ios', userId: userB })).toMatchObject({ ok: false })
 
     const userToken = 'b'.repeat(48)

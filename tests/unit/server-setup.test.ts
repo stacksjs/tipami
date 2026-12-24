@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import process from 'node:process'
+import { parse } from '@stacksjs/env'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { envLine } from '../../.github/scripts/env-line'
 import { appLinkEnv } from '../../.github/scripts/write-app-link-env'
 import { mailEnv } from '../../.github/scripts/write-mail-env'
 import { mailConfigured, missingServerSetup } from '../../app/Actions/Admin/server-setup'
@@ -47,6 +52,23 @@ describe('the mail settings a deploy writes', () => {
     expect(() => mailEnv({ STACKS_MAIL_API_KEY: 'a\nB=c' })).toThrow('single line')
     expect(() => mailEnv({ STACKS_MAIL_API_KEY: 'a', STACKS_MAIL_API_URL: 'http://mail.example' })).toThrow('https')
   })
+})
+
+test('a password with any signs in it arrives on the server as it was typed', async () => {
+  const typed = { T_PLAIN: 'key-1/2+3=', T_HASH: 'pa#ss word', T_DOLLAR: 'a$HOME-${HOME}#', T_BACKSLASH: 'c\\d\\n "e" `f`', T_QUOTE: 'it\'s # $5' }
+  const folder = mkdtempSync(join(tmpdir(), 'tipami-env-'))
+  try {
+    const file = join(folder, 'deploy.env')
+    await Bun.write(file, Object.entries(typed).map(([name, value]) => `${envLine(name, value)}\n`).join(''))
+    // The app is started by Bun, and the deploy reads the file with the framework's parser.
+    const bun = Bun.spawnSync([process.execPath, `--env-file=${file}`, '-e', `console.log(JSON.stringify(${JSON.stringify(Object.keys(typed))}.map(name => process.env[name])))`], { cwd: folder })
+    expect(JSON.parse(bun.stdout.toString())).toEqual(Object.values(typed))
+    expect(parse(await Bun.file(file).text()).parsed).toEqual(typed)
+  }
+  finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+  expect(() => envLine('T_BOTH', '$1 "quoted"')).toThrow('T_BOTH')
 })
 
 test('a deploy passes on the Android certificate, and refuses one that is not', () => {

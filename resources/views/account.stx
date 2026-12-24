@@ -189,7 +189,7 @@ const passCurrency = resolveRegion(requestQuery(), currentLocale(), requestCooki
 
           <AccountAddresses :account="addressOwner()" />
 
-          <AccountPass currency="{{ passCurrency }}" />
+          <AccountPass currency="{{ passCurrency }}" :account="addressOwner()" />
 
           {{-- What this account runs, if it runs anything.
 

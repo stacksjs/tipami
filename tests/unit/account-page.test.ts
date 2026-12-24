@@ -247,3 +247,54 @@ describe('where the pass is advertised', () => {
     }
   })
 })
+
+describe('the Co-op Pass card', () => {
+  const people = { ada, bob: { id: 2, name: 'Bob', email: 'bob@example.test' } }
+  const card = () => words(document.querySelector('[data-testid="account-pass"]')!)
+
+  test('is read once somebody signs in, and starts over for the next person', async () => {
+    let who: keyof typeof people | null = null
+    const calls = answers((url, init) => {
+      if (url === '/login') {
+        who = JSON.parse(String(init!.body)).email.split('@')[0] as keyof typeof people
+        return Response.json({ access_token: `signed-${who}`, user: people[who] })
+      }
+      if (url === '/logout')
+        who = null
+      if (init?.method === 'POST')
+        return Response.json({ data: {} })
+      if (url === '/api/account')
+        return Response.json({ data: { ...empty, user: who && people[who] } })
+      if (url === '/api/me' && who)
+        return Response.json({ data: { ...signedIn(), user: people[who] } })
+      if (url.startsWith('/api/membership') && who) {
+        return Response.json({ data: {
+          offer: { billing: 'subscription', currency: 'usd', monthlyCents: 999, minOrderCents: 1500, serviceFeeDiscountPercent: 40 },
+          pass: who === 'ada' ? { status: 'active', currency: 'usd', monthlyCents: 999, currentPeriodEnd: '2027-01-15T12:00:00Z', ends: false, demo: false } : null,
+        } })
+      }
+    })
+    const passReads = () => calls.filter(call => call.url.startsWith('/api/membership')).length
+    const enter = async (name: keyof typeof people) => {
+      await until(form, 'the form')
+      type(all('main input[type="email"]')[0], people[name].email)
+      type(document.querySelector('[id="account-password"]'), 'a long password')
+      await settle()
+      all('main form button[type="submit"]')[0]!.click()
+      await until(() => heading(new RegExp(people[name].name)), name)
+    }
+
+    await page('account.stx')
+    await settle()
+    expect(passReads()).toBe(0)
+    await enter('ada')
+    await until(() => /Renews on January 15, 2027/.test(card()), 'the pass of Ada')
+    expect(passReads()).toBe(1)
+
+    press(/^Sign out/)
+    await enter('bob')
+    await until(() => passReads() === 2, 'the pass of Bob')
+    await settle()
+    expect(card()).not.toContain('January 15')
+  }, 30_000)
+})

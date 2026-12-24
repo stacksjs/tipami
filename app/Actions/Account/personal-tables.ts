@@ -71,6 +71,8 @@ export const PERSONAL_TABLES: Record<string, PersonalTable> = {
   group_order_shares: { rows: `group_order_id IN (${GROUPS})`, erase: `member_name = ''`, export: [] },
   group_checkouts: { rows: `group_order_id IN (${GROUPS})`, erase: `checkout = '{}'`, export: [] },
   order_adjustments: { rows: `kind = 'address' AND order_id IN (${ORDERS})`, erase: `payload = '{}'`, export: [] },
+  // Both sides of the chat: what a kitchen answers repeats what it was told.
+  kitchen_messages: { rows: `order_id IN (${ORDERS})`, erase: `body = ''`, export: ['order_id', 'sender', 'body', 'created_at'] },
   order_idempotency: { rows: `order_id IN (${ORDERS})`, erase: 'receipt = NULL', export: [] },
   order_issues: { rows: `customer_id IN (${CUSTOMERS})`, erase: `description = ''`, export: ['order_id', 'category', 'description', 'status', 'created_at'] },
   menu_photo_submissions: { rows: `customer_id IN (${CUSTOMERS})`, erase: `caption = ''`, export: ['photo_url', 'caption', 'created_at'] },

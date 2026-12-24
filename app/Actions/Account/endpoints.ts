@@ -124,20 +124,22 @@ export async function postAccountLink(request: any) {
 
 /**
  * `POST /api/push/register` - sign this phone up for its owner's orders
- * (unless `orders` is false) and, with `businessId`, for a kitchen's, or bring
+ * (unless `orders` is false) and, with `businessIds`, for kitchens', or bring
  * an earlier sign-up up to date. `deviceId` is the phone's own random UUID.
  */
 export async function postPushRegister(request: any) {
   const body = await readJsonBody(request)
   const viewer = await viewerOf(request)
-  const rawBusinessId: unknown = body.businessId
-  if (rawBusinessId != null && typeof rawBusinessId !== 'number' && (typeof rawBusinessId !== 'string' || !/^\d+$/.test(rawBusinessId)))
+  // An earlier version of the API named one kitchen.
+  const asked: unknown = body.businessIds ?? (body.businessId == null ? [] : [body.businessId])
+  if (!Array.isArray(asked) || asked.length > 50 || !asked.every(id => (typeof id === 'number' || (typeof id === 'string' && /^\d+$/.test(id))) && Number.isSafeInteger(Number(id)) && Number(id) > 0))
     return errorReply(422, 'business_id_invalid', t('replies.business_id_invalid'))
-  const businessId = rawBusinessId == null ? null : Number(rawBusinessId)
-  if (businessId !== null) {
-    if (!Number.isSafeInteger(businessId) || businessId < 1)
-      return errorReply(422, 'business_id_invalid', t('replies.business_id_invalid'))
-    if (!can(viewer, 'business.board') || !(await businessesFor(viewer)).some(business => business.id === businessId && teamRoleCan(business.role, 'business.board')))
+  let businessIds: number[] = []
+  if (asked.length) {
+    // Somebody taken off one team goes on hearing from the others.
+    const theirs = can(viewer, 'business.board') ? await businessesFor(viewer) : []
+    businessIds = asked.map(Number).filter(id => theirs.some(business => business.id === id && teamRoleCan(business.role, 'business.board')))
+    if (!businessIds.length)
       return refuse(viewer)
   }
   const userId = viewer?.id ?? null
@@ -148,14 +150,14 @@ export async function postPushRegister(request: any) {
     deviceId: isOfferDeviceId(body.deviceId) ? body.deviceId.toLowerCase() : null,
     userId,
     customerId,
-    businessId,
+    businessIds,
     platform: body.platform === 'android' || body.platform === 'web' ? body.platform : 'ios',
     token: String(body.token ?? ''),
     locale: body.locale ? String(body.locale) : 'en',
   })
   if (!res.ok)
     return response.json({ message: res.reason }, 422)
-  return response.json({ data: { ok: true } })
+  return response.json({ data: { ok: true, businessIds } })
 }
 
 /** `POST /api/push/unregister` - by `deviceId`, or by `token` as the person it is registered to. */

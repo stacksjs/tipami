@@ -2424,6 +2424,12 @@ declare module '@stacksjs/database' {
       released_at: string | null
       created_at: string
     }
+    push_device_kitchens: {
+      // columns
+      id: number
+      push_device_id: number
+      business_id: number
+    }
     push_devices: {
       // columns
       id: number
@@ -2438,6 +2444,7 @@ declare module '@stacksjs/database' {
       active: number
       created_at: string | null
       updated_at: string | null
+      alerts_uuid: string | null
     }
     quarantined_files: {
       // columns

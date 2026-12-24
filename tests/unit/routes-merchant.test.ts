@@ -50,11 +50,15 @@ describe('merchants over HTTP', () => {
     assertDatabaseCount('push_devices', 0)
 
     expect((await post('/push/register', { ...body, businessId: String(businessId) }, member)).status).toBe(200)
-    assertDatabaseHas('push_devices', { business_id: businessId, user_id: memberId, token: body.token, platform: 'android', active: 1 })
+    assertDatabaseHas('push_devices', { user_id: memberId, token: body.token, platform: 'android', active: 1 })
+    assertDatabaseHas('push_device_kitchens', { business_id: businessId })
+    // Asked for with one that is not theirs, only their own rings.
+    expect(await post('/push/register', { ...body, businessId: undefined, businessIds: [businessId, 999_999] }, member)).toMatchObject({ status: 200, body: { data: { businessIds: [businessId] } } })
+    assertDatabaseCount('push_device_kitchens', 1)
 
     const guestDevice = { platform: 'android', token: 'sandbox-guest-device-token' }
     expect((await post('/push/register', guestDevice, { 'x-visitor': 'guestdevicefixture123' })).status).toBe(200)
-    assertDatabaseHas('push_devices', { business_id: null, user_id: null, token: guestDevice.token, platform: 'android', active: 1 })
+    assertDatabaseHas('push_devices', { user_id: null, token: guestDevice.token, platform: 'android', active: 1 })
     const guest = database.connection().query<{ customer_id: number }, [string]>('SELECT customer_id FROM push_devices WHERE token = ?').get(guestDevice.token)
     expect(guest?.customer_id).toBeGreaterThan(0)
   })

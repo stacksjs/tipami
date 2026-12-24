@@ -1173,6 +1173,11 @@ describe('what the buyer tells the courier', () => {
     expect((await trackOrder(collected.trackingToken, collector))!.business)
       .toMatchObject({ address: '12 Quiet Lane, Mar Vista', latitude: home.latitude, longitude: home.longitude, approximate: false })
 
+    // An order nobody has paid for is not a way to learn where somebody lives.
+    database.connection().query('UPDATE orders SET requires_checkout_payment = 1 WHERE id = ?').run(collected.orderId)
+    expect((await trackOrder(collected.trackingToken, collector))!.business).toMatchObject(approximate)
+    database.connection().query('UPDATE orders SET requires_checkout_payment = 0 WHERE id = ?').run(collected.orderId)
+
     // Nobody is coming any more.
     database.connection().query("UPDATE orders SET status = 'CANCELLED' WHERE id = ?").run(collected.orderId)
     expect((await trackOrder(collected.trackingToken, collector))!.business).toMatchObject(approximate)

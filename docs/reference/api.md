@@ -146,7 +146,7 @@ Tipami mounts its JSON API under `/api` (`routes/api.ts` and the per-domain rout
 | `POST /api/account/link` | Bearer + Visitor | Merge current browser visitor history onto the signed-in account |
 | `GET /api/account/export` | Bearer | Download everything the account holds |
 | `DELETE /api/account` | Bearer | Delete the account |
-| `POST /api/push/register`, `POST /api/push/unregister` | Visitor / User | Sign a phone up for its owner's orders and, with `businessId` (permission `business.board`), a kitchen's; take it back by the phone's own `deviceId` or by its token |
+| `POST /api/push/register`, `POST /api/push/unregister` | Visitor / User | Sign a phone up for its owner's orders and, with `businessIds` (permission `business.board`), the new orders of up to 50 kitchens; the answer names the kitchens it now rings for. Take it back by the phone's own `deviceId` or by its token |
 | `GET /api/loyalty`, `POST /api/loyalty/{slug}/redeem` | Visitor / User | Punch cards, wallet credit and pass, and redeeming a full card |
 | `GET /api/membership` | Bearer | What the Co-op Pass costs and where the caller's own pass stands: active, renewing, ending or unpaid |
 | `POST /api/membership/activate`, `POST /api/membership/cancel` | Bearer | Buy or confirm the Co-op Pass, and end it |

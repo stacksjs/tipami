@@ -1,5 +1,6 @@
 import { appendFileSync } from 'node:fs'
 import process from 'node:process'
+import { envLine } from './env-line'
 
 /**
  * How the server sends mail, for the production `.env`.
@@ -33,14 +34,9 @@ export function mailEnv(env: Record<string, string | undefined>): { lines: strin
   if (Boolean(env.MAIL_USERNAME) !== Boolean(env.MAIL_PASSWORD))
     throw new Error('Set MAIL_USERNAME and MAIL_PASSWORD together.')
 
-  const lines = Object.entries(values).filter(([, value]) => value)
-  for (const [name, value] of lines) {
-    if (/[\r\n]/.test(value!))
-      throw new Error(`${name} must be a single line.`)
-  }
   const sends = env.STACKS_MAIL_API_KEY && mailer === 'stacks-mail' ? true : Boolean(env.MAIL_USERNAME)
   return {
-    lines: lines.map(([name, value]) => `${name}=${value}`),
+    lines: Object.entries(values).flatMap(([name, value]) => value ? [envLine(name, value)] : []),
     warning: sends ? null : 'No mail can be sent: set STACKS_MAIL_API_KEY, or MAIL_USERNAME and MAIL_PASSWORD.',
   }
 }

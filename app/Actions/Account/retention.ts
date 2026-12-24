@@ -14,7 +14,12 @@ const FINISHED_ORDERS = `
   WHERE o.status NOT IN (${active})
     AND julianday(COALESCE(NULLIF(o.delivered_at, ''), NULLIF(o.scheduled_for, ''), o.created_at)) < julianday(?1)
     AND NOT EXISTS (SELECT 1 FROM order_issues i WHERE i.order_id = o.id AND i.resolved_at IS NULL)
+    -- A disputed payment is defended with where the order went.
+    AND NOT EXISTS (SELECT 1 FROM payment_reversals r WHERE r.order_id = o.id AND r.handled_at IS NULL)
 `
+
+/** Shared baskets that became such an order. */
+const FINISHED_GROUPS = `SELECT group_order_id FROM orders WHERE group_order_id IS NOT NULL AND id IN (${FINISHED_ORDERS})`
 
 const ORDER_DETAILS = [
   'contact_phone', 'delivery_address', 'delivery_latitude', 'delivery_longitude', 'dropoff_pin_latitude', 'dropoff_pin_longitude',
@@ -55,6 +60,17 @@ const RULES: Record<string, { set: string, where: string }> = {
     where: `id IN (${FINISHED_ORDERS}) AND COALESCE(${ORDER_DETAILS.join(', ')}) IS NOT NULL`,
   },
   order_messages: { set: `body = ''`, where: `order_id IN (${FINISHED_ORDERS}) AND body != ''` },
+  kitchen_messages: { set: `body = ''`, where: `order_id IN (${FINISHED_ORDERS}) AND body != ''` },
+  order_issues: { set: `description = ''`, where: `order_id IN (${FINISHED_ORDERS}) AND description != ''` },
+  // The receipt a repeated checkout is answered with names the address too.
+  order_idempotency: { set: `receipt = NULL`, where: `order_id IN (${FINISHED_ORDERS}) AND receipt IS NOT NULL` },
+  // Only the address goes: what the change cost and gave back is bookkeeping.
+  order_adjustments: {
+    set: `payload = json_remove(payload, '$.change.address')`,
+    where: `order_id IN (${FINISHED_ORDERS}) AND json_valid(payload) AND json_type(payload, '$.change.address') IS NOT NULL`,
+  },
+  group_checkouts: { set: `checkout = '{}'`, where: `group_order_id IN (${FINISHED_GROUPS}) AND checkout != '{}'` },
+  group_order_shares: { set: `member_name = ''`, where: `group_order_id IN (${FINISHED_GROUPS}) AND member_name != ''` },
 }
 
 /** The configured period, or null while it is off or too short to be safe. */

@@ -21,6 +21,11 @@ afterEach(() => {
   stopWatching = undefined
 })
 
+function seedKitchenPhone(businessId: number): void {
+  const [device] = database.seed('push_devices', [{ uuid: crypto.randomUUID(), platform: 'ios', token: `tok-${crypto.randomUUID()}` }])
+  database.seed('push_device_kitchens', [{ push_device_id: device, business_id: businessId }])
+}
+
 function seedStaleOrder(extra: Record<string, unknown> = {}): { orderId: number, businessId: number } {
   const [marketId] = database.seed('markets', [factory.market()])
   const [businessId] = database.seed('businesses', [factory.business({ is_partner: 1, market_id: marketId })])
@@ -37,7 +42,7 @@ function seedStaleOrder(extra: Record<string, unknown> = {}): { orderId: number,
     created_at: new Date(Date.now() - 6 * 60_000).toISOString().replace('T', ' ').slice(0, 19),
     ...extra,
   }])
-  database.seed('push_devices', [{ uuid: crypto.randomUUID(), business_id: businessId, platform: 'ios', token: `tok-${crypto.randomUUID()}` }])
+  seedKitchenPhone(Number(businessId))
 
   return { orderId: Number(orderId), businessId: Number(businessId) }
 }
@@ -116,9 +121,9 @@ describe('the new order push', () => {
 
   test('a kitchen with no phone signed up has nothing queued, then or later', async () => {
     const { orderId, businessId } = seedStaleOrder()
-    database.connection().run('DELETE FROM push_devices WHERE business_id = ?', [businessId])
+    database.connection().run('DELETE FROM push_device_kitchens WHERE business_id = ?', [businessId])
     expect((await announceKitchenOrders()).announcedOrderIds).toEqual([orderId])
-    database.seed('push_devices', [{ uuid: crypto.randomUUID(), business_id: businessId, platform: 'ios', token: `tok-${crypto.randomUUID()}` }])
+    seedKitchenPhone(Number(businessId))
     await announceKitchenOrders()
     expect(queued('SendKitchenOrderPush')).toEqual([])
   })
