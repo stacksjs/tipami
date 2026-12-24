@@ -396,7 +396,7 @@ function typeIcon(type: string) {
                         <LocalsSealBadge />
                       </div>
                     @endif
-                    <p>{{ place.cuisine || place.type }} · {{ place.price }} · {{ place.city }}</p>
+                    <p>{{ place.cuisine || typeLabel(place.type) }} · {{ place.price }} · {{ place.city }}</p>
                     <div class="listing-meta meta-row">
                       @if (place.openState === 'open')
                         <span class="listing-open"><span class="status-dot" aria-hidden="true"></span>{{ place.openLabel }}</span>
@@ -451,7 +451,7 @@ function typeIcon(type: string) {
                   </div>
                   <div class="min-w-0">
                     <h3>{{ place.name }}</h3>
-                    <p>{{ place.cuisine || place.type }} · {{ place.price }} · {{ place.city }}</p>
+                    <p>{{ place.cuisine || typeLabel(place.type) }} · {{ place.price }} · {{ place.city }}</p>
                     <div class="mt-1 meta-row">
                       <span class="listing-open"><span class="status-dot" aria-hidden="true"></span>{{ t('place.open_now') }}</span>
                       @if (place.distance)
@@ -631,7 +631,7 @@ function typeIcon(type: string) {
           <a href="{{ homePathPrefix }}/account?tab=pass" class="flex-1 min-w-0 font-semibold leading-snug text-[13.5px] web-text-ink" :text="passToastLabel()">
             {{ t('order_flow.home_pass_toast', { percent: 40 }) }}
           </a>
-          <button type="button" class="flex items-center justify-center shrink-0 -mr-1 h-11 w-11 rounded-full web-text-ink-soft" aria-label="{{ t('common.close') }}" @click="passToastDismissed.set(true)">
+          <button type="button" class="flex items-center justify-center shrink-0 -mr-1 h-11 w-11 rounded-full web-text-ink-soft" aria-label="{{ t('common.close') }}" @click="closePassToast()">
             <i class="h-4 w-4 i-hugeicons-cancel-01" aria-hidden="true"></i>
           </button>
         </div>
@@ -642,6 +642,7 @@ function typeIcon(type: string) {
     <script client>
       import type { ordersForBuyer, trackOrder } from '../../app/Actions/Order/api'
       import type { OrderProgress } from '../../app/Shared/order-progress'
+      import { dismiss, PASS_OFFER, wasDismissed } from '../functions/dismissed'
       import { localPath } from '../functions/local-path'
       import { apiGet, me, send } from '../functions/session'
       import { say } from '../functions/i18n'
@@ -650,7 +651,12 @@ function typeIcon(type: string) {
 
       const signedInUser = state(false)
       const tonightTab = state<'orders' | 'trending' | 'rescue' | 'open' | 'kitchens'>(initialTonightTab)
-      const passToastDismissed = state(false)
+      const passToastDismissed = state(wasDismissed(PASS_OFFER))
+
+      function closePassToast() {
+        dismiss(PASS_OFFER)
+        passToastDismissed.set(true)
+      }
       const passToastLabel = state(say('order_flow.home_pass_toast', 'Save 40% on a year of Co-op Pass'))
       void me().then(account => signedInUser.set(Boolean(account?.user)))
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { Glob } from 'bun'
+import { silentFailures } from '../support/silent-failures'
 
 /*
  * Rules every web template keeps, checked across all of them rather than
@@ -67,6 +68,53 @@ describe('web templates', () => {
         for (const match of code.matchAll(new RegExp(`(?<![\\w.])navigate\\(\\s*${PAGE_PATH}`, 'g')))
           offenders.push(`${file}:${lineOf(source, offset + match.index!)}`)
       }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  test('an action that fails says so', () => {
+    // A `finally` with no `catch` around a request, or a write under an empty
+    // `catch`: the button works for a moment and then nothing happened, and
+    // nobody is told. Catch it and say it (functions/failure).
+    const heardElsewhere = new Set([
+      // Remembers the picked area for next time; the caller goes to that area's page either way.
+      'resources/functions/location-picker.ts selectVisitorLocation',
+    ])
+    const offenders: string[] = []
+    const files = [...webTemplates, ...[...new Glob('resources/{functions,lib}/**/*.ts').scanSync('.')].sort()]
+    for (const file of files) {
+      const source = readFileSync(file, 'utf8')
+      const blocks = file.endsWith('.stx') ? scripts(source) : [{ code: source, offset: 0 }]
+      for (const { code, offset } of blocks) {
+        for (const failure of silentFailures(code)) {
+          if (!heardElsewhere.delete(`${file} ${failure.name}`))
+            offenders.push(`${file}:${lineOf(source, offset + failure.offset)} ${failure.name}`)
+        }
+      }
+    }
+    expect(offenders).toEqual([])
+    // An exception nobody needs any more goes.
+    expect([...heardElsewhere]).toEqual([])
+  })
+
+  test('the check for silent failures knows a handled one from an unhandled one', () => {
+    const kinds = (code: string) => silentFailures(code).map(failure => `${failure.name} ${failure.kind}`)
+    expect(kinds('async function a() { try { await send(url) } finally { busy.set(false) } }')).toEqual(['a uncaught'])
+    expect(kinds('async function a() { try { await apiGet(url) } catch { failed.set(true) } finally { busy.set(false) } }')).toEqual([])
+    expect(kinds('async function b() { try { await send(url) } catch {} }')).toEqual(['b swallowed'])
+    expect(kinds('async function c() { try { await apiGet(url) } catch {} }')).toEqual([])
+    expect(kinds('const d = async () => { try { await send(url, { a: f(1) }).catch(() => null) } finally { done() } }')).toEqual([])
+    expect(kinds('async function e() { try { try { await send(url) } catch { say() } } finally { done() } }')).toEqual([])
+    expect(kinds('async function f() { try { say("} send(x)") } finally { done() } }')).toEqual([])
+  })
+
+  test('a place without a cuisine is called by the name of its kind, not by its column', () => {
+    // `home_kitchen` is what the database calls it.
+    const offenders: string[] = []
+    for (const file of webTemplates) {
+      const source = readFileSync(file, 'utf8')
+      for (const match of source.matchAll(/\bcuisine\s*(?:\|\||\?\?)\s*[\w.]+\.type\b|\{\{\s*(?:place|business|farm|item|card)\.type\s*\}\}/g))
+        offenders.push(`${file}:${lineOf(source, match.index!)}`)
     }
     expect(offenders).toEqual([])
   })
