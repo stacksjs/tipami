@@ -1470,6 +1470,7 @@ shares:
 
 earnings:
   number_locale: nl-NL
+  farm_box: "Kist van een boerderijaandeel"
   kitchen_tip: "Fooi voor de keuken"
   tip: Fooi
   dine_staff_tip: Fooi voor het bedienend personeel

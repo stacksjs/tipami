@@ -1470,6 +1470,7 @@ shares:
 
 earnings:
   number_locale: de-DE
+  farm_box: "Kiste aus dem Hofanteil"
   kitchen_tip: "Trinkgeld für die Küche"
   tip: Trinkgeld
   dine_staff_tip: Trinkgeld für das Servicepersonal

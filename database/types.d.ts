@@ -1846,6 +1846,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       review_reason: string | null
       review_detail: string | null
+      refund_attempt: string | null
     }
     order_item_modifiers: {
       // columns
@@ -1937,6 +1938,9 @@ declare module '@stacksjs/database' {
       note: string
       created_at: string | null
       updated_at: string | null
+      original_name: string
+      credit_cents: number
+      tax_credit_cents: number
     }
     order_wallet_allocations: {
       // columns

@@ -1,6 +1,7 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { validAddressPoint } from '../Customer/address-registry'
 import { distanceToDestination } from '../Customer/delivery-destination'
+import { ledgerDescription } from '../Money/entry-description'
 import { newTrackingCode } from '../Order/tracking-stream'
 import { farmDate, nextPackingCycle, nextPackingDate } from './calendar'
 
@@ -33,6 +34,8 @@ interface PackingShare extends Record<string, unknown> {
   cadence: 'weekly' | 'biweekly' | 'monthly'
   feeds: string | null
   day_of_week: number
+  tax_mode: string | null
+  default_tax_rate: number | null
 }
 
 /**
@@ -46,7 +49,7 @@ const packingShares = `
     COALESCE(e.plan_name, p.name) AS plan_name, COALESCE(e.cadence, p.cadence) AS cadence, p.feeds, p.day_of_week,
     p.offers_delivery AS plan_offers_delivery, b.offers_delivery, b.offers_pickup, b.self_delivery,
     b.id AS business_id, b.name AS farm_name, b.latitude, b.longitude, b.delivery_radius_meters,
-    m.id AS market_id, m.name AS market_name, COALESCE(e.currency, m.currency) AS currency, m.timezone,
+    m.id AS market_id, m.name AS market_name, COALESCE(e.currency, m.currency) AS currency, m.timezone, m.tax_mode, m.default_tax_rate,
     e.stripe_subscription_id AS billed_subscription
   FROM csa_subscriptions AS s
   JOIN csa_plans AS p ON p.id = s.csa_plan_id
@@ -126,7 +129,9 @@ function marketClock(now: Date) {
 
 async function sharesOnHold(now: Date, businessId?: number) {
   const filter = businessId === undefined ? '' : ' AND b.id = ?'
-  const shares = await db.unsafe(`${packingShares} AND s.status = 'active'${filter}`,
+  // Someone who left with a box still paid for is owed it like any member, so
+  // a box of theirs that cannot be packed is on hold too.
+  const shares = await db.unsafe(`${packingShares} AND s.status IN ('active', 'cancelled')${filter}`,
     businessId === undefined ? [] : [businessId]).execute() as PackingShare[]
   const localDay = marketClock(now)
 
@@ -212,14 +217,16 @@ export async function packCsaBoxes(now = new Date()): Promise<{ packed: number, 
         const invoice = share.billed_subscription
           ? await db.selectFrom('csa_invoices').where('csa_subscription_id', '=', share.id)
             .where('csa_box_id', 'is', null).where('paid_at', '<=', Math.floor(now.getTime() / 1000))
-            .orderBy('period_start', 'asc').select('id').executeTakeFirst()
+            .orderBy('period_start', 'asc').select(['id', 'amount_cents']).executeTakeFirst()
           : null
         if (share.billed_subscription && !invoice)
           return null
 
-        const boxId = await createBox(share, packingDate)
-        if (invoice)
-          await db.updateTable('csa_invoices').set({ csa_box_id: boxId }).where('id', '=', invoice.id).execute()
+        const box = await createBox(share, packingDate)
+        if (invoice) {
+          await db.updateTable('csa_invoices').set({ csa_box_id: box.id }).where('id', '=', invoice.id).execute()
+          await recordBoxRevenue(share, box.orderId, Number(invoice.id), Number(invoice.amount_cents))
+        }
       }
 
       await db.updateTable('csa_subscriptions').set({ next_box_at: nextBoxAt })
@@ -235,7 +242,42 @@ export async function packCsaBoxes(now = new Date()): Promise<{ packed: number, 
   return { packed, resumed }
 }
 
-async function createBox(share: PackingShare, packingDate: string): Promise<number> {
+/**
+ * What the farm is owed for one paid box, on the order that packs it, so it is
+ * settled, reversed and shown on the statement like any other order. It stays
+ * pending until the box is handed over (Money/settlement.ts). Tipami takes
+ * nothing from a share, and where prices include tax the farm's part of the
+ * price is held for remittance, as it is on an order.
+ */
+async function recordBoxRevenue(share: PackingShare, orderId: number, invoiceId: number, amountCents: number): Promise<void> {
+  const rate = Math.max(0, Number(share.default_tax_rate ?? 0))
+  const taxCents = share.tax_mode === 'inclusive' ? Math.round(amountCents - amountCents / (1 + rate / 100)) : 0
+  const entry = { order_id: orderId, currency: share.currency.toLowerCase(), external_reference: `csa-invoice:${invoiceId}` }
+  const rows = [
+    { ...entry, party_type: 'business' as const, party_id: share.business_id, kind: 'order_revenue' as const, amount_cents: amountCents, ...ledgerDescription('farm_box') },
+    ...(taxCents > 0
+      ? [
+          { ...entry, party_type: 'tax' as const, party_id: 0, kind: 'tax_collected' as const, amount_cents: taxCents, ...ledgerDescription('party_tax') },
+          { ...entry, party_type: 'business' as const, party_id: share.business_id, kind: 'tax_withheld' as const, amount_cents: -taxCents, ...ledgerDescription('tax_inside') },
+        ]
+      : []),
+  ]
+  await db.insertInto('ledger_entries').values(rows.map(row => ({ ...row, uuid: crypto.randomUUID() }))).execute()
+}
+
+/**
+ * Called within the transaction that cancels an order. The member paid for
+ * this box, so the payment goes back to waiting and earns the next one, which
+ * is the promise the member's page makes about paid boxes ("the rest still
+ * come if you leave").
+ */
+export async function releaseCancelledBox(orderId: number): Promise<void> {
+  const box = await db.selectFrom('csa_boxes').where('order_id', '=', orderId).select('id').executeTakeFirst()
+  if (box)
+    await db.updateTable('csa_invoices').set({ csa_box_id: null }).where('csa_box_id', '=', Number(box.id)).execute()
+}
+
+async function createBox(share: PackingShare, packingDate: string): Promise<{ id: number, orderId: number }> {
   const delivery = share.fulfilment === 'delivery'
   // The membership owns billing. This order records one box's physical fulfilment.
   const order = await db.insertInto('orders').values({
@@ -264,7 +306,7 @@ async function createBox(share: PackingShare, packingDate: string): Promise<numb
     feeds: share.feeds,
     cadence: share.cadence,
   } as never).returning('id').executeTakeFirstOrThrow()
-  return Number(box.id)
+  return { id: Number(box.id), orderId: Number(order.id) }
 }
 
 /** Called within the transaction that completes the pickup or drop-off. */

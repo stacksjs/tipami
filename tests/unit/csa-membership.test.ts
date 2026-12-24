@@ -5,6 +5,7 @@ import { marketplacePackingHolds, packCsaBoxes } from '../../app/Actions/Csa/box
 import { join, membershipsFor, plansFor, seasonFor, setMembershipState, updateMembershipAddress } from '../../app/Actions/Csa/membership'
 import { advanceOrder, boardFor } from '../../app/Actions/Merchant/board'
 import { updateFulfilment } from '../../app/Actions/Merchant/manage'
+import { statementFor } from '../../app/Actions/Money/statements'
 import { assertDatabaseCount, assertDatabaseHas, factory, refreshDatabase } from '../support/database'
 
 /**
@@ -335,6 +336,47 @@ describe('packing and handing off real boxes', () => {
     expect((await packCsaBoxes(new Date('2026-09-09T12:30:00Z'))).packed).toBe(0)
     assertDatabaseCount('csa_boxes', 2)
     assertDatabaseHas('orders', { customer_id: membership.customer_id, total_amount: 0 })
+  })
+
+  test('a paid box is the farm\'s money once it is handed over, and a cancelled one is owed again', async () => {
+    const { planId, businessId, marketId } = seedFarm({ name: 'Weekly harvest', day_of_week: 3 })
+    const connection = database.connection()
+    connection.query("UPDATE markets SET currency = 'eur', tax_mode = 'inclusive', default_tax_rate = 7 WHERE id = ?").run(marketId)
+    const joined = await join({ planId, visitorToken: VISITOR, name: 'A member', fulfilment: 'pickup' })
+    const membershipId = joined.subscriptionId!
+    const { customer_id: customerId } = connection.query<{ customer_id: number }, [number]>('SELECT customer_id FROM csa_subscriptions WHERE id = ?').get(membershipId)!
+    connection.query("UPDATE csa_subscriptions SET next_box_at = '2026-08-26' WHERE id = ?").run(membershipId)
+    database.seed('csa_enrollments', [{
+      uuid: crypto.randomUUID(), status: 'completed', csa_plan_id: planId, customer_id: customerId,
+      csa_subscription_id: membershipId, plan_name: 'Weekly harvest', cadence: 'weekly', amount_cents: 2140,
+      currency: 'EUR', fulfilment: 'pickup', expires_at: 1787630400, stripe_subscription_id: 'sub_weeklyshare',
+    }])
+    const paidAt = Date.parse('2026-08-24T12:00:00Z') / 1000
+    database.seed('csa_invoices', [{ csa_subscription_id: membershipId, amount_cents: 2140, currency: 'EUR', stripe_invoice_id: 'in_first', period_start: paidAt, period_end: paidAt + 604800, paid_at: paidAt }])
+
+    expect((await packCsaBoxes(packingAt)).packed).toBe(1)
+    expect(await statementFor('business', businessId)).toMatchObject({ balanceCents: 0, pendingCents: 2000 })
+
+    // The farm cannot pack it after all: nothing is owed, and the payment waits for the next box.
+    const [first] = (await boardFor('a-farm'))!.active
+    connection.query("UPDATE csa_subscriptions SET status = 'cancelled' WHERE id = ?").run(membershipId)
+    expect((await advanceOrder(first!.id, 'CANCELLED')).ok).toBe(true)
+    expect(await statementFor('business', businessId)).toMatchObject({ balanceCents: 0, pendingCents: 0 })
+    assertDatabaseHas('csa_invoices', { stripe_invoice_id: 'in_first', csa_box_id: null })
+
+    // They have left since, and are still owed it. If it cannot be packed, somebody is told.
+    const nextWeek = new Date('2026-09-02T12:30:00Z')
+    connection.query('UPDATE businesses SET offers_pickup = 0 WHERE id = ?').run(businessId)
+    expect((await packCsaBoxes(nextWeek)).packed).toBe(0)
+    expect(await marketplacePackingHolds(nextWeek)).toMatchObject([{ reason: 'farm_pickup_disabled', count: 1 }])
+    connection.query('UPDATE businesses SET offers_pickup = 1 WHERE id = ?').run(businessId)
+    expect((await packCsaBoxes(nextWeek)).packed).toBe(1)
+
+    const [second] = (await boardFor('a-farm'))!.active
+    for (const status of ['PROCESSING', 'SHIPPED', 'DELIVERED'])
+      expect((await advanceOrder(second!.id, status)).ok).toBe(true)
+    expect(await statementFor('business', businessId)).toMatchObject({ balanceCents: 2000, pendingCents: 0 })
+    assertDatabaseHas('ledger_entries', { order_id: second!.id, party_type: 'tax', kind: 'tax_collected', amount_cents: 140, currency: 'eur' })
   })
 
   test('the scheduler creates one packing ticket and staff count the box at pickup', async () => {

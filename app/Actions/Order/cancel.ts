@@ -1,5 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database/runtime'
 import { storeJob } from '@stacksjs/queue/utils'
+import { releaseCancelledBox } from '../Csa/boxes'
 import { restoreOrderLoyaltyReward } from '../Loyalty/order-redemptions'
 import { releaseOrderWalletCredit } from '../Loyalty/wallet-credit'
 import { ledgerDescription } from '../Money/entry-description'
@@ -98,6 +99,7 @@ export async function recordOrderCancellation(
     }).where('id', '=', plan.id).where('transfer_started_at', 'is', null).where('stripe_transfer_id', 'is', null)
       .where('transfer_state', 'in', ['awaiting_balance', 'awaiting_confirmation']).execute()
   }
+  await releaseCancelledBox(orderId)
   await releaseOrderWalletCredit(orderId)
   await restoreOrderLoyaltyReward(orderId)
   await releasePromoRedemption(orderId)

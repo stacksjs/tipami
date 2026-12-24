@@ -1472,6 +1472,7 @@ shares:
 
 earnings:
   number_locale: en-US
+  farm_box: "Farm share box"
   kitchen_tip: "Tip for the kitchen"
   order_cancellation: "Order cancellation"
   tip: Tip

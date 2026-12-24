@@ -38,9 +38,18 @@ const unsettledDineOrder = `
     )
 `
 
+/** A paid farm box is the farm's once somebody has it. A cancelled one is reversed by its own rows. */
+const farmBoxNotHandedOver = `
+  EXISTS (
+    SELECT 1 FROM csa_boxes AS box JOIN orders AS box_order ON box_order.id = box.order_id
+    WHERE box.order_id = ledger.order_id AND box_order.status NOT IN ('DELIVERED', 'CANCELLED', 'REFUNDED')
+  )
+`
+
 /** Derive availability from verified bill payments and completed courier handoffs. */
 export const ledgerSettlement = `
   COALESCE((${unsettledDineOrder}), CASE
+    WHEN ${farmBoxNotHandedOver} THEN 'pending'
     WHEN EXISTS (
       SELECT 1 FROM orders
       LEFT JOIN order_connect_payments AS stripe ON stripe.order_id = orders.id

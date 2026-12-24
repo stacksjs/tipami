@@ -737,6 +737,43 @@ describe('self-serve partial refunds and issue resolution', () => {
     assertDatabaseHas('order_issues', { id: issue.id, status: 'refund_processing', review_reason: null, review_detail: null })
   })
 
+  test('a recheck pays a refund Stripe refused or was never asked for, and never repeats one it was', async () => {
+    const { issue, intent } = await reportPaidIssue()
+    const attempts: string[] = []
+    let answer: () => Promise<Awaited<ReturnType<IssueRefundProvider['create']>>> = async () => {
+      throw Object.assign(new Error('Try later.'), { type: 'StripeInvalidRequestError', statusCode: 400, code: 'refund_disputed_payment' })
+    }
+    const provider: IssueRefundProvider = {
+      intent: async () => intent,
+      refunds: async () => [],
+      create: async (_payment, _amount, _reference, _intent, attempt) => {
+        attempts.push(attempt)
+        return await answer()
+      },
+    }
+    const run = async (readOnly: boolean) => await reconcileOrderIssueRefund(issue.id, Date.now(), 0, readOnly, async () => provider)
+    const silent = [spyOn(log, 'error').mockImplementation(async () => {}), spyOn(log, 'warn').mockImplementation(async () => {})]
+    try {
+      await run(false)
+      assertDatabaseHas('order_issues', { id: issue.id, status: 'refund_review', refund_attempt: null })
+
+      // Asked again, under a new key. This time the reply is lost.
+      answer = async () => { throw new Error('socket hang up') }
+      expect(await recheckOrderIssueRefund(issue.id)).toBe(true)
+      await run(true)
+      expect(new Set(attempts).size).toBe(2)
+      assertDatabaseHas('order_issues', { id: issue.id, status: 'refund_processing', refund_attempt: attempts[1]! })
+
+      // It may exist, so a recheck only looks.
+      await run(true)
+      expect(attempts).toHaveLength(2)
+      assertDatabaseHas('order_issues', { id: issue.id, status: 'refund_uncertain' })
+    }
+    finally {
+      silent.forEach(spy => spy.mockRestore())
+    }
+  })
+
   test('the support queue says why a claim waits for a person', async () => {
     const seeded = await seedBuyerOrder({ established: false })
     const result = await reportOrderIssue(seeded.trackingToken, seeded.buyer, {
@@ -759,6 +796,7 @@ describe('self-serve partial refunds and issue resolution', () => {
       refunds: async () => refund ? [refund] : [],
       create: async () => { writes++; throw new Error('Recheck must not write to Stripe') },
     }
+    database.connection().query('UPDATE order_issues SET refund_attempt = ? WHERE id = ?').run(crypto.randomUUID(), issue.id)
     await reconcileOrderIssueRefund(issue.id, Date.now() - 24 * 3600_000, 0, false, async () => provider)
     assertDatabaseHas('order_issues', { id: issue.id, status: 'refund_uncertain' })
     assertDatabaseMissing('ledger_entries', { order_id: orderId, kind: 'refund' })

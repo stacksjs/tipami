@@ -18,7 +18,7 @@ import type { RefundIntent } from './refund'
 import { supportRefundLedgerEntries } from './support-refund-ledger'
 import { publishTrackingChange } from './tracking-stream'
 import type { PaymentReviewNote, ProviderFailure } from '../Payment/provider-error'
-import { paymentReviewNote, reportProviderFailure } from '../Payment/provider-error'
+import { classifyProviderError, paymentReviewNote, reportProviderFailure } from '../Payment/provider-error'
 
 type Outcome = {
   status: 'pending' | 'refund_review' | 'refund_failed' | 'refund_uncertain' | 'refund_superseded' | 'refunded'
@@ -33,9 +33,13 @@ type Outcome = {
 export interface IssueRefundProvider {
   intent: (id: string) => Promise<RefundIntent>
   refunds: (paymentId: string) => Promise<ConnectRefund[]>
-  create: (paymentId: string, amount: number, reference: string, intent: RefundIntent) => Promise<ConnectRefund>
+  /** `attempt` names this try: the same one again is the same refund, a new one is asked for afresh. */
+  create: (paymentId: string, amount: number, reference: string, intent: RefundIntent, attempt: string) => Promise<ConnectRefund>
   connect?: SupportConnectProvider
 }
+
+/** Attempts made before they were recorded, whose idempotency key named no attempt. */
+const LEGACY_ATTEMPT = 'legacy'
 
 const delays = [15, 30, 60, 300, 900, 1800, 3600, 7200]
 
@@ -61,9 +65,9 @@ async function stripeIssueRefundProvider(): Promise<IssueRefundProvider | null> 
         refunds.push(refund)
       return refunds
     },
-    create: (paymentId, amount, reference, intent) => stripe.refunds.create(
+    create: (paymentId, amount, reference, intent, attempt) => stripe.refunds.create(
       connectRefundParams(intent, { amount, metadata: { tipamiOrderIssue: reference } }),
-      { idempotencyKey: stacksIdempotencyKey('tipami.order.issue-refund', reference, paymentId) },
+      { idempotencyKey: stacksIdempotencyKey('tipami.order.issue-refund', reference, paymentId, ...(attempt === LEGACY_ATTEMPT ? [] : [attempt])) },
     ),
     connect: {
       funds: readStripeConnectFunds,
@@ -75,7 +79,7 @@ async function stripeIssueRefundProvider(): Promise<IssueRefundProvider | null> 
 function findIssue(id: number) {
   return db.selectFrom('order_issues').where('id', '=', id)
     .select(['id', 'uuid', 'order_id', 'status', 'approved_cents', 'tax_refund_cents',
-      'fault_party', 'stripe_refund_id', 'updated_at']).executeTakeFirst()
+      'fault_party', 'stripe_refund_id', 'refund_attempt', 'updated_at']).executeTakeFirst()
 }
 
 type Issue = NonNullable<Awaited<ReturnType<typeof findIssue>>>
@@ -393,7 +397,11 @@ async function supportRefundOutcome(
 
   let refund = matches[0]
   if (!refund) {
-    if (issue.stripe_refund_id || readOnly || Date.now() - requestedAt >= 23 * 3600_000)
+    // A refund that was asked for and is not on the charge may still appear, so
+    // a recheck does not ask again, and nothing does once Stripe has forgotten
+    // the key. One that was never asked for (the worker stopped first, or
+    // Stripe refused it) is simply due.
+    if (issue.stripe_refund_id || (issue.refund_attempt && (readOnly || Date.now() - requestedAt >= 23 * 3600_000)))
       return { status: 'refund_uncertain' }
     if (refunds.some(row => !row.status || row.status === 'pending' || row.status === 'requires_action'))
       return { status: 'pending' }
@@ -410,7 +418,7 @@ async function supportRefundOutcome(
       if (prior.status !== 'matched')
         return { status: prior.status === 'waiting' ? 'pending' : 'refund_review' }
     }
-    refund = await provider.create(intent.id, amount, issue.uuid, intent)
+    refund = await createRecordedRefund(issue, provider, intent, amount)
   }
 
   if (!/^re_[a-z0-9]+$/i.test(refund.id)
@@ -432,6 +440,25 @@ async function supportRefundOutcome(
     return { status: 'refund_failed', refundId, note }
   }
   return { status: 'pending', refundId }
+}
+
+/** Ask Stripe for the refund, leaving a record first: a reply that never comes must not look like a request never made. */
+async function createRecordedRefund(issue: Issue, provider: IssueRefundProvider, intent: RefundIntent, amount: number): Promise<ConnectRefund> {
+  const attempt = issue.refund_attempt || crypto.randomUUID()
+  const record = async (value: string | null) =>
+    await db.updateTable('order_issues').set({ refund_attempt: value }).where('id', '=', issue.id).execute()
+  if (!issue.refund_attempt)
+    await record(attempt)
+  try {
+    return await provider.create(intent.id, amount, String(issue.uuid), intent, attempt)
+  }
+  catch (error) {
+    // Refused outright: no refund exists, and the same key would only repeat
+    // the refusal. The next recheck may ask again.
+    if (classifyProviderError(error).permanent && (error as { type?: string }).type !== 'StripeIdempotencyError')
+      await record(null)
+    throw error
+  }
 }
 
 async function writeIssueRefundLedger(issue: Issue, settlement?: Outcome['settlement'], walletCents = 0, walletTransfer = false) {
