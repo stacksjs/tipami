@@ -168,20 +168,10 @@ async function nrwAddress({ line, city }: AddressInput): Promise<DeliveryAddress
     return null
 
   const [, street = '', number = '', suffix = ''] = parts
-  const streetName = street.replace(/str\.$/i, 'straße')
-  const literal = (value: string) => `'${value.replace(/'/g, "''")}'`
-  const query = new URLSearchParams({
-    filter: [
-      `CASEI(gmd) = CASEI(${literal(city)})`,
-      `CASEI(str) = CASEI(${literal(streetName)})`,
-      `hnr = ${literal(number)}`,
-      `CASEI(adz) = CASEI(${literal(suffix)})`,
-      "qua = 'A'",
-    ].join(' AND '),
-    'filter-lang': 'cql2-text',
-    limit: '2',
-    f: 'json',
-  })
+  // Field lookups are exact down to the capitals, and the only kind the
+  // register still answers: it turned `filter` expressions off. The letters a
+  // buyer may write differently go out as wildcards, and are checked here.
+  const query = new URLSearchParams({ gmd: nrwPattern(city), str: nrwPattern(street), hnr: number, qua: 'A', limit: '100', f: 'json' })
   const result = await registryResponse(nrwAddressPoints, query) as {
     numberMatched?: number
     features?: Array<{
@@ -189,10 +179,12 @@ async function nrwAddress({ line, city }: AddressInput): Promise<DeliveryAddress
       geometry: { type: string, coordinates: number[] }
     }>
   }
-  if (!Array.isArray(result.features))
+  if (!Array.isArray(result.features) || (result.numberMatched ?? 0) > result.features.length)
     throw new Error('Geobasis NRW address results are unavailable.')
-  const match = result.features[0]
-  if (result.numberMatched !== 1 || !match || result.features.length !== 1)
+  const [match, ...others] = result.features.filter(({ properties }) => comparison(properties.gmd) === comparison(city)
+    && nrwStreet(properties.str) === nrwStreet(street)
+    && comparison(properties.adz ?? '') === comparison(suffix))
+  if (!match || others.length)
     return null
 
   const { properties, geometry } = match
@@ -201,12 +193,22 @@ async function nrwAddress({ line, city }: AddressInput): Promise<DeliveryAddress
     return null
 
   return uniquePoint([{
-    line: `${properties.str} ${properties.hnr}${properties.adz}`,
+    line: `${properties.str} ${properties.hnr}${properties.adz ?? ''}`,
     city: properties.gmd,
     postalCode: '',
     latitude,
     longitude,
   }])
+}
+
+/** One spelling for the ways a German street ends: Str., Strasse and Straße. */
+function nrwStreet(value: string): string {
+  return comparison(value).replace(/str(?:\.|asse|aße)$/, 'straße')
+}
+
+/** A name as the register may hold it: any capital at the start of a word, any spelling of "Straße". */
+function nrwPattern(value: string): string {
+  return nrwStreet(value).replace(/straße$/, 'str*').replace(/(?<!\p{L})\p{L}/gu, '*')
 }
 
 async function registryResponse(endpoint: string, query: URLSearchParams): Promise<unknown> {

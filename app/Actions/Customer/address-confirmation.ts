@@ -3,6 +3,7 @@ import { Buffer } from 'node:buffer'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
+import { log } from '@stacksjs/logging'
 import { t } from '../Locale/translate'
 import { isVisitorToken } from '../Visitor/identity'
 import { addressFromRegistry, validAddressPoint } from './address-registry'
@@ -51,7 +52,9 @@ export async function confirmDeliveryAddress(input: BuyerIdentity & { businessSl
   try {
     address = await addressFromRegistry(market, { line, city, postalCode })
   }
-  catch {
+  catch (error) {
+    // Without this nobody in the market can order to a new address, so it must be seen. The address itself stays out of the log.
+    log.warn('The delivery address register did not answer', { market, error: error instanceof Error ? error.message : String(error) })
     return { ok: false as const, reason: t('checkout.address_lookup_unavailable'), status: 503 }
   }
 
