@@ -82,6 +82,13 @@ export default {
    */
   passwordReset: {
     /**
+     * Where the link in the mail leads: resources/views/reset-password.stx.
+     * The token and the address are in the fragment, so they reach no server
+     * log and no Referer header. The page posts them to /password/reset.
+     */
+    url: '/reset-password#token={token}&email={email}',
+
+    /**
      * Token expiration time in minutes.
      * After this time, the reset link becomes invalid.
      *

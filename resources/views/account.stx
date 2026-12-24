@@ -352,6 +352,9 @@ const canonicalPath = '/account'
                   maxlength="200"
                   class="account-input"
                 >
+                <p :if="mode() === 'login'" class="mt-1 text-right">
+                  <StxLink to="/forgot-password" class="inline-flex items-center min-h-11 text-[13px] underline underline-offset-4 storefront-link">{{ t('password_reset.forgot_link') }}</StxLink>
+                </p>
               </div>
 
               <p :if="error()" role="alert" class="mt-4 font-medium text-[14px] web-text-accent">{{ error() }}</p>

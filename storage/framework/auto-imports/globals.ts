@@ -86,6 +86,11 @@ declare global {
   const successHaptic: typeof autoImports.successHaptic
   const pageLocale: typeof autoImports.pageLocale
   const say: typeof autoImports.say
+  const waitingOrders: typeof autoImports.waitingOrders
+  const createArrivalWatch: typeof autoImports.createArrivalWatch
+  const createChime: typeof autoImports.createChime
+  const kitchenSoundChosen: typeof autoImports.kitchenSoundChosen
+  const chooseKitchenSound: typeof autoImports.chooseKitchenSound
   const loadOlderStatement: typeof autoImports.loadOlderStatement
   const balancesByCurrency: typeof autoImports.balancesByCurrency
   const ledgerAmount: typeof autoImports.ledgerAmount
@@ -198,6 +203,8 @@ declare global {
   const nativeUi: typeof autoImports.nativeUi
   const newChangeSheet: typeof autoImports.newChangeSheet
   const orderChangeHandlers: typeof autoImports.orderChangeHandlers
+  const readResetLink: typeof autoImports.readResetLink
+  const forgetResetLink: typeof autoImports.forgetResetLink
   const placeFacts: typeof autoImports.placeFacts
   const popularDishIds: typeof autoImports.popularDishIds
   const ratingBars: typeof autoImports.ratingBars

@@ -29,7 +29,7 @@ Tipami extends the Stacks `./buddy` CLI with custom application commands (`app/C
 
 ## Background Jobs and Queues
 
-Tipami runs five dedicated database-backed queues in production (`config/cloud.ts` -> `QUEUE_DRIVER=database`):
+Tipami runs six dedicated database-backed queues in production (`config/cloud.ts` -> `QUEUE_DRIVER=database`):
 
 | Job | Queue | Trigger and responsibility |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ Tipami runs five dedicated database-backed queues in production (`config/cloud.t
 | `ReconcileWalletTransfer` | `merchant-transfers` | Pays a linked merchant for the part of an order paid with wallet credit |
 | `SendKitchenEscalation` | `order-activity` | Pages a kitchen about an order it has not acknowledged, retrying a failed send |
 | `PushOrderActivity` | `order-activity` | Updates the Live Activity on the buyer's lock screen |
+| `SendPasswordResetEmailJob` | `emails` | Sends the password reset link in the language it was asked for in, to an address that has an account |
 | `ReconcileDineShareRefund` | `dine-refunds` | Processes and verifies Stripe refunds for paid dine-in table check shares |
 | `RollCsaBoxes` | Default (scheduled) | Runs hourly in UTC via `app/Scheduler.ts`; reconciles Stripe CSA billing, resumes paused shares, and schedules boxes at `05:00` local market time |
 | `EscalateUnacknowledgedOrders` | Default (scheduled) | Runs every 2 minutes in UTC; alerts kitchens when a ready-now paid order waits more than 4 minutes unacknowledged (skips future scheduled and unpaid orders) |
