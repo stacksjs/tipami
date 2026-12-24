@@ -444,11 +444,11 @@ async function supportRefundOutcome(
 
 /** Ask Stripe for the refund, leaving a record first: a reply that never comes must not look like a request never made. */
 async function createRecordedRefund(issue: Issue, provider: IssueRefundProvider, intent: RefundIntent, amount: number): Promise<ConnectRefund> {
-  const attempt = issue.refund_attempt || crypto.randomUUID()
-  const record = async (value: string | null) =>
-    await db.updateTable('order_issues').set({ refund_attempt: value }).where('id', '=', issue.id).execute()
-  if (!issue.refund_attempt)
-    await record(attempt)
+  // Only the first to ask names the attempt. A second worker on the same issue
+  // asks under that name too, and Stripe answers both with one refund.
+  await db.updateTable('order_issues').set({ refund_attempt: crypto.randomUUID() })
+    .where('id', '=', issue.id).where('refund_attempt', 'is', null).execute()
+  const attempt = String((await findIssue(issue.id))!.refund_attempt)
   try {
     return await provider.create(intent.id, amount, String(issue.uuid), intent, attempt)
   }
@@ -456,7 +456,7 @@ async function createRecordedRefund(issue: Issue, provider: IssueRefundProvider,
     // Refused outright: no refund exists, and the same key would only repeat
     // the refusal. The next recheck may ask again.
     if (classifyProviderError(error).permanent && (error as { type?: string }).type !== 'StripeIdempotencyError')
-      await record(null)
+      await db.updateTable('order_issues').set({ refund_attempt: null }).where('id', '=', issue.id).where('refund_attempt', '=', attempt).execute()
     throw error
   }
 }

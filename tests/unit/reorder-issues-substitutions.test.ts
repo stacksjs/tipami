@@ -774,6 +774,31 @@ describe('self-serve partial refunds and issue resolution', () => {
     }
   })
 
+  test('two workers on one claim ask Stripe under one key, so it pays once', async () => {
+    const { issue, intent } = await reportPaidIssue()
+    const attempts: string[] = []
+    // Neither goes on before both have read the claim as not yet asked for.
+    const both = Promise.withResolvers<void>()
+    let reading = 0
+    const provider: IssueRefundProvider = {
+      intent: async () => {
+        if (++reading === 2)
+          both.resolve()
+        await both.promise
+        return intent
+      },
+      refunds: async () => [],
+      create: async (_payment, amount, _reference, _intent, attempt) => {
+        attempts.push(attempt)
+        return { id: 're_once', amount, currency: intent.currency, payment_intent: intent.id, charge: 'ch_support', status: 'pending', metadata: { tipamiOrderIssue: issue.uuid }, transfer_reversal: null }
+      },
+    }
+    const work = () => reconcileOrderIssueRefund(issue.id, Date.now(), 0, false, async () => provider)
+    await Promise.allSettled([work(), work()])
+    expect(attempts).toHaveLength(2)
+    expect(new Set(attempts).size).toBe(1)
+  })
+
   test('the support queue says why a claim waits for a person', async () => {
     const seeded = await seedBuyerOrder({ established: false })
     const result = await reportOrderIssue(seeded.trackingToken, seeded.buyer, {
