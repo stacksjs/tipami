@@ -361,10 +361,10 @@ export function takeSocialSignInReturn(): { code: string | null } | null {
   return { code }
 }
 
-/** Cents to something a person reads, in the market's currency and active locale. */
+/** Cents to something a person reads, in the market's currency and active locale. A refund or a discount keeps its minus. */
 export function money(cents: number, currency = 'usd'): string {
   const docLang = typeof document !== 'undefined' ? document.documentElement?.lang : ''
-  return formatMoney(Math.abs(Number(cents) || 0), currency, docLang || 'en')
+  return formatMoney(Number(cents) || 0, currency, docLang || 'en')
 }
 
 /** GET, carrying the same tokens `send` does. */
