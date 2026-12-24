@@ -16,7 +16,7 @@ const code = '111111111111111111111111'
 let bundle = ''
 
 beforeAll(async () => {
-  const names = ['Track', 'Place', 'Courier', 'Account', 'Home']
+  const names = ['Track', 'Place', 'Courier', 'Account', 'Home', 'Orders']
   bundle = (await compileNativeBundle({
     screens: Object.fromEntries(names.map(name => [name, join(process.cwd(), `resources/native/${name}.stx`)])),
     initialScreen: 'Home',
@@ -350,4 +350,140 @@ test('the home screen reads the live order again when the app is reopened', asyn
   screen.background()
   screen.resume()
   await screen.waitFor(() => screen.texts().includes('Being prepared'), 'its new status without a pull')
+})
+
+describe('the home search row', () => {
+  // The host hands a press to every Pressable around the one that was tapped.
+  for (const [id, route] of [['native-home-search', '/search?region='], ['native-home-carts-btn', '/carts']]) {
+    test(`${id} opens its own screen and no other`, async () => {
+      const screen = mount('Home', { api: () => ({ data: [] }) })
+      await screen.waitFor(() => Boolean(screen.byTestID(id!)), 'the search row')
+      screen.press(screen.byTestID(id!)!)
+      await screen.waitFor(() => screen.opened.length > 0, 'a screen opens')
+      await screen.settle()
+      expect(screen.opened).toHaveLength(1)
+      expect(screen.opened[0]).toStartWith(route!)
+    })
+  }
+})
+
+describe('what a shopper does with a place besides ordering', () => {
+  type Answer = (path: string, init?: { method?: string, body?: any }) => unknown
+  function place(answer: Answer) {
+    return mount('Place', {
+      params: { slug: 'nonna-pia', party: 4 },
+      api(path, init) {
+        const own = answer(path, init as any)
+        if (own !== undefined)
+          return own
+        if (path.endsWith('/menu'))
+          return { data: { business: { slug: 'nonna-pia', currency: 'usd', offersPickup: true }, sections: [] } }
+        if (path === '/api/profile')
+          return { data: { name: 'Maya Okafor', dietaryTags: [], allergenExclusions: [] } }
+        if (path === '/api/businesses/nonna-pia')
+          return { data: { business: { name: 'Nonna Pia', slug: 'nonna-pia', is_partner: true }, acceptsWaitlist: true } }
+        return { data: [] }
+      },
+    })
+  }
+  const ready = (screen: ReturnType<typeof mount>) => screen.waitFor(() => {
+    const button = screen.byTestID('native-place-checkin')
+    return Boolean(button) && !button!.props.disabled
+  }, 'the place is ready')
+
+  test('the waitlist takes the party and the name it was given, never an unnamed two', async () => {
+    const joined: Array<Record<string, unknown>> = []
+    const screen = place((path, init) => {
+      if (!path.endsWith('/waitlist'))
+        return undefined
+      if (init?.method !== 'POST')
+        return { data: { acceptsWaitlist: true, partyCount: 1 } }
+      const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body
+      joined.push(body)
+      if (joined.length === 1)
+        return status(409, { message: 'You are already waiting at 2 places.' })
+      return { data: { uuid: 'spot-1', position: 2, quotedWaitMinutes: 12, guestName: body.guestName } }
+    })
+    await ready(screen)
+    await screen.waitFor(() => isNativeVisible(screen, 'native-waitlist-toggle'), 'the waitlist')
+    expect(isNativeVisible(screen, 'native-waitlist-form')).toBe(false)
+    screen.press(screen.byTestID('native-waitlist-toggle')!)
+    await screen.waitFor(() => isNativeVisible(screen, 'native-waitlist-form'), 'its form')
+    expect(joined).toEqual([])
+
+    // Filled in from the table asked for and the signed-in person.
+    expect(screen.byTestID('native-waitlist-name')!.props.value).toBe('Maya Okafor')
+    expect(screen.texts()).toContain('Party size: 4')
+    screen.type(screen.byTestID('native-waitlist-name')!, 'M')
+    screen.press(screen.byTestID('native-waitlist-submit')!)
+    await screen.waitFor(() => isNativeVisible(screen, 'native-waitlist-error'), 'a name too short is refused here')
+    expect(joined).toEqual([])
+
+    screen.type(screen.byTestID('native-waitlist-name')!, ' Maya ')
+    screen.press(screen.byTestID('native-waitlist-more')!)
+    await screen.waitFor(() => screen.texts().includes('Party size: 5'), 'one more guest')
+    screen.press(screen.byTestID('native-waitlist-submit')!)
+    await screen.waitFor(() => screen.texts().includes('You are already waiting at 2 places.'), 'why it was refused')
+    screen.press(screen.byTestID('native-waitlist-submit')!)
+    await screen.waitFor(() => isNativeVisible(screen, 'native-waitlist-position'), 'the held spot')
+    expect(joined).toEqual([{ guestName: 'Maya', partySize: 5 }, { guestName: 'Maya', partySize: 5 }])
+    expect(isNativeVisible(screen, 'native-waitlist-form')).toBe(false)
+  })
+
+  test('a check-in that failed says so', async () => {
+    let up = false
+    const screen = place(path => path.endsWith('/checkins') ? up ? { data: { id: 7 } } : status(503, {}) : undefined)
+    await ready(screen)
+    screen.press(screen.byTestID('native-place-checkin')!)
+    await screen.waitFor(() => isNativeVisible(screen, 'native-place-checkin-error'), 'the failure is told')
+    expect(screen.byTestID('native-place-checkin')!.props.accessibilityState).toEqual({ selected: false })
+    up = true
+    screen.press(screen.byTestID('native-place-checkin')!)
+    await screen.waitFor(() => screen.texts().includes('Checked in'), 'checked in')
+    expect(isNativeVisible(screen, 'native-place-checkin-error')).toBe(false)
+  })
+
+  test('lists that did not load offer another try, and a place that was not added says so', async () => {
+    let lists = false
+    let adding = false
+    const screen = place((path) => {
+      if (path === '/api/lists/mine')
+        return lists ? { data: [{ slug: 'date-night', title: 'Date night' }] } : status(503, {})
+      if (path === '/api/lists/date-night/items')
+        return adding ? { data: { id: 1 } } : status(500, {})
+    })
+    await ready(screen)
+    screen.press(screen.byTestID('native-place-add-list')!)
+    await screen.waitFor(() => isNativeVisible(screen, 'native-list-picker-failed'), 'the lists did not load')
+    expect(isNativeVisible(screen, 'native-list-picker-empty')).toBe(false)
+    lists = true
+    screen.press(screen.byTestID('native-list-picker-retry')!)
+    await screen.waitFor(() => screen.texts().includes('Date night'), 'the lists')
+    expect(isNativeVisible(screen, 'native-list-picker-failed')).toBe(false)
+    const row = () => screen.byTestID('native-list-picker-date-night')!
+    screen.press(row())
+    await screen.waitFor(() => isNativeVisible(screen, 'native-list-picker-error'), 'it was not added')
+    adding = true
+    screen.press(row())
+    await screen.waitFor(() => screen.texts().includes('Added to list'), 'it was added')
+  })
+})
+
+test('table bookings that did not load say so and can be asked for again', async () => {
+  let up = false
+  const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)
+  const screen = mount('Orders', {
+    api(path) {
+      if (path !== '/api/reservations/mine')
+        return { data: [] }
+      return up
+        ? { data: [{ id: 3, businessName: 'Nonna Pia', partySize: 2, reservedDate: day, reservedTime: '19:00', timeLabel: '7:00 PM', confirmationCode: 'TBL-3', status: 'confirmed' }] }
+        : status(503, {})
+    },
+  })
+  await screen.waitFor(() => isNativeVisible(screen, 'native-orders-bookings-failed'), 'the bookings did not load')
+  up = true
+  screen.press(screen.byTestID('native-orders-bookings-retry')!)
+  await screen.waitFor(() => screen.texts().includes('TBL-3'), 'the booking')
+  expect(isNativeVisible(screen, 'native-orders-bookings-failed')).toBe(false)
 })

@@ -32,7 +32,6 @@ export interface NativePlaceActionsPage {
   loadVersion: () => number
   menu: NativeReadable<Menu | null>
   checkoutReady: NativeReadable<boolean>
-  draftName: NativeReadable<string>
   coopPassActive: NativeWritable<boolean>
   coopPassBusy: NativeWritable<boolean>
   coopPassError: NativeWritable<boolean>
@@ -53,8 +52,14 @@ export interface NativePlaceActionsPage {
   myLists: NativeWritable<Array<{ slug: string, title: string }>>
   listBusy: NativeWritable<boolean>
   listNotice: NativeWritable<string>
+  listsFailed: NativeWritable<boolean>
+  listError: NativeWritable<string>
+  checkinError: NativeWritable<string>
+  waitlistOpen: NativeWritable<boolean>
+  waitlistName: NativeWritable<string>
+  waitlistSize: NativeWritable<number>
   waitlistJoined: NativeWritable<{ uuid: string, position: number, quotedWaitMinutes: number, guestName: string } | null>
-  waitlistError: NativeWritable<boolean>
+  waitlistError: NativeWritable<string>
   waitlistBusy: NativeWritable<boolean>
   joiningPlan: NativeWritable<any>
   shareName: NativeReadable<string>
@@ -214,24 +219,36 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
       return
     const buyer = page.shopper()
     page.checkinBusy.set(true)
+    page.checkinError.set('')
     try {
       // Pressed again, it is taken back.
       if (page.checkedIn() && checkinId) {
         const undone = await buyer.send(`/api/checkins/${checkinId}`, 'DELETE')
-        if (stillFor(buyer) && (undone?.ok || undone?.status === 404)) {
-          checkinId = 0
-          page.checkedIn.set(false)
+        if (!stillFor(buyer))
+          return
+        if (!undone.ok && undone.status !== 404) {
+          page.checkinError.set(copy.t('social.checkin_undo_failed'))
+          return
         }
+        checkinId = 0
+        page.checkedIn.set(false)
         return
       }
       const res = await buyer.send(`${placePath}/checkins`, 'POST', {})
-      if (stillFor(buyer) && res?.ok) {
-        checkinId = Number(res.body?.data?.id ?? 0)
-        page.checkedIn.set(true)
-        void craft.haptics?.notification?.('success')
+      if (!stillFor(buyer))
+        return
+      if (!res.ok) {
+        page.checkinError.set(String(res.body?.message || copy.t('social.checkin_failed')))
+        return
       }
+      checkinId = Number(res.body?.data?.id ?? 0)
+      page.checkedIn.set(true)
+      void craft.haptics?.notification?.('success')
     }
-    catch {}
+    catch {
+      if (stillFor(buyer))
+        page.checkinError.set(copy.t(page.checkedIn() ? 'social.checkin_undo_failed' : 'social.checkin_failed'))
+    }
     finally {
       if (stillFor(buyer))
         page.checkinBusy.set(false)
@@ -244,18 +261,30 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
     const next = !page.listPickerOpen()
     page.listPickerOpen.set(next)
     page.listNotice.set('')
-    if (!next)
-      return
+    page.listError.set('')
+    if (next)
+      await loadLists()
+  }
+
+  /** The shopper's own lists. An answer that never came is not "no lists yet". */
+  async function loadLists() {
     const buyer = page.shopper()
     page.listBusy.set(true)
+    page.listsFailed.set(false)
     try {
       const res = await buyer.send('/api/lists/mine')
-      if (stillFor(buyer) && res?.ok) {
-        const items = Array.isArray(res.body?.data) ? res.body.data : []
-        page.myLists.set(items.map((entry: any) => ({ slug: String(entry.slug), title: String(entry.title) })))
+      if (!stillFor(buyer))
+        return
+      if (!res.ok || !Array.isArray(res.body?.data)) {
+        page.listsFailed.set(true)
+        return
       }
+      page.myLists.set(res.body.data.map((entry: any) => ({ slug: String(entry.slug), title: String(entry.title) })))
     }
-    catch {}
+    catch {
+      if (stillFor(buyer))
+        page.listsFailed.set(true)
+    }
     finally {
       if (stillFor(buyer))
         page.listBusy.set(false)
@@ -268,45 +297,68 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
     const buyer = page.shopper()
     page.listBusy.set(true)
     page.listNotice.set('')
+    page.listError.set('')
     try {
       const res = await buyer.send(`/api/lists/${encodeURIComponent(listSlug)}/items`, 'POST', { businessSlug: slug })
-      if (stillFor(buyer) && res?.ok) {
-        page.listNotice.set(copy.t('social.added_to_list'))
-        page.listPickerOpen.set(false)
-        void craft.haptics?.notification?.('success')
+      if (!stillFor(buyer))
+        return
+      if (!res.ok) {
+        page.listError.set(String(res.body?.message || copy.t('social.list_add_failed')))
+        return
       }
+      page.listNotice.set(copy.t('social.added_to_list'))
+      page.listPickerOpen.set(false)
+      void craft.haptics?.notification?.('success')
     }
-    catch {}
+    catch {
+      if (stillFor(buyer))
+        page.listError.set(copy.t('social.list_add_failed'))
+    }
     finally {
       if (stillFor(buyer))
         page.listBusy.set(false)
     }
   }
 
+  /** The form starts from the name and the party the shopper already gave for a table here. */
+  function toggleWaitlist() {
+    const next = !page.waitlistOpen()
+    if (next) {
+      if (!page.waitlistName().trim())
+        page.waitlistName.set(page.resGuestName().trim())
+      page.waitlistSize.set(page.waitlistSize() || page.resPartySize())
+    }
+    page.waitlistError.set('')
+    page.waitlistOpen.set(next)
+  }
+
   async function joinWaitlist() {
     if (!slug || !page.checkoutReady() || page.waitlistBusy() || page.waitlistJoined())
       return
+    const guestName = page.waitlistName().trim()
+    // The size stays within its limits by its own buttons; the name is typed.
+    if (guestName.length < 2) {
+      page.waitlistError.set(copy.t('refusals.waitlist_name'))
+      return
+    }
     const buyer = page.shopper()
     page.waitlistBusy.set(true)
-    page.waitlistError.set(false)
+    page.waitlistError.set('')
     try {
-      const res = await buyer.send(`${placePath}/waitlist`, 'POST', {
-        guestName: page.draftName().trim() || 'Guest',
-        partySize: 2,
-      })
+      const res = await buyer.send(`${placePath}/waitlist`, 'POST', { guestName, partySize: page.waitlistSize() })
       if (!stillFor(buyer))
         return
-      if (res?.ok && res.body?.data?.uuid) {
-        page.waitlistJoined.set(res.body.data)
-        void craft.haptics?.notification?.('success')
+      if (!res.ok || !res.body?.data?.uuid) {
+        page.waitlistError.set(String(res.body?.message || copy.t('storefront_refresh.waitlist_error')))
+        return
       }
-      else {
-        page.waitlistError.set(true)
-      }
+      page.waitlistJoined.set(res.body.data)
+      page.waitlistOpen.set(false)
+      void craft.haptics?.notification?.('success')
     }
     catch {
       if (stillFor(buyer))
-        page.waitlistError.set(true)
+        page.waitlistError.set(copy.t('storefront_refresh.waitlist_error'))
     }
     finally {
       if (stillFor(buyer))
@@ -320,19 +372,19 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
       return
     const buyer = page.shopper()
     page.waitlistBusy.set(true)
-    page.waitlistError.set(false)
+    page.waitlistError.set('')
     try {
       const res = await buyer.send(`/api/waitlist/${encodeURIComponent(entry.uuid)}`, 'DELETE')
-      if (stillFor(buyer)) {
-        if (res?.ok)
-          page.waitlistJoined.set(null)
-        else
-          page.waitlistError.set(true)
-      }
+      if (!stillFor(buyer))
+        return
+      if (res.ok)
+        page.waitlistJoined.set(null)
+      else
+        page.waitlistError.set(copy.t('storefront_refresh.waitlist_leave_failed'))
     }
     catch {
       if (stillFor(buyer))
-        page.waitlistError.set(true)
+        page.waitlistError.set(copy.t('storefront_refresh.waitlist_leave_failed'))
     }
     finally {
       if (stillFor(buyer))
@@ -465,7 +517,9 @@ export function nativePlaceActions(page: NativePlaceActionsPage) {
     submitReservation,
     checkIn,
     toggleListPicker,
+    loadLists,
     addToList,
+    toggleWaitlist,
     joinWaitlist,
     leaveWaitlist,
     openSharePlan,

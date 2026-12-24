@@ -51,6 +51,8 @@ const reorderingId = state<number | null>(null)
 const failedReorderId = state<number | null>(null)
 const ratingId = state<number | null>(null)
 const failedRatingId = state<number | null>(null)
+const bookingsFailed = state(false)
+const bookingsLoading = state(false)
 const cancellingBookingId = state<number | null>(null)
 const bookingError = state('')
 const upcomingTables = derived(() => filterUpcomingReservations(tableBookings()))
@@ -269,6 +271,8 @@ function clearHistory() {
   orders.set([])
   reservations.set([])
   tableBookings.set([])
+  bookingsFailed.set(false)
+  bookingsLoading.set(false)
   pickupQrMap.set({})
   searchQuery.set('')
   filterTab.set('all')
@@ -279,6 +283,38 @@ function clearHistory() {
   reorderingId.set(null)
   failedReorderId.set(null)
   updateDesktopDockBadge(craft, 0)
+}
+
+/**
+ * The tables booked at restaurants. They come from their own request, so a
+ * page of orders can stand while this one failed: it says so and offers to
+ * ask again, instead of looking like nothing is booked.
+ */
+async function loadTableBookings(buyer: NonNullable<typeof historyBuyer>, version: number) {
+  const mine = () => active && version === loadVersion
+  bookingsLoading.set(true)
+  try {
+    const res = await buyer.send('/api/reservations/mine')
+    if (!mine())
+      return
+    const loaded = res.ok && Array.isArray(res.body?.data)
+    bookingsFailed.set(!loaded)
+    if (loaded)
+      tableBookings.set(res.body.data)
+  }
+  catch {
+    if (mine())
+      bookingsFailed.set(true)
+  }
+  finally {
+    if (mine())
+      bookingsLoading.set(false)
+  }
+}
+
+function retryTableBookings() {
+  if (historyBuyer && !bookingsLoading())
+    void loadTableBookings(historyBuyer, loadVersion)
 }
 
 async function load() {
@@ -304,10 +340,7 @@ async function load() {
     const loadedReservations: SurplusReservationView[] = Array.isArray(res.body?.surplusReservations) ? res.body.surplusReservations : []
     orders.set(loadedOrders)
     reservations.set(loadedReservations)
-    void buyer.send('/api/reservations/mine').then((tblRes) => {
-      if (active && version === loadVersion && tblRes?.ok && Array.isArray(tblRes.body?.data))
-        tableBookings.set(tblRes.body.data)
-    }).catch(() => {})
+    void loadTableBookings(buyer, version)
     updateDesktopDockBadge(craft, loadedOrders.filter(o => NATIVE_ACTIVE_ORDER_STATES.has(o.status)).length)
     if (craft.desktop?.qrCode && loadedReservations.length > 0) {
       for (const item of loadedReservations) {
@@ -394,26 +427,33 @@ onMount(() => {
       </View>
 
       <View :show="primaryTab() === 'all'" class="flex-row flex-wrap gap-2">
-        <Pressable :class="filterTab() === 'all' ? ui.chipActive : ui.chip" @click="filterTab.set('all')">
+        <Pressable :class="filterTab() === 'all' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: filterTab() === 'all' }" @click="filterTab.set('all')">
           <Text :class="filterTab() === 'all' ? ui.chipActiveText : ui.chipText" :text="copy.t('studio.all')" />
         </Pressable>
-        <Pressable :class="filterTab() === 'active' ? ui.chipActive : ui.chip" @click="filterTab.set('active')">
+        <Pressable :class="filterTab() === 'active' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: filterTab() === 'active' }" @click="filterTab.set('active')">
           <Text :class="filterTab() === 'active' ? ui.chipActiveText : ui.chipText" :text="copy.t('studio.active')" />
         </Pressable>
-        <Pressable :class="filterTab() === 'past' ? ui.chipActive : ui.chip" @click="filterTab.set('past')">
+        <Pressable :class="filterTab() === 'past' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: filterTab() === 'past' }" @click="filterTab.set('past')">
           <Text :class="filterTab() === 'past' ? ui.chipActiveText : ui.chipText" :text="copy.t('native.orders.past')" />
         </Pressable>
-        <Pressable :show="reservations().length" :class="filterTab() === 'rescue' ? ui.chipActive : ui.chip" @click="filterTab.set('rescue')">
+        <Pressable :show="reservations().length" :class="filterTab() === 'rescue' ? ui.chipActive : ui.chip" :accessibilityState="{ selected: filterTab() === 'rescue' }" @click="filterTab.set('rescue')">
           <Text :class="filterTab() === 'rescue' ? ui.chipActiveText : ui.chipText" :text="copy.t('tipami_features.rescue_tab')" />
         </Pressable>
       </View>
       <TextInput
         :class="ui.input"
-        :placeholder="copy.t('search.placeholder')"
+        :accessibilityLabel="copy.t('search.placeholder')" :placeholder="copy.t('search.placeholder')"
         :value="searchQuery"
         testID="native-orders-search"
         @input="searchQuery.set($event)"
       />
+    </View>
+
+    <View :show="primaryTab() === 'all' && bookingsFailed()" class="flex-row gap-3 items-center justify-between mt-4 mx-4" testID="native-orders-bookings-failed">
+      <Text :text="copy.t('dine_out.bookings_failed')" :class="ui.caption" class="flex-1" accessibilityLiveRegion="polite" />
+      <Pressable :class="ui.pill" :disabled="bookingsLoading()" testID="native-orders-bookings-retry" @click="retryTableBookings()">
+        <Text :class="ui.pillText" :text="copy.t('common.retry')" />
+      </Pressable>
     </View>
 
     <Text :show="primaryTab() === 'all' && upcomingTables().length" :class="ui.sectionHeader" :text="copy.t('dine_out.upcoming_reservations')" />

@@ -2588,6 +2588,7 @@ storefront_refresh:
   waitlist_too_many: "Du wartest schon an {count} Orten. Verlass eine Warteliste, bevor du dich bei einer weiteren einträgst."
   waitlist_leave: "Warteliste verlassen"
   waitlist_left: "Du hast die Warteliste verlassen."
+  waitlist_leave_failed: "Du konntest nicht von der Warteliste genommen werden. Bitte versuche es noch einmal."
 
 studio:
   bag_failed: "Die Retter-Tüte konnte nicht veröffentlicht werden. Versuche es erneut."
@@ -2947,6 +2948,10 @@ social:
   remove_checkin: "Meinen Check-in entfernen"
   checkin_private: "Eingecheckt. Dein Profil ist nicht öffentlich, das siehst also nur du."
   notifications_failed: "Deine Mitteilungen konnten nicht geladen werden."
+  checkin_failed: "Der Check-in hat nicht geklappt. Bitte versuche es noch einmal."
+  checkin_undo_failed: "Dein Check-in konnte nicht zurückgenommen werden. Bitte versuche es noch einmal."
+  lists_failed: "Deine Listen konnten nicht geladen werden."
+  list_add_failed: "Der Ort konnte nicht zu deiner Liste hinzugefügt werden. Bitte versuche es noch einmal."
 
 theme:
   label: "Farbschema"
@@ -3418,6 +3423,7 @@ dine_out:
   time: "Uhrzeit"
   day_earlier: "Früherer Tag"
   day_later: "Späterer Tag"
+  bookings_failed: "Deine Tischreservierungen konnten nicht geladen werden."
 
 pickup_map:
   spots_near_you: Abholorte in deiner Nähe

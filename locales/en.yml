@@ -2591,6 +2591,7 @@ storefront_refresh:
   waitlist_too_many: "You are already waiting at {count} places. Leave one waitlist before joining another."
   waitlist_leave: "Leave the waitlist"
   waitlist_left: "You left the waitlist."
+  waitlist_leave_failed: "Could not take you off the waitlist. Please try again."
 
 studio:
   bag_failed: "Could not publish the rescue bag. Try again."
@@ -2950,6 +2951,10 @@ social:
   remove_checkin: "Remove my check-in"
   checkin_private: "Checked in. Your profile is closed, so only you see this."
   notifications_failed: "Your notifications could not be loaded."
+  checkin_failed: "Could not check you in. Please try again."
+  checkin_undo_failed: "Could not take your check-in back. Please try again."
+  lists_failed: "Your lists could not be loaded."
+  list_add_failed: "Could not add this place to your list. Please try again."
 
 theme:
   label: "Color theme"
@@ -3421,6 +3426,7 @@ dine_out:
   time: "Time"
   day_earlier: "Earlier day"
   day_later: "Later day"
+  bookings_failed: "Your table bookings could not be loaded."
 
 pickup_map:
   spots_near_you: Pickup spots near you
